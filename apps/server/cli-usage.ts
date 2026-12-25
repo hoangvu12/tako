@@ -39,7 +39,6 @@ export const USAGE = `tako: your team of AI bots, ready in a few steps
                     [--sentinel]   (the health scan below, every two minutes, instead of the server)
   tako sentinel [--data-dir DIR] [--out DIR] [--once] [--json]   (read-only health scan; see --help)
   tako browser install [--with-deps] | status | setup
-  tako free-backup install [--data-dir DIR]
                     [--anthropic-key-file FILE] [--cap USD] [--memory 1G]
                   | list | users NAME add|remove EMAIL [--chat-only] | suspend NAME | resume NAME
                   | delete NAME --yes [--keep-data] | upgrade   (all take --dry-run)
@@ -85,9 +84,6 @@ browser install: the bots' browser engine (agent-browser, pinned) into the
         status: what the current user and data directory have.
         setup (Linux, as root): the libraries, plus the AppArmor profile
         Ubuntu 23.10+ needs before Chrome may use its sandbox.
-free-backup install: OpenCode's own build (pinned), the free backup AI, into
-        the data dir, unless an OpenCode is already installed. Run it as the
-        user running serve.
 --tailscale  serve over your tailnet: Tailscale terminates HTTPS and the
              link uses this machine's MagicDNS name (needs Tailscale signed in
              and HTTPS certificates enabled for the tailnet)

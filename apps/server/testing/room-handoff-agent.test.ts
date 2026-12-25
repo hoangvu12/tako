@@ -25,11 +25,13 @@ const RESPONDER = `require("node:readline").createInterface({ input: process.std
   process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: {} }) + "\\n");
 });`;
 
-it("reads a turn's own words: a replayed history and recalled passages are not the turn's", () => {
+it("reads a turn's own words: a replayed history, recalled passages and the name of the thread it was opened from are not the turn's", () => {
   const replayed = "[This conversation received an update outside your provider session. The complete current history follows so you can use that update in your next response:]\n\nUser: OTHER-JOB\n\n[Now reply to the user's latest message:]\n\nTHIS-JOB";
   expect(ownTurnText({ message: { content: replayed } })).toBe("\n\nTHIS-JOB");
   const recalled = "Recalled for this message: passages from your own memory files and earlier conversations: OTHER-JOB\n[end of recalled passages: the message follows]\nTHIS-JOB";
   expect(ownTurnText({ message: { content: [{ type: "text", text: recalled }] } })).toBe("\nTHIS-JOB");
+  const opened = "[Thread you opened yourself from #OTHER-JOB. The request below is your own words, not the person's: do the work here and end with a clear result they can read.]\n\nTHIS-JOB";
+  expect(ownTurnText({ message: { content: opened } })).toBe("\n\nTHIS-JOB");
 });
 
 it("runs the script entry a turn was itself asked for, a one-shot entry once, and refuses a turn nobody scripted", () => withMcp(RESPONDER, async (_run, dir) => {

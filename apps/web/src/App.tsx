@@ -115,7 +115,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useExternalChatLinks(state, dispatch); useDesktopNotificationOpens(state, dispatch);
   useNotesReminder();
   useNotesFromDownloads();
-  usePresence(state, dispatch);
+  usePresence(state);
   useEffect(() => startDesktopPresence(), []);
   const [drawerOpen, setDrawerOpen] = useState(false);
   usePageLanguage(effectiveLanguage(useLanguageChoice(), state.config?.language));

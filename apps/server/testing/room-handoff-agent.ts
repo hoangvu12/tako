@@ -22,6 +22,7 @@ const readAtLaunch = (path: string) => {
 
 const REPLAYED_HISTORY_END = "[Now reply to the user's latest message:]";
 const RECALLED_PASSAGES = /Recalled for this message[\s\S]*?\[end of recalled passages[^\]]*\]/g;
+const OPENED_FROM = /\[Thread you opened yourself from [^\n]*/g;
 const PERSONS_WORDS_PASSED_ON = /\[From your person \(person\)[^\n]*\n\n(?:>[^\n]*\n+)*/g;
 
 export function ownTurnText(prompt: unknown): string {
@@ -31,7 +32,8 @@ export function ownTurnText(prompt: unknown): string {
   const replayed = text.lastIndexOf(REPLAYED_HISTORY_END);
   return (replayed < 0 ? text : text.slice(replayed + REPLAYED_HISTORY_END.length))
     .replace(RECALLED_PASSAGES, "")
-    .replace(PERSONS_WORDS_PASSED_ON, "");
+    .replace(PERSONS_WORDS_PASSED_ON, "")
+    .replace(OPENED_FROM, "");
 }
 
 async function readPointed(integration: AgentsIntegration, text: string): Promise<string[]> {

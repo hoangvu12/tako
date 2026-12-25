@@ -4,7 +4,6 @@ import { createPortal } from "react-dom";
 import { OnBotDevice } from "../OnBotDevice";
 import { lazyScreen, TeamLibraryPanel } from "../lazy-screens";
 import { phoneApp } from "@/lib/store-app";
-import { warmTeamCatalog } from "@/lib/team-catalog-cache";
 import { sheetsUp } from "@/mobile/chrome";
 import { Sheet } from "@/mobile/Sheet";
 import { SheetPush } from "@/mobile/SheetPush";
@@ -94,7 +93,5 @@ export function ConnectAppsHost() {
 
 export function preloadConnectApps(): void {
   void ConnectAppsWindow.preload().catch(() => {});
-  // the Templates button swaps this window for it in one commit, so its code and list are already here
   void TeamLibraryPanel.preload().catch(() => {});
-  warmTeamCatalog();
 }

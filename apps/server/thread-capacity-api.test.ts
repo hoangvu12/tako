@@ -196,8 +196,7 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
     for (const name of ["Slot dispatch probe", "Second slot dispatch probe"]) {
       const created = await api("POST", "/api/routines", {
         name,
-        // delivered to the brief, a run works in a thread of its own and takes a slot like any task thread
-        deliver: "brief",
+        access: "read-and-draft",
         prompt: "Write the scheduled digest.",
         target: "bot",
         botId,
@@ -245,7 +244,7 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
     finish(main);
     await expect.poll(() => busyThreads(botId), { timeout: 10_000 }).toEqual([]);
     const created = await api("POST", "/api/routines", {
-      name: "Slot holder", prompt: "Write the scheduled digest.", target: "bot", botId, runOn: "here", enabled: true, deliver: "brief",
+      name: "Slot holder", prompt: "Write the scheduled digest.", target: "bot", botId, runOn: "here", enabled: true, access: "read-and-draft",
       schedule: { type: "daily", time: "23:00" },
     });
     expect(created.status).toBe(201);
@@ -287,7 +286,7 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
 
       const created = await api("POST", "/api/routines", {
         name: "Workspace collision probe",
-        deliver: "brief",
+        access: "read-and-draft",
         prompt: "Write the scheduled digest.",
         target: "bot",
         botId,
@@ -325,14 +324,12 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
   it("starts a job while the bot works in another chat, holds the next job of the same bot, and ends each routine's run with its own answer", async () => {
     await limit(2);
     const target = await botWithThreads(2);
-    const source = await botWithThreads(1);
-    // each delegator turn is its own routine: Run now on a routine with a run under way answers with that run
+    const sources = [await botWithThreads(1), await botWithThreads(1)] as const;
     const routineIds: string[] = [];
     const runState = async (id: string) => (await api("GET", "/api/routines")).body.runs.find((run: any) => run.id === id);
-    const delegatorTurn = async () => {
+    const delegatorTurn = async (source: (typeof sources)[number]) => {
       const created = await api("POST", "/api/routines", {
         name: `Delegated slot probe ${routineIds.length + 1}`,
-        deliver: "brief",
         prompt: "Hold the delegator turn.",
         target: "bot",
         botId: source.botId,
@@ -376,7 +373,7 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
       expect((await send(target.botId, target.threads[1], "HOLD_ONE_SLOT")).body.queued).toBeUndefined();
       await dump(target.threads[1]);
 
-      const first = await delegatorTurn();
+      const first = await delegatorTurn(sources[0]);
       const dispatched = await delegate(first, "started");
       await expect.poll(async () => (await busyThreads(target.botId)).length).toBe(2);
       const between = (await busyThreads(target.botId)).find((threadId) => threadId !== target.threads[1])!;
@@ -387,7 +384,7 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
       expect((await runState(first.runId)).attention).toContain("handed on");
       fresh(first.threadId);
 
-      const second = await delegatorTurn();
+      const second = await delegatorTurn(sources[1]);
       const held = await delegate(second, "queued");
       finish(second.threadId);
       await expect.poll(async () => (await runState(second.runId))?.status, { timeout: 15_000 }).toBe("waiting");
@@ -398,17 +395,18 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
       finish(first.threadId);
       await expect.poll(async () => (await runState(first.runId))?.status, { timeout: 20_000 }).toBe("completed");
       await expectWokenByCompletion(first, dispatched);
+      await expect.poll(async () => (await busyThreads(target.botId)).length, { timeout: 15_000 }).toBe(2);
+      finish((await busyThreads(target.botId)).find((threadId) => threadId !== target.threads[1])!);
       await expect.poll(async () => (await runState(second.runId))?.status, { timeout: 20_000 }).toBe("completed");
       await expectWokenByCompletion(second, held);
       await expect.poll(() => busyThreads(target.botId), { timeout: 15_000 }).toEqual([target.threads[1]]);
     } finally {
-      for (const bot of [target, source]) {
-        for (const threadId of await busyThreads(bot.botId)) finish(threadId);
-      }
-      await expect.poll(async () => (await busyThreads(target.botId)).length + (await busyThreads(source.botId)).length, { timeout: 15_000 }).toBe(0);
+      const bots = [target, ...sources];
+      for (const bot of bots) for (const threadId of await busyThreads(bot.botId)) finish(threadId);
+      await expect.poll(async () => (await Promise.all(bots.map((bot) => busyThreads(bot.botId)))).flat().length, { timeout: 15_000 }).toBe(0);
       for (const id of routineIds) await api("DELETE", `/api/routines/${id}`).catch(() => undefined);
       await api("DELETE", `/api/bots/${target.botId}`).catch(() => undefined);
-      await api("DELETE", `/api/bots/${source.botId}`).catch(() => undefined);
+      for (const source of sources) await api("DELETE", `/api/bots/${source.botId}`).catch(() => undefined);
     }
   }, 150_000);
 
