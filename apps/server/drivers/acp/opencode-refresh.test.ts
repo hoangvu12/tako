@@ -10,6 +10,7 @@ import { recordEvents, type EventRecorder } from "../../testing/events.ts";
 import type { ModelCatalog, ProviderInstance } from "../../contracts.ts";
 import { readStartupModelCacheEntry } from "../../startup-model-catalog.ts";
 import {
+  canRunOpenCode,
   createOpenCodeDriver,
   discoverOpenCodeModels,
   openCodeSpawnFingerprint,
@@ -108,6 +109,18 @@ describe("OpenCode Refresh", () => {
     writeFileSync(upstream, FRESH);
     await discoverOpenCodeModels(env, FAKE_CLI, { refresh: true });
     expect(openCodeSpawnFingerprint(env, FAKE_CLI)).not.toBe(before);
+  });
+
+  it("keeps two people's OpenCode apart, though they run the same program", async () => {
+    const mine = home(STALE, FRESH), theirs = home(STALE, STALE);
+    const nothing = async () => ({ default: "", options: [] });
+    expect(await canRunOpenCode(theirs.env, FAKE_CLI, nothing)).toBe(false);
+    await discoverOpenCodeModels(mine.env, FAKE_CLI);
+    expect(await canRunOpenCode(mine.env, FAKE_CLI, nothing)).toBe(true);
+    expect(await canRunOpenCode(theirs.env, FAKE_CLI, nothing)).toBe(false);
+    const before = openCodeSpawnFingerprint(theirs.env, FAKE_CLI);
+    await discoverOpenCodeModels(mine.env, FAKE_CLI, { refresh: true });
+    expect(openCodeSpawnFingerprint(theirs.env, FAKE_CLI)).toBe(before);
   });
 
   it("runs a newly offered model on the turn right after the refresh", async () => {

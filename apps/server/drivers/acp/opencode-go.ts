@@ -239,6 +239,10 @@ function refreshOpenCodeModelCache(cli: string, environment: Record<string, stri
   });
 }
 
+function accountKey(cli: string, env: Record<string, string | undefined>): string {
+  return JSON.stringify([cli, opencodeConfigDir(env), storedAuthPaths(env), ["OPENCODE_API_KEY", ...OPENCODE_PROVIDER_ENV].map((key) => env[key] ?? "")]);
+}
+
 function sameModelIds(left: ModelCatalog | undefined, right: ModelCatalog): boolean {
   const ids = new Set(left?.options.map((option) => option.id));
   return ids.size === right.options.length && right.options.every((option) => ids.has(option.id));
@@ -411,6 +415,7 @@ export async function discoverOpenCodeModels(
   cli = "opencode",
   options: { refresh?: boolean } = {},
 ): Promise<ModelCatalog> {
+  const account = accountKey(cli, environment);
   if (options.refresh) await refreshOpenCodeModelCache(cli, environment);
   const probeSession = () => probeOpenCodeSession(cli, environment);
   const readMetadata = () => runOpenCodeModelsVerbose(cli, environment).then(parseOpenCodeModels);
@@ -437,19 +442,19 @@ export async function discoverOpenCodeModels(
     catalog = { default: preferredOpenCodeModel(metadata.options.map((option) => option.id)), options: metadata.options };
   }
   if (!catalog) {
-    if (lastSuccessfulCatalog.has(cli)) throw new Error("OpenCode did not answer with its models");
+    if (lastSuccessfulCatalog.has(account)) throw new Error("OpenCode did not answer with its models");
     return NO_MODELS;
   }
-  if (options.refresh && !sameModelIds(lastSuccessfulCatalog.get(cli), catalog)) {
-    catalogRevisions.set(cli, (catalogRevisions.get(cli) ?? 0) + 1);
+  if (options.refresh && !sameModelIds(lastSuccessfulCatalog.get(account), catalog)) {
+    catalogRevisions.set(account, (catalogRevisions.get(account) ?? 0) + 1);
   }
-  lastSuccessfulCatalog.set(cli, catalog);
+  lastSuccessfulCatalog.set(account, catalog);
   return catalog;
 }
 
 /** A running `opencode acp` keeps the catalog it started with, so a refresh that changed it needs a fresh process. */
 export function openCodeSpawnFingerprint(env: Record<string, string | undefined>, cli: string): string {
-  return `${openCodeLoginsFingerprint(env)}#${catalogRevisions.get(cli) ?? 0}`;
+  return `${openCodeLoginsFingerprint(env)}#${catalogRevisions.get(accountKey(cli, env)) ?? 0}`;
 }
 
 /** Whether this OpenCode offers any model; Zen's free models need no login. */
@@ -458,8 +463,9 @@ export async function canRunOpenCode(
   cli: string,
   discover: OpenCodeCatalogLoader = discoverOpenCodeModels,
 ): Promise<boolean> {
-  if (lastSuccessfulCatalog.get(cli)?.options.length) return true;
-  const cached = discoveryProbeCache.get(cli);
+  const account = accountKey(cli, environment);
+  if (lastSuccessfulCatalog.get(account)?.options.length) return true;
+  const cached = discoveryProbeCache.get(account);
   if (cached && cached.expiresAt > Date.now()) return cached.result;
   const entry = { expiresAt: Number.POSITIVE_INFINITY, result: Promise.resolve(false) };
   entry.result = discover(environment, cli)
@@ -467,7 +473,7 @@ export async function canRunOpenCode(
     .finally(() => {
       entry.expiresAt = Date.now() + DISCOVERY_PROBE_TTL_MS;
     });
-  discoveryProbeCache.set(cli, entry);
+  discoveryProbeCache.set(account, entry);
   return entry.result;
 }
 
