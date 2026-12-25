@@ -603,7 +603,7 @@ export function truncateToolText(text: string): string {
 function summarizeParams(params: unknown): string {
   try {
     const s = JSON.stringify(params ?? {});
-    return s === "{}" ? "" : s.slice(0, 300);
+    return s === "{}" ? "" : s;
   } catch {
     return "";
   }
