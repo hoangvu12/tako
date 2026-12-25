@@ -172,13 +172,22 @@ const STACK_MARKERS: Array<{ stack: string; deps?: string[]; paths?: string[] }>
   { stack: "Docker", paths: ["Dockerfile", "docker-compose.yml", "compose.yaml"] },
 ];
 
+function pythonPackages(cwd: string): Set<string> {
+  const requirements = (readText(join(cwd, "requirements.txt")) ?? "").toLowerCase();
+  const project = (readText(join(cwd, "pyproject.toml")) ?? "").toLowerCase();
+  const listed = /^\s*([a-z0-9][\w.-]*)/gm;
+  const quoted = /["']([a-z0-9][\w.-]*)(?:\[[^\]]*\])?\s*(?:[<>=!~;@(][^"']*)?["']/g;
+  const keyed = /^\s*([a-z0-9][\w.-]*)\s*=/gm;
+  return new Set([...requirements.matchAll(listed), ...project.matchAll(quoted), ...project.matchAll(keyed)].map((match) => match[1]!));
+}
+
 export function scoutProject(cwd: string): ProjectProfile {
   const pkg = packageJson(cwd);
   const md = readme(cwd);
   const entries = new Set(listNames(cwd));
 
-  const pythonDeps = `${readText(join(cwd, "requirements.txt")) ?? ""}\n${readText(join(cwd, "pyproject.toml")) ?? ""}`.toLowerCase();
-  const hasDep = (dep: string) => pkg.deps.has(dep) || (pythonDeps.length > 1 && pythonDeps.includes(dep));
+  const pythonDeps = pythonPackages(cwd);
+  const hasDep = (dep: string) => pkg.deps.has(dep) || pythonDeps.has(dep);
 
   const pathEvidence = (path: string): string | null => {
     if (path.includes("/")) return isDir(join(cwd, path)) && listNames(join(cwd, path)).length > 0 ? `${path}/` : null;
