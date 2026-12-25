@@ -4,7 +4,6 @@ import { replayToolHistoryEnabled } from "./replay-settings.ts";
 
 describe("replayToolHistoryEnabled", () => {
   const ON = { replayToolHistory: true };
-  const NO_ENV: NodeJS.ProcessEnv = {};
 
   it("lets TAKO_REPLAY_TOOL_HISTORY win over the file, both ways", () => {
     expect(replayToolHistoryEnabled(undefined, { TAKO_REPLAY_TOOL_HISTORY: "1" })).toBe(true);
