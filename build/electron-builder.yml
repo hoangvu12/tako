@@ -174,10 +174,8 @@ win:
     signingHashAlgorithms: [sha256]
 
 nsis:
-  # the app archive inside the installer is packed non-solid with a 1 MB dictionary (app-builder-lib 26
-  # configureDifferentialAwareArchiveOptions), so files that did not change keep their bytes and an update fetches only
-  # what changed.
-  differentialPackage: true
+  # true makes app-builder-lib 26 pack the app archive non-solid with a 1 MB dictionary (configureDifferentialAwareArchiveOptions)
+  differentialPackage: false
   # build/installerSidebar.bmp, uninstallerSidebar.bmp and installerHeader.bmp are picked up
   # by name, but electron-builder 26 shows them only on the assisted installer's pages; oneClick never draws them
   oneClick: true
