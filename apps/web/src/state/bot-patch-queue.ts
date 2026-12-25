@@ -270,10 +270,11 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
 
     flushAll() {
       for (const entry of entries.values()) {
-        if (entry.timer === null) continue;
-        clearTimeout(entry.timer);
+        if (entry.timer !== null) clearTimeout(entry.timer);
         entry.timer = null;
-        void drain(entry, true);
+        if (!hasFields(entry.pending)) continue;
+        if (entry.running) void options.send(entry.botId, entry.pending, new AbortController().signal, entry.fallback, true).catch(() => undefined);
+        else void drain(entry, true);
       }
     },
 

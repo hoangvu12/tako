@@ -151,6 +151,17 @@ describe("bot patch queue", () => {
     expect(sent).toEqual([{ name: "Nova", approvalMode: "full" }, { name: "Nova", approvalMode: "ask" }]);
   });
 
+  it("sends an edit made during a save when the page goes away", async () => {
+    const send = vi.fn(() => new Promise<BotAnnouncement>(() => {}));
+    const queue = createBotPatchQueue({ send, reconcile: async () => bot(), onAuthoritative: vi.fn(), onError: vi.fn() });
+    queue.enqueue("bot-1", { title: "First" }, bot());
+    await vi.advanceTimersByTimeAsync(400);
+    queue.enqueue("bot-1", { title: "Second" }, bot());
+    queue.flushAll();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith("bot-1", { title: "Second" }, expect.any(AbortSignal), expect.anything(), true);
+  });
+
   it("flush waits for the PATCH and returns the server-authoritative computer selection", async () => {
     const request = deferredBot();
     const send = vi.fn(async () => request.promise);
