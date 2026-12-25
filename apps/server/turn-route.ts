@@ -37,5 +37,5 @@ export function routeDirectTurn(
   if (fast && fast !== model && fits) return { model: fast, quickModel: option?.label ?? fast };
   const { effortLevels } = instance.adapter.capabilities;
   const saverEffort = effortLevels?.includes("low") ? "low" : effortLevels?.includes("none") ? "none" : undefined;
-  return { model, effort: effort && saverEffort ? saverEffort : effort, variant };
+  return { model, effort: effort && effort !== "none" && saverEffort ? saverEffort : effort, variant };
 }
