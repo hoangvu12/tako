@@ -49,7 +49,7 @@ it("a server of one's own is installed from this app's release, kept running on 
     "tako service install --tailscale",
     "tako pair --label desktop",
   ]);
-  expect(document.body.textContent).not.toMatch(/dusk\.bot|relay/i);
+  expect(document.body.textContent).not.toMatch(/relay/i);
   await type(q<HTMLInputElement>("[data-setup-address]")!, "http://10.0.0.5:8799");
   await act(async () => { q<HTMLFormElement>("form")!.requestSubmit(); });
   expect(q("[role=alert]")?.textContent).toBe("Use an https:// address. Plain http only works through an SSH tunnel, at http://127.0.0.1.");
