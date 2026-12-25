@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { ONE_SKILL_LIST } from "../device-bots/serve.ts";
-import { moveAbandon, moveBegin, moveRequest } from "./link-routes.ts";
+import { moveAbandon, moveBegin, moveFiles, moveRequest } from "./link-routes.ts";
 import { createDeviceMoveSender, type SendDeps } from "./send.ts";
 
 const EMBER = { id: "ember", name: "Ember", threadId: "t-ember" };
@@ -15,25 +15,37 @@ const PHOTO = { path: "workspaces/ember/photo.png", size: 5_000_000, sha256: "a"
 const cleanups: Array<() => void> = [];
 afterEach(() => { for (const cleanup of cleanups.splice(0)) cleanup(); });
 
-function thisDevice(): Promise<string> {
+function thisDevice(files: () => unknown[]): Promise<string> {
   const answers: Record<string, unknown> = {
     "/api/cloud-send": ITEMS,
     "/api/bots": { bots: [EMBER] },
-    "/api/cloud-send/files": { v: 1, files: [PHOTO] },
     "/api/cloud-send/chats": { v: 1, conversations: [], attachments: [] },
     "/api/cloud-send/memory": { v: 1, files: [], journal: [], about: { learned: [], removed: [] }, teams: [] },
   };
-  const server: Server = createServer((req, res) => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(answers[req.url!.split("?")[0]!] ?? {})); });
+  const server: Server = createServer((req, res) => {
+    const path = req.url!.split("?")[0]!;
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify(path === "/api/cloud-send/files" ? { v: 1, files: files() } : answers[path] ?? {}));
+  });
   cleanups.push(() => server.close());
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)));
 }
 
-async function sender(answer: (route: unknown, input: any) => unknown) {
+function almostFullDevice(route: unknown, input: any) {
+  if (route !== moveRequest) return { missing: [] };
+  const path = input.route.split("?")[0];
+  if (path === "/.well-known/tako/environment") return { status: 200, body: { capabilities: { move: 1 } } };
+  if (path === "/api/cloud-send") return { status: 200, body: ITEMS };
+  if (path === "/api/cloud-send/files") return { status: 200, body: { v: 1, files: [], space: { freeBytes: 1_000_000, volumeBytes: 1e12 } } };
+  return { status: 200, body: {} };
+}
+
+async function sender(answer: (route: unknown, input: any) => unknown, files = () => [PHOTO]) {
   const dataDir = mkdtempSync(join(tmpdir(), "tako-move-send-"));
   cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }));
   const call = vi.fn(async (_to: string, route: { name: string }, input: unknown) => route.name === "app-features" ? { features: [ONE_SKILL_LIST] } : answer(route, input));
   const { routes } = createDeviceMoveSender({
-    dataDir, loopbackUrl: await thisDevice(),
+    dataDir, loopbackUrl: await thisDevice(files),
     link: { id: "here", devices: () => [{ id: "desk", name: "Desk", online: true }], call },
     store: { bot: () => EMBER, patchBot: () => EMBER, messagesFor: () => [] },
     sessions: { issue: () => ({ token: "t", session: { id: "s" } }), revoke: () => {}, list: () => [] },
@@ -50,16 +62,18 @@ async function sender(answer: (route: unknown, input: any) => unknown) {
 
 describe("moving a bot to another device", () => {
   it("stops with the reason when the other device has no room for its files", async () => {
-    const { ask } = await sender((route, input) => {
-      if (route !== moveRequest) return {};
-      const path = input.route.split("?")[0];
-      if (path === "/.well-known/tako/environment") return { status: 200, body: { capabilities: { move: 1 } } };
-      if (path === "/api/cloud-send") return { status: 200, body: ITEMS };
-      if (path === "/api/cloud-send/files") return { status: 200, body: { v: 1, files: [], space: { freeBytes: 1_000_000, volumeBytes: 1e12 } } };
-      return { status: 200, body: {} };
-    });
+    const { ask } = await sender(almostFullDevice);
     expect(await ask("POST")).toMatchObject({ status: 202 });
     await vi.waitFor(async () => expect((await ask("GET")).body.move).toMatchObject({ state: "failed", error: expect.stringContaining("does not have enough space") }), { timeout: 5_000 });
+  });
+
+  it("stops with the same reason when only a file made during the copy no longer fits", async () => {
+    let copied = false;
+    const { ask } = await sender((route, input) => { copied ||= route === moveFiles; return almostFullDevice(route, input); }, () => copied ? [PHOTO] : []);
+    expect(await ask("POST")).toMatchObject({ status: 202 });
+    await vi.waitFor(async () => expect((await ask("GET")).body.move.state).toBe("failed"), { timeout: 5_000 });
+    expect(copied).toBe(true);
+    expect((await ask("GET")).body.move.error).toContain("does not have enough space");
   });
 
   it("starts again when asked while the failed move is still being cleaned up there", async () => {

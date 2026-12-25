@@ -292,21 +292,27 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       store: { read: () => null, write: () => {} },
       bot,
     });
-    const { result } = await engine.send();
-    const gone = link.lost();
-    if (gone) throw gone;
-    const noFiles = result.failed.find((failure) => failure.key === "files");
-    if (noFiles) throw new Error(noFiles.error);
+    const sendAll = async () => {
+      for (let pass = 1; ; pass++) {
+        const { result } = await engine.send();
+        const gone = link.lost();
+        if (gone) throw gone;
+        const noFiles = result.failed.find((failure) => failure.key === "files");
+        if (!noFiles) return;
+        if (pass === CHECK_PASSES) throw new Error(noFiles.error);
+      }
+    };
+    await sendAll();
     await sendFolder(bot, team, link, foldersOf(bot)).catch((error: unknown) => {
       if (error instanceof DeviceLinkError) throw error;
       console.warn(`device move: ${bot}'s files changed while they were copied: ${sentence(error)}`);
     });
     await hold(bot, team);
     await refuseNews(bot, team, told, false);
-    await engine.send();
+    await sendAll();
     let report = await engine.check();
     for (let pass = 1; !report.ok && pass < CHECK_PASSES; pass++) {
-      await engine.send();
+      await sendAll();
       report = await engine.check();
     }
     if (!report.ok) throw new Error(`Some of the bot did not reach ${team.name}.`);
