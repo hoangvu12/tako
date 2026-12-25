@@ -50,7 +50,10 @@ const settle = (server: LinkedServer, botId: string, threadId: string) =>
 async function say(key: string, steps: Step[], who = bot): Promise<Array<{ error: boolean; text: string }>> {
   script(desktopD, who.id, [{ key, match: [key], steps, reply: `Done ${key}.` }]);
   await settle(desktopD, who.id, who.threadId);
-  await runControlTako(["send", "--bot", who.id, "--task", who.threadId, "--text", key, "--url", desktopD.url]);
+  const sent = await fetch(`${desktopD.url}/api/bots/${who.id}/messages`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ threadId: who.threadId, text: key, followUp: "queue" }),
+  });
+  expect(sent.status).toBe(202);
   await expect.poll(() => turnsOf(desktopD, key).length, { timeout: 60_000 }).toBe(1);
   await settle(desktopD, who.id, who.threadId);
   return results(desktopD, key);
