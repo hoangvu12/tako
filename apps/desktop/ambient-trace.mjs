@@ -1,6 +1,6 @@
 // An opt-in timeline of the island and the dock, for when they behave differently on someone's Mac than anywhere they
 // can be watched: TAKO_AMBIENT_TRACE=1 (or `trace: true` in ambient-prefs.json) writes one line per event, with its time
-// to the millisecond, to ~/Library/Logs/Tako/ambient-trace.log (the app's own logs folder elsewhere). Pointer
+// to the millisecond, to ~/Library/Logs/Tako/ambient-trace.log (~/.tako/logs elsewhere). Pointer
 // crossings, open and close, CSS transitions, settled signals and every window action main takes. Off by default; no
 // message text ever goes in.
 import { appendFile, mkdirSync } from "node:fs";
@@ -9,9 +9,9 @@ import { join } from "node:path";
 
 export const TRACE_FILE = "ambient-trace.log";
 
-export function traceFolder(platform = process.platform, logs = null, env = process.env) {
+export function traceFolder(platform = process.platform, env = process.env) {
   if (env.TAKO_LOG_DIR) return env.TAKO_LOG_DIR;
-  return platform === "darwin" ? join(homedir(), "Library", "Logs", "Tako") : logs ?? join(homedir(), ".tako", "logs");
+  return platform === "darwin" ? join(homedir(), "Library", "Logs", "Tako") : join(homedir(), ".tako", "logs");
 }
 
 export function traceWanted(env = process.env, prefs = null) {

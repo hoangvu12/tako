@@ -62,7 +62,6 @@ export function createChatFiller({ read, onChange, now = Date.now, setTimer = se
     timer = null;
     const job = wanted;
     wanted = null;
-    if (!job) return;
     reading = true;
     lastRead = now();
     let changed = false;

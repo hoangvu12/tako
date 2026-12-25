@@ -26,7 +26,7 @@ export function createAmbientWindow({ BrowserWindow, surface, url, level, platfo
   // asked of the window itself each time: macOS can take the key away without telling us (another app clicked or
   // switched to while the pointer was here), and a remembered "we have it" would then leave its fields deaf
   function takeKey() {
-    if (!keyOnHover || win.isFocused?.()) return;
+    if (!keyOnHover || win.isFocused()) return;
     keyed = true;
     call("focus", "", () => win.focus());
   }
@@ -35,7 +35,7 @@ export function createAmbientWindow({ BrowserWindow, surface, url, level, platfo
   let settleWait = null;
   function setThrottled(on) {
     if (!live()) return;
-    win.webContents.setBackgroundThrottling?.(on);
+    win.webContents.setBackgroundThrottling(on);
   }
   function giveKeyBack() {
     clearTimeout(settleWait); settleWait = null;
@@ -45,7 +45,7 @@ export function createAmbientWindow({ BrowserWindow, surface, url, level, platfo
     if (held) { const next = held; held = null; setBounds(next); }
     if (!keyed || typing) return;
     keyed = false;
-    if (win.isFocused?.() !== false) call("blur", "", () => win.blur());
+    if (win.isFocused()) call("blur", "", () => win.blur());
   }
   function setBounds(next) {
     const now = win.getBounds();
@@ -199,9 +199,7 @@ export function createAmbientWindow({ BrowserWindow, surface, url, level, platfo
       queued.set(channel, payload);
       if (live() && loaded) win.webContents.send(channel, payload);
     },
-    interactive: () => interactive,
     at: () => (live() && !interactive && !settling && !held ? win.getBounds() : null),
-    owns: contents => live() && contents === win.webContents,
     shown: () => live(),
     close,
   };

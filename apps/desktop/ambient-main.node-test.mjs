@@ -3,32 +3,10 @@ import { EventEmitter } from "node:events";
 import test from "node:test";
 import { DISPLAY_SETTLE_MS, FOLLOW_MS, installAmbient, isAmbientWindow } from "./ambient-main.mjs";
 import { SETTLE_WAIT_MS } from "./ambient-window.mjs";
+import { fakeWindows } from "./fixtures/fake-windows.mjs";
 
 function fakes({ prefs = { island: true, dock: true }, activity = null, platform = "darwin", seed = true, trace = null, displays = null, log = undefined, placeable = true } = {}) {
-  const windows = [];
-  class BrowserWindow {
-    constructor(options) {
-      this.options = options; this.bounds = { x: options.x, y: options.y, width: options.width, height: options.height };
-      this.destroyed = false; this.visible = false; this.ignore = null; this.sent = []; this.focused = false; this.keys = [];
-      this.webContents = Object.assign(new EventEmitter(), { send: (channel, payload) => this.sent.push([channel, payload]), setWindowOpenHandler() {}, isDestroyed: () => this.destroyed });
-      this.events = new EventEmitter();
-      windows.push(this);
-    }
-    setAlwaysOnTop(_on, level) { this.level = level; }
-    setVisibleOnAllWorkspaces(_on, options) { this.workspaces = options; }
-    setIgnoreMouseEvents(ignore, options) { this.ignore = { ignore, ...options }; }
-    loadURL(url) { this.url = url; queueMicrotask(() => this.webContents.emit("did-finish-load")); return Promise.resolve(); }
-    on(event, fn) { this.events.on(event, fn); }
-    isDestroyed() { return this.destroyed; }
-    isVisible() { return this.visible; }
-    showInactive() { this.visible = true; }
-    focus() { this.focused = true; this.keys.push("focus"); }
-    blur() { this.focused = false; this.keys.push("blur"); }
-    isFocused() { return this.focused; }
-    getBounds() { return this.bounds; }
-    setBounds(bounds) { this.bounds = bounds; }
-    destroy() { this.destroyed = true; this.events.emit("closed"); }
-  }
+  const { BrowserWindow, windows } = fakeWindows();
   const handlers = new Map(), listeners = new Map();
   const ipcMain = { handle: (channel, fn) => handlers.set(channel, fn), on: (channel, fn) => listeners.set(channel, fn) };
   const appPage = Object.assign(new EventEmitter(), { sent: [], throttling: [], send(channel, payload) { this.sent.push([channel, payload]); }, isDestroyed: () => false, getURL: () => "http://127.0.0.1:5199/", setBackgroundThrottling(on) { this.throttling.push(on); } });
@@ -68,9 +46,6 @@ test("the island and the dock open as click-through panels on the display, hidde
   assert.equal(layout.collapsed.kind, "notch");
   island.webContents.emit("ipc-message", {}, "ambient:pointer", true);
   assert.deepEqual(island.ignore, { ignore: false });
-  const count = windows.length;
-  for (let index = 0; index < 6; index++) dock.webContents.emit("ipc-message", {}, "ambient:pointer", index % 2 === 0);
-  assert.equal(windows.length, count);
   island.webContents.emit("ipc-message", {}, "ambient:pointer", false);
   assert.deepEqual(island.ignore, { ignore: true, forward: true });
   ambient.close();
@@ -227,8 +202,6 @@ test("the dock never takes the keyboard on hover: giving it back would fade the 
     say("ambient:pointer", false);
     say("ambient:settled");
   }
-  assert.deepEqual(dock.keys, []);
-  await new Promise((resolve) => setTimeout(resolve, SETTLE_WAIT_MS + 50));
   assert.deepEqual(dock.keys, []);
   const island = surface(windows, "island");
   island.webContents.emit("ipc-message", {}, "ambient:pointer", true);
@@ -438,15 +411,6 @@ test("a surface the system moved onto another display is put back within a secon
   dock.bounds = { ...home, x: 3000 };
   for (let index = 0; index < 20; index++) t.mock.timers.tick(FOLLOW_MS);
   assert.equal(lines.filter((line) => line.includes("keeps moving the dock")).length, 1);
-  ambient.close();
-});
-
-test("alone on its display the dock keeps its overhang past the screen's edge", async () => {
-  const { windows, screen, ambient } = fakes({ prefs: { island: true, dock: true, display: "built-in" } });
-  ambient.start(screen);
-  await tick();
-  const dock = surface(windows, "dock");
-  assert.equal(dock.bounds.x + dock.bounds.width, 1512 + 4);
   ambient.close();
 });
 

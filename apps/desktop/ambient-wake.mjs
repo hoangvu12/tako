@@ -4,13 +4,11 @@ export function createTurnClock(now = Date.now) {
   const started = new Map();
   const ran = new Map();
   return (snapshot) => {
-    if (!snapshot) return snapshot;
     const ids = new Set();
     const bots = snapshot.bots.map((bot) => {
       ids.add(bot.id);
-      const since = Number.isFinite(bot.since) && bot.since > 0 ? bot.since : null;
       if (BUSY.has(bot.status) || bot.status === "needs-you") {
-        if (BUSY.has(bot.status) || started.has(bot.id)) started.set(bot.id, Math.min(started.get(bot.id) ?? Infinity, since ?? now()));
+        if (BUSY.has(bot.status) || started.has(bot.id)) started.set(bot.id, Math.min(started.get(bot.id) ?? Infinity, bot.since ?? now()));
         ran.delete(bot.id);
         return bot;
       }

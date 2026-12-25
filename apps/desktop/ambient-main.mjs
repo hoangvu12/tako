@@ -15,9 +15,9 @@ export const DISPLAY_SETTLE_MS = 750;
 const MAX_CORRECTIONS = 5;
 const PAGE = "/ambient.html";
 
-export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, openChat, reveal, activity = null, platform = process.platform, log = () => {}, readPage = null, trace: given = undefined, placeable = dockPlaceable(platform) }) {
+export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, openChat, reveal, activity = null, platform = process.platform, log = () => {}, trace: given = undefined, placeable = dockPlaceable(platform) }) {
   let throttled = null;
-  let prefs = null, snapshot = null, from = null, screen = null, started = false, follow = null, displayId = null, dockCount = -1, stillness = null;
+  let prefs = null, snapshot = null, from = null, screen = null, started = false, follow = null, displayId = null, stillness = null;
   let target = null, corrections = 0, settleTimer = null;
   const stored = () => (prefs ??= (() => { try { return parsePrefs(file.read(), platform); } catch { return parsePrefs(null, platform); } })());
   const saved = () => (placeable ? stored() : { ...stored(), dock: false });
@@ -29,14 +29,13 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
     if (!contents) return;
     try { contents.send(channel, payload); } catch {}
   };
-  const pageOrigin = () => { try { return new URL(appPage()?.getURL() ?? "").origin; } catch { return null; } };
 
   let pointSurface = null, pointWantsBots = false;
   const views = { island: null, dock: null, point: null };
   const onMessage = surface => (channel, payload) => {
     if (channel === "ambient:ready") return tellAll();
     if (channel === "ambient:open") {
-      if (typeof payload?.botId === "string" && typeof payload?.threadId === "string") openChat(payload.botId, payload.threadId, from ?? pageOrigin());
+      if (typeof payload?.botId === "string" && typeof payload?.threadId === "string") openChat(payload.botId, payload.threadId, from);
       return;
     }
     if (channel === "ambient:act") {
@@ -78,13 +77,13 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
     return pickDisplay(screen.getAllDisplays(), saved().display, { primary: screen.getPrimaryDisplay(), cursor: saved().display === "active" ? screen.getCursorScreenPoint() : null });
   };
 
-  const read = readPage ?? (async (url) => {
+  const read = async (url) => {
     const contents = appPage();
     if (!contents) throw new Error("no page");
     const response = await contents.session.fetch(url, { credentials: "include", headers: { "x-tako-background": "1" } });
     if (!response.ok) throw new Error(`${response.status}`);
     return response.json();
-  });
+  };
   const chats = createChatFiller({ read, onChange: () => tellAll() });
   const clock = createTurnClock();
 
@@ -97,16 +96,14 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   }
 
   const hasBots = () => Boolean(snapshot?.bots.length) && snapshot?.away !== true;
-  const dockBots = () => forDockAndIsland(snapshot)?.bots.length ?? -1;
   function relayout(reason = "") {
     const on = saved();
     target = started && origin() && hasBots() ? display() : null;
     note("relayout", `${reason} bots=${snapshot?.bots.length ?? "none"} island=${Boolean(on.island && target)} dock=${Boolean(on.dock && target)} display=${target?.id ?? "none"}`);
     displayId = target?.id ?? null;
     if (on.island && target) island.layout(target, { size: on.size }); else island.close();
-    dockCount = dockBots();
     const others = target && screen ? screen.getAllDisplays().filter(entry => entry.id !== target.id) : [];
-    if (on.dock && target) dock.layout(target, { count: dockCount, order: on.order, others }); else dock.close();
+    if (on.dock && target) dock.layout(target, { order: on.order, others }); else dock.close();
     tellAll();
     tellWanted();
     followPointer();
@@ -122,7 +119,7 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
     if (contents && throttled !== throttle) {
       throttled = throttle;
       note("page-throttling", String(throttle));
-      contents.setBackgroundThrottling?.(throttle);
+      contents.setBackgroundThrottling(throttle);
     }
   }
 
@@ -164,21 +161,18 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
 
   const watched = new WeakSet();
   function watchPage(contents) {
-    if (watched.has(contents) || typeof contents.on !== "function") return;
+    if (watched.has(contents)) return;
     watched.add(contents);
     const forget = (why) => {
-      if (contents !== appPage() && !contents.isDestroyed?.()) return;
+      if (contents !== appPage() && !contents.isDestroyed()) return;
       if (!snapshot) return;
       snapshot = null;
       relayout(why);
     };
     contents.on("destroyed", () => forget("page gone"));
     contents.on("render-process-gone", () => forget("page crashed"));
-    contents.on("did-start-navigation", (details, ...rest) => {
-      // electron passes (details) or (event, url, isInPlace, isMainFrame)
-      const mainFrame = typeof details?.isMainFrame === "boolean" ? details.isMainFrame : rest[2];
-      const inPlace = typeof details?.isSameDocument === "boolean" ? details.isSameDocument : rest[1];
-      if (mainFrame && !inPlace) forget("page navigating");
+    contents.on("did-start-navigation", (details) => {
+      if (details.isMainFrame && !details.isSameDocument) forget("page navigating");
     });
   }
 
@@ -191,7 +185,7 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
     snapshot = clock(next);
     try { from = new URL(event.senderFrame?.url ?? event.sender.getURL()).origin; } catch { from = null; }
     chats.want(forDockAndIsland(snapshot), from);
-    if (hadBots !== hasBots() || (dockBots() !== dockCount && saved().dock)) relayout(hadBots !== hasBots() ? "bots arrived or left" : "bot count");
+    if (hadBots !== hasBots()) relayout("bots arrived or left");
     else tellAll();
   });
   // Settings in whichever place the app's window shows; the preload asks a server's page for the person's click
@@ -208,7 +202,7 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   };
   ipcMain.handle("ambient:set", fromApp("ambient:set", setPrefs));
 
-  const changed = (why = "display or server") => { try { relayout(typeof why === "string" ? why : "display or server"); } catch (error) { log(`ambient relayout failed: ${error?.message ?? error}`); } };
+  const changed = (why = "display or server") => { try { relayout(why); } catch (error) { log(`ambient relayout failed: ${error?.message ?? error}`); } };
   const displaysChanged = () => {
     corrections = 0;
     changed("display change");

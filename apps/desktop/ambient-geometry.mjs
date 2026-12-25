@@ -44,7 +44,7 @@ export function notchOf(display, platform, measured = null) {
 }
 
 export function islandLayout(display, { platform, size = "medium", measured = null } = {}) {
-  const s = ISLAND_SIZES[size] ?? ISLAND_SIZES.medium;
+  const s = ISLAND_SIZES[size];
   const { bounds } = display;
   const notch = notchOf(display, platform, measured);
   const width = ISLAND_WINDOW.width, height = ISLAND_WINDOW.height;
@@ -53,7 +53,7 @@ export function islandLayout(display, { platform, size = "medium", measured = nu
     ? { kind: "notch", width: Math.round(notch.width + 2 * s.side), height: notch.height, top: 0,
       notch: Math.floor(notch.housing.width - 2 * REST_INSET), notchHeight: Math.floor(notch.housing.height - REST_INSET) }
     : { kind: "pill", width: s.pill, height: s.pillHeight, top: PILL_TOP, notch: 0, notchHeight: 0 };
-  return { window, collapsed, tile: s.tile, size: ISLAND_SIZES[size] ? size : "medium" };
+  return { window, collapsed, tile: s.tile, size };
 }
 
 /** macOS keeps a few points of the work area free on the side of an auto-hidden Dock (Windows does the same for an
@@ -63,7 +63,6 @@ const HIDDEN_DOCK_STRIP = 12;
 export function dockEdge(display) {
   const area = display.workArea, screen = display.bounds;
   const right = area.x + area.width;
-  if (!rect(screen)) return right;
   const screenRight = screen.x + screen.width;
   return screenRight - right < HIDDEN_DOCK_STRIP ? screenRight : right;
 }
@@ -76,7 +75,7 @@ export function dockLayout(display, others = []) {
   const y = Math.floor(area.y), height = Math.ceil(area.y + area.height) - y;
   const x = Math.floor(right - DOCK.open);
   const strip = { x: right, y, width: DOCK.overhang, height };
-  const neighbour = others.some(other => other && other.id !== display.id && rect(other.bounds) && overlaps(strip, other.bounds));
+  const neighbour = others.some(other => other.id !== display.id && overlaps(strip, other.bounds));
   const overhang = neighbour ? 0 : DOCK.overhang;
   const window = { x, y, width: neighbour ? Math.ceil(right) - x : DOCK.open + overhang, height };
   const top = DOCK.ear + DOCK.margin;
@@ -85,11 +84,8 @@ export function dockLayout(display, others = []) {
 
 const contains = (bounds, point) => point.x >= bounds.x && point.x < bounds.x + bounds.width && point.y >= bounds.y && point.y < bounds.y + bounds.height;
 
-export function pickDisplay(displays, choice, { primary, cursor } = {}) {
-  const list = Array.isArray(displays) ? displays.filter(display => rect(display?.bounds)) : [];
-  const main = list.find(display => display.id === primary?.id) ?? primary ?? list[0] ?? null;
-  if (choice === "built-in") return list.find(display => display.internal === true) ?? main;
-  if (choice === "main") return main;
-  if (cursor && Number.isFinite(cursor.x) && Number.isFinite(cursor.y)) return list.find(display => contains(display.bounds, cursor)) ?? main;
-  return main;
+export function pickDisplay(displays, choice, { primary, cursor = null }) {
+  if (choice === "built-in") return displays.find(display => display.internal === true) ?? primary;
+  if (choice === "main" || !cursor) return primary;
+  return displays.find(display => contains(display.bounds, cursor)) ?? primary;
 }

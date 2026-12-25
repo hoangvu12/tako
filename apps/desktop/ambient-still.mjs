@@ -36,7 +36,6 @@ export function watchStill({ app, powerMonitor, focused, onChange, setTimer = se
   settle();
 
   return {
-    still: () => still === true,
     stop() {
       for (const event of appEvents) app.removeListener(event, refocus);
       for (const [event, fn] of Object.entries(power)) powerMonitor.removeListener(event, fn);
