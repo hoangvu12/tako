@@ -144,6 +144,7 @@ export interface FakeHttpMcp {
   initializes: unknown[];
   /** the uri of every resources/read */
   reads: string[];
+  dropStreams(): void;
   close(): Promise<void>;
 }
 
@@ -161,6 +162,8 @@ export async function startFakeHttpMcp(options: FakeHttpMcpOptions = {}): Promis
   const seenHeaders: FakeHttpMcp["seenHeaders"] = [];
   const seenPaths: string[] = [];
   const streams = new Set<ServerResponse>();
+  const initializedSessions = new Set<string>();
+  let sseSessions = 0;
   const calls: unknown[] = [];
   const refusedCalls: unknown[] = [];
   let origin = "";
@@ -258,7 +261,7 @@ export async function startFakeHttpMcp(options: FakeHttpMcpOptions = {}): Promis
       }
       if (transport === "sse" && req.method === "GET") {
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
-        res.write("event: endpoint\ndata: /messages\n\n");
+        res.write(`event: endpoint\ndata: /messages?session=${++sseSessions}\n\n`);
         streams.add(res);
         req.on("close", () => streams.delete(res));
         return;
@@ -273,6 +276,16 @@ export async function startFakeHttpMcp(options: FakeHttpMcpOptions = {}): Promis
         replied?.();
         res.writeHead(202).end();
         return;
+      }
+      const sseSession = (req.url ?? "").split("?session=")[1];
+      if (sseSession !== undefined) {
+        if (frame.method === "initialize") initializedSessions.add(sseSession);
+        else if (frame.id !== undefined && !initializedSessions.has(sseSession)) {
+          res.writeHead(202).end();
+          const refusal = { jsonrpc: "2.0", id: frame.id, error: { code: -32602, message: "Received request before initialization was complete" } };
+          for (const stream of streams) stream.write(`event: message\ndata: ${JSON.stringify(refusal)}\n\n`);
+          return;
+        }
       }
       if (frame.method === "initialize") {
         initializes.push(frame.params);
@@ -361,6 +374,7 @@ export async function startFakeHttpMcp(options: FakeHttpMcpOptions = {}): Promis
     initializes,
     reads,
     setTools: (next) => { tools = next; },
+    dropStreams: () => { for (const stream of streams) stream.end(); },
     close: () => new Promise<void>((resolve) => {
       server.closeAllConnections();
       server.close(() => resolve());

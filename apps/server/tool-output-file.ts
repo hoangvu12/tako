@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
@@ -59,17 +59,14 @@ export function publish(folder: string, body: string | Uint8Array, extension: "t
   const id = randomUUID();
   const temp = join(dir, `.${id}.tmp`);
   const path = join(dir, `${id}.${extension}`);
-  const fd = openSync(temp, "wx", 0o600);
   try {
-    writeFileSync(fd, body);
-    closeSync(fd);
+    writeFileSync(temp, body, { flag: "wx", mode: 0o600 });
     renameSync(temp, path);
     if (existsSync(deleted)) {
       unlinkSync(path);
       throw new Error("The chat was deleted.");
     }
   } catch (error) {
-    try { closeSync(fd); } catch {}
     try { unlinkSync(temp); } catch {}
     throw error;
   }

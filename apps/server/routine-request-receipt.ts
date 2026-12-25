@@ -22,6 +22,22 @@ export interface RoutineRequestCommit {
   fingerprint: string;
 }
 
+export function matchingReceipt(receipts: readonly RoutineRequestReceipt[], request: RoutineRequestCommit): RoutineRequestReceipt | null {
+  const receipt = receipts.find((candidate) => candidate.requestId === request.requestId);
+  if (!receipt) return null;
+  if (
+    receipt.action !== request.action ||
+    receipt.messageId !== request.messageId ||
+    receipt.botId !== request.botId ||
+    receipt.threadId !== request.threadId ||
+    receipt.fingerprintVersion !== request.fingerprintVersion ||
+    receipt.fingerprint !== request.fingerprint
+  ) {
+    throw new Error("Routine request receipt does not match this confirmation card");
+  }
+  return receipt;
+}
+
 export type RoutineRequestCommitFor<Action extends RoutineRequestOperation["action"]> =
   Omit<RoutineRequestCommit, "action"> & { action: Action };
 

@@ -26,13 +26,13 @@ import {
   dispatchRefusal, engineFacts, joinedChatTaken, loadOwnerNotices, recoverRun, requeueOnce, silentEnd, waitForChat, wakeBusyWaits, weekRuns, type RoutineAlert, type RoutineFailureFacts, type RoutineOwnerNotice,
 } from "./routine-recovery.ts";
 import { answeredInChat, matchesAsk, openAsk, settleAsk, stopDue, waitingFor, type RoutineRunAsk } from "./routine-waits.ts";
-import { failsLikeLastOutcome, outcomesNewestFirst } from "./routine-outcomes.ts"; import { againRefusal, type AgainOutcome } from "./routine-again.ts";
+import { failsLikeLastOutcome, outcomesNewestFirst, type RunHold } from "./routine-outcomes.ts"; import { againRefusal, type AgainOutcome } from "./routine-again.ts";
 import { EVENT_RETRY_WINDOW_MS, loadEventReceipts, MAX_EVENT_RECEIPTS, type EventRunReceipt } from "./routine-event-receipts.ts";
 import { attachmentPathsOf, attachmentsMalformed } from "./routine-attachments.ts";
 import { loadInstalledPackage, loadRequestReceipts, loadRoutine, loadRun, isRetiredDayWatch, type RoutineFile } from "./routine-load.ts";
 import { endAway, pauseRoutines } from "./routine-away.ts"; import { sanitizeInput } from "./routine-input.ts"; import { dropOwnModels, ownModelsPatch, type OwnModels, type OwnModelsInput } from "./own-models.ts";
 import { carryOn, chainReads, checksAfterChainPatch, type ChainHost } from "./routine-chain.ts"; import { routineRunContext } from "./routine-chat-since.ts"; import type { Message } from "./store.ts";
-import type { RoutineRequestCommit, RoutineChangeSource, RoutineRequestCommitFor, RoutineRequestReceipt } from "./routine-request-receipt.ts";
+import { matchingReceipt, type RoutineRequestCommit, type RoutineChangeSource, type RoutineRequestCommitFor, type RoutineRequestReceipt } from "./routine-request-receipt.ts";
 export type { RoutineRequestCommit, RoutineRequestReceipt } from "./routine-request-receipt.ts";
 import { checkHold, CHECK_BOOT_HOLD_MS, type CheckHold, type RoutineCheckContext } from "./routine-check-pacing.ts";
 import { cloneRoutine, cloneRun, editNeedsTarget, missingTargetMessage, ranApart, routineRequestOwnerKey, resolveRoutineResultsThread, routineRunDefinition, type ResultsThreadAllocation } from "./routine-run-definition.ts";
@@ -106,6 +106,9 @@ export interface RoutineRun {
   manual: boolean; dryRun?: true;
   deferredAt?: number;
   deferredNoticeAt?: number;
+  stoppedByPerson?: true;
+  /** The account's weekly limit skipped it. */
+  weeklyLimit?: true;
   /** A queued run starts no earlier than this. */
   retryAt?: number;
   retried?: RoutineRetryCause;
@@ -234,7 +237,7 @@ export interface RoutineManagerOptions {
   /** Where a routine's report goes on to (RoutineChain.handTo). */
   chainHost?: ChainHost;
   /** The computer woke and is not back on the network yet (apps/server/wake-gate.ts): due runs wait, then each runs once. */
-  heldAfterWake?: () => boolean; held?: (run: RoutineRun) => string | null; decorate?: (routine: Routine) => Partial<Routine>;
+  heldAfterWake?: () => boolean; held?: (run: RoutineRun) => RunHold | string | null; decorate?: (routine: Routine) => Partial<Routine>;
 }
 
 export const WAKE_HORIZON_MS = 60 * 60_000;
@@ -256,7 +259,7 @@ export class RoutineManager {
   private ticking = false;
   private closing = false;
   private ownerNotices: RoutineOwnerNotice[] = [];
-  private readonly failureFacts = new Map<string, RoutineFailureFacts>(); private readonly worked = new Set<string>();
+  private readonly failureFacts = new Map<string, RoutineFailureFacts>(); private readonly toolSucceeded = new Map<string, boolean>();
   /** Saves are refused while unreadable, so an empty state never overwrites the file; malformedAttachments: a saved list failed to load, so no clear may trust attachmentPaths(). */
   private unreadable = false; private malformedAttachments = false; private lastSaveFailed = false;
   private frozenPending = false;
@@ -324,6 +327,7 @@ export class RoutineManager {
     for (const run of cut) {
       if (run.threadId) this.options.onRunCut?.(run);
       this.notifyRunChanged(run);
+      this.settleChecks(run);
       if (run.status === "failed") this.options.onRunFailed?.(run);
     }
   }
@@ -422,6 +426,12 @@ export class RoutineManager {
     return run ? cloneRun(run) : null;
   }
 
+  activeBotRunInThread(threadId: string): RoutineRun | null {
+    const inThread = this.runs.filter((run) => run.target === "bot" && run.threadId === threadId);
+    const run = inThread.find(({ status }) => status === "running") ?? inThread.find(({ status }) => status === "waiting");
+    return run ? cloneRun(run) : null;
+  }
+
   routineRequestReceipt(requestId: string): RoutineRequestReceipt | null {
     const receipt = this.routineRequestReceipts.find((candidate) => candidate.requestId === requestId);
     return receipt ? { ...receipt } : null;
@@ -438,7 +448,7 @@ export class RoutineManager {
 
   /** Unsettled receipts are never count-evicted: an open card keeps its exactly-once recovery for its whole life. */
   forgetRoutineRequestReceipt(request: RoutineRequestCommit): boolean {
-    const receipt = this.matchingRoutineRequestReceipt(request);
+    const receipt = matchingReceipt(this.routineRequestReceipts, request);
     if (!receipt) return false;
     const index = this.routineRequestReceipts.indexOf(receipt);
     this.commitMutation(() => {
@@ -498,7 +508,7 @@ export class RoutineManager {
   create(input: RoutineInput, request?: RoutineRequestCommitFor<"create">, source?: RoutineChangeSource): Routine {
     this.assertWritable();
     if (request) {
-      const receipt = this.matchingRoutineRequestReceipt(request);
+      const receipt = matchingReceipt(this.routineRequestReceipts, request);
       if (receipt) {
         const committed = this.routines.find((routine) => routine.id === receipt.resultId);
         if (committed) return this.routineWithHealth(committed);
@@ -540,7 +550,7 @@ export class RoutineManager {
   ): Routine | null {
     this.assertWritable();
     if (request) {
-      const receipt = this.matchingRoutineRequestReceipt(request);
+      const receipt = matchingReceipt(this.routineRequestReceipts, request);
       if (receipt) {
         const committed = this.routines.find((routine) => routine.id === receipt.resultId);
         return committed ? this.routineWithHealth(committed) : null;
@@ -631,7 +641,7 @@ export class RoutineManager {
 
   remove(id: string, request?: RoutineRequestCommitFor<"delete">): boolean {
     this.assertWritable();
-    if (request && this.matchingRoutineRequestReceipt(request)) return true;
+    if (request && matchingReceipt(this.routineRequestReceipts, request)) return true;
     const at = this.routines.findIndex((r) => r.id === id);
     if (at === -1) return false;
     const changedRuns: RoutineRun[] = [];
@@ -680,7 +690,7 @@ export class RoutineManager {
   runNow(id: string, request?: RoutineRequestCommitFor<"run_now">, dryRun = false): RoutineRun | null {
     if (this.closing) return null;
     if (request) {
-      const receipt = this.matchingRoutineRequestReceipt(request);
+      const receipt = matchingReceipt(this.routineRequestReceipts, request);
       if (receipt) {
         const committed = this.runs.find((run) => run.id === receipt.resultId);
         return committed ? cloneRun(committed) : null;
@@ -723,7 +733,7 @@ export class RoutineManager {
     const existing = this.webhookRunReceipt(input.webhookId, input.deliveryId);
     if (existing) return existing;
     if (this.options.botState(input.botId) === "missing") {
-      throw Object.assign(new Error("The assigned TAKO no longer exists"), { status: 410 });
+      throw Object.assign(new Error("The assigned bot no longer exists"), { status: 410 });
     }
     const run: RoutineRun = {
       id: randomUUID(), routineId: input.webhookId, routineName: input.webhookName, prompt: input.prompt, target: "bot",
@@ -800,6 +810,7 @@ export class RoutineManager {
     run.attention = undefined;
     run.finishedAt = this.now();
     if (reason) run.error = reason;
+    else run.stoppedByPerson = true;
     this.saveLater();
     this.emitRun(run);
     if (run.threadId && started) {
@@ -1085,7 +1096,7 @@ export class RoutineManager {
           this.failRun(run, missingTargetMessage(run.target));
           continue;
         }
-        const held = this.options.held?.(run); if (held) { this.failRun(run, held, "missed", null, "held"); continue; }
+        const held = this.options.held?.(run); if (held) { const { error, ...marks } = typeof held === "string" ? { error: held } : held; this.failRun(Object.assign(run, marks), error, "missed", null, "held"); continue; }
         const startedAt = this.now();
         const suffix = ` · ${new Date(startedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
         const title = `${run.routineName.slice(0, 80 - suffix.length).trimEnd()}${suffix}`;
@@ -1213,21 +1224,21 @@ export class RoutineManager {
       if (this.closing && (!event.ok || event.stopReason === "cancelled" || event.stopReason === "interrupted")) return null;
       if (event.cost != null) run.cost = (run.cost ?? 0) + event.cost;
       if (event.denials?.length) run.denials = [...new Set([...(run.denials ?? []), ...event.denials])];
-      const failReason = run.failReason, silent = silentEnd(run, event.stopReason, this.worked.delete(run.id));
+      const failReason = run.failReason, silent = silentEnd(run, event.stopReason, this.toolSucceeded.has(run.id));
       delete run.failReason;
-      if (silent === "again" && requeueOnce(run, "provider", routineFailure(run.error, event.stopReason), this.now())) { this.failureFacts.delete(run.id); this.saveLater(); this.emitRun(run); queueMicrotask(() => this.tickInBackground()); return cloneRun(run); }
+      if (silent === "again" && requeueOnce(run, "provider", routineFailure(run.error, event.stopReason), this.now())) { this.failureFacts.delete(run.id); this.toolSucceeded.delete(run.id); this.saveLater(); this.emitRun(run); queueMicrotask(() => this.tickInBackground()); return cloneRun(run); }
       if (!event.ok && !silent) {
         this.settleFailure(run, routineFailure(run.error, event.stopReason), { ...this.failureFacts.get(run.id), stopReason: event.stopReason });
         return cloneRun(run);
       }
-      this.failureFacts.delete(run.id);
+      this.failureFacts.delete(run.id); this.toolSucceeded.delete(run.id);
       if (failReason) { this.failRun(run, failReason, "failed", undefined, "bot_failed"); queueMicrotask(() => this.tickInBackground()); return cloneRun(run); }
       const waitsOnTeammates = this.options.hasPendingDelegations?.(event.threadId) === true, handoffRefused = waitsOnTeammates ? null : this.options.refusedHandoff?.(event.threadId);
       if (handoffRefused) { this.failRun(Object.assign(run, { partial: Boolean(run.output) || undefined }), handoffRefused); queueMicrotask(() => this.tickInBackground()); return cloneRun(run); }
       if (waitsOnTeammates) this.wait(run, "Waiting for work it handed on to finish");
       else { Object.assign(run, { status: "completed", attention: undefined, finishedAt: this.now() } satisfies Partial<RoutineRun>); this.ownerNotices = this.ownerNotices.filter((notice) => notice.botId !== run.botId); }
       run.error = undefined;
-    } else { if (event.type === "item.completed" && event.itemType === "tool") this.worked.add(run.id); return null; }
+    } else { if (event.type === "item.completed" && event.itemType === "tool") this.toolSucceeded.set(run.id, event.ok || this.toolSucceeded.get(run.id) === true); return null; }
     this.saveLater();
     this.emitRun(run);
     if (event.type === "turn.completed") queueMicrotask(() => this.tickInBackground());
@@ -1269,9 +1280,11 @@ export class RoutineManager {
 
   private settleFailure(run: RoutineRun, failure: string, facts: RoutineFailureFacts) {
     this.failureFacts.delete(run.id);
+    const worked = this.toolSucceeded.get(run.id) === true;
+    this.toolSucceeded.delete(run.id);
     if (this.closing) return;
     const held = facts.limit !== undefined || facts.limitResetsAt !== undefined ? facts.limit ?? "engine" : facts.stopReason === "auth_required" ? "signed-out" : undefined, backupReady = held !== undefined && this.options.limitBackup?.(run.botId, held, run.threadId) === true;
-    const recovery = recoverRun(run, failure, { ...facts, ...(backupReady ? { backupReady } : {}) }, this.now(), this.ownerNotices);
+    const recovery = recoverRun(run, failure, { ...facts, worked, ...(backupReady ? { backupReady } : {}) }, this.now(), this.ownerNotices);
     if (!recovery.queued) this.failRun(Object.assign(run, { partial: (facts.partial && Boolean(run.output)) || undefined }), recovery.error, "failed", recovery.alert, recovery.failedFor);
     else {
       this.saveLater();
@@ -1333,7 +1346,7 @@ export class RoutineManager {
   }
 
   private failRun(run: RoutineRun, message: string, status: "failed" | "missed" = "failed", alert?: RoutineAlert | null, failedFor?: RoutineFailedFor) {
-    Object.assign(run, { status, attention: undefined, error: redactSecretsInText(message).slice(0, 500), finishedAt: this.now(), failedFor } satisfies Partial<RoutineRun>); this.worked.delete(run.id);
+    Object.assign(run, { status, attention: undefined, error: redactSecretsInText(message).slice(0, 500), finishedAt: this.now(), failedFor } satisfies Partial<RoutineRun>); this.toolSucceeded.delete(run.id);
     this.saveLater();
     this.emitRun(run);
     const repeat = failsLikeLastOutcome(this.runs, run) || (run.checkKey !== undefined && outcomesNewestFirst(this.runs, run.routineId, run.id)[0]?.status === "failed");
@@ -1421,11 +1434,15 @@ export class RoutineManager {
   private emitRun(run: RoutineRun) {
     this.timer?.poke(); this.options.emit?.({ kind: "routine.run", run: cloneRun(run) });
     this.notifyRunChanged(run);
-    if (run.checkKey && !["queued", "running", "waiting"].includes(run.status)) this.options.checks?.settled(cloneRun(run));
+    this.settleChecks(run);
     if (run.status === "completed" || run.status === "failed") {
       const routine = this.routines.find(candidate => candidate.id === run.routineId);
       if (routine) this.emitRoutine(routine);
     }
+  }
+
+  private settleChecks(run: RoutineRun) {
+    if (run.checkKey && !["queued", "running", "waiting"].includes(run.status)) this.options.checks?.settled(cloneRun(run));
   }
 
   private notifyRunChanged(run: RoutineRun) {
@@ -1436,28 +1453,12 @@ export class RoutineManager {
     }
   }
 
-  private matchingRoutineRequestReceipt(request: RoutineRequestCommit): RoutineRequestReceipt | null {
-    const receipt = this.routineRequestReceipts.find((candidate) => candidate.requestId === request.requestId);
-    if (!receipt) return null;
-    if (
-      receipt.action !== request.action ||
-      receipt.messageId !== request.messageId ||
-      receipt.botId !== request.botId ||
-      receipt.threadId !== request.threadId ||
-      receipt.fingerprintVersion !== request.fingerprintVersion ||
-      receipt.fingerprint !== request.fingerprint
-    ) {
-      throw new Error("Routine request receipt does not match this confirmation card");
-    }
-    return receipt;
-  }
-
   private rememberRoutineRequest(
     request: RoutineRequestCommit,
     resultId: string,
     appliedAt: number,
   ) {
-    const existing = this.matchingRoutineRequestReceipt(request);
+    const existing = matchingReceipt(this.routineRequestReceipts, request);
     if (existing) {
       if (existing.resultId !== resultId) throw new Error("Routine request receipt has another result");
       return;

@@ -4,7 +4,7 @@ import { cleanPick, parseBackups } from "./own-models.ts";
 import { cleanAttachments, cleanCatchUpMinutes, cleanTimeoutMinutes } from "./routine-attachments.ts";
 import { cleanChain } from "./routine-chain.ts";
 import { loadChecks } from "./routine-load.ts";
-import { cleanProbe, cleanTiming } from "./routine-quiet.ts";
+import { cleanProbe } from "./routine-quiet.ts";
 import { cleanSchedule } from "./routine-schedules.ts";
 import type { Routine, RoutineInput } from "./routines.ts";
 
@@ -91,6 +91,5 @@ function cleanInput(input: RoutineInput, after: number): CleanRoutine {
     ...(input.access === "read-and-draft" ? { access: "read-and-draft" as const } : {}),
     ...(chain ? { chain } : {}),
     ...(probe ? { probe } : {}),
-    ...(cleanTiming(input.timing, schedule, checks) ? { timing: "around" as const } : {}),
   };
 }

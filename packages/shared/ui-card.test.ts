@@ -402,6 +402,8 @@ describe("parseShowUi with functions", () => {
     expect(parseShowUi(regex("^(?=.*\\d).{8,}$")).ok).toBe(true);
     expect(refusal(regex("(a+)+$"))).toBe('component "root": @checks[0].condition regex args.pattern could run for a very long time: it repeats a part that already repeats without limit.');
     expect(refusal(regex("(a|ab)*c"))).toMatch(/could run for a very long time: it repeats a choice/);
+    for (const slow of ["^(a|aa){40}$", "^((a|aa){10}){10}$", "^(\\d{1,3}){1,20}$", "^(a{1,3})+$", "^((a|aa)b?){40}$", "^(a?a?){30}$", "^(a{1,5}a{1,5}){20}$", "^(a(b|bc)c?){40}$"]) expect(refusal(regex(slow)), slow).toMatch(/could run for a very long time/);
+    for (const fine of ["^(\\d{1,3}\\.){3}\\d{1,3}$", "^((25[0-5]|2[0-4]\\d|1?\\d?\\d)(\\.|$)){4}$", "^(\\d\\d|\\d){2}$", "^.{1,2000}$", "^(\\w+)?$", "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.){1,8}[a-z]{2,}$", "^((cat|car)\\s){1,20}$", "^(\\+?\\d{1,3}[ -]?){1,5}$"]) expect(parseShowUi(regex(fine)).ok, fine).toBe(true);
     expect(refusal(regex("\\d+\\s*\\d+"))).toMatch(/could run for a very long time: two parts next to each other/);
     expect(refusal(regex("(\\w)\\1"))).toMatch(/A2UI regex dialect does not allow: backreferences/);
   });

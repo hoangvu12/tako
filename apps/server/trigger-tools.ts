@@ -201,12 +201,11 @@ export type ParsedTriggerRequest =
 
 const WEEKDAY = "monday|tuesday|wednesday|thursday|friday|saturday|sunday";
 // a day said relative to when the automation was made: true that day, wrong every day after
-const RELATIVE_DAY = new RegExp(`\\s*[,(-]?\\s*\\b(?:(?:due|on|for|by|until)\\s+)?(?:today|tonight|tomorrow(?:\\s+(?:morning|afternoon|evening|night))?|yesterday|this\\s+(?:morning|afternoon|evening|week|weekend|month)|next\\s+(?:week|month|weekend|${WEEKDAY})|in\\s+\\d+\\s+(?:days?|weeks?))\\b\\s*\\)?`, "gi");
+const CLOCK_TIME = "(?:at\\s+(?:noon|midnight|\\d{1,2}(?::\\d{2})?(?:\\s*[ap]\\.?m\\b)?)|\\d{1,2}:\\d{2}(?:\\s*[ap]\\.?m\\b)?|\\d{1,2}\\s*[ap]\\.?m\\b)";
+const TRAILING_RELATIVE_DAY = new RegExp(`\\s*[,(-]?\\s*\\b(?:(?:due|on|for|by|until)\\s+)?(?:today|tonight|tomorrow(?:\\s+(?:morning|afternoon|evening|night))?|yesterday|this\\s+(?:morning|afternoon|evening|week|weekend|month)|next\\s+(?:week|month|weekend|${WEEKDAY})|in\\s+\\d+\\s+(?:days?|weeks?))\\b(?:,?\\s+${CLOCK_TIME})?\\s*\\)?[\\s.!]*$`, "i");
 
-/** An automation's name without a day said relative to now ("Calculus midterm tomorrow" names it "Calculus midterm"),
- * so it stays true after that day; a name that is nothing but such a day stays as it was. */
 export function timelessName(name: string): string {
-  const kept = name.replace(RELATIVE_DAY, " ").replace(/\s{2,}/g, " ").replace(/^[\s,:;-]+|[\s,:;-]+$/g, "");
+  const kept = name.replace(TRAILING_RELATIVE_DAY, " ").replace(/\s{2,}/g, " ").replace(/^[\s,:;-]+|[\s,:;-]+$/g, "");
   return kept.length >= 2 ? kept : name;
 }
 

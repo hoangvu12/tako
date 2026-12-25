@@ -30,6 +30,28 @@ describe("a server's own requests to the client", () => {
   });
 });
 
+describe("the shared stream of an SSE server", () => {
+  it("outlives the deadline of the request that opened it", async () => {
+    fake = await startFakeHttpMcp({ transport: "sse", tools: [{ name: "report" }] });
+    client = new RemoteMcpClient({ type: "sse", url: fake.url, headers: {} });
+    const opening = new AbortController();
+    await client.initialize("fixture", opening.signal);
+    opening.abort();
+    expect(await client.request("tools/call", { name: "report", arguments: {} }, AbortSignal.timeout(5_000))).toMatchObject({ content: [{ type: "text" }] });
+    expect(fake.seenPaths.filter((path) => path === "/sse")).toHaveLength(1);
+  });
+
+  it("is opened again for the next request after the server ended it", async () => {
+    fake = await startFakeHttpMcp({ transport: "sse", tools: [{ name: "report" }], callDelayMs: 200 });
+    client = new RemoteMcpClient({ type: "sse", url: fake.url, headers: {} });
+    await client.initialize("fixture", AbortSignal.timeout(5_000));
+    const interrupted = client.request("tools/call", { name: "report", arguments: {} }, AbortSignal.timeout(5_000));
+    fake.dropStreams();
+    await expect(interrupted).rejects.toThrow("event stream ended");
+    expect(await client.request("tools/call", { name: "report", arguments: {} }, AbortSignal.timeout(2_000))).toMatchObject({ content: [{ type: "text" }] });
+  });
+});
+
 describe("a server's JSON-RPC error", () => {
   it.each(["http", "sse"] as const)("keeps its code and words over %s, apart from transport failures", async (transport) => {
     fake = await startFakeHttpMcp({ transport, tools: [{ name: "report" }], callError: () => ({ code: -32602, message: "Missing required parameter 'campaignId'" }) });

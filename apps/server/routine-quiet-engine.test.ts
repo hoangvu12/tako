@@ -62,30 +62,6 @@ describe("the runs strip", () => {
   });
 });
 
-describe("around this time", () => {
-  const daily = (h: ReturnType<typeof harness>) => h.manager.create({ name: "Digest", prompt: "Write my morning digest.", botId: "b", schedule: { type: "daily", time: "10:00", weekdays: [0, 1, 2, 3, 4, 5, 6] }, timing: "around" });
-
-  it("keeps the exact time on a desktop", async () => {
-    const h = harness();
-    const routine = daily(h);
-    expect(routine.timing).toBe("around");
-    h.advance(40 * MINUTE);
-    await h.tick();
-    expect(h.started).toEqual([]);
-    h.advance(20 * MINUTE);
-    await h.tick();
-    expect(h.started).toHaveLength(1);
-  });
-
-  it("is dropped for a schedule that cannot move", () => {
-    const h = harness();
-    const routine = h.manager.create({ name: "Hourly", prompt: "Check.", botId: "b", schedule: { type: "interval", everyMinutes: 60, anchorAt: h.now() + HOUR }, timing: "around" });
-    expect(routine.timing).toBeUndefined();
-    const patched = h.manager.update(daily(h).id, { timing: null })!;
-    expect(patched.timing).toBeUndefined();
-  });
-});
-
 describe("a probe on a routine", () => {
   it("is its own check: given turns it on, removed turns it off, and it never mixes with other checks", () => {
     const h = harness();

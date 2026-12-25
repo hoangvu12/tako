@@ -183,6 +183,8 @@ export class RemoteMcpClient {
   private readonly pending = new Map<number, Pending>();
   private sseEndpoint: Promise<string> | null = null;
   private readonly sseAbort = new AbortController();
+  private acceptedHandshake: unknown = null;
+  private sseGreeting: Promise<void> | null = null;
 
   constructor(target: RemoteMcpSpec, options: { fetch?: typeof fetch; maxBytes?: number; onNotification?: (message: JsonRpcMessage) => void } = {}) {
     this.target = target;
@@ -197,15 +199,19 @@ export class RemoteMcpClient {
    * refused handshake with `extensions` is sent once more without them. */
   async initialize(clientName: string, signal: AbortSignal, options: { extensions?: Record<string, unknown> } = {}): Promise<unknown> {
     const params = { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: clientName, version: "1" } };
+    let accepted: unknown = params;
     let result: unknown;
+    this.acceptedHandshake = null;
     if (options.extensions && Object.keys(options.extensions).length) {
       try {
-        result = await this.request("initialize", { ...params, capabilities: { extensions: options.extensions } }, signal);
+        accepted = { ...params, capabilities: { extensions: options.extensions } };
+        result = await this.request("initialize", accepted, signal);
         this.extensions = "ok";
       } catch (error) {
         if (signal.aborted || !(error instanceof McpRpcError || (error instanceof McpHttpError && error.status === 400))) throw error;
         this.sessionId = null;
         this.extensions = "refused";
+        accepted = params;
         result = await this.request("initialize", params, signal);
       }
     } else {
@@ -213,6 +219,8 @@ export class RemoteMcpClient {
     }
     if (isRecord(result) && typeof result.protocolVersion === "string") this.protocolVersion = result.protocolVersion;
     await this.notify("notifications/initialized", undefined, signal);
+    this.acceptedHandshake = accepted;
+    this.sseGreeting = Promise.resolve();
     return result;
   }
 
@@ -225,7 +233,7 @@ export class RemoteMcpClient {
       void this.notify("notifications/cancelled", { requestId: id, reason: "Request cancelled" }, AbortSignal.timeout(2_000)).catch(() => {});
     };
     signal.addEventListener("abort", onAbort, { once: true });
-    const reply = this.target.type === "sse" ? this.sseRequest(id, frame, signal) : this.streamableRequest(id, frame, signal);
+    const reply = this.target.type === "sse" ? this.greetNewSseStream(signal).then(() => this.sseRequest(id, frame, signal)) : this.streamableRequest(id, frame, signal);
     return reply.finally(() => signal.removeEventListener("abort", onAbort));
   }
 
@@ -233,6 +241,7 @@ export class RemoteMcpClient {
     if (this.closed) throw new McpHttpError("protocol", "client closed");
     const frame = { jsonrpc: "2.0", method, ...(params === undefined ? {} : { params }) };
     if (this.target.type === "sse") {
+      await this.greetNewSseStream(signal);
       await this.ssePost(frame, signal);
       return;
     }
@@ -321,17 +330,21 @@ export class RemoteMcpClient {
       let settled = false;
       const fail = (error: Error) => {
         if (!settled) {
-          settled = true;
+          settle();
           rejectEndpoint(error);
         }
         for (const entry of this.pending.values()) entry.reject(error);
         this.pending.clear();
+        this.sseEndpoint = null;
+        this.sseGreeting = null;
       };
       const headers = this.headers();
       headers.set("accept", "text/event-stream");
-      // The caller's signal covers only the opening: later requests are answered on this stream.
-      const opening = AbortSignal.any([signal, this.sseAbort.signal]);
-      this.fetchImpl(this.target.url, { method: "GET", headers, signal: opening })
+      const opening = new AbortController();
+      const giveUpOpening = () => opening.abort(signal.reason);
+      signal.addEventListener("abort", giveUpOpening, { once: true });
+      const settle = () => { settled = true; signal.removeEventListener("abort", giveUpOpening); };
+      this.fetchImpl(this.target.url, { method: "GET", headers, signal: AbortSignal.any([opening.signal, this.sseAbort.signal]) })
         .then(async (response) => {
           if (!response.ok) {
             drain(response);
@@ -340,7 +353,7 @@ export class RemoteMcpClient {
           await readSse(response, this.sseAbort.signal, (event) => {
             if (event.event === "endpoint") {
               if (!settled) {
-                settled = true;
+                settle();
                 try {
                   resolveEndpoint(new URL(event.data, this.target.url).toString());
                 } catch {
@@ -371,6 +384,20 @@ export class RemoteMcpClient {
         });
     });
     return this.sseEndpoint;
+  }
+
+  private greetNewSseStream(signal: AbortSignal): Promise<void> {
+    if (!this.acceptedHandshake || this.sseGreeting) return this.sseGreeting ?? Promise.resolve();
+    const greeting = this.repeatHandshake(this.acceptedHandshake, signal);
+    this.sseGreeting = greeting;
+    greeting.catch(() => { if (this.sseGreeting === greeting) this.sseGreeting = null; });
+    return greeting;
+  }
+
+  private async repeatHandshake(params: unknown, signal: AbortSignal): Promise<void> {
+    const id = this.nextId++;
+    await this.sseRequest(id, { jsonrpc: "2.0", id, method: "initialize", params }, signal);
+    await this.ssePost({ jsonrpc: "2.0", method: "notifications/initialized" }, signal);
   }
 
   private async ssePost(frame: unknown, signal: AbortSignal): Promise<void> {

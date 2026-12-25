@@ -63,6 +63,13 @@ describe("the model and effort of a turn", () => {
     expect(routeDirectTurn(opus, instance, true, 0, new Set(["claude-haiku-4-5"]))).toEqual(lowered);
   });
 
+  it("never raise an effort of none in Saver mode", () => {
+    const codex = { models: { default: "x", options: [{ id: "x", label: "X" }] }, adapter: { capabilities: { effortLevels: ["none", "low", "high"] as const } } };
+    expect(routeDirectTurn({ instanceId: "codex", model: "x", effort: "none" }, codex, true).effort).toBe("none");
+    expect(routeDirectTurn({ instanceId: "codex", model: "x", effort: "high" }, codex, true).effort).toBe("low");
+    expect(routeDirectTurn({ instanceId: "codex", model: "gpt-5.4", effort: "none" }, { ...codex, models: mixed }, true)).toEqual({ model: "gpt-5.4-mini", effort: "none", quickModel: "GPT 5.4 Mini" });
+  });
+
   it("keep the model in Saver mode when the conversation would crowd the quick model's window", () => {
     expect(routeDirectTurn(opus, instance, true, 150_000)).toEqual(lowered);
     expect(routeDirectTurn(opus, instance, true, 40_000).quickModel).toBe("Claude Haiku 4.5");

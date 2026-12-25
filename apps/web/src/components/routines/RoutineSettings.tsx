@@ -211,7 +211,6 @@ function MoreNames({ routine, once }: { routine: Routine; once: boolean }) {
 function More({ bot, routine, saves, forecast, when }: { bot: Bot; routine: Routine; saves: RowSaves; forecast: ForecastState; when: WhenDraft }) {
   const [main, pickMain] = useOptimisticPick(routine.modelSelection, (next) => saves.routine("ai", routine.id, { modelSelection: next ?? null }));
   const [backups, pickBackups] = useOptimisticPick(routine.fallback, (next) => saves.routine("backup", routine.id, { fallback: next ?? null }));
-  const [timing, pickTiming] = useOptimisticPick<"exact" | "around">(routine.timing === "around" ? "around" : "exact", (next) => saves.routine("timing", routine.id, { timing: next === "around" ? next : null }));
   const worksOn = routineRunsOn({ runOn: routine.runOn, computer: bot.computer });
   const saveWeekly = (text: string) => {
     const usd = text ? Number(text) : null;
@@ -225,12 +224,6 @@ function More({ bot, routine, saves, forecast, when }: { bot: Bot; routine: Rout
           <Row name="ai" label={t("routines.inline.ai")} error={saves.errors.ai}><MainAiPill bot={bot} value={main} onChange={pickMain} className={selectCls} /></Row>
           <Row name="backup" label={t("model.backup.row")} error={saves.errors.backup}><BackupPill bot={bot} main={main} value={backups} onChange={pickBackups} className={selectCls} /></Row>
         </>
-      )}
-      {!routine.probe?.event && hasClockTime(when) && (
-        <Row name="timing" label={t("routines.timing.label")} hint={timing === "around" && routine.runOn === "cloud" ? t("routines.timing.aroundHint") : undefined} error={saves.errors.timing}>
-          <SelectPill aria-label={t("routines.timing.label")} value={timing} className={selectCls} onChange={pickTiming}
-            options={[{ value: "exact", label: t("routines.timing.exact") }, { value: "around", label: t("routines.timing.around") }]} />
-        </Row>
       )}
       <Row name="cap" label={t("usage.cap.label")} hint={t("usage.cap.routineHint")} error={saves.errors.cap}>
         <span aria-hidden="true">$</span>

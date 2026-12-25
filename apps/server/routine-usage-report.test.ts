@@ -24,6 +24,38 @@ describe("what is using my usage", () => {
     ]);
   });
 
+  it("ranks by tokens when one automation runs on a model without a price, and keeps the costs it knows", () => {
+    const report = routineUsageReport({
+      rows: [
+        { routineId: "r1", botId: "b1", name: "Priced", week: period(1, 1, 200), month: period(4, 2, 800) },
+        { routineId: "r2", botId: "b1", name: "Unpriced", week: period(9, 0, 5_000), month: period(30, 0, 90_000) },
+      ],
+      bots: new Map([["b1", "Scout"]]), automations: [], runsRoutine: new Map(),
+    });
+    expect(report.basis).toBe("tokens");
+    expect(report.automations.map(({ name, last30Days }) => [name, last30Days])).toEqual([
+      ["Unpriced", { runs: 30, tokens: 90_000 }],
+      ["Priced", { runs: 4, usd: 2, tokens: 800 }],
+    ]);
+  });
+
+  it("does not pass an automation's cost off as whole when its address ran on a model without a price", () => {
+    const report = routineUsageReport({
+      rows: [
+        { routineId: "r1", botId: "b1", name: "Poller", week: period(1, 2, 300), month: period(3, 9, 800) },
+        { routineId: "hook-r1", botId: "b1", name: "Poller", week: period(5, 0, 60_000), month: period(20, 0, 90_000) },
+        { routineId: "r2", botId: "b1", name: "Brief", week: period(7, 3, 400), month: period(30, 12, 1_600) },
+      ],
+      bots: new Map([["b1", "Scout"]]), automations: [], runsRoutine: new Map([["hook-r1", "r1"]]),
+    });
+    expect(report.basis).toBe("tokens");
+    expect(report.automations.map(({ name, last30Days }) => [name, last30Days])).toEqual([
+      ["Poller", { runs: 23, usd: 9, tokens: 90_800 }],
+      ["Brief", { runs: 30, usd: 12, tokens: 1_600 }],
+    ]);
+    expect(report.note).toContain("leaves out runs on a model without a price");
+  });
+
   it("reads tokens when nothing has a price, and says when no automation used anything", () => {
     const tokens = routineUsageReport({
       rows: [{ routineId: "r1", botId: "b1", name: "Gone", week: period(1, 0, 500), month: period(1, 0, 500) }],

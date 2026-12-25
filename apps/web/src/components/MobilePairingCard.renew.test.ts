@@ -143,6 +143,20 @@ it("when no code can be made, says why with one way to try again, and shows no e
   expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("tako://pair?m=offer1");
 });
 
+it("Try again reads the phones again after the first read failed, and then makes a code", async () => {
+  const base = api.getMockImplementation()!;
+  api.mockImplementation(async (path: string, init?: unknown) => {
+    if (path === "/api/mobile/devices") throw new Error("The server did not answer");
+    return base(path, init);
+  });
+  await mount({});
+  expect(host.querySelector("[data-pairing-failed]")).not.toBeNull();
+  api.mockImplementation(base);
+  await click("[data-pairing-failed] [data-phone-new-code]");
+  await flush();
+  expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("tako://pair?m=offer1");
+});
+
 describe("no way for a phone to reach this workspace", () => {
   const refuseUnreachable = async () => {
     const { ApiError } = await import("@/state/store");

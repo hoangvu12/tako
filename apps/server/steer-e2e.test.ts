@@ -898,7 +898,7 @@ posixOnly("mid-turn steering e2e", () => {
       return ["find me a train to Goa", "from my phone: and the return train too"].every((text) => messages.some((m: any) => m.role === "user" && m.text === text));
     }, "both lines in the chat", 15_000);
     writeFileSync(quickFinishGate, "finish");
-    await waitFor(async () => (await getBot(created.id)).busy === false && !(await api("GET", "/api/bots")).body.queued?.[created.threadId]?.length, "everything to finish", 30_000);
+    await waitFor(async () => (await getBot(created.id)).busy === false && !(await api("GET", "/api/bots")).body.botQueuedMessages?.[created.threadId]?.length, "everything to finish", 30_000);
     const messages = (await getBot(created.id)).messages;
     const finals = messages.filter((m: any) => m.role === "bot" && m.kind === "text" && m.turnTerminal).map((m: any) => m.text).join("\n");
     // each line reached a turn exactly once: as its own turn, folded in, or queued after

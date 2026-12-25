@@ -553,7 +553,7 @@ if (["text", "json"].includes(argAfter("--output-format") ?? "")) {
     process.exit(1);
   }
   // Background one-shots never overwrite the shared turn dump; FAKE_CLAUDE_TEXT_DUMP records them.
-  const backgroundCall = /You are the (?:CAPTURE|TIDY|ORGANIZE) step of a memory system|^You check a finished piece of work before it reaches the person|^Name the (?:conversation|voice call)/.test(prompt);
+  const backgroundCall = /^Name the (?:conversation|voice call)|^You are .+ The person you help just opened a fresh chat with you\./.test(prompt);
   const oneShotDump = process.env.FAKE_CLAUDE_TEXT_DUMP ?? (backgroundCall ? undefined : process.env.FAKE_CLAUDE_DUMP);
   if (oneShotDump) {
     writeDumpAtomic(
@@ -619,6 +619,10 @@ const replay = (sent: JsonValue) => {
 };
 const replaySteered = () => {
   for (const message of steeredMessages.splice(0)) replay(message);
+};
+const readSteered = (): readonly string[] => {
+  replaySteered();
+  return steered;
 };
 const lateSteers: JsonValue[] = [];
 let lateContinuation = false;
@@ -1204,8 +1208,8 @@ const playTurn = (prompt: JsonValue, late = false) => {
     } catch {}
     const quota = Number(process.env.FAKE_CLAUDE_TRANSIENTS) || 0;
     writeFileSync(process.env.FAKE_CLAUDE_STATE, String(launched + 1));
-    out({ type: "system", subtype: "init", session_id: sessionId, model, permissionMode, tools, ...mcpStatus() });
     if (launched < quota) {
+      out({ type: "system", subtype: "init", session_id: sessionId, model, permissionMode, tools, ...mcpStatus() });
       if (process.env.FAKE_CLAUDE_PARTIAL_FAILS) {
         out({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "half an answer" } } });
       }
@@ -1267,14 +1271,14 @@ const playTurn = (prompt: JsonValue, late = false) => {
       ? { type: "assistant", message: { content: [{ type: "tool_use", id: call.id, name: `mcp__agents__${call.tool}`, input: call.args }] } }
       : { type: "user", message: { content: [{ type: "tool_result", tool_use_id: call.id, is_error: !call.ok, content: [{ type: "text", text: call.text ?? "" }] }] } });
     const askPermission = (ask: { tool_name: string; input: Record<string, unknown> }) => relayAsk({ id: `fixture-${process.pid}-${++toolUseCount}`, tool: ask.tool_name, input: ask.input });
-    void runRoomHandoffAgent(argv, process.env.FAKE_CLAUDE_ROOM_PLAN, prompt, undefined, progress, () => steered, toolCall, askPermission).then(text => {
-      replaySteered();
+    void runRoomHandoffAgent(argv, process.env.FAKE_CLAUDE_ROOM_PLAN, prompt, undefined, progress, readSteered, toolCall, askPermission).then(text => {
+      lateSteers.push(...steeredMessages.splice(0));
       const contextTokens = Number(process.env.FAKE_CLAUDE_CONTEXT_TOKENS);
       const cacheRead = configuredCacheRead();
       const usage = Number.isSafeInteger(contextTokens) && contextTokens > 0 ? { input_tokens: contextTokens, output_tokens: 5 }
         : cacheRead ? { input_tokens: 10, cache_read_input_tokens: cacheRead, output_tokens: 5, ...cacheCreation() } : undefined;
       out({ type: "assistant", message: { content: [{ type: "text", text }], ...(usage ? { usage } : {}) } });
-      out({ type: "result", is_error: false, stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 5 } });
+      out({ type: "result", is_error: false, stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 5 }, queued_turn_count: lateSteers.length });
     }).catch(error => {
       out({ type: "result", is_error: true, result: String(error), stop_reason: "error" });
     }).finally(() => { turnRunning = false; finishIfDone(); });

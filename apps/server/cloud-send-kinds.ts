@@ -23,7 +23,7 @@ const SHARED_ROOT = "/tako-data";
 const FINISHED = new Set(["completed", "failed", "cancelled", "missed"]);
 const KIND_BODY_MAX = 8 * 1024 * 1024;
 const ROUTINE_FIELDS = ["name", "prompt", "target", "botId", "runOn", "schedule", "durationMinutes", "timeoutMinutes", "catchUpMinutes", "attachments", "continuity",
-  "overlap", "runOnStartup", "watch", "sourceThreadId", "resultsThreadId", "createdAt", "checks", "access", "probe", "timing", "chain"] as const;
+  "overlap", "runOnStartup", "watch", "sourceThreadId", "resultsThreadId", "createdAt", "checks", "access", "probe", "chain"] as const;
 const WEBHOOK_FIELDS = ["name", "prompt", "botId", "runOn", "delivery", "eventTypes", "maxPendingRuns", "resultsThreadId", "createdAt"] as const;
 /** Prose that may name this computer's data folder. */
 const TEXTS = ["prompt", "description", "output", "error"] as const;

@@ -37,7 +37,8 @@ export function createUpdateHost(deps: UpdateHostDeps) {
       async connectors() {
         const session = await deps.reads();
         if (!session) return {};
-        const answers = await Promise.all(READ_APPS.filter(app => session.apps[app] === "ready").map(async app => [app, await tryRead(session, app)] as const));
+        const answers = await Promise.all(READ_APPS.filter(app => session.apps[app] === "ready" || session.apps[app] === "failed")
+          .map(async app => [app, session.apps[app] === "failed" ? "failed" : await tryRead(session, app)] as const));
         return Object.fromEntries(answers.filter(([, answer]) => answer !== "home-offline").map(([app, answer]) => [app, answer === "ok"]));
       },
     },
