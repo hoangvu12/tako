@@ -10,6 +10,7 @@ const NOT_A_PERSONS_KEY: Record<string, string> = {
   TAKO_ANTHROPIC_API_URL: "the address the Anthropic key goes to, set by a hosted install",
   TAKO_COMPOSIO_BROKER_TOKEN: "retired credential kept in the engine secret denylist",
   COMPOSIO_API_KEY: "retired credential kept in the engine secret denylist",
+  TAKO_OPENAI_LIVE_KEY: "retired credential kept in the engine secret denylist",
   TAKO_CLOUD_CONNECTED_APPS_GRANT: "tako cloud's connected apps",
   TAKO_BROWSER_CONNECTION: "the app's own browser, not a credential",
   TAKO_WORKERS_AI_TOKEN: "one saved earlier keeps working, and none can be added",
