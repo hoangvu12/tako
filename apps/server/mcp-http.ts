@@ -326,6 +326,7 @@ export class RemoteMcpClient {
         }
         for (const entry of this.pending.values()) entry.reject(error);
         this.pending.clear();
+        this.sseEndpoint = null;
       };
       const headers = this.headers();
       headers.set("accept", "text/event-stream");

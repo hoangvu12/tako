@@ -144,6 +144,8 @@ export interface FakeHttpMcp {
   initializes: unknown[];
   /** the uri of every resources/read */
   reads: string[];
+  /** end every open SSE stream, as a restarting server or a proxy does */
+  dropStreams(): void;
   close(): Promise<void>;
 }
 
@@ -361,6 +363,7 @@ export async function startFakeHttpMcp(options: FakeHttpMcpOptions = {}): Promis
     initializes,
     reads,
     setTools: (next) => { tools = next; },
+    dropStreams: () => { for (const stream of streams) stream.end(); },
     close: () => new Promise<void>((resolve) => {
       server.closeAllConnections();
       server.close(() => resolve());
