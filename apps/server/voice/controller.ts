@@ -401,7 +401,7 @@ export class CallController {
         return;
       }
       case "person-started":
-        call.personSpokeOverVoice = this.audible(call);
+        call.personSpokeOverVoice ||= this.audible(call);
         call.page?.tell({ type: "person", speaking: true });
         this.touch(call);
         this.cutVoice(call);
