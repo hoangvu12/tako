@@ -1,4 +1,4 @@
-import { cssBezier, MOTION, pacedMs, pacedOut, springTiming, type MotionSpeed } from "./motion-speed";
+import { cssBezier, MOTION, pacedMs, springTiming } from "./motion-speed";
 
 export type DesktopMotionPick = "a" | "b" | "c";
 
@@ -78,20 +78,20 @@ export const DESKTOP_MOTION: DesktopMotion = DESKTOP_MOTIONS.b;
 const SOFT = "var(--dusk-spring-soft)";
 
 /** A curve as CSS: a bezier, the global ease-out (null), a spring as linear(), or the app's soft spring. */
-export function cssCurve(curve: Curve | null | "soft" | "ease" | "release", speed: MotionSpeed = MOTION): string {
+export function cssCurve(curve: Curve | null | "soft" | "ease" | "release"): string {
   if (curve === "soft") return SOFT;
   if (curve === "ease") return "ease";
   if (curve === "release") return "var(--dusk-ease-release)";
-  if (curve === null) return cssBezier(pacedOut([0.22, 1, 0.36, 1], speed));
+  if (curve === null) return cssBezier(MOTION.easeOut);
   if ("stiffness" in curve) return springTiming(curve.stiffness, curve.damping).easing;
   return cssBezier(curve);
 }
 
 /** The custom properties the desktop stylesheet reads; set only for a pick other than A. */
-export function desktopMotionVars(motion: DesktopMotion = DESKTOP_MOTION, speed: MotionSpeed = MOTION): Record<string, string> {
-  const ms = (value: number) => `${pacedMs(value, speed)}ms`;
+export function desktopMotionVars(motion: DesktopMotion = DESKTOP_MOTION): Record<string, string> {
+  const ms = (value: number) => `${pacedMs(value)}ms`;
   const enter = (prefix: string, e: Enter) => ({
-    [`--dm-${prefix}-ms`]: ms(e.ms), [`--dm-${prefix}-ease`]: cssCurve(e.curve, speed),
+    [`--dm-${prefix}-ms`]: ms(e.ms), [`--dm-${prefix}-ease`]: cssCurve(e.curve),
     [`--dm-${prefix}-scale`]: String(e.scale), [`--dm-${prefix}-y`]: `${e.y}px`, [`--dm-${prefix}-blur`]: `${e.blur}px`,
   });
   const vars: Record<string, string> = {
@@ -100,13 +100,13 @@ export function desktopMotionVars(motion: DesktopMotion = DESKTOP_MOTION, speed:
     ...enter("dialog", motion.dialog.enter),
     "--dm-scrim-ms": ms(motion.dialog.scrimMs), "--dm-dialog-out-ms": ms(motion.dialog.leave.ms),
     "--dm-swap-ms": ms(motion.swap.ms), "--dm-swap-y": `${motion.swap.y}px`, "--dm-swap-blur": `${motion.swap.blur}px`, "--dm-swap-from": String(motion.swap.from),
-    "--dm-sidebar-ms": ms(motion.sidebar.ms), "--dm-sidebar-ease": cssCurve(motion.sidebar.curve, speed),
+    "--dm-sidebar-ms": ms(motion.sidebar.ms), "--dm-sidebar-ease": cssCurve(motion.sidebar.curve),
     "--dm-press-scale": String(motion.press.scale), "--dm-press-soft": String(motion.press.soft),
-    "--dm-press-down-ms": `${motion.press.downMs}ms`, "--dm-press-up-ms": `${motion.press.upMs}ms`, "--dm-press-up-ease": cssCurve(motion.press.up, speed),
+    "--dm-press-down-ms": `${motion.press.downMs}ms`, "--dm-press-up-ms": `${motion.press.upMs}ms`, "--dm-press-up-ease": cssCurve(motion.press.up),
   };
   if (motion.palette.enter) Object.assign(vars, enter("palette", motion.palette.enter));
   if (motion.palette.rowsMs) Object.assign(vars, { "--dm-rows-ms": ms(motion.palette.rowsMs), "--dm-stagger-ms": ms(motion.palette.staggerMs) });
-  if (motion.toast) Object.assign(vars, { "--dm-toast-ms": ms(motion.toast.ms), "--dm-toast-ease": cssCurve(motion.toast.curve, speed), "--dm-toast-y": motion.toast.y, "--dm-toast-scale": String(motion.toast.scale) });
+  if (motion.toast) Object.assign(vars, { "--dm-toast-ms": ms(motion.toast.ms), "--dm-toast-ease": cssCurve(motion.toast.curve), "--dm-toast-y": motion.toast.y, "--dm-toast-scale": String(motion.toast.scale) });
   return vars;
 }
 

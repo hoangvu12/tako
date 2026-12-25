@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { MENU_MOTION_MS } from "@/components/MenuMotion";
 import { applyDesktopMotion, DESKTOP_MOTION, DESKTOP_MOTIONS, desktopMotionVars } from "./desktop-motion";
 import { dialogMotion, SHEET_EXIT, sheetLeave, SWAP, swapMotion } from "./motion-presets";
-import { MOTION, pacedMs, pacedOut, pacedSeconds } from "./motion-speed";
+import { MOTION, pacedMs, pacedSeconds } from "./motion-speed";
 
 function fakeRoot(dataset: Record<string, string> = {}) {
   const props: Record<string, string> = {};
@@ -51,7 +51,7 @@ describe("desktop motion", () => {
   });
 
   it("keeps the shipped dialog, swap and leave motion at A", () => {
-    const ease = pacedOut([0.22, 1, 0.36, 1]);
+    const ease = MOTION.easeOut;
     expect(dialogMotion(false, DESKTOP_MOTIONS.a).sheet).toEqual({
       initial: { opacity: 0, transform: "scale(0.96)" },
       animate: { opacity: 1, transform: "scale(1)", transition: { duration: pacedSeconds(0.2), ease } },

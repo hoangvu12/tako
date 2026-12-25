@@ -27,7 +27,7 @@ import {
   tailWindowStart,
 } from "@/lib/transcript-window";
 import { reducedMotion } from "@/lib/onboarding";
-import { pacedMs, pacedOut } from "@/lib/motion-speed";
+import { MOTION, pacedMs } from "@/lib/motion-speed";
 import { PHONE_SEND_FLOW, sendRowsEase, useArrivalFlow } from "@/hooks/use-arrival-flow";
 import { useStore } from "@/state/store";
 import { phoneApp } from "@/lib/store-app";
@@ -100,7 +100,6 @@ const FLING_REST_MS = 120;
 
 /** Jump to latest glides like a position change: --duration-fast and --ease-smooth-out, paced like every other move. */
 const JUMP_MS = 250;
-const JUMP_EASE = [0.22, 1, 0.36, 1] as const;
 /** From further up than this many screens the glide starts this far above the end, so it never streams past everything. */
 const JUMP_SCREENS = 3;
 
@@ -241,11 +240,10 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     el.scrollTop = from;
     previousScrollTop.current = from;
     const ms = pacedMs(JUMP_MS);
-    const curve = pacedOut(JUMP_EASE);
     glide.current = requestAnimationFrame(function step(began: number, now = began) {
       const t = Math.min(1, Math.max(0, (now - began) / ms));
       const end = el.scrollHeight - el.clientHeight;
-      el.scrollTop = t < 1 ? from + (end - from) * easeAt(curve, t) : end;
+      el.scrollTop = t < 1 ? from + (end - from) * easeAt(MOTION.easeOut, t) : end;
       previousScrollTop.current = el.scrollTop;
       glide.current = t < 1 ? requestAnimationFrame((next) => step(began, next)) : undefined;
     });
@@ -571,8 +569,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
       let from = el.scrollTop;
       const sendClock = phone && clock === "send";
       const ms = sendClock ? PHONE_SEND_FLOW.duration : pacedMs(JUMP_MS);
-      const curve = pacedOut(JUMP_EASE);
-      const ease = (t: number) => (sendClock ? sendRowsEase(t) : easeAt(curve, t));
+      const ease = (t: number) => (sendClock ? sendRowsEase(t) : easeAt(MOTION.easeOut, t));
       const step = (now: number) => {
         // the window may let its rows go a frame after the glide began
         from += keepHeld();

@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "r
 import { CheckCircle2, CircleAlert, Clock3, Loader2, Square, type GlyphIcon } from "../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { BENCHO, DURATION, EASE_OUT, SPRING_SETTLE } from "@/lib/motion-presets";
-import { pacedOut, pacedSeconds, pacedSpring } from "@/lib/motion-speed";
+import { BENCHO, DURATION, SPRING_SETTLE } from "@/lib/motion-presets";
+import { MOTION, pacedSeconds, pacedSpring } from "@/lib/motion-speed";
 import type { StartedState } from "@/lib/started-work";
 import { MotionDiv, useMotionReduced } from "./ui/SheetMotion";
 
@@ -50,7 +50,7 @@ export function useSecondsClock(): number {
 export function useStripMotion() {
   const reduced = useMotionReduced();
   return useMemo(() => {
-    const ease = pacedOut(EASE_OUT);
+    const ease = MOTION.easeOut;
     const fade = { duration: pacedSeconds(BENCHO.dur.fast), ease };
     const leave = { duration: pacedSeconds(DURATION.fast), ease };
     return {
