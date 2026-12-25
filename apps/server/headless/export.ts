@@ -163,7 +163,11 @@ export async function exportJob(client: HeadlessClient, options: ExportOptions, 
     }
     mkdirSync(dir, { recursive: true });
     const file = join(dir, unused(dir, wanted, taken));
-    const written = await writeCapped(response, file, left);
+    const written = await writeCapped(response, file, left).catch((error: unknown) => {
+      skipped.push({ ...about, reason: `the download broke off: ${error instanceof Error ? error.message : String(error)}` });
+      return null;
+    });
+    if (written === null) return;
     if (written === OVER_LIMIT) {
       skipped.push({ ...about, reason: `more than --max-bytes ${maxBytes}` });
       return;
@@ -173,7 +177,7 @@ export async function exportJob(client: HeadlessClient, options: ExportOptions, 
   };
   const fileRoute = (threadId: string, messageId: string, body: Rec) =>
     client.raw(`/api/threads/${enc(threadId)}/messages/${enc(messageId)}/file`, {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), stream: true,
     }).catch(() => null);
 
   const saveLinked = async (threadId: string, folder: string, messageId: string, link: string) => {

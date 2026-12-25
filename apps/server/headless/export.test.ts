@@ -68,6 +68,10 @@ function answer(req: IncomingMessage, res: ServerResponse, raw: string) {
       res.writeHead(200, { "content-type": "image/png", "content-length": "3" });
       return res.end("png");
     }
+    if (body.path === "cut-off.zip") {
+      res.writeHead(200, { "content-type": "application/zip", "content-length": "100" });
+      return res.write("half", () => res.destroy());
+    }
     if (body.path === "big.bin") {
       // no content-length: sent in chunks, as a proxy may
       res.writeHead(200, { "content-type": "application/octet-stream" });
@@ -193,6 +197,21 @@ describe("export", () => {
     expect(markdown).not.toContain(KEY);
     expect(markdown).not.toContain("The very first message");
     expect(markdown).toContain("**User:**\n\nmessage 52");
+  });
+
+  it("finishes when a file's download breaks off, and lists that file as skipped", async () => {
+    const out = join(dir, "cut-off");
+    const priya = messages[PRIYA]!;
+    messages[PRIYA] = [{ id: "p1", role: "bot", kind: "text", text: "[all of it](cut-off.zip) ![step 1](priya-1.png)" }];
+    try {
+      const { code, result } = await run(["export", "--thread", LEAD, "--out", out, "--json"]);
+      expect(code).toBe(0);
+      expect(result.skipped).toContainEqual({ threadId: PRIYA, messageId: "p1", link: "cut-off.zip", reason: expect.stringContaining("broke off") });
+    } finally {
+      messages[PRIYA] = priya;
+    }
+    expect(readdirSync(join(out, "files/priya-visit-priya-th"))).toEqual(["priya-1.png"]);
+    expect(existsSync(join(out, "manifest.json"))).toBe(true);
   });
 
   it("names every file so any system can write it: no path, no device name, no trailing dot", () => {
