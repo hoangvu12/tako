@@ -209,12 +209,11 @@ export function callView(tool: Tool, live = false): CallView {
     case "edit":
     case "write":
     case "delete": {
-      const diff = kind === "delete" ? undefined : editDiff(fields, text);
-      const stats = diff ? diffStats(diff) : undefined;
+      const edit = kind === "delete" ? undefined : editOf(tool, fields, text);
       const patched = !path && text ? patchFiles(text) : [];
       const name = path ? baseName(path) : patched.length === 1 ? baseName(patched[0]!) : patched.length > 1 ? t("advanced.count.files", { count: patched.length }) : tool.step?.target;
-      const numbered = kind === "write" && Boolean(diff?.every((line) => line.type === "add"));
-      return { ...base, verb: tense(VERBS[kind], state), target: name, path: path ?? patched[0], ...(diff ? { diff: foldDiff(diff), numbered } : {}), ...stats };
+      const numbered = kind === "write" && Boolean(edit?.diff.every((line) => line.type === "add"));
+      return { ...base, verb: tense(VERBS[kind], state), target: name, path: path ?? patched[0], ...(edit ? { ...edit, numbered } : {}) };
     }
     case "search":
     case "list": {
@@ -318,6 +317,17 @@ function patchFiles(patch: string): string[] {
   for (const match of patch.matchAll(/^\*\*\* (?:Update|Add|Delete) File: (.+)$/gm)) files.add(match[1]!.trim());
   for (const match of patch.matchAll(/^\+\+\+ (?:b\/)?(.+)$/gm)) if (match[1] !== "/dev/null") files.add(match[1]!.trim());
   return [...files];
+}
+
+type Edit = { diff: DiffLine[]; added: number; removed: number };
+const knownEdits = new WeakMap<Tool, Edit | undefined>();
+
+function editOf(tool: Tool, fields: Record<string, unknown> | null, text: string | undefined): Edit | undefined {
+  if (!knownEdits.has(tool)) {
+    const diff = editDiff(fields, text);
+    knownEdits.set(tool, diff && { diff: foldDiff(diff), ...diffStats(diff) });
+  }
+  return knownEdits.get(tool);
 }
 
 function editDiff(fields: Record<string, unknown> | null, text: string | undefined): DiffLine[] | undefined {
