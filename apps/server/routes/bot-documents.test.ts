@@ -1,10 +1,11 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { ChatDocumentCard } from "../../../packages/shared/documents.ts";
+import { chromeHost } from "../browser/chrome/resolve.ts";
 import { BotDocuments } from "../bot-documents.ts";
 import { callDocumentTool, DOCUMENT_TOOL_DEFINITIONS, DOCUMENT_TOOL_NAMES } from "../drivers/agents-document-tools.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
@@ -16,7 +17,7 @@ type Answer = { status: number; body: Record<string, unknown> };
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(removeTempDir)); });
 
-function harness() {
+function harness(browser?: string) {
   const root = mkdtempSync(join(tmpdir(), "tako-documents-route-"));
   roots.push(root);
   const documents = new BotDocuments(root);
@@ -26,6 +27,10 @@ function harness() {
     bot: (id) => (id === "bot1" || id === "bot2" ? { id } : null),
     post: (botId, threadId, text, card) => { posted.push({ botId, threadId, text, card }); return `m${posted.length}`; },
     exportDir: (botId) => join(root, "workspaces", botId, "files"),
+    printer: () => {
+      const env = browser ? { AGENT_BROWSER_EXECUTABLE_PATH: browser } : {};
+      return { host: { ...chromeHost({ dataDir: root, env }), exists: (path) => path === browser, list: () => [] }, folder: join(root, "printing") };
+    },
   });
   const tool = async (body: unknown, botId = "bot1", threadId = "t1") => {
     let answer: Answer | null = null;
@@ -42,7 +47,7 @@ function harness() {
     });
     return out === PASS && !answer ? PASS : answer!;
   };
-  return { documents, posted, tool, http };
+  return { root, documents, posted, tool, http };
 }
 
 describe("the document tools' route", () => {
@@ -104,7 +109,7 @@ describe("the panel's document routes", () => {
 });
 
 describe("a document as a file and the person's manual, through the tools", () => {
-  it("exports a sheet as xlsx and a report as pdf into the bot's files, and refuses a spreadsheet of prose", async () => {
+  it("exports a sheet as xlsx into the bot's files, and refuses a spreadsheet of prose", async () => {
     const { tool } = harness();
     const sheet = await tool({ action: "create", title: "Deals", kind: "sheet", content: "brand,stage\nTrailkind,contract" }) as Answer;
     const made = await tool({ action: "list", id: sheet.body.id, export_as: "xlsx" }) as Answer;
@@ -112,10 +117,25 @@ describe("a document as a file and the person's manual, through the tools", () =
     expect(String(made.body.path)).toMatch(/workspaces[\\/]bot1[\\/]files[\\/]Deals\.xlsx$/);
     expect(readFileSync(String(made.body.path)).subarray(0, 2).toString()).toBe("PK");
     const report = await tool({ action: "create", title: "Weekly report", kind: "markdown", content: "# Week\n\nAll good." }) as Answer;
-    const pdfMade = await tool({ action: "list", id: report.body.id, export_as: "pdf" }) as Answer;
-    expect(readFileSync(String(pdfMade.body.path)).subarray(0, 5).toString()).toBe("%PDF-");
     expect(await tool({ action: "list", id: report.body.id, export_as: "xlsx" })).toMatchObject({ status: 400, body: { error: expect.stringContaining("no table") } });
     expect(await tool({ action: "list", id: report.body.id, export_as: "exe" })).toMatchObject({ status: 400 });
+  });
+
+  it("tells the bot to have Chrome installed when no browser can print a PDF, and makes no file", async () => {
+    const { root, tool } = harness();
+    const report = await tool({ action: "create", title: "Weekly report", kind: "markdown", content: "All good." }) as Answer;
+    expect(await tool({ action: "list", id: report.body.id, export_as: "pdf" })).toMatchObject({ status: 400, body: { error: expect.stringContaining("Install Google Chrome there, then export again.") } });
+    expect(existsSync(join(root, "workspaces", "bot1", "files"))).toBe(false);
+  });
+
+  it("fails with the reason when the browser that prints a PDF doesn't start, and makes no file", async () => {
+    const broken = join(mkdtempSync(join(tmpdir(), "tako-broken-browser-")), "chrome");
+    roots.push(dirname(broken));
+    writeFileSync(broken, "");
+    const { root, tool } = harness(broken);
+    const report = await tool({ action: "create", title: "Weekly report", kind: "markdown", content: "All good." }) as Answer;
+    await expect(tool({ action: "list", id: report.body.id, export_as: "pdf" })).rejects.toThrow("The browser that prints a PDF didn't start.");
+    expect(existsSync(join(root, "workspaces", "bot1", "files"))).toBe(false);
   });
 
   it("names the exported file with the title's own letters", async () => {
