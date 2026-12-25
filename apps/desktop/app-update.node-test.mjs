@@ -677,3 +677,16 @@ test("a wake during a running check leaves one next check waiting, not two", asy
   assert.equal(waiting.size, 0);
   done(w);
 });
+
+test("a version that did not install is tried once more when the person asks, and offered by hand at the checks after", async () => {
+  let refused = true, tries = 0;
+  const w = world({ options: { installer: { failed: () => refused, prepare: async () => { tries += 1; throw new Error("signature refused"); }, install() {} } } });
+  await w.updater.check();
+  assert.equal(tries, 0);
+  await w.updater.check({ again: true });
+  assert.equal(tries, 1);
+  await w.updater.check();
+  assert.equal(tries, 1);
+  assert.equal(w.updater.state().manual?.version, "1.1.0");
+  done(w);
+});
