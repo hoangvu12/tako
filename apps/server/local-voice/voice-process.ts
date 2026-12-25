@@ -14,15 +14,15 @@ export type VoiceRequest =
 type Reply = { id: number; ok: true; value: unknown } | { id: number; ok: false; error: string };
 
 export interface VoiceProcess {
-  /** False once ONNX Runtime has crashed on this computer with this app version: calls use the computer's own voice. */
-  usable(): boolean;
+  neverCrashedOnThisVersion(): boolean;
   warm(halves: { hear: boolean; speak: boolean }): Promise<void>;
   speak(text: string, voice: string, speed: number): Promise<Float32Array>;
   transcribe(samples: Float32Array, model?: HearModel): Promise<string>;
   /** Loads one hearing model, so its first turn does not pay for it. */
   warmHear(model: HearModel): Promise<void>;
   unload(model: HearModel): Promise<void>;
-  stop(): void;
+  /** Resolves once the process is gone: Windows keeps the files it loaded locked until then. */
+  stop(): Promise<void>;
 }
 
 const DEFAULT_VOICE_IDLE_MS = 3 * 60_000;
@@ -58,12 +58,15 @@ export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice
     idleTimer = null;
   };
 
-  const stopChild = () => {
+  const stopChild = (): Promise<void> => {
     clearIdle();
-    if (!child) return;
-    stopped.add(child.proc);
-    child.proc.kill();
+    if (!child) return Promise.resolve();
+    const { proc } = child;
+    const gone = new Promise<void>((resolve) => proc.once("exit", () => resolve()));
+    stopped.add(proc);
+    proc.kill();
     child = null;
+    return gone;
   };
 
   const armIdle = () => {
@@ -71,7 +74,7 @@ export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice
     if (!child || child.pending.size > 0 || !Number.isFinite(idleTimeoutMs) || idleTimeoutMs <= 0) return;
     idleTimer = setTimeout(() => {
       idleTimer = null;
-      if (child && child.pending.size === 0) stopChild();
+      if (child && child.pending.size === 0) void stopChild();
     }, idleTimeoutMs);
     idleTimer.unref?.();
   };
@@ -107,7 +110,7 @@ export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice
       clearIdle();
       if (stopped.has(proc)) return failAll(new Error("the built-in voice was stopped"));
       crashed = true;
-      log(`built-in voice process crashed (code=${code} signal=${signal}); calls use this computer's own voice until the app updates`);
+      log(`built-in voice process crashed (code=${code} signal=${signal}); it stays off until the app updates`);
       try {
         mkdirSync(modelDir, { recursive: true });
         writeFileSync(marker, JSON.stringify({ version, code, signal }));
@@ -137,7 +140,7 @@ export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice
   };
 
   return {
-    usable: () => !crashed,
+    neverCrashedOnThisVersion: () => !crashed,
     warm: (halves) => request({ op: "warm", halves }),
     speak: (text, voice, speed) => request({ op: "speak", text, voice, speed }),
     transcribe: (samples, model) => request({ op: "transcribe", samples, ...(model ? { model } : {}) }),

@@ -1,11 +1,10 @@
-import type { ServiceCredential } from "../service-credentials.ts";
-import { createXClient, type XResearchClient } from "../x-research.ts";
+import { createXClient } from "../x-research.ts";
 import { XSkip, type XCall, type XProvider } from "./types.ts";
 
-export function createTregProvider(options: { client?: (credential: ServiceCredential) => XResearchClient } = {}): XProvider {
+export function createTregProvider(): XProvider {
   const clientFor = (call: XCall) => {
     if (!call.credential) throw new XSkip("not_set_up");
-    return (options.client ?? ((credential: ServiceCredential) => createXClient(credential)))(call.credential);
+    return createXClient(call.credential);
   };
   return {
     id: "treg",

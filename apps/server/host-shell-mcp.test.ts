@@ -191,12 +191,25 @@ describe("find_files", () => {
     expect(search!.env).toEqual({ FIND_QUERY: "it's 50%", FIND_CONTENT: "0", FIND_FOLDER: "", FIND_LIMIT: "20" });
     expect(where).toEqual({ file: "where.exe", args: ["/r", "C:\\Users\\a", "*it's 50%*"] });
   });
+  it.runIf(process.platform === "win32")("reads accented names as Windows Search prints them", async () => {
+    const run: Runner = (file, args, options) => runProcess(file, file === "powershell.exe" ? [...args.slice(0, -1), args.at(-1)!.replace(/\$ErrorActionPreference[^]*/, "Write-Output 'C:\\Users\\a\\Zoë Nguyễn.docx'")] : args, options);
+    expect(await findFiles({ query: "zo" }, { platform: "win32", home: "C:\\Users\\a", env: process.env, run })).toEqual({ text: "C:\\Users\\a\\Zoë Nguyễn.docx" });
+  });
   it("lists matches without Tako's own folders, and says when nothing matched", async () => {
     const run: Runner = async () => ({ code: 0, stdout: "/Users/a/Documents/invoice.pdf\n/Users/a/Library/Application Support/tako/x/invoice.json\n", stderr: "", output: "", timedOut: false });
     const found = await findFiles({ query: "invoice" }, { platform: "darwin", home: "/Users/a", hidden: ["/Users/a/Library/Application Support/tako"], env: {}, run });
     expect(found).toEqual({ text: "/Users/a/Documents/invoice.pdf" });
     const none = await findFiles({ query: "zzz" }, { platform: "darwin", home: "/Users/a", env: {}, run: async () => ({ code: 0, stdout: "", stderr: "", output: "", timedOut: false }) });
     expect(none.text).toMatch(/^No files matched "zzz"\./);
+  });
+  it("says nothing matched when grep could not read one of the files, and that it could not run when grep says why", async () => {
+    const grep = (stderr: string) => findFiles({ query: "zzz", in_content: true }, { platform: "linux", home: "/home/a", env: {}, run: async () => ({ code: 2, stdout: "", stderr, output: stderr, timedOut: false }) });
+    expect((await grep("")).text).toMatch(/^No files matched "zzz"\..*could not be read, so they were not searched\.$/);
+    expect(await grep("grep: unknown option")).toMatchObject({ isError: true, text: expect.stringContaining("could not run") });
+  });
+  it("says it could not run when another search ends without a word", async () => {
+    const quiet = await findFiles({ query: "zzz" }, { platform: "win32", home: "C:\\Users\\a", env: {}, run: async () => ({ code: 2, stdout: "", stderr: "", output: "", timedOut: false }) });
+    expect(quiet).toMatchObject({ isError: true, text: expect.stringContaining("could not run") });
   });
   it("falls back to where.exe when Windows Search cannot run", async () => {
     const calls: string[] = [];

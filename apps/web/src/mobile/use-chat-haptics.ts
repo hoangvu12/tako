@@ -39,6 +39,7 @@ export function useChatHaptics(state: AppState, chatId: string | null, onSent?: 
   sent.current = onSent;
   const last = useRef<Last>(null);
   const shownChat = useRef<string | null>(null);
+  const historyShown = useRef(false);
   const error = useRef<string | null>(null);
   const lastTouch = useRef(-Infinity);
 
@@ -46,10 +47,13 @@ export function useChatHaptics(state: AppState, chatId: string | null, onSent?: 
     const next = lastOf(state, chatId);
     const prev = last.current;
     last.current = next;
+    const bot = state.bots.find((one) => one.id === chatId);
+    const hadHistory = historyShown.current;
+    historyShown.current = bot !== undefined && bot.transcriptLoaded !== false;
     if (shownChat.current !== chatId) { shownChat.current = chatId; return; }
     if (!next || next.id === prev?.id) return;
     if (next.optimistic) { haptic("send"); sent.current?.(); }
-    else if (next.replied && !(prev?.replied && prev.userId === next.userId)) haptic("reply");
+    else if (hadHistory && next.replied && !(prev?.replied && prev.userId === next.userId)) haptic("reply");
   }, [state, chatId]);
 
   useEffect(() => {

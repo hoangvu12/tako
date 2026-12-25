@@ -1,4 +1,5 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { once } from "node:events";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { delimiter, join } from "node:path";
@@ -19,6 +20,11 @@ import {
 } from "./env-path.ts";
 import { resolveCli } from "./procs.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
+
+vi.mock("node:child_process", async (original) => {
+  const real = await original<typeof import("node:child_process")>();
+  return { ...real, spawn: vi.fn(real.spawn) };
+});
 
 const posixIt = it.skipIf(process.platform === "win32");
 
@@ -140,6 +146,25 @@ describe("augmentedPath", () => {
       if (previousVitest === undefined) delete process.env.VITEST;
       else process.env.VITEST = previousVitest;
       resetPathCacheForTests();
+    }
+  });
+
+  posixIt("keeps the process PATH when a rescan starts while the login shell is still being read", async () => {
+    const shell = join(homedir(), "slow-login-shell");
+    writeFileSync(shell, "#!/bin/sh\nprintf '__TAKO_PATH__/rc-only/bin'\n");
+    chmodSync(shell, 0o755);
+    vi.stubEnv("SHELL", shell);
+    vi.stubEnv("VITEST", undefined);
+    vi.stubEnv("PATH", ["/opt/only-in-process-path", process.env.PATH].join(delimiter));
+    try {
+      vi.mocked(spawn).mockClear();
+      augmentedPath();
+      resetPathCache();
+      await once(vi.mocked(spawn).mock.results[0]!.value, "close");
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(augmentedPath().split(delimiter)).toEqual(expect.arrayContaining(["/opt/only-in-process-path", "/rc-only/bin"]));
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

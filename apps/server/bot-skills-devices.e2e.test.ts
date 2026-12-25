@@ -142,7 +142,7 @@ describe("asking a bot about the app's skills, for bots here and on another Devi
   it("with that Device off, names it and says nothing was changed", async () => {
     await deviceB.stop();
     try {
-      const [refused] = await ask("take travel away from Courier", [{ action: "disable", skills: ["packing"], bots: ["Courier"] }]);
+      const [refused] = await ask("take travel away from Courier", [{ action: "disable", skills: ["travel"], bots: ["Courier"] }]);
       expect(refused!.error).toBe(true);
       expect(refused!.text).toMatch(recentlyOfflineError("device-b", ". Courier runs there, so nothing was changed for it."));
     } finally {

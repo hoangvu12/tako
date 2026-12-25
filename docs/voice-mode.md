@@ -10,7 +10,8 @@ voice talks, the bot works.
 | Take turns | A speaking voice | The computer's dictation, then the read-aloud voice |
 
 Voice service calls show only in a build made with `VITE_TAKO_LIVE_CALL=1`. Other
-builds use the built-in voice, or Take turns where it cannot run (an Intel Mac).
+builds use the built-in voice once it was downloaded, and Take turns until then or
+where it cannot run (an Intel Mac).
 
 ## Calls through a voice service
 
@@ -23,13 +24,24 @@ apps/web/src/lib/call/                 apps/server/voice/
   player.ts  plays, and counts           deepgram.ts, gemini.ts,           WebSocket
              what was heard              elevenlabs.ts, openai.ts, xai.ts
                                          stand-in/      each one's pretend service
+  direct.ts  sound straight to the service, over WebRTC
+  turns.ts   the voice on the home computer, turn by turn
 ```
 
 - **The page talks to the home server**, never with the key: sound goes both ways
   over `GET /api/voice/call/:id/sound`, as 16-bit mono PCM (the microphone at
   16 kHz, the voice at the service's rate) with JSON frames between
   (`packages/shared/voice-call.ts`). A service whose sound goes directly to the page
-  gets the page's connection offer through the same start route.
+  gets the page's connection offer through the same start route. The page then tells
+  who is talking from the loudness of both sides, and takes the words from the
+  service's data channel. A lost direct connection cannot be joined again: Try again
+  starts a new call.
+- **The voice on the home computer** (`callService: "local"`) holds no call on the
+  server: start answers "turns", and the page hears a turn, sends it to the chat and
+  reads the answer out. It knows English only.
+- **The microphone** is opened in one place (`call/microphone.ts`). Muting sends
+  silence, never nothing. Refused and missing are told apart, at the start and when
+  the microphone is unplugged or its permission taken away during a call.
 - **One contract.** `apps/server/voice/contract.ts` says what a service can do.
   Nothing outside an adapter knows its messages. To add a service, write its
   adapter, list it in `registry.ts`, and add its name and key to

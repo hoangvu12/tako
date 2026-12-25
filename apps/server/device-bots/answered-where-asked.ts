@@ -424,7 +424,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "this device's microphone and speaker",
     routes: [
-      "POST /api/voice/clean", "GET /api/voice/local", "POST /api/voice/local/(?:prepare|speak|transcribe)", "GET /api/voice/local/hear",
+      "POST /api/voice/clean", "GET /api/voice/local", "DELETE /api/voice/local", "POST /api/voice/local/cancel", "POST /api/voice/local/(?:prepare|speak|transcribe)", "GET /api/voice/local/hear",
       "DELETE /api/voice/local/hear/([^/]+)", "POST /api/voice/local/hear/prepare", "POST /api/voice/local/prepare", "POST /api/voice/local/speak",
       "POST /api/voice/local/transcribe",
     ],
