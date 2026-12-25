@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { parseShowUi, parseUiUpdate, uiCardAction, type UiCard } from "./ui-card.ts";
 
 const BASIC = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
-const DUSK = "https://dusk.bot/a2ui/v1_0/catalog.json";
+const DUSK = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
 const CAN_USE = "This card can use Text, Image, Icon, Video, AudioPlayer, Row, Column, List, Card, Tabs, Divider, Modal, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput, and from dusk's catalog Badge, Progress, Markdown, CodeBlock, Table, Chart, Carousel and NumberStepper.";
 
 function card(components: unknown[]): unknown[] {
@@ -302,7 +302,7 @@ describe("parseShowUi with card data", () => {
 });
 
 describe("parseShowUi with inputs", () => {
-  const DUSK = "https://dusk.bot/a2ui/v1_0/catalog.json";
+  const DUSK = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
   const FORM = [
     { id: "root", component: "Column", children: ["note", "texts", "seating", "budget", "when", "party"] },
     { id: "note", component: "TextField", label: "Note for the restaurant", value: { "@path": "/form/note" }, placeholder: "Allergies, a birthday", variant: "longText" },

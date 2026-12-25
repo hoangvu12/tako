@@ -76,7 +76,7 @@ Every dusk bot release carries this package on GitHub as \`duskbot-<version>.tgz
 (and \`duskbot.tgz\`, always the newest). Requires Node 24+.
 
 \`\`\`sh
-npm install --global --prefix "$HOME/.local" https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/duskbot.tgz
+npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/latest/download/duskbot.tgz
 "$HOME/.local/bin/tako" setup
 \`\`\`
 
@@ -97,7 +97,7 @@ an explicitly approved managed public HTTPS endpoint protected by pairing,
 existing Tailscale, or an HTTPS reverse proxy you already configured.
 Managed access uses a separate dusk bot account and asks permission for
 the public endpoint and possible connector download. Setup shows it only
-when that service answers; dusk.bot does not run it today. The pairing page and
+when that service answers; nobody runs it today. The pairing page and
 basic server identity are public; chat and settings require pairing.
 Tailscale must already be installed and signed in on both devices.
 
@@ -155,7 +155,7 @@ For a service, use \`serve --tailscale\` for your tailnet,
 For a server with no address of its own, paste the one line from the
 dusk bot app's Add a cloud or your own server sheet instead: it links the
 server through the dusk bot relay. \`login\` and \`serve --tunnel\` need
-a secure access service dusk.bot does not run today.
+a secure access service nobody runs today.
 
 Scripts, CI and other agents can drive a running workspace without a screen:
 set a team up from a file, give a bot one job and wait until it and every

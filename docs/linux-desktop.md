@@ -15,18 +15,18 @@ of Linux desktop on your own server instead of this machine, see [byo-vps.md](by
 Bots can't control this computer's own desktop yet, on Xorg or on Wayland: only the Windows app can show and stop a bot
 there so far ([computer use](computer-use-integration.md)). They run commands and work with files here, use their
 built-in browser, and can have a Linux desktop of their own in Docker or on your server. Native on-device dictation and
-ARM64 are not available; follow the progress in [issue #29](https://github.com/DuskBotAI/duskbot/issues/29).
+ARM64 are not available; follow the progress in [issue #29](https://github.com/hoangvu12/tako/issues/29).
 
 ## Download packages
 
 Choose one Ubuntu 24.04 x86_64 package from the latest release:
 
-- [Debian package (`DuskBot-amd64.deb`)](https://github.com/DuskBotAI/duskbot/releases/latest/download/DuskBot-amd64.deb) — recommended; APT installs its desktop dependencies and configures the bundled bot browser's sandbox.
-- [Portable AppImage (`DuskBot.AppImage`)](https://github.com/DuskBotAI/duskbot/releases/latest/download/DuskBot.AppImage) — does not install system files.
-- [SHA-256 checksums](https://github.com/DuskBotAI/duskbot/releases/latest/download/SHA256SUMS-ubuntu-x64.txt)
+- [Debian package (`DuskBot-amd64.deb`)](https://github.com/hoangvu12/tako/releases/latest/download/DuskBot-amd64.deb) — recommended; APT installs its desktop dependencies and configures the bundled bot browser's sandbox.
+- [Portable AppImage (`DuskBot.AppImage`)](https://github.com/hoangvu12/tako/releases/latest/download/DuskBot.AppImage) — does not install system files.
+- [SHA-256 checksums](https://github.com/hoangvu12/tako/releases/latest/download/SHA256SUMS-ubuntu-x64.txt)
 
 Versioned packages and previous releases remain available on the
-[releases page](https://github.com/DuskBotAI/duskbot/releases).
+[releases page](https://github.com/hoangvu12/tako/releases).
 
 ## Build packages
 
@@ -37,7 +37,7 @@ Requirements for building from source:
 - pnpm 10.33.0 (Corepack can install the version declared by the project)
 
 ```sh
-git clone https://github.com/DuskBotAI/duskbot.git
+git clone https://github.com/hoangvu12/tako.git
 cd duskbot
 corepack enable
 pnpm install --frozen-lockfile

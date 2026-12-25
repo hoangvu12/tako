@@ -10,7 +10,7 @@ reruns and recovery. It
 builds macOS (arm64 + x64, signed, notarized, stapled), Windows, and Ubuntu
 from a single pinned commit, verifies every artifact the way a user would
 receive it, and assembles the canonical draft in
-[dusk bot releases](https://github.com/DuskBotAI/duskbot/releases).
+[dusk bot releases](https://github.com/hoangvu12/tako/releases).
 Tick **publish** to publish the release immediately, or leave it unticked to
 review the draft first.
 
@@ -32,7 +32,7 @@ lacks one. For a release assembled by hand:
 
 ```sh
 node scripts/release-assets.ts 0.2.32 --dir release/gh --pack-cli
-gh release upload v0.2.32 release/gh/* --repo DuskBotAI/duskbot --clobber
+gh release upload v0.2.32 release/gh/* --repo hoangvu12/tako --clobber
 ```
 
 It writes `SHA256SUMS` and `latest.json` (signed with
@@ -95,7 +95,7 @@ scripts/publish-downloads.sh v0.1.142            # DRY_RUN=1 first to only verif
 ```
 
 It downloads the release, checks every installer against the run's signed `SHA256SUMS`, uploads the installers to
-the public `DuskBotAI/duskbot-releases` release (stable `/releases/latest/download/` names that
+the public `hoangvu12/tako` release (stable `/releases/latest/download/` names that
 dusk.bot/download links to), then puts `latest.json` and `SHA256SUMS` on dusk.bot through the deployd landing site.
 Desktop apps read `https://dusk.bot/releases/latest.json` (every 30 minutes) and accept it only when a pinned release key
 signed it.
@@ -217,8 +217,8 @@ and `developer-id.p12` joins them, with its password saved as `APPLE_DEVELOPER_I
 it to Actions without printing either:
 
 ```sh
-base64 -i ~/.config/duskbot/apple/developer-id.p12 | gh secret set MAC_CERT_P12_BASE64 -R DuskBotAI/duskbot
-sed -n 's/^APPLE_DEVELOPER_ID_P12_PASSWORD=//p' ~/.config/duskbot/dusk.env | gh secret set MAC_CERT_PASSWORD -R DuskBotAI/duskbot
+base64 -i ~/.config/duskbot/apple/developer-id.p12 | gh secret set MAC_CERT_P12_BASE64 -R hoangvu12/tako
+sed -n 's/^APPLE_DEVELOPER_ID_P12_PASSWORD=//p' ~/.config/duskbot/dusk.env | gh secret set MAC_CERT_PASSWORD -R hoangvu12/tako
 ```
 
 ### 2. `APPLE_API_KEY_P8_BASE64` + `APPLE_API_KEY_ID` + `APPLE_API_ISSUER_ID`
@@ -234,9 +234,9 @@ password for CI: revocable, scoped, no 2FA dance):
 
 ```sh
 source_env() { sed -n "s/^$1=//p" ~/.config/duskbot/dusk.env; }
-base64 -i "$(source_env APPLE_API_KEY_PATH)" | gh secret set APPLE_API_KEY_P8_BASE64 -R DuskBotAI/duskbot
-source_env APPLE_API_KEY_ID | gh secret set APPLE_API_KEY_ID -R DuskBotAI/duskbot
-source_env APPLE_API_ISSUER | gh secret set APPLE_API_ISSUER_ID -R DuskBotAI/duskbot   # Team keys only
+base64 -i "$(source_env APPLE_API_KEY_PATH)" | gh secret set APPLE_API_KEY_P8_BASE64 -R hoangvu12/tako
+source_env APPLE_API_KEY_ID | gh secret set APPLE_API_KEY_ID -R hoangvu12/tako
+source_env APPLE_API_ISSUER | gh secret set APPLE_API_ISSUER_ID -R hoangvu12/tako   # Team keys only
 ```
 
 ### 3. `DUSK_RELEASE_SIGNING_KEY`

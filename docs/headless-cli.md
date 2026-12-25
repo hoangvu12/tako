@@ -8,7 +8,7 @@ agents: every command can print one JSON document, and the exit code says how
 things went.
 
 ```sh
-npm install --global --prefix "$HOME/.local" https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/duskbot.tgz   # not on the npm registry
+npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/latest/download/duskbot.tgz   # not on the npm registry
 tako serve --no-pair &         # a workspace with no screen (or use your desktop app)
 tako engine set claude --key-env ANTHROPIC_API_KEY
 tako team apply launch-room.yaml
@@ -397,7 +397,7 @@ an engine that can limit built-in tools.
 
 ```yaml
 # .github/workflows/rehearse.yml (a sketch)
-- run: npm install -g https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/duskbot.tgz @anthropic-ai/claude-code
+- run: npm install -g https://github.com/hoangvu12/tako/releases/latest/download/duskbot.tgz @anthropic-ai/claude-code
 - run: tako serve --no-pair --data-dir "$RUNNER_TEMP/omb" &
   env: { DUSK_ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }   # the workspace's Claude key from the start
 - run: tako doctor --wait 2m          # the server answers and an engine is ready

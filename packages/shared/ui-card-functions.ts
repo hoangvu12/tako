@@ -3,7 +3,7 @@ import { regexProblem, UI_REGEX_MAX_VALUE } from "./ui-regex.ts";
 
 export const UI_BASIC_CATALOG = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
 /** dusk's own catalog: every basic component and function plus dusk's extras. */
-export const UI_DUSK_CATALOG = "https://dusk.bot/a2ui/v1_0/catalog.json";
+export const UI_DUSK_CATALOG = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
 export const UI_CATALOGS = [UI_BASIC_CATALOG, UI_DUSK_CATALOG];
 
 export const UI_FILTER_OPERATORS = ["equals", "notEquals", "contains"] as const;

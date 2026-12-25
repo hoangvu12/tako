@@ -75,14 +75,14 @@ On any machine with Node 24 or newer (a VPS, a Mac mini, a Raspberry Pi), instal
 server and CLI from the newest GitHub release, then start it:
 
 ```sh
-npm install --global --prefix "$HOME/.local" https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/duskbot.tgz
+npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/latest/download/duskbot.tgz
 export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
 tako start
 ```
 
 The package is not on the npm registry, so installing it by name with npm or npx
 does not work. Every release has the package as `duskbot-<version>.tgz` (and
-`duskbot.tgz`, always the newest) on https://github.com/DuskBotAI/duskbot-releases/releases.
+`duskbot.tgz`, always the newest) on https://github.com/hoangvu12/tako/releases.
 
 First launch asks you to choose AI access, connect an account or API key,
 and choose the default model for new bots. Existing sign-ins can be reused;
@@ -250,7 +250,7 @@ Requirements: Node 24+, pnpm, and at least one agent CLI installed and
 signed in on the server.
 
 ```sh
-git clone https://github.com/DuskBotAI/duskbot && cd duskbot
+git clone https://github.com/hoangvu12/tako && cd duskbot
 pnpm install
 
 # choose where data lives and start the server
@@ -1117,9 +1117,9 @@ installed before this release gets it after one `tako update` and a restart.
 
 Every release also attaches the server package to its GitHub release:
 `duskbot-X.Y.Z.tgz` at
-`https://github.com/DuskBotAI/duskbot-releases/releases/download/vX.Y.Z/`, and
+`https://github.com/hoangvu12/tako/releases/download/vX.Y.Z/`, and
 the newest one at
-`https://github.com/DuskBotAI/duskbot-releases/releases/latest/download/duskbot.tgz`,
+`https://github.com/hoangvu12/tako/releases/latest/download/duskbot.tgz`,
 with its hash in that release's `SHA256SUMS`. To install by hand, check the hash
 first, then `npm install --global --prefix "$HOME/.local" ./duskbot-X.Y.Z.tgz`.
 Releases before 0.2.32 did not attach it; build those from source.
