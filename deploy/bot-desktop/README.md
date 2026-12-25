@@ -125,7 +125,7 @@ the person's computer at `/home/cua/workspace`, where `tako-session` keeps Chrom
 
 ## Host setup the box expects
 
-Ubuntu 24.04 (arm64 or amd64), Docker Engine 23 or newer (the image's layers are zstd), as root. Order matters: gVisor or remapping, then the fence.
+Ubuntu 24.04 (arm64 or amd64), Docker Engine, as root. Order matters: gVisor or remapping, then the fence.
 
 **1. gVisor (preferred).**
 

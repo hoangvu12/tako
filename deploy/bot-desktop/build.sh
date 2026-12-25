@@ -18,7 +18,7 @@ start="$(date +%s)"
 if [ "${1:-}" = "--push" ]; then
   docker buildx build --platform linux/amd64,linux/arm64 \
     --build-arg BOT_DESKTOP_VERSION="$version" --build-arg RESOLUTION="$resolution" \
-    --output "type=image,name=$image,push=true,compression=zstd,compression-level=19,force-compression=true" "$here"
+    -t "$image" --push "$here"
 else
   docker build --build-arg BOT_DESKTOP_VERSION="$version" --build-arg RESOLUTION="$resolution" -t "$image" "$here"
 fi
