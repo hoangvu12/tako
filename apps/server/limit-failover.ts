@@ -8,6 +8,7 @@ import type { ModelSelection } from "../../packages/shared/wire.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import type { InstanceConfig } from "./contracts.ts";
 import { appLine, type AppLine } from "./host/app-line.ts";
+import { intlLocale } from "./language.ts";
 import { serverLine } from "./server-lines.ts";
 import { hostTimeZone } from "./turn-clock.ts";
 
@@ -31,10 +32,10 @@ export function billsEachUse(config?: Pick<InstanceConfig, "environment" | "acce
   return config?.access === "api" || PAY_PER_USE_KEYS.some((key) => Boolean(config?.environment?.[key]?.trim()));
 }
 
-export function resetClock(at: number, timeZone = hostTimeZone(), now = Date.now()): string {
+export function resetClock(at: number, timeZone = hostTimeZone(), now = Date.now(), language?: string): string {
   try {
     const sameDay = new Date(at).toDateString() === new Date(now).toDateString();
-    return new Date(at).toLocaleString("en-US", { ...(sameDay ? {} : { weekday: "short" }), hour: "numeric", minute: "2-digit", timeZone });
+    return new Date(at).toLocaleString(intlLocale(language), { ...(sameDay ? {} : { weekday: "short" }), hour: "numeric", minute: "2-digit", timeZone });
   } catch {
     return new Date(at).toISOString().slice(11, 16) + " UTC";
   }
@@ -42,7 +43,7 @@ export function resetClock(at: number, timeZone = hostTimeZone(), now = Date.now
 
 /** "Claude hit its limit until 3:40 PM, Codex is answering." */
 export function failoverLine(from: string, to: string, resetsAt: number | undefined, language?: string): string {
-  return resetsAt ? serverLine(language, "server.limitHold.carriedOn", { engine: from, backup: to, time: resetClock(resetsAt) })
+  return resetsAt ? serverLine(language, "server.limitHold.carriedOn", { engine: from, backup: to, time: resetClock(resetsAt, undefined, undefined, language) })
     : serverLine(language, "server.limitHold.carriedOnNoTime", { engine: from, backup: to });
 }
 

@@ -27,7 +27,8 @@ describe("limitBackupAllowed", () => {
 
 it("says in one plain line who took over and when the limit resets", () => {
   expect(failoverLine("Claude", "Codex", undefined)).toBe("Claude hit its limit, Codex is answering.");
-  expect(failoverLine("Claude", "Codex", NOW + HOUR)).toMatch(/^Claude hit its limit until .+, Codex is answering\.$/);
+  expect(failoverLine("Claude", "Codex", NOW + HOUR)).toMatch(/^Claude hit its limit until .+[AP]M, Codex is answering\.$/);
+  expect(failoverLine("Claude", "Codex", NOW + HOUR, "de")).toMatch(/\d\d:\d\d(?!.[AP]M)/);
 });
 
 describe("LimitFailovers", () => {
