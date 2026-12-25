@@ -101,6 +101,19 @@ describe("a page question a bot call brought up", () => {
     expect(withoutDialogAnswer(answer)).toEqual(answer);
   });
 
+  it("is told to the bot for each question one click brought up", async () => {
+    const { dialogs, devTools, asks } = page();
+    const result = await dialogs.during("s", { name: "agent_browser_click", arguments: { selector: "#go" } }, devTools, async () => {
+      for (const message of ["Delete it?", "Really?"]) {
+        asks("confirm", message);
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+      return { content: [{ type: "text", text: "Clicked #go" }] };
+    }) as { content: Array<{ text: string }> };
+    expect(result.content[1]!.text).toContain('The page asked "Delete it?"');
+    expect(result.content[1]!.text).toContain('The page asked "Really?"');
+  });
+
   it("tells the bot what was asked and how to say yes, without agent-browser's warning that the dialog is open", () => {
     const dialog = { type: "confirm" as const, message: "sure?", defaultValue: "" };
     expect(dialogNote(dialog, { accept: false })).toBe('The page asked "sure?" (a confirm dialog) and Tako answered Cancel so the page would not stay stuck, so it did not get a yes. To answer OK instead, make this same call again with "dialog": "accept".');

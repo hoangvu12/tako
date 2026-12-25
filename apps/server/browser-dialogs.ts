@@ -264,7 +264,7 @@ export class BotDialogs {
       // agent-browser 0.45.1 answers a stopped back or forward as if it had gone there, naming the page it stayed on
       if (stoppedAfter) return { isError: true, content: [{ type: "text", text: siteDidNotAnswer(stoppedAfter) }] };
       if (!watched && (name === "agent_browser_open" || name === "agent_browser_tab_new")) this.#tried.delete(session);
-      return call.asked.length ? withNote(withoutDialogWarning(result), dialogNote(call.asked[0]!, call)) : result;
+      return call.asked.length ? withNote(withoutDialogWarning(result), call.asked.map((dialog) => dialogNote(dialog, call)).join("\n")) : result;
     } finally {
       if (timer) clearTimeout(timer);
       if (watched?.call === call) watched.call = null;
