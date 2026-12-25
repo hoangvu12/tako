@@ -83,3 +83,24 @@ it("asks the bot to buy, with the price on the card and the page it is sold on",
   await act(async () => button("Buy now").click());
   expect(sent.at(-1)).toEqual({ type: "send", botId: "scout", threadId: "main", text: `Buy the Packable Backpack from Eagle Creek for $59.00\n${url}` });
 });
+
+it("offers no way to buy where the person cannot write", async () => {
+  await show(emptyRightSide, { ...scout, deviceOffline: true });
+  await act(async () => button("Packable Backpack").click());
+  await settle();
+  expect(document.body.textContent).toContain("6 reviews");
+  expect(button("Buy now")).toBeUndefined();
+});
+
+it("says when a product's tab could not load, and loads it on the next try", async () => {
+  let up = false;
+  vi.stubGlobal("fetch", async (path: string) => !path.startsWith("/api/threads/main/messages") ? Response.json({})
+    : up ? Response.json({ messages: [{ ...line, id: "m2" }] }) : Response.json({ error: "down" }, { status: 500 }));
+  const tab = { kind: "card" as const, botId: "scout", threadId: "main", messageId: "m2", itemId: "1", name: "Packable Backpack" };
+  const { rightSide } = reducer({ ...initialState, bots: [scout], selectedId: "scout", rightSide: emptyRightSide }, { type: "openTab", tab });
+  await show(rightSide);
+  await vi.waitFor(async () => { await settle(); expect(document.body.textContent).toContain("could not be loaded"); });
+  up = true;
+  await act(async () => button("Try again").click());
+  await vi.waitFor(async () => { await settle(); expect(document.body.textContent).toContain("6 reviews"); });
+});
