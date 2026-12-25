@@ -49,7 +49,7 @@ function openDocumentText(xml: string): string {
   return decodeXml(body);
 }
 
-const inlineText = (xml: string): string => decodeXml([...xml.matchAll(/<t(?:\s[^>]*)?>([^<]*)<\/t>/g)].map((t) => t[1]).join(""));
+const inlineText = (xml: string): string => decodeXml([...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, "").matchAll(/<t(?:\s[^>]*)?>([^<]*)<\/t>/g)].map((t) => t[1]).join(""));
 
 function columnIndex(ref: string): number {
   let index = 0;
@@ -62,7 +62,7 @@ const withoutPrefixes = (xml: string): string => xml.replace(/<(\/?)\w+:/g, "<$1
 
 function sharedTexts(xml: string): string[] {
   const texts: string[] = [];
-  for (const item of withoutPrefixes(xml).matchAll(/<si>([\s\S]*?)<\/si>/g)) texts.push(inlineText(item[1]!));
+  for (const item of withoutPrefixes(xml).matchAll(/<si\s*\/>|<si>([\s\S]*?)<\/si>/g)) texts.push(inlineText(item[1] ?? ""));
   return texts;
 }
 

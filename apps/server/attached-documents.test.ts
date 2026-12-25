@@ -48,6 +48,16 @@ describe("attached documents in the turn", () => {
     expect((await read(tag(path, "agenda.docx"))).text).toContain("\nAgenda\nBudget\n");
   });
 
+  it("keeps cells on their own text past an empty shared one, and leaves out Japanese reading aids", async () => {
+    const path = upload(".xlsx", buildZip([
+      { name: "xl/workbook.xml", data: '<workbook><sheets><sheet name="Kunden" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+      { name: "xl/_rels/workbook.xml.rels", data: '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>' },
+      { name: "xl/sharedStrings.xml", data: '<sst><si/><si><t>東京</t><rPh sb="0" eb="2"><t>トウキョウ</t></rPh></si><si><t>Osaka</t></si></sst>' },
+      { name: "xl/worksheets/sheet1.xml", data: '<sheetData><row r="1"><c r="A1" t="s"><v>1</v></c><c r="B1" t="s"><v>2</v></c></row></sheetData>' },
+    ]));
+    expect((await read(tag(path, "kunden.xlsx"))).text).toContain("Sheet: Kunden\n東京\tOsaka\n");
+  });
+
   it("reads a workbook whose cells carry a prefix and no position, as some business software writes them", async () => {
     const path = upload(".xlsx", buildZip([
       { name: "xl/workbook.xml", data: '<x:workbook><x:sheets><x:sheet name="Orders" sheetId="1" r:id="rId1"/></x:sheets></x:workbook>' },
