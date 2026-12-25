@@ -1942,7 +1942,7 @@ describe("workspace credential env strip", () => {
       PATH: "/usr/bin", ANTHROPIC_API_KEY: "hosted-token", ANTHROPIC_AUTH_TOKEN: "hosted-token",
       ANTHROPIC_BASE_URL: "https://admin.example.test/api/gateway/w/anthropic", TAKO_COMPANY_API_KEY: "hosted-token",
       TAKO_MANAGED_CODEX_TOKEN: "hosted-token", CODEX_HOME: "/data/codex", TAKO_HOOK_TOKEN_FILE: "/data/hook-tokens/a.token",
-      TAKO_CLOUDFLARED_PATH: "/usr/local/bin/cloudflared", TAKO_CLOUD: "not-prefixed", MY_TAKO_CLOUD_NOTE: "user",
+      TAKO_CLOUD: "not-prefixed", MY_TAKO_CLOUD_NOTE: "user",
     };
     for (const strip of [stripControlPlaneEnv, stripWorkspaceCredentialEnv]) {
       const env: Record<string, string | undefined> = { ...operator, ...engine };

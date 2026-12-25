@@ -54,10 +54,11 @@ describe("the known-flaky list", () => {
     const task = (name: string, parent: object = suite) => ({ name, file, suite: parent as never });
     const listed = testIdentity(ROOT, task("hands back the same link while it is live, so a code from the first page still completes"));
     expect(listed).toEqual({ file: "apps/server/drivers/antigravity.test.ts", test: "starting Google sign-in again > hands back the same link while it is live, so a code from the first page still completes" });
-    expect(findRetryEntry(list, listed)?.owner).toBeTruthy();
-    expect(findRetryEntry(list, testIdentity(ROOT, task("hands back the same link while it is live")))).toBeUndefined();
+    const entries = [{ ...listed, owner: "someone", reason: "seen red once", since: "2026-12-01", expires: "2026-12-15" }];
+    expect(findRetryEntry(entries, listed)).toBe(entries[0]);
+    expect(findRetryEntry(entries, testIdentity(ROOT, task("hands back the same link while it is live")))).toBeUndefined();
     // the same title outside its describe block is another test
-    expect(findRetryEntry(list, testIdentity(ROOT, task("hands back the same link while it is live, so a code from the first page still completes", file)))).toBeUndefined();
+    expect(findRetryEntry(entries, testIdentity(ROOT, task("hands back the same link while it is live, so a code from the first page still completes", file)))).toBeUndefined();
   });
 });
 

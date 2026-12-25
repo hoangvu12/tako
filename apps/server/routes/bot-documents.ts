@@ -69,12 +69,12 @@ export function createDocumentRoutes(deps: DocumentRouteDeps) {
         const document = documents.get(ctx.botId, body.id);
         if (!document) return refuse("No such document. Call list_documents without an id to see the ones you keep.", 404);
         if (body.export_as !== undefined) return exportFile(ctx, document, body.export_as);
-        return void ctx.json(ctx.res, 200, { text: `${listLine(document)}\n--- content ---\n${document.content}` });
+        return void ctx.json(ctx.res, 200, { text: `${listLine(document)}\n--- content ---\n${document.content}`, data: { document } });
       }
       const all = documents.list(ctx.botId);
-      if (!all.length) return void ctx.json(ctx.res, 200, { text: "You keep no documents yet." });
+      if (!all.length) return void ctx.json(ctx.res, 200, { text: "You keep no documents yet.", data: { documents: [] } });
       const more = all.length > LISTED ? `\nand ${all.length - LISTED} older` : "";
-      return void ctx.json(ctx.res, 200, { text: `Newest first (id | kind | title | version | updated):\n${all.slice(0, LISTED).map(listLine).join("\n")}${more}` });
+      return void ctx.json(ctx.res, 200, { text: `Newest first (id | kind | title | version | updated):\n${all.slice(0, LISTED).map(listLine).join("\n")}${more}`, data: { documents: all } });
     }
 
     if (body.action !== "create" && body.action !== "update") return refuse("action is one of create, update, list.");

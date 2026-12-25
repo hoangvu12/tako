@@ -29,6 +29,7 @@ import { callReadPages, READ_PAGES_TOOL } from "./agents-read-pages.ts";
 import { ASSIGNMENT_CONTROL_TOOL, callAssignmentControl } from "./agents-assignments.ts";
 import { callDeviceTool, DEVICE_TOOL_NAMES } from "./agents-device-tools.ts";
 import { callUsageLimitsTool, USAGE_LIMITS_TOOL } from "./agents-usage-tool.ts";
+import { callTakoScript, TAKO_SCRIPT_TOOL } from "./agents-script-tool.ts";
 import { callChecklistTool, CHECKLIST_TOOL } from "./agents-checklist-tool.ts";
 import { callReactTool, REACT_TOOL } from "./agents-react-tool.ts";
 import { callPurchaseTool, PURCHASE_TOOL_NAMES } from "./agents-purchase-tools.ts";
@@ -68,6 +69,7 @@ export interface ToolCallResult {
   isError?: boolean;
   images?: McpImage[];
   structured?: Json;
+  waitsForPerson?: true;
 }
 
 export interface McpImage { type: "image"; mimeType: string; data: string }
@@ -179,6 +181,13 @@ function ordinal(n: number): string {
   if (rem100 >= 11 && rem100 <= 13) return `${n}th`;
   const rem10 = n % 10;
   return `${n}${rem10 === 1 ? "st" : rem10 === 2 ? "nd" : rem10 === 3 ? "rd" : "th"}`;
+}
+
+function withoutUnreviewedText(skills: Json[], staged: Json[]) {
+  return {
+    skills: skills.map(({ name, enabled, editable }) => ({ name, enabled, editable: editable === true })),
+    staged: staged.map(({ action, name }) => ({ action, name })),
+  };
 }
 
 function jsonRecord(value: unknown): value is Json {
@@ -294,6 +303,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (WAIT_TOOL_NAMES.has(name)) return callWaitTool(name, args, context);
   if (name === JOB_TOOL) return callJobTool(args, context);
   if (name === USAGE_LIMITS_TOOL) return callUsageLimitsTool(context);
+  if (name === TAKO_SCRIPT_TOOL) return callTakoScript(args, context);
   if (name === CHECKLIST_TOOL) return callChecklistTool(args, context);
   if (name === REACT_TOOL) return callReactTool(args, context);
   if (PURCHASE_TOOL_NAMES.has(name)) return callPurchaseTool(name, args, context);
@@ -345,8 +355,9 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     }
     if (id) return { text: renderAssignmentStatus(r, id) };
     const outstanding = Array.isArray(r.outstanding) ? r.outstanding.filter(jsonRecord) : [];
-    if (!outstanding.length) return { text: "Nothing outstanding: no job of this conversation is still open." };
+    if (!outstanding.length) return { text: "Nothing outstanding: no job of this conversation is still open.", structured: { jobs: outstanding } };
     return {
+      structured: { jobs: outstanding },
       text: `Open jobs of this conversation (${outstanding.length}):\n${outstanding.map((a) => `- ${assignmentLine(a)}`).join("\n")}\n${outstanding.some((a) => a.reply === "poll") ? "Read one with its id and wait_ms to wait for its end." : "Each wakes you when it ends; do not wait on them or poll them."}`,
     };
   }
@@ -387,7 +398,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
       ...(remote.length ? [`Threads you started on other devices, newest first:\n${remote.join("\n")}`] : []),
       ...(jobs.length ? [`Open jobs between you and other bots:\n${jobs.map(openJobLine).join("\n")}`] : []),
     ];
-    return { text: parts.join("\n\n") || "No threads yet: you have none of your own beyond this one, and no job with another bot is open.", structured: { threads, jobs } };
+    return { text: parts.join("\n\n") || "No threads yet: you have none of your own beyond this one, and no job with another bot is open.", structured: { threads, jobs, ...(remote.length ? { onOtherDevices: remote } : {}) } };
   }
   if (name === "close_thread") {
     const threadId = String(args.thread_id ?? "").trim();
@@ -436,10 +447,12 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     return { text: `${opened} It could not start: ${String(r.error ?? "unknown reason")}. The thread exists but nothing is running in it; tell the person.`, isError: true };
   }
   if (name === "list_team_setup") {
-    return { text: JSON.stringify(await api("/api/internal/team-setup-catalog")) };
+    const structured = await api("/api/internal/team-setup-catalog");
+    return { text: JSON.stringify(structured), structured };
   }
   if (name === "list_team_library") {
-    return { text: JSON.stringify(await api("/api/internal/team-library")) };
+    const structured = await api("/api/internal/team-library");
+    return { text: JSON.stringify(structured), structured };
   }
   if (name === "propose_team_setup" || name === "propose_bot_deletion") {
     const deleting = name === "propose_bot_deletion";
@@ -479,7 +492,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     });
     const shown = botName || (typeof r.name === "string" ? r.name : "") || "the new bot";
     if (r.state === "pending") {
-      return { text: `One review card is visible: ${String(r.title)}. @${shown} has not been created yet. End this turn; the decision and structured result resume you automatically once. Do not ask again, poll, or repeat this request.` };
+      return { text: `One review card is visible: ${String(r.title)}. @${shown} has not been created yet. End this turn; the decision and structured result resume you automatically once. Do not ask again, poll, or repeat this request.`, waitsForPerson: true };
     }
     if (!r.id) return completedProposalResult(r, `creating @${shown}`) ?? { text: `@${shown} was not created.`, isError: true };
     const routines = Array.isArray(r.suggestedRoutines) ? r.suggestedRoutines.filter((line): line is string => typeof line === "string") : [];
@@ -636,7 +649,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
       body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, action: args.action, type: args.type, fact: args.fact, replaces: args.replaces, ...(jsonRecord(args.meta) ? { meta: args.meta } : {}) }),
     });
     if (!ok || r.ok !== true) return { text: String(r.error ?? "Memory update was not confirmed."), isError: true };
-    if (r.status === "unconfirmed") return { text: String(r.note) };
+    if (r.status === "unconfirmed") return { text: String(r.note), waitsForPerson: true };
     if (r.status === "forgotten") return { text: `Forgotten from ${String(r.path)}. Confirm it to the person in one plain line.` };
     if (r.status === "known") return { text: `Already saved in ${String(r.path)}: nothing to add.` };
     return { text: `Saved in ${String(r.path)}. Acknowledge it in a few words.` };
@@ -738,26 +751,19 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === "skills_list") {
     const query = new URLSearchParams({ fromBotId: BOT_ID, fromThreadId: THREAD_ID });
     const r = await api(`/api/internal/skills?${query.toString()}`);
-    const skills = Array.isArray(r.skills) ? r.skills : [];
-    const staged = Array.isArray(r.staged) ? r.staged : [];
+    const skills = Array.isArray(r.skills) ? r.skills.filter(jsonRecord) : [];
+    const staged = Array.isArray(r.staged) ? r.staged.filter(jsonRecord) : [];
+    const structured = withoutUnreviewedText(skills, staged);
     if (!skills.length && !staged.length) {
-      return { text: "This bot has no imported skills and nothing staged. Save one with skill_manage action=\"create\", then follow its applied or pending result." };
+      return { text: "This bot has no imported skills and nothing staged. Save one with skill_manage action=\"create\", then follow its applied or pending result.", structured };
     }
     const live = skills.length
-      ? skills.map((skill) => {
-        const row = skill as Json;
-        // Unreviewed imports: a hostile description is still prompt content, so only names and status.
-        return `- ${row.name} (${row.enabled ? "enabled" : "disabled"}, ${row.editable === true ? "learned/editable" : "imported"})`;
-      }).join("\n")
+      ? structured.skills.map((row) => `- ${row.name} (${row.enabled ? "enabled" : "disabled"}, ${row.editable ? "learned/editable" : "imported"})`).join("\n")
       : "(none)";
     const pending = staged.length
-      ? staged.map((entry) => {
-        const row = entry as Json;
-        // A pending proposal is unreviewed too.
-        return `- ${row.action} ${row.name}`;
-      }).join("\n")
+      ? structured.staged.map((row) => `- ${row.action} ${row.name}`).join("\n")
       : "(none)";
-    return { text: `Imported skills:\n${live}\n\nStaged (waiting for the user's decision):\n${pending}` };
+    return { text: `Imported skills:\n${live}\n\nStaged (waiting for the user's decision):\n${pending}`, structured };
   }
   if (name === "skill_manage") {
     if (args.action !== "create" && args.action !== "update") {
@@ -797,6 +803,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const proposal = args.action === "update" ? `updating skill “${nameLabel}”` : `new skill “${nameLabel}”`;
     return {
       text: `A confirmation card is now visible to the user for ${proposal}.${warningText}\n\n${status} End this turn and wait for the decision.`,
+      waitsForPerson: true,
     };
   }
   if (name === "mcp_server") {

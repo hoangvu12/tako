@@ -5,7 +5,7 @@ import { phoneAppRow, serverRow } from "./UpdatesPage";
 
 beforeAll(() => setLocale("en"));
 const feed = (android?: object) => parseLatestFeed({ v: 1, version: "0.2.31", ...(android ? { android } : {}) });
-const apk = "https://github.com/hoangvu12/tako/releases/download/v1.2.12/Tako-Nightly-1.2.12.apk";
+const apk = "https://github.com/hoangvu12/tako/releases/download/v1.2.12/Tako-1.2.12.apk";
 
 describe("this phone's row", () => {
   it("on Android, offers the newer APK when one is out", () => {
@@ -25,31 +25,21 @@ describe("this phone's row", () => {
 });
 
 describe("the server's row", () => {
-  const docker = { current: "0.2.29", install: "docker" as const, available: true, latest: "0.2.31", releaseUrl: "https://github.com/hoangvu12/tako/releases/tag/v0.2.31" };
-
-  it("updates an owner's Compose server in one tap", () => {
-    expect(serverRow({ state: "done", check: { ...docker, compose: { supported: true, automatic: false, phase: "idle" } } }))
-      .toEqual({ label: "Server 0.2.29", detail: "0.2.31 is out.", value: "Update now", act: "apply" });
-  });
-
-  it("says why the last update of a Compose server failed, and offers it again", () => {
-    expect(serverRow({ state: "done", check: { ...docker, compose: { supported: true, automatic: false, phase: "failed", message: "The new version did not start." } } }))
-      .toEqual({ label: "Server 0.2.29", detail: "The new version did not start. 0.2.31 is out.", value: "Update now", act: "apply" });
-  });
+  const server = { current: "0.2.29", install: "npm" as const, available: true, latest: "0.2.31", releaseUrl: "https://github.com/hoangvu12/tako/releases/tag/v0.2.31" };
 
   it("says a new version is out and how, for a server inside the desktop app", () => {
-    expect(serverRow({ state: "done", check: { ...docker, install: "desktop" } }))
+    expect(serverRow({ state: "done", check: { ...server, install: "desktop" } }))
       .toEqual({ label: "Server 0.2.29", detail: "0.2.31 is out. Updates with the Tako app on that computer" });
   });
 
   it("copies the command for anyone else, and links the release when there is none", () => {
-    expect(serverRow({ state: "done", check: { ...docker, command: "docker compose pull tako && docker compose up -d" } }))
-      .toEqual({ label: "Server 0.2.29", detail: "0.2.31 is out. Update with: docker compose pull tako && docker compose up -d", value: "Copy", act: "copy" });
-    expect(serverRow({ state: "done", check: docker }).act).toBe("release");
+    expect(serverRow({ state: "done", check: { ...server, command: "tako update" } }))
+      .toEqual({ label: "Server 0.2.29", detail: "0.2.31 is out. Update with: tako update", value: "Copy", act: "copy" });
+    expect(serverRow({ state: "done", check: server }).act).toBe("release");
   });
 
   it("says up to date, and can check again after a failure", () => {
-    expect(serverRow({ state: "done", check: { current: "0.2.31", install: "docker", available: false, latest: "0.2.31" } }).detail).toBe("You're up to date");
+    expect(serverRow({ state: "done", check: { current: "0.2.31", install: "npm", available: false, latest: "0.2.31" } }).detail).toBe("You're up to date");
     expect(serverRow({ state: "failed" }).act).toBe("check");
   });
 });

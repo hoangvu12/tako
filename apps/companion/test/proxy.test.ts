@@ -30,7 +30,7 @@ const freePorts = async (span = 1): Promise<number> => {
     });
 
   for (let attempt = 0; attempt < 40; attempt++) {
-    const candidate = workerPort(20_000, 9_000);
+    const candidate = workerPort();
     const held: Server[] = [];
     let free = true;
     for (let i = 0; i < span; i++) {

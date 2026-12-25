@@ -10,7 +10,6 @@ import {
 import { isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { browserBundlePaths, browserBundleSpec } from "../apps/server/browser-bundle-release.ts";
-import { executableTarget } from "./prepare-cloudflared.mjs";
 
 export const BROWSER_LICENSE_FILES = [
   "agent-browser-LICENSE.txt", "LICENSE-axe-core.txt", "LICENSE-axe-core-THIRD-PARTY.txt", "README.md",
@@ -82,6 +81,27 @@ function regularFile(file) {
 
 export function verifyBundleInventory(directory, files) {
   if (!Array.isArray(files) || JSON.stringify(files) !== JSON.stringify(bundleInventory(directory))) throw new Error("Browser bundle inventory is incomplete or modified");
+}
+
+const MACHO_64_LE_MAGIC = 0xfeedfacf;
+const MACHO_TARGETS = { 0x0100000c: "darwin-arm64", 0x01000007: "darwin-x64" };
+const ELF_64_LE_IDENT = Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1]);
+const ELF_TARGETS = { 62: "linux-x64", 183: "linux-arm64" };
+const PE_HEADER_POINTER = 0x3c;
+const PE_AMD64_SIGNATURE = Buffer.from([0x50, 0x45, 0, 0, 0x64, 0x86]);
+
+export function executableTarget(bytes) {
+  let target;
+  if (bytes.length >= 8 && bytes.readUInt32LE(0) === MACHO_64_LE_MAGIC) {
+    target = MACHO_TARGETS[bytes.readUInt32LE(4)];
+  } else if (bytes.length >= 20 && bytes.subarray(0, 6).equals(ELF_64_LE_IDENT)) {
+    target = ELF_TARGETS[bytes.readUInt16LE(18)];
+  } else if (bytes.length >= 0x40 && bytes.toString("latin1", 0, 2) === "MZ") {
+    const header = bytes.readUInt32LE(PE_HEADER_POINTER);
+    if (bytes.subarray(header, header + 6).equals(PE_AMD64_SIGNATURE)) target = "win32-x64";
+  }
+  if (!target) throw new Error("unsupported executable format or architecture");
+  return target;
 }
 
 /** Called before signing; Developer ID signing necessarily changes Mach-O bytes. */

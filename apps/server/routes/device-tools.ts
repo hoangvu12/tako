@@ -50,7 +50,10 @@ export function createDeviceToolRoutes(deps: {
   secretsFor(command: string): Promise<{ error: string } | { secrets: CommandSecrets }>;
 }): RouteHandler {
   return async ({ req, res, path, method, json, readBody }) => {
-    if (method === "GET" && path === "/api/internal/devices") return json(res, 200, { text: devicesText(deps.link.devices(), deps.home()) });
+    if (method === "GET" && path === "/api/internal/devices") {
+      const devices = deps.link.devices(), home = deps.home();
+      return json(res, 200, { text: devicesText(devices, home), data: { devices: devices.map((device) => ({ ...device, home: device.id === home })) } });
+    }
     if (method !== "POST" || path !== "/api/internal/run-command") return PASS;
     const parsed = body.safeParse(await readBody(req));
     if (!parsed.success) return json(res, 400, { error: z.prettifyError(parsed.error) });

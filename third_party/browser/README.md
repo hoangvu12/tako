@@ -39,7 +39,7 @@ downloads, then records a complete file/symlink inventory. Missing, modified,
 or incomplete staged resources fail the pre-signing package check.
 
 Archives and extracted binaries are generated build output, not git content.
-Set `DUSK_BROWSER_ARCHIVE_DIR` to a directory of reviewed vendor assets for an
+Set `TAKO_BROWSER_ARCHIVE_DIR` to a directory of reviewed vendor assets for an
 offline build; cached bytes are still verified. Browser dependencies are
 updated through reviewed Dusk Bot releases, not a silent browser updater.
 

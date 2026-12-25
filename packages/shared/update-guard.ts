@@ -1,13 +1,12 @@
 import { runOutcome, type RunFailure, type UsageReason } from "./usage-signals.ts";
 
-export const RELEASE_VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-nightly\.(\d+))?$/;
-const AFTER_EVERY_NIGHTLY = Infinity;
+export const RELEASE_VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 
 export function compareVersions(a: string | null | undefined, b: string | null | undefined): number {
-  const parts = (value: string | null | undefined) => (value ? RELEASE_VERSION.exec(value)?.slice(1).map(part => (part === undefined ? AFTER_EVERY_NIGHTLY : Number(part))) ?? null : null);
+  const parts = (value: string | null | undefined) => (value ? RELEASE_VERSION.exec(value)?.slice(1).map(Number) ?? null : null);
   const left = parts(a), right = parts(b);
   if (!left || !right) return left ? 1 : right ? -1 : 0;
-  for (let at = 0; at < 4; at += 1) if (left[at] !== right[at]) return left[at]! < right[at]! ? -1 : 1;
+  for (let at = 0; at < 3; at += 1) if (left[at] !== right[at]) return left[at]! < right[at]! ? -1 : 1;
   return 0;
 }
 

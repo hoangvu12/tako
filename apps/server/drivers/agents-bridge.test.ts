@@ -37,6 +37,7 @@ const profile = (options: { chief?: boolean; skills?: boolean; voice?: boolean; 
     TAKO_PAGE_READER: flag(options.pageReader ?? false),
     // A person's own request, which may pick its computer.
     TAKO_COMPUTER_SELECTION: "1",
+    TAKO_SCRIPTS: "1",
   });
 
 function everyProfile(): Array<{ name: string; profile: CatalogProfile }> {
@@ -73,6 +74,7 @@ describe("what a bridged turn is listed", () => {
       "send_message",
       "assignment_status",
       "list_bots",
+      "run_tako_script",
       "list_threads",
       "confirm_purchase",
       "request_credential",
@@ -82,7 +84,7 @@ describe("what a bridged turn is listed", () => {
       USE_TOOL,
     ];
     expect(names(bridgeFor().listed)).toEqual(smallest);
-    expect(names(bridgeFor({ ...FULL_CHIEF, botId: WATCHER_OPTIONS_CARD_BOT_ID }).listed)).toEqual([...smallest.slice(0, 8), "send_voice_note", ...smallest.slice(8)]);
+    expect(names(bridgeFor({ ...FULL_CHIEF, botId: WATCHER_OPTIONS_CARD_BOT_ID }).listed)).toEqual([...smallest.slice(0, 9), "send_voice_note", ...smallest.slice(9)]);
   });
 
   it("names every hot tool the catalog really has, so a renamed tool cannot fall out of the list unnoticed", () => {

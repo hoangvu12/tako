@@ -11,14 +11,14 @@ import { RELEASE_FEED, runUpdate, type UpdateProbes } from "./cli-update.ts";
 import { createUpdateChecker, DESKTOP_MANIFEST_URL, resetDesktopUpdateCacheForTests } from "./update-check.ts";
 
 const FORK = "https://github.com/hoangvu12/tako/releases";
-const RUNNING = "0.2.47-nightly.202612150300";
-const NEXT = "0.2.47-nightly.202612160300";
+const RUNNING = "1.0.0";
+const NEXT = "1.0.1";
 
 const keyPair = (kid: string) => {
   const pair = generateKeyPairSync("ed25519");
   return { kid, x: pair.publicKey.export({ format: "jwk" }).x!, signing: `${kid}:${pair.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url")}` };
 };
-const ours = keyPair("nightly-test"), stranger = keyPair("nightly-test");
+const ours = keyPair("release-test"), stranger = keyPair("release-test");
 const sha = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
 
 async function fakeFeed(manifest: (sums: string) => unknown) {
@@ -65,7 +65,7 @@ describe("updates come from the fork's own releases", () => {
     expect(RELEASE_FEED).toBe(`${FORK}/download`);
   });
 
-  it("the server's update check finds the next nightly from the fork's feed and asks nothing else", async () => {
+  it("the server's update check finds the next release from the fork's feed and asks nothing else", async () => {
     feed = await fakeFeed(signedBy(ours.signing));
     const check = createUpdateChecker({ current: RUNNING, install: "npm", fetch: network(feed.base), keys: [ours] });
     expect(await check()).toEqual({ current: RUNNING, install: "npm", available: true, latest: NEXT,
@@ -88,7 +88,7 @@ describe("updates come from the fork's own releases", () => {
     expect(blocked).toEqual([]);
   });
 
-  it("tako update installs the next nightly from the feed after checking it against the signed sums", async () => {
+  it("tako update installs the next release from the feed after checking it against the signed sums", async () => {
     feed = await fakeFeed(signedBy(ours.signing));
     const prefix = mkdtempSync(join(tmpdir(), "tako-fork-feed-"));
     try {

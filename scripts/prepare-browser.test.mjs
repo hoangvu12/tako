@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { browserBundlePaths, browserBundleSpec, CHROME_VERSION, SUPPORTED_BROWSER_TARGETS } from "../apps/server/browser-bundle-release.ts";
 import { resolveAgentBrowserReleaseAsset } from "../apps/server/browser-engine-release.ts";
-import { BROWSER_LICENSE_FILES, browserExtractionCommand, bundleInventory, parsePrepareBrowserArgs, releaseBytes, stageBrowserTarget, targetsForPreparation, verifyAssetBytes, verifyBrowserBundle, verifyBundleInventory } from "./prepare-browser.mjs";
+import { BROWSER_LICENSE_FILES, browserExtractionCommand, bundleInventory, executableTarget, parsePrepareBrowserArgs, releaseBytes, stageBrowserTarget, targetsForPreparation, verifyAssetBytes, verifyBrowserBundle, verifyBundleInventory } from "./prepare-browser.mjs";
 
 const fixtures = [];
 function fixture() { const root = mkdtempSync(join(tmpdir(), "tako-browser-prepare-test-")); fixtures.push(root); return root; }
@@ -137,5 +137,46 @@ describe("pinned desktop browser preparation", () => {
   it("ships exact upstream engine and embedded axe notices, not the dashboard license", () => {
     for (const name of BROWSER_LICENSE_FILES) expect(readFileSync(new URL(`../third_party/browser/${name}`, import.meta.url)).length).toBeGreaterThan(100);
     expect(readFileSync(new URL("../third_party/browser/agent-browser-LICENSE.txt", import.meta.url), "utf8")).toContain("Apache License");
+  });
+});
+
+function executableFixture(target) {
+  const bytes = Buffer.alloc(128);
+  if (target === "darwin-arm64" || target === "darwin-x64") {
+    bytes.writeUInt32LE(0xfeedfacf, 0);
+    bytes.writeUInt32LE(target === "darwin-arm64" ? 0x0100000c : 0x01000007, 4);
+  } else if (target === "linux-x64" || target === "linux-arm64") {
+    Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1]).copy(bytes);
+    bytes.writeUInt16LE(target === "linux-arm64" ? 183 : 62, 18);
+  } else if (target === "win32-x64") {
+    bytes.write("MZ", 0, "ascii");
+    bytes.writeUInt32LE(0x40, 0x3c);
+    bytes.write("PE\0\0", 0x40, "binary");
+    bytes.writeUInt16LE(0x8664, 0x44);
+  }
+  return bytes;
+}
+
+describe("executable headers", () => {
+  it("recognizes only the executable formats and architectures we ship", () => {
+    for (const target of SUPPORTED_BROWSER_TARGETS) {
+      expect(executableTarget(executableFixture(target))).toBe(target);
+    }
+    expect(() => executableTarget(Buffer.from("not an executable"))).toThrow(/unsupported/);
+  });
+
+  it("does not mistake 32-bit, big-endian, truncated or unsupported ELF files for ARM64", () => {
+    const arm32 = executableFixture("linux-arm64");
+    arm32[4] = 1;
+    const bigEndian = executableFixture("linux-arm64");
+    bigEndian[5] = 2;
+    bigEndian.writeUInt16BE(183, 18);
+    const EM_ARM = 40;
+    const arm32Machine = executableFixture("linux-arm64");
+    arm32Machine.writeUInt16LE(EM_ARM, 18);
+    const truncated = executableFixture("linux-arm64").subarray(0, 19);
+    for (const bytes of [arm32, bigEndian, arm32Machine, truncated]) {
+      expect(() => executableTarget(bytes)).toThrow(/unsupported/);
+    }
   });
 });

@@ -1,4 +1,3 @@
-//   node scripts/release-keygen.mjs nightly-2027-06 ~/.config/tako/keys
 import { createPublicKey, generateKeyPairSync } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

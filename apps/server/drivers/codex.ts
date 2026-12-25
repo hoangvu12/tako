@@ -16,7 +16,7 @@ import { homedir } from "node:os";
 import { codexConfigChoices, codexConfigMcp, mountedMcpServerName } from "./codex-mcp-names.ts";
 
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "../config.ts";
-import { secretRunEnv, takoCliEnv } from "../secret-run-command.ts";
+import { secretRunEnv } from "../secret-run-command.ts";
 import { engineReadScope } from "./engine-read-scope.ts";
 import { assertProfileApplied, namedApprovalParams, type CodexApprovalParams } from "./codex-read-profile.ts";
 import { laterStartup, openStartupModelCatalog, unconfirmedModelCatalog, writeStartupModelCache } from "../startup-model-catalog.ts";
@@ -605,7 +605,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             command: server.command, args: server.args, env_vars: Object.keys(server.env), env: {}, default_tools_approval_mode: selectedApprovals.get(name) ?? "prompt",
           }]),
         ) } };
-        Object.assign(env, secretRunEnv(turn.integrations?.secretRun), takoCliEnv(turn.integrations?.takoCli));
+        Object.assign(env, secretRunEnv(turn.integrations?.secretRun));
         const commandCwd = permissionLaunchCwd(turn.cwd ?? homedir());
         // A guest's turn never shares a process with another turn.
         const warm = codexWarmEnabled() && !turn.guestConfined;
@@ -1744,7 +1744,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         guestTurns: "confined",
         queueing: true,
         nativeCompact: true,
-        takoCli: true,
         computerMcp: true,
         localComputerMcp: true,
         appsMcp: true,

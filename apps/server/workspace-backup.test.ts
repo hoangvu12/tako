@@ -12,6 +12,7 @@ import type { Assignment } from "./runtime/types.ts";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { EmailStore } from "./email/store.ts";
 import { createVaultContacts } from "./host/vault-contacts.ts";
+import { MessengerSecretStore } from "./messengers/secrets.ts";
 import {
   applyPendingWorkspaceRestore, commitPendingWorkspaceRestore, createWorkspaceBackup,
   readLastWorkspaceRestore, readPendingWorkspaceRestoreMetadata, readStagedWorkspaceBackup,
@@ -392,6 +393,7 @@ describe("encrypted full workspace backups", () => {
       "logins.json.enc", "logins-key", "logins.json.enc.123.05a7b3e0-1234.tmp",
       "highlevel.json.enc", "highlevel-key", "connected-apps-installation.json", "webhook-key",
       "email.json.enc", "email-key", "contacts.json.enc", "contacts-key",
+      "messenger-secrets.json.enc", "messenger-secrets.json.enc.unreadable-12", "messenger-secrets.json.enc.123.05a7b3e0-1234.tmp",
     ];
     for (const root of [source, target]) {
       for (const path of authPaths) {
@@ -437,6 +439,21 @@ describe("encrypted full workspace backups", () => {
     const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
     const data = join(target, ".backups", staged.id, "staged", "data");
     expect(readdirSync(data)).toEqual(["notes.md"]);
+  });
+
+  it("carries no Telegram or Discord sign-in of a workspace, and says so", async () => {
+    const source = directory();
+    writeFileSync(join(source, "notes.md"), "kept");
+    const secrets = new MessengerSecretStore({ dataDir: source, key: { get: () => "k".repeat(64), peek: () => "k".repeat(64) } });
+    for (const platform of ["telegram", "discord"] as const) {
+      secrets.put({ botId: "nova", platform, token: "fake-bot-token", account: { id: "1", username: "nova", name: "Nova" }, allowed: [], connectedAt: 1 });
+    }
+    expect(readdirSync(source).sort()).toEqual(["messenger-secrets.json.enc", "notes.md"]);
+    const exported = await createWorkspaceBackup(source, { password: PASSWORD });
+    expect(exported.summary.exclusions.join()).toMatch(/Telegram and Discord connections.* are not transferred/);
+    const target = directory();
+    const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
+    expect(readdirSync(join(target, ".backups", staged.id, "staged", "data"))).toEqual(["notes.md"]);
   });
 
   it("never lists a per-turn hook token directory in a backup manifest", async () => {

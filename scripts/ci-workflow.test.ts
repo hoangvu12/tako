@@ -7,7 +7,7 @@ const workflows = readdirSync(directory).filter((file) => /\.ya?ml$/.test(file))
 
 describe("the repo's workflows", () => {
   it("pins every external action to a full commit SHA", () => {
-    const action = parse(readFileSync(new URL("../.github/actions/nightly-tree/action.yml", import.meta.url), "utf8")) as { runs: { steps: { uses?: string }[] } };
+    const action = parse(readFileSync(new URL("../.github/actions/install/action.yml", import.meta.url), "utf8")) as { runs: { steps: { uses?: string }[] } };
     const steps = [...workflows.flatMap(({ text }) => Object.values((parse(text) as { jobs: Record<string, { steps?: { uses?: string }[] }> }).jobs)
       .flatMap((job) => job.steps ?? [])), ...action.runs.steps];
     const uses = steps.flatMap((step) => (step.uses && !step.uses.startsWith("./") ? [step.uses] : []));

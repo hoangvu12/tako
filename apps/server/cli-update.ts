@@ -14,7 +14,7 @@ import { parseReleaseKeys } from "./release-signing.ts";
 import { dataDirFor } from "../desktop/app-names.mjs";
 import { automaticOff, updateSelfUpdate } from "./self-update-state.ts";
 import { LAUNCHD_LABEL, SYSTEMD_UNIT_NAME } from "./service-unit.ts";
-import { DESKTOP_RELEASE_KEYS, installKind, newerVersion, OFFICIAL_SERVER_IMAGE, RELEASES_PAGE, tracksOfficialLatest, verifiedDesktopRelease } from "./update-check.ts";
+import { DESKTOP_RELEASE_KEYS, installKind, newerVersion, RELEASES_PAGE, verifiedDesktopRelease, type InstallKind } from "./update-check.ts";
 
 export const RELEASE_FEED = `${RELEASES_PAGE}/download`;
 export const CHANGELOG_PAGE = "https://github.com/hoangvu12/tako/releases";
@@ -23,8 +23,6 @@ const ISSUES = "https://github.com/hoangvu12/tako";
 /** exit code of `update --check` (and of an `update` that did not install) when a newer release is out */
 export const EXIT_UPDATE_AVAILABLE = 10;
 const PACKAGE_CAP = 512 * 1024 * 1024;
-
-export type UpdateInstall = "desktop" | "docker" | "podman" | "npm" | "git" | "unknown";
 
 export interface UpdateArgs {
   command: "update" | "version";
@@ -111,7 +109,7 @@ export function npmInstallOf(serverRoot: string, platform: NodeJS.Platform): { p
   return { prefix: parts.slice(0, at - 1).join(sep) || sep, packageDir: join(modules, "tako"), modules };
 }
 
-export function detectInstall(probes: Pick<UpdateProbes, "env" | "serverRoot" | "exists">): UpdateInstall {
+export function detectInstall(probes: Pick<UpdateProbes, "env" | "serverRoot" | "exists">): InstallKind {
   return installKind({
     desktopManaged: probes.env.TAKO_DESKTOP_PARENT === "1",
     serverRoot: probes.serverRoot,
@@ -204,7 +202,7 @@ export interface UpdateReport {
   current: string;
   latest: string | null;
   available: boolean;
-  install: UpdateInstall;
+  install: InstallKind;
   changes: ChangeRelease[];
   changelog: string;
   action: { kind: "none" | "install" | "command" | "app" | "manual"; message: string; command?: string };
@@ -213,20 +211,10 @@ export interface UpdateReport {
 }
 
 /** what to do for this install, worded for the person reading it */
-function actionFor(install: UpdateInstall, latest: string, probes: UpdateProbes): UpdateReport["action"] {
+function actionFor(install: InstallKind, latest: string, probes: UpdateProbes): UpdateReport["action"] {
   switch (install) {
     case "desktop":
       return { kind: "app", message: `The Tako app runs this server and updates it. Update the app, or get it from ${RELEASES_PAGE}` };
-    case "docker":
-    case "podman": {
-      const tool = install === "podman" ? "podman compose" : "docker compose";
-      const image = probes.env.TAKO_COMPOSE_IMAGE;
-      if (image && !tracksOfficialLatest(image) && image.startsWith(OFFICIAL_SERVER_IMAGE)) {
-        return { kind: "command", command: `${tool} up -d`, message: `This server runs in a container pinned to ${image}. On the host, set TAKO_IMAGE to ${OFFICIAL_SERVER_IMAGE}:v${latest}, then run: ${tool} up -d` };
-      }
-      const command = `${tool} pull tako && ${tool} up -d`;
-      return { kind: "command", command, message: `This server runs in a container and is updated from the host. In the folder with its compose file, run: ${command}` };
-    }
     case "npm": {
       const where = npmInstallOf(probes.serverRoot, probes.platform);
       if (!where) return { kind: "manual", message: `This copy of tako does not run from a lasting npm install, so it can't update itself. Install it as ${SERVER_DOCS} shows.` };
@@ -364,7 +352,7 @@ export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say
   try { parsed = new URL(url); } catch (error) { throw new UpdateError("The release names a download that isn't a web address, so nothing was installed.", error); }
   if (parsed.protocol !== "https:" && !(feed.overridden && parsed.protocol === "http:")) throw new UpdateError("The release names a download that isn't https, so nothing was installed.");
   const name = basename(parsed.pathname);
-  if (!/^tako(-\d+\.\d+\.\d+(-nightly\.\d+)?)?\.tgz$/.test(name)) throw new UpdateError("The release names a download that isn't a server package, so nothing was installed.");
+  if (!/^tako(-\d+\.\d+\.\d+)?\.tgz$/.test(name)) throw new UpdateError("The release names a download that isn't a server package, so nothing was installed.");
   const expected = lines.get(name);
   if (!expected) throw new UpdateError(`The server package for ${latest} isn't published, so nothing was installed. See ${SERVER_DOCS}`);
   if (listed?.sha256 && listed.sha256 !== expected) throw new UpdateError("The release names a server package that doesn't match its checksums, so nothing was installed.");

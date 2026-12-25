@@ -18,7 +18,7 @@ export function sha256sums(dir: string): string {
   return files.map(name => `${createHash("sha256").update(readFileSync(join(dir, name))).digest("hex")}  ${name}`).join("\n") + "\n";
 }
 
-/** `extras` (scripts/release-assets.ts releaseExtras: android, cli, docker) ride beside the signature, each checkable
+/** `extras` (scripts/release-assets.ts releaseExtras: android, cli) ride beside the signature, each checkable
  * against its SHA256SUMS line */
 export function releaseManifest(sums: string, version: string, signingKey: string, now = Date.now(), extras: object = {}) {
   if (!RELEASE_VERSION.test(version)) throw new Error(`not a release version: ${version}`);
