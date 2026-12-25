@@ -1,27 +1,18 @@
 // @vitest-environment happy-dom
-// Counted through a leaf each row draws, which is not memoized here, so it renders exactly when its row does.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import type { AppState, Bot, InstanceInfo, Message, Task } from "@/state/store";
 
-const renders = vi.hoisted(() => ({ bots: [] as string[], threads: [] as string[] }));
-vi.mock("./RenameTitle", () => ({
-  RenameTitle: ({ value }: { value: string }) => {
-    renders.bots.push(value);
-    return createElement("span", null, value);
-  },
-}));
-vi.mock("./ConfirmDialog", async (importOriginal) => ({
-  ...await importOriginal<typeof import("./ConfirmDialog")>(),
-  // Every thread row keeps its closed delete confirmation mounted, and its body names the thread.
-  ConfirmDialog: ({ body }: { body?: unknown }) => {
-    if (typeof body === "string") renders.threads.push(body);
+const renders = vi.hoisted(() => ({ faces: [] as string[] }));
+vi.mock("./Avatar", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./Avatar")>(),
+  BotAvatar: ({ bot }: { bot: { name?: string } }) => {
+    renders.faces.push(bot.name ?? "");
     return null;
   },
 }));
-// Advanced rows draw the name through RenameTitle on every render, which is what the counts read.
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "other" } }, ready: true }),
@@ -69,28 +60,13 @@ async function draw() {
   flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(Sidebar, { beside: 300, open: true, onClose: () => {} }) })));
   await settle();
 }
-const threadTitles = ["Report draft", "Budget check", "Old notes"];
-function counted() {
-  const bots: Record<string, number> = {};
-  for (const name of renders.bots) bots[name] = (bots[name] ?? 0) + 1;
-  const threads: Record<string, number> = {};
-  for (const body of renders.threads) {
-    const title = threadTitles.find((candidate) => body.includes(`“${candidate}”`));
-    if (title) threads[title] = (threads[title] ?? 0) + 1;
-  }
-  return { bots, threads };
-}
-async function rowRendersAfter(change: () => void | Promise<void>) {
-  renders.bots = [];
-  renders.threads = [];
-  await change();
-  await settle();
-  return counted();
-}
-const update = (next: (current: AppState) => AppState) => async () => {
+async function rowsDrawnAfter(next: (current: AppState) => AppState) {
+  renders.faces = [];
   state = next(state);
   await draw();
-};
+  await settle();
+  return [...new Set(renders.faces)];
+}
 
 beforeAll(async () => {
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
@@ -116,9 +92,9 @@ describe("sidebar rows", () => {
     expect(document.querySelector(`button[aria-label="${t("task.expandNamed", { name: "Atlas" })}"]`)).toBeNull();
   });
 
-  it("renders no row for a store event no row shows", async () => {
-    expect(await rowRendersAfter(update((current) => reducer(current, { type: "toggleSettings", open: true }))))
-      .toEqual({ bots: {}, threads: {} });
+  it("draws no row again for a store event no row shows, and only its own row for a change to one bot", async () => {
+    expect(await rowsDrawnAfter((current) => reducer(current, { type: "toggleSettings", open: true }))).toEqual([]);
+    const { messages: _transcript, ...scout } = state.bots.find((bot) => bot.id === "scout")!;
+    expect(await rowsDrawnAfter((current) => reducer(current, { type: "botPatched", bot: { ...scout, unread: true } }))).toEqual(["Scout"]);
   });
-
 });
