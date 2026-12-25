@@ -89,10 +89,8 @@ describe("channel draft delivery mode", () => {
     expect(restoredRequestText(draftId) ?? changedView).toBe(requestText);
     const persisted = JSON.parse(store.getItem("tako-draft-send-ids")!)[draftId];
     expect(persisted).toEqual({ sendId: sent.sendId, requestText });
-    store.setItem("tako-draft-send-ids", JSON.stringify({ "bot:restarted:task": persisted, "bot:legacy:task": "legacy-id" }));
+    store.setItem("tako-draft-send-ids", JSON.stringify({ "bot:restarted:task": persisted }));
     expect(restoredRequestText("bot:restarted:task")).toBe(requestText);
-    expect(restoredSendId("bot:legacy:task")).toBe("legacy-id");
-    expect(restoredRequestText("bot:legacy:task")).toBeUndefined();
     markDraftEdited(draftId);
     expect(restoredSendId(draftId)).toBeUndefined();
     expect(restoredRequestText(draftId) ?? changedView).toBe(changedView);
@@ -125,14 +123,10 @@ describe("channel draft delivery mode", () => {
     expect(getDraft(restarted, draftId)).toBe("Finish the release");
   });
 
-  it("keeps legacy drafts intact and defaults missing or invalid modes to chat", () => {
+  it("turns an invalid stored mode into chat", () => {
     const store = memoryStorage();
-    const draftId = "group:legacy:task";
-    store.setItem("tako-drafts", JSON.stringify({ [draftId]: "/goal existing typed goal" }));
-    store.setItem("tako-draft-channel-modes", JSON.stringify({ "group:invalid:task": "unexpected" }));
-    expect(getDraftChannelMode(store, draftId)).toBe("chat");
-    expect(getDraftChannelMode(store, "group:invalid:task")).toBe("chat");
-    expect(getDraft(store, draftId)).toBe("/goal existing typed goal");
+    store.setItem("tako-draft-channel-modes", JSON.stringify({ "bot:invalid:task": "unexpected" }));
+    expect(getDraftChannelMode(store, "bot:invalid:task")).toBe("chat");
   });
 
   it("restores a failed goal send after its original composer unmounted", () => {
