@@ -22,10 +22,10 @@ describe("composerCanSteerQueuedMessages", () => {
 
 describe("QueuedComposerMessages", () => {
   it("shows a queued message's words exactly as typed, with nothing hidden", () => {
-    const text = '<data-context>{"cardId":"c_1"}</data-context>\nOnly show last month';
+    const text = '<note>{"id":"c_1"}</note>\nOnly show last month';
     const markup = renderToStaticMarkup(createElement(QueuedComposerMessages, { items: [{ queueId: "q", text }], onCancel: () => undefined }));
     expect(markup).toContain("Only show last month");
-    expect(markup).toContain("&lt;data-context&gt;");
+    expect(markup).toContain("&lt;note&gt;");
   });
   it("explains a capacity wait without offering to interrupt another thread", () => {
     const markup = renderToStaticMarkup(createElement(QueuedComposerMessages, {

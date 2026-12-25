@@ -223,7 +223,6 @@ const HEAVY: Record<string, RegExp> = {
   "highlight.js/prism": /node_modules\/(highlight\.js|lowlight|prismjs|refractor)\//,
   markdown: /node_modules\/(react-markdown|remark-|rehype-|micromark|mdast-|hast-|unified|unist-)/,
   novnc: /node_modules\/@novnc\//,
-  duckdb: /node_modules\/@duckdb\//,
   analytics: /node_modules\/(posthog-js|@posthog)\//,
   locales: /\/src\/locales\//,
   mascot: /\/src\/(lib\/mascot|components\/(Avatar|mascot)|pixel\/)/i,

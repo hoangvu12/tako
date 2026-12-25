@@ -34,7 +34,7 @@ const ROUTES_DIR = join(ROOT, "apps", "server", "routes");
 const routeModules = readdirSync(ROUTES_DIR, { recursive: true, encoding: "utf8" })
   .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts")).sort()
   .map((name) => join(ROUTES_DIR, name));
-const featureRouteModules = ["data/routes.ts", "workspace-backup-http.ts", "bot-reactions.ts", "messengers/host.ts", "mobile/link.ts"].map((name) => join(ROOT, "apps", "server", name));
+const featureRouteModules = ["workspace-backup-http.ts", "bot-reactions.ts", "messengers/host.ts", "mobile/link.ts"].map((name) => join(ROOT, "apps", "server", name));
 const serverSource = [join(ROOT, "apps", "server", "index.ts"), ...routeModules, ...featureRouteModules]
   .map((file) => readFileSync(file, "utf8")).join("\n");
 const hooksSource = ["webhook-ingress.ts"].map((name) => readFileSync(join(ROOT, "apps", "server", name), "utf8").replaceAll("\\/", "/")).join("\n");

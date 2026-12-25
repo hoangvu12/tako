@@ -147,18 +147,18 @@ describe("Chat MCP session", () => {
     expect(existsSync(f.receipt)).toBe(false);
   });
 
-  it.each([undefined, { allow: ["mcp:data:write"] }])("mounts Data without computer access and preserves selected tool arguments (%j)", async (scope) => {
+  it.each([undefined, { allow: ["mcp:email:write"] }])("mounts Email without computer access and preserves selected tool arguments (%j)", async (scope) => {
     const f = fixture();
-    const session = await mountChatTools({ data: f.server }, f.controller.signal, false, scope);
+    const session = await mountChatTools({ email: f.server }, f.controller.signal, false, scope);
     sessions.push(session);
-    expect(session.definitions).toEqual([{ type: "function", function: { name: "data_write", description: "Fixture write", parameters: schema } }]);
-    await expect(session.execute("data_write", { value: "query receipt" }, f.controller.signal)).resolves.toEqual({ text: "recorded:query receipt", ok: true });
+    expect(session.definitions).toEqual([{ type: "function", function: { name: "email_write", description: "Fixture write", parameters: schema } }]);
+    await expect(session.execute("email_write", { value: "query receipt" }, f.controller.signal)).resolves.toEqual({ text: "recorded:query receipt", ok: true });
     expect(f.read().calls.at(-1)).toMatchObject({ method: "tools/call", params: { name: "write", arguments: { value: "query receipt" } } });
   });
 
-  it("does not start Data when the owner's tool selection excludes it", async () => {
+  it("does not start Email when the owner's tool selection excludes it", async () => {
     const f = fixture();
-    const session = await mountChatTools({ data: f.server }, f.controller.signal, false, { allow: ["native:ask_user"] });
+    const session = await mountChatTools({ email: f.server }, f.controller.signal, false, { allow: ["native:ask_user"] });
     sessions.push(session);
     expect(session.definitions).toEqual([]);
     expect(existsSync(f.receipt)).toBe(false);
@@ -332,10 +332,10 @@ describe("Chat MCP session", () => {
   ])("goes on without a built-in server that fails startup and awaits its child cleanup for %s", async (_label, response) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const failed = fixture(`if (message.method === "tools/list") { ${response} continue; }`);
-    const session = await mountChatTools({ data: failed.server }, failed.controller.signal);
+    const session = await mountChatTools({ email: failed.server }, failed.controller.signal);
     sessions.push(session);
     expect(session.definitions).toEqual([]);
-    expect(session.skipped).toEqual([{ server: "data", reason: expect.any(String), builtIn: true }]);
+    expect(session.skipped).toEqual([{ server: "email", reason: expect.any(String), builtIn: true }]);
     await vi.waitFor(() => expect(alive(failed.read().pid)).toBe(false));
     warn.mockRestore();
   });
@@ -737,7 +737,7 @@ describe("Chat MCP tool limit", () => {
     browser: catalog(syntheticToolNames("agent_browser", 32)),
     agents: catalog(syntheticToolNames("agent", agents)),
     apps: catalog(syntheticToolNames("router", 7)),
-    data: catalog(syntheticToolNames("table", 5)),
+    email: catalog(syntheticToolNames("mail", 5)),
     ...more,
   });
 
@@ -761,10 +761,10 @@ describe("Chat MCP tool limit", () => {
       expect(names).toHaveLength(127);
       expect(names).toEqual(expect.arrayContaining(syntheticToolNames("agents_agent", 51)));
       expect(names).toEqual(expect.arrayContaining(syntheticToolNames("computer_desktop", 28)));
-      expect(names.filter((name) => name.startsWith("data_"))).toEqual(["data_table_1", "data_table_2"]);
+      expect(names.filter((name) => name.startsWith("email_"))).toEqual(["email_mail_1", "email_mail_2"]);
       expect(session.skipped).toEqual([]);
-      expect(session.trimmed).toEqual([{ server: "data", listed: 2, of: 5 }, { server: "email", listed: 0, of: 20 }]);
-      expect(trimmedToolsNotice(session.trimmed)).toBe("Left out some of data and email this time to fit the model's limit.");
+      expect(session.trimmed).toEqual([{ server: "email", listed: 2, of: 20 }]);
+      expect(trimmedToolsNotice([{ server: "apps", listed: 0, of: 14 }, ...session.trimmed])).toBe("Left out some of apps and email this time to fit the model's limit.");
       expect(trimmedToolsNotice([])).toBeUndefined();
     } finally { warn.mockRestore(); }
   });

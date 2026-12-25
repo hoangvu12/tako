@@ -18,7 +18,7 @@ import type { Resvg as ResvgClass } from "@resvg/resvg-js";
 
 import { addressClass } from "../desktop/egress-addresses.mjs";
 import { writeFileAtomic } from "./atomic.ts";
-import { nativeRequire } from "./data/engine.ts";
+import { nativeRequire } from "./native-require.ts";
 
 const DOMAIN = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 export const SITE_ICON_SIZE = 96;
@@ -222,7 +222,7 @@ export function selfContainedSvg(source: string): string | null {
 }
 
 let resvgModule: { Resvg: typeof ResvgClass } | null = null;
-/** Required at first use from the staged tree, as apps/server/data/render.ts does: esbuild cannot bundle its .node file. */
+/** Required at first use from the staged tree, because esbuild cannot bundle its .node file. */
 function loadResvg(): typeof ResvgClass {
   resvgModule ??= nativeRequire()("@resvg/resvg-js") as { Resvg: typeof ResvgClass };
   return resvgModule.Resvg;

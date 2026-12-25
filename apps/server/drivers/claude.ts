@@ -308,14 +308,13 @@ export function readClaudeModelCatalog(env: Record<string, string | undefined> =
 }
 
 const DWEB_PROXY_PATH = SPAWNED_PROXIES.dweb;
-const OWN_HTTP_SERVERS = ["agents", "browser", "computer", "data", "email", "apps"] as const;
+const OWN_HTTP_SERVERS = ["agents", "browser", "computer", "email", "apps"] as const;
 /** Claude Code 2.1.332 gives up on an HTTP MCP call after 60 s without an answer, or after 300 s without one on a stream,
  * unless the server's own `timeout` (ms) allows longer; a stdio server has no such limit. */
 const OWN_HTTP_CALL_MS: Record<(typeof OWN_HTTP_SERVERS)[number], number> = {
   agents: AGENTS_TOOL_TIMEOUT_SECONDS * 1_000,
   browser: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
   computer: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
-  data: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
   email: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
   apps: APPS_TOOL_TIMEOUT_SECONDS * 1_000,
 };
@@ -937,7 +936,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           : { ...turn.integrations.browser };
         allowed.push("mcp__browser");
       }
-      if (turn.integrations?.data) { mcpServers.data = { ...turn.integrations.data }; allowed.push("mcp__data"); }
       if (turn.integrations?.email) { mcpServers.email = { ...turn.integrations.email }; allowed.push(...EMAIL_READ_TOOL_NAMES.map((tool) => `mcp__email__${tool}`)); } // Only its reads: a send asks as any tool of a person's own server does.
       if (turn.integrations?.dweb) {
         mcpServers.dweb = {
@@ -2022,7 +2020,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           computerMcp: true,
           appsMcp: true, mcpToolsFoundByName: true,
           browserMcp: true,
-          dataMcp: true, emailMcp: true,
+          emailMcp: true,
           images: true,
           nativeImageInput: true,
           effortLevels: ["low", "medium", "high", "xhigh", "max"],

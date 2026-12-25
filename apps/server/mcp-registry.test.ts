@@ -26,9 +26,8 @@ describe("custom MCP registry", () => {
   it("refuses unsafe and reserved routing names", () => {
     expect(mcpServerNameError("Bad.Name")).toMatch(/lowercase/);
     expect(mcpServerNameError("computer")).toMatch(/reserved/);
-    expect(mcpServerNameError("data")).toMatch(/reserved/);
     for (const name of ["apps", "composio", "own_apps"]) expect(mcpServerNameError(name), name).toMatch(/reserved/);
-    expect(parseStoredMcpServer("data", { command: "custom-data" })).toMatchObject({ ok: false, error: expect.stringMatching(/reserved/) });
+    expect(parseStoredMcpServer("browser", { command: "custom-browser" })).toMatchObject({ ok: false, error: expect.stringMatching(/reserved/) });
     expect(mcpServerNameError("safe-notes")).toBeNull();
   });
 

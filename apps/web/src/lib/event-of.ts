@@ -210,7 +210,6 @@ export function eventOf(message: Message, place: LinePlace): EventLine | null {
     return line(glyph("layers"), words, { ring: state === "running", ...(summary?.trim() ? { opens: { kind: "message" as const } } : {}) });
   }
   if (message.kind === "activity") {
-    if (message.dataResult) return null;
     if (message.threadRef) return lineBeforeBotJobs(message, place.botId);
     const tool = message.tool;
     if (tool?.partial && !tool.owned && failedTurnCause(tool.name) !== null) {

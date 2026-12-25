@@ -15,7 +15,7 @@ function windowsApp() {
   temporaryDirectories.push(appOutDir);
   const resources = path.join(appOutDir, "resources");
   const files = [
-    "duckdb/node_modules/@duckdb/node-api/package.json",
+    "duckdb/node_modules/@resvg/resvg-js/package.json",
     "server/index.js",
     "server/drivers/agents-proxy.js",
   ];
