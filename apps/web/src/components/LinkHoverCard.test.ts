@@ -233,7 +233,7 @@ describe("LinkPreviewCard", () => {
     const html = renderToStaticMarkup(createElement(LinkPreviewCard, { href: "https://www.example.com/docs/caf%C3%A9?x=1" }));
     expect(html).toContain(">example.com</span>");
     expect(html).toContain("/docs/café?x=1");
-    expect(html).toContain("/api/site-icon?domain=example.com");
+    expect(html).toContain("url=http://example.com\"");
     expect(html).toContain("rounded-2xl bg-composer");
   });
 
@@ -248,8 +248,8 @@ describe("LinkPreviewCard", () => {
     const address = html.slice(html.indexOf('dir="ltr"'));
     expect(address).toContain(">docs.example.com</span>");
     expect(address).toContain(">/guide/start</span>");
-    expect(html).toContain("/api/site-icon?domain=docs.example.com");
-    expect(html).not.toContain("/api/site-icon?domain=login.evil.example.net");
+    expect(html).toContain("url=http://docs.example.com\"");
+    expect(html).not.toContain("url=http://login.evil.example.net");
     expect(html).not.toContain("/phish");
     expect(html).toContain("Via login.evil.example.net");
     // a redirect that stays on the link's own site adds nothing
