@@ -370,14 +370,16 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     if (args.surface !== undefined && (typeof args.surface !== "string" || !["auto", "cloud", "vm", "browser"].includes(args.surface))) {
       return { text: "Choose auto, cloud, vm or browser; omit surface to inspect connected choices.", isError: true };
     }
-    const result = await api("/api/internal/computer/select", args.surface === undefined ? undefined : {
-      method: "POST", body: JSON.stringify({ surface: args.surface }),
-    });
+    const { ok, status, body: result } = args.surface === undefined
+      ? { ok: true, status: 200, body: await api("/api/internal/computer/select") }
+      : await apiResponse("/api/internal/computer/select", { method: "POST", body: JSON.stringify({ surface: args.surface }) });
     const options = Array.isArray(result.options) ? result.options.filter(jsonRecord) : [];
-    const owned = args.surface === undefined ? await api("/api/internal/computer/choice") : {};
+    const noneOffered = options.length > 0 && !options.some((option) => option.available === true);
+    const owned = args.surface === undefined || noneOffered ? await api("/api/internal/computer/choice") : {};
     const computers = Array.isArray(owned.computers) ? owned.computers.filter(jsonRecord) : [];
-    const none = (Boolean(result.error) || (options.length > 0 && !options.some((option) => option.available === true))) && !computers.some((computer) => computer.state === "on");
-    return { text: JSON.stringify(computers.length ? { ...result, computers, chosenComputer: owned.chosen } : result) + (none ? NO_COMPUTER_NOTE : "") };
+    const note = noneOffered && !computers.some((computer) => computer.state === "on") ? NO_COMPUTER_NOTE : "";
+    if (!ok) return { text: String(result.error ?? `HTTP ${status}`) + note, isError: true };
+    return { text: JSON.stringify(computers.length ? { ...result, computers, chosenComputer: owned.chosen } : result) + note };
   }
   if (name === "list_threads") {
     const query = new URLSearchParams({ fromBotId: BOT_ID, fromThreadId: THREAD_ID });

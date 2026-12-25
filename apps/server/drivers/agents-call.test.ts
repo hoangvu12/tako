@@ -276,10 +276,14 @@ it("reads a file when the AI sends the fields it does not use as null", async ()
 describe("select_computer with nothing to select", () => {
   const options = [{ surface: "cloud", available: false, reason: "Connect a VPS in Settings before using this computer." }];
   it("says pages and search still work without a computer, so the bot carries on", async () => {
-    for (const answer of [{ error: "No configured computer or browser is available.", options }, { current: "off", canSelect: true, options }]) {
-      const result = await callTool("select_computer", {}, context({ client: { api: async () => answer, apiResponse: async () => ({ ok: true, status: 200, body: {} }) } }));
-      expect(result.text).toContain("reading pages and searching the web need none: do every part of the task you can");
-    }
+    const result = await callTool("select_computer", {}, context({ client: { api: async () => ({ current: "off", canSelect: true, options }), apiResponse: async () => ({ ok: true, status: 200, body: {} }) } }));
+    expect(result.text).toContain("reading pages and searching the web need none: do every part of the task you can");
+  });
+  it("says so when the bot asked for one and the pick was refused, and only then", async () => {
+    const pick = (body: Record<string, unknown>) => callTool("select_computer", { surface: "auto" }, context({ client: { api: async () => ({}), apiResponse: async () => ({ ok: false, status: 409, body }) } }));
+    const refused = await pick({ error: "No configured computer or browser is available.", options });
+    expect(refused).toMatchObject({ isError: true, text: expect.stringMatching(/^No configured computer.*need none: do every part of the task you can/s) });
+    expect(await pick({ error: "A computer switch is already pending." })).toEqual({ isError: true, text: "A computer switch is already pending." });
   });
   it("adds nothing when a computer is available", async () => {
     const result = await callTool("select_computer", {}, context({ client: { api: async () => ({ current: "off", options: [{ surface: "vm", available: true }] }), apiResponse: async () => ({ ok: true, status: 200, body: {} }) } }));
