@@ -58,6 +58,13 @@ describe("update state", () => {
     expect(JSON.parse(readFileSync(join(dir, UPDATE_STATE_FILE), "utf8")).boots.map((b: { version: string }) => b.version)).toEqual(["2.0.0", "2.1.0", "2.0.0"]);
   });
 
+  it("fails when the apps that worked before cannot be read at all", async () => {
+    const before = await runSelfTest(good, null);
+    const broken = { ...good, connectors: async () => { throw new Error("gone"); } };
+    expect((await runSelfTest(broken, before)).ok).toBe(false);
+    expect((await runSelfTest(broken, null)).ok).toBe(true);
+  });
+
   it("health always counts, even on a first boot", async () => {
     expect((await runSelfTest({ health: () => false }, null)).ok).toBe(false);
     expect((await runSelfTest({ health: () => true, browser: async () => false }, null)).ok).toBe(true);
