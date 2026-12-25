@@ -51,7 +51,6 @@ export function keepDefaultValueInPlace(input: HTMLTextAreaElement): void {
 }
 
 export function MentionTextarea({ inputRef, peers, wrapperClassName, command, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & {
-  /** A slash command at the start of the field: painted in `color`, with its short `hint` after it while its argument is empty. */
   command?: { end: number; color: string; hint: string | null };
   wrapperClassName?: string;
   inputRef: RefObject<HTMLTextAreaElement | null>;
@@ -59,11 +58,8 @@ export function MentionTextarea({ inputRef, peers, wrapperClassName, command, ..
 }) {
   const mirrorRef = useRef<HTMLDivElement>(null);
   const [hoverStart, setHoverStart] = useState<number | null>(null);
-  // the link a mouse press landed on, and whether the caret was already inside it (then the click edits, not opens)
   const pressRef = useRef<{ start: number; href: string; editing: boolean } | null>(null);
-  // a tap places the caret, as phones expect; only a mouse click opens a link
   const pointerRef = useRef("mouse");
-  // the field sits over the mirror, so the pointer is mapped onto the mirror's link boxes rather than hitting them
   const linkAt = useCallback((x: number, y: number) => {
     for (const link of mirrorRef.current?.querySelectorAll<HTMLElement>("[data-link-start]") ?? []) {
       const reach = parseFloat(getComputedStyle(link).fontSize) * 0.2;
@@ -104,8 +100,6 @@ export function MentionTextarea({ inputRef, peers, wrapperClassName, command, ..
     const mirrorStyle = getComputedStyle(mirror);
     for (const property of ZOOMED_TEXT_LAYOUT) syncZoomedLength(mirror, mirrorStyle, property, style.getPropertyValue(property));
     mirror.style.width = `${input.clientWidth}px`;
-    // the field can carry a margin inside the wrapper, or the wrapper a padding; the mirror sits exactly over the field,
-    // or the text drifts off the caret
     mirror.style.top = `${input.offsetTop}px`;
     mirror.style.left = `${input.offsetLeft}px`;
     mirror.style.right = "auto";
@@ -164,7 +158,6 @@ export function MentionTextarea({ inputRef, peers, wrapperClassName, command, ..
       onClick={(event: MouseEvent<HTMLTextAreaElement>) => {
         const press = pressRef.current, input = event.currentTarget;
         pressRef.current = null;
-        // a plain single click opens the link; a drag that selected text, a double click or a click into a link being edited stays editing
         if (press && !press.editing && event.detail === 1 && input.selectionStart === input.selectionEnd
           && linkAt(event.clientX, event.clientY)?.start === press.start) void openExternalLink(press.href);
         props.onClick?.(event);

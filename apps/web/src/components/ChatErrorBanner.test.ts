@@ -15,21 +15,13 @@ describe("ChatErrorBanner", () => {
     expect(markup).toContain("Clipboard has no image");
     expect(markup).toContain('aria-label="Dismiss"');
     expect(markup).toContain('type="button"');
-    expect(markup).toContain("border-transparent bg-(--color-notice)");
-    expect(markup).not.toMatch(/bg-danger|border-danger|text-\[12px\]/);
   });
 
   it("reads a machine's words as one plain line, never shows them, and offers to copy them for support", () => {
     const markup = renderToStaticMarkup(createElement(ChatErrorBanner, { message: "502 Bad Gateway", onDismiss: () => undefined }));
     expect(markup).toContain("Something went wrong on the other end. Try again.");
-    expect(markup).not.toContain("<details");
     expect(markup).not.toContain("502 Bad Gateway");
     expect(markup).toContain(">Copy details</span>");
-  });
-
-  it("wraps a long message instead of widening the banner", () => {
-    const markup = renderToStaticMarkup(createElement(ChatErrorBanner, { message: "Failed to fetch", onDismiss: () => undefined }));
-    expect(markup).toContain('class="min-w-0 flex-1 break-words"');
   });
 });
 

@@ -12,13 +12,10 @@ import { Icon } from "./Icon";
 export interface SidebarMenuItem {
   key: string;
   label: string;
-  /** a quiet word after the label on its own line, like the account's plan */
-  labelNote?: string;
   subtitle?: string;
   note?: string;
   icon?: React.ReactNode;
   active?: boolean;
-  /** one choice of several: announced as chosen or not; the row draws its own mark */
   checked?: boolean;
   attention?: boolean;
   attentionTone?: "danger" | "accent";
@@ -30,14 +27,8 @@ export interface SidebarMenuItem {
   keepOpen?: boolean;
   submenu?: SidebarMenuItem[];
   chevron?: boolean;
-  /** a sentence that wraps instead of being cut short */
-  wrap?: boolean;
-  /** the account's own row: a 32px face, the label over its subtitle */
-  large?: boolean;
-  /** the row's tooltip, for what its one line leaves out */
   title?: string;
   onSelect: () => void;
-  tourId?: string;
 }
 
 const OPEN_DELAY_MS = 80;
@@ -51,8 +42,6 @@ const ANCHOR_GAP = 6;
 type Box = { left: number; right: number; top: number; bottom: number };
 type Size = { width: number; height: number };
 
-/** Where an anchored menu grows from: the trigger's centre on the near edge, so it scales out of the trigger; and the
- * side it travels in from, up when it opens below the trigger and down when it opens above. */
 export function menuOrigin(anchor: Box, place: { left: number; top: number }, menu: Size): { transformOrigin: string; "--menu-shift": string } {
   const x = Math.min(Math.max((anchor.left + anchor.right) / 2 - place.left, 0), menu.width);
   const above = place.top + menu.height <= anchor.top + 1;
@@ -73,8 +62,6 @@ export function anchoredMenuPosition(anchor: Box, menu: Size, viewport: Size, rt
   return { left, top: Math.min(Math.max(top, EDGE_MARGIN), maxTop) };
 }
 
-/** A submenu: 4px clear of its menu's edge, its top on the row's; it opens on the other side when the window has no room,
- * and on the roomier side when neither fits, so it never covers the menu it came from. */
 export function submenuPosition(menu: Box, row: Box, submenu: Size, viewport: Size, rtl = false): { left: number; top: number } {
   const gap = 4;
   const after = rtl ? menu.left - gap - submenu.width : menu.right + gap;
@@ -116,7 +103,6 @@ export function MenuRows({
   onRowLeave,
   grok = false,
 }: {
-  /** grok's rows: an 18px slot for a 14px glyph, 6px before the label */
   grok?: boolean;
   items: SidebarMenuItem[];
   openSubmenu?: string | null;
@@ -135,7 +121,6 @@ export function MenuRows({
             type="button"
             role={item.checked === undefined ? "menuitem" : "menuitemradio"}
             aria-checked={item.checked}
-            data-tour={item.tourId}
             data-menu-key={item.key}
             tabIndex={grok ? -1 : undefined}
             onMouseDown={grok ? (event) => event.preventDefault() : undefined}
@@ -147,34 +132,32 @@ export function MenuRows({
               item,
               event.currentTarget,
               event.detail === 0,
-              event.detail !== 0 && typeof event.clientX === "number" && typeof event.clientY === "number" ? { x: event.clientX, y: event.clientY } : undefined,
+              event.detail !== 0 ? { x: event.clientX, y: event.clientY } : undefined,
             )}
             onPointerEnter={(event) => onRowEnter?.(item, event.currentTarget, { x: event.clientX, y: event.clientY })}
             onPointerLeave={() => onRowLeave?.(item)}
             className={cn(
               "flex min-h-8 w-full items-center px-2 py-1.5 text-start text-[14px] leading-5 tracking-[0.01em] disabled:opacity-60 touch:min-h-10 focus-visible:outline-none",
-              item.large && "min-h-12",
               !grok && "rounded-[10px] focus-visible:bg-menu-hover",
               grok ? cn("gap-1.5 text-ink", GROK_ROW_FILL, item.submenu && openSubmenu === item.key && "before:bg-menu-hover")
                 : cn("gap-2.5", item.active || (item.submenu && openSubmenu === item.key && engaged) ? "bg-menu-active text-ink" : "text-ink hover:bg-menu-hover"),
-              item.large && "gap-2.5",
             )}
           >
             {item.icon && (
               <span
-                className={cn("flex shrink-0 items-center justify-center", item.large ? "size-8" : cn("[&>svg]:size-4", grok ? "size-[18px]" : "size-4"), item.wrap && "h-[18px] self-start", item.active ? "text-accent" : grok ? "text-ink/[0.66]" : "text-ink-secondary")}
+                className={cn("flex shrink-0 items-center justify-center", "[&>svg]:size-4", grok ? "size-[18px]" : "size-4", item.active ? "text-accent" : grok ? "text-ink/[0.66]" : "text-ink-secondary")}
               >
                 {item.icon}
               </span>
             )}
             {item.subtitle || item.note ? (
               <span className="flex min-w-0 flex-1 flex-col">
-                <span data-tip-clipped={item.wrap ? undefined : item.labelNote ? `${item.label} · ${item.labelNote}` : item.label} className={cn(item.wrap ? "break-words" : "truncate", item.large && "font-medium leading-[18px]")}>{item.label}{item.labelNote && <span className="font-normal text-ink-secondary"> · {item.labelNote}</span>}</span>
+                <span data-tip-clipped={item.label} className="truncate">{item.label}</span>
                 {item.subtitle && <span data-tip-clipped={item.subtitle} className="truncate text-[12px] font-normal leading-4 text-ink-secondary">{item.subtitle}</span>}
                 {item.note && <span className="text-[12px] font-normal leading-snug text-ink-tertiary">{item.note}</span>}
               </span>
             ) : (
-              <span data-tip-clipped={item.wrap ? undefined : item.label} className={cn("flex-1", item.wrap ? "min-w-0 break-words" : "truncate", grok && GROK_LABEL)}>{item.label}</span>
+              <span data-tip-clipped={item.label} className={cn("flex-1 truncate", grok && GROK_LABEL)}>{item.label}</span>
             )}
             {item.value && <span className="shrink-0 text-[13px] font-normal leading-[18px] tabular-nums text-ink-secondary">{item.value}</span>}
             {item.trailing}
@@ -221,7 +204,6 @@ export function SidebarPopoverMenu({
   openOnHover?: boolean;
   triggerClassName?: string;
   triggerTitle?: string;
-  /** the trigger's own name, when it says more than the menu's */
   triggerLabel?: string;
   triggerTour?: string;
   onOpenChange?: (open: boolean) => void;
@@ -373,7 +355,6 @@ export function SidebarPopoverMenu({
       event.preventDefault();
       openSub(item, focused, true);
     } else if (inSubmenu && (event.key === back || event.key === "Escape")) {
-      // preventDefault tells the window's Escape handler this press is handled.
       event.preventDefault();
       event.stopPropagation();
       closeSub(true);
@@ -515,7 +496,6 @@ export function SidebarPopoverMenu({
         }}
         onKeyDown={(event) => {
           if (open && closesOnEscape(event)) {
-            // A menu opened with the mouse leaves focus here; Escape closes it before anything around it.
             event.preventDefault();
             event.stopPropagation();
             close(true);
@@ -533,8 +513,8 @@ export function SidebarPopoverMenu({
       </button>
 
       {anchored
-        ? typeof document !== "undefined" && sheet ? createPortal(<>{sheet}{subSheet}</>, document.body) : null
-        : <>{sheet}{typeof document !== "undefined" && subSheet ? createPortal(subSheet, document.body) : null}</>}
+        ? sheet && createPortal(<>{sheet}{subSheet}</>, document.body)
+        : <>{sheet}{subSheet && createPortal(subSheet, document.body)}</>}
     </div>
   );
 }

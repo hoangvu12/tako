@@ -8,8 +8,6 @@ type Edge = "top" | "bottom";
 
 const UNREAD_ROW = "[data-sidebar-bot-row][data-row-unread]";
 
-/** Grok's "More unreads" pill: while an unread bot is scrolled out of the list on this edge, a blue pill sticks to it, and
- * a click brings the nearest such bot into view. Placed first (top) or last (bottom) inside the scrolling list. */
 export function SidebarMoreUnreads({ edge }: { edge: Edge }) {
   const anchor = useRef<HTMLDivElement>(null);
   const [hidden, setHidden] = useState<HTMLElement | null>(null);

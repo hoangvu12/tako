@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { resetLoadingLaunch } from "@/lib/mascot-loading";
-import { MAX_HOLD_MS, MascotLoader, loaderRecentlyShown } from "./MascotLoader";
+import { MascotLoader, loaderRecentlyShown } from "./MascotLoader";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -62,7 +62,6 @@ describe("MascotLoader", () => {
     act(() => { vi.advanceTimersByTime(1000); });
     expect(exits).toHaveLength(1);
     expect(exits[0]).toBeLessThanOrEqual(300);
-    expect(MAX_HOLD_MS).toBeLessThanOrEqual(300);
   });
 
   it("skips the hop when data came right after the mascot showed", () => {

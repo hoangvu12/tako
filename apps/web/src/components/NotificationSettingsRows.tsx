@@ -24,13 +24,10 @@ export function NotificationRows() {
 
 const currentPermission = (): NotificationPermission => (typeof Notification !== "undefined" ? Notification.permission : "default");
 
-/** The ping plays with a system notification, so where this device may show them but has not been allowed to, it never
- * plays. */
 export function soundsSilenced(permission: NotificationPermission): boolean {
   return typeof Notification !== "undefined" && permission !== "granted";
 }
 
-/** The site permission, read again when the window comes back: the person may change it elsewhere. */
 function useNotificationPermission() {
   const [permission, setPermission] = useState(currentPermission);
   useEffect(() => {

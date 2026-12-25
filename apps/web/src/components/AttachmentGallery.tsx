@@ -17,10 +17,10 @@ import {
   AttachmentThumbnail,
   previewImage,
   requestMessageFile,
-  safeDownloadFilename,
   type MessageAttachmentContext,
   type PreviewImage,
 } from "./AttachmentPreview";
+import { safeDownloadFilename } from "@/lib/download-filename";
 import { friendlyError } from "@/lib/plain-error";
 
 export interface GalleryFile extends TranscriptFileAttachment {
@@ -76,17 +76,15 @@ export function isAudioAttachment(path: string): boolean {
   return /\.(?:mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i.test(fileIdentity(path));
 }
 
-type MessageAttachmentEntry = { path: string; kind?: string; name?: string; bytes?: number };
-const NO_GENERATED_ATTACHMENTS: readonly MessageAttachmentEntry[] = [];
+type MessageAttachmentEntry = { path: string; kind: string; name?: string; bytes?: number };
 
-/** `pictures` are `images` with the names they were sent under, for the gallery to show and share them by. */
-export function splitMessageAttachments(attachments: readonly MessageAttachmentEntry[] = NO_GENERATED_ATTACHMENTS): { images: string[]; pictures: TranscriptImageAttachment[]; files: GalleryFile[] } {
+export function splitMessageAttachments(attachments: readonly MessageAttachmentEntry[] = []): { images: string[]; pictures: TranscriptImageAttachment[]; files: GalleryFile[] } {
   const images: string[] = [];
   const pictures: TranscriptImageAttachment[] = [];
   const files: GalleryFile[] = [];
   for (const attachment of attachments) {
     if (attachment.kind === "file") files.push({ path: attachment.path, name: attachment.name || attachmentBasename(attachment.path), private: true, ...(attachment.bytes ? { bytes: attachment.bytes } : {}) });
-    else if (attachment.kind === "image" || attachment.kind === undefined) {
+    else if (attachment.kind === "image") {
       images.push(attachment.path);
       pictures.push({ path: attachment.path, name: attachment.name || attachmentBasename(attachment.path), private: true });
     }
@@ -94,7 +92,7 @@ export function splitMessageAttachments(attachments: readonly MessageAttachmentE
   return { images, pictures, files };
 }
 
-export function replyAttachmentGroup(text: string, attachments: readonly MessageAttachmentEntry[] = NO_GENERATED_ATTACHMENTS): {
+export function replyAttachmentGroup(text: string, attachments: readonly MessageAttachmentEntry[] = []): {
   images: string[];
   pictures: TranscriptImageAttachment[];
   files: GalleryFile[];
@@ -155,27 +153,32 @@ async function withStallRetry<T>(
   }
 }
 
+const VIDEO_MIMES = ["video/mp4", "video/webm", "video/quicktime", "video/x-m4v"];
+const AUDIO_MIMES = ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/wav", "audio/x-wav", "audio/wave", "audio/ogg", "audio/opus", "audio/flac", "audio/x-flac"];
+
 /** Security: the server's MIME is required as well as the filename, so arbitrary bytes never become UI. */
 export function loadMessageVideo(
   file: GalleryFile,
   message: MessageAttachmentContext,
   signal: AbortSignal,
 ): Promise<Blob> {
-  return withStallRetry(signal, t("attach.videoUnavailable"), (attempt, progress) => readMessageVideo(file, message, attempt, progress));
+  return withStallRetry(signal, t("attach.videoUnavailable"), (attempt, progress) => readMessageMedia(file, message, VIDEO_MIMES, t("attach.videoUnavailable"), attempt, progress));
 }
 
-async function readMessageVideo(
+async function readMessageMedia(
   file: GalleryFile,
   message: MessageAttachmentContext,
+  mimes: readonly string[],
+  unavailable: string,
   signal: AbortSignal,
   progress: () => void,
 ): Promise<Blob> {
   const response = await requestMessageFile(file.path, message, signal);
   progress();
   const mime = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
-  if (!mime || !["video/mp4", "video/webm", "video/quicktime", "video/x-m4v"].includes(mime)) {
+  if (!mime || !mimes.includes(mime)) {
     await response.body?.cancel();
-    throw new Error(t("attach.videoUnavailable"));
+    throw new Error(unavailable);
   }
   const declared = Number(response.headers.get("content-length"));
   if (declared > FILE_MAX_BYTES) {
@@ -184,7 +187,7 @@ async function readMessageVideo(
   }
   // Keep this bounded even if a reverse proxy omits Content-Length.
   const reader = response.body?.getReader();
-  if (!reader) throw new Error(t("attach.videoUnavailable"));
+  if (!reader) throw new Error(unavailable);
   const chunks: Uint8Array<ArrayBuffer>[] = [];
   let size = 0;
   try {
@@ -285,53 +288,12 @@ function VideoAttachment({ file, message }: { file: GalleryFile; message: Messag
   );
 }
 
-const AUDIO_MIMES = ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/wav", "audio/x-wav", "audio/wave", "audio/ogg", "audio/opus", "audio/flac", "audio/x-flac"];
-
 export function loadMessageAudio(
   file: GalleryFile,
   message: MessageAttachmentContext,
   signal: AbortSignal,
 ): Promise<Blob> {
-  return withStallRetry(signal, t("attach.audioUnavailable"), (attempt, progress) => readMessageAudio(file, message, attempt, progress));
-}
-
-async function readMessageAudio(
-  file: GalleryFile,
-  message: MessageAttachmentContext,
-  signal: AbortSignal,
-  progress: () => void,
-): Promise<Blob> {
-  const response = await requestMessageFile(file.path, message, signal);
-  progress();
-  const mime = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
-  if (!mime || !AUDIO_MIMES.includes(mime)) {
-    await response.body?.cancel();
-    throw new Error(t("attach.audioUnavailable"));
-  }
-  const declared = Number(response.headers.get("content-length"));
-  if (declared > FILE_MAX_BYTES) {
-    await response.body?.cancel();
-    throw new Error(t("attach.fileTooLarge"));
-  }
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error(t("attach.audioUnavailable"));
-  const chunks: Uint8Array<ArrayBuffer>[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
-      const { value, done } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > FILE_MAX_BYTES) throw new Error(t("attach.fileTooLarge"));
-      chunks.push(new Uint8Array(value));
-      progress();
-    }
-  } finally {
-    await reader.cancel().catch(() => undefined);
-    reader.releaseLock();
-  }
-  return new Blob(chunks, { type: mime });
+  return withStallRetry(signal, t("attach.audioUnavailable"), (attempt, progress) => readMessageMedia(file, message, AUDIO_MIMES, t("attach.audioUnavailable"), attempt, progress));
 }
 
 function AudioAttachment({ file, message }: { file: GalleryFile; message: MessageAttachmentContext }) {
@@ -394,16 +356,12 @@ type GalleryItem = { key: string } & (
   | { kind: "video" | "audio" | "file"; file: GalleryFile }
 );
 
-const BENEATH_LIMIT = 6;
-
-export function AttachmentGallery({ images = [], files = [], message, media, eager = false, beneath = false, align = "start", className }: {
-  images?: Array<string | TranscriptImageAttachment>;
+export function AttachmentGallery({ images = [], files = [], message, media, eager = false, align = "start", className }: {
+  images?: TranscriptImageAttachment[];
   files?: GalleryFile[];
-  message?: MessageAttachmentContext;
-  /** The message's picture sizes (WireMessage.media), so every tile's box is reserved before it loads. */
+  message: MessageAttachmentContext;
   media?: Readonly<Record<string, MediaSize>>;
   eager?: boolean;
-  beneath?: boolean;
   align?: "start" | "end";
   className?: string;
 }) {
@@ -412,29 +370,26 @@ export function AttachmentGallery({ images = [], files = [], message, media, eag
     const seen = new Set<string>();
     const result: GalleryItem[] = [];
     for (const reference of images) {
-      const path = typeof reference === "string" ? reference : reference.path;
-      const key = fileIdentity(path);
+      const key = fileIdentity(reference.path);
       if (seen.has(key)) continue;
       seen.add(key);
-      const image = typeof reference === "string" || reference.private
-        ? previewImage(path, typeof reference === "string" ? undefined : reference.name, media)
-        : null;
+      const image = reference.private ? previewImage(reference.path, reference.name, media) : null;
       if (image) result.push({ key, kind: "image", image });
-      else result.push({ key, kind: "file", file: typeof reference === "string" ? { path, name: attachmentBasename(path) } : reference });
+      else result.push({ key, kind: "file", file: reference });
     }
     for (const file of files) {
       const key = fileIdentity(file.path);
       if (seen.has(key)) continue;
       seen.add(key);
-      const trusted = Boolean(message && (file.private || file.linked));
+      const trusted = Boolean(file.private || file.linked);
       result.push({ key, kind: trusted && isVideoAttachment(file.path) ? "video" : trusted && isAudioAttachment(file.path) ? "audio" : "file", file });
     }
     return result;
-  }, [images, files, message, media]);
+  }, [images, files, media]);
   if (!items.length) return null;
   const albumImages = items.flatMap((item) => item.kind === "image" ? [item.image] : []);
   const listed = items.filter((item) => item.kind !== "image");
-  const limit = beneath ? BENEATH_LIMIT : albumImages.length ? 3 : 4;
+  const limit = albumImages.length ? 3 : 4;
   const shown = expanded ? listed : listed.slice(0, limit);
   const videos = shown.filter((item) => item.kind === "video");
   const documents = shown.filter((item) => item.kind === "file" || item.kind === "audio");
@@ -448,43 +403,14 @@ export function AttachmentGallery({ images = [], files = [], message, media, eag
     }} />
   );
 
-  if (beneath) {
-    return (
-      <MessageImageViewer>
-        <section aria-label={label} className={cn("mt-2.5 flex max-w-full flex-col items-start gap-2 text-start whitespace-normal", className)}>
-          {album}
-          {videos.length > 0 && message && (
-            <div className={cn("grid w-[min(34rem,70vw)] max-w-full gap-2", videos.length === 1 ? "grid-cols-1" : "grid-cols-2")}>
-              {videos.map((item) => item.kind === "video" && (
-                <VideoAttachment key={`${message.threadId}:${message.messageId}:${item.key}`} file={item.file} message={message} />
-              ))}
-            </div>
-          )}
-          {(documents.length > 0 || listed.length > limit) && (
-            <div className="flex max-w-full flex-wrap items-start gap-1.5">
-              {documents.map((item) => item.kind === "audio" && message
-                ? <AudioAttachment key={`${message.threadId}:${message.messageId}:${item.key}`} file={item.file} message={message} />
-                : item.kind === "file" && <AttachedFileChip key={item.key} file={item.file} linked={item.file.linked} message={message} compact />)}
-              {listed.length > limit && (
-                <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} className="inline-flex h-7 items-center rounded-full px-2.5 text-[13px] leading-none text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                  {expanded ? t("attach.showLess") : t("attach.moreCount", { count: listed.length - limit })}
-                </button>
-              )}
-            </div>
-          )}
-        </section>
-      </MessageImageViewer>
-    );
-  }
-
   return (
     <MessageImageViewer>
       <section aria-label={label} className={cn("flex w-full max-w-full flex-col gap-3 text-left whitespace-normal", align === "end" ? "items-end" : "items-start", className)}>
         {album}
-        {videos.map((item) => item.kind === "video" && message ? (
+        {videos.map((item) => item.kind === "video" ? (
           <div key={item.key} className="w-[min(34rem,70vw)] max-w-full"><VideoAttachment key={`${message.threadId}:${message.messageId}:${item.key}`} file={item.file} message={message} /></div>
         ) : null)}
-        {documents.map((item) => item.kind === "audio" && message
+        {documents.map((item) => item.kind === "audio"
           ? <AudioAttachment key={`${message.threadId}:${message.messageId}:${item.key}`} file={item.file} message={message} />
           : item.kind === "file" && <AttachedFileChip key={item.key} file={item.file} linked={item.file.linked} message={message} card />)}
         {listed.length > limit && (

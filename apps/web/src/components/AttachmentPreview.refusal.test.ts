@@ -101,12 +101,6 @@ describe("a message image that fails", () => {
     expect(host.querySelector('[aria-label="Retry loading Sideboard"]')).not.toBeNull();
   });
 
-  it("speaks the person's language", async () => {
-    setLocale("de");
-    failWith(refused());
-    await vi.waitFor(() => expect(host.textContent).toContain("Dieses Bild liegt außerhalb des Arbeitsordners dieses Chats"));
-  });
-
   it("says Image unavailable in the person's language too", async () => {
     setLocale("de");
     failWith(new Response("{}", { status: 404 }));

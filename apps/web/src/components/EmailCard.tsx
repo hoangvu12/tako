@@ -12,7 +12,6 @@ import { Group } from "./connect-apps/window-parts";
 
 const LABELLED = "flex min-w-0 flex-col justify-end gap-1 text-[12px] leading-4 text-ink-secondary";
 
-/** Where a mail server is, for when it can't be found from the address. */
 export function EmailServerInputs({ value, onChange, className }: { value: EmailServerFields; onChange: (next: EmailServerFields) => void; className: string }) {
   const text = (name: "imapHost" | "smtpHost" | "username", label: string) => (
     <label className={LABELLED}>{label}<input type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" value={value[name] ?? ""} onChange={(event) => onChange({ ...value, [name]: event.target.value })} className={className} /></label>

@@ -30,7 +30,6 @@ export function ClaudeUpdatePrompt({
   const copyLabel = t(copyState === "failed" ? "common.copyFailed" : "chat.claudeUpdate.copy");
 
   const update = () => {
-    if (phase.kind === "updating") return;
     setPhase({ kind: "updating" });
     api<{ version: string }>(`/api/instances/${encodeURIComponent(instance.instanceId)}/claude-update`, {
       method: "POST",
@@ -38,7 +37,7 @@ export function ClaudeUpdatePrompt({
     })
       .then(async ({ version }) => {
         setPhase({ kind: "updated", version });
-        await Promise.resolve(refreshInstances()).catch(() => {});
+        await refreshInstances();
       })
       .catch((error: unknown) =>
         setPhase({ kind: "failed", error: friendlyError(error) }),
