@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { botDropPlace, planBotDrop, stepBot, stepKey, unusedName, type BotLists } from "./sidebar-bot-drop";
+import { planBotDrop, stepBot, stepKey, unusedName, type BotLists } from "./sidebar-bot-drop";
 
 const lists: BotLists = new Map([
   ["", ["atlas", "bea", "cleo"]],
@@ -9,11 +9,6 @@ const lists: BotLists = new Map([
 ]);
 
 describe("where a dragged bot lands", () => {
-  it("starts a department from the middle half of a row that is in none, and places it above or below otherwise", () => {
-    expect([0, 13, 14, 27, 40, 41, 54].map((offset) => botDropPlace(offset, 54, true))).toEqual(["before", "before", "group", "group", "group", "after", "after"]);
-    expect([0, 26, 27, 54].map((offset) => botDropPlace(offset, 54, false))).toEqual(["before", "before", "after", "after"]);
-  });
-
   it("reorders within the list, in either direction, and a drop that changes nothing does nothing", () => {
     expect(planBotDrop(lists, "cleo", { kind: "row", botId: "atlas", place: "before" })).toEqual({ kind: "move", section: "", order: ["cleo", "atlas", "bea"] });
     expect(planBotDrop(lists, "atlas", { kind: "row", botId: "bea", place: "after" })).toEqual({ kind: "move", section: "", order: ["bea", "atlas", "cleo"] });

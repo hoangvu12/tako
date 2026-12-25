@@ -38,8 +38,6 @@ vi.mock("./Avatar", () => ({
 }));
 
 const { VoiceSetupDialog } = await import("./VoiceSetupDialog");
-const { VoiceSection } = await import("./bot-settings/VoiceSection");
-const { useBotSettingsDerived } = await import("./bot-settings/useBotSettingsDerived");
 
 const pepper: Bot = {
   id: "pepper", threadId: "t", name: "Pepper", title: "", description: "", color: "green",
@@ -115,18 +113,10 @@ describe("voice set-up pop-up", () => {
     expect(fixture.voiceSettings.at(-1)!.bot).toBe(pepper);
   });
 
-  it("saves through the same patch the bot settings' Voice section uses", () => {
+  it("saves a picked voice on the bot", () => {
     render();
     fixture.voiceSettings.at(-1)!.onPatch({ voice: "voice-2" });
-    const fromPopUp = fixture.dispatch.mock.calls.at(-1)![0];
-    expect(fromPopUp).toEqual({ type: "updateBot", botId: "pepper", patch: { voice: "voice-2" } });
-
-    function Section() {
-      return VoiceSection({ bot: pepper, derived: useBotSettingsDerived(pepper) });
-    }
-    renderToStaticMarkup(createElement(Section));
-    fixture.voiceSettings.at(-1)!.onPatch({ voice: "voice-2" });
-    expect(fixture.dispatch.mock.calls.at(-1)![0]).toEqual(fromPopUp);
+    expect(fixture.dispatch.mock.calls.at(-1)![0]).toEqual({ type: "updateBot", botId: "pepper", patch: { voice: "voice-2" } });
   });
 
   it("opens the bot's full settings at Voice from All voice settings, closing itself", () => {

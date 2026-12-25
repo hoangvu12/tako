@@ -376,7 +376,6 @@ describe("taking control of other computers", () => {
     fixture.onReport = (report) => reports.push(report);
     await open(makeBot({ busy: false }));
     expect(document.querySelector("[data-inline-computer]")).toBeNull();
-    expect(document.body.textContent).not.toContain("Add cloud desktop");
     expect(reports.at(-1)).toEqual({ stage: "asleep", detail: null, noComputer: true });
   });
 

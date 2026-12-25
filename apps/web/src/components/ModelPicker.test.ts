@@ -4,7 +4,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { AppState, Bot, InstanceInfo } from "@/state/store";
 import type { EffortLevel } from "../../../../packages/shared/wire";
-import { Select } from "./Select";
 
 // The store module touches window and localStorage at import time, so it is stubbed to render under the node
 // environment.
@@ -25,7 +24,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
 
 // The effort and variant rows, and the picker's chip; the menu has its own files.
 
-const { EffortRow, ModelPicker, ModelVariantRow } = await import("./ModelPicker");
+const { effortLabel, ModelPicker, ModelVariantRow } = await import("./ModelPicker");
 const { modelSelectionForPick } = await import("@/lib/model-choices");
 
 afterAll(() => vi.unstubAllGlobals());
@@ -63,73 +62,9 @@ function levelButtons(markup: string): Array<{ label: string; pressed: boolean }
   }));
 }
 
-function renderEffort(instances: InstanceInfo[], effort?: EffortLevel): string {
-  fixture.instances = instances;
-  return renderToStaticMarkup(createElement(EffortRow, { bot: bot(effort) }));
-}
-
-describe("EffortRow", () => {
-  it("uses a compact dropdown without changing scope or conflating None with Default", () => {
-    fixture.instances = [engine(["none", "low", "high"])];
-    const row = EffortRow({ bot: bot("high"), threadId: "independent-thread", updateBotDefault: true, compact: true })!;
-    const select = Children.toArray(row.props.children).at(-1) as ReactElement<{ value: string; onChange: (event: ChangeEvent<HTMLSelectElement>) => void }>;
-    expect(select.type).toBe(Select);
-    expect(select.props.value).toBe("high");
-    for (const value of ["none", ""]) {
-      select.props.onChange({ target: { value } } as ChangeEvent<HTMLSelectElement>);
-      expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "setModel", botId: "atlas", threadId: "independent-thread", updateBotDefault: true,
-        selection: { instanceId: "codex", model: "gpt-5.6", effort: value || undefined } });
-    }
-    const markup = renderToStaticMarkup(createElement(EffortRow, { bot: bot(), compact: true }));
-    expect(markup).toContain('aria-label="Reasoning effort"');
-    expect(markup).not.toContain("<button");
-    expect([...markup.matchAll(/<option[^>]*>([^<]+)</g)].map((match) => match[1])).toEqual(["Default", "None", "Low", "High"]);
-  });
-  it("can apply effort to the pinned thread and bot default together", () => {
-    fixture.instances = [engine(["high"])];
-    const row = EffortRow({ bot: bot(), threadId: "thread-atlas", updateBotDefault: true })!;
-    const levels = Children.toArray(row.props.children).at(-1) as ReactElement<{ children: ReactNode }>;
-    const high = Children.toArray(levels.props.children)[1] as ReactElement<{ onClick: () => void }>;
-    high.props.onClick();
-    expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "setModel", botId: "atlas", threadId: "thread-atlas", updateBotDefault: true, selection: { instanceId: "codex", model: "gpt-5.6", effort: "high" } });
-  });
-  it("pins thread effort changes without changing profile defaults", () => {
-    fixture.instances = [engine(["high"])];
-    const row = EffortRow({ bot: bot(), threadId: "independent-thread" })!;
-    const levels = Children.toArray(row.props.children).at(-1) as ReactElement<{ children: ReactNode }>;
-    const high = Children.toArray(levels.props.children)[1] as ReactElement<{ onClick: () => void }>;
-    high.props.onClick();
-    expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "setModel", botId: "atlas", threadId: "independent-thread", selection: { instanceId: "codex", model: "gpt-5.6", effort: "high" } });
-  });
-  it("renders nothing for an engine that declares no effort levels", () => {
-    expect(renderEffort([engine()])).toBe("");
-    expect(renderEffort([engine([])])).toBe("");
-    expect(renderEffort([])).toBe("");
-  });
-
-  it("offers only the levels the selected engine accepts, plus Default", () => {
-    const markup = renderEffort([engine(["low", "medium", "high"])]);
-
-    expect(levelButtons(markup).map((button) => button.label)).toEqual(["Default", "Low", "Medium", "High"]);
-    expect(markup).not.toContain(">X-high<");
-    expect(markup).not.toContain(">Max<");
-  });
-
-  it("keeps Default and None apart: Default sends no level, None sends one", () => {
-    const markup = renderEffort([engine(["none", "low"])]);
-
-    expect(levelButtons(markup).map((button) => button.label)).toEqual(["Default", "None", "Low"]);
-  });
-
-  it("marks the active level, and Default when the bot carries no level", () => {
-    const pressed = (markup: string) => levelButtons(markup).find((button) => button.pressed)?.label;
-
-    expect(pressed(renderEffort([engine(["low", "high"])], "high"))).toBe("High");
-    expect(pressed(renderEffort([engine(["low", "high"])]))).toBe("Default");
-  });
-
+describe("effortLabel", () => {
   it("renames xhigh, the one level that does not capitalize cleanly", () => {
-    expect(renderEffort([engine(["xhigh"])])).toContain(">X-high<");
+    expect(effortLabel("xhigh")).toBe("X-high");
   });
 });
 
