@@ -34,6 +34,8 @@ import { VoiceInputSettings } from "./VoiceInputSettings";
 import { SkillsPane } from "./skills/SkillsPane";
 import { StoragePane } from "./storage/StoragePane";
 import { BotsPane, targetPage } from "./SettingsBots";
+import { deviceSubPage } from "./DevicesSettings";
+import { OnSettingsDevice, SettingsDevicePicker } from "./SettingsDevice";
 import { prefetchProviders } from "@/lib/model-providers";
 import "../styles/settings.css";
 
@@ -105,6 +107,8 @@ function useScrollThumb(scroller: RefObject<HTMLDivElement | null>, key: string)
   return thumb;
 }
 
+const ofOneDevice = (pane: SettingsPane, page: AdvancedPage | undefined) => pane === "models" || page !== undefined;
+
 export function SettingsModal() {
   const { state, dispatch } = useStore();
   const present = useIsPresent();
@@ -155,6 +159,7 @@ export function SettingsModal() {
   const botPages = (): SubPage[] => botTarget && bot ? [targetPage(botTarget, bot)] : [];
   const linkedPage = (section: AppSettingsSection): SubPage[] => {
     if (section === "bots") return botPages();
+    if (section === "computer" && state.appSettingsDevice) return [deviceSubPage(state.appSettingsDevice)];
     const target = sectionPage(section);
     const place = settingsLocation(section);
     const home = place.page ? ADVANCED_PAGES.find((entry) => entry.id === place.page)?.sections : SETTINGS_PANES.find((entry) => entry.id === place.pane)?.sections;
@@ -163,6 +168,8 @@ export function SettingsModal() {
     return [{ id: target.id, title: t(target.title) }];
   };
   const [sub, setSub] = useState<{ key: string; stack: SubPage[] }>(() => ({ key: paneKey, stack: linkedPage(requested) }));
+  const [device, setDevice] = useState({ request: state.appSettingsRequest, picked: state.appSettingsDevice });
+  if (device.request !== state.appSettingsRequest) setDevice({ request: state.appSettingsRequest, picked: state.appSettingsDevice });
   // on a phone Settings opens on its list of panes, unless it was asked for a particular place
   const phone = useMediaQuery(PHONE_SETTINGS);
   const [phoneList, setPhoneList] = useState(() => requested === "general");
@@ -283,11 +290,12 @@ export function SettingsModal() {
           backLabel={!top && at ? t("settings.advanced.back") : !top && phone ? t("settings.title") : undefined}
         >
           {pane === "vault" && !top && <div data-settings-header-actions=""><VaultNewItem /></div>}
+          {ofOneDevice(pane, at ?? undefined) && <SettingsDevicePicker picked={device.picked} onPick={(picked) => setDevice({ ...device, picked })} />}
         </PaneHeader>
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <div ref={live ? scrollRef : undefined} data-wipe-scroll="" data-settings-scroll={live ? "" : undefined} className="settings-scroll">
             <div className={cn("settings-pane", SIMPLE_BUTTONS, "[&_.uppercase]:normal-case [&_.uppercase]:tracking-normal")}>
-              <SubPageContext.Provider value={nav}><PanelSections className="contents">{renderBody(at ?? undefined)}</PanelSections></SubPageContext.Provider>
+              <SubPageContext.Provider value={nav}><PanelSections className="contents">{ofOneDevice(pane, at ?? undefined) ? <OnSettingsDevice picked={device.picked}>{renderBody(at ?? undefined)}</OnSettingsDevice> : renderBody(at ?? undefined)}</PanelSections></SubPageContext.Provider>
             </div>
           </div>
           {live && <ScrollThumb scroller={scrollRef} watch={`${paneKey}:${pages.length}`} />}

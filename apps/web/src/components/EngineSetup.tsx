@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, Copy, Download, ExternalLink, KeyRound, Loader2, LogIn, TerminalSquare, X } from "../icons";
-import { api, type InstanceInfo, useStore } from "@/state/store";
+import { type InstanceInfo, useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
-import { useOtherDevice } from "@/lib/other-device";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { installFailedText, installReasonOf } from "@/lib/install-failure";
 import { copyText } from "@/lib/copy-text";
@@ -158,6 +158,7 @@ export function CommandRow({
 }
 
 function ServerEngineInstall({ instance, mode, quiet = false, rows }: { instance: InstanceInfo; mode: "install" | "update"; quiet?: boolean; rows?: { title: string; hint: string } }) {
+  const api = useDeviceApi();
   const { dispatch, refreshModels } = useStore();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -304,6 +305,7 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
   autoStart?: boolean;
   onAutoStart?: () => void;
 }) {
+  const api = useDeviceApi();
   const { refreshInstances, refreshModels } = useStore();
   const [busy, setBusy] = useState<"install" | "signin" | "complete" | "check" | "cancel" | null>(null);
   const [error, setError] = useState<{ from: "install" | "signin" | "complete" | "check" | "cancel"; text: string } | null>(null);
@@ -698,7 +700,7 @@ export function EngineSetup({
     </SetupFrame>
   );
 
-  if (onHost || device) {
+  if (onHost || (device && !apiKeySetup(instance))) {
     return plain(title, device ? t("otherDevice.setUpThere", { name: instance.displayName, device: device.name }) : t("remote.client.setUpOnHost", { name: instance.displayName }), { "data-engine-setup-on-host": "" });
   }
 

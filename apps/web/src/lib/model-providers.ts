@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 
 import type { ModelProviderDef, Place, ProviderFieldId } from "../../../../packages/shared/model-providers";
 import type { SearchHit } from "../../../../packages/shared/model-search";
-import { api } from "@/state/api";
+import type { api } from "@/state/api";
+import { apiOf } from "@/lib/device-api";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import { sendSealed } from "@/lib/sealed-send";
 import { t } from "@/lib/i18n";
 import { savedHere } from "@/lib/saved";
@@ -25,8 +28,6 @@ export interface ProvidersAnswer {
 
 export type ProviderFields = Partial<Record<ProviderFieldId, string>>;
 
-export const fetchProviders = () => api<ProvidersAnswer>("/api/model-providers");
-
 const PROVIDERS_KEY = "dusk.modelDirectory.v1";
 
 function storedProviders(): ProvidersAnswer | null {
@@ -37,46 +38,58 @@ function storedProviders(): ProvidersAnswer | null {
   } catch { return null; }
 }
 
-// the last answer, kept across restarts, shown at once when the directory opens while a fresh one loads behind it
-let lastProviders: ProvidersAnswer | null = storedProviders();
-let loadedHere = false;
-let loadingProviders: Promise<ProvidersAnswer> | null = null;
-
-export const cachedProviders = () => lastProviders;
+// the last answer, this device's kept across restarts, shown at once when the directory opens while a fresh one loads behind it
+const lastProviders = new Map([[THIS_DEVICE, storedProviders()]]);
+const loadedNow = new Set<string>();
+const loadingProviders = new Map<string, Promise<ProvidersAnswer>>();
 
 /** One request at a time, kept for the next open. */
-export function loadProviders(): Promise<ProvidersAnswer> {
-  loadingProviders ??= fetchProviders().then((answer) => {
-    lastProviders = answer;
-    loadedHere = true;
-    try { savedHere().setItem(PROVIDERS_KEY, JSON.stringify(answer)); } catch {}
+export function loadProviders(device = THIS_DEVICE): Promise<ProvidersAnswer> {
+  const loading = loadingProviders.get(device) ?? apiOf(device)<ProvidersAnswer>("/api/model-providers").then((answer) => {
+    lastProviders.set(device, answer);
+    loadedNow.add(device);
+    if (device === THIS_DEVICE) try { savedHere().setItem(PROVIDERS_KEY, JSON.stringify(answer)); } catch {}
     return answer;
-  }).finally(() => { loadingProviders = null; });
-  return loadingProviders;
+  }).finally(() => { loadingProviders.delete(device); });
+  loadingProviders.set(device, loading);
+  return loading;
 }
 
 /** Starts loading the directory before it is opened (Settings opening, "More providers"), so it shows with no wait. */
 export function prefetchProviders(): void {
-  if (!loadedHere) loadProviders().catch(() => undefined);
+  if (!loadedNow.has(THIS_DEVICE)) loadProviders().catch(() => undefined);
 }
 
-export const searchEverywhere = (query: string, signal?: AbortSignal) =>
-  api<{ hits: SearchHit[] }>(`/api/model-providers/search?q=${encodeURIComponent(query)}`, { signal });
+export function useProviders(again: readonly unknown[]): { answer: ProvidersAnswer | null; failed: boolean } {
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
+  const [answer, setAnswer] = useState(() => lastProviders.get(device) ?? null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setFailed(false);
+    loadProviders(device).then((next) => { if (live) setAnswer(next); }, () => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [device, ...again]);
+  return { answer, failed };
+}
 
-const sealedPost = <T>(path: string, provider: string, key: string, body: Record<string, unknown>) =>
+const searchEverywhere = (request: typeof api, query: string, signal: AbortSignal) =>
+  request<{ hits: SearchHit[] }>(`/api/model-providers/search?q=${encodeURIComponent(query)}`, { signal });
+
+const sealedPost = <T>(request: typeof api, path: string, provider: string, key: string, body: Record<string, unknown>) =>
   sendSealed("model-provider", [provider], { key: key.trim() }, (sealed) =>
-    api<T>(path, { method: "POST", body: JSON.stringify({ provider, ...body, ...(sealed ? { sealed } : {}) }) }));
+    request<T>(path, { method: "POST", body: JSON.stringify({ provider, ...body, ...(sealed ? { sealed } : {}) }) }), request);
 
 /** `result`: what one 1-token reply said about the key, with the model it used and one to use instead. */
 export type ListAnswer = ({ ok: true; models: string[]; source: "provider" | "catalog" } | { ok: false; reason: "rejected" | "unreachable" | "unexpected"; status?: number })
   & { result?: string; model?: string; suggestedModel?: string };
 
-export function listModels(provider: string, fields: ProviderFields, key: string): Promise<ListAnswer> {
-  return sealedPost<ListAnswer>("/api/model-providers/models", provider, key, { fields: cleanFields(fields) });
+export function listModels(request: typeof api, provider: string, fields: ProviderFields, key: string): Promise<ListAnswer> {
+  return sealedPost<ListAnswer>(request, "/api/model-providers/models", provider, key, { fields: cleanFields(fields) });
 }
 
-export function connectProvider(provider: string, fields: ProviderFields, key: string, models: string[], displayName?: string): Promise<{ instanceId: string; displayName?: string; instances: unknown }> {
-  return sealedPost("/api/model-providers/connect", provider, key, { fields: cleanFields(fields), ...(models.length ? { models } : {}), ...(displayName ? { displayName } : {}) });
+export function connectProvider(request: typeof api, provider: string, fields: ProviderFields, key: string, models: string[], displayName?: string): Promise<{ instanceId: string; displayName?: string; instances: unknown }> {
+  return sealedPost(request, "/api/model-providers/connect", provider, key, { fields: cleanFields(fields), ...(models.length ? { models } : {}), ...(displayName ? { displayName } : {}) });
 }
 
 function cleanFields(fields: ProviderFields): ProviderFields {
@@ -90,15 +103,16 @@ export function placeLine(place: Place): string {
 /** The search's hits for `query`, after a short pause in typing; null while a search is on its way. */
 export function useModelSearch(query: string, enabled = true): SearchHit[] | null {
   const [hits, setHits] = useState<SearchHit[] | null>([]);
+  const request = useDeviceApi();
   const trimmed = query.trim();
   useEffect(() => {
     if (!enabled || !trimmed) { setHits([]); return; }
     setHits(null);
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      searchEverywhere(trimmed, controller.signal).then((answer) => setHits(Array.isArray(answer?.hits) ? answer.hits : []), () => { if (!controller.signal.aborted) setHits([]); });
+      searchEverywhere(request, trimmed, controller.signal).then((answer) => setHits(Array.isArray(answer?.hits) ? answer.hits : []), () => { if (!controller.signal.aborted) setHits([]); });
     }, 180);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [trimmed, enabled]);
+  }, [request, trimmed, enabled]);
   return hits;
 }

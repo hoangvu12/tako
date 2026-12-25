@@ -4,7 +4,7 @@ import { useRereadOn } from "@/lib/list-changes";
 import { configWithOwnChoices, noteDeviceFacts, THIS_DEVICE, useDeviceFacts } from "@/lib/device-facts";
 import { apiOf, readDeviceInstances } from "@/lib/device-api";
 import type { EngineListRead } from "@/lib/engine-list-path";
-import { t } from "@/lib/i18n";
+import { phoneApp } from "@/lib/store-app";
 import { OtherDeviceContext, type OtherDevice } from "@/lib/other-device";
 import { api, StoreContext, useStore, type Action, type AppState, type Bot } from "@/state/store";
 import { StoreRefContext, type StoreRef } from "@/state/store-ref-context";
@@ -14,11 +14,6 @@ import { AsksOnDevice } from "./AskConfirm";
 import { BotEditorContext, useBotEditor } from "./bot-settings/BotEditorContext";
 import { DesktopContext, useDesktopCapabilities } from "./DesktopCapabilities";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
-import { Toast } from "./ui/Toast";
-
-const SETTINGS_OF_A_DEVICE: ReadonlySet<string | undefined> = new Set([undefined, "connections", "ownServer", "computer", "desktopWorkspaces"]);
-
-const opensDeviceSettings = (action: Action): boolean => action.type === "toggleAppSettings" && action.open === true && SETTINGS_OF_A_DEVICE.has(action.section);
 
 const askPlatforms = () => api<DevicesView>("/api/devices", { background: true }).then((view) => {
   for (const device of view.devices) if (!device.self) noteDeviceFacts(device.id, { platform: device.platform });
@@ -33,12 +28,10 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot, "id" | "device" | 
   const offline = of.deviceOffline === true;
   const facts = useDeviceFacts(id ?? THIS_DEVICE);
   const [connecting, setConnecting] = useState(false);
-  const [settingsThere, setSettingsThere] = useState(false);
   const [shown, setShown] = useState({ owner: of.id, device: id, moves: 0 });
   if (shown.owner !== of.id || shown.device !== id) {
     setShown({ owner: of.id, device: id, moves: shown.owner === of.id ? shown.moves + 1 : shown.moves });
     setConnecting(false);
-    setSettingsThere(false);
   }
   const request = apiOf(id ?? THIS_DEVICE);
 
@@ -65,9 +58,9 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot, "id" | "device" | 
   const dispatch = useCallback((action: Action) => {
     if (action.type === "instances") noteDeviceFacts(id!, { instances: action.instances });
     else if (action.type === "configStatus" && !action.ofThisDevice) noteDeviceFacts(id!, { config: action.config });
-    else if (action.type === "toggleAppSettings" && action.open && action.section === "engines") setConnecting(true);
+    else if (action.type === "toggleAppSettings" && action.open && action.section === "engines" && phoneApp()) setConnecting(true);
+    else if (action.type === "toggleAppSettings") hereDispatch({ ...action, device: { id: id!, name: name! } });
     else if (action.type === "togglePlugins" && action.open) openConnectApps(connectAppsPageFor(action.surface), { id: id!, name: name! });
-    else if (opensDeviceSettings(action)) setSettingsThere(true);
     else hereDispatch(action);
   }, [id, name, hereDispatch]);
 
@@ -89,7 +82,6 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot, "id" | "device" | 
             <DesktopContext value={capabilities}>
               <AsksOnDevice key={shown.moves} of={of}>{children}</AsksOnDevice>
               {connecting && <ConnectAiDialog tested={null} onClose={() => setConnecting(false)} />}
-              {settingsThere && <Toast text={t("otherDevice.settings", { device: name! })} onDone={() => setSettingsThere(false)} data-notice-toast="other-device" />}
             </DesktopContext>
           </BotEditorContext>
         </StoreContext>

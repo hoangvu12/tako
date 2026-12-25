@@ -7,13 +7,16 @@ import { friendlyError } from "@/lib/plain-error";
 import { api } from "@/state/store";
 import type { WireDevice } from "../../../../packages/shared/device-link";
 import type { ScreenSharing } from "../../../../packages/shared/screens";
+import { BrowserGroup } from "./BrowserSettingsRows";
 import { DeviceBots } from "./DeviceBots";
 import { FormDialog, FormField, NavRow, NoteRow, SwitchRow, useSubPage } from "./ListRows";
+import { OnBotDevice } from "./OnBotDevice";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { textFieldCls } from "./ui/GrokDialog";
 import { Laptop } from "../icons";
 
 const PAGE = "device:";
+export const deviceSubPage = ({ id, name }: { id: string; name: string }) => ({ id: `${PAGE}${id}`, title: name });
 export const deviceOnPage = (page: string | undefined) => (page?.startsWith(PAGE) ? page.slice(PAGE.length) : undefined);
 
 const unreachable = ({ unreachablePort }: WireDevice) => (unreachablePort === undefined ? undefined : t("settings.devices.unreachable", { port: unreachablePort }));
@@ -29,7 +32,7 @@ export function DevicesGroup() {
       <SettingsRows>
         {view.devices.map((device) => (
           <NavRow key={device.id} data-device-row={device.id} icon={Laptop} title={device.name} hint={statusOf(device)}
-            value={device.alwaysOn ? t("settings.devices.alwaysOn") : undefined} onClick={() => open(`${PAGE}${device.id}`, device.name)} />
+            value={device.alwaysOn ? t("settings.devices.alwaysOn") : undefined} onClick={() => { const page = deviceSubPage(device); open(page.id, page.title); }} />
         ))}
         {!view.tailnet && <NoteRow>{t("settings.devices.noTailscale")}</NoteRow>}
       </SettingsRows>
@@ -53,6 +56,7 @@ export function DevicePage({ deviceId }: { deviceId: string }) {
     <>
       <DeviceSettings device={device} change={change} onRenamed={(name) => open(`${PAGE}${deviceId}`, name)} />
       <DeviceBots device={device} />
+      {!device.self && <OnBotDevice of={{ id: device.id, device }}><BrowserGroup /></OnBotDevice>}
     </>
   );
 }

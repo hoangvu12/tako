@@ -1,0 +1,48 @@
+import type { ReactNode } from "react";
+
+import { useDevices } from "@/lib/devices";
+import { t } from "@/lib/i18n";
+import { useOtherDevice } from "@/lib/other-device";
+import { useStore, type Bot } from "@/state/store";
+import { Card, NoteRow } from "./ListRows";
+import { OffReason, OffWhileOffline } from "./OfflineDevice";
+import { OnBotDevice } from "./OnBotDevice";
+import { SettingsSelect } from "./SettingsSelect";
+
+type OtherDevice = NonNullable<Bot["device"]>;
+
+export function SettingsDevicePicker({ picked, onPick }: { picked: OtherDevice | undefined; onPick: (device: OtherDevice | undefined) => void }) {
+  const devices = useDevices()?.devices ?? [];
+  const here = devices.find(({ self }) => self);
+  if (!here || devices.length < 2) return null;
+  return (
+    <div data-settings-header-actions="">
+      <SettingsSelect
+        aria-label={t("deviceMenu.device")}
+        data-settings-select="device"
+        value={picked?.id ?? here.id}
+        options={devices.map(({ id, name, online }) => ({ value: id, label: online ? name : t("otherDevice.offline.row", { device: name }), disabled: !online }))}
+        onChange={({ target }) => {
+          const { id, name } = devices.find((device) => device.id === target.value)!;
+          onPick(id === here.id ? undefined : { id, name });
+        }}
+      />
+    </div>
+  );
+}
+
+export function OnSettingsDevice({ picked, children }: { picked: OtherDevice | undefined; children: ReactNode }) {
+  const device = useDevices()?.devices.find(({ id }) => id === picked?.id);
+  return (
+    <OnBotDevice of={{ id: "settings", device: picked, deviceOffline: device?.online === false }}>
+      <OnceRead><OffWhileOffline><OffReason />{children}</OffWhileOffline></OnceRead>
+    </OnBotDevice>
+  );
+}
+
+function OnceRead({ children }: { children: ReactNode }) {
+  const { state } = useStore();
+  const device = useOtherDevice();
+  if (!device || (state.config && state.instances.length)) return children;
+  return <Card><NoteRow>{device.offline ? t("otherDevice.offline.row", { device: device.name }) : t("common.checking")}</NoteRow></Card>;
+}

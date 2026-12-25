@@ -3197,7 +3197,6 @@
   "otherDevice.missing": "{devices} can't be reached, so this may be incomplete.",
   "usage.devices.total": "Total",
   "otherDevice.unreachable": "{name} lives on {device}, which can't be reached right now.",
-  "otherDevice.settings": "This is set up in settings on {device}.",
   "otherDevice.setUpThere": "{name} can only be set up on {device}. Open settings there.",
   "connectAi.onDevice": "Connect an AI on {device}",
   "connectAi.restThere": "For API keys and other providers, open settings on {device}.",
