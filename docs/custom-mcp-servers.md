@@ -330,19 +330,15 @@ told not to read Claude Code's and Cursor's files as well.
 
 ## What a Claude bot takes from your Claude Code setup
 
-A Claude bot follows your `~/.claude/CLAUDE.md`, in chats and in coding threads,
-and from `~/.claude/settings.json` the hooks, the attribution, the deny and ask
-rules and the env. Never what could widen what the bot may do or change its
-account or model:
+A Claude bot follows your `~/.claude/CLAUDE.md` and everything in your
+`~/.claude/settings.json`, in chats and in coding threads: the cache time, hooks,
+plugins, permission rules and env, the sign-in names included. So a command you
+allowed there runs unasked, also when the bot asks first, and a gateway or key you
+set there is used by every Claude account in Tako.
 
-- not the allow rules, the default mode or the extra folders;
-- no env name that starts with `ANTHROPIC_` or `CLAUDE_`;
-- no `PermissionRequest` hook. A `PreToolUse` hook that runs a command can ask or
-  refuse, and an approval from it is dropped, so Tako still asks; one of any
-  other type is left out;
-- no plugins and no skills in a bot's own chat. A coding thread has both unless
-  the bot is set otherwise, and then also the allow rules, the extra folders and
-  the hooks that approve ([skills](skills.md#coding-threads)).
+Tako's own settings win where both set the same one: the bot's approval level, the
+model picked for it, and the env names Tako sets for the turn. A setting Claude
+Code would refuse (`claude doctor` names it) is left out.
 
 A guest's turn takes nothing from it. claude.ai connectors stay out too.
 

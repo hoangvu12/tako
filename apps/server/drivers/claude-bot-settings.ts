@@ -3,7 +3,7 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { SPAWNED_PROXIES } from "../proxy-paths.ts";
+import { execCli } from "../procs.ts";
 
 type Settings = Record<string, unknown>;
 
@@ -79,6 +79,12 @@ export function compactionSettingsFor(dir: string): Settings {
   }
 }
 
+const envTakoLeavesUnset = (env: unknown, processEnv: Record<string, string | undefined>) =>
+  entriesOf(env, (value, name) => Object.hasOwn(processEnv, name) ? undefined : value);
+
+export const withoutTakoEnv = (settings: Settings, processEnv: Record<string, string | undefined>): Settings =>
+  definedOnly({ ...settings, env: envTakoLeavesUnset(settings.env, processEnv) });
+
 function carried(parsed: Settings, processEnv: Record<string, string | undefined>): Settings {
   return definedOnly({
     ...compaction(parsed),
@@ -88,51 +94,65 @@ function carried(parsed: Settings, processEnv: Record<string, string | undefined
     extraKnownMarketplaces: entriesOf(parsed.extraKnownMarketplaces, (marketplace) => isObject(marketplace) ? marketplace : undefined),
     permissions: entriesOf(parsed.permissions, (rules, key) => ["allow", "ask", "deny", "additionalDirectories"].includes(key) && Array.isArray(rules)
       ? nonEmpty(rules.filter((rule) => typeof rule === "string")) : undefined),
-    env: entriesOf(parsed.env, (value, name) => typeof value === "string" && !Object.hasOwn(processEnv, name) ? value : undefined),
+    env: entriesOf(envTakoLeavesUnset(parsed.env, processEnv), (value) => typeof value === "string" ? value : undefined),
   });
 }
 
 /** Claude Code runs a `command` alone as a shell line: sh on macOS and Linux; on Windows Git Bash, or PowerShell when Git
  * Bash is missing, and the two quote differently. Given `args` (2.1.139), it starts `command` itself. JSON quoting is not
  * shell quoting: $(), backticks and $names expand inside double quotes. */
-export function nodeHook(script: string, args: readonly string[] = [], platform: NodeJS.Platform = process.platform): { command: string; args?: string[] } {
-  if (platform === "win32") return { command: process.execPath, args: [script, ...args] };
-  return { command: [process.execPath, script, ...args].map((part) => `'${part.replace(/'/g, "'\\''")}'`).join(" ") };
+export function nodeHook(script: string, platform: NodeJS.Platform = process.platform): { command: string; args?: string[] } {
+  if (platform === "win32") return { command: process.execPath, args: [script] };
+  return { command: [process.execPath, script].map((part) => `'${part.replace(/'/g, "'\\''")}'`).join(" ") };
 }
 
-type Matcher = { matcher?: string; hooks: Array<{ type: string; command?: unknown; args?: unknown; shell?: unknown }> };
+const DOCTOR_TIMEOUT_MS = 10_000;
+const SKIPPED_BY_CLAUDE = /\b(?:was|entry|matcher) (?:ignored|removed|skipped)\b/;
+const refusedByFile = new Map<string, { text: string; refused: Promise<Set<string> | null> }>();
 
-function commandHooksWithoutApproval({ hooks, ...matcher }: Matcher): Matcher | undefined {
-  const held = hooks.flatMap(({ command, args, shell, ...hook }) => (hook.type === "command" && typeof command === "string"
-    ? [{ ...hook, ...nodeHook(SPAWNED_PROXIES.ownHook, [typeof shell === "string" ? shell : "", command, ...(Array.isArray(args) ? args.map(String) : [])]) }] : []));
-  return held.length ? { ...matcher, hooks: held } : undefined;
+/** The top-level fields of `file` that make Claude Code (2.1.354) drop a whole --settings file, as its own `doctor` names
+ * them, or null when this Claude Code cannot say. */
+function refusedFields(cli: string, file: string, text: string, env: NodeJS.ProcessEnv): Promise<Set<string> | null> {
+  const key = JSON.stringify([cli, file]);
+  const known = refusedByFile.get(key);
+  if (known?.text === text) return known.refused;
+  const refused = new Promise<Set<string> | null>((resolve) => {
+    execCli(cli, ["--setting-sources", "project", "--settings", file, "doctor"],
+      { timeout: DOCTOR_TIMEOUT_MS, env: { ...env, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" }, cwd: dirname(file) }, (error, stdout) => {
+        if (error || !stdout.startsWith("Claude Code doctor")) {
+          refusedByFile.delete(key);
+          return resolve(null);
+        }
+        const said = stdout.split("\n").filter((line) => !SKIPPED_BY_CLAUDE.test(line));
+        resolve(new Set(said.flatMap((line) => /^- .+? › ([^.:]+)/.exec(line)?.[1] ?? [])));
+      });
+  });
+  refusedByFile.set(key, { text, refused });
+  return refused;
 }
 
-export function userSettingsFor(dir: string, processEnv: Record<string, string | undefined>, renamedServers: ReadonlyArray<readonly [string, string]> = [], wholeSetup = false): Settings {
-  let parsed: unknown;
+export async function userSettingsFor(dir: string, cli: string, processEnv: NodeJS.ProcessEnv, renamedServers: ReadonlyArray<readonly [string, string]> = []): Promise<Settings> {
+  const file = join(dir, "settings.json");
+  let text: string, parsed: unknown;
   try {
-    parsed = JSON.parse(readFileSync(join(dir, "settings.json"), "utf8"));
+    text = readFileSync(file, "utf8");
+    parsed = JSON.parse(text);
   } catch {
     return {};
   }
   if (!isObject(parsed)) return {};
-  const underBothNames = (text: string) => [...new Set([text, renamedServers.reduce((said, [theirs, name]) => {
+  const refused = await refusedFields(cli, file, text, processEnv);
+  const settings = refused ? Object.fromEntries(Object.entries(parsed).filter(([name]) => !refused.has(name))) : carried(parsed, processEnv);
+  const underBothNames = (rule: string) => [...new Set([rule, renamedServers.reduce((said, [theirs, name]) => {
     const prefix = `mcp__${theirs.replace(/[^\w-]/g, "_")}`;
     return said === prefix ? `mcp__${name}` : said.replaceAll(`${prefix}__`, `mcp__${name}__`);
-  }, text)])];
-  const { permissions, env, hooks, enabledPlugins, extraKnownMarketplaces, ...rest } = carried(parsed, processEnv);
+  }, rule)])];
   return definedOnly({
-    ...rest,
-    ...(wholeSetup ? { enabledPlugins, extraKnownMarketplaces } : {}),
-    hooks: entriesOf(hooks, (matchers, event) => {
-      if (event === "PermissionRequest" && !wholeSetup) return undefined;
-      const own = (matchers as Matcher[]).map((entry) => (entry.matcher === undefined ? entry : { ...entry, matcher: underBothNames(entry.matcher).join("|") }));
-      return event === "PreToolUse" && !wholeSetup ? nonEmpty(own.map(commandHooksWithoutApproval).filter((entry) => entry !== undefined)) : own;
-    }),
-    permissions: entriesOf(permissions, (rules, key) => wholeSetup || key === "deny" || key === "ask" ? (rules as string[]).flatMap(underBothNames) : undefined),
-    env: entriesOf(env, (value, name) => /^(ANTHROPIC|CLAUDE)_/.test(name) ? undefined : value),
-    attribution: entriesOf(parsed.attribution, (value, key) =>
-      (key === "commit" || key === "pr") && typeof value === "string" || key === "sessionUrl" && typeof value === "boolean" ? value : undefined),
+    ...settings,
+    hooks: entriesOf(settings.hooks, (matchers) => Array.isArray(matchers) ? matchers.map((entry) =>
+      isObject(entry) && typeof entry.matcher === "string" ? { ...entry, matcher: underBothNames(entry.matcher).join("|") } : entry) : undefined),
+    permissions: entriesOf(settings.permissions, (rules) => Array.isArray(rules)
+      ? rules.flatMap((rule) => typeof rule === "string" ? underBothNames(rule) : []) : rules),
   });
 }
 

@@ -52,7 +52,6 @@ const ENTRY_POINTS = [
   "proxy-paths.ts",
   // the hook helper Claude Code runs at PostToolUse/PreCompact/SessionStart/Stop
   "hooks/tako-hook.ts",
-  "hooks/own-hook.ts",
   "secret-run.ts",
   "e2b-ssh-bridge.ts",
   "mcp-gate.ts",

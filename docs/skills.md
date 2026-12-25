@@ -92,15 +92,11 @@ when it opens the thread. A person-only skill is never listed.
 
 | Engine | What `engine` adds |
 |---|---|
-| Claude Code | `skills`, `commands` and `agents` of `~/.claude`, linked into `<data>/claude-own-setup` and given with `--add-dir`; the plugins that are on, named in the turn's settings |
+| Claude Code | `skills`, `commands` and `agents` of `~/.claude`, linked into `<data>/claude-own-setup` and given with `--add-dir` |
 | Codex | its own skills and plugins load by themselves; only person-only skills are switched off |
 | Pi | `--no-skills` is left out |
 
-On Claude Code `engine` also brings what approves by itself in
-`~/.claude/settings.json`: the allow rules, the extra folders, and hooks that
-approve, a plugin's too. So a command you allowed there runs unasked in the
-thread, also when the bot asks first. The bot's approval level still sets the
-mode, so `defaultMode` is not taken. A plugin's MCP servers are not started.
+A plugin's MCP servers are not started.
 
 The other engines keep what they load by themselves, and only lose the bot's
 skills. An engine that works without files always uses the bot's skills.
