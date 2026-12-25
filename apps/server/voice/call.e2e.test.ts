@@ -305,13 +305,13 @@ posixOnly("a call through a voice service", () => {
 
   it.each([[401, "key"], [402, "allowance"]] as const)("with a saved key the service answers with %i, says the trouble is %s, and leaves the line free and no row", async (status, trouble) => {
     const bot = await createBot();
-    service.refuseKeys(status);
+    service.answerGoodKeyWith(status);
     try {
       expect(await post("/api/voice/call/start", { botId: bot.id, client: "desktop" })).toMatchObject({ status: 502, body: { trouble, service: "deepgram" } });
       expect(await current()).toBeNull();
       expect((await lines(bot.threadId)).filter(({ kind }) => kind === "call")).toEqual([]);
     } finally {
-      service.refuseKeys(null);
+      service.answerGoodKeyWith(null);
     }
   }, 30_000);
 
@@ -347,7 +347,7 @@ posixOnly("a call through a voice service", () => {
   }, 30_000);
 
   it.each([
-    ["the service breaks", (line: StandInCall) => line.break(), "service", "error"],
+    ["the service breaks", (line: StandInCall) => line.giveUp(), "service", "error"],
     ["the line drops", (line: StandInCall) => line.drop(), "network", "connection-lost"],
   ] as const)("when %s during a call, the page hearsToTheEnd why and the chat keeps the call's row", async (_what, breaks, trouble, endReason) => {
     const bot = await createBot();

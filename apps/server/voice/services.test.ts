@@ -65,8 +65,8 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
   it("knows the bot and the chat so far, and carries both sides' words and sound", async () => {
     const { standIn, service } = await kit();
     const { line, remote, of, sees, talk } = await call({ standIn, service });
-    expect(remote.brief).toContain("You are Ada.");
-    expect(remote.brief).toContain("Done: two fixes.");
+    expect(remote.openingInstructions).toContain("You are Ada.");
+    expect(remote.openingInstructions).toContain("Done: two fixes.");
     remote.person("good morning", { say: "Good morning to you. How are you?" });
     await sees(talk).toEqual(["person: good morning", "voice: Good morning to you. How are you?"]);
     const [{ turnId } = { turnId: "" }] = of("voice-stopped");
@@ -87,9 +87,9 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     remote.startTalking();
     remote.finishTalking("stop", { say: "All right." });
     await sees(talk).toContain("voice: All right.");
-    const cut = events.findIndex(({ type }) => type === "person-started");
-    const next = of("voice-words").at(-1)!.turnId;
-    expect(events.slice(cut).filter((event) => event.type === "sound" && event.turnId !== next)).toEqual([]);
+    expect(of("person-started").length).toBe(1);
+    const cut = events.findIndex(({ type }) => type === "person-started"), said = events.findIndex((event) => event.type === "person-words" && event.final);
+    expect(events.slice(cut, said).filter(({ type }) => type === "sound")).toEqual([]);
     if (service.sound === "relay") expect(of("cut-off")).toEqual([{ type: "cut-off", turnId }]);
     expect(talk()).toContain("person: stop");
   });
@@ -102,7 +102,7 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     line.took("fc_1");
     await sees(talk).toEqual(["person: compare the three laptops", "voice: I'm on it."]);
     if (service.sound === "relay") {
-      expect(remote.taken).toEqual(["fc_1"]);
+      expect(remote.jobsTaken).toEqual(["fc_1"]);
       expect(events.findIndex((event) => event.type === "person-words" && event.final)).toBeLessThan(events.findIndex(({ type }) => type === "job"));
     }
     remote.person("tell me a joke meanwhile", { say: "Why did the laptop cross the road?" });
@@ -124,17 +124,17 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
       `person: compare the three laptops / voice: I'm on it. / person: tell me a story / voice: Once there was a sea. It was deep. ${service.saysResults === "exact" ? "The Falcon is the lightest." : "Here is what came back."}`,
     );
     expect(of("cut-off")).toEqual([]);
-    expect(remote.toSay).toEqual([expect.stringContaining(service.saysResults === "exact" ? "The Falcon is the lightest." : "The Falcon is the lightest of the three.")]);
+    expect(remote.askedToSay).toEqual([expect.stringContaining(service.saysResults === "exact" ? "The Falcon is the lightest." : "The Falcon is the lightest of the three.")]);
   }, 20_000);
 
   it("takes a quiet note without a word about it", async () => {
     const { standIn, service } = await kit();
     const { line, remote, sees, talk } = await call({ standIn, service });
     line.note("The bot is reading the reviews now.");
-    await remote.until(() => remote.notes.some((note) => note.includes("reading the reviews")));
+    await remote.until(() => remote.toldQuietly.some((note) => note.includes("reading the reviews")));
     remote.person("are you there", { say: "Yes." });
     await sees(talk).toEqual(["person: are you there", "voice: Yes."]);
-    expect(remote.toSay).toEqual([]);
+    expect(remote.askedToSay).toEqual([]);
   });
 
   it.each([["refused", "a-wrong-key"], ["allowance", STAND_IN_KEYS.empty]] as const)("tells a key that is %s", async (why, key) => {
@@ -148,7 +148,7 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     expect(await service.checkKey("a-wrong-key", AbortSignal.timeout(5_000))).toMatchObject({ ok: false, reason: "refused" });
   });
 
-  it.each([["the line drops", "network", "drop"], ["the service gives up", "service", "break"]] as const)("ends when %s, and takes everything after it quietly", async (_what, why, how) => {
+  it.each([["the line drops", "network", "drop"], ["the service gives up", "service", "giveUp"]] as const)("ends when %s, and takes everything after it quietly", async (_what, why, how) => {
     const { standIn, service } = await kit();
     const { line, remote, of, sees, events } = await call({ standIn, service });
     remote[how]();
@@ -216,16 +216,21 @@ describe("what one service does on its own", () => {
     expect(line.answer).not.toContain(STAND_IN_KEYS.good);
   });
 
-  it.each([["voice"], ["speed"], ["language"]] as const)("ElevenLabs asks an own agent for nothing its owner keeps closed: %s", async (closed) => {
+  it.each([["speed"], ["language"]] as const)("ElevenLabs asks an own agent for nothing its owner keeps closed: %s", async (closed) => {
     const standIn = await using(startElevenLabsStandIn());
     const id = addOwnAgent(standIn.account, "Reception", closed);
     const service = serviceAt("elevenlabs", standIn, { whose: "own", id, setsSpeed: closed !== "speed" });
-    const opening = call({ standIn, service }, { voice: "rachel", speed: 1.1, language: "de" });
-    if (closed === "voice") return expect(opening).rejects.toMatchObject({ why: "service" });
-    const { remote, sees, talk } = await opening;
+    const { remote, sees, talk } = await call({ standIn, service }, { voice: "rachel", speed: 1.1, language: "de" });
     const { agent, tts } = remote.opening!.conversation_config_override;
     expect([agent.language, tts]).toEqual(closed === "speed" ? ["de", { voice_id: "rachel" }] : [undefined, { voice_id: "rachel", speed: 1.1 }]);
     remote.person("hello", { say: "Hello there." });
     await sees(talk).toEqual(["person: hello", "voice: Hello there."]);
+  });
+
+  it("ElevenLabs starts no call through an own agent that lost the tool for jobs", async () => {
+    const standIn = await using(startElevenLabsStandIn());
+    const service = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception", "job-tool"), setsSpeed: true });
+    await expect(service.open(asked(service), () => {}, AbortSignal.timeout(20_000))).rejects.toMatchObject({ why: "service" });
+    expect(standIn.calls).toEqual([]);
   });
 });

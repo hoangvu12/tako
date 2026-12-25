@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 
-import { answer, bodyOf, LATE_SOUND, ON_IT, serveCalls, STAND_IN_KEYS, StandInCall, wireOf, type Message, type StandIn } from "./call.ts";
+import { answer, bodyOf, SOUND_SENT_BEFORE_CUT, ON_IT, serveCalls, STAND_IN_KEYS, StandInCall, wireOf, type Message, type StandIn } from "./call.ts";
 
-/** An ElevenLabs account's agents and tools, by id, as its owner sees them. */
 export interface StandInAccount {
   agents: Map<string, Message>;
   tools: Map<string, Message>;
@@ -25,7 +24,7 @@ export class ElevenLabsStandInCall extends StandInCall {
     this.agent = agent;
   }
 
-  break(): void {
+  giveUp(): void {
     this.tell({ type: "client_error", error_event: { code: 1011, error_name: "internal_error", message: "Something went wrong." } });
   }
 
@@ -33,7 +32,7 @@ export class ElevenLabsStandInCall extends StandInCall {
     this.tell({ type: "vad_score", vad_score_event: { vad_score: 0.95 } });
     if (!cut) return;
     this.tell({ type: "interruption", interruption_event: { event_id: this.events } });
-    this.tell({ type: "audio", audio_event: { audio_base_64: LATE_SOUND.toString("base64"), event_id: this.events } });
+    this.tell({ type: "audio", audio_event: { audio_base_64: SOUND_SENT_BEFORE_CUT.toString("base64"), event_id: this.events } });
   }
 
   protected personSaid(words: string): void {
@@ -68,14 +67,14 @@ export class ElevenLabsStandInCall extends StandInCall {
       case "user_message":
         if (this.talking) this.startTalking();
         this.personTalking = false;
-        this.toSay.push(message.text);
+        this.askedToSay.push(message.text);
         this.tell({ type: "user_transcript", user_transcription_event: { user_transcript: message.text, event_id: ++this.events } });
         return this.say("Here is what came back.");
       case "contextual_update":
-        this.notes.push(message.text);
+        this.toldQuietly.push(message.text);
         return;
       case "client_tool_result":
-        this.taken.push(message.tool_call_id);
+        this.jobsTaken.push(message.tool_call_id);
         if (/on it/i.test(message.result)) this.say(ON_IT);
     }
   }
@@ -85,7 +84,7 @@ export class ElevenLabsStandInCall extends StandInCall {
     const refused = Object.entries(wants).flatMap(([part, fields]) => Object.keys(fields as object).filter((field) => !allows[part]?.[field]));
     if (refused.length) return this.ws.close(1008, `Override for field '${refused[0]}' is not allowed by config.`);
     this.opening = message;
-    this.brief = wants.agent?.prompt?.prompt ?? "";
+    this.openingInstructions = wants.agent?.prompt?.prompt ?? "";
     this.tell({ type: "conversation_initiation_metadata", conversation_initiation_metadata_event: {
       conversation_id: "conv_1",
       agent_output_audio_format: this.agent.conversation_config?.tts?.agent_output_audio_format ?? "pcm_16000",
@@ -140,7 +139,7 @@ export async function startElevenLabsStandIn(): Promise<StandIn<ElevenLabsStandI
       answer(response, 200);
     },
     opens: (url) => url.pathname === "/convai",
-    refuse: (ws) => ws.close(1002, QUOTA_SPENT),
+    refuseAfterOpening: (ws) => ws.close(1002, QUOTA_SPENT),
     call: (ws, url) => {
       const { agentId } = signedIn(url)!;
       return new ElevenLabsStandInCall(ws, agentId, account.agents.get(agentId)!);
@@ -153,7 +152,6 @@ export async function startElevenLabsStandIn(): Promise<StandIn<ElevenLabsStandI
   return { ...service, account };
 }
 
-/** An agent of the person's own that can take calls, with the tool it needs; `without` leaves one thing out. */
 export function addOwnAgent({ agents, tools }: StandInAccount, name: string, without?: "private" | "voice" | "instructions" | "job-tool" | "sound" | "speed" | "language"): string {
   const id = `own_${agents.size + 1}`, tool = `own_tool_${tools.size + 1}`;
   tools.set(tool, { tool_config: { type: "client", name: without === "job-tool" ? "look_up" : "delegate", expects_response: true } });

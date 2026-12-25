@@ -45,7 +45,6 @@ async function pageAt(now: DictationRouteDeps["now"]): Promise<string> {
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/voice/dictation`;
 }
 
-/** The page's end of a take: its microphone starts with the socket, before the service is ready. */
 async function take(url: string) {
   const socket = new WebSocket(url.replace("http", "ws"), { origin: new URL(url).origin });
   stops.push(() => socket.terminate());
@@ -123,6 +122,20 @@ describe.each(AT_PAUSES)("dictation through %s", (id) => {
 });
 
 describe("dictation", () => {
+  it.each([
+    ["insufficient_audio_activity", { type: "done", text: "Hello there." }],
+    ["quota_exceeded", { type: "failed", why: "allowance" }],
+  ])("ends an ElevenLabs take answered with %s after stop", async (answer, last) => {
+    standIn.script.push("Hello there.");
+    standIn.elevenLabsEndsWith = answer;
+    const page = await dictate("elevenlabs");
+    page.speaks();
+    page.isQuiet();
+    await page.sees(() => page.frames.at(-1)).toEqual({ type: "words", settled: "Hello there.", loose: "" });
+    page.finish();
+    await page.sees(() => page.frames.at(-1)).toEqual(last);
+  });
+
   it.each(ALL_WITH_KEYS.flatMap((id) => [[id, "refused", "a-wrong-key"], [id, "allowance", STAND_IN_KEYS.empty]] as const))("through %s tells a key that is %s", async (id, why, key) => {
     const page = await dictate(id, { key });
     page.speaks();

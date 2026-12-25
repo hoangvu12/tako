@@ -16,8 +16,7 @@ const SILENCE = Buffer.alloc(3_200).toString("base64");
 
 /** https://ai.google.dev/gemini-api/docs/live-api/capabilities#supported-languages, read 2026-12-25. */
 const LANGUAGES = "af ak am ar as az be bg bn bs ca ceb cs cy da de el en es et eu fa fi fil fo fr fy ga gl gu ha he hi hr hu hy id is it ja ka kk km kn ko ku ky lo lt lv mi mk ml mn mr ms mt my nb ne nl no om or pa pl ps pt qu rm ro ru rw sd si sk sl so sq sr st sv sw ta te tg th tk tn tr uk ur uz vi wo yo zh zu".split(" ");
-/** The languages it knows only by region. */
-const REGIONAL: Readonly<Record<string, string>> = { en: "en-US", pt: "pt-BR", zh: "zh-Hans" };
+const DEFAULT_REGION: Readonly<Record<string, string>> = { en: "en-US", pt: "pt-BR", zh: "zh-Hans" };
 
 export interface GeminiOptions {
   liveUrl?: string;
@@ -43,7 +42,7 @@ type ServerMessage = {
 
 const languageCode = (language: string): string | undefined => {
   const base = language.toLowerCase().split("-")[0]!;
-  return LANGUAGES.includes(base) ? REGIONAL[base] ?? base : undefined;
+  return LANGUAGES.includes(base) ? DEFAULT_REGION[base] ?? base : undefined;
 };
 
 function setupFor(input: OpenCall) {
@@ -113,7 +112,7 @@ class GeminiLine extends RelayLine {
     if (!message) return;
     const { serverContent: content, toolCall, toolCallCancellation, voiceActivity, goAway } = message;
     if (goAway) this.leaving = true;
-    if (voiceActivity?.type === "ACTIVITY_START") this.personStarts();
+    if (voiceActivity?.type === "ACTIVITY_START") this.personInterrupts();
     if (voiceActivity?.type === "ACTIVITY_END") this.personStops();
     if (content) this.receiveContent(content);
     for (const { id, name, args } of toolCall?.functionCalls ?? []) {
@@ -139,11 +138,11 @@ class GeminiLine extends RelayLine {
   private receiveContent({ modelTurn, inputTranscription, outputTranscription, interrupted, turnComplete }: NonNullable<ServerMessage["serverContent"]>): void {
     if (interrupted) {
       this.cutEnds = true;
-      this.personStarts();
+      this.personInterrupts();
     }
     if (inputTranscription?.text) {
       // The words can arrive after the reply to them began, and must not cut it then.
-      if (this.quiet && this.personTurn?.answered !== false) this.personStarts();
+      if (this.quiet && this.personTurn?.answered !== false) this.personInterrupts();
       this.personSays((this.personTurn?.text ?? "") + inputTranscription.text);
     }
     for (const { inlineData } of modelTurn?.parts ?? []) if (inlineData?.data) this.voiceSounds(Buffer.from(inlineData.data, "base64"));
@@ -196,12 +195,14 @@ export function createGemini({ liveUrl = LIVE_URL, apiUrl = API_URL, trace }: Ge
         signal,
         log,
         closedBy,
-        connected: (ws) => ws.send(JSON.stringify(setupFor(input))),
-        opening: (data, _binary, ws) => jsonIn<ServerMessage>(data)?.setupComplete ? () => {
-          const line = new GeminiLine(ws, { on, log });
-          on({ type: "open" });
-          return line;
-        } : undefined,
+        line: {
+          greet: (ws) => ws.send(JSON.stringify(setupFor(input))),
+          onMessage: (data, _binary, ws) => jsonIn<ServerMessage>(data)?.setupComplete ? () => {
+            const line = new GeminiLine(ws, { on, log });
+            on({ type: "open" });
+            return line;
+          } : undefined,
+        },
       });
     },
   };

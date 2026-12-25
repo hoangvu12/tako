@@ -43,7 +43,7 @@ export const createDeepgramDictation = (url: string): DictationService => ({
       log: () => {},
       // Deepgram's 429 is too many requests at once, not an empty account.
       refusedBy: (status) => status === 429 ? "service" : refusedBy(status),
-      connected: (ws) => () => new DeepgramLine(ws, on),
+      line: { onOpen: (ws) => new DeepgramLine(ws, on) },
     });
   },
 });

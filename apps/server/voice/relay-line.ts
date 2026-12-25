@@ -3,8 +3,7 @@ import { WebSocket, type RawData } from "ws";
 import type { CallLine, CloseReason, SayUpdate, ServiceEvent, Speed } from "./contract.ts";
 import { closeSocket } from "./service-socket.ts";
 
-/** How long a service gets to begin its reply before something else may be said. */
-const REPLY_MS = 3_000;
+const REPLY_START_GRACE_MS = 3_000;
 
 interface VoiceTurn { readonly id: string; text: string }
 export interface PersonTurn { readonly id: string; text: string; answered: boolean }
@@ -14,7 +13,6 @@ export interface LineEars {
   log(line: string): void;
 }
 
-/** A relayed call over one WebSocket: whose turn it is, and what waits for a pause. */
 export abstract class RelayLine implements CallLine {
   protected readonly ws: WebSocket;
   protected readonly on: (event: ServiceEvent) => void;
@@ -54,7 +52,7 @@ export abstract class RelayLine implements CallLine {
 
   say(update: SayUpdate): void {
     const speak = () => {
-      this.replyDue = Date.now() + REPLY_MS;
+      this.replyDue = Date.now() + REPLY_START_GRACE_MS;
       this.speak(update);
     };
     if (update.when === "now") speak();
@@ -93,11 +91,10 @@ export abstract class RelayLine implements CallLine {
     this.on({ type: "sound", turnId: id, pcm });
   }
 
-  /** `text` is the whole turn so far. */
-  protected voiceSays(text: string): void {
+  protected voiceSays(wholeTurn: string): void {
     const turn = this.openVoice();
-    turn.text = text;
-    this.on({ type: "voice-words", turnId: turn.id, text: text.trim(), final: false });
+    turn.text = wholeTurn;
+    this.on({ type: "voice-words", turnId: turn.id, text: wholeTurn.trim(), final: false });
   }
 
   protected voiceDone(): void {
@@ -110,8 +107,7 @@ export abstract class RelayLine implements CallLine {
     this.nextInPause();
   }
 
-  /** Cuts the voice: only for speech the service itself stops for. */
-  protected personStarts(): PersonTurn {
+  protected personInterrupts(): PersonTurn {
     if (this.personTalking && this.personTurn) return this.personTurn;
     const cut = this.voiceTurn;
     this.voiceTurn = null;
@@ -127,16 +123,15 @@ export abstract class RelayLine implements CallLine {
   protected personStops(): void {
     if (!this.personTalking) return;
     this.personTalking = false;
-    this.replyDue = Date.now() + REPLY_MS;
+    this.replyDue = Date.now() + REPLY_START_GRACE_MS;
     this.on({ type: "person-stopped" });
     this.nextInPause();
   }
 
-  /** `text` is the whole turn so far. */
-  protected personSays(text: string, { turn = this.personTurn ?? this.newPersonTurn(), final = false }: { turn?: PersonTurn; final?: boolean } = {}): void {
-    turn.text = text;
+  protected personSays(wholeTurn: string, { turn = this.personTurn ?? this.newPersonTurn(), final = false }: { turn?: PersonTurn; final?: boolean } = {}): void {
+    turn.text = wholeTurn;
     turn.answered ||= final;
-    const words = text.trim();
+    const words = wholeTurn.trim();
     if (words) this.on({ type: "person-words", turnId: turn.id, text: words, final: turn.answered });
   }
 
@@ -148,7 +143,6 @@ export abstract class RelayLine implements CallLine {
     if (text) this.on({ type: "person-words", turnId: turn.id, text, final: true });
   }
 
-  /** How much of the sound sent on is still to be heard. */
   protected get playsForMs(): number {
     return Math.max(0, this.playsUntil - Date.now());
   }

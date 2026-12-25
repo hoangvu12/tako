@@ -15,7 +15,6 @@ const LAST_WORDS_MS = 8_000;
 
 export interface DictationRouteDeps {
   upgrades: Upgrades;
-  /** The service the person picked and what it is asked with, or why it can't be asked; null when none is picked. */
   now(): ({ service: DictationService } & OpenDictation) | { trouble: Trouble } | null;
 }
 
@@ -76,7 +75,7 @@ export function createDictationRoute({ upgrades, now }: DictationRouteDeps): Rou
     if (!mayCarrySound(req, auth)) return json(res, 403, { error: "forbidden" });
     const picked = now();
     if (!picked) return json(res, 409, { error: "No dictation service is set up." });
-    const accept = sockets.waiting(req, res);
+    const accept = sockets.acceptorFor(req, res);
     if (!accept) return json(res, 426, { error: "WebSocket upgrade required" });
     accept((ws) => {
       if ("service" in picked) return startTake(ws, picked);

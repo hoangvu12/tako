@@ -14,7 +14,7 @@ export class GeminiStandInCall extends StandInCall {
     this.ws = ws;
   }
 
-  break(): void {
+  giveUp(): void {
     this.ws.close(1011, "Internal error encountered.");
   }
 
@@ -56,7 +56,7 @@ export class GeminiStandInCall extends StandInCall {
       const roles = new Set((clientContent?.turns ?? []).map(({ role }: Message) => role));
       if (this.setup || setup.model !== MODEL || setup.historyConfig || roles.has("model") || setup.generationConfig?.responseModalities?.[0] !== "AUDIO") return this.ws.close(1007, "Request contains an invalid argument.");
       this.setup = setup;
-      this.brief = setup.systemInstruction.parts[0].text;
+      this.openingInstructions = setup.systemInstruction.parts[0].text;
       return this.tell({ setupComplete: {} });
     }
     if (!this.setup) return this.ws.close(1007, "The first message must be setup.");
@@ -67,14 +67,14 @@ export class GeminiStandInCall extends StandInCall {
         this.cutItself();
       }
       const text = String(clientContent.turns[0].parts[0].text);
-      if (!clientContent.turnComplete) this.notes.push(text);
+      if (!clientContent.turnComplete) this.toldQuietly.push(text);
       else {
-        this.toSay.push(text);
+        this.askedToSay.push(text);
         this.say("Here is what came back.");
       }
     }
     for (const { id, name } of toolResponse?.functionResponses ?? []) {
-      this.taken.push(id);
+      this.jobsTaken.push(id);
       if (name === "delegate") this.say(ON_IT);
     }
   }
@@ -89,7 +89,7 @@ export const startGeminiStandIn = (): Promise<StandIn<GeminiStandInCall>> => ser
   keyIn: (request, url) => url.searchParams.get("key") ?? (request.headers["x-goog-api-key"] as string | undefined),
   http: (_request, response, url) => answer(response, url.pathname === `/v1beta/${MODEL}` ? 200 : 404),
   opens: (url) => url.pathname === "/live",
-  refuse: (ws, status) => status === 401 ? ws.close(1008, "API key not valid. Please pass a valid API key.") : ws.close(1011, "You exceeded your current quota."),
+  refuseAfterOpening: (ws, status) => status === 401 ? ws.close(1008, "API key not valid. Please pass a valid API key.") : ws.close(1011, "You exceeded your current quota."),
   call: (ws) => new GeminiStandInCall(ws),
   env: ({ http, ws }) => ({ TAKO_GEMINI_LIVE_URL: `${ws}/live`, TAKO_GEMINI_API: `${http}/v1beta` }),
 });

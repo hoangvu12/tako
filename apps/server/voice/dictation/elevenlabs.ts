@@ -14,6 +14,8 @@ const ERRORS: Readonly<Record<string, Trouble>> = {
   commit_throttled: "service", input_error: "service", invalid_request: "service", insufficient_audio_activity: "service", transcriber_error: "service", error: "service",
 };
 
+const NOTHING_LEFT_TO_COMMIT = new Set(["commit_throttled", "insufficient_audio_activity"]);
+
 class ElevenLabsLine extends LiveLine<Message> {
   private settled = 0;
 
@@ -34,8 +36,7 @@ class ElevenLabsLine extends LiveLine<Message> {
     }
     const trouble = ERRORS[type];
     if (!trouble) return;
-    // It answers a last commit with too little new sound by an error, not by empty words.
-    if (this.finishing) this.done();
+    if (this.finishing && NOTHING_LEFT_TO_COMMIT.has(type)) this.done();
     else this.fail(trouble);
   }
 
@@ -61,10 +62,12 @@ export const createElevenLabsDictation = (url: string): DictationService => ({
       headers: { "xi-api-key": key },
       signal,
       log: () => {},
-      opening: (data, _binary, ws) => {
-        const type = jsonIn<Message>(data)?.message_type ?? "";
-        if (ERRORS[type]) throw new CallRefused(ERRORS[type], type);
-        return type === "session_started" ? () => new ElevenLabsLine(ws, on) : undefined;
+      line: {
+        onMessage: (data, _binary, ws) => {
+          const type = jsonIn<Message>(data)?.message_type ?? "";
+          if (ERRORS[type]) throw new CallRefused(ERRORS[type], type);
+          return type === "session_started" ? () => new ElevenLabsLine(ws, on) : undefined;
+        },
       },
     });
   },

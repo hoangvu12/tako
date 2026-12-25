@@ -41,7 +41,7 @@ export function createSoundSocket({ upgrades, call }: SoundSocketDeps): RouteHan
     const callId = CALL_SOUND_SOCKET.exec(path)?.[1];
     if (method !== "GET" || !callId) return PASS;
     if (!mayCarrySound(req, auth)) return json(res, 403, { error: "forbidden" });
-    const accept = sockets.waiting(req, res);
+    const accept = sockets.acceptorFor(req, res);
     if (!accept) return json(res, 426, { error: "WebSocket upgrade required" });
     const join = call(callId, auth);
     if (!join) return json(res, 404, { error: "That call is not running." });

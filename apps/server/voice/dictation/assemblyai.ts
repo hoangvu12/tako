@@ -55,10 +55,12 @@ export const createAssemblyAiDictation = (url: string): DictationService => ({
       signal,
       log: () => {},
       closedBy: (_code, reason) => causeIn(reason),
-      opening: (data, _binary, ws) => {
-        const message = jsonIn<Message>(data);
-        if (message?.type === "Error") throw new CallRefused(causeIn(message.error ?? ""), "Error");
-        return message?.type === "Begin" ? () => new AssemblyAiLine(ws, on) : undefined;
+      line: {
+        onMessage: (data, _binary, ws) => {
+          const message = jsonIn<Message>(data);
+          if (message?.type === "Error") throw new CallRefused(causeIn(message.error ?? ""), "Error");
+          return message?.type === "Begin" ? () => new AssemblyAiLine(ws, on) : undefined;
+        },
       },
     });
   },

@@ -1,6 +1,6 @@
 import type { WebSocket } from "ws";
 
-import { answer, bearerIn, LATE_SOUND, MIC_RATE, ON_IT, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type StandIn } from "./call.ts";
+import { answer, bearerIn, SOUND_SENT_BEFORE_CUT, MIC_RATE, ON_IT, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type StandIn } from "./call.ts";
 
 /** Speaks the messages of Grok's voice API (https://docs.x.ai/docs/guides/voice, read 2026-12-25). */
 export class XaiStandInCall extends StandInCall {
@@ -18,14 +18,14 @@ export class XaiStandInCall extends StandInCall {
     this.tell({ type: "session.created", session: {} });
   }
 
-  break(): void {
+  giveUp(): void {
     this.ws.close(1011, "internal error");
   }
 
   protected personBegan(): void {
     this.tell({ type: "input_audio_buffer.speech_started", item_id: `person_${++this.people}` });
     if (!this.reply) return;
-    this.voiceSounds(LATE_SOUND);
+    this.voiceSounds(SOUND_SENT_BEFORE_CUT);
     this.replyDone("cancelled");
   }
 
@@ -65,19 +65,19 @@ export class XaiStandInCall extends StandInCall {
         const { input, output } = message.session.audio ?? {};
         if (input && (input.format.rate !== MIC_RATE || output.format.rate !== VOICE_RATE)) return this.refuse("invalid_value");
         this.session = { ...this.session, ...message.session };
-        this.brief = this.session.instructions;
+        this.openingInstructions = this.session.instructions;
         return this.tell({ type: "session.updated", session: this.session });
       }
       case "conversation.item.create": {
         const { type, role, content, call_id, output } = message.item;
         if (type === "function_call_output") {
           if (!output) return this.refuse("invalid_value");
-          this.taken.push(call_id);
+          this.jobsTaken.push(call_id);
           this.asked = this.unanswered.get(call_id) === "delegate" ? ON_IT : "";
           this.unanswered.delete(call_id);
-        } else if (role === "system") this.notes.push(content[0].text);
+        } else if (role === "system") this.toldQuietly.push(content[0].text);
         else {
-          this.toSay.push(content[0].text);
+          this.askedToSay.push(content[0].text);
           this.asked = "Here is what came back.";
         }
         return;

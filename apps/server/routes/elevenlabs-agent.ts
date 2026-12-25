@@ -12,7 +12,6 @@ const choice = z.discriminatedUnion("whose", [
   z.object({ whose: z.literal("own"), id: z.string().regex(/^[\w-]{1,120}$/) }).strict(),
 ]);
 
-/** The ElevenLabs agent that takes the calls: one Tako makes, or one of the person's own, which is only ever read. */
 export function createElevenLabsAgentRoutes({ agents, key }: { agents: ElevenLabsAgents; key(): string }): RouteHandler {
   return async ({ req, res, path, method, json, readBody }) => {
     if (method === "GET" && path === AGENT) return json(res, 200, await agents.state());

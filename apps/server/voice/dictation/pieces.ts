@@ -8,15 +8,13 @@ const RATE = 16_000;
 const AT_ONCE = 3;
 const PIECE_MS = 60_000;
 
-/** One piece of speech, a WAV file of 16 kHz 16-bit mono, as words. A refusal rejects with a `CallRefused`. */
-export type Transcribe = (wav: Uint8Array, input: OpenDictation, signal: AbortSignal) => Promise<string>;
+export type Transcribe = (wav16kMono: Uint8Array, input: OpenDictation, signal: AbortSignal) => Promise<string>;
 
 const wavOf = (pcm: Buffer): Uint8Array =>
   encodeWav(Float32Array.from({ length: pcm.length / 2 }, (_, index) => pcm.readInt16LE(index * 2) / 32_768), RATE);
 
 const whyOf = (error: unknown): Trouble => error instanceof CallRefused ? troubleOf(error.why) : "service";
 
-/** A service that hears whole recordings, used while the person talks: each pause sends what was said since the last. */
 export const createPieceDictation = (id: DictationServiceId, transcribe: Transcribe): DictationService => ({
   id,
   words: "pauses",

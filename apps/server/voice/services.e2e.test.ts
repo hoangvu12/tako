@@ -122,7 +122,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     const page = await openSocket(`/api/voice/call/${callId}/sound`, base);
 
     const remote = await opening;
-    expect(remote.brief).toContain(`You are ${bot.name}`);
+    expect(remote.openingInstructions).toContain(`You are ${bot.name}`);
     remote.person("what is six times seven", { delegate: "Six times seven" });
     await remote.asksToSay("42");
     expect(await chatOf(bot.threadId)).toEqual(expect.arrayContaining([expect.objectContaining({ text: "what is six times seven", via: "call" }), expect.objectContaining({ text: "Six times seven is 42." })]));

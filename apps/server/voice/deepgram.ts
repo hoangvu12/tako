@@ -301,7 +301,6 @@ export function createDeepgram({ agentUrl = AGENT_URL, apiUrl = API_URL, trace }
     speeds: ({ language, voice }) => ({ kind: "range", ...speedsOf(voiceFor(voice, language).languages![0]!) }),
     voices: async () => VOICES,
 
-    // A genuine key whose role cannot read its own details gets 403.
     checkKey: (key, signal) => askWithKey(`${apiUrl}/auth/token`, { authorization: `Token ${key}` }, signal, (status) => status === 403
       ? { ok: true }
       : { ok: false, reason: status === 401 ? "refused" : status === 402 ? "allowance" : "unexpected", status }),
@@ -315,23 +314,25 @@ export function createDeepgram({ agentUrl = AGENT_URL, apiUrl = API_URL, trace }
         signal,
         log,
         refusedBy,
-        opening: (data, binary, ws) => {
-          const message = binary ? null : jsonIn<ServerMessage>(data);
-          if (!message) return undefined;
-          log(`in ${message.type}${message.code ? ` ${message.code}` : ""}`);
-          if (message.type === "Welcome") {
-            log("out Settings");
-            ws.send(JSON.stringify(settingsFor(input, voice)));
-          }
-          if (message.type === "Error") throw new CallRefused(closedBy(message.code), String(message.code));
-          return message.type === "SettingsApplied" ? () => {
-            const line = new DeepgramLine(ws, input, voice, on, log);
-            ws.on("message", (next, isBinary) => line.receive(next, isBinary));
-            ws.on("error", () => ws.terminate());
-            ws.on("close", () => line.ended());
-            on({ type: "open" });
-            return line;
-          } : undefined;
+        line: {
+          onMessage: (data, binary, ws) => {
+            const message = binary ? null : jsonIn<ServerMessage>(data);
+            if (!message) return undefined;
+            log(`in ${message.type}${message.code ? ` ${message.code}` : ""}`);
+            if (message.type === "Welcome") {
+              log("out Settings");
+              ws.send(JSON.stringify(settingsFor(input, voice)));
+            }
+            if (message.type === "Error") throw new CallRefused(closedBy(message.code), String(message.code));
+            return message.type === "SettingsApplied" ? () => {
+              const line = new DeepgramLine(ws, input, voice, on, log);
+              ws.on("message", (next, isBinary) => line.receive(next, isBinary));
+              ws.on("error", () => ws.terminate());
+              ws.on("close", () => line.ended());
+              on({ type: "open" });
+              return line;
+            } : undefined;
+          },
         },
       });
     },

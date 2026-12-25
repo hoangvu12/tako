@@ -21,7 +21,7 @@ export class DeepgramStandInCall extends StandInCall {
     this.tell({ type: "Error", description: "a stand-in failure", code });
   }
 
-  break(): void {
+  giveUp(): void {
     this.fail("INTERNAL_SERVER_ERROR");
   }
 
@@ -71,12 +71,12 @@ export class DeepgramStandInCall extends StandInCall {
       case "Settings":
         if (this.settings || message.audio?.input?.sample_rate !== MIC_RATE || message.audio?.output?.sample_rate !== VOICE_RATE || !message.agent?.listen || !message.agent?.think || !message.agent?.speak) return this.fail("UNPARSABLE_CLIENT_MESSAGE");
         this.settings = message;
-        this.brief = `${message.agent.think.prompt}\n${JSON.stringify(message.agent.context ?? {})}`;
+        this.openingInstructions = `${message.agent.think.prompt}\n${JSON.stringify(message.agent.context ?? {})}`;
         this.tell({ type: "SettingsApplied" });
         this.latencyReports = setInterval(() => this.tell({ type: "LatencyReport", stt_latency: 0.04 }), LATENCY_REPORT_MS);
         return;
       case "FunctionCallResponse":
-        this.taken.push(message.id);
+        this.jobsTaken.push(message.id);
         this.tell(message);
         this.tell({ type: "History", function_calls: [{ ...this.jobs.get(message.id), response: message.content }] });
         if (message.name === "delegate") this.say(ON_IT);
@@ -84,10 +84,10 @@ export class DeepgramStandInCall extends StandInCall {
       case "InjectAgentMessage":
         if (this.personTalking && message.behavior !== "interrupt") return this.tell({ type: "InjectionRefused", message: "the user is speaking" });
         if (message.behavior === "interrupt") this.hush();
-        this.toSay.push(String(message.message));
+        this.askedToSay.push(String(message.message));
         return this.say(String(message.message));
       case "UpdatePrompt":
-        this.notes.push(String(message.prompt));
+        this.toldQuietly.push(String(message.prompt));
         return this.tell({ type: "PromptUpdated" });
       case "UpdateSpeak":
         return this.tell({ type: "SpeakUpdated" });

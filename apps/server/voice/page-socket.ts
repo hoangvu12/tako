@@ -14,12 +14,11 @@ export const bytesOf = (data: RawData): Buffer => Array.isArray(data) ? Buffer.c
 export const mayCarrySound = (req: IncomingMessage, auth: RequestAuth): boolean =>
   auth.scopes.includes("admin") && Boolean(isMobileOrigin(req.headers.origin) ? mobileBearer(req, auth) : isSameOrigin(req));
 
-/** The sockets of one address. `waiting` is what opens a request's socket, or null when it asked for none. */
-export function createPageSockets(upgrades: Upgrades, owns: (path: string) => boolean): { waiting(req: IncomingMessage, res: ServerResponse): ((joined: (ws: WebSocket) => void) => void) | null } {
+export function createPageSockets(upgrades: Upgrades, owns: (path: string) => boolean): { acceptorFor(req: IncomingMessage, res: ServerResponse): ((joined: (ws: WebSocket) => void) => void) | null } {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: LARGEST_FRAME_BYTES });
   upgrades.route(owns);
   return {
-    waiting: (req, res) => {
+    acceptorFor: (req, res) => {
       const pending = upgrades.pending(req);
       return pending ? (joined) => {
         res.detachSocket(pending.socket);

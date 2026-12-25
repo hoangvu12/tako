@@ -28,7 +28,6 @@ const recording = (wav: Uint8Array, fields: Record<string, string>): FormData =>
   return form;
 };
 
-/** The way OpenAI's /audio/transcriptions is asked, which Groq and most speech servers take too. */
 export const openAiStyle = (server: () => { url: string; model: string }): Transcribe => async (wav, { key, language, vocabulary }, signal) => {
   const { url, model } = server(), spoken = languageOf(language);
   const { text = "" } = await answerOf<{ text?: string }>(`${url.replace(/\/+$/, "")}/audio/transcriptions`, {
@@ -84,7 +83,6 @@ export const soniox = (apiUrl: string): Transcribe => async (wav, { key, languag
 
 export interface LocalHearing {
   models: ModelStore;
-  /** The model for many languages, when it is on this computer. */
   parakeet: ModelStore;
   engine: Pick<VoiceProcess, "transcribe">;
 }

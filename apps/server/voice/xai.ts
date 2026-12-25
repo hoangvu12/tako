@@ -106,7 +106,7 @@ class XaiLine extends RelayLine {
       case "input_audio_buffer.speech_started":
         this.log("in speech_started");
         this.cut = this.reply;
-        this.personItems.set(message.item_id ?? "", this.personStarts());
+        this.personItems.set(message.item_id ?? "", this.personInterrupts());
         return;
       case "input_audio_buffer.speech_stopped":
         this.log("in speech_stopped");
@@ -227,15 +227,17 @@ export function createXai({ realtimeUrl = REALTIME_URL, apiUrl = API_URL, trace 
         headers: { authorization: `Bearer ${input.key}` },
         signal,
         log,
-        connected: (ws) => ws.send(JSON.stringify({ type: "session.update", session: sessionFor(input) })),
-        opening: (data, _binary, ws) => {
-          const message = jsonIn<ServerMessage>(data);
-          if (message?.type === "error") throw new CallRefused((troubleIn(message.error ?? {}) ?? "service") as CallRefused["why"], "error");
-          return message?.type === "session.updated" ? () => {
-            const line = new XaiLine(ws, { on, log });
-            on({ type: "open" });
-            return line;
-          } : undefined;
+        line: {
+          greet: (ws) => ws.send(JSON.stringify({ type: "session.update", session: sessionFor(input) })),
+          onMessage: (data, _binary, ws) => {
+            const message = jsonIn<ServerMessage>(data);
+            if (message?.type === "error") throw new CallRefused((troubleIn(message.error ?? {}) ?? "service") as CallRefused["why"], "error");
+            return message?.type === "session.updated" ? () => {
+              const line = new XaiLine(ws, { on, log });
+              on({ type: "open" });
+              return line;
+            } : undefined;
+          },
         },
       });
     },

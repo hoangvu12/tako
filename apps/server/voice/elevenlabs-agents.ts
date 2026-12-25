@@ -43,7 +43,6 @@ interface AgentAnswer {
   };
 }
 
-/** One agent as the account has it now. */
 export interface AgentFacts {
   name: string;
   needs: ElevenLabsAgentNeed[];
@@ -151,7 +150,6 @@ export interface ElevenLabsAgents {
   state(): Promise<ElevenLabsAgentState>;
   use(choice: { whose: "tako" } | { whose: "own"; id: string }): Promise<ElevenLabsAgentState>;
   stop(): Promise<ElevenLabsAgentState>;
-  /** Deletes only what Tako made, by the ids it kept. */
   removeTako(): Promise<ElevenLabsAgentState>;
 }
 
@@ -162,9 +160,8 @@ export function createElevenLabsAgents({ apiUrl, key, saved, save }: ElevenLabsA
     if (error instanceof AgentTrouble) return { ok: false, reason: error.why };
     throw error;
   };
-  /** One change at a time: two presses must not make two agents. */
   let last: Promise<unknown> = Promise.resolve();
-  const inTurn = (change: () => Promise<ElevenLabsAgentRefusal | void>): Promise<ElevenLabsAgentState> => {
+  const oneChangeAtATime = (change: () => Promise<ElevenLabsAgentRefusal | void>): Promise<ElevenLabsAgentState> => {
     const next = last.then(async () => {
       const refused = await change().catch(refusalIn);
       return { ...await state(), ...(refused ? { refused } : {}) };
@@ -229,7 +226,7 @@ export function createElevenLabsAgents({ apiUrl, key, saved, save }: ElevenLabsA
       return agents.filter(({ id }) => id !== saved().elevenLabsTako?.agentId);
     },
     state,
-    use: (choice) => inTurn(async () => {
+    use: (choice) => oneChangeAtATime(async () => {
       if (choice.whose === "own") {
         const { name, needs, setsSpeed } = await facts(choice.id);
         if (needs.length) return notReady(needs);
@@ -249,8 +246,8 @@ export function createElevenLabsAgents({ apiUrl, key, saved, save }: ElevenLabsA
         throw error;
       }
     }),
-    stop: () => inTurn(async () => { await save({ elevenLabsUses: null, elevenLabsOwn: null }); }),
-    removeTako: () => inTurn(async () => {
+    stop: () => oneChangeAtATime(async () => { await save({ elevenLabsUses: null, elevenLabsOwn: null }); }),
+    removeTako: () => oneChangeAtATime(async () => {
       const { elevenLabsTako: made, elevenLabsUses } = saved();
       if (!made) return;
       await dropTako(made);

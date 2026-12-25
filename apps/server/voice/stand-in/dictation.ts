@@ -9,21 +9,15 @@ const LOUD = 0.02 * 32_768;
 
 type Message = Record<string, any>;
 
-/** The transcribers' own servers, as each one's docs describe it (read 2026-12-25): a sentence of the script for each stretch
- * of speech, half of it while the person still talks. */
 export interface DictationStandIn {
   url: string;
-  /** What each stretch of speech says, in turn. */
   script: string[];
-  /** What each take was asked with: the address's query and the first message, or a request's fields. */
   asked: Message[];
-  /** Recordings a service was told to keep and has not been told to delete. */
   kept: Set<string>;
-  /** Sockets held open now. */
   readonly open: number;
   drop(): void;
-  /** Takes sound and never sends another word. */
   mute: boolean;
+  elevenLabsEndsWith: string;
   stop(): Promise<void>;
 }
 
@@ -33,7 +27,6 @@ const loud = (pcm: Buffer): boolean => {
   return pcm.length > 1 && Math.sqrt(sum / (pcm.length / 2)) > LOUD;
 };
 
-/** Speech and quiet in the sound a take was sent. */
 class Ear {
   private readonly next: () => string;
   private readonly tell: (words: string, settled: boolean) => void;
@@ -80,7 +73,7 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
         const { message_type, audio_base_64, commit } = JSON.parse(String(data));
         if (message_type !== "input_audio_chunk") return tell({ message_type: "input_error", error: "unknown message" });
         ear.hear(Buffer.from(audio_base_64, "base64"));
-        if (commit) tell({ message_type: "committed_transcript", text: "" });
+        if (commit) tell({ message_type: standIn.elevenLabsEndsWith, text: "" });
       };
     },
     assemblyai: (ws, tell) => {
@@ -128,8 +121,7 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
   const keyIn = ({ headers }: IncomingMessage) => String(headers["xi-api-key"] ?? headers["api-subscription-key"] ?? headers.authorization ?? "").replace(/^(Bearer|Token) /, "");
   const statusFor = (key: string) => key === STAND_IN_KEYS.good ? 200 : key === STAND_IN_KEYS.empty ? 402 : 401;
 
-  /** The words of an uploaded recording, or null when it is not one of 16 kHz 16-bit mono speech. */
-  const wordsOf = async (request: IncomingMessage): Promise<string | null> => {
+  const wordsOfWav16kMono = async (request: IncomingMessage): Promise<string | null> => {
     const form = await new Response(request as never, { headers: { "content-type": String(request.headers["content-type"]) } }).formData();
     const { file, ...fields } = Object.fromEntries(form) as { file: File } & Record<string, string>;
     const wav = Buffer.from(await file.arrayBuffer());
@@ -143,13 +135,13 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
     if (status !== 200) return answer(response, status);
     void (async () => {
       if (path === "/audio/transcriptions" || (service === "sarvam" && path === "/speech-to-text")) {
-        const words = await wordsOf(request);
+        const words = await wordsOfWav16kMono(request);
         return words === null ? answer(response, 400) : answer(response, 200, service === "sarvam" ? { transcript: words } : { text: words });
       }
       if (service !== "soniox") return answer(response, 404);
       const [, shelf, id = ""] = path.split("/");
       if (request.method === "POST" && shelf === "files") {
-        const words = await wordsOf(request), made = `file_${recordings.size + 1}`;
+        const words = await wordsOfWav16kMono(request), made = `file_${recordings.size + 1}`;
         if (words === null) return answer(response, 400);
         recordings.set(made, words);
         kept.add(made);
@@ -170,7 +162,7 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
 
   const sockets = new WebSocketServer({ noServer: true });
   const standIn: DictationStandIn = {
-    url: "", script, asked, kept, mute: false,
+    url: "", script, asked, kept, mute: false, elevenLabsEndsWith: "committed_transcript",
     get open() { return sockets.clients.size; },
     drop: () => { for (const ws of sockets.clients) ws.terminate(); },
     stop: async () => {

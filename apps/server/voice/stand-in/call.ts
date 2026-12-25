@@ -7,8 +7,7 @@ export interface ScriptedTurn { words: string; reaction: Reaction }
 export type Message = Record<string, any>;
 
 export const STAND_IN_KEYS = { good: "stand-in-good-key", empty: "stand-in-empty-key" } as const;
-/** Sound of a cut turn that was already on its way. */
-export const LATE_SOUND = Buffer.alloc(480, 1);
+export const SOUND_SENT_BEFORE_CUT = Buffer.alloc(480, 1);
 export const ON_IT = "I'm on it.";
 
 export const MIC_RATE = 16_000;
@@ -21,22 +20,18 @@ const QUIET_MS = 700;
 const MS_PER_WORD = 300;
 const TIMES_REAL_TIME = 4;
 
-/** What carries a stand-in's messages to Tako's server. */
 export interface Wire {
   send(data: string | Buffer): void;
   drop(): void;
   readonly closed: boolean;
 }
 
-/** One call as a voice service holds it: a script instead of a model, a tone for a voice. Each service's own messages are in its subclass. */
 export abstract class StandInCall {
   readonly received: Message[] = [];
-  /** What the voice was asked to say, what it was told quietly, and the jobs it was told are taken. */
-  readonly toSay: string[] = [];
-  readonly notes: string[] = [];
-  readonly taken: string[] = [];
-  /** The instructions the call was opened with. */
-  brief = "";
+  readonly askedToSay: string[] = [];
+  readonly toldQuietly: string[] = [];
+  readonly jobsTaken: string[] = [];
+  openingInstructions = "";
   microphoneBytes = 0;
   personTalking = false;
   protected readonly wire: Wire;
@@ -61,9 +56,7 @@ export abstract class StandInCall {
   protected abstract voiceSaid(sentence: string): void;
   protected abstract voiceEnded(): void;
   protected abstract take(message: Message): void;
-  /** The service itself gives up on the call. */
-  abstract break(): void;
-  /** Between the person's words, the job they led to, and the voice's answer. */
+  abstract giveUp(): void;
   protected turnEnded(): void {}
 
   get closed(): boolean {
@@ -98,7 +91,7 @@ export abstract class StandInCall {
   }
 
   asksToSay(part: string): Promise<string> {
-    return this.until(() => this.toSay.find((text) => text.includes(part)));
+    return this.until(() => this.askedToSay.find((text) => text.includes(part)));
   }
 
   startTalking(): void {
@@ -155,7 +148,6 @@ export abstract class StandInCall {
     this.changed();
   }
 
-  /** Every microphone byte, 16-bit mono at 16 kHz; a script answers to its loudness. */
   hear(pcm: Buffer): void {
     this.microphoneBytes += pcm.length;
     const samples = new Int16Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.length));
@@ -205,11 +197,9 @@ export abstract class StandInCall {
 }
 
 export interface StandIn<Call extends StandInCall = StandInCall> {
-  /** What points Tako's server at this stand-in. */
   env: Record<string, string>;
   calls: Call[];
-  /** Answers the good key with this status until told otherwise. */
-  refuseKeys(status: 401 | 402 | null): void;
+  answerGoodKeyWith(status: 401 | 402 | null): void;
   nextCall(): Promise<Call>;
   stop(): Promise<void>;
 }
@@ -231,14 +221,11 @@ export async function bodyOf(request: IncomingMessage): Promise<Message> {
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) as Message : {};
 }
 
-/** The server around a service's calls: which keys it takes, its plain addresses, and its one socket. */
-export async function serveCalls<Call extends StandInCall>({ keyIn, http: ask, opens, refuse, call: callOn, env }: {
+export async function serveCalls<Call extends StandInCall>({ keyIn, http: ask, opens, refuseAfterOpening, call: callOn, env }: {
   keyIn(request: IncomingMessage, url: URL): string | undefined;
-  /** Any address but the socket's, asked with a good key. */
   http?(request: IncomingMessage, response: ServerResponse, url: URL): Promise<void> | void;
   opens(url: URL): boolean;
-  /** For a service that takes the socket first and refuses a key by closing it. */
-  refuse?(ws: WebSocket, status: number): void;
+  refuseAfterOpening?(ws: WebSocket, status: number): void;
   call(ws: WebSocket, url: URL): Call;
   env(origin: { http: string; ws: string }): Record<string, string>;
 }): Promise<StandIn<Call>> {
@@ -253,12 +240,12 @@ export async function serveCalls<Call extends StandInCall>({ keyIn, http: ask, o
   const sockets = new WebSocketServer({ noServer: true });
   server.on("upgrade", (request, socket, head) => {
     const url = new URL(request.url ?? "/", "http://stand-in"), status = opens(url) ? statusFor(keyIn(request, url)) : 404;
-    if (status !== 200 && !(refuse && status !== 404)) {
+    if (status !== 200 && !(refuseAfterOpening && status !== 404)) {
       socket.end(`HTTP/1.1 ${status} Refused\r\nconnection: close\r\ncontent-length: 0\r\n\r\n`);
       return;
     }
     sockets.handleUpgrade(request, socket, head, (ws) => {
-      if (status !== 200) return refuse!(ws, status);
+      if (status !== 200) return refuseAfterOpening!(ws, status);
       const call = callOn(ws, url);
       ws.on("message", (data, binary) => {
         if (binary) call.hear(data as Buffer);
@@ -274,7 +261,7 @@ export async function serveCalls<Call extends StandInCall>({ keyIn, http: ask, o
   return {
     env: env({ http: `http://127.0.0.1:${port}`, ws: `ws://127.0.0.1:${port}` }),
     calls,
-    refuseKeys: (status) => { refusal = status; },
+    answerGoodKeyWith: (status) => { refusal = status; },
     nextCall: () => new Promise((resolve) => waiting.push(resolve)),
     stop: async () => {
       for (const ws of sockets.clients) ws.terminate();

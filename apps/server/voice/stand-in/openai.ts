@@ -3,8 +3,7 @@ import { ON_IT, STAND_IN_KEYS, StandInCall, type Message, type StandIn } from ".
 
 const LONGEST_APPEND_BYTES = 500;
 
-/** Speaks the messages of GPT-Live's sideband (https://developers.openai.com/api/docs/guides/live-conversations, read 2026-12-25).
- * The sound goes between the page and the service, so none passes here. */
+/** Speaks the messages of GPT-Live's sideband (https://developers.openai.com/api/docs/guides/live-conversations, read 2026-12-25). */
 export class OpenAiStandInCall extends StandInCall {
   readonly session: FakeLiveSession;
   private timeMs = 0;
@@ -17,10 +16,10 @@ export class OpenAiStandInCall extends StandInCall {
       get closed() { return !session.attached || session.closed; },
     });
     this.session = session;
-    this.brief = JSON.stringify(session.body);
+    this.openingInstructions = JSON.stringify(session.body);
   }
 
-  break(): void {
+  giveUp(): void {
     this.tell({ type: "session.closed", reason: "content", usage: { seconds: 7 } });
   }
 
@@ -54,9 +53,9 @@ export class OpenAiStandInCall extends StandInCall {
 
   protected take({ type, content }: Message): void {
     if (typeof content === "string" && Buffer.byteLength(content) > LONGEST_APPEND_BYTES) return this.tell({ type: "error", error: { code: "string_above_max_length" } });
-    if (type === "session.thinking.append") this.notes.push(content);
+    if (type === "session.thinking.append") this.toldQuietly.push(content);
     if (type !== "session.commentary.append") return;
-    this.toSay.push(content);
+    this.askedToSay.push(content);
     this.say("Here is what came back.");
   }
 }
@@ -67,7 +66,7 @@ export async function startOpenAiStandIn(): Promise<StandIn<OpenAiStandInCall>> 
   const callOf = (session: FakeLiveSession) => calls.find((call) => call.session === session);
   const fake = await startFakeOpenAiLive({
     models: ["gpt-live-1.2", "gpt-6.3"],
-    statusFor: (key) => key === STAND_IN_KEYS.good ? refusal : key === STAND_IN_KEYS.empty ? 402 : 401,
+    refusalStatusFor: (key) => key === STAND_IN_KEYS.good ? refusal : key === STAND_IN_KEYS.empty ? 402 : 401,
     onAttach: (session) => {
       const call = new OpenAiStandInCall(session, fake);
       calls.push(call);
@@ -79,7 +78,7 @@ export async function startOpenAiStandIn(): Promise<StandIn<OpenAiStandInCall>> 
   return {
     env: { TAKO_OPENAI_LIVE_URL: fake.url },
     calls,
-    refuseKeys: (status) => { refusal = status; },
+    answerGoodKeyWith: (status) => { refusal = status; },
     nextCall: () => new Promise((resolve) => waiting.push(resolve)),
     stop: () => fake.stop(),
   };

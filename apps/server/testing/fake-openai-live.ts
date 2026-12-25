@@ -127,10 +127,8 @@ function readFrames(buffer: Buffer): { frames: Array<{ opcode: number; payload: 
 export interface FakeOpenAiLiveOptions {
   port?: number;
   closeOnRequest?: boolean;
-  /** What GET /v1/models lists. */
   models?: readonly string[];
-  /** Refuses a key with an HTTP status. */
-  statusFor?(key: string): number | null;
+  refusalStatusFor?(key: string): number | null;
   onAttach?(session: FakeLiveSession): void;
   onCommand?(session: FakeLiveSession, command: Record<string, unknown>): void;
   onDetach?(session: FakeLiveSession): void;
@@ -151,7 +149,7 @@ export async function startFakeOpenAiLive(options: FakeOpenAiLiveOptions = {}): 
   };
 
   const server = createServer((req, res) => {
-    const refused = options.statusFor?.(bearer(req));
+    const refused = options.refusalStatusFor?.(bearer(req));
     if (refused) { res.writeHead(refused, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: "fake refusal" } })); return; }
     if (req.method === "GET" && req.url === "/v1/models") { res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ object: "list", data: (options.models ?? []).map((id) => ({ id, object: "model" })) })); return; }
     if (req.method !== "POST" || req.url !== "/v1/live/sessions") { res.writeHead(404).end(); return; }

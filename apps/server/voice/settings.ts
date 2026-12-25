@@ -28,7 +28,6 @@ export const serviceKeyHint = (cfg: KeyedConfig, id: AnyService): { last4?: stri
 export const isSetUp = (cfg: KeyedConfig, id: AnyService): boolean =>
   id === "local" || (id === "own-server" ? Boolean(cfg.voice?.ownServerUrl) : Boolean(serviceKey(cfg, id)));
 
-/** ElevenLabs holds calls only through an agent, and saving a key sets none up. */
 export const lacksAgent = (cfg: KeyedConfig, id: VoiceServiceId): boolean => id === "elevenlabs" && !agentInUse(cfg.voice ?? {});
 
 export function callServiceOf(cfg: KeyedConfig, available: readonly VoiceServiceId[]): VoiceServiceId | "local" | null {

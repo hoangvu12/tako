@@ -30,16 +30,13 @@ export interface Opening<Line> {
   headers?: Record<string, string>;
   signal: AbortSignal;
   log(line: string): void;
-  /** Sends the first message, or makes the line at once when the service sends none before the page is through. */
-  connected?(ws: WebSocket): (() => Line) | void;
-  /** Each message until the service takes sound, answered then with what makes the line. A thrown `CallRefused` refuses the call. */
-  opening?(data: RawData, binary: boolean, ws: WebSocket): (() => Line) | undefined;
+  line: { onOpen(ws: WebSocket): Line } | { greet?(ws: WebSocket): void; onMessage(data: RawData, binary: boolean, ws: WebSocket): (() => Line) | undefined };
   refusedBy?(status: number | undefined): Refusal;
   /** Security: `reason` is the service's own text and never goes into a log. */
   closedBy?(code: number, reason: string): Refusal;
 }
 
-export function openSocket<Line>({ url, headers, signal, log, connected, opening, refusedBy: statusMeans = refusedBy, closedBy = () => "service" }: Opening<Line>): Promise<Line> {
+export function openSocket<Line>({ url, headers, signal, log, line, refusedBy: statusMeans = refusedBy, closedBy = () => "service" }: Opening<Line>): Promise<Line> {
   return new Promise<Line>((resolve, reject) => {
     const ws = new WebSocket(url, { ...(headers ? { headers } : {}), handshakeTimeout: OPEN_TIMEOUT_MS, perMessageDeflate: false });
     const settle = () => {
@@ -60,15 +57,19 @@ export function openSocket<Line>({ url, headers, signal, log, connected, opening
     ws.once("unexpected-response", (_request, response) => refuse(statusMeans(response.statusCode), `HTTP ${response.statusCode}`));
     ws.once("error", () => refuse("network", "connection failed"));
     ws.once("close", (code, reason) => refuse(closedBy(code, String(reason)), `closed ${code}`));
-    const begin = (start: (() => Line) | void) => {
-      if (!start) return;
+    const begin = (start: () => Line) => {
       settle();
       resolve(start());
     };
-    ws.once("open", () => begin(connected?.(ws)));
+    if ("onOpen" in line) {
+      ws.once("open", () => begin(() => line.onOpen(ws)));
+      return;
+    }
+    ws.once("open", () => line.greet?.(ws));
     ws.on("message", (data, binary) => {
       try {
-        begin(opening?.(data, binary, ws));
+        const start = line.onMessage(data, binary, ws);
+        if (start) begin(start);
       } catch (error) {
         refuse(error instanceof CallRefused ? error.why : "service", error instanceof CallRefused ? error.message : "unreadable answer");
       }
@@ -76,7 +77,6 @@ export function openSocket<Line>({ url, headers, signal, log, connected, opening
   });
 }
 
-/** Asks an address that only a good key can read. */
 export async function askWithKey(url: string, headers: Record<string, string>, signal: AbortSignal, means: (status: number, body: string) => KeyVerdict): Promise<KeyVerdict> {
   try {
     const response = await fetch(url, { headers, redirect: "error", signal });

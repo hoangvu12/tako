@@ -9,10 +9,8 @@ import { closeSocket, jsonIn, OPEN_TIMEOUT_MS, openSocket, refusedBy, traceSince
 
 const API_URL = "https://api.openai.com";
 const MODEL = "gpt-live-1.2";
-/** Longer than a breath, so what follows is a new turn. */
-const TURN_GAP_MS = 1_500;
-/** For its "session.closed"; hanging up before that leaves the session open on their side. */
-const GOODBYE_MS = 2_000;
+const NEW_TURN_AFTER_MS = 1_500;
+const SESSION_CLOSED_WAIT_MS = 2_000;
 
 /** Security: the page's data channel is untrusted. It may only hang up; every append goes over the server's own socket. */
 const DATA_CHANNEL = {
@@ -123,7 +121,7 @@ class OpenAiLine implements CallLine {
     if (this.closing) return;
     this.closing = true;
     this.send({ type: "session.close" });
-    setTimeout(() => this.ws.terminate(), GOODBYE_MS).unref();
+    setTimeout(() => this.ws.terminate(), SESSION_CLOSED_WAIT_MS).unref();
   }
 
   private append(kind: "commentary" | "thinking", content: string, jobId?: string): void {
@@ -161,7 +159,7 @@ class OpenAiLine implements CallLine {
   private words(side: Side, other: Side, { delta, start_ms: start = side.endMs, end_ms: end = start }: ServerMessage): void {
     if (!delta) return;
     const otherHadATurnBetween = other.startMs >= side.endMs && start >= other.endMs;
-    if (!side.open || start - side.endMs > TURN_GAP_MS || otherHadATurnBetween) {
+    if (!side.open || start - side.endMs > NEW_TURN_AFTER_MS || otherHadATurnBetween) {
       this.finish(side);
       Object.assign(side, { id: `${side.who}-${++this.turns}`, text: "", startMs: start, open: true });
       if (side.who === "person") this.on({ type: "person-started" });
@@ -170,7 +168,7 @@ class OpenAiLine implements CallLine {
     side.endMs = end;
     this.tell(side, false);
     if (side.quiet) clearTimeout(side.quiet);
-    side.quiet = setTimeout(() => this.finish(side), TURN_GAP_MS);
+    side.quiet = setTimeout(() => this.finish(side), NEW_TURN_AFTER_MS);
     side.quiet.unref();
   }
 
@@ -217,11 +215,11 @@ export function createOpenAi({ apiUrl = API_URL, trace }: OpenAiOptions = {}): C
         headers: { authorization: `Bearer ${input.key}` },
         signal,
         log,
-        connected: (ws) => () => {
+        line: { onOpen: (ws) => {
           const line = new OpenAiLine(ws, answer, { on, log });
           on({ type: "open" });
           return line;
-        },
+        } },
       });
     },
   };

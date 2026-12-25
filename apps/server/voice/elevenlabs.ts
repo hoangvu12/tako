@@ -64,7 +64,6 @@ class ElevenLabsLine extends RelayLine {
   private readonly speakAt: ReturnType<typeof createResampler>;
   private readonly stillHere: ReturnType<typeof setInterval>;
   private readonly tools = new Set<string>();
-  /** The replies of the open turn, by the id the service gives each. */
   private readonly replies = new Map<string, string>();
   private cutBefore = -1;
   private turnEnd: ReturnType<typeof setTimeout> | null = null;
@@ -132,13 +131,13 @@ class ElevenLabsLine extends RelayLine {
       case "interruption":
         this.log("in interruption");
         this.cutBefore = message.interruption_event?.event_id ?? this.cutBefore;
-        this.personStarts();
+        this.personInterrupts();
         return;
       case "user_transcript": {
         const text = message.user_transcription_event?.user_transcript ?? "";
         this.log("in user_transcript");
         if (isReport(text)) return;
-        const turn = this.quiet ? this.personStarts() : this.personTurn?.answered === false ? this.personTurn : this.newPersonTurn();
+        const turn = this.quiet ? this.personInterrupts() : this.personTurn?.answered === false ? this.personTurn : this.newPersonTurn();
         this.personSays(text, { turn, final: true });
         return this.personStops();
       }
@@ -187,7 +186,7 @@ class ElevenLabsLine extends RelayLine {
     const now = Date.now();
     if (score >= TALKING) {
       this.loudAt = now;
-      if (this.quiet) this.personStarts();
+      if (this.quiet) this.personInterrupts();
     } else if (now - this.loudAt > QUIET_MS) this.personStops();
   }
 
@@ -253,17 +252,19 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
         signal,
         log,
         closedBy,
-        connected: (ws) => ws.send(JSON.stringify(firstMessage(input, facts))),
-        opening: (data, _binary, ws) => {
-          const message = jsonIn<ServerMessage>(data);
-          if (message?.type === "client_error") throw new CallRefused(troubleIn(`${message.error_event?.error_name} ${message.error_event?.message}`) ?? "service", "client_error");
-          if (message?.type !== "conversation_initiation_metadata") return undefined;
-          const { agent_output_audio_format: output, user_input_audio_format: heard } = message.conversation_initiation_metadata_event ?? {};
-          return () => {
-            const line = new ElevenLabsLine(ws, { on, log }, { input: rateIn(heard) || INPUT_RATE, output: rateIn(output) || INPUT_RATE });
-            on({ type: "open" });
-            return line;
-          };
+        line: {
+          greet: (ws) => ws.send(JSON.stringify(firstMessage(input, facts))),
+          onMessage: (data, _binary, ws) => {
+            const message = jsonIn<ServerMessage>(data);
+            if (message?.type === "client_error") throw new CallRefused(troubleIn(`${message.error_event?.error_name} ${message.error_event?.message}`) ?? "service", "client_error");
+            if (message?.type !== "conversation_initiation_metadata") return undefined;
+            const { agent_output_audio_format: output, user_input_audio_format: heard } = message.conversation_initiation_metadata_event ?? {};
+            return () => {
+              const line = new ElevenLabsLine(ws, { on, log }, { input: rateIn(heard) || INPUT_RATE, output: rateIn(output) || INPUT_RATE });
+              on({ type: "open" });
+              return line;
+            };
+          },
         },
       });
     },

@@ -29,8 +29,7 @@ const sessionFor = ({ language, vocabulary }: OpenDictation) => {
 class OpenAiLine extends LiveLine<Message> {
   private readonly toRate = createResampler(INPUT_RATE, RATE);
   private readonly cutter = createPauseCutter(() => this.commit());
-  /** Pieces whose last words have not come yet. */
-  private unsettled = 0;
+  private piecesAwaitingWords = 0;
 
   sound(pcm: Uint8Array): void {
     this.send({ type: "input_audio_buffer.append", audio: this.toRate(pcm).toString("base64") });
@@ -39,7 +38,7 @@ class OpenAiLine extends LiveLine<Message> {
 
   protected askForTheRest(): void {
     this.cutter.end();
-    if (!this.unsettled) this.done();
+    if (!this.piecesAwaitingWords) this.done();
   }
 
   protected receive({ type, item_id: item = "", delta = "", transcript = "", error }: Message): void {
@@ -57,14 +56,14 @@ class OpenAiLine extends LiveLine<Message> {
   }
 
   private commit(): void {
-    this.unsettled += 1;
+    this.piecesAwaitingWords += 1;
     this.send({ type: "input_audio_buffer.commit" });
   }
 
   private settle(item: string, text: string): void {
-    this.unsettled -= 1;
+    this.piecesAwaitingWords -= 1;
     this.heard(item, text, true);
-    if (this.finishing && !this.unsettled) this.done();
+    if (this.finishing && !this.piecesAwaitingWords) this.done();
   }
 }
 
@@ -76,11 +75,13 @@ export const createOpenAiDictation = (url: string): DictationService => ({
     headers: { authorization: `Bearer ${input.key}` },
     signal,
     log: () => {},
-    connected: (ws) => ws.send(JSON.stringify({ type: "session.update", session: sessionFor(input) })),
-    opening: (data, _binary, ws) => {
-      const message = jsonIn<Message>(data);
-      if (message?.type === "error") throw new CallRefused(troubleIn(message.error ?? {}), "error");
-      return message?.type === "session.updated" ? () => new OpenAiLine(ws, on) : undefined;
+    line: {
+      greet: (ws) => ws.send(JSON.stringify({ type: "session.update", session: sessionFor(input) })),
+      onMessage: (data, _binary, ws) => {
+        const message = jsonIn<Message>(data);
+        if (message?.type === "error") throw new CallRefused(troubleIn(message.error ?? {}), "error");
+        return message?.type === "session.updated" ? () => new OpenAiLine(ws, on) : undefined;
+      },
     },
   }),
 });

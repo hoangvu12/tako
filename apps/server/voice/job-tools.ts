@@ -25,14 +25,12 @@ const REPORT_KIND: Readonly<Record<SayUpdate["kind"], string>> = {
   line: "Say this to the user now:",
 };
 
-/** For a service that can only be made to speak by a message in the user's place. */
 export const reportOf = ({ kind, full }: Pick<SayUpdate, "kind" | "full">): string => `${REPORT} ${REPORT_KIND[kind]} ${full}`;
 export const noteOf = (text: string): string => `[Note to yourself, not the user talking: do not answer it] ${text}`;
 export const isReport = (text: string): boolean => text.trimStart().startsWith(REPORT);
 
 const PACE = { slower: "Speak slowly.", normal: "", faster: "Speak fast." } as const;
 
-/** The whole brief, for a service that takes the chat so far, the language and the pace only as text. */
 export function briefOf({ instructions, history, language, speed }: Pick<OpenCall, "instructions" | "history" | "language" | "speed">, { functions = true }: { functions?: boolean } = {}): string {
   return [
     instructions,
