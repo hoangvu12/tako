@@ -71,8 +71,6 @@ export interface SideJobs {
 
 type TextCall = (prompt: string, options?: TextGenerationOptions) => Promise<string>;
 
-/** Jobs someone is waiting on run only on a one-off text call:
- * generateMemoryText starts a whole agent process. */
 const ONE_OFF_ONLY: ReadonlySet<SideJob> = new Set(["compaction", "setup-suggestions", "status-reply", "new-chat-greeting", "thread-title", "import-schedule"]);
 
 function ownCall(job: SideJob, instance: SideJobInstance): TextCall | undefined {

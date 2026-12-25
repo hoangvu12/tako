@@ -513,7 +513,6 @@ export function ModelPicker({
           label={<span className="shrink-0 text-[12px] font-medium leading-4 text-ink-tertiary">{t("botSettings.simple.thinking")}</span>} />
       ),
     }
-    // mid-reply a level lands for the next message
     : levels.length > 0 && (!working || threadId) ? { levels, current: selection.effort, onPick: pickEffort, onReset: () => pickEffort(undefined) }
     : null;
 
