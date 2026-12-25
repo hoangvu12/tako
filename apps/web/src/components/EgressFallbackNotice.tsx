@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { egressRouteState, type EgressStatus } from "../../../../packages/shared/computer-egress";
 import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { serverHas } from "@/lib/server-compat";
 import { savedHere } from "@/lib/saved";
 
 const SEEN_KEY = "tako-egress-fallback-seen";
@@ -19,7 +18,6 @@ export function EgressFallbackNotice() {
     let offlineBefore = false;
     const check = async () => {
       try {
-        if (!(await serverHas("computerEgress"))) { window.clearInterval(timer); return; }
         const response = await fetch("/api/computer/egress", { signal: abort.signal, cache: "no-store" });
         if (response.status === 404 || response.status === 403) { window.clearInterval(timer); return; }
         if (!response.ok) return;

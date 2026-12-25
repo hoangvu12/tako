@@ -1,14 +1,14 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ExternalLink, Loader2, LockKeyhole, RefreshCw } from "../icons";
 
-import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, isConfigCredentialTarget, isCredentialTargetId } from "../../../../packages/shared/credential-request";
+import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, isConfigCredentialTarget } from "../../../../packages/shared/credential-request";
 import { cn } from "@/lib/cn";
 import { connectOnePassword } from "@/lib/logins";
 import { useBotDeviceConfigSaver } from "@/lib/config-saver";
 import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
-import { api, ApiError, useStore, type Bot, type Message } from "@/state/store";
+import { api, ApiError, useStore, type Message } from "@/state/store";
 import { friendlyError, plainErrorLine } from "@/lib/plain-error";
 import { ASK_QUIET_BUTTON, AskCard, CARD_FIELD, CardSettledRow, cardPrimary, returnFocusToComposer } from "./AskCard";
 import { EmailServerInputs } from "./EmailCard";
@@ -60,7 +60,6 @@ function TakesOfferedSecret({ cardId, onTake }: { cardId: string; onTake: (value
 
 type SecretRequestCardProps = {
   botId: string;
-  color?: Bot["color"];
   threadId: string;
   message: Message;
 };
@@ -115,7 +114,6 @@ function SecretRequestCardBody({
     : declined
       ? `You chose not to provide this credential. ${productName()} could not resume the bot yet.`
       : custom && secret.reason ? secret.reason : secret.description;
-  if (!custom && !isCredentialTargetId(secret.target)) return <SecretSettledRow label={secret.label} tone="off" status="This credential request is no longer supported." />;
 
   const notSent = (error: unknown) => answerFailed({ botId, threadId, messageId: message.id }, () => setLocalError(secretErrorLine(error)));
 

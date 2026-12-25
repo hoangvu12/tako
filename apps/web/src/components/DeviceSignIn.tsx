@@ -116,10 +116,6 @@ function endedFlow(phase: "expired" | "failed", browserPkce = false): DeviceSign
 }
 
 /** Security: never turn arbitrary process output into a sign-in link; the server validates this address too. */
-export function codexDeviceLink(value: string | null): string | null {
-  return deviceSignInLink("codex", value);
-}
-
 
 const chatgptButton = "flex w-full items-center justify-center gap-2 rounded-lg border border-black/20 bg-white px-3 py-2 text-[13px] font-semibold text-black hover:opacity-85 disabled:opacity-50";
 

@@ -14,8 +14,8 @@ export function useSavedSecrets() {
   const [error, setError] = useState<string | null>(null);
   const load = async () => {
     try {
-      const answer = (await api("/api/saved-secrets")) as { secrets?: unknown } | undefined;
-      setSecrets(Array.isArray(answer?.secrets) ? answer.secrets as SavedSecretSummary[] : []);
+      const answer: { secrets: SavedSecretSummary[] } = await api("/api/saved-secrets");
+      setSecrets(answer.secrets);
       setError(null);
     } catch (cause) {
       setSecrets([]);

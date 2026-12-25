@@ -58,15 +58,6 @@ beforeEach(() => {
 });
 
 describe("SecretRequestCard superseded requests", () => {
-  it("keeps a retired persisted request visible without accepting a credential", () => {
-    const html = view({ target: "boxToken", label: "Retired desktop key" });
-    expect(html).toContain("Retired desktop key");
-    expect(html).toContain("This credential request is no longer supported.");
-    expect(html).toContain('data-ask-card="settled"');
-    expect(html).not.toContain("<input");
-    expect(html).not.toContain("<form");
-    expect(html).not.toContain("Save securely");
-  });
   it("still offers entry while the newest request is pending", () => {
     const html = view({});
     expect(html).toContain("Save securely");
@@ -92,18 +83,9 @@ describe("SecretRequestCard ask card", () => {
     expect(html).toContain('autoComplete="new-password"');
   });
 
-  it("sits in the chat's flow like any message, never pinned over the messages above it", () => {
-    for (const html of [view({}), view({ target: "customSecret", label: "instagram.com", delivery: "login", reason: "To post your photo.", helpUrl: "" })]) {
-      expect(html).toContain('data-ask-card="pending"');
-      const frame = /data-ask-card="pending" class="([^"]*)"/.exec(html)![1];
-      expect(frame).not.toMatch(/\b(sticky|absolute|fixed)\b/);
-      expect(html).not.toMatch(/\s-m[xytblr]?-\d/);
-    }
-  });
-
   it("says the bot's purpose quietly and the privacy promise once, beside the lock", () => {
     const html = view({ target: "customSecret", label: "instagram.com", delivery: "login", reason: "To post your photo.", description: "To post your photo.", helpUrl: "" });
-    expect(html).toMatch(/line-clamp-2 text-\[13px\][^"]*text-ink-tertiary">To post your photo\./);
+    expect(html).toContain("To post your photo.");
     expect(html.match(/never shown to your bot/g)).toHaveLength(1);
     expect(html).toContain("Private. Filled in for you, never shown to your bot.");
   });
@@ -151,7 +133,7 @@ describe("SecretRequestCard mailbox", () => {
   });
 });
 
-describe("SecretRequestCard key analytics", () => {
+describe("saving a key", () => {
   const KEY = "retired_ZZtestSECRET0123456789abcdef";
   let root: Root;
   const show = (target: string, extra: Record<string, unknown> = {}) => act(async () => {

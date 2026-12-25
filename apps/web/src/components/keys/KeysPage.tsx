@@ -24,7 +24,7 @@ const quiet = (entry: KeyEntry) => !PURPOSE_SHOWN.has(entry.id);
 
 const PANELS: Partial<Record<KeyId, () => ReactNode>> = {
   opencodeProviders: () => <OpenCodeProviderKeys />,
-  lmStudio: () => <LmStudioServer heading={false} />,
+  lmStudio: () => <LmStudioServer />,
 };
 
 const EXTRAS: Partial<Record<KeyId, () => ReactNode>> = {

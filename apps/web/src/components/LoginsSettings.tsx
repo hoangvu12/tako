@@ -36,7 +36,6 @@ const SOURCE_KEYS = {
   "1password": "settings.logins.source.1password",
 } as const;
 
-
 type VaultRequest = { kind: "login" | "onepassword"; nonce: number };
 let vaultRequest: VaultRequest | null = null;
 const vaultWatchers = new Set<() => void>();
@@ -147,7 +146,7 @@ export function LoginsSettings() {
     try {
       const answer = await listLogins();
       setLogins(answer.logins);
-      setOnePassword(answer.onePassword ?? { connected: false });
+      setOnePassword(answer.onePassword);
       setError(null);
     }
     catch (cause) { setError(friendlyError(cause, t("settings.logins.loadError"))); }
@@ -318,7 +317,7 @@ type VaultCopyPlace = { key: string; kind: string; label: string };
 function useVaultCopyPlaces(allowed: boolean): VaultCopyPlace[] | null {
   const [places, setPlaces] = useState<VaultCopyPlace[] | null>(null);
   useEffect(() => {
-    const bridge = typeof window === "undefined" ? undefined : window.takoDesktop?.vaultCopy;
+    const bridge = window.takoDesktop?.vaultCopy;
     if (!allowed || !bridge) return;
     let alive = true;
     bridge.places().then((answer) => { if (alive) setPlaces(answer.places); }, () => { if (alive) setPlaces([]); });
@@ -337,7 +336,7 @@ function VaultCopyDialog({
   onePassword: boolean;
   onClose: () => void;
 }) {
-  const [dest, setDest] = useState(places[0]?.key ?? "");
+  const [dest, setDest] = useState(places[0]!.key);
   const [pickedLogins, setPickedLogins] = useState<ReadonlySet<string>>(() => new Set());
   const [pickedSecrets, setPickedSecrets] = useState<ReadonlySet<string>>(() => new Set());
   const [pickedOnePassword, setPickedOnePassword] = useState(false);
@@ -348,7 +347,7 @@ function VaultCopyDialog({
   const [done, setDone] = useState<string | null>(null);
   useEffect(() => {
     const bridge = window.takoDesktop?.vaultCopy;
-    if (!bridge || !dest) return;
+    if (!bridge) return;
     let alive = true;
     setBotsThere([]);
     setForBots([]);
@@ -364,7 +363,7 @@ function VaultCopyDialog({
 
   const run = async () => {
     const bridge = window.takoDesktop?.vaultCopy;
-    if (!bridge || !dest || !picked) return;
+    if (!bridge || !picked) return;
     setBusy(true);
     setError(null);
     try {
@@ -540,19 +539,17 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
     <SettingsGroup label={t("settings.logins.onePassword.title")} block="onepassword">
       <section aria-label={t("settings.logins.onePassword.title")} data-onepassword>
         <SettingsRows>
-          <>
-              <ItemRow title={t("settings.logins.onePassword.title")}
-                hint={onePasswordSummary(status)} />
-              {status.error && <NoteRow tone="danger">{status.error}</NoteRow>}
-              {!!status.vaults?.length && (
-                <ul className="flex flex-col" aria-label={t("settings.logins.onePassword.vaults")}>
-                  {status.vaults.map((vault) => <VaultAccess key={vault.id} vault={vault} bots={bots} botNames={botNames} disabled={disabled} onChange={onChange} />)}
-                </ul>
-              )}
-              <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.refresh")}
-                value={busy === "refresh" ? <Loader2 size={13} className="animate-spin" /> : undefined} onClick={() => void run("refresh", () => refreshOnePassword())} />
-              <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.disconnect")} onClick={() => void disconnect()} />
-          </>
+          <ItemRow title={t("settings.logins.onePassword.title")}
+            hint={onePasswordSummary(status)} />
+          {status.error && <NoteRow tone="danger">{status.error}</NoteRow>}
+          {!!status.vaults?.length && (
+            <ul className="flex flex-col" aria-label={t("settings.logins.onePassword.vaults")}>
+              {status.vaults.map((vault) => <VaultAccess key={vault.id} vault={vault} bots={bots} botNames={botNames} disabled={disabled} onChange={onChange} />)}
+            </ul>
+          )}
+          <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.refresh")}
+            value={busy === "refresh" ? <Loader2 size={13} className="animate-spin" /> : undefined} onClick={() => void run("refresh", () => refreshOnePassword())} />
+          <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.disconnect")} onClick={() => void disconnect()} />
         </SettingsRows>
         {error && !connecting && <p role="alert" className="mt-2 px-3.5 text-[12px] leading-4 text-danger">{error}</p>}
       </section>
