@@ -275,11 +275,9 @@ export async function startStage(serve: Serve = DEV_SERVER, replies: Record<stri
   await page.send("Emulation.setDeviceMetricsOverride", { ...screen, mobile: true });
   await page.send("Emulation.setTouchEmulationEnabled", { enabled: true });
   await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
-  // the store build marks <html data-mobile-app="ios"> from the native shell, which hides screen view (4.2.7) and every
-  // plan line; the browser preview would say "web", so the mark is pinned before the app renders
+  // the browser preview marks <html data-mobile-app="web">; the native shell's mark is pinned before the app renders
   await page.send("Page.enable");
-  const mark = process.env.TAKO_STAGE_PLATFORM === "android" ? "android" : "ios";
-  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `new MutationObserver(() => { const root = document.documentElement; if (root && root.dataset.mobileApp && root.dataset.mobileApp !== "${mark}") root.dataset.mobileApp = "${mark}"; }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-mobile-app"] });` });
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `new MutationObserver(() => { const root = document.documentElement; if (root && root.dataset.mobileApp && root.dataset.mobileApp !== "android") root.dataset.mobileApp = "android"; }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-mobile-app"] });` });
 
   const open = async (scheme: Scheme, query = "", storage: Record<string, string> = { "tako.mobile.introSeen": "1" }) => {
     await page.send("Page.navigate", { url: `${base}/?frame=1&scheme=${scheme}${query}` });

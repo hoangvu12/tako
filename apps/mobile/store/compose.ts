@@ -1,5 +1,5 @@
 //   node --experimental-strip-types apps/mobile/store/compose.ts [storeDir] [sheetPath]
-//     storeDir  default ~/Desktop/code/tako-ref/store (reads raw/, writes ios/ and play/)
+//     storeDir  default ~/Desktop/code/tako-ref/store (reads raw/, writes play/)
 //     sheetPath default ~/.playwright-mcp/store-sheet.png
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -10,7 +10,7 @@ import { Resvg } from "@resvg/resvg-js";
 import { openHeadlessChrome } from "../../../scripts/testing/headless-chrome.ts";
 import { C, opaquePng72, scene } from "../../../build/art/pixel-scene.mjs";
 import { stillSvgPaths } from "../../web/src/pixel/core.ts";
-import { IOS_SHOTS, PLAY_SHOTS, SHOTS, SIZES } from "./story.mjs";
+import { PLAY_SHOTS, SHOTS, SIZES } from "./story.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const fonts = fileURLToPath(new URL("../../../build/art/fonts/", import.meta.url));
@@ -151,7 +151,6 @@ ${bots}
 </body></html>`;
 }
 
-/** drops the alpha channel: App Store Connect refuses a screenshot that has one */
 function opaque(png: Buffer, width: number, height: number) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="${PAPER}"/><image width="${width}" height="${height}" href="data:image/png;base64,${png.toString("base64")}"/></svg>`;
   return opaquePng72(new Resvg(svg).render());
@@ -180,11 +179,10 @@ async function main() {
     for (const size of SIZES) {
       const dir = join(store, size.store, size.name);
       mkdirSync(dir, { recursive: true });
-      const shots = SHOTS.filter((shot) => (size.store === "play" ? PLAY_SHOTS : IOS_SHOTS).includes(shot.id));
+      const shots = SHOTS.filter((shot) => PLAY_SHOTS.includes(shot.id));
       for (const shot of shots) await render(shotHtml(shot, size), size.width, size.height, join(dir, `${shot.id}.png`), `${size.store} ${size.name} ${shot.id}`);
     }
 
-    const tiles = written.filter((one) => one.label.startsWith("ios 6.9") || one.label.startsWith("play"));
     const sheet = `<!doctype html><html><head><style>
 body { margin: 0; background: #e9e9ee; font: 500 15px system-ui; color: #444; padding: 32px; width: 2400px; }
 .row { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 36px; align-items: flex-start; }
@@ -192,8 +190,7 @@ figure { margin: 0; } figure img { display: block; height: 520px; box-shadow: 0 
 figure.wide img { height: 260px; } figcaption { margin-top: 6px; }
 h2 { font: 600 20px system-ui; margin: 0 0 14px; color: #222; }
 </style></head><body>
-<h2>App Store, 6.9 inch (1320 x 2868); 6.5 inch is the same set at 1284 x 2778</h2><div class="row">${tiles.filter((t) => t.label.startsWith("ios")).map((t) => `<figure><img src="${fileUrl(t.file)}"><figcaption>${t.label.split(" ").pop()}</figcaption></figure>`).join("")}</div>
-<h2>Google Play, phone (1080 x 1920)</h2><div class="row">${tiles.filter((t) => t.label.startsWith("play phone")).map((t) => `<figure><img src="${fileUrl(t.file)}"><figcaption>${t.label.split(" ").pop()}</figcaption></figure>`).join("")}</div>
+<h2>Google Play, phone (1080 x 1920)</h2><div class="row">${written.map((t) => `<figure><img src="${fileUrl(t.file)}"><figcaption>${t.label.split(" ").pop()}</figcaption></figure>`).join("")}</div>
 </body></html>`;
     writeFileSync(join(work, "sheet.html"), sheet);
     await page.send("Emulation.setDeviceMetricsOverride", { width: 2464, height: 1000, deviceScaleFactor: 1, mobile: false });
