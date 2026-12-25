@@ -53,7 +53,7 @@ import { sameModelSelection } from "../../../../packages/shared/thread-model";
 import type { StoredBodyId } from "../../../../packages/shared/bot-body"; import type { TakoBodyId, TakoLookId } from "../../../../packages/shared/tako-looks";
 import { openCreateBot } from "@/lib/create-bot-request";
 import { publishBotPointer } from "@/lib/bot-pointer";
-import { StoreRefContext } from "./store-ref-context";
+import { StoreRefContext } from "./store-ref-context"; import { usePublishChatToCall } from "@/lib/call/chat";
 import type { QuestionRequestCardData } from "../../../../packages/shared/ask-question";
 import type { ProfileRequestCardData } from "../../../../packages/shared/profile-request";
 import type { ModelRequestCardData } from "../../../../packages/shared/model-request";
@@ -397,7 +397,7 @@ export type { BrowserEngineSummary, BrowserProfile, ConfigStatus };
 // A section left out here is wiped from state.config whenever a config frame lands.
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
-  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "localVm" | "opencodeGo" | "tts" | "live" | "savedKeys" | "apiKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles"
+  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "localVm" | "opencodeGo" | "tts" | "voice" | "savedKeys" | "apiKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles"
 >;
 
 export type { EngineInstall } from "./engine-install";
@@ -2613,7 +2613,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       invalidateTranscripts();
       const since = stateRef.current.liveCallVersion;
       const seq = nextLiveCallLookup();
-      void unlessRefused<unknown>("/api/live/call", () => api<unknown>("/api/live/call"), null)
+      void unlessRefused<unknown>("/api/voice/call", () => api<unknown>("/api/voice/call"), null)
         .then((body) => {
           const answer = liveCallFromFrame(body);
           if (alive && answer) flushSync(() => rawDispatch({ type: "liveCallLookup", call: answer.call, since, seq }));
@@ -2961,7 +2961,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => ({ state: withStartedWorkWaits(withoutOfflineWork(state)), dispatch, flushBotPatches, refreshInstances, refreshModels }),
     [state, dispatch, flushBotPatches, refreshInstances, refreshModels],
   );
-  const ref = useMemo(() => ({ dispatch, state: () => stateRef.current }), [dispatch]);
+  const ref = useMemo(() => ({ dispatch, state: () => stateRef.current }), [dispatch]); usePublishChatToCall(ref, state);
   return <StoreRefContext value={ref}><StoreContext.Provider value={value}>{children}</StoreContext.Provider></StoreRefContext>;
 }
 

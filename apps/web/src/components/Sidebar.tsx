@@ -2,13 +2,13 @@ import { StartFreshHost } from "./bot-panel/StartFresh";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from "react";
 import { motion, type MotionStyle } from "motion/react";
 import { createPortal } from "react-dom";
-import { Crown, Loader2, MoreHorizontal, Phone, Pin, Plus } from "../icons";
-import { api, useStore, formatTime, visibleMessages, openBot, openThread, type Action, type AppState, type Bot, type InstanceInfo, type Message } from "@/state/store";
+import { Crown, Loader2, MoreHorizontal, Pin, Plus } from "../icons";
+import { api, useStore, formatTime, visibleMessages, openBot, type Action, type AppState, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import { SidebarWorkingStep, SidebarWorkingWord, useWorkingLabel } from "./SidebarWorkingStep";
 import { awayFromMainThread } from "@/state/thread-navigation";
 import { listedMessages, openListedBot } from "./open-listed-bot";
 import { useMainThreadLine } from "./main-thread-line";
-import { liveCallEnabled, llmThreadTitlesEnabled } from "@/lib/feature-flags";
+import { llmThreadTitlesEnabled } from "@/lib/feature-flags";
 
 import { BotAvatar } from "./Avatar";
 import { hoverGaze } from "./mascot-engine";
@@ -73,9 +73,8 @@ import { AvatarMark, FadedWhenOffline, RowStatusText, rowSurface, type RowMark }
 import { ShortcutBadge, useShortcutSlot } from "./SidebarShortcutHold";
 
 
-import { useLiveMedia } from "@/lib/live-call-media";
 import { MASCOT_INK } from "@/lib/mascot";
-import { LiveCallPill, liveBadgeFor } from "./LiveCallPill";
+import { OnCallMark, useBotOnCall } from "./voice/call/places";
 import { myDefaultBot } from "@/lib/default-bot";
 import { PinnedBotRoster, PinnedCircleThreadSection } from "./PinnedCircleThreads";
 import { archiveBotWithNotice } from "./bot-archive";
@@ -220,7 +219,6 @@ export const ROW_PRESS = "[--row-ease:cubic-bezier(.22,1,.36,1)] [transition:tra
 
 export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   const { bot, selected, deleting, mascotMotion, pendingQueued, instances, liveCall, density, dispatch, onMenu, renameRequest, botDrag: drag, botDragging: dragging, main = false, tabStop, ago } = props;
-  const liveMedia = useLiveMedia();
   const [renaming, setRenaming] = useState(false);
   // grok's row name is plain text: the field mounts only for a rename, from the menu or a double-click
   const [nameField, setNameField] = useState(false);
@@ -257,7 +255,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   const preview = waiting ? simpleRow ? grokWaiting(waitingLine(bot, shown, instances)) : t("sidebar.preview.waiting") : teammateWait ? teammateWaitLabel : simpleRow && working ? workingLabel ?? lastLine(bot, shown, instances) : queued ? t("task.queued") : botPreview(bot, shown, instances) || mainLine;
   // grok names a row with what it is doing: "Manager, Main Bot, Needs attention", "Koder, Working", "Content, Unread activity"
   const grokName = [bot.name, main ? t("sidebar.grok.mainBot") : "", waiting ? t("sidebar.grok.needsAttention") : working ? t("sidebar.grok.working") : unread ? t("sidebar.grok.unreadActivity") : "", ago ? localizedRelativeTime(botActivityAt(bot), activeLocale()) : ""].filter(Boolean).join(", ");
-  const onLiveCall = liveBadgeFor(bot.id, liveMedia, liveCall);
+  const onLiveCall = useBotOnCall(bot.id, liveCall);
   const avatarAnimated = working || waiting || markMoves(markState);
   const body = (
     <>
@@ -302,7 +300,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
         )}
         {onLiveCall && iconOnly && (
           <span className="absolute -right-1 -top-1 flex rounded-full bg-panel p-0.5">
-            <Phone className="size-3 shrink-0 text-success" role="img" aria-label={t("call.live.badge")} data-testid="live-call-badge" />
+            <OnCallMark size="icon" />
           </span>
         )}
       </span>
@@ -324,11 +322,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
                 <title>{t("sidebar.bot.chiefOfStaff")}</title>
               </Crown>
             )}
-            {onLiveCall && !iconOnly && !renaming && (
-              <Phone className="size-3 shrink-0 text-success" role="img" aria-label={t("call.live.badge")} data-testid="live-call-badge">
-                <title>{t("call.live.badge")}</title>
-              </Phone>
-            )}
+            {onLiveCall && !iconOnly && !renaming && <OnCallMark size="row" />}
             {!simpleRow && title && !renaming && <SidebarBotRole role={title} />}
           </span>
           {ago && !renaming ? (
@@ -392,7 +386,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
           simpleRow && !renaming && !deleting ? grokName : !renaming && iconOnly
             ? deleting
               ? t("sidebar.bot.deletingAria", { name: bot.name })
-              : `${bot.name}${bot.title?.trim() ? ` · ${bot.title.trim()}` : ""}${bot.chiefOfStaff ? ` · ${t("sidebar.bot.chiefOfStaff")}` : ""}${onLiveCall ? ` · ${t("call.live.badge")}` : ""}${waiting ? ` · ${t("sidebar.preview.waiting")}` : working ? ` · ${t("chat.activity.working")}` : teammateWait ? ` · ${teammateWaitLabel}` : queued ? ` · ${t("task.queued")}` : ""}${unread ? ` · ${t("task.unread")}` : ""}`
+              : `${bot.name}${bot.title?.trim() ? ` · ${bot.title.trim()}` : ""}${bot.chiefOfStaff ? ` · ${t("sidebar.bot.chiefOfStaff")}` : ""}${onLiveCall ? ` · ${t("call.onCall")}` : ""}${waiting ? ` · ${t("sidebar.preview.waiting")}` : working ? ` · ${t("chat.activity.working")}` : teammateWait ? ` · ${teammateWaitLabel}` : queued ? ` · ${t("task.queued")}` : ""}${unread ? ` · ${t("task.unread")}` : ""}`
             : undefined
         }
         aria-busy={deleting || undefined} aria-keyshortcuts={drag?.steps() ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
@@ -860,12 +854,6 @@ export function Sidebar({ open, onClose, beside }: {
       </p>
 
       <GlassBar edge="bottom">
-      {liveCallEnabled() && <LiveCallPill
-        currentBotId={state.activeView === "chat" ? state.selectedId : null}
-        onOpen={(botId, threadId) => openThread(dispatch, { botId, threadId }, state)}
-        iconOnly={density === "icons"}
-      />}
-
       {phone && !rail ? <SidebarPhoneBar query={query} onQuery={setQuery} /> : <SidebarFooter rail={rail} archived={archivedEntry} />}
       </GlassBar>
       </GlassScrollFrame>

@@ -290,6 +290,22 @@ describe("ensureGrokInjectSlug", () => {
     expect(text).toContain(`api_key = "unsloth-secret"`);
   });
 
+  it.skipIf(process.platform === "win32").each([
+    ["it makes", false],
+    ["already there", true],
+  ])("keeps a settings file %s to the person's own account", (_which, exists) => {
+    const home = mkdtempSync(join(tmpdir(), "tako-grok-modes-"));
+    scratchDirs.push(home);
+    const file = join(home, ".grok", "config.toml");
+    if (exists) {
+      mkdirSync(join(home, ".grok"));
+      writeFileSync(file, "", { mode: 0o644 });
+    }
+    ensureGrokInjectSlug("unsloth::local-model", { HOME: home, UNSLOTH_STUDIO_AUTH_TOKEN: "unsloth-secret" });
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    if (!exists) expect(statSync(join(home, ".grok")).mode & 0o777).toBe(0o700);
+  });
+
   it("puts the resolved oMLX slug after agent on the Grok child argv", async () => {
     const home = mkdtempSync(join(tmpdir(), "tako-grok-argv-"));
     scratchDirs.push(home);
@@ -852,17 +868,18 @@ describe("ensureOpenCodeInjectModel", () => {
     expect(config.provider.omlx.options.baseURL).toBe("http://127.0.0.1:8080/v1");
   });
 
-  it("injects into a default object when opencode.json is malformed", () => {
+  it.each([
+    ["has comments", '{\n  // my work account\n  "provider": { "acme": { "name": "Acme" } }\n}'],
+    ["is malformed", "{not-json"],
+  ])("refuses the model and leaves the person's file as it is when opencode.json %s", (_label, theirs) => {
     const home = mkdtempSync(join(tmpdir(), "tako-opencode-bad-json-"));
     scratchDirs.push(home);
     const dir = join(home, ".config", "opencode");
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "opencode.json"), "{not-json");
-    expect(ensureOpenCodeInjectModel("omlx::GLM-5.2-fp8", { HOME: home })).toBe("omlx/GLM-5.2-fp8");
-    const config = JSON.parse(readFileSync(join(dir, "opencode.json"), "utf8")) as {
-      provider: { omlx: { models: Record<string, unknown> } };
-    };
-    expect(config.provider.omlx.models["GLM-5.2-fp8"]).toBeTruthy();
+    const file = join(dir, "opencode.json");
+    writeFileSync(file, theirs);
+    expect(() => ensureOpenCodeInjectModel("omlx::GLM-5.2-fp8", { HOME: home })).toThrow(file);
+    expect(readFileSync(file, "utf8")).toBe(theirs);
   });
 });
 

@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { RequestAuth } from "../request-auth.ts";
 import { hasTokenPrefix } from "../../desktop/app-names.mjs";
+import { isVoiceSocket } from "../../../packages/shared/voice-socket.ts";
 
 const APP_ORIGINS = new Set(["capacitor://localhost", "https://localhost", "http://localhost"]);
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
@@ -53,12 +54,13 @@ export function applyMobileCors(req: IncomingMessage, res: ServerResponse, auth:
   res.setHeader("access-control-expose-headers", "Content-Disposition, X-tako-Folder, X-Tako-Cloud-Power");
 }
 
-export function takeViewerAccessToken(req: IncomingMessage, url: URL): string | null | undefined {
+/** Security: a page can set no header on a WebSocket, so only the viewer's and the voice sockets take a session from their address. */
+export function takeSocketAccessToken(req: IncomingMessage, url: URL): string | null | undefined {
   const tokens = url.searchParams.getAll("access_token");
   if (!tokens.length) return undefined;
   url.searchParams.delete("access_token");
   req.url = `${url.pathname}${url.search}`;
-  if (req.method !== "GET" || req.headers.upgrade?.toLowerCase() !== "websocket" || !VIEWER_SOCKET.test(url.pathname) ||
+  if (req.method !== "GET" || req.headers.upgrade?.toLowerCase() !== "websocket" || !(VIEWER_SOCKET.test(url.pathname) || isVoiceSocket(url.pathname)) ||
       (req.headers.origin !== undefined && !isMobileOrigin(req.headers.origin)) || tokens.length !== 1 || !hasTokenPrefix(tokens[0], "sess")) return null;
   return tokens[0];
 }

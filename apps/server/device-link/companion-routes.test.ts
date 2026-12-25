@@ -92,10 +92,12 @@ describe("what the app may do", () => {
     ["GET", "/api/tts/voices"],
     ["POST", "/api/tts/prepare"],
     ["POST", "/api/tts/speak"],
-    ["POST", "/api/live/session"],
-    ["POST", "/api/live/call/end"],
-    ["GET", "/api/live/call"],
-    ["PATCH", "/api/live/settings"],
+    ["POST", "/api/voice/call/start"],
+    ["POST", "/api/voice/call/end"],
+    ["GET", "/api/voice/call"],
+    ["PATCH", "/api/voice/settings"],
+    ["GET", "/api/voice/services"],
+    ["GET", "/api/voice/services/deepgram/voices"],
     ["GET", "/api/routines"],
     ["POST", "/api/routines"],
     ["PATCH", "/api/routines/routine_1"],
@@ -202,12 +204,12 @@ describe("what it may not", () => {
   });
 
   it("keeps the unpaired-phone notice for the companion alone", () => {
-    expect(ask("POST", "/api/live/device-revoked")?.status).toBe(404);
-    expect(ask("POST", "/api/live/device-revoked", false)?.status).toBe(401);
-    expect(isCompanionNotice("POST", "/api/live/device-revoked")).toBe(true);
-    expect(isCompanionNotice("GET", "/api/live/device-revoked")).toBe(false);
-    expect(isCompanionNotice("POST", "/api/live/device-revoked/x")).toBe(false);
-    expect(isCompanionNotice("POST", "/api/live/call/end")).toBe(false);
+    expect(ask("POST", "/api/voice/device-revoked")?.status).toBe(404);
+    expect(ask("POST", "/api/voice/device-revoked", false)?.status).toBe(401);
+    expect(isCompanionNotice("POST", "/api/voice/device-revoked")).toBe(true);
+    expect(isCompanionNotice("GET", "/api/voice/device-revoked")).toBe(false);
+    expect(isCompanionNotice("POST", "/api/voice/device-revoked/x")).toBe(false);
+    expect(isCompanionNotice("POST", "/api/voice/call/end")).toBe(false);
   });
 
   it("denies the peer-agent endpoints exist at all", () => {
@@ -305,14 +307,16 @@ describe("what it may not", () => {
     }
   });
 
-  it("allows only the four Live call routes, never the key", () => {
-    expect(ask("POST", "/api/live/summary")?.status).toBe(404);
+  it("allows a call and its settings, never a key or both sides' words", () => {
+    expect(ask("POST", "/api/voice/summary")?.status).toBe(404);
     expect(ask("PUT", "/api/config")?.status).toBe(403);
-    expect(allowed("PUT", "/api/live/settings")).toBe(false);
-    expect(allowed("GET", "/api/live/settings")).toBe(false);
-    expect(allowed("GET", "/api/live/session")).toBe(false);
-    expect(allowed("POST", "/api/live/call")).toBe(false);
-    expect(allowed("POST", "/api/live/call/end/extra")).toBe(false);
+    expect(allowed("PUT", "/api/voice/settings")).toBe(false);
+    expect(allowed("GET", "/api/voice/settings")).toBe(false);
+    expect(allowed("GET", "/api/voice/call/start")).toBe(false);
+    expect(allowed("GET", "/api/voice/call/c1/words")).toBe(false);
+    expect(allowed("POST", "/api/voice/services/deepgram/check")).toBe(false);
+    expect(allowed("POST", "/api/voice/call")).toBe(false);
+    expect(allowed("POST", "/api/voice/call/end/extra")).toBe(false);
   });
 
   it("allows an app's document, rpc and context and nothing else of apps", () => {

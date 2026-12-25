@@ -23,12 +23,10 @@ the URL, PID, data directory, and persistent log path, then stays attached to
 that exact child. The parent shell and the user's Tako data are
 untouched. Only `FAKE_CLAUDE_*` variables cross from the launcher's
 environment into that child, so a recipe can script the fake engine's mode,
-replies and tool calls without writing a wrapper CLI. Live calls add one
-exception: `TAKO_OPENAI_LIVE_URL` crosses when it is a loopback
-`http://127.0.0.1:PORT` (the fake GPT-Live that
-`node --experimental-strip-types apps/server/testing/fake-openai-live.ts` prints),
-and `TAKO_OPENAI_LIVE_KEY` crosses only with it, so that key can only ever
-reach the fake. The chat-app fakes' `TAKO_TELEGRAM_API_URL` and `TAKO_DISCORD_API_URL`
+replies and tool calls without writing a wrapper CLI. Voice service calls add one
+exception: `TAKO_DEEPGRAM_AGENT_URL` and `TAKO_DEEPGRAM_API` cross when both name
+a stand-in on 127.0.0.1, and `TAKO_DEEPGRAM_API_KEY` crosses only with them, so
+that key can only ever reach the stand-in. The chat-app fakes' `TAKO_TELEGRAM_API_URL` and `TAKO_DISCORD_API_URL`
 cross the same way, loopback only.
 
 Pass the printed URL explicitly from a second terminal:
@@ -199,11 +197,9 @@ attachments and message-scoped download authorization using isolated fixtures.
 lineage snapshots, Chief continuations and exact-execution Stop without
 interrupting a newer request.
 
-The [Live calls fixture](live-calls.md) checks the call id on spoken requests,
-the one "call" row a finished call leaves, its generated title and the desktop's
-record row, against the fake GPT-Live in a disposable workspace. `control-tako`
-cannot start a call, so the recipe also calls the harness's own routes. It
-proves no real audio, OpenAI key or phone.
+The [voice service call checks](live-calls.md) hold whole calls against a stand-in
+for the service: jobs, results, questions and approvals by voice, stored words and
+troubles on the server, and sound both ways in Chrome.
 
 The [right-to-left fixture](bidi.md) checks per-block direction in bot replies
 and per-line direction in sent turns, with code pinned left-to-right.

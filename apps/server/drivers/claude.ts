@@ -1648,6 +1648,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       let closeFinalized = false;
       const finalizeClose = async (code: number | null) => {
         if (closeFinalized) return;
+        session.side.close();
         // The root can close while its MCP helpers run: reap them before releasing the turn.
         if (!(await killCliTree(child, 0))) {
           session.broker?.close();

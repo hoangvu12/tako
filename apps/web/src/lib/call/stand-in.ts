@@ -1,0 +1,37 @@
+import { endCall, startCall } from "../call";
+import { setCurrentLink, type CallLink, type CallTarget, type CallView } from "./link";
+
+export interface StandInLink extends CallLink {
+  show(moment: Partial<CallView>): void;
+  sounds(levels: { person: number; bot: number }): void;
+}
+
+export function openStandInCall(target: CallTarget): StandInLink {
+  let view: CallView = { ...target, phase: "connecting", muted: false, turns: [] };
+  let levels = { person: 0, bot: 0 };
+  const changed = new Set<() => void>();
+  const link: StandInLink = {
+    view: () => view,
+    subscribe: (listener) => {
+      changed.add(listener);
+      return () => changed.delete(listener);
+    },
+    levels: () => levels,
+    mute: (muted) => link.show({ muted }),
+    change: () => {},
+    retry: () => link.show({ phase: "connecting", trouble: undefined }),
+    hangUp: () => {
+      endCall(target.botId);
+      setCurrentLink(null);
+    },
+    show: (moment) => {
+      view = { ...view, ...moment };
+      for (const listener of changed) listener();
+      setCurrentLink(link);
+    },
+    sounds: (next) => { levels = next; },
+  };
+  startCall(target.botId);
+  setCurrentLink(link);
+  return link;
+}

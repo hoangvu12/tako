@@ -19,6 +19,7 @@ export interface AppListing {
   label: string;
   about: string;
   categories: string[];
+  logo: string;
   website?: string;
   ways: AppWayIn[];
   actions: number;

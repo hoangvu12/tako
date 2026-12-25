@@ -70,6 +70,21 @@ function tryTake(path: string): boolean {
   }
 }
 
+function removeStale(path: string, now: number, staleMs: number): boolean {
+  const turnToRemove = `${path}.removing`;
+  if (!tryTake(turnToRemove)) {
+    if (stale(turnToRemove, now, staleMs)) rmSync(turnToRemove, { force: true });
+    return false;
+  }
+  try {
+    if (!stale(path, now, staleMs)) return false;
+    rmSync(path, { force: true });
+    return true;
+  } finally {
+    rmSync(turnToRemove, { force: true });
+  }
+}
+
 /** Resolves at once when the login is not due. Otherwise waits for the lock (never longer than `waitMs`: a turn is not
  * held back for good) and gives it up again, with nothing to track, when the renewal landed while it waited. */
 export async function enterRenewal(source: RenewalSource | null, clock: RenewalClock = {}): Promise<RenewalHold> {
@@ -83,7 +98,8 @@ export async function enterRenewal(source: RenewalSource | null, clock: RenewalC
   let held = false;
   try {
     while (!(held = tryTake(path))) {
-      if (stale(path, now(), clock.staleMs ?? RENEWAL_LOCK_STALE_MS)) { try { rmSync(path, { force: true }); } catch {} continue; }
+      const staleMs = clock.staleMs ?? RENEWAL_LOCK_STALE_MS;
+      if (stale(path, now(), staleMs) && removeStale(path, now(), staleMs)) continue;
       if (now() >= end) return NONE;
       await sleep(POLL_MS);
       if (!source.due(now())) return NONE;

@@ -92,7 +92,6 @@
   "routines.keepAwake",
   "routines.keepAwakePluggedIn",
   "routines.wakeState",
-  "saveFile",
   "setUnreadCount",
   "speechFinish",
   "speechStart",

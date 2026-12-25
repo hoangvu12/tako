@@ -3,6 +3,7 @@ import { api, openBot, useStore, visibleMessages, type Action, type AppSettingsS
 import { cn } from "@/lib/cn";
 import type { SearchHit } from "@/lib/search-hit";
 import { landOnSearchHit } from "@/lib/focus-message";
+import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { imeComposing } from "@/lib/send-key";
 import { botShowsUnread } from "@/lib/bot-unread";
 import { shortcutBots, shortcutTargets, shownBotIds } from "@/lib/sidebar-shortcut-order";
@@ -48,22 +49,25 @@ export function openCommandPalette() {
   window.dispatchEvent(new Event(OPEN_EVENT));
 }
 
-/** Grok Bot's search ranking, roughly: a name that starts with the query, then one with a word that does, then the query
- * anywhere in it, then its letters in order. Nothing that lacks them shows. */
-function matchRank(name: string, query: string): number {
+function matchRank(name: string, query: string, also = ""): number {
   if (!query) return 0;
   const text = name.toLowerCase();
   if (text.startsWith(query)) return 0;
-  if (text.split(/[\s:._-]+/).some((word) => word.startsWith(query))) return 1;
-  if (text.includes(query)) return 2;
-  let at = 0;
-  for (const letter of text) if (letter === query[at]) at++;
-  return at === query.length ? 3 : -1;
+  const all = also ? `${text} ${also.toLowerCase()}` : text;
+  if (all.split(/[\s:._-]+/).some((word) => word.startsWith(query))) return 1;
+  if (all.includes(query)) return 2;
+  return hasLettersInOrder(text, query) ? 3 : -1;
 }
 
-function ranked<T>(items: readonly T[], name: (item: T) => string, query: string): T[] {
+function hasLettersInOrder(text: string, letters: string): boolean {
+  let at = 0;
+  for (const letter of text) if (letter === letters[at]) at++;
+  return at === letters.length;
+}
+
+function ranked<T>(items: readonly T[], name: (item: T) => string, query: string, also?: (item: T) => string | undefined): T[] {
   return items
-    .map((item, index) => ({ item, index, rank: matchRank(name(item), query) }))
+    .map((item, index) => ({ item, index, rank: matchRank(name(item), query, also?.(item)) }))
     .filter((entry) => entry.rank >= 0)
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .map((entry) => entry.item);
@@ -187,11 +191,9 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     { id: "theme-light", name: t("palette.theme", { theme: t("settings.theme.light") }), detail: appearance, also: t("palette.also.theme"), icon: "sun", run: () => applySkinChoice(THEME_SKINS.light) },
     ...(currentBot ? botPageCommands(currentBot.name).map(({ page, ...command }): Command => ({ ...command, run: () => openBotSettingsPage(dispatch, currentBot.id, page) })) : []),
   ];
-  // With nothing typed: the bots, those with news first, then grok's short list; the rest wait for a query.
-  const shownCommands = q ? ranked(commands, (command) => (command.also ? `${command.name} ${command.also}` : command.name), q) : commands.filter((command) => IDLE_COMMANDS.has(command.id));
-  // The sidebar's order, as ⌘1 to ⌘9 count it, so each row names the shortcut that opens it from anywhere.
+  const shownCommands = q ? ranked(commands, (command) => command.name, q, (command) => command.also) : commands.filter((command) => IDLE_COMMANDS.has(command.id));
   const liveBots = shortcutBots(state.bots.filter((b) => !b.hidden), shownBotIds(document.querySelector("[data-sidebar-root]")));
-  const slot = new Map(shortcutTargets(liveBots, shownBotIds(document.querySelector("[data-sidebar-root]")))
+  const shortcutNumberOf = new Map(shortcutTargets(liveBots, shownBotIds(document.querySelector("[data-sidebar-root]")))
     .map((bot, index) => [bot.id, index + 1]));
   const named = ranked(liveBots, (bot) => bot.name, q);
   const bots = q ? [...named, ...liveBots.filter((bot) => !named.includes(bot) && botMatches(bot, visibleMessages(bot), state.instances, q))] : liveBots;
@@ -281,6 +283,11 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     <span className="flex size-6 items-center justify-center overflow-hidden rounded-[8px] bg-ink/6 text-ink-secondary"><Icon name={icon} size={12} /></span>
   );
 
+  const unavailable = q && searchFailed ? <>
+    <span className="text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary">{t("search.unavailable")}</span>
+    <button type="button" className="ui-button" onClick={() => setSearchAttempt((n) => n + 1)}>{t("common.tryAgain")}</button>
+  </> : null;
+
   return (
     <div ref={exits.wrap} className="fixed inset-0 z-50" onKeyDown={onKeyDown}>
       <div aria-hidden className="palette-scrim absolute inset-0 bg-scrim" onMouseDown={() => setOpen(false)} />
@@ -313,10 +320,10 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
             className="min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-[14px] leading-[22px] tracking-[-0.15px] text-ink outline-none placeholder:text-ink/56"
           />
         </div>
+        {entries.length > 0 && unavailable && <div role="status" className="flex shrink-0 items-center justify-between gap-2 px-4 pt-2">{unavailable}</div>}
         {entries.length === 0 && q && missing.length ? <div className="flex min-h-0 flex-1 items-center justify-center px-4"><MissingDevicesLine devices={missing} /></div> : entries.length === 0 ? (
           <div role="status" className="flex min-h-0 flex-1 items-center justify-center gap-2 px-4 text-center">
-            <span className="text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary">{searchFailed ? t("search.unavailable") : t("chat.find.noResults")}</span>
-            {searchFailed && <button type="button" className="ui-button" onClick={() => setSearchAttempt((n) => n + 1)}>{t("common.tryAgain")}</button>}
+            {unavailable ?? <span className="text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary">{t("chat.find.noResults")}</span>}
           </div>
         ) : (
           <div
@@ -330,13 +337,12 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
                 if (entry.kind === "bot") {
                   const { bot } = entry;
                   const unread = botShowsUnread(bot);
-                  const key = slot.get(bot.id);
+                  const shortcutNumber = shortcutNumberOf.get(bot.id);
                   return row(`bot:${bot.id}`, index, entry, <LazyMenuAvatar row={index} selected={index === selected} bot={bot} size={24} animated={false} trackPointer={false} />,
                     <Marked text={bot.name} query={q} />, botPreview(bot, visibleMessages(bot), state.instances).slice(0, DRAWN_PREVIEW_LETTERS), t("botPanel.section.bot"),
                     <>
                       {unread && <span role="img" aria-label={t("sidebar.grok.unreadActivity")} className="flex size-2 shrink-0 items-center"><span className="size-2 rounded-full bg-accent-text" /></span>}
-                      {/* grok's rows carry no keycap; the shortcut stays, read out only */}
-                      {key && <span className="sr-only">Command {key}</span>}
+                      {shortcutNumber && <span className="sr-only">{isMacPlatform() ? "Command" : "Ctrl"} {shortcutNumber}</span>}
                     </>);
                 }
                 if (entry.kind === "archived") {
