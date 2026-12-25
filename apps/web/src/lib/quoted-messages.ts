@@ -12,19 +12,18 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Resolves to whether asking again may help. */
-async function read(threadId: string, messageId: string, key: string): Promise<boolean> {
+async function read(threadId: string, messageId: string, key: string): Promise<"settled" | "ask again"> {
   reading.add(key);
   try {
     const page = await api<{ messages?: Message[] }>(
       `/api/threads/${encodeURIComponent(threadId)}/messages?around=${encodeURIComponent(messageId)}&limit=1`,
     );
     found.set(key, page.messages?.find((message) => message.id === messageId) ?? null);
-    return false;
+    return "settled";
   } catch (error) {
     const status = (error as { status?: number })?.status;
     if (status === 404) found.set(key, null);
-    return !status || status >= 500 || status === 408 || status === 429;
+    return !status || status >= 500 || status === 408 || status === 429 ? "ask again" : "settled";
   } finally {
     reading.delete(key);
     for (const listener of listeners) listener();
@@ -43,7 +42,7 @@ export function useQuotedMessage(threadId: string, replyToId: string | undefined
     let left = false;
     const attempt = async () => {
       if (found.has(key)) return;
-      const again = reading.has(key) || await read(threadId, replyToId, key);
+      const again = reading.has(key) || await read(threadId, replyToId, key) === "ask again";
       if (!left && again) retry = setTimeout(() => void attempt(), RETRY_MS);
     };
     void attempt();

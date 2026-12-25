@@ -6,8 +6,7 @@ import { keepsNone } from "./synced-prefs";
 
 const ORDER = "tako.sidebarSectionOrder.v1", SKIN = "tako-skin";
 
-/** The server's side: what it keeps per preference, each request answered when the test says so. */
-function server() {
+function serverAnsweringOnRequest() {
   const prefs: Record<string, { value: string | null; at: number }> = {};
   const waiting: Array<{ method: string; name?: string; answer: () => void; drop: () => void }> = [];
   vi.stubGlobal("fetch", (_path: string, init?: RequestInit) => new Promise((resolve, reject) => {
@@ -42,10 +41,10 @@ describe("a change on this page and on another screen at the same time", () => {
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
   const choose = (value: string) => { localStorage.setItem(ORDER, value); prefs.pushSyncedPrefsSoon([ORDER]); };
-  const elsewhere = (there: ReturnType<typeof server>, name: string, value: string) => { there.prefs[name] = { value, at: Date.now() }; };
+  const elsewhere = (there: ReturnType<typeof serverAnsweringOnRequest>, name: string, value: string) => { there.prefs[name] = { value, at: Date.now() }; };
 
   it("keeps a choice made while the one before it is still being saved", async () => {
-    const there = server();
+    const there = serverAnsweringOnRequest();
     choose("first");
     await vi.advanceTimersByTimeAsync(250);
     const saving = await there.next("PUT");
@@ -64,7 +63,7 @@ describe("a change on this page and on another screen at the same time", () => {
   });
 
   it("keeps a new order whose save failed, and sends it with the next one", async () => {
-    const there = server();
+    const there = serverAnsweringOnRequest();
     elsewhere(there, ORDER, "old order");
     choose("new order");
     await vi.advanceTimersByTimeAsync(250);
@@ -82,7 +81,7 @@ describe("a change on this page and on another screen at the same time", () => {
   });
 
   it("wears a look changed on another screen while this page was saving", async () => {
-    const there = server();
+    const there = serverAnsweringOnRequest();
     choose("mine");
     await vi.advanceTimersByTimeAsync(250);
     const saving = await there.next("PUT");
@@ -95,7 +94,7 @@ describe("a change on this page and on another screen at the same time", () => {
   });
 
   it("reads everything asked for while busy, and is done only once it is worn", async () => {
-    const there = server();
+    const there = serverAnsweringOnRequest();
     const first = prefs.pullSyncedPrefs([]);
     const all = prefs.pullSyncedPrefs();
     let worn: string | null | undefined;

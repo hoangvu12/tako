@@ -103,8 +103,8 @@ async function pushSyncedPrefs(only: readonly string[] = SYNCED_UI_PREFS): Promi
   try {
     for (const name of changed) {
       const value = read(name);
-      // first met and not chosen just now: kept as this page's own, so it never outranks another place's choice
-      const at = mine[name] || choicesNotYetSent.has(name) ? Date.now() : 0;
+      const neverChosenHere = !mine[name] && !choicesNotYetSent.has(name);
+      const at = neverChosenHere ? 0 : Date.now();
       const answer = await api<{ ok: boolean; at: number }>(ROUTE, { method: "PUT", background: true, body: JSON.stringify({ name, value, at }) });
       if (read(name) === value) choicesNotYetSent.delete(name);
       if (answer.ok) agree(name, value, answer.at);
