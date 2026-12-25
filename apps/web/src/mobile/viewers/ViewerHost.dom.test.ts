@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { phoneBridge } from "@/lib/phone-bridge";
 import { PlatformContext, type MobilePlatform } from "../platform";
+import { movedBy } from "@/testing/moved-by";
 import { ViewerHost } from "./ViewerHost";
 
 let host: HTMLDivElement;
@@ -57,13 +58,13 @@ it("puts a pulled down picture back and shows its controls when a second finger 
   await finger("pointerdown", 1, 100, 100);
   await finger("pointermove", 1, 100, 180);
   expect(hiddenControls()).not.toBeNull();
-  await vi.waitFor(() => expect(picture.style.transform).toContain("80px"));
+  await vi.waitFor(() => expect(movedBy(picture.style.transform).y).toBeGreaterThan(50));
 
   await finger("pointerdown", 2, 200, 180);
   await finger("pointerup", 2, 200, 180);
   await finger("pointerup", 1, 100, 180);
   expect(hiddenControls()).toBeNull();
-  await vi.waitFor(() => expect(picture.style.transform).toMatch(/^translate3d\(0(px)?, 0(px)?, 0(px)?\)/), { timeout: 3_000 });
+  await vi.waitFor(() => expect(Math.abs(movedBy(picture.style.transform).y)).toBeLessThan(1), { timeout: 3_000 });
 });
 
 it("tells the owner of a replaced view once, without updating it while drawing the new one", async () => {

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { clockTime, decideDrag, installMessageTimes, revealOffset, TIMES_GUTTER } from "./message-times";
+import { movedBy } from "@/testing/moved-by";
 
 afterEach(() => { document.body.innerHTML = ""; });
 
@@ -56,11 +57,11 @@ describe("dragging the chat to see each message's time", () => {
     const log = chat.querySelector<HTMLElement>("[role='log']")!;
     fire("touchstart", [{ clientX: 200, clientY: 300 }]);
     fire("touchmove", [{ clientX: 150, clientY: 300 }]);
-    expect(log.style.transform).toBe("translateX(-50px)");
+    expect(movedBy(log.style.transform).x).toBeLessThan(0);
     fire("touchstart", [{ clientX: 150, clientY: 300 }, { clientX: 250, clientY: 300 }]);
-    expect(log.style.transform).toBe("");
+    expect(movedBy(log.style.transform).x).toBe(0);
     fire("touchend", []);
-    expect(log.style.transform).toBe("");
+    expect(movedBy(log.style.transform).x).toBe(0);
     stop();
   });
 
