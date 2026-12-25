@@ -1763,8 +1763,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             prompt,
             defaultModel: catalog.models.default,
             pickAuthMethod: (methods) => support.pickAuthMethod(methods, spawnEnv),
-            authRequired: support.authFailure === "fail-request" ? "if-requested" : support.authFailure === "fail",
-            loginNote: support.loginNote,
+            auth: support,
             clientCapabilitiesMeta: support.clientCapabilitiesMeta,
             sanitizePromptText: support.sanitizePromptText,
             ...(rung && support.selectModel ? {
