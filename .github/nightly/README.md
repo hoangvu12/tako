@@ -46,13 +46,16 @@ to rebuild unchanged code).
    The server package is installed and started, and each artifact is
    checked for `LICENSE`. The server's Docker image is built and started on
    amd64 and arm64, and uploaded without a tag.
-4. Only when every job passed, the image is tagged
+4. Only when every job but the Mac build passed, the image is tagged
    `ghcr.io/hoangvu12/tako:v<version>`, then the release `v<version>` is
    published and marked latest, with the commits since the last release as
    its notes.
 5. The release's `latest.json` is signed with the `DUSK_RELEASE_SIGNING_KEY`
    secret and copied into the `feed` release, which installed apps and
    servers update from. Last, the image's `latest` tag moves to this version.
+6. The Mac app joins the release when its build ends: its files are added,
+   and `SHA256SUMS` and `latest.json` are written again with them. Until
+   then a Mac app that checks for updates finds none for it in the release.
 
 A run on a `check/*` branch with *publish* off tests without releasing. It
 leaves out the Mac app unless *mac* is ticked; a release always builds it.
