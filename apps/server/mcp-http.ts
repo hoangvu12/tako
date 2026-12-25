@@ -321,7 +321,7 @@ export class RemoteMcpClient {
       let settled = false;
       const fail = (error: Error) => {
         if (!settled) {
-          settled = true;
+          settle();
           rejectEndpoint(error);
         }
         for (const entry of this.pending.values()) entry.reject(error);
@@ -329,9 +329,11 @@ export class RemoteMcpClient {
       };
       const headers = this.headers();
       headers.set("accept", "text/event-stream");
-      // The caller's signal covers only the opening: later requests are answered on this stream.
-      const opening = AbortSignal.any([signal, this.sseAbort.signal]);
-      this.fetchImpl(this.target.url, { method: "GET", headers, signal: opening })
+      const opening = new AbortController();
+      const giveUpOpening = () => opening.abort(signal.reason);
+      signal.addEventListener("abort", giveUpOpening, { once: true });
+      const settle = () => { settled = true; signal.removeEventListener("abort", giveUpOpening); };
+      this.fetchImpl(this.target.url, { method: "GET", headers, signal: AbortSignal.any([opening.signal, this.sseAbort.signal]) })
         .then(async (response) => {
           if (!response.ok) {
             drain(response);
@@ -340,7 +342,7 @@ export class RemoteMcpClient {
           await readSse(response, this.sseAbort.signal, (event) => {
             if (event.event === "endpoint") {
               if (!settled) {
-                settled = true;
+                settle();
                 try {
                   resolveEndpoint(new URL(event.data, this.target.url).toString());
                 } catch {
