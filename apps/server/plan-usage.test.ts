@@ -834,7 +834,7 @@ describe("plan usage fetcher", () => {
     expect(r5.providers[0]).toMatchObject({ ok: true, fiveHour: { available: false }, weekly: { available: true, usedPercent: 50 } });
   });
 
-  it("reads Codex keyring fallback, JWT account id, reset_after_seconds, and renews expired auth.json", async () => {
+  it("reads Codex keyring fallback, JWT account id, and reset_after_seconds", async () => {
     const dir = makeTempDir("tako-codex-");
     const jwt = makeJwt({
       exp: Math.floor((NOW + 3600_000) / 1000),

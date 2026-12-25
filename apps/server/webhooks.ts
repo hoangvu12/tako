@@ -380,10 +380,16 @@ export class WebhookManager {
 
   private sealKey(create: boolean): Buffer | null {
     const path = join(dirname(this.file), WEBHOOK_KEY_FILE);
+    let kept: string | null = null;
     try {
-      const key = readFileSync(path, "utf8").trim();
-      if (/^[a-f0-9]{64}$/u.test(key)) return Buffer.from(key, "hex");
-    } catch {}
+      kept = readFileSync(path, "utf8").trim();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") fail(503, "The key that opens webhook secrets could not be read. Try again in a moment.");
+    }
+    if (kept !== null) {
+      if (!/^[a-f0-9]{64}$/u.test(kept)) fail(503, `The file ${WEBHOOK_KEY_FILE} in Tako's data folder, which opens webhook secrets, is damaged. Put it back from a backup. Without one, delete it: addresses already in use keep working but can't be shown again, and signing secrets must be set again.`);
+      return Buffer.from(kept, "hex");
+    }
     if (!create) return null;
     const key = randomBytes(32);
     mkdirSync(dirname(path), { recursive: true });
@@ -563,6 +569,7 @@ export class WebhookManager {
     this.assertWritable();
     const entry = this.deleted.find((candidate) => candidate.webhook.id === id && candidate.at >= this.now() - RESTORE_WINDOW_MS);
     if (!entry || this.webhooks.some((candidate) => candidate.id === id || candidate.endpointId === entry.webhook.endpointId)) return null;
+    if (entry.webhook.routineId && this.forRoutine(entry.webhook.routineId)) return null;
     if (this.options.botState(entry.webhook.botId) === "missing") fail(410, "The assigned bot no longer exists");
     const trigger: StoredWebhookTrigger = { ...entry.webhook, updatedAt: this.now() };
     this.deleted = this.deleted.filter((candidate) => candidate !== entry);
@@ -577,9 +584,7 @@ export class WebhookManager {
     const trigger = this.webhooks.find((candidate) => candidate.id === id);
     if (!trigger) return null;
     const secret = newSecret();
-    trigger.secretHash = hashSecret(secret);
-    Object.assign(trigger, this.seal(secret));
-    trigger.updatedAt = this.now();
+    Object.assign(trigger, this.seal(secret), { secretHash: hashSecret(secret), updatedAt: this.now() });
     this.save();
     this.emit(trigger);
     return { webhook: publicTrigger(trigger), secret };
@@ -763,7 +768,6 @@ export class WebhookManager {
       if (!threadId) fail(503, "This server could not resolve a destination thread for this delivery");
       if (threadId !== trigger.resultsThreadId) {
         trigger.resultsThreadId = threadId;
-        trigger.updatedAt = now;
       }
       const raw = event.payload as { text?: unknown } | null;
       const text =
@@ -773,7 +777,6 @@ export class WebhookManager {
       if (this.deliveries.length > MAX_DELIVERIES) this.deliveries.splice(0, this.deliveries.length - MAX_DELIVERIES);
       trigger.lastReceivedAt = now;
       trigger.deliveryCount += 1;
-      trigger.updatedAt = now;
       this.appendAttempt(trigger, event, { outcome: "accepted", statusCode: 202, deliveryId, reason: "Posted to chat (no task run)" });
       this.save();
       this.emit(trigger);
@@ -795,7 +798,6 @@ export class WebhookManager {
     trigger.lastReceivedAt = now;
     trigger.lastRunId = run.id;
     trigger.deliveryCount += 1;
-    trigger.updatedAt = now;
     this.appendAttempt(trigger, event, {
       outcome: "accepted",
       statusCode: 202,
@@ -813,7 +815,6 @@ export class WebhookManager {
     trigger.verificationPending = false;
     trigger.verifiedAt = receivedAt;
     trigger.lastReceivedAt = receivedAt;
-    trigger.updatedAt = receivedAt;
     const sample: WebhookVerificationSample = {
       receivedAt,
       preview: previewPayload(event.payload),

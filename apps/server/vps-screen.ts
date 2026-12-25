@@ -61,7 +61,7 @@ export function createVpsScreenRuntime({ runner = defaultRunner }: { runner?: Vp
         const ensure = () => run(pinned, "ensure", screen, START_TIMEOUT_MS, signal);
         const ready = parsed((await ensure().catch(async (error: unknown) => {
           if (signal.aborted || !BUSY.test(error instanceof Error ? error.message : "")) throw error;
-          await stop(pinned, screen);
+          await stop(pinned, screen).catch(() => { throw error; });
           return ensure();
         })).stdout);
         if (signal.aborted) throw cancelled();
@@ -69,7 +69,7 @@ export function createVpsScreenRuntime({ runner = defaultRunner }: { runner?: Vp
           throw Object.assign(new Error("The independent screen did not confirm its bot and generation. Retry screen setup."), { status: 409 });
         }
       } catch (error) {
-        await stop(pinned, screen);
+        await stop(pinned, screen).catch(() => {});
         if (signal.aborted) throw cancelled();
         throw missingController(error) ? unavailable() : plainStartFailure(error);
       }
