@@ -273,7 +273,8 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     try { account = platform === "telegram" ? await telegramMe(telegram, value) : await discordMe(discord, value); }
     catch (error) { throw platformError(platform, error); }
     const taken = secrets.links().find((one) => one.platform === platform && one.account.id === account.id && one.botId !== botId);
-    if (taken) throw new MessengerError(409, `That ${MESSENGER_LABELS[platform]} bot already answers for ${deps.bot(taken.botId)?.name ?? "another bot"}. Disconnect it there first, or make a new one.`);
+    const answersFor = taken && deps.bot(taken.botId);
+    if (answersFor) throw new MessengerError(409, `That ${MESSENGER_LABELS[platform]} bot already answers for ${answersFor.name}. Disconnect it there first, or make a new one.`);
     const old = link(botId, platform);
     const same = old?.account.id === account.id;
     // one person let in where the bot came from is its owner there: they need no pairing here
@@ -282,6 +283,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     const allowed = [...(same ? groupsIn(old!) : []), ...(carried.allowed ?? []).filter((one) => one.kind === "chat")].filter((one, index, all) => all.findIndex((other) => other.id === one.id) === index).slice(0, 200);
     stopRunner(botId, platform);
     if (old && !same) bridge.forgetBot(botId, platform);
+    if (taken) secrets.remove(taken.botId, platform);
     secrets.put({
       botId, platform, token: value, account, allowed, connectedAt: Date.now(),
       ...(same && old!.owner ? { owner: old!.owner } : soleCarried ? { owner: soleCarried } : { pairCode: pairCode() }),

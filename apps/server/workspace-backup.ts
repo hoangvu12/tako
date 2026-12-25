@@ -46,7 +46,7 @@ const EXCLUDED = new Set([
 ]);
 const EXCLUSION_NOTES = [
   "Device pairing, server identity, live leases and runtime files (existing destination identities are preserved).",
-  "Saved credentials, mailboxes, Vault contacts, provider and MCP connections, managed provider login homes and browser login profiles are not transferred. Destination connections are preserved; reconnect on a new device.",
+  "Saved credentials, mailboxes, Vault contacts, Telegram and Discord connections, provider and MCP connections, managed provider login homes and browser login profiles are not transferred. Destination connections are preserved; reconnect on a new device.",
   "Downloaded tools and caches (they can be installed again), and recorded browser step screenshots (export them from a conversation to keep them).",
   "Installed dependency folders (node_modules) and symbolic links inside conversation work folders; reinstall or recreate them in the project.",
   "External project folders, CLI login homes, browser session homes, OS keychains, companion devices and other servers.",
@@ -778,6 +778,9 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
       webhook.secretHash = kept ? previous.secretHash : randomBytes(32).toString("hex");
       if (kept && typeof previous.sealedSecret === "string" && previous.sealedSecret) webhook.sealedSecret = previous.sealedSecret;
     }
+  });
+  changeJson("messenger-state.json", (value) => {
+    if (record(value)) Object.assign(value, { offsets: {}, knocks: [], offers: [] });
   });
   if (existsSync(join(prepared, "delegations.json"))) writeJson(join(prepared, "delegations.json"), {});
   if (existsSync(join(prepared, "browser-cleanups.json"))) writeJson(join(prepared, "browser-cleanups.json"), []);

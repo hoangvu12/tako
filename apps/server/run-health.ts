@@ -109,7 +109,7 @@ export function startRunHealth(options: RunHealthOptions): RunHealth {
   const heartbeat = setInterval(write, options.heartbeatMs ?? RUN_HEARTBEAT_MS);
   heartbeat.unref();
 
-  const delay: IntervalHistogram = monitorEventLoopDelay({ resolution: 20 });
+  const delay: IntervalHistogram = monitorEventLoopDelay({ resolution: 200 });
   delay.enable();
   const stalls = setInterval(() => {
     noticeSleep();

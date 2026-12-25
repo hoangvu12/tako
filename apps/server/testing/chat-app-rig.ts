@@ -25,7 +25,7 @@ export async function until<T>(read: () => T | undefined | null | false, ms = 8_
 
 export function chatAppRig(options: { env: NodeJS.ProcessEnv; hostDeps?: Partial<MessengerHostDeps> }) {
   rmSync(DATA_DIR, { recursive: true, force: true });
-  const dataDir = mkdtempSync(join(tmpdir(), "tako-chat-apps-"));
+  let dataDir = mkdtempSync(join(tmpdir(), "tako-chat-apps-"));
   const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
   const bot = store.createBot({ name: "Nova" });
   const accepted: DirectSendInput[] = [];
@@ -75,6 +75,8 @@ export function chatAppRig(options: { env: NodeJS.ProcessEnv; hostDeps?: Partial
 
   return {
     get host() { return host; },
+    get dataDir() { return dataDir; },
+    env: options.env,
     store, bot, main: bot.threadId, accepted, answers, emailsSent, emailCards, cleared, live, working, state,
     rows: (threadId = bot.threadId) => store.messagesFor(threadId),
     write: (text: string, threadId = bot.threadId) => store.appendMessage(threadId, { role: "user", kind: "text", text }),
@@ -92,7 +94,7 @@ export function chatAppRig(options: { env: NodeJS.ProcessEnv; hostDeps?: Partial
         json: ((_res: ServerResponse, status: number, value: { text?: string; error?: string }) => { answer = { status, body: value }; }) as never, readBody: async () => body });
       return answer!;
     },
-    async restart() { await host.stop(); host = open(); host.start(); },
+    async restart(folder = dataDir) { await host.stop(); dataDir = folder; host = open(); host.start(); },
     async close() { await host.stop(); rmSync(dataDir, { recursive: true, force: true }); },
   };
 }
