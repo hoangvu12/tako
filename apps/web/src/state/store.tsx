@@ -15,7 +15,7 @@ import { bootPart, loadSnapshotBoundary, normalizeSnapshotFailure, readFirstChat
 export { backgroundSyncing, loadSnapshotBoundary } from "./startup-reads";
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import type { BotMovedTo, BotVisibility, CardAnswerer, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, LiveCallState, ServerFrame, SteerQueueReason, WireBot, WireTask, OptionCardData as WireOptionCard } from "../../../../packages/shared/wire";
+import type { BotMovedTo, BotVisibility, CardAnswerer, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, LiveCallState, SteerQueueReason, WireBot, WireTask, OptionCardData as WireOptionCard } from "../../../../packages/shared/wire";
 import { movesThreadToTop, onBotRow } from "../../../../packages/shared/wire"; import type { DefaultBotFields } from "../../../../packages/shared/default-bot";
 import { reorderStable } from "../../../../packages/shared/bot-order"; import { withStartedWorkWaits } from "@/lib/started-work";
 import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link"; import type { RoutinesAnswer } from "@/lib/routines"; import { missingDevicesText } from "@/lib/missing-devices";
@@ -89,7 +89,7 @@ import { t } from "@/lib/i18n";
 import { createBotPatchQueue, flushWhenLeaving, keepaliveFits, type BotUpdatePatch } from "./bot-patch-queue"; import { createNewTaskOnce } from "./new-task-once";
 import { liveCallFromFrame, nextLiveCallLookup } from "./live-call";
 import { isNoAiRefusal, refusalConnects, refusalFoundAi, useChatErrorClear } from "./chat-error";
-import { openLiveEvents, publishLiveFrame, publishMissedFrames, withoutScreenPixels } from "@/lib/live-events";
+import { openLiveEvents, publishLiveFrame, publishMissedFrames, withoutScreenPixels, type PageFrame } from "@/lib/live-events"; import { withChangedThreads } from "./changed-threads";
 import { readOnCurrentRoute } from "@/lib/route-change";
 import { unlessRefused } from "@/lib/admin-scope";
 import { olderRunsSince, ROUTINE_RUNS_WINDOW_MS, trimRoutineRuns, withOlderRoutineRuns } from "./routine-runs";
@@ -449,6 +449,8 @@ export interface AppState {
   liveCall: LiveCallState | null;
   liveCallVersion: number;
   liveCallLookupSeq: number;
+  /** Counts the frames that named a thread this page does not have: each one asks for the snapshot again. */
+  unknownThreads?: number;
   selectedId: string;
   activeView: "chat" | "files";
   routines: Routine[];
@@ -636,6 +638,7 @@ export type Action =
   | { type: "duplicateBot"; botId: string }
   | { type: "markUnread"; botId: string }
   | { type: "botPatched"; bot: BotAnnouncement }
+  | { type: "botThreadsPatched"; bot: BotAnnouncement; threadIds: string[] }
   | { type: "messageAdded"; threadId: string; message: Message }
   | { type: "messagePatched"; threadId: string; message: Message }
   | { type: "optimisticMessageRemoved"; threadId: string; sendId: string; restoreLeafId?: string | null }
@@ -1028,6 +1031,10 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     }
     case "markUnread":
       return updateBot(withMascotMotion(state, action.botId, "surprise"), action.botId, (b) => ({ ...b, unread: true }));
+    case "botThreadsPatched": {
+      const tasks = withChangedThreads(state.bots.find((b) => b.id === action.bot.id)?.tasks, action.bot.tasks ?? [], action.threadIds);
+      return tasks ? reducer(state, { type: "botPatched", bot: { ...action.bot, tasks } }) : { ...state, unknownThreads: (state.unknownThreads ?? 0) + 1 };
+    }
     case "botPatched": {
       const before = state.bots.find((b) => b.id === action.bot.id);
       if (!before) {
@@ -1827,6 +1834,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     rawDispatch({ type: "error", message: null });
   }, []);
   useChatErrorClear(state.error, clearChatError);
+  useEffect(() => { if (state.unknownThreads) rereadWithoutStream(); }, [state.unknownThreads]);
   useEffect(() => {
     if (state.selectedId) rememberConversation(state.selectedId);
   }, [state.selectedId]);
@@ -2691,8 +2699,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let hydrationPromise: Promise<boolean> | null = null;
     let loadRetry: ReturnType<typeof setTimeout> | undefined, loadAttempts = 0, wakingSince = 0, wakeGaveUp = false;
     let rehydrateRequested = false;
-    const pendingFrames: ServerFrame[] = [];
-    let handleFrame: (frame: ServerFrame) => void;
+    const pendingFrames: PageFrame[] = [];
+    let handleFrame: (frame: PageFrame) => void;
     const hydrate = (): Promise<boolean> => {
       if (hydrationPromise) {
         rehydrateRequested = true;
@@ -2778,7 +2786,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "thread":
           rawDispatch({ type: "threadActive", threadId: frame.threadId, activeLeafId: frame.activeLeafId });
           break;
-        case "bot": {
+        case "bot":
+        case "bot.threads": {
           const bot = clearDeviceOfOwnBot(frame.bot as BotAnnouncement); dropContextsTheRecordReplaces(bot.tasks);
           const selected = stateRef.current.bots.find((candidate) => candidate.id === bot.id);
           const shown = selected?.switchingTo ?? selected?.threadId;
@@ -2786,13 +2795,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (bot.id === stateRef.current.selectedId && stateRef.current.activeView === "chat" && chatInFront() &&
               (selectedTask?.unread || (!bot.tasks && bot.unread))) {
             if (selectedTask) selectedTask.unread = false;
-            bot.unread = botShowsUnread(bot);
+            bot.unread = botShowsUnread(frame.kind === "bot" ? bot : { ...bot, tasks: withChangedThreads(selected?.tasks, bot.tasks ?? [], frame.threadIds) });
             fetch(`/api/bots/${bot.id}/read`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ threadId: shown }) }).catch(() => {});
           }
-          rawDispatch({
-            type: "botPatched",
-            bot: withTaskWrites({ ...bot, ...botPatchQueue.overlayFor(bot.id) }),
-          });
+          const patched = withTaskWrites({ ...bot, ...botPatchQueue.overlayFor(bot.id) });
+          rawDispatch(frame.kind === "bot" ? { type: "botPatched", bot: patched } : { type: "botThreadsPatched", bot: patched, threadIds: frame.threadIds });
           break;
         }
         case "notify":
@@ -2897,7 +2904,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
     let stopLive = () => {};
     const startLive = (since: string | null) => { if (alive) stopLive = openLiveEvents({
-      since,
+      since, changedThreads: true,
       onOpen: () => rawDispatch({ type: "connected", value: true }),
       onError: () => rawDispatch({ type: "connected", value: false }),
       onSnapshotRequired: () => {
@@ -2909,9 +2916,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return hydrate();
       },
       onFrame: (frame) => {
-        publishLiveFrame(frame as ServerFrame);
-        if (hydrated) afterSendMotion(() => handleFrame(frame as ServerFrame));
-        else pendingFrames.push(withoutScreenPixels(frame as ServerFrame));
+        publishLiveFrame(frame as PageFrame);
+        if (hydrated) afterSendMotion(() => handleFrame(frame as PageFrame));
+        else pendingFrames.push(withoutScreenPixels(frame as PageFrame));
       },
     }); };
     retryHydrate = () => { if (!hydrated) { clearTimeout(loadRetry); wakeGaveUp = false; void hydrate(); } }; const stopBackRetry = onDeviceBack(() => { if (!hydrationPromise && (loadAttempts > 0 || wakeGaveUp)) retryHydrate?.(); });
