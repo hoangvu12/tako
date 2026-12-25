@@ -164,6 +164,7 @@ export async function exportJob(client: HeadlessClient, options: ExportOptions, 
     mkdirSync(dir, { recursive: true });
     const file = join(dir, unused(dir, wanted, taken));
     const written = await writeCapped(response, file, left).catch((error: unknown) => {
+      if ((error as NodeJS.ErrnoException).syscall) throw error;
       skipped.push({ ...about, reason: `the download broke off: ${error instanceof Error ? error.message : String(error)}` });
       return null;
     });
