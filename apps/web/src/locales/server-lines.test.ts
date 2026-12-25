@@ -452,7 +452,7 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/auto-approve.ts", "the saved tool permission"],
     ["apps/server/auto-approve.ts", "“Just do it”"],
     ["apps/server/auto-approve.ts", "The provider rejected this action despite  … ."],
-    ["apps/server/default-bot.ts", "Ask me how to do anything here. I can set up bots, apps and routines with you, and keep an eye on your day."],
+    ["apps/server/default-bot.ts", "Ask me how to do anything here. I can set up bots, apps and routines with you."],
     ["apps/server/default-bot.ts", "Hi! I'm  … , your helper for everything here."],
     ["apps/server/host/ask-cards.ts", "Your bot has a question"],
     ["apps/server/index.ts", "Command allowed once, but its allowlist rule could not be saved. Try a"],

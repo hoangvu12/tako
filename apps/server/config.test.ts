@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -12,6 +12,7 @@ import { cacheUntilConfigChanges,
   engineLaunches,
   DATA_DIR,
   dropRetiredSettings,
+  dropTakosCodexCopies,
   ensureDirs,
   instanceConfigs,
   isValidSshAlias,
@@ -1560,15 +1561,31 @@ describe("credential env preference", () => {
     expect(loadConfig().profile).toEqual({ name: "Ada" });
   });
 
-  it("removes the settings and files of Suggestions and the nightly memory job at startup, and nothing beside them", () => {
+  it("removes the settings and files of features that are gone at startup, and nothing beside them", () => {
     const file = join(DATA_DIR, "config.json");
-    const retired = ["offers.json", "suggestion-goals.md", "memory-upkeep.json"], kept = "watch.json";
+    const retired = ["offers.json", "suggestion-goals.md", "memory-upkeep.json", "waking-hours.json", "watch.json", "brief.json"], kept = "routines.json";
     writeFileSync(file, JSON.stringify({ features: { suggestions: false, suggestionsPerDay: 3, quickUpdates: true }, memory: { tidyHour: 4 }, profile: { name: "Ada" } }));
     for (const name of [...retired, kept]) writeFileSync(join(DATA_DIR, name), "{}");
     dropRetiredSettings(DATA_DIR);
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ features: { quickUpdates: true }, profile: { name: "Ada" } });
     expect([...retired, kept].filter((name) => existsSync(join(DATA_DIR, name)))).toEqual([kept]);
     rmSync(join(DATA_DIR, kept));
+  });
+
+  it("deletes Tako's old Codex copies at startup, and nothing outside its own tools folder", () => {
+    const home = join(DATA_DIR, "codex-cleanup"), elsewhere = join(DATA_DIR, "persons-tools");
+    const own = join(home, "tools", "codex", "0.177.1"), other = join(home, "tools", "npm"), theirs = join(elsewhere, "codex");
+    for (const dir of [own, other, theirs]) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, "file"), "x"); }
+    symlinkSync(theirs, join(home, "tools", "codex", "bin"), "junction");
+    dropTakosCodexCopies(home);
+    expect(readdirSync(join(home, "tools"))).toEqual(["npm"]);
+    expect(existsSync(join(theirs, "file"))).toBe(true);
+    rmSync(join(home, "tools"), { recursive: true });
+    symlinkSync(elsewhere, join(home, "tools"), "junction");
+    dropTakosCodexCopies(home);
+    expect(existsSync(join(theirs, "file"))).toBe(true);
+    rmSync(home, { recursive: true });
+    rmSync(elsewhere, { recursive: true });
   });
 
   it("prefers env for active credentials and ignores a retired provider override", () => {

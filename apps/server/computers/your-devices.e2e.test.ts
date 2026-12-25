@@ -150,7 +150,14 @@ afterAll(async () => {
   else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
   if (scratch) await removeTempDir(scratch);
 }, 60_000);
-beforeEach(() => { for (const server of linked.servers) for (const file of [askedFile(server), app(server, "told.jsonl")]) rmSync(file, { force: true }); });
+const openSessions = () => {
+  const used = tools(desk);
+  return used.filter((tool) => tool === "desktop_session_start").length - used.filter((tool) => tool === "desktop_session_end").length;
+};
+beforeEach(async () => {
+  await soon(openSessions).toEqual(0);
+  for (const server of linked.servers) for (const file of [askedFile(server), app(server, "told.jsonl")]) rmSync(file, { force: true });
+});
 
 describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
   it("sees the person's devices, picks one by name, and does the work there in the same turn once the person allowed it", async () => {

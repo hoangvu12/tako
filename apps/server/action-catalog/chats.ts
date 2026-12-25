@@ -24,7 +24,6 @@ export const CHATS: readonly Action[] = [
   action("msg.react", "POST /api/threads/:id/messages/:messageId/reactions", "React to a message", { emoji: z.string(), on: z.boolean() }, { risk: "everyday" }),
   action("thread.pin-message", "PATCH /api/bots/:id/tasks/:threadId", "Pin a message in a bot chat", { pinnedMessageId: z.string() }, { risk: "everyday" }),
   action("proactive.stop", "POST /api/proactive/stop", "Stop an automation's messages", { threadId: z.string(), messageId: z.string() }, { risk: "everyday" }),
-  action("watch-suggestion.answer", "POST /api/watch/suggestion", "Answer the keep-an-eye-on-my-day suggestion", { threadId: z.string(), messageId: z.string(), answer: z.enum(["on", "notNow"]) }, { risk: "borderline" }),
   action("thread.create", "POST /api/bots/:id/tasks", "Start a new chat with a bot", { title: z.string().optional(), projectId: z.string().optional(), from: z.unknown().optional(), select: z.boolean().optional(), greet: z.boolean().optional() }, { risk: "everyday" }),
   action("thread.create-with-cwd", "POST /api/bots/:id/tasks", "Start a new chat with a bot in a working folder", { cwd: z.string(), title: z.string().optional(), projectId: z.string().optional(), from: z.unknown().optional(), select: z.boolean().optional(), greet: z.boolean().optional() }, { risk: "approval" }),
   action("thread.set-title", "PATCH /api/bots/:id/tasks/:threadId", "Rename a thread", { title: z.string() }, { risk: "everyday" }),

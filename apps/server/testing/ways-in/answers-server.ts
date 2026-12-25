@@ -237,6 +237,5 @@ export const OTHER_ANSWERS = answers(
     ^/\.well-known/tako/domain-check/([a-f0-9]{64})$ in index.ts
     /health in webhook-ingress.ts`)],
   [no("part of a link being checked, not an address of this server"), each(`
-    / in mobile/link.ts
-    / in team-library.ts`)],
+    / in mobile/link.ts`)],
 );

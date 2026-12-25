@@ -78,7 +78,7 @@ const sentence = (error: unknown) => (error instanceof Error && error.message.tr
 export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; moveTakoTo(bot: string, deviceId: string, approved: { at: number; list: readonly StaysBehind[] }, into?: string): void; start(): void; leaving(): MovingBot[] } {
   const { entries: journal, save } = savedById(join(deps.dataDir, "device-moves-out.json"), journalSchema);
   const outcomes = new Map<string, MoveView>();
-  const running = new Set<string>();
+  const running = new Map<string, Promise<void>>();
   const takoStopped = new Map<string, { deviceId: string; approvedAt: number; until: number }>();
   const moves = createBotMoves({ ...deps, waits: () => null, takoMoves: true });
 
@@ -173,7 +173,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     journal.set(key, { to: move.to, name: move.name, phase: "abandon", bot });
     journal.delete(bot);
     save();
-    await abandon(key, bot, move.to);
+    go(key, () => abandon(key, bot, move.to));
   }
 
   async function answered(call: () => Promise<unknown>): Promise<void> {
@@ -295,19 +295,27 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       store: { read: () => null, write: () => {} },
       bot,
     });
-    await engine.send();
-    const gone = link.lost();
-    if (gone) throw gone;
+    const sendAll = async () => {
+      for (let pass = 1; ; pass++) {
+        const { result } = await engine.send();
+        const gone = link.lost();
+        if (gone) throw gone;
+        const noFiles = result.failed.find((failure) => failure.key === "files");
+        if (!noFiles) return;
+        if (pass === CHECK_PASSES) throw new Error(noFiles.error);
+      }
+    };
+    await sendAll();
     await sendFolder(bot, team, link, foldersOf(bot)).catch((error: unknown) => {
       if (error instanceof DeviceLinkError) throw error;
       console.warn(`device move: ${bot}'s files changed while they were copied: ${sentence(error)}`);
     });
     await hold(bot, team);
     await refuseNews(bot, team, told, false);
-    await engine.send();
+    await sendAll();
     let report = await engine.check();
     for (let pass = 1; !report.ok && pass < CHECK_PASSES; pass++) {
-      await engine.send();
+      await sendAll();
       report = await engine.check();
     }
     if (!report.ok) throw new Error(`Some of the bot did not reach ${team.name}.`);
@@ -332,6 +340,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     const team = { id: move.to, name: move.name };
     const self = openSelfApi(deps.loopbackUrl, deps.sessions);
     try {
+      await running.get(abandonKey(bot, move.to));
       await refuseOlder(team);
       await whileThere(move.to, moveBegin, { bot, into: move.into, carriesSkills: true }, { timeoutMs: REQUEST_MS });
       const link = failFastSession(move.to, bot);
@@ -348,8 +357,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
 
   const go = (bot: string, work: () => Promise<void>) => {
     if (running.has(bot)) return;
-    running.add(bot);
-    void work().catch((error: unknown) => console.error(`device move: ${sentence(error)}`)).finally(() => running.delete(bot));
+    running.set(bot, work().catch((error: unknown) => console.error(`device move: ${sentence(error)}`)).finally(() => running.delete(bot)));
   };
 
   const start = () => {

@@ -56,7 +56,7 @@ export class BotCreationDraft {
   export(): NewBotDefaults { return structuredClone({ ...this.template, routines: this.routines.map(routineTemplate) }); }
 
   private routine(input: RoutineInput, previous?: Routine): Routine {
-    const { resultsThreadId: _results, checks: _checks, access: _access, deliver: _deliver, chain: _chain, probe, timing, schedule, ...fields } = input;
+    const { resultsThreadId: _results, checks: _checks, access: _access, chain: _chain, probe, timing, schedule, ...fields } = input;
     const normalizedSchedule = schedule.type === "interval" ? {
       ...schedule, weekdays: schedule.weekdays ?? undefined,
       window: schedule.window ?? undefined, endsAt: schedule.endsAt ?? undefined,

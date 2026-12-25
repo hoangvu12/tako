@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vite-plus/test";
 import { BOT_PROFILE_LIMITS } from "../../../packages/shared/bot-profile.ts";
 import { botSkillTemplateSchema } from "../new-bot-defaults.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
-import { loadTeamFile, serverFolder, SKILL_MAX_BYTES, TEAM_BRIEF_MAX_BYTES } from "./team-file.ts";
+import { loadTeamFile, serverFolder, SKILL_MAX_BYTES } from "./team-file.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "tako-team-file-"));
 afterAll(() => removeTempDir(dir));
@@ -43,7 +43,7 @@ defaults:
   cwd: /work/visitors/
   tools: { deny: ["native:Bash"] }
 teams:
-  - { name: Launch Room, prune: true, brief: "We rehearse." }
+  - { name: Launch Room, prune: true }
 bots:
   - name: Room Lead
     chief: true
@@ -67,7 +67,7 @@ bots:
     expect(team.bots[1]).toMatchObject({ name: "Priya", team: "Launch Room", model: { instanceId: "claude", model: "claude-haiku-5-5" },
       browser: { enabled: true, profile: "guest" }, tools: { deny: ["native:Bash"] }, soul: "You are Priya.", skills: [], manages: [] });
     expect(team.bots[1]).not.toHaveProperty("chief");
-    expect(team.teams).toEqual([{ name: "Launch Room", brief: "We rehearse.", prune: true }]);
+    expect(team.teams).toEqual([{ name: "Launch Room", prune: true }]);
     expect(team.engines).toEqual([
       { kind: "claude", key: { env: "ANTHROPIC_API_KEY" }, baseUrl: "https://gateway.example", everyClaudeBot: true },
       { kind: "openai-compatible", key: { file: join(dir, "keys", "compat") }, baseUrl: { env: "COMPAT_URL" } },
@@ -92,12 +92,11 @@ bots:
     writeFileSync(join(dir, "crlf", "soul.md"), "Lead the rehearsal.\r\nWrite report.md.\r\n");
     writeFileSync(join(dir, "crlf", "skills", "report", "SKILL.md"), "---\r\nname: report\r\ndescription: Write it.\r\n---\r\nBody.\r\n");
     const team = loadTeamFile(file(JSON.stringify({ version: 1,
-      teams: [{ name: "T", brief: "Line one.\r\nLine two.\r\n" }],
+      teams: [{ name: "T" }],
       bots: [{ name: "A", team: "T", soul: { file: "soul.md" }, skills: [{ file: "skills\\report\\SKILL.md" }] }],
     }), join("crlf", "team.json")));
     expect(team.bots[0]!.soul).toBe("Lead the rehearsal.\nWrite report.md.\n");
     expect(team.bots[0]!.skills[0]).toMatchObject({ name: "report", text: "---\nname: report\ndescription: Write it.\n---\nBody.\n" });
-    expect(team.teams[0]!.brief).toBe("Line one.\nLine two.\n");
   });
 
   it("reads JSON too, and warns about a bot left on an automatic computer", () => {
@@ -123,14 +122,13 @@ bots:
     ["a title on two lines", 'bots: [{ name: A, title: "Buyer\\nand critic" }]', "bots[0].title: a title must fit on one line"],
     ["a name too long", `bots: [{ name: ${"n".repeat(BOT_PROFILE_LIMITS.name + 1)} }]`, `bots[0].name: must be at most ${BOT_PROFILE_LIMITS.name} characters`],
     ["a soul too long", `bots: [{ name: A, soul: ${"s".repeat(BOT_PROFILE_LIMITS.soul + 1)} }]`, `soul is over ${BOT_PROFILE_LIMITS.soul} bytes`],
-    ["a team brief too long", `teams: [{ name: T, brief: ${"b".repeat(TEAM_BRIEF_MAX_BYTES + 1)} }]\nbots: [{ name: A }]`, `brief is over ${TEAM_BRIEF_MAX_BYTES} bytes`],
+    ["shared instructions for a team, which the app no longer has", "teams: [{ name: T, brief: We rehearse. }]\nbots: [{ name: A }]", "brief"],
     ["a skill too big", "bots: [{ name: A, skills: [{ file: skills/huge/SKILL.md }] }]", "skills/huge/SKILL.md is over 256 KiB"],
   ])("refuses %s (exit 2)", (_what, body, message) => {
     expect(refused(`version: 1\n${body}\n`)).toEqual({ message: expect.stringContaining(message), exitCode: 2 });
   });
 
   it("holds a file to the limits the server holds each write to", async () => {
-    expect(TEAM_BRIEF_MAX_BYTES).toBe(24_000);
     const skill = { name: "big", description: "", source: "x", enabled: true };
     expect(botSkillTemplateSchema.safeParse({ ...skill, text: "x".repeat(SKILL_MAX_BYTES) }).success).toBe(true);
     expect(botSkillTemplateSchema.safeParse({ ...skill, text: "x".repeat(SKILL_MAX_BYTES + 1) }).success).toBe(false);

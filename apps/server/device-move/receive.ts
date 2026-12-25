@@ -309,7 +309,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
 
   async function wakeInMainBot(bot: string, { from, joins, goes }: Arrival): Promise<void> {
     const { into, done } = joins!;
-    const { main, routines } = mainBotHere(into);
+    const { main } = mainBotHere(into);
     const parcel = mainBotParcelSchema.parse(JSON.parse(readFileSync(staged(bot, PARCEL_UPLOAD), "utf8")));
     const once = async (step: string, work: () => unknown) => {
       if (done.includes(step)) return;
@@ -324,7 +324,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     await once("documents", () => { if (existsSync(documents)) new BotDocuments(join(deps.dataDir, "bot-documents")).takeIn(into, documents); });
     const designs = join(deps.dataDir, designsBeside(bot));
     await once("designs", () => { if (existsSync(designs)) new DesignStore(join(deps.dataDir, "designs")).takeIn(into, designs); });
-    for (const automation of parcel.automations) await once(`routine:${automation.id}`, () => takeInRoutine({ routines, self: api(bot) }, { bot, into, folder, parcel }, automation));
+    for (const automation of parcel.automations) await once(`routine:${automation.id}`, () => takeInRoutine(api(bot), { bot, into, folder, parcel }, automation));
     await once("memory", async () => { joins!.notes = await joinMemory(into, folder, parcel.memory); });
     await once("skills", () => deps.parcels.addSkillsSwitchedOn(into, parcel.skills));
     await once("waits", () => deps.parcels.takeOver(main, parcel));
