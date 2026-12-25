@@ -537,7 +537,7 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
     return true;
   }
 
-  const later = (delay) => { timer = timers.setTimeout(() => { void check().finally(() => later(intervalMs + Math.floor(random() * jitterMs))); }, delay); timer?.unref?.(); };
+  const later = (delay) => { if (timer) timers.clearTimeout(timer); timer = timers.setTimeout(() => { void check().finally(() => later(intervalMs + Math.floor(random() * jitterMs))); }, delay); timer?.unref?.(); };
   return {
     check, restart,
     state,
@@ -549,9 +549,7 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
      * comes after `delayMs` (the network needs a moment), then every half hour from there */
     soon(delayMs = 30_000) {
       kick?.();
-      if (!timer) return;
-      timers.clearTimeout(timer);
-      later(delayMs);
+      if (timer) later(delayMs);
     },
     stop() { if (timer) timers.clearTimeout(timer); if (quietTimer) timers.clearTimeout(quietTimer); timer = quietTimer = null; },
   };

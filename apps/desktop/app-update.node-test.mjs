@@ -658,3 +658,22 @@ test("a release with a block map is fetched as a delta from the update this app 
   assert.deepEqual(readdirSync(plain.dir).sort(), ["Tako-1.1.0-arm64.zip"]);
   done(plain);
 });
+
+test("a wake during a running check leaves one next check waiting, not two", async () => {
+  const waiting = new Map();
+  let ids = 0, answer;
+  const w = world({ extra: { [DESKTOP_MANIFEST_URL]: () => new Promise((resolve) => { answer = () => resolve(new Response("gone", { status: 404 })); }) },
+    options: { timers: { setTimeout: (fn) => { waiting.set(++ids, fn); return ids; }, clearTimeout: (id) => waiting.delete(id) } } });
+  w.updater.start();
+  const [[first, look]] = waiting;
+  waiting.delete(first);
+  look();
+  w.updater.soon();
+  answer();
+  await w.updater.check();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(waiting.size, 1);
+  w.updater.stop();
+  assert.equal(waiting.size, 0);
+  done(w);
+});
