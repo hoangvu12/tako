@@ -93,7 +93,6 @@ describe("the words", () => {
     expect(limits.limitLine(claude(92), NOW, " · ", "left")).toBe("Claude: 8% left · Resets 3:40 PM");
     expect(limits.limitLine(claude(100, true), NOW, " · ", "left")).toBe("Claude: at its limit · Resets 3:40 PM");
     expect(limits.limitLine(claude(100, true), NOW)).toBe("Claude: at its limit · Resets 3:40 PM");
-    expect(limits.nearLimitEngines([claude(89), { ...claude(90), engine: "codex" }]).map((limit) => limit.engine)).toEqual(["codex"]);
   });
 
   it("read a limit-reset automation as a sentence, and say when its time is not known", () => {
@@ -103,20 +102,6 @@ describe("the words", () => {
     expect(statusLine({ ...automation, id: "r", botId: "scout", enabled: true, nextRunAt: null, runs: [] }, NOW)).toContain("Runs when the limit resets (time not known yet)");
     expect(isDone({ schedule: { ...automation.schedule, at: NOW - 1 } }, NOW)).toBe(true);
     expect(isDone({ schedule: { ...automation.schedule, at: null } }, NOW)).toBe(false);
-  });
-
-  it("find the automations due before a reset on a bot that uses that engine", () => {
-    const due = limits.dueBeforeReset([
-      routine("before", NOW + HOUR), routine("after", RESET + 2 * 60_000), routine("paused", NOW + HOUR, { enabled: false }),
-      routine("other-bot", NOW + HOUR, { botId: "codex-bot" }), routine("limit", NOW + HOUR, { schedule: { type: "limit_reset", engine: "claude", repeat: "once", at: null } }),
-    ], (botId) => botId === "scout" ? "claude" : "codex", claude(92), NOW);
-    expect(due.map((candidate) => candidate.id)).toEqual(["before"]);
-  });
-
-  it("put each known reset in the calendar's range", () => {
-    expect(limits.resetMarkers([claude(92), { ...claude(10), engine: "codex", name: "Codex", resetsAt: null }], NOW, NOW + 24 * HOUR, NOW))
-      .toEqual([{ engine: "claude", name: "Claude", at: RESET }]);
-    expect(limits.resetMarkers([claude(92)], RESET + 1, RESET + HOUR, NOW)).toEqual([]);
   });
 });
 

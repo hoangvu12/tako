@@ -1,9 +1,8 @@
 import { lowerFirst } from "./lower-first";
 import { useEffect, useState } from "react";
 
-import { AFTER_RESET_MS, NEAR_LIMIT_PERCENT, nearLimit, type EngineLimit, type EngineLimitsReport, type LimitResetSchedule, type LimitWindowName, type LimitWindowUsage } from "../../../../packages/shared/limit-reset";
+import { NEAR_LIMIT_PERCENT, nearLimit, type EngineLimit, type EngineLimitsReport, type LimitResetSchedule, type LimitWindowName, type LimitWindowUsage } from "../../../../packages/shared/limit-reset";
 import { t } from "@/lib/i18n";
-import type { Routine } from "@/lib/routines";
 import { unlessRefused } from "@/lib/admin-scope";
 import { shownShare, type UsageDisplay } from "@/lib/usage-display";
 import { THIS_DEVICE } from "@/lib/device-facts";
@@ -12,7 +11,7 @@ import { useOtherDevice } from "@/lib/other-device";
 import { listenLiveFrames } from "@/lib/live-events";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
 
-export { AFTER_RESET_MS, nearLimit, NEAR_LIMIT_PERCENT, isLimitResetSchedule, type EngineLimit, type LimitResetSchedule } from "../../../../packages/shared/limit-reset";
+export { AFTER_RESET_MS, nearLimit, NEAR_LIMIT_PERCENT, type EngineLimit, type LimitResetSchedule } from "../../../../packages/shared/limit-reset";
 
 const POLL_MS = 60_000;
 const names = new Map<string, string>();
@@ -42,10 +41,8 @@ function displayName(engine: string, name: string | undefined): string {
   return KNOWN[engine] && (!name || name === engine) ? KNOWN[engine] : name || engine;
 }
 
-/** A server that predates limit resets answers without engines: that reads as none. */
-export function rememberLimits(next: Partial<EngineLimitsReport> | null | undefined, deviceId = THIS_DEVICE): void {
+export function rememberLimits(report: EngineLimitsReport, deviceId = THIS_DEVICE): void {
   const limits = limitsOf(deviceId);
-  const report = { checkedAt: next?.checkedAt ?? 0, engines: Array.isArray(next?.engines) ? next.engines : [] };
   limits.report = report;
   for (const limit of report.engines) { limit.name = displayName(limit.engine, limit.name); names.set(limit.engine, limit.name); }
   for (const listener of limits.listeners) listener(report);
@@ -106,8 +103,6 @@ export function limitLine(limit: EngineLimit, now = Date.now(), separator = " ·
   return limit.resetsAt !== null && limit.resetsAt > now ? `${share}${separator}${separator === " · " ? resets : lowerFirst(resets)}` : share;
 }
 
-export const nearLimitEngines = (engines: readonly EngineLimit[]) => engines.filter(nearLimit);
-
 export type UsageTone = "fine" | "near" | "out";
 
 export const USAGE_BARS = 4;
@@ -157,21 +152,6 @@ export function windowLabel(window: LimitWindowName): string {
   if (window === "weekly") return t("planUsage.weekly");
   if (window === "monthly") return t("planUsage.monthly");
   return t("usage.title");
-}
-
-export interface ResetMarker { engine: string; name: string; at: number }
-
-/** The calendar's markers: each engine's next known reset inside the range. */
-export function resetMarkers(engines: readonly EngineLimit[], from: number, to: number, now = Date.now()): ResetMarker[] {
-  return engines.flatMap((limit) => limit.resetsAt !== null && limit.resetsAt >= Math.max(from, now) && limit.resetsAt < to
-    ? [{ engine: limit.engine, name: limit.name, at: limit.resetsAt }] : []);
-}
-
-/** Schedules whose next run comes before `engine`'s reset, on a bot that works on that engine: "Move to after reset". */
-export function dueBeforeReset(routines: readonly Routine[], botEngine: (botId: string) => string | undefined, limit: EngineLimit, now = Date.now()): Routine[] {
-  if (limit.resetsAt === null || limit.resetsAt <= now) return [];
-  return routines.filter((routine) => routine.enabled && routine.schedule.type !== "limit_reset" && routine.nextRunAt !== null &&
-    routine.nextRunAt < limit.resetsAt! + AFTER_RESET_MS && botEngine(routine.botId) === limit.engine);
 }
 
 export function limitResetWhen(schedule: Pick<LimitResetSchedule, "engine" | "repeat">): string {
