@@ -117,7 +117,6 @@ describe("a bot's VPS computer on the real isolated server", () => {
     const bots: any[] = [];
     try {
       stall(); vpsState(); rmSync(dumpFile, { force: true }); rmSync(finishFile, { force: true });
-      // one desktop for all bots, as the isolated fixture has no per-bot screens to give out
       await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: false } });
       for (const name of ["Computer holder", "Computer waiter"]) {
         const { bot } = await api("POST", "/api/bots", { name, modelSelection: VPS_MODEL });

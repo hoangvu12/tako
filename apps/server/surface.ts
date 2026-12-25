@@ -26,7 +26,6 @@ export interface SurfacePlan {
 const SURFACES: ReadonlySet<string> = new Set(["cloud", "local", "browser"]);
 
 export function parseSurface(value: unknown): Surface | undefined {
-  // SAFETY: the set membership check is the narrowing; only the three literals pass.
   return typeof value === "string" && SURFACES.has(value) ? (value as Surface) : undefined;
 }
 

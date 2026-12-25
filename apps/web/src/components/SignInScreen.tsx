@@ -9,7 +9,6 @@ import { Icon } from "./Icon";
 export const SIGN_IN_SCREEN_MS = 4000;
 const RETRY_MS = 10_000;
 
-/** The view-only frame a cloud computer gives, as an image address; null for a place with no picture to show. */
 export function signInScreenPath(place: string, botId: string, threadId: string): string | null {
   return place === "cloud" ? `/api/bots/${encodeURIComponent(botId)}/computer/screenshot?threadId=${encodeURIComponent(threadId)}` : null;
 }

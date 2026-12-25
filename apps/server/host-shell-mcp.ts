@@ -268,9 +268,6 @@ export async function findFiles(
   return { text: `The file search could not run on this computer (${clip(failure, 300)}). Use run_command to look in a likely folder instead, with a depth limit.`, isError: true };
 }
 
-/** The desktop app's own server lends its computer's shell, and a server the person runs on a computer of theirs with `tako serve`
- * its own (where Claude Code and Codex run their shell too), only to an engine that has none, in a turn that works on this computer: never Off, a VPS or shared computer,
- * a guest's or a confined turn, or an automation's test run. */
 export function mountsHostShell(input: {
   engineHasShell: boolean; desktopApp: boolean; worksOn: "off" | string | undefined;
   selfHosted?: boolean;

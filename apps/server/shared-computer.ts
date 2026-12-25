@@ -20,7 +20,6 @@ export interface BotPlacement { computer?: string; vpsAlias?: string }
 
 export const sharedComputerOwner = (id: string): string => `computer_${id}`;
 
-/** The one cloud computer this workspace's bots share, remembered from the first time a bot is placed on it. */
 export class SharedComputers {
   private created = false;
   private problem?: string;
@@ -40,7 +39,6 @@ export class SharedComputers {
       this.problem = `The shared computer's registry could not be loaded: ${error instanceof Error ? error.message : String(error)}`;
     }
   }
-  /** The shared computer, or nothing before its first use. */
   list(): SharedComputer[] {
     if (this.problem) throw Object.assign(new Error(this.problem), { status: 503 });
     return this.created ? [this.computer] : [];
@@ -53,7 +51,6 @@ export class SharedComputers {
     if (!this.list().length) this.create();
     return this.computer;
   }
-  /** Whether sharing puts this bot on the shared computer instead of its own; never creates it. */
   wouldJoin(bot: BotPlacement): boolean {
     return (bot.computer === undefined || bot.computer === "cloud") && !bot.vpsAlias;
   }

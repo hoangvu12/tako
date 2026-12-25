@@ -694,8 +694,6 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     const call = directory && object(args) ? directory.call(args) : undefined;
     return call && !("answer" in call) ? { tool: catalog.get(call.name)!, args: call.arguments } : undefined;
   };
-  // a model that asks for vm_exec on a turn with no VPS desktop wants a shell: this computer's lent one answers,
-  // through its own approval and safety floor, instead of a refusal
   const shellCommand = integrations?.shell?.insteadOfVm
     ? [...registered].find(([, tool]) => tool.hostShell && tool.name === "run_command")?.[0] : undefined;
   const vmExecCommand = (name: string, args: unknown): Record<string, unknown> | undefined => {

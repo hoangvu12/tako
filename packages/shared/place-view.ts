@@ -75,7 +75,6 @@ export type ServerKind = "mac" | "pc" | "linux";
 
 /** The facts a place's state is read from. */
 export interface PlaceFacts {
-  /** The place to describe: Auto, Off, or one of the three places. */
   place: Place | "auto" | "off";
   server: ServerKind;
   bot: string;

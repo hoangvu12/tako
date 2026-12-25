@@ -36,8 +36,6 @@ describe("moving saved bots off the engine", () => {
   const newBotDefault = () => ({ instanceId: "claude", model: "claude-model" });
   const replacement = { instanceId: "claude", model: "claude-model" };
   const removed = new Set(["computer"]);
-  /** Bots without a connected VPS; every other bot has one and does not use the shared one (index.ts passes
-   * the same test): on Auto, the removed engine ran on the bot's own cloud computer. */
   const withoutVps = new Set<string>();
   beforeEach(() => withoutVps.clear());
   const hasVps = (bot: BotRecord) => !withoutVps.has(bot.id);

@@ -1,5 +1,3 @@
-// A failed run is the person's to hear about: one notification, never a Chief's thread or turn. A Chief's
-// retry_thread resumes a teammate's stopped thread here too.
 import { betweenBots } from "../../../packages/shared/wire.ts";
 import { IncidentLedger, incidentChip, RETRY_BLOCKED, RETRY_LEAD, type Incident, type IncidentKind } from "../incidents.ts";
 import { buildNotification, type Notification } from "../notify.ts";

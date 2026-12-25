@@ -359,8 +359,6 @@ export async function launchVerificationServer(
 
   const log = openSync(logPath, "a", 0o600);
   const childEnv = verificationServerEnvironment(parentEnv, dataDir, port);
-  // Opt-in VPS fixture: keep the temporary home and fake engine,
-  // granting only the explicitly selected machine connection and static UI.
   if (localVm) Object.assign(childEnv, {
     TAKO_EXTRA_PATH: [localVm.binDir, ...(process.platform === "win32" ? [join(childEnv.SYSTEMROOT || "C:\\Windows", "System32")] : [])].join(delimiter),
     CONTAINER_HOST: localVm.host,

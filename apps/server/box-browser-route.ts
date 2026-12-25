@@ -4,8 +4,6 @@ export type BoxBrowserRoute = "mounted" | "host" | "own-box" | "shared-box" | "n
 export function boxBrowserRoute(input: { mountedForTurn: boolean; inTurn: boolean; ownCloudBox: boolean; sharedComputer: boolean }): BoxBrowserRoute {
   if (input.mountedForTurn) return "mounted";
   if (!input.ownCloudBox && !input.sharedComputer) return "host";
-  // the shared computer's screen and browser profile belong to the turn's lease, so a turn without one (its computer was not
-  // answering, or the turn works with no computer) goes on without a browser instead of failing
   if (input.sharedComputer) return input.inTurn ? "none" : "shared-box";
   // a turn pinned to the built-in browser mounts no screen; its browser is still the bot's own box's Chromium
   return "own-box";

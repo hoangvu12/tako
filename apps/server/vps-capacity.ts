@@ -25,7 +25,6 @@ const ENVIRONMENT_LABEL = DOCKER_NAMES.label("environment");
 export interface VpsDesktopLimits { memoryMb: number; zramSwap?: boolean }
 export type VpsDocker = (args: string[], timeoutMs?: number) => Promise<{ stdout: string }>;
 export interface VpsCapacityHost {
-  /** container names of the desktops this server's bots and the shared computer own now */
   owned(): Set<string>;
   /** puts the least recently used idle desktop among `awake` to sleep; true once one stopped */
   sleepLeastRecent(alias: string, awake: string[]): Promise<boolean>;

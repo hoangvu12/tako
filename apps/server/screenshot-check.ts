@@ -1,6 +1,5 @@
 export type ScreenshotCheck = { ok: boolean; mime: "image/png" | "image/jpeg" };
 
-/** A truncated base64 transfer must never become a "successful" preview frame. */
 export function wholeScreenshot(bytes: Buffer): ScreenshotCheck {
   if (bytes.length < 512) return { ok: false, mime: "image/png" };
   const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;

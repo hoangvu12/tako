@@ -5440,7 +5440,6 @@ bus.subscribe((event: RuntimeEvent) => {
           Boolean(store.taskByThread(bot.id, event.threadId));
         const settleDirectTurn = (resumeQueued = false) => {
           settlingTurns.delete(event.threadId);
-          // A stale capture must never release a replacement generation's computer or busy state.
           const ownsResources = resourceOwner &&
             turnResourceOwners.get(event.threadId)?.generation === resourceOwner.generation;
           if (ownsResources) {

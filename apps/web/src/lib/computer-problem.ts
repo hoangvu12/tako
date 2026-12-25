@@ -23,7 +23,6 @@ export function computerProblem({ phase, failed, vps }: ComputerProblemInput): C
   const keepsFiles = vps?.keepsFiles !== false;
   if (phase === "vps-incompatible") {
     if (vps?.managed === false) return { line: "computer.problem.notOurs", fix: "settings", keepsFiles };
-    // the shared computer is replaced in Settings, never from one bot's tab
     return { line: "botPanel.screen.updateReady", fix: vps?.sharedComputer ? "settings" : "replace", keepsFiles };
   }
   if (!failed) return null;

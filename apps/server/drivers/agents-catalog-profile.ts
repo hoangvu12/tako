@@ -18,8 +18,6 @@ export interface CatalogProfile {
   botId: string;
   /** The person's Tako with a Chief's powers: its notification tools are mounted. */
   tako?: boolean;
-  /** A direct chat whose bot may pick where it works (Works on is not Off): select_computer
-   * is mounted, and the harness refuses a pick on any turn but a person's own message. */
   computerSelection?: boolean;
   /** The engine searches the web on its own at no cost to the person (Claude Code, Codex): the paid web_search_many is
    * not mounted. Absent means off. */

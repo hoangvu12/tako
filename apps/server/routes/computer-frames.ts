@@ -20,7 +20,6 @@ export interface ComputerFramesRouteDeps {
 
 type MapBot = Pick<BotRecord, "id" | "name" | "computer" | "hidden">;
 
-/** Every bot set to a cloud computer of its own, or that already has one. */
 export function mapComputers(input: {
   bots: readonly MapBot[];
   machine(owner: string): FrameMachine | undefined;

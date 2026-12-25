@@ -136,10 +136,8 @@ export async function readPageBundle(requested: string, roots: readonly string[]
   return { source: target, files, bytes, skipped, ...(options.videos ? { videos } : {}) };
 }
 
-/** The bot's own folders for a turn. */
 export type BotFolders = () => Promise<readonly string[]>;
 
-/** A chat page's bundle, videos included: readPageBundle within a bot's own folders. */
 export async function readBotPageBundle(requested: string, folders: BotFolders): Promise<PageBundle> {
   return readPageBundle(requested, await folders(), undefined, { videos: true });
 }

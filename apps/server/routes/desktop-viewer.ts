@@ -232,7 +232,6 @@ export function createDesktopViewer(deps: {
       return json(res, 409, { error: "The desktop viewer is not available." });
     }
     if (!match[2]) return json(res, 200, { password: connection.password });
-    // the viewer may ask the server to answer the desktop's handshake (see rfb-handshake.ts)
     const serverHandshake = url.searchParams.get("rfb") === "server";
     if (direct) return answerDirect(deps.direct!, offer, connection, serverHandshake, live, register, req, res, json);
     if (!upgrade || !pending) return json(res, 426, { error: "WebSocket upgrade required" });

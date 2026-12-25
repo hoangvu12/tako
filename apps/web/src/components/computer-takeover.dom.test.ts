@@ -11,7 +11,7 @@ let finish: (snapshot: TakeoverSnapshot) => void;
 const request = () => new Promise<TakeoverSnapshot>(resolve => { finish = resolve; });
 
 function Probe({ botId, session, held }: { botId: string; session: string; held: boolean }) {
-  seen = useComputerTakeover({ botId, session, held, request, viewerClose: null });
+  seen = useComputerTakeover({ botId, session, held, request });
   return null;
 }
 

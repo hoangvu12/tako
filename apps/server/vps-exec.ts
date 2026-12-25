@@ -16,7 +16,6 @@ export interface ContainerExecResult {
   stdout: string;
   stderr: string;
   timedOut: boolean;
-  /** set when the command did not finish on its own ("memory" and "killed" are not the time limit), with the box's limit when known */
   stopped?: ExecStop; memoryLimitBytes?: number;
 }
 

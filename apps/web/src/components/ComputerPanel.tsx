@@ -434,7 +434,6 @@ export function ComputerPanel({
   const livePreview = Boolean(liveTarget) && viewerLoads && livePreviewFailed !== viewerConnectionKey && pageVisible;
   const takeover = useComputerTakeover({
     botId: bot.id, session: viewerConnectionKey, held: control.held, request: requestControl,
-    viewerClose: null,
   });
   const liveHere = takeover.here && Boolean(liveTarget) && viewerLoads;
 
