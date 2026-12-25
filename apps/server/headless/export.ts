@@ -25,7 +25,7 @@ export interface ExportOptions {
 
 const TRANSCRIPT_MESSAGES = 2_000;
 const MESSAGE_TEXT_MAX = 50_000;
-const QUIET_MS = 60_000;
+const GIVE_UP_AFTER_QUIET_MS = 60_000;
 const enc = encodeURIComponent;
 
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "conversation";
@@ -106,10 +106,9 @@ function removeEarlierExport(out: string): void {
 
 const OVER_LIMIT = Symbol("over the byte limit");
 
-/** Takes as long as the file needs, and gives up once nothing has arrived for a minute. */
-async function download(client: HeadlessClient, path: string, init: RequestInit): Promise<Response> {
+async function downloadUntilQuiet(client: HeadlessClient, path: string, init: RequestInit): Promise<Response> {
   const quiet = new AbortController();
-  const timer = setTimeout(() => quiet.abort(new Error("nothing arrived for a minute")), QUIET_MS);
+  const timer = setTimeout(() => quiet.abort(new Error("nothing arrived for a minute")), GIVE_UP_AFTER_QUIET_MS);
   try {
     const response = await client.raw(path, { ...init, stream: true, signal: quiet.signal });
     timer.refresh();
@@ -198,7 +197,7 @@ export async function exportJob(client: HeadlessClient, options: ExportOptions, 
     into.push({ ...about, file: relative(out, file).split(sep).join("/"), bytes: written });
   };
   const fileRoute = (threadId: string, messageId: string, body: Rec) =>
-    download(client, `/api/threads/${enc(threadId)}/messages/${enc(messageId)}/file`, {
+    downloadUntilQuiet(client, `/api/threads/${enc(threadId)}/messages/${enc(messageId)}/file`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
     }).catch(() => null);
 

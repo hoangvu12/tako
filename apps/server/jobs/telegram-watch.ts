@@ -134,8 +134,7 @@ async function call<T>(token: string, method: string, query: Record<string, stri
   try { return JSON.parse(answer.body); } catch { return { ok: false, error_code: answer.status, description: `Telegram answered ${answer.status}` }; }
 }
 
-/** A job saved before lists were JSON keeps them with commas between. */
-function list(value = ""): string[] {
+function listFromJsonOrCommas(value = ""): string[] {
   try {
     const names: unknown = JSON.parse(value);
     if (Array.isArray(names)) return names.map(String);
@@ -154,7 +153,7 @@ interface State { offset?: number; toldPrivacy?: boolean; toldConflict?: boolean
 async function main(): Promise<void> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) throw new Error("TELEGRAM_BOT_TOKEN is not set: start the job with the token's Vault label in secret.");
-  const chats = list(process.env.TELEGRAM_WATCH_CHATS), keywords = list(process.env.TELEGRAM_WATCH_KEYWORDS);
+  const chats = listFromJsonOrCommas(process.env.TELEGRAM_WATCH_CHATS), keywords = listFromJsonOrCommas(process.env.TELEGRAM_WATCH_KEYWORDS);
   const dir = process.env.TAKO_JOB_DIR ?? ".";
   mkdirSync(dir, { recursive: true });
   const file = join(dir, "telegram-watch.json");

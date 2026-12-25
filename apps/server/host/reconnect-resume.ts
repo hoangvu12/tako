@@ -36,8 +36,7 @@ export function reconnectNote(...labels: string[]): string {
 }
 
 interface Turn { refused: Set<string>; text: string }
-/** `reconnected`: apps the chat has not been told about yet. */
-interface Wait { botId: string; servers: Map<string, string>; reconnected: Map<string, string>; at: number }
+interface Wait { botId: string; servers: Map<string, string>; untold: Map<string, string>; at: number }
 
 export function createReconnectResume(deps: ReconnectResumeDeps) {
   const now = deps.now ?? Date.now;
@@ -57,18 +56,18 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
       const label = app.label.toLowerCase();
       if (turn.refused.has(label) || (mentions && said.includes(label))) servers.set(app.server, app.label);
     }
-    if (servers.size) waits.set(threadId, { botId, servers, reconnected: waits.get(threadId)?.reconnected ?? new Map(), at: now() });
+    if (servers.size) waits.set(threadId, { botId, servers, untold: waits.get(threadId)?.untold ?? new Map(), at: now() });
   }
 
   function carryOn(threadId: string): void {
     const wait = waits.get(threadId);
-    if (!wait?.reconnected.size || startingCarryOn.has(threadId) || deps.held(threadId)) return;
+    if (!wait?.untold.size || startingCarryOn.has(threadId) || deps.held(threadId)) return;
     if (deps.botOf(threadId) !== wait.botId || now() - wait.at > RECONNECT_WAIT_MS) return void waits.delete(threadId);
-    const told = [...wait.reconnected];
-    wait.reconnected.clear();
+    const told = [...wait.untold];
+    wait.untold.clear();
     startingCarryOn.add(threadId);
     deps.carryOn(wait.botId, threadId, reconnectNote(...told.map(([, label]) => label))).then(() => {
-      if (!wait.servers.size && !wait.reconnected.size && waits.get(threadId) === wait) waits.delete(threadId);
+      if (!wait.servers.size && !wait.untold.size && waits.get(threadId) === wait) waits.delete(threadId);
       deps.line(threadId);
     }, () => {
       startingCarryOn.delete(threadId);
@@ -105,7 +104,7 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
         const label = wait.servers.get(server);
         if (label === undefined) continue;
         wait.servers.delete(server);
-        wait.reconnected.set(server, label);
+        wait.untold.set(server, label);
         later(() => carryOn(threadId), START_DELAY_MS);
       }
     },
