@@ -58,8 +58,8 @@ counts one second, or the median e2e time if it is an e2e file. Every file
 still runs exactly once, and each shard job logs a `duration-sequencer:` line
 with its share.
 
-Refresh the times from a few recent nightly or manual runs (they have all
-three platforms) when shards drift apart:
+Refresh the Linux times from a few recent nightly runs whose vitest shards all
+passed when shards drift apart:
 
 ```sh
 node scripts/testing/update-shard-weights.mjs --run <run id> --run <run id> --run <run id>
