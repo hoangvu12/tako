@@ -325,6 +325,24 @@ describe("team export", () => {
     }
   });
 
+  it("carries which Claude bots use the key into a workspace set the other way", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tako-team-export-"));
+    try {
+      for (const everyClaudeBot of [true, false]) {
+        const from = workspace({ bots: [{ id: "bot-a", name: "Dev" }], config: { anthropic: { configured: true, everyClaudeBot } } });
+        const to = workspace({ config: { anthropic: { configured: true, everyClaudeBot: !everyClaudeBot } } });
+        const out = join(dir, `${everyClaudeBot}.yaml`);
+        const io = { out: () => undefined, err: () => undefined, readStdin: async () => "" };
+        await teamExportVerb({ verb: "team export", flags: { out }, positionals: [], env: {}, io, output: new Output(io, {}), client: async () => from.client,
+          signal: new AbortController().signal, defaultWaitMs: 1_000 } as VerbContext);
+        await reconcile(to.client, loadTeamFile(out), options());
+        expect(to.state.config.anthropic.everyClaudeBot).toBe(everyClaudeBot);
+      }
+    } finally {
+      await removeTempDir(dir);
+    }
+  });
+
   it("takes a key written into a soul or a skill out of the file, and apply leaves those as they are", async () => {
     const KEY = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
     const { client, writes, state } = workspace();

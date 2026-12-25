@@ -418,7 +418,7 @@ export async function teamExportVerb(ctx: VerbContext): Promise<VerbOutcome> {
     if (config[spec.config]?.configured !== true) continue;
     const name = kind === "openai-compatible" ? "openaiCompatible" : kind;
     engines[name] = { key: { env: "SET_ME" }, ...(kind === "openai-compatible" && config.openaiCompat?.url ? { baseUrl: config.openaiCompat.url } : {}),
-      ...(kind === "claude" && config.anthropic?.everyClaudeBot === false ? { everyClaudeBot: false } : {}) };
+      ...(kind === "claude" ? { everyClaudeBot: config.anthropic.everyClaudeBot } : {}) };
   }
   const document = { version: 1, ...(Object.keys(engines).length ? { engines } : {}), ...(teamEntries.length ? { teams: teamEntries } : {}),
     bots: botEntries };
