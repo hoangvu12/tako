@@ -3,8 +3,8 @@ import type { LocaleKey } from "@/locales";
 
 export const LOAD_GIVE_UP_MS = 8_000;
 
-export function loadingLine({ connected, hydrated, developer, unreachable = false }: {
-  connected: boolean; hydrated: boolean; developer: boolean; unreachable?: boolean;
+export function loadingLine({ connected, hydrated, developer, unreachable }: {
+  connected: boolean; hydrated: boolean; developer: boolean; unreachable: boolean;
 }): { text: LocaleKey; busy: boolean; command: boolean; failed: boolean } {
   if (connected && hydrated) return { text: "app.loading.noBots", busy: false, command: false, failed: false };
   if (unreachable && !hydrated) return { text: "app.loading.unreachable", busy: false, command: developer, failed: true };
@@ -23,12 +23,19 @@ export function useElapsed(ms: number): boolean {
 }
 
 export function useLoadGaveUp(failed: boolean): boolean {
+  const late = useElapsed(LOAD_GIVE_UP_MS);
+  return failed && late;
+}
+
+function useHeldFor(on: boolean, ms: number): boolean {
   const [late, setLate] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setLate(true), LOAD_GIVE_UP_MS);
+    setLate(false);
+    if (!on) return;
+    const timer = setTimeout(() => setLate(true), ms);
     return () => clearTimeout(timer);
-  }, []);
-  return failed && late;
+  }, [on, ms]);
+  return on && late;
 }
 
 /** After this long a waking Tako cloud's line says it is taking longer than usual (the fleet's wakes take about 16 s). */
@@ -36,25 +43,12 @@ export const WAKING_SLOW_MS = 60_000;
 
 /** While the first chat read waits on a waking Tako cloud (`AppState.loadWaking`), the line the loader says. */
 export function useWakingLine(waking: boolean): LocaleKey | undefined {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    setSlow(false);
-    if (!waking) return;
-    const timer = setTimeout(() => setSlow(true), WAKING_SLOW_MS);
-    return () => clearTimeout(timer);
-  }, [waking]);
+  const slow = useHeldFor(waking, WAKING_SLOW_MS);
   return waking ? (slow ? "cloudAsleep.wakingSlow" : "cloudAsleep.wakingUp") : undefined;
 }
 
 export const WAKING_SAID_AFTER_MS = 800;
 
 export function useSavedListWaking(saved: boolean): boolean {
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    setLate(false);
-    if (!saved) return;
-    const timer = setTimeout(() => setLate(true), WAKING_SAID_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [saved]);
-  return saved && late;
+  return useHeldFor(saved, WAKING_SAID_AFTER_MS);
 }
