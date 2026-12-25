@@ -49,6 +49,7 @@ describe("opencode (ACP)", () => {
     expect(failureOf(serverLine(undefined, "server.freeModel.noReply"), { code: "free_timeout" })).toEqual({ reason: "timeout", detail: "free_timeout" });
     expect(failureOf(serverLine("de", "server.freeModel.limit"), { code: "free_pool_limit" })).toEqual({ reason: "quota", detail: "free_pool_limit" });
     expect(failureOf(serverLine("ja", "server.freeModel.noReply"), { code: "free_busy" }).reason).toBe("provider_down");
+    expect(failureOf(serverLine("en", "server.freeModel.noReply"), { code: "free_unavailable", stopReason: "no_reply" }).reason).toBe("model_not_found");
     expect(failureOf(serverLine(undefined, "server.freeModel.noReply")).reason).toBe("no_reply");
   });
 

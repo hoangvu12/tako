@@ -661,6 +661,8 @@ describe("functions on a UI card", () => {
     ["formatNumber without grouping", call("formatNumber", { value: 182040, grouping: false }), {}, "182040"],
     ["formatCurrency", call("formatCurrency", { value: { "@path": "/cost" }, currency: "usd" }), { cost: 25.99 }, "$25.99"],
     ["formatDate", call("formatDate", { value: { "@path": "/when" }, format: "EEEE, d MMMM yyyy HH:mm" }), { when: "2026-12-18T19:30" }, "Friday, 18 December 2026 19:30"],
+    ["formatDate as ISO", call("formatDate", { value: { "@path": "/when" }, format: "ISO" }), { when: "2026-12-18T19:30:00+01:00" }, "2026-12-18T18:30:00.000Z"],
+    ["an empty text for an offset no clock has", call("formatString", { value: "Starts ${formatDate(value: ${/when}, format: 'ISO')}" }), { when: "2026-12-18T19:30:00+99:00" }, "Starts "],
     ["pluralize", call("pluralize", { value: { "@path": "/count" }, one: "1 guest", other: call("formatString", { value: "${/count} guests" }) }), { count: 3 }, "3 guests"],
     ["pluralize with zero", call("pluralize", { value: { "@path": "/count" }, zero: "No guests yet", one: "1 guest", other: "guests" }), { count: 0 }, "No guests yet"],
   ])("shows %s", (_, text, data, expected) => {

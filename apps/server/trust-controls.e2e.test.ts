@@ -220,6 +220,10 @@ it("honors Ask every time at Full access whatever the person wrote, and for ever
 
 it("honors the daily allowance for explicit draft-and-send requests without classifying their wording", async () => {
   const b = outboundPolicyBot;
+  const lunch = { channel: "team", text: "Lunch at noon?" };
+  const firstTry = act(await mint(b.id, b.threadId), "slack/slack_post_message", lunch);
+  await respond(b.threadId, "deny");
+  notSent(await firstTry);
   expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 100 }, emailReview: false })).status).toBe(200);
   const before = apps.calls.length;
   const cardCount = (await cards(b.threadId)).filter(row => row.card?.outboundRequest).length;
@@ -230,6 +234,12 @@ it("honors the daily allowance for explicit draft-and-send requests without clas
   }
   expect(did(before)).toEqual(["gmail_send_email", "gmail_send_email"]);
   expect((await cards(b.threadId)).filter(row => row.card?.outboundRequest)).toHaveLength(cardCount);
+  const secondTry = act(await mint(b.id, b.threadId), "slack/slack_post_message", lunch);
+  await pending(b.threadId);
+  expect(did(before)).toEqual(["gmail_send_email", "gmail_send_email"]);
+  await respond(b.threadId, "allow");
+  expect((await secondTry).failed).toBe(false);
+  expect(did(before)).toEqual(["gmail_send_email", "gmail_send_email", "slack_post_message"]);
   expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "ask", dailyCap: 100 } })).status).toBe(200);
 });
 
