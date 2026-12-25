@@ -45,6 +45,15 @@ describe("commandTarget", () => {
 });
 
 describe("maskAssignments", () => {
+  it.each([
+    ['PASS="two words cut ear', "PASS=…"],
+    ["PASS='two words cut ear", "PASS=…"],
+    ["PASS=my\\ secret make", "PASS=… make"],
+    ["PASS=my\" se\"'cr et' make", "PASS=… make"],
+  ])("hides the whole value in %s", (command, shown) => {
+    expect(maskAssignments(command)).toBe(shown);
+  });
+
   it("keeps each name and drops its value", () => {
     expect(maskAssignments("FOO=bar BAZ=\"two words\" python x.py --flag=keep")).toBe("FOO=… BAZ=… python x.py --flag=keep");
     expect(maskAssignments("export TOKEN=abc && make PROFILE=release")).toBe("export TOKEN=… && make PROFILE=…");
