@@ -9,7 +9,7 @@
 // snapshot-before-every-turn cadence follows Cline.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, parse, resolve } from "node:path";
@@ -139,11 +139,24 @@ function folderShadow(botId: string, cwd: string): { worktree: string; shadow: s
   }
 }
 
-let gitProbe: Promise<boolean> | null = null;
-function gitAvailable(): Promise<boolean> {
-  gitProbe ??= new Promise((resolveProbe) => {
-    execFile("git", ["--version"], { windowsHide: true, timeout: 5_000 }, (err) => resolveProbe(!err));
+function gitAnswer(program: string, argument: string): Promise<string | null> {
+  return new Promise((answer) => {
+    execFile(program, [argument], { windowsHide: true, timeout: 5_000 }, (err, stdout) => answer(err ? null : stdout.trim()));
   });
+}
+
+/** Git for Windows puts a launcher on PATH that starts the real git.exe as a second process on every call. */
+async function findGit(): Promise<string | null> {
+  if (process.platform !== "win32") return (await gitAnswer("git", "--version")) === null ? null : "git";
+  const programs = await gitAnswer("git", "--exec-path");
+  if (programs === null) return null;
+  const direct = join(programs, "git.exe");
+  return (await gitAnswer(direct, "--version")) === null ? "git" : direct;
+}
+
+let gitProbe: Promise<string | null> | null = null;
+function gitProgram(): Promise<string | null> {
+  gitProbe ??= findGit();
   return gitProbe;
 }
 
@@ -206,11 +219,12 @@ function gitFailure(command: string, err: Error & { killed?: boolean }, stderr: 
   return new Error(`git ${command}: ${(stderr || err.message).trim().slice(0, 400)}`);
 }
 
-function runGit(args: string[], cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal, input?: string): Promise<string> {
+async function runGit(args: string[], cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal, input?: string): Promise<string> {
+  const program = (await gitProgram()) ?? "git";
   return new Promise((resolvePromise, rejectPromise) => {
     signal?.throwIfAborted();
     const child = execFile(
-      "git",
+      program,
       args,
       { cwd, env, signal, windowsHide: true, encoding: "utf8", timeout: GIT_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 },
       (err, stdout, stderr) => {
@@ -272,21 +286,10 @@ async function readHead(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSigna
   return { hash, tree, base };
 }
 
-/** Rewrites its config files on every use so exclude-list updates reach existing shadows. */
-async function ensureShadow(cwd: string, env: NodeJS.ProcessEnv, shadow: string, signal?: AbortSignal): Promise<Head> {
-  signal?.throwIfAborted();
-  mkdirSync(shadow, { recursive: true, mode: 0o700 });
-  writeFileSync(join(shadow, "gitconfig"), GITCONFIG, { mode: 0o600 });
-  writeFileSync(join(shadow, "gitconfig_empty"), "", { mode: 0o600 });
-  if (!existsSync(join(shadow, ".git", "HEAD"))) {
-    // --template= keeps the user's init.templateDir hooks/config out
-    await runGit(["init", "--initial-branch=main", "--template="], cwd, env, signal);
-  }
-  mkdirSync(join(shadow, ".git", "info"), { recursive: true });
-  writeFileSync(join(shadow, ".git", "info", "exclude"), EXCLUDES);
+async function taggedCacheFolders(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<string[]> {
   // Cargo and other tools put caches outside target/ or build/; honour the standard CACHEDIR.TAG.
   const tags = (await runGit(["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "**/CACHEDIR.TAG"], cwd, env, signal)).split("\0");
-  const cachePatterns = new Set<string>();
+  const folders = new Set<string>();
   for (const tag of tags) {
     if (!tag.includes("/") || /[\r\n]/.test(tag)) continue;
     try {
@@ -294,21 +297,36 @@ async function ensureShadow(cwd: string, env: NodeJS.ProcessEnv, shadow: string,
       const stat = lstatSync(path);
       if (!stat.isFile() || stat.size > 4096) continue;
       if (!readFileSync(path, "utf8").startsWith("Signature: 8a477f597d28d172789f06886806bc55")) continue;
-      const directory = tag.slice(0, -"CACHEDIR.TAG".length);
-      cachePatterns.add("/" + directory.replace(/[\\*?[\]#! ]/g, "\\$&"));
+      folders.add(tag.slice(0, -"CACHEDIR.TAG".length));
     } catch {
     }
   }
-  writeFileSync(join(shadow, ".git", "info", "exclude"), EXCLUDES + [...cachePatterns].join("\n") + "\n");
-  let head: Head;
-  try {
-    head = await readHead(cwd, env, signal);
-  } catch {
+  return [...folders];
+}
+
+function writeExcludes(shadow: string, caches: readonly string[]): void {
+  mkdirSync(join(shadow, ".git", "info"), { recursive: true });
+  const cachePatterns = caches.map((folder) => "/" + folder.replace(/[\\*?[\]#! ]/g, "\\$&"));
+  writeFileSync(join(shadow, ".git", "info", "exclude"), EXCLUDES + cachePatterns.join("\n") + "\n");
+}
+
+function writeShadowConfig(shadow: string): void {
+  mkdirSync(shadow, { recursive: true, mode: 0o700 });
+  writeFileSync(join(shadow, "gitconfig"), GITCONFIG, { mode: 0o600 });
+  writeFileSync(join(shadow, "gitconfig_empty"), "", { mode: 0o600 });
+}
+
+async function openShadow(cwd: string, env: NodeJS.ProcessEnv, shadow: string, signal?: AbortSignal): Promise<void> {
+  signal?.throwIfAborted();
+  writeShadowConfig(shadow);
+  const gitDir = join(shadow, ".git");
+  if (!existsSync(join(gitDir, "HEAD"))) {
+    await runGit(["init", "--initial-branch=main", "--template="], cwd, env, signal);
+  }
+  if (!existsSync(join(gitDir, "refs", "heads", "main")) && !existsSync(join(gitDir, "packed-refs"))) {
     await runGit(["commit", "--no-verify", "--allow-empty", "-m", "checkpoint base"], cwd, env, signal);
-    head = await readHead(cwd, env, signal);
   }
   await sweepLiveRefs(cwd, env, shadow, signal);
-  return head;
 }
 
 type FolderNames = { exact: Set<string>; folded: Set<string> };
@@ -355,16 +373,22 @@ async function caseRenamed(cwd: string, paths: readonly string[]): Promise<boole
   return paths.some((path) => renamed(path, false));
 }
 
-/** Would an incremental `git add -A` differ from a rebuilt index? Only when a tracked path became ignored or cache-tagged,
- * a folder became or stopped being a nested repository, or a path was renamed by case only. */
-async function indexNeedsRebuild(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<boolean> {
-  const list = (args: string[]) => runGit(args, cwd, env, signal).catch((e: unknown) => {
+async function listIndex(args: string[], cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<string | null> {
+  try {
+    return await runGit(["ls-files", "--cached", ...args, "-z"], cwd, env, signal);
+  } catch (e) {
     if (e instanceof GitTimeoutError || signal?.aborted) throw e;
     return null;
-  });
-  const ignored = await list(["ls-files", "--cached", "--ignored", "--exclude-standard", "-z"]);
-  if (ignored === null || ignored.length > 0) return true;
-  const staged = await list(["ls-files", "--stage", "-z"]);
+  }
+}
+
+async function tracksIgnoredPath(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<boolean> {
+  const ignored = await listIndex(["--ignored", "--exclude-standard"], cwd, env, signal);
+  return ignored === null || ignored.length > 0;
+}
+
+async function foldersOrNamesChanged(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<boolean> {
+  const staged = await listIndex(["--stage"], cwd, env, signal);
   if (staged === null) return true;
   const paths: string[] = [];
   const parents = new Set<string>();
@@ -383,21 +407,54 @@ async function indexNeedsRebuild(cwd: string, env: NodeJS.ProcessEnv, signal?: A
   return (process.platform === "darwin" || process.platform === "win32") && (await caseRenamed(cwd, paths));
 }
 
-async function stageWorkTree(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<void> {
-  if (await indexNeedsRebuild(cwd, env, signal)) await runGit(["read-tree", "--empty"], cwd, env, signal);
-  await runGit(["add", "-A", "--ignore-errors", "."], cwd, env, signal);
+/** Git streams files over this size into one pack instead of flushing an object file for each, except files it has to convert. */
+const INTO_ONE_PACK = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.bigFileThreshold", GIT_CONFIG_VALUE_0: "1" };
+
+async function stageWorkTree(cwd: string, env: NodeJS.ProcessEnv, shadow: string, signal?: AbortSignal): Promise<{ head: Head; complete: boolean }> {
+  const index = join(shadow, ".git", "index");
+  if (!existsSync(index)) await runGit(["read-tree", "--empty"], cwd, env, signal);
+  const checkedIndex = join(shadow, ".git", "index-checked");
+  copyFileSync(index, checkedIndex);
+  const checkEnv = { ...env, GIT_INDEX_FILE: checkedIndex };
+  writeExcludes(shadow, []);
+  const checks = Promise.all([tracksIgnoredPath(cwd, checkEnv, signal), foldersOrNamesChanged(cwd, checkEnv, signal)]);
+  checks.catch(() => {});
+  const [head, caches] = await Promise.all([readHead(cwd, env, signal), taggedCacheFolders(cwd, env, signal)]);
+
+  const nothingCaptured = head.hash === head.base;
+  const add = async (): Promise<boolean> => {
+    try {
+      await runGit(["add", "-A", "--ignore-errors", "."], cwd, nothingCaptured ? { ...env, ...INTO_ONE_PACK } : env, signal);
+      return true;
+    } catch (e) {
+      if (e instanceof GitTimeoutError || signal?.aborted) throw e;
+      return false;
+    }
+  };
+  let needsRebuild: boolean;
+  let complete = false;
+  if (caches.length > 0) {
+    needsRebuild = (await checks).includes(true);
+    writeExcludes(shadow, caches);
+    needsRebuild ||= await tracksIgnoredPath(cwd, env, signal);
+    if (!needsRebuild) complete = await add();
+  } else {
+    const [added, checked] = await Promise.all([add(), checks]);
+    needsRebuild = checked.includes(true);
+    complete = added;
+  }
+  if (needsRebuild) {
+    await runGit(["read-tree", "--empty"], cwd, env, signal);
+    complete = await add();
+  }
+  return { head, complete };
 }
 
-type CommitResult = { hash: string; advanced: boolean; compacted: boolean };
+type CommitResult = { hash: string; previous: string; compacted: boolean };
 
-/** A partial capture never replaces the last usable checkpoint; with `pin`, the pin lands in the ref transaction that moves HEAD. */
-async function commitAll(cwd: string, env: NodeJS.ProcessEnv, head: Head, label: string, pin?: string, signal?: AbortSignal): Promise<CommitResult | null> {
-  try {
-    await stageWorkTree(cwd, env, signal);
-  } catch (e) {
-    if (e instanceof GitTimeoutError) throw e;
-    return null;
-  }
+async function commitAll(cwd: string, env: NodeJS.ProcessEnv, shadow: string, label: string, signal?: AbortSignal): Promise<CommitResult | null> {
+  const { head, complete } = await stageWorkTree(cwd, env, shadow, signal);
+  if (!complete) return null;
   const tree = (await runGit(["write-tree"], cwd, env, signal)).trim();
   const changed = tree !== head.tree;
   let hash = head.hash;
@@ -407,10 +464,12 @@ async function commitAll(cwd: string, env: NodeJS.ProcessEnv, head: Head, label:
     // Parent only the empty marker: keeping the previous commit as an ancestor would retain every old tree.
     hash = (await runGit(["commit-tree", tree, "-p", base, "-m", message], cwd, env, signal)).trim();
   }
-  const advanced = hash !== head.hash;
-  const updates = [advanced ? `update HEAD ${hash} ${head.hash}\n` : "", pin ? `update ${liveRef(pin)} ${hash}\n` : ""].join("");
+  return { hash, previous: head.hash, compacted: hash !== head.hash && head.base === null };
+}
+
+async function moveRefs({ hash, previous }: CommitResult, cwd: string, env: NodeJS.ProcessEnv, pin?: string, signal?: AbortSignal): Promise<void> {
+  const updates = [hash !== previous ? `update HEAD ${hash} ${previous}\n` : "", pin ? `update ${liveRef(pin)} ${hash}\n` : ""].join("");
   if (updates !== "") await runGit(["update-ref", "--stdin"], cwd, env, signal, updates);
-  return { hash, advanced, compacted: advanced && head.base === null };
 }
 
 const commitsSinceGc = new Map<string, number>();
@@ -418,10 +477,10 @@ const commitsSinceGc = new Map<string, number>();
 /** Packs grow between collections because `git add` writes files over core.bigFileThreshold straight into packs. */
 const packBaselineKib = new Map<string, number>();
 
-/** Held until that turn's settled diff is queued, or until the next snapshot, which runs it first. */
+/** Held until that turn's diff has settled, or until the next snapshot, which runs it first. */
 const pendingCollections = new Map<string, () => Promise<void>>();
 
-function releaseCollection(shadow: string): void {
+function queuePendingCollection(shadow: string): void {
   const collect = pendingCollections.get(shadow);
   if (collect === undefined) return;
   pendingCollections.delete(shadow);
@@ -430,8 +489,9 @@ function releaseCollection(shadow: string): void {
 
 async function collectionDue(shadow: string, result: CommitResult, cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<boolean> {
   const freed = droppedPins.delete(shadow) || result.compacted;
-  if (!result.advanced && !freed) return false;
-  const commits = (commitsSinceGc.get(shadow) ?? 0) + (result.advanced ? 1 : 0);
+  const advanced = result.hash !== result.previous;
+  if (!advanced && !freed) return false;
+  const commits = (commitsSinceGc.get(shadow) ?? 0) + (advanced ? 1 : 0);
   commitsSinceGc.set(shadow, commits);
   let due = freed || commits >= GC_EVERY_COMMITS;
   if (!due) {
@@ -460,41 +520,40 @@ async function collectObsolete(cwd: string, env: NodeJS.ProcessEnv): Promise<voi
   }
 }
 
-/** Never throws. With `pin`, the commit stays reachable through later snapshots until release(pin). */
 export async function snapshot(botId: string, cwd: string, label: string, signal?: AbortSignal, opts?: { pin?: string }): Promise<string | null> {
   if (signal?.aborted) return null;
   if (disabledBots.has(botId)) return null;
-  if (!(await gitAvailable())) return null;
+  if (!(await gitProgram())) return null;
   if (refusalReason(cwd) !== null) return null;
   const folder = folderShadow(botId, cwd);
   if (folder === null || disabledFolders.has(folder.shadow)) return null;
   const { worktree, shadow } = folder;
-  try {
-    // Collect ahead of this snapshot, so this turn's diff never queues behind GC.
-    releaseCollection(shadow);
-    return await serialize(shadow, async () => {
+  queuePendingCollection(shadow);
+  return new Promise((captured) => {
+    serialize(shadow, async () => {
       const env = gitEnv(shadow, worktree);
-      const head = await ensureShadow(worktree, env, shadow, signal);
-      const result = await commitAll(worktree, env, head, label, opts?.pin, signal);
-      if (!result) return null;
+      await openShadow(worktree, env, shadow, signal);
+      const result = await commitAll(worktree, env, shadow, label, signal);
+      captured(result?.hash ?? null);
+      if (!result) return;
+      await moveRefs(result, worktree, env, opts?.pin, signal);
       // Held for this turn's settled diff, so GC never eats into the digest's capture window.
       if (await collectionDue(shadow, result, worktree, env, signal)) {
         pendingCollections.set(shadow, () => collectObsolete(worktree, env));
       }
-      return result.hash;
+    }).catch((e: unknown) => {
+      captured(null);
+      if (signal?.aborted) return;
+      const message = e instanceof Error ? e.message : String(e);
+      if (e instanceof GitTimeoutError) disableFolder(shadow, botId, worktree, message);
+      else disable(botId, message);
     });
-  } catch (e) {
-    if (signal?.aborted) return null;
-    const message = e instanceof Error ? e.message : String(e);
-    if (e instanceof GitTimeoutError) disableFolder(shadow, botId, worktree, message);
-    else disable(botId, message);
-    return null;
-  }
+  });
 }
 
 /** Queued behind the shadow's pending operations, so a diff already queued still finds its commit. */
 export async function release(botId: string, cwd: string, pin: string): Promise<void> {
-  if (!(await gitAvailable())) return;
+  if (!(await gitProgram())) return;
   try {
     const worktree = realpathSync(resolve(cwd));
     const shadow = shadowDir(botId, worktree);
@@ -514,15 +573,16 @@ export interface CheckpointDiff {
 
 export async function diffWorkingTree(botId: string, cwd: string, fromHash: string, signal?: AbortSignal): Promise<CheckpointDiff | null> {
   if (signal?.aborted || !COMMIT_HASH.test(fromHash)) return null;
-  if (disabledBots.has(botId) || !(await gitAvailable()) || refusalReason(cwd) !== null) return null;
+  if (disabledBots.has(botId) || !(await gitProgram()) || refusalReason(cwd) !== null) return null;
   const folder = folderShadow(botId, cwd);
   if (folder === null || disabledFolders.has(folder.shadow)) return null;
   const { worktree, shadow } = folder;
   try {
     const env = gitEnv(shadow, worktree);
-    const run = serialize(shadow, async () => {
-      await ensureShadow(worktree, env, shadow, signal);
-      await stageWorkTree(worktree, env, signal);
+    return await serialize(shadow, async () => {
+      await openShadow(worktree, env, shadow, signal);
+      const { complete } = await stageWorkTree(worktree, env, shadow, signal);
+      if (!complete) return null;
       const out = await runGit(["diff", "--cached", "--name-status", "--no-renames", "-z", fromHash], worktree, env, signal);
       const diff: CheckpointDiff = { changed: [], added: [], deleted: [] };
       const fields = out.split("\0").filter((field) => field.length > 0);
@@ -534,10 +594,7 @@ export async function diffWorkingTree(botId: string, cwd: string, fromHash: stri
         else diff.changed.push(path);
       }
       return diff;
-    });
-    // The collection this turn's snapshot left pending runs behind this diff.
-    releaseCollection(shadow);
-    return await run;
+    }).finally(() => queuePendingCollection(shadow));
   } catch (e) {
     if (e instanceof GitTimeoutError && !signal?.aborted) disableFolder(shadow, botId, worktree, e.message);
     return null;

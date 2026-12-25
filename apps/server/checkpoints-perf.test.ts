@@ -31,7 +31,7 @@ vi.mock("node:fs", async (importOriginal) => {
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
   const execFile = (file: string, args: string[], options: object, callback: (...rest: unknown[]) => void) => {
-    if (file === "git") {
+    if (/(^|[\\/])git(\.exe)?$/.test(file)) {
       hooks.calls.push(args);
       const injected = hooks.inject?.(args);
       if (injected) {
@@ -137,16 +137,18 @@ describe("incremental shadow index", () => {
     const { bot, cwd } = workspace();
     writeFileSync(join(cwd, "a.txt"), "one");
     await snapshot(bot, cwd, "first");
+    await drain(bot, cwd);
     writeFileSync(join(cwd, "a.txt"), "two");
     hooks.calls = [];
     const changed = await snapshot(bot, cwd, "changed", undefined, { pin: "dispatch-1" });
     expect(changed).toMatch(/^[0-9a-f]{40}$/);
-    expect(subcommands()).toEqual(["ls-files", "log", "ls-files", "ls-files", "add", "write-tree", "commit-tree", "update-ref", "count-objects"]);
+    await drain(bot, cwd);
+    expect(subcommands().slice(0, -1).toSorted()).toEqual(["ls-files", "log", "ls-files", "ls-files", "add", "write-tree", "commit-tree", "update-ref", "count-objects"].toSorted());
     expect(shadowGit(bot, cwd, "rev-parse", "HEAD").trim()).toBe(changed);
     expect(shadowGit(bot, cwd, "for-each-ref", "--format=%(objectname)", "refs/dusk-live/").trim()).toBe(changed);
     hooks.calls = [];
     expect(await snapshot(bot, cwd, "unchanged")).toBe(changed);
-    expect(subcommands()).toEqual(["ls-files", "log", "ls-files", "ls-files", "add", "write-tree"]);
+    expect(subcommands().toSorted()).toEqual(["ls-files", "log", "ls-files", "ls-files", "add", "write-tree"].toSorted());
     await release(bot, cwd, "dispatch-1");
   });
 
@@ -225,6 +227,7 @@ describe("incremental shadow index", () => {
     writeFileSync(join(cwd, "a.txt"), "two");
     hooks.calls = [];
     const before = await snapshot(bot, cwd, "collection due");
+    await drain(bot, cwd);
     hooks.inject = null;
     expect(subcommands()).not.toContain("gc");
     // the turn writes a file; its settled diff must not queue behind GC
@@ -274,6 +277,7 @@ describe("incremental shadow index", () => {
     collectionDue();
     hooks.calls = [];
     const hashB = await snapshot(bot, cwd, "turn B", undefined, { pin: "dispatch-B" });
+    await drain(bot, cwd);
     hooks.inject = null;
     expect(await diffWorkingTree(bot, cwd, hashA!)).toEqual({ changed: ["a.txt"], added: [], deleted: [] });
     await release(bot, cwd, "dispatch-A");
@@ -285,6 +289,7 @@ describe("incremental shadow index", () => {
     collectionDue();
     hooks.calls = [];
     const hashC = await snapshot(bot, cwd, "turn C");
+    await drain(bot, cwd);
     hooks.inject = null;
     await diffWorkingTree(bot, cwd, hashC!);
     await drain(bot, cwd);
