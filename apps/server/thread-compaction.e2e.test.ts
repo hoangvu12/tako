@@ -54,7 +54,7 @@ async function open(fixture: Awaited<ReturnType<typeof launchVerificationServer>
   await expect.poll(async () => answeredReport(await messages(main)), POLL).toBe(true);
   await settled();
   const prompts = () => readFileSync(join(scratch, "prompts.jsonl"), "utf8").trim().split("\n").map((line) => JSON.stringify(JSON.parse(line)));
-  const launches = () => readdirSync(scratch).filter((name) => name.startsWith("dump-")).map((name) => JSON.parse(readFileSync(join(scratch, name), "utf8")) as { env: Record<string, string>; cwd: string });
+  const launches = () => readdirSync(scratch).filter((name) => /^dump-\d+\.json$/u.test(name)).map((name) => JSON.parse(readFileSync(join(scratch, name), "utf8")) as { env: Record<string, string>; cwd: string });
   const task = async (threadId: string) => (await tasks()).find((one) => one.threadId === threadId);
   const userIds = async (threadId: string) => (await messages(threadId)).filter((m) => m.role === "user").map((m) => m.id);
   return { bot, main, worker, call, messages, settled, prompts, launches, task, userIds };
