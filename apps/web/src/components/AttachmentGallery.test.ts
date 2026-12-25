@@ -61,6 +61,15 @@ describe("audio attachments", () => {
     expect(blob.type).toBe("audio/mpeg");
     expect(await blob.text()).toBe("audio bytes");
   });
+
+  it("refuses anything the server does not call audio, and keeps authorization failures", async () => {
+    for (const mime of ["text/html", "application/octet-stream", "video/mp4", "image/svg+xml"]) {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response("not audio", { headers: { "content-type": mime } })));
+      await expect(loadMessageAudio(clip, message, new AbortController().signal)).rejects.toThrow("cannot be played");
+    }
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "outside this conversation" }), { status: 403 })));
+    await expect(loadMessageAudio(clip, message, new AbortController().signal)).rejects.toThrow("outside this conversation");
+  });
 });
 
 describe("message gallery", () => {
