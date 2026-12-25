@@ -1,3 +1,4 @@
+// The engine this device listens through right now, and the bridge that speaks for it.
 import { fishSpeech } from "../fish-speech";
 import type { VoiceBridge } from "./bridge";
 import { currentVoiceDevice, phoneVoice } from "./device";

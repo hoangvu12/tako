@@ -31,6 +31,7 @@ describe("listening once for the Settings test", () => {
     expect(bridge.speechFinish).toHaveBeenCalledTimes(1);
     events.transcript({ partial: false, text: "Hello there." });
     await expect(result).resolves.toEqual({ ok: true, text: "Hello there." });
+    // the listeners are gone: a late line changes nothing and throws nothing
     events.transcript({ partial: false, text: "late" });
   });
 

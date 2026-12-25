@@ -5,6 +5,18 @@ export type CallRecordLine =
   | { kind: "step"; id: string; tool: NonNullable<Message["tool"]> }
   | { kind: "approval"; id: string; card: NonNullable<Message["card"]> };
 
+export function callRecordLines(transcript: readonly Message[], callId: string): CallRecordLine[] {
+  const requests = callRequests(transcript, callId);
+  if (requests.size === 0) return [];
+  const lines: CallRecordLine[] = [];
+  for (const message of transcript) {
+    if (!message.requestMessageId || !requests.has(message.requestMessageId)) continue;
+    const line = callRecordLine(message);
+    if (line) lines.push(line);
+  }
+  return lines;
+}
+
 export type CallConversationEntry =
   | { kind: "said"; id: string; message: Message }
   | { kind: "answer"; id: string; message: Message }
@@ -30,10 +42,6 @@ export function callConversation(transcript: readonly Message[], callId: string)
   return entries;
 }
 
-export function callRecordLines(transcript: readonly Message[], callId: string): CallRecordLine[] {
-  return callConversation(transcript, callId).filter((entry) => entry.kind === "step" || entry.kind === "approval");
-}
-
 function callRequests(transcript: readonly Message[], callId: string): Set<string> {
   const requests = new Set<string>();
   for (const message of transcript) {
@@ -45,6 +53,7 @@ function callRequests(transcript: readonly Message[], callId: string): Set<strin
 function callRecordLine(message: Message): CallRecordLine | null {
   const { card } = message;
   if (isToolStep(message)) {
+    // Harness chips have no provider item id; listing them would show an auto-approved action twice.
     return message.tool.itemId !== undefined ? { kind: "step", id: message.id, tool: message.tool } : null;
   }
   if (message.kind === "options" && card?.requestId && card.tool && !card.questionRequest) {

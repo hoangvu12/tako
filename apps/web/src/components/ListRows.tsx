@@ -4,7 +4,7 @@ import { Check, ChevronRight, Copy, type GlyphIcon } from "../icons";
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
-import { reducedMotion } from "@/lib/onboarding";
+import { motionReduced } from "@/lib/ghost-exit";
 import { plainDialogText, systemDialogs, type SystemFormOptions } from "@/lib/system-dialog";
 import { BAR_RANK, useChrome, useNativeBar, useSheetPushDepth } from "@/mobile/chrome";
 import { useNativeTrail } from "@/mobile/native-push";
@@ -403,7 +403,7 @@ export function WipeStack({ at, depth, group, layer }: { at: string; depth: numb
     const scroller = live.current?.querySelector<HTMLElement>("[data-wipe-scroll]");
     const copy = within ? snapshotLayer(live.current) : null;
     still.current = copy ? { id: (wipe?.id ?? 0) + 1, copy } : null;
-    setWipe(within ? { direction: reducedMotion() ? "fade" : depth > shown.depth ? "push" : "pop", from: shown.at, scrollTop: scroller?.scrollTop ?? 0, id: (wipe?.id ?? 0) + 1 } : null);
+    setWipe(within ? { direction: motionReduced() ? "fade" : depth > shown.depth ? "push" : "pop", from: shown.at, scrollTop: scroller?.scrollTop ?? 0, id: (wipe?.id ?? 0) + 1 } : null);
   }
   useLayoutEffect(() => {
     if (shown.group !== group) return;

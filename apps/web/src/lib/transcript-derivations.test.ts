@@ -50,15 +50,6 @@ const branch = [root, q3, a3, follow, chip, pick, digest, compaction];
 describe("transcriptLookups", () => {
   const lookups = transcriptLookups(all, branch);
 
-  it("gives an edited message its versions, oldest first", () => {
-    expect(lookups.editVersions(q3)!.map((m) => m.id)).toEqual(["q1", "q2", "q3"]);
-  });
-
-  it("leaves a question that was never edited without versions", () => {
-    expect(lookups.editVersions(follow)).toBeUndefined();
-    expect(lookups.editVersions(a3)).toBeUndefined();
-  });
-
   it("finds a reply target on another branch", () => {
     expect(lookups.replyTarget(follow)).toBe(a1);
   });

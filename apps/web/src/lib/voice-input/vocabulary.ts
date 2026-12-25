@@ -1,8 +1,13 @@
+// Names recognizers get wrong (the person's bots, the person, products): sent as hints where a recognizer takes them,
+// and mended in every transcript.
+
 export interface VocabTerm {
   text: string;
+  /** The person's own names (their bots, themselves): fixed even where the word is also an ordinary one. */
   own?: boolean;
 }
 
+/** Products people name out loud, left out where the name is also an everyday word (Notion, Slack, Linear). */
 const PRODUCTS = [
   "Tako", "GitHub", "Gmail", "Figma", "Vercel", "Cloudflare", "Product Hunt", "ChatGPT", "OpenAI", "Anthropic",
   "WhatsApp", "YouTube", "LinkedIn", "Dropbox", "HubSpot", "Shopify", "Supabase", "MongoDB", "TypeScript", "JavaScript",
@@ -34,10 +39,12 @@ export function voiceVocabulary({ bots = [], person = "" }: { bots?: readonly { 
   return out;
 }
 
+/** What recognizers that take hints are sent. */
 export function vocabularyHints(terms: readonly VocabTerm[]): string[] {
   return terms.map((term) => term.text);
 }
 
+/** Whether a lowercase word is an ordinary dictionary word: true, false, or null where nothing here can tell. */
 export type KnownWord = (word: string) => boolean | null;
 
 function distance(a: string, b: string, limit: number): number {
@@ -56,12 +63,14 @@ function distance(a: string, b: string, limit: number): number {
   return previous[b.length]!;
 }
 
+// letters that open a word with the same sound, so "JitHub" can still be GitHub
 const SOUNDS = [["g", "j"], ["c", "k", "q"], ["s", "c", "z"], ["f", "p"], ["v", "w"], ["i", "e", "y"]];
 const soundsAlike = (a: string, b: string) => a === b || SOUNDS.some((group) => group.includes(a) && group.includes(b));
 
 interface Word {
   start: number;
   end: number;
+  /** The word without a possessive "'s", which stays in place. */
   stem: string;
 }
 
@@ -76,6 +85,11 @@ function wordsOf(text: string): Word[] {
   });
 }
 
+/**
+ * Mends names in a transcript. Spacing and case always count ("Tako", "git hub", "figma"); a near miss only
+ * counts where `known` can say the heard word is not a real word (a spelling slip like "JitHub" or "Sidharth", never
+ * "Martin" for a bot called Marvin), so without a dictionary only exact names are touched.
+ */
 export function mendTranscript(text: string, terms: readonly VocabTerm[], known?: KnownWord): string {
   if (!text || !terms.length) return text;
   const words = wordsOf(text);
@@ -89,6 +103,7 @@ export function mendTranscript(text: string, terms: readonly VocabTerm[], known?
     let hit: { size: number; text: string } | null = null;
     for (let size = Math.min(3, words.length - i); size >= 1 && !hit; size -= 1) {
       const span = words.slice(i, i + size);
+      // a name never spans a sentence or a clause
       if (span.slice(1).some((word, k) => /[.,;:!?]/.test(text.slice(span[k]!.end, word.start)))) continue;
       const heard = text.slice(span[0]!.start, span.at(-1)!.end);
       const key = compact(heard);
@@ -96,6 +111,7 @@ export function mendTranscript(text: string, terms: readonly VocabTerm[], known?
         if (target.parts > size + 1 || size > target.parts + 1) continue;
         if (key === target.key) {
           if (heard === target.term.text) break;
+          // a lone everyday word only changes case for the person's own names: "ember" stays fire for everyone else
           const lone = size === 1 && target.parts === 1;
           if (lone && !target.term.own && knownWord(heard) === true) continue;
           hit = { size, text: target.term.text };
@@ -105,6 +121,7 @@ export function mendTranscript(text: string, terms: readonly VocabTerm[], known?
         if (!soundsAlike(key[0]!, target.key[0]!)) continue;
         const limit = target.key.length >= 10 ? 2 : 1;
         if (distance(key, target.key, limit) > limit) continue;
+        // a real word is what the person said: only a slip the dictionary does not know is mended
         if (span.every((word) => knownWord(word.stem) !== false)) continue;
         hit = { size, text: target.term.text };
         break;
@@ -123,6 +140,7 @@ export function mendTranscript(text: string, terms: readonly VocabTerm[], known?
   return out + text.slice(at);
 }
 
+/** This computer's spelling dictionary, where the desktop app has one. */
 export function deviceKnownWord(): KnownWord | undefined {
   const knows = globalThis.window?.takoDesktop?.spellingKnows;
   return typeof knows === "function" ? (word) => knows(word) : undefined;

@@ -1,11 +1,13 @@
-import { rmsOf } from "../voice-call/vad";
-
 // One contract for every recognizer, the same five methods window.takoDesktop's speech helper always spoke, plus the
 // input level the waveform draws. `text` is the whole session so far; `partial: false` ends the session's words.
+
 export type VoiceLine = {
   partial?: boolean;
   text?: string;
   error?: string;
+  utteranceFinal?: boolean;
+  speechStart?: number;
+  speechDuration?: number;
 };
 export type VoiceEnd = { code: number | null; reason?: string; message?: string };
 
@@ -29,6 +31,7 @@ export interface VoiceBridge {
   onSpeechLevel?(cb: (level: number) => void): () => void;
 }
 
+/** A tiny event hub for bridges written in the page. */
 export function createVoiceEvents() {
   const transcripts = new Set<(line: VoiceLine) => void>();
   const ends = new Set<(info: VoiceEnd) => void>();
@@ -49,7 +52,11 @@ export function createVoiceEvents() {
   };
 }
 
+/** Root mean square of a frame, scaled so normal speech fills most of the waveform's height. */
 export function levelOf(frame: Float32Array): number {
+  let sum = 0;
+  for (const sample of frame) sum += sample * sample;
+  const rms = Math.sqrt(sum / (frame.length || 1));
   // speech sits around 0.02 to 0.2 rms; a square root lifts the quiet end so a soft voice still moves the bars
-  return Math.min(1, Math.sqrt(rmsOf(frame) * 6));
+  return Math.min(1, Math.sqrt(rms * 6));
 }

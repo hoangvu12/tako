@@ -22,6 +22,7 @@ describe("which engine listens", () => {
   it("uses a chosen service once its key is saved on this device", () => {
     expect(resolveEngine(prefs({ engine: "elevenlabs" }), mac, { elevenlabs: true })).toEqual({ kind: "provider", provider: "elevenlabs" });
     expect(resolveEngine(prefs({ engine: "groq" }), iphone, { groq: true })).toEqual({ kind: "provider", provider: "groq" });
+    expect(resolveEngine(prefs({ engine: "sarvam" }), windows, { sarvam: true })).toEqual({ kind: "provider", provider: "sarvam" });
   });
 
   it("falls back to the built-in one, saying why, while a chosen service is not set up or cannot run here", () => {
@@ -40,10 +41,14 @@ describe("which engine listens", () => {
   it("listens through the server's key wherever the device has no recognizer of its own", () => {
     const linux: VoiceDevice = { kind: "desktop", os: "linux", system: "fish-audio", providers: true };
     const remote: VoiceDevice = { kind: "desktop", os: "mac", system: null, providers: false };
+    // Linux: available once any listening key is connected to the bot's server, nothing before
     expect(resolveEngine(prefs(), linux, {}, true)).toEqual({ kind: "system", engine: "fish-audio" });
     expect(resolveEngine(prefs(), linux, {}, false)).toEqual({ kind: "none", reason: "no-recognizer" });
+    // a page from another computer cannot reach this Mac's recognizer, but the server can still hear it
     expect(resolveEngine(prefs(), remote, {}, true)).toEqual({ kind: "system", engine: "fish-audio" });
+    // the Mac's own recognizer always wins over the server
     expect(resolveEngine(prefs(), mac, {}, true)).toEqual({ kind: "system", engine: "apple-speech" });
+    // a phone records only through its own plugin
     expect(resolveEngine(prefs(), { kind: "phone", os: "android", system: null, providers: true }, {}, true)).toEqual({ kind: "none", reason: "no-recognizer" });
   });
 
@@ -53,6 +58,8 @@ describe("which engine listens", () => {
     // a gateway on this computer may take no key at all
     expect(providerReady("openai-compatible", prefs({ compatBaseUrl: "http://127.0.0.1:8317/v1" }), {})).toBe(true);
     expect(providerReady("deepgram", prefs(), { deepgram: false })).toBe(false);
+    expect(providerReady("sarvam", prefs(), { sarvam: false })).toBe(false);
+    expect(providerReady("sarvam", prefs(), { sarvam: true })).toBe(true);
     expect(providerRunsOn("whisper-cpp", windows)).toBe(true);
     expect(providerRunsOn("sarvam", iphone)).toBe(true);
     expect(providerRunsOn("assemblyai", browser)).toBe(false);

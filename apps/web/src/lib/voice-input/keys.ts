@@ -40,6 +40,11 @@ export async function refreshVoiceKeys(): Promise<KeyState> {
   return known;
 }
 
+export function voiceKeysNow(): KeyState {
+  return known;
+}
+
+/** Which services have a key on this device, refreshed on mount and after every save. */
 export function useVoiceKeys(): KeyState {
   const [state, setState] = useState<KeyState>(known);
   useEffect(() => {

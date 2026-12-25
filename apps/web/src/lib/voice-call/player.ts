@@ -5,16 +5,19 @@ export type Render = (text: string, signal: AbortSignal) => Promise<ArrayBuffer>
 export type Prepare = (text: string, signal: AbortSignal) => Promise<string[]>;
 
 const AHEAD = 2;
+/** A breath between sentences: back to back they sound read, not said. */
 const SENTENCE_GAP_S = 0.09;
 const FADE_S = 0.06;
 const DUCKED = 0.18;
 
+/** The computer's own voice, for blocks said before the built-in voice is ready. */
 export interface SystemVoice {
   use(): boolean;
   speak(text: string, signal: AbortSignal): Promise<void>;
 }
 
 export interface PlayerEvents {
+  /** Fires once for each block as its sound starts. */
   onBlockStart?(text: string, index: number): void;
   onIdle?(): void;
   onError?(message: string): void;
@@ -63,6 +66,7 @@ export class CallPlayer {
     return this.sources.size > 0 || this.busyStreams > 0 || this.systemSpeaking;
   }
 
+  /** 0 to 1, what the bot's voice sounds like right now. */
   level(): number {
     // the computer's voice cannot be measured from the page: a gentle talking motion stands in for it
     if (this.systemSpeaking) {
@@ -83,6 +87,7 @@ export class CallPlayer {
     this.gain.gain.setTargetAtTime(on ? DUCKED : 1, now, 0.03);
   }
 
+  /** Fades out whatever plays and drops what is queued. */
   stop(): void {
     this.generation += 1;
     this.busyStreams = 0;
@@ -96,7 +101,12 @@ export class CallPlayer {
       gain.gain.cancelScheduledValues(now);
       gain.gain.setValueAtTime(gain.gain.value, now);
       gain.gain.linearRampToValueAtTime(0, now + FADE_S);
-      for (const source of this.sources) source.stop(now + FADE_S + 0.01);
+      for (const source of this.sources) {
+        try {
+          source.stop(now + FADE_S + 0.01);
+        } catch {
+        }
+      }
       gain.gain.setValueAtTime(1, now + FADE_S + 0.02);
     }
     this.sources.clear();
@@ -126,6 +136,8 @@ export class CallPlayer {
     });
   }
 
+  /** A stream of blocks for one reply; a new stream silences the one before it. */
+  /** `gate`: each block waits for it before it plays (the connect chime finishing). */
   begin(gate?: (text: string, index: number) => Promise<void>): SpeechStream {
     this.stop();
     const mine = this.generation;
@@ -152,6 +164,7 @@ export class CallPlayer {
       const fill = () => {
         while (rendering.length < AHEAD && index + rendering.length < pending.length) {
           const text = pending[index + rendering.length]!;
+          // Decided per sentence: once the built-in voice is ready the next sentence uses it, with no gap.
           if (this.system?.use()) {
             rendering.push(Promise.resolve({ system: true as const }));
             continue;
@@ -248,6 +261,7 @@ export class CallPlayer {
     };
   }
 
+  /** Speaks a line the call itself says (a question to answer, a step being taken). */
   async say(text: string): Promise<void> {
     const stream = this.begin();
     try {

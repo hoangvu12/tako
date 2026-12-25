@@ -1,8 +1,9 @@
+// The page's own microphone, for services the page streams to and for the waveform where the recognizer cannot say how
+// loud the voice is. 16 kHz mono, small frames so the waveform keeps up with the voice.
 export const MIC_SAMPLE_RATE = 16_000;
-export const FRAME_SAMPLES = 512;
+const FRAME_SAMPLES = 512;
 
 export interface MicCapture {
-  setMuted(muted: boolean): void;
   close(): void;
 }
 
@@ -19,35 +20,24 @@ export function micFailureReason(error: unknown): MicError["reason"] {
   return "microphone-failed";
 }
 
-/** Chromium's echo canceller hears everything the app plays (Chrome-wide echo cancellation, on by default on macOS,
- * Windows and Linux), so the bot's voice is taken out of the microphone and the person can talk over it. Plain `true`:
- * `echoCancellation: "all"` delivered only silence in headless Chromium 151. */
 export async function openMic(onFrame: (frame: Float32Array) => void): Promise<MicCapture> {
   let stream: MediaStream | undefined;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
     const context = new AudioContext({ sampleRate: MIC_SAMPLE_RATE });
     const source = context.createMediaStreamSource(stream);
-    // ScriptProcessor rather than an AudioWorklet: no extra module to load, and 32 ms frames are plenty for turn-taking.
     const processor = context.createScriptProcessor(FRAME_SAMPLES, 1, 1);
     let open = true;
-    let muted = false;
     processor.onaudioprocess = (event) => {
-      if (!open) return;
-      const frame = new Float32Array(event.inputBuffer.getChannelData(0));
-      onFrame(muted ? frame.fill(0) : frame);
+      if (open) onFrame(new Float32Array(event.inputBuffer.getChannelData(0)));
     };
     source.connect(processor);
     processor.connect(context.destination);
     void context.resume().catch(() => {});
     const tracks = stream.getTracks();
     return {
-      setMuted(next) {
-        muted = next;
-        for (const track of tracks) track.enabled = !next;
-      },
       close() {
         if (!open) return;
         open = false;

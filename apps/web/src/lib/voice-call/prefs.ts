@@ -12,6 +12,7 @@ export const CALL_VOICES = [
   { id: "bf_emma", label: "Emma" },
   { id: "bm_george", label: "George" },
 ] as const;
+/** "account": the voice set up in Settings (ElevenLabs, Fish Audio, OpenAI…), with the bot's own voice there. */
 export const ACCOUNT_VOICE = "account";
 export type CallVoiceId = (typeof CALL_VOICES)[number]["id"] | typeof ACCOUNT_VOICE;
 
@@ -22,6 +23,7 @@ export const CALL_SPEEDS = [
 ] as const;
 
 export interface CallPrefs {
+  /** Per bot, so each bot keeps its own voice. */
   voices: Record<string, CallVoiceId>;
   speed: number;
   transcript: boolean;

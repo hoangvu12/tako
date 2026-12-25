@@ -1,3 +1,4 @@
+// ⌘⇧D on a Mac, Ctrl+Shift+D elsewhere: starts voice input in the open chat, and lands the words when pressed again.
 import { isMacPlatform } from "../keyboard-shortcuts";
 
 export function voiceShortcut(event: Pick<KeyboardEvent, "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "key" | "code" | "repeat">, mac = isMacPlatform()): boolean {

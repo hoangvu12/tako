@@ -1,6 +1,9 @@
+// Settings > Voice's test: listen through the chosen engine for a few seconds, then hand back what it heard. Never
+// leaves a session running: every way out stops the bridge and drops its listeners.
 import type { VoiceBridge, VoiceEnd, VoiceStartOptions } from "./bridge";
 
 export const LISTEN_ONCE_MS = 3_000;
+/** How long the engine may take to deliver its last words after capture ends. */
 export const LISTEN_ONCE_GRACE_MS = 10_000;
 /** The recognizer can take seconds to warm up (Windows starts PowerShell and loads a grammar): the listening window
  * starts at its first sign of life, or after this long if it never shows one. */
@@ -64,6 +67,7 @@ export function listenOnce(bridge: VoiceBridge, options: ListenOnceOptions = {})
     let started = false;
     let live = false;
     let sawLife = false;
+    // the window opens when the recognizer is really listening, the same moment the composer's waveform starts moving
     const open = () => {
       if (live || settled || !started) return;
       live = true;
@@ -72,6 +76,7 @@ export function listenOnce(bridge: VoiceBridge, options: ListenOnceOptions = {})
         if (settled) return;
         finishing = true;
         graceTimer = setTimeout(() => done(latest.trim() ? heard() : failure("transcribe-timeout")), graceMs);
+        // an engine with no way to finish has nothing more to give once it stops
         const finish = bridge.speechFinish ? bridge.speechFinish() : bridge.speechStop().then(() => { ended = true; done(heard()); });
         void finish.catch((error: unknown) => done(failure("recognition-error", error instanceof Error ? error.message : undefined)));
       }, ms);

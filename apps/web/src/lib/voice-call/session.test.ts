@@ -396,6 +396,8 @@ describe("VoiceCallSession", () => {
   });
 
   it("hands the call back to Take turns where the built-in voice cannot run", async () => {
+    const { session, requests } = harness();
+    requests.length = 0;
     const blocked = new VoiceCallSession({ id: "b", threadId: "t" }, { send() {}, decide() {}, answer() {} }, {
       voice: "af_heart", speed: 1,
       io: { fetch: (async () => Response.json({ available: false, model: { phase: "missing" } })) as unknown as typeof fetch, openMic: async () => ({ setMuted() {}, close() {} }), systemVoice: () => null, systemListener: () => null, now: () => 0, pollMs: 400, chime: async () => {} },
@@ -403,6 +405,7 @@ describe("VoiceCallSession", () => {
     await blocked.start();
     await vi.advanceTimersByTimeAsync(0);
     expect(blocked.state).toMatchObject({ phase: "error", error: { kind: "unsupported" } });
+    session.close();
   });
 
   it("clears the live caption when a line is sent, and starts the next one from its own first words", async () => {

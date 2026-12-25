@@ -16,6 +16,11 @@ describe("speech-to-text on this computer", () => {
     expect(resolveEngine({ ...DEFAULT_VOICE_PREFS, engine: "local" }, mac, {})).toEqual({ kind: "provider", provider: "local" });
   });
 
+  it("Soniox needs its key like the other services", () => {
+    expect(providerReady("soniox", DEFAULT_VOICE_PREFS, {})).toBe(false);
+    expect(resolveEngine({ ...DEFAULT_VOICE_PREFS, engine: "soniox" }, mac, { soniox: true })).toEqual({ kind: "provider", provider: "soniox" });
+  });
+
   it("sends each piece to the chosen model with the language, and a model not downloaded yet says where to get it", async () => {
     const calls: Array<[string, RequestInit | undefined]> = [];
     const answers = [json({ text: " ola mundo " }), json({ error: "getting ready" }, 409)];

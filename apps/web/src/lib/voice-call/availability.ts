@@ -47,6 +47,7 @@ function ask(): void {
   });
 }
 
+/** Whether a voice call with the built-in voice can run here: null until the server has answered. */
 export function useLocalVoiceCall(): Availability {
   useEffect(ask, []);
   return useSyncExternalStore(
@@ -63,6 +64,7 @@ export function localVoiceCallKnown(): Availability {
   return current;
 }
 
+/** The app now talks to another place (a phone switching computer or cloud): that place's answer is asked for afresh. */
 export function forgetLocalVoiceCall(): void {
   place += 1;
   asking = null;
@@ -73,6 +75,7 @@ export function forgetLocalVoiceCall(): void {
   if (watchers.size > 0) ask();
 }
 
+/** The runtime turned out not to load here: calls go back to Take turns. */
 export function markLocalVoiceUnavailable(): void {
   if (current === false) return;
   current = false;

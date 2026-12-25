@@ -1,8 +1,10 @@
+// Where voice input runs: the desktop app, the phone app, or a browser tab. The phone registers itself when it boots
+// (apps/web/src/mobile/MobileApp.tsx), so shared code never imports the native plugins.
 import { desktopCapabilitiesNow } from "../desktop";
 import type { DeviceSpeaker } from "../device-voice";
 import type { SavedName } from "../saved-names";
 import type { VoiceBridge } from "./bridge";
-import type { VoiceDevice } from "./engines";
+import type { SystemEngine, VoiceDevice } from "./engines";
 
 export interface PhoneSecrets {
   get: (key: SavedName) => Promise<string | null>;
@@ -12,11 +14,15 @@ export interface PhoneSecrets {
 
 export interface PhoneVoice {
   os: "ios" | "android";
+  /** The phone's own recognizer through the app's native plugin; absent in a build without it. */
   speech?: VoiceBridge;
+  /** The phone's own voice through the app's native plugin; absent in a build without it. */
   voice?: DeviceSpeaker;
+  /** Keychain or Keystore. */
   secrets: PhoneSecrets;
   /** The app's own preferences, which outlast the web view's storage; absent in a build without them. */
   prefs?: { get: (key: SavedName) => Promise<string | null>; set: (key: SavedName, value: string) => Promise<void> };
+  /** Opens the app's page in the phone's Settings, for a refused microphone. */
   openSettings?(): Promise<void>;
 }
 
@@ -58,14 +64,19 @@ export function webRecognition(): RecognitionConstructor | null {
   return found.SpeechRecognition ?? found.webkitSpeechRecognition ?? null;
 }
 
+const DESKTOP_SYSTEM: Record<string, SystemEngine | undefined> = {
+  "apple-speech": "apple-speech",
+  "windows-speech": "windows-speech",
+  "fish-audio": "fish-audio",
+};
+
 export function currentVoiceDevice(): VoiceDevice {
   if (phone) return { kind: "phone", os: phone.os, system: phone.speech ? "phone-native" : null, providers: true };
   const desktop = typeof window === "undefined" ? undefined : window.takoDesktop;
   if (desktop?.platform) {
     const capabilities = desktopCapabilitiesNow();
     const os = desktop.platform === "darwin" ? "mac" : desktop.platform === "win32" ? "windows" : "linux";
-    const { available, engine } = capabilities.dictation;
-    const system = available && engine !== "none" ? engine : null;
+    const system = capabilities.dictation.available ? DESKTOP_SYSTEM[capabilities.dictation.engine] ?? null : null;
     return { kind: "desktop", os, system, providers: Boolean(desktop.voiceInput), ownServer: !capabilities.remote };
   }
   // Electron's own Web Speech needs Google keys it does not ship, so only a real browser offers it
