@@ -32,6 +32,7 @@ export function probeOpenCodeVersion(program: string): Promise<string | null> {
   if (!read) {
     read = new Promise((resolve) => execCli(program, ["--version"], { timeout: 8_000 }, (error, stdout, stderr) => resolve(error ? null : versionFromProbe(stdout, stderr))));
     versions.set(key, read);
+    void read.then((version) => { if (version === null) versions.delete(key); });
   }
   return read;
 }
