@@ -32,7 +32,7 @@ function OldPrice({ product }: { product: Product }) {
 }
 
 function Badge({ children }: { children: string }) {
-  return <span dir="auto" className="absolute start-2 top-2 max-w-[calc(100%-16px)] truncate rounded-full bg-black/[0.64] px-2 text-[12px] font-semibold leading-[22px] text-white backdrop-blur-[4px]">{children}</span>;
+  return <span dir="auto" className="absolute start-2 top-2 max-w-[calc(100%-16px)] truncate rounded-full bg-[#000000a3] px-2 text-[12px] font-semibold leading-[22px] text-white backdrop-blur-[4px]">{children}</span>;
 }
 
 const PHOTO_SHAPE: Record<TileForm, string> = { single: "aspect-[280/210]", pair: "aspect-[156/120]", strip: "aspect-[200/240]" };
@@ -63,7 +63,7 @@ function ProductTile({ product, form, lines, onOpen, children }: { product: Prod
 function BuyButton({ product, sendAsPerson, className }: { product: Product; sendAsPerson(text: string): void; className: string }) {
   return (
     <button type="button" onClick={() => sendAsPerson(buyMessage(product))}
-      className={cn("inline-flex cursor-pointer items-center justify-center rounded-full bg-ink text-[14px] font-medium leading-5 text-app outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card", className)}>
+      className={cn("relative inline-flex cursor-pointer items-center justify-center rounded-full bg-ink text-[14px] font-medium leading-5 text-app outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-1.5", className)}>
       {t("cards.shopping.buy")}
     </button>
   );
