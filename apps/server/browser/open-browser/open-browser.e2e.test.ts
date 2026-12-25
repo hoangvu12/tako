@@ -134,6 +134,12 @@ async function startTurn(bot: Bot, text: string) {
   await connection.request("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "claude-code", version: "fixture" } });
   return {
     agents: agentsEnv(agents),
+    async change(input: object): Promise<void> {
+      const connected = connectMcp(agents);
+      const { result } = await connected.request("tools/call", { name: "tako_action", arguments: input });
+      await connected.close();
+      expect(result?.isError ?? false, JSON.stringify(result)).toBe(false);
+    },
     async use(tool: string, args: object = {}): Promise<{ text: string; failed: boolean }> {
       const { result, error } = await connection.request("tools/call", { name: tool === "restart_browser" ? tool : `agent_browser_${tool}`, arguments: args });
       if (!result) throw new Error(error?.message);
@@ -251,6 +257,33 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     expect(await tabs()).toEqual(expect.arrayContaining([expect.objectContaining({ url: `${origin}/person`, attached: false }), expect.objectContaining({ url: `${origin}/sent`, attached: true })]));
     await end();
     await soon(async () => (await tabs()).some(({ attached }) => attached)).toEqual(false);
+  });
+
+  it("is watched only while it has a tab there and may use that computer, and can still send what it saved there", async () => {
+    const bot = await botOnDesk("Lan");
+    const { use, change, agents, end } = await startTurn(bot, "Read the form");
+    // Both servers read one disk here. The home never attaches from its own data folder, so this can only come from the other one.
+    const notes = join(home.dataDir, "Documents", "Read.txt");
+    mkdirSync(dirname(notes), { recursive: true });
+    writeFileSync(notes, "what the form asks");
+    const refused = async () => (await watch(bot, (all) => all.some(({ event }) => event === "error"))).at(-1)!.data;
+    const inUse = async () => (await api("GET", `bots/${bot.id}/computer-use?threadId=${bot.threadId}`)).body.using;
+    await afterTheYes(bot, use("open", { url: `${origin}/form` }));
+    expect(await inUse()).toMatchObject({ deviceId: desk.id, watch: "tab" });
+
+    await use("close");
+    expect(await inUse()).toBeNull();
+    const attached = await fetch(`${agents.TAKO_HARNESS_URL}/api/internal/attach-file`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${agents.TAKO_COMMS_TOKEN}` }, body: JSON.stringify({ path: notes }) });
+    expect(await attached.json()).toMatchObject({ name: "Read.txt" });
+
+    await use("open", { url: `${origin}/form` });
+    let shows = false;
+    const watching = watch(bot, (all) => { shows ||= all.some(({ event }) => event === "frame"); return false; }).catch(() => "ended");
+    await soon(() => shows).toEqual(true);
+    await change({ action: "bot.set-computer", input: { id: bot.id, computer: home.id } });
+    expect(await watching).toBe("ended");
+    expect(await refused()).toEqual({ retryable: false, message: "The bot isn't working in this browser now." });
+    await end();
   });
 
   it("sends a page what it saved on that computer in this turn, along with files from home, and nothing else from there", async () => {

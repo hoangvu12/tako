@@ -6544,6 +6544,8 @@ const browserCall = createBrowserCall<InternalCapability>({
 
 async function pictureForCard(botId: string, threadId: string): Promise<string | null> {
   if (store.botByThread(threadId)?.id !== botId) return null;
+  const owner = turnResourceOwners.get(threadId);
+  if (owner && whyNotAllowedThere({ ...owner, botId })) return null;
   if (deviceComputers.inUse(threadId)) {
     const jpeg = await deviceComputers.picture(threadId);
     return jpeg && `data:image/jpeg;base64,${jpeg}`;
@@ -8712,15 +8714,15 @@ function messageFileRootsForThread(senderId: string, threadId: string): string[]
 }
 
 async function saveTurnFile(capability: InternalCapability, botId: string, path: string, name?: string): Promise<SavedBotAttachment> {
-  const using = deviceComputers.inUse(capability.threadId);
+  const deviceId = deviceComputers.usedIn(capability);
   try {
     return await saveOwnFile(capability, botId, path, name);
   } catch (error) {
     const { status, code } = error as { status?: number; code?: string };
-    if (!using || (status !== 404 && code !== "outside_workspace")) throw error;
+    if (!deviceId || (status !== 404 && code !== "outside_workspace")) throw error;
     const notAllowed = whyNotAllowedThere(capability);
     if (notAllowed) throw Object.assign(new Error(notAllowed), { status: 403 });
-    return deviceControl.saveFile(using.deviceId, { bot: botId, chat: capability.threadId, turn: capability.generation, path, turnMs: Date.now() - (capability.turnStartedAt ?? Date.now()) }, name);
+    return deviceControl.saveFile(deviceId, { bot: botId, chat: capability.threadId, turn: capability.generation, path, turnMs: Date.now() - (capability.turnStartedAt ?? Date.now()) }, name);
   }
 }
 
@@ -10031,7 +10033,11 @@ ROUTES.push(createBrowserViewerRoutes({ authorize: async () => null, viewers: br
     const using = deviceComputers.inUse(threadId);
     if (!using) return null;
     if (!madeByPerson(auth, DESKTOP_MANAGED) || !ownerOrAdmin(auth)) return { status: 403, error: "Only the person whose computer it is sees their browser." };
-    return { watch: (view, res) => tabView.watch(using.deviceId, { ...view, chat: threadId }, res, () => liveSignedIn(auth)), act: (action) => tabView.act(using.deviceId, { ...action, chat: threadId }), close: () => tabView.close(using.deviceId, threadId) };
+    const allowed = () => {
+      const bot = store.botByThread(threadId);
+      return bot !== null && computers.threadComputers.refusal(bot.id, threadId, using.deviceId) === null && liveSignedIn(auth);
+    };
+    return { watch: (view, res) => tabView.watch(using.deviceId, { ...view, chat: threadId }, res, { allowed, tabGone: () => deviceComputers.tabGone(threadId) }), act: (action) => tabView.act(using.deviceId, { ...action, chat: threadId }), close: () => tabView.close(using.deviceId, threadId) };
   },
   current: (botId, session, auth) => {
     const current = store.bot(botId);

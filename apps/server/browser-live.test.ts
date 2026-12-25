@@ -907,6 +907,22 @@ describe("authenticated browser viewer relay", () => {
       await shown({ title: "(3) Photo / X", loading: false });
     });
 
+    it("goes by the browser's own word on a tab once the connection that told of its pages ended", async () => {
+      const tools = devTools();
+      const bank = { title: "Bank", url: "https://bank.test/" }, shop = { title: "Shop", url: "https://shop.test/" };
+      tools.cdp.send = async (method) => (method === "Page.getNavigationHistory" ? { currentIndex: 0, entries: [bank] } : {});
+      const tabs = (page: object) => ({ type: "tabs", tabs: [{ tabId: "t1", targetId: "T1", ...page, active: true }] });
+      SocketFixture.initialMessages = [tabs({ title: "", url: bank.url })];
+      live = new BrowserLive({ runtime, devTools: { url: tools.url, connect: tools.connect } });
+      const a = await open();
+      const shown = () => a.res.events("tabs").at(-1).tabs[0];
+      tools.emit("Target.attachedToTarget", { sessionId: "page-1", targetInfo: { type: "page", targetId: "T1" } });
+      await vi.waitFor(() => expect(shown()).toMatchObject(bank));
+      tools.connect.mock.calls[0]![2].closed!();
+      a.socket.receive(tabs(shop));
+      expect(shown()).toMatchObject(shop);
+    });
+
     it("stops watching with the last view", async () => {
       const tools = devTools();
       live = new BrowserLive({ runtime, devTools: { url: tools.url, connect: tools.connect } });

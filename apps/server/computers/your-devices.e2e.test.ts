@@ -666,6 +666,23 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     await endTurn(bot);
   });
 
+  it("shows no more pictures of a computer from the moment its setting no longer allows it there", async () => {
+    const bot = await botOn(desk, "Ivy");
+    await alwaysAllow(bot, desk);
+    const mounted = await mountedFor(bot, "Press the button and show me");
+    expect(await call(mounted.computer, CLICK)).toEqual(done);
+    const headers = await signInAsPerson(home.url);
+    const picture = async () => (await api(home, "POST", `bots/${bot.id}/computer-use/picture?threadId=${bot.threadId}`, {}, headers)).body.picture;
+    expect(await picture()).toMatch(/^data:image\/jpeg;base64,/);
+    const agents = connectMcp(mounted.agents), { name, input } = useComputer(bot, home.id);
+    await agents.request("tools/call", { name, arguments: input });
+    await agents.close();
+    const before = asked(desk).length;
+    expect(await picture()).toBeNull();
+    expect(asked(desk)).toHaveLength(before);
+    await endTurn(bot);
+  });
+
   it("follows what the person set for it on that device, which only a person can change", async () => {
     const bot = await botOn(desk, "Di");
     const computer = await turn(bot, "Read my screen");

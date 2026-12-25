@@ -1,7 +1,7 @@
 import type { ComputerAnswer, ComputerInUse, ComputerMay, ComputerQuestion, ComputerStop, ComputerUnavailable, ComputerUseView } from "../../../packages/shared/computer-use.ts";
 import type { WireEvent } from "../../../packages/shared/bot-work.ts";
 import { settledWithin } from "../auto-vm-claims.ts";
-import { isBrowserTool } from "../browser/tools.ts";
+import { closesItsTabs, isBrowserTool } from "../browser/tools.ts";
 import { CONTROL_WAIT_MS } from "../control-client.ts";
 import type { ToolResult } from "./code-mode/script-tool.ts";
 import type { ComputerTarget, ComputerTurn } from "./computer-tools.ts";
@@ -78,6 +78,7 @@ interface OpenTurn {
   turn: ComputerTurn;
   computer: ComputerQuestion;
   asking?: Promise<string | null>;
+  used: boolean;
   watch?: ComputerInUse["watch"];
   troubles: Set<ComputerTrouble>;
   callsRunning: number;
@@ -93,16 +94,27 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
   };
 
   function noteUse(entry: OpenTurn, tool: string): void {
+    if (of(entry.turn) !== entry) return;
+    entry.used = true;
     const watch = isBrowserTool(tool) && entry.watch !== "screen" ? "tab" : "screen";
-    if (entry.watch === watch || of(entry.turn) !== entry) return;
+    if (entry.watch === watch) return;
     entry.watch = watch;
     deps.changed(entry.turn, { ...entry.computer, watch });
   }
 
-  function noLongerUses(entry: OpenTurn): void {
+  function nothingToWatch(entry: OpenTurn): void {
     if (!entry.watch) return;
     entry.watch = undefined;
     deps.changed(entry.turn, null);
+  }
+
+  function noLongerUses(entry: OpenTurn): void {
+    entry.used = false;
+    nothingToWatch(entry);
+  }
+
+  function tabGone(entry: OpenTurn): void {
+    if (entry.watch === "tab") nothingToWatch(entry);
   }
 
   function tellOnce({ turn, computer, troubles }: OpenTurn, trouble: ComputerTrouble): void {
@@ -165,6 +177,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     const { cut, ...result } = answer;
     if (cut) tellOnce(entry, cut === "lost" ? cut : STOP_IN_CHAT[cut.stopped]);
     if (typeof cut === "object") noLongerUses(entry);
+    else if (closesItsTabs(name)) tabGone(entry);
     else noteUse(entry, name);
     return result;
   }
@@ -183,10 +196,22 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
       if (of(turn)?.computer.deviceId === deviceId) return;
       leave(turn);
       const before = leftInTurn.get(turn.generation)?.find((one) => one.computer.deviceId === deviceId);
-      open.set(turn.threadId, before ?? { turn, computer: { deviceId, name: deps.nameOf(deviceId) }, troubles: new Set(), callsRunning: 0, stopped: false });
+      open.set(turn.threadId, before ?? { turn, computer: { deviceId, name: deps.nameOf(deviceId) }, troubles: new Set(), used: false, callsRunning: 0, stopped: false });
     },
     leave,
     deviceOf: (turn: Pick<ComputerTurn, "threadId" | "generation">): string | null => of(turn)?.computer.deviceId ?? null,
+    /** The device the bot has worked on in this turn, also after it closed its tabs there. */
+    usedIn(turn: Pick<ComputerTurn, "threadId" | "generation">): string | null {
+      const entry = of(turn);
+      return entry?.used ? entry.computer.deviceId : null;
+    },
+    /** What a view of the chat's tab learned from the device; false while a call runs there, which may open the tab yet. */
+    tabGone(threadId: string): boolean {
+      const entry = open.get(threadId);
+      if (entry?.callsRunning) return false;
+      if (entry) tabGone(entry);
+      return true;
+    },
     chats: (): ChatOnDevice[] => [...open.values()].map(({ turn, computer, watch, callsRunning }) => ({ ...turn, deviceId: computer.deviceId, worksThere: Boolean(watch || callsRunning) })),
     turnCutOff(threadId: string): void {
       const entry = open.get(threadId);

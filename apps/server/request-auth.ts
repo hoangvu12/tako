@@ -504,6 +504,8 @@ function mutatingPublicRoute(method: string, path: string): boolean {
     upper === "GET" &&
     /^\/api\/bots\/[\w-]+\/connector-cards\/[\w-]+\/status$/.test(path)
   ) return true;
+  // Shows what a bot sees in its browser, and lets the viewer act there.
+  if (upper === "GET" && /^\/api\/bots\/[\w-]+\/browser\/live$/.test(path)) return true;
   // Hands out a desktop's VNC password and control.
   if (path.startsWith("/api/desktop-viewer/")) return true;
   // Hand out a stored secret to a loopback reader: a webhook's address, a Local VM's viewer password.

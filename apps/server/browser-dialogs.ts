@@ -152,6 +152,7 @@ export class PageWatch {
     this.#closed = true;
     this.#cdp?.close();
     this.#cdp = null;
+    this.#pages.clear();
     this.#set(null);
   }
 }

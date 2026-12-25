@@ -190,6 +190,39 @@ describe("a bot on one of the person's own computers", () => {
     expect(pc.told.at(-1)).toBeNull();
   });
 
+  it("has nothing to show once the bot closed its tabs there, but still knows where it worked", async () => {
+    const pc = studioPc(["chat"]);
+    expect(pc.computers.usedIn(TURN)).toBeNull();
+    for (const close of ["agent_browser_close", "restart_browser"]) {
+      await pc.use("agent_browser_open");
+      expect(pc.computers.inUse("chat")).toEqual({ deviceId: "pc", name: "Studio PC", watch: "tab" });
+      await pc.use(close);
+      expect([pc.computers.inUse("chat"), pc.told.at(-1)]).toEqual([null, null]);
+      expect(pc.computers.usedIn(TURN)).toBe("pc");
+    }
+    pc.computers.close(TURN);
+    expect(pc.computers.usedIn(TURN)).toBeNull();
+  });
+
+  it("still shows the screen of a bot that closes its tabs and works in apps there too", async () => {
+    const pc = studioPc(["chat"]);
+    for (const tool of ["agent_browser_open", "desktop_act", "agent_browser_close"]) await pc.use(tool);
+    expect(pc.computers.inUse("chat")).toEqual({ deviceId: "pc", name: "Studio PC", watch: "screen" });
+  });
+
+  it("has nothing to show once a view finds the tab closed, unless a call there may still open it", async () => {
+    const pc = studioPc(["chat"]);
+    await pc.use("agent_browser_open");
+    const end = pc.holdCall();
+    const opening = pc.use("agent_browser_open");
+    expect(pc.computers.tabGone("chat")).toBe(false);
+    expect(pc.computers.inUse("chat")).toEqual({ deviceId: "pc", name: "Studio PC", watch: "tab" });
+    end();
+    await opening;
+    expect(pc.computers.tabGone("chat")).toBe(true);
+    expect([pc.computers.inUse("chat"), pc.told.at(-1)]).toEqual([null, null]);
+  });
+
   it("has a picture for the card while the bot works there, and none once it was stopped", async () => {
     const pc = studioPc(["chat"]);
     expect(await pc.computers.picture("chat")).toBeNull();

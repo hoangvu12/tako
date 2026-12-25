@@ -11,12 +11,12 @@ import { connectCdp, type Cdp, type CdpEvent } from "../../browser-sites.ts";
 import { uploadableFiles } from "../../browser-upload.ts";
 import type { DeviceBrowser } from "../../computers/device-control/device-control.ts";
 import { inWords, type DesktopAnswer } from "../../computers/device-control/desktop-session.ts";
-import type { WebAddresses } from "../../device-link/route.ts";
+import { DeviceLinkError, type WebAddresses } from "../../device-link/route.ts";
 import { augmentedPath } from "../../env-path.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
 import type { FillLoginDeps } from "../../login-fill.ts";
 import { isPointNameScript } from "../../purchase-gate.ts";
-import { BATCH_TOOL, RESTART_TOOL } from "../tools.ts";
+import { BATCH_TOOL, closesItsTabs } from "../tools.ts";
 import { agentBrowserArguments } from "../agent-browser-args.ts";
 import { agentBrowserProgram } from "../agent-browser-program.ts";
 import { REFUSAL_TEXT } from "../egress/policy.ts";
@@ -30,7 +30,6 @@ const CONNECT_MS = 5_000;
 const CLOSE_MS = 5_000;
 const NEW_ADDRESSES_MS = 1_000;
 const LIVE_PICTURE_LIMIT = { AGENT_BROWSER_STREAM_MAX_WIDTH: "1600", AGENT_BROWSER_STREAM_MAX_HEIGHT: "900" };
-const CLOSE_TOOL = "agent_browser_close";
 const SCRIPT_TOOL = "agent_browser_eval";
 const LAST_LINE_OF_BOTS_SCRIPT = "//tako: a bot's script";
 const OPENS_A_TAB = new Set(["agent_browser_open", "agent_browser_tab_new", BATCH_TOOL]);
@@ -39,7 +38,8 @@ const EDGE_ASKS = 'When Edge starts, it may ask the person to turn off developer
 const SETUP_CUT_OFF = "Adding Tako's extension to the person's browser was cut off, so nothing ran.";
 const NO_TAB = "You have no tab open in the person's browser, so nothing ran. Tabs from earlier close some minutes after you stop using them. Open the page you need with agent_browser_open.";
 const CLOSED = "Your tabs in the person's browser are closed.";
-const NOT_THERE = "The bot isn't working in this browser now.";
+export const NOT_THERE = "The bot isn't working in this browser now.";
+export const GONE = 410;
 
 class NothingRan extends Error {}
 const nothingRan = (error: Error): never => { throw error instanceof NothingRan ? error : new NothingRan(`${error.message} Nothing ran.`); };
@@ -243,7 +243,7 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
     const work = workOf(chat, botName);
     const engine = await work.engine.catch(nothingRan);
     if (!work.began && !OPENS_A_TAB.has(tool) && !(await tabsOf(engine)).length) throw new NothingRan(NO_TAB);
-    if (tool === CLOSE_TOOL || tool === RESTART_TOOL) {
+    if (closesItsTabs(tool)) {
       await closeChat(chat);
       return { content: [{ type: "text", text: CLOSED }], isError: false };
     }
@@ -322,11 +322,7 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
       const session = sessionOf(chat);
       const work = works.get(session);
       const spec = work && (await work.engine).spec;
-      if (!spec || await relayPorts.attachedPort(relayTarget(spec, session)) === null) {
-        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
-        res.end(`event: error\ndata: ${JSON.stringify({ retryable: false, message: NOT_THERE })}\n\n`);
-        return;
-      }
+      if (!spec || await relayPorts.attachedPort(relayTarget(spec, session)) === null) throw new DeviceLinkError(GONE, NOT_THERE);
       await live.open({ ...view, botId: chat, session, spec, res, isCurrent: () => works.get(session) === work });
     },
     act: (chat: string, action: Omit<TabAction, "chat">) => live.action({ ...action, botId: chat }),

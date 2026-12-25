@@ -410,7 +410,7 @@ describe("resolveRequestAuth", () => {
     expect(connectorRefresh.auth).toBeNull();
     expect(connectorRefresh.status).toBe(403);
     for (const path of ["/api/desktop-viewer/vps/bot-1", "/api/desktop-viewer/local/shared/websockify", "/api/webhooks/hook-1/address", "/api/setup-import/grok", "/api/setup-import/notes",
-      "/api/local-computer", "/api/bots/bot-1/local-computer"]) {
+      "/api/local-computer", "/api/bots/bot-1/local-computer", "/api/bots/bot-1/browser/live"]) {
       expect(resolveRequestAuth(request({ host: "127.0.0.1:8799" }, "GET"), options(path)).status, path).toBe(403);
       expect(resolveRequestAuth(request({ host: "127.0.0.1:8799", "x-tako-desktop-owner": "owner-token-123" }, "GET"), options(path)).auth?.kind, path)
         .toBe("loopback");
@@ -422,6 +422,28 @@ describe("resolveRequestAuth", () => {
       request({ host: "127.0.0.1:8799" }, "POST"),
       options("/api/internal/coordinate-bots"),
     ).auth?.kind).toBe("loopback");
+  });
+
+  it("lets the person watch a bot's browser from the app, their phone and their other devices, and no program here", () => {
+    const [owner, secret] = ["owner-token-123", "p".repeat(43)];
+    const watch = (headers: Record<string, string>) => resolveRequestAuth(request(headers), {
+      sessions, cookieName, streamPath: "/api/events", url: new URL("/api/bots/bot-1/browser/live?threadId=t1", "http://x"), loopbackMutationToken: owner, linkPersonToken: secret,
+    });
+    const signIn = () => {
+      const { credential } = sessions.openPairing({ scopes: ["client"], browser: true });
+      const signedIn = sessions.exchange({ code: credential, label: "browser", source: "1.2.3.4", browser: true });
+      if (!signedIn.ok) throw new Error(signedIn.error);
+      return signedIn.token;
+    };
+    const here = { host: "127.0.0.1:8799" }, away = { host: "bots.example.com" }, ownPage = { "sec-fetch-site": "same-origin", "sec-fetch-mode": "cors", "sec-fetch-dest": "empty" };
+    expect(watch({ ...here, ...ownPage, "x-tako-desktop-owner": owner }).auth?.kind).toBe("loopback");
+    expect(watch({ ...here, "x-tako-desktop-owner": owner, "x-tako-link-person": secret }).auth).toMatchObject({ kind: "loopback", fromPerson: true });
+    expect(watch({ ...away, authorization: `Bearer ${pairedToken(["client"])}` }).auth?.kind).toBe("session");
+    expect(watch({ ...away, ...ownPage, cookie: `${cookieName}=${pairedToken(["client"])}` }).auth?.kind).toBe("session");
+    const signedIn = { ...away, cookie: `${cookieName}=${signIn()}` };
+    expect(watch({ ...signedIn, ...ownPage }).auth?.kind).toBe("session");
+    expect(watch({ ...signedIn, "sec-fetch-site": "cross-site" }).status).toBe(403);
+    expect(watch(here).status).toBe(403);
   });
 
   it("never grants loopback trust to a request that came through a proxy, whatever Host it carries", () => {
