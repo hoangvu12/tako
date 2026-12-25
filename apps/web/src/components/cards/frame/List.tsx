@@ -7,7 +7,7 @@ const PRESSABLE = "relative flex w-full min-w-0 cursor-pointer items-center px-4
 
 export function List({ label, lastRow, children }: { label: string; lastRow?: ReactNode; children: ReactNode }) {
   return (
-    <div className={cn("w-full max-w-[440px] overflow-hidden rounded-[22px] pt-1", TILE_SURFACE, !lastRow && "pb-1")}>
+    <div className={cn("@container w-full max-w-[440px] overflow-hidden rounded-[22px] pt-1", TILE_SURFACE, !lastRow && "pb-1")}>
       <ul role="list" aria-label={label} className={cn(!lastRow && "[&>li:last-child>button]:after:hidden")}>{children}</ul>
       {lastRow}
     </div>
@@ -19,7 +19,7 @@ export function ListRow({ onOpen, picture, title, line, children }: { onOpen: ()
     <li>
       <button type="button" onClick={onOpen} className={cn(PRESSABLE, "h-16 gap-2.5 after:absolute after:bottom-0 after:end-4 after:start-[66px] after:h-px after:bg-ink/[0.08]")}>
         <span className="relative shrink-0">{picture}</span>
-        <span className="relative flex min-w-20 flex-1 flex-col gap-px">
+        <span className="relative flex min-w-10 flex-1 flex-col gap-px">
           <span dir="auto" title={title} className="truncate text-[14px] font-medium leading-5">{title}</span>
           {line && <span dir="auto" className="truncate text-[13px] leading-[18px] text-ink-secondary">{line}</span>}
         </span>

@@ -74,8 +74,8 @@ function Rows({ products, openItem, unfolded, unfold }: Pick<CardProps<"shopping
       {(unfolded ? products : products.slice(0, ROWS.folded)).map((product) => (
         <ListRow key={product.id} onOpen={() => openItem(itemOf(product))} title={product.title} line={storeOf(product)}
           picture={<Photo src={product.photo} fit="whole" className="size-10 rounded-[6px] shadow-[0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_8%,transparent)]" />}>
-          {product.badge && <span dir="auto" className="min-w-0 shrink-[100] truncate px-2 text-[12px] font-semibold leading-[22px]">{product.badge}</span>}
-          <span className="min-w-0 truncate tabular-nums">{priceText(product)}<OldPrice product={product} /></span>
+          {product.badge && <span dir="auto" className="hidden min-w-0 truncate px-2 text-[12px] font-semibold leading-[22px] @[360px]:inline">{product.badge}</span>}
+          <span className="shrink-0 tabular-nums">{priceText(product)}<span className="hidden @[360px]:inline"><OldPrice product={product} /></span></span>
         </ListRow>
       ))}
     </List>
