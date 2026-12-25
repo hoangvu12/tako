@@ -39,12 +39,18 @@ function runs(pid: number | null): boolean {
   catch { return false; }
 }
 
+/** A saved pid can be another program's after a crash, so its relay has to answer too. */
+const answers = ({ port }: OpenBrowser): Promise<boolean> =>
+  fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2000) }).then(() => true, (error: Error) => error.name === "TimeoutError");
+
 /** The browsers a bot can work in now. */
-export function openBrowsers(folder: string): OpenBrowser[] {
+export async function openBrowsers(folder: string): Promise<OpenBrowser[]> {
   let names: string[];
   try { names = readdirSync(folder).filter((name) => name.endsWith(".json")); }
   catch { return []; }
-  return names.map((name) => read(join(folder, name))).filter((address): address is OpenBrowser => address !== null && runs(address.pid));
+  const saved = names.map((name) => read(join(folder, name))).filter((address): address is OpenBrowser => address !== null && runs(address.pid));
+  const open = await Promise.all(saved.map(answers));
+  return saved.filter((_address, at) => open[at]);
 }
 
 const keyOf = (secret: string, encodedId: string) => createHmac("sha256", secret).update(encodedId).digest("hex");

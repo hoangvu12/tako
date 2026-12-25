@@ -20,9 +20,9 @@ export class ExtensionLoader {
   readonly #browser: StableBrowser;
   readonly #folder: string;
   readonly #front: DesktopWindow | null;
-  readonly #connected: () => OpenBrowser | null;
+  readonly #connected: () => Promise<OpenBrowser | null>;
 
-  constructor(options: { desktop: Desktop; window: SetupWindow; browser: StableBrowser; folder: string; front: DesktopWindow | null; connected: () => OpenBrowser | null }) {
+  constructor(options: { desktop: Desktop; window: SetupWindow; browser: StableBrowser; folder: string; front: DesktopWindow | null; connected: () => Promise<OpenBrowser | null> }) {
     this.#desktop = options.desktop;
     this.#window = options.window;
     this.#browser = options.browser;

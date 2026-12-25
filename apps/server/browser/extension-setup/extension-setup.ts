@@ -82,7 +82,7 @@ export class ExtensionSetup {
   async #setUp(signal: AbortSignal, desktop: PersonsDesktop, undo: Undo): Promise<OpenBrowser> {
     const browser = await defaultBrowser(desktop);
     if (!browser) throw new Error(OTHER_DEFAULT_BROWSER);
-    const connected = this.#connected(browser);
+    const connected = await this.#connected(browser);
     if (connected) return connected;
     try {
       return await this.#add(browser, signal, desktop, undo);
@@ -135,12 +135,12 @@ export class ExtensionSetup {
     return extensionState(name, extensionId(this.#source));
   }
 
-  #connected({ name }: StableBrowser): OpenBrowser | null {
-    return openBrowsers(this.addresses).find(({ browser }) => browser === name) ?? null;
+  async #connected({ name }: StableBrowser): Promise<OpenBrowser | null> {
+    return (await openBrowsers(this.addresses)).find(({ browser }) => browser === name) ?? null;
   }
 
   async #endRelays(of?: string): Promise<void> {
-    await Promise.all(openBrowsers(this.addresses).filter(({ browser }) => !of || browser === of).map(endRelay));
+    await Promise.all((await openBrowsers(this.addresses)).filter(({ browser }) => !of || browser === of).map(endRelay));
   }
 }
 
