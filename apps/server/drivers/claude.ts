@@ -731,6 +731,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
     const sessionBackgroundRunning = (session: Session) =>
       session.shells.running() || [...session.subagents.values()].some((subagent) => subagent.background);
     const warmContracts = new Map<string, KeepWarmContract>();
+    const notesInSession = new Map<string, { sessionId: string; volatile: string }>();
     const warmHolds = new Map<string, number>();
     const sessionIdle = sessionIdlePolicy("CLAUDE");
 
@@ -1088,6 +1089,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           : claudeUserMessage(withVolatileNote(turn.text, volatile, live.volatile === null), turn.images);
         if (!turn.compact) live.volatile = volatile;
         const running = live.turn;
+        notesInSession.delete(threadId);
         if (!turn.compact) live.reloadSkills();
         // A warm process can exit just as the next turn is written; its close resumes this turn.
         if (!(await writePrompt(live, threadId, turn.effort, message)) && !running?.stopRequested) closeSession(threadId, "stdin write failed");
@@ -1099,7 +1101,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         return { turnId };
       }
       if (live) closeSession(threadId, turn.sessionReset ? "context reset" : "spawn contract changed");
-      // A new process gets the stable half only; the volatile half rides its first message, so a relaunch reuses the cached prefix.
       const halves = promptHalves(turn);
       const stableSystem = halves.stable ?? turn.system;
       const launchSystem = [stableSystem, userInstructions].filter(Boolean).join("\n\n");
@@ -1231,7 +1232,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         systemPromptPath,
         argsKey,
         preloadedComputer: (mcpServers.computer as { alwaysLoad?: boolean } | undefined)?.alwaysLoad === true,
-        volatile: turn.compact ? null : turn.systemVolatile ?? "",
+        volatile: turn.compact ? null : halves.volatile,
         ...(effortControl ? { effort: null } : {}),
         sessionId: sessionId ?? newSessionId,
         sawInit: false,
@@ -1286,6 +1287,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         active.delete(threadId);
         session.turn = null;
+        if (ok && !t.input.compact && session.sessionId && session.volatile !== null) notesInSession.set(threadId, { sessionId: session.sessionId, volatile: session.volatile });
         retryState.delete(threadId);
         // `claude update` cannot change code this child already loaded, and a signed-out child can keep holding the shared OAuth refresh lock: retire both before completing.
         if (stopReason === "update_required" || stopReason === "auth_required") closeSession(threadId, stopReason === "auth_required" ? "authentication required" : "update required");
@@ -1322,13 +1324,17 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         if (!backgroundRunning() && session.turn?.deferred) session.turn.armGrace?.();
       };
       const handleLine = (line: string) => {
-        if (session.closing) return;
         let o: any;
         try {
           o = JSON.parse(line);
         } catch {
           return;
         }
+        if (o?.type === "system" && o.subtype === "compact_boundary") {
+          session.volatile = null;
+          notesInSession.delete(threadId);
+        }
+        if (session.closing) return;
         // A replayed stdin message carries its images again: keep their bytes out of the log.
         appendNative(threadId, { dir: "in", source: "claude.sdk.message", msg: o?.type === "user" && o.isReplay === true && o.message ? diagnosticClaudeUserMessage(o) : o });
         if (session.quick.answers(o)) return;
@@ -1397,7 +1403,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             } else if (o.subtype === "status" && o.status === "compacting") {
               emit({ ...base(threadId, currentTurnId()), ...session.compaction.started() });
             } else if (o.subtype === "compact_boundary") {
-              session.volatile = null; // only the system prompt survives a compaction: the next turn re-sends the volatile half
               if (session.turn) session.turn.compacted = true;
               for (const update of session.compaction.boundary(o.compact_metadata)) emit({ ...base(threadId, currentTurnId()), ...update });
             } else if (o.subtype === "quick_reply" && typeof o.message_uuid === "string" && typeof o.text === "string") {
@@ -1842,8 +1847,12 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       active.set(threadId, { stop, turnId, broker });
       emit({ ...base(threadId, turnId), type: "turn.started" });
 
+      const inSession = notesInSession.get(threadId);
+      notesInSession.delete(threadId);
+      const sendsNotes = !turn.compact && halves.volatile.trim() !== "" &&
+        (turn.mentionTurn || inSession?.sessionId !== sessionId || inSession?.volatile !== halves.volatile);
       // Prompt over stdin, never argv (ARG_MAX); stdin stays open for steers and the next turn.
-      if (!(await writePrompt(session, threadId, turn.effort, !turn.compact && halves.stable !== null && halves.volatile.trim() ? claudeUserMessage(withVolatileNote(turn.text, halves.volatile, true), turn.images) : promptMsg))) {
+      if (!(await writePrompt(session, threadId, turn.effort, sendsNotes ? claudeUserMessage(withVolatileNote(turn.text, halves.volatile, true), turn.images) : promptMsg))) {
         if (!session.turn?.stopRequested) settle(false, "stdin_write_failed");
         closeSession(threadId, "stdin write failed");
       }
