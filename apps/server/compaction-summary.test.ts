@@ -192,6 +192,12 @@ it("pulls exact identifiers in order of first mention", () => {
   ])).toEqual(["/Users/sid/atlas/config.yaml", "~/notes", "src/test.ts", "$4,500", "12.5%", "18,000 USD", "ORD-88231", "a1b2c3d4", "#4521", "priya@example.com", "2026-12-03", "https://example.com/x?y=1"]);
 });
 
+it("keeps the newest identifiers when there are more than fit", () => {
+  const anchors = checkpointAnchors(Array.from({ length: 100 }, (_, at) => ({ id: `${at}`, role: "assistant" as const, text: `Made ticket OPS-${1000 + at}` })));
+  expect(anchors).toContain("- OPS-1099");
+  expect(anchors).not.toContain("- OPS-1000");
+});
+
 it("a later fold carries the earlier checkpoint's quotes, identifiers and archives forward", async () => {
   const write = async () => "## Goal\nship";
   const first = (await draftSummary(history, { signal: new AbortController().signal, generateText: write, archive: "- /tmp/a/context-archive/through-2.md: 3 tool results" }))!;

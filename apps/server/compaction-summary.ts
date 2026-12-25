@@ -166,7 +166,7 @@ const IDENTIFIER_PATTERNS: readonly RegExp[] = [
 ];
 const TRAILING = /[.,;:!?)\]}'"]+$/;
 
-/** Exact strings later work tends to need (links, paths, ids, amounts, dates), in order of first mention. */
+/** Exact strings later work tends to need (links, paths, ids, amounts, dates), in order of first mention; the newest `limit` of them. */
 export function extractIdentifiers(texts: readonly string[], limit = 80): string[] {
   const found: Array<{ at: number; order: number; value: string }> = [];
   texts.forEach((text, order) => {
@@ -189,9 +189,8 @@ export function extractIdentifiers(texts: readonly string[], limit = 80): string
     if (seen.has(clean)) continue;
     seen.add(clean);
     out.push(clean);
-    if (out.length >= limit) break;
   }
-  return out;
+  return out.slice(-limit);
 }
 
 function identifierSection(history: readonly ReplayEntry[], previous: string | undefined, previousId: string | undefined): string {
