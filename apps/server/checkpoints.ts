@@ -277,10 +277,10 @@ async function waitForAllThenThrow<T extends readonly unknown[] | []>(work: T) {
   return Promise.all(work);
 }
 
-async function taggedCacheFolders(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<string[]> {
+async function taggedCachePatterns(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<Set<string>> {
   // Cargo and other tools put caches outside target/ or build/; honour the standard CACHEDIR.TAG.
   const tags = (await runGit(["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "**/CACHEDIR.TAG"], cwd, env, signal)).split("\0");
-  const folders = new Set<string>();
+  const cachePatterns = new Set<string>();
   for (const tag of tags) {
     if (!tag.includes("/") || /[\r\n]/.test(tag)) continue;
     try {
@@ -288,17 +288,16 @@ async function taggedCacheFolders(cwd: string, env: NodeJS.ProcessEnv, signal?: 
       const stat = lstatSync(path);
       if (!stat.isFile() || stat.size > 4096) continue;
       if (!readFileSync(path, "utf8").startsWith("Signature: 8a477f597d28d172789f06886806bc55")) continue;
-      folders.add(tag.slice(0, -"CACHEDIR.TAG".length));
+      const directory = tag.slice(0, -"CACHEDIR.TAG".length);
+      cachePatterns.add("/" + directory.replace(/[\\*?[\]#! ]/g, "\\$&"));
     } catch {
     }
   }
-  return [...folders];
+  return cachePatterns;
 }
 
-type Shadow = { head: Head; needsRebuild: boolean };
-
 /** Rewrites its config files on every use so exclude-list updates reach existing shadows. */
-async function ensureShadow(cwd: string, env: NodeJS.ProcessEnv, shadow: string, signal?: AbortSignal): Promise<Shadow> {
+async function ensureShadow(cwd: string, env: NodeJS.ProcessEnv, shadow: string, signal?: AbortSignal): Promise<Head> {
   signal?.throwIfAborted();
   mkdirSync(shadow, { recursive: true, mode: 0o700 });
   writeFileSync(join(shadow, "gitconfig"), GITCONFIG, { mode: 0o600 });
@@ -309,22 +308,18 @@ async function ensureShadow(cwd: string, env: NodeJS.ProcessEnv, shadow: string,
   }
   mkdirSync(join(shadow, ".git", "info"), { recursive: true });
   writeFileSync(join(shadow, ".git", "info", "exclude"), EXCLUDES);
-  const [caches, currentHead, ignoredByStandardRules, restructured] = await waitForAllThenThrow([
-    taggedCacheFolders(cwd, env, signal),
+  const [cachePatterns, currentHead] = await waitForAllThenThrow([
+    taggedCachePatterns(cwd, env, signal),
     readHead(cwd, env, signal).catch(() => null),
-    tracksIgnoredPath(cwd, env, signal),
-    foldersOrNamesChanged(cwd, env, signal),
   ]);
-  const cachePatterns = caches.map((folder) => "/" + folder.replace(/[\\*?[\]#! ]/g, "\\$&"));
-  writeFileSync(join(shadow, ".git", "info", "exclude"), EXCLUDES + cachePatterns.join("\n") + "\n");
-  const ignored = ignoredByStandardRules || (caches.length > 0 && (await tracksIgnoredPath(cwd, env, signal)));
+  writeFileSync(join(shadow, ".git", "info", "exclude"), EXCLUDES + [...cachePatterns].join("\n") + "\n");
   let head = currentHead;
   if (head === null) {
     await runGit(["commit", "--no-verify", "--allow-empty", "-m", "checkpoint base"], cwd, env, signal);
     head = await readHead(cwd, env, signal);
   }
   await sweepLiveRefs(cwd, env, shadow, signal);
-  return { head, needsRebuild: ignored || restructured };
+  return head;
 }
 
 type FolderNames = { exact: Set<string>; folded: Set<string> };
@@ -371,23 +366,18 @@ async function caseRenamed(cwd: string, paths: readonly string[]): Promise<boole
   return paths.some((path) => renamed(path, false));
 }
 
-async function listIndex(args: string[], cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<string | null> {
-  try {
-    return await runGit(["ls-files", "--cached", ...args, "-z"], cwd, env, signal);
-  } catch (e) {
+/** Would an incremental `git add -A` differ from a rebuilt index? Only when a tracked path became ignored or cache-tagged,
+ * a folder became or stopped being a nested repository, or a path was renamed by case only. */
+async function indexNeedsRebuild(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<boolean> {
+  const list = (args: string[]) => runGit(args, cwd, env, signal).catch((e: unknown) => {
     if (e instanceof GitTimeoutError || signal?.aborted) throw e;
     return null;
-  }
-}
-
-async function tracksIgnoredPath(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<boolean> {
-  const ignored = await listIndex(["--ignored", "--exclude-standard"], cwd, env, signal);
-  return ignored === null || ignored.length > 0;
-}
-
-async function foldersOrNamesChanged(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<boolean> {
-  const staged = await listIndex(["--stage"], cwd, env, signal);
-  if (staged === null) return true;
+  });
+  const [ignored, staged] = await waitForAllThenThrow([
+    list(["ls-files", "--cached", "--ignored", "--exclude-standard", "-z"]),
+    list(["ls-files", "--stage", "-z"]),
+  ]);
+  if (ignored === null || ignored.length > 0 || staged === null) return true;
   const paths: string[] = [];
   const parents = new Set<string>();
   for (const entry of staged.split("\0")) {
@@ -408,18 +398,18 @@ async function foldersOrNamesChanged(cwd: string, env: NodeJS.ProcessEnv, signal
 /** Git streams files over this size into one pack instead of writing an object file for each, except files it has to convert. */
 const INTO_ONE_PACK = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.bigFileThreshold", GIT_CONFIG_VALUE_0: "1" };
 
-async function stageWorkTree(cwd: string, env: NodeJS.ProcessEnv, needsRebuild: boolean, signal?: AbortSignal): Promise<void> {
-  if (needsRebuild) await runGit(["read-tree", "--empty"], cwd, env, signal);
+async function stageWorkTree(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<void> {
+  if (await indexNeedsRebuild(cwd, env, signal)) await runGit(["read-tree", "--empty"], cwd, env, signal);
   await runGit(["add", "-A", "--ignore-errors", "."], cwd, env, signal);
 }
 
 type CommitResult = { hash: string; advanced: boolean; compacted: boolean };
 
 /** A partial capture never replaces the last usable checkpoint; with `pin`, the pin lands in the ref transaction that moves HEAD. */
-async function commitAll(cwd: string, env: NodeJS.ProcessEnv, { head, needsRebuild }: Shadow, label: string, pin?: string, signal?: AbortSignal): Promise<CommitResult | null> {
+async function commitAll(cwd: string, env: NodeJS.ProcessEnv, head: Head, label: string, pin?: string, signal?: AbortSignal): Promise<CommitResult | null> {
   try {
     const nothingCaptured = head.hash === head.base;
-    await stageWorkTree(cwd, nothingCaptured ? { ...env, ...INTO_ONE_PACK } : env, needsRebuild, signal);
+    await stageWorkTree(cwd, nothingCaptured ? { ...env, ...INTO_ONE_PACK } : env, signal);
   } catch (e) {
     if (e instanceof GitTimeoutError) throw e;
     return null;
@@ -500,8 +490,8 @@ export async function snapshot(botId: string, cwd: string, label: string, signal
     releaseCollection(shadow);
     return await serialize(shadow, async () => {
       const env = gitEnv(shadow, worktree);
-      const opened = await ensureShadow(worktree, env, shadow, signal);
-      const result = await commitAll(worktree, env, opened, label, opts?.pin, signal);
+      const head = await ensureShadow(worktree, env, shadow, signal);
+      const result = await commitAll(worktree, env, head, label, opts?.pin, signal);
       if (!result) return null;
       // Held for this turn's settled diff, so GC never eats into the digest's capture window.
       if (await collectionDue(shadow, result, worktree, env, signal)) {
@@ -547,8 +537,8 @@ export async function diffWorkingTree(botId: string, cwd: string, fromHash: stri
   try {
     const env = gitEnv(shadow, worktree);
     const run = serialize(shadow, async () => {
-      const { needsRebuild } = await ensureShadow(worktree, env, shadow, signal);
-      await stageWorkTree(worktree, env, needsRebuild, signal);
+      await ensureShadow(worktree, env, shadow, signal);
+      await stageWorkTree(worktree, env, signal);
       const out = await runGit(["diff", "--cached", "--name-status", "--no-renames", "-z", fromHash], worktree, env, signal);
       const diff: CheckpointDiff = { changed: [], added: [], deleted: [] };
       const fields = out.split("\0").filter((field) => field.length > 0);
