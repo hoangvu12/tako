@@ -103,6 +103,14 @@ export function pinnedDataChannelVersion(root) {
   return pin;
 }
 
+const LICENSE_TEXT = /^(?:licen[cs]e|notice|copying)/i;
+const DEVELOPER_FILE = /\.(?:map|[cm]?ts|cpp|h|md)$/i;
+
+function copyRuntimeFiles(from, to) {
+  const wanted = (file) => LICENSE_TEXT.test(basename(file)) || !DEVELOPER_FILE.test(file);
+  cpSync(from, to, { recursive: true, dereference: true, filter: wanted });
+}
+
 /** The exact `x.y.z-r.n` package.json pins; a range would let the binding
  *  and the pre-baked extensions drift apart. */
 export function pinnedDuckdbVersion(root) {
