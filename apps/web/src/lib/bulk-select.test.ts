@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { BULK_DELETE_CHUNK, chunkIds, isIdle, summarizeDelete } from "./bulk-select";
+import { chunkIds, isIdle, summarizeDelete } from "./bulk-select";
 
 describe("isIdle", () => {
   it("rejects working and busy conversations, accepts idle and waiting ones", () => {

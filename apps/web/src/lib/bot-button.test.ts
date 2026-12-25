@@ -6,7 +6,7 @@ import { botButtonStyle, botButtonTone } from "./bot-button";
 import { contrastRatio, mixSrgb } from "./color-contrast";
 import { TAKO_COLOR_NAMES, type TakoColor } from "./mascot";
 import { SKIN_IDS } from "./skins";
-import { bothSchemes, grokFill, type Scheme } from "./user-bubble-tone";
+import { bothSchemes, type Scheme } from "./user-bubble-tone";
 
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../styles.css"), "utf8");
 
@@ -52,14 +52,6 @@ const buttonIcon = (color: TakoColor, scheme: Scheme) =>
   color === "silver" || color === "chrome" ? { light: "#fcfcfc", dark: "#121212" }[scheme] : { light: "#ffffff", dark: "#f5f5f5" }[scheme];
 
 const SCHEMES: Scheme[] = ["light", "dark"];
-
-function rule(selector: string): string {
-  const at = css.indexOf(`\n${selector} {`) + 1;
-  expect(at, selector).toBeGreaterThan(0);
-  const before = css.slice(0, at).replace(/\/\*[\s\S]*?\*\//g, "");
-  expect(before.split("{").length - before.split("}").length, `${selector} sits outside any @layer`).toBe(0);
-  return css.slice(at, css.indexOf("}", at));
-}
 
 describe("a bot's own button", () => {
   it.each(TAKO_COLOR_NAMES.flatMap((color) => SCHEMES.map((scheme) => [color, scheme] as const)))(

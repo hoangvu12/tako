@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { savedHere } from "@/lib/saved";
+import type { SavedName } from "./saved-names.ts";
 
 // A person's starred models, in the order they were starred. They follow the person (packages/shared/synced-prefs.ts), so the
 // value is kept as one text preference: a JSON list of model keys.
@@ -22,7 +23,7 @@ export function toggleStar(list: readonly string[], key: string): string[] {
   return list.includes(key) ? list.filter((item) => item !== key) : [...list, key];
 }
 
-export function savedList<T extends Iterable<string>>(key: string, changed: string, parse: (raw: string | null) => T) {
+export function savedList<T extends Iterable<string>>(key: SavedName, changed: string, parse: (raw: string | null) => T) {
   const none = parse(null);
   let cache = { raw: null as string | null, value: none };
   const snapshot = (): T => {
