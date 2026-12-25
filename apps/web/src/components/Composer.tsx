@@ -40,7 +40,6 @@ import { PointedChips } from "./app/PointedChips"; import { SetupRequestChip, se
 import { pointedChips, takePointedChips } from "@/lib/pointed-chips"; import { canvasInView } from "./designs/picks";
 import { approvalModeFor } from "../../../../packages/shared/approval-mode";
 import { useOnCall } from "@/lib/call";
-import { isLiveCallRunning, useLiveMedia } from "@/lib/live-call-media";
 import {
   appendPastedText,
   attachmentUnsent,
@@ -225,9 +224,9 @@ export const Composer = memo(function Composer({
   );
   const dictation = useComposerDictation({ draftId, text, onText: editText });
   const { recording, ready: micReady, speechError, toggle: toggleMic, stop: stopDictation, discard: discardDictation } = dictation;
-  const phone = phoneApp(), onCall = useOnCall(), media = useLiveMedia();
+  const phone = phoneApp(), onCall = useOnCall();
   const take = useDictation({
-    draftId, text, service: state.config?.voice?.dictationService ?? null, blocked: phone || onCall !== null || isLiveCallRunning(media.phase),
+    draftId, text, service: state.config?.voice?.dictationService ?? null, blocked: phone || onCall !== null,
     selection: () => { const input = inputRef.current; return input ? { start: input.selectionStart, end: input.selectionEnd } : { start: text.length, end: text.length }; },
     onText: (next, at) => { editText(next); setCaret(at); requestAnimationFrame(() => inputRef.current?.setSelectionRange(at, at)); },
   });
@@ -545,7 +544,7 @@ export const Composer = memo(function Composer({
   const held = Boolean(sendHeld) && !hasContent && !locked;
   const filled = hasContent || held;
   const callTarget = bot?.id;
-  const calling = callTarget !== undefined && (onCall === callTarget || (isLiveCallRunning(media.phase) && media.botId === callTarget));
+  const calling = callTarget !== undefined && onCall === callTarget;
   // a Stop pressed here takes the button away at once: the turn reads as over before the server says so
   const stopPressed = Boolean(useStopPress(threadId || undefined));
   const stoppable = (busy || Boolean(bot?.waitingForTeammates && !bot.waitingOnStarted)) && !stopPressed;
@@ -1003,7 +1002,7 @@ export const Composer = memo(function Composer({
         {phone ? !locked && (
           <PhoneMicControls recording={recording} phase={dictation.phase} micTakesCallButtonPlace={micInSlot} micPlace={micPlace} springsIn={micPlace === "stop" || micOut} comesBack={micBack} startedWithEmptyDraft={listenedFrom.empty}
             stoppable={stoppable} stopForMic={stopForMic} look={slot.button} slotFill={slot.fill} slotInk={slot.ink} buttonRef={micButtonRef} focused={micFocused} onToggle={toggleMic} onDiscard={discardDictation} onStop={interruptTurn} />
-        ) : !locked && <BoxMic phase={take.phase} startedAt={take.startedAt} levels={take.levels} onCall={onCall !== null || isLiveCallRunning(media.phase)} narrowLayout={singleRow} buttonRef={micButtonRef} onPress={take.toggle} />}
+        ) : !locked && <BoxMic phase={take.phase} startedAt={take.startedAt} levels={take.levels} onCall={onCall !== null} narrowLayout={singleRow} buttonRef={micButtonRef} onPress={take.toggle} />}
         {callShown && (live && bot ? (stopShown
           ? <ComposerStopButton onStop={interruptTurn} accent fill={slot.fill} ink={slot.ink} plain={singleRow} compact={!singleRow} />
           : phone ? <CallButton bot={bot} ink={slot.ink} inverse live={liveCallEnabled()} /> : <BoxCallButton bot={bot} fill={slot.fill} ink={slot.ink} plain={singleRow} onCall={calling} />)
