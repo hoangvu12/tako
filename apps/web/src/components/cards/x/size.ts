@@ -2,16 +2,15 @@ import type { XLinkBox, XPhoto, XPost, XProfile, XQuotedPost } from "../../../..
 import { ordinaryWidth } from "../frame/layout";
 import type { CardLayout, CardSize } from "../view";
 
-export interface QuotedLayout { height: number; text: number; photos: number }
+export interface QuotedLayout { height: number; textHeight: number; photosHeight: number }
 export interface LinkBoxLayout { height: number; picture: number; title: number }
 
 export interface XLayout extends CardLayout {
-  /** Of the post's text, or the profile's bio. */
-  text: number;
-  photos: number;
+  textHeight: number;
+  photosHeight: number;
   quoted?: QuotedLayout;
   linkBox?: LinkBoxLayout;
-  banner: number;
+  bannerHeight: number;
 }
 
 const WIDEST = 414;
@@ -80,7 +79,7 @@ function quotedLayout({ text, photos }: XQuotedPost, width: number): QuotedLayou
   const inner = width - 2 * INNER_PAD;
   const words = tall(text, inner, QUOTED_TEXT);
   const pictures = photosTall(photos, inner);
-  return { text: words, photos: pictures, height: 2 * INNER_PAD + QUOTED_HEAD + (words && QUOTED_GAP + words) + (pictures && QUOTED_GAP + pictures) };
+  return { textHeight: words, photosHeight: pictures, height: 2 * INNER_PAD + QUOTED_HEAD + (words && QUOTED_GAP + words) + (pictures && QUOTED_GAP + pictures) };
 }
 
 function linkBoxLayout({ title, picture }: XLinkBox, width: number): LinkBoxLayout {
@@ -93,19 +92,19 @@ const below = (height: number): number => height && GAP + height;
 
 function postLayout(post: XPost, width: number): XLayout {
   const inner = width - 2 * PAD;
-  const text = tall(shownText(post.text), inner, BODY_TEXT);
-  const photos = photosTall(post.photos, inner);
+  const textHeight = tall(shownText(post.text), inner, BODY_TEXT);
+  const photosHeight = photosTall(post.photos, inner);
   const quoted = post.quoted && quotedLayout(post.quoted, inner);
   const linkBox = post.linkBox && linkBoxLayout(post.linkBox, inner);
-  const height = PAD + HEAD + below(text) + below(photos) + below(quoted?.height ?? 0) + below(linkBox?.height ?? 0) + GAP + COUNTS + PAD;
-  return { width, height, text, photos, banner: 0, ...(quoted ? { quoted } : {}), ...(linkBox ? { linkBox } : {}) };
+  const height = PAD + HEAD + below(textHeight) + below(photosHeight) + below(quoted?.height ?? 0) + below(linkBox?.height ?? 0) + GAP + COUNTS + PAD;
+  return { width, height, textHeight, photosHeight, bannerHeight: 0, ...(quoted ? { quoted } : {}), ...(linkBox ? { linkBox } : {}) };
 }
 
 function profileLayout({ bio, place, joinedAt, counts }: XProfile, width: number): XLayout {
-  const banner = width / BANNER_SHAPE;
-  const text = tall(shownText(bio), width - 2 * PAD, BODY_TEXT);
+  const bannerHeight = width / BANNER_SHAPE;
+  const textHeight = tall(shownText(bio), width - 2 * PAD, BODY_TEXT);
   const lines = (place !== undefined || joinedAt !== undefined ? 1 : 0) + (counts ? 1 : 0);
-  return { width, text, photos: 0, banner, height: banner + FACE_BELOW_BANNER + PROFILE_BODY_ENDS + PROFILE_NAMES + below(text) + lines * (GAP + PROFILE_LINE) + PROFILE_BUTTONS };
+  return { width, textHeight, photosHeight: 0, bannerHeight, height: bannerHeight + FACE_BELOW_BANNER + PROFILE_BODY_ENDS + PROFILE_NAMES + below(textHeight) + lines * (GAP + PROFILE_LINE) + PROFILE_BUTTONS };
 }
 
 export const size: CardSize<"x", XLayout> = (card, room) => {

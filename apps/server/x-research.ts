@@ -192,7 +192,7 @@ export function postRow(raw: unknown): Row | null {
   // A post X hides behind a notice wraps the post itself.
   if (raw.__typename === "TweetWithVisibilityResults" && isRow(raw.tweet)) return postRow(raw.tweet);
   // X's own GraphQL rows keep most fields under `legacy` (or, on x.com's
-  // 2026 pages, `details` and `counts`); a field on the row itself wins.
+  // 2026 pages, `details` and `counts`).
   return { ...(isRow(raw.legacy) ? raw.legacy : {}), ...(isRow(raw.details) ? raw.details : {}), ...(isRow(raw.counts) ? raw.counts : {}), ...raw };
 }
 

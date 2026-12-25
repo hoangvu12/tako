@@ -100,8 +100,8 @@ function Quoted({ quoted, layout }: { quoted: XQuotedPost; layout: QuotedLayout 
         <span className="min-w-0 shrink-[2] truncate text-ink-secondary">@{author.handle}</span>
         {when && <span className="shrink-0 text-ink-secondary">· {when}</span>}
       </span>
-      {text && <span dir="auto" style={{ height: layout.text }} className="line-clamp-6 w-full whitespace-pre-wrap text-[13px] leading-[18px] [overflow-wrap:anywhere]">{text}</span>}
-      {photos && <Photos photos={photos} height={layout.photos} />}
+      {text && <span dir="auto" style={{ height: layout.textHeight }} className="line-clamp-6 w-full whitespace-pre-wrap text-[13px] leading-[18px] [overflow-wrap:anywhere]">{text}</span>}
+      {photos && <Photos photos={photos} height={layout.photosHeight} />}
     </button>
   );
 }
@@ -185,8 +185,8 @@ function PostCard({ post, layout }: { post: XPost; layout: XLayout }) {
           </div>
           <More url={url} iconSize={14} className="size-5 self-start text-ink-secondary hover:text-ink" />
         </div>
-        {text && <PostText text={text} height={layout.text} />}
-        {photos && <Photos photos={photos} height={layout.photos} />}
+        {text && <PostText text={text} height={layout.textHeight} />}
+        {photos && <Photos photos={photos} height={layout.photosHeight} />}
         {quoted && layout.quoted && <Quoted quoted={quoted} layout={layout.quoted} />}
         {linkBox && layout.linkBox && <LinkBox linkBox={linkBox} layout={layout.linkBox} />}
         <CountsRow counts={counts} url={url} />
@@ -212,11 +212,11 @@ function ProfileCard({ profile, layout }: { profile: XProfile; layout: XLayout }
   const joined = joinedAt === undefined ? undefined : t("cards.x.joined", { date: new Date(joinedAt).toLocaleDateString(activeLocale(), { month: "long", year: "numeric" }) });
   return (
     <Box className="@container relative h-full">
-      <div style={{ height: layout.banner }} className="bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))]">
+      <div style={{ height: layout.bannerHeight }} className="bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))]">
         {banner && !bannerFailed && <img {...PICTURE} src={banner} alt="" onError={() => setBannerFailed(true)} className="size-full object-cover" />}
       </div>
       <span className="absolute end-3 top-3"><More url={url} iconSize={16} className="size-7 bg-black/55 text-white hover:bg-black/80 focus-visible:bg-black/80" /></span>
-      <Face person={person} size={56} style={{ top: layout.banner - FACE_BELOW_BANNER + 4 }} className="absolute start-4 shadow-[0_0_0_4px_var(--color-card)]" />
+      <Face person={person} size={56} style={{ top: layout.bannerHeight - FACE_BELOW_BANNER + 4 }} className="absolute start-4 shadow-[0_0_0_4px_var(--color-card)]" />
       <div style={{ marginTop: FACE_BELOW_BANNER, gap: GAP }} className="flex flex-col px-4 pb-1.5 pt-3">
         <div>
           <h3 className="flex min-w-0 items-center gap-0.5">
@@ -225,7 +225,7 @@ function ProfileCard({ profile, layout }: { profile: XProfile; layout: XLayout }
           </h3>
           <p className="truncate text-[14px] leading-5 text-ink-secondary">@{person.handle}</p>
         </div>
-        {bio && <PostText text={bio} height={layout.text} />}
+        {bio && <PostText text={bio} height={layout.textHeight} />}
         {(place !== undefined || joined !== undefined) && (
           <ProfileLine>
             {place !== undefined && <span className="me-3 flex min-w-0 items-center gap-1"><MapPin size={14} aria-hidden="true" className="shrink-0" /><span dir="auto" className="truncate">{place}</span></span>}

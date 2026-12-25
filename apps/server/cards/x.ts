@@ -46,5 +46,6 @@ function recorded(file: string): XGet {
   return async (url) => answers[url] ?? null;
 }
 
-/** TAKO_TEST_X_ANSWERS: a file of recorded answers by address that stands in for X, so no test asks X itself. */
-export const xMaker = cardFilledByApp(x, (asked, help) => fillX(asked, process.env.TAKO_TEST_X_ANSWERS ? recorded(process.env.TAKO_TEST_X_ANSWERS) : getWith(help)));
+const recordedOrLive = (help: FillHelp): XGet => process.env.TAKO_TEST_X_ANSWERS ? recorded(process.env.TAKO_TEST_X_ANSWERS) : getWith(help);
+
+export const xMaker = cardFilledByApp(x, (asked, help) => fillX(asked, recordedOrLive(help)));

@@ -55,8 +55,7 @@ export interface XProfile {
 
 export type XCard = CardBase<"x"> & ({ post: XPost } | { profile: XProfile });
 
-/** What a bot read on the page in its own browser. */
-export interface XRead {
+export interface XReadByBot {
   name: string;
   text?: string;
   postedAt?: number;
@@ -71,7 +70,7 @@ export interface XRead {
   source?: Source;
 }
 
-export type XAsked = { sentAt: number; read?: XRead } & ({ post: string } | { profile: string });
+export type XAsked = { sentAt: number; read?: XReadByBot } & ({ post: string } | { profile: string });
 
 export const MAX_X_PHOTOS = 4;
 const DATE_AND_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/u;
@@ -98,7 +97,7 @@ function someCounts<Counts extends object>(counts: Counts): Counts | undefined {
   return Object.values(counts).some((count) => count !== undefined) ? withoutUndefined(counts) as Counts : undefined;
 }
 
-function readRead(value: unknown, now: number): XRead | undefined {
+function readRead(value: unknown, now: number): XReadByBot | undefined {
   if (value === undefined || value === null) return undefined;
   const fields = readFields(value, ["name", "text", "posted_at", "replies", "reposts", "likes", "views", "photos", "face", "banner", "bio", "place", "joined_at", "following", "followers", "source"], "read");
   const count = (name: "replies" | "reposts" | "likes" | "views" | "following" | "followers") => readNumber(fields[name], `read.${name}`, { min: 0, whole: true });
@@ -120,7 +119,7 @@ function readRead(value: unknown, now: number): XRead | undefined {
 
 const pageOnX = (url: string, readAt: number): Source => ({ name: "x.com", url, readAt });
 
-export function postFromRead(url: string, handle: string, read: XRead, now: number): XPost {
+export function postFromRead(url: string, handle: string, read: XReadByBot, now: number): XPost {
   return withoutUndefined({
     url,
     author: withoutUndefined({ handle, name: read.name, face: read.face }),
@@ -131,7 +130,7 @@ export function postFromRead(url: string, handle: string, read: XRead, now: numb
   });
 }
 
-export function profileFromRead(url: string, handle: string, read: XRead, now: number): XProfile {
+export function profileFromRead(url: string, handle: string, read: XReadByBot, now: number): XProfile {
   return withoutUndefined({
     url,
     person: withoutUndefined({ handle, name: read.name, face: read.face }),

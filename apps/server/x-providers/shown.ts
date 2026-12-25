@@ -1,6 +1,3 @@
-// A post or an account as a card shows it, read without a sign-in: X's embed backends (the account's timeline at
-// syndication.twitter.com/srv/timeline-profile, one post at cdn.syndication.twimg.com/tweet-result), x.com's own page,
-// then the documented oEmbed endpoint, which knows the author, the text and the day only.
 import type { Source } from "../../../packages/shared/cards/card.ts";
 import { withoutUndefined } from "../../../packages/shared/cards/read.ts";
 import { MAX_X_PHOTOS, type XLinkBox, type XPerson, type XPhoto, type XPost, type XProfile, type XQuotedPost, type XVerified } from "../../../packages/shared/cards/x.ts";
@@ -13,7 +10,6 @@ import { embeddedAnswers } from "./xpage.ts";
 
 type Row = Record<string, unknown>;
 
-/** The body of a 200 answer, or null. */
 export type XGet = (url: string, accept: "json" | "html") => Promise<string | null>;
 
 export const TIMELINE_URL = "https://syndication.twitter.com/srv/timeline-profile/screen-name";
@@ -137,7 +133,6 @@ function json(text: string | null): unknown {
 
 const NEXT_DATA = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/;
 
-/** The posts X's timeline embed of an account was drawn from, newest first. */
 export function timelineRows(html: string | null): Row[] {
   const entries = at(json(html === null ? null : NEXT_DATA.exec(html)?.[1] ?? null), "props", "pageProps", "timeline", "entries");
   return Array.isArray(entries) ? entries.map((entry) => at(entry, "content", "tweet")).filter(isRow) : [];
@@ -147,35 +142,38 @@ const sameHandle = (a: unknown, b: string) => typeof a === "string" && a.toLower
 
 type PostReader = (ref: XPostRef, get: XGet, readAt: number) => Promise<XPost | null>;
 
-const POST_READERS: PostReader[] = [
-  async ({ id, handle }, get, readAt) => {
-    if (!handle) return null;
-    const row = timelineRows(await get(`${TIMELINE_URL}/${handle}`, "html")).find((one) => one.id_str === id);
-    return row ? shownPost(row, readAt, handle) : null;
-  },
-  async ({ id }, get, readAt) => {
-    const body = json(await get(`${SYNDICATION_URL}?id=${id}&token=${syndicationToken(id)}&lang=en`, "json"));
-    return at(body, "__typename") === "TweetTombstone" ? null : shownPost(body, readAt);
-  },
-  async ({ id, handle }, get, readAt) => {
-    const answers = embeddedAnswers(await get(`https://x.com/${handle ?? "i"}/status/${id}`, "html") ?? "");
-    const found = answers.map((answer) => shownPost(at(answer, "data", "tweet_result_by_rest_id", "result"), readAt, handle)).find((post) => post !== null);
-    return found ?? null;
-  },
-  async ({ id, handle }, get) => {
-    const body = json(await get(`${OEMBED_URL}?url=${encodeURIComponent(`https://twitter.com/${handle ?? "i"}/status/${id}`)}&omit_script=1&dnt=true`, "json"));
-    const author = firstText(at(body, "author_url"))?.match(/^https:\/\/(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})$/)?.[1];
-    const html = at(body, "html");
-    if (!author || typeof html !== "string") return null;
-    const { text, day } = readEmbed(html);
-    return withoutUndefined({
-      url: `https://x.com/${author}/status/${id}`,
-      author: { handle: author, name: firstText(at(body, "author_name")) ?? author },
-      text: text.replace(/\s*pic\.(?:twitter|x)\.com\/\w+$/, ""),
-      postedOn: day?.slice(0, 10),
-    });
-  },
-];
+const postFromTimeline: PostReader = async ({ id, handle }, get, readAt) => {
+  if (!handle) return null;
+  const row = timelineRows(await get(`${TIMELINE_URL}/${handle}`, "html")).find((one) => one.id_str === id);
+  return row ? shownPost(row, readAt, handle) : null;
+};
+
+const postFromEmbedService: PostReader = async ({ id }, get, readAt) => {
+  const body = json(await get(`${SYNDICATION_URL}?id=${id}&token=${syndicationToken(id)}&lang=en`, "json"));
+  return at(body, "__typename") === "TweetTombstone" ? null : shownPost(body, readAt);
+};
+
+const postFromPage: PostReader = async ({ id, handle }, get, readAt) => {
+  const answers = embeddedAnswers(await get(`https://x.com/${handle ?? "i"}/status/${id}`, "html") ?? "");
+  const found = answers.map((answer) => shownPost(at(answer, "data", "tweet_result_by_rest_id", "result"), readAt, handle)).find((post) => post !== null);
+  return found ?? null;
+};
+
+const postFromOembed: PostReader = async ({ id, handle }, get) => {
+  const body = json(await get(`${OEMBED_URL}?url=${encodeURIComponent(`https://twitter.com/${handle ?? "i"}/status/${id}`)}&omit_script=1&dnt=true`, "json"));
+  const author = firstText(at(body, "author_url"))?.match(/^https:\/\/(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})$/)?.[1];
+  const html = at(body, "html");
+  if (!author || typeof html !== "string") return null;
+  const { text, day } = readEmbed(html);
+  return withoutUndefined({
+    url: `https://x.com/${author}/status/${id}`,
+    author: { handle: author, name: firstText(at(body, "author_name")) ?? author },
+    text: text.replace(/\s*pic\.(?:twitter|x)\.com\/\w+$/, ""),
+    postedOn: day?.slice(0, 10),
+  });
+};
+
+const POST_READERS = [postFromTimeline, postFromEmbedService, postFromPage, postFromOembed];
 
 export async function readShownPost(ref: XPostRef, get: XGet, readAt: number): Promise<XPost | null> {
   for (const read of POST_READERS) {

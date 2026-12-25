@@ -107,7 +107,7 @@ it("puts the photo's description where a photo failed to load", () => {
 });
 
 it("draws the account's first letter where it has no face", () => {
-  show(profile());
+  show(profile({ person: { handle: "harrowbayferry", name: "harrow bay ferry" } }));
   expect(document.querySelector("img")).toBeNull();
   expect(document.body.textContent).toContain("H");
 });
