@@ -31,7 +31,7 @@ jobs:
           path: src
           fetch-depth: 0
           filter: blob:none
-      - uses: ./src/.github/actions/nightly-tree
+      - uses: ./src/.github/actions/install
       - name: guards
         if: ${{ !cancelled() }}
         working-directory: src
@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: src
-      - uses: ./src/.github/actions/nightly-tree
+      - uses: ./src/.github/actions/install
       - working-directory: src
         env:
           TAKO_VITEST_SUBSET: rules
@@ -81,7 +81,7 @@ jobs:
           path: src
           fetch-depth: 0
           filter: blob:none
-      - uses: ./src/.github/actions/nightly-tree
+      - uses: ./src/.github/actions/install
       - name: the tests around the change
         id: tests
         working-directory: src

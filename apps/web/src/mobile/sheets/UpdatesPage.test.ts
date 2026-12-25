@@ -5,7 +5,7 @@ import { phoneAppRow, serverRow } from "./UpdatesPage";
 
 beforeAll(() => setLocale("en"));
 const feed = (android?: object) => parseLatestFeed({ v: 1, version: "0.2.31", ...(android ? { android } : {}) });
-const apk = "https://github.com/hoangvu12/tako/releases/download/v1.2.12/Tako-Nightly-1.2.12.apk";
+const apk = "https://github.com/hoangvu12/tako/releases/download/v1.2.12/Tako-1.2.12.apk";
 
 describe("this phone's row", () => {
   it("on Android, offers the newer APK when one is out", () => {

@@ -27,7 +27,7 @@ that built none carries the last one forward), the **server and CLI package** `t
 copy `tako.tgz` (the npm package `scripts/build-npm-package.mjs` assembles; `npm install -g <url>` works with Node
 24+ on any OS), a block map `<file>.blocks` beside each file the apps update from, `SHA256SUMS` and the signed
 `latest.json`. The Docker image is `ghcr.io/hoangvu12/tako:v<version>`
-(nightly.yml). release.yml's assemble job, `publish-downloads.sh` and `release-all.ts` all refuse a release that
+(release.yml). Upstream's release workflow, `publish-downloads.sh` and `release-all.ts` all refuse a release that
 lacks one. For a release assembled by hand:
 
 ```sh
@@ -108,16 +108,16 @@ announces an older one. It never moves a file backwards and stops the deploy whe
 ### The Mac browser part
 
 The Mac installers leave out the bots' browser (agent-browser and Chromium's headless shell, about 92 MB zipped).
-`scripts/pack-browser-part.mjs` signs it (ad hoc in the nightly), zips it as `<part id>.zip`
+`scripts/pack-browser-part.mjs` signs it (ad hoc in the release run), zips it as `<part id>.zip`
 (`agent-browser-<engine>_chrome-<version>_darwin-arm64.zip`) and writes the `parts.json` the app ships, pinning the
-zip's URL, size and SHA-256. The zip lives on the `browser-parts` release, not on each nightly, so the nightly cleanup
+zip's URL, size and SHA-256. The zip lives on the `browser-parts` release, not on each release, so a cleanup of old releases
 never takes it away from apps that have not fetched it yet: the app downloads it on its first open
 (`apps/server/app-parts.ts`) from `https://github.com/hoangvu12/tako/releases/download/browser-parts/<part id>.zip`
 and uses it only after the size, SHA-256 and every Mach-O's signature check out.
 
 The `mac-desktop` job reuses the published zip when `browser-parts` already has one with that id
 (`pack-browser-part.mjs --reuse`), and packs a new one otherwise. `publish` uploads a new part before it creates the
-nightly release (`.github/nightly/browser-parts.sh`), and stops when the release already holds different bytes under
+release (`.github/release/browser-parts.sh`), and stops when the release already holds different bytes under
 that name, since shipped apps pin its SHA-256. Windows and Linux still bundle the browser (Linux's AppArmor profile is
 bound to its install path).
 

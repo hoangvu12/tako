@@ -6,8 +6,8 @@ import { onlyServerLocalLink, pairingLink, pastedPairingLink, serverInstallComma
 describe("installing a server of one's own", () => {
   it("installs the server package of this app's own release from the fork's GitHub releases", () => {
     expect(RELEASES_PAGE).toMatch(/^https:\/\/github\.com\/hoangvu12\//);
-    expect(serverInstallCommand("0.2.49-nightly.202612190342")).toBe(
-      `npm install -g ${RELEASES_PAGE}/download/v0.2.49-nightly.202612190342/tako-0.2.49-nightly.202612190342.tgz`,
+    expect(serverInstallCommand("1.0.1")).toBe(
+      `npm install -g ${RELEASES_PAGE}/download/v1.0.1/tako-1.0.1.tgz`,
     );
   });
 });

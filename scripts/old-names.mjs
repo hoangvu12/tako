@@ -6,10 +6,10 @@ export const OLD_NAME = /dusk|maus|(?<!\p{L})omb(?!\p{L})/iu;
 
 export const ALLOWED = [
   { file: /^scripts\/old-names\.mjs$/, why: "this list" },
-  { file: /^(third_party\/|LICENSE$|docs\/LICENSING\.md$|\.github\/nightly\/README\.md$)/, why: "licence texts and the notices they ask for" },
+  { file: /^(third_party\/|LICENSE$|docs\/LICENSING\.md$|\.github\/release\/README\.md$)/, why: "licence texts and the notices they ask for" },
   { file: /^README\.md$/, text: /\[dusk bot\]\([^)]*\)|the dusk bot team|\[OpenMausBot\]\([^)]*\)|^> Required Notice: .*$/gm, why: "the credit and the licence notice" },
-  { file: /^\.github\/workflows\/nightly\.yml$/, text: /Forked from \[dusk bot\]\([^)]*\)/g, why: "the credit" },
-  { file: /^\.github\/workflows\/nightly\.yml$/, text: /secrets\.DUSK_RELEASE_SIGNING_KEY/g, why: "a GitHub secret keeps the name it was stored under" },
+  { file: /^\.github\/workflows\/release\.yml$/, text: /Forked from \[dusk bot\]\([^)]*\)/g, why: "the credit" },
+  { file: /^\.github\/workflows\/release\.yml$/, text: /secrets\.DUSK_RELEASE_SIGNING_KEY/g, why: "a GitHub secret keeps the name it was stored under" },
   { file: /^build\/electron-builder\.yml$/, text: /^copyright: .*$|upstream OpenMausBot code/gm, why: "the copyright line" },
   { file: /./, text: /third_party"?(?:\/|, ")openmausbot(?:(?:\/|", ")OpenMausBot-Apache-2\.0\.txt)?/g, why: "the folder of the bundled licence" },
   { file: /./, text: /\bsha(?:256|384|512)-[A-Za-z0-9+/=]+/g, why: "a checksum" },
