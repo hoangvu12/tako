@@ -8,6 +8,8 @@ import type { Block } from "./blocks.ts";
 
 const PAGE = "document.html";
 const FONTS = "inter emoji";
+/** Chrome 159 took 7.1 GB to print one table of 40,000 rows, and 2.5 GB for the same rows in tables of 1,000. */
+const ROWS_IN_ONE_TABLE = 1000;
 const FAMILIES = familiesFor(FONTS, true);
 
 const escaped = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
@@ -29,7 +31,8 @@ p { margin: 0 0 0.6em; }
 .item { margin-bottom: 0.2em; padding-inline-start: 16pt; }
 .marker { display: inline-block; min-width: 16pt; margin-inline-start: -16pt; }
 hr { margin: 6pt 0; border: 0; border-top: 0.5pt solid #bfbfbf; }
-table { width: 100%; margin-bottom: 10.5pt; table-layout: fixed; border-collapse: collapse; font-size: 9pt; }
+.table { margin-bottom: 10.5pt; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 9pt; }
 tr { break-inside: avoid; border-bottom: 0.4pt solid #ccc; }
 th, td { padding: 3pt; text-align: start; vertical-align: top; }
 th { background: #ededed; }
@@ -39,7 +42,8 @@ function tableOf(rows: readonly string[][]): string {
   const columns = Math.max(1, ...rows.map((row) => row.length));
   const rowOf = (row: readonly string[], tag: "th" | "td") => `<tr>${Array.from({ length: columns }, (_, nth) => `<${tag} dir="auto">${escaped(row[nth] ?? "")}</${tag}>`).join("")}</tr>`;
   const [head = [], ...body] = rows;
-  return `<table><thead>${rowOf(head, "th")}</thead><tbody>${body.map((row) => rowOf(row, "td")).join("")}</tbody></table>`;
+  const tables = Array.from({ length: Math.max(1, Math.ceil(body.length / ROWS_IN_ONE_TABLE)) }, (_, nth) => body.slice(nth * ROWS_IN_ONE_TABLE, (nth + 1) * ROWS_IN_ONE_TABLE));
+  return `<div class="table">${tables.map((part) => `<table><thead>${rowOf(head, "th")}</thead><tbody>${part.map((row) => rowOf(row, "td")).join("")}</tbody></table>`).join("")}</div>`;
 }
 
 function elementOf(block: Block): string {

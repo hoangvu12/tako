@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 import type { DocumentKind } from "../../../packages/shared/documents.ts";
 import { CHROME_PATH } from "../../../scripts/testing/headless-chrome.ts";
+import { chromeHost } from "../browser/chrome/resolve.ts";
 import { renderDocument } from "./index.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1" || existsSync(CHROME_PATH);
@@ -14,7 +15,7 @@ describe.skipIf(!enabled)("a document printed as a PDF by the browser", () => {
   afterAll(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
 
   async function pagesOf(title: string, kind: DocumentKind, content: string): Promise<string[]> {
-    const made = await renderDocument({ title, kind, content }, "pdf", { browser: CHROME_PATH, folder });
+    const made = await renderDocument({ title, kind, content }, "pdf", { host: chromeHost({ dataDir: folder, env: { AGENT_BROWSER_EXECUTABLE_PATH: CHROME_PATH } }), folder });
     if ("error" in made) throw new Error(made.error);
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const pdf = await pdfjs.getDocument({ data: new Uint8Array(made.bytes) }).promise;
@@ -38,13 +39,13 @@ describe.skipIf(!enabled)("a document printed as a PDF by the browser", () => {
   }, 60_000);
 
   it("breaks a long table over pages with its header row on each", async () => {
-    const pages = await pagesOf("Customers", "sheet", `name,city\n${Array.from({ length: 200 }, (_, nth) => `Customer ${nth},City ${nth}`).join("\n")}`);
-    expect(pages.length).toBeGreaterThan(3);
+    const pages = await pagesOf("Customers", "sheet", `name,city\n${Array.from({ length: 1100 }, (_, nth) => `Customer ${nth},City ${nth}`).join("\n")}`);
+    expect(pages.length).toBeGreaterThan(20);
     for (const [nth, page] of pages.entries()) {
       expect(page).toContain("name");
       expect(page).toContain(`Customers · page ${nth + 1} of ${pages.length}`);
     }
     const all = pages.join(" ");
-    expect(Array.from({ length: 200 }, (_, nth) => nth).filter((nth) => !all.includes(`Customer ${nth} `))).toEqual([]);
+    expect(Array.from({ length: 1100 }, (_, nth) => nth).filter((nth) => !all.includes(`Customer ${nth} `))).toEqual([]);
   }, 60_000);
 });
