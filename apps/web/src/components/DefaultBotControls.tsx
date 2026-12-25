@@ -1,10 +1,8 @@
 import type { ReactNode } from "react";
-import { EyeOff } from "../icons";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore, type Action, type Bot } from "@/state/store";
-import { Card, NavRow } from "./bot-panel/rows";
 
 /** Hiding Tako is the Settings switch turned off: one place says whether it is in the sidebar. */
 export function showDefaultBot(dispatch: (action: Action) => void, bot: Pick<Bot, "id" | "name">, shown: boolean): void {
@@ -12,7 +10,7 @@ export function showDefaultBot(dispatch: (action: Action) => void, bot: Pick<Bot
   if (!shown) dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t("defaultBot.hidden", { name: bot.name }) } });
 }
 
-export function HideDefaultBotItem({ bot, onDone, className = "flex w-full items-center gap-3 px-3.5 py-2 text-left text-[14px]", icon, labelClassName }: { bot: Bot; onDone: () => void; className?: string; icon?: ReactNode; labelClassName?: string }) {
+export function HideDefaultBotItem({ bot, onDone, className, icon, labelClassName }: { bot: Bot; onDone: () => void; className: string; icon: ReactNode; labelClassName: string }) {
   const { dispatch } = useStore();
   return (
     <button
@@ -23,26 +21,8 @@ export function HideDefaultBotItem({ bot, onDone, className = "flex w-full items
       title={t("defaultBot.hideHint")}
       className={cn("text-ink hover:bg-menu-hover", className)}
     >
-      {icon ?? <EyeOff size={16} className="text-ink-secondary" />}
+      {icon}
       <span className={labelClassName}>{t("defaultBot.hide")}</span>
     </button>
-  );
-}
-
-/** Bot settings: Tako is never deleted, only taken off the sidebar. */
-export function DefaultBotHideRow({ bot }: { bot: Bot }) {
-  const { dispatch } = useStore();
-  if (!bot.defaultBot || bot.sidebarHidden) return null;
-  return (
-    <Card anchor="default-bot">
-      <NavRow
-        data-panel-row="default-bot-hide"
-        icon={EyeOff}
-        title={t("defaultBot.hide")}
-        hint={t("defaultBot.hideHint")}
-        drill={false}
-        onClick={() => showDefaultBot(dispatch, bot, false)}
-      />
-    </Card>
   );
 }

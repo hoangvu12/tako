@@ -191,7 +191,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
             {t("computer.open")}
           </button>
         )}
-        <button type="button" data-sign-in-done="" onClick={() => void control.done()} disabled={pending !== null || control.finishing} className={takeOver.className} style={takeOver.style}>
+        <button type="button" data-sign-in-done="" onClick={() => void control.done()} disabled={pending !== null || control.finishing} className={takeOver}>
           {(pending === "done" || control.finishing) && <Loader2 size={14} className="animate-spin" />}
           {t("computer.done")}
         </button>
@@ -209,7 +209,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
           {pending === "done" && <Loader2 size={14} className="animate-spin" />}
           {t("computer.done")}
         </button>
-        <button type="button" data-sign-in-take-over="" onClick={open} disabled={pending !== null || control.taking} title={t(where, { name: botName })} className={takeOver.className} style={takeOver.style}>
+        <button type="button" data-sign-in-take-over="" onClick={open} disabled={pending !== null || control.taking} title={t(where, { name: botName })} className={takeOver}>
           {control.taking && <Loader2 size={14} className="animate-spin" />}
           {card.place === "local" ? t("signIn.open") : t("signIn.takeOver")}
         </button>

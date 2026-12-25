@@ -301,7 +301,7 @@ describe("Store", () => {
     expect(saved[0].tasks[0]).toMatchObject({ surface: "local", surfaceSource: "user" });
   });
 
-  it("clears only auto surface pins that conflict with a Works on change", () => {
+  it("clears only auto surface pins that conflict with a Use computer change", () => {
     const store = new Store(selection);
     const bot = store.createBot({}, { seedMessages: false });
     const autoMismatch = store.createTask(bot.id, "Auto mismatch", false)!;
@@ -983,12 +983,12 @@ describe("Store", () => {
     const raw: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
     const saved = raw.find((entry) => entry.id === bot.id)!;
     saved.cloudBackend = "box";
-    saved.computer = "cloud";
+    saved.computer = "off";
     const absent = store.createBot();
     const all = [...raw, { ...absent, cloudBackend: undefined }];
     writeFileSync(join(DATA_DIR, "bots.json"), JSON.stringify(all));
     const reloaded = new Store(selection);
-    expect(reloaded.bot(bot.id)).toMatchObject({ cloudBackend: "vps", computer: "cloud", section: "Private team" });
+    expect(reloaded.bot(bot.id)).toMatchObject({ cloudBackend: "vps", computer: "off", section: "Private team" });
     expect(reloaded.bot(absent.id)?.cloudBackend).toBe("vps");
     const persisted: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
     expect(persisted.every(entry => entry.cloudBackend === "vps")).toBe(true);
@@ -1030,24 +1030,23 @@ describe("Store", () => {
     expect(reloadedAgain.bot(caseVariant.id)?.browserProfile).toBe("work");
   });
 
-  it("moves the bots that browsed in the person's own Chrome to this computer, and keeps their profile as a plain one", () => {
+  it("lets the bots that browsed in the person's own Chrome use all computers, and keeps their profile as a plain one", () => {
     vi.stubEnv("TAKO_DESKTOP_PARENT", "1");
     try {
       const store = new Store(selection);
-      const [inTheirChrome, onVps, elsewhere] = [store.createBot(), store.createBot(), store.createBot()];
+      const [inTheirChrome, switchedOff, elsewhere] = [store.createBot(), store.createBot(), store.createBot()];
       const configFile = join(DATA_DIR, "config.json"), botsFile = join(DATA_DIR, "bots.json");
       writeFileSync(configFile, JSON.stringify({ browserProfiles: [{ id: "mine", name: "Mine", browser: "chrome" }, { id: "work", name: "Work" }] }));
       const bots: BotRecord[] = JSON.parse(readFileSync(botsFile, "utf8"));
       Object.assign(bots.find((bot) => bot.id === inTheirChrome.id)!, { browserProfile: "mine", computer: "browser" });
-      Object.assign(bots.find((bot) => bot.id === onVps.id)!, { browserProfile: "mine", computer: "cloud" });
-      Object.assign(bots.find((bot) => bot.id === elsewhere.id)!, { browserProfile: "work", computer: "browser" });
+      Object.assign(bots.find((bot) => bot.id === switchedOff.id)!, { browserProfile: "mine", computer: "off" });
+      Object.assign(bots.find((bot) => bot.id === elsewhere.id)!, { browserProfile: "work" });
       writeFileSync(botsFile, JSON.stringify(bots));
 
       for (const reloaded of [new Store(selection), new Store(selection)]) {
-        expect(reloaded.bot(inTheirChrome.id)).toMatchObject({ computer: "local" });
-        expect(reloaded.bot(inTheirChrome.id)).not.toHaveProperty("browserProfile");
-        expect(reloaded.bot(onVps.id)).toMatchObject({ computer: "cloud" });
-        expect(reloaded.bot(elsewhere.id)).toMatchObject({ computer: "browser", browserProfile: "work" });
+        for (const gone of ["browserProfile", "computer"]) expect(reloaded.bot(inTheirChrome.id)).not.toHaveProperty(gone);
+        expect(reloaded.bot(switchedOff.id)).toMatchObject({ computer: "off" });
+        expect(reloaded.bot(elsewhere.id)).toMatchObject({ browserProfile: "work" });
         expect(JSON.parse(readFileSync(configFile, "utf8")).browserProfiles).toEqual([{ id: "mine", name: "Mine" }, { id: "work", name: "Work" }]);
       }
     } finally {

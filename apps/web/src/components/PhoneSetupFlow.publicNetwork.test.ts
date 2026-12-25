@@ -31,7 +31,6 @@ const controller = (over: Partial<PhoneSetupController>): PhoneSetupController =
   tailscaleAvailable: false,
   pairingExpired: false,
   setupTimedOut: false,
-  start: noop,
   useLocal: noop,
   useTailscale: noop,
   refreshTailscale: noop,

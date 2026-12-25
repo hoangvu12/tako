@@ -1,12 +1,9 @@
-// The shopping tools of the agents catalog: the "Confirm purchase" card a bot posts before it buys, and product results
-// shown as cards.
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 
 export const CONFIRM_PURCHASE_PATH = "/api/internal/purchase/confirm";
-const PRODUCTS_ROUTE = "/api/internal/options-card";
 
-export const PURCHASE_TOOL_NAMES: ReadonlySet<string> = new Set(["confirm_purchase", "show_products"]);
+export const PURCHASE_TOOL_NAMES: ReadonlySet<string> = new Set(["confirm_purchase"]);
 
 const str = { type: "string" };
 
@@ -39,36 +36,9 @@ export const PURCHASE_TOOL_DEFINITIONS = [
       required: ["summary"],
     },
   },
-  {
-    name: "show_products",
-    description:
-      "Show shopping results as cards: photo, name, price, link, instead of the one-per-line list when each has a photo and price. Real products from pages you read, https links and image addresses.",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        title: str,
-        products: {
-          type: "array",
-          maxItems: 12,
-          items: { type: "object", additionalProperties: false, properties: { name: str, price: str, url: str, image: str, merchant: str, note: str }, required: ["name", "url"] },
-        },
-      },
-      required: ["products"],
-    },
-  },
 ];
 
-export async function callPurchaseTool(name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
-  if (name === "show_products") {
-    const { ok, body } = await context.client.apiResponse(PRODUCTS_ROUTE, {
-      method: "POST",
-      body: JSON.stringify({ tool: "show_products", ...(args.title !== undefined ? { title: args.title } : {}), products: args.products }),
-    });
-    return ok
-      ? { text: `Shown as product cards (message ${String(body.messageId ?? "")}). Do not list them again in text; add a sentence on which you would pick.` }
-      : { text: String(body.error ?? "Could not show those products."), isError: true };
-  }
+export async function callPurchaseTool(args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   const { ok, body } = await context.client.apiResponse(CONFIRM_PURCHASE_PATH, {
     method: "POST",
     body: JSON.stringify({ summary: args.summary }),

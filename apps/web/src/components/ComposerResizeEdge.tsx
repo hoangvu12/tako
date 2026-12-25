@@ -4,8 +4,6 @@ import { cn } from "@/lib/cn";
 import { FIELD_MIN, fieldHeightForKey, fieldHeightMax, setComposerFieldHeight, useComposerFieldHeight } from "@/lib/composer-dock";
 import { t } from "@/lib/i18n";
 
-/** The composer's top edge: a strip a drag or the arrow keys make the message field taller by, up to half the chat. A
- * double-click lets the field size to its text again. The height is kept for the next start. */
 export function ComposerResizeEdge({ shellRef, inputRef, onResizing }: {
   shellRef: RefObject<HTMLElement | null>;
   inputRef: RefObject<HTMLTextAreaElement | null>;

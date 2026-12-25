@@ -9,7 +9,6 @@ import { api, useStore } from "@/state/store";
 import { SCREEN_GROW_MS } from "./ComputerFullscreen";
 import { useComputerTakeover } from "./computer-takeover";
 
-
 /** A computer can sleep while its card waits for the person (idle sleep): it is woken before its screen is asked for. */
 const WAKE_TIMEOUT_MS = 180_000;
 

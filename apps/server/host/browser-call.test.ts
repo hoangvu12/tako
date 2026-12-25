@@ -32,6 +32,7 @@ function browserCalls(more: Partial<BrowserCallDeps<BrowserTurn>> = {}) {
     withSecrets: async (_turn, frame) => frame,
     requireActive() {},
     device: () => null,
+    whyNoBrowser: () => null,
     onVirtualComputer: (turn) => computers.target(turn) !== null,
     wakeOrSayWhyNot: computers.wakeOrSayWhyNot,
     computerCallGate: async () => ({ held: true, helpOpen: false, blockedReason: "This turn could not claim the computer. Do not retry computer work in this turn." }),
@@ -44,9 +45,24 @@ function browserCalls(more: Partial<BrowserCallDeps<BrowserTurn>> = {}) {
 }
 
 describe("a call of the browser's tools", () => {
+  it("runs nothing while the bot has no browser and picked no computer", async () => {
+    const nowhere = browserCalls({ whyNoBrowser: () => "No computer is picked." });
+    expect(await nowhere.call(turnIn("chat"), OPEN, new AbortController().signal)).toEqual({ content: [{ type: "text", text: "No computer is picked." }], isError: true, endsScript: true });
+  });
+
+  it("are listed while the bot has no browser and picked no computer, so it has them once it picks one", async () => {
+    const tools = [{ name: "agent_browser_open" }];
+    const { call } = browserCalls({
+      whyNoBrowser: () => "No computer is picked.",
+      browserIntegration: async (_bot, _profile, _turn, { listOnly } = {}) => listOnly ? { profile: "", session: SESSION, spec: { command: "", args: [], env: {} }, integration: { command: "", args: [], env: {} } } : null,
+      browserToolCall: async () => ({ tools }),
+    });
+    expect(await call(turnIn("chat"), { method: "tools/list" }, new AbortController().signal)).toEqual({ tools });
+  });
+
   it("says that the computer still starts, and leaves the turn its next try", async () => {
     const { computers, call } = browserCalls();
-    computers.open(turnIn("chat"), { awake: () => null, wake: () => new Promise(() => {}), pointed() {} });
+    computers.open(turnIn("chat"), { host: "box", awake: () => null, wake: () => new Promise(() => {}), pointed() {} });
     expect(await call(turnIn("chat"), OPEN, new AbortController().signal)).toEqual({
       content: [{ type: "text", text: "The computer is still starting. Call the tool again in a moment; nothing ran yet." }], isError: true, endsScript: true,
     });
@@ -89,7 +105,7 @@ describe.skipIf(!hasGnuTools)("files for a web page in the browser of a virtual 
       noteVpsTurnActivity() {},
       liveTurn: () => null,
     });
-    computers.open(turnIn("chat"), { awake: () => ({ runId: "computer", program: { command: "", args: [], env: {}, realMouse: "always", sessionName: "", forget() {} } }), wake: () => new Promise(() => {}), pointed() {} });
+    computers.open(turnIn("chat"), { host: "box", awake: () => ({ runId: "computer", program: { command: "", args: [], env: {}, realMouse: "always", sessionName: "", forget() {} } }), wake: () => new Promise(() => {}), pointed() {} });
     return {
       received, computerHome, attachments, save, attach,
       upload: (...files: string[]) => call(turnIn("chat"), { method: "tools/call", params: { name: "agent_browser_upload", arguments: { selector: "#cv", files } } }, new AbortController().signal),

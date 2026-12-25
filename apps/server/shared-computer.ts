@@ -52,7 +52,7 @@ export class SharedComputers {
     return this.computer;
   }
   wouldJoin(bot: BotPlacement): boolean {
-    return (bot.computer === undefined || bot.computer === "cloud") && !bot.vpsAlias;
+    return bot.computer === undefined && !bot.vpsAlias;
   }
   private get computer(): SharedComputer {
     return { id: sharedComputerId(this.environmentId), name: "Shared computer" };

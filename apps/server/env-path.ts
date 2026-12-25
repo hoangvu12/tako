@@ -91,6 +91,8 @@ export function bundledAppDirs(platform: NodeJS.Platform = process.platform, hom
 let cached: string | null = null;
 let probed = false;
 let loginShellPath: string | null = null;
+let readsStarted = 0;
+let newestReadKept = 0;
 
 // App-managed dirs (its own npm prefix) go first, so an engine installed there wins over an older copy.
 const registeredDirs: string[] = [];
@@ -140,8 +142,10 @@ function mergePaths(parts: string[]): string {
 }
 
 function probeLoginShellPath(): void {
+  const read = ++readsStarted;
   void readLoginShellPath(process.env.SHELL || "/bin/zsh").then((path) => {
-    if (!path) return;
+    if (!path || read <= newestReadKept) return;
+    newestReadKept = read;
     loginShellPath = path;
     if (cached === null) return;
     // Fallback dirs stay last, behind what the person's shell adds.
@@ -181,6 +185,7 @@ export function resetPathCacheForTests(): void {
   cached = null;
   probed = false;
   loginShellPath = null;
+  newestReadKept = readsStarted;
   registeredDirs.length = 0;
   fallbackDirs.length = 0;
 }

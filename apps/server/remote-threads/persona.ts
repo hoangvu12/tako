@@ -24,7 +24,7 @@ export type HostedBot = z.infer<typeof hostedBot>;
 export const botApps = z.object({ composio: z.boolean().optional(), connectorTools: z.custom<BotRecord["connectorTools"]>().optional(), connectorScopes: z.custom<BotRecord["connectorScopes"]>().optional() });
 export type BotApps = z.infer<typeof botApps>;
 export const remoteScope = z.object({ allow: z.array(z.string()).optional(), deny: z.array(z.string()).optional() });
-export const botLimits = z.object({ apps: botApps, toolScope: remoteScope.optional() });
+export const botLimits = z.object({ apps: botApps, toolScope: remoteScope.optional(), computer: z.string().optional() });
 export type BotLimits = z.infer<typeof botLimits>;
 export const appsOf = ({ composio, connectorTools, connectorScopes }: BotApps): BotApps => ({ composio, connectorTools, connectorScopes });
 
@@ -47,7 +47,7 @@ const readPersona = linkRoute("remote-persona-read",
     name: z.string(), persona: z.string(), soul: z.string(), memory: z.string(), skills: z.array(z.object({ name: z.string(), text: z.string() })),
     threadSkills: z.array(z.object({ name: z.string(), description: z.string() })),
     mcp: z.record(z.string(), z.object({ type: z.enum(["http", "sse"]), url: z.string(), headers: z.record(z.string(), z.string()) })),
-    mcpServersOff: z.array(z.string()).default([]), threadsUse: z.enum(THREADS_USE).optional(), apps: botApps, toolScope: remoteScope.nullable().optional(),
+    mcpServersOff: z.array(z.string()).default([]), threadsUse: z.enum(THREADS_USE).optional(), apps: botApps, toolScope: remoteScope.nullable().optional(), computer: z.string().nullable().optional(),
   }));
 
 const readForThread = linkRoute("remote-persona-skill",
@@ -55,7 +55,7 @@ const readForThread = linkRoute("remote-persona-skill",
   z.object({ text: z.string(), isError: z.literal(true).optional() }));
 
 export type PersonaRead = Promise<z.output<typeof readPersona.output>>;
-type ReadPersona = Omit<z.output<typeof readPersona.output>, "apps" | "toolScope">;
+type ReadPersona = Omit<z.output<typeof readPersona.output>, "apps" | "toolScope" | "computer">;
 type SkillRequest = { name?: string; file?: string; query?: string };
 export interface TurnPersona { name?: string; persona: string; soul: string; memory: string; skills: string; threadSkills: string; threadSkillNames: string[]; mcp: Record<string, RemoteMcpSpec>; mcpServersOff?: string[]; threadsUse?: ThreadsUse }
 
@@ -69,7 +69,7 @@ export interface PersonasDeps {
   drainQueue(): void;
 }
 
-export const UNKNOWN_LIMITS: BotLimits = { apps: { composio: false }, toolScope: { allow: ["native:*"] } };
+export const UNKNOWN_LIMITS: BotLimits = { apps: { composio: false }, toolScope: { allow: ["native:*"] }, computer: "off" };
 const PLAIN: TurnPersona = { persona: "You run one task another device sent here.", soul: "", memory: "", skills: "", threadSkills: "", threadSkillNames: [], mcp: {}, threadsUse: "bot" };
 
 const statusOf = (result: Record<string, unknown>) => result.ok === true ? 200 : 400;
@@ -139,7 +139,7 @@ export function createPersonas({ link, store, ownerNow, movedOut, skills, mcp, d
       name: bot.name, persona: botPersona(bot), soul: bot.soul ?? "", memory: bot.memoryEnabled === false ? "" : memoryProjection(hostedTurn(bot, { from: "person" }), { tools: true }), skills: enabled,
       mcp: Object.fromEntries(Object.entries(await mcp(bot, threadId)).filter((entry): entry is [string, RemoteMcpSpec] => "url" in entry[1])),
       mcpServersOff: bot.mcpServersOff ?? [], threadsUse: bot.threadsUse,
-      apps: appsOf(bot), toolScope: bot.toolScope ?? null,
+      apps: appsOf(bot), toolScope: bot.toolScope ?? null, computer: bot.computer ?? null,
     };
   });
 
@@ -206,9 +206,9 @@ export function createPersonas({ link, store, ownerNow, movedOut, skills, mcp, d
     if (!record?.bot || record.plain) return;
     const owner = ownerOf(record.bot);
     try {
-      const { apps, toolScope, ...persona } = await (ahead ?? readNow(record.bot, threadId));
+      const { apps, toolScope, computer, ...persona } = await (ahead ?? readNow(record.bot, threadId));
       thisTurn.set(threadId, shown(deviceName(owner), persona));
-      record.learn({ apps, ...(toolScope === undefined ? {} : { toolScope: toolScope ?? undefined }) });
+      record.learn({ apps, ...(toolScope === undefined ? {} : { toolScope: toolScope ?? undefined }), ...(computer === undefined ? {} : { computer: computer ?? undefined }) });
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
       if (!outlivedItsBot(record, error)) throw unreadable(owner, error);

@@ -18,7 +18,7 @@ import { SelectPill } from "../ui/SelectPill";
 import { useSkillsOnLine } from "../skills/use-skills";
 import { useConnectedChatApps } from "./use-chat-apps";
 import { useMemoryCount } from "./use-memory-library";
-import { usePlaceChoices } from "./use-place-choices";
+import { ALL_COMPUTERS, useComputerChoices } from "./use-computer-choices";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
@@ -43,8 +43,8 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
   const skillsLine = useSkillsOnLine(bot, { on: "botPanel.skills.on", none: "botPanel.none" });
   const { capabilities } = useDesktopCapabilities();
   const memoryLine = useMemoryLine(bot);
-  const { currentLabel } = usePlaceChoices(bot);
-  const clearThreads = useDeleteAllThreads(true);
+  const computers = useComputerChoices(bot);
+  const clearThreads = useDeleteAllThreads();
   const chatApps = useConnectedChatApps(bot);
   const open = (page: SheetPage) => () => onOpen?.(page);
 
@@ -67,7 +67,10 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
       </Card>
 
         <Card label={t("botPanel.ui.botSettingsSectionsAccess")} anchor="access">
-          <NavRow data-panel-page="where" title={t("botPanel.ui.computerSimpleWhereWorks", { name: bot.name })} value={currentLabel} onClick={open("where")} />
+          <PillRow row="use-computer" label={t("botPanel.useComputer")}>
+            <SelectPill data-panel-select="use-computer" aria-label={t("botPanel.useComputer")} value={computers.chosen} options={computers.options}
+              onChange={(computer) => derived.patch({ computer: computer === ALL_COMPUTERS ? null : computer })} />
+          </PillRow>
           <NavRow data-panel-page="tools" title={t("botPanel.page.tools")} value={bot.toolScope !== undefined ? t("botPanel.tools.custom") : undefined} onClick={open("tools")} />
           <NavRow data-panel-page="permissions" title={t("botPanel.ui.botSettingsSectionsPermissions")} value={bot.chiefOfStaff ? t("botPanel.ui.permissionsChiefTitle") : undefined} onClick={open("permissions")} />
           <NavRow data-panel-page="chatApps" title={t("chatApps.title")} value={chatApps} onClick={open("chatApps")} />

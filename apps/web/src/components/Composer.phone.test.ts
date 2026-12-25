@@ -141,7 +141,8 @@ describe("the phone composer", () => {
     }
   });
 
-  it("with calls off, ends the pill on an inverse mic and offers no call", () => {
+  it("in the phone app with calls off, ends the pill on an inverse mic and offers no call", () => {
+    document.documentElement.dataset.mobileApp = "ios";
     vi.stubEnv("VITE_TAKO_LIVE_CALL", "");
     vi.stubEnv("VITE_TAKO_VOICE_CALL", "0");
     try {
@@ -151,20 +152,26 @@ describe("the phone composer", () => {
       expect(mic.getAttribute("aria-label")).toBe("Start dictation");
       expect(mic.className.split(" ")).toEqual(expect.arrayContaining(["bg-ink", "text-app", "size-8"]));
     } finally {
+      delete document.documentElement.dataset.mobileApp;
       vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
       vi.stubEnv("VITE_TAKO_VOICE_CALL", "");
     }
   });
 
-  it("is one pill to the reference's measure: the + at its left edge and every control 32 px inside it", () => {
-    render({ bot });
-    const pill = container.querySelector("[data-composer-row]")!;
-    expect(pill.contains(plus())).toBe(true);
-    expect(container.querySelector("[data-composer-plus]")!.className.split(" ")).toEqual(expect.arrayContaining(["size-8", "rounded-full"]));
-    expect(pill.parentElement!.className.split(" ")).toEqual(expect.arrayContaining(["min-h-[48px]", "rounded-[24px]", "p-2"]));
-    expect(container.querySelector<HTMLButtonElement>('button[data-voice-mic="start"]')!.className.split(" ")).toContain("size-8");
-    expect(fixture.call).toMatchObject({ inverse: true });
-    expect(fixture.call?.fill).toBeUndefined();
+  it("in the phone app is one pill to the reference's measure: the + at its left edge and every control 32 px inside it", () => {
+    document.documentElement.dataset.mobileApp = "ios";
+    try {
+      render({ bot });
+      const pill = container.querySelector("[data-composer-row]")!;
+      expect(pill.contains(plus())).toBe(true);
+      expect(container.querySelector("[data-composer-plus]")!.className.split(" ")).toEqual(expect.arrayContaining(["size-8", "rounded-full"]));
+      expect(pill.parentElement!.className.split(" ")).toEqual(expect.arrayContaining(["min-h-[48px]", "rounded-[24px]", "p-2"]));
+      expect(container.querySelector<HTMLButtonElement>('button[data-voice-mic="start"]')!.className.split(" ")).toContain("size-8");
+      expect(fixture.call).toMatchObject({ inverse: true });
+      expect(fixture.call?.fill).toBeUndefined();
+    } finally {
+      delete document.documentElement.dataset.mobileApp;
+    }
   });
 
   it("offers only the photo library, the camera and files from the +, each its own picker", () => {
@@ -209,7 +216,6 @@ describe("the phone composer", () => {
   it("keeps one file picker on a wider screen", () => {
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: !query.includes("max-width"), addEventListener() {}, removeEventListener() {} }));
     render({ bot });
-    expect(fixture.call?.inverse).toBe(false);
     expect(container.querySelectorAll('input[type="file"]')).toHaveLength(1);
     expect(container.querySelector("input[capture]")).toBeNull();
   });

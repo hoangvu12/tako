@@ -18,7 +18,6 @@ const CHIPS: Record<IntroChip, { label: LocaleKey; icon: GlyphIcon }> = {
   phone: { label: "helperIntro.chip.phone", icon: Smartphone },
 };
 
-/** Each chip opens the app's own flow for it; Connect an AI opens its dialog in place (IntroChips). */
 export function chipAction(chip: Exclude<IntroChip, "ai">): Action {
   switch (chip) {
     case "apps": return { type: "togglePlugins", open: true, surface: "apps" };
@@ -32,8 +31,6 @@ function IntroConnectAi({ onClose }: { onClose: () => void }) {
   return <ConnectAiDialog tested={useWelcomeAi(state.instances, true)} onClose={onClose} />;
 }
 
-/** What is still missing, as chips under Tako's follow-up (Simple mode): at most INTRO_CHIPS. A tapped chip stays, so it
- * can be tapped again if its flow was closed. */
 export function IntroChips({ chips }: { chips: readonly IntroChip[] }) {
   const { dispatch } = useStore();
   const [connecting, setConnecting] = useState(false);

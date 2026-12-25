@@ -1,22 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { builtInBrowserEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
-import { hasOwnComputer } from "@/lib/place";
+import { effectivePlace, hasOwnComputer } from "@/lib/place";
 import { useOtherServerName } from "@/lib/other-server";
 import { useStore, type Bot } from "@/state/store";
 import { BotOnDevice } from "../device-screen/BotOnDevice";
 import { LocalBrowserSection } from "./LocalBrowser";
 import { OwnComputer } from "./OwnComputer";
 import { openBotSettings } from "./panel-link";
-import { Card, LinkRow } from "./rows";
-import { usePlaceChoices } from "./use-place-choices";
+import { Card, NavRow } from "./rows";
+import { useComputerChoices } from "./use-computer-choices";
 
 export function ComputerTab({ bot }: { bot: Bot }) {
   const { state, dispatch } = useStore();
-  const { current, currentLabel } = usePlaceChoices(bot);
+  const { chosenLabel } = useComputerChoices(bot);
+  const setTo = effectivePlace(bot);
   const otherServer = useOtherServerName();
   const local = !otherServer;
-  const ownScreen = hasOwnComputer(bot, state.config) || (!local && current !== "browser");
+  const ownScreen = hasOwnComputer(bot, state.config) || !local;
   const signInBrowser = state.signInFocus?.botId === bot.id && !state.signInFocus.consumed && state.signInFocus.place === "browser";
   const helpBrowser = state.computerControl[bot.id]?.help?.place === "browser";
   const [hasComputer, setHasComputer] = useState(true);
@@ -35,16 +36,14 @@ export function ComputerTab({ bot }: { bot: Bot }) {
   return (
     <div data-panel-tabpanel="computer">
       <BotOnDevice bot={bot}>
-      {!showBrowser && !browserOnly && !local && current !== "off" && bot.browser !== false && browserOn
+      {!showBrowser && !browserOnly && !local && setTo !== "off" && bot.browser !== false && browserOn
         && <div className="mb-3 empty:hidden"><LocalBrowserSection bot={bot} onlyWhileOpen /></div>}
       {showBrowser ? <LocalBrowserSection bot={bot} onBrowserClosed={ownScreen ? () => setBrowserTakeover(false) : undefined} /> : <>
         {browserOnly && <LocalBrowserSection bot={bot} />}
-        {current !== "local" && <OwnComputer key={bot.id} bot={bot} wakeOnOpen={ownScreen && current !== "off"} quiet={browserOn} onHasComputer={setHasComputer} />}
+        {setTo !== "local" && <OwnComputer key={bot.id} bot={bot} wakeOnOpen={ownScreen && setTo !== "off"} quiet={browserOn} onHasComputer={setHasComputer} />}
       </>}
       </BotOnDevice>
-      <Card><LinkRow data-panel-link="where" onClick={() => openBotSettings(dispatch, "access", { botId: bot.id, page: "where" })}>
-        {t("botPanel.ui.computerWhereLink", { name: bot.name, place: currentLabel ?? t("botPanel.ui.computerSimpleDestLetItChoose") })}
-      </LinkRow></Card>
+      <Card><NavRow data-panel-row="use-computer" title={t("botPanel.useComputer")} value={chosenLabel} onClick={() => openBotSettings(dispatch, "access", { botId: bot.id })} /></Card>
     </div>
   );
 }

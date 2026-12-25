@@ -342,7 +342,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
   // a first reply's wait is no phrase for the line: the line already says the bot is at work
   const lastForLine = useMemo(() => lastMessage?.tool?.rescue ? lastNonReceipt(messages.filter((m) => !m.tool?.rescue)) : lastMessage, [messages, lastMessage]);
   const surfaceOpener = useSurfaceOpener(bot);
-  const { work, seen: cardSeen, ...cardPlace } = useComputerCard(bot, messages, besideTheChat ? () => undefined : surfaceOpener ?? (() => onComputer && { label: t("mobile.chat.computer"), open: onComputer }));
+  const { work, ...cardPlace } = useComputerCard(bot, messages, besideTheChat ? () => undefined : surfaceOpener ?? (() => onComputer && { label: t("mobile.chat.computer"), open: onComputer }));
   const cardRowId = cardPlace.cardInPlaceOf ?? cardPlace.computerCardUnderId;
   const live = useTurnLive(bot.threadId), now = useTurnNow(bot, messages, lastForLine, live);
   // a send from this window is the turn's start here: its row shows with the bubble, before the server answers the send
@@ -603,6 +603,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
             </div>
           )}
           </div>
+          <TranscriptCardSlot key={`pill:${transcriptKey}`}>{work && <div data-pill-clearance="" className={phoneAppLine ? "h-6" : "h-3"} />}</TranscriptCardSlot>
         </div>
         </div>
       </div>
@@ -610,7 +611,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
       <TranscriptAnnouncer threadKey={transcriptKey} snapshot={announcement} />
 
       <div ref={composerDockRef} data-grok-inset="" className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] chat-column-dock">
-      <StartedWorkPill threadId={bot.threadId} beside={work && !(cardSeen && paintedMessages.some(({ id }) => id === cardRowId)) && <ComputerPill work={work} onShow={() => dispatch({ type: "focusMessage", threadId: bot.threadId, messageId: cardRowId! })} />} jumpShown={!following} jump={<JumpToLatestButton shown={!following} onClick={jumpToLatest} className="pointer-events-auto bottom-2" />} />
+      <StartedWorkPill threadId={bot.threadId} beside={work && <ComputerPill work={work} onShow={() => dispatch({ type: "focusMessage", threadId: bot.threadId, messageId: cardRowId! })} />} jumpShown={!following} jump={<JumpToLatestButton shown={!following} onClick={jumpToLatest} className="pointer-events-auto bottom-2" />} />
       {/* every card above the composer comes and goes through one slot, so the composer and the chat never jump; each row
           stays mounted and its card decides whether it shows */}
       <ComposerNoticeSlot>

@@ -4,20 +4,20 @@ import { createComputerFramesRoutes, frameForCaller, mapComputers, parseHave } f
 import { PASS } from "./table.ts";
 
 const bots = [
-  { id: "ada", name: "Ada", computer: "cloud" as const },
+  { id: "ada", name: "Ada" },
   { id: "ben", name: "Ben" },
   { id: "cy", name: "Cy" },
-  { id: "dee", name: "Dee", computer: "cloud" as const },
-  { id: "eve", name: "Eve", computer: "cloud" as const, hidden: true },
+  { id: "dee", name: "Dee", computer: "0123456789ab" },
+  { id: "eve", name: "Eve", hidden: true },
   { id: "fay", name: "Fay" },
   { id: "gus", name: "Gus", computer: "off" as const },
 ];
 describe("map computers", () => {
   it("lists each bot's own cloud computer, never a hidden bot's", () => {
-    const machines = new Map([["gus", { owner: "gus", boxId: "bx_g", state: "exited" }]]);
+    const machines = new Map(["ada", "cy", "eve", "gus"].map((owner) => [owner, { owner, boxId: `bx_${owner}`, state: owner === "gus" ? "exited" : "running" }]));
     const nodes = mapComputers({ bots, machine: (owner) => machines.get(owner), working: () => false });
     expect(nodes).toEqual([
-      { id: "ada", name: "Ada", state: "off" },
+      { id: "ada", name: "Ada", state: "idle" },
       { id: "dee", name: "Dee", state: "off" },
       { id: "gus", name: "Gus", state: "asleep" },
     ]);
@@ -60,7 +60,7 @@ describe("GET /api/computers/frames", () => {
     expect((await request(handler, "/api/other")).out).toBe(PASS);
     const { body } = await request(handler);
     expect(body.configured).toBe(false);
-    expect(body.computers.map((computer: { id: string }) => computer.id)).toEqual(["ada", "dee"]);
+    expect(body.computers.map((computer: { id: string }) => computer.id)).toEqual(["dee"]);
     expect(lists).toBe(0);
     expect(frames.watching()).toBe(false);
   });

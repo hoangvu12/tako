@@ -31,7 +31,7 @@ describe("the workspace's one shared computer", () => {
 
   it("keeps the same identity after a restart, and gives another workspace a different one", () => {
     const { file, environmentId, registry } = fixture();
-    const shared = registry.forBot({ computer: "cloud" }, true)!;
+    const shared = registry.forBot({}, true)!;
     expect(shared).toEqual({ id: sharedComputerId(environmentId), name: "Shared computer" });
     const restarted = new SharedComputers(file, environmentId);
     expect(restarted.list()).toEqual([shared]);
@@ -43,9 +43,9 @@ describe("the workspace's one shared computer", () => {
   it("takes bots on Auto or the cloud computer, and leaves every other choice alone", () => {
     const { registry } = fixture();
     const shared = registry.forBot({}, true)!;
-    expect(registry.forBot({ computer: "cloud" }, true)).toEqual(shared);
+    expect(registry.forBot({}, true)).toEqual(shared);
     for (const computer of ["off", "local", "browser"]) expect(registry.forBot({ computer }, true)).toBeUndefined();
-    for (const bot of [{ vpsAlias: "private-host" }, { computer: "cloud", vpsAlias: "private-host" }]) expect(registry.forBot(bot, true)).toBeUndefined();
+    for (const bot of [{ vpsAlias: "private-host" }, { computer: "off" }, { computer: "0123456789ab" }]) expect(registry.forBot(bot, true)).toBeUndefined();
   });
 
   it("no longer knows a named team computer an older version saved", () => {

@@ -286,7 +286,6 @@ export function PhoneTakeoverShell({
   frame,
   note,
   connecting = false,
-  connectingText,
   control,
   watchHint,
   onFramePointerDown,
@@ -312,7 +311,6 @@ export function PhoneTakeoverShell({
   frame: ReactNode;
   note?: ReactNode;
   connecting?: boolean;
-  connectingText?: string;
   control: ScreenControl | null;
   watchHint: { count: number; shown: boolean };
   onFramePointerDown?: () => void;
@@ -700,7 +698,7 @@ export function PhoneTakeoverShell({
         {connecting && (
           <div data-takeover-connecting="" role="status" className="pointer-events-none absolute inset-0 z-[5] flex flex-col items-center justify-center gap-3 bg-black">
             <IosActivitySpinner size={24} />
-            <span className="text-[15px] leading-5 text-white/85">{connectingText ?? t("desktopViewer.connectingShort")}</span>
+            <span className="text-[15px] leading-5 text-white/85">{t("desktopViewer.connectingShort")}</span>
           </div>
         )}
 

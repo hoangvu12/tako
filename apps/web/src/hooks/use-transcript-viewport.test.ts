@@ -635,6 +635,14 @@ describe("transcript viewport", () => {
     expect(view.current.windowedMessages).toHaveLength(120);
   });
 
+  it("keeps following new messages after a jump to a message in a chat that is all in view", () => {
+    store.state.focusMessage = { threadId: "thread", messageId: "m2", nonce: 1, consumed: false };
+    const view = mount({ messages: rows(5) });
+    expect(view.current.following).toBe(true);
+    view.rerender({ messages: rows(20) });
+    expect(scroller.scrollTop).toBe(scroller.bottom);
+  });
+
   it("shows what comes after a jump to a message whose window ends at the latest", () => {
     store.state.focusMessage = { threadId: "thread", messageId: "m10", nonce: 1, consumed: false };
     const view = mount({ messages: rows(20) });

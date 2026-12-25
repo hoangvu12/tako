@@ -22,15 +22,22 @@ const using = (watch: ComputerInUse["watch"]): ComputerInUse => ({ deviceId: "d1
 let root: Root;
 let now: ComputerInUse | null;
 let watched: string[];
+let pressed: string[], stepRuns: boolean;
 beforeEach(() => {
   setLocale("en");
   vi.useFakeTimers();
   now = using("tab");
   watched = [];
+  pressed = []; stepRuns = false;
   window.takoDesktop = {} as typeof window.takoDesktop;
   vi.stubGlobal("EventSource", class { constructor(address: string) { watched.push(address); } close() {} addEventListener() {} removeEventListener() {} });
-  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
+    if (path === "/api/bots/nova/browser/action?threadId=t1") {
+      const { type } = JSON.parse(String(init!.body)) as { type: string };
+      if (type === "take") return Response.json({ ok: true, waited: stepRuns });
+      pressed.push(type);
+    }
     if (path === "/api/bots/nova/computer-use?threadId=t1") return Response.json({ using: now });
     if (path === "/api/devices") return Response.json({ tailnet: true, devices: [workshop] });
     if (path === "/api/screens/d1/open") return Response.json({ state: "locked" });
@@ -80,6 +87,129 @@ describe("the Computer tab of a bot that works on one of the person's computers"
     await showTab();
     const view = watched.map((address) => new URL(address, "http://localhost")).find(({ pathname }) => pathname === "/api/bots/nova/browser/live");
     expect(view?.searchParams.get("threadId")).toBe("t1");
+  });
+
+  describe("whose view", () => {
+    const REFUSED = "Too many browser views are open. Close another browser panel first.";
+    let server: "is away" | "refuses" | "shows the page", views: Array<{ hears(name: string, data?: object): void }>;
+    beforeEach(() => {
+      views = [];
+      vi.stubGlobal("EventSource", class {
+        readonly heard = new Map<string, (event: Event) => void>();
+        constructor(address: string) {
+          if (!address.includes("/browser/live")) return;
+          views.push(this);
+          setTimeout(() => {
+            if (server === "is away") { this.hears("error"); return; }
+            if (server === "refuses") { this.hears("error", { retryable: false, message: REFUSED }); return; }
+            this.hears("ready", { viewerId: "v1" });
+            this.hears("frame", { seq: 1, data: "/9j/", metadata: {} });
+            this.hears("tabs", { tabs: [{ tabId: "t1", title: "Example", url: "https://example.com/", active: true }] });
+          }, 10);
+        }
+        hears(name: string, data?: object) { this.heard.get(name)!(data ? new MessageEvent(name, { data: JSON.stringify(data) }) : new Event(name)); }
+        close() {}
+        addEventListener(name: string, handler: (event: Event) => void) { this.heard.set(name, handler); }
+        removeEventListener() {}
+      });
+      vi.stubGlobal("ResizeObserver", class { constructor(readonly resized: () => void) {} observe() { this.resized(); } disconnect() {} });
+      vi.stubGlobal("createImageBitmap", async () => ({ width: 1280, height: 720, close() {} }));
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 800, height: 500 } as DOMRect);
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} } as never);
+    });
+    const goOn = async (seconds: number) => { for (let at = 0; at < seconds * 4; at++) await pass(250); };
+    const says = () => document.body.textContent;
+    const showsThePage = () => document.querySelector('[data-local-browser-surface="painted"]') !== null;
+
+    it("gets no answer for half a minute says so, and keeps trying until a picture comes", async () => {
+      server = "is away";
+      await showTab();
+      await goOn(5);
+      expect(says()).toContain("Connecting…");
+      for (const wait of [28, 5, 30, 60]) {
+        await goOn(wait);
+        expect(says()).toContain("Workshop didn't answer. Trying again…");
+        expect(says()).not.toContain("Connecting…");
+      }
+      server = "shows the page";
+      await goOn(20);
+      expect(showsThePage()).toBe(true);
+      expect(says()).not.toContain("Trying again…");
+    });
+
+    it("loses its connection once keeps the last picture, says it connects again, and shows the page again", async () => {
+      server = "shows the page";
+      vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/jpeg;base64,LAST");
+      await showTab();
+      await goOn(1);
+      expect(showsThePage()).toBe(true);
+      expect(says()).not.toContain("Connecting…");
+      act(() => views[0]!.hears("error"));
+      expect(showsThePage()).toBe(false);
+      expect([...browser()!.querySelectorAll("img")].map(({ src }) => src)).toContain("data:image/jpeg;base64,LAST");
+      expect(says()).toContain("Connecting…");
+      await goOn(2);
+      expect(showsThePage()).toBe(true);
+      expect(says()).not.toContain("Connecting…");
+    });
+
+    it("is refused gives the reason and leaves it there, and tries again when the person comes back to the window", async () => {
+      server = "refuses";
+      await showTab();
+      await goOn(60);
+      expect(says()).toContain(REFUSED);
+      expect(says()).not.toContain("didn't answer");
+      expect(views).toHaveLength(1);
+      server = "shows the page";
+      act(() => { window.dispatchEvent(new Event("focus")); });
+      await goOn(1);
+      expect(showsThePage()).toBe(true);
+    });
+
+    it("was refused tries again when the bot goes on in a new tab", async () => {
+      server = "refuses";
+      await showTab();
+      await goOn(1);
+      server = "shows the page";
+      await hears(using("tab"));
+      await goOn(1);
+      expect(showsThePage()).toBe(true);
+    });
+
+    it("ends because the unused browser closed only connects again", async () => {
+      server = "shows the page";
+      await showTab();
+      await goOn(1);
+      expect(showsThePage()).toBe(true);
+      act(() => views[0]!.hears("error", { retryable: false, asleep: true, message: "This browser closed." }));
+      expect(says()).toContain("Connecting…");
+      await goOn(4);
+      expect(showsThePage()).toBe(true);
+    });
+
+    const reload = async () => {
+      server = "shows the page";
+      await showTab();
+      await goOn(1);
+      act(() => browser()!.querySelector<HTMLElement>('[aria-label="Reload page"]')!.click());
+      await goOn(1);
+    };
+    const NOT_SENT = "Nova was busy, so that wasn’t sent. Try again.";
+
+    it("is pressed while a step of the bot runs says for a few seconds that the press wasn't sent", async () => {
+      stepRuns = true;
+      await reload();
+      expect(pressed).not.toContain("reload");
+      expect(says()).toContain(NOT_SENT);
+      await goOn(8);
+      expect(says()).not.toContain(NOT_SENT);
+    });
+
+    it("is pressed between two steps passes the press on without a word", async () => {
+      await reload();
+      expect(pressed).toContain("reload");
+      expect(says()).not.toContain(NOT_SENT);
+    });
   });
 
   it("waits with the change while the person types in the view", async () => {

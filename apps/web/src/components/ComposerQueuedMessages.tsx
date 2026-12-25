@@ -11,7 +11,6 @@ function queuedMessageLabel(text: string): string {
   return ATTACHMENT_TAG.test(text) ? replySnippet(text, 500) : text;
 }
 
-/** The full words show as a tooltip only when the row cuts them short. */
 function QueuedLabel({ label }: { label: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [cut, setCut] = useState(false);

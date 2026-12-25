@@ -13,22 +13,12 @@ import {
   shownApprovalMode,
 } from "@/lib/approval-mode-options";
 
-export {
-  approvalModeOptions,
-  approvalModeOptionsFor,
-  approvalModeSelectionRequiresLocalDesktop,
-  type ApprovalModeOption,
-} from "@/lib/approval-mode-options";
-
 export function ApprovalModeSelector({
   approvalMode,
   autoApprove,
   providerName,
   driverKind,
   onSelect,
-  align = "left",
-  menuDirection = "up",
-  wide = false,
   busy = false,
   trustedModesAvailable = true,
   onManageCommandAllowlist,
@@ -38,9 +28,6 @@ export function ApprovalModeSelector({
   providerName: string;
   driverKind: string;
   onSelect: (mode: ApprovalMode) => void;
-  align?: "left" | "right";
-  menuDirection?: "up" | "down";
-  wide?: boolean;
   busy?: boolean;
   trustedModesAvailable?: boolean;
   onManageCommandAllowlist?: () => void;
@@ -78,7 +65,6 @@ export function ApprovalModeSelector({
   }, [open]);
 
   const CurrentIcon = current.Icon;
-  const modesDisabled = requiresLocalDesktop;
   const allowlistAction = onManageCommandAllowlist && (
     <button
       type="button"
@@ -95,30 +81,21 @@ export function ApprovalModeSelector({
     </button>
   );
   return (
-    <div className={cn("relative flex items-center", wide && "w-full")} ref={wrapperRef}>
+    <div className="relative flex w-full items-center" ref={wrapperRef}>
       <button
         ref={triggerRef}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t("approvalMode.triggerAria", { mode: current.label, provider: providerName })}
-        title={wide ? undefined : current.label}
         onClick={() => setOpen((value) => !value)}
-        className={cn(
-          wide
-            ? "flex h-10 w-full items-center justify-between rounded-lg border border-transparent bg-inset px-3.5 text-[13px] text-ink hover:bg-raised"
-            : "flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-control hover:text-ink",
-        )}
+        className="flex h-10 w-full items-center justify-between rounded-lg border border-transparent bg-inset px-3.5 text-[13px] text-ink hover:bg-raised"
       >
-        {wide ? (
-          <span className="flex min-w-0 items-center gap-2">
-            <CurrentIcon size={14} className="shrink-0 opacity-70" />
-            <span className="truncate">{current.label}</span>
-          </span>
-        ) : (
-          <CurrentIcon size={16} className="shrink-0 opacity-80" />
-        )}
-        {wide && <ChevronDown size={14} aria-hidden className="shrink-0 text-ink-secondary" />}
+        <span className="flex min-w-0 items-center gap-2">
+          <CurrentIcon size={14} className="shrink-0 opacity-70" />
+          <span className="truncate">{current.label}</span>
+        </span>
+        <ChevronDown size={14} aria-hidden className="shrink-0 text-ink-secondary" />
       </button>
 
       {motion.shown && (
@@ -127,10 +104,7 @@ export function ApprovalModeSelector({
           aria-label={t("approvalMode.menuAria", { provider: providerName })}
           {...motion.exitProps}
           className={cn(
-            "absolute z-40 w-[340px] overflow-hidden", MENU_SHEET,
-            menuDirection === "up" ? "bottom-full mb-2" : "top-full mt-2",
-            align === "right" ? "right-0" : "left-0",
-            wide && "w-full min-w-[340px]",
+            "absolute top-full left-0 z-40 mt-2 w-full min-w-[340px] overflow-hidden", MENU_SHEET,
             motion.className,
           )}
         >
@@ -151,16 +125,15 @@ export function ApprovalModeSelector({
                     type="button"
                     role="menuitemradio"
                     aria-checked={selected}
-                    disabled={modesDisabled}
+                    disabled={requiresLocalDesktop}
                     title={requiresLocalDesktop ? t("approvalMode.customLocalOnly") : undefined}
                     onClick={() => {
-                      if (modesDisabled) return;
                       onSelect(option.mode);
                       setOpen(false);
                     }}
                     className={cn(
                       "flex items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-menu-hover",
-                      modesDisabled && "cursor-not-allowed opacity-45 hover:bg-transparent",
+                      requiresLocalDesktop && "cursor-not-allowed opacity-45 hover:bg-transparent",
                     )}
                   >
                     <Icon size={16} className="mt-px shrink-0 text-ink-secondary" />
@@ -178,7 +151,6 @@ export function ApprovalModeSelector({
                 </Fragment>
               );
             })}
-            {!visibleOptions.some((option) => option.mode === "full") && allowlistAction}
             {!trustedModesAvailable && (driverKind === "codex" || requiresLocalDesktop) && (
               <div className="px-2 py-1.5 text-[12px] leading-snug text-ink-tertiary">
                 {t("approvalMode.customLocalOnlyDot")}

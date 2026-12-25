@@ -7,7 +7,6 @@ import { InstallBusy } from "./onboarding/SignInPill";
 
 const QUIET = "min-h-8 rounded-full px-3 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
 
-/** One quiet line in the chat while the bot's browser downloads, the onboarding install look; a failed try offers another. */
 export function BrowserPartLine({ part }: { part: BrowserPart }) {
   const api = useDeviceApi();
   const [asked, setAsked] = useState(false);

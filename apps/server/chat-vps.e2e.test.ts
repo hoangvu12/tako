@@ -120,7 +120,6 @@ describe("a bot's VPS computer on the real isolated server", () => {
       await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: false } });
       for (const name of ["Computer holder", "Computer waiter"]) {
         const { bot } = await api("POST", "/api/bots", { name, modelSelection: VPS_MODEL });
-        await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
         bots.push(bot);
       }
       await api("POST", `/api/bots/${bots[0].id}/computer/provision`, {});
@@ -160,12 +159,11 @@ describe("a bot's VPS computer on the real isolated server", () => {
     stall(); vpsState(); rmSync(dumpFile, { force: true }); rmSync(finishFile, { force: true });
     const { bot } = await api("POST", "/api/bots", { name: "Chat VPS selection", modelSelection: VPS_MODEL });
     try {
-      await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps" } });
-      await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: false });
+      await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
+      await api("PATCH", `/api/bots/${bot.id}`, { browser: false });
       vpsState({ containers: state === "missing-auto" ? {} : { [bot.id]: "stopped" } });
       await api("POST", `/api/bots/${bot.id}/messages`, { text: "Open Chromium on the VPS computer" });
       const before: any = await dump();
-      if (computer(before)) expect(await relayAnswers(computer(before))).toBe(true);
       const token = agentsEnv(before.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
       const options = await (await fetch(base + "/api/internal/computer/select", { headers: { authorization: `Bearer ${token}` } })).json() as any;
       expect(options.options.find((option: any) => option.surface === "cloud")).toMatchObject({ available: true, ready: false,
@@ -175,22 +173,17 @@ describe("a bot's VPS computer on the real isolated server", () => {
       if (state === "removed") vpsState({ containers: {} });
       const result = await fetch(base + "/api/internal/computer/select", { method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ surface: state === "missing-auto" ? "auto" : "cloud" }) });
-      expect(await result.json()).toMatchObject({ status: "pending", surface: "cloud" });
-      if (computer(before)) expect(await relayAnswers(computer(before))).toBe(false);
+      expect(await result.json()).toMatchObject({ status: "ready", surface: "cloud" });
       expect((await fetch(base + "/api/internal/computer/select", { headers: { authorization: `Bearer ${token}` } })).status).toBe(200);
-      // the pick starts it at once, while the turn ends, so the continuation finds it awake
       await until(() => readVpsState().actions ?? [], actions => actions.length > 0);
       expect(readVpsState().actions).toEqual([{ action: state === "wake" ? "start" : "create", ownerId: bot.id }]);
-      rmSync(dumpFile, { force: true });
       rmSync(askedLog, { force: true });
-      writeFileSync(finishFile, "finish");
-      const continued: any = await dump();
-      expect(computer(continued), "the continuation is offered the VPS computer").toBeTruthy();
+      expect(await looks(computer(before)), "the same turn's tools act on the VPS computer").toBe(true);
       expect((await askedFor(bot.id))[0]).toMatchObject({ computer: ["fixture-vps", bot.id], tool: "desktop_list_windows" });
-      expect(continued.argv[continued.argv.indexOf("--model") + 1]).toBe(before.argv[before.argv.indexOf("--model") + 1]);
+      writeFileSync(finishFile, "finish");
       await idle(bot.id);
       expect(readVpsState().actions).toEqual([{ action: state === "wake" ? "start" : "create", ownerId: bot.id }]);
-      expect(await relayAnswers(computer(continued))).toBe(false);
+      expect(await relayAnswers(computer(before))).toBe(false);
       rmSync(dumpFile, { force: true });
       rmSync(askedLog, { force: true });
       await api("POST", `/api/bots/${bot.id}/messages`, { text: "Inspect the page on the same VPS computer" });

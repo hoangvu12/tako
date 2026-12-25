@@ -38,7 +38,7 @@ defaults:
   team: Launch Room
   model: claude/claude-haiku-5-5
   approval: full
-  computer: browser
+  computer: auto
   browser: { enabled: true, profile: guest }
   cwd: /work/visitors/
   tools: { deny: ["native:Bash"] }
@@ -50,7 +50,7 @@ bots:
     manages: [Support]
     model: claude/claude-sonnet-5-5
     effort: medium
-    computer: local
+    computer: 0a1b2c3d4e5f
     browser: false
     tools: { deny: [] }
     soul: { file: souls/lead.md }
@@ -60,7 +60,7 @@ bots:
 `));
     expect(team.bots[0]).toEqual({
       name: "Room Lead", team: "Launch Room", chief: true, manages: ["Support"], soul: "Lead the rehearsal.\n",
-      model: { instanceId: "claude", model: "claude-sonnet-5-5" }, effort: "medium", approval: "full", computer: "local",
+      model: { instanceId: "claude", model: "claude-sonnet-5-5" }, effort: "medium", approval: "full", computer: "0a1b2c3d4e5f",
       cwd: "/work/visitors", browser: { enabled: false }, tools: null,
       skills: [{ name: "launch-report", description: "Write the report.", text: expect.stringContaining("Body."), enabled: true, file: "skills/launch-report/SKILL.md" }],
     });
@@ -117,6 +117,7 @@ bots:
     ["a home folder", "bots: [{ name: A, cwd: ~/work }]", "~ is not expanded the same way on the server"],
     ["Custom approval", "bots: [{ name: A, approval: custom }]", "custom is set in the desktop app"],
     ["a soul file that is not there", "bots: [{ name: A, soul: { file: souls/nobody.md } }]", "souls/nobody.md could not be read (ENOENT)"],
+    ["a place instead of a computer", "bots: [{ name: A, computer: browser }]", "bots[0].computer: must be auto (all computers), off, or the id of one device or computer"],
     ["a bad tool selector", 'bots: [{ name: A, tools: { deny: ["Bash"] } }]', "selectors look like native:Bash"],
     ["a title on two lines", 'bots: [{ name: A, title: "Buyer\\nand critic" }]', "bots[0].title: a title must fit on one line"],
     ["a name too long", `bots: [{ name: ${"n".repeat(BOT_PROFILE_LIMITS.name + 1)} }]`, `bots[0].name: must be at most ${BOT_PROFILE_LIMITS.name} characters`],

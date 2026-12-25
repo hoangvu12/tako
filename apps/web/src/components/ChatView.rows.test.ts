@@ -29,7 +29,6 @@ vi.mock("./ToolActivity", async (importOriginal) => ({
     return createElement("span", null, tool.name);
   },
 }));
-// The real button, run inside a counting component, so every render of it is counted.
 vi.mock("./SpeakButton", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./SpeakButton")>();
   return {

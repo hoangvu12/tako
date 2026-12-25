@@ -53,7 +53,8 @@ describe.skipIf(process.platform === "win32")("taking control never waits for th
   });
 
   it("a bot's cloud computer: take control and its desktop link go through; changing the computer still waits", async () => {
-    const bot = await newBot("Pip", { computer: "cloud" });
+    const bot = await newBot("Pip", {});
+    await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" });
     const status = await apiOk("POST", `/api/bots/${bot.id}/computer/provision`, {});
     expect(status.container_name).toBe(vpsContainerName(bot.id));
     hold();
@@ -80,7 +81,7 @@ describe.skipIf(process.platform === "win32")("taking control never waits for th
 
   it("the shared computer: the same", async () => {
     await apiOk("PUT", "/api/config", { vps: { mode: "shared" } });
-    const ada = await newBot("Ada", { computer: "cloud" });
+    const ada = await newBot("Ada");
     const status = await apiOk("GET", `/api/bots/${ada.id}/computer?threadId=${ada.threadId}`);
     expect(status.container_name).toBe(vpsContainerName(sharedComputerOwner(status.sharedComputer.id)));
     // each bot has its own screen on a shared computer: Ada's is woken before anyone watches it

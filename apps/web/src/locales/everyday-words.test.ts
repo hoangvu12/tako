@@ -17,7 +17,7 @@ const EVERYDAY_PREFIXES: Record<string, readonly string[]> = {
     "botPanel.", "botSettings.simple.", "botAccess.tools.", "botAccess.browser.",
   ],
   "the Screen panel and where a bot works": [
-    "place.", "computer.simple.", "computer.phase.", "computer.problem.",
+    "place.", "computer.phase.", "computer.problem.",
     "browser.",
   ],
   "files": ["files."],
@@ -29,7 +29,7 @@ const EVERYDAY_PREFIXES: Record<string, readonly string[]> = {
 
 const EVERYDAY_KEYS: Record<string, readonly string[]> = {
   "the Screen panel": [
-    "computer.autoChooseCloudOpen", "computer.err.emptyFrame", "computer.err.frameTimeout",
+    "computer.err.emptyFrame", "computer.err.frameTimeout",
     "computer.err.noDesktopLink",
   ],
   "the bot panel": [

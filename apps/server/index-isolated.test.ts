@@ -362,7 +362,6 @@ describe("harness HTTP API", () => {
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).body.bot;
       peerId = peer.id;
-      for (const id of [botId, peerId]) expect((await isolatedApi("PATCH", `/api/bots/${id}`, { computer: "cloud" })).status).toBe(200);
       const peerState = async () => (await isolatedApi("GET", "/api/bots?messages=0")).body.bots
         .find((entry: any) => entry.id === peerId)?.tasks.find((task: any) => task.threadId === peer.threadId);
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "hold the desktop forever" })).status).toBe(202);

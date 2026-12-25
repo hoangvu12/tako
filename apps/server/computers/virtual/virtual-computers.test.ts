@@ -35,6 +35,7 @@ function cloudComputer(options: { budgetMs?: number } = {}) {
   };
   const asked = () => requests().map(({ tool, cancelled }) => tool ?? `cancelled ${cancelled}`);
   const open = (turn: typeof ONE) => computers.open(turn, {
+    host: "box",
     awake: () => awake,
     wake: () => new Promise((resolve, reject) => wakes.push({ woken: () => { awake = desktop(); resolve(awake); }, failed: (why) => reject(new Error(why)) })),
     pointed: (pointer) => { pointers.push(pointer); },

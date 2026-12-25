@@ -17,10 +17,6 @@ import { StaysOff } from "./OfflineDevice";
 // clicks on top of it.
 const overlayStyle = { WebkitAppRegion: "no-drag" } as CSSProperties;
 
-/**
- * Mounted for one captured bot and thread, so switching conversations cannot redirect an in-flight save or reuse
- * another bot's folder.
- */
 export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
   botId: string;
   botName: string;
@@ -157,7 +153,7 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
       >
         <header className={formHeaderCls}>
           <h2 id={titleId} className={formTitleCls}>{t("commandAllowlist.title")}</h2>
-          <button ref={closeRef} type="button" onMouseDown={(event) => event.stopPropagation()} onClick={onClose} aria-label={t("commandAllowlist.close")}
+          <button ref={closeRef} type="button" onClick={onClose} aria-label={t("commandAllowlist.close")}
             className={formCloseCls}><X size={16} className="pointer-events-none" /></button>
         </header>
         <div className={cn(formBodyCls, "flex flex-col gap-3 pb-4")}>
@@ -209,6 +205,6 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
       </div>
     </div>
   );
-  const portalRoot = phone ? (document.querySelector?.(".tako-mobile") ?? document.body) : document.body;
+  const portalRoot = phone ? (document.querySelector(".tako-mobile") ?? document.body) : document.body;
   return createPortal(overlay, portalRoot);
 }

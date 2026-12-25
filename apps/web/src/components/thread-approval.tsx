@@ -6,7 +6,6 @@ import { approvalModeFor, type ApprovalMode } from "../../../../packages/shared/
 import type { ApprovalModeSelector } from "./ApprovalModeSelector";
 import { CommandAllowlistDialog } from "./CommandAllowlistDialog";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
-import { LocalComputerAutoWarning } from "./LocalComputerAutoWarning";
 
 export type ApprovalChoice = ComponentProps<typeof ApprovalModeSelector>;
 
@@ -14,17 +13,12 @@ export function useThreadApproval(bot: Bot | undefined): { choice: ApprovalChoic
   const { state, dispatch } = useStore();
   const { capabilities } = useDesktopCapabilities();
   const ownerOrAdmin = useOwnerOrAdmin();
-  const [warning, setWarning] = useState<{ botId: string; threadId: string } | null>(null);
   const [allowlist, setAllowlist] = useState<{ botId: string; botName: string; threadId: string } | null>(null);
   const engine = bot ? state.instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId) : undefined;
   const trusted = Boolean(window.takoDesktop?.approvals && capabilities.host.packaged);
   const onSelect = (mode: ApprovalMode) => {
     if (!bot || mode === approvalModeFor(bot)) return;
     if (mode === "custom" && !trusted) return;
-    if (mode === "auto" && bot.computer === "local") {
-      setWarning({ botId: bot.id, threadId: bot.threadId });
-      return;
-    }
     dispatch({ type: "updateTask", botId: bot.id, threadId: bot.threadId, patch: { approvalMode: mode } });
   };
   const choice: ApprovalChoice | undefined = bot && engine ? {
@@ -37,20 +31,6 @@ export function useThreadApproval(bot: Bot | undefined): { choice: ApprovalChoic
     trustedModesAvailable: trusted,
     onManageCommandAllowlist: ownerOrAdmin === true ? () => setAllowlist({ botId: bot.id, botName: bot.name, threadId: bot.threadId }) : undefined,
   } : undefined;
-  const dialogs = (
-    <>
-      {allowlist && <CommandAllowlistDialog key={`${allowlist.botId}:${allowlist.threadId}`} {...allowlist} onClose={() => setAllowlist(null)} />}
-      <LocalComputerAutoWarning
-        open={warning !== null}
-        onCancel={() => setWarning(null)}
-        onConfirm={() => {
-          if (warning) {
-            dispatch({ type: "updateTask", botId: warning.botId, threadId: warning.threadId, patch: { approvalMode: "auto", acknowledgeLocalAuto: true } });
-          }
-          setWarning(null);
-        }}
-      />
-    </>
-  );
+  const dialogs = allowlist && <CommandAllowlistDialog key={`${allowlist.botId}:${allowlist.threadId}`} {...allowlist} onClose={() => setAllowlist(null)} />;
   return { choice, dialogs };
 }

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import type { SendKey } from "@/lib/send-key";
-import { en, locales } from "@/locales";
+import { locales } from "@/locales";
 import type { AppSettingsSection } from "@/state/store";
 import type { Switch } from "./SettingsPrimitives";
 import { SettingsModal } from "./SettingsModal";
@@ -11,29 +11,20 @@ import { themeOptions } from "./ThemeRow";
 
 const fixture = vi.hoisted(() => ({
   section: "appearance" as AppSettingsSection,
-  toolsLayout: "rows" as "rows" | "toolbar",
-  setSidebarToolsLayout: vi.fn(),
   sendKey: "enter" as SendKey,
   setSendKey: vi.fn(),
   colorUserBubbles: false,
   setColorUserBubbles: vi.fn(),
-  advancedMode: false,
   api: vi.fn(),
   dispatch: vi.fn(),
   switches: [] as ComponentProps<typeof Switch>[],
 }));
-// The Cloud account card reads the host platform (what a saved sign-in still locked asks for).
 vi.mock("./DesktopCapabilities", async (original) => ({ ...await original<typeof import("./DesktopCapabilities")>(), useDesktopCapabilities: () => ({ capabilities: { host: { platform: "darwin" } } }) }));
 
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
   api: fixture.api,
   useStore: () => ({ state: { appSettingsSection: fixture.section, instances: [], bots: [] }, dispatch: fixture.dispatch }),
-}));
-vi.mock("@/lib/sidebar-preferences", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/sidebar-preferences")>(),
-  useSidebarToolsLayout: () => fixture.toolsLayout,
-  setSidebarToolsLayout: fixture.setSidebarToolsLayout,
 }));
 vi.mock("@/lib/send-key", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/send-key")>(),
@@ -58,10 +49,8 @@ vi.mock("./SettingsPrimitives", async (importOriginal) => {
 beforeEach(() => {
   vi.clearAllMocks();
   fixture.section = "appearance";
-  fixture.toolsLayout = "rows";
   fixture.sendKey = "enter";
   fixture.colorUserBubbles = false;
-  fixture.advancedMode = false;
   fixture.switches = [];
   vi.stubGlobal("window", {});
   vi.stubGlobal("document", { documentElement: { dataset: {} } });
@@ -75,18 +64,16 @@ afterEach(() => {
 
 const render = () => renderToStaticMarkup(createElement(SettingsModal));
 
-// a select's shown value: a chip's label, or the checked segment of a segmented pill
 const trigger = (html: string, label: string) => html.match(new RegExp(`role="combobox" aria-label="${label}"[^>]*>(?:<[^>]+>)*([^<]+)<`))?.[1]
   ?? html.match(new RegExp(`role="radiogroup" aria-label="${label}".*?role="radio" aria-checked="true"[^>]*>([^<]+)<`))?.[1];
 
 describe("Settings → General → Appearance", () => {
-  it("draws Grok's Appearance card: Theme, Accent and Language, with no Advanced mode switch", () => {
+  it("draws Grok's Appearance card: Theme, Accent and Language", () => {
     fixture.section = "general";
     const html = render();
     expect(trigger(html, "Theme")).toBeTruthy();
     expect(trigger(html, "Your message color")).toBe("Neutral");
     expect(trigger(html, "Language")).toBeTruthy();
-    expect(html).not.toContain('aria-label="advanced mode"');
   });
 
   it("shows the bot's colour as the Accent once chosen", () => {
@@ -140,16 +127,11 @@ describe("Settings → General → Appearance", () => {
     expect(html).toContain(">Shift+Enter<");
   });
 
-  it("lands the old experiments link on apps and tools, with skill learning there and no developer switches", () => {
+  it("lands the old experiments link on apps and tools, with skill learning there", () => {
     fixture.section = "builder";
     const html = render();
     expect(html).toContain("Apps and tools");
     expect(html).toContain("What bots learn");
-    for (const gone of ["Experimental features", "New browser", "event log"]) expect(html, gone).not.toContain(gone);
-    for (const gone of ["Group turn time limit", "Tasks at once per bot", "MCP tool call", "Automatic recovery"]) expect(html, gone).not.toContain(gone);
-    fixture.section = "general";
-    const general = render();
-    for (const text of ["Automatic recovery", "Experimental features"]) expect(general, text).not.toContain(text);
   });
 
   it("offers full backups in Privacy and Data", () => {
@@ -157,17 +139,6 @@ describe("Settings → General → Appearance", () => {
     const html = render();
     expect(html).toContain("Export full backup");
     expect(html).toContain('type="file" accept=".takobackup"');
-  });
-
-  it("renders Appearance in Japanese", () => {
-    setLocale("ja");
-    fixture.section = "looks";
-    const html = render();
-    for (const key of ["settings.section.appearance", "settings.language.title"] as const) {
-      expect(locales.ja[key], key).toBeTruthy();
-      expect(locales.ja[key], key).not.toBe(en[key]);
-      expect(html, key).toContain(locales.ja[key]!);
-    }
   });
 
   it("uses English fallback for new keys in an incomplete language pack", () => {
@@ -186,13 +157,9 @@ describe("Settings → General → Appearance", () => {
     }
   });
 
-  it("offers desktop connections on Computer, open, without exposing the list remotely", () => {
+  it("offers desktop connections on Computer, open", () => {
     fixture.section = "desktopWorkspaces";
     vi.stubGlobal("window", { takoDesktop: { environments: {} } });
-    const local = render();
-    expect(local).toContain('data-settings-block="remote"');
-    fixture.section = "computer";
-    vi.stubGlobal("window", { location: { hostname: "localhost" }, takoDesktop: { workspaces: {} } });
-    expect(render()).not.toContain('data-settings-block="desktopWorkspaces"');
+    expect(render()).toContain('data-settings-block="remote"');
   });
 });

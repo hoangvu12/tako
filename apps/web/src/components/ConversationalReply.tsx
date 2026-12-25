@@ -10,10 +10,8 @@ type Segment = ProseBlock | PullBlock;
 
 export { isConversational } from "../../../../packages/shared/reply-style";
 
-/** A reply that arrives while its thread is open plays its parts in; parts already shown never replay. */
 export function useReplySegments(show: boolean, text: string, cards: ReadonlySet<string>): { segments: Segment[]; firstNew: number } {
   const segments = useMemo(() => (show ? splitConversationalReply(text).flatMap((part) => cutPullRequests(part, cards)) : []), [show, text, cards]);
-  // a message that arrives whole rises as one row; only parts added to it later rise on their own
   const shown = useRef(segments.length);
   const firstNew = shown.current;
   useEffect(() => {
@@ -32,7 +30,6 @@ export function ConversationalReply({ segments, firstNew, renderSegment, join }:
   segments: readonly Segment[];
   firstNew: number;
   renderSegment: (segment: Segment) => ReactNode;
-  /** Each part is a full bot bubble, joined to its neighbours as one group: whether the reply's first and last parts meet the bubbles around the message. */
   join?: BubbleJoin;
 }) {
   return (
