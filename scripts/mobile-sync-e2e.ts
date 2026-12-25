@@ -37,7 +37,6 @@ async function owner(harness: string, method: string, path: string, body?: unkno
   return { status: response.status, body: await response.json().catch(() => null) as any };
 }
 
-/** what a phone needs from any route: json calls, the event stream, uploads and a websocket handshake */
 function phoneClient(origin: string, hostHeader: string | null, token: () => string | null) {
   const headers = (extra: Record<string, string> = {}) => ({ ...(token() ? { authorization: `Bearer ${token()}` } : {}), ...(hostHeader ? { host: hostHeader } : {}), ...extra });
   const raw = (method: string, path: string, body?: Buffer | string, extra: Record<string, string> = {}) => new Promise<{ status: number; body: Buffer; headers: Record<string, unknown> }>((resolve, reject) => {

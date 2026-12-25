@@ -118,8 +118,6 @@ mac:
     NSSpeechRecognitionUsageDescription: Your voice is transcribed on this Mac to type messages for you.
     NSAppleEventsUsageDescription: Automation lets Tako open Terminal.
     NSDownloadsFolderUsageDescription: Downloads is checked for the notes file another AI saved for you (tako-notes.json), so it comes in by itself.
-  # Notarization runs manually after the build (notarytool + staple),
-  # mirroring the BlueyLite ship_release.sh flow.
   notarize: false
 
 dmg:

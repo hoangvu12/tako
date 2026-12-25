@@ -549,8 +549,6 @@ function messageNeedsInput(message: Record<string, any>): boolean {
 function dispatchFailedAfterLatestUser(messages: Array<Record<string, any>>): boolean {
   const lastUser = messages.findLastIndex((message) => message.role === "user");
   const turnMessages = messages.slice(lastUser + 1);
-  // Only an explicit terminal receipt overrides prose. Existing providers
-  // also emit diagnostics on intentional cancellation, which remain settled.
   if (turnMessages.some((message) => message.tool?.terminal === true && message.tool.ok === false)) return true;
   if (turnMessages.some((message) => message.role === "bot" && message.kind === "text" && message.text?.trim())) {
     return false;
@@ -603,7 +601,6 @@ async function checkedModelSelection(
 
 const taskRoute = (botId: string): string => `/api/bots/${encodeURIComponent(botId)}/tasks`;
 
-/** The optional client send id, checked as the server checks it. */
 function sendIdArg(args: Record<string, unknown>): { sendId?: string } {
   if (args.send_id === undefined) return {};
   const value = stringArg(args, "send_id");
@@ -611,8 +608,6 @@ function sendIdArg(args: Record<string, unknown>): { sendId?: string } {
   return { sendId: value };
 }
 
-/** What the server's 202 receipt says about a send: the message it stored,
- * or that it waits behind the running turn. */
 function sendReceipt(receipt: unknown) {
   const body = isRecord(receipt) ? receipt : {};
   const message = isRecord(body.message) ? body.message : undefined;
@@ -834,10 +829,6 @@ export async function handleToolCall(
       });
       const tail = await conversationTail(fetcher, taskId);
       const latest = find(await fleet(fetcher)) ?? bot;
-      // `status` keeps the words callers branch on: an ended conversation is
-      // settled unless an open card waits on the person, its engine died or
-      // went silent, or its dispatch failed after the last message. `state`
-      // is the job's own reading (a lead whose work failed is failed there).
       const activity = job.conversation?.activity;
       const status = job.state === "needs-input" || tail.raw.some(messageNeedsInput) ? "needs-user" : timedOut ? "timed-out"
         : activity === "dead" ? "failed" : activity === "no-signal" ? "stalled" : dispatchFailedAfterLatestUser(tail.raw) ? "failed" : "settled";
@@ -889,8 +880,6 @@ export async function handleToolCall(
         if (!taskBelongsTo(bot, threadId)) throw new Error(`Task '${threadId}' does not belong to bot '${botId}'`);
         if (botTaskState(bot, threadId).busy) throw new Error("Interrupt the task or let it finish before editing a message");
       } else if (bot.busy) {
-        // the server refuses a rewind under a live turn — branching beneath
-        // a dying turn is how a thread ends up with two tails
         throw new Error("Interrupt the bot or let it finish before editing a message");
       }
       const res = await fetcher(

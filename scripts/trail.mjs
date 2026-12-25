@@ -36,7 +36,6 @@ export function parseArgs(argv) {
   return out;
 }
 
-/** "10m", "2h", "1d", "30s" ago, or an ISO time */
 export function parseWhen(value, now = Date.now()) {
   if (!value) return null;
   const rel = /^(\d+(?:\.\d+)?)(s|m|h|d)$/.exec(value);
@@ -79,7 +78,6 @@ export function matches(event, { grep, ev, cid }) {
 const FIXED = new Set(["ts", "ev", "src", "run"]);
 const flat = (value) => (value && typeof value === "object" ? `{${Object.entries(value).map(([k, v]) => `${k}=${flat(v)}`).join(" ")}}` : String(value));
 
-/** one event as one readable line: time, where it came from, what, and its fields with the path first */
 export function formatEvent(event) {
   const time = String(event.ts).replace("T", " ").replace(/Z$/, "").slice(5, 23);
   const order = ["path", "via", "link", "screen", "from", "to", "reason", "ok", "status", "ms", "cid", "bot"];

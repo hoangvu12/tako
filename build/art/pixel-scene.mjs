@@ -1,5 +1,3 @@
-// pixel sky scenes for the surfaces people meet outside the app window: the install window, installer pages,
-// the phone splash, share cards. one cell grid, flat brand colours, the bots drawn by the app's own pixel engine.
 import { readFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 import { Resvg } from "@resvg/resvg-js";
@@ -139,11 +137,8 @@ export function scene(W, H, { cell = 8, seed = 7 } = {}) {
       const tailH = u * 4;
       const bx = tail === "left" ? x - u * 4 : tail === "right" ? x - w + u * 6 : x - w / 2;
       const by = y - tailH - h;
-      // shadow
       out.push(r(bx + u, by + u, w - u, h, C.pink));
-      // body with stepped corners
       out.push(r(bx + u, by, w - 2 * u, h, C.cloud), r(bx, by + u, w, h - 2 * u, C.cloud));
-      // tail: three steps narrowing to the tip
       const tx = tail === "left" ? bx + u * 3 : tail === "right" ? bx + w - u * 7 : x - u * 2;
       out.push(r(tx + u, by + h, u * 3, u, C.pink));
       out.push(r(tx, by + h - u, u * 4, u * 2, C.cloud), r(tx + u, by + h + u, u * 2, u, C.cloud), r(tx + 2 * u, by + h + 2 * u, u, u, C.cloud));

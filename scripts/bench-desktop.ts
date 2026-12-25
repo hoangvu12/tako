@@ -61,7 +61,6 @@ const kb = (bytes: number) => round(bytes / 1024);
 const work = mkdtempSync(join(tmpdir(), "tako-bench-work-"));
 const cleanups: Array<() => Promise<void>> = [];
 
-// A long markdown answer the fake engine streams in small chunks, after a run of tool calls.
 const LONG_REPLY = Array.from({ length: 14 }, (_, i) => [
   `## Part ${i + 1}`,
   `This section walks through **step ${i + 1}** of the plan with enough words to wrap a few lines in the chat, a [link](https://example.com/${i}) and \`inline code\`.`,
@@ -273,7 +272,6 @@ async function buildUi(outDir: string, profiling: boolean) {
   const initial = new Set<string>();
   const visit = (name: string) => { if (initial.has(name)) return; initial.add(name); for (const next of byName.get(name)?.imports ?? []) visit(next); };
   visit(entry.fileName);
-  // main.tsx starts the App chunk's fetch at once, so an app launch loads it too; only /pair and /home stop at the entry.
   const entryOnly = [...initial].map((name) => byName.get(name)!);
   const appChunk = chunks.find((chunk) => Object.keys(chunk.modules).some((id) => id.endsWith("/src/App.tsx")));
   if (appChunk) visit(appChunk.fileName);
@@ -398,7 +396,6 @@ const RUNNING_ANIMATIONS = `(() => {
   return named;
 })()`;
 
-/** Nothing happens for IDLE_MS: what the page, Chrome and the server still do. */
 async function idleWindow(chrome: Chrome, pages: Record<string, Page>, fixture: Fixture) {
   for (const page of Object.values(pages)) await page.evaluate("window.__bench.reset()");
   const metrics0 = Object.fromEntries(await Promise.all(Object.entries(pages).map(async ([name, page]) => [name, await page.metrics()])));
@@ -446,7 +443,6 @@ async function waitTurn(fixture: Fixture, botId: string) {
   return await runControlTako(["wait", "--bot", botId, "--timeout", "180", "--for", "turn", "--url", fixture.url]) as { status?: string; messages?: Array<{ id?: string; kind?: string; role?: string }> };
 }
 
-/** One streamed reply with tool calls into `botId`'s open chat, measured in the page, Chrome and the server. */
 async function streamTurn(chrome: Chrome, page: Page, fixture: Fixture, botId: string) {
   await page.evaluate("window.__bench.reset()");
   const metrics0 = await page.metrics();

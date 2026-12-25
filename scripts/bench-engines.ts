@@ -51,7 +51,6 @@ const QUESTIONS = [
   "What is 7 squared plus 5?",
 ];
 
-// work asks: the ack the harness posts while the engine starts on real work, then the result
 const WORK = [
   "Look up today's weather in Tokyo and Paris and tell me which is warmer.",
   "Find the current population of Delhi and Mumbai and compare them in one line.",
@@ -61,7 +60,6 @@ const WORK = [
   "Find out who won the most recent FIFA World Cup and where it was held.",
 ];
 
-// reminders: one-off and recurring automations, the commonest ask that runs tools
 const REMIND = [
   "Remind me tomorrow at 9am to call mom.",
   "Remind me in 2 hours to take the laundry out.",
@@ -71,7 +69,6 @@ const REMIND = [
   "Every Sunday at 7pm remind me to plan my week.",
 ];
 
-// the stress eval's slowest first words: watches, routines, charts and changes that run several tools before replying
 const SETUP = [
   "Tell me when the price of the Sony WH-1000XM5 on amazon.in drops below ₹20,000.",
   "Every Monday at 9am give me a summary of the week's top AI news in 5 bullets.",
@@ -83,7 +80,6 @@ const SETUP = [
   "Make it 9:30 instead, and skip Fridays.",
 ];
 
-// alternating quick questions and short asks the router counts as work (no tools needed): quick, work, quick, ...
 const MIXED = [
   "What is 15 times 24?",
   "Write a two-line poem about rain.",

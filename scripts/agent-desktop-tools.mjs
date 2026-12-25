@@ -1,4 +1,3 @@
-// Writes the tools of a released agent-desktop that bots get, for apps/server/computers/device-control/desktop-tools.ts.
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

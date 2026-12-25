@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-// Reads every log we have, groups the lines by what they say (ids, numbers, addresses and times taken out), and prints
-// them ranked: errors before warnings, many before few, new since the last run first among equals. A line that keeps
-// coming back is a bug or a log line that lies; either way it should not sit there unread (docs/log-doctor.md).
-//
-//   node scripts/log-doctor.mjs                       this computer: server.log, desktop-crashes.log, the trail
-//   node scripts/log-doctor.mjs --remote --since 3d   and the Oracle server and Contabo over ssh
-//   node scripts/log-doctor.mjs --grep egress --samples 3
-//
-// --oracle / --contabo pick one remote, --remote both. --all keeps info lines too. --json prints the groups.
-// --state <file> is where seen signatures are kept (new ones are marked NEW); --no-save leaves it alone.
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -70,7 +60,6 @@ export function parseArgs(argv) {
   return out;
 }
 
-/** the line with what changes from one occurrence to the next taken out: ids, addresses, numbers, durations */
 /** lines whose subject is a name (a bot's): one signature for all of them */
 const SUBJECTS = [[/^(computer update: ).+? (could not update yet|is on the new version)/, "$1<bot> $2"]];
 /** a path segment after one of these is an id */
@@ -94,7 +83,6 @@ export function signature(text) {
     .slice(0, 220);
 }
 
-/** error, warn or info, from the words a line uses */
 /** this computer had no network: worth a look when it repeats, never an error of ours */
 const OFFLINE = /ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED|ERR_NAME_NOT_RESOLVED|getaddrinfo ENOTFOUND|\(enotfound\)|: ENOTFOUND\b|no network for/i;
 

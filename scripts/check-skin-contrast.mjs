@@ -144,7 +144,6 @@ function contrast(fgValue, bgValue) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-// Pairs taken from what the components render.
 // The frame carries the sidebar's names, previews and times in a framed window.
 const SURFACES = ["--color-app", "--color-panel", "--color-frame", "--color-raised", "--color-raised-hover", "--color-card", "--color-inset", "--color-composer", "--color-menu"];
 const PAIRS = [

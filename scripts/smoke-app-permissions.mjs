@@ -43,8 +43,6 @@ async function run() {
     await Promise.all(servers.map(server => new Promise(resolve => server.listen(0, "127.0.0.1", resolve))));
     const [origin, foreignOrigin] = servers.map(server => `http://127.0.0.1:${server.address().port}`);
     await app.whenReady();
-    // perm:status's `pageMic`, asked over real IPC as the app's preload asks it:
-    // a blocked Live call says "the app refused this page" only where it did.
     const preload = join(data, "page-mic-preload.cjs");
     writeFileSync(preload, `require("electron").contextBridge.exposeInMainWorld("smoke", { pageMic: () => require("electron").ipcRenderer.invoke("smoke:page-mic") });`);
     const pageMic = () => win.webContents.executeJavaScript("window.smoke.pageMic()", true);

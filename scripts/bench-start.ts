@@ -165,8 +165,6 @@ async function settle(fixture: Fixture, botId: string) {
 const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2" };
 const COMPRESSIBLE = new Set([".html", ".js", ".css", ".json", ".svg", ".webmanifest"]);
 
-/** Serves `dist` and forwards everything else to the fixture, holding each request RTT/2 before the fixture sees it and
- * its answer's head RTT/2 before the browser does: one added round trip per request, no bandwidth limit. */
 async function delayProxy(dist: string, fixtureUrl: string, rttMs: number, delayStatic: boolean): Promise<{ url: string; close(): Promise<void> }> {
   const target = new URL(fixtureUrl);
   const gzipped = new Map<string, Buffer>();
