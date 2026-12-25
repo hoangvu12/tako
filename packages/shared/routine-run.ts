@@ -53,7 +53,7 @@ export interface AutomationLine {
 
 /** A routine run's opening line in its own conversation: what the person sees instead of the prompt the bot was given.
  * `routineId` names the routine that ran; lines written before it was kept carry only the name. */
-export interface RoutineStartLine { name: string; routineId?: string }
+export interface RoutineStartLine { name: string; routineId?: string; fromEvent?: true }
 
 const ROUTINE_PROMPT_HEAD = /^\[(?:Scheduled routine|Routine) ("(?:[^"\\]|\\.)*"), do this now:\]/u;
 
@@ -79,6 +79,6 @@ export function routineStartOf(message: { role: string; text?: string; routineSt
 
 /** The mark a routine run's opening line carries. A webhook or app event's run names no routine: it is not one to run again. */
 export function routineStartMark(run: { routineId: string; routineName: string; webhookId?: string; eventSource?: string } | null, text: string): RoutineStartLine {
-  if (run) return run.webhookId || run.eventSource ? { name: run.routineName } : { name: run.routineName, routineId: run.routineId };
+  if (run) return run.webhookId || run.eventSource ? { name: run.routineName, fromEvent: true } : { name: run.routineName, routineId: run.routineId };
   return routineStartOf({ role: "user", text }) ?? { name: "" };
 }
