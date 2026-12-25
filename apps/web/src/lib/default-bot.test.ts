@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { chiefFor, chiefStepFits, createChiefPatch, INTRO_CHIPS, introAsks, introAsksOffered, introChips, myDefaultBot } from "./default-bot";
+import { chiefFor, chiefStepFits, createChiefPatch, introAsks, introAsksOffered, introChips, myDefaultBot } from "./default-bot";
 import { partitionSidebarBots } from "./sidebar-layout";
 import type { DefaultBotFields } from "../../../../packages/shared/default-bot";
 
