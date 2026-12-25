@@ -115,6 +115,7 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "config.set-automatic-recovery": { automaticRecovery: { enabled: true } },
   "key.test": { provider: "xai" }, "provider.models": { provider: "openai" }, "provider.connect": { provider: "openai" },
   "usage": { from: DAY, to: DAY }, "usage.csv": { from: DAY, to: DAY }, "usage.traces": { from: DAY, to: DAY },
+  "live.voices": { id: "deepgram" },
   "spend.set-cap": ({ bot }) => ({ id: bot }),
   "allowance.auto": { on: false },
   "mcp.add": { name: "another", command: "true" }, "mcp.import": { json: JSON.stringify({ mcpServers: { third: { command: "true" } } }) },
@@ -129,7 +130,6 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "team.scout": () => ({ cwd: server.dataDir }), "team.scout-directory": () => ({ cwd: server.dataDir }),
   "team-library.github": { url: "https://github.com/example/sample/blob/main/team.json" },
   "config.set-tts-provider": { tts: { provider: "system" } }, "config.set-tts-server": { tts: { baseUrl: "http://127.0.0.1:9" } },
-  "live.set-provider": { provider: "openai" },
   "workspace.set-banner": { base64: PIXEL },
 };
 
@@ -188,7 +188,7 @@ const REFUSED_HERE: ReadonlyArray<{ because: string; says: RegExp; actions: read
   { because: "needs a rented computer (VPS)", says: /VPS|No such team computer|No such computer/, actions: "computer.provision computer.screenshot computer.sleep computer.remove vps.restart vps.remove computer-host.remove team-computer.create team-computer.assign team-computer.provision team-computer.sleep team-computer.control".split(" ") },
   { because: "needs a container runtime", says: /container runtime|Shared mode/, actions: "local-computer.bot-screenshot local-computer.screenshot local-computer.bot-run local-computer.bot-start local-computer.start local-computer.bot-stop local-computer.stop local-computer.bot-remove local-computer.remove local-computer.pull local-computer.run".split(" ") },
   { because: "needs a second device or a phone", says: /already|No device is named|phone/, actions: "device-move.plan device-move.start device-thread.start mobile.pairing mobile.unpair".split(" ") },
-  { because: "needs an account or a key of the person's", says: /key|sign-in|Sign-in|account|login|server owner|Telegram|There is no such app|finished sign-in|bots that exist|no such session|OpenAI-compatible|Antigravity/, actions: "engine.sign-in-status engine.sign-in-cancel engine.sign-out engine.add-antigravity engine.set-config-dir engine.set-tools engine.set-reply-wait engine.leftover-files engine.leftover-files-remove provider.connect key.test login.set-bots login.delete onepassword.set-vault-bots connector.app-actions connector.sign-in connector.sign-in-finish app-token.device-start app-token.remove messenger.allow messenger.remove-access tts.add-voice tts.speak updates.apply updates.set-automatic updates.progress session.revoke".split(" ") },
+  { because: "needs an account or a key of the person's", says: /key|sign-in|Sign-in|account|login|server owner|Telegram|There is no such app|finished sign-in|bots that exist|no such session|OpenAI-compatible|Antigravity/, actions: "engine.sign-in-status engine.sign-in-cancel engine.sign-out engine.add-antigravity engine.set-config-dir engine.set-tools engine.set-reply-wait engine.leftover-files engine.leftover-files-remove provider.connect key.test login.set-bots login.delete onepassword.set-vault-bots connector.app-actions connector.sign-in connector.sign-in-finish app-token.device-start app-token.remove messenger.allow messenger.remove-access tts.add-voice tts.speak updates.apply updates.set-automatic updates.progress session.revoke live.voices".split(" ") },
   { because: "only takes a request from the desktop app on its own computer", says: /Only the desktop app/, actions: "setup-import.scan setup-import.bots setup-import.grok setup-import.apply setup-import.channels setup-import.notes".split(" ") },
   { because: "needs a server reached by its address, with a sign-in", says: /reached by URL/, actions: "mcp.sign-in mcp.sign-in-status mcp.sign-in-finish mcp.sign-in-cancel mcp.sign-in-cancel-flow mcp.sign-out".split(" ") },
   { because: "needs something a bot or a person made while working", says: /[a-z]/, actions: "preset.delete secret.remove bot.soul-apply-file bot.soul-discard-file memory.keep memory.forget memory.undo memory.rollback doc.read doc.update doc.restore doc.delete design.read design.rename design.delete msg.truncate queue.cancel queue.steer command.output card.mark connector-card.status connector-card.dismiss setup-card.pick thread.compact tracked-task.finish msg.tool-output msg.image msg.file msg.file-preview request.status request.interrupt thread.undo proactive.stop waits.cancel routine-run.cancel notification.read storage.clean-chat evidence.step limits.after-reset usage.trace offer.answer kept.use kept.remove inbox.read inbox.done live.end".split(" ") },

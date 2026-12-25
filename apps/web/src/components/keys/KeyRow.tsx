@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { installFailedText, installReasonOf } from "@/lib/install-failure";
 import { InstanceProviderMark } from "../ProviderIcons";
-import { keyEntry, keyForInstance, keyedInAllModels, looksLikeOtherKey, savedState, shownKeyEntry, type KeyEntry, type KeyId, type SavedState } from "./key-catalog";
+import { keyEntry, keyForInstance, keyedInAllModels, looksLikeOtherKey, savedState, type KeyEntry, type KeyId, type SavedState } from "./key-catalog";
 import { checkKey, cleanKey, looksLikeKey, saveKey } from "./key-save";
 import { keyCheckView, keyWorks, type KeyCheckAnswer } from "./key-check-view";
 import { KeyCheckNote } from "./KeyCheckNote";
@@ -206,8 +206,8 @@ export function KeyRow({
     (goal === "input" ? inputRef.current : replaceRef.current)?.focus();
   });
 
-  const entry = shownKeyEntry(id, state.config);
-  const row = rowId ? shownKeyEntry(rowId, state.config) : entry;
+  const entry = keyEntry(id);
+  const row = rowId ? keyEntry(rowId) : entry;
   const target = entry.target;
   if (!target) throw new Error(`${id} is not saved by a key row`);
   const pointer = row.id !== entry.id;

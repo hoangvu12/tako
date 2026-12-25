@@ -257,9 +257,10 @@ import {
 } from "./store.ts";
 import * as tts from "./tts/index.ts";
 import { createStopLineRoutes } from "./routes/stop-line.ts";
-import { createLiveSession, liveAttachUrl, liveHistoryFrom, LiveSessionError, type LiveBot } from "./live-call.ts";
-import { LiveCallController, LiveCallSignedOutError, openLiveSocket } from "./live-call-controller.ts";
-import { liveCallSettings, liveSettingsFor, liveSettingsForClient, saveLiveSettings } from "./live-settings.ts"; import { azureLiveCallRefusal, liveScopeRefusal } from "./live-access.ts";
+import { CallController, CallSignedOutError } from "./voice/controller.ts"; import { callHistory, callInstructions, requestNote } from "./voice/opening.ts";
+import { createCallServices } from "./voice/registry.ts"; import { callServiceOf, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor } from "./voice/settings.ts";
+import { createCallWords } from "./voice/call-words.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
+import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts";
 import { recordLiveCall, lineViaFields, titleLiveCall } from "./live-call-record.ts";
 import { narrateTool, toUtterances } from "./tts/speech-text.ts";
 import { createTtsRoutes } from "./routes/tts.ts";
@@ -444,7 +445,7 @@ import {
   resolveRequestAuth, resolveHttpRequestAuth, answerMobilePreflight, setPublicOriginSource,
   parseCookies,
   serializeSessionCookie,
-  sessionCookieName, ownerOrAdmin, noteDesktopWindowRefusal, madeByPerson,
+  sessionCookieName, ownerOrAdmin, noteDesktopWindowRefusal, madeByPerson, pressedByPerson,
 } from "./request-auth.ts";
 import { cookieMaxAgeSeconds, formatPairingCode, SessionRegistry, type Scope } from "./sessions.ts";
 import { ThreadStarters } from "./thread-starters.ts";
@@ -497,7 +498,7 @@ import { createSetupImportRoutes } from "./routes/setup-import.ts";
 import { createComputerRoutes } from "./routes/computers.ts";
 import { browserNeedsAutoInstall, createStatusRoutes, startBrowserEngineInstall } from "./routes/status.ts"; import { createBrowserChat } from "./host/browser-chat.ts"; import { createBrowserPartHost } from "./host/browser-part.ts"; import { sealedFixture, throwawayWorkspace } from "./env-path.ts"; import { createCompanionEndpointsBridge, type CompanionEndpointsRequest } from "./companion-endpoints.ts"; import { createAppSignIns } from "./app-sign-ins.ts";
 import { findAntigravityLeftovers, removeAntigravityLeftovers } from "./drivers/antigravity-temp.ts";
-import { createLiveRoutes } from "./routes/live.ts";
+import { createVoiceCallRoutes } from "./routes/voice-calls.ts";
 import { createNotificationRoutes } from "./routes/notifications.ts";
 import { createTodayRoutes } from "./routes/today.ts"; import { createInboxRoutes } from "./routes/inbox.ts"; import { createSidebarSectionRoutes } from "./routes/sidebar-sections.ts";
 import { createTrackedTaskRoute } from "./routes/tracked-tasks.ts"; import { WORKER_WRITE_REFUSAL, workerWriteRefused } from "./agent-tool-policy.ts"; import { createTrackedTaskViewRoutes } from "./routes/tracked-task-view.ts"; import { TRACKED_TASKS_FRAME } from "../../packages/shared/tracked-task-view.ts"; import { createTrackedTaskLifecycle } from "./host/tracked-task-lifecycle.ts"; import type { LedgerContext } from "./tracked-tasks.ts";
@@ -831,13 +832,6 @@ function memoryWriteTrust(botId: string, threadId: string): WriteTrust {
   return { from: "person" };
 }
 
-
-function othersHaveChatAccess(): boolean {
-  if (DESKTOP_MANAGED) return false;
-  const chatOnly = (scopes: readonly string[]) => !scopes.includes("admin");
-  return sessions.list().some((session) => chatOnly(session.scopes)) ||
-    sessions.openPairings().some((pairing) => chatOnly(pairing.scopes));
-}
 
 let instantEvents: InstantEventsHost | undefined;
 const spend = createSpend({ dataDir: DATA_DIR, onHit: (hit) => routineGuard.capHit(hit), onSpike: (hit) => routineGuard.spike(hit) }); let routineGone = (_id: string) => {};const routineGuard = createRoutineGuard({ dataDir: DATA_DIR, routine: (id) => routines?.listRoutines().find((one) => one.id === id), runs: () => routines?.listRuns() ?? [], pause: (id) => { try { routines?.update(id, { enabled: false }); } catch (error) { console.error(`routines: could not pause ${id}: ${error instanceof Error ? error.message : String(error)}`); } }, language: (threadId) => (threadId ? conversationLanguage(threadId) : undefined), spendOver: (botId, routineId) => spend.over(botId, routineId), allowanceHeld: (run, language) => routineHost.allowanceHeld(run, language), signedOut: (run) => (run.threadId ? signedOutApps(store.messagesFor(run.threadId), run) : []), resume: (id) => { try { routines?.update(id, { enabled: true }); } catch (error) { console.error(`routines: could not resume ${id}: ${error instanceof Error ? error.message : String(error)}`); } },
@@ -3232,7 +3226,7 @@ store.onChange((change) => {
       break;
     case "thread.deleted":
       for (const { adapter } of registry.instances()) adapter.forceStop?.(change.threadId);
-      deleteThreadToolOutputs(change.threadId); removeSkillPlugin(change.threadId);
+      deleteThreadToolOutputs(change.threadId); removeSkillPlugin(change.threadId); callWords.forgetChat(change.threadId);
       directRequestOwners.delete(change.threadId);
       stoppedTurns.delete(change.threadId);
       turnStops.forget(change.threadId);
@@ -3339,6 +3333,8 @@ interface SseClient {
 const sseClients = new Set<SseClient>();
 
 const upgrades = createUpgrades();
+const callServices = createCallServices(), dictationServices = createDictationServices();
+const callWords = createCallWords({ dataDir: DATA_DIR, scrub: redactSecretsInText });
 // the live screen peer to peer (WebRTC) where the network lets it, the relay otherwise; TAKO_SCREEN_DIRECT=off turns it off
 const screenDirect = createScreenDirect({ ports: directPortRange(process.env.TAKO_SCREEN_DIRECT_PORTS), log: (line) => console.log(line) });
 const desktopViewer = createDesktopViewer({
@@ -6177,7 +6173,7 @@ function directSendRefusal(botId: string, threadId: string): DirectSendRefused |
 }
 
 async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendReceipt> {
-  const { botId, threadId, text, sendId, replyTo, sender, trigger, via, callId, personPresent, app, followUp, mentions, relayed, refs } = input;
+  const { botId, threadId, text, sendId, replyTo, sender, trigger, via, callId, personPresent, app, followUp, mentions, relayed, refs } = input, fromApp = Boolean(app) && via !== "call";
   const refused = directSendRefusal(botId, threadId);
   if (refused) throw refused;
   let inLine: { done: () => void } | undefined;
@@ -6254,7 +6250,7 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
       };
       let currentAtStart = owner();
 
-      const typedStop = await stopOnTypedCommand({ botId, threadId, text, trigger, personPresent, fromApp: Boolean(app), busy: currentAtStart.busy === true, row: { replyToId: replyTo?.id, sendId, sender, ...lineViaFields(via, callId), ...(relayed ? { relayed: true } : {}) } });
+      const typedStop = await stopOnTypedCommand({ botId, threadId, text, trigger, personPresent, fromApp, busy: currentAtStart.busy === true, row: { replyToId: replyTo?.id, sendId, sender, ...lineViaFields(via, callId), ...(relayed ? { relayed: true } : {}) } });
       if (typedStop) return typedStop;
       const turn = quickReplies.inLine(threadId);
       inLine = turn;
@@ -6262,12 +6258,12 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
       currentAtStart = owner();
       if (!currentAtStart.busy) turn.done();
       if (currentAtStart.busy) {
-        const personsOwn = personPresent && !app && (trigger.kind === "user" || trigger.kind === "owner"), queuedPrompt = (app?.context ?? "") + personPrompt({ sender, via, relayed }, promptWithReply(text, replyTo, userNameFor()));
+        const personsOwn = personPresent && !fromApp && (trigger.kind === "user" || trigger.kind === "owner"), queuedPrompt = (app?.context ?? "") + personPrompt({ sender, via, relayed }, promptWithReply(text, replyTo, userNameFor()));
         const instance = runningTurnInstance(currentAtStart, threadId);
         let steered: SteerOutcome = "refused";
         const steerInput = extractTurnImages(text);
         const carriesImages = steerInput.images.length > 0;
-        if (!app && (trigger.kind === "user" || trigger.kind === "owner") && introTurns.has(threadId) && introAllowed(store.messagesFor(threadId))) { const queued = queueSteeredMessage(currentAtStart.id, threadId, text, { replyToId: replyTo?.id, sendId, mentions, refs, prompt: queuedPrompt, sender, trigger, via, callId, first: true }); await interruptDirectThread(botId, threadId); return { ok: true as const, queued: true as const, queueId: queued.id, threadId }; }
+        if (!fromApp && (trigger.kind === "user" || trigger.kind === "owner") && introTurns.has(threadId) && introAllowed(store.messagesFor(threadId))) { const queued = queueSteeredMessage(currentAtStart.id, threadId, text, { replyToId: replyTo?.id, sendId, mentions, refs, prompt: queuedPrompt, sender, trigger, via, callId, first: true }); await interruptDirectThread(botId, threadId); return { ok: true as const, queued: true as const, queueId: queued.id, threadId }; }
         const noQuickReply = whyNoQuickReply({ text, personsOwn: personsOwn && !relayed && !via, files: /<attached-(?:file|image|zip)\b/.test(text) || Boolean(refs?.length), command: opensWithCommand(text), followUp,
           oneOnOne: oneOnOne(threadId) === botId, waitingOnPerson: watchdog.waiting(threadId) || Boolean(computerSelectionTurns.get(threadId)?.selected) })
           ?? (quickReplies.available(botId, threadId) ? null : "nothing can write one for this engine");
@@ -9316,7 +9312,7 @@ function configStatus() {
     opencodeGo: { ...keyStatus(cfg.opencodeGo?.apiKey), providerKeys: Object.keys(openCodeProviderKeys(cfg)) },
     tts: tts.describeVoice(cfg),
     savedKeys: nestedKeyStatus(cfg), apiKeys: apiKeys.status(),
-    live: liveSettingsFor(cfg),
+    voice: voiceSettingsFor(cfg, callServices.map(({ id }) => id)),
     profile: { name: cfg.profile?.name ?? "", email: cfg.profile?.email ?? "", aboutMe: cfg.profile?.aboutMe ?? "", ...(cfg.profile?.avatarUrl ? { avatarUrl: cfg.profile.avatarUrl } : {}),
       ...(cfg.profile?.accountName ? { accountName: cfg.profile.accountName } : {}), ...(cfg.profile?.accountFace ? { accountFace: cfg.profile.accountFace } : {}) },
     offersThisComputer: thisComputerHere(),
@@ -9359,7 +9355,7 @@ function configForAccess(status: ReturnType<typeof configStatus>, admin: boolean
   if (admin) return status;
   return {
     ...withoutKeyHints(status),
-    live: liveSettingsForClient(status.live), references: { files: false },
+    voice: { ...status.voice, ownServerUrl: "" }, references: { files: false },
     vps: { configured: status.vps.configured, anyBot: status.vps.anyBot, sshAlias: "" },
     opencodeGo: { configured: status.opencodeGo.configured, providerKeys: [] },
     profile: { name: profile.name, email: "", ...(profile.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}) },
@@ -9977,7 +9973,7 @@ ROUTES.push(createBrowserViewerRoutes({ authorize: async () => null, viewers: br
     const using = deviceComputers.inUse(threadId);
     if (!using) return null;
     if (!madeByPerson(auth, DESKTOP_MANAGED) || !ownerOrAdmin(auth)) return { status: 403, error: "Only the person whose computer it is sees their browser." };
-    return { watch: (view, res) => tabView.watch(using.deviceId, { ...view, chat: threadId }, res, () => liveSignedIn(auth)), act: (action) => tabView.act(using.deviceId, { ...action, chat: threadId }), close: () => tabView.close(using.deviceId, threadId) };
+    return { watch: (view, res) => tabView.watch(using.deviceId, { ...view, chat: threadId }, res, () => callerSignedIn(auth)), act: (action) => tabView.act(using.deviceId, { ...action, chat: threadId }), close: () => tabView.close(using.deviceId, threadId) };
   },
   current: (botId, session, auth) => {
     const current = store.bot(botId);
@@ -10002,29 +9998,23 @@ ROUTES.push(createBrowserViewerRoutes({ authorize: async () => null, viewers: br
   },
 }));
 const internalToolRoutes = createInternalToolRoutes({ engineLimits: { instances: () => registry.instances(), configs: () => instanceConfigs(cfg), status: (instanceId) => registry.knownSnapshot(instanceId), load: (accounts) => loadPlanUsage({ accounts }), guestDriven: cloudGuestDriven }, notifications: { bot: (id) => store.bot(id), broadcast, elsewhere: deviceBots.notificationsElsewhere }, xResearch: { credential: () => researchCredential(cfg.treg?.key), botEnabled: (botId) => store.bot(botId)?.xResearch !== false, router: xRouter } }); const botReactions = createBotReactionRoutes(store, turnSends.route); const purchaseRoutes = createPurchaseRoutes({ hold: outboundHold, bot: (id) => store.bot(id) ?? undefined }); const waitRoutes = createWaitRoutes({ waits: botWaits });
-// Live calls: the client holds the WebRTC audio; the key never leaves the harness, which creates the session.
-function liveBotFor(botId: string): LiveBot {
-  const bot = store.bot(botId);
-  if (!bot) throw new LiveSessionError("That bot no longer exists.", 404);
-  return { name: bot.name, title: bot.title, description: bot.description };
-}
 /** A signed-out or removed person's call must not keep reaching the bot or spending the key. */
-function liveSignedIn(auth: RequestAuth): boolean {
+function callerSignedIn(auth: RequestAuth): boolean {
   return auth.kind !== "session" || sessions.isLive(auth.session.id);
 }
-/** On the bot's own engine, which already saw the requests, so nothing new reaches OpenAI. */
-function liveCallTitle(botId: string, threadId: string, excerpt: string): Promise<string | null> | null {
+function titleByBotsEngine(botId: string, threadId: string, excerpt: string): Promise<string | null> | null {
   const bot = store.projectBotForTask(botId, threadId);
   if (!bot) return null;
   const gate = threadTitleGate(bot);
   return gate.ok ? generateThreadTitle(gate.instance, excerpt, "call") : null;
 }
-const liveCalls = new LiveCallController({
+const calls = new CallController({
   store,
-  send: async ({ auth, botId, threadId, text, callId }) => {
-    if (!liveSignedIn(auth)) throw new LiveCallSignedOutError();
+  send: async ({ auth, botId, threadId, text, context, callId }) => {
+    if (!callerSignedIn(auth)) throw new CallSignedOutError();
     const receipt = await acceptDirectSend({
       botId, threadId, text,
+      ...(context ? { app: { context: requestNote(context) } } : {}),
       sendId: randomUUID().replaceAll("-", ""),
       sender: messageSender(auth),
       trigger: usageTriggerFor(auth),
@@ -10038,11 +10028,11 @@ const liveCalls = new LiveCallController({
   respond: async (input) => {
     const result = await respondToCard({ ...input, via: "call" });
     if (result.ok) return { ok: true };
-    if (result.status === 401) throw new LiveCallSignedOutError();
+    if (result.status === 401) throw new CallSignedOutError();
     return { ok: false, error: result.error };
   },
   queued: isSteeredMessageQueued,
-  signedIn: liveSignedIn,
+  signedIn: callerSignedIn,
   personKey: (auth) => messageSender(auth)?.id,
   activity: (botId, threadId) => {
     const task = store.taskByThread(botId, threadId);
@@ -10050,12 +10040,30 @@ const liveCalls = new LiveCallController({
     return task.activity === "waiting-on-you" ? "waiting" : "working";
   },
   broadcast: (frame) => broadcast(frame, { adminOnly: true }),
-  settings: () => liveCallSettings(cfg),
-  azureRefusal: (auth) => azureLiveCallRefusal(auth, { othersOnLoopback: othersHaveChatAccess() }),
-  createSession: ({ key, endpoint, sdp, botId, threadId, voice }) => createLiveSession({ key, endpoint, sdp, voice, bot: liveBotFor(botId), history: liveHistoryFrom(store.activePath(threadId)) }),
-  openSocket: openLiveSocket,
-  attachUrl: (sessionId, endpoint) => liveAttachUrl(sessionId, endpoint),
+  service: () => {
+    const id = callServiceOf(cfg, callServices.map((service) => service.id));
+    if (id === "local") return { next: "turns" };
+    const service = callServices.find((one) => one.id === id);
+    if (!service) return { trouble: "nothing-set-up" };
+    const key = serviceKey(cfg, service.id);
+    return key ? { service, key } : { trouble: serviceKeyIsAway(service.id) ? "network" : "nothing-set-up" };
+  },
+  settings: () => voiceSettingsFor(cfg, callServices.map(({ id }) => id)),
+  voice: (botId, service) => {
+    const bot = store.bot(botId);
+    const voice = bot?.voices?.[service.id] ?? "";
+    const own = bot?.voiceLanguage;
+    const language = own && own !== "auto" ? own : cfg.voice?.language ?? "auto";
+    return { voice, language, speed: speedFor(bot?.voiceSpeed, service.speeds({ language, voice })) };
+  },
+  opening: (botId, threadId) => {
+    const bot = store.bot(botId);
+    return { instructions: callInstructions({ name: bot?.name ?? "", title: bot?.title, description: bot?.description }), history: callHistory(store.activePath(threadId)) };
+  },
+  language: (threadId, choice) => choice === "auto" ? threadLanguage(threadId) : choice.toLowerCase(),
   speakable: (text) => toUtterances(text),
+  gist: (botId, answer) => gistOf(answer, sideJobs.text("call-gist", botId)?.generateText ?? null),
+  words: callWords,
   // One "call" row per call: its id, times and length, never anything said on it.
   recordCall: (input) => {
     const row = recordLiveCall({
@@ -10067,16 +10075,22 @@ const liveCalls = new LiveCallController({
         messagesFor: (threadId) => store.messagesFor(threadId),
         patchMessage: (threadId, messageId, patch) => store.patchMessage(threadId, messageId, patch),
         excerpt: callTitleExcerpt,
-        title: liveCallTitle,
+        title: titleByBotsEngine,
         scrub: redactSecretsInText,
       }, { threadId: input.threadId, row });
     }
   },
   log: (line) => console.log(line),
 });
-sessions.onSessionRevoked((sessionId) => liveCalls.sessionRevoked(sessionId));
-ROUTES.push(createLiveRoutes({
-  calls: liveCalls,
+sessions.onSessionRevoked((sessionId) => calls.sessionRevoked(sessionId));
+ROUTES.push(createSoundSocket({ upgrades, call: (callId, auth) => calls.soundOf(callId, auth) }), createDictationRoute({
+  upgrades,
+  now: () => {
+    const service = dictationServices.find((one) => one.id === cfg.voice?.dictationService);
+    return service ? { service, key: serviceKey(cfg, service.id), language: cfg.voice?.language ?? "auto" } : null;
+  },
+}), createVoiceCallRoutes({
+  calls, services: callServices, sealer,
   resolveTarget: (botId, threadId) => {
     const bot = store.bot(botId);
     if (!bot) return null;
@@ -10084,14 +10098,28 @@ ROUTES.push(createLiveRoutes({
     if (store.botByThread(target)?.id !== bot.id) return null;
     return { botId: bot.id, botName: bot.name, threadId: target };
   },
-  settings: () => liveSettingsFor(cfg),
+  serviceStatus: (admin) => {
+    const call = new Map(callServices.map((service) => [service.id as string, service])), dictation = new Set<string>(dictationServices.map(({ id }) => id));
+    return [...new Set([...callServices, ...dictationServices].map(({ id }) => id))].map((id) => {
+      const service = call.get(id);
+      return {
+        id, calls: service !== undefined, dictation: dictation.has(id),
+        configured: id === "local" || (id === "own-server" ? Boolean(cfg.voice?.ownServerUrl) : Boolean(serviceKey(cfg, id))),
+        ...(admin ? serviceKeyHint(cfg, id) : {}),
+        ...(service ? { speeds: service.speeds({ language: cfg.voice?.language ?? "auto", voice: "" }), languages: service.languages() } : {}),
+      };
+    });
+  },
+  key: (id) => serviceKey(cfg, id),
   saveSettings: async (patch) => {
     if (providerConfigBusy) throw Object.assign(new Error("Settings are already being updated. Try again in a moment."), { status: 409 });
-    await saveLiveSettings(cfg, patch, apiKeys);
+    saveConfig({ voice: patch });
     Object.assign(cfg, loadConfig());
     broadcast({ kind: "config", ...configStatus() });
-    return liveSettingsFor(cfg);
+    return voiceSettingsFor(cfg, callServices.map(({ id }) => id));
   },
+  words: (place) => callWords.read(place),
+  byPerson: (auth, req) => pressedByPerson(auth, req, DESKTOP_MANAGED),
 }));
 
 // the trail (apps/server/trail.ts): a request that names itself with x-tako-trail is recorded, with every event it causes
@@ -10201,7 +10229,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       loopbackMutationToken: desktopMutationToken,
       companionMutationToken,
       loopbackTrust: LOOPBACK.trust,
-      cliOwnerToken, linkPersonToken, trustLocalBrowser: LOOPBACK.localBrowsers, scopeRefusal: (m, p) => liveScopeRefusal(cfg, m, p),
+      cliOwnerToken, linkPersonToken, trustLocalBrowser: LOOPBACK.localBrowsers,
     });
     // The session term slides on use, so re-issue the cookie on every cookie request; handlers that clear it later overwrite this header.
     if (gate.auth?.kind === "session" && gate.auth.via === "cookie") {
@@ -11857,7 +11885,7 @@ restoreSteeredMessages((botId, threadId) => Boolean(store.taskByThread(botId, th
 
 const workProbes = {
   turn: () => [...store.bots, ...remoteThreads.hostedBots()].some((bot) => botHasActiveTurn(bot.id)), run: () => Boolean(routines?.hasActiveRuns()),
-  liveCall: () => liveCalls.current() !== null, computer: () => activeVpsThreads.size > 0 || vps.vpsLifecycleBusy() || remoteComputerLifecycleBusyOwners.size > 0,
+  liveCall: () => calls.current() !== null, computer: () => activeVpsThreads.size > 0 || vps.vpsLifecycleBusy() || remoteComputerLifecycleBusyOwners.size > 0,
   maintenance: () => workspaceMaintenance.active || providerFleetReloading || providerAuthSessions.active || appSignIns.holdsUpdates() || browserEngineInstall !== null };
 const updateHolds = (): string[] => (Object.entries({ turn: workProbes.turn, run: workProbes.run, "live-call": workProbes.liveCall, computer: workProbes.computer, maintenance: workProbes.maintenance }) as Array<[string, () => boolean]>).filter(([, probe]) => probe()).map(([code]) => code);
 if (!DESKTOP_MANAGED) updateState = createUpdateHost({ dataDir: DATA_DIR, version: serverVersion(), log: (line) => console.log(line), health: () => Array.isArray(store.bots), browser: async () => (builtInBrowserEnabled(cfg) ? (await chromeLauncher.binary()).path : null), reads: proactive.ownerReads, runs: () => routines?.listRuns() ?? [] });
@@ -11959,7 +11987,7 @@ const gracefulShutdown = createGracefulShutdown({
       await Promise.all([...temporaries, browserSweep.closeAll(), flushBrowsers(false)]);
       await browserRuntime.closeAll();
     },
-    () => liveCalls.shutdown(),
+    () => calls.shutdown(),
     () => { threadContexts.shutdown(); return flushDeferredSaves(); },
     () => flushAllProfileHistory(),
     () => flushAllMemoryJournals(),

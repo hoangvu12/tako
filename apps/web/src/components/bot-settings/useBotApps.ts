@@ -8,7 +8,7 @@ import { apiOf } from "@/lib/device-api";
 import type { Bot } from "@/state/store";
 import { appListingsById } from "@/lib/app-listings";
 import { preloadConnectedApps, useConnectedApps, connectedAppIds, type ConnectedApps } from "@/lib/connected-apps";
-import { appLogoAddress, listingDomain } from "@/lib/site-icon";
+import { listingDomain } from "@/lib/site-icon";
 import type { ConnectorScope } from "../../../../../packages/shared/connector-scopes";
 import { EMAIL_SLUG, type EmailStatus } from "../../../../../packages/shared/email";
 import { needsNothing } from "../connect-apps/use-app-connections";
@@ -32,7 +32,7 @@ export interface BotApps {
 export async function loadAppCards(): Promise<Map<string, AppCard>> {
   const listings = await appListingsById().catch(() => null);
   return new Map([...(listings?.values() ?? [])].map((listing) => [listing.id, {
-    slug: listing.id, label: listing.label, blurb: listing.about, logo: appLogoAddress(listing.id), domain: listingDomain(listing.website),
+    slug: listing.id, label: listing.label, blurb: listing.about, logo: listing.logo, domain: listingDomain(listing.website),
     ...(needsNothing(listing) ? { included: true as const } : {}),
   }]));
 }
