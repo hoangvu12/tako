@@ -14,9 +14,10 @@ pnpm exec vp test run apps/server/voice/services.e2e.test.ts apps/server/voice/c
 pnpm exec vp test run apps/server/voice/controller.test.ts apps/server/voice/opening.test.ts apps/server/live-call-record.test.ts
 ```
 
-`services.test.ts` runs one list of cases against all five services: talk, interrupt,
-a job, a result at a pause, a quiet note, a refused key, a used-up allowance and a
-dropped line. `services.e2e.test.ts` holds one call through each on the real server.
+`apps/server/voice/services.test.ts` runs one list of cases against all five services:
+talk, interrupt, a job, a result at a pause, a quiet note, a refused key, a used-up
+allowance and a dropped line. `apps/server/voice/services.e2e.test.ts` holds one call
+through each on the real server.
 
 `apps/server/voice/call.e2e.test.ts` starts the real server and a page's side of the sound socket that
 plays in real time. It holds calls that:
