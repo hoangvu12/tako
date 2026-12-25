@@ -16,8 +16,8 @@ test("image and Finder file clipboards get an explicit enabled paste action", as
   }
 });
 
-test("text paste keeps its native role without inspecting the clipboard", async () => {
-  const item = await pasteMenuItem({ ...params, editFlags: { canPaste: true } }, null, null);
+test("text paste keeps its native role when the clipboard also holds a picture", async () => {
+  const item = await pasteMenuItem({ ...params, editFlags: { canPaste: true } }, clipboard("text/plain", "image/png"), null);
   assert.deepEqual(item, { label: "Paste", enabled: true, role: "paste" });
 });
 
