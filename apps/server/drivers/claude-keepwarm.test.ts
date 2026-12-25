@@ -3,13 +3,14 @@ import { chmodSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { ensureDirs } from "../config.ts";
 import type { ProviderInstance } from "../contracts.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { serveSessionRoutes } from "../testing/session-routes.ts";
+import { nodeHook } from "./claude-bot-settings.ts";
 import { ClaudeDriver } from "./claude.ts";
 import {
   KEEP_WARM_DENY_HOOK,
@@ -19,12 +20,6 @@ import {
   keepWarmSettings,
   parseKeepWarmResult,
 } from "./claude-keepwarm.ts";
-
-const hooks = vi.hoisted(() => ({ platform: process.platform }));
-vi.mock("./claude-bot-settings.ts", async (original) => {
-  const settings = await original<typeof import("./claude-bot-settings.ts")>();
-  return { ...settings, nodeHook: (script: string) => settings.nodeHook(script, hooks.platform) };
-});
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "testing", "fake-claude-cli.ts");
 
@@ -66,6 +61,13 @@ describe("keep-warm ping shape", () => {
     });
     const said = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", KEEP_WARM_DENY_HOOK], { encoding: "utf8" }));
     expect(said.hookSpecificOutput).toMatchObject({ hookEventName: "PreToolUse", permissionDecision: "deny" });
+  });
+
+  it("hands Claude on Windows the tool block as a program and its script, which needs no shell", () => {
+    const settings = keepWarmSettings(null, nodeHook("/k/deny-tools.mjs", "win32"));
+    expect(settings.hooks).toEqual({
+      PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command: process.execPath, args: ["/k/deny-tools.mjs"], timeout: 10 }] }],
+    });
   });
 
   it("reads usage, API errors and the usage limit from the json result", () => {
@@ -144,19 +146,6 @@ describe("ClaudeDriver keep-warm (fake CLI)", () => {
     expect(await (await list(live)).json()).toMatchObject({ result: { tools: [{ name: "ask_user" }] } });
     expect(dump.settings.hooks).toEqual({ PreToolUse: [expect.objectContaining({ matcher: "*" })] });
     expect(Object.keys(dump.env).filter((key) => key.startsWith("TAKO_HOOK_"))).toEqual([]);
-  });
-
-  it("hands Claude on Windows the tool block as a program and its script, which needs no shell", async () => {
-    hooks.platform = "win32";
-    try {
-      await instance.adapter.sendTurn({ threadId: "t-windows", botId: "b1", text: "hi", model: "claude-sonnet-5" });
-      await recorder.until((e) => e.type === "turn.completed");
-      expect(await instance.adapter.cacheKeepWarm!.ping("t-windows")).toMatchObject({ ok: true });
-    } finally {
-      hooks.platform = process.platform;
-    }
-    const { settings } = JSON.parse(readFileSync(join(scratch, "ping.json"), "utf8"));
-    expect(settings.hooks.PreToolUse[0].hooks).toEqual([{ type: "command", command: process.execPath, args: [expect.stringMatching(/deny-tools\.mjs$/)], timeout: 10 }]);
   });
 
   it("refuses without a live session, and while a turn runs", async () => {
