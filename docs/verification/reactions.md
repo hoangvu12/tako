@@ -51,7 +51,8 @@ The `react` tool (`apps/server/drivers/agents-react-tool.ts`, internal route
 their earlier messages by `message_id`. It is stored in the message's
 `reactions` as `{ emoji, by: "bot:<botId>", name, at }`; a new emoji replaces
 the bot's own. It only patches the line: no turn starts, no card is answered,
-and `withReactionNotes` never reads it back. Another bot's chat, a
+and `withReactionNotes` never reads it back. With `end_turn: true` the reaction is
+the whole reply and ends the turn, unless it was refused. Another bot's chat, a
 teammate's ask, a bot line and 👎 are refused.
 Chips show it under the bot's current name and render it as a label, so the
 person can add their own reaction beside it but never toggle the bot's.

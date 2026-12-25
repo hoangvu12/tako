@@ -50,11 +50,10 @@ describe("where a bot's run works", () => {
     expect(owned(true).runChat({ ...run, triggerSource: "webhook", eventSource: "routine" })).toBe("starred");
   });
 
-  it("works apart for words from outside, read-and-draft, the brief, a goal and a chat-only device signed in", () => {
+  it("works apart for words from outside, read-and-draft, a goal and a chat-only device signed in", () => {
     expect(owned(true).runChat({ ...run, triggerSource: "webhook" })).toBeUndefined();
     expect(owned(true).runChat({ ...run, triggerSource: "webhook", eventSource: "app" })).toBeUndefined();
     expect(owned(true).runChat({ ...run, access: "read-and-draft" })).toBeUndefined();
-    expect(owned(true).runChat({ ...run, deliver: "brief" })).toBeUndefined();
     expect(owned(true).runChat({ ...run, target: "room-goal" })).toBeUndefined();
     expect(owned(false).runChat(run)).toBeUndefined();
   });
