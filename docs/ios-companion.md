@@ -194,12 +194,6 @@ An app upgrade migrates the previous single saved pairing automatically.
 The Mac must remain awake with Tako running for chats, approvals, and
 routines to work, including through Tailscale.
 
-After pairing, the phone periodically reads the authenticated, sidecar-owned
-`GET /api/companion/endpoints` snapshot. This lets an existing phone learn a
-new address without another pairing ceremony. The
-route never reaches the harness and returns only the computer name plus a
-bounded list of connection origins.
-
 A Tako account is not required for nearby, manual, or Tailscale
 connections.
 

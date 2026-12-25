@@ -9,7 +9,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { createProxyHandler } from "../src/proxy.ts";
 import { MAX_SSE_EVENT_BYTES } from "../src/wire.ts";
 import { createConnectedDeviceTracker } from "../src/connected-devices.ts";
-import type { CompanionEndpoint } from "../src/endpoints.ts";
 import { removeTempDir, waitForExit } from "../../server/testing/cleanup.ts";
 import { workerPort } from "../../server/testing/worker-port.ts";
 
@@ -226,7 +225,6 @@ describe("the sidecar in front of an unmodified harness", () => {
     const unauthenticated = await device("GET", "/api/bots", { token: null });
     expect(unauthenticated.status).toBe(401);
     expect(unauthenticated.headers.get("cache-control")).toContain("no-store");
-    expect(unauthenticated.headers.get("cloudflare-cdn-cache-control")).toBe("no-store");
     expect((await device("GET", "/api/bots", { token: "tako_wrong" })).status).toBe(401);
     expect((await device("GET", "/api/bots")).status).toBe(200);
   });
@@ -236,7 +234,6 @@ describe("the sidecar in front of an unmodified harness", () => {
     expect(health.status).toBe(200);
     expect(health.body).toEqual({ app: "tako" });
     expect(health.headers.get("cache-control")).toBe("private, no-store");
-    expect(health.headers.get("cdn-cache-control")).toBe("no-store");
     expect(JSON.stringify(health.body)).not.toContain("pid");
     expect(JSON.stringify(health.body)).not.toContain("static");
   });
@@ -647,82 +644,6 @@ describe("the sidecar in front of an unmodified harness", () => {
   }, 20_000);
 });
 
-describe("live companion endpoint refresh", () => {
-  it("requires a valid paired bearer and reflects hosted add/remove without restart", async () => {
-    let endpoints: Array<CompanionEndpoint & { internal?: string }> = [
-      {
-        kind: "lan",
-        priority: 200,
-        url: "http://192.168.1.42:8810",
-        internal: "must never cross the boundary",
-      },
-    ];
-    const endpointServer = createServer(
-      createProxyHandler({
-        harnessPort: 1,
-        authenticate: (token) => token === TOKEN ? { cloudDesktopAccess: false, browserControlAccess: false } : null,
-        redeem: () => ({ error: "not used" }),
-        serverName: () => "Test computer",
-        endpoints: () => endpoints,
-      }),
-    );
-    await new Promise<void>((resolve) => endpointServer.listen(0, "127.0.0.1", resolve));
-    const port = (endpointServer.address() as { port: number }).port;
-    const load = (token?: string) =>
-      fetch(`http://127.0.0.1:${port}/api/companion/endpoints`, {
-        headers: token ? { authorization: `Bearer ${token}` } : {},
-      });
-
-    try {
-      expect((await load()).status).toBe(401);
-      expect((await load("wrong-token")).status).toBe(401);
-
-      const direct = await load(TOKEN);
-      expect(direct.status).toBe(200);
-      expect(await direct.json()).toEqual({
-        serverName: "Test computer",
-        endpoints: [{ kind: "lan", priority: 200, url: "http://192.168.1.42:8810" }],
-      });
-      expect(direct.headers.get("cache-control")).toBe("private, no-store");
-
-      endpoints = [
-        { kind: "hosted", priority: 0, url: "https://c-opaque.tako.test" },
-        { kind: "lan", priority: 200, url: "http://192.168.1.42:8810" },
-      ];
-      expect(await (await load(TOKEN)).json()).toEqual({
-        serverName: "Test computer",
-        endpoints,
-      });
-
-      endpoints = [{ kind: "lan", priority: 200, url: "http://192.168.1.42:8810" }];
-      expect(await (await load(TOKEN)).json()).toEqual({
-        serverName: "Test computer",
-        endpoints,
-      });
-
-      endpoints = Array.from({ length: 12 }, (_unused, index) => ({
-        kind: "lan" as const,
-        priority: 200 + index,
-        url: `http://192.168.1.${index + 1}:8810`,
-        internal: `private-${index}`,
-      }));
-      const bounded = await (await load(TOKEN)).json() as {
-        endpoints: CompanionEndpoint[];
-        serverName: string;
-      };
-      expect(bounded.endpoints).toHaveLength(8);
-      expect(
-        bounded.endpoints.every(
-          (endpoint) => Object.keys(endpoint).sort().join(",") === "kind,priority,url",
-        ),
-      ).toBe(true);
-      expect(JSON.stringify(bounded)).not.toContain("private-");
-    } finally {
-      await new Promise<void>((resolve) => endpointServer.close(() => resolve()));
-    }
-  });
-});
-
 describe("pairing, end to end", () => {
   it("turns a QR credential into a working device token", async () => {
     const { DeviceRegistry } = await import("../src/devices.ts");
@@ -736,11 +657,6 @@ describe("pairing, end to end", () => {
         authenticate: (t) => registry.authenticate(t ?? undefined),
         redeem: (code, deviceName, pairRequestId) => registry.redeem(code, deviceName, pairRequestId),
         serverName: () => "Ada's computer",
-        hosts: () => ["macbook.tail1234.ts.net", "192.168.1.42", "tako-abcd1234.local"],
-        endpoints: () => [
-          { url: "https://device-123.companion.example", kind: "hosted", priority: 0 },
-          { url: "http://192.168.1.42:8810", kind: "lan", priority: 200 },
-        ],
         connected: connections.open,
       }),
     );
@@ -791,16 +707,9 @@ describe("pairing, end to end", () => {
       const body = (await res.json()) as {
         token: string;
         serverName: string;
-        hosts: string[];
-        endpoints: Array<{ url: string; kind: string; priority: number }>;
       };
       expect(body.serverName).toBe("Ada's computer");
       expect(body.token).toMatch(/^tako_/);
-      expect(body.hosts).toEqual(["macbook.tail1234.ts.net", "192.168.1.42", "tako-abcd1234.local"]);
-      expect(body.endpoints).toEqual([
-        { url: "https://device-123.companion.example", kind: "hosted", priority: 0 },
-        { url: "http://192.168.1.42:8810", kind: "lan", priority: 200 },
-      ]);
 
       const replay = await fetch(`${base}/api/pair`, {
         method: "POST",

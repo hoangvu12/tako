@@ -2,7 +2,6 @@ import { createServer, type Server, type ServerResponse } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { createProxyHandler, proxyHeadersTimeoutMs } from "../src/proxy.ts";
-import type { CompanionEndpoint } from "../src/endpoints.ts";
 import { scrub } from "../src/wire.ts";
 
 const TOKEN = "tako_test_token";
@@ -20,7 +19,6 @@ let cloudDesktopAccess = true;
 let companionMarker = "";
 let companionDevice = "";
 let companionRange = "";
-let endpointCandidates: CompanionEndpoint[] = [];
 let respond: (res: ServerResponse) => void = (res) => res.end();
 
 const listen = (server: Server): Promise<number> =>
@@ -60,7 +58,6 @@ beforeAll(async () => {
       authenticate: (t) => (t === TOKEN ? { id: "phone-1", cloudDesktopAccess, browserControlAccess: false } : null),
       redeem: () => ({ error: "not used here" }),
       serverName: () => "Test computer",
-      endpoints: () => endpointCandidates,
     }),
   );
   sidecarPort = await listen(sidecar);
@@ -79,19 +76,6 @@ describe("preparing a harness response for a device", () => {
     expect(proxyHeadersTimeoutMs("/api/email")).toBe(30_000);
     expect(proxyHeadersTimeoutMs("/api/bots/b1/messages")).toBe(30_000);
     expect(proxyHeadersTimeoutMs("/api/bots/b1/secret-cards/m1/provide", 17)).toBe(17);
-  });
-
-  it("drops an endpoint whose runtime URL is not a string", async () => {
-    const malformed: CompanionEndpoint = { kind: "hosted", priority: 0, url: "https://ok.example" };
-    Object.defineProperty(malformed, "url", { value: 42 });
-    endpointCandidates = [malformed];
-    try {
-      const { status, text } = await device("/api/companion/endpoints");
-      expect(status).toBe(200);
-      expect(JSON.parse(text)).toMatchObject({ endpoints: [] });
-    } finally {
-      endpointCandidates = [];
-    }
   });
 
   it("requires the host to enable computer access for viewer and preview requests", async () => {
@@ -244,7 +228,6 @@ describe("preparing a harness response for a device", () => {
     expect(JSON.parse(text)).toEqual({ bots: [{ id: "b1" }] });
     expect(text).not.toContain("cursor-value");
     expect(headers.get("cache-control")).toBe("private, no-store");
-    expect(headers.get("cloudflare-cdn-cache-control")).toBe("no-store");
   });
 
   it("overrides cacheable upstream headers on byte responses", async () => {
@@ -261,7 +244,6 @@ describe("preparing a harness response for a device", () => {
     expect(response.status).toBe(200);
     expect(response.text).toBe("image-bytes");
     expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(response.headers.get("cdn-cache-control")).toBe("no-store");
   });
 
   it("passes an application/json message file through byte-for-byte", async () => {

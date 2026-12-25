@@ -10,7 +10,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { createMobileSessions } from "../src/mobile.ts";
 import { createProxyHandler, type ProxyOptions } from "../src/proxy.ts";
 import { denyReason } from "../../server/device-link/companion-routes.ts";
-import { gzipTunnelReplies } from "../src/tunnel-gzip.ts";
 
 const TOKEN = `tako_sess_${"a".repeat(43)}`;
 const auth = { authorization: `Bearer ${TOKEN}` };
@@ -377,26 +376,6 @@ describe("mobile HTTP forwarding", () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("uploaded");
     expect(received!.equals(body)).toBe(true);
-  });
-
-  it("uses HTTPS and a non-loopback fallback on the managed origin", async () => {
-    let seen: IncomingMessage | undefined;
-    const app = await fixture((req, res) => { seen = req; res.end("ok"); });
-    app.mobile.remember(TOKEN, "phone");
-    // Windows listens on a named pipe, never a socket file
-    const path = process.platform === "win32" ? `\\\\.\\pipe\\tako-mobile-test-${randomBytes(6).toString("hex")}` : join(stateFile(), "..", "origin.sock");
-    const managed = createServer(gzipTunnelReplies(app.handler));
-    servers.push(managed);
-    managed.on("connection", (socket) => sockets.add(socket));
-    await new Promise<void>((resolve) => managed.listen(path, resolve));
-    const body = await new Promise<string>((resolve, reject) => {
-      const req = request({ socketPath: path, path: "/api/full-harness", headers: auth }, async (res) => resolve((await bodyOf(res)).toString()));
-      req.on("error", reject);
-      req.end();
-    });
-    expect(body).toBe("ok");
-    expect(seen!.headers["x-forwarded-for"]).toBe("192.0.2.11");
-    expect(seen!.headers["x-forwarded-proto"]).toBe("https");
   });
 
   it("bounds redemption replies and never remembers their token on overflow", async () => {

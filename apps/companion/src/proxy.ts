@@ -4,24 +4,17 @@
 import { request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
 import { isIP } from "node:net";
 import type { Duplex } from "node:stream";
-import type { TLSSocket } from "node:tls";
 
 import { admitPhoneAppRequest, answerPhoneAppPreflight, isPhoneAppOrigin } from "./app-origin.ts";
 import { bearerToken } from "./devices.ts";
 import type { createMobileSessions } from "./mobile.ts";
 import { createMobileAdmission, NOT_HERE, sessionEndedHere } from "./mobile-admit.ts";
 import {
-  COMPANION_ENDPOINT_KINDS,
-  MAX_COMPANION_ENDPOINTS,
-  type CompanionEndpoint,
-} from "./endpoints.ts";
-import {
   denyReason,
   isBrowserControlAccess,
   isCloudDesktopAccess,
   isMessageFileDownload,
 } from "../../server/device-link/companion-routes.ts";
-import { sendTunnelJson } from "./tunnel-gzip.ts";
 import { CompanionViewerRelay, requestTarget } from "./viewer-relay.ts";
 import { createSseScrubber, isJson, scrub } from "./wire.ts";
 import { hasTokenPrefix } from "../../desktop/app-names.mjs";
@@ -41,10 +34,6 @@ export interface ProxyOptions {
     pairRequestId?: unknown,
   ) => { token: string; device: unknown } | { error: string };
   serverName: () => string;
-  /** Every host the phone could dial later, best first, sent with the pairing
-   * response as an advisory fallback list. */
-  hosts?: () => string[];
-  endpoints?: () => CompanionEndpoint[];
   /** Register one authenticated, live event stream. The tracker can terminate
    * it synchronously on revoke; the returned disposer is called exactly once. */
   connected?: (deviceId: string, disconnect: () => void) => () => void;
@@ -87,16 +76,10 @@ function hookHeaders(req: IncomingMessage): Record<string, string> {
   return kept;
 }
 
-export interface CompanionEndpointSnapshot {
-  serverName: string;
-  endpoints: CompanionEndpoint[];
-}
-
 /** Headers only: an SSE stream deliberately never ends, so the body has no
  * deadline. */
 const HEADERS_TIMEOUT_MS = 30_000;
-// Must outlast the server's 90-second private-save deadline and stay inside
-// the hosted proxy's.
+// Must outlast the server's 90-second private-save deadline.
 const PHONE_SECRET_HEADERS_TIMEOUT_MS = 105_000;
 const PHONE_SECRET_PATH = /^\/api\/(?:bots\/[\w-]+\/secret-cards\/[\w-]+\/(?:provide|save)|email\/accounts)(?:\?|$)/;
 
@@ -140,14 +123,11 @@ const isPlainValue = (value: unknown): value is string | number | null | undefin
 
 const PRIVATE_RESPONSE_HEADERS = {
   "cache-control": "private, no-store",
-  "cdn-cache-control": "no-store",
-  "cloudflare-cdn-cache-control": "no-store",
   pragma: "no-cache",
   vary: "Authorization",
 } as const;
 
-/** Responses can cross a public CDN on the managed HTTPS endpoint, so none may
- * become a shared cache entry. Overrides the harness's own headers. */
+/** Overrides the harness's own cache headers. */
 const privateHeaders = (headers: IncomingMessage["headers"] = {}): IncomingMessage["headers"] => ({
   ...headers,
   ...PRIVATE_RESPONSE_HEADERS,
@@ -159,59 +139,8 @@ const sendJson = (res: ServerResponse, status: number, body: unknown): void => {
     return;
   }
   const text = JSON.stringify(body);
-  const headers = { "content-type": "application/json", ...PRIVATE_RESPONSE_HEADERS };
-  if (sendTunnelJson(res, status, headers, text)) return;
-  res.writeHead(status, { ...headers, "content-length": Buffer.byteLength(text) });
+  res.writeHead(status, { "content-type": "application/json", ...PRIVATE_RESPONSE_HEADERS, "content-length": Buffer.byteLength(text) });
   res.end(text);
-};
-
-/** Validated and capped at the network boundary so no producer can publish an
- * extra field, a path-bearing URL or an unbounded list. */
-const endpointSnapshot = (options: ProxyOptions): CompanionEndpointSnapshot => {
-  const endpoints: CompanionEndpoint[] = [];
-  const seen = new Set<string>();
-  for (const candidate of options.endpoints?.() ?? []) {
-    if (endpoints.length >= MAX_COMPANION_ENDPOINTS) break;
-    if (
-      !candidate ||
-      !COMPANION_ENDPOINT_KINDS.includes(candidate.kind) ||
-      typeof candidate.url !== "string" ||
-      !Number.isSafeInteger(candidate.priority) ||
-      candidate.priority < 0 ||
-      candidate.priority > 10_000 ||
-      Buffer.byteLength(candidate.url) > 2_048
-    ) {
-      continue;
-    }
-    let parsed: URL;
-    try {
-      parsed = new URL(candidate.url);
-    } catch {
-      continue;
-    }
-    if (
-      !["http:", "https:"].includes(parsed.protocol) ||
-      parsed.username ||
-      parsed.password ||
-      (parsed.pathname !== "" && parsed.pathname !== "/") ||
-      parsed.search ||
-      parsed.hash
-    ) {
-      continue;
-    }
-    const url = parsed.origin;
-    if (seen.has(url)) continue;
-    seen.add(url);
-    endpoints.push({
-      kind: candidate.kind,
-      priority: candidate.priority,
-      url,
-    });
-  }
-  return {
-    serverName: [...options.serverName()].slice(0, 200).join(""),
-    endpoints,
-  };
 };
 
 export function companionIdentityHeaders(authenticatedDeviceId?: string, mutationToken?: string): Record<string, string> {
@@ -262,7 +191,7 @@ const forwardHeaders = (req: IncomingMessage, authenticatedDeviceId?: string, mu
 const redeemCalls: number[] = [];
 const remoteHeaders = (req: IncomingMessage): Record<string, string> => ({
   "x-forwarded-for": isIP(req.socket.remoteAddress ?? "") ? req.socket.remoteAddress! : "192.0.2.11",
-  "x-forwarded-proto": (req.socket as TLSSocket).encrypted || !req.socket.remoteAddress ? "https" : "http",
+  "x-forwarded-proto": "http",
 });
 
 const responseHeaders = (headers: IncomingMessage["headers"]): IncomingMessage["headers"] => {
@@ -627,19 +556,7 @@ export function createProxyHandler(options: ProxyOptions) {
             body.pairRequestId,
           );
           if ("error" in result) return sendJson(res, 401, { error: result.error });
-          const hosts = options.hosts?.() ?? [];
-          const endpoints = options.endpoints?.() ?? [];
-          const response: typeof result & {
-            serverName: string;
-            hosts?: string[];
-            endpoints?: CompanionEndpoint[];
-          } = {
-            ...result,
-            serverName: options.serverName(),
-          };
-          if (hosts.length) response.hosts = hosts;
-          if (endpoints.length) response.endpoints = endpoints;
-          return sendJson(res, 201, response);
+          return sendJson(res, 201, { ...result, serverName: options.serverName() });
         },
         (error: Error) => sendJson(res, 400, { error: error.message }),
       ).catch((error: unknown) => {
@@ -647,10 +564,6 @@ export function createProxyHandler(options: ProxyOptions) {
         sendJson(res, 500, { error: "could not complete the pairing" });
       });
       return;
-    }
-
-    if (method === "GET" && path === "/api/companion/endpoints") {
-      return sendJson(res, 200, endpointSnapshot(options));
     }
 
     const mutationToken = device ? options.mutationToken?.() : undefined;
@@ -674,7 +587,7 @@ export function createProxyHandler(options: ProxyOptions) {
           return sendJson(res, refusal.status, { error: refusal.error });
         }
         // Health comes from the harness, read under a tiny bound and replaced
-        // whole so its pid/static fields never cross the public tunnel.
+        // whole so its pid/static fields never reach the phone.
         if (method === "GET" && path === "/api/health") {
           const chunks: Buffer[] = [];
           let size = 0;
@@ -880,9 +793,7 @@ export function createProxyHandler(options: ProxyOptions) {
           delete headers["content-length"];
           delete headers["content-encoding"];
           delete headers["transfer-encoding"];
-          const reply = privateHeaders(headers);
-          if (sendTunnelJson(res, status, reply, text)) return;
-          res.writeHead(status, { ...reply, "content-length": Buffer.byteLength(text) });
+          res.writeHead(status, { ...privateHeaders(headers), "content-length": Buffer.byteLength(text) });
           res.end(text);
         }
       },

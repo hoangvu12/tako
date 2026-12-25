@@ -50,7 +50,7 @@ it("answers a request target that is not a URL with 400, paired or not", async (
   expect(await rawStatus(port, "//[")).toBe(400);
   expect(await rawStatus(port, "//[", { authorization: "Bearer paired" })).toBe(400);
   expect(await rawStatus(port, "/vps-viewer/abcdefghijklmnopqrstuvwxyz012345//[", { authorization: "Bearer paired" })).toBe(404);
-  expect((await fetch(`http://127.0.0.1:${port}/api/companion/endpoints`, { headers: { authorization: "Bearer paired" } })).status).toBe(200);
+  expect((await fetch(`http://127.0.0.1:${port}/api/bots`)).status).toBe(401);
 });
 
 it("refuses a WebSocket upgrade to a target that is not a URL", async () => {
