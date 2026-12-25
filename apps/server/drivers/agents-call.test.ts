@@ -263,6 +263,16 @@ describe("session_search", () => {
   });
 });
 
+it("reads a file when the AI sends the fields it does not use as null", async () => {
+  const sent: unknown[] = [];
+  const result = await callTool("read_file", { path: "notes.txt", offset: null, limit: 20, column: null }, context({ client: {
+    api: async () => ({}),
+    apiResponse: async (_path, init) => { sent.push(JSON.parse(String(init?.body))); return { ok: true, status: 200, body: { text: "hello" } }; },
+  } }));
+  expect(result).toEqual({ text: "hello" });
+  expect(sent).toEqual([{ path: "notes.txt", limit: 20 }]);
+});
+
 describe("select_computer with nothing to select", () => {
   const options = [{ surface: "cloud", available: false, reason: "Connect a VPS in Settings before using this computer." }];
   it("says pages and search still work without a computer, so the bot carries on", async () => {

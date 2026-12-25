@@ -315,16 +315,16 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (TRACKED_TASK_TOOL_NAMES.has(name)) return callTrackedTaskTool(name, args, context);
   if (name === READ_THREAD_TOOL || name === STOP_THREAD_TOOL) return callWorkerThread(name === READ_THREAD_TOOL ? "read" : "stop", args, context);
   if (name === READ_FILE_TOOL) {
-    if (typeof args.path !== "string" || (["offset", "limit", "column"] as const).some((key) => args[key] !== undefined && !Number.isSafeInteger(args[key]))) {
+    const range = Object.fromEntries((["offset", "limit", "column"] as const).flatMap((key) => args[key] === undefined || args[key] === null ? [] : [[key, args[key]]]));
+    if (typeof args.path !== "string" || !Object.values(range).every(Number.isSafeInteger)) {
       return { text: "read_file takes the file's path and whole-number offset, limit and column.", isError: true };
     }
     if (savedOutputName(args.path) === null) {
-      const { path, offset, limit, column } = args;
-      const { ok, body } = await apiResponse("/api/internal/document-text", { method: "POST", body: JSON.stringify({ path, offset, limit, column }), signal: AbortSignal.timeout(60_000) });
+      const { ok, body } = await apiResponse("/api/internal/document-text", { method: "POST", body: JSON.stringify({ path: args.path, ...range }), signal: AbortSignal.timeout(60_000) });
       return { text: String(body.text ?? body.error ?? "Could not read that file."), ...(ok ? {} : { isError: true }) };
     }
-    const query = new URLSearchParams({ path: String(args.path) });
-    for (const key of ["offset", "limit", "column"] as const) if (typeof args[key] === "number") query.set(key, String(args[key]));
+    const query = new URLSearchParams({ path: args.path });
+    for (const [key, value] of Object.entries(range)) query.set(key, String(value));
     const { ok, body } = await apiResponse(`/api/internal/read-file?${query}`, { signal: AbortSignal.timeout(30_000) });
     return { text: String(body.text ?? body.error ?? "Could not read that file."), ...(!ok || body.isError ? { isError: true } : {}) };
   }
