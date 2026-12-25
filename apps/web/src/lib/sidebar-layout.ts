@@ -177,6 +177,11 @@ export function simpleOrderedSections(ordered: SidebarSectionId[], simpleSaved: 
   return orderedSidebarSections(simpleSidebarSections(ordered), simpleSaved);
 }
 
+export function collapsedSidebarSections(present: SidebarSectionId[], savedOrder: SidebarSectionId[], simpleSaved: SidebarSectionId[]): SidebarSectionId[] {
+  const groups = simpleOrderedSections(orderedSidebarSections(present.filter((id) => id !== PINNED_SECTION_ID), savedOrder), simpleSaved);
+  return present.includes(PINNED_SECTION_ID) ? [PINNED_SECTION_ID, ...groups] : groups;
+}
+
 export function moveSection(
   ids: SidebarSectionId[],
   id: SidebarSectionId,
