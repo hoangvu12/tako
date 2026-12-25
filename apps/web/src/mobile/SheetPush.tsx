@@ -3,22 +3,16 @@ import { createPortal } from "react-dom";
 import { motion, useMotionValue, type MotionValue } from "motion/react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { wakeSystemControls } from "@/lib/system-control";
-import { BAR_RANK, PushDepthContext, sheetStep, useChrome, useNativeBar, useSheetPushDepth } from "./chrome";
+import { PushDepthContext, useSheetPushDepth } from "./chrome";
 import { canScroll, ownsDrag, useDrag } from "./gesture";
 import { prefersReducedMotion, projectRelease, settleTo, sheetNav, springPath } from "./motion";
-import { dropNativePage, popNativePage, pushNativePage, type PushedPage } from "./native-push";
-import type { MobileChrome } from "./platform";
 import { BackGlyph, RoundButton } from "./RoundButton";
-import { closesOnBack, type SheetAction } from "./Sheet";
+import { closesOnBack } from "./Sheet";
 import { StaysOff } from "@/components/OfflineDevice";
 
 /** Matches UIKit UINavigationController's 30% horizontal parallax on the receding view controller. */
 const UNDER_SHIFT = 0.3;
 const NAV = { stiffness: sheetNav.stiffness, damping: sheetNav.damping };
-/** Matches UIKit's default UINavigationController push animation duration (0.35s) plus a frame margin. */
-const NATIVE_PUSH_SETTLE_MS = 380;
-
 const PushSettledContext = createContext(true);
 
 export function useSheetPushSettled(): boolean {
@@ -93,194 +87,17 @@ export interface SheetPushProps {
   bodyClassName?: string;
   flush?: boolean;
   bare?: boolean;
-  actions?: SheetAction[];
   webBarActions?: ReactNode;
-  primaryAction?: { label: string; role?: "done" | "confirm"; disabled?: boolean; onPress: () => void };
   swipeBack?: boolean;
   onBack?: () => void;
   contentRef?: (el: HTMLDivElement | null) => void;
   childrenHandleOffline?: boolean;
 }
 
-export function SheetPush({ childrenHandleOffline = false, children, ...rest }: SheetPushProps) {
-  const chrome = useChrome();
-  const props = { ...rest, children: childrenHandleOffline ? children : <StaysOff>{children}</StaysOff> };
-  if (chrome?.beginPush && chrome.commitPush && chrome.popPage) {
-    return <NativeSheetPush chrome={chrome} {...props} />;
-  }
-  return <WebSheetPush {...props} />;
-}
-
-function NativeSheetPush({
-  chrome,
-  open,
-  onClose,
-  title,
-  label,
-  children,
-  pageId,
-  bodyClassName,
-  flush = false,
-  bare = false,
-  actions,
-  primaryAction,
-  swipeBack = true,
-  onBack,
-  contentRef,
-}: SheetPushProps & { chrome: MobileChrome }) {
-  const parentDepth = useSheetPushDepth();
-  const nextDepth = parentDepth + 1;
-  const [shown, setShown] = useState(false);
-  const [settled, setSettled] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const pushedRef = useRef<PushedPage | null>(null);
-  const settleTimerRef = useRef<number | null>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  const backRef = useRef(onBack ?? onClose);
-  backRef.current = onBack ?? onClose;
-
-  useEffect(() => {
-    const clearSettleTimer = () => {
-      if (settleTimerRef.current !== null) {
-        window.clearTimeout(settleTimerRef.current);
-        settleTimerRef.current = null;
-      }
-    };
-    clearSettleTimer();
-    if (!open) {
-      setSettled(false);
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable)) {
-        active.blur();
-      }
-      const pushed = pushedRef.current;
-      if (!pushed) {
-        setShown(false);
-        wakeSystemControls();
-        return;
-      }
-      pushed.forget();
-      pushedRef.current = null;
-      sheetStep(() => popNativePage(chrome, pushed.token, () => setShown(false)));
-      return;
-    }
-
-    let live = true;
-    setSettled(false);
-    sheetStep(async () => {
-      if (pushedRef.current) return;
-      const outcome = await pushNativePage(chrome, {
-        live: () => live,
-        show: (pushed) => {
-          pushedRef.current = pushed;
-          setShown(true);
-        },
-        withdraw: (pushed, why) => {
-          if (why === "uncommitted" && pushedRef.current !== pushed) return;
-          pushedRef.current = null;
-          setShown(false);
-          if (why === "uncommitted") wakeSystemControls();
-        },
-        popped: () => {
-          clearSettleTimer();
-          pushedRef.current = null;
-          setSettled(false);
-          setShown(false);
-          closeRef.current();
-        },
-      });
-      if (!live || outcome === "withdrawn") return;
-      if (outcome === "shown" || prefersReducedMotion()) {
-        setSettled(true);
-        return;
-      }
-      settleTimerRef.current = window.setTimeout(() => {
-        settleTimerRef.current = null;
-        if (live) setSettled(true);
-      }, NATIVE_PUSH_SETTLE_MS);
-    });
-    return () => { live = false; clearSettleTimer(); };
-  }, [open, chrome]);
-
-  useEffect(() => () => {
-    const pushed = pushedRef.current;
-    pushedRef.current = null;
-    if (!pushed) return;
-    pushed.forget();
-    dropNativePage(chrome, pushed.token);
-  }, [chrome]);
-
-  useEffect(() => { setScrolled(false); }, [open, shown, title]);
-
-  useEffect(() => {
-    if (!open) return;
-    return closesOnBack(() => backRef.current());
-  }, [open]);
-
-  const handleBack = useCallback(() => backRef.current(), []);
-  const leadingId = onBack && !swipeBack ? "stepBack" : "back";
-  const rank = BAR_RANK.sheetPushed + nextDepth * 0.01;
-  useNativeBar(rank, !bare && shown ? {
-    title: title || undefined,
-    leading: [{ id: leadingId, symbol: "chevron.backward", label: t("mobile.sheet.back") }],
-    trailing: [
-      ...(actions ?? []).map((action) => ({ id: `action:${action.key}`, symbol: action.symbol, label: action.label, disabled: action.disabled })),
-      ...(primaryAction ? [{ id: "primary", title: primaryAction.label, label: primaryAction.label, role: primaryAction.role ?? ("confirm" as const), disabled: primaryAction.disabled }] : []),
-    ],
-  } : null, {
-    back: handleBack,
-    stepBack: handleBack,
-    ...(primaryAction ? { primary: primaryAction.onPress } : {}),
-    ...Object.fromEntries((actions ?? []).map((action) => [`action:${action.key}`, action.onPress])),
-  });
-
-  if (!shown) return null;
-
-  return createPortal(
-    <PushDepthContext.Provider value={nextDepth}>
-      <PushSettledContext.Provider value={settled}>
-        <div
-          ref={contentRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={label ?? title}
-          data-phone-pushed-page={pageId ?? ""}
-          data-phone-bot-page={pageId || undefined}
-          style={{ zIndex: 60 + nextDepth * 2 }}
-          onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); handleBack(); } }}
-          onScrollCapture={(event) => {
-            const area = event.target as HTMLElement;
-            if (area.scrollHeight > area.clientHeight + 1) setScrolled(area.scrollTop > 2);
-          }}
-          className="fixed inset-0 flex flex-col bg-(--m-sheet-page) outline-none"
-        >
-          {bare ? (
-            children
-          ) : (
-            <>
-              <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+20px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />
-              {flush ? (
-                <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden pb-[var(--m-safe-bottom)] pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
-                  {children}
-                </div>
-              ) : (
-                <div className={cn("mobile-sheet-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)] pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
-                  {children}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </PushSettledContext.Provider>
-    </PushDepthContext.Provider>,
-    document.querySelector(".tako-mobile") ?? document.body,
-  );
-}
-
 const isReduced = () => prefersReducedMotion() || document.documentElement.dataset.reducedMotion === "true";
 
-function WebSheetPush({
+export function SheetPush({
+  childrenHandleOffline = false,
   open,
   onClose,
   title,
@@ -295,6 +112,7 @@ function WebSheetPush({
   onBack,
   contentRef,
 }: SheetPushProps) {
+  const content = childrenHandleOffline ? children : <StaysOff>{children}</StaysOff>;
   const parentDepth = useSheetPushDepth();
   const nextDepth = parentDepth + 1;
   const [mounted, setMounted] = useState(open);
@@ -340,10 +158,8 @@ function WebSheetPush({
     const width = Math.max(1, window.innerWidth || widthRef.current);
     widthRef.current = width;
     setMoving(true);
-    wakeSystemControls();
     const finish = () => {
       setMoving(false);
-      wakeSystemControls();
       onDone?.();
     };
     const page = pageRef.current;
@@ -414,14 +230,12 @@ function WebSheetPush({
       clearBase();
       setLeaving(false);
       setMounted(false);
-      wakeSystemControls();
     });
   }, [open, mounted, go, x, pageOpacity, clearBase]);
 
   useEffect(() => () => {
     runRef.current?.stop();
     clearBase();
-    wakeSystemControls();
   }, [clearBase]);
 
   useEffect(() => {
@@ -440,7 +254,6 @@ function WebSheetPush({
       if (!baseRef.current) baseRef.current = underlyingSheet(pageRef.current);
       if (baseRef.current) baseRef.current.style.willChange = "transform";
       setMoving(true);
-      wakeSystemControls();
       const active = document.activeElement;
       if (active instanceof HTMLElement && pageRef.current?.contains(active)) active.blur();
     },
@@ -448,7 +261,6 @@ function WebSheetPush({
       const pos = Math.max(0, s.dx);
       x.set(pos);
       syncBaseFor(pos);
-      wakeSystemControls();
     },
     onEnd: (s) => {
       const width = Math.max(1, window.innerWidth || widthRef.current);
@@ -463,7 +275,6 @@ function WebSheetPush({
           setLeaving(false);
           setMounted(false);
           closeRef.current();
-          wakeSystemControls();
         });
       } else {
         go(0, s.vx);
@@ -499,7 +310,7 @@ function WebSheetPush({
           className="fixed inset-0 flex flex-col bg-(--m-sheet-page) shadow-[-12px_0_32px_rgb(10_10_12/0.14)] outline-none"
         >
           {bare ? (
-            children
+            content
           ) : (
             <>
               <div className="flex min-h-[52px] shrink-0 items-center gap-3 px-4 pb-2 pt-[max(var(--m-safe-top),16px)]">
@@ -509,11 +320,11 @@ function WebSheetPush({
               </div>
               {flush ? (
                 <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden pb-[var(--m-safe-bottom)]", bodyClassName)}>
-                  {children}
+                  {content}
                 </div>
               ) : (
                 <div className={cn("mobile-sheet-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)]", bodyClassName)}>
-                  {children}
+                  {content}
                 </div>
               )}
             </>

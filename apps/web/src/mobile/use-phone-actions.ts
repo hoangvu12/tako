@@ -57,7 +57,7 @@ function savedListHas(state: Pick<AppState, "bots">, action: PhoneAction, here: 
   return here && state.bots.some((bot) => bot.id === action.target.botId);
 }
 
-/** Approve, Deny, Reply and Answer from a notification or a Live Activity: the app opens on the exact chat and does what
+/** Approve, Deny, Reply and Answer from a notification: the app opens on the exact chat and does what
  * was pressed once the workspace is connected. A plain tap opens its chat as soon as the saved list or the first snapshot
  * is in; one that comes before the first snapshot is read makes its chat the one the snapshot carries. The chat on screen is the one pressed
  * last: an action that waited for the stream still does what was pressed, but never opens its chat over a later tap. */

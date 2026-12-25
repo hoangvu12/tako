@@ -3,9 +3,6 @@ import { act, createElement, createRef, type ComponentProps, type ReactNode, typ
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ScreenControl } from "@/components/ComputerFullscreen";
-import type { SystemMenuItem } from "@/lib/system-menu";
-import type { GlassBridge, GlassEvent } from "./native-glass";
-import type { TakeoverGlassState } from "./native-glass-overlays";
 import { PlatformContext, type MobilePlatform } from "./platform";
 import { PhoneTakeoverShell } from "./PhoneTakeoverViewer";
 import { ScreenTrackpad, type RemoteInput } from "./ScreenTrackpad";
@@ -18,23 +15,20 @@ let root: Root | null = null;
 afterEach(() => {
   act(() => root?.unmount());
   root = null;
-  delete document.documentElement.dataset.nativeGlassTakeover;
   document.body.innerHTML = "";
 });
 
 function makePlatform(overrides: Partial<MobilePlatform> = {}): MobilePlatform {
   return {
-    kind: "ios",
+    kind: "android",
     native: true,
     appVersion: "test",
-    deviceName: () => "iPhone",
+    deviceName: () => "Android phone",
     haptic: vi.fn(),
     openExternal: vi.fn(async () => {}),
     prefs: { get: async () => null, set: async () => {}, remove: async () => {} },
     secrets: { get: async () => null, set: async () => {}, remove: async () => {} },
     setStatusBar: vi.fn(),
-    setAppearance: vi.fn(),
-    orientation: { allowLandscape: vi.fn(), rotate: vi.fn() },
     ...overrides,
   };
 }
@@ -58,7 +52,7 @@ const trackpad = ({ screen, ...props }: Omit<ComponentProps<typeof ScreenTrackpa
   );
 
 describe("PhoneTakeoverShell", () => {
-  it("renders Grok-style pure-black top bar, connecting spinner, bottom bar, and dark status/appearance", async () => {
+  it("renders Grok-style pure-black top bar, connecting spinner, bottom bar, and light status bar", async () => {
     const platform = makePlatform();
     const onDone = vi.fn();
     const onExit = vi.fn();
@@ -85,7 +79,6 @@ describe("PhoneTakeoverShell", () => {
     }));
 
     expect(platform.setStatusBar).toHaveBeenCalledWith("light");
-    expect(platform.setAppearance).toHaveBeenCalledWith("dark");
     expect(document.querySelector("[data-takeover-identity]")?.textContent).toContain("Micro");
     expect(document.querySelector("[data-takeover-connecting]")?.textContent).toContain("Connecting…");
     expect(document.querySelector("[data-computer-control='held']")?.textContent).toContain("I'm done");
@@ -106,20 +99,14 @@ describe("PhoneTakeoverShell", () => {
     expect(onKeyboard).toHaveBeenCalledTimes(1);
   });
 
-  it("opens the native UIMenu for more options and clipboard when platform.showMenu is provided", async () => {
-    const shown: Array<{ items: SystemMenuItem[] }> = [];
-    const showMenu = vi.fn(async (_anchor, items: SystemMenuItem[]) => {
-      shown.push({ items });
-      return items[0]?.key ?? null;
-    });
-    const platform = makePlatform({ showMenu });
+  it("opens the more and clipboard menus and runs the picked item", async () => {
     const onToggleTrackpad = vi.fn();
     const onPasteFromPhone = vi.fn();
 
     await render(createElement(PhoneTakeoverShell, {
       label: "Micro's computer",
       name: "Micro",
-      platform,
+      platform: makePlatform(),
       landscape: false,
       onExit: vi.fn(),
       frame: createElement("div"),
@@ -132,17 +119,15 @@ describe("PhoneTakeoverShell", () => {
       onCopyToPhone: vi.fn(),
     }));
 
-    await act(async () => {
-      document.querySelector<HTMLButtonElement>("[data-takeover-more]")!.click();
-    });
-    expect(shown[0]?.items.map((i) => i.label)).toEqual(["Trackpad mode", "Recenter pointer"]);
-    expect(shown[0]?.items[0]?.checked).toBe(true);
+    const items = (menu: string) => [...document.querySelectorAll<HTMLButtonElement>(`[data-takeover-menu='${menu}'] [role='menuitem']`)];
+    await act(async () => { document.querySelector<HTMLButtonElement>("[data-takeover-more]")!.click(); });
+    expect(items("more").map((item) => item.textContent)).toEqual(["Trackpad mode", "Recenter pointer"]);
+    await act(async () => { items("more")[0]!.click(); });
     expect(onToggleTrackpad).toHaveBeenCalledTimes(1);
 
-    await act(async () => {
-      document.querySelector<HTMLButtonElement>("[data-takeover-clipboard]")!.click();
-    });
-    expect(shown[1]?.items.map((i) => i.label)).toEqual(["Paste from phone", "Copy to phone"]);
+    await act(async () => { document.querySelector<HTMLButtonElement>("[data-takeover-clipboard]")!.click(); });
+    expect(items("clipboard").map((item) => item.textContent)).toEqual(["Paste from phone", "Copy to phone"]);
+    await act(async () => { items("clipboard")[0]!.click(); });
     expect(onPasteFromPhone).toHaveBeenCalledTimes(1);
   });
 
@@ -175,7 +160,7 @@ describe("PhoneTakeoverShell", () => {
     await act(async () => {
       document.querySelector<HTMLButtonElement>('.mobile-sheet-layer [aria-label="Close"]')!.click();
     });
-    expect(platform.setAppearance).toHaveBeenLastCalledWith("dark");
+    expect(platform.setStatusBar).toHaveBeenLastCalledWith("light");
   });
 
   it("raises the bottom bar above the software keyboard", async () => {
@@ -452,89 +437,6 @@ describe("PhoneTakeoverShell", () => {
       }
     } finally {
       vi.useRealTimers();
-    }
-  });
-
-  it("syncs floating buttons to native Liquid Glass, dispatches native taps and menu picks, hides for help sheet, and cleans up on unmount", async () => {
-    const states: Array<TakeoverGlassState | null> = [];
-    const listeners = new Set<(event: GlassEvent) => void>();
-    const glass: GlassBridge = {
-      update: vi.fn(),
-      setText: vi.fn(),
-      setAvatar: vi.fn(),
-      focus: vi.fn(),
-      blur: vi.fn(),
-      clear: vi.fn(),
-      slide: vi.fn(),
-      takeover: (state) => { states.push(state); },
-      onEvent: (listener) => {
-        listeners.add(listener);
-        return () => { listeners.delete(listener); };
-      },
-    };
-    const origRect = HTMLElement.prototype.getBoundingClientRect;
-    HTMLElement.prototype.getBoundingClientRect = function () {
-      if (this.hasAttribute("data-takeover-glass")) {
-        return box(16, 60, 44, 44);
-      }
-      return origRect.call(this);
-    };
-
-    const onExit = vi.fn();
-    const onDone = vi.fn();
-    const onKeyboard = vi.fn();
-    const onToggleTrackpad = vi.fn();
-    const onPasteFromPhone = vi.fn();
-
-    try {
-      await render(createElement(PhoneTakeoverShell, {
-        label: "Micro's browser",
-        name: "Micro",
-        platform: makePlatform({ glass }),
-        landscape: false,
-        onExit,
-        frame: createElement("div"),
-        control: { held: true, asked: true, onDone },
-        watchHint: { count: 0, shown: false },
-        onKeyboard,
-        trackpadMode: false,
-        onToggleTrackpad,
-        onRecenterPointer: vi.fn(),
-        onPasteFromPhone,
-        onCopyToPhone: vi.fn(),
-      }));
-
-      expect(document.documentElement.dataset.nativeGlassTakeover).toBe("");
-      const latest = states.at(-1);
-      expect(latest?.buttons.map((b) => b.id)).toEqual(["back", "help", "more", "clipboard", "control", "keyboard"]);
-      expect(latest?.buttons.find((b) => b.id === "more")?.menu?.map((m) => m.key)).toEqual(["trackpad", "recenter"]);
-      expect(latest?.buttons.find((b) => b.id === "clipboard")?.menu?.map((m) => m.key)).toEqual(["paste", "copy"]);
-      expect(latest?.buttons.find((b) => b.id === "control")?.title).toBe("I'm done");
-
-      const emit = (event: GlassEvent) => { for (const l of listeners) l(event); };
-      await act(async () => {
-        emit({ type: "takeoverTap", target: "control" });
-        emit({ type: "takeoverTap", target: "keyboard" });
-        emit({ type: "takeoverMenu", target: "more", key: "trackpad" });
-        emit({ type: "takeoverMenu", target: "clipboard", key: "paste" });
-        emit({ type: "takeoverTap", target: "help" });
-      });
-
-      expect(document.querySelector("[data-takeover-help-sheet]")).not.toBeNull();
-      expect(states.at(-1)).toBeNull();
-      expect(onDone).toHaveBeenCalledTimes(1);
-      expect(onKeyboard).toHaveBeenCalledTimes(1);
-      expect(onToggleTrackpad).toHaveBeenCalledTimes(1);
-      expect(onPasteFromPhone).toHaveBeenCalledTimes(1);
-
-      await act(async () => { emit({ type: "takeoverTap", target: "back" }); });
-      expect(onExit).toHaveBeenCalledTimes(1);
-
-      await act(async () => { root!.unmount(); root = null; });
-      expect(document.documentElement.dataset.nativeGlassTakeover).toBeUndefined();
-      expect(states.at(-1)).toBeNull();
-    } finally {
-      HTMLElement.prototype.getBoundingClientRect = origRect;
     }
   });
 });

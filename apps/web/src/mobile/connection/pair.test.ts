@@ -19,7 +19,7 @@ function fakePlatform() {
     set: async (key: string, value: string) => { values.set(key, value); },
     remove: async (key: string) => { values.delete(key); },
   });
-  const platform: MobilePlatform = { kind: "ios", native: true, prefs: storage(preferences), secrets: storage(secrets), deviceName: () => "Test phone", haptic() {}, openExternal: async () => {}, appVersion: "test" };
+  const platform: MobilePlatform = { kind: "android", native: true, prefs: storage(preferences), secrets: storage(secrets), deviceName: () => "Test phone", haptic() {}, openExternal: async () => {}, appVersion: "test" };
   return { platform, preferences, secrets };
 }
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -162,7 +162,7 @@ function v2Payload(): MobileLinkPayload {
 function v2Answer(): MobileRedeemResponse {
   return {
     token: "tako_sess_test", workspace: { name: "Studio", environmentId: "studio", kind: "vps" }, scopes: ["client", "admin"],
-    device: { id: "device-1", name: "Test phone", platform: "ios", createdAt: 1, lastSeenAt: 1, expiresAt: 1000, push: null },
+    device: { id: "device-1", name: "Test phone", platform: "android", createdAt: 1, lastSeenAt: 1, expiresAt: 1000, push: null },
   };
 }
 
@@ -196,7 +196,7 @@ describe("v2 pairing", () => {
     const first = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
     const second = JSON.parse(String(fetcher.mock.calls[1][1]?.body));
     expect(second).toEqual(first);
-    expect(first).toMatchObject({ secret: credential, device: { name: "Test phone", platform: "ios", app: "test" } });
+    expect(first).toMatchObject({ secret: credential, device: { name: "Test phone", platform: "android", app: "test" } });
     expect(fetcher.mock.calls[1][0]).toBe("https://workspace.test/api/mobile/redeem");
     expect(result.record).toMatchObject({ id: first.attemptId, transport: "https", origin: "https://workspace.test", environmentId: "studio", label: "Studio", deviceId: "device-1", via: source.via, capabilities: { settingsWrite: true, notifications: true } });
     expect(secrets.size).toBe(0);
@@ -388,20 +388,20 @@ describe("push registration", () => {
     vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => response(v2Answer())));
     const { record, token } = await redeemPairing(pairingFromPayload(v2Payload()), platform);
     await createConnectionStore(platform).save(record, token);
-    platform.registerPush = vi.fn().mockResolvedValue({ platform: "apns", token: "push-device-token" });
-    const registered = { push: "apns" as string | null };
+    platform.registerPush = vi.fn().mockResolvedValue({ platform: "fcm", token: "push-device-token" });
+    const registered = { push: "fcm" as string | null };
     const fetcher = vi.fn(async (path: string) => response(path === "/api/mobile/device" ? { device: { push: registered.push } } : { ok: true }));
     vi.stubGlobal("fetch", fetcher);
     return { platform, preferences, record, fetcher, registered };
   }
   const puts = (fetcher: ReturnType<typeof vi.fn>) => fetcher.mock.calls.filter(([path]) => path === "/api/mobile/push");
 
-  it("registers APNs through the installed fetch once per connection and token", async () => {
+  it("registers through the installed fetch once per connection and token", async () => {
     const { platform, fetcher } = await fixture();
     await Promise.all([registerPushForConnection(platform), registerPushForConnection(platform)]);
     await registerPushForConnection(platform);
     expect(puts(fetcher)).toHaveLength(1);
-    expect(JSON.parse(puts(fetcher)[0][1].body)).toEqual({ service: "apns", token: "push-device-token", environment: "sandbox" });
+    expect(JSON.parse(puts(fetcher)[0][1].body)).toEqual({ service: "fcm", token: "push-device-token" });
     expect(platform.registerPush).toHaveBeenCalledWith({ prompt: false });
     await registerPushForConnection(platform, { prompt: true });
     expect(platform.registerPush).toHaveBeenLastCalledWith({ prompt: true });

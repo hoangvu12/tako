@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bell, BellOff, CircleCheck, Smartphone } from "../../icons";
+import { Bell, BellOff, CircleCheck } from "../../icons";
 import { Toast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -7,7 +7,6 @@ import type { LocaleKey } from "@/locales";
 import { useFinishedNotifications } from "@/lib/notification-preferences";
 import { chooseFinishedPushes, ensurePairedPhone, registerPushForConnection, sendTestPush, usePushDelivering, usePushPairing, type PushTestResult } from "../connection/push";
 import { haptic } from "../haptics";
-import { setLiveActivityEnabled, useLiveActivityEnabled } from "../live-activity-setting";
 import { usePlatform, type CameraPermission as Permission, type MobilePlatform } from "../platform";
 import { SettingsRow, SettingsSwitch } from "./SettingsRow";
 
@@ -15,7 +14,6 @@ const lastPermission = new WeakMap<MobilePlatform, Permission>();
 
 export function NotificationSettings() {
   const platform = usePlatform();
-  const liveActivity = useLiveActivityEnabled();
   const pairing = usePushPairing(platform);
   const delivering = usePushDelivering();
   const [permission, setPermission] = useState<Permission | null>(() => lastPermission.get(platform) ?? null);
@@ -99,9 +97,6 @@ export function NotificationSettings() {
       <SettingsRow icon={<Bell />} label={t("mobile.settings.push.test")} value={(test === "sending" || test === "sent") && <span role="status">{t(`mobile.settings.push.test.${test}`)}</span>} onClick={test === "sending" ? undefined : () => { void sendTest(); }} chevron={false} />
       {test && test !== "sending" && test !== "sent" && <Toast tone="error" timeoutMs={10_000} text={t(`mobile.settings.push.test.${test}`)} onDone={() => setTest(null)} />}
     </>}
-    {platform.turnActivity && (
-      <SettingsSwitch icon={<Smartphone />} label={t("mobile.settings.liveActivity")} detail={t("mobile.settings.liveActivityDetail")} checked={liveActivity} onChange={(on) => { haptic("toggle"); setLiveActivityEnabled(on); }} />
-    )}
   </>;
 }
 

@@ -12,14 +12,12 @@ import { apkBehind, releasesFor } from "../../../../../packages/shared/release-n
 import { ExternalLink, Server, Smartphone } from "../../icons";
 import { haptic } from "../haptics";
 import { usePlatform, type MobilePlatform } from "../platform";
-import { storeUrl } from "../connection/phone-update";
 import { Sheet } from "../Sheet";
 import { SettingsRow, SettingsSection } from "./SettingsRow";
 
 type Phone = { state: "checking" } | { state: "done"; feed: LatestFeed | null };
 
 export function phoneAppRow(kind: MobilePlatform["kind"], version: string, phone: Phone): { detail?: string; value?: string; url?: string } {
-  if (kind === "ios") return { detail: t("mobile.updates.appStore"), value: t("mobile.updates.openStore"), url: storeUrl("ios") };
   if (kind !== "android") return {};
   if (phone.state === "checking") return { value: t("common.checking") };
   const feed = phone.feed?.android;

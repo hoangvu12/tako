@@ -1,17 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { motion, useMotionValue, useTransform, type MotionValue } from "motion/react";
 import { TranscriptStaging } from "@/components/transcript-staging";
-import { wakeSystemControls } from "@/lib/system-control";
 import { canScroll, ownsDrag, useDrag } from "./gesture";
 import { replyRowAt } from "./swipe-reply";
 import { prefersReducedMotion, settleTo, sheetNav, springPath, system } from "./motion";
 import { PlatformContext } from "./platform";
-
-const NavLeavingContext = createContext(false);
-
-export function useNavLeaving(): boolean {
-  return useContext(NavLeavingContext);
-}
 
 function readSafeTop(el: HTMLElement): number {
   const probe = document.createElement("div");
@@ -109,7 +102,7 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
   onSettled?: (shown: boolean) => void;
   onSlide?: (path: SlidePath | null) => void;
   onLeave?: () => void;
-  /** Use UIKit's unscaled navigation push spring (for sheet sub-pages on non-native platforms). */
+  /** Use UIKit's unscaled navigation push spring (for sheet sub-pages). */
   snappy?: boolean;
   ignoresBackGesture?: boolean;
 }) {
@@ -175,8 +168,7 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
   const go = useCallback((target: number, velocity: number | null, done?: () => void) => {
     const carried = run.current?.stop() ?? 0;
     setMoving(true);
-    wakeSystemControls();
-    const finish = () => { setMoving(false); wakeSystemControls(); done?.(); };
+    const finish = () => { setMoving(false); done?.(); };
     if (prefersReducedMotion()) {
       x.set(0);
       const fade = settleTo(pageOpacity, target === 0 ? 1 : 0, 0, () => { x.set(target); finish(); });
@@ -296,7 +288,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     slid.current?.(null);
     sliding.current = true;
     setMoving(true);
-    wakeSystemControls();
     leaving.current?.();
     const active = document.activeElement;
     if (active instanceof HTMLElement && pageRef.current?.contains(active)) active.blur();
@@ -343,7 +334,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
       const pos = Math.max(0, s.dx);
       x.set(pos);
       slid.current?.({ duration: 0, points: [pos] });
-      wakeSystemControls();
     },
     onEnd: (s) => {
       if (finishesBack(x.get(), s.vx, width)) {
@@ -381,9 +371,7 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
           data-leaving={leavingPage ? "" : undefined}
           style={{ x, opacity: pageOpacity, willChange: moving ? "transform" : undefined }}
         >
-          <NavLeavingContext.Provider value={leavingPage}>
-            <TranscriptStaging value={staging}>{page ?? lastPage.current}</TranscriptStaging>
-          </NavLeavingContext.Provider>
+          <TranscriptStaging value={staging}>{page ?? lastPage.current}</TranscriptStaging>
         </motion.div>
       )}
     </div>

@@ -5,7 +5,7 @@ const OWN_RIPPLE = ".mobile-press, .mobile-row, [role='menuitem'], [role='menuit
 const TAPPABLE = "button, a[href], [role='button'], [role='menuitem'], [role='option'], [role='tab'], [role='radio'], [role='switch'], label[for], summary";
 const CARD_CONTAINER = "[data-settings-card], [data-panel-card-surface], [data-settings-rows]";
 const CARD_ROW = "button, a[href], [data-select-row]";
-const CARD_NO_HIGHLIGHT = "[data-segmented], [data-system-control], [data-no-press], input, textarea, select";
+const CARD_NO_HIGHLIGHT = "[data-segmented], [data-no-press], input, textarea, select";
 /** Matches UIKit UITableView delaysContentTouches (~90ms) and scroll cancellation slop. */
 const ROW_HIGHLIGHT_DELAY_MS = 90;
 const ROW_TAP_FLASH_MS = 70;

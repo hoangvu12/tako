@@ -5,7 +5,7 @@ import { readSessionState } from "@/lib/session";
 import { resetSessionEnded, useSessionEnded } from "@/lib/session-ended";
 import { THEME_SKINS } from "@/lib/skins";
 import { parseMobilePairingLink, type MobileConnectionRecord, type MobilePairingPayload } from "../../../../../packages/shared/mobile-link";
-import { SecretsLocked, usePlatform, waitForFront } from "../platform";
+import { usePlatform } from "../platform";
 import { installTransport, type PhoneTransport } from "../transport/transport";
 import { connectToWorkspace, createConnectionStore, openLastRoute } from "./connections";
 import { LINK_DEADLINE_MS, linkDeadline, PairError } from "./pair";
@@ -72,19 +72,12 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
     let stopped = false;
     const controller = new AbortController();
     setState((s) => s.kind === "offline" ? { ...s, trying: true } : { kind: "loading" });
-    let stopWaiting: (() => void) | undefined;
     let preloaded: string | null | undefined;
-    const stop = () => { stopped = true; stopWaiting?.(); controller.abort(); if (preloaded !== undefined) dropSavedStart(preloaded); };
+    const stop = () => { stopped = true; controller.abort(); if (preloaded !== undefined) dropSavedStart(preloaded); };
     cancelAttempt.current = stop;
     const decide = async () => {
       if (forcePair) { setState({ kind: "pair" }); return; }
-      let active: Awaited<ReturnType<typeof store.active>>;
-      try { active = await store.active(); } catch (error) {
-        if (!(error instanceof SecretsLocked)) throw error;
-        // the place's token is there but unreadable while the phone is locked: wait, never fall to pairing
-        if (!stopped) stopWaiting = waitForFront(platform, retry);
-        return;
-      }
+      const active = await store.active();
       if (stopped) return;
       if (active) {
         dropBootReads();

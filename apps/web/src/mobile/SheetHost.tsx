@@ -1,5 +1,5 @@
 import { botAccentScope } from "@/lib/bot-accent";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { useStore, type Action } from "@/state/store";
 import { BotSettingsDialog } from "@/components/lazy-screens";
 import { t } from "@/lib/i18n";
@@ -14,30 +14,6 @@ export function panelOpenAction(sheet: MobileSheet): Action | null {
   if (sheet.kind === "computer") return { type: "toggleComputer", open: true, botId: sheet.botId };
   if (sheet.kind === "profile") return { type: "toggleSettings", open: true, botId: sheet.id };
   return null;
-}
-
-/** The shared panel draws its own top row (back, the page's title, share, close). Under the system's sheet that row is
- * the system's bar: this reads what the panel's row offers, and the bar's buttons press the panel's own. */
-function usePanelBar() {
-  const [root, setRoot] = useState<HTMLDivElement | null>(null);
-  const [bar, setBar] = useState({ back: false, title: "", share: "" });
-  useEffect(() => {
-    if (!root) return;
-    const read = () => {
-      const next = {
-        back: Boolean(root.querySelector("[data-panel-back]")),
-        title: root.querySelector("[data-panel-page-title]")?.textContent ?? "",
-        share: root.querySelector("[data-panel-share]")?.getAttribute("aria-label") ?? "",
-      };
-      setBar((prev) => (prev.back === next.back && prev.title === next.title && prev.share === next.share ? prev : next));
-    };
-    read();
-    const observer = new MutationObserver(read);
-    observer.observe(root, { childList: true, subtree: true, characterData: true });
-    return () => observer.disconnect();
-  }, [root]);
-  const press = (selector: string) => root?.querySelector<HTMLElement>(selector)?.click();
-  return { setRoot, bar, press };
 }
 
 function PanelSheet({ sheet, open, onClose }: { sheet: Extract<MobileSheet, { kind: "profile" | "computer" }>; open: boolean; onClose: () => void }) {
@@ -57,20 +33,15 @@ function PanelSheet({ sheet, open, onClose }: { sheet: Extract<MobileSheet, { ki
     if (state.settingsOpen) dispatch({ type: "toggleSettings", open: false });
   }, [open]);
 
-  const { setRoot, bar, press } = usePanelBar();
   return (
     <Sheet
-      open={open} onClose={onClose} full flush systemBar label={bot?.name ?? t("mobile.sheet.profile")} bodyClassName="mobile-panel-sheet"
-      title={bar.title || undefined} back={bar.back ? () => press("[data-panel-back]") : undefined}
-      actions={bar.share ? [{ key: "share", label: bar.share, symbol: "square.and.arrow.up", onPress: () => press("[data-panel-share]") }] : undefined}
+      open={open} onClose={onClose} full flush label={bot?.name ?? t("mobile.sheet.profile")} bodyClassName="mobile-panel-sheet"
     >
-      <div ref={setRoot} className="contents">
-        <ModelRowSlot.Provider value={PhoneModelRow}>
-          <Suspense fallback={null}>
-            {bot ? <div {...botAccentScope(bot.color)} className="contents"><BotSettingsDialog key={`settings:${bot.id}`} bot={bot} /></div> : null}
-          </Suspense>
-        </ModelRowSlot.Provider>
-      </div>
+      <ModelRowSlot.Provider value={PhoneModelRow}>
+        <Suspense fallback={null}>
+          {bot ? <div {...botAccentScope(bot.color)} className="contents"><BotSettingsDialog key={`settings:${bot.id}`} bot={bot} /></div> : null}
+        </Suspense>
+      </ModelRowSlot.Provider>
     </Sheet>
   );
 }

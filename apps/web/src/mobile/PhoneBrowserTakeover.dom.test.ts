@@ -56,7 +56,7 @@ afterEach(() => {
 });
 
 const stubPlatform = {
-  kind: "ios",
+  kind: "android",
   native: true,
   appVersion: "1.5",
   deviceName: () => "iPhone",

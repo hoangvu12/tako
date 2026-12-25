@@ -18,7 +18,7 @@ beforeEach(() => {
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
   prefs = new Map([["tako.mobile.connections.v1", JSON.stringify([record])], ["tako.mobile.active.v1", "cloud"]]);
   const slow = async <T,>(value: T) => { await new Promise((done) => setTimeout(done, 15)); return value; };
-  platform = { ...webPlatform(), native: true, kind: "ios",
+  platform = { ...webPlatform(), native: true, kind: "android",
     prefs: { get: (key) => slow(prefs.get(key) ?? null), set: async (key, value) => { prefs.set(key, value); }, remove: async (key) => { prefs.delete(key); } } };
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); });

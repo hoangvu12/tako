@@ -1,7 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { keyboardInset } from "@/lib/phone-viewport";
 import { keyboardCurve, prefersReducedMotion } from "./motion";
-import { cssPx } from "./native-glass-overlays";
 import type { KeyboardFrame, MobilePlatform } from "./platform";
 
 function scroller(root: HTMLElement): HTMLElement | null {
@@ -55,7 +54,6 @@ function composerField(root: HTMLElement): HTMLElement | null {
 }
 
 export function dismissKeyboard(platform: MobilePlatform, root: HTMLElement, field: HTMLElement | null = editingField(root)): void {
-  if (root.dataset.glassFocused !== undefined) platform.glass?.blur();
   if (!field) return;
   field.blur();
   platform.hideKeyboard?.();
@@ -74,7 +72,7 @@ export function useKeyboardDismiss(platform: MobilePlatform, rootRef: RefObject<
     let dragged = false;
     let clearDragTimer = 0;
     const inTranscript = (target: EventTarget | null) => target instanceof Element && Boolean(target.closest("[data-mobile-chat] .glass-scroller"));
-    const dismiss = () => dismissKeyboard(platform, root, root.dataset.glassFocused !== undefined ? null : composerField(root));
+    const dismiss = () => dismissKeyboard(platform, root, composerField(root));
     const down = (event: TouchEvent) => {
       window.clearTimeout(clearDragTimer);
       clearDragTimer = 0;
@@ -129,7 +127,14 @@ export function keyboardRide(frame: KeyboardFrame, fallback: number, now = Date.
   return { duration, delayMs };
 }
 
-const safeBottom = (root: HTMLElement) => cssPx(root, "var(--m-safe-bottom)");
+function safeBottom(root: HTMLElement): number {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:absolute;visibility:hidden;height:var(--m-safe-bottom)";
+  root.appendChild(probe);
+  const value = probe.getBoundingClientRect().height;
+  probe.remove();
+  return value;
+}
 
 /** In a browser the visual viewport is the only signal and the browser already animates it, so the inset simply follows. */
 export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTMLElement | null>) {
@@ -173,17 +178,6 @@ export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTM
       if (committed > 0) revealField(root);
     };
     root.addEventListener("focusin", focused);
-    let nativeRide = false;
-    const liftedInset = (height: number, lift: number) => {
-      const inset = Math.max(0, height - lift);
-      delete root.dataset.kbMoving;
-      if (height > 0) root.dataset.keyboard = "open";
-      else delete root.dataset.keyboard;
-      if (inset === committed) return;
-      set(inset, 0);
-      committed = inset;
-    };
-
     const giveBack = () => {
       window.clearTimeout(settleTimer);
       const list = scroller(root);
@@ -196,26 +190,8 @@ export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTM
     };
 
     if (platform.onKeyboard) {
-      let announced: number | null = null;
       const stop = platform.onKeyboard((frame) => {
-        const { phase } = frame;
-        let { height } = frame;
-        if (frame.lift !== undefined) {
-          nativeRide = true;
-          if (phase === "will") announced = height;
-          root.style.setProperty("--m-lift", `${height > 0 ? frame.lift : 0}px`);
-          window.clearTimeout(settleTimer);
-          if (phase === "did" || height === 0) liftedInset(height, frame.lift);
-          return;
-        }
-        if (nativeRide && phase === "did") return;
-        nativeRide = false;
-        // on the iPhone a move is announced by the native glass and settled by the keyboard plugin, which can measure the
-        // first keyboard after an install as its QuickType bar alone (reported as 0) after the full keyboard was
-        // announced: the field would be left under it. Android's settled insets are the system's own and stand.
-        if (phase === "will") announced = height;
-        else if (platform.kind === "ios" && announced !== null && announced !== height) height = announced;
-        root.style.setProperty("--m-lift", "0px");
+        const { height, phase } = frame;
         if (height > 0) {
           if (phase === "did") { commitShown(height); return; }
           if (!committed && !root.dataset.keyboard) toLatest(root);

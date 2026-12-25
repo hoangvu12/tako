@@ -14,8 +14,6 @@ export interface ContextAction {
   onSelect: () => void;
 }
 
-export interface NativePress { press(el: HTMLElement, opened: () => void): void; cancel(): void }
-
 /** Telegram iOS opens a held thing's menu here: 120ms still, then a 200ms shrink, then the menu. */
 export const HOLD_MS = holdPress.stillMs + holdPress.shrinkMs;
 export const MOVE_CANCEL = 8;
@@ -43,11 +41,9 @@ export function holdSink(el: HTMLElement): (on: boolean | null) => void {
   };
 }
 
-export function useLongPress(ref: RefObject<HTMLElement | null>, onOpen: (rect: DOMRect) => void, enabled = true, native?: NativePress) {
+export function useLongPress(ref: RefObject<HTMLElement | null>, onOpen: (rect: DOMRect) => void, enabled = true) {
   const latest = useRef(onOpen);
   latest.current = onOpen;
-  const system = useRef(native);
-  system.current = native;
   useEffect(() => {
     const el = ref.current;
     if (!el || !enabled) return;
@@ -66,18 +62,16 @@ export function useLongPress(ref: RefObject<HTMLElement | null>, onOpen: (rect: 
       latest.current(el.getBoundingClientRect());
     };
     const onTouchStart = (event: TouchEvent) => {
-      const press = system.current;
-      if (event.touches.length !== 1) { cancel(); press?.cancel(); return; }
+      if (event.touches.length !== 1) { cancel(); return; }
       fired = false;
       start = { x: event.touches[0].clientX, y: event.touches[0].clientY };
-      if (press) { press.press(el, () => { fired = true; window.clearTimeout(timer); timer = 0; }); return; }
       sink(true);
       timer = window.setTimeout(fire, HOLD_MS);
     };
     const onTouchMove = (event: TouchEvent) => {
-      if (!start || (!timer && !system.current)) return;
+      if (!start || !timer) return;
       const touch = event.touches[0];
-      if (Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > MOVE_CANCEL) { cancel(); system.current?.cancel(); }
+      if (Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > MOVE_CANCEL) cancel();
     };
     const onTouchEnd = (event: TouchEvent) => {
       if (fired && event.cancelable) event.preventDefault();
@@ -271,7 +265,7 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
             ref={menuRef}
             role="menu"
             aria-label={label}
-            className="mobile-glass absolute overflow-hidden rounded-[16px] bg-menu py-1.5 shadow-[0_12px_40px_-8px_rgb(10_10_12/0.30)]"
+            className="absolute overflow-hidden rounded-[16px] bg-menu py-1.5 shadow-[0_12px_40px_-8px_rgb(10_10_12/0.30)]"
             style={{ left: layout.menuLeft, top: layout.menuTop, width: MENU_W, transformOrigin: `${end ? "right" : "left"} ${layout.above ? "bottom" : "top"}` }}
             initial={{ opacity: 0, scale: reduced ? 1 : 0.9, y: reduced ? 0 : layout.above ? 6 : -6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}

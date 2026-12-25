@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
 import { Bell, BookOpen, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, ZoomIn } from "../../icons";
@@ -9,8 +9,6 @@ import { UserFace } from "@/components/UserAvatar";
 import { t } from "@/lib/i18n";
 import { effectiveLanguage, setLanguageChoice, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
 import { applySkinChoice, readSkinChoice, subscribeSkin, THEME_SKINS } from "@/lib/skins";
-import { systemDialogs } from "@/lib/system-dialog";
-import { systemMenu } from "@/lib/system-menu";
 import { localeChoices } from "@/locales";
 import { useStore } from "@/state/store";
 import { useConnections } from "../connection/connections";
@@ -24,11 +22,8 @@ import { VoiceInputSettings } from "@/components/VoiceInputSettings";
 import { PhoneSettingsPage } from "@/components/bot-panel/PhoneSettingsPage";
 import { SkillsSheet } from "@/components/skills/SkillsSheet";
 import { usePlatform } from "../platform";
-import { useNativePush } from "../chrome";
 import { closesOnBack, closeTopSheet, Sheet, SheetStack, StackPage } from "../Sheet";
-import { SheetPush } from "../SheetPush";
 import { NavStack } from "../NavStack";
-import { useSystemControl } from "@/lib/system-control";
 import { AboutYouPage } from "./AboutYouPage";
 import { NotificationsSheet } from "./NotificationsSheet";
 import { NotificationSettings } from "./NotificationSettings";
@@ -43,7 +38,6 @@ import { AdvancedPage } from "./AdvancedPage";
 import type { SheetPageProps } from "./registry";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
 
-const APPEARANCES = ["system", THEME_SKINS.light, THEME_SKINS.dark] as const;
 
 export type PhoneIdentity = { kind: "computer"; name: string } | { kind: "none" };
 
@@ -93,28 +87,24 @@ export const SettingsSheet = ({ sheet, open, onClose, onOpenSheet, onOpenChat }:
   }, [open, sheet.page]);
   const [pageHolds, setPageHolds] = useState(false);
   const close = pageHolds ? () => { closeTopSheet(); } : onClose;
-  const nativePush = useNativePush();
-  const lastPage = useRef<SettingsPage | null>(null);
-  if (page) lastPage.current = page;
-  const shownPage = nativePush ? (page ?? lastPage.current) : page;
   const pop = useCallback(() => setPage(null), []);
   const stack = useMemo(() => ({ back: pop }), [pop]);
-  const stepsBackOnBack = !nativePush && page !== null && page !== "skills";
+  const stepsBackOnBack = page !== null && page !== "skills";
   useEffect(() => {
     if (stepsBackOnBack) return closesOnBack(pop);
   }, [stepsBackOnBack, pop]);
   const pageProps = { open: true, onClose: pop, onOpenSheet, onOpenChat };
-  const removeTarget = shownPage && typeof shownPage === "object" && shownPage.kind === "removePlace" ? shownPage.place : null;
+  const removeTarget = page && typeof page === "object" && page.kind === "removePlace" ? page.place : null;
   const removeCopy = removeTarget ? removePlaceCopy(removeTarget) : null;
-  const shown = shownPage === "aboutYou" ? <AboutYouPage onClose={pop} onHold={setPageHolds} />
-    : shownPage === "notifications" ? <NotificationsSheet sheet={{ kind: "notifications" }} {...pageProps} />
-    : shownPage === "routines" ? <RoutinesSheet sheet={{ kind: "routines" }} {...pageProps} />
-    : shownPage === "vault" ? <VaultSheet sheet={{ kind: "vault" }} {...pageProps} />
-    : shownPage === "language" ? <LanguagePage />
-    : shownPage === "textSize" ? <TextSizePage />
-    : shownPage && typeof shownPage === "object" && shownPage.kind === "renamePlace" ? <NamePage key={shownPage.place.id} title={t("mobile.settings.renamePlace")} label={t("mobile.settings.placeName")} placeholder={t("mobile.settings.placeNamePlaceholder")}
-      value={shownPage.place.name} maxLength={60} action={t("mobile.settings.save")} errorMessage={t("mobile.settings.renamePlaceError", { name: shownPage.place.name })}
-      onSave={async (name) => { const ok = await placesState.rename(shownPage.place, name); if (ok) pop(); return ok ? "saved" : "failed"; }} onCancel={pop} />
+  const shown = page === "aboutYou" ? <AboutYouPage onClose={pop} onHold={setPageHolds} />
+    : page === "notifications" ? <NotificationsSheet sheet={{ kind: "notifications" }} {...pageProps} />
+    : page === "routines" ? <RoutinesSheet sheet={{ kind: "routines" }} {...pageProps} />
+    : page === "vault" ? <VaultSheet sheet={{ kind: "vault" }} {...pageProps} />
+    : page === "language" ? <LanguagePage />
+    : page === "textSize" ? <TextSizePage />
+    : page && typeof page === "object" && page.kind === "renamePlace" ? <NamePage key={page.place.id} title={t("mobile.settings.renamePlace")} label={t("mobile.settings.placeName")} placeholder={t("mobile.settings.placeNamePlaceholder")}
+      value={page.place.name} maxLength={60} action={t("mobile.settings.save")} errorMessage={t("mobile.settings.renamePlaceError", { name: page.place.name })}
+      onSave={async (name) => { const ok = await placesState.rename(page.place, name); if (ok) pop(); return ok ? "saved" : "failed"; }} onCancel={pop} />
     : removeTarget && removeCopy ? <ConfirmPage key={removeTarget.id} title={t("mobile.settings.removePlace")} heading={removeCopy.heading}
       body={removeCopy.body} action={t("mobile.settings.removeComputerAction")} errorMessage={t("mobile.settings.removePlaceError", { name: removeTarget.name })}
       onConfirm={async () => {
@@ -122,25 +112,14 @@ export const SettingsSheet = ({ sheet, open, onClose, onOpenSheet, onOpenChat }:
         else pop();
         return true;
       }} onCancel={pop} />
-    : shownPage === "updates" ? <UpdatesPage onClose={pop} />
-    : shownPage === "advanced" ? <AdvancedPage onClose={pop} />
-    : shownPage === "whatsNew" ? <WhatsNewPage onClose={pop} />
-    : shownPage === "voice" ? <Sheet open onClose={pop} title={t("settings.voice.title")}><div data-settings-look="simple" className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}><VoiceInputSettings /></div></Sheet>
+    : page === "updates" ? <UpdatesPage onClose={pop} />
+    : page === "advanced" ? <AdvancedPage onClose={pop} />
+    : page === "whatsNew" ? <WhatsNewPage onClose={pop} />
+    : page === "voice" ? <Sheet open onClose={pop} title={t("settings.voice.title")}><div data-settings-look="simple" className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}><VoiceInputSettings /></div></Sheet>
     : null;
   const skills = <PhoneSettingsPage open={page === "skills"} pageId="skills" onClose={pop}><SkillsSheet /></PhoneSettingsPage>;
   const pageKey = page === "skills" ? null : typeof page === "string" ? page : page ? `${page.kind}:${page.place.id}` : null;
   const base = <StackPage open title={t("mobile.settings.title")} onClose={onClose}><SettingsList onClose={onClose} push={setPage} placesState={placesState} /></StackPage>;
-  if (nativePush) {
-    return (
-      <Sheet open={open} onClose={close} full flush label={t("mobile.settings.title")} bodyClassName="overflow-hidden pt-0! pb-0">
-        {base}
-        <SheetPush open={Boolean(page && shown)} onClose={pop} bare>
-          {shown && <SheetStack value={stack}>{shown}</SheetStack>}
-        </SheetPush>
-        {skills}
-      </Sheet>
-    );
-  }
   return (
     <Sheet open={open} onClose={close} full flush label={t("mobile.settings.title")} bodyClassName="overflow-hidden pt-0! pb-0">
       <NavStack
@@ -170,13 +149,6 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const appearanceId = useId();
-  const appearanceRef = useRef<HTMLDivElement>(null);
-  const systemAppearance = useSystemControl(appearanceRef, {
-    kind: "segmented",
-    items: [t("mobile.settings.system"), t("mobile.settings.light"), t("mobile.settings.dark")],
-    selected: Math.max(0, APPEARANCES.indexOf(skin as typeof APPEARANCES[number])),
-    label: t("mobile.settings.appearance"),
-  }, (index) => { if (typeof index === "number" && APPEARANCES[index]) { haptic("segment"); applySkinChoice(APPEARANCES[index]); } });
   const face = you?.face ?? null;
   const identity = settingsIdentity({ name: state.config?.profile?.name, identity: phoneIdentity(connections, activeId) });
   const unread = state.notifications.filter((entry) => !entry.read).length;
@@ -194,58 +166,6 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
     } finally {
       setOpening(null);
     }
-  };
-
-  const renamePlace = (place: Place) => {
-    const dialogs = systemDialogs();
-    if (!dialogs) { push({ kind: "renamePlace", place }); return; }
-    void dialogs.form({
-      title: t("mobile.settings.renamePlace"),
-      saveLabel: t("mobile.settings.save"),
-      cancelLabel: t("mobile.settings.cancel"),
-      fields: [{
-        id: "name",
-        label: t("mobile.settings.placeName"),
-        value: place.name,
-        placeholder: t("mobile.settings.placeNamePlaceholder"),
-        required: true,
-        maxLength: 60,
-        autoFocus: true,
-      }],
-      onSubmit: async ({ name }) => {
-        const trimmed = (name ?? "").trim();
-        if (!trimmed || trimmed === place.name) return null;
-        const ok = await placesState.rename(place, trimmed).catch(() => false);
-        return ok ? null : t("mobile.settings.renamePlaceError", { name: place.name });
-      },
-    });
-  };
-
-  const confirmRemovePlace = (place: Place) => {
-    const dialogs = systemDialogs();
-    if (!dialogs) { push({ kind: "removePlace", place }); return; }
-    const copy = removePlaceCopy(place);
-    void dialogs.alert({
-      title: copy.heading,
-      message: copy.body,
-      confirmLabel: t("mobile.settings.removeComputerAction"),
-      cancelLabel: t("mobile.settings.cancel"),
-      tone: "danger",
-    }).then(async (choice) => {
-      if (choice !== "confirm") return;
-      const reload = await placesState.remove(place).catch(() => null);
-      if (reload === null) {
-        haptic("error");
-        void dialogs.alert({
-          title: t("mobile.settings.removePlace"),
-          message: t("mobile.settings.removePlaceError", { name: place.name }),
-          confirmLabel: t("common.done"),
-          singleAction: true,
-        });
-        return;
-      }
-      if (reload) window.location.reload();
-    });
   };
 
   return (
@@ -270,8 +190,8 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
             expected={expected}
             opening={opening}
             onChoose={(place) => { void choosePlace(place); }}
-            onRename={renamePlace}
-            onRemove={confirmRemovePlace}
+            onRename={(place) => push({ kind: "renamePlace", place })}
+            onRemove={(place) => push({ kind: "removePlace", place })}
           />
         )}
         <SettingsRow icon={<Plus />} label={t("mobile.settings.addPlace")} onClick={() => { haptic("pick"); onClose(); window.dispatchEvent(new Event("tako:add-place")); }} />
@@ -285,14 +205,14 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
       <SettingsSection card title={t("mobile.settings.phone")}>
         <div role="group" aria-label={t("mobile.settings.appearance")} className="flex items-center gap-3 px-4 py-2">
           <Palette aria-hidden className="size-5 shrink-0 text-ink-secondary" />
-          {systemAppearance ? <div ref={appearanceRef} aria-hidden="true" data-segmented-room="" className="h-9 flex-1" /> : <div className="flex flex-1 rounded-full bg-ink/[0.06] p-1" data-segmented="" style={{ "--seg-count": APPEARANCES.length, "--seg-index": Math.max(0, APPEARANCES.indexOf(skin as typeof APPEARANCES[number])) } as CSSProperties}>
+          <div className="flex flex-1 rounded-full bg-ink/[0.06] p-1" data-segmented="">
             {([{ choice: "system", label: t("mobile.settings.system") }, { choice: THEME_SKINS.light, label: t("mobile.settings.light") }, { choice: THEME_SKINS.dark, label: t("mobile.settings.dark") }] as const).map(({ choice, label }) => (
               <button key={choice} type="button" aria-pressed={skin === choice} onClick={() => { haptic("segment"); applySkinChoice(choice); }} className="mobile-press relative flex min-h-10 flex-1 items-center justify-center rounded-full px-2 text-[15px] font-semibold">
                 {skin === choice && <motion.span aria-hidden data-segmented-pill="" layoutId={`${appearanceId}-selection`} className="absolute inset-0 rounded-full bg-app shadow-sm [:root[data-skin=grok-dark]_&]:bg-ink/[0.16]" transition={spring.settle} />}
                 <span className={skin === choice ? "relative text-ink" : "relative text-ink-secondary"}>{label}</span>
               </button>
             ))}
-          </div>}
+          </div>
         </div>
         <SettingsSwitch icon={<Hand />} label={t("mobile.settings.haptics")} checked={hapticsEnabled} onChange={(enabled) => { setHapticsEnabled(enabled); haptic("toggle"); }} />
         <SettingsRow icon={<Mic />} label={t("settings.voice.title")} onClick={() => push("voice")} />
@@ -407,7 +327,6 @@ const PLACE_MENU_GAP = 6;
 function PlaceMenuButton({ place, disabled, onRename, onRemove }: { place: Place; disabled: boolean; onRename: () => void; onRemove: () => void }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const nativeBusy = useRef(false);
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number; above: boolean } | null>(null);
   const menuMotion = useMenuMotion(open);
@@ -421,19 +340,6 @@ function PlaceMenuButton({ place, disabled, onRename, onRemove }: { place: Place
   const show = () => {
     if (disabled) return;
     haptic("tap");
-    const native = systemMenu();
-    if (native && triggerRef.current) {
-      if (nativeBusy.current) return;
-      nativeBusy.current = true;
-      void native(triggerRef.current.getBoundingClientRect(), [
-        { key: "rename", label: t("mobile.settings.renamePlace"), symbol: "pencil" },
-        { key: "remove", label: t("mobile.settings.removePlace"), symbol: "trash", danger: true, separated: true },
-      ]).then((picked) => {
-        if (picked === "rename") { haptic("pick"); onRename(); }
-        else if (picked === "remove") { haptic("pick"); onRemove(); }
-      }).finally(() => { nativeBusy.current = false; });
-      return;
-    }
     setOpen((was) => !was);
   };
 
@@ -504,7 +410,7 @@ function PlaceMenuButton({ place, disabled, onRename, onRemove }: { place: Place
             data-place-menu-popover=""
             {...menuMotion.exitProps}
             onKeyDown={onMenuKey}
-            className={cn(menuMotion.className, "mobile-glass absolute overflow-hidden rounded-[16px] bg-menu py-1.5 shadow-[0_12px_40px_-8px_rgb(10_10_12/0.30)]")}
+            className={cn(menuMotion.className, "absolute overflow-hidden rounded-[16px] bg-menu py-1.5 shadow-[0_12px_40px_-8px_rgb(10_10_12/0.30)]")}
             style={{ left: coords.left, top: coords.top, width: PLACE_MENU_W, transformOrigin: `right ${coords.above ? "bottom" : "top"}` }}
           >
             <button

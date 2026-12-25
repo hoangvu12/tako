@@ -1,7 +1,6 @@
-import { useId, useRef, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { ChevronRight } from "../../icons";
 import { cn } from "@/lib/cn";
-import { SYSTEM_SWITCH_ROOM, useSystemControl } from "@/lib/system-control";
 
 export function SettingsSection({ title, hint, card = false, children }: { title?: string; hint?: ReactNode; card?: boolean; children: ReactNode }) {
   const id = useId();
@@ -39,8 +38,6 @@ export function SettingsRow({ icon, label, detail, value, onClick, chevron = Boo
 
 export function SettingsSwitch({ icon, label, detail, checked, onChange, ...rest }: { icon?: ReactNode; label: string; detail?: ReactNode; checked: boolean; onChange: (checked: boolean) => void; "data-advanced-switch"?: string }) {
   const id = useId();
-  const room = useRef<HTMLSpanElement>(null);
-  const system = useSystemControl(room, { kind: "switch", on: checked, label }, (on) => { if (on !== checked) onChange(Boolean(on)); });
   return (
     <button {...rest} type="button" role="switch" aria-checked={checked} aria-labelledby={id} aria-describedby={detail ? `${id}-detail` : undefined} onClick={() => onChange(!checked)} className="mobile-row flex min-h-[52px] w-full items-center gap-4 rounded-2xl px-4 py-3 text-left text-ink">
       {icon && <span aria-hidden className="flex size-6 shrink-0 items-center justify-center text-ink-secondary [&>svg]:size-5">{icon}</span>}
@@ -48,7 +45,7 @@ export function SettingsSwitch({ icon, label, detail, checked, onChange, ...rest
         <span id={id} className="block text-[16px] font-medium leading-[22px]">{label}</span>
         {detail && <span id={`${id}-detail`} className="block text-[14px] leading-5 text-ink-secondary">{detail}</span>}
       </span>
-      {system ? <span ref={room} aria-hidden className="shrink-0" style={SYSTEM_SWITCH_ROOM} /> : <span ref={room} aria-hidden className="mobile-switch" data-on={checked ? "" : undefined}><span /></span>}
+      <span aria-hidden className="mobile-switch" data-on={checked ? "" : undefined}><span /></span>
     </button>
   );
 }

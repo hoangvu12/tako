@@ -60,7 +60,7 @@ describe("viewer text selects on the phone while its chrome stays tappable", () 
   });
 
   it("marks the code and table viewers' content selectable, not their headers", async () => {
-    const phone = { kind: "ios", native: true } as unknown as MobilePlatform;
+    const phone = { kind: "android", native: true } as unknown as MobilePlatform;
     const root = await mount(createElement(PlatformContext, { value: phone },
       createElement(CodeViewer, { code: "let a = 1", lang: "js", open: true, onClose: () => {} }),
       createElement(TableViewer, { columns: [{ text: "a" }], rows: [[{ text: "1" }]], name: "t", open: true, onClose: () => {} })));

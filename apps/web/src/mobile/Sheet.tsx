@@ -1,17 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import { X } from "../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { flushSystemControls } from "@/lib/system-control";
 import { canScroll, ownsDrag, useDrag } from "./gesture";
 import { haptic } from "./haptics";
 import { dur, ease, projectRelease, rubberband, settleTo, springPath, system } from "./motion";
 import { BackGlyph, RoundButton } from "./RoundButton";
-import { BAR_RANK, frames, resendBar, sheetStep, sheetsUp, useChrome, useNativeBar, useSheetPushDepth } from "./chrome";
-import { useNavLeaving } from "./NavStack";
-import type { BarSearchConfig, MobileChrome } from "./platform";
 
 const SYSTEM = { stiffness: system.stiffness, damping: system.damping };
 
@@ -74,8 +69,6 @@ export function closeTopSheet(): boolean {
   return true;
 }
 
-export interface SheetAction { key: string; label: string; symbol?: string; title?: string; role?: "done" | "confirm"; onPress: () => void; disabled?: boolean }
-
 interface SheetProps {
   open: boolean;
   onClose: () => void;
@@ -85,11 +78,8 @@ interface SheetProps {
   full?: boolean;
   back?: () => void;
   trailing?: ReactNode;
-  actions?: SheetAction[];
   bodyClassName?: string;
   flush?: boolean;
-  systemBar?: boolean;
-  search?: BarSearchConfig;
   layerClassName?: string;
 }
 
@@ -97,9 +87,8 @@ export const SheetStack = createContext<{ back: () => void } | null>(null);
 
 export function Sheet(props: SheetProps) {
   const stack = useContext(SheetStack);
-  const chrome = useChrome();
   if (stack) return <StackPage {...props} back={props.back ?? stack.back} />;
-  return chrome ? <SystemSheet chrome={chrome} {...props} /> : <ModalSheet {...props} />;
+  return <ModalSheet {...props} />;
 }
 
 function SheetHeader({ title, back, onClose, trailing, className }: Pick<SheetProps, "title" | "back" | "onClose" | "trailing"> & { className: string }) {
@@ -113,184 +102,14 @@ function SheetHeader({ title, back, onClose, trailing, className }: Pick<SheetPr
   );
 }
 
-function useSheetBar(rank: number, show: "bar" | "none" | null, { title, back, actions, search, onClose }: Pick<SheetProps, "title" | "back" | "actions" | "search" | "onClose">, closeBesideBack = true): boolean {
-  const closeItem = { id: "close", role: "close" as const, label: t("mobile.sheet.close") };
-  return useNativeBar(rank, show !== "bar" ? show : {
-    title: typeof title === "string" ? title : undefined,
-    leading: back ? [{ id: "back", symbol: "chevron.backward", label: t("mobile.sheet.back") }] : [closeItem],
-    trailing: [
-      ...(actions ?? []).map((action) => ({
-        id: `action:${action.key}`,
-        ...(action.symbol ? { symbol: action.symbol } : {}),
-        ...(action.title ? { title: action.title } : {}),
-        ...(action.role ? { role: action.role } : {}),
-        label: action.label,
-        disabled: action.disabled,
-      })),
-      ...(back && closeBesideBack ? [closeItem] : []),
-    ],
-    ...(search ? { search } : {}),
-  }, {
-    close: onClose,
-    back: () => back?.(),
-    ...Object.fromEntries((actions ?? []).map((action) => [`action:${action.key}`, action.onPress])),
-  });
-}
-
-/** Inner content height of a fit sheet body without its safe-area padding. Measures children as well as
- * scrollHeight because WebKit omits padding-bottom from scrollHeight once an overflow-y container overflows. */
-export function measureSheetContentHeight(body: HTMLElement): number {
-  const style = getComputedStyle(body);
-  const padTop = Number.parseFloat(style.paddingTop) || 0;
-  const padBottom = Number.parseFloat(style.paddingBottom) || 0;
-  const fromScroll = body.scrollHeight - padTop - padBottom;
-  let minTop = Infinity;
-  let maxBottom = -Infinity;
-  for (const child of Array.from(body.children)) {
-    const rect = child.getBoundingClientRect();
-    if (rect.height <= 0 && rect.width <= 0) continue;
-    const childStyle = getComputedStyle(child);
-    minTop = Math.min(minTop, rect.top - (Number.parseFloat(childStyle.marginTop) || 0));
-    maxBottom = Math.max(maxBottom, rect.bottom + (Number.parseFloat(childStyle.marginBottom) || 0));
-  }
-  const fromChildren = maxBottom > minTop ? maxBottom - minTop : 0;
-  return Math.ceil(Math.max(0, fromScroll, fromChildren));
-}
-
-function SystemSheet({ chrome, open, onClose, title, label, children, full = false, back, actions, search, bodyClassName, flush = false, systemBar = false, layerClassName }: SheetProps & { chrome: MobileChrome }) {
-  const [shown, setShown] = useState(() => open && sheetsUp.system);
-  const [scrolled, setScrolled] = useState(false);
-  const up = useRef(false);
-  const sheetRef = useRef<HTMLDivElement>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  const fullRef = useRef(full);
-  fullRef.current = full;
-
-  const contentHeight = useCallback(() => {
-    const sheet = sheetRef.current, body = bodyRef.current;
-    if (!sheet || !body) return 320;
-    return measureSheetContentHeight(body);
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    sheetsUp.opening += 1;
-    sheetStep(async () => {
-      sheetsUp.opening -= 1;
-      if (!live) return;
-      if (!sheetsUp.system) await chrome.freeze();
-      else if (sheetsUp.count === 0) await chrome.resetPushStack?.();
-      if (!live) return;
-      setShown(true);
-      if (!sheetsUp.system) {
-        await frames(2);
-        await flushSystemControls();
-        await frames(1);
-      }
-      if (!live) return;
-      up.current = true;
-      sheetsUp.count += 1;
-      if (sheetsUp.system) return;
-      sheetsUp.system = true;
-      await chrome.presentSheet(fullRef.current ? null : contentHeight());
-      if (!live || fullRef.current) return;
-      await frames(1);
-      if (live && up.current) chrome.resizeSheet(contentHeight());
-    });
-    return () => {
-      live = false;
-      sheetStep(async () => {
-        if (up.current) { up.current = false; sheetsUp.count -= 1; }
-        if (sheetsUp.count > 0 || sheetsUp.opening > 0) { setShown(false); return; }
-        if (sheetsUp.system) { sheetsUp.system = false; await chrome.dismissSheet(); resendBar(); }
-        setShown(false);
-        await frames(1);
-        await flushSystemControls();
-        await frames(1);
-        await chrome.thaw();
-      });
-    };
-  }, [open, chrome, contentHeight]);
-
-  useEffect(() => chrome.onSheetDismissed(() => {
-    if (!up.current) return;
-    up.current = false;
-    sheetsUp.count -= 1;
-    sheetsUp.system = false;
-    closeRef.current();
-    resendBar();
-    sheetStep(async () => {
-      if (up.current || sheetsUp.count > 0 || sheetsUp.opening > 0 || sheetsUp.system) return;
-      setShown(false);
-      await frames(1);
-      await chrome.thaw();
-    });
-  }), [chrome]);
-
-  useEffect(() => {
-    const body = bodyRef.current;
-    if (!shown || full || !body) return;
-    const observer = new ResizeObserver(() => { if (up.current) chrome.resizeSheet(contentHeight()); });
-    for (const child of Array.from(body.children)) observer.observe(child);
-    return () => observer.disconnect();
-  }, [shown, full, chrome, contentHeight]);
-
-  useEffect(() => {
-    if (!open) return;
-    return closesOnBack(() => closeRef.current());
-  }, [open]);
-
-  const hasBack = Boolean(back);
-  useEffect(() => { setScrolled(false); }, [open, shown, title, hasBack]);
-
-  useSheetBar(BAR_RANK.sheet, !shown ? null : flush && !systemBar ? "none" : "bar", { title, back, actions, search, onClose });
-
-  if (!shown) return null;
-  return createPortal(
-    <div
-      className={cn("mobile-sheet-layer fixed inset-0 bg-(--m-sheet-page)", layerClassName ?? "z-40", !open && "pointer-events-none")}
-      onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}
-      onScrollCapture={(event) => { const area = event.target as HTMLElement; if (area.scrollHeight > area.clientHeight + 1) setScrolled(area.scrollTop > 2); }}
-    >
-      <div ref={sheetRef} role="dialog" aria-modal="true" aria-label={label ?? (typeof title === "string" ? title : undefined)} tabIndex={-1} className={cn("mobile-sheet relative flex flex-col outline-none", full ? "h-full" : "max-h-full")}>
-        {(!flush || systemBar) && <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+20px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />}
-        <div ref={bodyRef} className={cn("mobile-sheet-body relative min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)] pt-[max(var(--m-safe-top),16px)]", full && "flex-1", bodyClassName)}>
-          {children}
-        </div>
-      </div>
-    </div>,
-    document.querySelector(".tako-mobile") ?? document.body,
-  );
-}
-
-export function StackPage({ title, label, children, back, onClose, trailing, actions, bodyClassName, flush = false }: SheetProps) {
-  const pushed = useContext(SheetStack) !== null;
-  const pushDepth = useSheetPushDepth();
-  const leaving = useNavLeaving();
-  const [scrolled, setScrolled] = useState(false);
-  const rank = pushDepth > 0
-    ? BAR_RANK.sheetPushed + pushDepth * 0.01
-    : pushed
-      ? BAR_RANK.sheetPushed
-      : BAR_RANK.sheetPage;
-  const systemBar = useSheetBar(rank, flush || leaving ? null : "bar", { title, back, actions, onClose }, false);
+export function StackPage({ title, label, children, back, onClose, trailing, bodyClassName, flush = false }: SheetProps) {
   return (
     <section
       aria-label={label ?? (typeof title === "string" ? title : undefined)}
       className="relative flex h-full flex-col bg-(--m-sheet-page)"
-      onScrollCapture={(event) => {
-        const area = event.target as HTMLElement;
-        if (area.scrollHeight > area.clientHeight + 1) setScrolled(area.scrollTop > 2);
-      }}
     >
-      {!flush && systemBar && (
-        <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+20px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />
-      )}
-      {!flush && !systemBar && <SheetHeader title={title} back={back} onClose={onClose} trailing={trailing} className="pt-[22px]" />}
-      <div className={cn("mobile-sheet-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)]", !flush && systemBar && "pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
+      {!flush && <SheetHeader title={title} back={back} onClose={onClose} trailing={trailing} className="pt-[22px]" />}
+      <div className={cn("mobile-sheet-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)]", bodyClassName)}>
         {children}
       </div>
     </section>

@@ -11,7 +11,6 @@ import { blankPage } from "@/lib/local-browser";
 import { friendlyError } from "@/lib/plain-error";
 import { answerSignIn } from "@/lib/sign-in";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
-import { systemDialogs } from "@/lib/system-dialog";
 import { ownsCloudDesktop } from "@/lib/place";
 import { api, useStore, type Bot } from "@/state/store";
 import { isLandscape, subscribeLandscape } from "@/components/ComputerFullscreen";
@@ -279,8 +278,8 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
 
   const copyRequestedRef = useRef(false);
 
-  const handlePasteFromPhone = useCallback(async (provided?: string) => {
-    const text = provided !== undefined ? provided : await platform.readClipboard?.().catch(() => null);
+  const handlePasteFromPhone = useCallback(async () => {
+    const text = await platform.readClipboard?.().catch(() => null);
     if (!text) {
       haptic("error");
       showToast(t("desktopViewer.clipboardEmpty"));
@@ -319,27 +318,8 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
     send({ type: "copy" });
   }, [send]);
 
-  const openUrlDialog = useCallback(async () => {
-    const dialogs = systemDialogs();
-    let raw: string | null = null;
-    if (dialogs) {
-      const result = await dialogs.form({
-        title: t("desktopViewer.browser.openUrl"),
-        requireChange: false,
-        fields: [{
-          id: "url",
-          label: t("browser.panel.address"),
-          placeholder: t("desktopViewer.browser.urlPlaceholder"),
-          value: nav.url,
-          kind: "url",
-          autoFocus: true,
-        }],
-        saveLabel: t("computer.open"),
-      });
-      if (result.saved) raw = result.values.url ?? null;
-    } else if (typeof window.prompt === "function") {
-      raw = window.prompt(t("desktopViewer.browser.openUrl"), nav.url);
-    }
+  const openUrlDialog = useCallback(() => {
+    const raw = window.prompt(t("desktopViewer.browser.openUrl"), nav.url);
     if (!raw?.trim()) return;
     const resolved = resolveAddressBarInput(raw);
     if (resolved) send({ type: "navigate", url: resolved });
@@ -352,7 +332,6 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       {
         key: "browser:reload",
         label: t("desktopViewer.browser.reload"),
-        symbol: "arrow.clockwise",
         separated: true,
         icon: <RotateCw size={16} />,
         onSelect: () => send({ type: "reload" }),
@@ -360,7 +339,6 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       {
         key: "browser:back",
         label: t("desktopViewer.browser.back"),
-        symbol: "chevron.backward",
         disabled: !nav.canGoBack,
         icon: <ArrowLeft size={16} />,
         onSelect: () => send({ type: "history", delta: -1 }),
@@ -368,7 +346,6 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       {
         key: "browser:forward",
         label: t("desktopViewer.browser.forward"),
-        symbol: "chevron.forward",
         disabled: !nav.canGoForward,
         icon: <ArrowRight size={16} />,
         onSelect: () => send({ type: "history", delta: 1 }),
@@ -376,14 +353,12 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       {
         key: "browser:url",
         label: t("desktopViewer.browser.openUrl"),
-        symbol: "globe",
         icon: <Globe size={16} />,
-        onSelect: () => void openUrlDialog(),
+        onSelect: () => openUrlDialog(),
       },
       {
         key: "browser:newTab",
         label: t("desktopViewer.browser.newTab"),
-        symbol: "plus",
         icon: <Plus size={16} />,
         onSelect: () => send({ type: "tabNew", url: START_PAGE }),
       },
@@ -473,7 +448,7 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       trackpadMode={trackpadMode}
       onToggleTrackpad={() => setTrackpadMode((on) => !on)}
       onRecenterPointer={() => setRecenterNonce((n) => n + 1)}
-      onPasteFromPhone={(text) => void handlePasteFromPhone(text)}
+      onPasteFromPhone={() => void handlePasteFromPhone()}
       onCopyToPhone={handleCopyToPhone}
       extraMenuItems={extraMenuItems}
       aspect={DESKTOP_VIEWPORT.width / DESKTOP_VIEWPORT.height}

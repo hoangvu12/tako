@@ -13,11 +13,8 @@ import { BackGlyph, RoundButton } from "./RoundButton";
 import { ConnectionPill, useLiveConnection } from "./connection/ConnectionProblem";
 import { useSteadyNotice } from "./connection/connection-notice";
 import { PhoneChatMenu } from "./PhoneChatMenu";
-import { usePlatform } from "./platform";
 import { installMessageTimes } from "./message-times";
 import { installSwipeReply } from "./swipe-reply";
-import { BAR_RANK, useNativeBar } from "./chrome";
-import { useNavLeaving } from "./NavStack";
 
 const PRESS_CLICK_MS = 1000;
 
@@ -44,18 +41,15 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
   const live = Boolean(bot && (bot.busy || state.computerControl[bot.id]?.held));
   const link = useLiveConnection();
   const linkNotice = useSteadyNotice(link.notice === "reconnecting" ? null : link.notice);
-  const leaving = useNavLeaving();
-  useNativeBar(BAR_RANK.chat, leaving || split ? null : "none", {});
   const pressedAt = useRef(-Infinity);
-  const glass = usePlatform().glass;
   const chatRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const chat = chatRef.current;
     if (!chat) return;
     const stopTimes = installMessageTimes(chat);
-    const stopReply = installSwipeReply(chat, glass);
+    const stopReply = installSwipeReply(chat);
     return () => { stopTimes(); stopReply(); };
-  }, [glass]);
+  }, []);
   return (
     <div ref={chatRef} data-mobile-chat className="relative flex h-full flex-col">
       <OnBotDevice of={bot}><ChatView bot={bot} onComputer={() => onComputer(true)} /></OnBotDevice>
@@ -63,7 +57,7 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
       <nav
         aria-label={t("mobile.chat.nav", { name })}
         data-glass-nav=""
-        className={`pointer-events-none absolute inset-x-0 top-0 z-30 grid items-center gap-2 px-4 pt-[var(--m-safe-top)] ${!glass ? "grid-cols-[minmax(44px,1fr)_minmax(0,auto)_minmax(96px,1fr)]" : "grid-cols-[1fr_auto_1fr]"}`}
+        className="pointer-events-none absolute inset-x-0 top-0 z-30 grid grid-cols-[minmax(44px,1fr)_minmax(0,auto)_minmax(96px,1fr)] items-center gap-2 px-4 pt-[var(--m-safe-top)]"
       >
         {split ? <span aria-hidden /> : (
           <RoundButton floating glass data-glass="back" label={t("mobile.chat.back")} onClick={onBack} className="pointer-events-auto">
@@ -71,7 +65,7 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
           </RoundButton>
         )}
         <div ref={pillAnchor} className="relative flex min-w-0 justify-center">
-          {crumb && !glass ? (
+          {crumb ? (
             <div data-glass="title" data-phone-crumb-pill="" className="m-glass pointer-events-auto flex h-11 min-w-0 max-w-[calc(100vw-136px)] items-center rounded-full text-ink">
               <button
                 type="button"
@@ -109,14 +103,14 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
             <span data-glass-avatar="" className="flex shrink-0">
               <BotAvatar bot={bot} size={24} state="idle" animated={false} />
             </span>
-            <span data-glass-name="" className="min-w-0 truncate text-[17px] font-medium">{crumb ? `${name} \u203a ${crumb}` : name}</span>
+            <span data-glass-name="" className="min-w-0 truncate text-[17px] font-medium">{name}</span>
           </button>
           )}
-          {crumb && !glass && <ConversationSwitcher bot={bot} open={switching} onClose={closeSwitcher} anchor={pillAnchor} />}
+          {crumb && <ConversationSwitcher bot={bot} open={switching} onClose={closeSwitcher} anchor={pillAnchor} />}
           <ConnectionPill notice={linkNotice} trying={link.trying} onRetry={link.retry} testId="mobile-chat-cloud-status" className="absolute top-[calc(100%+8px)] h-8 px-3" />
         </div>
         <div className="flex justify-end gap-2">
-          {!glass && <PhoneChatMenu bot={bot} />}
+          <PhoneChatMenu bot={bot} />
           <RoundButton floating glass data-glass="right" label={live ? `${t("mobile.chat.computer")}, ${t("place.live")}` : t("mobile.chat.computer")} onClick={() => onComputer(Boolean(using))} className="pointer-events-auto">
             <Monitor size={19} strokeWidth={1.8} />
             {live && <span aria-hidden data-glass-live="" className="absolute right-2.5 top-2.5 size-2 rounded-full bg-success" />}

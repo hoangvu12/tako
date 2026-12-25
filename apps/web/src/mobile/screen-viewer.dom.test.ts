@@ -9,7 +9,7 @@ import { ScreenTrackpad, type RemoteInput } from "./ScreenTrackpad";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
-const phone = { kind: "ios", native: true, haptic() {}, orientation: { allowLandscape() {}, rotate() {} } } as unknown as MobilePlatform;
+const phone = { kind: "android", native: true, haptic() {} } as unknown as MobilePlatform;
 const held: ScreenControl = { held: true, onDone: () => {} };
 let root: Root | null = null;
 

@@ -6,7 +6,7 @@ import { setLocale } from "@/lib/i18n";
 import { sessionCheck, sessionEnded } from "@/lib/session-ended";
 import { api } from "@/state/api";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
-import { PlatformContext, SecretsLocked, webPlatform, type MobilePlatform } from "../platform";
+import { PlatformContext, webPlatform, type MobilePlatform } from "../platform";
 import { ConnectionGate, pairedButUnreachable } from "./ConnectionGate";
 import { PairError } from "./pair";
 
@@ -158,23 +158,6 @@ it("a phone removed on the computer while the app is open never loses the link b
   expect(prefs.get("tako.mobile.connections.v1")).toContain("Studio Mac");
   expect(prefs.get("tako.mobile.active.v1")).toBe("vps");
   expect(sessionEnded()).toBe(false);
-});
-
-it("a Keychain it cannot read at launch (a locked phone) never shows pairing: it waits and reads again in front", async () => {
-  let locked = true;
-  const resumed = new Set<() => void>();
-  const read = platform.secrets.get;
-  platform = { ...platform, secrets: { ...platform.secrets, get: async (key) => { if (locked) throw new SecretsLocked(); return read(key); } },
-    onResume: (listener) => { resumed.add(listener); return () => resumed.delete(listener); } };
-  fetcher.mockResolvedValue(new Response("{}"));
-  await mount(); await settle();
-  expect(host.textContent).not.toContain("Link");
-  expect(host.textContent).not.toBe("home");
-  expect(prefs.get("tako.mobile.active.v1")).toBe("mac");
-  locked = false;
-  await act(async () => { for (const listener of resumed) listener(); });
-  await settle(); await settle();
-  expect(host.textContent).toBe("home");
 });
 
 it("a refused request on a session that still answers changes nothing", async () => {

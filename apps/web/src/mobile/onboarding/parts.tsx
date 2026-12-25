@@ -3,8 +3,6 @@ import { motion, useReducedMotion } from "motion/react";
 import { ChevronLeft, CircleAlert, X } from "../../icons";
 import { t } from "@/lib/i18n";
 import { dur, ease } from "../motion";
-import { BAR_RANK, useNativeBar } from "../chrome";
-import { usePlatform } from "../platform";
 
 export const PRIMARY = "mobile-press flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-ink text-[17px] font-semibold text-app disabled:bg-ink/[0.08] disabled:text-ink-tertiary";
 export const TONAL = "mobile-press flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-ink/[0.05] text-[17px] font-semibold text-ink disabled:opacity-50";
@@ -39,11 +37,6 @@ export function Screen({ top, art, children, actions }: { top?: ReactNode; art?:
 
 export function BackButton({ onClick, close = false }: { onClick: () => void; close?: boolean }) {
   const label = t(close ? "mobile.sheet.close" : "mobile.sheet.back");
-  const system = useNativeBar(BAR_RANK.screen, usePlatform().chrome ? {
-    leading: [close ? { id: "leave", role: "close", label } : { id: "leave", symbol: "chevron.backward", label }],
-    trailing: [],
-  } : null, { leave: onClick });
-  if (system) return null;
   return (
     <button type="button" onClick={onClick} aria-label={label} className="mobile-press flex size-11 items-center justify-center rounded-full bg-ink/[0.06] text-ink">
       {close ? <X size={20} /> : <ChevronLeft size={21} />}

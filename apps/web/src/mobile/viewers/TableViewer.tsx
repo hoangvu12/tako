@@ -1,4 +1,4 @@
-import { useContext, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight, Copy, Download, Search } from "../../icons";
 import { cn } from "@/lib/cn";
 import type { TableCell, TableColumn } from "@/components/RichTable";
@@ -7,9 +7,6 @@ import { downloadTableCsv, numericColumns, SEARCHABLE_TABLE_ROWS, tableCsv, tabl
 import { CELL_PADDING_PX, columnMinimums, fitsColumns } from "@/lib/table-fit";
 import { t } from "@/lib/i18n";
 import { phoneBridge } from "@/lib/phone-bridge";
-import { useChrome } from "../chrome";
-import { isGlassDark, safeBottomPx, useGlassPill } from "../native-glass-overlays";
-import { PlatformContext } from "../platform";
 import { RoundButton } from "../RoundButton";
 import { Sheet } from "../Sheet";
 import { ViewerNote } from "./ViewerNote";
@@ -64,31 +61,9 @@ export function TableViewer({ columns, rows, name, direction = "ltr", open, onCl
   };
   const rowCount = (count: number) => t(count === 1 ? "mobile.table.rows.one" : "mobile.table.rows", { count: count.toLocaleString() });
   const download = () => downloadTableCsv(name, csv);
-  const systemBar = useChrome() !== null;
-  const glass = useContext(PlatformContext)?.glass;
-  const showHint = open && view.more && !view.moved && copied === "idle";
-  const hintText = t("mobile.table.moreColumns", { count: columns.length });
-  const nativeHint = useGlassPill(
-    glass,
-    "bottom",
-    showHint
-      ? {
-          id: "table-hint",
-          text: hintText,
-          trailingSymbol: direction === "rtl" ? "chevron.left" : "chevron.right",
-          offset: Math.round(safeBottomPx() + 20),
-          dark: isGlassDark(),
-        }
-      : null,
-  );
-
   return (
     <Sheet open={open} onClose={onClose} full label={name}
-      title={systemBar ? name : <span className="flex min-w-0 items-baseline gap-2"><span className="truncate">{name}</span><span className="shrink-0 text-[13px] font-normal text-ink-tertiary tabular-nums">{rowCount(rows.length)}</span></span>}
-      actions={[
-        { key: "download", label: t("table.download"), symbol: "square.and.arrow.down", onPress: download },
-        { key: "copy", label: copied === "copied" ? t("table.copied") : t("table.copyPlain"), symbol: copied === "copied" ? "checkmark" : "doc.on.doc", onPress: () => void copy() },
-      ]}
+      title={<span className="flex min-w-0 items-baseline gap-2"><span className="truncate">{name}</span><span className="shrink-0 text-[13px] font-normal text-ink-tertiary tabular-nums">{rowCount(rows.length)}</span></span>}
       trailing={<div className="flex items-center gap-2">
         <RoundButton label={t("table.download")} onClick={download}><Download size={18} /></RoundButton>
         <RoundButton label={copied === "copied" ? t("table.copied") : t("table.copyPlain")} onClick={copy}>
@@ -130,9 +105,9 @@ export function TableViewer({ columns, rows, name, direction = "ltr", open, onCl
         </div>
         <div aria-hidden="true" data-table-more={view.more || undefined}
           className={cn("table-viewer-edge pointer-events-none absolute inset-y-0 end-0 w-12", view.more ? "opacity-100" : "opacity-0")} />
-        {view.more && !view.moved && <div role="note" className={cn(nativeHint ? "sr-only" : "table-viewer-hint pointer-events-none absolute inset-x-0 bottom-[calc(var(--m-safe-bottom)+20px)] flex justify-center")}>
+        {view.more && !view.moved && <div role="note" className="table-viewer-hint pointer-events-none absolute inset-x-0 bottom-[calc(var(--m-safe-bottom)+20px)] flex justify-center">
           <span className="flex h-9 items-center gap-1 rounded-full bg-ink px-4 text-[14px] font-medium text-app shadow-[0_4px_16px_rgb(0_0_0/0.16)]">
-            {hintText}<ChevronRight size={16} className="rtl:-scale-x-100" aria-hidden="true" />
+            {t("mobile.table.moreColumns", { count: columns.length })}<ChevronRight size={16} className="rtl:-scale-x-100" aria-hidden="true" />
           </span>
         </div>}
       </div>

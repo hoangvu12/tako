@@ -2,8 +2,6 @@ import { t } from "@/lib/i18n";
 import { canScroll } from "./gesture";
 import { haptic } from "./haptics";
 import { prefersReducedMotion, rubberband, springKeyframes } from "./motion";
-import type { GlassBridge } from "./native-glass";
-import { isGlassDark } from "./native-glass-overlays";
 
 /** Telegram iOS's numbers: the pull that arms a reply, by who sent the message. */
 export const REPLY_THRESHOLD = { incoming: 45, outgoing: 60 } as const;
@@ -72,23 +70,17 @@ function drawIcon(row: HTMLElement, anchor: { restX: number; y: number }): HTMLE
   return icon;
 }
 
-function focusComposer(chat: HTMLElement, glass?: GlassBridge): void {
+function focusComposer(chat: HTMLElement): void {
   const field = chat.querySelector<HTMLTextAreaElement>("[data-tour='composer'] textarea");
-  if (field?.disabled) return;
-  if (glass && document.documentElement.dataset.nativeGlassComposer !== undefined) {
-    glass.focus();
-    return;
-  }
-  if (!field) return;
+  if (!field || field.disabled) return;
   field.focus({ preventScroll: true });
   field.setSelectionRange(field.value.length, field.value.length);
 }
 
 /** Drag a message to the right and a reply icon comes out from under it; past the threshold it arms with one tap of the
  * taptic engine, and letting go there opens the composer quoting it, through the message's own Reply. */
-export function installSwipeReply(chat: HTMLElement, glass?: GlassBridge): () => void {
-  const nativeBadge = glass?.swipeReply;
-  let start: { x: number; y: number; row: HTMLElement; threshold: number; anchor: { restX: number; y: number } | null } | null = null;
+export function installSwipeReply(chat: HTMLElement): () => void {
+  let start: { x: number; y: number; row: HTMLElement; threshold: number } | null = null;
   let mode: "reply" | "other" | null = null;
   let icon: HTMLElement | null = null;
   let offset = 0;
@@ -102,8 +94,7 @@ export function installSwipeReply(chat: HTMLElement, glass?: GlassBridge): () =>
     back?.cancel();
     back = null;
     icon?.remove();
-    start.anchor = anchorFor(start.row);
-    icon = nativeBadge ? null : drawIcon(start.row, start.anchor);
+    icon = drawIcon(start.row, anchorFor(start.row));
   };
   const caughtOffset = (row: HTMLElement): number => {
     if (back?.playState !== "running" || (back.effect as KeyframeEffect | null)?.target !== row) return 0;
@@ -117,7 +108,7 @@ export function installSwipeReply(chat: HTMLElement, glass?: GlassBridge): () =>
     if (!row || !chat.contains(row)) return;
     const outgoing = row.querySelector("[data-own-row]") !== null;
     const caught = caughtOffset(row);
-    start = { x: touch.clientX - caught, y: touch.clientY, row, threshold: outgoing ? REPLY_THRESHOLD.outgoing : REPLY_THRESHOLD.incoming, anchor: null };
+    start = { x: touch.clientX - caught, y: touch.clientY, row, threshold: outgoing ? REPLY_THRESHOLD.outgoing : REPLY_THRESHOLD.incoming };
     if (caught > 0) {
       row.style.translate = `${caught}px 0`;
       offset = caught;
@@ -136,21 +127,9 @@ export function installSwipeReply(chat: HTMLElement, glass?: GlassBridge): () =>
     if (event.cancelable) event.preventDefault();
     offset = replyOffset(dx, start.threshold);
     const progress = Math.min(1, offset / start.threshold);
-    const overscroll = offset > start.threshold ? Math.min(1, (offset - start.threshold) / 60) : 0;
     const nowArmed = progress >= 1;
     start.row.style.translate = `${offset}px 0`;
-    if (nativeBadge && start.anchor) {
-      nativeBadge({
-        x: start.anchor.restX + offset,
-        y: start.anchor.y,
-        restX: start.anchor.restX,
-        size: ICON,
-        progress,
-        overscroll,
-        armed: nowArmed,
-        dark: isGlassDark(),
-      });
-    } else if (icon) {
+    if (icon) {
       icon.style.translate = `${offset}px 0`;
       icon.style.opacity = String(progress);
       icon.style.scale = String(0.6 + 0.4 * progress);
@@ -159,7 +138,7 @@ export function installSwipeReply(chat: HTMLElement, glass?: GlassBridge): () =>
     if (nowArmed && !armed) haptic("swipeReply");
     armed = nowArmed;
   };
-  const onEnd = (event?: TouchEvent, instant = false) => {
+  const onEnd = (event?: TouchEvent) => {
     if (start && mode === "reply") {
       if (event?.cancelable) event.preventDefault();
       const { row } = start;
@@ -173,9 +152,7 @@ export function installSwipeReply(chat: HTMLElement, glass?: GlassBridge): () =>
         const release = springKeyframes(RELEASE.stiffness, RELEASE.damping, (p) => ({ translate: `${x * (1 - p)}px 0` }));
         back = row.animate(release.keyframes, { duration: release.duration });
       }
-      if (nativeBadge) {
-        nativeBadge(null, instant || prefersReducedMotion());
-      } else if (instantRelease) {
+      if (instantRelease) {
         leaving?.remove();
       } else if (leaving) {
         const fade = leaving.animate([{ opacity: leaving.style.opacity, scale: leaving.style.scale, translate: leaving.style.translate }, { opacity: 0, scale: 0.2, translate: "0 0" }], { duration: 300, easing: "ease-out" });
@@ -185,20 +162,19 @@ export function installSwipeReply(chat: HTMLElement, glass?: GlassBridge): () =>
         const button = replyButton(row);
         if (button) {
           button.click();
-          focusComposer(chat, glass);
+          focusComposer(chat);
         }
       }
     }
     reset();
   };
-  const onCancel = () => { armed = false; onEnd(undefined, true); };
+  const onCancel = () => { armed = false; onEnd(); };
   chat.addEventListener("touchstart", onStart, { passive: true });
   chat.addEventListener("touchmove", onMove, { passive: false });
   chat.addEventListener("touchend", onEnd);
   chat.addEventListener("touchcancel", onCancel);
   return () => {
     onCancel();
-    nativeBadge?.(null, true);
     chat.removeEventListener("touchstart", onStart);
     chat.removeEventListener("touchmove", onMove);
     chat.removeEventListener("touchend", onEnd);

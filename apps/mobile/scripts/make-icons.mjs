@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 
 import { FONT_FILES, opaquePng72 } from "../../../build/art/pixel-scene.mjs";
-import { INK, PLUM, logoTako, logoTile, markPath, svg } from "../../../build/logo.mjs";
+import { INK, PLUM, logoTile, markPath, svg } from "../../../build/logo.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 

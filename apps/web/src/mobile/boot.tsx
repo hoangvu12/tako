@@ -13,14 +13,8 @@ import "./styles.css";
 import "@/styles/overlays.css";
 import "@/styles/motion.css";
 import "./mobile.css";
-import "./glass.css";
 import { installHaptics } from "./haptics";
-import { installLiveActivitySetting } from "./live-activity-setting";
-import { installSystemMenu } from "@/lib/system-menu";
-import { installSystemControls } from "@/lib/system-control";
-import { installSystemDialogs } from "@/lib/system-dialog";
-import { phoneControlCover } from "./control-cover";
-import { followSystemTextSize } from "./text-scale";
+import { followTextSize } from "./text-scale";
 import { PlatformContext, type MobilePlatform } from "./platform";
 import { ConnectionGate } from "./connection/ConnectionGate";
 import { MobileApp } from "./MobileApp";
@@ -48,16 +42,10 @@ export function mountMobile(platform: MobilePlatform, firstPaint?: () => void | 
   if (params.has("frame")) document.documentElement.dataset.phoneFrame = "";
   if (!platform.native) { watchStaleChunks(); startBootReads(); }
   else installNativeAbort();
-  followSystemTextSize(platform);
-  if (platform.chrome) document.documentElement.dataset.nativeChrome = "";
-  installSystemControls(platform.controls ?? null, phoneControlCover);
-  installSystemDialogs(platform.dialogs ?? null);
-  const showMenu = platform.showMenu;
-  if (showMenu) installSystemMenu((anchor, items) => showMenu({ x: anchor.left, y: anchor.top, width: anchor.width, height: anchor.height }, items));
+  followTextSize();
   document.documentElement.dataset.mobileApp = platform.kind;
   // the app never zooms: webkit's pinch gestures are stopped, a double tap never scales
   for (const type of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
-  if (platform.kind === "ios" || params.has("frame")) document.documentElement.dataset.mobileGlass = "";
   applySkinChoice(phoneSkin(params));
   applyFont(readFont());
   setMotionVars(document.documentElement);
@@ -69,7 +57,7 @@ export function mountMobile(platform: MobilePlatform, firstPaint?: () => void | 
   if (!firstPaint) noteLaunchScreenGone();
   // the splash's own safety timer (3s) hides it even when nothing paints
   else setTimeout(noteLaunchScreenGone, 3_000 + LAUNCH_FADE_MS);
-  void Promise.all([loadPageLanguage(), installHaptics(platform), installLiveActivitySetting(platform)]).then(() => {
+  void Promise.all([loadPageLanguage(), installHaptics(platform)]).then(() => {
     createRoot(document.getElementById("root")!).render(
       <StrictMode>
         {firstPaint ? <FirstPaint done={launchLeaves} /> : null}

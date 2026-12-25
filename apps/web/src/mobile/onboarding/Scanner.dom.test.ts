@@ -22,7 +22,7 @@ let root: Root;
 
 type Start = Parameters<CameraScanner["start"]>[0];
 
-function fakePlatform(options: { kind?: MobilePlatform["kind"]; fullScreen?: boolean; startError?: Error; permission?: "granted" | "denied" | "prompt" } = {}) {
+function fakePlatform(options: { startError?: Error; permission?: "granted" | "denied" | "prompt" } = {}) {
   const stop = vi.fn(async () => {});
   let started: Start | undefined;
   const pauses: Array<() => void> = [];
@@ -33,11 +33,11 @@ function fakePlatform(options: { kind?: MobilePlatform["kind"]; fullScreen?: boo
     start: vi.fn(async (args: Start) => {
       started = args;
       if (options.startError) throw options.startError;
-      return { stop, fullScreen: options.fullScreen } satisfies CameraSession;
+      return { stop } satisfies CameraSession;
     }),
   };
   const platform = {
-    kind: options.kind ?? "android",
+    kind: "android",
     camera,
     onPause: (listener: () => void) => { pauses.push(listener); return () => { pauses.splice(pauses.indexOf(listener), 1); }; },
     onBack: (listener: () => boolean) => { backs.push(listener); return () => { backs.splice(backs.indexOf(listener), 1); }; },
@@ -90,25 +90,6 @@ describe("pairing scanner lifecycle", () => {
     root = createRoot(host);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
     expect(fake.stop).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    ["close", "onClose"],
-    ["paste", "onPaste"],
-  ] as const)("the full screen scanner's %s button stops the camera while the page is still mounted", async (key, handler) => {
-    const fake = fakePlatform({ kind: "ios", fullScreen: true });
-    const on = handlers();
-    await render(fake.platform, on);
-    await until(() => Boolean(fake.started()));
-    await act(async () => { await Promise.resolve(); });
-
-    await act(async () => { fake.started()!.onAction?.(key); });
-    expect(on[handler]).toHaveBeenCalledTimes(1);
-    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
-    await until(() => fake.stop.mock.calls.length === 1);
-
-    await act(async () => { fake.started()!.onAction?.("close"); });
-    expect(on.onClose).toHaveBeenCalledTimes(handler === "onClose" ? 1 : 0);
   });
 
   it("going to the background closes the scanner and stops the camera", async () => {

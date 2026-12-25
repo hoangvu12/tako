@@ -27,7 +27,7 @@ const leftFor = (id: string) => [secrets.has(`token.${id}`), prefs.has(`tako.mob
 
 beforeEach(() => {
   prefs = new Map(); secrets = new Map();
-  platform = { ...webPlatform(), native: true, kind: "ios",
+  platform = { ...webPlatform(), native: true, kind: "android",
     prefs: { get: async (key) => prefs.get(key) ?? null, set: async (key, value) => { prefs.set(key, value); }, remove: async (key) => { prefs.delete(key); } },
     secrets: { get: async (key) => secrets.get(key) ?? null, set: async (key, value) => { secrets.set(key, value); }, remove: async (key) => { secrets.delete(key); } },
   };

@@ -9,17 +9,19 @@ import type { ScreenControl } from "@/components/ComputerFullscreen";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { keyboardInset } from "@/lib/phone-viewport";
-import { readSkinChoice, THEME_SKINS } from "@/lib/skins";
+import { THEME_SKINS } from "@/lib/skins";
 import { haptic } from "./haptics";
-import { frameOf } from "./native-glass";
-import { safeBottomPx, useGlassPill, type TakeoverGlassButton, type TakeoverGlassButtonId, type TakeoverGlassMenuItem, type TakeoverGlassState } from "./native-glass-overlays";
-import type { SystemMenuItem } from "@/lib/system-menu";
 import type { MobilePlatform } from "./platform";
 import { closesOnBack, Sheet } from "./Sheet";
 import { SettingsRow, SettingsSection } from "./sheets/SettingsRow";
 
-export interface TakeoverMenuItem extends SystemMenuItem {
-  onSelect: (text?: string) => void;
+export interface TakeoverMenuItem {
+  key: string;
+  label: string;
+  checked?: boolean;
+  disabled?: boolean;
+  separated?: boolean;
+  onSelect: () => void;
   icon?: ReactNode;
 }
 
@@ -78,10 +80,7 @@ function useViewerKeyboardHeight(platform: MobilePlatform): number {
   const [height, setHeight] = useState(0);
   useEffect(() => {
     if (platform.onKeyboard) {
-      return platform.onKeyboard((frame) => {
-        if (frame.lift !== undefined) return;
-        setHeight(frame.height > 0 ? frame.height : 0);
-      });
+      return platform.onKeyboard((frame) => setHeight(Math.max(0, frame.height)));
     }
     const vv = window.visualViewport;
     if (!vv) return;
@@ -135,7 +134,7 @@ function TakeoverControlButton({ control, hint, compact = false }: {
           onClick={() => { haptic("tap"); action(); }}
           disabled={control.busy}
           aria-busy={control.busy || undefined}
-          data-takeover-glass="control"
+         
           className={cn(
             "takeover-glass relative inline-flex cursor-pointer items-center justify-center rounded-full font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 disabled:cursor-wait disabled:opacity-55",
             compact ? "min-h-9 px-3 text-[13px] leading-[18px]" : "h-11 px-[18px] text-[15px] leading-5",
@@ -149,7 +148,7 @@ function TakeoverControlButton({ control, hint, compact = false }: {
           )}
         </button>
       ) : (
-        <span data-takeover-glass="control" className={cn("takeover-glass inline-flex items-center rounded-full font-medium text-white/75", compact ? "min-h-9 px-3 text-[13px]" : "h-11 px-[18px] text-[15px]")}>
+        <span className={cn("takeover-glass inline-flex items-center rounded-full font-medium text-white/75", compact ? "min-h-9 px-3 text-[13px]" : "h-11 px-[18px] text-[15px]")}>
           {status}
         </span>
       )}
@@ -260,15 +259,8 @@ function UsingComputerHelpSheet({ open, onClose }: { open: boolean; onClose: () 
   );
 }
 
-function toNativeMenu(items: readonly TakeoverMenuItem[]): TakeoverGlassMenuItem[] {
-  return items.map(({ onSelect: _onSelect, icon: _icon, ...action }) => action);
-}
-
-function restoreAppearance(platform: MobilePlatform): void {
-  const skin = readSkinChoice();
-  const dark = document.documentElement.dataset.skin === THEME_SKINS.dark;
-  platform.setStatusBar?.(dark ? "light" : "dark");
-  platform.setAppearance?.(skin === THEME_SKINS.dark ? "dark" : skin === THEME_SKINS.light ? "light" : "system");
+function restoreStatusBar(platform: MobilePlatform): void {
+  platform.setStatusBar?.(document.documentElement.dataset.skin === THEME_SKINS.dark ? "light" : "dark");
 }
 
 function controlTitle(control: ScreenControl): string {
@@ -323,20 +315,13 @@ export function PhoneTakeoverShell({
   trackpadMode?: boolean;
   onToggleTrackpad?: () => void;
   onRecenterPointer?: () => void;
-  onPasteFromPhone?: (text?: string) => void;
+  onPasteFromPhone?: () => void;
   onCopyToPhone?: () => void;
   extraMenuItems?: readonly TakeoverMenuItem[];
   aspect?: number;
 }) {
   const [helpOpen, setHelpOpen] = useState(false);
   const [fallbackMenu, setFallbackMenu] = useState<"more" | "clipboard" | null>(null);
-  const shellRef = useRef<HTMLDivElement | null>(null);
-  const setShellEl = useCallback((node: HTMLDivElement | null) => {
-    shellRef.current = node;
-    if (boxRef) boxRef.current = node;
-  }, [boxRef]);
-  const moreRef = useRef<HTMLButtonElement>(null);
-  const clipboardRef = useRef<HTMLButtonElement>(null);
   const exitRef = useRef(onExit);
   exitRef.current = onExit;
   const helpOpenRef = useRef(helpOpen);
@@ -349,15 +334,11 @@ export function PhoneTakeoverShell({
   }, []);
 
   useEffect(() => {
-    if (helpOpen) restoreAppearance(platform);
-    else {
-      platform.setStatusBar?.("light");
-      platform.setAppearance?.("dark");
-    }
+    if (helpOpen) restoreStatusBar(platform);
+    else platform.setStatusBar?.("light");
   }, [helpOpen, platform]);
 
   useEffect(() => {
-    platform.orientation?.allowLandscape(true);
     const unback = platform.onBack?.(() => {
       if (helpOpenRef.current) { setHelpOpen(false); return true; }
       exitRef.current();
@@ -367,8 +348,7 @@ export function PhoneTakeoverShell({
     return () => {
       unlayer();
       unback?.();
-      platform.orientation?.allowLandscape(false);
-      restoreAppearance(platform);
+      restoreStatusBar(platform);
     };
   }, [platform]);
 
@@ -376,7 +356,6 @@ export function PhoneTakeoverShell({
     ...(onToggleTrackpad ? [{
       key: "trackpad",
       label: t("desktopViewer.trackpadMode"),
-      symbol: "cursorarrow",
       checked: trackpadMode,
       icon: <MousePointer2 size={16} />,
       onSelect: onToggleTrackpad,
@@ -384,7 +363,6 @@ export function PhoneTakeoverShell({
     ...(onRecenterPointer ? [{
       key: "recenter",
       label: t("desktopViewer.recenterPointer"),
-      symbol: "scope",
       disabled: !trackpadMode,
       icon: <Crosshair size={16} />,
       onSelect: onRecenterPointer,
@@ -396,31 +374,19 @@ export function PhoneTakeoverShell({
     ...(onPasteFromPhone ? [{
       key: "paste",
       label: t("desktopViewer.pasteFromPhone"),
-      symbol: "doc.on.clipboard",
       icon: <ClipboardList size={16} />,
       onSelect: onPasteFromPhone,
     }] : []),
     ...(onCopyToPhone ? [{
       key: "copy",
       label: t("desktopViewer.copyToPhone"),
-      symbol: "doc.on.doc",
       icon: <Copy size={16} />,
       onSelect: onCopyToPhone,
     }] : []),
   ];
 
-  const openMenu = async (kind: "more" | "clipboard", button: HTMLButtonElement | null, items: readonly TakeoverMenuItem[]) => {
-    if (!items.length) return;
+  const openMenu = (kind: "more" | "clipboard") => {
     haptic("tap");
-    if (platform.showMenu && button) {
-      const rect = button.getBoundingClientRect();
-      const picked = await platform.showMenu(
-        { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
-        toNativeMenu(items),
-      );
-      if (picked) items.find((item) => item.key === picked)?.onSelect();
-      return;
-    }
     setFallbackMenu((current) => (current === kind ? null : kind));
   };
 
@@ -432,205 +398,35 @@ export function PhoneTakeoverShell({
   const clipboardLabel = t("desktopViewer.clipboard");
   const keyboardLabel = t("desktopViewer.keyboard");
 
-  const glassInput = {
-    control,
-    landscape,
-    kbHeight,
-    helpOpen,
-    fallbackMenu,
-    moreItems,
-    clipboardItems,
-    onKeyboard,
-    onExit,
-    openHelp,
-    backLabel,
-    helpLabel,
-    moreLabel,
-    clipboardLabel,
-    keyboardLabel,
-  };
-  const glassInputRef = useRef(glassInput);
-  glassInputRef.current = glassInput;
-  const triggerGlassSyncRef = useRef<(() => void) | null>(null);
-
-  useEffect(() => {
-    const glass = platform.glass;
-    if (!glass?.takeover) return;
-    const html = document.documentElement;
-    let frame = 0;
-    let fresh = 20;
-    let count = 0;
-    let last = "";
-
-    const buildState = (): TakeoverGlassState | null => {
-      const root = shellRef.current;
-      const current = glassInputRef.current;
-      if (!root || current.helpOpen || current.fallbackMenu !== null || document.querySelector(".mobile-sheet-layer")) return null;
-      const buttons: TakeoverGlassButton[] = [];
-      const add = (id: TakeoverGlassButtonId, spec: Omit<TakeoverGlassButton, "id" | "frame">) => {
-        const el = root.querySelector<HTMLElement>(`[data-takeover-glass="${id}"]`);
-        if (!el) return;
-        const rect = frameOf(el);
-        if (rect.w <= 0 || rect.h <= 0) return;
-        buttons.push({ id, frame: rect, ...spec });
-      };
-      add("back", { label: current.backLabel, symbol: "chevron.left", symbolWeight: "semibold" });
-      add("help", { label: current.helpLabel, symbol: "questionmark", symbolWeight: "semibold" });
-      if (current.moreItems.length > 0) {
-        add("more", {
-          label: current.moreLabel,
-          symbol: "ellipsis",
-          symbolWeight: "semibold",
-          menu: toNativeMenu(current.moreItems),
-        });
-      }
-      if (current.clipboardItems.length > 0) {
-        add("clipboard", {
-          label: current.clipboardLabel,
-          symbol: "list.clipboard",
-          symbolWeight: "medium",
-          menu: toNativeMenu(current.clipboardItems),
-        });
-      }
-      if (current.control) {
-        const c = current.control;
-        const action = c.held ? c.onDone : c.onTake;
-        const title = controlTitle(c);
-        add("control", {
-          label: title,
-          title,
-          compact: current.landscape,
-          disabled: Boolean(c.busy),
-          busy: Boolean(!c.held && c.pending),
-          interactive: Boolean(action),
-        });
-      }
-      if (current.onKeyboard) {
-        add("keyboard", { label: current.keyboardLabel, symbol: "keyboard", symbolWeight: "medium" });
-      }
-      return buttons.length ? { buttons } : null;
-    };
-
-    const sync = () => {
-      const next = buildState();
-      const key = JSON.stringify(next);
-      if (key === last) return;
-      last = key;
-      if (next) html.dataset.nativeGlassTakeover = "";
-      else delete html.dataset.nativeGlassTakeover;
-      glass.takeover!(next);
-    };
-
-    const wake = () => {
-      fresh = 20;
-      sync();
-    };
-    triggerGlassSyncRef.current = wake;
-
-    const tick = () => {
-      frame = requestAnimationFrame(tick);
-      if (document.hidden) return;
-      count += 1;
-      if (fresh > 0) fresh -= 1;
-      else if (count % 15 !== 0) return;
-      sync();
-    };
-
-    const resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(wake) : null;
-    if (shellRef.current) resizeObserver?.observe(shellRef.current);
-    window.addEventListener("resize", wake);
-    const stop = glass.onEvent((event) => {
-      const current = glassInputRef.current;
-      if (event.type === "takeoverTap") {
-        switch (event.target) {
-          case "back": haptic("back"); current.onExit(); break;
-          case "help": current.openHelp(); break;
-          case "control": {
-            const action = current.control?.held ? current.control.onDone : current.control?.onTake;
-            if (action && !current.control?.busy) { haptic("tap"); action(); }
-            break;
-          }
-          case "keyboard":
-            if (current.onKeyboard) { haptic("tap"); current.onKeyboard(); }
-            break;
-        }
-      } else if (event.type === "takeoverMenu") {
-        const items = event.target === "more" ? current.moreItems : event.target === "clipboard" ? current.clipboardItems : [];
-        items.find((item) => item.key === event.key)?.onSelect(event.text);
-      }
-    });
-
-    sync();
-    frame = requestAnimationFrame(tick);
-    return () => {
-      triggerGlassSyncRef.current = null;
-      cancelAnimationFrame(frame);
-      resizeObserver?.disconnect();
-      window.removeEventListener("resize", wake);
-      stop();
-      delete html.dataset.nativeGlassTakeover;
-      glass.takeover!(null);
-    };
-  }, [platform]);
-
-  useEffect(() => {
-    triggerGlassSyncRef.current?.();
-  });
-
-  const takeoverPillOffset = (() => {
-    if (landscape) return 18;
-    const bar = shellRef.current?.querySelector<HTMLElement>("[data-takeover-bottom-bar]");
-    if (bar) {
-      const top = bar.getBoundingClientRect().top;
-      if (top > 0 && top < window.innerHeight) return Math.max(18, Math.round(window.innerHeight - top + 12));
-    }
-    return Math.round(safeBottomPx() + kbHeight + 74);
-  })();
-  const pillText = !helpOpen ? (alert || toast || null) : null;
-  const nativeTakeoverPill = useGlassPill(
-    platform.glass,
-    "bottom",
-    pillText
-      ? {
-          id: alert ? "takeover-alert" : "takeover-toast",
-          text: pillText,
-          tone: alert ? "error" : "success",
-          symbol: alert ? "exclamationmark.circle.fill" : "checkmark",
-          offset: takeoverPillOffset,
-          dark: true,
-        }
-      : null,
-  );
-
   const backButton = (
-    <button type="button" onClick={() => { haptic("back"); onExit(); }} aria-label={backLabel} title={backLabel} data-computer-exit="" data-takeover-glass="back" className={circleGlass}>
+    <button type="button" onClick={() => { haptic("back"); onExit(); }} aria-label={backLabel} title={backLabel} data-computer-exit="" className={circleGlass}>
       <ChevronLeft size={22} strokeWidth={2} />
     </button>
   );
   const helpButton = (
-    <button type="button" onClick={openHelp} aria-label={helpLabel} title={helpLabel} data-takeover-help="" data-takeover-glass="help" className={circleGlass}>
+    <button type="button" onClick={openHelp} aria-label={helpLabel} title={helpLabel} data-takeover-help="" className={circleGlass}>
       <QuestionGlyph />
     </button>
   );
   const moreButton = moreItems.length > 0 && (
-    <button ref={moreRef} type="button" onClick={() => void openMenu("more", moreRef.current, moreItems)} aria-label={moreLabel} title={moreLabel} data-takeover-more="" data-takeover-glass="more" className={circleGlass}>
+    <button type="button" onClick={() => openMenu("more")} aria-label={moreLabel} title={moreLabel} data-takeover-more="" className={circleGlass}>
       <MoreHorizontal size={20} />
     </button>
   );
   const clipboardButton = clipboardItems.length > 0 && (
-    <button ref={clipboardRef} type="button" onClick={() => void openMenu("clipboard", clipboardRef.current, clipboardItems)} aria-label={clipboardLabel} title={clipboardLabel} data-takeover-clipboard="" data-takeover-glass="clipboard" className={circleGlass}>
+    <button type="button" onClick={() => openMenu("clipboard")} aria-label={clipboardLabel} title={clipboardLabel} data-takeover-clipboard="" className={circleGlass}>
       <ClipboardList size={19} />
     </button>
   );
   const keyboardButton = onKeyboard && (
-    <button type="button" onClick={() => { haptic("tap"); onKeyboard(); }} aria-label={keyboardLabel} title={keyboardLabel} data-computer-keyboard="" data-takeover-glass="keyboard" className={circleGlass}>
+    <button type="button" onClick={() => { haptic("tap"); onKeyboard(); }} aria-label={keyboardLabel} title={keyboardLabel} data-computer-keyboard="" className={circleGlass}>
       <Keyboard size={19} />
     </button>
   );
 
   return (
     <div
-      ref={setShellEl}
+      ref={boxRef}
       role="dialog"
       aria-modal={true}
       aria-label={label}
@@ -703,13 +499,13 @@ export function PhoneTakeoverShell({
         )}
 
         {alert && (
-          <p role="alert" className={cn(nativeTakeoverPill ? "sr-only" : "takeover-glass absolute inset-x-4 top-2 z-20 mx-auto w-fit max-w-[90%] rounded-full px-3.5 py-1.5 text-center text-[13px] leading-[18px] text-[#ff6961]")}>
+          <p role="alert" className="takeover-glass absolute inset-x-4 top-2 z-20 mx-auto w-fit max-w-[90%] rounded-full px-3.5 py-1.5 text-center text-[13px] leading-[18px] text-[#ff6961]">
             {alert}
           </p>
         )}
 
         {toast && !alert && (
-          <p role="status" data-takeover-toast="" className={cn(nativeTakeoverPill ? "sr-only" : "takeover-glass pointer-events-none absolute inset-x-4 bottom-3 z-20 mx-auto w-fit max-w-[85%] rounded-full px-3.5 py-1.5 text-center text-[13px] font-medium leading-[18px] text-white/95")}>
+          <p role="status" data-takeover-toast="" className="takeover-glass pointer-events-none absolute inset-x-4 bottom-3 z-20 mx-auto w-fit max-w-[85%] rounded-full px-3.5 py-1.5 text-center text-[13px] font-medium leading-[18px] text-white/95">
             {toast}
           </p>
         )}

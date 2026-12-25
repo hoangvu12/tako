@@ -67,7 +67,7 @@ export async function ensurePairedPhone(platform: MobilePlatform, { again = fals
   }
 }
 
-/** a saved registration is checked before it is trusted: the workspace drops a token APNs or FCM refused, and may hold
+/** a saved registration is checked before it is trusted: the workspace drops a token FCM refused, and may hold
  * one without the preview key. A workspace that does not say (`previewKey` missing) is trusted, so it is not asked again
  * on every launch. */
 async function stillRegistered(sent: MobilePushRegistration): Promise<boolean> {
@@ -98,9 +98,8 @@ export function registerPushForConnection(platform: MobilePlatform, { prompt = f
     const previewKey = await platform.pushPreviewKey?.() ?? null;
     const body: MobilePushRegistration = {
       service: registration.platform, token: registration.token,
-      ...(registration.platform === "apns" ? { environment: import.meta.env.DEV ? "sandbox" : "production" } : {}),
       ...(previewKey ? { previewKey } : {}),
-      ...(registration.platform === "fcm" && platform.pushDraws ? { draws: true } : {}),
+      ...(platform.pushDraws ? { draws: true } : {}),
       ...(finishedNotificationsEnabled() ? {} : { finished: false }),
     };
     const value = JSON.stringify(body);
