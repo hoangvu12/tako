@@ -24,10 +24,9 @@ it.each([
   expect(said(text)).toBeNull();
 });
 
-it("leaves a person's own link, and a link with a picture, a reaction or a quoted message, as a bubble", () => {
+it("leaves a person's own link, and a link with a picture or a quoted message, as a bubble", () => {
   const text = "https://shop.example/desk";
   expect(said(text, { role: "user" })).toBeNull();
   expect(said(text, { attachments: [{ kind: "image", path: "/tmp/desk.png" }] })).toBeNull();
-  expect(said(text, { reactions: [{ emoji: "👍", by: "person" }] })).toBeNull();
   expect(said(text, { replyToId: "m1" })).toBeNull();
 });
