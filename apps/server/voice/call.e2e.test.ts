@@ -65,7 +65,12 @@ posixOnly("a call through a voice service", () => {
 
   const joinSound = async (callId: string, { origin, session }: { origin: string; session?: string } = { origin: base }) => {
     const frames: CallFrame[] = [];
-    let soundBytes = 0, turnFrom = 0, playsUntil = 0;
+    let soundBytes = 0, turnFrom = 0, playsUntil = 0, playing: string | null = null;
+    const tellHeard = (turn: string) => {
+      if (playing !== turn) return;
+      playing = null;
+      socket.send(JSON.stringify({ type: "heard", turn, ms: Math.max(0, Date.now() - turnFrom) }));
+    };
     const socket = new WebSocket(`${base.replace("http", "ws")}/api/voice/call/${callId}/sound${session ? `?access_token=${session}` : ""}`, { origin });
     await new Promise<void>((resolve, reject) => { socket.once("open", resolve).once("error", reject); });
     socket.on("message", (data, binary) => {
@@ -77,9 +82,13 @@ posixOnly("a call through a voice service", () => {
       }
       const frame = JSON.parse(String(data)) as CallFrame;
       frames.push(frame);
-      if (frame.type === "voice") turnFrom = Math.max(playsUntil, Date.now());
+      if (frame.type === "voice") {
+        playing = frame.turn;
+        turnFrom = Math.max(playsUntil, Date.now());
+      }
+      if (frame.type === "voice-end") setTimeout(() => tellHeard(frame.turn), playsUntil - Date.now());
       if (frame.type === "stop") {
-        socket.send(JSON.stringify({ type: "heard", turn: frame.turn, ms: Math.max(0, Date.now() - turnFrom) }));
+        tellHeard(frame.turn);
         playsUntil = 0;
       }
     });
