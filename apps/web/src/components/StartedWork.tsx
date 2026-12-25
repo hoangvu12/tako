@@ -106,7 +106,7 @@ function Card({ panel, threadId, botId }: { panel: ReturnType<typeof usePanel>; 
   );
 }
 
-const JOINED = "rounded-t-[22px] border-ink/[0.12] group-has-[.composer-pill:hover]/dock:border-ink/[0.24] group-has-[.composer-pill:focus-within]/dock:border-ink/[0.24]";
+const JOINED = "rounded-t-[22px] border-ink/[0.12] dock-pill-active:border-ink/[0.24]";
 const TUCKED = "mx-3 -mb-3 rounded-t-2xl border-ink/10 pb-3";
 
 export function StartedWorkCard({ threadId, botId, joined }: { threadId: string; botId: string | undefined; joined: boolean }) {

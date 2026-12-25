@@ -219,16 +219,16 @@ describe("bot-first sidebar", () => {
     const candidate = { ...bot, tasks: [], projects: [] };
     const simple = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)));
     expect(simple).toContain("bg-ink/[0.08]");
-    expect(simple).toMatch(/data-bot-actions="atlas"[^>]*class="[^"]*\bpointer-events-none opacity-0 group-has-\[:focus-visible\]:pointer-events-auto group-has-\[:focus-visible\]:opacity-100\b[^"]*\btouch:opacity-70/);
+    expect(simple).toMatch(/data-bot-actions="atlas"[^>]*class="[^"]*\bpointer-events-none opacity-0 group-focus-seen:pointer-events-auto group-focus-seen:opacity-100\b[^"]*\btouch:opacity-70/);
     expect(simple).not.toMatch(/data-bot-actions="atlas"[^>]*class="[^"]*\bgroup-hover:/);
-    expect(simple).toContain('class="flex items-baseline justify-between gap-2 group-has-[:focus-visible]:pr-7 touch:pr-7 max-md:pr-7"');
+    expect(simple).toContain('class="flex items-baseline justify-between gap-2 group-focus-seen:pr-7 touch:pr-7 max-md:pr-7"');
   });
 
   it("keeps room beside a read row's time for its actions wherever they show without a hover, a narrow window included", () => {
     const read = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [], unread: false })));
     const button = /data-bot-actions="atlas"[^>]*class="([^"]*)"/.exec(read)?.[1] ?? "";
     const header = /class="(flex items-baseline justify-between[^"]*)"/.exec(read)?.[1] ?? "";
-    for (const variant of ["group-has-[:focus-visible]", "touch", "max-md"]) {
+    for (const variant of ["group-focus-seen", "touch", "max-md"]) {
       if (button.split(" ").some((name) => name.startsWith(`${variant}:opacity-`))) expect(header.split(" ")).toContain(`${variant}:pr-7`);
     }
     expect(button).toContain("max-md:opacity-70");

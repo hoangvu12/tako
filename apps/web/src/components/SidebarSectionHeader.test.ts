@@ -103,7 +103,7 @@ describe("SidebarSectionHeader as a Simple-mode line", () => {
     expect(html).toMatch(/text-\[12px\][^"]*text-ink-secondary/);
     expect(html).not.toContain("bg-hairline");
     expect(html).toContain('aria-label="Actions for Work" title="Actions for Work" aria-haspopup="menu" aria-expanded="false"');
-    expect(html).toMatch(/aria-label="Actions for Work"[^>]*class="absolute [^"]*\bpointer-events-none\b[^"]*\bopacity-0\b[^"]*\bgroup-has-\[:focus-visible\]\/section:opacity-100\b[^"]*\btouch:opacity-100\b/);
+    expect(html).toMatch(/aria-label="Actions for Work"[^>]*class="absolute [^"]*\bpointer-events-none\b[^"]*\bopacity-0\b[^"]*\bsection-focus-seen:opacity-100\b[^"]*\btouch:opacity-100\b/);
     expect(html).not.toMatch(/aria-label="Actions for Work"[^>]*class="[^"]*\bgroup-hover\//);
     expect(html).not.toContain("delete Work department");
     expect(html).not.toContain("gi-grip-vertical");
