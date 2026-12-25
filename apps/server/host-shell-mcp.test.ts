@@ -188,6 +188,7 @@ describe("find_files", () => {
     const [search, where] = findInvocations("it's 50%", { content: false, limit: 20, platform: "win32", home: "C:\\Users\\a" });
     expect(search!.file).toBe("powershell.exe");
     expect(search!.args.join(" ")).not.toContain("it's");
+    expect(search!.args.at(-1)).toMatch(/^try \{ \[Console\]::OutputEncoding = \[System\.Text\.UTF8Encoding\]/);
     expect(search!.env).toEqual({ FIND_QUERY: "it's 50%", FIND_CONTENT: "0", FIND_FOLDER: "", FIND_LIMIT: "20" });
     expect(where).toEqual({ file: "where.exe", args: ["/r", "C:\\Users\\a", "*it's 50%*"] });
   });

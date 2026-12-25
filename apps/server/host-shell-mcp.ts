@@ -215,7 +215,7 @@ export function findInvocations(query: string, opts: { content: boolean; folder?
   }
   if (opts.platform === "win32") {
     return [
-      { file: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_SEARCH_SCRIPT],
+      { file: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_UTF8 + WINDOWS_SEARCH_SCRIPT],
         env: { FIND_QUERY: query, FIND_CONTENT: opts.content ? "1" : "0", FIND_FOLDER: opts.folder ?? "", FIND_LIMIT: String(opts.limit) }, index: true },
       { file: "where.exe", args: ["/r", opts.folder ?? opts.home, `*${query.replace(/[*?]/g, "")}*`] },
     ];
