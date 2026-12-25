@@ -41,6 +41,7 @@ RUN set -eux; \
 FROM ${DEBIAN}
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8
 COPY trim-icons.py /tmp/tako-trim-icons.py
+COPY drop-packages.py /tmp/tako-drop-packages.py
 
 RUN set -eux; \
     apt-get update; \
@@ -53,7 +54,11 @@ RUN set -eux; \
       fonts-noto-core fonts-noto-color-emoji fonts-wqy-microhei \
       python3-pil iptables iproute2 tini \
       ca-certificates curl git jq less nano unzip procps sudo; \
+    python3 -I /tmp/tako-drop-packages.py libllvm19 libz3-4 mesa-libgallium libglx-mesa0 \
+      libgs10 libgs10-common poppler-data fonts-urw-base35 libspectre1 \
+      python3-numpy python3-numpy-dev liblapack3 libblas3 libgfortran5; \
     apt-get purge -y --auto-remove; \
+    rm -f /tmp/tako-drop-packages.py /usr/lib/chromium/libVkLayer_khronos_validation.so; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/* /usr/share/doc/* /usr/share/man/* /usr/share/info/* \
       /usr/share/applications/*openbox* /usr/share/xsessions; \
     find /usr/share/locale -mindepth 1 -maxdepth 1 ! -name 'en*' -exec rm -rf {} +; \
@@ -102,7 +107,7 @@ RUN chmod 0755 /usr/local/bin/tako-* && chmod 0644 /etc/chromium.d/tako \
  && rm -f /tmp/tako-blank-cursors.py /usr/share/icons/default/index.theme \
  && printf '%s\n' '[Icon Theme]' 'Inherits=tako-hidden' > /usr/share/icons/default/index.theme
 
-ARG BOT_DESKTOP_VERSION=7
+ARG BOT_DESKTOP_VERSION=8
 LABEL com.tako.bot-desktop="${BOT_DESKTOP_VERSION}" \
       org.opencontainers.image.title="tako-desktop" \
       org.opencontainers.image.description="Tako computer: a sandboxed dark Linux desktop" \
