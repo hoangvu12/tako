@@ -8,6 +8,7 @@ import { createServer } from "vite";
 
 export const NO_HOT_RELOAD_IN_A_PREVIEW = "WebSocket closed without opened.";
 export const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const WORKER_THE_SCAN_MISSES = join(REPO_ROOT, "apps/web/src/components/shiki-worker.ts");
 
 export interface PreviewRoute {
   path: string | RegExp;
@@ -64,7 +65,7 @@ export async function mountPreview(
     // one optimizer per cache: two previews of one entry (a gallery and its first-run copy) start at once, and a second
     // optimizer committing into the first one's deps folder swaps the files under the page it is loading
     cacheDir: join(REPO_ROOT, ".tako-scratch", "vite-previews", createHash("sha256").update(`${entry}\n${route}`).digest("hex").slice(0, 16)),
-    optimizeDeps: { entries: [join(REPO_ROOT, entry.replace(/^\/+/, ""))] },
+    optimizeDeps: { entries: [join(REPO_ROOT, entry.replace(/^\/+/, "")), WORKER_THE_SCAN_MISSES] },
     ...(logLevel ? { logLevel } : {}),
     define: { "import.meta.env.VITE_TAKO_DEV_TOOLS": JSON.stringify("0") },
     // A worktree's node_modules may be a link to another checkout's: its files (the fonts) are served from there.

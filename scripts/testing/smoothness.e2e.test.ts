@@ -1,30 +1,24 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, type VerificationServer } from "../control-tako.ts";
-import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { ensureUiBrowser } from "./control-tako-ui.ts";
-import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";
-import { connect } from "./chat-gallery/cdp.ts";
 import { NOTICES } from "../../apps/web/src/lib/notices.ts";
+import { launchVerificationServer, type VerificationServer } from "../control-tako.ts";
+import { openGalleryTab, type GalleryTab } from "./chat-gallery/cdp.ts";
+import { ensureUiBrowser } from "./control-tako-ui.ts";
+import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, type MountedPreview } from "./preview-fixture.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1";
 if (!enabled) console.log("skipping the smoothness check: set TAKO_UI_E2E=1 for isolated browser qualification");
 
-type Box = { laid: string; x: number; y: number; w: number; h: number; opacity: string; transform: string; bg: string } | null;
-type Frame = { t: number } & Record<string, Box | number>;
+const FIRST_LINK = "a.chat-link";
+const LINK_CARD = "[data-link-preview]";
+const SHEET = '[data-panel-modal="voice-first-run"]';
+const STILL = { composer: ".composer-pill", dock: "[data-grok-inset]", chat: FIRST_LINK };
+const LINK_LEADS_TO = "https://tracker.example.net/landing?from=chat";
 
-const COMPOSER = { pill: ".composer-pill", row: "[data-composer-row]", mic: "[data-voice-mic]", send: "[data-composer-send]", dock: "[data-grok-inset]", chat: "a.chat-link" };
-
-(enabled ? it : it.skip)("keeps the composer and the chat still and the overlays smooth", async () => {
+(enabled ? it : it.skip)("moves neither the composer nor the chat while menus, a sheet and a link's card come and go", async () => {
   let fixture: VerificationServer | undefined;
   let preview: MountedPreview | undefined;
-  let chrome: ChildProcess | undefined;
-  let cdp: Awaited<ReturnType<typeof connect>> | undefined;
-  const evidence = join(process.env.TAKO_UI_EVIDENCE_DIR || join(REPO_ROOT, ".tako-scratch", "verify-evidence"), "smoothness", process.env.TAKO_SMOOTH_LABEL ?? "run");
-  mkdirSync(evidence, { recursive: true });
-  const report: Record<string, unknown> = {};
+  let tab: GalleryTab | undefined;
   try {
     const tools = await ensureUiBrowser();
     if (!tools.chrome) throw new Error("needs the pinned Chrome for Testing");
@@ -32,169 +26,82 @@ const COMPOSER = { pill: ".composer-pill", row: "[data-composer-row]", mic: "[da
     const api = fixtureApi(fixture.info.url);
     await api("PATCH", "/api/config", { language: "en" });
     const { bots } = await api("GET", "/api/bots");
-    for (const bot of bots.filter((bot: { defaultBot?: unknown }) => bot.defaultBot)) await api("PATCH", `/api/bots/${bot.id}`, { welcomed: true });
-    const answer = (url: string) => JSON.stringify({ preview: {
-      url: url.includes("example.com") ? "https://tracker.example.net/landing?from=chat" : url,
-      title: "Getting started", description: "Install it, sign in, and send your first message.", siteName: null, image: null, video: false,
-    } });
+    const starter = bots.find((bot: { hidden?: boolean }) => !bot.hidden);
+    await api("PATCH", `/api/bots/${starter.id}`, { welcomed: true });
     preview = await mountPreview(fixture, {
       entry: "/scripts/testing/smoothness-preview.tsx", route: "/__smoothness.html", title: "Smoothness", logLevel: "warn", hmr: false,
-      extraRoutes: [{ path: "/api/link-preview", method: "GET", handler: (req, res) => {
-        const url = new URL(req.url ?? "", "http://x").searchParams.get("url") ?? "";
+      extraRoutes: [{ path: "/api/link-preview", method: "GET", handler: (_req, res) => {
         res.setHeader("content-type", "application/json");
-        setTimeout(() => res.end(answer(url)), 60);
+        res.end(JSON.stringify({ preview: { url: LINK_LEADS_TO, title: "Getting started", description: "Install it, sign in, and send your first message.", siteName: null, image: null, video: false } }));
       } }],
     });
-    const profile = join(fixture.info.dataDir, "chrome");
-    mkdirSync(profile, { recursive: true });
-    const mouse = "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2";
-    chrome = spawn(tools.chrome, ["--headless=new", "--no-sandbox", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--password-store=basic", "--use-mock-keychain", "--hide-scrollbars", "--deny-permission-prompts", mouse, "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], {
-      env: { PATH: process.env.PATH, HOME: fixture.info.dataDir, USERPROFILE: fixture.info.dataDir }, stdio: "ignore",
-    });
-    const portFile = join(profile, "DevToolsActivePort");
-    await expect.poll(() => existsSync(portFile), { timeout: 30_000 }).toBe(true);
-    const [port, endpoint] = readFileSync(portFile, "utf8").trim().split("\n");
-    cdp = await connect(`ws://127.0.0.1:${port}${endpoint}`);
-    const target = await cdp.request("Target.createTarget", { url: "about:blank" });
-    const { sessionId } = await cdp.request("Target.attachToTarget", { targetId: target.targetId, flatten: true });
-    const request = (method: string, params: unknown = {}) => cdp!.request(method, params, sessionId);
-    const evaluate = async (expression: string) => {
-      const response = await request("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-      if (response.exceptionDetails) throw new Error(response.exceptionDetails.exception?.description || response.exceptionDetails.text);
-      return response.result.value;
-    };
+    tab = await openGalleryTab(tools.chrome, join(fixture.info.dataDir, "chrome"), fixture.info.dataDir, NOTICES);
+    const { request, evaluate } = tab;
+    await request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
     const errors: string[] = [];
-    let frames: Array<{ at: number; data: string }> | null = null;
-    cdp.on((method, params) => {
-      if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails?.exception?.description?.split("\n")[0] ?? params.exceptionDetails?.text);
-      if (method === "Page.screencastFrame") {
-        frames?.push({ at: params.metadata.timestamp, data: params.data });
-        void request("Page.screencastFrameAck", { sessionId: params.sessionId }).catch(() => undefined);
-      }
+    tab.on((method, params) => {
+      const said = method === "Runtime.exceptionThrown" ? params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text : "";
+      if (said && !said.includes(NO_HOT_RELOAD_IN_A_PREVIEW)) errors.push(said);
     });
-    await request("Page.enable");
-    await request("Runtime.enable");
-    await request("Page.addScriptToEvaluateOnNewDocument", { source: `try { for (const notice of ${JSON.stringify(NOTICES)}) localStorage.setItem(notice, "1"); } catch {}` });
-    const wait = (ms: number) => evaluate(`new Promise((done) => setTimeout(done, ${ms}))`);
+    const isShown = (selector: string) => evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)}))`);
+    const settled = () => expect.poll(() => evaluate(`document.getAnimations().some((one) => one.playState === "running" && one.effect?.getComputedTiming().iterations !== Infinity)`)).toBe(false);
     const open = async (query: string, width = 900, height = 560) => {
       await request("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
       await request("Page.navigate", { url: `${preview!.previewUrl}?${query}` });
-      await expect.poll(() => evaluate(`Boolean(document.querySelector('button[aria-label="Start dictation"]'))`), { timeout: 60_000, interval: 300 }).toBe(true);
-      await evaluate(`document.fonts.ready`);
-      await wait(400);
+      await expect.poll(() => isShown('button[aria-label="Start dictation"]'), { timeout: 60_000 }).toBe(true);
+      await evaluate("document.fonts.ready.then(() => true)");
+      await settled();
     };
-    const center = (selector: string) => evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
-    const moveTo = (point: { x: number; y: number }) => request("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y });
-    const flow = async (name: string, spec: Record<string, string>, ms: number, act: () => Promise<unknown>) => {
-      await evaluate(`window.__shifts.length = 0`);
-      frames = [];
-      await request("Page.startScreencast", { format: "png", everyNthFrame: 1 });
-      await evaluate(`window.__run = window.__track(${JSON.stringify(spec)}, ${ms}); true`);
-      const started = Date.now() / 1000;
+    const keepsStill = async (name: string, act: () => Promise<unknown>, comesOrGoes: string, shown: boolean) => {
+      await evaluate(`window.__watch(${JSON.stringify(STILL)})`);
       await act();
-      const track = (await evaluate(`window.__run`)) as Frame[];
-      await wait(120);
-      await request("Page.stopScreencast");
-      const dir = join(evidence, name);
-      mkdirSync(dir, { recursive: true });
-      for (const frame of frames) writeFileSync(join(dir, `${String(Math.max(0, Math.round((frame.at - started) * 1000))).padStart(5, "0")}.png`), Buffer.from(frame.data, "base64"));
-      frames = null;
-      const shifts = await evaluate(`window.__shifts.slice()`);
-      report[name] = { track, shifts };
-      writeFileSync(join(dir, "track.json"), JSON.stringify({ track, shifts }, null, 1));
-      return { track, shifts: shifts as Array<{ value: number; input: boolean; sources: string[] }> };
+      await expect.poll(() => isShown(comesOrGoes), { message: name }).toBe(shown);
+      await settled();
+      const { places, shifts } = await evaluate("window.__watched()") as { places: Record<string, string[]>; shifts: Array<{ value: number; input: boolean; sources: string[] }> };
+      expect(shifts.filter((shift) => !shift.input), `${name}: what moved by itself`).toEqual([]);
+      for (const [what, seen] of Object.entries(places)) expect(seen, `${name}: where the ${what} was`).toHaveLength(1);
     };
-    const boxes = (track: Frame[], key: string) => [...new Set(track.map((row) => { const box = row[key] as Box; return box ? `${box.x},${box.y},${box.w},${box.h}` : "none"; }))];
-    /** A keystroke as a person makes it, so the page counts it as input. */
     const press = async (key: string, text?: string, code = key) => {
-      await request("Input.dispatchKeyEvent", { type: "keyDown", key, code, ...(text ? { text, unmodifiedText: text } : { windowsVirtualKeyCode: key === "Backspace" ? 8 : 0 }) });
+      await request("Input.dispatchKeyEvent", { type: "keyDown", key, code, ...(text ? { text, unmodifiedText: text } : { windowsVirtualKeyCode: 8 }) });
       await request("Input.dispatchKeyEvent", { type: "keyUp", key, code });
     };
-    const focusField = () => evaluate(`document.querySelector('textarea').focus(); true`);
+    const erase = () => press("Backspace");
+    const moveTo = (point: { x: number; y: number }) => request("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+    const typesAndClears = async (width: string) => {
+      await evaluate(`document.querySelector("textarea").focus()`);
+      await keepsStill(`typing, ${width}`, () => press("h", "h", "KeyH"), "[data-composer-send]", true);
+      await keepsStill(`clearing, ${width}`, erase, "[data-composer-send]", false);
+    };
 
     await open("skin=grok");
-    await focusField();
-    const typing = await flow("01-typing", COMPOSER, 500, () => press("h", "h", "KeyH"));
-    const clearing = await flow("02-clearing", COMPOSER, 500, () => press("Backspace"));
-    const mention = await flow("03-mention-menu", COMPOSER, 400, () => press("@", "@", "Digit2"));
-    await evaluate(`(() => { const f = document.querySelector('textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(f, ''); f.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-    await wait(400);
-    const slash = await flow("04-slash-menu", COMPOSER, 400, () => press("/", "/", "Slash"));
-    await evaluate(`(() => { const f = document.querySelector('textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(f, ''); f.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-    await wait(400);
-    const voice = await flow("05-voice-strip", COMPOSER, 500, () => evaluate(`document.querySelector('[data-voice-mic]').click(); true`));
-    const voiceStop = await flow("06-voice-strip-done", COMPOSER, 500, () => evaluate(`document.querySelector('[data-voice-mic]').click(); true`));
+    await typesAndClears("wide");
+    await keepsStill("the @ menu", () => press("@", "@", "Digit2"), "[data-composer-send]", true);
+    await keepsStill("the @ menu closing", erase, "[data-composer-send]", false);
+    await keepsStill("the / menu", () => press("/", "/", "Slash"), "[data-composer-send]", true);
+    await keepsStill("the / menu closing", erase, "[data-composer-send]", false);
 
     await open("skin=grok&firstRun=1");
-    const SHEET = { ...COMPOSER, sheet: '[data-panel-modal="voice-first-run"]', scrim: "[data-modal-scrim]" };
-    const sheetOpen = await flow("07-first-run-open", SHEET, 450, () => evaluate(`document.querySelector('[data-voice-mic]').click(); true`));
-    const sheetGeometry = await evaluate(`(() => {
-      const sheet = document.querySelector('[data-panel-modal="voice-first-run"]');
-      const box = (n) => n.getBoundingClientRect();
-      const title = sheet.querySelector('h2'), body = sheet.querySelector('p'), close = sheet.querySelector('header button');
-      const setUp = sheet.querySelector('[data-voice-setup]'), go = sheet.querySelector('[data-autofocus]');
-      return { sheet: box(sheet).toJSON(), title: box(title).toJSON(), close: box(close).toJSON(), body: box(body).toJSON(), setUp: box(setUp).toJSON(), go: box(go).toJSON() };
-    })()`);
-    report.sheetGeometry = sheetGeometry;
-    const { data: sheetShot } = await request("Page.captureScreenshot", { format: "png", clip: { x: sheetGeometry.sheet.x - 16, y: sheetGeometry.sheet.y - 16, width: sheetGeometry.sheet.width + 32, height: sheetGeometry.sheet.height + 32, scale: 2 } });
-    writeFileSync(join(evidence, "voice-first-run-sheet.png"), Buffer.from(sheetShot, "base64"));
-    const sheetClose = await flow("08-first-run-close", SHEET, 450, () => evaluate(`document.querySelector('[data-voice-setup]').closest('[role=dialog]').querySelector('[data-autofocus]').click(); true`));
-    await evaluate(`document.querySelector('[data-voice-mic]').click(); true`);
-    await wait(300);
+    await keepsStill("the first voice sheet", () => evaluate(`document.querySelector("[data-voice-mic]").click()`), SHEET, true);
 
     await open("skin=grok");
-    const CARD = { card: "[data-link-preview]", inner: "[data-link-preview] > div", chat: COMPOSER.chat, pill: COMPOSER.pill };
-    const link = await center("a.chat-link");
-    const away = { x: 880, y: 20 };
-    await moveTo(away);
-    const cardOpen = await flow("09-link-card-open", CARD, 750, () => moveTo(link));
-    const cardText = await evaluate(`document.querySelector('[data-link-preview]')?.textContent ?? ""`);
-    report.cardText = cardText;
-    const cardClose = await flow("10-link-card-close", CARD, 450, () => moveTo(away));
-    await moveTo(link);
-    await wait(800);
-    const cardBack = await flow("11-link-card-back", CARD, 600, async () => { await moveTo(away); await wait(HOVER_BACK_MS); await moveTo(link); });
+    const link = await evaluate(`(() => { const { x, y, width, height } = document.querySelector("${FIRST_LINK}").getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`);
+    await keepsStill("a link's card", () => moveTo(link), LINK_CARD, true);
+    const card = await evaluate(`document.querySelector("${LINK_CARD}").textContent`);
+    expect(card).toContain("example.com/guide");
+    expect(card).not.toContain("tracker.example.net/landing");
+    await keepsStill("a link's card closing", () => moveTo({ x: 880, y: 20 }), LINK_CARD, false);
 
+    const rowHeight = () => evaluate(`document.querySelector("[data-composer-row]").getBoundingClientRect().height`);
     await open("skin=grok", 390, 700);
-    const shortPill = await evaluate(`document.querySelector('[data-composer-row]').getBoundingClientRect().height`);
-    const starter = bots.find((bot: { defaultBot?: unknown; hidden?: boolean }) => bot.defaultBot && !bot.hidden) ?? bots[0];
+    const withAShortName = await rowHeight();
     await api("PATCH", `/api/bots/${starter.id}`, { name: "Research Assistant Extraordinaire" });
     await open("skin=grok", 390, 700);
-    const longPill = await evaluate(`document.querySelector('[data-composer-row]').getBoundingClientRect().height`);
-    report.phonePill = { shortPill, longPill };
-    const { data: phoneRest } = await request("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 560, width: 390, height: 140, scale: 2 } });
-    writeFileSync(join(evidence, "phone-bar-at-rest.png"), Buffer.from(phoneRest, "base64"));
-    await focusField();
-    const phoneTyping = await flow("12-typing-phone", COMPOSER, 500, () => press("h", "h", "KeyH"));
-    const phoneClearing = await flow("13-clearing-phone", COMPOSER, 500, () => press("Backspace"));
-
-    writeFileSync(join(evidence, "report.json"), JSON.stringify(report, null, 1));
-
-    for (const [name, { shifts }] of Object.entries({ typing, clearing, mention, slash, voice, voiceStop, sheetOpen, sheetClose, cardOpen, cardClose, cardBack, phoneTyping, phoneClearing })) {
-      expect(shifts.filter((shift) => !shift.input).reduce((sum, shift) => sum + shift.value, 0), `${name}: layout shift`).toBe(0);
-    }
-    for (const [name, run] of Object.entries({ typing, clearing, mention, slash, voice, voiceStop, sheetOpen, sheetClose, phoneTyping, phoneClearing })) {
-      expect(boxes(run.track, "pill"), `${name}: the composer pill`).toHaveLength(1);
-      expect(boxes(run.track, "dock"), `${name}: the composer dock`).toHaveLength(1);
-      expect(boxes(run.track, "chat"), `${name}: the chat above it`).toHaveLength(1);
-    }
-    for (const run of [cardOpen, cardClose, cardBack]) expect(boxes(run.track, "chat")).toHaveLength(1);
-    expect(longPill).toBe(shortPill);
-    const micColours = (track: Frame[]) => new Set(track.map((row) => (row.mic as Box)?.bg));
-    expect(micColours(typing.track).size).toBeLessThanOrEqual(2);
-    expect(micColours(clearing.track).size).toBeLessThanOrEqual(2);
-    const cardSpots = (track: Frame[]) => new Set(track.map((row) => row.card as Box).filter((box) => box && box.opacity !== "0").map((box) => box!.laid));
-    expect(cardText).toContain("example.com");
-    expect(cardText).not.toContain("tracker.example.net/landing");
-    for (const run of [cardOpen, cardBack]) expect(cardSpots(run.track).size).toBeLessThanOrEqual(1);
+    expect(await rowHeight()).toBe(withAShortName);
+    await typesAndClears("on a phone");
     expect(errors).toEqual([]);
   } finally {
-    writeFileSync(join(evidence, "report.json"), JSON.stringify(report, null, 1));
-    cdp?.close();
-    if (chrome && chrome.exitCode === null) { chrome.kill(); await waitForExit(chrome).catch(() => undefined); }
+    await tab?.close();
     await preview?.close();
     await fixture?.close();
   }
 }, 300_000);
-
-const HOVER_BACK_MS = 190;

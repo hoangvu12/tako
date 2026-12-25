@@ -107,7 +107,7 @@ const wide = encodePng(480, 120, (x, y) => [200, 100 + (x % 100), 80 + (y % 40)]
           during.push(...found);
         }
         return evaluate(`Boolean(document.querySelector('[data-gallery-ready="${scenario.id}"] [data-simple-rows]'))`);
-      }, { timeout: 120_000, interval: 300 }).toBe(true);
+      }, { timeout: 120_000, interval: 300, message: `${shot} is ready` }).toBe(true);
       await evaluate(`document.fonts.ready.then(() => new Promise((done) => setTimeout(done, 600)))`);
       // the whole transcript in one frame: the window grows to the transcript's height
       const tall = await evaluate(`(() => { const s = document.querySelector('.glass-scroller'); return s ? Math.ceil(s.scrollHeight + (innerHeight - s.clientHeight)) : innerHeight; })()`);

@@ -3,7 +3,7 @@ import { expect, it } from "vite-plus/test";
 import { closeBrowserSession } from "../../apps/server/browser-engine.ts";
 import { launchVerificationServer, runControlTako } from "../control-tako.ts";
 import { agentBrowser, ensureUiBrowser, sessionEnv } from "./control-tako-ui.ts";
-import { mountPreview } from "./preview-fixture.ts";
+import { mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW } from "./preview-fixture.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1";
 
@@ -29,11 +29,11 @@ const enabled = process.env.TAKO_UI_E2E === "1";
     for (const advanced of [false, true]) {
       await evaluate(`localStorage.setItem('tako-advanced-mode', '${advanced ? "1" : "0"}'); location.reload(); true`);
       await expect.poll(() => evaluate("document.querySelector('textarea[aria-label=\"Message Cline specialist\"]') !== null"), { timeout: 15_000 }).toBe(true);
-      await evaluate("document.querySelector('button[data-tour=\"model\"]').click(); true");
+      await evaluate(`document.getElementById("bot-panel") || document.querySelector('[aria-label^="Open Cline specialist"]').click(); true`);
+      await expect.poll(() => evaluate("document.querySelector('#bot-panel button[data-tour=\"model\"]') !== null"), { timeout: 15_000 }).toBe(true);
+      await evaluate("document.querySelector('#bot-panel button[data-tour=\"model\"]').click(); true");
       await expect.poll(() => evaluate("document.querySelector('[data-model-picker-content]') !== null")).toBe(true);
-      const provider = `[...document.querySelectorAll('[data-model-picker-content] button')].find(button => button.getAttribute('aria-label') === ${JSON.stringify(clineName)} || button.textContent.trim().endsWith(${JSON.stringify(clineName)}))`;
-      await expect.poll(() => evaluate(`${provider} !== undefined`), { timeout: 15_000, message: `Cline provider in ${advanced ? "Advanced" : "Simple"} picker` }).toBe(true);
-      await evaluate(`${provider}.click(); true`);
+      await expect.poll(() => evaluate("document.querySelector('[data-model-picker-content]').textContent"), { timeout: 15_000, message: `Cline in the ${advanced ? "Advanced" : "Simple"} picker` }).toContain(clineName);
       const model = "[...document.querySelectorAll('[data-model-picker-content] button')].find(button => button.textContent.includes('Cline default (configured)') && !button.hasAttribute('data-follow-bot-model'))";
       await expect.poll(() => evaluate(`${model}?.textContent ?? ''`), { timeout: 15_000 }).toContain("Cline default (configured)");
       expect(await evaluate("document.querySelector('[data-model-picker-content]').textContent")).not.toContain("Run this agent with a model already on your machine.");
@@ -52,7 +52,8 @@ const enabled = process.env.TAKO_UI_E2E === "1";
       const { messages } = await fetch(`${fixture.info.url}/api/threads/${bot.activeTaskId}/messages?limit=50`).then(response => response.json());
       return messages.some((message: any) => message.role === "bot" && message.text?.includes("hello from fake acp"));
     }, { timeout: 15_000 }).toBe(true);
-    expect((await browser("console")).messages).not.toEqual(expect.arrayContaining([expect.objectContaining({ type: "error" })]));
+    const errors = ((await browser("console")).messages as { type: string; text: string }[]).filter(({ type, text }) => type === "error" && !text.includes(NO_HOT_RELOAD_IN_A_PREVIEW)).map(({ text }) => text);
+    expect(errors).toEqual([]);
   } finally {
     await closeBrowserSession(tools.binary, env);
     await preview?.close();

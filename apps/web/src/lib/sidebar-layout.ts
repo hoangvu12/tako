@@ -182,6 +182,12 @@ export function collapsedSidebarSections(present: SidebarSectionId[], savedOrder
   return present.includes(PINNED_SECTION_ID) ? [PINNED_SECTION_ID, ...groups] : groups;
 }
 
+export function mainBotLeads(ids: SidebarSectionId[], { belowPinned }: { belowPinned: boolean }): SidebarSectionId[] {
+  const pinnedOnTop = belowPinned && ids.includes(PINNED_SECTION_ID);
+  const rest = ids.filter((id) => id !== BOTS_SECTION_ID && !(pinnedOnTop && id === PINNED_SECTION_ID));
+  return [...(pinnedOnTop ? [PINNED_SECTION_ID] : []), BOTS_SECTION_ID, ...rest];
+}
+
 export function moveSection(
   ids: SidebarSectionId[],
   id: SidebarSectionId,

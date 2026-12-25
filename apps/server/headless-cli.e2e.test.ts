@@ -71,8 +71,6 @@ defaults:
 teams:
   - name: Launch Room
     prune: true
-    brief: |
-      We rehearse a product launch before it happens. Never ask the person anything.
 bots:
   - name: Room Lead
     chief: true

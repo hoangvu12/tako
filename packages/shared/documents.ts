@@ -2,6 +2,8 @@
 // kept per bot with their last versions, shown in chat as a file card and in the bot's panel under Files.
 import Papa from "papaparse";
 
+import { titledFileName } from "./file-name.ts";
+
 export const DOCUMENT_KINDS = ["markdown", "sheet", "html"] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 export type DocumentAuthor = "bot" | "person";
@@ -148,9 +150,6 @@ export function documentCard(meta: DocumentMeta, content: string, change: ChatDo
 
 const EXTENSION: Record<DocumentKind, string> = { markdown: "md", sheet: "csv", html: "html" };
 
-/** A file name safe on Windows and macOS, from the title. */
 export function documentFileName(title: string, kind: DocumentKind): string {
-  const printable = Array.from(title, (char) => (char.charCodeAt(0) < 32 ? "_" : char)).join("");
-  const stem = printable.replace(/[\\/:*?"<>|]/g, "_").replace(/^[.\s]+|[.\s]+$/g, "").slice(0, 150) || "document";
-  return `${stem}.${EXTENSION[kind]}`;
+  return titledFileName(title, `.${EXTENSION[kind]}`, "document");
 }

@@ -87,6 +87,9 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
         if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0 || folded(child)) continue;
         // a drawing surface (the bot's mark) keeps transparent room around what it draws: its box is not its paint
         if (child.tagName === "CANVAS") continue;
+        const cutToAnotherShape = style.clipPath.startsWith("url(");
+        if (cutToAnotherShape) continue;
+        const paintsOnlyThroughItsChildren = child.tagName === "g";
         // an open menu or popover floats over the rows on purpose: it is an overlay, not the row's own paint
         if (child.matches('[role="menu"], [role="listbox"], .popover-surface, .menu-surface, [role="dialog"]:not([aria-modal="true"])')) continue;
         // a resize grip straddles its pane's edge on purpose, a transparent strip to drag
@@ -95,7 +98,7 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
         if (style.position === "fixed" && !child.children.length && !child.textContent?.trim() && (parse(style.backgroundColor)?.a ?? 0) === 0
           && style.backgroundImage === "none" && style.boxShadow === "none" && parseFloat(style.borderTopWidth) + parseFloat(style.borderLeftWidth) === 0) continue;
         const box = child.getBoundingClientRect();
-        if (box.width > 0 && box.height > 0) {
+        if (!paintsOnlyThroughItsChildren && box.width > 0 && box.height > 0) {
           const t = Math.max(box.top, clip.top), b = Math.min(box.bottom, clip.bottom);
           if (b > t) { top = Math.min(top, t); bottom = Math.max(bottom, b); left = Math.min(left, Math.max(box.left, clip.left)); right = Math.max(right, Math.min(box.right, clip.right)); }
         }

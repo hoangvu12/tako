@@ -1,3 +1,4 @@
+// Automations, the Team map and the Inbox from Settings > Advanced,
 import { expect } from "vite-plus/test";
 
 type Ui = (verb: string, ...args: string[]) => Promise<Record<string, any>>;
@@ -60,7 +61,7 @@ export async function dismissNotices(ui: Ui): Promise<void> {
   }
 }
 
-/** You > Settings, then a pane of its rail: General, Permissions, Models, Advanced features... */
+/** You > Settings, then a pane of its rail: General, Permissions, Models, Advanced... */
 export async function openSettings(ui: Ui, pane?: string): Promise<void> {
   await dismissNotices(ui);
   await clickByName(ui, "You", "button");
@@ -74,13 +75,13 @@ export async function openSettings(ui: Ui, pane?: string): Promise<void> {
 }
 
 export async function openAdvancedSettings(ui: Ui, page: string): Promise<void> {
-  await openSettings(ui, "Advanced features");
+  await openSettings(ui, "Advanced");
   await clickByName(ui, new RegExp(`^${page.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?: |$)`), "button");
 }
 
-/** A row of Advanced features' first card, which opens that place straight away. */
+/** A row of Advanced's first card, which opens that place straight away. */
 export async function openFromBotsSettings(ui: Ui, row: "Inbox" | "Team map" | "Files"): Promise<void> {
-  await openSettings(ui, "Advanced features");
+  await openSettings(ui, "Advanced");
   await clickByName(ui, row, "button");
 }
 
