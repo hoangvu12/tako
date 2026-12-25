@@ -1,20 +1,24 @@
 // Codex's approval parameters per named mode. Ask and Auto run in Tako's own permission profile: Codex's legacy
 // workspace-write sandbox reads the whole disk (codex-cli 0.167).
+import { tmpdir } from "node:os";
 import { isAbsolute } from "node:path";
 
 import { under } from "../conversation-folders.ts";
 import { plainRecord } from "./codex-app-approval.ts";
 import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
-import { CODEX_WORKSPACE_PROFILE, codexWorkspaceFilesystem, type EngineReadScope } from "./engine-read-scope.ts";
+import { CODEX_WORKSPACE_PROFILE, codexReads, type EngineReadScope } from "./engine-read-scope.ts";
 
 /** The profile keeps what config.toml's `[sandbox_workspace_write]` gives the legacy sandbox (codex-cli 0.167). */
-export function workspaceProfile(scope: EngineReadScope, codexConfig: unknown): Record<string, unknown> {
+export function workspaceProfile(scope: EngineReadScope, cwd: string, codexConfig: unknown): Record<string, unknown> {
   const workspace = plainRecord(plainRecord(codexConfig)?.sandbox_workspace_write) ?? {};
-  const filesystem: Record<string, string> = codexWorkspaceFilesystem(scope);
-  if (workspace.exclude_slash_tmp === true) delete filesystem[":slash_tmp"];
-  if (workspace.exclude_tmpdir_env_var === true) delete filesystem[":tmpdir"];
   const extra = Array.isArray(workspace.writable_roots) ? workspace.writable_roots.filter((root): root is string => typeof root === "string" && isAbsolute(root)) : [];
-  for (const root of extra) if (!scope.hidden.some((path) => under(root, path))) filesystem[root] = "write";
+  const writable: Record<string, string> = {
+    ":workspace_roots": cwd,
+    ...(workspace.exclude_slash_tmp === true ? {} : { ":slash_tmp": "/tmp" }),
+    ...(workspace.exclude_tmpdir_env_var === true ? {} : { ":tmpdir": tmpdir() }),
+    ...Object.fromEntries(extra.filter((root) => !scope.hidden.some((path) => under(root, path))).map((root) => [root, root])),
+  };
+  const filesystem = { ...codexReads(scope, Object.values(writable)), ...Object.fromEntries(Object.keys(writable).map((name) => [name, "write"])) };
   return { filesystem, ...(workspace.network_access === true ? { network: { enabled: true } } : {}) };
 }
 
@@ -41,10 +45,8 @@ export interface CodexApprovalParams {
 }
 
 /** Codex persists these on its native thread, so they are explicit on start, resume and every turn.
- * Codex has no narrower "edits only" sandbox, so a stray Edits value asks. With a read scope, Ask and Auto run in
- * Tako's own permission profile, which also hides the scope's paths from reads; Codex's legacy
- * workspace-write sandbox reads the whole disk. */
-export function namedApprovalParams(mode: Exclude<ApprovalMode, "custom">, scope?: EngineReadScope, codexConfig?: unknown): CodexApprovalParams {
+ * Codex has no narrower "edits only" sandbox, so a stray Edits value asks. */
+export function namedApprovalParams(mode: Exclude<ApprovalMode, "custom">, workspace?: { scope: EngineReadScope; cwd: string }, codexConfig?: unknown): CodexApprovalParams {
   if (mode === "full") {
     return {
       thread: {
@@ -64,14 +66,14 @@ export function namedApprovalParams(mode: Exclude<ApprovalMode, "custom">, scope
     thread: { approvalPolicy: "on-request", approvalsReviewer, sandbox: "workspace-write" },
     turn: { approvalPolicy: "on-request", approvalsReviewer, sandboxPolicy: { type: "workspaceWrite" } },
   };
-  if (!scope) return legacy;
+  if (!workspace) return legacy;
   const named = { permissions: CODEX_WORKSPACE_PROFILE, approvalPolicy: "on-request", approvalsReviewer };
   return {
     thread: named,
     turn: named,
     // codex-cli 0.167 accepts a profile defined only in the thread layer, then fails every model request with "failed
     // to load workspace requirements: invalid input parameter" unless default_permissions names it there too
-    config: { default_permissions: CODEX_WORKSPACE_PROFILE, permissions: { [CODEX_WORKSPACE_PROFILE]: workspaceProfile(scope, codexConfig) } },
+    config: { default_permissions: CODEX_WORKSPACE_PROFILE, permissions: { [CODEX_WORKSPACE_PROFILE]: workspaceProfile(workspace.scope, workspace.cwd, codexConfig) } },
     fallback: legacy,
   };
 }
