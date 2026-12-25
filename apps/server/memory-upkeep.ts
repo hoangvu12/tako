@@ -3,7 +3,6 @@ import { join } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
-import { pruneRetiredFacts } from "./memory-facts.ts";
 import { buildUpdates, type DayConversation } from "./memory-digests.ts";
 import { DREAM_FIRST_LOOKBACK_MS, DREAM_MIN_CONVERSATIONS, dreamPrompt, parseDream, type DreamConversation } from "./memory-dream.ts";
 import { libraryCutover, type Scope } from "./memory-library.ts";
@@ -14,8 +13,6 @@ export { dreamConversations } from "./memory-dream.ts";
 export const MODEL_TIMEOUT_MS = 60_000;
 export const DREAM_TIMEOUT_MS = 180_000;
 export const TIDY_CHECK_MS = 10 * 60_000;
-/** Rows of facts deleted by hand are kept this long, then dropped from the store. */
-export const RETIRED_FACTS_KEEP_MS = 180 * 24 * 60 * 60_000;
 
 export interface UpkeepEngine {
   generateText?: (prompt: string, options?: { signal?: AbortSignal }) => Promise<string>;
@@ -299,7 +296,6 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
 
   const updatesDue = (botId: string) => Boolean(deps.updates) && afterHour() && !doneToday(loaded().bots[botId]?.lastUpdates?.at);
 
-  let prunedOn = "";
   async function tick(): Promise<void> {
     const started = generation;
     if (cancelled(started)) return;
@@ -319,14 +315,6 @@ export function createMemoryUpkeep(deps: UpkeepDeps): MemoryUpkeep {
         } catch (error) {
           log(`memory upkeep: dream failed for ${bot.id}: ${(error as Error).message}`);
         }
-      }
-      const today = memoryDate(now());
-      if (prunedOn === today) return;
-      prunedOn = today;
-      try {
-        pruneRetiredFacts(RETIRED_FACTS_KEEP_MS, now().getTime());
-      } catch (error) {
-        log(`memory upkeep: could not prune forgotten facts: ${(error as Error).message}`);
       }
     });
   }
