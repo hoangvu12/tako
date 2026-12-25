@@ -67,7 +67,6 @@ const DUSK_TOOLS: Tool[] = [
   { name: "request_sign_in", description: "Post a card asking the person to sign in to a site where you work.", input_schema: SCHEMA({ site: str("Site"), reason: str("Why") }, ["site"]) },
 ];
 
-/** agent-browser's own tools, as it lists them. */
 const AGENT_BROWSER_TOOLS = [
   { name: "agent_browser_open", description: "Open an address in your browser and return the page's snapshot.", inputSchema: SCHEMA({ url: str("The address") }, ["url"]) },
   { name: "agent_browser_snapshot", description: "Read the page's accessibility tree, with a ref for each element.", inputSchema: SCHEMA({}) },

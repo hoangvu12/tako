@@ -1,5 +1,3 @@
-// The bots' browser as the server hosts it: the engine's runtime and live view, which session a bot's browser is, and
-// the integration a turn mounts.
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -177,8 +175,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     },
     closeAll: () => Promise.all([agentBrowserSweep.closeAll(), extensionSetup.stop()]),
   };
-  /** Quits the bots' browsers so their cookies reach disk. They are closed only when the app is surely going: the runtime
-   * keeps a client for a browser closed under it. */
   async function flushBrowsers(final: boolean): Promise<void> {
     await Promise.all([deviceBrowser.letGoOfAll(), ...(final ? [agentBrowserSweep.closeOwned(), extensionSetup.stop()] : [])]);
   }
@@ -235,8 +231,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     if (!deps.boxChrome) return null;
     return deps.boxChrome(botId, turn);
   }
-  /** The kept browser profile x_search may read X through for this bot (apps/server/x-providers/session.ts), reached
-   * over agent-browser's DevTools socket. Never a temporary browser or a bot's own box. */
   const xAgentBrowsers = new Map<string, BrowserSitesTarget>();
   async function xSessionTarget(botId: string): Promise<XSessionTarget | null> {
     const bot = store.bot(botId);
@@ -248,7 +242,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     xAgentBrowsers.set(key, sites);
     return { key, session: sites.session };
   }
-  /** A stopped session is started first. */
   async function xSessionRead(target: XSessionTarget, request: ResponseRead): Promise<ReadAnswer> {
     const sites = xAgentBrowsers.get(target.key);
     if (!sites) throw new Error("That browser is not one X can be read through.");
@@ -257,7 +250,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   function browserReady(): boolean {
     return browserEngineStatus().kind === "ready";
   }
-  /** A browser of this host itself could start. A bot's VPS box brings its own Chromium, so this decides nothing there. */
   function hostBrowserUsable(): boolean {
     return !chromeLauncher.hostBrowserMissing();
   }
@@ -319,7 +311,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     const spec = browserSessionSpec(engine.binaryPath, session, profile, inBox ? undefined : await browserEgress.open(session), inBox ?? undefined);
     return { session, spec: used && used.env.AGENT_BROWSER_CDP === spec.env.AGENT_BROWSER_CDP ? used : spec };
   }
-  /** fill_login's reads and typing. */
   function loginInput(session: string, spec: Spec, env: NodeJS.ProcessEnv): Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click" | "reloadIfBotsScriptRan"> {
     return { engine: (args) => inRunningBrowser(spec.command, env, args), ...relayInput(spec, session) };
   }

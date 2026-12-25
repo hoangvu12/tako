@@ -31,7 +31,6 @@ const READ: CalibratedIdentity = {
 
 type NavigationAnswer = "commits" | "stays blank" | "silence" | `net::${string}`;
 
-/** One tab of a Chrome that answers each Page.navigate as told, in order. */
 function tabThat(...answers: NavigationAnswer[]) {
   let hear = (_message: string) => {};
   const say = (message: object) => queueMicrotask(() => hear(JSON.stringify(message)));

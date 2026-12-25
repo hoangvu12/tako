@@ -10,7 +10,6 @@ import { gatedAgentRpc } from "./gated-calls.ts";
 const SPEC = { command: "agent-browser", args: ["mcp"], env: {} };
 const ATTACHED = { ...SPEC, env: { AGENT_BROWSER_CDP: "http://127.0.0.1:9333" } };
 
-/** As apps/server/host/browser.ts wires it. */
 function onHost(host: EgressHost) {
   const egress = new BrowserEgress();
   egress.configure({ host, config: () => ({}), ownership: { botOwned: async () => false } as unknown as ListenerOwnership, listeners: new OwnListeners(host, { env: {}, streamPorts: () => [], devToolsPorts: () => [] }) });
@@ -20,8 +19,7 @@ function onHost(host: EgressHost) {
 
 const OPENS_REDDIT = [
   { name: "agent_browser_open", arguments: { url: "https://www.reddit.com/r/test/" } },
-  { name: "agent_browser_navigate", arguments: { url: "old.reddit.com/r/test" } },
-  { name: "agent_browser_tabs", arguments: { action: "new", url: "https://i.redd.it/a.png" } },
+  { name: "agent_browser_open", arguments: { url: "old.reddit.com/r/test", tab: "new" } },
   { name: "agent_browser_tab_new", arguments: { url: "https://www.reddit.com/" } },
 ];
 

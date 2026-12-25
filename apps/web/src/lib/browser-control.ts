@@ -1,15 +1,14 @@
 import type { PreviewStreamInput } from "./browser-stream-client";
+import { QUEUE_LIMIT } from "./browser-stream-v1";
 
 export type BrowserTakeStatus = "" | "pending" | "slow" | "stale";
 
-/** How a viewer's input reaches the browser: one request at a time. */
 export interface ControlTransport {
   send(input: PreviewStreamInput): void;
   /** Drops queued movement and waits for the rest. */
   drain(): Promise<void>;
   settle(): Promise<void>;
   size(): number;
-  /** The view stops taking input once the browser falls behind it. */
   stopped(): boolean;
   /** Resolves once this viewer holds the browser; `waited` when bot work was running then. */
   take(): Promise<{ waited: boolean } | void>;
@@ -18,8 +17,7 @@ export interface ControlTransport {
 
 export const BROWSER_HAND_BACK_MS = 8_000;
 export const BROWSER_TAKE_NOTICE_MS = 300;
-// The input queue halts beyond 32 unsent inputs, and a slow take can buffer more.
-const FLUSH_BATCH = 16;
+const FLUSH_BATCH = QUEUE_LIMIT / 2;
 const MODIFIER_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
 const DISCRETE_KEYS = new Set(["Backspace", "Enter", "Tab", "Escape", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
 const COMMANDS = new Set<PreviewStreamInput["type"]>(["navigate", "history", "reload", "tabSelect", "tabNew", "tabClose"]);

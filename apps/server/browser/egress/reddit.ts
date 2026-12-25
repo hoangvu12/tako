@@ -38,8 +38,6 @@ const opensAddress = (args: unknown) => {
   return typeof url === "string" && isRedditAddress(url);
 };
 
-/** Whether a browser tool call on `host` would open Reddit: every tool that opens an address takes it as `url`,
- * and so does each step of a batch. */
 export function opensReddit(host: EgressHost, params: unknown): boolean {
   if (!inCloud(host) || !params || typeof params !== "object") return false;
   const args = (params as { arguments?: unknown }).arguments;

@@ -34,11 +34,9 @@ export const X_ACCOUNT_TELL = {
   signedOut: "To get live X results, sign in to x.com in my browser.",
 } as const;
 
-/** The bot's browser this person signs in to X with: a kept profile. */
 export interface XSessionTarget { key: string; session: string }
 
 export interface XSessionBrowser {
-  /** Null when the bot has no such browser here (no browser, or a temporary one). */
   target(botId: string, threadId?: string): Promise<XSessionTarget | null>;
   read(target: XSessionTarget, request: { url: string; ops: readonly string[]; timeoutMs: number }): Promise<{ url: string; responses: Array<{ name: string; status: number; body: string }> }>;
 }

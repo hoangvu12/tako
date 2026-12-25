@@ -1,5 +1,3 @@
-// A bot's browser keeps its sign-ins (x.com included) across turns and app restarts: the same bot always lands on the same
-// profile folder, which nothing erases; only a chosen temporary browser is thrown away.
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

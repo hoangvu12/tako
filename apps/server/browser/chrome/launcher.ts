@@ -265,7 +265,6 @@ export class ChromeLauncher implements BrowserLaunch {
     return (await loadOrCalibrateIdentity(this.options.dataDir, options, calibrate)).identity;
   }
 
-  /** The Chrome and its identity: found or downloaded once, and read once per version. */
   async binary(): Promise<{ path: string; identity: ChromeIdentity; product: string; source: FoundChrome["source"] }> {
     const plan = this.plan();
     if (plan.kind === "legacy") throw new Error(`no Chrome to run here (${plan.reason})`);

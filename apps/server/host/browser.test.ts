@@ -61,7 +61,6 @@ function setup({ server = false, holder, bots: botIds = ["scout"], turnResources
   return { cfg, host, minted, bots };
 }
 
-/** agent-browser counts as installed, whatever this machine has. */
 function withAgentBrowser() {
   let previousStatus: typeof browserEngineStatus | undefined;
   beforeEach(() => {

@@ -1,5 +1,4 @@
-// People's views of a bot's browser: GET …/browser/live as server-sent events, POST …/browser/action. Never mix login
-// frames into the general events feed, which every device reads.
+// Never mix login frames into the general events feed, which every device reads.
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { BrowserLive } from "../browser-live.ts";

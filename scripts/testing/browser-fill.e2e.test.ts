@@ -56,7 +56,6 @@ function jpegSize(bytes: Buffer): PageSize | null {
   return null;
 }
 
-/** Collects the server-sent events a live view writes. */
 class SseRecorder extends EventEmitter {
   destroyed = false;
   writableEnded = false;

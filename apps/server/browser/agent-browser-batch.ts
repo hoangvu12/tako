@@ -84,7 +84,6 @@ export function agentBrowserStep(step: BatchStepOf, tools: unknown): { ok: true;
 const STEP_NAME_KEYS = ["action", "tool", "command", "step", "name"] as const;
 const OPENS: ReadonlySet<string> = new Set(["navigate", "goto", "go", "visit", "go_to"]);
 
-/** A step's `do` as models write it: under another key, as the tool's whole name, or as another browser tool's name for it. */
 export function stepAction(step: unknown): unknown {
   if (!step || typeof step !== "object" || Array.isArray(step)) return step;
   const record = { ...step as Record<string, unknown> };

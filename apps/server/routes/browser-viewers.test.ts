@@ -11,11 +11,8 @@ const LOOPBACK: RequestAuth = { kind: "loopback", scopes: ["admin", "client"] } 
 
 interface Fixture {
   origin: string;
-  /** The live views opened, by the view each asked to carry on from. */
   resumes: Array<string | null | undefined>;
-  /** The person each live view was opened for. */
   people: Array<string | undefined>;
-  /** The panel size each live view opened at. */
   sizes: Array<{ width: number; height: number } | null | undefined>;
 }
 

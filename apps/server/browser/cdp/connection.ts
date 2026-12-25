@@ -134,7 +134,6 @@ export class CdpConnection {
   }
 }
 
-/** One flat session: the browser itself (id null) or a page. */
 export class CdpSession {
   readonly connection: CdpConnection;
   readonly id: string | null;

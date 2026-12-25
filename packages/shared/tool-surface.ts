@@ -3,6 +3,12 @@
 // (`mcp__computer__click`, `computer__click`), prefixed (`computer_click`) or
 // bare (`click`).
 
+const AGENT_BROWSER_TOOLS = [
+  "agent_browser_open", "agent_browser_click", "agent_browser_fill", "agent_browser_type", "agent_browser_press",
+  "agent_browser_select", "agent_browser_check", "agent_browser_screenshot", "agent_browser_hover", "agent_browser_upload",
+  "agent_browser_drag", "agent_browser_scroll", "agent_browser_dialog", "agent_browser_eval", "agent_browser_batch",
+];
+
 /** Tools whose completion can change what a screen shows. A bot on a
  * computer is illustrated only after one of these; the built-in browser's
  * read-only calls (snapshot, read, get_text, waits) stay out by the same rule. */
@@ -12,10 +18,7 @@ export const SCREEN_TOUCHING_TOOLS: ReadonlySet<string> = new Set([
   // built-in browser: the Electron surface's names, from older remote harnesses
   "browser_navigate", "browser_type", "browser_press", "browser_scroll", "browser_hover", "browser_drag",
   "browser_select_option", "browser_back", "browser_forward", "browser_screenshot",
-  // built-in browser: agent-browser's names
-  "agent_browser_open", "agent_browser_click", "agent_browser_fill", "agent_browser_type", "agent_browser_press",
-  "agent_browser_select", "agent_browser_check", "agent_browser_screenshot", "agent_browser_hover", "agent_browser_upload",
-  "agent_browser_drag", "agent_browser_scroll", "agent_browser_dialog", "agent_browser_eval", "agent_browser_batch",
+  ...AGENT_BROWSER_TOOLS,
 ]);
 
 // Legacy MCP namespaces, or a desktop server__tool name under the MCP_NAME rule.

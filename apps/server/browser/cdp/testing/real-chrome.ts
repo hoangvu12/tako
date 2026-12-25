@@ -1,6 +1,3 @@
-// The real-Chrome suites run when DUSK_CDP_CHROME names a Chrome, or
-// when DUSK_CDP_E2E=1 asks for the one installed in the usual place (GitHub's
-// runners have Google Chrome). Otherwise they are skipped.
 import { existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 

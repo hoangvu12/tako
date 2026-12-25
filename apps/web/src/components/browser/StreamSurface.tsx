@@ -34,7 +34,6 @@ export interface StreamSurfaceHandle {
   readonly focusPage: () => void;
 }
 
-/** Opens the live view for this surface, at its size in CSS px. */
 export type SurfaceConnect = (size: { width: number; height: number }, events: PreviewStreamEvents) => LiveStreamClient;
 
 const RESIZE_THROTTLE_MS = 150;
@@ -166,7 +165,6 @@ export function StreamSurface(props: {
   const mouseClicksRef = useRef({ left: 1, middle: 1, right: 1, none: 1 });
   const lastClickRef = useRef<{ button: PreviewStreamMouseButton; time: number; x: number; y: number; count: number } | null>(null);
   const touchRef = useRef<TouchGesture | null>(null);
-  /** The stream opens once the surface's first size is known. */
   const [sized, setSized] = useState(false);
 
   const notify = useCallback((notice: NoticeInput) => {

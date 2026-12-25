@@ -6,7 +6,6 @@ import { vpsDockerArgs } from "./vps-computer.ts";
 /** Where a bot keeps screenshots, recordings, temp downloads and tool leftovers on its desktop. */
 export const BOX_SCRATCH_DIR = "/home/cua/scratch";
 
-/** Above this share of the disk in use, the oldest scratch goes first. */
 export const DISK_GUARD_PERCENT = 80;
 
 const CONTAINER_REF = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;

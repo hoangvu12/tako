@@ -1,5 +1,3 @@
-// Chrome's command line for the Chrome Tako starts itself, headless, to print and to read what it reports about itself.
-
 import { userInfo } from "node:os";
 
 import { credentialStoreFlags, gateChromeFlags } from "../egress/gate.ts";

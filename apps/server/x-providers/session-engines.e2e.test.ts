@@ -1,6 +1,3 @@
-// The X sign-in route on agent-browser's Chrome over its DevTools socket, against a stand-in x.com search page that fetches
-// a recorded SearchTimeline answer the way x.com's app does. No X account and no real x.com is used.
-// Runs with DUSK_CDP_E2E=1 (or DUSK_CDP_CHROME) where agent-browser is installed (DUSK_AGENT_BROWSER_PATH).
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";

@@ -1,6 +1,4 @@
-// agent-browser runs AGENT_BROWSER_EXECUTABLE_PATH with its own arguments. The identity flags ride a generated launcher, a
-// shell script that also sets Chrome's home and time zone, and execs Chrome (same process, same pid). On Windows a
-// batch file is written too, but Chrome is started itself (launcher.ts `direct`).
+// agent-browser runs AGENT_BROWSER_EXECUTABLE_PATH with its own arguments.
 import { execFile } from "node:child_process";
 import { chmodSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";

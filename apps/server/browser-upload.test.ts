@@ -105,7 +105,6 @@ describe("the files a browser elsewhere is given", () => {
     expect(linked.every((path) => path.startsWith(folder + sep))).toBe(true);
     expect(linked.map((path) => basename(path))).toEqual(["report.txt", "Invoice.pdf"]);
     expect(readFileSync(linked[0]!, "utf8")).toBe("report");
-    // Without everyFile, a file already under its own name is given as it is.
     expect(await namedUploadPaths([{ file: source, name: null }], folder)).toEqual([source]);
     rmSync(root, { recursive: true, force: true });
   });

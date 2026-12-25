@@ -18,7 +18,6 @@ const IDENTITY_PROBE = `(async () => ({
 }))()`;
 
 export interface CalibratedIdentity extends ChromeIdentity {
-  /** Browser.getVersion's product, e.g. "Chrome/153.0.8010.12". */
   product: string;
   /** The binary's fingerprint when it was read. */
   fingerprint: string;
@@ -101,12 +100,6 @@ export interface CalibrateOptions {
   handshakeTimeoutMs?: number;
 }
 
-/**
- * Reads what this binary reports about itself, headless, with no override and
- * no gate: the user agent with "HeadlessChrome" made "Chrome" (what it sends
- * headed) and its own client-hint metadata. A build
- * that names itself headless anywhere else, such as the headless shell, is refused.
- */
 export async function calibrateIdentity(options: CalibrateOptions): Promise<CalibratedIdentity> {
   const fingerprint = chromeFingerprint(options.executablePath);
   const userDataDir = mkdtempSync(join(options.tmpRoot ?? tmpdir(), "dusk-calibrate-"));

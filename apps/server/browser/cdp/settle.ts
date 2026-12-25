@@ -124,7 +124,6 @@ export function classifyChallenge(probe: PageProbe, frameUrls: readonly string[]
   return null;
 }
 
-/** A page, as the settle loop reads it. */
 export interface PageReader {
   /** Null while the page is between documents, as it is the moment a check clears and the site loads. */
   probe(): Promise<PageProbe | null>;

@@ -22,7 +22,6 @@ export interface ClosedBrowser {
 }
 
 export const RECENT_TABS_MS = 60 * 60_000;
-/** At most this many tabs are pictured and kept. */
 export const RECENT_TABS_LIMIT = 8;
 /** A larger last screen is dropped rather than kept in memory. */
 const IMAGE_LIMIT = 2 * 1024 * 1024;

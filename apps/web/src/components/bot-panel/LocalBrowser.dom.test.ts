@@ -89,8 +89,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); delete document.docu
 
 const q = <T extends HTMLElement = HTMLElement>(selector: string) => host.querySelector<T>(selector);
 const render = (props: Record<string, unknown> = {}, options: { onlyWhileOpen?: boolean; wide?: boolean } = {}) => act(async () => { root.render(createElement(LocalBrowserSection, { ...options, bot: { ...(BOT as object), ...props } as never })); });
-/** The first input takes the browser before it is sent, over several promises. */
-const taken = async () => { for (let turn = 0; turn < 20; turn++) await Promise.resolve(); };
+const taken = () => new Promise((resolve) => setTimeout(resolve));
 const message = (value: Record<string, unknown>) => act(async () => { f.surface!.onMessage(value); await taken(); });
 const click = (selector: string) => act(async () => { q(selector)!.click(); await taken(); });
 

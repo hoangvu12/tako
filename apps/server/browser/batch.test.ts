@@ -5,7 +5,6 @@ import type { ToolResult } from "./shape.ts";
 
 const textResult = (text: string): ToolResult => ({ content: [{ type: "text", text }] });
 
-/** A runner whose steps answer with `answer`, given `limitMs`. */
 function runner(answer: (step: BatchStepOf) => ToolResult, { limitMs = 60_000, checkpoint }: { limitMs?: number; checkpoint?: () => void } = {}): StepRunner<BatchStepOf> {
   return {
     deadline: Date.now() + limitMs, limitMs,

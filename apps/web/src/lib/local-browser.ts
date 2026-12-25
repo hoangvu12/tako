@@ -20,7 +20,6 @@ const POLL_MS = 5_000;
 const RETRY_MS = 1_000;
 const NONE: LocalBrowserState = { open: false, closed: null };
 
-/** The surfaces gallery's stand-in for the server's answer; `tabs`, an open browser's tabs, each with a still page. */
 export type LocalBrowserFixture = LocalBrowserState & { tabs?: ClosedTabView[]; working?: boolean };
 let fixture: LocalBrowserFixture | null = null;
 export function setLocalBrowserFixture(next: LocalBrowserFixture | null): void { fixture = next; }

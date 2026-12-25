@@ -224,7 +224,6 @@ export function createScreenDirect(options: {
     relayOpened(reason: ScreenFallbackReason | null) {
       stats.relay.open++;
       stats.relay.sessions++;
-      // a screen on a link that already goes direct is direct, though it came through the link agent
       const path: ScreenPath = reason === "link-direct" ? "direct" : "our-relay";
       stats.paths[path]++;
       stats.relay.reasons[reason ?? "none"]++;

@@ -1,4 +1,3 @@
-/** The page's selected text. */
 export const SELECTED_TEXT = `(() => {
   let doc = document;
   let el = doc.activeElement;

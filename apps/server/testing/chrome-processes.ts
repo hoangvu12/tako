@@ -3,7 +3,6 @@ import { readdirSync, readFileSync } from "node:fs";
 
 interface ListedProcess {
   args: string;
-  /** Exact arguments where the system keeps them apart (Linux). */
   argv?: string[];
 }
 
@@ -27,7 +26,6 @@ function linuxProcesses(): ListedProcess[] | null {
   return found;
 }
 
-/** Every process with its arguments, or null where the system will not list them. */
 export async function listProcesses(): Promise<ListedProcess[] | null> {
   if (process.platform === "linux") return linuxProcesses();
   if (process.platform === "win32") {
