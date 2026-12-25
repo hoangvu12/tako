@@ -36,6 +36,6 @@ export function createEngineLimitsRoutes(deps: EngineLimitsDeps) {
     if (deps.guestDriven(ctx.threadId)) return void ctx.json(ctx.res, 403, { error: ENGINE_LIMITS_GUEST });
     const report = await deps.load(planAccountsFromInstances(deps.configs())).catch(() => null);
     const accounts = engineLimitsFor({ instances: deps.instances(), status: deps.status, report });
-    return void ctx.json(ctx.res, 200, { text: JSON.stringify({ accounts }) });
+    return void ctx.json(ctx.res, 200, { text: JSON.stringify({ accounts }), data: { accounts } });
   };
 }
