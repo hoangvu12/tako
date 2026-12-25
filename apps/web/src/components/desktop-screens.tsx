@@ -5,13 +5,12 @@ import { EngineSetupCard, lazyScreen } from "./lazy-screens";
 export const KeyboardShortcutsModal = lazyScreen("KeyboardShortcutsModal", async () => (await import("./KeyboardShortcutsModal")).KeyboardShortcutsModal);
 export const SettingsModal = lazyScreen("SettingsModal", async () => (await import("./SettingsModal")).SettingsModal);
 
-// Most opened first: a Cloud page fetches these in this order.
-const SCREENS = [
+const MOST_OPENED_FIRST = [
   SettingsModal, KeyboardShortcutsModal,
   kindOf({ kind: "inbox" }).Draw, EngineSetupCard,
 ];
 const DEV_SCREENS = [
-  ...SCREENS,
+  ...MOST_OPENED_FIRST,
   PanelDetailsTab, PanelAdvancedTab, PanelPageBody, PanelAvatarEditor,
 ];
 
@@ -23,11 +22,11 @@ const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const REMOTE_PRELOAD_AFTER_MS = 5_000;
 const DEV_PRELOAD_AFTER_MS = 1_500;
 
-// In production on this machine a first open costs 8-28 ms, so a local page fetches each when it opens. Over a network,
-// or under Vite's unbundled dev server (hundreds of individual modules), preloading one per idle moment avoids stalls.
+const opensFastAnyway = (hostname: string, dev: boolean) => !dev && LOCAL_HOSTS.has(hostname);
+
 export function preloadScreens(hostname = location.hostname, dev = false): () => void {
-  if (!dev && LOCAL_HOSTS.has(hostname)) return () => {};
-  const list = dev ? DEV_SCREENS : SCREENS;
+  if (opensFastAnyway(hostname, dev)) return () => {};
+  const list = dev ? DEV_SCREENS : MOST_OPENED_FIRST;
   const delayMs = dev ? DEV_PRELOAD_AFTER_MS : REMOTE_PRELOAD_AFTER_MS;
   let stopped = false;
   let cancelWait = () => {};
