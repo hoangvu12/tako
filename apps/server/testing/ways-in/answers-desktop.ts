@@ -254,7 +254,7 @@ export const LIVE_ANSWERS = answers(
     RTCPeerConnection opened in apps/web/src/lib/live-call-media.ts
     WebSocket opened in apps/web/src/lib/call/relay.ts
     WebSocket taken in apps/server/voice/sound-socket.ts`)],
-  [person({ spot: "message-box" }, "dictation needs the person's voice"), ["WebSocket opened in apps/desktop/voice-input-main.mjs", "WebSocket taken in apps/server/voice/dictation/route.ts"]],
+  [person({ spot: "message-box" }, "dictation needs the person's voice"), ["WebSocket opened in apps/desktop/voice-input-main.mjs", "WebSocket opened in apps/web/src/lib/dictation/link.ts", "WebSocket taken in apps/server/voice/dictation/route.ts"]],
   [no("a shorter road for the browser and desktop pictures above, not a way in of its own"), each(`
     WebSocket taken in apps/server/routes/upgrades.ts`)],
   [no("a bot's own programs reaching their browser or the network, never a person"), each(`

@@ -32,8 +32,8 @@ to finish and sends once `done` arrives; Esc puts back exactly what the box held
 typed and shows one line inside the box. Fetch `messages` with the fixture's printed URL and bot ID to see what was
 sent. Stop only the fixture launcher with Ctrl-C to remove its temporary data.
 
-The phone app keeps its own recognizer (`apps/web/src/lib/use-composer-dictation.ts`); `Composer.dictation.test.ts`
-covers it. The rest of this page is about the Mac's speech helper, which calls still use.
+The phone app keeps its own recognizer (`apps/web/src/lib/use-composer-dictation.ts`);
+`apps/web/src/components/Composer.dictation.test.ts` covers it. The rest of this page is about the Mac's speech helper, which calls still use.
 
 ## The Mac's speech helper
 
