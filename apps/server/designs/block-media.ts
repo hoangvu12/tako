@@ -2,10 +2,10 @@ import { createHash } from "node:crypto";
 import { imageMimeOf } from "../attachments.ts";
 import { openMessageFile, type OpenedMessageFile } from "../message-file.ts";
 import { botFileSource, type BotFolders } from "../pages/bundle.ts";
-import { selfContainedSvg } from "../site-icons.ts";
 import { fetchPublicPage, type PageFetchOptions } from "../wait-probes.ts";
 import { svgItWasDrawnFrom, type KeptFiles } from "./kept-files.ts";
 import type { ImageLook, imageLook } from "./picture.ts";
+import { selfContainedSvg } from "./self-contained-svg.ts";
 import { readFont, readSheet, sheetFile, uprightOf } from "./web-fonts.ts";
 
 export interface Uncopied {

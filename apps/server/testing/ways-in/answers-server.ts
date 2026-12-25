@@ -141,7 +141,6 @@ export const API_ANSWERS = answers(
     GET /api/health
     GET /api/page-files/${"${token}"}/
     GET /api/seal-key
-    GET /api/site-icon
     GET /api/threads/([\w-]+)/events
     GET /api/threads/([\w-]+)/messages/([\w-]+)/app
     GET /api/threads/([\w-]+)/messages/([\w-]+)/pull-request
@@ -243,6 +242,5 @@ export const OTHER_ANSWERS = answers(
     ^/\.well-known/tako/domain-check/([a-f0-9]{64})$ in index.ts
     /health in webhook-ingress.ts`)],
   [no("part of a link being checked, not an address of this server"), each(`
-    / in mobile/link.ts
-    / in team-library.ts`)],
+    / in mobile/link.ts`)],
 );

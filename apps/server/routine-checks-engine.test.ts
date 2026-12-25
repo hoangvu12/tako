@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -47,8 +47,8 @@ function harness(options: { bot?: () => "ready" | "busy" | "missing"; turn?: () 
   const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
   const tick = async () => { await manager.tick(); await settle(); };
   const watch = (extra: Partial<RoutineInput> = {}) => manager.create({
-    name: "Keep an eye on my day", prompt: "Check my day.", botId: "chief",
-    schedule: { type: "interval", everyMinutes: 15, anchorAt: now + 15 * MINUTE }, checks: ["calendar", "mail", "runs"], access: "read-and-draft", deliver: "brief", ...extra,
+    name: "My day", prompt: "Check my day.", botId: "chief",
+    schedule: { type: "interval", everyMinutes: 15, anchorAt: now + 15 * MINUTE }, checks: ["calendar", "mail", "runs"], access: "read-and-draft", ...extra,
   });
   const complete = (run: RoutineRun, ok = true, error?: string) => {
     if (error) manager.handleRuntimeEvent({ type: "runtime.error", threadId: run.threadId!, message: error } as never);
@@ -168,12 +168,11 @@ describe("routines with checks", () => {
     h.answers.push({ run: { prompt: "Old mail", key: "old-batch" } }, { run: { prompt: "Current calendar", key: "new-batch" } });
     const manual = h.manager.runNow(routine.id)!;
     await h.tick();
-    h.manager.update(routine.id, { botId: "bot-b", checks: ["calendar"], access: null, deliver: null });
+    h.manager.update(routine.id, { botId: "bot-b", checks: ["calendar"], access: null });
     open();
     await h.settle();
     expect(h.manager.listRuns()).toEqual([expect.objectContaining({ id: manual.id, botId: "bot-b", checkKey: "new-batch" })]);
     expect(h.manager.listRuns()[0]!.access).toBeUndefined();
-    expect(h.manager.listRuns()[0]!.deliver).toBeUndefined();
     expect(h.started[0]!.botId).toBe("bot-b");
   });
 
@@ -182,7 +181,7 @@ describe("routines with checks", () => {
     { edit: true, botId: "bot-b" },
   ])("reports a checked manual run to $botId's main chat (bot edit: $edit)", async ({ edit, botId }) => {
     const h = harness({ resolveResultsThread: (routine) => ({ threadId: `${routine.botId}-main`, main: true }) });
-    const routine = h.watch({ botId: "bot-a", deliver: null });
+    const routine = h.watch({ botId: "bot-a" });
     let open!: () => void;
     h.gate.wait = new Promise((resolve) => { open = resolve; });
     h.answers.push({ run: { prompt: "Checked work", key: "batch-1" } });
@@ -205,7 +204,7 @@ describe("routines with checks", () => {
     const h = harness();
     const routine = h.watch();
     await past(h, CHECK_BOOT_HOLD_MS + 15 * MINUTE);
-    expect(h.asked).toEqual([{ name: "Keep an eye on my day", manual: false }]);
+    expect(h.asked).toEqual([{ name: "My day", manual: false }]);
     expect(h.manager.listRuns()).toEqual([]);
     expect(h.started).toEqual([]);
     expect(h.manager.listRoutines()[0]).toMatchObject({ id: routine.id, checkedAt: h.now() });
@@ -218,7 +217,7 @@ describe("routines with checks", () => {
     h.answers.push({ run: { prompt: "[Records from Gmail]\ntwo new emails", key: "batch-1" } });
     await past(h, CHECK_BOOT_HOLD_MS + 15 * MINUTE);
     const [run] = h.manager.listRuns();
-    expect(run).toMatchObject({ status: "running", checkKey: "batch-1", access: "read-and-draft", deliver: "brief", triggerSource: "schedule" });
+    expect(run).toMatchObject({ status: "running", checkKey: "batch-1", access: "read-and-draft", triggerSource: "schedule" });
     expect(h.started).toHaveLength(1);
     expect(h.started[0]!.prompt).toContain("[Records from Gmail]\ntwo new emails");
     expect(h.manager.listRoutines()[0].checkedAt).toBeUndefined();
@@ -263,7 +262,7 @@ describe("routines with checks", () => {
     h.answers.push({ run: { prompt: "batch", key: "batch-1" } });
     await past(h, CHECK_BOOT_HOLD_MS + 15 * MINUTE);
     await past(h, 15 * MINUTE);
-    expect(h.asked.at(-1)).toEqual({ name: "Keep an eye on my day", manual: false, hold: "running" });
+    expect(h.asked.at(-1)).toEqual({ name: "My day", manual: false, hold: "running" });
     expect(h.manager.listRuns()).toHaveLength(1);
   });
 
@@ -386,7 +385,7 @@ describe("routines with checks", () => {
     h.advance(CHECK_BOOT_HOLD_MS);
     const quiet = h.manager.runNow(routine.id)!;
     await h.settle();
-    expect(h.asked).toEqual([{ name: "Keep an eye on my day", manual: true }]);
+    expect(h.asked).toEqual([{ name: "My day", manual: true }]);
     expect(h.manager.listRuns().find((run) => run.id === quiet.id)).toMatchObject({ status: "completed", report: { state: "quiet" } });
     expect(h.started).toEqual([]);
     h.answers.push({ run: { prompt: "batch", key: "batch-1" } });
@@ -416,17 +415,36 @@ describe("routines with checks", () => {
     expect(h.released).toEqual(["batch-1"]);
   });
 
-  it("keeps checks, access and delivery across restarts, and an edit can remove them", async () => {
+  it("keeps checks and access across restarts, and an edit can remove them", async () => {
     const h = harness();
     const routine = h.watch();
     h.restart();
-    expect(h.manager.listRoutines()[0]).toMatchObject({ checks: ["calendar", "mail", "runs"], access: "read-and-draft", deliver: "brief" });
+    expect(h.manager.listRoutines()[0]).toMatchObject({ checks: ["calendar", "mail", "runs"], access: "read-and-draft" });
     const saved = JSON.parse(readFileSync(h.file, "utf8")).routines[0];
-    expect(saved).toMatchObject({ checks: ["calendar", "mail", "runs"], access: "read-and-draft", deliver: "brief" });
-    const plain = h.manager.update(routine.id, { checks: null, access: null, deliver: null })!;
+    expect(saved).toMatchObject({ checks: ["calendar", "mail", "runs"], access: "read-and-draft" });
+    const plain = h.manager.update(routine.id, { checks: null, access: null })!;
     expect(plain.checks).toBeUndefined();
     expect(plain.access).toBeUndefined();
-    expect(plain.deliver).toBeUndefined();
+  });
+
+  it("removes the day watch Tako set up by itself, with its waiting run, and keeps the person's own routines", async () => {
+    const h = harness();
+    const mine = h.watch({ name: "Keep an eye on my day" }), renamed = h.watch({ name: "My morning" }), takos = h.watch({ name: "Keep an eye on my day" });
+    h.manager.runNow(takos.id);
+    h.manager.close();
+    const disk = JSON.parse(readFileSync(h.file, "utf8"));
+    for (const routine of disk.routines) if (routine.id !== mine.id) routine.deliver = "brief";
+    writeFileSync(h.file, JSON.stringify(disk));
+    h.restart();
+    await h.settle();
+    const kept = [mine.id, renamed.id].sort();
+    expect(h.manager.listRoutines().map((routine) => routine.id).sort()).toEqual(kept);
+    expect(JSON.parse(readFileSync(h.file, "utf8")).routines.map((routine: Routine) => routine.id).sort()).toEqual(kept);
+    expect(h.manager.listRuns()).toEqual([expect.objectContaining({ routineId: takos.id, status: "cancelled" })]);
+    await past(h, CHECK_BOOT_HOLD_MS);
+    expect(h.asked).toEqual([]);
+    await past(h, 15 * MINUTE);
+    expect(h.asked.map((asked) => asked.name).sort()).toEqual(["Keep an eye on my day", "My morning"]);
   });
 
   it("refuses checks it does not know, and checks on a routine that runs once", () => {

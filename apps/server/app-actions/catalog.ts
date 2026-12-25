@@ -11,7 +11,6 @@ export interface CatalogApp extends AppListing {
   package: string;
   version: string;
   main: string;
-  logo: string;
   files: CatalogFile[];
   keyAuthType?: "SECRET_TEXT" | "CUSTOM_AUTH" | "BASIC_AUTH";
   signIn?: Omit<AppSignInSpec, "package">;

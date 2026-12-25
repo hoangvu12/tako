@@ -397,6 +397,26 @@ describe("what the page gets", () => {
     expect(t.kept).toEqual([{ who: "bot", text: "All of it." }, { who: "bot", text: "one" }]);
   });
 
+  it("keeps only what was heard when the person hangs up in the middle of a voice, and nothing of one that waited behind it", async () => {
+    const t = await onCall();
+    t.speak("v1", "one two three four five six seven eight nine ten", 10);
+    t.line().tell({ type: "voice-stopped", turnId: "v1" });
+    t.speak("v2", "The result is in.", 2);
+    await vi.advanceTimersByTimeAsync(4_000);
+    t.controller.end(t.controller.current()!.callId);
+    expect(t.kept).toEqual([{ who: "bot", text: "one two three four" }]);
+  });
+
+  it("keeps only what was heard when the person talks over a voice and hangs up before the page has answered", async () => {
+    const t = await onCall();
+    t.speak("v1", "one two three four five six seven eight nine ten", 10);
+    await vi.advanceTimersByTimeAsync(4_000);
+    t.line().tell({ type: "person-started" });
+    await vi.advanceTimersByTimeAsync(500);
+    t.controller.end(t.controller.current()!.callId);
+    expect(t.kept).toEqual([{ who: "bot", text: "one two three four" }]);
+  });
+
   it("does not stop a voice that has long been heard to its end", async () => {
     const t = await onCall();
     t.speak("v1", "All of it.", 1);
