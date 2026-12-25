@@ -1,8 +1,10 @@
 # CI
 
 - `ready.yml` runs on a push to `ready/<name>`: guards, languages, lint, types, the rule tests and the tests that import
-  what the branch changed. A test that starts the whole server as its own program imports nothing, so only the full
-  suite runs it.
+  what the branch changed. A test that starts the whole server as its own program imports nothing, so for each changed
+  server file the five end-to-end tests that most often changed together with it run too
+  (`scripts/testing/changed-together.mjs`). Only a full run covers the rest: `gh workflow run ready.yml --ref main` runs
+  every check and every test in eight parts, without a build.
 - `main.yml` runs the same checks on every push to `main`, on what changed since the last green commit of `main`. Pushes
   that arrive during a run wait, and only the newest of them is checked next.
 - `check.yml` runs one command on one branch or commit, started by hand.
