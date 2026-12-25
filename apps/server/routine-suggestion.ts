@@ -1,19 +1,10 @@
 import type { RoutineRequestDefinition } from "../../packages/shared/routine-request.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { similarJob } from "./routine-bot-guard.ts";
-import { inputFromDefinition } from "./routine-request-input.ts";
 import type { RoutineRequestMessage, RoutineRequestStore } from "./routine-requests.ts";
-import { shapeNewRoutine } from "./routine-shape.ts";
 import type { Routine } from "./routines.ts";
 
 const jobOf = (definition: RoutineRequestDefinition) => ({ name: definition.name, prompt: definition.instructions });
-
-export function withDefaultWindow(definition: RoutineRequestDefinition, botId: string, now: number): RoutineRequestDefinition {
-  const { schedule } = shapeNewRoutine(inputFromDefinition(definition, botId, now));
-  return definition.schedule.type === "interval" && schedule.type === "interval" && schedule.window
-    ? { ...definition, schedule: { ...definition.schedule, window: schedule.window } }
-    : definition;
-}
 
 function suggestionLike(messages: RoutineRequestMessage[], definition: RoutineRequestDefinition): RoutineRequestMessage | undefined {
   return messages.find(({ card }) => {

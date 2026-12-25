@@ -27,7 +27,7 @@ import { apiKeySetup, isApiKeyEngine, needsCli, needsSignIn } from "@/lib/engine
 
 /** An AI app that simply isn't installed yet: the setup card says so, so the probe's own line is only news after a check. */
 export function notInstalledYet(reason: string | undefined): boolean {
-  return Boolean(reason && /CLI not found$|isn't installed, or isn't on this app's PATH/.test(reason));
+  return Boolean(reason && /CLI not found$|isn't installed, or isn't on this app's PATH|^Tako can't find Codex on this computer/.test(reason));
 }
 
 export function serverTerminal(): boolean {
@@ -681,6 +681,8 @@ export function EngineSetup({
       : t("engineSetup.terminalSignInCheck")
     : intent === "inject"
       ? t("engineSetup.injectDesc")
+      : instance.driverKind === "codex" && notInstalledYet(unavailable)
+        ? t("engineSetup.codexOwnCopy")
       : install?.server
         ? t("engineSetup.serverInstallDesc", { name: instance.displayName })
       : install?.managed

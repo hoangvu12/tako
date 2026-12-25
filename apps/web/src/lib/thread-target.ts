@@ -16,11 +16,3 @@ export function resolvedThreadTarget(
   const owners = state.bots.filter((bot) => ownsThread(bot, target.threadId));
   return owners.every((owner) => owner.id === target.botId) ? { botId: target.botId, threadId: target.threadId } : undefined;
 }
-
-export function existingThreadTarget(
-  target: { botId: string; threadId: string } | null,
-  state: { bots: ThreadOwner[] },
-): { botId: string; threadId: string } | undefined {
-  const resolved = resolvedThreadTarget(target ?? undefined, state);
-  return resolved && state.bots.some((bot) => ownsThread(bot, resolved.threadId)) ? resolved : undefined;
-}

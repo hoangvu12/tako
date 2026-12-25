@@ -61,8 +61,7 @@ describe("a quiet routine", () => {
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     const routine = created.body.routine;
     expect(routine).toMatchObject({ checks: ["probe"], probe: { kind: "page" } });
-    // a frequent routine made without a window runs in the person's waking hours (none learned yet: 7 AM to 11 PM)
-    expect(routine.schedule.window).toEqual({ start: "07:00", end: "23:00" });
+    expect(routine.schedule).not.toHaveProperty("window");
 
     expect(await f.runNow(routine.id)).toMatchObject({ status: "completed", report: { state: "quiet" } });
     expect(await f.runNow(routine.id)).toMatchObject({ status: "completed", report: { state: "quiet" } });
@@ -94,8 +93,8 @@ describe("the weekly allowance", () => {
     const bot = (await f.control(["new-bot", "--name", "Research"])).bot;
     const daily = await f.api("POST", "/api/routines", { name: "Morning digest", prompt: "Write my digest.", botId: bot.id, schedule: { type: "daily", time: "08:00", weekdays: [0, 1, 2, 3, 4, 5, 6] } });
     expect(daily.status).toBe(201);
-    // a daily routine in waking hours, made with no timing, runs around its time
-    expect(daily.body.routine.timing).toBe("around");
+    expect(daily.body.routine.schedule).toEqual({ type: "daily", time: "08:00", weekdays: [0, 1, 2, 3, 4, 5, 6] });
+    expect(daily.body.routine).not.toHaveProperty("timing");
     const turn = async (text: string) => {
       await f.control(["send", "--bot", bot.id, "--text", text]);
       expect(JSON.stringify(await f.control(["wait", "--bot", bot.id, "--timeout", "30"]))).toContain("settled");

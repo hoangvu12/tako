@@ -5,11 +5,9 @@ import { ATTACHMENTS_DIR } from "../attachments.ts";
 import { realFolders } from "../cloud-send-files.ts";
 import { routineSchema } from "../cloud-send-kinds.ts";
 import { addsOnlyDatedEntriesWithinBudget, adoptLibrary, memoryFiles, mergeMemoryText } from "../cloud-send-memory.ts";
-import { WATCH_NAME, watchAsMade } from "../host/default-watch.ts";
 import { adoptMemoryJournal, recordMemoryChange, type MemoryJournalEntry } from "../memory-journal.ts";
 import { botScope, inLibraryTransaction } from "../memory-library.ts";
 import { MEMORY_INDEX, parseMemoryPath, readMemoryDoc, resolveMemoryPath, writeMemoryDoc, type MemoryWriteResult } from "../memory-store.ts";
-import type { Routine, RoutineManager } from "../routines.ts";
 import { MEMORY_FILE_MAX_BYTES, readMemoryFile, workspaceDir } from "../workspace.ts";
 import type { MainBotParcel } from "./main-bot-parcel.ts";
 import type { SelfApi } from "./self-api.ts";
@@ -93,10 +91,8 @@ export async function takeInFiles(dataDir: string, { from, to, parcel, staged }:
   if (existsSync(join(dataDir, from))) await place(to, (full) => renameSync(join(dataDir, from), full));
 }
 
-export async function takeInRoutine({ routines, self }: { routines: Pick<RoutineManager, "listRoutines">; self: SelfApi },
+export async function takeInRoutine(self: SelfApi,
   { bot, into, folder, parcel }: { bot: string; into: string; folder: string; parcel: MainBotParcel }, { id, record, runs }: MainBotParcel["automations"][number]): Promise<void> {
-  const watched = routines.listRoutines().some((routine) => routine.botId === into && routine.name === WATCH_NAME && routine.id !== id);
-  if (watched && watchAsMade({ ...record, enabled: parcel.on.includes(`routine:${id}`) } as unknown as Routine)) return;
   const moved = JSON.parse(JSON.stringify({ record, runs }).replaceAll(`workspaces/${bot}/`, `workspaces/${into}/${folder}/${OWN_FILES}/`)) as { record: Record<string, unknown>; runs: Array<Record<string, unknown>> };
   const { sourceThreadId: _source, resultsThreadId: _results, ...routine } = moved.record;
   const body = { v: 1, key: `routine:${id}`, dataDir: parcel.dataDir, record: { ...routine, botId: into }, runs: moved.runs.map((run) => ({ ...run, botId: into })) };
