@@ -395,9 +395,10 @@ describe("profile", () => {
 });
 
 describe("errors", () => {
-  it("treats a network failure, junk and an oversized body as unavailable", async () => {
+  it("treats a network failure, a timeout, junk and an oversized body as unavailable", async () => {
     for (const response of [
       new Error("socket hang up"),
+      Object.assign(new Error("timed out"), { name: "TimeoutError" }),
       { body: "<html>oops</html>" },
       { body: JSON.stringify({ output: { found: true, data: { id: "1", text: "x".repeat(2_100_000) } } }) },
     ]) {
