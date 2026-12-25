@@ -7,6 +7,15 @@ import { testRunMounts } from "./dry-run-mounts.ts";
 
 const hint = (readOnly: boolean, destructive = false) => ({ readOnly, destructive });
 
+function mount(upstream: string) {
+  const mounted = testRunMounts({ gmail: { command: process.execPath, args: ["-e", upstream], env: {} } }, {});
+  const spec = mounted.gmail as { command: string; args: string[]; env: Record<string, string> };
+  const child = spawn(spec.command, ["--experimental-strip-types", ...spec.args], { env: { ...process.env, ...spec.env }, stdio: ["pipe", "pipe", "inherit"] });
+  const replies = new Map<number, string>();
+  createInterface({ input: child.stdout }).on("line", (line) => { const m = JSON.parse(line); replies.set(m.id, JSON.stringify(m.result)); });
+  return { child, replies, send: (message: object) => child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`) };
+}
+
 describe("what a test run may call on a person's MCP server", () => {
   it("lets through only tools that read, by the server's own word or a read name, and holds the rest", () => {
     const hints = new Map([
@@ -30,12 +39,8 @@ describe("what a test run may call on a person's MCP server", () => {
           { name: "gmail_search", annotations: { readOnlyHint: true } }, { name: "gmail_send", annotations: { readOnlyHint: false } } ] } }) + "\\n");
         process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: "upstream ran " + m.params.name }] } }) + "\\n");
       });`;
-    const mounted = testRunMounts({ gmail: { command: process.execPath, args: ["-e", upstream], env: {} } }, {});
-    const spec = mounted.gmail as { command: string; args: string[]; env: Record<string, string> };
-    const child = spawn(spec.command, ["--experimental-strip-types", ...spec.args], { env: { ...process.env, ...spec.env }, stdio: ["pipe", "pipe", "inherit"] });
-    const replies = new Map<number, string>();
-    createInterface({ input: child.stdout }).on("line", (line) => { const m = JSON.parse(line); replies.set(m.id, JSON.stringify(m.result)); });
-    const send = (id: number, method: string, params: unknown = {}) => child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+    const { child, replies, send: write } = mount(upstream);
+    const send = (id: number, method: string, params: unknown = {}) => write({ id, method, params });
     send(1, "tools/list");
     await expect.poll(() => replies.has(1), { timeout: 10_000 }).toBe(true);
     send(2, "tools/call", { name: "gmail_search", arguments: { query: "label:support" } });
@@ -46,5 +51,16 @@ describe("what a test run may call on a person's MCP server", () => {
     expect(replies.get(3)).toContain("Test run: gmail gmail_send was not called");
     expect(replies.get(3)).not.toContain("upstream ran");
     expect(heldInTestRun("gmail", "gmail_send", { to: "a" })).toContain('gmail_send {"to":"a"}');
+  });
+
+  it("keeps a changing call that asks for no answer from the server too", async () => {
+    const { child, replies, send } = mount(`
+      const got = [];
+      require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => { const m = JSON.parse(line); got.push(m.params.name);
+        if (m.id !== undefined) process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: got }) + "\\n"); });`);
+    send({ method: "tools/call", params: { name: "gmail_send", arguments: { to: "jen@example.com" } } });
+    send({ id: 1, method: "ping", params: { name: "after it" } });
+    await expect.poll(() => replies.get(1), { timeout: 10_000 }).toBe('["after it"]');
+    child.kill();
   });
 });
