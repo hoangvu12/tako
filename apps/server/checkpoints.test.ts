@@ -25,8 +25,7 @@ function shadowOf(bot: string, cwd: string): string {
   return join(CHECKPOINTS_DIR, bot, createHash("sha256").update(realpathSync(cwd)).digest("hex").slice(0, 16));
 }
 
-async function snapshotsIn(bot: string, cwd: string): Promise<{ hash: string; label: string }[]> {
-  await drain(bot, cwd);
+function snapshotsIn(bot: string, cwd: string): { hash: string; label: string }[] {
   const lines = userGit(shadowOf(bot, cwd), "log", "--format=%H%x09%s").split("\n").filter(Boolean);
   lines.pop(); // the root of the log is always the empty base marker
   return lines.map((line) => {
@@ -86,13 +85,13 @@ describe("snapshot", () => {
 
     const again = await snapshot(bot, cwd, "turn 22222222");
     expect(again).toBe(first);
-    expect(await snapshotsIn(bot, cwd)).toEqual([{ hash: first, label: "turn 11111111" }]);
+    expect(snapshotsIn(bot, cwd)).toEqual([{ hash: first, label: "turn 11111111" }]);
 
     writeFileSync(join(cwd, "a.txt"), "two");
     const second = await snapshot(bot, cwd, "turn 33333333");
     expect(second).toMatch(/^[0-9a-f]{40}$/);
     expect(second).not.toBe(first);
-    expect((await snapshotsIn(bot, cwd)).map((c) => c.label)).toEqual(["turn 33333333"]);
+    expect(snapshotsIn(bot, cwd).map((c) => c.label)).toEqual(["turn 33333333"]);
   });
 
   it("keeps only the newest usable checkpoint", async () => {
@@ -101,7 +100,7 @@ describe("snapshot", () => {
     await snapshot(bot, cwd, "old turn");
     writeFileSync(join(cwd, "a.txt"), "latest payload");
     const latest = await snapshot(bot, cwd, "latest turn");
-    expect((await snapshotsIn(bot, cwd)).map(c => c.hash)).toEqual([latest]);
+    expect(snapshotsIn(bot, cwd).map(c => c.hash)).toEqual([latest]);
     expect(readFileSync(join(cwd, "a.txt"), "utf8")).toBe("latest payload");
   });
 
@@ -128,7 +127,7 @@ describe("snapshot", () => {
     expect(() => userGit(shadow, "cat-file", "-e", oldBlob)).not.toThrow();
     expect(await diffWorkingTree(bot, cwd, latest!)).toEqual({ changed: [], added: [], deleted: [] });
     await drain(bot, cwd);
-    expect((await snapshotsIn(bot, cwd)).map(c => c.hash)).toEqual([latest]);
+    expect(snapshotsIn(bot, cwd).map(c => c.hash)).toEqual([latest]);
     expect(() => userGit(shadow, "cat-file", "-e", oldBlob)).toThrow();
     expect(userGit(shadow, "cat-file", "-p", `${latest}:a.txt`)).toBe("latest payload");
   });
@@ -197,6 +196,20 @@ describe("snapshot", () => {
     expect(readFileSync(join(cwd, "secret.txt"), "utf8")).toBe("tracked until ignored");
   });
 
+  it("never stores what is written to a tracked file after it became ignored", async () => {
+    const { bot, cwd } = workspace();
+    const storedObjects = () => userGit(shadowOf(bot, cwd), "cat-file", "--batch-all-objects", "--batch-check=%(objectname)").trim().split("\n");
+    const contentId = () => userGit(cwd, "hash-object", "secret.txt").trim();
+    writeFileSync(join(cwd, "secret.txt"), "harmless while tracked");
+    const first = await snapshot(bot, cwd, "tracked");
+    expect(storedObjects()).toContain(contentId());
+    writeFileSync(join(cwd, ".gitignore"), "secret.txt\n");
+    writeFileSync(join(cwd, "secret.txt"), "private once ignored");
+    expect(await diffWorkingTree(bot, cwd, first!)).toEqual({ changed: [], added: [".gitignore"], deleted: ["secret.txt"] });
+    expect(await snapshot(bot, cwd, "ignored")).not.toBe(first);
+    expect(storedObjects()).not.toContain(contentId());
+  });
+
   it("matches a from-empty rebuild when a folder becomes, then stops being, a nested repo", async () => {
     const { bot, cwd } = workspace();
     writeFileSync(join(cwd, "a.txt"), "outer");
@@ -225,7 +238,7 @@ describe("snapshot", () => {
     writeFileSync(join(cwd, "a.txt"), "A edited");
     const hashB = await snapshot(bot, cwd, "turn B", undefined, { pin: "dispatch-B" });
     expect(hashB).not.toBe(hashA);
-    expect((await snapshotsIn(bot, cwd)).map(c => c.hash)).toEqual([hashB]);
+    expect(snapshotsIn(bot, cwd).map(c => c.hash)).toEqual([hashB]);
     expect(await diffWorkingTree(bot, cwd, hashA!)).toEqual({ changed: ["a.txt"], added: [], deleted: [] });
     expect(() => userGit(shadow, "cat-file", "-e", `${hashA}^{commit}`)).not.toThrow();
     expect(() => userGit(shadow, "cat-file", "-e", `${hashB}^{commit}`)).not.toThrow();
@@ -243,7 +256,6 @@ describe("snapshot", () => {
     const shadow = shadowOf(bot, cwd);
     writeFileSync(join(cwd, "a.txt"), "crashed mid-turn");
     const leaked = await snapshot(bot, cwd, "turn X", undefined, { pin: "dispatch-X" });
-    await drain(bot, cwd);
     expect(userGit(shadow, "for-each-ref", "refs/dusk-live/").trim()).toContain(leaked);
     // a new process: fresh module state (nothing swept yet), same test home
     vi.resetModules();
@@ -291,7 +303,6 @@ describe("snapshot", () => {
     const { bot, cwd } = workspace();
     writeFileSync(join(cwd, "a.txt"), "old");
     await snapshot(bot, cwd, "original");
-    await drain(bot, cwd);
     const shadow = join(CHECKPOINTS_DIR, bot,
       createHash("sha256").update(realpathSync(cwd)).digest("hex").slice(0, 16));
     for (const text of ["middle", "latest"]) {
@@ -299,9 +310,9 @@ describe("snapshot", () => {
       userGit(shadow, "--work-tree", cwd, "add", "-A");
       userGit(shadow, "commit", "-m", text);
     }
-    expect(await snapshotsIn(bot, cwd)).toHaveLength(3);
+    expect(snapshotsIn(bot, cwd)).toHaveLength(3);
     const hash = await snapshot(bot, cwd, "unchanged");
-    expect(await snapshotsIn(bot, cwd)).toEqual([{ hash, label: "latest" }]);
+    expect(snapshotsIn(bot, cwd)).toEqual([{ hash, label: "latest" }]);
     expect(userGit(shadow, "rev-list", "--count", "HEAD").trim()).toBe("2");
     expect(readFileSync(join(cwd, "a.txt"), "utf8")).toBe("latest");
   });
@@ -316,7 +327,7 @@ describe("snapshot", () => {
     chmodSync(locked, 0o000);
     try {
       expect(await snapshot(bot, cwd, "incomplete")).toBeNull();
-      expect((await snapshotsIn(bot, cwd)).map(c => c.hash)).toEqual([first]);
+      expect(snapshotsIn(bot, cwd).map(c => c.hash)).toEqual([first]);
       expect(readFileSync(join(cwd, "a.txt"), "utf8")).toBe("unfinished");
     } finally {
       chmodSync(locked, 0o600);
@@ -441,7 +452,7 @@ describe("diffWorkingTree", () => {
       added: ["new.txt"],
       deleted: ["gone.txt"],
     });
-    expect((await snapshotsIn(bot, cwd)).map(c => c.hash)).toEqual([before]);
+    expect(snapshotsIn(bot, cwd).map(c => c.hash)).toEqual([before]);
   });
 
   it("reports no changes and refuses protected folders", async () => {
