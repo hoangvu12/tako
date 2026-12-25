@@ -84,7 +84,7 @@ ENV NODE_OPTIONS=--import=/app/release.mjs
         Path("docker-compose.override.yml").write_text((ROOT / "deploy/compose-updater/override.yml").read_text() + """
     ports: !override ["127.0.0.1::8080"]
     environment:
-      DUSK_COMPOSE_IMAGE: ghcr.io/duskbotai/duskbot:latest
+      DUSK_COMPOSE_IMAGE: ghcr.io/hoangvu12/tako:latest
       OPERATOR_SETTING: fixture
     healthcheck:
       interval: 1s

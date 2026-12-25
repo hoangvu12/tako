@@ -297,7 +297,7 @@ describe("tako update for each install", () => {
 
   it.each([
     ["docker", ["/.dockerenv"], {}, "This server runs in a container and is updated from the host. In the folder with its compose file, run: docker compose pull dusk && docker compose up -d"],
-    ["docker", ["/.dockerenv"], { DUSK_COMPOSE_IMAGE: "ghcr.io/duskbotai/duskbot:v0.2.31" }, "This server runs in a container pinned to ghcr.io/duskbotai/duskbot:v0.2.31. On the host, set DUSK_IMAGE to ghcr.io/duskbotai/duskbot:v0.2.33, then run: docker compose up -d"],
+    ["docker", ["/.dockerenv"], { DUSK_COMPOSE_IMAGE: "ghcr.io/hoangvu12/tako:v0.2.31" }, "This server runs in a container pinned to ghcr.io/hoangvu12/tako:v0.2.31. On the host, set DUSK_IMAGE to ghcr.io/hoangvu12/tako:v0.2.33, then run: docker compose up -d"],
     ["podman", ["/run/.containerenv"], {}, "This server runs in a container and is updated from the host. In the folder with its compose file, run: podman compose pull dusk && podman compose up -d"],
     ["desktop", [], { DUSK_DESKTOP_PARENT: "1" }, "The Tako app runs this server and updates it. Update the app, or get it from https://github.com/hoangvu12/tako/releases"],
     ["git", [join(["", "srv", "duskbot", "dist-server"].join(sep), "..", ".git")], {}, `This server runs from a git checkout. In ${["", "srv", "duskbot"].join(sep)}, run: git pull && pnpm install && pnpm build:server, then restart the server.`],

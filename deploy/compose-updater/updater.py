@@ -14,7 +14,7 @@ import time
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
-OFFICIAL = "ghcr.io/duskbotai/duskbot"
+OFFICIAL = "ghcr.io/hoangvu12/tako"
 STATE = Path(".dusk-updater").absolute()
 
 

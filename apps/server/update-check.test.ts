@@ -51,7 +51,7 @@ describe("server update check", () => {
     expect(fetchRelease).not.toHaveBeenCalled();
   });
 
-  const composeImage = "ghcr.io/duskbotai/duskbot:latest";
+  const composeImage = "ghcr.io/hoangvu12/tako:latest";
   const release = { tag_name: "v0.2.23", prerelease: false, draft: false };
   it("checks the official stable tag, caches concurrent checks and constructs the release link", async () => {
     const fetch = vi.fn(async () => Response.json({ ...release, html_url: "https://elsewhere.invalid" }));
@@ -75,11 +75,11 @@ describe("server update check", () => {
 
   it("respects image pins and custom images", async () => {
     const fetch = vi.fn(async () => Response.json(release));
-    const pinned = "ghcr.io/duskbotai/duskbot@sha256:" + "a".repeat(64);
+    const pinned = "ghcr.io/hoangvu12/tako@sha256:" + "a".repeat(64);
     const result = await createUpdateChecker({ current: "0.2.22", install: "docker", composeImage: pinned, fetch })();
     expect(result).toMatchObject({ pinned, available: true });
     expect(result).not.toHaveProperty("command");
-    expect(await createUpdateChecker({ current: "0.2.22", install: "docker", releaseImage: "ghcr.io/duskbotai/duskbot", fetch })())
+    expect(await createUpdateChecker({ current: "0.2.22", install: "docker", releaseImage: "ghcr.io/hoangvu12/tako", fetch })())
       .toEqual({ current: "0.2.22", install: "docker", latest: "0.2.23", available: true, releaseUrl: "https://github.com/hoangvu12/tako/releases/tag/v0.2.23" });
     expect(await createUpdateChecker({ current: "0.2.22", install: "docker", composeImage: "custom/server:latest", fetch })())
       .toEqual({ current: "0.2.22", install: "docker", available: false });
