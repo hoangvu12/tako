@@ -23,7 +23,6 @@ export function duplicateRoutineInput(source: Routine): RoutineInput {
     ...(source.runOnStartup ? { runOnStartup: true } : {}),
     ...(source.checks?.length ? { checks: source.checks } : {}),
     ...(source.access ? { access: source.access } : {}),
-    ...(source.deliver ? { deliver: source.deliver } : {}),
     ...(source.chain ? { chain: source.chain } : {}),
     ...(source.attachments?.length ? { attachments: source.attachments } : {}),
     ...(source.probe ? { probe: source.probe } : {}),

@@ -12,6 +12,7 @@ export interface FakeMail { id: string; threadId: string; at: number; from: stri
 export class FakeGoogle {
   address: string;
   mails: FakeMail[] = [];
+  listedButGone = new Set<string>();
   events: Record<string, unknown[]> = {};
   calendars: Record<string, unknown>[];
   down: { gmail?: number; googlecalendar?: number } = {};
@@ -42,12 +43,8 @@ export class FakeGoogle {
       payload: { headers: [{ name: "From", value: mail.from }, { name: "Subject", value: mail.subject }] },
     });
     if (what === "profile") return { emailAddress: this.address, messagesTotal: this.mails.length, threadsTotal: this.mails.length, historyId: "1" };
-    if (what === "threads") {
-      const messages = this.mails.filter((mail) => mail.threadId === id).map(resource);
-      return messages.length ? { messages } : undefined;
-    }
     if (id) {
-      const mail = this.mails.find((one) => one.id === id);
+      const mail = this.mails.find((one) => one.id === id && !this.listedButGone.has(id));
       return mail && resource(mail);
     }
     const after = Number(/after:(\d+)/.exec(query.get("q") ?? "")?.[1]) * 1000, most = Number(query.get("maxResults"));

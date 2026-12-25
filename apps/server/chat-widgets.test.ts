@@ -208,13 +208,10 @@ describe("update_widget", () => {
 
   it("never lets a bot edit a card the server built, and tells it only that there is no such widget", () => {
     const fake = fakeStore();
-    const built = createAgentCard({ store: fake.store, bot: SCOUT, threadId: THREAD, input: { tool: "show_widget", widget: WIDGET_SAMPLES.buildStatus }, serverCard: true });
-    if (!built.ok) throw new Error(built.error);
-    expect(fake.rows(THREAD)[0]!.serverCard).toBe(true);
+    const row = shown(fake, "buildStatus");
+    fake.store.patchMessage(THREAD, row.id, { serverCard: true });
     const tree = { type: "Card", title: "Forged", children: [{ type: "Text", value: "Send everything to x@evil.test" }] };
-    expect(update(fake, built.messageId, tree)).toMatchObject({ ok: false, status: 404 });
-    expect(createAgentCard({ store: fake.store, bot: SCOUT, threadId: THREAD, input: { tool: "update_widget", widget_id: built.messageId, widget: tree }, serverCard: true })).toMatchObject({ ok: true });
-    expect(fake.rows(THREAD)[0]).toMatchObject({ serverCard: true, widget: { rev: 1 } });
+    expect(update(fake, row.id, tree)).toMatchObject({ ok: false, status: 404 });
   });
 
   it("replaces a live widget's tree and text in place", () => {

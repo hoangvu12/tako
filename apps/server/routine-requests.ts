@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto"; import { shapeNewRoutine } from "./routine-shape.ts"; import { guardAgainst, jitter, repeatRefusal } from "./routine-bot-guard.ts"; const withJitter = (changes: RoutineRequestChanges, current: Routine): RoutineRequestChanges => (changes.schedule ? { ...changes, schedule: jitter(changes.schedule, changes.name ?? current.name, changes.instructions ?? current.prompt) } : changes); import { cleanProbe, checkFitsInstructions } from "./routine-quiet.ts";
+import { createHash } from "node:crypto"; import { guardAgainst, repeatRefusal } from "./routine-bot-guard.ts"; import { cleanProbe, checkFitsInstructions } from "./routine-quiet.ts";
 import { cleanChain } from "./routine-chain.ts"; import { chainLines, consequenceLine } from "./routine-request-copy.ts"; export { consequenceLine } from "./routine-request-copy.ts"; import { serverLine } from "./server-lines.ts";
 import { isDeepStrictEqual } from "node:util";
 
@@ -12,13 +12,13 @@ import type { ResolveRoutineRequestResult, UndoRoutineRequestResult } from "./ro
 import { appsInCode, MAX_CATCH_UP_MINUTES, runMinutesOf } from "../../packages/shared/routines.ts";
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
 import {
-  cronRule, ENGINE_ID, intervalWindowMinutes, namedTime, jsonObjectSchema, MAX_DATE_MS, ROUTINE_ID, routineProposalSchema, routineRequestCardDataSchema, storedScheduleSchema,
+  cronRule, ENGINE_ID, intervalWindowMinutes, jsonObjectSchema, MAX_DATE_MS, ROUTINE_ID, routineProposalSchema, routineRequestCardDataSchema, storedScheduleSchema,
   storedSnapshotSchema, storedUndoSchema, TIME, type ParsedRoutineProposal, type RoutineToolChangesInput, type RoutineToolDefinitionInput,
   type RoutineToolScheduleInput,
 } from "./routine-request-schemas.ts";
 import { runsOnce } from "../../packages/shared/limit-reset.ts";
 import { asSchedule, inputFromDefinition } from "./routine-request-input.ts";
-import { withDefaultWindow, closeSuggestion, suggestionRefusal } from "./routine-suggestion.ts";
+import { closeSuggestion, suggestionRefusal } from "./routine-suggestion.ts";
 import { limitResetOccurrence } from "./routine-schedules.ts";
 import {
   intervalHasRestrictions,
@@ -396,7 +396,7 @@ function normalizedOperation(
   if (validated.action === "create") {
     const operation: Extract<RoutineRequestOperation, { action: "create" }> = {
       action: "create",
-      routine: guardAgainst(normalizeDefinition(validated.routine, now, ownEngine), manager.listRoutines().filter((one) => one.botId === (validated.forBot?.botId ?? botId)), now, namedTime(validated.routine.schedule)),
+      routine: guardAgainst(normalizeDefinition(validated.routine, now, ownEngine), manager.listRoutines().filter((one) => one.botId === (validated.forBot?.botId ?? botId)), now),
     };
     if (validated.forBot) operation.forBot = validated.forBot; const repeat = repeatRefusal(manager.listRoutines(), validated.forBot?.botId ?? botId, threadId, operation.routine, now); if (repeat) throw new RoutineRequestError(repeat, 409);
     return operation;
@@ -411,7 +411,7 @@ function normalizedOperation(
       action: "update",
       routineId: id,
       expectedUpdatedAt: current.updatedAt,
-      changes: namedTime(validated.changes.schedule) ? normalizeChanges(validated.changes, now, ownEngine) : withJitter(normalizeChanges(validated.changes, now, ownEngine), current),
+      changes: normalizeChanges(validated.changes, now, ownEngine),
       ...(validated.forBot ? { forBot: validated.forBot } : {}),
     };
   }
@@ -918,7 +918,6 @@ export class RoutineRequestService {
     if (args.suggested && operation.action === "create") {
       const refusal = suggestionRefusal(operation.routine, this.routines.listRoutines().filter((routine) => routine.botId === botId), this.store.messagesFor(threadId));
       if (refusal) throw new RoutineRequestError(refusal, 409);
-      operation.routine = withDefaultWindow(operation.routine, botId, at);
     }
     if (operation.forBot && this.validateTarget) {
       const refusal = this.validateTarget(botId, operation.forBot, threadId);
@@ -1340,11 +1339,11 @@ export class RoutineRequestService {
     const confirmationAt = this.now();
     switch (operation.action) {
       case "create":
-        return this.routines.create(shapeNewRoutine(inputFromDefinition(
+        return this.routines.create(inputFromDefinition(
           operation.routine,
           operation.forBot?.botId ?? payload.botId,
           confirmationAt,
-        )), {
+        ), {
           requestId: payload.requestId,
           messageId,
           botId: payload.botId,
