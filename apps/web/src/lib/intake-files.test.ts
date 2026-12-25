@@ -40,6 +40,7 @@ describe("intakeFiles", () => {
       allowImages: true,
       getPath: onDisk,
       uploadImage: upload,
+      uploadFile: async () => null,
     });
     expect(out.attachments.map((a) => [a.kind, "name" in a ? a.name : ""])).toEqual([
       ["image", "shot.png"],
@@ -89,6 +90,7 @@ describe("intakeFiles", () => {
       uploadImage: async () => {
         throw new Error("must not upload");
       },
+      uploadFile: async () => null,
     });
     expect(out.attachments).toHaveLength(1);
     expect(out.attachments[0].kind).toBe("file");
@@ -99,6 +101,7 @@ describe("intakeFiles", () => {
       allowImages: true,
       getPath: () => "",
       uploadImage: upload,
+      uploadFile: async () => null,
     });
     expect(out.attachments).toHaveLength(0);
     expect(out.notice?.text).toMatch(/ghost\.bin/);
@@ -113,6 +116,7 @@ describe("intakeFiles", () => {
         if (f.name === "bad.png") throw new Error("too large");
         return upload(f);
       },
+      uploadFile: async () => null,
     });
     expect(out.attachments).toHaveLength(1);
     expect(out.notice?.text).toBe("bad.png didn't upload. Check your connection, then retry it or remove it.");
@@ -122,7 +126,7 @@ describe("intakeFiles", () => {
     const uploadImage = vi.fn(upload);
     const out = await intakeFiles(
       [file("1.png", "image/png"), file("notes.txt", "text/plain"), file("2.png", "image/png"), file("3.png", "image/png")],
-      { allowImages: true, getPath: onDisk, uploadImage, imageSlots: 1 },
+      { allowImages: true, getPath: onDisk, uploadImage, uploadFile: async () => null, imageSlots: 1 },
     );
     expect(out.attachments.map((a) => "name" in a ? a.name : "")).toEqual(["1.png", "notes.txt"]);
     expect(uploadImage).toHaveBeenCalledTimes(1);
@@ -207,7 +211,7 @@ describe("intakeFiles", () => {
     const draft = [{ kind: "image", size: big }, { kind: "file", size: big }] as unknown as Attachment[];
     expect(imageBytesLeft(draft)).toBe(TURN_IMAGE_MAX_BYTES - big);
     const out = await intakeFiles(Array.from({ length: 5 }, (_, index) => file(`${index + 1}.png`, "image/png", big)), {
-      allowImages: true, getPath: onDisk, uploadImage: upload, imageSlots: imageSlotsLeft(draft), imageBytes: imageBytesLeft(draft),
+      allowImages: true, getPath: onDisk, uploadImage: upload, uploadFile: async () => null, imageSlots: imageSlotsLeft(draft), imageBytes: imageBytesLeft(draft),
     });
     expect(out.attachments.map((a) => "name" in a ? a.name : "")).toEqual(["1.png", "2.png", "3.png"]);
     expect(out.notice?.text).toBe("A message takes up to 10 images, 40 MB in all. 4.png, 5.png weren't attached.");

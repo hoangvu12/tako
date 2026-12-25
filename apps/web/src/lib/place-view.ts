@@ -9,7 +9,7 @@ import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { lowerFirst } from "@/lib/lower-first";
 import { useOtherDevice } from "@/lib/other-device";
 import {
-  placeRowView, placeView, type Place, type PlaceActionId, type PlaceFacts, type PlaceRow, type PlaceTranslate, type PlaceView, type ServerKind,
+  placeRowView, placeView, type PlaceActionId, type PlaceFacts, type PlaceRow, type PlaceTranslate, type PlaceView, type ServerKind,
 } from "../../../../packages/shared/place-view";
 import { canUseMcpServer } from "../../../../packages/shared/tool-scope";
 

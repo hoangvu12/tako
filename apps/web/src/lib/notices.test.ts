@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { EMPTY_ONBOARDING, type OnboardingStatus } from "@/lib/onboarding";
-import { BRING_NOTICE, dismissNotice, launchNotice, markLaunchNotice, nextNotice, noticeSeen, ROUTINE_SLEEP_NOTICE,
+import { BRING_NOTICE, dismissNotice, launchNotice, markLaunchNotice, nextNotice, NOTICES, noticeSeen, ROUTINE_SLEEP_NOTICE,
   WHATS_NEW_NOTICE, type NoticeFacts } from "./notices";
 
 let storage: Map<string, string>, session: Map<string, string>;
