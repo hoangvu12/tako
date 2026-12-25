@@ -13,7 +13,7 @@ import { lowerFirst } from "@/lib/lower-first";
 import { answersInOneTap, cardQuestions } from "@/components/QuestionCard";
 import { isQuestionCard } from "@/lib/question-card";
 import { ambientLabels } from "./labels";
-import type { AmbientBot, AmbientMessage, AmbientSnapshot, AmbientStatus, AmbientStep, AmbientViewing, AmbientWait } from "./types";
+import type { AmbientBot, AmbientMessage, AmbientSnapshot, AmbientStatus, AmbientViewing, AmbientWait } from "./types";
 import { liveReply, shownReplyText } from "@/state/live-reply";
 import { chiefFor, myDefaultBot } from "@/lib/default-bot";
 import { isReceipt } from "@/lib/receipts";
@@ -55,11 +55,6 @@ export function waitsOnPerson(bot: Bot, visible: Message[] = sidebarPreviewMessa
   return bot.activity === "waiting-on-you" || (bot.tasks ?? []).some((task) => task.activity === "waiting-on-you") || pendingApprovals(visible).length > 0 || Boolean(openWait(bot, visible));
 }
 
-const STEPS = new Set<AmbientStep>(["thinking", "reply", "read", "fetch", "web", "search", "command", "write", "edit", "tool"]);
-const stepOf = (live: TurnLive): AmbientStep | null => {
-  const activity = live.status?.activity;
-  return activity && STEPS.has(activity as AmbientStep) ? (activity as AmbientStep) : null;
-};
 
 export const CHAT_MESSAGES = 6;
 const CHAT_CHARS = 500;
@@ -129,7 +124,7 @@ export function ambientBot(bot: Bot, instances: InstanceInfo[], turnLive: (threa
     question: answerable
       ? { requestId: question.card.requestId!, threadId: bot.threadId, title: cardQuestions(question.card)[0]?.question || question.card.title, choices: question.choices ?? [], custom: question.custom }
       : null,
-    step: bot.busy ? stepOf(live) : null,
+    step: bot.busy ? live.status?.activity ?? null : null,
     ...(bot.busy && bot.turnStartedAt ? { since: bot.turnStartedAt } : {}),
     ...(fromRoutine(visible) ? { scheduled: true } : {}),
     chat: viewed ? chatOf(visible, Math.min(VIEWED_MAX, viewed), VIEWED_CHARS, written) : chatOf(visible),

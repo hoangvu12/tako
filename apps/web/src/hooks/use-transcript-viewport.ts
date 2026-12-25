@@ -55,7 +55,6 @@ const contentOrigin = (el: HTMLElement, lift: number) => el.getBoundingClientRec
 
 function scrollAnchor(el: HTMLElement, key: string, edge: "top" | "bottom" = "top", lift = 0): ScrollAnchor {
   const anchor: ScrollAnchor = { key, height: el.scrollHeight, scroll: el.scrollTop, edge };
-  if (typeof el.querySelectorAll !== "function") return anchor;
   const rect = el.getBoundingClientRect();
   const origin = contentOrigin(el, lift);
   const rows = el.querySelectorAll<HTMLElement>("[data-mid]");
@@ -115,19 +114,15 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
   threadId,
   messages,
   pinOn,
-  transcriptShown = true,
   hasMore = false,
-  latestVisibleIndex,
   isVisible,
 }: {
   ownerId: string;
   threadId: string;
   messages: readonly T[];
   pinOn: DependencyList;
-  transcriptShown?: boolean;
   hasMore?: boolean;
-  latestVisibleIndex?: number;
-  isVisible?: (message: T) => boolean;
+  isVisible: (message: T) => boolean;
 }) {
   const { state, dispatch } = useStore();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -142,7 +137,6 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
   const touchX = useRef(0);
 
   const visibleIndices = useMemo(() => {
-    if (!isVisible) return null;
     const indices: number[] = [];
     for (let i = 0; i < messages.length; i++) {
       if (isVisible(messages[i]!)) indices.push(i);
@@ -150,18 +144,14 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     return indices;
   }, [messages, isVisible]);
   const viewportMessages = useMemo(
-    () => (visibleIndices ? visibleIndices.map((index) => messages[index]!) : messages),
+    () => visibleIndices.map((index) => messages[index]!),
     [messages, visibleIndices],
   );
 
   const transcriptKey = `${ownerId}:${threadId}`;
   const windowSize = phoneApp() ? PHONE_TRANSCRIPT_WINDOW_SIZE : TRANSCRIPT_WINDOW_SIZE;
-  const mountedRows = windowSize;
   const pageRows = windowSize * PAGE_SHARE;
-  const tailStart = Math.min(
-    tailWindowStart(viewportMessages.length, windowSize),
-    latestVisibleIndex !== undefined && !visibleIndices ? latestVisibleIndex : Infinity,
-  );
+  const tailStart = tailWindowStart(viewportMessages.length, windowSize);
   const [transcriptWindow, setTranscriptWindow] = useState<{
     key: string;
     start: number;
@@ -181,12 +171,11 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     ? { start: tailStart, end: null }
     : follow && transcriptWindow.end === null
       ? { start: Math.min(tailStart, followWindowStart(viewportMessages, transcriptWindow.start, windowSize)), end: null }
-      : landed > 0 ? olderPageWindow(transcriptWindow, landed, viewportMessages.length, pageRows, mountedRows) : transcriptWindow;
+      : landed > 0 ? olderPageWindow(transcriptWindow, landed, viewportMessages.length, pageRows, windowSize) : transcriptWindow;
   if (switched || next.start !== transcriptWindow.start || next.end !== transcriptWindow.end) {
     setTranscriptWindow({ key: transcriptKey, ...next });
   }
   const {
-    visible: visibleWindow,
     hiddenCount,
     laterCount,
     startIndex,
@@ -196,13 +185,12 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     [viewportMessages, transcriptWindow.start, transcriptWindow.end, windowSize],
   );
   const windowedMessages = useMemo(() => {
-    if (!visibleIndices) return visibleWindow;
     if (visibleIndices.length === 0) return messages as T[];
     if (startIndex >= endIndex) return [];
     const rawStart = startIndex === 0 ? 0 : visibleIndices[startIndex - 1]! + 1;
     const rawEnd = endIndex >= visibleIndices.length ? messages.length : visibleIndices[endIndex - 1]! + 1;
     return messages.slice(rawStart, rawEnd);
-  }, [messages, visibleIndices, visibleWindow, startIndex, endIndex]);
+  }, [messages, visibleIndices, startIndex, endIndex]);
   const shownWindow = useRef({ start: startIndex, end: endIndex, total: viewportMessages.length });
   shownWindow.current = { start: startIndex, end: endIndex, total: viewportMessages.length };
 
@@ -316,7 +304,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
       previousScrollTop.current = el.scrollTop;
     });
   });
-  useBottomFollowResize(scrollRef, transcriptRef, followRef, transcriptShown ? transcriptKey : null, holdAtReply, holdAnchorRow, glide,
+  useBottomFollowResize(scrollRef, transcriptRef, followRef, transcriptKey, holdAtReply, holdAnchorRow, glide,
     phoneApp() ? (from) => glideToEnd(from) : undefined);
 
   const openedAtUnread = useRef<{ key: string; at: string } | null>(null);
@@ -331,7 +319,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     const focus = state.focusMessage;
     if (!focus || focus.consumed || focus.threadId !== threadId || appliedFocus.current === focus.nonce) return;
     let targetIndex = viewportMessages.findIndex((message) => message.id === focus.messageId);
-    if (targetIndex < 0 && visibleIndices && visibleIndices.length > 0) {
+    if (targetIndex < 0 && visibleIndices.length > 0) {
       const rawIndex = messages.findIndex((message) => message.id === focus.messageId);
       if (rawIndex >= 0) {
         const nextVisible = visibleIndices.findIndex((index) => index >= rawIndex);
@@ -428,14 +416,12 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
   };
   const pageEarlier = () => {
     const { start, end, total } = shownWindow.current;
-    pageTo(boundedWindow({ start: expandWindowStart(start, pageRows), end: end >= total ? null : end }, total, mountedRows), "top");
+    pageTo(boundedWindow({ start: expandWindowStart(start, pageRows), end: end >= total ? null : end }, total, windowSize), "top");
   };
   const pageLater = () => {
     const { start, end, total } = shownWindow.current;
-    pageTo(laterWindow({ start, end }, total, pageRows, mountedRows), "bottom");
+    pageTo(laterWindow({ start, end }, total, pageRows, windowSize), "bottom");
   };
-  const showEarlier = pageEarlier;
-  const showLater = pageLater;
   const olderPending = Boolean(state.loadingOlder[threadId]);
   const loadOlder = () => {
     holdRowForPrepend("top");
@@ -456,7 +442,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
       expandingRef.current = true;
       loadOlder();
     }
-  }, [hiddenCount, startIndex, hasMore, olderPending, threadId, dispatch, transcriptKey, viewportMessages, pageRows, mountedRows]);
+  }, [hiddenCount, startIndex, hasMore, olderPending, threadId, dispatch, transcriptKey, viewportMessages, pageRows, windowSize]);
 
   const triggerAutoLater = () => {
     if (expandingRef.current || laterCount === 0) return;
@@ -503,6 +489,12 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     return Boolean(el && el.scrollHeight - el.clientHeight >= 1);
   };
   const canScrollUp = () => canScroll() || hiddenCount > 0 || Boolean(hasMore);
+  const leaveLatest = () => {
+    suppressEarlierRef.current = false;
+    setBottomFollow(false);
+    const el = scrollRef.current;
+    if (el && el.scrollTop + lift.current <= AUTO_EXPAND_TOP_THRESHOLD) triggerAutoEarlier();
+  };
   const atEnd = () => {
     const el = scrollRef.current;
     return !el || el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_FOLLOW_THRESHOLD;
@@ -578,12 +570,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     onWheel: (e: WheelEvent<HTMLDivElement>) => {
       if (e.deltaY !== 0) stopGlide();
       if (e.deltaY < 0 && canScrollUp()) {
-        suppressEarlierRef.current = false;
-        setBottomFollow(false);
-        const el = scrollRef.current;
-        if (el && el.scrollTop + lift.current <= AUTO_EXPAND_TOP_THRESHOLD) {
-          triggerAutoEarlier();
-        }
+        leaveLatest();
       } else if (laterCount > 0) {
         const el = scrollRef.current;
         if (e.deltaY > 0 && el && nearWindowEnd(el)) triggerAutoLater();
@@ -609,12 +596,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
       const y = e.touches[0]?.clientY ?? 0;
       if (phoneApp() && (e.defaultPrevented || Math.abs((e.touches[0]?.clientX ?? 0) - touchX.current) > Math.abs(y - touchY.current))) return;
       if (y > touchY.current + 4 && canScrollUp()) {
-        suppressEarlierRef.current = false;
-        setBottomFollow(false);
-        const el = scrollRef.current;
-        if (el && el.scrollTop + lift.current <= AUTO_EXPAND_TOP_THRESHOLD) {
-          triggerAutoEarlier();
-        }
+        leaveLatest();
       } else if (laterCount > 0 && y < touchY.current - 4) {
         const el = scrollRef.current;
         if (el && nearWindowEnd(el)) triggerAutoLater();
@@ -664,9 +646,8 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     hiddenCount,
     laterCount,
     olderPending,
-    hasEarlier: hiddenCount > 0 || Boolean(hasMore),
-    showEarlier,
-    showLater,
+    showEarlier: pageEarlier,
+    showLater: pageLater,
     loadOlder,
     jumpToLatest,
     scrollHandlers,

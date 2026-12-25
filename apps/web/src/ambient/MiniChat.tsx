@@ -7,9 +7,6 @@ import { say, type AmbientLabels } from "./say";
 import { BotMark, FADE, SETTLE } from "./shared";
 import type { AmbientAct, AmbientBot, AmbientMessage } from "./types";
 
-/** The chat stops growing at this height (the list scrolls, the field stays at the bottom), unless told otherwise. */
-export const CHAT_MAX_H = 520;
-
 export interface MiniChatProps {
   bot: AmbientBot;
   labels: AmbientLabels;
@@ -20,10 +17,10 @@ export interface MiniChatProps {
   onAct: (act: AmbientAct) => void;
   onOpen: () => void;
   onPin: (pinned: boolean) => void;
-  onDismiss?: () => void;
-  maxHeight?: number;
-  onMore?: () => void;
-  scrolls?: Map<string, ChatScroll>;
+  onDismiss: () => void;
+  maxHeight: number;
+  onMore: () => void;
+  scrolls: Map<string, ChatScroll>;
 }
 
 export interface ChatScroll {
@@ -55,16 +52,16 @@ export function sentSince(chat: readonly AmbientMessage[], after: string | undef
 
 export function MiniChat({ bot, labels, lang, now, sent, fresh, maxHeight, onAct, onOpen, onPin, onDismiss, onMore, scrolls }: MiniChatProps) {
   const reduced = useReducedMotion() === true;
-  const [fieldOf, setFieldOf] = useState<{ id: string; kind: "reply" | "answer" | null }>({ id: bot.id, kind: null });
+  const [fieldOf, setFieldOf] = useState<{ id: string; kind: "answer" | null }>({ id: bot.id, kind: null });
   const field = fieldOf.id === bot.id ? fieldOf.kind : null;
-  const setField = (kind: "reply" | "answer" | null) => setFieldOf({ id: bot.id, kind });
+  const setField = (kind: "answer" | null) => setFieldOf({ id: bot.id, kind });
   const busy = isBusy(bot.status);
   const ask = bot.status === "needs-you" && !sent;
   useEffect(() => { if (field === "answer" && !bot.question?.custom) setFieldOf({ id: bot.id, kind: null }); }, [field, bot.question, bot.id]);
   const chat = bot.chat ?? [];
   const time = bot.status === "idle" || busy ? "" : shortAgo(bot.at, now, lang, say(labels, "now"));
   const status = sent ? say(labels, "sent") : say(labels, bot.status);
-  const tray = ask ? trayFor(bot, labels, field === "reply" ? null : field, setField, onAct, onOpen, onPin) : null;
+  const tray = ask ? trayFor(bot, labels, field, setField, onAct, onOpen, onPin) : null;
   const doing = busy ? (bot.detail && bot.detail !== say(labels, bot.status) ? bot.detail : say(labels, bot.status)) : "";
   const failed = bot.status === "error" && bot.line && !chat.some((message) => message.text === bot.line) ? bot.line : "";
   const last = chat.at(-1);
@@ -82,7 +79,6 @@ export function MiniChat({ bot, labels, lang, now, sent, fresh, maxHeight, onAct
     if (!left.length) return;
     const timer = setTimeout(() => setPending((was) => was.filter((entry) => Date.now() - entry.at < PENDING_MS)), PENDING_MS);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chat, pendingAll, bot.id]);
   const send = (text: string) => {
     pinnedToEnd.current = true;
@@ -109,7 +105,7 @@ export function MiniChat({ bot, labels, lang, now, sent, fresh, maxHeight, onAct
     if (!node) { scrolledFor.current = null; return; }
     if (scrolledFor.current !== bot.id) {
       scrolledFor.current = bot.id;
-      const saved = scrolls?.get(bot.id);
+      const saved = scrolls.get(bot.id);
       pinnedToEnd.current = !saved || saved.end;
       node.scrollTop = pinnedToEnd.current ? node.scrollHeight : saved!.top;
     } else if (pinnedToEnd.current) node.scrollTop = node.scrollHeight;
@@ -119,7 +115,7 @@ export function MiniChat({ bot, labels, lang, now, sent, fresh, maxHeight, onAct
   const asked = useRef<string | undefined>(undefined);
 
   return (
-    <div className="amb-chat" data-status={bot.status} style={maxHeight ? { maxHeight } : undefined}>
+    <div className="amb-chat" data-status={bot.status} style={{ maxHeight }}>
       <header className="amb-chat-head">
         <button type="button" className="amb-chat-mascot" onClick={onOpen} aria-label={say(labels, "open", { name: bot.name })} title={say(labels, "openShort")}>
           <BotMark bot={bot} size={22} animated awake={false} />
@@ -133,7 +129,7 @@ export function MiniChat({ bot, labels, lang, now, sent, fresh, maxHeight, onAct
               <Square size={10} strokeWidth={2} fill="currentColor" aria-hidden />
             </button>
           )}
-          {fresh && onDismiss && (
+          {fresh && (
             <button type="button" className="amb-icon" aria-label={`${say(labels, "dismiss")}: ${bot.name}`} title={say(labels, "dismiss")} onClick={onDismiss}>
               <X size={13} strokeWidth={1.75} aria-hidden />
             </button>
@@ -152,8 +148,8 @@ export function MiniChat({ bot, labels, lang, now, sent, fresh, maxHeight, onAct
             const node = event.currentTarget;
             if (scrolledFor.current !== bot.id) return;
             pinnedToEnd.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8;
-            scrolls?.set(bot.id, { top: node.scrollTop, end: pinnedToEnd.current });
-            if (node.scrollTop < MORE_AT_PX && bot.hasMore && onMore && asked.current !== first) { asked.current = first; onMore(); }
+            scrolls.set(bot.id, { top: node.scrollTop, end: pinnedToEnd.current });
+            if (node.scrollTop < MORE_AT_PX && bot.hasMore && asked.current !== first) { asked.current = first; onMore(); }
           }}
         >
           {chat.map((message) => <Line key={message.id} from={message.from} text={message.text} enter={entering.current === message.id} reduced={reduced} />)}

@@ -6,6 +6,7 @@ import { CHAT_MAX_H, CHAT_SHARE, DWELL_MS, Dock, keepHistory } from "./Dock";
 import { REVEAL } from "./edge-intent";
 import { sentSince } from "./MiniChat";
 import type { AmbientAct, AmbientBot, AmbientBridge, AmbientMessage, AmbientSnapshot, DockLayout } from "./types";
+import { ambientBot as bot } from "./test-bot";
 
 const marks = vi.hoisted(() => ({ drawn: 0 }));
 vi.mock("./shared", async (original) => {
@@ -16,10 +17,6 @@ vi.mock("./shared", async (original) => {
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
-const bot = (id: string, fields: Partial<AmbientBot> = {}): AmbientBot => ({
-  id, threadId: `t-${id}`, name: id, color: "blue", look: null, face: null, avatar: null, status: "idle", detail: "", line: "", at: 1, unread: false, asks: 0,
-  approval: null, waits: null, question: null, ...fields,
-});
 const msg = (id: string, from: "you" | "bot", text: string): AmbientMessage => ({ id, from, text, at: 1 });
 const wait = (ms: number) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
 const LABELS = { send: "Send", replyTo: "Reply to {name}" };

@@ -76,7 +76,7 @@ it("holds off right after a focus change, then a deliberate rest still works", (
   away();
   edge();
   tick(100);
-  intent.quiet(clock);
+  intent.quiet();
   tick(REVEAL.dwellMs * 2);
   expect(opened).toBe(0);
   tick(REVEAL.quietMs);

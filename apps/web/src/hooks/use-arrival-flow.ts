@@ -19,12 +19,6 @@ export const OWN_ENTRANCE = "data-arrival-own";
 
 export { springTiming, type SpringTiming } from "@/lib/motion-speed";
 
-/** motion's { type: "spring", bounce, visualDuration } in stiffness and damping */
-export function visualSpring(visualDuration: number, bounce = 0): SpringTiming {
-  const root = (2 * Math.PI) / (visualDuration * 1.2);
-  return springTiming(root * root, 2 * Math.min(1, Math.max(0.05, 1 - bounce)) * root);
-}
-
 export const FOLLOW: SpringTiming = { duration: pacedMs(240), easing: cssBezier(MOTION.easeOut) };
 const DESK_SEND_FLOW: SpringTiming = { duration: pacedMs(200), easing: cssBezier(MOTION.easeOut) };
 /** On the phone a send moves as Messages' does, measured frame by frame in the iOS 26 simulator: the list rides `rows`
@@ -55,31 +49,12 @@ export const sendFlow = (): SpringTiming => (phoneApp() ? PHONE_SEND_FLOW : DESK
 export const SEND_RISE_PX = 8;
 
 export function columnGlide(column: HTMLElement, from: number, timing: SpringTiming = FOLLOW, composite: CompositeOperation = "replace"): Animation | null {
-  if (!canAnimate(column) || Math.abs(from) < 0.5) return null;
-  return play(
-    column,
+  if (Math.abs(from) < 0.5) return null;
+  return column.animate(
     [{ transform: `translateY(${from}px)` }, { transform: "translateY(0px)" }],
     composite === "add" ? { duration: timing.duration, easing: timing.easing, composite } : { duration: timing.duration, easing: timing.easing },
   );
 }
-
-/** Adds a glide of `px` to whatever the column is already doing (composited, so a line arriving mid-glide extends it),
- * clipping the column meanwhile so its transform never stretches the scroll range. */
-export function glideColumn(column: HTMLElement | null, clip: HTMLElement | null, px: number): void {
-  if (!column || !canAnimate(column) || px < 0.5 || px > 400 || reducedMotionQuery()) return;
-  if (clip) clip.style.overflowY = "clip";
-  const anim = play(
-    column,
-    [{ transform: `translateY(${px}px)` }, { transform: "translateY(0px)" }],
-    { duration: FOLLOW.duration, easing: FOLLOW.easing, composite: "add" },
-  );
-  if (!anim) { if (clip) clip.style.overflowY = ""; return; }
-  anim.addEventListener("finish", () => {
-    if (clip && column.getAnimations().length === 0) clip.style.overflowY = "";
-  });
-}
-
-const reducedMotionQuery = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function glideOffset(column: HTMLElement): number {
   const transform = getComputedStyle(column).transform;
@@ -106,20 +81,8 @@ function newestRow(column: Element | null): Element | null {
   return null;
 }
 
-const canAnimate = (el: Element) => typeof (el as HTMLElement).animate === "function";
-/** A move the engine refuses (an easing it cannot parse) costs that move, never the arrival it runs inside. */
-function play(el: HTMLElement, keyframes: Keyframe[], options: KeyframeAnimationOptions): Animation | null {
-  try {
-    return el.animate(keyframes, options);
-  } catch {
-    return null;
-  }
-}
-
-export function rowEnter(row: HTMLElement, send = false): Animation | null {
-  if (!canAnimate(row)) return null;
-  return play(
-    row,
+export function rowEnter(row: HTMLElement, send = false): Animation {
+  return row.animate(
     [{ transform: `translateY(${send ? SEND_RISE_PX : ROW_RISE_PX}px)` }, { transform: "translateY(0px)" }],
     send ? { duration: sendFlow().duration, easing: sendFlow().easing } : { duration: ROW_ENTER_MS, easing: ROW_ENTER_EASE },
   );
@@ -157,7 +120,7 @@ export function useArrivalFlow({
 
   useLayoutEffect(() => {
     const scroller = scrollRef.current, column = columnRef.current;
-    if (!scroller || !column || typeof ResizeObserver === "undefined") return;
+    if (!scroller || !column) return;
     // the observer's first call, after the opened chat's first layout, takes its first snapshot; a scroll moves `top`
     const observer = new ResizeObserver(() => take(transcriptKey));
     observer.observe(column);

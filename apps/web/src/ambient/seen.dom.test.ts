@@ -3,16 +3,12 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { Island } from "./Island";
-import { LOOK_MS, attention, eventKey, isFresh, recentOf, useSeen } from "./seen";
+import { LOOK_MS, attention, eventKey, isFresh, useSeen } from "./seen";
 import type { AmbientBot, AmbientBridge, AmbientSnapshot } from "./types";
+import { ambientBot as bot } from "./test-bot";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
-
-const bot = (id: string, fields: Partial<AmbientBot>): AmbientBot => ({
-  id, threadId: `t-${id}`, name: id, color: "blue", look: null, face: null, avatar: null, status: "idle", detail: "", line: "", at: 1, unread: false, asks: 0,
-  approval: null, waits: null, question: null, ...fields,
-});
 
 function fakeBridge(seen: string[] = []) {
   let state: (snapshot: AmbientSnapshot) => void = () => {};
@@ -24,7 +20,7 @@ function fakeBridge(seen: string[] = []) {
     onSeen: (cb) => { told = cb; return () => {}; },
     seen: (keys) => marked.push(keys),
   };
-  return { bridge, marked, feed: (bots: AmbientBot[]) => state({ bots, labels: { recent: "Recent", quiet: "All quiet" }, lang: "en" }) };
+  return { bridge, marked, feed: (bots: AmbientBot[]) => state({ bots, labels: { quiet: "All quiet" }, lang: "en" }) };
 }
 
 afterEach(() => { vi.useRealTimers(); document.body.innerHTML = ""; });
@@ -42,7 +38,6 @@ describe("what the person has seen", () => {
     expect(isFresh(asking, new Set(["Juno:needs-you:1"]))).toBe(false);
     const seen = new Set([eventKey(failed)]);
     expect(attention([failed, replied, asking], seen).map((entry) => entry.status)).toEqual(["idle", "done", "needs-you"]);
-    expect(recentOf([failed, replied, asking], seen).map((entry) => entry.id)).toEqual(["Echo"]);
   });
 
   it("counts what an open panel showed as seen once it closes after a real look, and only then", async () => {

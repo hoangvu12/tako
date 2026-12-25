@@ -8,10 +8,8 @@ import { useRowMoments } from "./rows";
 import { LOOK_MS, attention, dotOf, eventKey, isFresh, isSeenEvent, newsOf, useSeen, type News } from "./seen";
 import { say, type AmbientLabels } from "./say";
 import { SPRING } from "@/lib/motion-presets";
-import { BotMark, EASE_OUT, FADE, FADE_OUT, LIVELY, SETTLE, useAllClear, useSettledSignal, useTraceTransitions, useAmbientFeed, useNow, usePointerRegion, useSurfaceValue } from "./shared";
-import type { AmbientAct, AmbientBot, AmbientBridge, AmbientMessage, DockLayout } from "./types";
-
-export { dotOf, newsOf };
+import { BotMark, EASE_OUT, FADE, FADE_OUT, LIVELY, SETTLE, traceAs, useAllClear, useSettledSignal, useTraceTransitions, useAmbientFeed, useMeasuredHeight, useNow, usePointerRegion, useSurfaceValue } from "./shared";
+import type { AmbientBot, AmbientBridge, AmbientMessage, DockLayout } from "./types";
 
 const EDGE = 14;
 export const CARD_LEAVE_MS = 300;
@@ -105,20 +103,10 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
 
   const content = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  const [contentH, setContentH] = useState(d.cell + 2 * d.pad);
-  useLayoutEffect(() => {
-    const node = content.current;
-    if (!node) return;
-    const measure = () => setContentH(node.offsetHeight);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
+  const contentH = useMeasuredHeight(content, d.cell + 2 * d.pad);
   const bodyH = Math.min(contentH, maxBody);
-  const traceAs = (what: string) => (bridge.trace ? (event: string, detail?: string) => bridge.trace!(`${what}:${event}`, detail) : undefined);
-  const h = useSurfaceValue(bodyH, reduced, undefined, undefined, traceAs("height"));
-  const slide = useSurfaceValue(slidOut ? 0 : d.column - d.sliver, reduced, slidOut, COLUMN_AWAY, traceAs("column"), SPRING.soft);
+  const h = useSurfaceValue(bodyH, reduced, undefined, undefined, traceAs(bridge, "height"));
+  const slide = useSurfaceValue(slidOut ? 0 : d.column - d.sliver, reduced, slidOut, COLUMN_AWAY, traceAs(bridge, "column"), SPRING.soft);
   useTraceTransitions(bridge);
   const top = useTransform(h, (value) => Math.round((stageH - value) / 2));
   const clip = useTransform(() => {
@@ -129,16 +117,7 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
   const earBottom = useTransform(() => top.get() + h.get());
 
   const cardInner = useRef<HTMLDivElement>(null);
-  const [cardH, setCardH] = useState(64);
-  useLayoutEffect(() => {
-    const node = cardInner.current;
-    if (!node) return;
-    const measure = () => setCardH(node.offsetHeight);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
+  const cardH = useMeasuredHeight(cardInner, 64);
   const [anchor, setAnchor] = useState(stageH / 2);
   const shownId = card ?? lastCard;
   useLayoutEffect(() => {
@@ -228,7 +207,7 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
       chosen.current = false;
       landing.current = null;
     }, HIDE_MS);
-  }, undefined, solid);
+  }, solid);
   const lastPoint = useRef({ x: 0, y: 0 });
   useEffect(() => {
     const move = (event: MouseEvent) => {
@@ -296,11 +275,10 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
     if (!was || was.id === card || Date.now() - was.at < LOOK_MS) return;
     const bot = byId.get(was.id);
     if (bot && isFresh(bot, seen)) mark([eventKey(bot)]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card]);
 
   const now = useNow(slidOut);
-  const { sent, cheering, markSent } = useRowMoments(bots);
+  const { sent, cheering, act } = useRowMoments(bots, bridge);
   const save = (next: string[]) => bridge.order(next);
   const nudge = (id: string, step: -1 | 1) => {
     const index = ids.indexOf(id), to = index + step;
@@ -309,10 +287,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
     [next[index], next[to]] = [next[to]!, next[index]!];
     setIds(next);
     save(next);
-  };
-  const act = (bot: AmbientBot, next: AmbientAct) => {
-    if (next.kind === "answer" || next.kind === "allow" || next.kind === "deny") markSent(bot);
-    bridge.act(next);
   };
   const open = (bot: AmbientBot) => {
     if (moved.current) { moved.current = false; return; }

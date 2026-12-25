@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot, Message } from "@/state/store";
-import { resetTurnLive, turnLive } from "@/state/turn-status";
+import { forgetTurnStatuses, turnLive } from "@/state/turn-status";
 import { attention } from "./seen";
 import { SETTLE_MS, useSteady } from "./shared";
 import { ambientSnapshot, type Watch } from "./summary";
@@ -13,7 +13,7 @@ const message = (fields: Partial<Message>): Message => ({ id: `m${++at}`, at, ro
 const bot = (id: string, fields: Partial<Bot> = {}): Bot => ({ id, name: id, color: "blue", threadId: `t-${id}`, messages: [], busy: false, unread: false, ...fields }) as unknown as Bot;
 const glance = (bots: Bot[], watch: Watch) => attention(ambientSnapshot(bots, [], turnLive, "en", watch).bots, new Set()).map((entry) => `${entry.id}:${entry.status}`);
 
-afterEach(() => { resetTurnLive(); vi.useRealTimers(); document.body.innerHTML = ""; });
+afterEach(() => { forgetTurnStatuses(); vi.useRealTimers(); document.body.innerHTML = ""; });
 
 describe("a calm island", () => {
   it("ignores the bot whose chat is open in the focused app, and switching chats changes nothing", () => {

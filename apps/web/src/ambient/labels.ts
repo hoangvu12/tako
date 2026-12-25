@@ -12,16 +12,12 @@ export const AMBIENT_LABELS = {
   error: "ambient.status.error",
   now: "ambient.now",
   open: "ambient.open",
-  reply: "ambient.reply",
   replyTo: "ambient.replyTo",
   send: "ambient.send",
   allow: "ambient.allow",
   deny: "ambient.deny",
   newBot: "ambient.newBot",
   quiet: "ambient.quiet",
-  quietHint: "ambient.quietHint",
-  empty: "ambient.empty",
-  emptyHint: "ambient.emptyHint",
   island: "ambient.island",
   dock: "ambient.dock",
   reorder: "ambient.reorder",
@@ -31,7 +27,6 @@ export const AMBIENT_LABELS = {
   openShort: "ambient.openShort",
   sent: "ambient.sent",
   dismiss: "ambient.dismiss",
-  recent: "ambient.recent",
   waiting: "ambient.status.waiting",
   wakeQuestion: "ambient.wake.question",
   wakeApproval: "ambient.wake.approval",
@@ -56,9 +51,7 @@ export const AMBIENT_LABELS = {
   pointSwitch: "ambient.point.switch",
   pointAgain: "ambient.point.again",
   pointClose: "common.close",
-} as const satisfies Record<AmbientLabel, LocaleKey>;
-
-export type { AmbientLabel, AmbientLabels } from "./say";
+} as const satisfies Record<string, LocaleKey>;
 
 export function ambientLabels(): Record<AmbientLabel, string> {
   return Object.fromEntries(Object.entries(AMBIENT_LABELS).map(([key, locale]) => [key, t(locale)])) as Record<AmbientLabel, string>;

@@ -7,14 +7,11 @@ import { REVEAL } from "./edge-intent";
 import { HISTORY } from "./MiniChat";
 import { SETTLED_MS } from "./shared";
 import type { AmbientAct, AmbientBot, AmbientBridge, AmbientSnapshot } from "./types";
+import { ambientBot as bot } from "./test-bot";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
-const bot = (id: string, fields: Partial<AmbientBot>): AmbientBot => ({
-  id, threadId: `t-${id}`, name: id, color: "blue", look: null, face: null, avatar: null, status: "idle", detail: "", line: "", at: 1, unread: false, asks: 0,
-  approval: null, waits: null, question: null, ...fields,
-});
 const wait = (ms: number) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
 /** as a person reaching for the dock: the pointer comes across the screen to the edge and rests there until it slides out
  * (a point inside the dock's edge zone here, where happy-dom lays nothing out) */
@@ -27,7 +24,7 @@ const arrive = async () => {
 };
 const LABELS = { allow: "Allow", deny: "Deny", answer: "Type an answer", send: "Send", sent: "Sent", replyTo: "Reply to {name}", stop: "Stop {name}", dismiss: "Dismiss" };
 
-async function mount(bots: AmbientBot[]) {
+async function mount(bots: AmbientBot[], calls: Partial<AmbientBridge> = {}) {
   let feed: (snapshot: AmbientSnapshot) => void = () => {};
   const acts: AmbientAct[] = [];
   const seen: string[][] = [];
@@ -35,7 +32,7 @@ async function mount(bots: AmbientBot[]) {
   let settled = 0;
   const bridge: AmbientBridge = {
     surface: "dock", onState: (cb) => { feed = cb; return () => {}; }, onLayout: () => () => {}, pointer() {}, open: (botId) => opened.push(botId), act: (next) => acts.push(next), order() {}, ready() {},
-    onSeen: () => () => {}, seen: (keys) => seen.push(keys), settled: () => { settled += 1; },
+    onSeen: () => () => {}, seen: (keys) => seen.push(keys), settled: () => { settled += 1; }, ...calls,
   };
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
@@ -49,7 +46,7 @@ async function mount(bots: AmbientBot[]) {
       document.dispatchEvent(new MouseEvent("mousemove", { clientX: 400, clientY: 360 }));
     });
   };
-  return { host, acts, seen, opened, settledCount: () => settled, cell, hover, unmount: () => act(async () => root.unmount()) };
+  return { host, feed: (snapshot: AmbientSnapshot) => feed(snapshot), acts, seen, opened, settledCount: () => settled, cell, hover, unmount: () => act(async () => root.unmount()) };
 }
 
 afterEach(() => { document.body.innerHTML = ""; });
@@ -71,8 +68,6 @@ it("is a column of every bot in the person's order, with a bubble only for news"
   expect(bubble("Echo")?.getAttribute("data-kind")).toBe("error");
   const dot = (id: string) => cell(id).querySelector(".amb-state-dot")?.getAttribute("data-state") ?? null;
   expect(["Moss", "Nova", "Quill", "Rivet", "Echo", "Juno"].map(dot)).toEqual([null, "working", null, "done", null, null]);
-  // no list of words in the column itself
-  expect(host.querySelector(".amb-dock-column .amb-row")).toBeNull();
   await unmount();
 });
 
@@ -196,21 +191,9 @@ it("shows nothing at all with no bots, and every bot once they come", async () =
 });
 
 it("while main traces, says when the pointer crosses, the column and the card come and go, and it has settled", async () => {
-  let feed: (snapshot: AmbientSnapshot) => void = () => {};
   const events: string[] = [];
-  const bridge: AmbientBridge = {
-    surface: "dock", onState: (cb) => { feed = cb; return () => {}; }, onLayout: () => () => {}, pointer() {}, open() {}, act() {}, order() {}, ready() {},
-    settled() {}, trace: (event) => events.push(event),
-  };
-  const host = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  await act(async () => root.render(createElement(Dock, { bridge })));
-  await act(async () => feed({ lang: "en", labels: {}, bots: [bot("Ada", { chat: [{ id: "m1", from: "bot", text: "Hi", at: 1 }] })] }));
-  await arrive();
-  await act(async () => {
-    host.querySelector('[data-row="Ada"]')!.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 400, clientY: 360 }));
-  });
+  const { hover, unmount } = await mount([bot("Ada", { chat: [{ id: "m1", from: "bot", text: "Hi", at: 1 }] })], { trace: (event) => events.push(event) });
+  await hover("Ada");
   await wait(DWELL_MS + 60);
   await act(async () => { document.dispatchEvent(new MouseEvent("mousemove", { clientX: 5000, clientY: 5000 })); });
   // in steps, as it happens: React holds a test's updates until each step ends
@@ -222,27 +205,14 @@ it("while main traces, says when the pointer crosses, the column and the card co
   expect(seen("pointer-leave")).toBeLessThan(seen("state-card-closing"));
   expect(seen("state-card-closing")).toBeLessThan(seen("state-column-closing"));
   expect(seen("state-column-closing")).toBeLessThan(seen("settled-signal"));
-  await act(async () => root.unmount());
+  await unmount();
 });
 
 it("chats for real: the card asks for a long stretch of the bot it shows, shows a sent message at once, and the reply as it streams", async () => {
-  let feed: (snapshot: AmbientSnapshot) => void = () => {};
-  const acts: AmbientAct[] = [];
   const viewing: unknown[] = [];
-  const bridge: AmbientBridge = {
-    surface: "dock", onState: (cb) => { feed = cb; return () => {}; }, onLayout: () => () => {}, pointer() {}, open() {}, act: (next) => acts.push(next), order() {}, ready() {},
-    viewing: (next) => viewing.push(next),
-  };
-  const host = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  await act(async () => root.render(createElement(Dock, { bridge })));
   const ada = (fields: Partial<AmbientBot> = {}) => bot("Ada", { chat: [{ id: "m1", from: "bot", text: "Paid on Saturday.", at: 1 }], ...fields });
-  await act(async () => feed({ lang: "en", labels: LABELS, bots: [ada()] }));
-  await arrive();
-  await act(async () => {
-    host.querySelector('[data-row="Ada"]')!.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 400, clientY: 360 }));
-  });
+  const { host, acts, feed, hover, unmount } = await mount([ada()], { viewing: (next) => viewing.push(next) });
+  await hover("Ada");
   await wait(DWELL_MS + 60);
   expect(viewing.at(-1)).toEqual({ botId: "Ada", limit: HISTORY });
   const card = host.querySelector(".amb-card")!;
@@ -263,7 +233,7 @@ it("chats for real: the card asks for a long stretch of the bot it shows, shows 
   await act(async () => { document.dispatchEvent(new MouseEvent("mousemove", { clientX: 5000, clientY: 5000 })); });
   await wait(CARD_LEAVE_MS + 60);
   expect(viewing.at(-1)).toBeNull();
-  await act(async () => root.unmount());
+  await unmount();
 });
 
 it("comes out only on purpose: not for a pointer that slides along the edge or drags, but for a rest there or a click", async () => {
@@ -316,16 +286,8 @@ it("comes out for a rest at the edge even when the panel takes focus as the poin
 });
 
 it("takes clicks only where it is drawn: the edge zone and the grace around the column still open and keep it, but clicks there reach the app underneath", async () => {
-  let feed: (snapshot: AmbientSnapshot) => void = () => {};
   const pointer: boolean[] = [];
-  const bridge: AmbientBridge = {
-    surface: "dock", onState: (cb) => { feed = cb; return () => {}; }, onLayout: () => () => {}, pointer: (on) => pointer.push(on), open() {}, act() {}, order() {}, ready() {},
-    onSeen: () => () => {}, seen() {}, settled() {},
-  };
-  const host = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  await act(async () => root.render(createElement(Dock, { bridge })));
-  await act(async () => feed({ lang: "en", labels: LABELS, bots: [bot("Ada", {})] }));
+  const { host, unmount } = await mount([bot("Ada", {})], { pointer: (on) => pointer.push(on) });
   const hidden = () => host.querySelector(".amb-dock")!.hasAttribute("data-hidden");
   const move = (x: number, y: number) => act(async () => { document.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y })); });
   const solid = () => pointer.at(-1) === true;
@@ -347,5 +309,5 @@ it("takes clicks only where it is drawn: the edge zone and the grace around the 
   await move(100, 360);
   await move(400, 360);
   expect(solid()).toBe(true);
-  await act(async () => root.unmount());
+  await unmount();
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion, useTransform } from "motion/react";
 import { Check, Plus } from "../icons";
 import { MOOD_EMOJI, isBusy, rankBots, shortAgo } from "./mood";
@@ -6,7 +6,7 @@ import { MOMENT_POSE, WAKE_EMOJI, WAKE_MOMENT, wakeCount, wakesOf, type WakeKind
 import { Reveal, rowLine, trayFor, useRowMoments } from "./rows";
 import { attention, dotOf, eventKey, isFresh, isSeenEvent, newsOf, useSeen } from "./seen";
 import { say, type AmbientLabels } from "./say";
-import { BotMark, EASE_OUT, FADE, FADE_OUT, HOLD_MS, ISLAND_EXIT, useSettledSignal, useTraceTransitions, LIVELY, SETTLE, SETTLE_MS, useAllClear, useSteady, useSurfaceValue, useAmbientFeed, useChangeMoment, useNow, usePointerRegion, useStill } from "./shared";
+import { BotMark, EASE_OUT, FADE, FADE_OUT, HOLD_MS, ISLAND_EXIT, useSettledSignal, useTraceTransitions, LIVELY, SETTLE, SETTLE_MS, traceAs, useAllClear, useSteady, useSurfaceValue, useAmbientFeed, useChangeMoment, useMeasuredHeight, useNow, usePointerRegion, useStill } from "./shared";
 import type { AmbientAct, AmbientBot, AmbientBridge, IslandLayout } from "./types";
 import type { AmbientLabel } from "./say";
 
@@ -19,29 +19,19 @@ const NUDGE_MS = 1600;
 export const SMILE_MS = 2400;
 const FALLBACK: IslandLayout["collapsed"] = { kind: "pill", width: 208, height: 34, top: 6, notch: 0, notchHeight: 0 };
 
-export interface IslandProps {
-  bridge: AmbientBridge;
-  /** Drawn inside a page (the setup's showcase), not in its own window: the pointer is measured from the island's stage,
-   * and the window losing focus means nothing. */
-  embedded?: boolean;
-  /** Holds the panel open, as a showcase does. */
-  forceOpen?: boolean;
-}
-
-export function Island({ bridge, embedded = false, forceOpen = false }: IslandProps) {
+export function Island({ bridge }: { bridge: AmbientBridge }) {
   const { snapshot, layout } = useAmbientFeed(bridge);
   const island = layout?.surface === "island" ? layout : null;
   const reduced = useReducedMotion() === true;
   const bots = useMemo(() => snapshot?.bots ?? [], [snapshot]);
-  const shown = bots;
   const labels = snapshot?.labels ?? {};
 
   const [hovered, setHovered] = useState(false);
   const [pinned, setPinned] = useState(false);
-  const open = hovered || pinned || forceOpen;
+  const open = hovered || pinned;
   const { seen, mark } = useSeen(bridge, bots, open);
   useSettledSignal(bridge, open);
-  const live = attention(shown, seen);
+  const live = attention(bots, seen);
   const wakes = wakesOf(live, seen);
   const [nudged, setNudged] = useState(false);
 
@@ -66,16 +56,16 @@ export function Island({ bridge, embedded = false, forceOpen = false }: IslandPr
   const stageH = island?.height ?? 500;
   const panelW = Math.max(PANEL_W, c.width + 48);
   const maxH = stageH - c.top - 20;
-  const [contentH, setContentH] = useState(0);
+  const panel = useRef<HTMLDivElement>(null);
+  const contentH = useMeasuredHeight(panel, 0, (node) => Math.ceil(node.scrollHeight));
   const openH = Math.min(maxH, c.height + contentH);
   const restW = minimal ? (notch ? c.notch : c.height + 20) : c.width + (nudged && !reduced ? NUDGE : 0);
   const targetW = open ? panelW : restW;
   const restH = minimal && notch ? c.notchHeight || c.height : c.height;
   const targetH = open ? openH : restH;
 
-  const traceAs = (what: string) => (bridge.trace ? (event: string, detail?: string) => bridge.trace!(`${what}:${event}`, detail) : undefined);
-  const w = useSurfaceValue(targetW, reduced, undefined, ISLAND_EXIT, traceAs("width"));
-  const h = useSurfaceValue(targetH, reduced, undefined, ISLAND_EXIT, traceAs("height"));
+  const w = useSurfaceValue(targetW, reduced, undefined, ISLAND_EXIT, traceAs(bridge, "width"));
+  const h = useSurfaceValue(targetH, reduced, undefined, ISLAND_EXIT, traceAs(bridge, "height"));
   useTraceTransitions(bridge);
   const tracedOpen = useRef<boolean | null>(null);
   useEffect(() => {
@@ -102,7 +92,6 @@ export function Island({ bridge, embedded = false, forceOpen = false }: IslandPr
   const tileX = useTransform(leftEdge, (value) => value + inset);
   const emojiX = useTransform(rightEdge, (value) => value - inset - tile);
 
-  const stage = useRef<HTMLDivElement>(null);
   const openNow = useRef(open);
   openNow.current = open;
   const anyBots = useRef(false);
@@ -120,25 +109,13 @@ export function Island({ bridge, embedded = false, forceOpen = false }: IslandPr
   }, () => {
     clearTimeout(leaveTimer.current);
     leaveTimer.current = setTimeout(() => setHovered(false), HOVER_OUT_MS);
-  }, embedded ? { ref: stage, width: stageW } : undefined);
+  });
   useEffect(() => () => clearTimeout(leaveTimer.current), []);
   useEffect(() => {
-    if (embedded) return;
     const blur = () => { setPinned(false); if (!hovering.current) setHovered(false); };
     window.addEventListener("blur", blur);
     return () => window.removeEventListener("blur", blur);
-  }, [hovering, embedded]);
-
-  const panel = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const node = panel.current;
-    if (!node) return;
-    const measure = () => setContentH(Math.ceil(node.scrollHeight));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
+  }, [hovering]);
 
   const still = useStill(bridge);
   const focus = awake ? live.find((bot) => bot.id === focusId) ?? null : null;
@@ -153,7 +130,7 @@ export function Island({ bridge, embedded = false, forceOpen = false }: IslandPr
   const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") close(); };
 
   return (
-    <div ref={stage} className="amb-stage" data-open={open || undefined} data-empty={bots.length ? undefined : ""} style={{ width: stageW, height: stageH }} onKeyDown={onKeyDown}>
+    <div className="amb-stage" data-open={open || undefined} data-empty={bots.length ? undefined : ""} style={{ width: stageW, height: stageH }} onKeyDown={onKeyDown}>
       {notch && (
         <>
           <motion.div aria-hidden className="amb-ear amb-ear-left" style={{ x: leftEar, width: ear, height: ear }} />
@@ -186,7 +163,7 @@ export function Island({ bridge, embedded = false, forceOpen = false }: IslandPr
           transition={open ? { opacity: { ...FADE, delay: 0.05 }, y: SETTLE } : { opacity: { duration: 0.2, ease: EASE_OUT }, y: ISLAND_EXIT }}
         >
           <div ref={panel}>
-            <PanelBody bots={shown} seen={seen} mark={mark} cheer={allClear} labels={labels} lang={snapshot?.lang ?? ""} open={open} bridge={bridge} onPin={setPinned} />
+            <PanelBody bots={bots} seen={seen} mark={mark} cheer={allClear} labels={labels} lang={snapshot?.lang ?? ""} open={open} bridge={bridge} onPin={setPinned} />
           </div>
         </motion.div>
       </motion.section>
@@ -262,14 +239,10 @@ function PanelBody({ bots, seen, mark, cheer, labels, lang, open, bridge, onPin 
 }) {
   const all = rankBots(attention(bots, seen));
   const byId = new Map(bots.map((bot) => [bot.id, bot]));
-  const { sent, cheering, markSent } = useRowMoments(bots);
+  const { sent, cheering, act } = useRowMoments(bots, bridge);
   const openChat = (bot: AmbientBot) => {
     if (isFresh(bot, seen)) mark([eventKey(bot)]);
     bridge.open(bot.id, bot.threadId);
-  };
-  const act = (bot: AmbientBot, next: AmbientAct) => {
-    if (next.kind === "answer" || next.kind === "allow" || next.kind === "deny") markSent(bot);
-    bridge.act(next);
   };
   const asking = all.map((shown) => byId.get(shown.id) ?? shown).filter((bot) => bot.status === "needs-you");
 
@@ -335,7 +308,7 @@ export function statusLine(bot: AmbientBot, seen: ReadonlySet<string>, labels: A
 function Ask({ bot, labels, open, sent, onAct, onOpen, onPin }: {
   bot: AmbientBot; labels: AmbientLabels; open: boolean; sent: boolean; onAct: (act: AmbientAct) => void; onOpen: () => void; onPin: (pinned: boolean) => void;
 }) {
-  const [field, setField] = useState<"reply" | "answer" | null>(null);
+  const [field, setField] = useState<"answer" | null>(null);
   useEffect(() => { if (!open) setField(null); }, [open]);
   useEffect(() => { if (field === "answer" && !bot.question?.custom) setField(null); }, [field, bot.question]);
   const tray = sent ? null : trayFor(bot, labels, field, setField, (next) => { setField(null); onAct(next); }, onOpen, onPin);

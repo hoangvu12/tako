@@ -4,13 +4,13 @@ export const REVEAL = Object.freeze({
   quietMs: 700,
 });
 
-export interface EdgePoint { x: number; y: number; inZone: boolean; buttons?: number; at?: number }
+export interface EdgePoint { x: number; y: number; inZone: boolean; buttons?: number }
 
 export interface EdgeIntent {
   point(next: EdgePoint): void;
   press(): void;
   reset(): void;
-  quiet(at?: number): void;
+  quiet(): void;
   dispose(): void;
 }
 
@@ -23,7 +23,7 @@ export function createEdgeIntent(open: () => void, now: () => number = Date.now)
   const stop = () => { clearTimeout(timer); timer = undefined; anchor = null; };
   const fire = () => { timer = undefined; anchor = null; arrived = false; open(); };
   return {
-    point({ x, y, inZone: zone, buttons = 0, at = now() }) {
+    point({ x, y, inZone: zone, buttons = 0 }) {
       if (!zone) {
         inZone = false;
         arrived = false;
@@ -34,7 +34,7 @@ export function createEdgeIntent(open: () => void, now: () => number = Date.now)
         inZone = true;
         arrived = true;
       }
-      if (!arrived || buttons !== 0 || at < quietUntil) { stop(); return; }
+      if (!arrived || buttons !== 0 || now() < quietUntil) { stop(); return; }
       if (anchor && Math.hypot(x - anchor.x, y - anchor.y) <= REVEAL.settlePx) return;
       clearTimeout(timer);
       anchor = { x, y };
@@ -51,8 +51,8 @@ export function createEdgeIntent(open: () => void, now: () => number = Date.now)
       arrived = false;
       stop();
     },
-    quiet(at = now()) {
-      quietUntil = at + REVEAL.quietMs;
+    quiet() {
+      quietUntil = now() + REVEAL.quietMs;
       stop();
     },
     dispose: stop,

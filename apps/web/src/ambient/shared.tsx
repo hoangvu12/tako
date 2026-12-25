@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, type MotionValue } from "motion/react";
 import { TakoAvatar, type TakoAvatarHandle } from "@/components/Avatar";
 import type { MarkReaction, MarkState } from "@/components/mascot-engine";
@@ -12,7 +12,6 @@ export const FADE = { duration: 0.16, ease: EASE_OUT } as const;
 export const FADE_OUT = { duration: 0.1, ease: EASE_OUT } as const;
 export const EXIT = { duration: 0.14, ease: EASE_OUT } as const;
 export const SOFT_EASE = [0.25, 0.8, 0.25, 1] as const;
-export const SOFT_EXIT = { duration: 0.34, ease: SOFT_EASE, delay: 0.06 } as const;
 export const ISLAND_EXIT = { duration: 0.42, ease: SOFT_EASE, delay: 0.04 } as const;
 
 export function useSurfaceValue(target: number, reduced: boolean, out?: boolean, away: { duration: number; ease: readonly [number, number, number, number]; delay?: number } = EXIT, trace?: (event: string, detail?: string) => void, toward: { type: "spring"; stiffness: number; damping: number; mass?: number } = SETTLE): MotionValue<number> {
@@ -31,6 +30,22 @@ export function useSurfaceValue(target: number, reduced: boolean, out?: boolean,
     return () => controls.stop();
   }, [target, reduced, out, away, toward, value]);
   return value;
+}
+
+export const traceAs = (bridge: AmbientBridge, what: string) => (bridge.trace ? (event: string, detail?: string) => bridge.trace!(`${what}:${event}`, detail) : undefined);
+
+export function useMeasuredHeight(ref: RefObject<HTMLElement | null>, initial: number, read = (node: HTMLElement) => node.offsetHeight): number {
+  const [height, setHeight] = useState(initial);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const measure = () => setHeight(read(node));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return height;
 }
 
 export function useAmbientFeed(bridge: AmbientBridge): { snapshot: AmbientSnapshot | null; layout: IslandLayout | DockLayout | null } {
@@ -53,23 +68,23 @@ export function useStill(bridge: AmbientBridge): boolean {
 
 export const CHANGE_MOTION_MS = 3_000;
 
-export function useChangeMoment(key: string, ms = CHANGE_MOTION_MS): boolean {
+export function useChangeMoment(key: string): boolean {
   const [moving, setMoving] = useState(false);
   const last = useRef(key);
   useEffect(() => {
     if (last.current === key) return;
     last.current = key;
     setMoving(true);
-    const timer = setTimeout(() => setMoving(false), ms);
+    const timer = setTimeout(() => setMoving(false), CHANGE_MOTION_MS);
     return () => clearTimeout(timer);
-  }, [key, ms]);
+  }, [key]);
   return moving;
 }
 
-export function usePointerRegion(bridge: Pick<AmbientBridge, "pointer" | "trace">, hit: (x: number, y: number) => boolean, onEnter: () => void, onLeave: () => void, stage?: { ref: { current: HTMLElement | null }; width: number }, solid?: (x: number, y: number) => boolean) {
+export function usePointerRegion(bridge: Pick<AmbientBridge, "pointer" | "trace">, hit: (x: number, y: number) => boolean, onEnter: () => void, onLeave: () => void, solid?: (x: number, y: number) => boolean) {
   const inside = useRef(false);
-  const latest = useRef({ hit, onEnter, onLeave, stage, solid });
-  latest.current = { hit, onEnter, onLeave, stage, solid };
+  const latest = useRef({ hit, onEnter, onLeave, solid });
+  latest.current = { hit, onEnter, onLeave, solid };
   useEffect(() => {
     let solidNow = false;
     const take = (next: boolean) => {
@@ -89,14 +104,7 @@ export function usePointerRegion(bridge: Pick<AmbientBridge, "pointer" | "trace"
       const on = test(x, y);
       cross(on, on && (!shape || shape(x, y) || (solidNow && buttons !== 0)));
     };
-    const move = (event: MouseEvent) => {
-      const { stage: own } = latest.current;
-      if (!own) return at(event.clientX, event.clientY, event.buttons);
-      const rect = own.ref.current?.getBoundingClientRect();
-      if (!rect?.width) return cross(false, false);
-      const k = own.width / rect.width;
-      at((event.clientX - rect.left) * k, (event.clientY - rect.top) * k, event.buttons);
-    };
+    const move = (event: MouseEvent) => at(event.clientX, event.clientY, event.buttons);
     const leave = () => cross(false, false);
     document.addEventListener("mousemove", move, { passive: true });
     document.documentElement.addEventListener("mouseleave", leave);
@@ -276,13 +284,13 @@ export function useSettledSignal(bridge: AmbientBridge, shown: boolean) {
   }, [bridge, shown]);
 }
 
-export function useNow(active: boolean, everyMs = 30_000): number {
+export function useNow(active: boolean): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!active) return;
     setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), everyMs);
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
-  }, [active, everyMs]);
+  }, [active]);
   return now;
 }

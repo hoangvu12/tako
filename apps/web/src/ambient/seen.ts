@@ -3,8 +3,6 @@ import { isBusy } from "./mood";
 import type { AmbientBot, AmbientBridge } from "./types";
 
 export const LOOK_MS = 700;
-/** The panel's Recent list. */
-export const RECENT_MAX = 4;
 
 export const eventKey = (bot: Pick<AmbientBot, "id" | "status" | "at">): string => `${bot.id}:${bot.status}:${bot.at}`;
 const isEvent = (bot: AmbientBot) => bot.status === "done" || bot.status === "error";
@@ -17,11 +15,6 @@ export const isSeenEvent = (bot: AmbientBot, seen: ReadonlySet<string>): boolean
 
 export function attention(bots: readonly AmbientBot[], seen: ReadonlySet<string>): AmbientBot[] {
   return bots.map((bot) => (isSeenEvent(bot, seen) || bot.quiet ? { ...bot, status: "idle", unread: false, detail: "", waits: null, asks: 0 } : bot));
-}
-
-/** Seen replies and failures, newest first, for the Recent list. */
-export function recentOf(bots: readonly AmbientBot[], seen: ReadonlySet<string>, max = RECENT_MAX): AmbientBot[] {
-  return bots.filter((bot) => isSeenEvent(bot, seen) && bot.line).sort((a, b) => b.at - a.at).slice(0, max);
 }
 
 export function useSeen(bridge: AmbientBridge, bots: readonly AmbientBot[], looking: boolean) {

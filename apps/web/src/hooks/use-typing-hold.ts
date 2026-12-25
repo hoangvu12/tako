@@ -22,14 +22,14 @@ export function newTypingHold(messages: readonly Message[], now: number): Typing
   return { known: new Set(messages.map((message) => message.id)), heldAt: new Map(), openedAt: now };
 }
 
-export function holdRows(messages: readonly Message[], state: TypingHoldState, { botId, busy, now, shownAlready }: { botId: string; busy: boolean; now: number; shownAlready?: (id: string) => boolean }): TypingHold {
+export function holdRows(messages: readonly Message[], state: TypingHoldState, { botId, busy, now }: { botId: string; busy: boolean; now: number }): TypingHold {
   const release = (): TypingHold => {
     for (const message of messages) state.known.add(message.id);
     state.heldAt.clear();
     return { rows: messages as Message[], typing: false, wakeAt: Infinity };
   };
   for (;;) {
-    const at = messages.findIndex((message) => !state.known.has(message.id) && message.at > state.openedAt - 2_000 && isBotTextRow(message, botId) && Boolean(message.text?.trim()) && !shownAlready?.(message.id));
+    const at = messages.findIndex((message) => !state.known.has(message.id) && message.at > state.openedAt - 2_000 && isBotTextRow(message, botId) && Boolean(message.text?.trim()));
     if (at < 0) return release();
     if (messages.slice(at).some((message) => message.role === "user")) return release();
     for (const message of messages.slice(0, at)) state.known.add(message.id);
@@ -46,13 +46,13 @@ export function holdRows(messages: readonly Message[], state: TypingHoldState, {
   }
 }
 
-export function useTypingHold(key: string, messages: readonly Message[], botId: string, busy: boolean, shownAlready?: (id: string) => boolean): TypingHold {
+export function useTypingHold(key: string, messages: readonly Message[], botId: string, busy: boolean): TypingHold {
   const [, wake] = useState(0);
   const state = useRef<{ key: string; hold: TypingHoldState } | null>(null);
   const cut = useRef<{ source: readonly Message[]; rows: Message[] } | null>(null);
   const now = Date.now();
   if (!state.current || state.current.key !== key) state.current = { key, hold: newTypingHold(messages, now) };
-  const result = holdRows(messages, state.current.hold, { botId, busy, now, shownAlready });
+  const result = holdRows(messages, state.current.hold, { botId, busy, now });
   let rows = result.rows;
   if (rows !== messages) {
     const last = cut.current;
