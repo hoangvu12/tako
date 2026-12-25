@@ -261,7 +261,6 @@ export interface Routine extends RoutineQuietFields {
   continuity?: boolean;
   /** Also run once each time Tako starts. */
   runOnStartup?: boolean;
-  /** Only on a watch, a routine that tells the person when something happens: true ends it with its first report. */
   watch?: "once" | "repeating";
   checks?: RoutineCheck[];
   access?: RoutineAccess;
@@ -366,7 +365,6 @@ export interface RoutineInput extends RoutineQuietInput {
   /** Each run starts with the previous run's report. */
   continuity?: boolean;
   runOnStartup?: boolean;
-  /** `null` makes it no longer a watch on updates; omission preserves it. */
   watch?: "once" | "repeating" | null;
   /** `null` explicitly removes them on updates; omission preserves them. */
   checks?: RoutineCheck[] | null;

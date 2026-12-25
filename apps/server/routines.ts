@@ -516,8 +516,7 @@ export class RoutineManager {
     const routine: Routine = {
       id: randomUUID(),
       ...clean,
-      // Only a confirmed chat card supplies `request`: the calendar API cannot pick an arbitrary transcript.
-      sourceThreadId: request?.threadId, ...(source?.fromOutside ? { changedFromOutside: true as const } : {}),
+      sourceThreadId: request?.threadId ?? source?.sourceThreadId, ...(source?.fromOutside ? { changedFromOutside: true as const } : {}),
       nextRunAt,
       createdAt: at,
       updatedAt: at,

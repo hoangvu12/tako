@@ -841,9 +841,10 @@ function revalidateOperation(operation: RoutineRequestOperation, manager: Routin
   }
 }
 
-function routineSnapshot(routine: Routine): RoutineRequestSnapshot | undefined {
+function routineSnapshot(routine: Routine, action: "update" | "delete"): RoutineRequestSnapshot | undefined {
   if (routine.attachments?.length) return undefined;
-  if (redactSecretsInText(routine.name) !== routine.name || redactSecretsInText(routine.prompt) !== routine.prompt || redactSecretsInText(routine.notes ?? "") !== (routine.notes ?? "")) return undefined;
+  const notes = action === "delete" ? routine.notes : undefined;
+  if ([routine.name, routine.prompt, notes ?? ""].some((kept) => redactSecretsInText(kept) !== kept)) return undefined;
   const snapshot: RoutineRequestSnapshot = {
     name: routine.name,
     instructions: routine.prompt,
@@ -857,13 +858,14 @@ function routineSnapshot(routine: Routine): RoutineRequestSnapshot | undefined {
     ...(routine.probe ? { probe: routine.probe } : {}), ...(routine.chain ? { chain: routine.chain } : {}),
     enabled: routine.enabled,
     ...(routine.target === "room-goal" ? { target: "room-goal" as const } : {}),
+    ...(routine.sourceThreadId ? { sourceThreadId: routine.sourceThreadId } : {}),
     ...(routine.resultsThreadId ? { resultsThreadId: routine.resultsThreadId } : {}),
     ...(routine.checks ? { checks: routine.checks } : {}),
     ...(routine.access ? { access: routine.access } : {}),
     ...(routine.timing ? { timing: routine.timing } : {}),
     ...(routine.modelSelection ? { modelSelection: routine.modelSelection } : {}),
     ...(routine.fallback ? { fallback: routine.fallback } : {}),
-    ...(routine.notes ? { notes: routine.notes } : {}),
+    ...(notes ? { notes } : {}),
     ...(routine.changedFromOutside ? { changedFromOutside: true as const } : {}),
   };
   return storedSnapshotSchema.safeParse(snapshot).success ? snapshot : undefined;
@@ -982,7 +984,7 @@ export class RoutineRequestService {
       throw new RoutineRequestError("The requesting turn ended before this proposal could be saved", 401);
     }
     const before = automatic && (operation.action === "update" || operation.action === "delete")
-      ? this.snapshotOf(operation.routineId, owner)
+      ? this.snapshotOf(operation.routineId, owner, operation.action)
       : undefined;
     if (automatic || args.suggested) {
       messageInput.card.options = [];
@@ -1021,9 +1023,9 @@ export class RoutineRequestService {
     throw new RoutineRequestError(result.state === "invalid" ? result.error : "The routine change could not be applied", result.state === "invalid" ? result.status : 409);
   }
 
-  private snapshotOf(routineId: string, owner: string): RoutineRequestSnapshot | undefined {
+  private snapshotOf(routineId: string, owner: string, action: "update" | "delete"): RoutineRequestSnapshot | undefined {
     const routine = ownedRoutine(this.routines, routineId, owner);
-    return routine ? routineSnapshot(routine) : undefined;
+    return routine ? routineSnapshot(routine, action) : undefined;
   }
 
   private recordAutoApplied(
@@ -1123,7 +1125,7 @@ export class RoutineRequestService {
             ...(before.probe ? { probe: before.probe } : {}), ...(before.chain ? { chain: before.chain } : {}),
             ...(before.resultsThreadId ? { resultsThreadId: before.resultsThreadId } : {}),
             checks: before.checks, access: before.access, timing: before.timing, modelSelection: before.modelSelection, fallback: before.fallback,
-          }, undefined, { fromOutside: before.changedFromOutside === true }).id;
+          }, undefined, { fromOutside: before.changedFromOutside === true, sourceThreadId: before.sourceThreadId }).id;
           if (before.notes) this.routines.setNotes(restoredId, before.notes);
           break;
         }

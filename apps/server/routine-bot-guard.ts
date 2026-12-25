@@ -59,7 +59,6 @@ export function endsOnReport(routine: WatchFacts): boolean {
   return routine.watch === "once" && Boolean(routine.sourceThreadId) && routine.schedule.type !== "once" && routine.schedule.type !== "limit_reset";
 }
 
-/** A watch, for something that happens once or again and again, that nobody changed or turned back on for 30 days. */
 export function watchExpired(routine: WatchFacts, now: number): boolean {
   const unchangedFor = now - routine.updatedAt;
   return routine.watch !== undefined && unchangedFor >= WATCH_MAX_DAYS * DAY_MS;

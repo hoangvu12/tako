@@ -16,6 +16,7 @@ import {
   type RoutineToolDefinitionInput,
 } from "./routine-requests.ts";
 import { nextCronRuns } from "../../packages/shared/routine-schedule.ts";
+import { endsOnReport } from "./routine-bot-guard.ts";
 import { RoutineManager, type RoutineInput } from "./routines.ts";
 import type { JsonValue } from "./schema.ts";
 import { directApply, type DirectApplyCheck } from "./direct-apply.ts";
@@ -2105,6 +2106,31 @@ describe("a bot's own routine changes", () => {
     expect(restored("drafts")).toMatchObject({ ...kept.drafts, notes: "Rosa already has an answer.", changedFromOutside: true });
     expect(restored("flexible")).toMatchObject(kept.flexible);
     expect(restored("flexible")).not.toHaveProperty("changedFromOutside");
+  });
+
+  it("brings a deleted one-off watch back with the chat it was made in, so it still ends with its first report", async () => {
+    const { service, routines } = own();
+    const submit = (proposal: RoutineProposalInput) => service.submit({ botId: "bot-a", threadId: "ask-thread", proposal });
+    const routineId = (await submit(createProposal({ watch: "once" }))).result!.resultId;
+    const deleted = await submit({ action: "delete", routineId });
+    expect(undo(service, deleted.requestId)).toMatchObject({ state: "undone" });
+    const restored = routines.listRoutines()[0]!;
+    expect(restored.sourceThreadId).toBe("ask-thread");
+    expect(endsOnReport(restored)).toBe(true);
+  });
+
+  it("undoes a rename of a routine whose notes hold a password, but not its delete, which would keep them on the card", async () => {
+    const { service, routines, store } = own();
+    const submit = (proposal: RoutineProposalInput) => service.submit({ botId: "bot-a", threadId: "ask-thread", proposal });
+    const routineId = (await submit(createProposal())).result!.resultId;
+    const notes = "password=correct-horse-battery-staple";
+    routines.setNotes(routineId, notes);
+    const renamed = await submit({ action: "update", routineId, changes: { name: "Renamed" } });
+    expect(undo(service, renamed.requestId)).toMatchObject({ state: "undone" });
+    expect(routines.listRoutines()[0]).toMatchObject({ name: "Morning brief", notes });
+    const deleted = await submit({ action: "delete", routineId });
+    expect(undo(service, deleted.requestId)).toMatchObject({ state: "invalid" });
+    expect(JSON.stringify(store.messagesFor("ask-thread"))).not.toContain("correct-horse");
   });
 
   it("undoes each kind of change once, and refuses a run or a stale change", async () => {
