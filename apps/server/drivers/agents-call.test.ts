@@ -316,6 +316,12 @@ describe("assignment_status", () => {
     ]);
   });
 
+  it("answers when the AI sends the wait it does not use as null", async () => {
+    const result = await callTool("assignment_status", { id: null, wait_ms: null }, context());
+    expect(result.isError).toBeUndefined();
+    expect(result.text).toContain("Nothing outstanding");
+  });
+
   it("says when the work was sent and started, a server restart that reran it, and the teammate's latest step with its age", async () => {
     const now = Date.now(), min = 60_000;
     const running = { botName: "Scout", status: "running", result: "", createdAt: now - 52 * min, startedAt: now - 46 * min, restarts: 1 };

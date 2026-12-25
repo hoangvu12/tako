@@ -340,7 +340,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     if (id && !/^[\w-]{4,64}$/.test(id)) {
       return { text: 'assignment_status takes an optional "id" (the job id from a coordinate_bots receipt or list_threads) and an optional "wait_ms" (0-240000). Omit id to list every open job of this conversation.', isError: true };
     }
-    if (args.wait_ms !== undefined && (typeof args.wait_ms !== "number" || !Number.isFinite(args.wait_ms) || args.wait_ms < 0)) {
+    if (args.wait_ms !== undefined && args.wait_ms !== null && (typeof args.wait_ms !== "number" || !Number.isFinite(args.wait_ms) || args.wait_ms < 0)) {
       return { text: "assignment_status wait_ms must be a whole number of milliseconds from 0 to 240000.", isError: true };
     }
     const waitMs = Math.min(Math.trunc(Number(args.wait_ms) || 0), 240_000);
