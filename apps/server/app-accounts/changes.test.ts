@@ -1,11 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vite-plus/test";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { APP_ACCOUNTS_SEEN_FILE, watchAccounts } from "./changes.ts";
 
+afterEach(() => { vi.useRealTimers(); });
+
 it("tells the other devices of a change although the list can't be saved", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval"] });
   const dataDir = mkdtempSync(join(tmpdir(), "tako-app-accounts-"));
   try {
     const watch = watchAccounts({ dataDir, listed: async () => [{ id: "a1", app: "slack", signedInAt: 1, needsReconnect: false }] });
