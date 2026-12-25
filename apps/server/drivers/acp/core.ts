@@ -567,7 +567,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           emit({
             ...base(threadId, current.turnId),
             type: "runtime.notice",
-            message: describeQuiet(next, quietMs, promptIdleTimeoutMs()),
+            message: describeQuiet(next, quietMs),
           });
         };
         const timer = setInterval(() => { void tick(); }, tickMs);
