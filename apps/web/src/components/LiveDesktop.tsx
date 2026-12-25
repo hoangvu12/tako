@@ -23,32 +23,24 @@ const COPY_WAIT_MS = 1_500;
 /** The computer the person took control of, live and drivable where they were watching it. */
 export function LiveDesktop({ target, threadId, botId, bot, name, poster, expanded, onExpandedChange, onHandBack, handingBack, onUnreachable, onReadyChange, onTakeControl, onOpenPreview, onScreenSize, waking, viewOnly = false, wake = false, taking = false, asked = false }: {
   target: string;
-  /** Whose pointer to draw over the screen while it is watched. */
   botId?: string;
   bot?: BotAvatarProps["bot"];
   viewOnly?: boolean;
-  /** The computer is waking: the picture is asked for beside the wake and shows the moment the desktop answers. */
   wake?: boolean;
-  /** Take control was asked for and the answer is on its way. */
   taking?: boolean;
-  /** The bot asked for the person's hands (a sign-in): handing back reads I'm done rather than Stop. */
   asked?: boolean;
-  /** What shows until the first frame: the bot waking up, never a connecting line. */
   waking?: (expanded: boolean) => ReactNode;
-  /** The desktop's own size in pixels, once its first frame arrives, so the frame around it can match its shape. */
   onScreenSize?: (width: number, height: number) => void;
   onReadyChange?: (ready: boolean) => void;
   onTakeControl?: () => void;
   onOpenPreview?: () => void;
   threadId: string;
   name: string;
-  /** The last watched frame, shown until the first live one arrives. */
   poster: string | null;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
   onHandBack: () => void;
   handingBack: boolean;
-  /** The desktop never came up, so the person cannot drive it. */
   onUnreachable: () => void;
 }) {
   const screen = useRef<HTMLDivElement>(null);
@@ -106,7 +98,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
       reportReady?.(false);
       setConnection("disconnected");
       if (live.current !== identity || attempt > 0) unreachable.current();
-      else if (attempt === 0) retry = setTimeout(() => setRetry({ identity, attempt: 1 }), 1_000);
+      else retry = setTimeout(() => setRetry({ identity, attempt: 1 }), 1_000);
     };
     setConnection("connecting");
     void connectDesktop(screen.current!, target, {
@@ -139,7 +131,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
             clearTimeout(copyWait.current);
             copyWait.current = null;
             if (copied) void writeClipboard.current(copied, true);
-            else showToastRef.current(t("desktopViewer.nothingSelected"));
+            else showToast(t("desktopViewer.nothingSelected"));
             return;
           }
           if (!watching.current && copied) void writeClipboard.current(copied, false);
@@ -153,7 +145,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
       connected.focusOnClick = !connected.viewOnly;
     }, () => { if (!controller.signal.aborted) lost(); });
     const disconnect = () => {
-      // on the phone its view comes back often (a tab, the sheet): it starts again on the last picture, not an empty frame
       const owner = whose.current;
       if (decoded && owner && phoneApp()) {
         try { rememberScreen(owner, threadId, screen.current?.querySelector("canvas")?.toDataURL("image/jpeg", 0.8)); } catch { /* a canvas it cannot read */ }
@@ -298,7 +289,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     <div data-live-desktop="" data-state={connection} data-view-only={viewOnly ? "true" : undefined}
       data-expanded={expanded ? "true" : undefined} className="relative h-full w-full">
       <ComputerFullscreen
-        embedded
         expanded={expanded}
         label={label}
         bot={bot}
@@ -314,7 +304,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
         onPasteFromPhone={phoneTrackpad ? (text) => void handlePasteFromPhone(text) : undefined}
         onCopyToPhone={phoneTrackpad ? handleCopyToPhone : undefined}
         frame={desktopFrame}
-        note={null}
         control={viewOnly
           ? { held: false, onTake: onTakeControl, busy: connection !== "connected" || handingBack || taking, pending: taking }
           : { held: true, onDone: onHandBack, asked, busy: handingBack }}

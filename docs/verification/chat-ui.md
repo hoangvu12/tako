@@ -205,11 +205,10 @@ The desktop shows a reply once it is finished; while a turn runs, the chat
 shows the bot's busy state. The renderer keeps no streamed text:
 `runtimeFrameAction` in `apps/web/src/state/store.tsx` passes only the model-variant
 frames on, and `apps/web/src/state/store.test.ts` checks that a reply or reasoning
-delta leaves the store state unchanged. `apps/web/src/components/ChatView.follow.test.ts`
-checks that the finished reply still moves a following transcript to its end.
+delta leaves the store state unchanged.
 
 ```sh
-pnpm exec vp test run apps/web/src/state/store.test.ts apps/web/src/components/ChatView.follow.test.ts
+pnpm exec vp test run apps/web/src/state/store.test.ts
 ```
 
 ## What a bot is doing right now

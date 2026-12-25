@@ -10,7 +10,7 @@ import { PHONE_ADVANCED_PAGE } from "./settings-page-ids";
 import type { CompanionState } from "./PhoneSetupFlow";
 
 const linked = (id: string, name: string) => ({ id, name, platform: "android", createdAt: 1, lastSeenAt: Date.now(), expiresAt: Date.now() + 86_400_000, push: null });
-const pairedHere = (id: string, name: string, more: object = {}) => ({ id, name, createdAt: 1, lastSeenAt: Date.now(), cloudDesktopAccess: true, ...more });
+const pairedHere = (id: string, name: string, more: object = {}) => ({ id, name, createdAt: 1, lastSeenAt: Date.now(), cloudDesktopAccess: true, browserControlAccess: false, ...more });
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 
 const LOOKS_FOR_A_PHONE_EVERY_MS = 1_000;

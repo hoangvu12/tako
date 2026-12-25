@@ -374,8 +374,10 @@ export function keepQuarantined(scopes: readonly Scope[], id: string): LibraryFa
   const fact = factsIn(scopes, ["quarantine"]).find((one) => one.id === id);
   if (!fact) return null;
   inLibraryTransaction(() => {
-    db().prepare("UPDATE library_facts SET state = 'live' WHERE id = ?").run(id);
+    const known = db().prepare("SELECT 1 FROM library_facts live JOIN library_facts held ON held.file_id = live.file_id AND held.ident = live.ident WHERE held.id = ? AND live.state = 'live'").get(id);
     bump(fact.scope);
+    if (known) return removeFacts([id]);
+    db().prepare("UPDATE library_facts SET state = 'live' WHERE id = ?").run(id);
     record(fact.scope, "write", { type: fact.type, kind: fact.kind, name: fact.name, text: fact.text, learnedAt: fact.learnedAt, writer: fact.writer }, Date.now());
   });
   return { ...fact, state: "live" };

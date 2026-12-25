@@ -307,4 +307,10 @@ createInterface({ input: child.stdout }).on("line", (line) => {
   process.stdout.write(`${JSON.stringify(message)}\n`);
 });
 
-child.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
+const QUIET_MS = 1_000;
+child.on("exit", (code, signal) => {
+  const leave = () => process.stdout.write("", () => process.exit(code ?? (signal ? 1 : 0)));
+  child.on("close", leave);
+  const quiet = setTimeout(leave, QUIET_MS);
+  child.stdout.on("data", () => quiet.refresh());
+});

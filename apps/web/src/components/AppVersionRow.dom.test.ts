@@ -25,15 +25,16 @@ let host: HTMLDivElement, root: Root;
 beforeEach(() => {
   now = { ready: null, available: null, progress: null, mode: "self" };
   found = null;
+  window.takoDesktop = { app: { version: "0.2.26", ownPage: true }, appUpdate: bridge } as unknown as typeof window.takoDesktop;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
 });
-afterEach(() => { act(() => root.unmount()); host.remove(); vi.clearAllMocks(); });
+afterEach(() => { act(() => root.unmount()); host.remove(); vi.clearAllMocks(); delete (window as { takoDesktop?: unknown }).takoDesktop; });
 
 const row = () => host.querySelector<HTMLElement>("[data-settings-open='app-update']");
 const button = () => row()?.querySelector("button");
-const mount = async () => { await act(async () => { root.render(createElement(AppVersionRow, { bridge, fallback: createElement("p", { "data-fallback": "" }) })); }); };
+const mount = async () => { await act(async () => { root.render(createElement(AppVersionRow, { fallback: createElement("p", { "data-fallback": "" }) })); }); };
 const hear = async (state: AppUpdateState) => { await act(async () => { tell(state); }); };
 
 it("a check always answers: checking, then the latest", async () => {
@@ -121,10 +122,10 @@ it("a dropped download says it is retrying", async () => {
 });
 
 it("on another server's page (a place, or this app as a client of one) the app's own update has its row, beside the server's", async () => {
-  window.takoDesktop = { app: { version: "0.2.26", ownPage: false } } as unknown as typeof window.takoDesktop;
+  window.takoDesktop = { app: { version: "0.2.26", ownPage: false }, appUpdate: bridge } as unknown as typeof window.takoDesktop;
   try {
     now = { ready: "0.2.28", available: "0.2.28", progress: 1, mode: "self" };
-    await act(async () => { root.render(createElement(AppVersionRow, { bridge, other: true, fallback: createElement("p", { "data-fallback": "" }, "Server 0.2.28") })); });
+    await act(async () => { root.render(createElement(AppVersionRow, { fallback: createElement("p", { "data-fallback": "" }, "Server 0.2.28") })); });
     expect(row()?.textContent).toContain("Tako app 0.2.26");
     expect(row()?.textContent).toContain("Restart to update");
     expect(host.querySelector("[data-fallback]")?.textContent).toBe("Server 0.2.28");

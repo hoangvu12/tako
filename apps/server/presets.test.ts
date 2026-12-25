@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -65,6 +65,30 @@ afterEach(async () => {
 });
 
 describe("preset store", () => {
+  it("keeps a damaged file beside the new one when the next import saves", async () => {
+    const app = await installation();
+    writeFileSync(app.presetFile, "{damaged");
+    app.presetStore.register(app.parsePackageDocument(fixture("full-team.v2.json")), { source: "file", installId: "one" });
+    expect(app.presetStore.list().length).toBeGreaterThan(0);
+    const aside = readdirSync(home).filter((name) => name.startsWith("presets.json.unreadable-"));
+    expect(aside.map((name) => readFileSync(join(home, name), "utf8"))).toEqual(["{damaged"]);
+  });
+
+  it("keeps a preset it cannot read in a copy when the next import saves the others", async () => {
+    const app = await installation();
+    const add = (name: string, installId: string) => app.presetStore.register(app.parsePackageDocument(fixture(name)), { source: "file", installId });
+    add("full-team.v2.json", "one");
+    const stored = JSON.parse(readFileSync(app.presetFile, "utf8"));
+    stored.presets.push({ ...stored.presets[0], id: "from-a-newer-version", source: "somewhere-new" });
+    const before = JSON.stringify(stored);
+    writeFileSync(app.presetFile, before);
+    const readable = app.presetStore.list().map((preset) => preset.id);
+    app.presetStore.remove(add("library-only.v2.json", "two").added.map((preset) => preset.id));
+    expect(app.presetStore.list().map((preset) => preset.id)).toEqual(readable);
+    const aside = readdirSync(home).filter((name) => name.startsWith("presets.json.unreadable-"));
+    expect(aside.map((name) => readFileSync(join(home, name), "utf8"))).toEqual([before]);
+  });
+
   it("adds a team file's presets as file presets, once per identical file, and a failed import removes them again", async () => {
     const app = await installation();
     const document = app.parsePackageDocument(fixture("full-team.v2.json"));

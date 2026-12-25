@@ -6,7 +6,6 @@ import { BotAvatar } from "./Avatar";
 import { openBotContextMenu, type MenuState } from "./Sidebar";
 import { useBotMarkState } from "./mascot-presence";
 
-/** The phone's home leads with the chief of staff, large and centred, instead of a row. */
 export function PhoneHero({ bot, selected, onOpen, onMenu }: { bot: Bot; selected: boolean; onOpen: () => void; onMenu: (menu: MenuState) => void }) {
   const markState = useBotMarkState(bot);
   return (

@@ -3,15 +3,14 @@ import type { GlyphIcon } from "../icons";
 import { cn } from "@/lib/cn";
 import { Card, rowCls, RowIcon } from "./ListRows";
 
-export function SetupFrame({ rows, unframed, className, children, ...rest }: {
+export function SetupFrame({ rows, className, children, ...rest }: {
   rows: boolean;
-  unframed: boolean;
   className?: string;
   children: ReactNode;
   [data: `data-${string}`]: string | undefined;
 }) {
   const box = (
-    <div {...rest} className={cn("min-w-0", rows ? cn(rowCls, "flex-col items-stretch gap-0") : !unframed && "rounded-xl border border-transparent bg-control/30 p-3", className)}>
+    <div {...rest} className={cn("min-w-0", rows ? cn(rowCls, "flex-col items-stretch gap-0") : "rounded-xl border border-transparent bg-control/30 p-3", className)}>
       {children}
     </div>
   );

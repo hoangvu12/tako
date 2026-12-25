@@ -36,7 +36,7 @@ function readerOf(world: World, bot: Partial<DoorBot> = {}) {
   const door = createAppDoor({
     actions: apps.actions, accounts: accountsForTests([account("sheets-1", "googlesheets"), account("notes-1", "notes")]).accounts,
     bot: (id) => ({ id, name: "Scout", color: "green", ...bot }) as DoorBot, choices: () => ({ defaults: {}, bots: {} }),
-    fullAccess: () => true, testRun: () => false, outsideDriven: () => false, unattended: { refusesAppCall: () => false, confines: () => false },
+    fullAccess: () => true, testRun: () => false, outsideDriven: () => false, unattended: { refusesAppCall: () => false, claimDraft: () => true, confines: () => false },
     hold: { hold: unused, reserve: unused, showSendResult: unused }, askForChange: unused, decide: () => {}, files: { read: unused },
   });
   return { read: door.readChosen, ran: apps.ran };

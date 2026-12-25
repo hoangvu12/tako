@@ -44,7 +44,7 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
   const { capabilities } = useDesktopCapabilities();
   const memoryLine = useMemoryLine(bot);
   const { currentLabel } = usePlaceChoices(bot);
-  const clearThreads = useDeleteAllThreads(true);
+  const clearThreads = useDeleteAllThreads();
   const chatApps = useConnectedChatApps(bot);
   const open = (page: SheetPage) => () => onOpen?.(page);
 

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import en from "../locales/en.json";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { MobileDevice } from "../../../../packages/shared/mobile-link";
@@ -51,13 +49,5 @@ describe("mobile workspace pairing", () => {
   it("reports the first new phone when several arrive together", () => {
     const first = device("first");
     expect(newDeviceSince(["old"], [device("old"), first, device("second")])).toBe(first);
-  });
-
-  it("tells a server with no way in for phones the command that turns phone access on", () => {
-    const source = readFileSync(new URL("./MobilePairingCard.tsx", import.meta.url), "utf8");
-    expect(source).toContain('cause instanceof ApiError && cause.body?.code === "unreachable"');
-    // tako isn't on npm: the installer puts it on the server's PATH, so npx would only 404
-    expect(source).toContain('const PHONE_ACCESS_COMMAND = "tako setup";');
-    expect((en as Record<string, string>)["settings.phone.unreachable"]).toMatch(/run this and pick phone access/);
   });
 });

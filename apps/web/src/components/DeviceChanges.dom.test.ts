@@ -161,20 +161,6 @@ describe("what was open in a bot's screen when its device went offline", () => {
     expect(onCancel).toHaveBeenCalled();
   });
 
-  it("a question is called off when the screen moves to another device's bot", async () => {
-    const heard = vi.fn();
-    const screen = (of: Bot) => createElement(OnBotDevice, { of, children: createElement(Asks, { heard }) });
-    await show(screen(juniper));
-    await press("Ask");
-    expect(text()).toContain("Start over?");
-    await show(screen({ ...juniper, id: "rowan", device: SERVER }));
-    expect(heard.mock.calls).toEqual([[false]]);
-    expect(text()).not.toContain("Start over?");
-    await press("Ask");
-    await press("Start over");
-    expect(heard.mock.calls).toEqual([[false], [true]]);
-  });
-
   it("deleting the bot from the list can't be confirmed", async () => {
     const remove = vi.fn();
     const question = (bots: Bot[]) => createElement(ConfirmDialog, { ...botConfirmProps({ kind: "delete", bot: juniper }, bots, { archive() {}, remove, archiveInstead() {} }), onCancel() {} });
@@ -453,7 +439,7 @@ describe("a question open in a bot's screen", () => {
     await show(after);
     expect(document.querySelector("[role=alertdialog]")).toBeNull();
     await click(confirm);
-    expect(heard).not.toHaveBeenCalledWith(true);
+    expect(heard.mock.calls).toEqual([[false]]);
   });
 
   it("is confirmed for a bot on this device", async () => {

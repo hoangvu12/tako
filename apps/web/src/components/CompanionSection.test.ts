@@ -57,18 +57,18 @@ describe("manual pairing code placement", () => {
 
 describe("Tailscale pairing onboarding", () => {
   it("explains every step between unchecked and ready", () => {
-    expect(deriveTailscalePairingStatus({ enabled: false }, false).kind).toBe("unchecked");
-    expect(deriveTailscalePairingStatus({ enabled: true }, false).kind).toBe("unavailable");
+    expect(deriveTailscalePairingStatus({ enabled: false }, false).title).toBe("Already use Tailscale?");
+    expect(deriveTailscalePairingStatus({ enabled: true }, false).title).toBe("Tailscale is not connected yet");
     expect(deriveTailscalePairingStatus({
       enabled: true,
       tailscale: "100.99.1.2",
-    }, false).kind).toBe("magicdns");
+    }, false).title).toBe("Turn on device names (MagicDNS) in Tailscale");
     expect(deriveTailscalePairingStatus({
       enabled: true,
       tailscale: "100.99.1.2",
       tailnetName: "mac.tail1234.ts.net",
     }, true)).toMatchObject({
-      kind: "ready",
+      ready: true,
       title: "Ready on mac.tail1234.ts.net",
     });
   });
@@ -78,7 +78,7 @@ describe("Tailscale pairing onboarding", () => {
       enabled: true,
       error: "the companion is not responding",
     }, false)).toEqual({
-      kind: "error",
+      ready: false,
       title: "Remote access needs attention",
     });
   });

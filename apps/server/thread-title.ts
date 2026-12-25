@@ -34,10 +34,8 @@ export function titleFromLlm(raw: string, source = ""): string | null {
     .split("\n")[0]!
     .replace(/^[#*\-\u2022]+/, "")
     .replace(/^["'\u201C\u201D\u2018\u2019\u0060]+/, "")
-    .replace(/["'\u201C\u201D\u2018\u2019\u0060]+$/, "")
+    .replace(/["'\u201C\u201D\u2018\u2019\u0060.\u3002#*]+$/, "")
     .replace(/^[#*\-\u2022]+/, "")
-    .replace(/[#*]+$/, "")
-    .replace(/[.\u3002]+$/, "")
     .replace(/\s+/g, " ")
     .trim();
   return line.length >= 1 && line.length <= 48 ? sentenceCaseTitle(line, source) : null;

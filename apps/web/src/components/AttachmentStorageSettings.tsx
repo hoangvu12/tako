@@ -12,7 +12,6 @@ import { friendlyError } from "@/lib/plain-error";
 interface Usage { usedBytes: number; maxBytes: number }
 interface Cleared extends Usage { removed: number; freedBytes: number; failed: number }
 
-/** Whole MB, or KB below one MB so a small store or a small clear never reads as "0 MB". */
 const size = (bytes: number) => bytes === 0 || bytes >= 1024 * 1024 ? `${Math.round(bytes / (1024 * 1024))} MB` : `${Math.ceil(bytes / 1024)} KB`;
 
 export function AttachmentStorageSettings() {
