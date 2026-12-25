@@ -433,6 +433,7 @@ async function bringNotesIn(parsed: AssistantNotes, context: NotesContext, optio
     outcome.bots = moved.length;
     outcome.botNames = moved.map((bot) => bot.name);
     outcome.routines = (outcome.routines ?? 0) + moved.reduce((sum, bot) => sum + bot.routines, 0);
+    if (moved.some((bot) => bot.memoryLost)) outcome.lost!.push("memory");
     outcome.failed.push(...reports.flatMap((one) => one.report.failed));
     outcome.joined = await joinMovedBots(notes, context.bots, preview.moved);
   }
