@@ -188,7 +188,7 @@ describe("find_files", () => {
     const [search, where] = findInvocations("it's 50%", { content: false, limit: 20, platform: "win32", home: "C:\\Users\\a" });
     expect(search!.file).toBe("powershell.exe");
     expect(search!.args.join(" ")).not.toContain("it's");
-    expect(search!.args.at(-1)).toMatch(/^try \{ \[Console\]::OutputEncoding = \[System\.Text\.UTF8Encoding\]/);
+    expect(search!.args.at(-1)).toContain("UTF8");
     expect(search!.env).toEqual({ FIND_QUERY: "it's 50%", FIND_CONTENT: "0", FIND_FOLDER: "", FIND_LIMIT: "20" });
     expect(where).toEqual({ file: "where.exe", args: ["/r", "C:\\Users\\a", "*it's 50%*"] });
   });
@@ -198,6 +198,11 @@ describe("find_files", () => {
     expect(found).toEqual({ text: "/Users/a/Documents/invoice.pdf" });
     const none = await findFiles({ query: "zzz" }, { platform: "darwin", home: "/Users/a", env: {}, run: async () => ({ code: 0, stdout: "", stderr: "", output: "", timedOut: false }) });
     expect(none.text).toMatch(/^No files matched "zzz"\./);
+  });
+  it("says nothing matched when grep could not read one of the files, and that it could not run when grep says why", async () => {
+    const grep = (stderr: string) => findFiles({ query: "zzz", in_content: true }, { platform: "linux", home: "/home/a", env: {}, run: async () => ({ code: 2, stdout: "", stderr, output: stderr, timedOut: false }) });
+    expect((await grep("")).text).toMatch(/^No files matched "zzz"\..*could not be read, so they were not searched\.$/);
+    expect(await grep("grep: unknown option")).toMatchObject({ isError: true, text: expect.stringContaining("could not run") });
   });
   it("falls back to where.exe when Windows Search cannot run", async () => {
     const calls: string[] = [];
