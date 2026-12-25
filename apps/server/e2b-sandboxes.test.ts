@@ -16,8 +16,8 @@ let clock: number;
 
 const host = (botId: string) => `dusk-e2b-test-${botId}`;
 
-function provider(apiKey = API_KEY) {
-  return createE2bSandboxes({ dir: join(dataDir, "e2b"), apiKey: () => apiKey, hostFor: host, endpoints: fake.endpoints, now: () => clock });
+function provider(apiKey: string | (() => Promise<string>) = API_KEY) {
+  return createE2bSandboxes({ dir: join(dataDir, "e2b"), apiKey: typeof apiKey === "string" ? () => apiKey : apiKey, hostFor: host, endpoints: fake.endpoints, now: () => clock });
 }
 
 const calls = (method: string, pattern: RegExp) => fake.requests.filter((request) => request.method === method && pattern.test(request.path)).length;
@@ -119,6 +119,65 @@ describe("E2B sandboxes", () => {
     e2b.activity("bot-a");
     await e2b.sweep();
     expect(sandbox!.state).toBe("running");
+  });
+
+  it("pauses a sandbox left running across a server restart after 15 idle minutes, and resumes it on the next use", async () => {
+    await provider().wake("bot-a");
+    const [sandbox] = [...fake.sandboxes.values()];
+    const afterRestart = provider();
+
+    clock += 14 * MINUTE;
+    await afterRestart.sweep();
+    expect(sandbox!.state).toBe("running");
+
+    clock += MINUTE;
+    await afterRestart.sweep();
+    expect(sandbox!.state).toBe("paused");
+
+    await afterRestart.wake("bot-a");
+    expect(sandbox!.state).toBe("running");
+    expect(fake.sandboxes.size).toBe(1);
+  });
+
+  it("resumes a sandbox that E2B paused while the server was down", async () => {
+    await provider().wake("bot-a");
+    const [sandbox] = [...fake.sandboxes.values()];
+    sandbox!.state = "paused";
+
+    await provider().wake("bot-a");
+    expect(sandbox!.state).toBe("running");
+  });
+
+  it.each(["wake", "activity"] as const)("keeps a sandbox left running across a restart awake when a bot uses it again (%s)", async (use) => {
+    await provider().wake("bot-a");
+    const [sandbox] = [...fake.sandboxes.values()];
+    const afterRestart = provider();
+    clock += 14 * MINUTE;
+    await afterRestart[use]("bot-a");
+
+    clock += 14 * MINUTE;
+    await afterRestart.sweep();
+    expect(sandbox!.state).toBe("running");
+
+    clock += MINUTE;
+    await afterRestart.sweep();
+    expect(sandbox!.state).toBe("paused");
+  });
+
+  it("does not pause a sandbox left running across a restart when a bot wakes it while the sweep reads the API key", async () => {
+    await provider().wake("bot-a");
+    const [sandbox] = [...fake.sandboxes.values()];
+    let answerSweep!: (key: string) => void;
+    const keys = [new Promise<string>((resolve) => { answerSweep = resolve; }), Promise.resolve(API_KEY)];
+    const afterRestart = provider(() => keys.shift()!);
+    clock += 15 * MINUTE;
+
+    const sweeping = afterRestart.sweep();
+    const waking = afterRestart.wake("bot-a");
+    answerSweep(API_KEY);
+    await Promise.all([sweeping, waking]);
+    expect(sandbox!.state).toBe("running");
+    expect(calls("POST", /\/pause$/)).toBe(0);
   });
 
   it("says plainly when E2B refuses a create and does not ask again for every screen action", async () => {
