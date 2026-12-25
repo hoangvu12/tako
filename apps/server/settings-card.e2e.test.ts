@@ -158,6 +158,39 @@ it("waits for the person before it allows itself more computers, with Full acces
   await api("PATCH", `/api/bots/${bot.id}`, { computer: null, approvalMode: "ask", applyToAllThreads: true });
 }, 60_000);
 
+it("waits for the person before it undoes a limit on its computers, with Full access too, and for no other undo", async () => {
+  await api("PATCH", `/api/bots/${bot.id}`, { computer: null, composio: true, approvalMode: "full", applyToAllThreads: true });
+  const undoes = (card: Card) => act({ action: "thread.undo", input: { id: bot.threadId, requestId: card.requestId } });
+  await act(appsOff());
+  expect(await undoes((await cards()).at(-1)!)).toContain("done");
+  expect((await ofBot()).composio).toBe(true);
+
+  await act({ action: "bot.set-computer", input: { id: bot.id, computer: "off" } });
+  const limited = (await cards()).at(-1)!;
+  const refusedUndo = undoes(limited);
+  await answer(await asked(), "deny");
+  expect(await refusedUndo).toContain("did not allow this");
+  expect((await ofBot()).computer).toBe("off");
+
+  const fromACommand = await send("POST", `/api/threads/${bot.threadId}/undo`, { requestId: limited.requestId }, false);
+  expect([fromACommand.status, await fromACommand.text()]).toEqual([409, expect.stringContaining("Only the person lets a bot use more computers")]);
+  expect((await ofBot()).computer).toBe("off");
+
+  const allowed = undoes(limited);
+  await answer(await asked(), "allow");
+  expect(await allowed).toContain("done");
+  expect(await ofBot()).not.toHaveProperty("computer");
+  await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true });
+}, 60_000);
+
+it("gives a bot it makes no more computers than it may use itself", async () => {
+  await api("PATCH", `/api/bots/${bot.id}`, { computer: "off", approvalMode: "full", applyToAllThreads: true });
+  expect(await act({ action: "bot.create", input: { name: "Made by a limited bot" } })).toContain("done");
+  const { bots } = await api<{ bots: Array<{ name: string; computer?: string }> }>("GET", "/api/bots?messages=0");
+  expect(bots.find(({ name }) => name === "Made by a limited bot")).toMatchObject({ computer: "off" });
+  await api("PATCH", `/api/bots/${bot.id}`, { computer: null, approvalMode: "ask", applyToAllThreads: true });
+}, 60_000);
+
 it("is answered by the person only: a routine's run and a bot handed work can't press it or switch on Always allow settings", async () => {
   const { bot: helper } = await api<{ bot: { id: string } }>("POST", "/api/bots", { name: "Helper" });
   const turnOf = async (mine: (env: Record<string, string>) => boolean): Promise<McpConnection> => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { newBotDefaultsSchema, resolveBotCreationDefaults } from "./new-bot-defaults.ts";
+import { botMadeDefaults, newBotDefaultsSchema, resolveBotCreationDefaults } from "./new-bot-defaults.ts";
 import { parseConfigPatch, parseStoredConfig } from "./config.ts";
 
 describe("new-bot templates", () => {
@@ -21,6 +21,12 @@ describe("new-bot templates", () => {
       expect(newBotDefaultsSchema.safeParse({ profile: { computer } }).success, computer).toBe(false);
       expect(parseStoredConfig({ newBotDefaults: { profile: { computer, color: "plum" } } }).newBotDefaults?.profile, computer).toEqual({ color: "plum" });
     }
+  });
+  it.each([
+    ["all", undefined, "off", "off"], ["all", undefined, undefined, undefined], ["none", "off", undefined, "off"], ["none", "off", "0a1b2c3d4e5f", "off"],
+    ["one", "0a1b2c3d4e5f", undefined, "0a1b2c3d4e5f"], ["one", "0a1b2c3d4e5f", "ffffffffffff", "0a1b2c3d4e5f"], ["one", "0a1b2c3d4e5f", "off", "off"],
+  ])("gives a bot made by one that may use %s (%s) the narrower of that and what new bots get (%s)", (_, maker, ofNewBots, made) => {
+    expect(botMadeDefaults(newBotDefaultsSchema.parse({ profile: { computer: ofNewBots } }), maker).computer).toBe(made);
   });
   it("preserves restricted and empty tool defaults while allowing an explicit owner reset", () => {
     const defaults = newBotDefaultsSchema.parse({ profile: { toolScope: { allow: ["native:read", "native:read"] } } });

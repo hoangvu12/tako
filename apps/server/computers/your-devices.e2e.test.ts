@@ -16,7 +16,7 @@ import { removeTempDir } from "../testing/cleanup.ts";
 import { launchDumps } from "../testing/launch-dumps.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../testing/linked-servers.ts";
 import { askMountedComputer } from "../testing/mounted-computer.ts";
-import { agentsEnv } from "../testing/mounted-mcp.ts";
+import { agentsEnv, connectMcp } from "../testing/mounted-mcp.ts";
 import { soon } from "../testing/scripted-bots.ts";
 import { answerYourComputer, openYourComputerCard, signInAsPerson } from "../testing/your-computer.ts";
 
@@ -63,12 +63,26 @@ async function botOn(device: LinkedServer, name: string): Promise<Bot> {
   writeFileSync(choices, JSON.stringify({ ...(existsSync(choices) ? JSON.parse(readFileSync(choices, "utf8")) : {}), [`${bot.id} ${bot.threadId}`]: device.id }));
   return bot;
 }
-async function mountedFor(bot: Bot, text: string): Promise<Record<string, any>> {
-  expect((await api(home, "POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text })).status).toBe(202);
+async function mountedOn(text: string): Promise<Record<string, any>> {
   const mounted = () => launchDumps(scratch).find((dump) => JSON.stringify(dump.prompt).includes(text) && dump.mcpConfig?.mcpServers.agents)?.mcpConfig!.mcpServers;
   await soon(() => Boolean(mounted())).toEqual(true);
   return mounted()!;
 }
+async function mountedFor(bot: Bot, text: string): Promise<Record<string, any>> {
+  expect((await api(home, "POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text })).status).toBe(202);
+  return mountedOn(text);
+}
+async function threadOnDesk(bot: Bot, message: string): Promise<{ mounted: Record<string, any>; end(): Promise<void> }> {
+  const { status, body } = await api(home, "POST", `bots/${bot.id}/device-threads`, { device: desk.id, threadId: bot.threadId, message });
+  expect(status, JSON.stringify(body)).toBe(201);
+  const mounted = await mountedOn(message);
+  const { TAKO_BOT_ID } = agentsEnv(mounted.agents);
+  return { mounted, end: async () => { expect((await api(desk, "POST", `bots/${TAKO_BOT_ID}/interrupt`, { threadId: body.threadId })).status).toBeLessThan(300); } };
+}
+const choose = (server: LinkedServer, mounted: Record<string, any>, name: string) => api(server, "POST", "internal/computer/choice", { name }, { authorization: `Bearer ${agentsEnv(mounted.agents).TAKO_COMMS_TOKEN}` });
+const alwaysAllow = async (bot: Bot, ...servers: LinkedServer[]) => {
+  for (const { id } of servers) expect((await api(home, "PUT", `computer-use/${id}/bots/${bot.id}`, { may: "always" }, await signInAsPerson(home.url))).status).toBe(200);
+};
 const turn = async (bot: Bot, text: string): Promise<Computer> => (await mountedFor(bot, text)).computer;
 async function endTurn(bot: Bot): Promise<void> {
   expect((await api(home, "POST", `bots/${bot.id}/interrupt`, { threadId: bot.threadId })).status).toBeLessThan(300);
@@ -206,6 +220,43 @@ describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
     expect((await threadOf(bot)).filter(({ role }) => role === "user")).toHaveLength(1);
   });
 
+  it.each(["while the card is open", "right after the yes"])("goes on with the request when the person writes %s", async (when) => {
+    const bot = await scriptedBot(`Writes ${when}`), nudge = "And hurry please";
+    await setComputer(bot, "off");
+    const work = [pick("desktop-d"), click];
+    await askToCall(bot, [{ ...useComputer(bot, null), for: "Press the button", unless: CONTINUED },
+      ...work.map((one) => ({ ...one, for: CONTINUED })), ...work.map((one) => ({ ...one, for: nudge, unless: CONTINUED }))]);
+    const writes = async () => { expect((await api(home, "POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text: nudge })).status).toBe(202); };
+    if (when === "while the card is open") {
+      await soon(async () => (await threadOf(bot)).some(({ card }) => card?.settingsChange && !card.answered)).toEqual(true);
+      await writes();
+      await answerSettings(bot, "allow");
+    } else {
+      await answerSettings(bot, "allow");
+      await writes();
+    }
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => clicks(desk)).toEqual(1);
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
+  it("ends the script it runs when it picks another computer", async () => {
+    const bot = await botOn(desk, "Sol");
+    await alwaysAllow(bot, desk, home);
+    const mounted = await mountedFor(bot, "Go through both lists");
+    const script = call(mounted.computer, { name: "run_script", arguments: { script: `
+      await desktop("click", { ref_id: "@s1:e1" });
+      try { await desktop("wait", {}); } catch {}
+      await desktop("click", { ref_id: "@s1:e2" });` } });
+    await soon(() => tools(desk).at(-1)).toEqual("desktop_wait");
+    expect((await choose(home, mounted, "server-a")).body).toMatchObject({ status: "ready", computer: "server-a" });
+    expect(await script).toMatchObject({ failed: true });
+    expect([clicks(desk), clicks(home)]).toEqual([1, 0]);
+    expect(await call(mounted.computer, CLICK)).toEqual(done);
+    expect(clicks(home)).toBe(1);
+    await endTurn(bot);
+  });
+
   it.each(["full", "ask"])("stays without a computer after a no, and its request goes on (approval: %s)", async (approvalMode) => {
     const bot = await scriptedBot(`No ${approvalMode}`);
     expect((await api(home, "PATCH", `bots/${bot.id}`, { computer: "off", approvalMode, applyToAllThreads: true })).status).toBe(200);
@@ -241,17 +292,37 @@ describe("a bot limited to one computer", { timeout: 90_000 }, () => {
 
   it("is held to it from the next call on when the person sets it during a turn", async () => {
     const { bot } = (await api(home, "POST", "bots", { name: "Wes", greeting: false })).body;
-    const { agents, computer } = await mountedFor(bot, "Press the button on one of my computers");
-    const choose = async (name: string) => api(home, "POST", "internal/computer/choice", { name }, { authorization: `Bearer ${agentsEnv(agents).TAKO_COMMS_TOKEN}` });
+    const mounted = await mountedFor(bot, "Press the button on one of my computers"), { computer } = mounted;
     await setComputer(bot, home.id);
-    expect(await choose("desktop-d")).toEqual({ status: 403, body: { error: expect.stringContaining("lets you use only server-a") } });
-    expect(await choose("server-a")).toMatchObject({ status: 200, body: { status: "ready", computer: "server-a" } });
+    expect(await choose(home, mounted, "desktop-d")).toEqual({ status: 403, body: { error: expect.stringContaining("lets you use only server-a") } });
+    expect(await choose(home, mounted, "server-a")).toMatchObject({ status: 200, body: { status: "ready", computer: "server-a" } });
     await setComputer(bot, desk.id);
     expect(await call(computer, CLICK)).toEqual(refused(expect.stringContaining("lets you use only desktop-d")));
     await setComputer(bot, "off");
     expect(await call(computer, CLICK)).toEqual(refused(expect.stringContaining('switched "Use computer" off')));
     expect([asked(home), asked(desk)]).toEqual([[], []]);
     await endTurn(bot);
+  });
+
+  it("is held to it in a thread on another device, and to a limit set while that thread works", async () => {
+    const { bot } = (await api(home, "POST", "bots", { name: "Ines", greeting: false })).body;
+    await alwaysAllow(bot, desk, home);
+    const free = await threadOnDesk(bot, "Work over there before the limit");
+    expect((await choose(desk, free.mounted, "desktop-d")).status).toBe(200);
+    expect(await call(free.mounted.computer, CLICK)).toEqual(done);
+
+    await setComputer(bot, home.id);
+    await soon(() => call(free.mounted.computer, CLICK)).toEqual(refused(expect.stringContaining("lets you use only server-a")));
+    const before = clicks(desk), limited = await threadOnDesk(bot, "Work over there after the limit");
+    expect(await choose(desk, limited.mounted, "desktop-d")).toEqual({ status: 403, body: { error: expect.stringContaining("lets you use only server-a") } });
+    expect(await call(limited.mounted.computer, CLICK)).toEqual(done);
+    expect([clicks(desk), clicks(home)]).toEqual([before, 1]);
+
+    await setComputer(bot, "off");
+    await soon(() => call(limited.mounted.computer, CLICK)).toEqual(refused(expect.stringContaining('switched "Use computer" off')));
+    expect(clicks(desk)).toBe(before);
+    await free.end();
+    await limited.end();
   });
 
   it("is stopped where it works when the person takes that computer away", async () => {
@@ -480,6 +551,10 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     stopBots(desk, "pressed");
     await soon(() => tools(desk).at(-1)).toEqual("desktop_session_end");
     expect((await attach(report)).error).toBe("The person doesn't let you use that computer now, so no file came from it.");
+    const agents = connectMcp(mounted.agents), { name, input } = useComputer(bot, home.id);
+    await agents.request("tools/call", { name, arguments: input });
+    await agents.close();
+    expect((await attach(report)).error).toContain("lets you use only server-a");
     await endTurn(bot);
   });
 

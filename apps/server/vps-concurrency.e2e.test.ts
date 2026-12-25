@@ -228,6 +228,24 @@ it.skipIf(process.platform === "win32")("withdraws a cancelled shared setup befo
   } finally { await h.close(); }
 }, 60_000);
 
+it.skipIf(process.platform === "win32")("runs nothing more in the shell of a bot's cloud computer once the person switches its computers off", async () => {
+  const h = await harness({ missingInitially: true });
+  try {
+    expect((await h.api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot", autoStart: true } })).status).toBe(200);
+    const bot = (await h.api("POST", "/api/bots", { name: "Shell" })).body.bot;
+    expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "Use the cloud computer" })).status).toBe(202);
+    const { mcpConfig: { mcpServers: { agents, computer } } } = await h.launched(bot.threadId);
+    const token = agentsEnv(agents).TAKO_COMMS_TOKEN;
+    expect((await h.api("POST", "/api/internal/computer/select", { surface: "cloud" }, token)).body).toMatchObject({ status: "ready" });
+    expect(refused(await look(computer))).toBe(false);
+    const shell = async (command: string) => ({ answer: await h.api("POST", "/api/internal/vm-exec", { command }, token), ran: readFileSync(h.vps.calls, "utf8").includes(command) });
+    expect(await shell("echo before-off")).toMatchObject({ ran: true });
+    expect((await h.api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
+    expect(await shell("echo after-off")).toMatchObject({ answer: { status: 409, body: { error: expect.stringContaining('switched "Use computer" off') } }, ran: false });
+    await h.stop(bot.id, bot.threadId);
+  } finally { await h.close(); }
+}, 60_000);
+
 it.skipIf(process.platform === "win32")("provisions a missing shared VPS only after a live tool selection and releases its preparation after Stop", async () => {
   const h = await harness({ missingInitially: true, screens: true });
   try {

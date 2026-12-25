@@ -203,6 +203,24 @@ bots:
     expect(JSON.stringify(await botsNow())).toBe(before);
   }, 120_000);
 
+  it("lets a bot use more computers only for a person who connected, and narrows it for any command here", async () => {
+    const file = join(dir, "computers.yaml");
+    const apply = (computer: string, ...flags: string[]) => {
+      writeFileSync(file, `version: 1\nbots:\n  - { name: Gated, computer: ${computer} }\n`);
+      return cli(["team", "apply", file, ...flags]);
+    };
+    const computer = async () => ((await (await fetch(`${session.info.url}/api/bots?messages=0`)).json()) as { bots: Array<{ name: string; computer?: string }> }).bots.find(({ name }) => name === "Gated")!.computer;
+    for (const value of ["auto", "off"]) expect(await apply(value)).toMatchObject({ code: 0 });
+    expect(await computer()).toBe("off");
+    expect(await apply("auto")).toMatchObject({ code: 5, stderr: expect.stringContaining("`tako connect` mints one on this computer") });
+    expect(await computer()).toBe("off");
+
+    const token = join(dir, "person.token");
+    expect(await cli(["connect", session.info.url, "--out", token])).toMatchObject({ code: 0 });
+    expect(await apply("auto", "--token-file", token)).toMatchObject({ code: 0 });
+    expect(await computer()).toBeUndefined();
+  }, 120_000);
+
   it("stops a job whose teammate hangs when its time runs out, the teammate included", async () => {
     const never = join(dir, "never-opened");
     writeFileSync(join(session.info.dataDir, "room-plan.json"), JSON.stringify({
