@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 type Resting = { el: HTMLElement; fill: string; ink: string };
 
@@ -8,6 +8,11 @@ export function useSlotHandoff(on: boolean) {
   const actionsRef = useRef<HTMLDivElement>(null);
   const was = useRef<Resting | null>(null);
   const buttons = useRef<HTMLElement[]>([]);
+  const firstRead = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => {
+    clearTimeout(firstRead.current);
+    buttons.current = [];
+  }, []);
   useLayoutEffect(() => {
     if (!on) return;
     const now = [...actionsRef.current?.querySelectorAll<HTMLElement>(":scope > button") ?? []];
@@ -16,7 +21,8 @@ export function useSlotHandoff(on: boolean) {
     buttons.current = now;
     const before = was.current;
     if (!before) {
-      setTimeout(() => { was.current ??= resting(buttons.current); });
+      clearTimeout(firstRead.current);
+      firstRead.current = setTimeout(() => { was.current ??= resting(buttons.current); });
       return;
     }
     const next = resting(now);
