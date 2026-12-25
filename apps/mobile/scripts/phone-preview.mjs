@@ -94,9 +94,7 @@ async function seedFixture(url) {
   console.log(`seeded ${made.length} bots with chats`);
 }
 
-let fixtureUrl = null;
-
-async function fixturePort() {
+async function launchFixture() {
   const child = start(process.execPath, ["--experimental-strip-types", "scripts/control-tako.ts", "launch"], {
     ...process.env,
     FAKE_CLAUDE_REPLIES: JSON.stringify(REPLIES),
@@ -104,7 +102,6 @@ async function fixturePort() {
   });
   return new Promise((resolve, reject) => {
     let output = "";
-    // resolves with the port; `url` is kept for seeding
     const timeout = setTimeout(() => onError(new Error("fixture did not print its URL within 90 seconds")), 90_000);
     const cleanup = () => {
       clearTimeout(timeout);
@@ -119,12 +116,8 @@ async function fixturePort() {
       let info;
       try { info = JSON.parse(output); } catch { return; }
       if (typeof info.url !== "string") return;
-      try {
-        const port = portFromUrl(info.url);
-        cleanup();
-        fixtureUrl = info.url;
-        resolve(port);
-      } catch (error) { onError(error); }
+      cleanup();
+      resolve(info.url);
     };
     child.stdout.on("data", onData);
     child.once("error", onError);
@@ -143,8 +136,10 @@ try {
     else throw new Error(`unknown or incomplete argument: ${args[index]}`);
   }
   if (fixture && workspaceUrl) throw new Error("choose either --fixture or --url");
-  const port = fixture ? await fixturePort() : workspaceUrl ? portFromUrl(workspaceUrl) : process.env.TAKO_PORT || "8799";
-  if (fixture && fixtureUrl) await seedFixture(fixtureUrl).catch((error) => console.error(`seeding the fixture failed: ${error.message}`));
+  const fixtureUrl = fixture ? await launchFixture() : undefined;
+  const url = fixtureUrl ?? workspaceUrl;
+  const port = url ? portFromUrl(url) : process.env.TAKO_PORT || "8799";
+  if (fixtureUrl) await seedFixture(fixtureUrl).catch((error) => console.error(`seeding the fixture failed: ${error.message}`));
   if (!stopping) {
     const vite = start(vpPath, ["dev", "--config", "apps/mobile/vite.config.ts"], { ...process.env, TAKO_PORT: port });
     let output = "";

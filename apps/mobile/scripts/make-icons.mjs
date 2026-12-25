@@ -3,10 +3,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { crc32, deflateSync } from "node:zlib";
 import { Resvg } from "@resvg/resvg-js";
 
-import { FONT_FILES } from "../../../build/art/pixel-scene.mjs";
+import { FONT_FILES, opaquePng72 } from "../../../build/art/pixel-scene.mjs";
 import { INK, PLUM, logoTako, logoTile, markPath, svg } from "../../../build/logo.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -14,38 +13,12 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 const LIGHT = "#fcfcfc";
 const DARK = "#121212";
 
-function chunk(type, data) {
-  const head = Buffer.alloc(4);
-  head.writeUInt32BE(data.length);
-  const named = Buffer.concat([Buffer.from(type, "latin1"), data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(named));
-  return Buffer.concat([head, named, crc]);
-}
-
 /** App Store Connect refuses an icon with an alpha channel, and resvg always writes one: every image here covers its
  * whole canvas, so it is written as plain 8-bit RGB. */
 function png(svg, size, rounded = false) {
   const image = new Resvg(svg, { fitTo: { mode: "width", value: size }, font: { fontFiles: FONT_FILES, loadSystemFonts: false } }).render();
   // android's own launcher shapes are cut out of their square, so those keep their transparency
-  if (rounded) return image.asPng();
-  const { width, height, pixels } = image;
-  const rows = Buffer.alloc((width * 3 + 1) * height);
-  for (let y = 0; y < height; y++) {
-    const row = y * (width * 3 + 1);
-    for (let x = 0; x < width; x++) {
-      const from = (y * width + x) * 4;
-      if (pixels[from + 3] !== 255) throw new Error("an image left part of its canvas transparent");
-      rows[row + 1 + x * 3] = pixels[from];
-      rows[row + 2 + x * 3] = pixels[from + 1];
-      rows[row + 3 + x * 3] = pixels[from + 2];
-    }
-  }
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header.set([8, 2, 0, 0, 0], 8);
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", header), chunk("IDAT", deflateSync(rows, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
+  return rounded ? image.asPng() : opaquePng72(image);
 }
 
 function write(path, bytes) {

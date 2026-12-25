@@ -1,4 +1,4 @@
-// Run by apps/mobile/ios/flight-look.node-test.mjs, which builds it with the app's FlightLook.swift.
+// Run by apps/mobile/ios/swift.node-test.mjs, which builds it with the app's FlightLook.swift.
 import CoreGraphics
 
 var failures = 0

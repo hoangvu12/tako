@@ -1,7 +1,6 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
-import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
 import { Keyboard } from "@capacitor/keyboard";
 import { Network } from "@capacitor/network";
 import { Preferences } from "@capacitor/preferences";
@@ -16,10 +15,8 @@ const keystore = SecureStorage as unknown as {
   internalGetItem(options: { prefixedKey: string; sync: boolean }): Promise<{ data: string | null }>;
   internalSetItem(options: { prefixedKey: string; data: string; sync: boolean; access?: number }): Promise<void>;
   internalRemoveItem(options: { prefixedKey: string; sync: boolean }): Promise<{ success: boolean }>;
-  internalGetPrefixedKeys(options: { prefix: string; sync: boolean }): Promise<{ keys: string[] }>;
 };
 const SECRET_PREFIX = "tako.";
-/** the prefix every Keychain/Keystore item had under the app's first name */
 import { keychainSecrets } from "@/mobile/keychain";
 import { guardCleartext } from "@/mobile/cleartext";
 import { friendlyError } from "@/lib/plain-error";
@@ -86,7 +83,7 @@ const TakoPulldown = registerPlugin<{ show(options: { x: number; y: number; widt
 /** The app's own bar and sheet (ios/App/App/Chrome.swift): the web view's controller in the system's navigation bar and
  * sheet presentation. */
 interface ChromePlugin {
-  info(): Promise<{ native?: boolean; push?: boolean }>;
+  info(): Promise<{ native?: boolean }>;
   reset(): Promise<void>;
   setBar(options: Partial<BarConfig> & { hidden: boolean }): Promise<void>;
   freeze(): Promise<void>;
@@ -109,7 +106,7 @@ interface ChromePlugin {
 }
 const TakoChrome = registerPlugin<ChromePlugin>("TakoChrome");
 
-function nativeChrome(plugin: ChromePlugin, push = false): MobileChrome {
+function nativeChrome(plugin: ChromePlugin): MobileChrome {
   const quiet = (work: Promise<unknown>) => work.then(() => {}, () => {});
   return {
     setBar: (config) => { void quiet(plugin.setBar(config ? { ...config, hidden: false } : { hidden: true, leading: [], trailing: [] })); },
@@ -123,15 +120,13 @@ function nativeChrome(plugin: ChromePlugin, push = false): MobileChrome {
     resizeSheet: (height) => { void quiet(plugin.resizeSheet({ height })); },
     dismissSheet: () => quiet(plugin.dismissSheet()),
     onSheetDismissed: (listener) => unsubscribe([plugin.addListener("sheetDismissed", listener)]),
-    ...(push ? {
-      beginPush: () => plugin.beginPush().then((result) => result.ok === true, () => false),
-      commitPush: (token) => plugin.commitPush({ token }).then((result) => result.ok === true, () => false),
-      cancelPush: () => quiet(plugin.cancelPush()),
-      popPage: (token, options) => plugin.popPage({ token, ...(options?.animated === false ? { animated: false } : {}) }).then((result) => result.popped === true, () => false),
-      finishPop: () => quiet(plugin.finishPop()),
-      resetPushStack: () => quiet(plugin.resetPushStack()),
-      onPagePopped: (listener) => unsubscribe([plugin.addListener("pagePopped", ({ tokens }) => { if (Array.isArray(tokens) && tokens.length > 0) listener(tokens); })]),
-    } : {}),
+    beginPush: () => plugin.beginPush().then((result) => result.ok === true, () => false),
+    commitPush: (token) => plugin.commitPush({ token }).then((result) => result.ok === true, () => false),
+    cancelPush: () => quiet(plugin.cancelPush()),
+    popPage: (token, options) => plugin.popPage({ token, ...(options?.animated === false ? { animated: false } : {}) }).then((result) => result.popped === true, () => false),
+    finishPop: () => quiet(plugin.finishPop()),
+    resetPushStack: () => quiet(plugin.resetPushStack()),
+    onPagePopped: (listener) => unsubscribe([plugin.addListener("pagePopped", ({ tokens }) => { if (Array.isArray(tokens) && tokens.length > 0) listener(tokens); })]),
   };
 }
 
@@ -307,8 +302,8 @@ interface PickerSourceFrame {
 }
 /** The composer's photo library, camera and Files pickers (ios/App/App/PickerPlugin.swift). */
 const TakoPicker = registerPlugin<{
-  photos(options: { multiple: boolean; maxBytes?: number; labels?: PickerLabels; source?: PickerSourceFrame }): Promise<PickedAnswer>;
-  files(options: { multiple: boolean }): Promise<{ files: NativeFile[] }>;
+  photos(options: { maxBytes?: number; labels?: PickerLabels; source?: PickerSourceFrame }): Promise<PickedAnswer>;
+  files(): Promise<{ files: NativeFile[] }>;
   camera(options?: { maxBytes?: number; labels?: PickerLabels; source?: PickerSourceFrame }): Promise<PickedAnswer>;
 }>("TakoPicker");
 
@@ -643,9 +638,6 @@ export function createNativeStreamFetch(plugin: StreamPlugin, webFetch?: typeof 
       let headTimer: ReturnType<typeof setTimeout> | undefined;
       const abortPromise = new Promise<never>((_, reject) => {
         rejectOpen = reject;
-        if (request.signal.aborted) {
-          reject(request.signal.reason ?? new DOMException("Aborted", "AbortError"));
-        }
         if (promptHead) headTimer = setTimeout(() => reject(new TypeError("The stream did not open in time")), STREAM_CONNECT_MS + STREAM_HEAD_GRACE_MS);
       });
       const opened = await Promise.race([openPromise, abortPromise]).finally(() => clearTimeout(headTimer));
@@ -892,14 +884,10 @@ export function scannerCamera(driver: ScanDriver, scanning: (on: boolean) => voi
         stopped = true;
         scanning(false);
         stopping = (async () => {
-          try {
-            await Promise.allSettled(handles.map((handle) => handle.remove()));
-            await torchPending.catch(() => {});
-            if (torchOn) await driver.torch(false).catch(() => {});
-            await driver.stop();
-          } finally {
-            scanning(false);
-          }
+          await Promise.allSettled(handles.map((handle) => handle.remove()));
+          await torchPending.catch(() => {});
+          if (torchOn) await driver.torch(false).catch(() => {});
+          await driver.stop();
         })();
         return stopping;
       };
@@ -939,9 +927,6 @@ export function scannerCamera(driver: ScanDriver, scanning: (on: boolean) => voi
 }
 
 type PendingHandle = Promise<PluginListenerHandle>;
-let overlayReady: Promise<void> | undefined;
-let streamInstalled = false;
-let cleartextGuarded = false;
 
 export function cameraPermission(value: string): CameraPermission {
   return value === "granted" || value === "limited" ? "granted" : value === "denied" ? "denied" : "prompt";
@@ -975,20 +960,19 @@ export const onPhone = () => Capacitor.isNativePlatform();
 
 export async function nativePlatform(): Promise<MobilePlatform> {
   const kind = Capacitor.getPlatform() as "ios" | "android";
+  let overlayReady: Promise<void> | undefined;
   if (kind === "android") {
-    overlayReady ??= StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
+    overlayReady = StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
   } else {
     // WKWebView draws a form bar (previous, next, Done) over the keyboard; a chat has one field and its own send
     void Keyboard.setAccessoryBarVisible({ isVisible: false }).catch(() => {});
   }
-  if (!streamInstalled && Capacitor.isPluginAvailable("TakoStream")) {
-    streamInstalled = true;
+  if (Capacitor.isPluginAvailable("TakoStream")) {
     const win = window as Window & { CapacitorWebFetch?: typeof fetch };
     const origWebFetch = (win.CapacitorWebFetch ?? window.fetch).bind(window);
     win.CapacitorWebFetch = createNativeStreamFetch(TakoStream, origWebFetch);
   }
-  if (kind === "android" && !cleartextGuarded) {
-    cleartextGuarded = true;
+  if (kind === "android") {
     const win = window as Window & { CapacitorWebFetch?: typeof fetch };
     const base = () => window.location.href;
     window.fetch = guardCleartext(window.fetch.bind(window), base);
@@ -1071,18 +1055,19 @@ export async function nativePlatform(): Promise<MobilePlatform> {
   }
   if (kind === "ios" && Capacitor.isPluginAvailable("TakoPicker")) {
     setNativeAttach({
-      photos: async () => pickedPhotos(await TakoPicker.photos({ multiple: true, maxBytes: FILE_MAX_BYTES, labels: pickerLabels(), source: composerSourceFrame() })),
-      files: async () => nativeFiles((await TakoPicker.files({ multiple: true })).files),
+      photos: async () => pickedPhotos(await TakoPicker.photos({ maxBytes: FILE_MAX_BYTES, labels: pickerLabels(), source: composerSourceFrame() })),
+      files: async () => nativeFiles((await TakoPicker.files()).files),
       camera: async () => pickedPhotos(await TakoPicker.camera({ maxBytes: FILE_MAX_BYTES, labels: pickerLabels(), source: composerSourceFrame() })),
     });
   }
+  const openSettings = () => (kind === "ios" ? QrScanner : TakoSpeech).openSettings();
   registerPhoneVoice({
     os: kind,
     speech: speech ? phoneSpeech(TakoSpeech) : undefined,
     voice: voice ? phoneVoiceOut(TakoVoice) : undefined,
     secrets,
     prefs,
-    openSettings: speech ? () => TakoSpeech.openSettings() : undefined,
+    openSettings: speech ? openSettings : undefined,
   });
 
   return {
@@ -1094,27 +1079,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     menu: menu?.supported ? menuBridge(TakoMenu) : undefined,
     orientation: Capacitor.isPluginAvailable("TakoOrientation") ? orientationBridge(TakoOrientation) : undefined,
     haptic(type) {
-      if (Capacitor.isPluginAvailable("TakoHaptics")) { void TakoHaptics.play({ kind: type }).catch(() => {}); return; }
-      void (async () => {
-        switch (type) {
-          case "light": case "soft":
-            await Haptics.impact({ style: ImpactStyle.Light });
-            break;
-          case "medium":
-            await Haptics.impact({ style: ImpactStyle.Medium });
-            break;
-          case "selection":
-            await Haptics.selectionStart();
-            await Haptics.selectionChanged();
-            await Haptics.selectionEnd();
-            break;
-          case "error":
-            await Haptics.notification({ type: NotificationType.Warning });
-            break;
-          case "success":
-            await Haptics.notification({ type: NotificationType.Success });
-        }
-      })().catch(() => {});
+      void TakoHaptics.play({ kind: type }).catch(() => {});
     },
     onKeyboard(listener) {
       if (insetsOn) {
@@ -1196,7 +1161,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     },
     prefs,
     secrets,
-    chrome: chrome?.native ? nativeChrome(TakoChrome, chrome.push === true) : undefined,
+    chrome: chrome?.native ? nativeChrome(TakoChrome) : undefined,
     controls: chrome?.native && Capacitor.isPluginAvailable("TakoControls") ? {
       place: async (id, control, place) => { try { return (await TakoControls.place({ id, ...control, ...place })).tracked === true; } catch { return false; } },
       trigger: async (id) => { try { return (await TakoControls.trigger({ id })).triggered === true; } catch { return false; } },
@@ -1286,7 +1251,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
       const { receive } = await PushNotifications.requestPermissions();
       return receive === "granted" || receive === "denied" ? receive : "prompt";
     } : undefined,
-    openPushSettings: pushOn ? () => TakoSpeech.openSettings() : undefined,
+    openPushSettings: pushOn ? openSettings : undefined,
     setViewingThread: notificationsOn ? (threadId) => { void TakoNotifications.setViewing({ threadId }).catch(() => {}); } : undefined,
     async deliveredNotifications() {
       try {

@@ -2,12 +2,11 @@
 // that only belongs in a development build. Run on the built web bundle before it goes into the native app:
 //
 //   node apps/mobile/scripts/release-gate.mjs [dir]          (default apps/mobile/dist)
-//   node apps/mobile/scripts/release-gate.mjs --record       (rewrite flagged-assets.txt from the files still in the repo)
 //
 // The Xcode Release build runs it on App/public (ios/App/release-gate.sh). The flagged list holds SHA-1 hashes and labels
 // only, never the files.
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -15,21 +14,6 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const FLAGGED = fileURLToPath(new URL("./flagged-assets.txt", import.meta.url));
 const SHARED_HASHES = join(root, "scripts/testing/third-party-asset-hashes.txt");
-
-/** Files the copy audit flagged that a bundler ships byte for byte. */
-const FLAGGED_SOURCES = [
-  ["src/assets/fonts/xvf.woff2", "X VF typeface (xAI)"],
-  ["src/assets/fonts/xvf-mono.woff2", "X Mono VF typeface (xAI)"],
-  ["src/assets/fonts/grok-icons.woff2", "Cursor Icons 16 icon font (Anysphere)"],
-  ["src/assets/sounds/open-blip.wav", "Grok Bot notification sound"],
-  ["src/assets/sounds/tick.wav", "Grok Bot notification sound"],
-  ["src/assets/sounds/double-tick.wav", "Grok Bot notification sound"],
-  ["src/assets/sounds/chime-a.wav", "Grok Bot notification sound"],
-  ["src/assets/sounds/chime-b.wav", "Grok Bot notification sound"],
-  ["src/assets/sounds/gallery-loop.mp3", "Grok Bot sound"],
-];
-/** The app logos copied from Grok Bot's plugin catalog: every png, and this one svg (the other svgs are the apps' own marks). */
-const FLAGGED_LOGO = (name) => name.endsWith(".png") || name === "1password.svg";
 
 /** Names a bundler keeps: font families, and asset file names before their content hash. */
 const NAME_MARKERS = [
@@ -63,19 +47,6 @@ function walk(dir) {
   return out;
 }
 
-function record() {
-  const lines = [];
-  for (const [file, label] of FLAGGED_SOURCES) if (existsSync(join(root, file))) lines.push(`${sha1(join(root, file))} ${label} (${file})`);
-  const logos = join(root, "apps/web/src/assets/app-logos");
-  if (existsSync(logos)) for (const name of readdirSync(logos).sort()) if (FLAGGED_LOGO(name)) lines.push(`${sha1(join(logos, name))} app logo from Grok Bot's plugin catalog (src/assets/app-logos/${name})`);
-  const kept = existsSync(FLAGGED) ? readFileSync(FLAGGED, "utf8").split("\n").filter((line) => /^[0-9a-f]{40} /.test(line)) : [];
-  // a file already replaced in the repo keeps its line: the gate must still know the copy it replaced
-  const known = new Set(lines.map((line) => line.slice(0, 40)));
-  const all = [...lines, ...kept.filter((line) => !known.has(line.slice(0, 40)))].sort((a, b) => a.slice(41).localeCompare(b.slice(41)));
-  writeFileSync(FLAGGED, `${all.join("\n")}\n`);
-  console.log(`recorded ${all.length} flagged files`);
-}
-
 /** npm dependencies whose files the copied app had vendored; the same bytes from the package itself are licensed (MIT) */
 const LICENSED_PACKAGES = [["katex", "dist/fonts"]];
 
@@ -95,7 +66,7 @@ export function flaggedHashes() {
   const flagged = new Map();
   for (const line of readFileSync(FLAGGED, "utf8").split("\n")) if (/^[0-9a-f]{40} /.test(line)) flagged.set(line.slice(0, 40), line.slice(41));
   const licensed = licensedHashes();
-  if (existsSync(SHARED_HASHES)) for (const line of readFileSync(SHARED_HASHES, "utf8").split("\n")) if (/^[0-9a-f]{40}$/.test(line.trim()) && !flagged.has(line.trim()) && !licensed.has(line.trim())) flagged.set(line.trim(), "a removed third-party asset");
+  for (const line of readFileSync(SHARED_HASHES, "utf8").split("\n")) if (/^[0-9a-f]{40}$/.test(line.trim()) && !flagged.has(line.trim()) && !licensed.has(line.trim())) flagged.set(line.trim(), "a removed third-party asset");
   return flagged;
 }
 
@@ -125,17 +96,14 @@ export function inspect(dir, flagged = flaggedHashes()) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  if (process.argv[2] === "--record") record();
-  else {
-    const dir = process.argv[2] ?? join(root, "apps/mobile/dist");
-    if (!existsSync(dir)) { console.error(`release gate: ${dir} does not exist; build the phone bundle first (pnpm mobile:build)`); process.exit(2); }
-    const problems = inspect(dir);
-    if (problems.length) {
-      console.error(`release gate: this bundle must not go to a store (${problems.length} findings)`);
-      for (const problem of problems) console.error(`  ${problem}`);
-      console.error("See docs/mobile-readiness.md, \"Release gate for copied material\", for what has to merge first.");
-      process.exit(1);
-    }
-    console.log(`release gate: ${relative(root, dir) || dir} is clean`);
+  const dir = process.argv[2] ?? join(root, "apps/mobile/dist");
+  if (!existsSync(dir)) { console.error(`release gate: ${dir} does not exist; build the phone bundle first (pnpm mobile:build)`); process.exit(2); }
+  const problems = inspect(dir);
+  if (problems.length) {
+    console.error(`release gate: this bundle must not go to a store (${problems.length} findings)`);
+    for (const problem of problems) console.error(`  ${problem}`);
+    console.error("See docs/mobile-readiness.md, \"Release gate for copied material\", for what has to merge first.");
+    process.exit(1);
   }
+  console.log(`release gate: ${relative(root, dir) || dir} is clean`);
 }

@@ -1,4 +1,4 @@
-// Run by apps/mobile/ios/notification-presentation.node-test.mjs, which builds it with the app's NotificationPresentation.swift
+// Run by apps/mobile/ios/swift.node-test.mjs, which builds it with the app's NotificationPresentation.swift
 // and Shared/TurnLineKey.swift.
 import CryptoKit
 import Foundation

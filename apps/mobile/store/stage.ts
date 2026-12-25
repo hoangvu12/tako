@@ -80,7 +80,7 @@ async function seed(base: string): Promise<Seeded> {
   const starter = existing.find((bot: { chiefOfStaff?: boolean }) => bot.chiefOfStaff) ?? existing[0];
   for (const one of TEAM) {
     const created = one.chief && starter ? starter : (await api(base, "POST", "/api/bots", { name: one.name })).bot;
-    const { bot } = await api(base, "PATCH", `/api/bots/${encodeURIComponent(created.id)}`, { name: one.name, color: one.color, mascotBody: one.body, ...(one.pinned ? { pinned: true } : {}), ...("section" in one && one.section ? { section: one.section } : {}) });
+    const { bot } = await api(base, "PATCH", `/api/bots/${encodeURIComponent(created.id)}`, { name: one.name, color: one.color, mascotBody: one.body, ...(one.pinned ? { pinned: true } : {}) });
     bots.set(one.name, bot);
   }
   for (const routine of ROUTINES) {
@@ -304,8 +304,7 @@ export async function startStage(serve: Serve = DEV_SERVER, replies: Record<stri
     page.close();
     await delay(500);
     rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
-    writeFileSync(join(work, "release"), "");
     stopAll();
   };
-  return { page, open, home, chat, stop, base, fixture };
+  return { page, open, home, chat, stop };
 }

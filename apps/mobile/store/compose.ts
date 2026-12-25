@@ -30,9 +30,9 @@ type Size = { store: string; name: string; width: number; height: number };
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const fileUrl = (path: string) => pathToFileURL(path).href;
 
-function botSvg(body: string, fill: string, px: number, eyes = C.cloud) {
+function botSvg(body: string, fill: string, px: number) {
   const s = stillSvgPaths(body, { scale: 1 });
-  return { w: s.G * px, h: s.G * px, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${s.G * px}" height="${s.G * px}" viewBox="0 0 ${s.G} ${s.G}" shape-rendering="crispEdges"><path d="${s.body}" fill="${fill}"/><path d="${s.eyes}" fill="${eyes}"/></svg>` };
+  return { w: s.G * px, h: s.G * px, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${s.G * px}" height="${s.G * px}" viewBox="0 0 ${s.G} ${s.G}" shape-rendering="crispEdges"><path d="${s.body}" fill="${fill}"/><path d="${s.eyes}" fill="${C.cloud}"/></svg>` };
 }
 
 /** a full-bleed pixel sky drawn on a grid 660 points wide (the banner's cell size), stretched to the canvas */

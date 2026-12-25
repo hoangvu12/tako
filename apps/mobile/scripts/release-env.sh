@@ -26,3 +26,14 @@ tako_google_services() {
   grep -q '"package_name": *"io.github.hoangvu12.tako.mobile"' "$src" || { echo "error: $src has no client for io.github.hoangvu12.tako.mobile" >&2; return 1; }
   install -m 644 "$src" "$dest"
 }
+
+# run from the repo root
+tako_android_web() {
+  echo "== web bundle"
+  pnpm --filter @tako/mobile build
+  echo "== release gate"
+  node apps/mobile/scripts/release-gate.mjs
+  echo "== cap sync android"
+  tako_google_services "$1"
+  (cd "$1" && npx cap sync android)
+}

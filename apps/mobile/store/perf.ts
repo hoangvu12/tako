@@ -280,9 +280,6 @@ try {
   await stage.page.send("Performance.enable");
   await stage.page.send("Page.addScriptToEvaluateOnNewDocument", { source: INSTRUMENT });
   await stage.home("light");
-  await stage.page.send("Emulation.setCPUThrottlingRate", { rate: RATE });
-
-  await stage.page.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   await stage.page.evaluate(`location.reload()`);
   await stage.page.until(`window.__perf && ${row("Nova")}`, 30_000);
   await delay(3000);
@@ -325,12 +322,10 @@ try {
   await openChat(stage, LONG);
   results.push(await measure(stage, "idle chat, 2 s", async () => {}, 2000, true));
   results.push(await measure(stage, `scroll ${LONG}`, async () => {
-    const { x, y } = { x: 220, y: 480 };
-    await stage.page.send("Input.synthesizeScrollGesture", { x, y, yDistance: 4000, speed: 2400, gestureSourceType: "touch", repeatCount: 1 });
+    await stage.page.send("Input.synthesizeScrollGesture", { x: 220, y: 480, yDistance: 4000, speed: 2400, gestureSourceType: "touch", repeatCount: 1 });
   }, 500, true));
   results.push(await measure(stage, `scroll ${LONG} back down`, async () => {
-    const { x, y } = { x: 220, y: 480 };
-    await stage.page.send("Input.synthesizeScrollGesture", { x, y, yDistance: -4000, speed: 2400, gestureSourceType: "touch", repeatCount: 1 });
+    await stage.page.send("Input.synthesizeScrollGesture", { x: 220, y: 480, yDistance: -4000, speed: 2400, gestureSourceType: "touch", repeatCount: 1 });
   }, 500, true));
   await back(stage);
   }

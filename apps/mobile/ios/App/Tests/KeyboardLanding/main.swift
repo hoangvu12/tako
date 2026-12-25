@@ -1,4 +1,4 @@
-// Run by apps/mobile/ios/keyboard-landing.node-test.mjs, which builds it with the app's KeyboardLanding.swift.
+// Run by apps/mobile/ios/swift.node-test.mjs, which builds it with the app's KeyboardLanding.swift.
 import CoreGraphics
 
 var failures = 0

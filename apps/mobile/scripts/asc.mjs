@@ -299,7 +299,6 @@ async function publicTestflight(limit) {
   const { data: locs } = await call("GET", `/v1/apps/${one.id}/betaAppLocalizations?limit=50`);
   const listing = { feedbackEmail: review.attributes.contactEmail, description: want.version.description.slice(0, 3900),
     marketingUrl: want.version.marketingUrl, privacyPolicyUrl: want.appInfo?.privacyPolicyUrl };
-  for (const key of Object.keys(listing)) if (!listing[key]) delete listing[key];
   const en = locs.find((l) => l.attributes.locale === "en-US");
   if (en) await call("PATCH", `/v1/betaAppLocalizations/${en.id}`, { data: { type: "betaAppLocalizations", id: en.id, attributes: listing } });
   else await call("POST", "/v1/betaAppLocalizations", { data: { type: "betaAppLocalizations", attributes: { locale: "en-US", ...listing }, relationships: { app: { data: { type: "apps", id: one.id } } } } });
