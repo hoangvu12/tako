@@ -53,9 +53,14 @@ interface QueueEntry {
   }>;
 }
 
-/** A `first` item goes ahead of everything queued but the person's own messages sent before it. */
-function place(items: QueueEntry["items"], item: QueueEntry["items"][number]): void {
-  const ahead = item.first ? items.findIndex((other) => other.peerAsk !== undefined || other.unattended === true || other.queuedAt > item.queuedAt) : -1;
+type QueueItem = QueueEntry["items"][number];
+
+function yieldsToFirst(waiting: QueueItem, first: QueueItem): boolean {
+  return waiting.peerAsk !== undefined || waiting.unattended === true || waiting.queuedAt > first.queuedAt;
+}
+
+function insertInQueueOrder(items: QueueItem[], item: QueueItem): void {
+  const ahead = item.first ? items.findIndex((waiting) => yieldsToFirst(waiting, item)) : -1;
   if (ahead < 0) items.push(item);
   else items.splice(ahead, 0, item);
 }
@@ -84,7 +89,7 @@ export function restoreSteeredMessages(owns: (botId: string, threadId: string) =
     }
     const { via, callId, origin: storedOrigin, ...payload } = row.payload;
     const origin = workOriginSchema.safeParse(storedOrigin);
-    place(entry.items, {
+    insertInQueueOrder(entry.items, {
       ...payload,
       ...lineViaFields(via, callId),
       ...(origin.success ? { origin: origin.data } : {}),
@@ -157,7 +162,7 @@ export function queueSteeredMessage(
     ...(options.first ? { first: true as const } : {}),
   };
   saveChatFollowup({ id, kind: "bot", ownerId: botId, threadId, payload: item });
-  place(entry.items, item);
+  insertInQueueOrder(entry.items, item);
   queues.set(threadId, entry);
   changed();
   return { id };
