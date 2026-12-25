@@ -94,6 +94,25 @@ it("shows nothing of a bot that never sends, resumes it only once, and leaves th
   }
 }, 90_000);
 
+it("ends a turn on a send without text: no bubble, no resume, no failure and no unread mark", async () => {
+  const c = await chat({
+    FAKE_CLAUDE_MCP_TOOLS: JSON.stringify([{ tool: "send_message", arguments: { end_turn: true } }]),
+    FAKE_CLAUDE_PLAIN_TEXT: "1", FAKE_CLAUDE_REPLIES: JSON.stringify(["One report is in, the other is still out."]),
+  });
+  try {
+    await c.api("PATCH", `/api/bots/${c.bot.id}`, { unread: false });
+    await c.ask("thanks!");
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    expect(c.turnsRun()).toBe(1);
+    expect(c.deliveryLog()).toEqual([]);
+    expect((await c.transcript()).filter((m) => m.role === "bot" && m.tool && failedTurnCause(m.tool.name) !== null)).toEqual([]);
+    expect(await c.said()).toEqual([]);
+    expect((await c.botRow()).unread).toBe(false);
+  } finally {
+    await c.close();
+  }
+}, 90_000);
+
 it("lets a bot react to a thanks and send nothing, without a resume, a notification or an unread mark", async () => {
   const c = await chat({ FAKE_CLAUDE_MCP_TOOLS: JSON.stringify([{ tool: "react", arguments: { emoji: "❤️" } }]), FAKE_CLAUDE_REPLIES: JSON.stringify([""]) });
   try {

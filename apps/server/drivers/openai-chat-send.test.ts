@@ -19,14 +19,14 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-const send = (response: ServerResponse, id: string, text: string, endTurn: boolean) => {
+const send = (response: ServerResponse, id: string, text: string | undefined, endTurn: boolean) => {
   const call = { index: 0, id, type: "function", function: { name: "agents_send_message", arguments: JSON.stringify({ text, end_turn: endTurn }) } };
   response.writeHead(200, { "content-type": "text/event-stream" });
   response.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: null, tool_calls: [call] }, finish_reason: "tool_calls" }] })}\n\n`);
   response.end("data: [DONE]\n\n");
 };
 
-it("ends an API turn on a send with end_turn: true, asking the provider nothing more", async () => {
+it.each([["with text", "It's 4.2 GB."], ["without text", undefined]])("ends an API turn on a send %s and end_turn: true, asking the provider nothing more", async (_label, lastText) => {
   const requests: ChatRequest[] = [];
   const posted: unknown[] = [];
   const server = createServer(async (request, response) => {
@@ -51,7 +51,7 @@ it("ends an API turn on a send with end_turn: true, asking the provider nothing 
     }
     requests.push(JSON.parse(data) as ChatRequest);
     if (requests.length === 1) return send(response, "send-ack", "Checking the backup.", false);
-    if (requests.length === 2) return send(response, "send-answer", "It's 4.2 GB.", true);
+    if (requests.length === 2) return send(response, "send-answer", lastText, true);
     response.writeHead(200, { "content-type": "text/event-stream" });
     response.end(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "Anything else?" }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`);
   });
@@ -81,7 +81,7 @@ it("ends an API turn on a send with end_turn: true, asking the provider nothing 
   const completed = await recorder.until((event) => event.type === "turn.completed", 20_000);
 
   expect(completed).toMatchObject({ ok: true });
-  expect(posted).toEqual([{ text: "Checking the backup.", end_turn: false }, { text: "It's 4.2 GB.", end_turn: true }]);
+  expect(posted).toEqual([{ text: "Checking the backup.", end_turn: false }, { text: lastText, end_turn: true }]);
   expect(requests).toHaveLength(2);
   expect(requests[1]!.messages.at(-1)).toMatchObject({ role: "tool", tool_call_id: "send-ack" });
 }, 30_000);

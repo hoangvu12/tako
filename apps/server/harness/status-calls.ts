@@ -64,18 +64,26 @@ export interface SentMessage {
   endTurn: boolean;
 }
 
-export type SendCall = { kind: "other" } | { kind: "unreadable" } | ({ kind: "send" } & SentMessage);
+export type SendCall = { kind: "other" } | { kind: "unreadable" } | { kind: "silent-end" } | ({ kind: "send" } & SentMessage);
 
 export function sendCall(title: string | undefined, input: unknown): SendCall {
   const name = bareName(title);
   const args = parsed(input);
-  const message = (value: unknown): SendCall =>
-    record(value) && typeof value.text === "string" && value.text.trim()
-      ? { kind: "send", text: value.text, endTurn: value.end_turn === true }
-      : { kind: "unreadable" };
+  const message = (value: unknown): SendCall => {
+    if (!record(value)) return { kind: "unreadable" };
+    const text = value.text ?? "", endTurn = value.end_turn === true;
+    if (typeof text !== "string") return { kind: "unreadable" };
+    if (text.trim()) return { kind: "send", text, endTurn };
+    return { kind: endTurn ? "silent-end" : "unreadable" };
+  };
   if (name === SEND_MESSAGE_TOOL) return message(args);
   if (name === USE_TOOL && record(args) && args.name === SEND_MESSAGE_TOOL) return message(args.arguments);
   return { kind: "other" };
+}
+
+export function endsTurn(title: string | undefined, input: unknown): boolean {
+  const call = sendCall(title, input);
+  return call.kind === "silent-end" || (call.kind === "send" && call.endTurn);
 }
 
 const TRAILING = /[\s.,;:!?…]+$/u;
