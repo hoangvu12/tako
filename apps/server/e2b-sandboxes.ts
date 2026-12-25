@@ -67,6 +67,11 @@ export function createE2bSandboxes(options: E2bSandboxesOptions) {
     else delete records[botId];
     writeRecords(records);
   };
+  const leftRunning = new Map(Object.entries(readRecords()).filter(([, record]) => !record.paused).map(([botId]) => [botId, { lastActivity: now() }]));
+  const isIdleLeftover = (botId: string) => {
+    const left = leftRunning.get(botId);
+    return left !== undefined && !running.has(botId) && !inFlight.has(botId) && now() - left.lastActivity >= IDLE_PAUSE_MS;
+  };
   const botDir = (botId: string) => join(dir, botHash(botId));
   const api = async (): Promise<{ api: E2bApi; key: string }> => {
     const key = (await options.apiKey()).trim();
@@ -140,14 +145,16 @@ export function createE2bSandboxes(options: E2bSandboxesOptions) {
     running.set(botId, { runningSince: record.runningSince, lastActivity: now() });
   }
 
-  async function pause(botId: string): Promise<void> {
+  async function pause(botId: string, stillDue = () => true): Promise<void> {
     const record = readRecords()[botId];
     if (!record || record.paused) return;
     const { api: e2b } = await api();
+    if (!stillDue()) return;
     const outcome = await e2b.pause(record.sandboxId).then(() => "paused" as const, pauseOutcome);
     if (outcome === "retryNextSweep") return;
     setRecord(botId, outcome === "gone" ? null : { ...record, paused: true });
     running.delete(botId);
+    leftRunning.delete(botId);
   }
 
   return {
@@ -164,13 +171,17 @@ export function createE2bSandboxes(options: E2bSandboxesOptions) {
       return started;
     },
     activity(botId: string): void {
-      const live = running.get(botId);
+      const live = running.get(botId) ?? leftRunning.get(botId);
       if (live) live.lastActivity = now();
     },
     async sweep(): Promise<void> {
       const due = [...running].filter(([botId, run]) => !inFlight.has(botId)
         && (now() - run.lastActivity >= IDLE_PAUSE_MS || now() - run.runningSince >= RUN_PAUSE_MS));
-      await Promise.all(due.map(([botId]) => pause(botId).catch(() => undefined)));
+      const leftovers = [...leftRunning.keys()].filter(isIdleLeftover);
+      await Promise.all([
+        ...due.map(([botId]) => pause(botId)),
+        ...leftovers.map((botId) => pause(botId, () => isIdleLeftover(botId))),
+      ].map((pausing) => pausing.catch(() => undefined)));
     },
     bots: (): string[] => Object.keys(readRecords()),
     pause: (botId: string) => inFlight.has(botId) ? Promise.resolve() : pause(botId),
