@@ -2091,7 +2091,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(readClaudeAuthSettings({ CLAUDE_CONFIG_DIR: account })).toEqual({});
   });
 
-  it("withholds a flag from a CLI that predates it, instead of failing every turn", async () => {
+  it("runs a turn on an old CLI and offers its update", async () => {
     const dump = join(scratch, "old-cli.json");
     await create(undefined, { FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_VERSION: "2.1.100" });
     // The harness snapshots every instance before any turn; that is where the driver learns the version.
@@ -2122,7 +2122,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.argv).not.toContain("--setting-sources");
   });
 
-  it("passes every flag to a current CLI and raises no update notice", async () => {
+  it("raises no update notice for a current CLI", async () => {
     await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.267" });
     const snapshot = await instance.snapshot();
     expect(snapshot.update).toBeUndefined();

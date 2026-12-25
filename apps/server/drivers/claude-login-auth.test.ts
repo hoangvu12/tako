@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { removeTempDir } from "../testing/cleanup.ts";
+import { claudeRefusalIsSignOut } from "./claude-stored-login.ts";
 import { ClaudeLoginController, claudeLoginCode, claudeLoginPrompt, claudeSignInLink } from "./claude-login-auth.ts";
 
 // A stand-in for the Claude CLI's `auth login` / `auth status --json`; never the network or a real credential.
@@ -308,6 +309,33 @@ describe("Claude server-owned sign-in", () => {
     const controller = create("already");
     expect((await controller.start()).phase).toBe("succeeded");
     expect(calls().map((call) => call.args)).toEqual([["auth", "status", "--json"]]);
+  });
+
+  it("replaces a login Anthropic keeps refusing, though the CLI still calls it signed in", async () => {
+    mkdirSync(join(home, ".claude"), { recursive: true });
+    writeFileSync(join(home, ".claude", ".credentials.json"), JSON.stringify({ claudeAiOauth: { accessToken: "revoked", refreshToken: "r", expiresAt: Date.now() + 3_600_000 } }));
+    const env = { HOME: home, CLAUDE_CONFIG_DIR: join(home, ".claude") };
+    claudeRefusalIsSignOut(env, 0);
+    claudeRefusalIsSignOut(env, 60_000);
+    expect(await create("already").start()).toMatchObject({ phase: "waiting", authorizationUrl: expect.stringContaining("claude.com") });
+  });
+
+  it("does not call a refused login signed in when the person's new code was wrong", async () => {
+    mkdirSync(join(home, ".claude"), { recursive: true });
+    claudeRefusalIsSignOut({ HOME: home, CLAUDE_CONFIG_DIR: join(home, ".claude") });
+    const controller = create("already");
+    const { flowId } = await controller.start();
+    await expect(controller.complete(flowId!, "WRONGCODE#abc")).rejects.toThrow("did not accept that code");
+  });
+
+  it.each([
+    ["that has no renewal token", { claudeAiOauth: { accessToken: "no-renewal", refreshToken: "", expiresAt: null } }],
+    ["a Mac keeps in its Keychain", null],
+  ])("replaces a refused login %s", async (_which, saved) => {
+    mkdirSync(join(home, ".claude"), { recursive: true });
+    if (saved) writeFileSync(join(home, ".claude", ".credentials.json"), JSON.stringify(saved));
+    claudeRefusalIsSignOut({ HOME: home, CLAUDE_CONFIG_DIR: join(home, ".claude") });
+    expect(await create("already").start()).toMatchObject({ phase: "waiting", authorizationUrl: expect.stringContaining("claude.com") });
   });
 
   it("never shows a link that is not Anthropic's, and times out instead", async () => {
