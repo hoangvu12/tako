@@ -235,7 +235,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     whyNamedIdsStayHere: "a call to a bot on another device can't be made yet",
     routes: [
       "POST /api/voice/call/start", "GET /api/voice/call", "POST /api/voice/call/end", "GET /api/voice/call/([\\w-]{1,120})/sound", "GET /api/voice/call/([\\w-]{1,120})/words", "POST /api/voice/device-revoked",
-      "GET /api/voice/services", "GET /api/voice/services/([a-z-]+)/voices", "POST /api/voice/services/([a-z-]+)/check", "PATCH /api/voice/settings",
+      "GET /api/voice/services", "GET /api/voice/services/([\\w-]+)/voices", "POST /api/voice/services/([\\w-]+)/check", "PATCH /api/voice/settings",
       "GET /api/voice/dictation",
     ],
   },

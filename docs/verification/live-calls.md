@@ -13,7 +13,7 @@ pnpm exec vp test run apps/server/voice/call.e2e.test.ts
 pnpm exec vp test run apps/server/voice/controller.test.ts apps/server/voice/opening.test.ts apps/server/live-call-record.test.ts
 ```
 
-`call.e2e.test.ts` starts the real server and a page's side of the sound socket that
+`apps/server/voice/call.e2e.test.ts` starts the real server and a page's side of the sound socket that
 plays in real time. It holds calls that:
 
 - hand over a job, go on talking and hear the result, also from a thread the bot
