@@ -49,7 +49,7 @@ const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBi
     const lead = (await api("/api/bots", { name: "Engineer", title: "Implementation", section: "" })).bot;
     const gateFile = join(temporary, "finish-teammate");
     writeFileSync(planPath, JSON.stringify({
-      [info.botId]: { steps: [{ arguments: { bot_ids: [lead.id], request_key: "review", message: "Check the fixture CSV export" } }], reply: "Assigned", resumeReply: "Engineer checked the fixture CSV export" },
+      [info.botId]: { steps: [{ arguments: { title: "Check the export", bot_ids: [lead.id], request_key: "review", message: "Check the fixture CSV export" } }], reply: "Assigned", resumeReply: "Engineer checked the fixture CSV export" },
       [lead.id]: { gateFile, reply: "CSV export checked in my separate task" },
     }));
     await ui("flag", "--set", "features.showToolCalls=false");
