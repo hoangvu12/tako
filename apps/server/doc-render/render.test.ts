@@ -43,6 +43,12 @@ describe("a document as a file", () => {
     expect(row).toContain("<v>0.50</v>");
   });
 
+  it.each([["0.000000000000001", true], ["1234567890123.4500", true], ["123456789012345", true], ["1234567890123456", false], ["0.1234567890123456", false]])("stores %s in a spreadsheet as a number: %s", async (value, asNumber) => {
+    const made = await renderDocument({ title: "Values", kind: "sheet", content: `value\n${value}` }, "xlsx", PRINTER);
+    if ("error" in made) throw new Error(made.error);
+    expect(unzip(made.bytes).get("xl/worksheets/sheet1.xml")).toContain(asNumber ? `<v>${value}</v>` : `>${value}</t>`);
+  });
+
   it.each(["csv", "md"] as const)("makes a CSV of a sheet in which no cell runs as a formula, asked for as %s", async (format) => {
     const made = await renderDocument({ title: "Expenses", kind: "sheet", content: 'vendor,amount\n"=HYPERLINK(""https://example.com"")",-12.50\n"Smith, Ana",@SUM(1)' }, format, PRINTER);
     if ("error" in made) throw new Error(made.error);

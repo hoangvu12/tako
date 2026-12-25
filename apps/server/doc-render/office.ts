@@ -9,9 +9,10 @@ const xml = (text: string) => text
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const NUMBER = /^-?(?:0|[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d+)?$/;
-/** Excel keeps 15 digits of a number and makes the rest zeros. */
+/** Excel keeps 15 significant digits of a number and makes the rest zeros. */
 const EXCEL_DIGITS = 15;
-const isNumber = (text: string) => NUMBER.test(text) && text.replace(/\D/g, "").length <= EXCEL_DIGITS;
+const significantDigits = (number: string) => number.replace(/(\.\d*?)0+$/, "$1").replace(/\D/g, "").replace(/^0+/, "").length;
+const isNumber = (text: string) => NUMBER.test(text) && significantDigits(text) <= EXCEL_DIGITS;
 
 function column(index: number): string {
   let name = "";
