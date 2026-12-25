@@ -10,10 +10,6 @@ import en from "./en.json";
 import { locales } from "./index";
 
 const RETIRED: ReadonlyArray<readonly [string, RegExp, string]> = [
-  ["Dusk Bot Cloud", /Dusk Bot Cloud/i, "Dusk Cloud"],
-  ["Dusk Pro", /Dusk Pro\b/, "Dusk Cloud"],
-  // \b before "_" fails, so environment names such as DUSK_PUBLIC_IPV4 pass.
-  ["OMB", /\bOMB\b/, "Dusk Bot"],
   ["Cloud box", /Cloud box/i, "cloud desktop"],
   ["Hosted desktop", /Hosted desktop/i, "cloud desktop"],
   ["Cloud VM", /Cloud VM/i, "cloud desktop"],
@@ -36,11 +32,6 @@ const SCANNED = ["apps/web/src", "apps/server", "apps/desktop", "packages/shared
 // Test fixtures and generated output are not copy anyone reads.
 const SKIPPED_DIRS = new Set(["node_modules", "resources", "testing", "dist"]);
 const isSource = (name: string) => /\.(?:ts|tsx|mjs|cjs|js)$/.test(name) && !/\.test\.|\.node-test\.|\.d\.ts$/.test(name);
-
-/** No snippet keeps the word file-wide; otherwise only literals containing the snippet. */
-const ALLOWED: ReadonlyArray<{ file: string; snippet?: string; why: string }> = [
-  { file: "apps/server/workspace-backup.ts", snippet: "DUSK-WORKSPACE-1", why: "a backup file's format marker" },
-];
 
 function* sources(dir: string): Generator<string> {
   for (const name of readdirSync(dir)) {
@@ -79,36 +70,25 @@ function hardcodedFindings(): Array<{ file: string; line: number; text: string; 
   return found;
 }
 
-const allows = (entry: (typeof ALLOWED)[number], finding: { file: string; text: string }) =>
-  !RETIRED_PROVIDER.test(finding.text) && entry.file === finding.file && (entry.snippet === undefined || finding.text.includes(entry.snippet));
-
 describe("one name per thing", () => {
-  it("English copy uses Dusk Cloud, the Cloud, Cloud desktop, This computer and Plan page", () => {
+  it("English copy uses the Cloud, Cloud desktop, This computer and Plan page", () => {
     const offending = Object.entries(en as Record<string, string>)
       .flatMap(([key, value]) => [...(RETIRED_PROVIDER.test(key) ? retiredIn(key) : []), ...retiredIn(value)].map((what) => `${key}: ${what}`));
     expect(offending).toEqual([]);
   });
 
-  const productNames = RETIRED.filter(([, , use]) => use === "Dusk Cloud");
-  it("translations never show retired provider names, Dusk Bot, T3 or an old name for Dusk Cloud, and keep its name as it is", () => {
+  it("translations never show retired provider names or T3", () => {
     const offending = Object.entries(locales).filter(([code]) => code !== "en").flatMap(([code, pack]) =>
       Object.entries(pack)
-        .filter(([key, value]) => /\bOMB\b|\bT3\b/.test(value!) || productNames.some(([, pattern]) => pattern.test(value!))
-          || (/Dusk Cloud/.test((en as Record<string, string>)[key]!) && !/Dusk Cloud/.test(value!))
-          || RETIRED_PROVIDER.test(key) || RETIRED_PROVIDER.test(value!))
+        .filter(([key, value]) => /\bT3\b/.test(value!) || RETIRED_PROVIDER.test(key) || RETIRED_PROVIDER.test(value!))
         .map(([key]) => `${code}: ${key}`));
     expect([...new Set(offending)]).toEqual([]);
   });
 
   it("hard-coded strings in src, server, electron and shared use the same words", () => {
-    const findings = hardcodedFindings();
-    const offending = findings
-      .filter((finding) => !ALLOWED.some((entry) => allows(entry, finding)))
+    const offending = hardcodedFindings()
       .flatMap(({ file, line, text, what }) => what.map((one) => `${file}:${line}: ${one}: ${JSON.stringify(text.trim().slice(0, 120))}`));
     expect(offending).toEqual([]);
-    const stale = ALLOWED.filter((entry) => !findings.some((finding) => allows(entry, finding)))
-      .map((entry) => `${entry.file}${entry.snippet ? ` (${entry.snippet})` : ""}`);
-    expect(stale).toEqual([]);
   });
 
   it("copy that points at a control names it exactly as the control is labelled", () => {
@@ -122,10 +102,9 @@ describe("one name per thing", () => {
     expect([thisComputer, serverMenuLocal].map(lower)).toEqual([e["place.local"], e["place.local"]].map(lower));
   });
 
-  it("the check catches every retired provider mention and lets live env names through", () => {
+  it("the check catches every retired provider mention and lets the names in use through", () => {
     for (const bad of [
-      "Sign in to OMB Cloud", "Sign in to Dusk Bot Cloud", "Get Dusk Pro", "Dusk Pro plans",
-      "restart OMB", "Cloud box", "Hosted desktop", "Run it in its cloud VM", `${PROVIDER_WORD} cloud runner`,
+      "Cloud box", "Hosted desktop", "Run it in its cloud VM", `${PROVIDER_WORD} cloud runner`,
       "Open your Cloud dashboard", "Connect to my Cloud", "Your Cloud is ready", "Let my Cloud use this Mac",
       "Local (this computer)", "Choose Cloud to wake", "Auto, Cloud or Browser", "including one from T3",
       `Auto uses this ${PROVIDER_WORD}`, `New ${PROVIDER_WORD} computer`, `${PROVIDER_WORD}s`, PROVIDER_WORD.toUpperCase(), `place.${PROVIDER_WORD.toLowerCase()}.title`,
@@ -133,8 +112,7 @@ describe("one name per thing", () => {
       `Bots here can get their own cloud desktops from ${PROVIDER_WORD}, a paid service`, `Cloud desktops by ${PROVIDER_WORD}`,
     ]) expect(retiredIn(bad), bad).not.toEqual([]);
     for (const good of [
-      "Sign in to Dusk Cloud", "Pro active · verified by Dusk Cloud", "Restart Dusk Bot", "locked by another Dusk Bot process",
-      "set DUSK_PUBLIC_IPV4", "Open My Cloud", "Open the Cloud", "Choose Cloud desktop to wake", "Auto, Cloud desktop or Browser",
+      "Open My Cloud", "Open the Cloud", "Choose Cloud desktop to wake", "Auto, Cloud desktop or Browser",
       "Included with your Cloud plan",
       "Local VM", "Open your Plan page",
     ]) expect(retiredIn(good), good).toEqual([]);

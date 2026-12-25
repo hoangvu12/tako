@@ -1,6 +1,6 @@
 /** single words that keep their capital wherever they appear: other companies, their products, people, places, days */
 export const KEEP_WORDS: ReadonlySet<string> = new Set([
-  "Tako", "Tako",
+  "Tako",
   // companies and products
   "Activepieces", "Agentcard", "Android", "AssemblyAI", "Cartesia", "Deepgram", "Whisper", "Anthropic", "Antigravity", "Apple", "Azure", "Bionic", "Caddy", "Cerebras", "Chatterbox", "Chrome",
   "Claude", "Clef", "Cloudflare", "Codex", "Copilot", "Cursor", "Debian", "Discord", "Docker", "Dropbox", "Electron", "Entra", "Firefox",
@@ -25,7 +25,7 @@ export const KEEP_PHRASES: readonly string[] = [
   "Screen Recording", "Speech Recognition", "Microphone and Speech Recognition", "Dictation in System Settings → Keyboard", "Dictation in System Settings",
   "Authorization: Bearer", "Authorization, with Bearer", "Gmail, Calendar",
   "Home Screen", "App Store", "Google Play", "Apple Pay", "Google Pay", "G Pay", "Mac mini",
-  "Dusk Bot", "Claude Code", "Hermes Agent", "Kimi Code", "Fish Audio", "LM Studio", "Google AI Studio", "Hacker News", "Vercel AI Gateway",
+  "Claude Code", "Hermes Agent", "Kimi Code", "Fish Audio", "LM Studio", "Google AI Studio", "Hacker News", "Vercel AI Gateway",
   "Cloudflare Workers AI", "OpenCode Zen, Go", "OpenCode Zen and Go", "DeepSeek Harness", "Grok Imagine", "Grok Bot", "Muse Wonder", "Wispr Flow",
   "VS Code", "Node.js", "Wi-Fi", "Gmail, Calendar or Drive", "Outlook, Calendar or OneDrive", "Google Drive",
   "Tako's own Email", "New Application", "Bot page", "Reset Token", "press Start", "pressed Stop", "its Stop",
@@ -99,11 +99,11 @@ export function isFragment(key: string): boolean {
 }
 
 /** lowercase words a string may start with: other companies' own lowercase names and commands typed as written */
-export const LOWERCASE_STARTS: readonly string[] = ["dusk bot", "dusk cloud", "npm", "pnpm", "npx", "noVNC", "iPhone", "iPad", "iOS", "macOS", "x.com", "e.g."];
+export const LOWERCASE_STARTS: readonly string[] = ["npm", "pnpm", "npx", "noVNC", "iPhone", "iPad", "iOS", "macOS", "x.com", "e.g."];
 
 const ABBREVIATION_BEFORE = /\b(?:e\.g|i\.e|etc|vs|approx)\.\s*$/i;
 
-/** capitalises the first letter of each sentence, and the pronoun I; names, placeholders, code, links and "dusk" stay as they are */
+/** capitalises the first letter of each sentence, and the pronoun I; names, placeholders, code, links stay as they are */
 export function sentenceCase(text: string): string {
   const spans = [...text.matchAll(PROTECT)].map((m) => [m.index as number, (m.index as number) + m[0].length] as const);
   const protectedAt = (index: number) => spans.some(([from, to]) => index >= from && index < to);
@@ -122,7 +122,7 @@ export function sentenceCase(text: string): string {
     const at = start + lead;
     if (protectedAt(at)) continue;
     const word = text.slice(at).match(/^[a-z][a-z'’]*(?![A-Za-z0-9_@/]|:\S)/)?.[0];
-    if (!word || word === "dusk" || LOWERCASE_STARTS.some((start) => text.startsWith(start, at))) continue;
+    if (!word || LOWERCASE_STARTS.some((start) => text.startsWith(start, at))) continue;
     chars[at] = chars[at].toUpperCase();
   }
   const out = chars.join("");
