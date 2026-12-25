@@ -4,8 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { CHECK_BOOT_HOLD_MS } from "./routine-check-pacing.ts";
-import { shapeNewRoutine } from "./routine-shape.ts";
-import { RoutineManager, type RoutineCheckResult, type RoutineChecks, type RoutineInput } from "./routines.ts";
+import { RoutineManager, type RoutineCheckResult, type RoutineChecks } from "./routines.ts";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 const dirs: string[] = [];
@@ -60,23 +59,6 @@ describe("the runs strip", () => {
     h.advance(CHECK_BOOT_HOLD_MS + 15 * MINUTE);
     await h.tick();
     expect(h.routine(routine.id).strip ?? []).toEqual([]);
-  });
-});
-
-describe("waking hours", () => {
-  it("rolls the night's checks into one morning check just before the person starts", async () => {
-    const h = harness({ start: new Date(2026, 9, 22, 22, 0, 0) });
-    const input = shapeNewRoutine({ name: "Inbox", prompt: "Anything new in the shared inbox?", botId: "b", schedule: { type: "interval", everyMinutes: 30, anchorAt: h.now() + 30 * MINUTE } } as RoutineInput, { start: "06:30", end: "23:00" });
-    expect(input.schedule).toMatchObject({ window: { start: "06:30", end: "23:00" } });
-    const routine = h.manager.create({ ...input, probe: { kind: "page", url: "https://example.com/" } });
-    // 22:30 is the last check of the evening
-    for (let minutes = 0; minutes < 75; minutes += 15) { h.advance(15 * MINUTE); await h.tick(); }
-    for (let minutes = 75; minutes < 9 * 60; minutes += 15) { h.advance(15 * MINUTE); await h.tick(); }
-    const hours = h.checked.map((at) => new Date(at).getHours() + new Date(at).getMinutes() / 60);
-    expect(hours.filter((hour) => hour >= 23 || hour < 6.5)).toEqual([]);
-    expect(hours.at(-1)).toBeGreaterThanOrEqual(6.5);
-    expect(hours.filter((hour) => hour >= 6.5 && hour < 7)).toHaveLength(1);
-    expect(h.routine(routine.id).enabled).toBe(true);
   });
 });
 

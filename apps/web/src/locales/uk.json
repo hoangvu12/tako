@@ -1149,7 +1149,6 @@
   "routines.timing.aroundHint": "Може запускатися на 30 хвилин раніше чи пізніше, щоб комп’ютер у Cloud довше залишався в режимі сну.",
   "routines.hours.quietAtNight": "Уночі тихо",
   "routines.hours.to": "До",
-  "routines.hours.learned": "Працює в години, коли ви зазвичай не спите. Перший ранковий запуск надолужує пропущене, тож нічого не загубиться.",
   "routines.probe.toggle": "Будити бота лише коли це зміниться",
   "routines.probe.kind": "Що перевіряти",
   "routines.probe.kind.page": "Сторінка",

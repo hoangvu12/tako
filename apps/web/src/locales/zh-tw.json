@@ -1765,7 +1765,6 @@
   "routines.timing.aroundHint": "可能提前或延後最多 30 分鐘執行，讓 Cloud 電腦睡眠更久。",
   "routines.hours.quietAtNight": "夜間安靜",
   "routines.hours.to": "至",
-  "routines.hours.learned": "在你平常醒著的時段執行。早晨首次執行會補上遺漏，不錯過任何內容。",
   "routines.probe.toggle": "僅在此項變更時喚醒機器人",
   "routines.probe.kind": "檢查內容",
   "routines.probe.kind.page": "頁面",

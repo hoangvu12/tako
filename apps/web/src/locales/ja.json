@@ -1828,7 +1828,6 @@
   "routines.timing.aroundHint": "最大30分前後することがあります。Cloudコンピュータをより長くスリープさせられます。",
   "routines.hours.quietAtNight": "夜間は休止",
   "routines.hours.to": "から",
-  "routines.hours.learned": "普段起きている時間に実行します。朝の最初の実行で未処理分を確認するので、見逃しはありません。",
   "routines.probe.toggle": "これが変わったときだけボットを起動",
   "routines.probe.kind": "確認するもの",
   "routines.probe.kind.page": "ページ",

@@ -2933,7 +2933,6 @@
   "routines.hours.anyTime": "Any time",
   "routines.hours.start": "Start time",
   "routines.hours.end": "End time",
-  "routines.hours.learned": "Runs in your usual waking hours. The first morning run catches up, so nothing is missed.",
   "routines.event.starts": "Starts",
   "routines.event.starts.minute": "Within a minute",
   "routines.event.starts.now": "Right away",

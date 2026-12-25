@@ -62,10 +62,6 @@ const ROUTINE_SCHEDULE_SCHEMA = {
       maxLength: 128,
       description: "Required for cron: the person's IANA timezone, such as Asia/Kolkata or UTC; never a numeric offset or an abbreviation. For weekly/daily: a zone the person named (\"10:00 London\" = Europe/London).",
     },
-    exact: {
-      type: "boolean",
-      description: "true when the person named the time: kept to the minute. Omit when you picked it; it may move a few minutes.",
-    },
     at: {
       type: "string",
       description:

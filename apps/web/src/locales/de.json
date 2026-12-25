@@ -2671,7 +2671,6 @@
   "routines.timing.aroundHint": "Kann bis zu 30 Minuten früher oder später laufen, damit ein Cloud-Computer länger schlafen kann.",
   "routines.hours.quietAtNight": "Nachts ruhig",
   "routines.hours.to": "Bis",
-  "routines.hours.learned": "Läuft zu deinen üblichen Wachzeiten. Der erste Lauf am Morgen holt alles nach, damit nichts verloren geht.",
   "routines.probe.toggle": "Bot nur wecken, wenn sich das ändert",
   "routines.probe.kind": "Was prüfen",
   "routines.probe.kind.page": "Eine Seite",

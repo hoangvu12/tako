@@ -1676,7 +1676,6 @@
   "routines.timing.aroundHint": "30 dakika önce veya sonra çalışabilir, böylece Cloud bilgisayar daha uzun süre uykuda kalabilir.",
   "routines.hours.quietAtNight": "Geceleri sessiz",
   "routines.hours.to": "İle",
-  "routines.hours.learned": "Genelde uyanık olduğunuz saatlerde çalışır. Sabahki ilk çalıştırma eksikleri tamamlar, hiçbir şey kaçmaz.",
   "routines.probe.toggle": "Botu yalnızca bu değiştiğinde uyandır",
   "routines.probe.kind": "Ne kontrol edilsin",
   "routines.probe.kind.page": "Bir sayfa",

@@ -1804,7 +1804,6 @@
   "routines.timing.aroundHint": "Może ruszyć do 30 minut wcześniej lub później, dzięki czemu komputer w Chmurze może dłużej pozostać uśpiony.",
   "routines.hours.quietAtNight": "W nocy przerwa",
   "routines.hours.to": "Do",
-  "routines.hours.learned": "Działa w Twoich zwykłych godzinach czuwania. Pierwsze poranne uruchomienie nadrabia zaległości, więc nic nie umknie.",
   "routines.probe.toggle": "Budź bota tylko wtedy, gdy to się zmieni",
   "routines.probe.kind": "Co sprawdzać",
   "routines.probe.kind.page": "Strona",

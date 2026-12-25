@@ -1788,7 +1788,6 @@
   "routines.timing.aroundHint": "Pode rodar até 30 minutos antes ou depois, permitindo que um computador Cloud fique em repouso por mais tempo.",
   "routines.hours.quietAtNight": "Sem atividade à noite",
   "routines.hours.to": "A",
-  "routines.hours.learned": "Roda nos horários em que você costuma estar acordado. A primeira execução da manhã coloca tudo em dia, sem deixar nada passar.",
   "routines.probe.toggle": "Acordar o bot só quando isto mudar",
   "routines.probe.kind": "O que verificar",
   "routines.probe.kind.page": "Uma página",

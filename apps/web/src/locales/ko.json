@@ -1956,7 +1956,6 @@
   "routines.timing.aroundHint": "최대 30분 앞뒤로 실행될 수 있어 클라우드 컴퓨터가 더 오래 절전 상태를 유지할 수 있어요.",
   "routines.hours.quietAtNight": "밤에는 쉬어요",
   "routines.hours.to": "~",
-  "routines.hours.learned": "평소 깨어 있는 시간에 실행돼요. 아침 첫 실행 때 밀린 내용을 확인해 빠뜨리지 않아요.",
   "routines.probe.toggle": "이 내용이 바뀔 때만 봇 깨우기",
   "routines.probe.kind": "확인할 항목",
   "routines.probe.kind.page": "페이지",

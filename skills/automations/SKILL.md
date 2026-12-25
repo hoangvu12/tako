@@ -68,9 +68,8 @@ return rows.filter((row) => !row.Address).map((row) => `${row.Order}, ${row.Name
 ## Times and calendars
 - A calendar rule (the last day of each month, the second Monday) is a `cron` schedule, never a daily run that checks
   the date.
-- Tako runs a routine about their work on weekdays unless they said every day, and moves a time you picked by a
-  few minutes so every bot does not fire at once. A time the person named stays exact; "sharp" in the instructions
-  keeps it exact too.
+- A routine runs at exactly the times and days you give it. Ask for weekdays or a window of hours yourself when the
+  person's words call for one.
 - Name it so the name stays true after today: with a date ("Calculus midterm, Nov 26") or none, never "today",
   "tomorrow" or "next week".
 - `L` and `#` in a cron expression are this scheduler's own. A cron line you write for another system uses the standard

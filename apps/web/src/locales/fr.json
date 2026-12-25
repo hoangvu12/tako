@@ -1043,7 +1043,6 @@
   "routines.timing.aroundHint": "Peut s’exécuter jusqu’à 30 minutes avant ou après, pour laisser un ordinateur Cloud en veille plus longtemps.",
   "routines.hours.quietAtNight": "En pause la nuit",
   "routines.hours.to": "À",
-  "routines.hours.learned": "Fonctionne pendant vos heures d’éveil habituelles. La première exécution du matin rattrape le retard, pour ne rien manquer.",
   "routines.probe.toggle": "Réveiller le bot uniquement si cela change",
   "routines.probe.kind": "Que vérifier",
   "routines.probe.kind.page": "Une page",

@@ -2105,7 +2105,6 @@
   "routines.timing.aroundHint": "可能提前或推迟最多 30 分钟运行，让 Cloud 电脑休眠更久。",
   "routines.hours.quietAtNight": "夜间安静",
   "routines.hours.to": "至",
-  "routines.hours.learned": "在你平常醒着的时段运行。早晨首次运行会补上遗漏，不错过任何内容。",
   "routines.probe.toggle": "仅在此项变化时唤醒机器人",
   "routines.probe.kind": "检查内容",
   "routines.probe.kind.page": "页面",

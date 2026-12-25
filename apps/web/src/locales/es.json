@@ -2568,7 +2568,6 @@
   "routines.timing.aroundHint": "Puede ejecutarse hasta 30 minutos antes o después, lo que permite que un equipo Cloud repose más tiempo.",
   "routines.hours.quietAtNight": "Sin actividad de noche",
   "routines.hours.to": "A",
-  "routines.hours.learned": "Se ejecuta en tu horario habitual de vigilia. La primera ejecución de la mañana se pone al día para que no se pierda nada.",
   "routines.probe.toggle": "Despertar al bot solo cuando esto cambie",
   "routines.probe.kind": "Qué comprobar",
   "routines.probe.kind.page": "Una página",

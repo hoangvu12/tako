@@ -39,9 +39,7 @@ describe("the routine editor's when", () => {
   it("saves each preset as the schedule the server keeps", () => {
     const draft = newWhenDraft(now);
     expect(scheduleFromDraft({ ...draft, preset: "weekly", day: 2, time: "18:00" }, now).schedule).toEqual({ type: "daily", time: "18:00", weekdays: [2] });
-    // a new one leaves its hours to the server (the person's waking hours); a saved one keeps what it says
-    expect(scheduleFromDraft({ ...draft, preset: "hourly" }, now).schedule).toEqual({ type: "interval", everyMinutes: 60, anchorAt: nextLocalHour(now), weekdays: null, endsAt: null });
-    expect(scheduleFromDraft({ ...draft, preset: "hourly", window: null }, now).schedule).toMatchObject({ window: null });
+    expect(scheduleFromDraft({ ...draft, preset: "hourly" }, now).schedule).toEqual({ type: "interval", everyMinutes: 60, anchorAt: nextLocalHour(now), weekdays: null, window: null, endsAt: null });
     expect(scheduleFromDraft({ ...draft, preset: "hourly", window: { start: "07:00", end: "23:00" } }, now).schedule).toMatchObject({ window: { start: "07:00", end: "23:00" } });
     expect(scheduleFromDraft({ ...draft, preset: "hourly", window: { start: "23:00", end: "07:00" } }, now).error).toBe("routines.inline.error.hours");
     expect(whenDraftFor({ type: "interval", everyMinutes: 60, anchorAt: now, window: { start: "07:00", end: "23:00" } }, now)).toMatchObject({ preset: "hourly", window: { start: "07:00", end: "23:00" } });

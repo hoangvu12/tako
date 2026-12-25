@@ -1044,7 +1044,6 @@
   "routines.timing.aroundHint": "यह 30 मिनट पहले या बाद में चल सकता है, जिससे Cloud कंप्यूटर ज़्यादा देर स्लीप में रह सके।",
   "routines.hours.quietAtNight": "रात में शांत",
   "routines.hours.to": "से",
-  "routines.hours.learned": "आपके जागने के सामान्य समय में चलता है। सुबह का पहला रन छूटा काम पूरा करता है, ताकि कुछ छूटे नहीं।",
   "routines.probe.toggle": "इसमें बदलाव होने पर ही बॉट को जगाएँ",
   "routines.probe.kind": "क्या जाँचना है",
   "routines.probe.kind.page": "एक पेज",
