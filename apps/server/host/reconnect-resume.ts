@@ -31,12 +31,13 @@ export function refusedApps(output: string): string[] {
   return [...output.matchAll(REFUSED)].map((match) => match[1]!.trim().toLowerCase());
 }
 
-export function reconnectNote(label: string): string {
-  return `[Tako app: the person reconnected ${label}, so its tools work again. Carry on with the task that stopped for it, from where it stopped, without asking them to reconnect or repeating what you already said.]`;
+export function reconnectNote(...labels: string[]): string {
+  return `[Tako app: the person reconnected ${labels.join(" and ")}, so ${labels.length === 1 ? "its" : "their"} tools work again. Carry on with the task that stopped for it, from where it stopped, without asking them to reconnect or repeating what you already said.]`;
 }
 
 interface Turn { refused: Set<string>; text: string }
-interface Wait { botId: string; servers: Map<string, string>; at: number }
+/** `reconnected`: apps the chat has not been told about yet. */
+interface Wait { botId: string; servers: Map<string, string>; reconnected: Map<string, string>; at: number }
 
 export function createReconnectResume(deps: ReconnectResumeDeps) {
   const now = deps.now ?? Date.now;
@@ -56,7 +57,23 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
       const label = app.label.toLowerCase();
       if (turn.refused.has(label) || (mentions && said.includes(label))) servers.set(app.server, app.label);
     }
-    if (servers.size) waits.set(threadId, { botId, servers, at: now() });
+    if (servers.size) waits.set(threadId, { botId, servers, reconnected: waits.get(threadId)?.reconnected ?? new Map(), at: now() });
+  }
+
+  function carryOn(threadId: string): void {
+    const wait = waits.get(threadId);
+    if (!wait?.reconnected.size || startingCarryOn.has(threadId) || deps.held(threadId)) return;
+    if (deps.botOf(threadId) !== wait.botId || now() - wait.at > RECONNECT_WAIT_MS) return void waits.delete(threadId);
+    const told = [...wait.reconnected];
+    wait.reconnected.clear();
+    startingCarryOn.add(threadId);
+    deps.carryOn(wait.botId, threadId, reconnectNote(...told.map(([, label]) => label))).then(() => {
+      if (!wait.servers.size && !wait.reconnected.size && waits.get(threadId) === wait) waits.delete(threadId);
+      deps.line(threadId);
+    }, () => {
+      startingCarryOn.delete(threadId);
+      for (const [server, label] of told) wait.servers.set(server, label);
+    });
   }
 
   return {
@@ -79,6 +96,7 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
         turns.delete(threadId);
         if (event.type === "turn.completed" && (event.stopReason === "cancelled" || event.stopReason === "interrupted")) return;
         settle(threadId, turn);
+        later(() => carryOn(threadId), START_DELAY_MS);
       }
     },
 
@@ -86,19 +104,9 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
       for (const [threadId, wait] of waits) {
         const label = wait.servers.get(server);
         if (label === undefined) continue;
-        const expired = now() - wait.at > RECONNECT_WAIT_MS;
         wait.servers.delete(server);
-        if (expired || !wait.servers.size) waits.delete(threadId);
-        if (expired) continue;
-        later(() => {
-          if (deps.held(threadId) || deps.botOf(threadId) !== wait.botId) return;
-          startingCarryOn.add(threadId);
-          deps.carryOn(wait.botId, threadId, reconnectNote(label)).then(() => deps.line(threadId), () => {
-            startingCarryOn.delete(threadId);
-            wait.servers.set(server, label);
-            waits.set(threadId, wait);
-          });
-        }, START_DELAY_MS);
+        wait.reconnected.set(server, label);
+        later(() => carryOn(threadId), START_DELAY_MS);
       }
     },
 
