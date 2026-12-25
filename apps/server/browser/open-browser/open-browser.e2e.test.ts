@@ -120,7 +120,7 @@ async function openPersonsBrowser(): Promise<void> {
   await chrome.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: join(scratch, "downloads") });
   await chrome.send("Target.createTarget", { url: `${origin}/person` });
   await chrome.send("Extensions.loadUnpacked", { path: join(HERE, "extension") });
-  await soon(() => openBrowsers(addresses()).length).toEqual(1);
+  await soon(async () => (await openBrowsers(addresses())).length).toEqual(1);
 }
 
 async function api(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> {

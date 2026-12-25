@@ -67,6 +67,7 @@ export interface Completion {
   responseOutput?: ResponseItem[]; images?: string[];
   /** Answered with no tools sent: the provider said this model takes none. */
   withoutTools?: true;
+  contextWindow?: number;
 }
 
 
@@ -384,9 +385,11 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
 
   // models that refused a picture, per run: the next run asks again (a provider's refusal can be passing, a model can gain sight)
   const imagesRefused = new WeakMap<SendTurnInput, Set<string>>();
-  const seesImages = (turn: SendTurnInput) => {
-    const model = turn.model || options.models().default;
-    return imageTransportAllowed(options.apiUrl) && !imagesRefused.get(turn)?.has(model) && (options.imageInput?.(model) ?? true);
+  const contextWindowOf = (model: string) => options.models().options.find((entry) => entry.id === model)?.contextWindow;
+  const modelSeesImages = (model: string) => options.computerUse === true && imageTransportAllowed(options.apiUrl) && (options.imageInput?.(model) ?? true);
+  const seesImages = (turn: SendTurnInput, carrier?: ChatBackup) => {
+    const model = carrier?.model ?? (turn.model || options.models().default);
+    return (carrier ? carrier.seesImages : modelSeesImages(model)) && !imagesRefused.get(turn)?.has(model);
   };
   const messagesFor = (turn: SendTurnInput): OpenAIChatMessage[] => {
     const halves = promptHalves(turn);
@@ -429,7 +432,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     const messages = messagesFor(turn);
     const priorSteps = carried.take(turn.threadId, turn.text);
     messages.splice(-1, 0, ...priorSteps);
-    const request = messages.at(-1)!;
+    let request = messages.at(-1)!;
     const retainImages = chatImageBudget();
     for (const message of messages) retainImages(message.content);
     let model = turn.model || options.models().default;
@@ -567,6 +570,11 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
               const visible = safeText(hold ? combined.slice(0, -hold) : combined);
               if (visible) emit({ ...base(turn.threadId, turnId), type: "content.delta", streamKind, delta: visible });
             };
+            if (carriesImages(messages) && !seesImages(turn, carrier)) {
+              const requestAt = messages.indexOf(request);
+              retainImages.release(dropImages(messages, request));
+              request = messages[requestAt]!;
+            }
             try {
               const onDelta = (text: string, streamKind: keyof typeof pending) => {
                 streamed = true;
@@ -613,7 +621,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
               // note in place of each picture, and this model gets none for the rest of this run.
               if (!streamed && !abort.signal.aborted && engineRefusedImage(error.message) && carriesImages(messages)) {
                 imagesRefused.set(turn, (imagesRefused.get(turn) ?? new Set<string>()).add(carrier?.model ?? model));
-                retainImages.release(dropImages(messages, request));
                 console.warn(`${options.driverKind}: ${carrier?.model ?? model} takes no images; resending in words`);
                 continue;
               }
@@ -621,8 +628,8 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
               if (error instanceof RequestTooLargeError && !abort.signal.aborted) {
                 const resend = resized ? null : smallerResend(messages, request, error.bytes);
                 native("out", { refused: "request_too_large", bytes: error.bytes, ...(resend ? { before: resend.before, after: resend.after } : {}) });
-                console.warn(`${options.driverKind}: ${model} refused a ${error.bytes}-byte request as too large; ${resend ? `resending smaller (${sizeChange(resend.before, resend.after)})` : "not resending"}`);
-                if (!resend) throw new ChatProtocolError(requestTooLargeMessage(options.models().options.find((option) => option.id === model)?.label ?? model), "request_too_large");
+                console.warn(`${options.driverKind}: ${carrier?.model ?? model} refused a ${error.bytes}-byte request as too large; ${resend ? `resending smaller (${sizeChange(resend.before, resend.after)})` : "not resending"}`);
+                if (!resend) throw new ChatProtocolError(requestTooLargeMessage(carrier?.model ?? options.models().options.find((option) => option.id === model)?.label ?? model), "request_too_large");
                 messages.splice(0, messages.length, ...resend.messages);
                 resized = true;
                 emit({ ...base(turn.threadId, turnId), type: "turn.retrying", attempt: 1, delayMs: 0, reason: "request_too_large" });
@@ -661,14 +668,14 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           }
           native("in", options.nativeLog.incoming(completion));
           if (completion.withoutTools && tools.definitions.some((definition) => definition.function.name !== ASK_USER_TOOL)) {
-            emit({ ...base(turn.threadId, turnId), type: "runtime.notice", message: answeredWithoutTools(options.models().options.find((option) => option.id === model)?.label ?? model) });
+            emit({ ...base(turn.threadId, turnId), type: "runtime.notice", message: answeredWithoutTools(carrier?.model ?? options.models().options.find((option) => option.id === model)?.label ?? model) });
           }
           unread = [];
           if (completion.usage) {
             usage.input += completion.usage.input;
             usage.output += completion.usage.output;
             hasUsage = true;
-            const contextWindow = options.models().options.find((entry) => entry.id === model)?.contextWindow;
+            const contextWindow = carrier ? completion.contextWindow : contextWindowOf(model);
             // Accounting sums the turn; context occupancy is the latest round only.
             emit({ ...base(turn.threadId, turnId), type: "thread.token-usage.updated", ...usage,
               contextTokens: completion.usage.input + completion.usage.output, ...(contextWindow ? { contextWindow } : {}) });
@@ -775,7 +782,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                 started = true;
                 if (allowed) {
                   result = await session.execute(call.function.name, args as Record<string, unknown>, callAbort.signal);
-                  if (result.images?.length && !seesImages(turn)) {
+                  if (result.images?.length && !seesImages(turn, carrier)) {
                     const { images: _dropped, ...rest } = result;
                     result = { ...rest, text: `${rest.text}\n${TEXT_ONLY_SCREENSHOT_NOTE}` };
                   }
@@ -829,6 +836,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           if (sentLast) {
             const last = sentSinceFailure.at(-1);
             if (last !== undefined && !ownsUp(last) && !onlyLookupsFailed(last)) throw toolFailureStop(last);
+            if (turnEntry.asides.length) continue;
             ok = true; break;
           }
         }
@@ -934,8 +942,10 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       sendTurn,
       chatCompletion: ({ messages, model, signal, tools, effort, onDelta, session }) => {
         if (!options.apiKey) return Promise.reject(new Error(options.missingKeyError));
-        return complete(messages, model, true, signal, onDelta, tools, undefined, effort, session);
+        return complete(messages, model, true, signal, onDelta, tools, undefined, effort, session)
+          .then((completion) => ({ ...completion, contextWindow: contextWindowOf(model) }));
       },
+      chatSeesImages: modelSeesImages,
       interruptTurn: (threadId, turnId) => interruptChatTurn(active, threadId, turnId),
       cancelTool: async (threadId, itemId, turnId) => cancelChatTool(active, threadId, itemId, turnId),
       respondToRequest: async (threadId, requestId, decision) =>

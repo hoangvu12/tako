@@ -224,9 +224,15 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   function endEngineOnOtherAddress(session: string, spec: Spec, cdpUrl: string): Promise<void> {
     const attached = attachedTo.get(session);
     if (attached?.cdpUrl === cdpUrl) return attached.free;
-    const free = closeBrowser(session, spec).then(() => browserRuntime.close(session));
-    attachedTo.set(session, { cdpUrl, free });
-    return free;
+    const next = { cdpUrl, free: (attached?.free ?? Promise.resolve()).catch(() => {}).then(async () => {
+      const closed = await closeBrowser(session, spec);
+      await browserRuntime.close(session);
+      if (closed) return;
+      if (attachedTo.get(session) === next) attachedTo.delete(session);
+      throw new Error("The browser is still connected to this bot's earlier computer. Try again in a moment.");
+    }) };
+    attachedTo.set(session, next);
+    return next.free;
   }
   async function boxChromeOf(botId: string, turn?: BrowserTurn): Promise<string | false | null> {
     if (!deps.boxChrome) return null;

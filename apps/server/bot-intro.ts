@@ -90,12 +90,13 @@ const OFFERS: Record<TalkingStyle, string> = {
 function sinceWords(minutes: number): string {
   if (minutes < 2) return "just now";
   if (minutes < 60) return `${minutes} minutes ago`;
+  if (minutes < 90) return "an hour ago";
   if (minutes < 48 * 60) return `${Math.round(minutes / 60)} hours ago`;
   return `${Math.round(minutes / 1440)} days ago`;
 }
 
 function originLine(origin: IntroFacts["origin"], template: IntroFacts["template"]): string {
-  if (origin.kind === "bot") return `${origin.by} made you just now because the person asked it to; their latest line below is probably that ask.`;
+  if (origin.kind === "bot") return `${origin.by} made you just now because the person asked it to.`;
   if (origin.kind === "import") return "The person just brought you in with a set of bots they imported.";
   if (template) return `The person just picked you from the ready-made bots: "${template.title}" (${template.category}).`;
   return "The person just made you from scratch, so your name, role and standing instructions are all there is to go on.";

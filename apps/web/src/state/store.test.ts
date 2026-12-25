@@ -2598,16 +2598,23 @@ describe("restoring the open conversation", () => {
 
     it("keeps the engines and webhooks it had when a reconnect receives empty answers for them", async () => {
       const { stream } = await boot();
+      const answer = (rest: Record<string, unknown>) => vi.stubGlobal("fetch", (path: string) => Promise.resolve(new Response(JSON.stringify(
+        path.startsWith("/api/bots?") ? { bots: [first, second] } : rest[path.replace(/\?since=[^&]*$/, "")] ?? {},
+      ))));
+      answer({
+        "/api/instances": { instances: [{ instanceId: "engine-1", driver: "fake", displayName: "Engine", models: [] }] },
+        "/api/webhooks": { webhooks: [{ id: "hook-1", botId: "bot-1", name: "Hook" }], attempts: [], ingress: null },
+      });
       stream.send(hello());
       await settle();
-      vi.stubGlobal("fetch", (path: string) => Promise.resolve(new Response(JSON.stringify(
-        path.startsWith("/api/bots?") ? { bots: [first, second] } : {},
-      ))));
+      expect(seen.instances.map((one) => one.instanceId)).toEqual(["engine-1"]);
+      expect(seen.webhooks.map((one) => one.id)).toEqual(["hook-1"]);
+      answer({});
       stream.send(hello());
       await settle();
       expect(container?.querySelector("#snapshot-crash")).toBeNull();
-      expect(Array.isArray(seen.instances)).toBe(true);
-      expect(Array.isArray(seen.webhooks)).toBe(true);
+      expect(seen.instances.map((one) => one.instanceId)).toEqual(["engine-1"]);
+      expect(seen.webhooks.map((one) => one.id)).toEqual(["hook-1"]);
     });
 
     it("the provider remembers each non-empty selection and never an empty one", async () => {

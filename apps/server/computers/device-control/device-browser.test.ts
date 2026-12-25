@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { COMPUTER_USE_STOPPED, createDesktopCommands } from "../../../desktop/desktop-commands.mjs";
-import { newSecret, openBrowsers, saveAddress } from "../../browser/open-browser/address.ts";
+import { newSecret, savedAddress, saveAddress } from "../../browser/open-browser/address.ts";
 import { createDeviceBrowser } from "../../browser/open-browser/device-browser.ts";
 import { TAB_ADDRESSES_TOOL } from "../../browser/open-browser/tab-addresses.ts";
 import { createDesktopApp, type ParentPort } from "../../desktop-app.ts";
@@ -157,10 +157,10 @@ describe("a call in the browser the person has open", () => {
 
 describe("the extension's setup before a call", () => {
   const addresses = () => join(dataDir, "addresses");
+  const connected = async () => savedAddress(addresses(), { browser: "chrome", instance: "p1" });
   const said = (answer: object) => (answer as { content: Array<{ text: string }> }).content[0]!.text;
 
   function deviceThatSetsUp(add: (signal: AbortSignal) => Promise<unknown>) {
-    const connected = async () => openBrowsers(addresses())[0] ?? null;
     const setUp = async (signal: AbortSignal) => { await add(signal); return (await connected())!; };
     const browser = createDeviceBrowser({ dataDir, takosAddresses, remember: () => {}, personsBrowser: { connected, setUp } });
     const call: DeviceBrowser["call"] = async (turn, ...more) => await connected() ? { content: [{ type: "text", text: `worked for ${turn.chat}` }], isError: false } : browser.call(turn, ...more);
@@ -192,7 +192,6 @@ describe("the extension's setup before a call", () => {
 
   it("isn't needed to go on in a later turn with a tab that is still open", async () => {
     browserConnects();
-    const connected = async () => openBrowsers(addresses())[0] ?? null;
     const { setupFor, call } = createDeviceBrowser({ dataDir, takosAddresses, remember: () => {}, personsBrowser: { connected, setUp: () => Promise.reject(new Error("not asked for")) } });
     const { control } = device(call, setupFor);
     await control.allow("pc", BOT.id, OPEN.chat, "chat");

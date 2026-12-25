@@ -4,6 +4,7 @@
 // alerts stay open too: agent-browser logs each one first, to a pipe nobody reads any more, and that ends its answering.
 import { isDeepStrictEqual } from "node:util";
 import { connectCdp, type Cdp, type CdpListeners } from "./browser-sites.ts";
+import { BROWSER_DIALOG_TOOL } from "./browser-relayed-tools.ts";
 import { answerJson } from "./browser-tool-shape.ts";
 
 export interface PageDialog {
@@ -167,11 +168,10 @@ export function dialogAnswerOf(params: unknown): DialogAnswer {
   return { accept, ...(accept && typeof args?.promptText === "string" ? { promptText: args.promptText.slice(0, MESSAGE_LIMIT) } : {}) };
 }
 
-/** The call's params without the dialog answer, which is Tako's and never reaches the engine. */
-export function withoutDialogAnswer(params: unknown): unknown {
-  const record = params as { arguments?: unknown } | null;
+export function withoutInlineDialogAnswer(params: unknown): unknown {
+  const record = params as { name?: unknown; arguments?: unknown } | null;
   const args = record?.arguments;
-  if (!args || typeof args !== "object" || Array.isArray(args) || !("dialog" in args || "promptText" in args)) return params;
+  if (record?.name === BROWSER_DIALOG_TOOL || !args || typeof args !== "object" || Array.isArray(args) || !("dialog" in args || "promptText" in args)) return params;
   const { dialog: _dialog, promptText: _promptText, ...rest } = args as Record<string, unknown>;
   return { ...record, arguments: rest };
 }
@@ -234,13 +234,18 @@ export class BotDialogs {
     this.#connect = connect;
   }
 
-  async #watch(session: string, devTools: DevToolsOf, now = false): Promise<Watched | null> {
-    const kept = this.#watched.get(session);
-    if (kept && !kept.watch.closed) return kept;
-    if (!now && (this.#tried.get(session) ?? 0) > Date.now() - RETRY_MS) return null;
-    this.#tried.set(session, Date.now());
+  async #watch(session: string, devTools: DevToolsOf, callIsOver?: () => boolean): Promise<Watched | null> {
+    const open = () => { const watched = this.#watched.get(session); return watched && !watched.watch.closed ? watched : null; };
+    const kept = open();
+    if (kept) return kept;
+    if (!callIsOver) {
+      if ((this.#tried.get(session) ?? 0) > Date.now() - RETRY_MS) return null;
+      this.#tried.set(session, Date.now());
+    }
     const url = localDevToolsUrl(await devTools().catch(() => null));
-    if (!url) return null;
+    if (!url || callIsOver?.()) return null;
+    const meanwhile = open();
+    if (meanwhile) return meanwhile;
     this.#tried.delete(session);
     const entry: Watched = { watch: new PageWatch((dialog) => {
       const call = entry.call;
@@ -248,7 +253,6 @@ export class BotDialogs {
       call.asked.push(dialog);
       void entry.watch.answer(call.accept, call.promptText);
     }, { closesAlerts: process.platform === "win32" }), call: null };
-    kept?.watch.close();
     this.#watched.set(session, entry);
     await entry.watch.start(url, this.#connect).catch(() => entry.watch.close());
     return entry.watch.closed ? null : entry;
@@ -259,16 +263,17 @@ export class BotDialogs {
     const name = (params as { name?: unknown } | null)?.name;
     const watched = devTools ? await this.#watch(session, devTools) : null;
     const call = { ...dialogAnswerOf(params), asked: [] as PageDialog[] };
-    if (watched) {
+    if (watched && name !== BROWSER_DIALOG_TOOL) {
       watched.call = call;
       const open = watched.watch.dialog;
       if (open && !this.#personHolds(session)) { call.asked.push(open); void watched.watch.answer(call.accept, call.promptText); }
     }
     let stoppedAfter = 0;
+    let over = false;
     // the first open is what starts the browser, so its DevTools address is looked up only once it runs
     const stop = async (waitedMs: number) => {
-      const watching = watched ?? (devTools && await this.#watch(session, devTools, true));
-      if (!watching || this.#personHolds(session)) return;
+      const watching = watched ?? (devTools && await this.#watch(session, devTools, () => over));
+      if (over || !watching || this.#personHolds(session)) return;
       stoppedAfter = waitedMs;
       await watching.watch.stopLoading();
     };
@@ -280,8 +285,9 @@ export class BotDialogs {
       // agent-browser 0.45.1 answers a stopped back or forward as if it had gone there, naming the page it stayed on
       if (stoppedAfter) return { isError: true, content: [{ type: "text", text: siteDidNotAnswer(stoppedAfter) }] };
       if (!watched && (name === "agent_browser_open" || name === "agent_browser_tab_new")) this.#tried.delete(session);
-      return call.asked.length ? withNote(withoutDialogWarning(result), dialogNote(call.asked[0]!, call)) : result;
+      return call.asked.length ? withNote(withoutDialogWarning(result), call.asked.map((dialog) => dialogNote(dialog, call)).join("\n")) : result;
     } finally {
+      over = true;
       if (timer) clearTimeout(timer);
       if (watched?.call === call) watched.call = null;
     }

@@ -66,6 +66,7 @@ vi.mock("../browser/StreamSurface", async () => {
     },
   };
 });
+import { t } from "@/lib/i18n";
 import { LocalBrowserSection } from "./LocalBrowser";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -227,6 +228,19 @@ describe("the compact browser in the Computer tab", () => {
     });
     await act(async () => { q<HTMLFormElement>("[data-local-browser-toolbar]")!.requestSubmit(); });
     expect(f.sent.at(-1)).toEqual({ type: "navigate", url: "https://example.com/" });
+  });
+
+  it("says once what is wrong with a typed address, not that the browser couldn't close", async () => {
+    await render();
+    await message({ type: "tabs", tabs: TABS });
+    const field = q<HTMLInputElement>("[data-local-browser-address]")!;
+    await act(async () => { field.focus(); });
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "file:///etc/hosts");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { q<HTMLFormElement>("[data-local-browser-toolbar]")!.requestSubmit(); });
+    expect([...host.querySelectorAll("[role=alert]")].map((one) => one.textContent)).toEqual([t("browser.panel.enterAddress")]);
   });
 
   it("says the bot is browsing only while its turn acts in the browser, else that the browser is open", async () => {

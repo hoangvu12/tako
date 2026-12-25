@@ -27,15 +27,15 @@ export interface VirtualTurn {
 
 export interface TurnOwner { threadId: string; generation: string }
 
-interface OpenTurn { generation: string; turn: VirtualTurn; wake?: { done: Promise<AwakeComputer>; deadline: number } }
+interface OpenTurn { generation: string; turn: VirtualTurn; wake?: Promise<AwakeComputer> }
 
 class StillStarting extends Error {}
 
-function within<T>(work: Promise<T>, deadline: number, signal?: AbortSignal): Promise<T> {
+function within<T>(work: Promise<T>, ms: number, signal?: AbortSignal): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   let cancel = () => {};
   const cut = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new StillStarting(STILL_STARTING)), Math.max(0, deadline - Date.now()));
+    timer = setTimeout(() => reject(new StillStarting(STILL_STARTING)), ms);
     cancel = () => reject(signal!.reason);
     if (signal?.aborted) cancel();
     signal?.addEventListener("abort", cancel, { once: true });
@@ -78,11 +78,11 @@ export function createVirtualComputers({ budgetMs = HARNESS_CALL_BUDGET_MS }: { 
     return open.session;
   }
 
-  function wakeOnce(thread: string, open: OpenTurn): { done: Promise<AwakeComputer>; deadline: number } {
+  function wakeOnce(thread: string, open: OpenTurn): Promise<AwakeComputer> {
     if (open.wake) return open.wake;
     const startedAt = Date.now();
     trail("computer.wake", { thread, why: "turn" });
-    const done = open.turn.wake().then((computer) => {
+    open.wake = open.turn.wake().then((computer) => {
       trail("computer.awake", { thread, ms: Date.now() - startedAt });
       return computer;
     }, (error: unknown) => {
@@ -90,15 +90,13 @@ export function createVirtualComputers({ budgetMs = HARNESS_CALL_BUDGET_MS }: { 
       open.wake = undefined;
       throw error;
     });
-    open.wake = { done, deadline: startedAt + budgetMs };
     return open.wake;
   }
 
   async function awake(thread: string, open: OpenTurn, signal?: AbortSignal): Promise<AwakeComputer> {
     const computer = open.turn.awake();
     if (computer) return computer;
-    const { done, deadline } = wakeOnce(thread, open);
-    return within(done, deadline, signal);
+    return within(wakeOnce(thread, open), budgetMs, signal);
   }
 
   async function started(owner: TurnOwner, open: OpenTurn, signal: AbortSignal): Promise<{ computer: AwakeComputer } | { whyNot: string }> {
