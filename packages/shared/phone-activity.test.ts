@@ -44,6 +44,10 @@ describe("turn activity state", () => {
   it("cuts the reply to its first readable line", () => {
     expect(replyFirstLine("\n## Found **three** flights\nmore")).toBe("Found three flights");
     expect(replyFirstLine("- `a` item")).toBe("a item");
+    expect(replyFirstLine("* *Done* and _checked_, ~~not~~ __twice__")).toBe("Done and checked, not twice");
+    expect(replyFirstLine("Saved report_final_v2.md and `__init__.py` in ~/notes")).toBe("Saved report_final_v2.md and __init__.py in ~/notes");
+    expect(replyFirstLine("***\n**Done** today")).toBe("Done today");
+    expect(replyFirstLine("*.csv files: 2 * 3 * 4")).toBe("*.csv files: 2 * 3 * 4");
     expect([...replyFirstLine("x".repeat(300))]).toHaveLength(120);
   });
 });
