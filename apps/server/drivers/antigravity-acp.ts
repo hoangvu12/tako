@@ -578,39 +578,40 @@ export async function probeAntigravityModels(input: {
     if (milliseconds <= 0) throw new Error("Antigravity model discovery timed out.");
     return Math.min(milliseconds, STARTUP_TIMEOUT_MS);
   };
-  return withAntigravitySignInGate(`${input.profile.tokenPath}#process`, () => probeUnderGate(input, deadline, remaining));
+  return new Promise((resolve, reject) => {
+    void withAntigravitySignInGate(`${input.profile.tokenPath}#process`, async () => {
+      const client = new AntigravityAcpClient(input.runtime, input.profile, input.cwd ?? input.profile.directory);
+      await readModels(client, input, deadline, remaining).then(resolve, reject);
+      await client.closeAndWait().then(() => ensureAntigravitySignIn(input.profile)).catch(() => {});
+    }).catch(reject);
+  });
 }
 
-async function probeUnderGate(
-  input: { runtime: AntigravityRuntime; profile: AntigravityProfile; cwd?: string; fallbackDefault: string },
+async function readModels(
+  client: AntigravityAcpClient,
+  input: { profile: AntigravityProfile; cwd?: string; fallbackDefault: string },
   deadline: number,
   remaining: () => number,
 ): Promise<ModelCatalog> {
-  const client = new AntigravityAcpClient(input.runtime, input.profile, input.cwd ?? input.profile.directory);
-  try {
-    await client.initialize(remaining(), deadline);
-    await client.request("authenticate", { methodId: "oauth-personal" }, remaining());
-    const session = await client.request(
-      "session/new",
-      { cwd: input.cwd ?? input.profile.directory, mcpServers: [] },
-      remaining(),
-    );
-    const catalog = catalogFromAntigravityConfigOptions(session?.configOptions, input.fallbackDefault);
-    if (!catalog) throw new Error("Antigravity did not return a model catalog for this Google account.");
-    const budget = Math.min(VARIANT_SURVEY_MS, deadline - Date.now());
-    if (budget <= 0) return catalog;
-    const surveyed = await surveyModelVariants((method, params) => client.request(method, params, budget), session, budget);
-    return {
-      ...catalog,
-      options: catalog.options.map((option) => {
-        const variants = surveyed.get(option.id);
-        return !option.variants?.length && variants?.length ? { ...option, variants } : option;
-      }),
-    };
-  } finally {
-    client.close();
-    void client.closeAndWait().then(() => ensureAntigravitySignIn(input.profile)).catch(() => {});
-  }
+  await client.initialize(remaining(), deadline);
+  await client.request("authenticate", { methodId: "oauth-personal" }, remaining());
+  const session = await client.request(
+    "session/new",
+    { cwd: input.cwd ?? input.profile.directory, mcpServers: [] },
+    remaining(),
+  );
+  const catalog = catalogFromAntigravityConfigOptions(session?.configOptions, input.fallbackDefault);
+  if (!catalog) throw new Error("Antigravity did not return a model catalog for this Google account.");
+  const budget = Math.min(VARIANT_SURVEY_MS, deadline - Date.now());
+  if (budget <= 0) return catalog;
+  const surveyed = await surveyModelVariants((method, params) => client.request(method, params, budget), session, budget);
+  return {
+    ...catalog,
+    options: catalog.options.map((option) => {
+      const variants = surveyed.get(option.id);
+      return !option.variants?.length && variants?.length ? { ...option, variants } : option;
+    }),
+  };
 }
 
 // ACP advertises optional operations as capability objects (even empty); older runtimes send booleans.
