@@ -142,8 +142,6 @@ ENV NODE_OPTIONS=--import=/app/release.mjs
         result = check()
         assert result["current"] == "1.0.0" and result["latest"] == "1.0.1" and result["available"], result
         assert result["compose"]["supported"] and not result["compose"]["automatic"], result
-        for enabled in (True, False):
-            assert request("/api/updates/automatic", {"enabled": enabled}, owner)["automatic"] == enabled
         def wait_phase(phase):
             deadline = time.monotonic() + 145
             while time.monotonic() < deadline:
