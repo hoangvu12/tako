@@ -14,7 +14,7 @@ export interface AntigravityTokenPaths {
   legacyTokenPath?: string;
 }
 
-export type TokenState = "durable" | "short-lived" | "missing" | "corrupt";
+export type TokenState = "durable" | "short-lived" | "missing" | "corrupt" | "unreadable";
 
 const gates = new Map<string, Promise<unknown>>();
 
@@ -55,8 +55,8 @@ async function readToken(path: string): Promise<{ state: TokenState; raw: string
     if (!info.isFile() || info.size <= 0 || info.size > MAX_TOKEN_BYTES) return { state: info.isFile() && info.size > 0 ? "corrupt" : "missing", raw: "" };
     const raw = await readFile(path, "utf8");
     return { state: classifyTokenFile(raw), raw };
-  } catch {
-    return { state: "missing", raw: "" };
+  } catch (error) {
+    return { state: (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable", raw: "" };
   }
 }
 
@@ -78,6 +78,7 @@ export function ensureAntigravitySignIn(paths: AntigravityTokenPaths): Promise<S
       if ((await readToken(keepPath)).raw !== live.raw) writeFileAtomic(keepPath, live.raw, { mode: 0o600 });
       return "kept";
     }
+    if (live.state === "unreadable") return "kept";
     const kept = await readToken(keepPath);
     if (kept.state !== "durable") return "none";
     writeFileAtomic(paths.tokenPath, kept.raw, { mode: 0o600 });

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -55,6 +55,14 @@ describe("the Google sign-in survives what happens to its file", () => {
     rmSync(p.tokenPath);
     await ensureAntigravitySignIn(p);
     expect(readFileSync(p.tokenPath, "utf8")).toBe(token("r2", "renewed"));
+  });
+
+  it.skipIf(process.platform === "win32")("leaves a file that is there but cannot be read right now alone, and stays signed in", async () => {
+    const p = paths(temp());
+    writeFileSync(antigravityKeepPath(p.tokenPath), token("older"));
+    symlinkSync(p.tokenPath, p.tokenPath);
+    expect(await antigravityProfileAuthenticated(p)).toBe(true);
+    expect(lstatSync(p.tokenPath).isSymbolicLink()).toBe(true);
   });
 
   it("a new account replaces the copy, and a sign-out is never undone", async () => {

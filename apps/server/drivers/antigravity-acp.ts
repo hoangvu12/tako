@@ -286,11 +286,11 @@ export function withAntigravityHome(environment: NodeJS.ProcessEnv, home: string
   return { ...next, HOME: home, USERPROFILE: home };
 }
 
-/** Signed in while the profile holds a readable Google token; a lost or half-written file is first put back from the copy. */
+/** Signed in while the profile holds a Google token, or a file another program has locked right now; a lost or half-written file is first put back from the copy. */
 export async function antigravityProfileAuthenticated(profile: Pick<AntigravityProfile, "tokenPath"> & Partial<Pick<AntigravityProfile, "legacyTokenPath">>): Promise<boolean> {
   await ensureAntigravitySignIn(profile).catch(() => "none");
   const state = await antigravityTokenState(profile.tokenPath);
-  return state === "durable" || state === "short-lived";
+  return state === "durable" || state === "short-lived" || state === "unreadable";
 }
 
 interface PendingRpc {
