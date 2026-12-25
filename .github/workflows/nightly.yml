@@ -112,7 +112,7 @@ jobs:
         run: |
           pnpm i18n:check
           vp check --deny-warnings
-          pnpm typecheck
+          pnpm typecheck:tsc
           pnpm exec tsc -p apps/server/tsconfig.build.json
           pnpm check:electron
           pnpm --filter @duskbot/mobile typecheck

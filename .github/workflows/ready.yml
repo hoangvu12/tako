@@ -37,7 +37,7 @@ jobs:
       - name: types
         if: ${{ !cancelled() }}
         working-directory: src
-        run: pnpm typecheck:fast
+        run: pnpm typecheck
 
   rules:
     runs-on: ubuntu-24.04
