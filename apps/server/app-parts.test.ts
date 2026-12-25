@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -10,6 +10,17 @@ import { browserPartPending, browserEngineStatus, resolveAgentBrowserBinary } fr
 import { createBrowserPartHost, type BrowserPartFrame } from "./host/browser-part.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { buildZip } from "./testing/zip-fixture.ts";
+
+const slowDisk = vi.hoisted(() => new (process.getBuiltinModule("node:async_hooks").AsyncLocalStorage)<() => Promise<void>>());
+vi.mock("node:fs/promises", async (original) => {
+  const real = await original<typeof import("node:fs/promises")>();
+  const readFile = async (...args: Parameters<typeof real.readFile>) => {
+    const read = await real.readFile(...args);
+    await slowDisk.getStore()?.();
+    return read;
+  };
+  return { ...real, readFile };
+});
 
 /** The host's own unzip (tar.exe on Windows, unzip elsewhere), never the Mac signature check. */
 const UNPACKS_HERE: NodeJS.Platform = process.platform === "win32" ? "win32" : "linux";
@@ -207,30 +218,50 @@ describe("createPartsDownloader", () => {
 
   it("takes over the download lock of a process that died", async () => {
     const root = temp();
-    const zip = bundleZip();
+    const part = spec(bundleZip());
     mkdirSync(join(root, ".downloads"), { recursive: true });
-    writeFileSync(join(root, ".downloads", `${sha(zip)}.lock`), "999999999\n");
-    const lock = await partLock(root, spec(zip), { pollMs: 10 });
-    expect(lock.kind).toBe("mine");
-    if (lock.kind === "mine") {
-      expect(readFileSync(join(root, ".downloads", `${sha(zip)}.lock`), "utf8").split(" ")[0]).toBe(String(process.pid));
-      await lock.release();
-    }
-    expect(existsSync(join(root, ".downloads", `${sha(zip)}.lock`))).toBe(false);
+    writeFileSync(join(root, ".downloads", `${part.sha256}.lock.1`), "999999999\n");
+    expect(await partLock(root, part, { pollMs: 10 })).toMatchObject({ kind: "mine" });
   });
 
-  it("a process whose lock was taken over leaves the new holder's lock alone", async () => {
+  const abandon = (root: string) => { for (const name of readdirSync(join(root, ".downloads"))) utimesSync(join(root, ".downloads", name), new Date(0), new Date(0)); };
+
+  it("stays with the process that took it over when another found the same dead lock but was slower", async () => {
     const root = temp();
     const part = spec(bundleZip());
-    const file = join(root, ".downloads", `${part.sha256}.lock`);
-    const first = await partLock(root, part, { pollMs: 10 });
-    utimesSync(file, new Date(0), new Date(0));
-    const second = await partLock(root, part, { pollMs: 10 });
-    const held = readFileSync(file, "utf8");
-    if (first.kind === "mine") await first.release();
-    expect(readFileSync(file, "utf8")).toBe(held);
-    if (second.kind === "mine") await second.release();
-    expect(existsSync(file)).toBe(false);
+    await partLock(root, part);
+    abandon(root);
+    const held: Array<() => void> = [];
+    let holdsBack = true;
+    const slow = slowDisk.run(async () => { if (holdsBack) await new Promise<void>((resolve) => held.push(resolve)); }, () => partLock(root, part, { pollMs: 1 }));
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    const holder = await partLock(root, part);
+    held[0]!();
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    let third!: ReturnType<typeof partLock>;
+    const thirdSaw = await new Promise<string>((resolve) => {
+      third = partLock(root, part, { pollMs: 1, onWait: () => resolve("held") });
+      void third.then(() => resolve("free"));
+    });
+    holdsBack = false;
+    for (const go of held) go();
+    const release = async (lock: Awaited<typeof third>) => { if (lock.kind === "mine") await lock.release(); };
+    await release(holder);
+    await Promise.all([slow.then(release), third.then(release)]);
+    expect(thirdSaw).toBe("held");
+  });
+
+  it("stays with the process that took it over when the one it was taken from lets go", async () => {
+    const root = temp();
+    const part = spec(bundleZip());
+    const slow = await partLock(root, part);
+    abandon(root);
+    const holder = await partLock(root, part);
+    if (slow.kind !== "mine" || holder.kind !== "mine") throw new Error("both had the lock in turn");
+    await slow.release();
+    let letGo = false;
+    const next = await partLock(root, part, { pollMs: 1, onWait: () => { letGo = true; void holder.release(); } });
+    expect({ next: next.kind, letGo }).toEqual({ next: "mine", letGo: true });
   });
 
   it("a download cut partway resumes from the kept bytes on its own retry and lands ready", async () => {
