@@ -4,42 +4,41 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { startDeviceLink, type DeviceLink } from "../device-link/link.ts";
+import { removeTempDir } from "./cleanup.ts";
 import type { FakeNode } from "./fake-tailscale.ts";
 import { freePortBlock } from "./ports.ts";
 
 const FAKE = join(dirname(fileURLToPath(import.meta.url)), "fake-tailscale.ts");
 const OWNER = 1001;
-const heldPorts = new Set<number>();
 
 export interface LinkedDevice {
   dataDir: string;
   link: DeviceLink;
+  address: { host: string; port: number };
   away(away: boolean): void;
   cli: string;
   tailscale(change: Partial<FakeNode>): void;
 }
 
-export async function linkDevices(names: readonly string[], home: (dataDir: string) => string | null): Promise<{ root: string; devices: LinkedDevice[] }> {
+export async function linkDevices(names: readonly string[], home: (dataDir: string) => string | null): Promise<{ devices: LinkedDevice[]; close(): Promise<void> }> {
   const root = mkdtempSync(join(tmpdir(), "dusk-linked-devices-"));
   const nodes = names.map((host, index): FakeNode => ({ ip: `127.0.0.${index + 2}`, user: OWNER, host, dataDirRoot: join(root, host) }));
   const writeTailnet = () => { for (const { host } of nodes) writeFileSync(join(root, `${host}-cli`, "tailnet.json"), JSON.stringify({ nodes })); };
   for (const { host } of nodes) mkdirSync(join(root, `${host}-cli`), { recursive: true });
   writeTailnet();
-  let port: number;
-  do port = await freePortBlock([0]); while (heldPorts.has(port));
-  heldPorts.add(port);
+  const port = await freePortBlock([0]);
   process.env.DUSK_LINK_PORT = String(port);
   const devices = nodes.map((node): LinkedDevice => {
     const cliDir = join(root, `${node.host}-cli`);
     copyFileSync(FAKE, join(cliDir, "fake-tailscale.ts"));
     const cli = join(cliDir, "tailscale.mjs");
-    writeFileSync(cli, `process.env.DUSK_DATA_DIR = ${JSON.stringify(node.dataDirRoot)};\nawait import("./fake-tailscale.ts");\n`);
+    writeFileSync(cli, `process.env.DUSK_DATA_DIR = ${JSON.stringify(node.dataDirRoot)};\nawait (await import("./fake-tailscale.ts")).runCli();\n`);
     process.env.DUSK_TAILSCALE_CLI = cli;
     const dataDir = node.dataDirRoot!;
     mkdirSync(dataDir, { recursive: true });
     const link = startDeviceLink({ dataDir, id: `device-${node.host}`, headless: true, home: () => home(dataDir), webAddresses: () => ({ ports: [], hosts: [] }), onTailnetAddress: () => {} });
     return {
-      dataDir, link, cli,
+      dataDir, link, cli, address: { host: node.ip, port },
       tailscale(change) {
         Object.assign(node, change);
         writeTailnet();
@@ -52,5 +51,11 @@ export async function linkDevices(names: readonly string[], home: (dataDir: stri
   });
   delete process.env.DUSK_TAILSCALE_CLI;
   delete process.env.DUSK_LINK_PORT;
-  return { root, devices };
+  return {
+    devices,
+    async close() {
+      await Promise.all(devices.map(({ link }) => link.stop()));
+      await removeTempDir(root);
+    },
+  };
 }

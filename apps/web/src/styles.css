@@ -2192,7 +2192,7 @@ body {
   :focus-visible::before,
   :focus-visible::after,
   [class*=":focus-visible]:outline"]:has(:focus-visible),
-  :focus-visible ~ [class*="peer-focus-visible:"] {
+  .peer:focus-visible ~ [class*="peer-focus-visible:"] {
     outline-color: transparent !important;
     --tw-ring-color: transparent !important;
     --tw-inset-ring-color: transparent !important;

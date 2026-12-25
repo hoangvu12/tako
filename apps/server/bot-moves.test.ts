@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { assertBotHere, botMoveRefusal, createBotMoves } from "./bot-moves.ts";
+import { assertBotHere, createBotMoves } from "./bot-moves.ts";
 import type { BotRecord } from "./store.ts";
 import { WaitManager } from "./waits.ts";
 
@@ -27,20 +27,18 @@ function setup({ busy = false, waits = null as WaitManager | null } = {}) {
     { id: "brief", botId: "scout", enabled: true }, { id: "weekly", botId: "scout", enabled: false }, { id: "pips", botId: "pip", enabled: true },
   ].map((routine) => ({ ...routine, schedule: { type: "daily" } }));
   const hooks = [{ id: "hook", botId: "scout", enabled: true }];
-  const removed: string[] = [];
   const moves = createBotMoves({
     store: {
       bot: (id) => (bots.get(id) as unknown as BotRecord) ?? null,
       patchBot: (id, patch) => { const bot = bots.get(id)!; Object.assign(bot, patch); return bot as unknown as BotRecord; },
     },
-    routines: () => ({ listRoutines: () => routines as never, update: (id: string, patch: { enabled?: boolean }) => Object.assign(routines.find((routine) => routine.id === id)!, patch) as never,
-      removeForBot: (botId: string) => { removed.push(botId); for (let i = routines.length - 1; i >= 0; i--) if (routines[i]!.botId === botId) routines.splice(i, 1); } }),
+    routines: () => ({ listRoutines: () => routines as never, update: (id: string, patch: { enabled?: boolean }) => Object.assign(routines.find((routine) => routine.id === id)!, patch) as never }),
     webhooks: () => ({ list: () => hooks as never, update: (id: string, patch: unknown) => Object.assign(hooks.find((hook) => hook.id === id)!, patch as object) as never }),
     waits: () => waits,
     busy: () => busy,
     now: () => 1_000,
   });
-  return { moves, bots, routines, hooks, removed };
+  return { moves, bots, routines, hooks };
 }
 const on = (list: Array<{ id: string; enabled: boolean }>) => Object.fromEntries(list.map((entry) => [entry.id, entry.enabled]));
 
@@ -78,21 +76,7 @@ describe("My Cloud holding a bot while it moves into a team", () => {
     expect(() => assertBotHere(bots.get("scout") as never)).not.toThrow();
   });
 
-  it("keeps the bot as the line that opens it in the team once it arrived: archived, its routines gone, never let go of after", async () => {
-    const { moves, bots, routines, removed } = setup();
-    await moves.hold("scout", ACME);
-    expect(moves.moved("scout", { id: "team-beta", name: "Beta" })).toEqual({ refused: "This bot is not moving to that team." });
-    expect(moves.moved("scout", ACME)).toMatchObject({ movedTo: { team: ACME, state: "moved" } });
-    expect(bots.get("scout")).toMatchObject({ hidden: true, movedTo: { state: "moved" } });
-    expect([removed, routines.map((routine) => routine.id)]).toEqual([["scout"], ["pips"]]);
-    expect(botMoveRefusal(bots.get("scout") as never)).toBe("Scout lives in Acme now.");
-    expect(await moves.release("scout")).toEqual({ refused: "Scout lives in Acme now." });
-    expect(moves.moved("scout", ACME)).toMatchObject({ movedTo: { state: "moved" } });
-    expect(removed, "once").toEqual(["scout"]);
-    expect(moves.moved("pip", ACME)).toEqual({ refused: "This bot is not moving to that team." });
-  });
-
-  it("cancels the moving bot's waits, card and all, so none fires for a bot that lives in the team; other bots keep theirs", async () => {
+  it("cancels the moving bot's waits, card and all, so none fires for a bot that is moving; other bots keep theirs", async () => {
     const settled: string[][] = [];
     const waits = waitsFor(settled);
     const made = (botId: string, label: string) => waits.create({ botId, threadId: `t-${botId}`, label, condition: { kind: "file_exists", path: `/${label}` }, followUp: "Tell them." });
@@ -101,9 +85,5 @@ describe("My Cloud holding a bot while it moves into a team", () => {
     await moves.hold("scout", ACME);
     expect(waits.all().map((wait) => wait.botId)).toEqual(["pip"]);
     expect(settled).toEqual([["the report", "cancelled"]]);
-    await made("scout", "the invoice");
-    moves.moved("scout", ACME);
-    expect(waits.all().map((wait) => wait.botId)).toEqual(["pip"]);
-    expect(settled).toEqual([["the report", "cancelled"], ["the invoice", "cancelled"]]);
   });
 });

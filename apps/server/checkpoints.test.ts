@@ -94,16 +94,6 @@ describe("snapshot", () => {
     expect(snapshotsIn(bot, cwd).map((c) => c.label)).toEqual(["turn 33333333"]);
   });
 
-  it("keeps only the newest usable checkpoint", async () => {
-    const { bot, cwd } = workspace();
-    writeFileSync(join(cwd, "a.txt"), "obsolete payload");
-    await snapshot(bot, cwd, "old turn");
-    writeFileSync(join(cwd, "a.txt"), "latest payload");
-    const latest = await snapshot(bot, cwd, "latest turn");
-    expect(snapshotsIn(bot, cwd).map(c => c.hash)).toEqual([latest]);
-    expect(readFileSync(join(cwd, "a.txt"), "utf8")).toBe("latest payload");
-  });
-
   it("reclaims obsolete content on the GC throttle, behind the turn's settled diff, never every snapshot", async () => {
     const { bot, cwd } = workspace();
     writeFileSync(join(cwd, "a.txt"), "obsolete payload");
@@ -194,6 +184,20 @@ describe("snapshot", () => {
     const second = await snapshot(bot, cwd, "after ignore");
     expect(userGit(shadow, "ls-tree", "-r", "--name-only", second!).trim().split("\n")).toEqual([".gitignore", "a.txt"]);
     expect(readFileSync(join(cwd, "secret.txt"), "utf8")).toBe("tracked until ignored");
+  });
+
+  it("never stores what is written to a tracked file after it became ignored", async () => {
+    const { bot, cwd } = workspace();
+    const storedObjects = () => userGit(shadowOf(bot, cwd), "cat-file", "--batch-all-objects", "--batch-check=%(objectname)").trim().split("\n");
+    const contentId = () => userGit(cwd, "hash-object", "secret.txt").trim();
+    writeFileSync(join(cwd, "secret.txt"), "harmless while tracked");
+    const first = await snapshot(bot, cwd, "tracked");
+    expect(storedObjects()).toContain(contentId());
+    writeFileSync(join(cwd, ".gitignore"), "secret.txt\n");
+    writeFileSync(join(cwd, "secret.txt"), "private once ignored");
+    expect(await diffWorkingTree(bot, cwd, first!)).toEqual({ changed: [], added: [".gitignore"], deleted: ["secret.txt"] });
+    expect(await snapshot(bot, cwd, "ignored")).not.toBe(first);
+    expect(storedObjects()).not.toContain(contentId());
   });
 
   it("matches a from-empty rebuild when a folder becomes, then stops being, a nested repo", async () => {

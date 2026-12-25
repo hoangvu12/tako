@@ -34,10 +34,6 @@ export function attentionJumpAction(entry: AttentionThread): { type: "switchTask
   return { type: "switchTask", botId: entry.botId, threadId: entry.task.threadId };
 }
 
-export function attentionHasRunningWork(entries: readonly AttentionThread[]): boolean {
-  return entries.some((entry) => entry.task.activity === "working" || (entry.task.busy === true && entry.task.activity !== "waiting-on-you") || entry.task.queued === true);
-}
-
 export function attentionRowStatus(task: AttentionThread["task"]): { active: boolean; Icon: GlyphIcon; colorClass: string; label: string } {
   const waiting = task.activity === "waiting-on-you";
   const teammateWait = !waiting && task.waitingForTeammates === true;

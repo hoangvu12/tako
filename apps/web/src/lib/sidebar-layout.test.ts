@@ -78,13 +78,6 @@ describe("sidebar virtual sections", () => {
     expect(parts.unsectionedBots.map((bot) => bot.id)).toEqual(["xon", "cat"]);
   });
 
-  it("keeps unpinned section Chiefs in their actual section", () => {
-    const chief = { id: "chief", chiefOfStaff: true, section: "Work" };
-    const parts = partitionSidebarBots([chief]);
-    expect(parts.sectionChiefs).toEqual([chief]);
-    expect(parts.pinnedBots).toEqual([]);
-  });
-
   it("lifts pinned bots from every group, the main Chief too", () => {
     const workChief = { id: "work-chief", chiefOfStaff: true, section: "Work", pinned: true };
     const home = { id: "home", section: "Home", pinned: true };

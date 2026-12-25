@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-import { CHROME_RAIL_PATH, createChromeRail } from "./chrome-rail.mjs";
+import { createChromeRail } from "./chrome-rail.mjs";
 
 const RAIL = "http://127.0.0.1:8799/rail";
 
@@ -102,30 +102,6 @@ test("the sheet's page stays this app's: no other page, no new window; the windo
   w.win.emit("closed");
   assert.equal(contents.closed, true);
   assert.equal(w.rail.shown(), false);
-});
-
-test("main's own wiring: the window shows no rail, whatever places it has, and the accounts sheet still opens over it", () => {
-  const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  const start = main.indexOf("const chromeRail = createChromeRail("), end = main.indexOf("chromeRail.install(ipcMain);", start);
-  assert.ok(start >= 0 && end > start, "main makes the sheet's page");
-  assert.doesNotMatch(main.slice(start, end), /wanted|railHidden|changed/, "nothing in main can bring a rail back");
-  assert.doesNotMatch(main, /createPlaceInboxWatch|placeInbox/, "no place is polled for an inbox count to light a rail");
-  const { made, createView } = viewMaker();
-  const handlers = new Map();
-  const context = vm.createContext({ createChromeRail, CHROME_RAIL_PATH, WebContentsView: function WebContentsView(options) { return createView(options); },
-    path: { join: (...parts) => parts.join("/") }, __dirname: "/app", slog: () => {}, desktopCompanionRendererArguments: () => [],
-    app: { isPackaged: true, getVersion: () => "0.1.133" }, desktopRemoteAccess: null, accountApp: () => true, accountGateNeeded: () => false, rendererOrigin: () => "http://127.0.0.1:8799",
-    ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) } });
-  const chromeRail = vm.runInContext(`${main.slice(start, end)}chromeRail.install(ipcMain); chromeRail`, context);
-  const { win, page } = appWindow();
-  chromeRail.attach(win);
-  chromeRail.refresh();
-  assert.deepEqual([made.length, chromeRail.shown(), page.told], [0, false, []], "no rail");
-  chromeRail.holdOpen(true);
-  assert.deepEqual([made.map((view) => view.webContents.loaded), chromeRail.shown()], [[["http://127.0.0.1:8799/rail"]], true], "the accounts sheet still opens in its page");
-  assert.equal(made[0].bounds.width, win.getContentSize()[0], "it covers the window, no strip");
-  chromeRail.holdOpen(false);
-  assert.equal(chromeRail.shown(), false);
 });
 
 /** The app's preload in a page of the window, with what the room needs of the page: its document, size and zoom. */

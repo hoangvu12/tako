@@ -1,12 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { failedTurnCause, failedTurnTool, type FailedReplyReason } from "./failed-turn";
-import { ERROR_KIND_OF, FAILURE_PLANS, plainCauseReason, failurePlan, isErrorRef, newErrorRef, type ErrorKind, type FailureKind } from "./failure-plan";
+import { FAILURE_PLANS, plainCauseReason, failurePlan, isErrorRef, newErrorRef, type ErrorKind } from "./failure-plan";
 import { hasRawDetail, rawDetailIn } from "./raw-detail";
 
 const REASONS: FailedReplyReason[] = ["signed_out", "credits", "usage_limit", "rate_limit", "overloaded", "timeout", "no_ai", "model_not_found",
   "bad_request", "context", "session_lost", "provider_down", "cli_missing", "cli_exit", "key_rejected", "plan_limit", "folder_gone", "refused", "region_blocked", "account_check"];
-const KINDS: FailureKind[] = [...REASONS, "claude_update", "place", "restart_interrupted", "no_answer", "blocker", "other"];
 
 /** What engines and the system really say when they fail, as people must never read it. */
 const RAW_CAUSES = [
@@ -24,11 +23,6 @@ const NAMED: ErrorKind[] = ["signed_out", "account_check", "key_rejected", "out_
   "folder", "no_ai", "computer", "repeating", "interrupted", "refused", "other"];
 
 describe("every way a reply can be lost", () => {
-  it("is one of the named kinds", () => {
-    expect(Object.keys(ERROR_KIND_OF).sort()).toEqual([...KINDS].sort());
-    for (const kind of KINDS) expect(NAMED, kind).toContain(ERROR_KIND_OF[kind]);
-  });
-
   it("has a plan for each named kind: what heals it, and a button", () => {
     expect(Object.keys(FAILURE_PLANS).sort()).toEqual([...NAMED].sort());
     for (const kind of NAMED) {

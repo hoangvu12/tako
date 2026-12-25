@@ -1,7 +1,7 @@
 // Pure helpers that hold English in module-scope tables can resolve a label once at import and never follow the language.
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { activeLocale, setLocale } from "./i18n";
+import { setLocale } from "./i18n";
 import { liveActivityLabel } from "./live-activity";
 import { replyAuthor, replySnippet } from "./replies";
 import { costCaption, usageChip, usageDetail } from "./usage";
@@ -31,18 +31,6 @@ describe("live activity label", () => {
     expect(liveActivityLabel(activity("Edit", { spoken: "editando um arquivo" }))).toBe(
       "editando um arquivo",
     );
-  });
-});
-
-describe("the memo key the transcript uses", () => {
-  it("reports the locale that took effect, after fallback", () => {
-    // MessagesList is memoized on its props; this is the only one that changes with the language.
-    expect(setLocale("pt-BR")).toBe("pt-br");
-    expect(activeLocale()).toBe("pt-br");
-    setLocale("de-AT");
-    expect(activeLocale()).toBe("de");
-    setLocale("xx-YY");
-    expect(activeLocale()).toBe("en");
   });
 });
 

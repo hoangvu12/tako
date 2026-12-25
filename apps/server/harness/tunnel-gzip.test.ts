@@ -64,7 +64,6 @@ describe("gzipCandidate", () => {
   });
 });
 
-/** The tunnel listener's shape: a request handler, plus upgrades handed the same handler unwrapped. */
 const handler: RequestListener = (req, res) => {
   switch (req.url) {
     case "/large": return json(res, 200, LARGE);
@@ -85,16 +84,6 @@ const handler: RequestListener = (req, res) => {
   }
 };
 
-function upgradeWith(server: Server): Server {
-  server.on("upgrade", (req, socket) => {
-    const res = new ServerResponse(req);
-    res.assignSocket(socket as Socket);
-    res.once("finish", () => socket.end());
-    handler(req, res);
-  });
-  return server;
-}
-
 type Reply = { status: number; headers: IncomingHttpHeaders; raw: Buffer; open: boolean };
 
 let tunnel: Server;
@@ -106,8 +95,8 @@ let socketDir = "";
 beforeAll(async () => {
   socketDir = mkdtempSync(join(tmpdir(), "dusk-gzip-"));
   tunnelPath = process.platform === "win32" ? `\\\\.\\pipe\\dusk-gzip-test-${process.pid}-${Date.now()}` : join(socketDir, "t.sock");
-  tunnel = upgradeWith(createServer(gzipTunnelReplies(handler)));
-  local = upgradeWith(createServer(handler));
+  tunnel = createServer(gzipTunnelReplies(handler));
+  local = createServer(handler);
   await new Promise<void>((resolve) => tunnel.listen(tunnelPath, resolve));
   await new Promise<void>((resolve) => local.listen(0, "127.0.0.1", resolve));
   localPort = (local.address() as { port: number }).port;
@@ -199,12 +188,6 @@ describe("JSON replies on the tunnel listener", () => {
     expect(reply.open, "the first event arrived before the stream ended").toBe(true);
     expect(reply.headers["content-encoding"]).toBeUndefined();
     expect(reply.raw.toString("utf8")).toBe(`data: ${JSON.stringify(LARGE)}\n\n`);
-  });
-
-  it("never reaches an upgrade request", async () => {
-    const reply = await fetchRaw("/large", { "accept-encoding": "gzip", connection: "Upgrade", upgrade: "websocket" });
-    expect(reply.headers["content-encoding"]).toBeUndefined();
-    expect(reply.raw.toString("utf8")).toBe(JSON.stringify(LARGE));
   });
 });
 

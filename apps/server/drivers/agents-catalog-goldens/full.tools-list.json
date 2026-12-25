@@ -31,7 +31,8 @@
         "additionalProperties": false,
         "properties": {
           "text": {
-            "type": "string"
+            "type": "string",
+            "description": "Left out, with end_turn: true: the turn ends and the person sees nothing."
           },
           "end_turn": {
             "type": "boolean",
@@ -39,7 +40,6 @@
           }
         },
         "required": [
-          "text",
           "end_turn"
         ]
       },

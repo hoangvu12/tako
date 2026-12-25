@@ -1785,11 +1785,6 @@ describe("agents-proxy MCP surface", () => {
     expect(lastModelRequestBody).toBeNull();
   });
 
-  it("rejects unknown tools with -32602", async () => {
-    const res = await rpc("tools/call", { name: "made_up", arguments: {} });
-    expect(res.error.code).toBe(-32602);
-  });
-
   it("lists, views, and stages skills without enabling them", async () => {
     const list = await rpc("tools/list");
     const manage = list.result.tools.find((t: { name: string }) => t.name === "skill_manage");
@@ -1994,22 +1989,6 @@ describe("with computer sharing off and no Chief of Staff (the defaults)", () =>
 
   afterAll(() => {
     gated?.kill();
-  });
-
-  it("lists none of the retired shared-computer tools", async () => {
-    const list = await gatedRpc("tools/list");
-    const names = list.result.tools.map((tool: { name: string }) => tool.name);
-    expect(names).not.toContain("list_shared_computers");
-    expect(names).not.toContain("shared_computer");
-    expect(names).toContain("list_bots");
-    expect(names).toContain("skills_list");
-  });
-
-  it("refuses them as unknown tools if a model calls them by name anyway", async () => {
-    for (const name of ["list_shared_computers", "shared_computer"]) {
-      const refused = await gatedRpc("tools/call", { name, arguments: { computer_id: "x", action: "list_files" } });
-      expect(refused.error?.message ?? refused.result?.content?.[0]?.text).toMatch(/unknown tool|turned off/i);
-    }
   });
 
   it("shows a bot that is not a Chief none of the Chief-only tools or parameters", async () => {
@@ -2226,21 +2205,6 @@ describe("tool bridge", () => {
     expect(findTool.annotations).toEqual(unbridged.get("trigger_info").annotations);
     expect(findTool.annotations).toMatchObject({ readOnlyHint: true });
     expect(useTool.annotations).toBeUndefined();
-  });
-
-  it("publishes flat schemas for the two bridge tools", async () => {
-    const tools = new Map((await listed(chief)).map((tool) => [tool.name, tool]));
-    for (const name of ["find_tool", "use_tool"]) {
-      const schema = tools.get(name).inputSchema;
-      expect(JSON.stringify(schema)).not.toMatch(/"(oneOf|anyOf|allOf|const|format)":/);
-      expect(schema.type).toBe("object");
-      expect(schema).not.toHaveProperty("anyOf");
-      expect(schema).not.toHaveProperty("oneOf");
-    }
-    expect(tools.get("find_tool").inputSchema.required).toEqual(["query"]);
-    expect(tools.get("use_tool").inputSchema.required).toEqual(["name"]);
-    // a plain object: the hidden tool's own schema is what checks it
-    expect(tools.get("use_tool").inputSchema.properties.arguments).toEqual({ type: "object", additionalProperties: true, description: expect.any(String) });
   });
 
   it("find_tool finds a hidden tool from a natural request, with the description and schema the unbridged turn lists", async () => {

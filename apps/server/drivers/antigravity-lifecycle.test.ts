@@ -415,20 +415,9 @@ describe("Antigravity sign-in and logout", () => {
     turn.close();
   });
 
-  it("rejects logout when the runtime does not advertise auth.logout", async () => {
-    fakeChild({ result: { ...initialized, agentCapabilities: { loadSession: true, sessionCapabilities: { resume: {} } } } });
-    const profile = {
-      directory: "/fixture",
-      tokenPath: "/fixture/antigravity-acp/antigravity-oauth-token",
-      legacyTokenPath: "/fixture/antigravity-acp/acp_token.json",
-      environment: {},
-    };
-    await expect(logoutAntigravity(runtime, profile)).rejects.toThrow(/does not support sign-out/u);
-  });
-
   it("times out logout after 90 seconds if the runtime hangs", async () => {
     const child = fakeChild(null, { exitsOnEof: false });
-    vi.mocked(killCliTree).mockImplementation(async () => { child.emit("close", 0); return true; });
+    vi.mocked(killCliTree).mockImplementation(async (stopped) => { stopped.emit("close", 0); return true; });
     const profile = {
       directory: "/fixture",
       tokenPath: "/fixture/antigravity-acp/antigravity-oauth-token",

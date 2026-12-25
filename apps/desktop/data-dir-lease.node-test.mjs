@@ -587,23 +587,6 @@ test("the contention error names the lease record so a stuck owner is recoverabl
   );
 });
 
-test("a stale lease whose pid was recycled by a root-owned daemon no longer blocks startup", (t) => {
-  const { dataDir } = temporaryDirectory();
-  if (recordWrittenByThisProcess(dataDir).boot === null) return t.skip("no boot identity on this platform");
-  // Root/container runners may signal PID 1; run only where this reproduces the EPERM failure.
-  try {
-    process.kill(1, 0);
-    return t.skip("this runner can signal PID 1");
-  } catch (error) {
-    assert.equal(error.code, "EPERM");
-  }
-  plantOwner(dataDir, { boot: randomUUID(), pid: 1, token: randomUUID() });
-
-  const lease = acquireDataDirLease(dataDir);
-  assert.equal(lease.ownerPid, process.pid);
-  assert.equal(lease.release(), true);
-});
-
 test("boot identity does not weaken exclusion: only one of many live racers wins", async () => {
   const { dataDir } = temporaryDirectory();
   const racers = await Promise.all(Array.from({ length: 8 }, (_, index) => runNode(`

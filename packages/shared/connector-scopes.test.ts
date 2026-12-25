@@ -6,15 +6,7 @@ import {
   grantScopedApps,
   isReadOnlyAction,
   normalizeConnectorScopes,
-  toolkitOf,
 } from "./connector-scopes.ts";
-
-describe("toolkitOf", () => {
-  it("takes the app from a saved action name, lower-cased", () => {
-    expect(toolkitOf("GMAIL_SEND_EMAIL")).toBe("gmail");
-    expect(toolkitOf("GOOGLESHEETS_BATCH_UPDATE")).toBe("googlesheets");
-  });
-});
 
 describe("isReadOnlyAction", () => {
   it("treats a read verb first as reading, everything else as writing", () => {

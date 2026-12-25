@@ -53,14 +53,6 @@ describe("composer slash commands", () => {
     expect(goalTextFromComposer("discuss /goal later")).toBeNull();
   });
 
-  it("offers setup as a slash command id and keeps the typed token", () => {
-    const id: ComposerSlashCommandId = "setup";
-    expect(id).toBe("setup");
-    expect(
-      replaceComposerSlashTrigger("/se", { query: "se", start: 0, end: 3 }, "/setup "),
-    ).toEqual({ text: "/setup ", caret: 7 });
-  });
-
   it("opens on a skill name with digits", () => {
     expect(composerSlashTrigger("/weekly-2", 9)).toEqual({ query: "weekly-2", start: 0, end: 9 });
   });

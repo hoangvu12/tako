@@ -7,7 +7,7 @@ import type { RuntimeEvent } from "./contracts.ts";
 import { OwnedFile } from "./atomic.ts"; import { saveSoon } from "./save-batch.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { withoutEchoedPrompt } from "../../packages/shared/failed-turn.ts"; import type { RoutineFailedFor } from "../../packages/shared/usage-signals.ts";
-import { activeRunsOf, catchUpMsOf, enabledHereOf, missedError, nextDueOf, schedulerDueOf, wakeHoldOf } from "./routine-due.ts"; import { dropQuietFields, quietPatch, recordCheck, stripOf } from "./routine-quiet.ts";
+import { activeRunsOf, catchUpMsOf, enabledHereOf, missedError, schedulerDueOf, wakeHoldOf } from "./routine-due.ts"; import { dropQuietFields, quietPatch, recordCheck, stripOf } from "./routine-quiet.ts";
 import { startDueTimer, type DueTimer } from "./due-timer.ts";
 import type { GroupGoalRunStatus } from "../../packages/shared/group-goal-run.ts";
 import { latestIntervalOccurrence } from "./routine-intervals.ts";
@@ -244,8 +244,6 @@ export interface RoutineManagerOptions {
   /** Work this thread handed to another bot is still open, so its wait is not only on the person. */
   handedOffWorkLive?: (threadId: string) => boolean;
   launchId?: string;
-  /** A Cloud home woken from a sleep it was stopped for (server/cloud-power.ts): not a startup, so no "run on startup". */
-  skipStartupRuns?: boolean;
   checks?: RoutineChecks;
   /** Where a routine's report goes on to (RoutineChain.handTo). */
   chainHost?: ChainHost;
@@ -383,7 +381,6 @@ export class RoutineManager {
   wakeHold(horizonMs = WAKE_HORIZON_MS) { return wakeHoldOf(this.routines, this.runs, this.now(), horizonMs); } enabledHere(): number { return enabledHereOf(this.routines); }
   /** A Cloud home's sleep check (apps/server/routine-due.ts). */
   hasActiveRuns(): boolean { return activeRunsOf(this.runs, this.now()); }
-  nextDueAt(): number | null { return nextDueOf(this.routines, this.runs, this.now()); }
   /** trigger action=fail: the running run ends as failed with this reason when its turn ends well; false when it is not running. */
   failOnTurnEnd(runId: string, reason: string): boolean {
     const run = this.runs.find((candidate) => candidate.id === runId && ["running", "waiting"].includes(candidate.status));
@@ -925,7 +922,6 @@ export class RoutineManager {
   }
 
   private queueStartupRuns(): boolean {
-    if (this.options.skipStartupRuns) return true;
     const launchId = this.options.launchId;
     if (launchId !== undefined && launchId === this.startupLaunchId) return true;
     const now = this.now();
@@ -967,7 +963,11 @@ export class RoutineManager {
     try {
       const now = this.now();
       for (const run of this.runs) { const stop = stopDue(run, now); if (stop) await this.stopRun(run, stop.detail, stop.status); }
-      removeSpentOnce(this.routines, this.runs, now, (id) => this.remove(id));
+      removeSpentOnce(this.routines, this.runs, now, {
+        drop: (ids, markSeen) => this.commitMutation(() => { this.routines = this.routines.filter((routine) => !ids.includes(routine.id)); markSeen(); }),
+        runChanged: (run) => this.emitRun(run),
+        deleted: (routineId) => this.options.emit?.({ kind: "routine.deleted", routineId }),
+      });
       if (this.options.heldAfterWake?.()) return;
       const isDue = (routine: Routine) => !this.closing && routine.enabled && this.targetState(routine) !== "missing" && (!routine.checks
         ? routine.nextRunAt != null && routine.nextRunAt <= now

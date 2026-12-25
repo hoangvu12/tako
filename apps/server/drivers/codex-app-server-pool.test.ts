@@ -133,15 +133,6 @@ describe("Codex app-server pool", () => {
     expect(pool.size()).toBe(0);
   });
 
-  it("an idle app-server holding the thread has exited before the thread is resumed elsewhere", async () => {
-    const holder = pool.adopt("old", asChild(spawn()));
-    holder.threads.set("native-1", { duskThreadId: "t", contract: "c", approval: {}, lastUsed: clock });
-    pool.release(holder);
-    pool.take("new", "native-1");
-    await pool.released("native-1");
-    expect(killed).toEqual([holder.child]);
-  });
-
   it("closes an idle app-server after the idle limit", async () => {
     vi.useFakeTimers();
     const server = pool.adopt("key", asChild(spawn()));

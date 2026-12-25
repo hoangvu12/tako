@@ -3,6 +3,7 @@ import { Check, Copy, ExternalLink, LoaderCircle, X } from "../../icons";
 import { openSignInPage } from "@/lib/app-links";
 import { cloudAsleep, cloudWaking } from "@/lib/cloud-power";
 import { useCopyFeedback } from "@/lib/copy-text";
+import { engineListPath } from "@/lib/engine-list-path";
 import { t } from "@/lib/i18n";
 import { installFailedText } from "@/lib/install-failure";
 import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
@@ -38,8 +39,8 @@ export function useConnectFlow() {
       const answer = await request(path, init);
       return elsewhere && answer?.sameMachine ? { ...answer, sameMachine: false } : answer;
     },
-    refresh: async () => {
-      const { instances } = await request<{ instances: InstanceInfo[] }>("/api/instances?fresh=1", { timeoutMs: 120_000 });
+    refresh: async (onlyEngine) => {
+      const { instances } = await request<{ instances: InstanceInfo[] }>(engineListPath({ onlyEngine }), { timeoutMs: 120_000 });
       if (Array.isArray(instances)) dispatch({ type: "instances", instances });
       return (instances ?? []) as unknown as ConnectInstance[];
     },

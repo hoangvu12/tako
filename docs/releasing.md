@@ -26,8 +26,8 @@ name, size, or digest is absent or inconsistent.
 that built none carries the last one forward), the **server and CLI package** `duskbot-<version>.tgz` plus its stable
 copy `duskbot.tgz` (the npm package `scripts/build-npm-package.mjs` assembles; `npm install -g <url>` works with Node
 24+ on any OS), a block map `<file>.blocks` beside each file the apps update from, `SHA256SUMS` and the signed
-`latest.json`. The Docker image is `ghcr.io/duskbotai/duskbot:v<version>`
-(server-image.yml). release.yml's assemble job, `publish-downloads.sh` and `release-all.ts` all refuse a release that
+`latest.json`. The Docker image is `ghcr.io/hoangvu12/tako:v<version>`
+(nightly.yml). release.yml's assemble job, `publish-downloads.sh` and `release-all.ts` all refuse a release that
 lacks one. For a release assembled by hand:
 
 ```sh

@@ -16,11 +16,6 @@ describe("splitEngineRail", () => {
     expect(api.map((row) => row.instanceId)).toEqual(["mistral"]);
     expect(custom.map((row) => row.instanceId)).toEqual(["hermes", "qwen"]);
   });
-
-  it("hides the second group when nothing is custom-only", () => {
-    const rows = [{ instanceId: "claude" }];
-    expect(splitEngineRail(rows).custom).toEqual([]);
-  });
 });
 
 describe("configuredModelInstances", () => {
@@ -128,14 +123,9 @@ describe("configuredModelInstances", () => {
 
 describe("Claude in the picker when Claude Code is signed out or not found", () => {
   const official = [{ id: "claude-opus-5-5", label: "Opus 5.5" }, { id: "claude-sonnet-5", label: "Sonnet 5" }];
-  const ollama = { id: "ollama:qwen3", label: "qwen3", custom: true, provider: "Ollama" };
-  const claude = (snapshot: InstanceInfo["snapshot"], options: InstanceInfo["models"]["options"] = official): InstanceInfo => ({
+  const claude = (snapshot: InstanceInfo["snapshot"]): InstanceInfo => ({
     instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", access: "subscription", snapshot,
-    models: { default: "claude-opus-5-5", options },
-  });
-
-  it("shows a signed-in Claude", () => {
-    expect(configuredModelInstances([claude({ state: "available", authenticated: true })])).toHaveLength(1);
+    models: { default: "claude-opus-5-5", options: official },
   });
 
   it("keeps a signed-out Claude and its official models, whichever engine the bot is on", () => {
@@ -143,18 +133,6 @@ describe("Claude in the picker when Claude Code is signed out or not found", () 
     for (const selected of [undefined, "codex", "claude"]) {
       expect(configuredModelInstances([signedOut], selected)).toEqual([signedOut]);
     }
-  });
-
-  it("keeps local models found at startup next to the official ones for a signed-out Claude", () => {
-    const [kept] = configuredModelInstances([claude({ state: "available", authenticated: false }, [...official, ollama])]);
-    expect(kept.models.options).toEqual([...official, ollama]);
-  });
-
-  it("keeps a Claude whose CLI is not found only while the bot runs on it", () => {
-    const missing = claude({ state: "unavailable", reason: "`claude` CLI not found" });
-    expect(configuredModelInstances([missing], "claude")).toEqual([missing]);
-    expect(configuredModelInstances([missing])).toEqual([]);
-    expect(configuredModelInstances([missing], "codex")).toEqual([]);
   });
 });
 

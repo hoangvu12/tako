@@ -54,6 +54,14 @@ function groupTitles(threads: ThreadRefCandidate[]): TitleGroup[] {
   return [...groups.values()].sort((a, b) => b.lower.length - a.lower.length);
 }
 
+const groupsByList = new WeakMap<ThreadRefCandidate[], TitleGroup[]>();
+
+function titleGroups(threads: ThreadRefCandidate[]): TitleGroup[] {
+  let groups = groupsByList.get(threads);
+  if (!groups) groupsByList.set(threads, (groups = groupTitles(threads)));
+  return groups;
+}
+
 function pick(candidates: ThreadRefCandidate[], currentBotId: string | undefined): ResolvedThreadRef {
   const resolved = (thread: ThreadRefCandidate, ambiguous: boolean): ResolvedThreadRef => ({
     botId: thread.botId, botName: thread.botName, threadId: thread.threadId, title: thread.title, ambiguous,
@@ -72,8 +80,9 @@ function pick(candidates: ThreadRefCandidate[], currentBotId: string | undefined
 }
 
 export function resolveThreadRefs(text: string, threads: ThreadRefCandidate[], currentBotId?: string): ThreadRefSpan[] {
-  const groups = groupTitles(threads);
-  if (!groups.length || !text.includes("#")) return [{ text }];
+  if (!text.includes("#")) return [{ text }];
+  const groups = titleGroups(threads);
+  if (!groups.length) return [{ text }];
   const spans: ThreadRefSpan[] = [];
   let last = 0;
   let at = text.indexOf("#");
@@ -309,7 +318,7 @@ function splitThreadLinkMarkdown(text: string): MarkdownLinkSpan[] {
 
 
 export function serializeThreadRefs(text: string, threads: ThreadRefCandidate[], currentBotId?: string): string {
-  if (!groupTitles(threads).length) return text;
+  if (!titleGroups(threads).length) return text;
   return splitThreadLinkMarkdown(text)
     .map((span) => (span.link || span.code) ? span.raw : resolveThreadRefs(span.raw, threads, currentBotId)
       .map((run) => run.ref ? threadRefMarkdown(run.ref) : run.text)

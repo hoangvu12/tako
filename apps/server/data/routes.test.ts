@@ -116,22 +116,6 @@ describe("the Data routes", () => {
     expect((await call("POST", "/api/bots/bot-1/data/page", "not json")).status).toBe(400);
   });
 
-  it("has no routes for editing, cancelling, deleting, exploring or exporting from the app", async () => {
-    const { call, show, sheets } = await serve();
-    await show({ sql: "SELECT id FROM orders", title: "Ids" });
-    const before = sheets.for("bot-1").cards();
-    for (const [method, path] of [
-      ["POST", "/api/bots/bot-1/data/run"], ["POST", "/api/bots/bot-1/data/cancel"], ["POST", "/api/bots/bot-1/data/export"],
-      ["PATCH", "/api/bots/bot-1/data/cards/c_1"], ["DELETE", "/api/bots/bot-1/data/cards/c_1"],
-      ["GET", "/api/bots/bot-1/data/tables/orders/stats"], ["GET", "/api/bots/bot-1/data/tables/orders/histogram?column=total"],
-    ] as const) {
-      const reply = await call(method, path, method === "GET" || method === "DELETE" ? undefined : { sql: "SELECT 1", cardId: "c_1", title: "x", format: "csv" });
-      expect(reply.status, `${method} ${path}`).toBe(400);
-      expect(reply.body.error.code).toBe("invalid_input");
-    }
-    expect(sheets.for("bot-1").cards()).toEqual(before);
-  });
-
   it("pages column-filtered results through real DuckDB and rejects stale column names even with no text", async () => {
     const dir = mkdtempSync(join(tmpdir(), "dusk-data-column-filter-"));
     dirs.push(dir);

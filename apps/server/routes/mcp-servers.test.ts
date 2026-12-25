@@ -26,7 +26,6 @@ type Bot = { id: string; mcpServers?: string[] };
 
 async function serve(options: { bots?: Bot[]; listed?: Record<string, Record<string, unknown>>; probeAs?: (server: { bot?: string }) => { cwd?: string } } = {}) {
   const cfg: Pick<AppConfig, "mcpServers"> = { mcpServers: {} };
-  const changes: string[] = [];
   let busy = false;
   const mcpOAuth = new McpOAuthManager({ file: join(DATA_DIR, "mcp-route-oauth.json") });
   const mcpServerResponse = () => ({ servers: listMcpServers(cfg.mcpServers).map((server) => ({ ...server, ...options.listed?.[server.name] })) });
@@ -38,7 +37,6 @@ async function serve(options: { bots?: Bot[]; listed?: Record<string, Record<str
     mcpServerResponse,
     persistMcpServers: (next) => { cfg.mcpServers = next; },
     savedCustomDomain: () => null,
-    connectionsChanged: (change) => { changes.push(change); },
     changed: () => {},
     ...(options.probeAs ? { probeAs: options.probeAs } : {}),
   });
@@ -64,19 +62,8 @@ async function serve(options: { bots?: Bot[]; listed?: Record<string, Record<str
   const post = (path: string, body: unknown) => fetch(`${base}${path}`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
-  return { cfg, post, changes, base, get: () => fetch(`${base}/api/mcp/servers`), remove: (name: string) => fetch(`${base}/api/mcp/servers/${name}`, { method: "DELETE" }) };
+  return { cfg, post, base, get: () => fetch(`${base}/api/mcp/servers`) };
 }
-
-it("says when a server is added, imported or removed on purpose, so a Cloud home's routines can wait while none is left", async () => {
-  const { post, remove, changes } = await serve();
-  const added = await post("/api/mcp/servers", { name: "warehouse", url: "https://data.example.com/mcp", headers: { Authorization: "" } });
-  expect(added.status, await added.clone().text()).toBe(201);
-  const imported = await post("/api/mcp/servers/import", { json: JSON.stringify({ mcpServers: { nightwatch: { type: "http", url: "https://nightwatch.example.com/mcp" } } }) });
-  expect(imported.status, await imported.clone().text()).toBe(201);
-  expect((await remove("warehouse")).status).toBe(200);
-  expect((await remove("missing")).status).toBe(404);
-  expect(changes).toEqual(["added", "added", "removed"]);
-});
 
 it("Add server and Edit keep a server to one bot, a URL server too, and the list the app reads says which", async () => {
   const { cfg, post, get, base } = await serve({ bots: [{ id: "frost" }, { id: "lead" }] });

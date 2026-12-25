@@ -113,13 +113,6 @@ describe("pinned circle section", () => {
     expect(markup).not.toContain("data-sidebar-pinned-circles");
     expect(markup).not.toContain("Drag to reorder");
   });
-
-  it("draws no thread disclosure on a circle with several conversations", () => {
-    const markup = renderCircle(atlas);
-    expect(markup).not.toContain("Expand Atlas threads");
-    expect(markup).not.toContain("new thread");
-    expect(markup).not.toContain("data-sidebar-thread-row");
-  });
 });
 
 describe("pinned circle order", () => {

@@ -68,13 +68,12 @@ export function loadLimits(refresh = false, deviceId = THIS_DEVICE): Promise<voi
   return limits.loading;
 }
 
-/** A limit refusal, or a turn that worked while an engine reads as blocked, changes what the server holds: ask again
- * now rather than leave the at-limit banner up until the next poll. */
-export function noteTurnForLimits(event: Pick<RuntimeEvent, "type"> & { ok?: boolean; limit?: string; limitResetsAt?: number }): void {
+export function noteTurnForLimits(event: Pick<RuntimeEvent, "type" | "providerInstanceId"> & { ok?: boolean; limit?: string; limitResetsAt?: number }): void {
   const refused = event.type === "runtime.error" && (event.limit !== undefined || event.limitResetsAt !== undefined);
   for (const deviceId of new Set([THIS_DEVICE, ...shownDevices()])) {
-    const workedWhileBlocked = event.type === "turn.completed" && event.ok === true && limitsOf(deviceId).report?.engines.some((limit) => limit.blocked);
-    if (refused || workedWhileBlocked) void loadLimits(true, deviceId);
+    const blockedEngineWorked = event.type === "turn.completed" && event.ok === true &&
+      limitsOf(deviceId).report?.engines.some((limit) => limit.blocked && limit.engine === event.providerInstanceId);
+    if (refused || blockedEngineWorked) void loadLimits(true, deviceId);
   }
 }
 

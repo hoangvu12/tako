@@ -51,7 +51,7 @@ describe("release notes", () => {
     expect(body.indexOf("### Phone app")).toBeLessThan(body.indexOf("### CLI"));
     expect(body).toContain("| Android phone | [Tako.apk]");
     expect(body).toContain("[duskbot.tgz](https://github.com/DuskBotAI/duskbot-releases/releases/download/v0.2.32/duskbot.tgz)");
-    expect(body).toContain("docker pull ghcr.io/duskbotai/duskbot:v0.2.32");
+    expect(body).toContain("docker pull ghcr.io/hoangvu12/tako:v0.2.32");
     expect(body).toContain("`tako update`");
     expect(body).not.toContain("—");
   });

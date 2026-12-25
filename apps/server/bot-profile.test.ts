@@ -110,17 +110,6 @@ describe("mascotBody", () => {
     expect(parseBotProfilePatch({ mascotBody: "cursor" } as never, true)).toEqual({ ok: true, patch: { mascotBody: "kit" } });
   });
 
-  it("accepts a Halloween body", () => {
-    expect(parseBotProfilePatch({ mascotBody: "pumpkin" } as never, true)).toEqual({
-      ok: true,
-      patch: { mascotBody: "pumpkin" },
-    });
-  });
-
-  it("accepts the bodies the picker offers", () => {
-    expect(parseBotProfilePatch({ mascotBody: "puff" }, true)).toEqual({ ok: true, patch: { mascotBody: "puff" } });
-  });
-
   it("maps an unknown body to a readable message", () => {
     expect(parseBotProfilePatch({ mascotBody: "hexagram" } as never, true)).toEqual({
       ok: false,

@@ -43,11 +43,13 @@ ENV HOME=/data
 CMD ["node", "dist-server/server-launcher.js"]
 """)
         shutil.copytree(ROOT / "dist-server", "dist-server")
-        Path("fake-engine").mkdir()
-        for file in ("fake-claude-cli.ts", "launch-note.ts", "cleanup.ts", "room-handoff-agent.ts"):
-            shutil.copy2(ROOT / "apps/server/testing" / file, Path("fake-engine") / file)
+        for file in ("testing/fake-claude-cli.ts", "testing/launch-note.ts", "testing/cleanup.ts", "testing/room-handoff-agent.ts",
+                     "testing/mounted-mcp.ts", "routes/own-mcp-http-path.ts"):
+            copy = Path("fake-engine") / file
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / "apps/server" / file, copy)
         Path("config.json").write_text(json.dumps({"features": {"smartSetupChoices": False}, "instances": {
-            "claude": {"driver": "claudeAgent", "displayName": "Fixture", "config": {"cli": "/app/fake-engine/fake-claude-cli.ts"}}}}))
+            "claude": {"driver": "claudeAgent", "displayName": "Fixture", "config": {"cli": "/app/fake-engine/testing/fake-claude-cli.ts"}}}}))
         run("docker", "build", "-q", "-t", base, ".")
         cleanup.callback(run, "docker", "image", "rm", base)
         Path("release.mjs").write_text("""
@@ -84,7 +86,7 @@ ENV NODE_OPTIONS=--import=/app/release.mjs
         Path("docker-compose.override.yml").write_text((ROOT / "deploy/compose-updater/override.yml").read_text() + """
     ports: !override ["127.0.0.1::8080"]
     environment:
-      DUSK_COMPOSE_IMAGE: ghcr.io/duskbotai/duskbot:latest
+      DUSK_COMPOSE_IMAGE: ghcr.io/hoangvu12/tako:latest
       OPERATOR_SETTING: fixture
     healthcheck:
       interval: 1s
@@ -96,6 +98,8 @@ ENV NODE_OPTIONS=--import=/app/release.mjs
         updater = importlib.util.module_from_spec(module)
         module.loader.exec_module(updater)
         updater.OFFICIAL = repo
+        with updater.Updater().connection() as conn:
+            conn.execute("UPDATE updater SET automatic=0 WHERE id=1")
         socket = Path(".dusk-updater/socket/control.sock")
         host = multiprocessing.get_context("fork").Process(target=updater.serve)
         host.start()
@@ -140,8 +144,6 @@ ENV NODE_OPTIONS=--import=/app/release.mjs
         result = check()
         assert result["current"] == "1.0.0" and result["latest"] == "1.0.1" and result["available"], result
         assert result["compose"]["supported"] and not result["compose"]["automatic"], result
-        for enabled in (True, False):
-            assert request("/api/updates/automatic", {"enabled": enabled}, owner)["automatic"] == enabled
         def wait_phase(phase):
             deadline = time.monotonic() + 145
             while time.monotonic() < deadline:

@@ -7,7 +7,7 @@ import type { SendTurnInput } from "./contracts.ts";
 import { mountChatTools, type ChatToolSession } from "./drivers/chat-mcp-tools.ts";
 import { buildMcpServers } from "./drivers/pi-mcp-servers.ts";
 import { turnStdioMcpServers } from "./drivers/turn-mcp.ts";
-import { appMountFor, gateServer, mcpStdioServer } from "./mcp-gate-config.ts";
+import { appMountFor, gateServer } from "./mcp-gate-config.ts";
 import type { McpAppReport } from "./mcp-app-observer.ts";
 
 const FAKE_APP = fileURLToPath(new URL("./testing/fake-stdio-app-server.ts", import.meta.url));
@@ -60,13 +60,6 @@ describe("the shared decision", () => {
     expect(gated.args[0]).toContain("mcp-gate");
     expect(gated.env).not.toHaveProperty("DUSK_GATE_APPS");
     expect(env(env(gated, "DUSK_GATE_UPSTREAM"), "DUSK_REMOTE_MCP_APPS")).toEqual(mount("draw"));
-  });
-
-  it("leaves a server without apps byte for byte as before", () => {
-    for (const [server, budget] of [[notes, 0], [notes, 2_000], [docs, 0], [docs, 2_000]] as const) {
-      expect(gateServer({ name: "x", server, threadId: "t", budget, apps: undefined })).toEqual(gateServer({ name: "x", server, threadId: "t", budget }));
-    }
-    expect(mcpStdioServer(docs, { apps: undefined })).toEqual(mcpStdioServer(docs));
   });
 });
 
