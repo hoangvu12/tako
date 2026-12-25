@@ -422,14 +422,15 @@ export class TeamSetupRequestService {
     const { created, before, revisions } = request.undo;
     const changed = (ids: string[]) => ids.some((id) => {
       const bot = this.options.store.bot(id);
-      return !bot || teamSetupRevision(bot) !== revisions[id] || (created.includes(id) &&
+      if (!bot) return !created.includes(id);
+      return teamSetupRevision(bot) !== revisions[id] || (created.includes(id) &&
         ((bot.tasks?.length ?? 1) > 1 || this.options.store.messagesFor(bot.threadId).some((line) => line.role === "user")));
     });
     const ids = Object.keys(revisions);
     if (changed(ids)) return { ...cannot(UNDO_STALE), stale: true };
     if (ids.some((id) => this.options.targetBusy(id, id === request.botId ? request.threadId : undefined))) return cannot("Wait for the bots this setup changed to finish their work, then undo.");
     try {
-      for (const id of created) await this.options.deleteBot(id, () => { if (changed([id])) throw new TeamSetupError(UNDO_STALE, 409); });
+      for (const id of created.filter((id) => this.options.store.bot(id))) await this.options.deleteBot(id, () => { if (changed([id])) throw new TeamSetupError(UNDO_STALE, 409); });
       const restore = before.filter((entry) => Object.keys(entry.fields).length);
       if (restore.length) {
         this.options.store.applyTeamSetup({ version: 1, requestId: newId(), botId: request.botId, threadId: request.threadId, reason: request.reason,
