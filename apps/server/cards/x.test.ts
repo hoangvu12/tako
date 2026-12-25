@@ -30,7 +30,7 @@ describe("the x card", () => {
   });
 
   it("draws a post from what the bot read, with the page as the source of its counts, without asking X", async () => {
-    const read = { name: "Harrow Bay Ferry", text: " Evening boats\r\nare   back. ", posted_at: "2026-12-25T16:40:00Z", likes: 512, photos: [{ url: "https://pbs.twimg.com/media/dusk.jpg", alt: "A ferry" }], face: "https://pbs.twimg.com/profile_images/7001/ferry.jpg" };
+    const read = { name: "Harrow Bay Ferry", text: " Evening boats\r\nare   back. ", posted_at: "2026-12-25T16:40:00Z", likes: 512, photos: [{ url: "https://pbs.twimg.com/media/sunset.jpg", alt: "A ferry" }], face: "https://pbs.twimg.com/profile_images/7001/ferry.jpg" };
     expect(await show({ post: POST, read }, never)).toEqual({
       kind: "x", v: 1, sentAt: NOW,
       post: {
@@ -38,7 +38,7 @@ describe("the x card", () => {
         author: { handle: "harrowbayferry", name: "Harrow Bay Ferry", face: "https://pbs.twimg.com/profile_images/7001/ferry.jpg" },
         text: "Evening boats\nare back.",
         postedAt: Date.UTC(2026, 11, 25, 16, 40),
-        photos: [{ url: "https://pbs.twimg.com/media/dusk.jpg", alt: "A ferry" }],
+        photos: [{ url: "https://pbs.twimg.com/media/sunset.jpg", alt: "A ferry" }],
         counts: { likes: 512, source: { name: "x.com", url: POST, readAt: NOW } },
       },
     });

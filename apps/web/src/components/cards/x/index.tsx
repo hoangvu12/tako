@@ -122,7 +122,7 @@ function PostText({ text, height }: { text: string; height: number }) {
   return (
     <p dir="auto" style={{ height }} className="whitespace-pre-wrap text-[14px] leading-5 [overflow-wrap:anywhere]">
       {textParts(text).map(({ shown, url }, index) => url
-        ? <button key={index} type="button" onClick={() => open(url)} className={cn(PRESSED, "inline text-accent-text hover:underline focus-visible:underline")}>{shown}</button>
+        ? <a key={index} href={url} onClick={(event) => { event.preventDefault(); open(url); }} className={cn(PRESSED, "text-accent-text hover:underline focus-visible:underline")}>{shown}</a>
         : shown)}
     </p>
   );
@@ -139,7 +139,7 @@ function CopyLink({ url }: { url: string }) {
   const { state, copy } = useCopyFeedback(url);
   const label = state === "copied" ? t("code.copiedTitle") : state === "failed" ? t("common.copyFailed") : t("cards.x.copyLink");
   return (
-    <button type="button" onClick={copy} aria-label={label} title={label} className={cn(PRESSED, "relative ms-auto flex size-5 shrink-0 items-center justify-center rounded-[6px] hover:text-ink focus-visible:text-ink touch:after:absolute touch:after:-inset-3")}>
+    <button type="button" onClick={copy} aria-label={label} title={label} className={cn(PRESSED, "relative ms-[42px] hidden size-5 shrink-0 items-center justify-center rounded-[6px] @[240px]:flex hover:text-ink focus-visible:text-ink touch:after:absolute touch:after:-inset-3")}>
       {state === "copied" ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
       {state !== "idle" && <span role="status" className="sr-only">{label}</span>}
     </button>
@@ -148,15 +148,17 @@ function CopyLink({ url }: { url: string }) {
 
 function CountsRow({ counts, url }: { counts?: XPostCounts; url: string }) {
   return (
-    <div className="flex h-5 items-center justify-between gap-3 text-ink-secondary">
-      {COUNTS.map(([name, Icon, spoken]) => {
-        const count = counts?.[name];
-        return count !== undefined && (
-          <span key={name} role="img" aria-label={spoken(short(count))} className={cn("flex shrink-0 items-center gap-1 text-[13px] leading-[18px] tabular-nums", name === "views" && "hidden @[300px]:flex")}>
-            <Icon size={14} aria-hidden="true" />{short(count)}
-          </span>
-        );
-      })}
+    <div className="flex h-5 items-center text-ink-secondary">
+      <div className="flex min-w-0 flex-1 items-center">
+        {COUNTS.map(([name, Icon, spoken]) => {
+          const count = counts?.[name];
+          return count !== undefined && (
+            <span key={name} role="img" aria-label={spoken(short(count))} className={cn("flex min-w-0 flex-1 items-center gap-1 text-[13px] leading-[18px] tabular-nums", name === "views" && "hidden @[300px]:flex")}>
+              <Icon size={14} aria-hidden="true" />{short(count)}
+            </span>
+          );
+        })}
+      </div>
       <CopyLink url={url} />
     </div>
   );
@@ -177,8 +179,8 @@ function PostCard({ post, layout }: { post: XPost; layout: XLayout }) {
               <VerifiedMark verified={author.verified} size={16} />
             </span>
             <span className="flex min-w-0 gap-1 text-ink-secondary">
-              <span className="truncate">@{author.handle}</span>
-              {when && <span className="shrink-0">· {when}</span>}
+              <span className="min-w-0 shrink-[999] truncate">@{author.handle}</span>
+              {when && <span className="min-w-0 truncate">· {when}</span>}
             </span>
           </div>
           <More url={url} iconSize={14} className="size-5 self-start text-ink-secondary hover:text-ink" />
@@ -209,7 +211,7 @@ function ProfileCard({ profile, layout }: { profile: XProfile; layout: XLayout }
   const [bannerFailed, setBannerFailed] = useState(false);
   const joined = joinedAt === undefined ? undefined : t("cards.x.joined", { date: new Date(joinedAt).toLocaleDateString(activeLocale(), { month: "long", year: "numeric" }) });
   return (
-    <Box className="relative h-full">
+    <Box className="@container relative h-full">
       <div style={{ height: layout.banner }} className="bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))]">
         {banner && !bannerFailed && <img {...PICTURE} src={banner} alt="" onError={() => setBannerFailed(true)} className="size-full object-cover" />}
       </div>
@@ -228,7 +230,7 @@ function ProfileCard({ profile, layout }: { profile: XProfile; layout: XLayout }
           <ProfileLine>
             {place !== undefined && <span className="me-3 flex min-w-0 items-center gap-1"><MapPin size={14} aria-hidden="true" className="shrink-0" /><span dir="auto" className="truncate">{place}</span></span>}
             {joined !== undefined && (
-              <button type="button" onClick={() => open(`${url}/about`)} className={cn(PRESSED, "flex shrink-0 items-center gap-1 rounded-[4px] hover:text-ink focus-visible:text-ink")}>
+              <button type="button" onClick={() => open(`${url}/about`)} className={cn(PRESSED, "-my-[3px] flex h-6 shrink-0 items-center gap-1 rounded-[4px] hover:text-ink focus-visible:text-ink")}>
                 <Calendar size={14} aria-hidden="true" />{joined}<ChevronRight size={14} aria-hidden="true" />
               </button>
             )}
@@ -237,7 +239,7 @@ function ProfileCard({ profile, layout }: { profile: XProfile; layout: XLayout }
         {counts && <ProfileLine><span className="flex gap-4"><Following count={counts.following} words={t("cards.x.following", { count: COUNT_PLACE })} /><Following count={counts.followers} words={t("cards.x.followers", { count: COUNT_PLACE })} /></span></ProfileLine>}
       </div>
       <div className="grid grid-cols-2 gap-2 px-4 pb-4 pt-2.5">
-        <button type="button" onClick={() => open(url)} className="ui-button ui-button-pill ui-button-lg font-medium">{t("cards.x.goToProfile")}</button>
+        <button type="button" onClick={() => open(url)} className="ui-button ui-button-pill ui-button-lg col-span-2 whitespace-nowrap font-medium @[300px]:col-span-1">{t("cards.x.goToProfile")}</button>
       </div>
     </Box>
   );

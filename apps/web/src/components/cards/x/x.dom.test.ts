@@ -27,7 +27,7 @@ function show(card: XCard) {
 }
 
 const named = (label: string) => document.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
-const button = (words: string) => [...document.querySelectorAll("button")].find((one) => one.textContent!.includes(words))!;
+const button = (words: string) => [...document.querySelectorAll<HTMLElement>("button, a")].find((one) => one.textContent!.includes(words))!;
 const press = (element: HTMLElement) => act(async () => { element.click(); });
 
 beforeEach(() => {
@@ -99,11 +99,11 @@ it("shows the day alone when the time of day is not known", () => {
 });
 
 it("puts the photo's description where a photo failed to load", () => {
-  show(post({ photos: [{ url: "https://pbs.twimg.com/media/gone.jpg", alt: "A ferry at dusk" }] }));
+  show(post({ photos: [{ url: "https://pbs.twimg.com/media/gone.jpg", alt: "A ferry at sunset" }] }));
   act(() => { document.querySelector("img")!.dispatchEvent(new Event("error")); });
   expect(document.querySelector("img")).toBeNull();
   expect(named("Photo could not load")).toBeTruthy();
-  expect(document.body.textContent).toContain("A ferry at dusk");
+  expect(document.body.textContent).toContain("A ferry at sunset");
 });
 
 it("draws the account's first letter where it has no face", () => {

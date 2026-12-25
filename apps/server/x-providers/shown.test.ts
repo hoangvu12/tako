@@ -28,7 +28,7 @@ describe("a post as its card shows it", () => {
       text: "Evening boats are back from Friday & the café stays open.\n\nTimes: https://harrowbay.example/times",
       postedAt: Date.UTC(2026, 11, 25, 16, 40),
       photos: [
-        { url: "https://pbs.twimg.com/media/dusk.jpg", alt: "A ferry at dusk" },
+        { url: "https://pbs.twimg.com/media/sunset.jpg", alt: "A ferry at sunset" },
         { url: "https://pbs.twimg.com/media/dawn.jpg" },
         { url: "https://pbs.twimg.com/media/noon.jpg" },
         { url: "https://pbs.twimg.com/media/night.jpg" },

@@ -32,7 +32,7 @@ it("posts an X post, an account and a post the bot read itself as cards, and ref
     expect([shownPost, shownProfile, shownRead]).toMatchObject([{ ok: true }, { ok: true }, { ok: true }]);
     expect(refused).toMatchObject({ ok: false, output: expect.stringContaining(`X gave nothing for this post without a sign-in. Open ${unread} in your browser and call again with read, or answer in text. x takes fields {post} or {profile}`) });
     expect((await lines()).filter((line) => line.cards)).toMatchObject([
-      { text: expect.stringContaining("Harrow Bay Ferry (@harrowbayferry) on X:\nEvening boats are back"), cards: { kind: "x", post: { url: post, author: { face: "https://pbs.twimg.com/profile_images/7001/ferry_200x200.jpg" }, photos: [{ alt: "A ferry at dusk" }, {}, {}, {}], quoted: { author: { handle: "slowrail" } }, counts: { likes: 512, source: { name: "X" } } } } },
+      { text: expect.stringContaining("Harrow Bay Ferry (@harrowbayferry) on X:\nEvening boats are back"), cards: { kind: "x", post: { url: post, author: { face: "https://pbs.twimg.com/profile_images/7001/ferry_200x200.jpg" }, photos: [{ alt: "A ferry at sunset" }, {}, {}, {}], quoted: { author: { handle: "slowrail" } }, counts: { likes: 512, source: { name: "X" } } } } },
       { text: expect.stringContaining("48,200 followers"), cards: { kind: "x", profile: { url: "https://x.com/harrowbayferry", banner: "https://pbs.twimg.com/profile_banners/7001/1700000000", counts: { followers: 48200 } } } },
       { text: `Salt Paper (@saltpaper) on X:\nTide clocks back in stock.\n12 likes\n${unread}`, cards: { kind: "x", post: { url: unread, author: { handle: "saltpaper", name: "Salt Paper" }, counts: { likes: 12, source: { name: "x.com", url: unread } } } } },
     ]);

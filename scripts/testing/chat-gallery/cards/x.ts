@@ -9,7 +9,7 @@ function scene(sky: string, hill: string): string {
   return `data:image/svg+xml,${encodeURIComponent(drawing)}`;
 }
 
-const DUSK = { url: scene("#8fd98a", "#733c6e"), alt: "A ferry at dusk" };
+const SUNSET = { url: scene("#8fd98a", "#733c6e"), alt: "A ferry at sunset" };
 const DAWN = { url: scene("#8f8fe0", "#66713c") };
 const NOON = { url: scene("#86c5dc", "#74523a") };
 const NIGHT = { url: scene("#e0a98a", "#3c4c73") };
@@ -43,13 +43,13 @@ const mars: XCard = {
 export const x: XCard[] = [
   mars,
   ferryPost(),
-  ferryPost(photos(DUSK)),
-  ferryPost(photos(DUSK, DAWN)),
-  ferryPost(photos(DUSK, DAWN, NOON)),
-  ferryPost(photos(DUSK, DAWN, NOON, NIGHT)),
+  ferryPost(photos(SUNSET)),
+  ferryPost(photos(SUNSET, DAWN)),
+  ferryPost(photos(SUNSET, DAWN, NOON)),
+  ferryPost(photos(SUNSET, DAWN, NOON, NIGHT)),
   ferryPost({ text: "Worth a read before the weekend.", quoted: { url: "https://x.com/slowrail/status/2135000000000000001", author: RAIL, text: "The night boat and the night train now meet on the same quay.", postedAt: loadedAt - 26 * HOUR } }),
   ferryPost({ linkBox: { url: "https://harrowbay.example/timetable", site: "harrowbay.example", title: "Evening timetable, from Friday", picture: NIGHT.url } }),
-  ferryPost(photos({ url: "https://pbs.twimg.com/media/no-such-photo.jpg", alt: "A ferry at dusk" })),
+  ferryPost(photos({ url: "https://pbs.twimg.com/media/no-such-photo.jpg", alt: "A ferry at sunset" })),
   {
     kind: "x", v: 1, sentAt: readAt,
     post: {
