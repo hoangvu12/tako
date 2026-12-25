@@ -4,14 +4,14 @@ Run the focused checks in disposable homes:
 
 ```sh
 pnpm exec vp test run apps/web/src/components/ComputerPanel.takeover.test.ts apps/web/src/components/computer-takeover.dom.test.ts apps/web/src/components/LiveDesktop.test.ts apps/web/src/lib/desktop-connection.test.ts apps/web/src/components/ComputerPanel.lazy.test.ts
-pnpm exec vp test run apps/server/computer-take-control.e2e.test.ts apps/server/container-computer.test.ts apps/server/vps-computer.test.ts apps/server/routes/desktop-viewer.test.ts
+pnpm exec vp test run apps/server/computer-take-control.e2e.test.ts apps/server/vps-computer.test.ts apps/server/routes/desktop-viewer.test.ts
 pnpm exec vp test run apps/server/computer-control.test.ts -t "silent"
 ```
 
 The panel checks mount the real `ComputerPanel` with its real control requests;
 only the live desktop itself is a stand-in. They prove:
 
-- A ready Local VM or VPS is watched through one live, view-only noVNC connection.
+- A ready VPS is watched through one live, view-only noVNC connection.
   Watching sends no control request and does not poll screenshots. Pointer,
   keyboard and clipboard input remain disabled in the viewer.
 - Opening a stopped desktop waits for an explicit wake click inside its frame.
@@ -45,26 +45,5 @@ only the live desktop itself is a stand-in. They prove:
 
 The server checks use isolated desktop transports and temporary homes. They
 cover control leases, authenticated viewer access, target changes and bounded
-connection setup. Local VM and VPS desktops retain their process caps and
+connection setup. VPS desktops retain their process caps and
 existing operator resource settings.
-
-## By hand, against a real Local VM
-
-Use Docker on macOS or Linux and a server from source in a temporary home:
-`HOME` and `TAKO_DATA_DIR` in a new temporary folder, the fake engine in its
-`config.json` with `localVm: { mode: "per-bot" }`, `TAKO_STATIC_DIR` set to a
-`pnpm exec vp build --config vite.config.ts` output and `TAKO_DEV_TRUST_LOCAL_BROWSER=1`. Give a bot
-the Local VM, create its VM from the panel and send it a message so it works.
-
-1. Press **Take control**. Within a fraction of a second the panel's picture
-   becomes the live desktop and the label reads “You're in control”. Click into
-   a window and type: the desktop answers, and the bot's computer calls wait.
-2. Press **Full screen**: the same desktop fills the window. Type a line with the
-   field at the top, then **Exit fullscreen**.
-3. Press **Hand control back**: the bot's waiting call returns “The person has
-   handed this computer back” and its next call goes through.
-4. Take control again and close the panel, then again and close the page: the
-   bot's next call goes through within a second each time.
-
-Remove the bot's VM container afterwards. This does not drive the packaged
-Electron window or a real remote network.

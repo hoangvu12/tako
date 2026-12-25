@@ -18,16 +18,14 @@ describe("surface pin provenance against the real server", () => {
   let home = "";
   let data = "";
   let ui = "";
-  let stateFile = "";
   let dumpFile = "";
   let vpsStateFile = "";
   let finishFile = "";
   let output = "";
   let child: ChildProcess | null = null;
   let base = "";
-  const vmState = (state: Record<string, unknown> = {}) => writeFileAtomic(stateFile, JSON.stringify(state));
   const vpsState = (state: Record<string, unknown> = {}) => writeFileAtomic(vpsStateFile, JSON.stringify(state));
-  const resetTurn = () => { vmState(); rmSync(dumpFile, { force: true }); rmSync(finishFile, { force: true }); };
+  const resetTurn = () => { rmSync(dumpFile, { force: true }); rmSync(finishFile, { force: true }); };
   const api = async (method: string, path: string, body?: unknown) => {
     const response = await fetch(base + path, {
       method, headers: { "content-type": "application/json" },
@@ -78,7 +76,7 @@ describe("surface pin provenance against the real server", () => {
     const port = await freePortBlock([0, 1]);
     base = `http://127.0.0.1:${port}`;
     output = "";
-    const proc = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/local-vm-hooks.mjs")).href,
+    const proc = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/vps-hooks.mjs")).href,
       "--import", pathToFileURL(join(ROOT, "apps/server/testing/desktop-parent.mjs")).href, join(ROOT, "apps/server/index.ts")], {
       cwd: ROOT, env: {
         TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
@@ -86,7 +84,7 @@ describe("surface pin provenance against the real server", () => {
         HOME: home, USERPROFILE: home, TAKO_DATA_DIR: data,
         APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
         TEMP: home, TMP: home, TMPDIR: home,
-        TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: ui, TAKO_TEST_VM_STATE: stateFile, TAKO_TEST_VPS_STATE: vpsStateFile,
+        TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: ui, TAKO_TEST_VPS_STATE: vpsStateFile,
         TAKO_TEST_DESKTOP_COMPUTER_USE: "1",
       }, stdio: ["ignore", "pipe", "pipe"],
     });
@@ -115,11 +113,9 @@ describe("surface pin provenance against the real server", () => {
     home = mkdtempSync(join(tmpdir(), "tako-surface-pins-"));
     data = join(home, "data");
     ui = join(home, "static");
-    stateFile = join(home, "vm.json");
     dumpFile = join(home, "dump.json");
     vpsStateFile = join(home, "vps.json");
     finishFile = join(home, "finish");
-    vmState();
     vpsState();
     mkdirSync(data);
     mkdirSync(join(ui, "assets"), { recursive: true });
@@ -211,7 +207,7 @@ describe("surface pin provenance against the real server", () => {
     await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { surface: "local" });
     await stop();
     editSavedBot(bot.id, saved => {
-      saved.computer = "vm";
+      saved.computer = "cloud";
       const target = saved.tasks.find((entry: any) => entry.threadId === task.threadId);
       target.surface = "local";
       delete target.surfaceSource;
@@ -300,7 +296,7 @@ describe("surface pin provenance against the real server", () => {
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
     await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { surface: "local" });
     await stop();
-    editSavedBot(bot.id, saved => { saved.computer = "vm"; });
+    editSavedBot(bot.id, saved => { saved.computer = "cloud"; });
     await start();
     expect(output).not.toContain("auto-pinned thread");
     expect(savedTask(bot.id, task.threadId)).toMatchObject({ surface: "local", surfaceSource: "user" });

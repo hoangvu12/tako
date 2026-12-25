@@ -52,7 +52,6 @@ export function routineRunsOn({ runOn, computer }: {
   const hint = t("routines.runsOn.localHint");
   if (runOn === "cloud") return { label: t("routines.runsOn.cloudDesktop"), hint: t("routines.runsOn.cloudDesktopHint") };
   if (computer === "cloud") return { label: t("routines.runsOn.botCloud"), hint };
-  if (computer === "vm") return { label: t("routines.runsOn.botVm"), hint };
   return { label: t("routines.runsOn.local"), hint };
 }
 

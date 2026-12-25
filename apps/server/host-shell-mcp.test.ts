@@ -6,7 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { modelPlace } from "./agents-bridge-switch.ts";
 import { commandEnvironment, hostShellTools, shellInvocation, findFiles, hostShellLaunch, findInvocations, handleHostShellRpc, mountsHostShell, runCommand, runProcess, type Runner } from "./host-shell-mcp.ts";
 
-const desktopTurn = { engineHasShell: false, desktopApp: true, worksOn: undefined, remoteComputer: false, thisComputerRefused: false, guest: false, testRun: false,
+const desktopTurn = { engineHasShell: false, desktopApp: true, worksOn: undefined, remoteComputer: false, guest: false, testRun: false,
   model: "hosted" as const, platform: "darwin" as const, watched: true };
 
 describe("mountsHostShell", () => {
@@ -17,7 +17,7 @@ describe("mountsHostShell", () => {
   });
   it("never lends it to an engine with its own shell, off the desktop app, on Off, a remote computer, a guest or a test run", () => {
     for (const change of [{ engineHasShell: true }, { desktopApp: false }, { worksOn: "off" }, { remoteComputer: true },
-      { thisComputerRefused: true }, { guest: true }, { testRun: true }]) {
+      { guest: true }, { testRun: true }]) {
       expect(mountsHostShell({ ...desktopTurn, ...change })).toBe(false);
     }
   });

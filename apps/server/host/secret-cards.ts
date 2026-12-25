@@ -22,14 +22,13 @@ import {
 import { EMAIL_CREDENTIAL, type EmailConnectAnswer, type EmailConnectRequest, type EmailServerFields } from "../../../packages/shared/email.ts";
 import type { SecretRequestCardData } from "../../../packages/shared/wire.ts";
 import type { AppConfig } from "../config.ts";
-import { perBotLocalVmTarget, poolLocalVmTarget, SHARED_LOCAL_VM_TARGET, VM_WORKSPACE_GUEST } from "../container-computer.ts";
 import { addHeldSecretScrubber } from "../redact.ts";
 import { CardSealError, createCardSealer, type CardSealer } from "../card-seal.ts";
 import { HomeOffline, type Vault } from "../home/vault.ts";
 import { SavedSecretsUnavailable } from "../saved-secrets.ts";
 import type { VaultOps } from "../vault-ops.ts";
 import type { SealedCardSecret } from "../../../packages/shared/saved-secrets.ts";
-import { SECRET_VALUE_MAX_BYTES, SecretVault, type SavedSecret, type SecretFileHome } from "../secret-vault.ts";
+import { SECRET_VALUE_MAX_BYTES, SecretVault, type SavedSecret } from "../secret-vault.ts";
 import {
   PHONE_SECRET_PROTOCOL_VERSION,
   PhoneSecretError,
@@ -75,8 +74,6 @@ export interface SecretCardsDeps {
   dataDir: string;
   /** The bot's own folder a turn in this conversation writes to. */
   layerFolder(botId: string, threadId: string): string;
-  /** The Local VM (its target key) this conversation's turn holds right now, if any. */
-  turnVm(threadId: string): string | undefined;
   /** The language a line in this conversation is written in for its person (apps/server/server-lines.ts). */
   threadLanguage?(threadId: string): string | undefined;
   /** The Email connector the mailbox card saves to: connecting proves it reads a real header before anything is kept. */
@@ -143,15 +140,6 @@ export function savedSecretText(label: string, saved: SavedSecret | null, fromVa
 
 function deliveryNote(botName: string, delivery: SecretDelivery, language: string | undefined): string {
   return serverLine(language, delivery === "file" ? "server.connect.secretFile" : "server.connect.secretRef", { bot: botName });
-}
-
-/** Where a file secret goes: the Local VM workspace its card names, else the bot's own folder. */
-function vmFileHome(botId: string, vm: string): SecretFileHome | null {
-  const pool = /^pool:(\d{1,4})$/.exec(vm);
-  const target = vm === SHARED_LOCAL_VM_TARGET.key ? SHARED_LOCAL_VM_TARGET
-    : pool ? poolLocalVmTarget(Number(pool[1]))
-      : perBotLocalVmTarget(botId).key === vm ? perBotLocalVmTarget(botId) : null;
-  return target ? { host: target.workspaceDir, shown: VM_WORKSPACE_GUEST } : null;
 }
 
 /** What the bot hears when the mailbox card settles; it never hears the password. */
@@ -230,7 +218,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
         return [];
       }
     };
-    return [...under(join(deps.dataDir, "workspaces")), join(deps.dataDir, "vm-home"), ...under(join(deps.dataDir, "vm-homes"))];
+    return under(join(deps.dataDir, "workspaces"));
   }
   const threadExists = (threadId: string) => Boolean(store.botByThread(threadId));
   const savedAt = (threadId: string, messageId: string) =>
@@ -255,8 +243,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
     // The Vault first: a refused save leaves the card open and nothing kept.
     const kept = remember && savedSecrets ? (await savedSecrets.secretSave({ label: secret.label, botId, value }), "vault" as const) : "once" as const;
     if (secret.delivery === "file") {
-      const home = (secret.vm ? vmFileHome(botId, secret.vm) : null) ?? { host: deps.layerFolder(botId, threadId), shown: deps.layerFolder(botId, threadId) };
-      vault.saveFile(owner, message.id, value, home);
+      vault.saveFile(owner, message.id, value, deps.layerFolder(botId, threadId));
     } else {
       vault.saveRef(owner, message.id, secret.label, value);
     }
@@ -713,7 +700,6 @@ export function createSecretCards(deps: SecretCardsDeps) {
     // what to connect is a question for the chat, never a card: the answer comes back as pasted above
     if (namesLink(asked.label)) return { status: 200, body: { label: asked.label, missing: true, text: missingLinkText(asked.label) } };
     const mismatch = earlier && kept ? earlier.secret!.delivery : undefined;
-    const vm = asked.delivery === "file" ? deps.turnVm(threadId) : undefined;
     const language = deps.threadLanguage?.(threadId);
     const message = store.appendMessage(threadId, {
       role: "bot",
@@ -727,7 +713,6 @@ export function createSecretCards(deps: SecretCardsDeps) {
         placeholder: asked.placeholder,
         helpUrl: "",
         delivery: asked.delivery,
-        ...(vm ? { vm } : {}),
         requestKey: randomUUID(),
       },
     });
@@ -796,9 +781,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
     let saved: SavedSecret;
     try {
       if (asked.delivery === "file") {
-        const vm = deps.turnVm(threadId);
-        const home = (vm ? vmFileHome(from.id, vm) : null) ?? { host: deps.layerFolder(from.id, threadId), shown: deps.layerFolder(from.id, threadId) };
-        saved = { file: vault.saveFile(owner, issue, value, home) };
+        saved = { file: vault.saveFile(owner, issue, value, deps.layerFolder(from.id, threadId)) };
       } else saved = { ref: vault.saveRef(owner, issue, asked.label, value) };
     } catch (error) {
       console.warn(`secret card: could not hand over a pasted secret: ${error instanceof Error ? error.name : "error"}`);
@@ -823,9 +806,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
     let saved: SavedSecret;
     try {
       if (asked.delivery === "file") {
-        const vm = deps.turnVm(threadId);
-        const home = (vm ? vmFileHome(from.id, vm) : null) ?? { host: deps.layerFolder(from.id, threadId), shown: deps.layerFolder(from.id, threadId) };
-        saved = { file: vault.saveFile(owner, issue, found.value, home) };
+        saved = { file: vault.saveFile(owner, issue, found.value, deps.layerFolder(from.id, threadId)) };
       } else saved = { ref: vault.saveRef(owner, issue, found.label, found.value) };
       await savedSecrets.secretUsed(found.id);
       issued.set(issuedKey(threadId, from.id, found.id), Date.now());

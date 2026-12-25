@@ -9,14 +9,12 @@ import { Icon } from "./Icon";
 export const SIGN_IN_SCREEN_MS = 4000;
 const RETRY_MS = 10_000;
 
-/** The view-only frame each computer gives, as an image address; null for a place with no picture to show. */
+/** The view-only frame a cloud computer gives, as an image address; null for a place with no picture to show. */
 export function signInScreenPath(place: string, botId: string, threadId: string): string | null {
-  const suffix = place === "vm" ? "local-computer/screenshot" : place === "cloud" ? "computer/screenshot" : null;
-  return suffix ? `/api/bots/${encodeURIComponent(botId)}/${suffix}?threadId=${encodeURIComponent(threadId)}` : null;
+  return place === "cloud" ? `/api/bots/${encodeURIComponent(botId)}/computer/screenshot?threadId=${encodeURIComponent(threadId)}` : null;
 }
 
-export function frameAddress(reply: { image?: unknown; png?: unknown; format?: unknown }): string | null {
-  if (typeof reply.image === "string" && reply.image) return reply.image;
+export function frameAddress(reply: { png?: unknown; format?: unknown }): string | null {
   if (typeof reply.png === "string" && reply.png.trim()) return `data:${reply.format === "jpeg" ? "image/jpeg" : "image/png"};base64,${reply.png}`;
   return null;
 }

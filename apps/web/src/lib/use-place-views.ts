@@ -18,5 +18,5 @@ export function usePlaceViews(bot: Bot): Record<Place, { view: PlaceView; reacha
     const offered = placeOffered(place, state.config);
     return { view, offered, reachable: offered && !placeBlocked(view) };
   };
-  return { cloud: entry("cloud"), vm: entry("vm"), local: entry("local"), browser: entry("browser") };
+  return { cloud: entry("cloud"), local: entry("local"), browser: entry("browser") };
 }

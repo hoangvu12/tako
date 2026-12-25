@@ -44,7 +44,7 @@ describe("the workspace's one shared computer", () => {
     const { registry } = fixture();
     const shared = registry.forBot({}, true)!;
     expect(registry.forBot({ computer: "cloud" }, true)).toEqual(shared);
-    for (const computer of ["off", "local", "vm", "browser"]) expect(registry.forBot({ computer }, true)).toBeUndefined();
+    for (const computer of ["off", "local", "browser"]) expect(registry.forBot({ computer }, true)).toBeUndefined();
     for (const bot of [{ vpsAlias: "private-host" }, { computer: "cloud", vpsAlias: "private-host" }]) expect(registry.forBot(bot, true)).toBeUndefined();
   });
 

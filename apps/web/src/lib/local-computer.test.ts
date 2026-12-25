@@ -61,7 +61,7 @@ describe("local computer UI eligibility", () => {
     expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: "cloud" } })).toBe(true);
     expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: "cloud", cloudBackend: "box" } })).toBe(true);
     expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: undefined } })).toBe(false);
-    expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: "vm" } })).toBe(false);
+    expect(persistedComputerSelectionMatches({ ...expected, persistedBot: { computer: "local" } })).toBe(false);
   });
 });
 

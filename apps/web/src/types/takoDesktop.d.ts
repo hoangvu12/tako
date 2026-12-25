@@ -63,13 +63,6 @@ const __APP_VERSION__: string;
     };
   };
 
-  interface DesktopWorkspaceBounds {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  }
-
   interface BrowserSurfaceState {
     botId: string;
     open: boolean;
@@ -83,14 +76,6 @@ const __APP_VERSION__: string;
     profile?: string | null;
     mode?: "compact" | "expanded" | null;
     code?: "renderer-gone" | "profile-deleted" | "evicted";
-  }
-
-  interface DesktopWorkspaceState {
-    contextId: string;
-    open: boolean;
-    status: "opening" | "ready" | "error" | "closed";
-    interactive: boolean;
-    code?: "load-failed" | "renderer-gone";
   }
 
   /** Whether the desktop is holding this computer awake for routines. */
@@ -315,24 +300,6 @@ const __APP_VERSION__: string;
         /** The current viewer state, for a panel to initialize from on mount. */
         currentState(): Promise<{ open: boolean; contextId: string | null }>;
         onState(cb: (state: { open: boolean; contextId: string | null }) => void): () => void;
-      };
-      /** Two Local VM viewers embedded in one app window. URLs are accepted
-       * only by main-process validation and never return over this bridge. */
-      desktopWorkspace?: {
-        open(input: {
-          contextId: string;
-          url: string;
-          title: string;
-          bounds: DesktopWorkspaceBounds;
-        }): Promise<DesktopWorkspaceState>;
-        layout(items: Array<{
-          contextId: string;
-          bounds: DesktopWorkspaceBounds;
-          visible: boolean;
-        }>): Promise<boolean>;
-        setInteractive(contextId: string | null): Promise<boolean>;
-        close(contextId?: string): Promise<boolean>;
-        onState(cb: (state: DesktopWorkspaceState) => void): () => void;
       };
       /** Native folder picker; resolves null when the user cancels. */
       pickFolder?(current?: string): Promise<string | null>;

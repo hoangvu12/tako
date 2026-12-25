@@ -141,7 +141,6 @@ describe("the right side", () => {
     expect(front({ computer: "cloud", ...worksOn("local") }, fromList)).toBe("browser");
     expect(front({ computer: "cloud", ...worksOn("browser") }, fromList)).toBe("browser");
     expect(front({ computer: "cloud" })).toBe("browser");
-    expect(front({ computer: "vm" }, fromList)).toBe("browser");
 
     noteDeviceFacts("studio", { config: { features: { browser: true }, ...fromList } as AppState["config"] });
     noteDeviceFacts("laptop", { config: { features: { browser: true } } as AppState["config"] });

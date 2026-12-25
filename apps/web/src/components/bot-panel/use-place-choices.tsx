@@ -22,7 +22,7 @@ interface PlaceOption {
   disabled?: boolean;
 }
 
-const PANEL_PLACE_LABEL = { cloud: "botPanel.place.cloud", vm: "botPanel.place.vm", browser: "botPanel.place.browser" } as const;
+const PANEL_PLACE_LABEL = { cloud: "botPanel.place.cloud", browser: "botPanel.place.browser" } as const;
 
 export function usePlaceChoices(bot: Bot) {
   const { state } = useStore();
@@ -45,14 +45,13 @@ export function usePlaceChoices(bot: Bot) {
     ...(placeViews.browser.offered || current === "browser" ? [choice("browser")] : []),
     ...(placeViews.cloud.offered && (!computers?.length || state.config?.vps?.configured || current === "cloud") ? [choice("cloud")] : []),
     ...(placeViews.cloud.offered ? (computers ?? []).map((computer): PlaceOption => ({ value: `computer:${computer.id}`, label: computer.name, hint: computer.address })) : []),
-    ...(placeViews.vm.offered || current === "vm" ? [choice("vm")] : []),
     { value: "off", label: t("botPanel.place.off") },
   ];
   const liveSurface = bot.tasks?.find((task) => task.threadId === bot.threadId)?.surface;
   const usingNow = liveSurface && liveSurface !== current ? placeLabel(liveSurface) : null;
   const currentLabel = options.find((option) => option.value === current)?.label
     ?? onComputer?.name ?? (bot.computer && bot.computer !== "off" ? placeLabel(bot.computer) : undefined);
-  return { options, current, currentLabel, usingNow, liveSurface, computers, thisComputerGone };
+  return { options, current, currentLabel, usingNow, computers, thisComputerGone };
 }
 
 export function usePlacePicker(bot: Bot, derived: Derived) {

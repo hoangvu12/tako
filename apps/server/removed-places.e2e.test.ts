@@ -13,7 +13,7 @@ const send = async (url: string, method: string, path: string, body?: unknown) =
   return { status: response.status, body: await response.json() as any };
 };
 
-it("moves bots and conversations saved on a Private desktop or the browser to Auto, with one line in each bot's chat", async () => {
+it("moves bots and conversations saved on the browser to Auto, with one line in each bot's chat", async () => {
   const server = await launchRestartableServer();
   try {
     const make = async (name: string, computer: string) => {
@@ -21,35 +21,32 @@ it("moves bots and conversations saved on a Private desktop or the browser to Au
       expect((await send(server.url, "PATCH", `/api/bots/${bot.id}`, { computer })).body.bot.computer).toBe(computer);
       return bot;
     };
-    const desktop = await make("Desk", "vm");
     const browser = await make("Surfer", "browser");
     const local = await make("Homebody", "local");
-    expect((await send(server.url, "PATCH", `/api/bots/${local.id}/tasks/${local.threadId}`, { surface: "vm" })).status).toBe(200);
+    expect((await send(server.url, "PATCH", `/api/bots/${local.id}/tasks/${local.threadId}`, { surface: "browser" })).status).toBe(200);
 
     await server.stop();
     await server.start();
 
     const bots = (await send(server.url, "GET", "/api/bots?messages=0")).body.bots as Bot[];
     const after = (bot: Bot) => bots.find((one) => one.id === bot.id)!;
-    expect(after(desktop)).not.toHaveProperty("computer");
     expect(after(browser)).not.toHaveProperty("computer");
     expect(after(local).computer).toBe("local");
     expect(after(local).tasks.find((task) => task.threadId === local.threadId)).not.toHaveProperty("surface");
     const notes = async (bot: Bot) => ((await send(server.url, "GET", `/api/threads/${bot.threadId}/messages`)).body.messages as Line[])
       .filter((line) => line.kind === "activity" && line.tool?.name.startsWith("This bot worked ")).map((line) => line.tool!.name);
-    expect(await notes(desktop)).toEqual(["This bot worked on the private desktop, which this version of Tako doesn't include, so it's now set to auto."]);
     expect(await notes(browser)).toEqual(["This bot worked in the built-in browser, which this version of Tako doesn't include, so it's now set to auto."]);
     expect(await notes(local)).toEqual([]);
 
     await server.stop();
     await server.start();
-    expect(await notes(desktop), "said once, not at every start").toHaveLength(1);
+    expect(await notes(browser), "said once, not at every start").toHaveLength(1);
   } finally {
     await server.close();
   }
 }, 120_000);
 
-it("mounts no browser for a bot's turn and offers it no Private desktop or browser to pick", async () => {
+it("mounts no browser for a bot's turn and offers it no browser to pick", async () => {
   const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_MODE: "hang" });
   const dump = fixture.fixtureDumpPath;
   const url = fixture.info.url;
@@ -66,7 +63,6 @@ it("mounts no browser for a bot's turn and offers it no Private desktop or brows
     expect(listed.status).toBe(200);
     const surfaces = ((await listed.json()) as { options: Array<{ surface: string }> }).options.map((option) => option.surface);
     expect(surfaces).toContain("cloud");
-    expect(surfaces).not.toContain("vm");
     expect(surfaces).not.toContain("browser");
     const picker = availableTools(catalogProfileFromEnv(agentsEnv(mcpConfig.mcpServers.agents))).find((tool) => tool.name === "select_computer");
     expect(JSON.stringify(picker?.inputSchema)).not.toContain("browser");

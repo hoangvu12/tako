@@ -55,7 +55,6 @@ export interface ConfigStatus {
   defaultModelSelection?: ModelSelection;
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number };
   automaticRecovery?: { enabled: boolean; backup?: ModelSelection };
-  localVm: { mode: "shared" | "per-bot" | "pool"; maxInstances: number; idleTimeoutMinutes?: number };
   /** `providerKeys`: names of the keys saved for OpenCode's other
    * providers, never the keys. */
   opencodeGo?: SavedKey & { providerKeys?: string[] };
@@ -144,7 +143,6 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     mcp: frame.mcp,
     threads: frame.threads,
     automaticRecovery: frame.automaticRecovery,
-    localVm: frame.localVm,
     opencodeGo: frame.opencodeGo,
     tts: frame.tts,
     voice: frame.voice, savedKeys: frame.savedKeys, apiKeys: frame.apiKeys,

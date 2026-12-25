@@ -28,6 +28,6 @@ export function computerProblem({ phase, failed, vps }: ComputerProblemInput): C
   }
   if (!failed) return null;
   if (phase === "error" && vps?.configured && vps.daemonUp === false) return { line: "computer.problem.unreachable", fix: "retry", keepsFiles };
-  if (phase === "error" || phase === "vm-unavailable" || phase === "starting") return { line: "computer.problem.failed", fix: "retry", keepsFiles };
+  if (phase === "error" || phase === "starting") return { line: "computer.problem.failed", fix: "retry", keepsFiles };
   return null;
 }

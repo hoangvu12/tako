@@ -82,7 +82,6 @@ describe("opensBrowserTakeoverDirectly", () => {
   it("falls back to the computer sheet for disabled, off, VM, or cloud desktop bots unless browser help is active", () => {
     expect(opensBrowserTakeoverDirectly({ id: "b1", browser: false }, {})).toBe(false);
     expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "off" }, {})).toBe(false);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "vm" }, {})).toBe(false);
     // a ready NAS desktop picked on a Mac or PC host opens that desktop, not the browser
     expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "cloud" }, { config: { vps: { configured: true } } })).toBe(false);
     expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "cloud", vpsAlias: "nas" }, {})).toBe(false);

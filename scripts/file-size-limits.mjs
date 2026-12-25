@@ -12,7 +12,6 @@ const MAX_LINES = {
   "apps/server/drivers/codex.ts": 1796,
   "apps/server/vps-computer.ts": 1416,
   "scripts/mcp-server.ts": 1161,
-  "apps/server/container-computer.ts": 1224,
   "apps/server/browser-runtime.ts": 1132,
   "apps/server/drivers/acp/core.ts": 1914,
   "apps/web/src/components/Composer.tsx": 1151,

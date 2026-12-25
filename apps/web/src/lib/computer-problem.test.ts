@@ -20,7 +20,6 @@ describe("a bot computer's problem in plain words", () => {
   it("asks to try again when the VPS can't be reached or the computer failed, and says nothing without a failure", () => {
     expect(computerProblem({ phase: "error", failed: true, vps: { configured: true, daemonUp: false } })).toMatchObject({ line: "computer.problem.unreachable", fix: "retry" });
     expect(computerProblem({ phase: "error", failed: true, vps: { configured: true, daemonUp: true } })).toMatchObject({ line: "computer.problem.failed", fix: "retry" });
-    expect(computerProblem({ phase: "vm-unavailable", failed: true })).toMatchObject({ line: "computer.problem.failed", fix: "retry" });
     expect(computerProblem({ phase: "error", failed: false })).toBeNull();
     expect(computerProblem({ phase: "ready", failed: true })).toBeNull();
   });

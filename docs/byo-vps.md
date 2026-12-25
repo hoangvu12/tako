@@ -83,8 +83,8 @@ computer tools, and deletion cleanup. The Settings inventory spans every server 
 computer with the alias that holds it.
 
 A bot cannot be moved to another server while its computer still lives on the old one, and the default alias
-cannot change while any computer it manages still exists: remove the computer first from Settings → Local VM →
-Self-hosted VPS computers (or by hand: `ssh old-server docker rm -f <container>`). A server
+cannot change while any computer it manages still exists: remove the computer first from Settings → Computer
+(or by hand: `ssh old-server docker rm -f <container>`). A server
 that cannot be reached never traps a bot: moving the bot to another server, switching its computer, or deleting
 it goes ahead, and the app says what may be left on that server and the command that removes it once the server
 is back. (Changing the default alias still waits until its server can be listed.) Any alias from your

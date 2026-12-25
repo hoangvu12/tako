@@ -242,8 +242,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "this device's computer",
     routes: [
-      "GET /api/local-computer", "POST /api/local-computer/(pull|run|start|stop|remove)", "GET /api/local-computer/instances", "POST /api/local-computer/interrupt",
-      "POST /api/local-computer/screenshot",
+      "POST /api/local-computer/interrupt",
     ],
   },
   {

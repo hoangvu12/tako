@@ -463,50 +463,6 @@ function upgradeMobile(req: IncomingMessage, socket: Duplex, head: Buffer, optio
   upstream.end();
 }
 
-/** Read-only (`action: "check"`); every failure is "no". */
-function harnessControlCheck(options: ProxyOptions) {
-  return (deviceId: string, botId: string, controlLeaseId: string): Promise<boolean> => new Promise((resolve) => {
-    const mutationToken = options.mutationToken?.();
-    if (options.mutationToken && !mutationToken) return resolve(false);
-    const body = JSON.stringify({ action: "check", controlLeaseId });
-    const headers: Record<string, string> = {
-      accept: "application/json",
-      "content-type": "application/json",
-      "content-length": String(Buffer.byteLength(body)),
-      "x-tako-companion": "1",
-      "x-tako-companion-device": deviceId,
-    };
-    if (mutationToken) headers["x-tako-companion-auth"] = mutationToken;
-    const request = httpRequest({
-      hostname: "127.0.0.1",
-      port: options.harnessPort,
-      path: `/api/bots/${encodeURIComponent(botId)}/computer/control`,
-      method: "POST",
-      headers,
-    }, (response) => {
-      const chunks: Buffer[] = [];
-      let size = 0;
-      response.on("data", (chunk: Buffer) => {
-        size += chunk.length;
-        if (size > 16_384) return request.destroy();
-        chunks.push(chunk);
-      });
-      response.once("end", () => {
-        try {
-          const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { owned?: unknown };
-          resolve(response.statusCode === 200 && parsed.owned === true);
-        } catch {
-          resolve(false);
-        }
-      });
-      response.once("error", () => resolve(false));
-    });
-    request.setTimeout(5_000, () => request.destroy());
-    request.once("error", () => resolve(false));
-    request.end(body);
-  });
-}
-
 /** an unremembered session: the harness says whether it is one of its phones, paired through the relay */
 async function admitMobile(options: ProxyOptions, admission: Admission, req: IncomingMessage, token: string): Promise<{ status: number; body: unknown } | "forward" | "not-phone"> {
   const verdict = await admission.admit(token, remoteHeaders(req), req.socket.remoteAddress ?? "");
@@ -526,7 +482,7 @@ async function admitMobile(options: ProxyOptions, admission: Admission, req: Inc
 
 export function createProxyHandler(options: ProxyOptions) {
   const admission = createMobileAdmission({ harnessPort: options.harnessPort });
-  const viewers = new CompanionViewerRelay({ checkControl: harnessControlCheck(options) });
+  const viewers = new CompanionViewerRelay();
   const capabilityStreams = new Map<string, Set<() => void>>();
   const handle = function handle(req: IncomingMessage, res: ServerResponse): void {
     const target = requestTarget(req.url);
@@ -866,12 +822,7 @@ export function createProxyHandler(options: ProxyOptions) {
           // deep nesting throws RangeError where JSON.parse does not.
           let text: string;
           try {
-            parsed = viewers.rewriteJoinResponse(
-              path,
-              parsed,
-              device?.id,
-              target.searchParams.get("controlLeaseId"),
-            );
+            parsed = viewers.rewriteJoinResponse(path, parsed, device?.id);
             text = JSON.stringify(scrub(parsed));
           } catch {
             sendJson(res, 502, { error: "the response could not be prepared for this device" });

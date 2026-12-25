@@ -765,22 +765,6 @@ describe("the phone's Computer tab", () => {
     }
   });
 
-  it("on this computer still shows a Private desktop bot's own screen, with no Tako cloud offer under it", () => {
-    fixture.otherServer = null;
-    const rendered = computer(makeBot({ computer: "vm" }));
-    expect(rendered.nodes.find((node) => node.type === OwnComputer)?.props.bot).toMatchObject({ id: "scout" });
-    expect(rendered.html).toContain('data-computer-waking=""');
-    expect(rendered.html).toContain(">Scout&#x27;s screen<");
-  });
-
-  it("on this computer follows an Auto bot's conversation onto the Private desktop and shows its screen", () => {
-    fixture.otherServer = null;
-    const onDesktop = computer(makeBot({ tasks: [{ threadId: "thread-scout", title: "Main", surface: "vm", surfaceAuto: true }] as Bot["tasks"] }));
-    expect(onDesktop.nodes.find((node) => node.type === OwnComputer)?.props.bot).toMatchObject({ id: "scout" });
-    expect(onDesktop.html).toContain(">Scout&#x27;s screen<");
-    const inBrowser = computer(makeBot({ tasks: [{ threadId: "thread-scout", title: "Main", surface: "browser", surfaceAuto: true }] as Bot["tasks"] }));
-    expect(inBrowser.nodes.some((node) => node.type === OwnComputer)).toBe(false);
-  });
 });
 
 describe("the Where it works sheet", () => {
@@ -789,11 +773,11 @@ describe("the Where it works sheet", () => {
     .map((node) => [node.props["data-panel-choice"], node.props.title, Boolean(node.props.disabled), node.props.checked]);
   const choose = (rendered: Rendered, value: string) => click(find(rendered, "data-panel-choice", value));
 
-  it("offers Let it choose, this computer, the Cloud desktop, the Private desktop and Off, with the chosen one checked", () => {
+  it("offers Let it choose, this computer, the Cloud desktop and Off, with the chosen one checked", () => {
     // The tests run on no platform in particular, so it reads This computer; a Mac says This Mac and Windows This PC.
     expect(choices(where(makeBot()))).toEqual([
       ["auto", "Let it choose", false, true], ["local", "This computer", false, false], ["cloud", "Cloud desktop", false, false],
-      ["vm", "Private desktop", false, false], ["off", "Off", false, false],
+      ["off", "Off", false, false],
     ]);
     expect(where(makeBot()).html).toContain('role="radiogroup"');
   });
@@ -804,8 +788,6 @@ describe("the Where it works sheet", () => {
     expect(patch).toHaveBeenLastCalledWith({ computer: "cloud" });
     choose(rendered, "local");
     expect(patch).toHaveBeenLastCalledWith({ computer: "local" });
-    choose(rendered, "vm");
-    expect(patch).toHaveBeenLastCalledWith({ computer: "vm" });
     choose(rendered, "off");
     expect(patch).toHaveBeenLastCalledWith({ computer: "off" });
     choose(where(makeBot({ computer: "cloud" })), "auto");
@@ -828,20 +810,11 @@ describe("the Where it works sheet", () => {
     fixture.places.cloud = [true, false, "not ready"];
     expect(find(where(makeBot()), "data-panel-choice", "cloud").props).toMatchObject({ disabled: true, hint: "not ready." });
     fixture.places.cloud = [false, false, "Not offered"];
-    expect(choices(where(makeBot())).map(([value]) => value)).toEqual(["auto", "local", "vm", "off"]);
+    expect(choices(where(makeBot())).map(([value]) => value)).toEqual(["auto", "local", "off"]);
     fixture.places.local = [false, false, "Not offered"];
     fixture.places.browser = [false, false, "Not offered"];
-    fixture.places.vm = [false, false, "Not offered"];
     expect(choices(where(makeBot())).map(([value]) => value)).toEqual(["auto", "off"]);
     expect(choices(where(makeBot({ computer: "browser" }))).map(([value, , disabled]) => [value, disabled])).toEqual([["auto", false], ["browser", true], ["off", false]]);
-  });
-
-  it("holds the Private desktop with the reason when the bot's model cannot use it, and keeps a bot already on it checked when it is not offered", () => {
-    fixture.places.vm = [true, false, "Not with this model"];
-    expect(find(where(makeBot()), "data-panel-choice", "vm").props).toMatchObject({ disabled: true, hint: "Not with this model." });
-    fixture.places.vm = [false, false, "Not offered"];
-    expect(choices(where(makeBot())).map(([value]) => value)).not.toContain("vm");
-    expect(choices(where(makeBot({ computer: "vm" }))).find(([value]) => value === "vm")).toEqual(["vm", "Private desktop", true, true]);
   });
 
   it("says where the bot works right now when that is not the place chosen", () => {

@@ -720,7 +720,6 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       const calls = readFileSync(dockerLog, "utf8");
       expect(driverSessions(calls)).toMatch(new RegExp(`ssh://production-vps .*${CONTAINER_ID}`));
 
-      // The Local VM boot probe also hits the fake docker, without -H.
       const invocations = calls
         .split("\n")
         .filter((line) => line.startsWith("-H ssh://"));

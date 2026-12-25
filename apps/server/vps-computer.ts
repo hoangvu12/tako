@@ -10,7 +10,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import type { Readable } from "node:stream";
 
-import { wholeScreenshot } from "./container-computer.ts";
+import { wholeScreenshot } from "./screenshot-check.ts";
 import { raisePidsLimit } from "./container-limits.ts";
 import { forceStopContainer, type DockerCall } from "./vps-container-health.ts";
 import { admitVpsDesktop, desktopUpdateArgs, type VpsDesktopLimits } from "./vps-capacity.ts";
@@ -105,7 +105,7 @@ export type VpsCommandRunner = (
 /** `update`: replaces an outdated bot desktop on its home volume and leaves the new one asleep. */
 export type VpsLifecycleAction = "provision" | "start" | "stop" | "remove" | "update";
 
-export function vpsStartsForTurn(input: { wants: "cloud" | "vm" | "local" | "off" | undefined; autoStartVps?: boolean; automationSource?: string }): boolean {
+export function vpsStartsForTurn(input: { wants: "cloud" | "local" | "off" | undefined; autoStartVps?: boolean; automationSource?: string }): boolean {
   if (input.wants === "cloud") return true;
   if (input.wants !== undefined) return false;
   return input.autoStartVps === true || Boolean(input.automationSource);

@@ -152,9 +152,6 @@ The [page health and recorded browser steps check](browser-steps.md) drives the
 real engine against a fixture page with failing requests and page errors, and
 reads the recorded steps back through the server.
 
-The [Local VM resume fixture](local-vm-resume.md) checks idle stop, restart
-recovery, guarded resume and the stopped-to-ready Computer panel flow.
-
 The [bot desktop interaction fixture](bot-desktop-interaction.md) has two bots work on two screens of one desktop at the same time, with agent-desktop and the app's browser relay, and checks what survives a restart.
 
 The [remote desktop viewer fixture](desktop-viewer.md) checks the bundled
@@ -247,9 +244,6 @@ flow, credential rotation, account ownership, and native Responses routing.
 
 The [mention fixture](mentions.md) checks candidate selection, composer highlighting,
 sent mentions, multiline scrolling and responsive wrapping in real chat views.
-
-The [Local VM routing notes](local-vm-routing.md) say which tests cover per-bot
-desktop routing, cancellation, and computer authority cleanup.
 
 ## Evidence
 

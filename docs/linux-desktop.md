@@ -176,7 +176,7 @@ considered for automatic discovery.
 
 ### A bot needs computer tools
 
-Connect your VPS in **Settings → Computer**, or use a Local VM.
+Connect your VPS in **Settings → Computer**.
 
 ### The AppImage does not start
 

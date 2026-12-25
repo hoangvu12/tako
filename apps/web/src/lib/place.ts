@@ -4,8 +4,8 @@ import { toolSurfaceKind } from "../../../../packages/shared/tool-surface";
 import type { Bot, Task } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 
-export type Place = "cloud" | "vm" | "local" | "browser";
-export const PLACES: readonly Place[] = ["cloud", "vm", "local", "browser"];
+export type Place = "cloud" | "local" | "browser";
+export const PLACES: readonly Place[] = ["cloud", "local", "browser"];
 export type EffectivePlace = Place | "auto" | "off";
 
 export function placeOffered(place: Place, config: { offersThisComputer?: boolean } & FeatureFlagConfig | null | undefined): boolean {
@@ -37,8 +37,8 @@ export function hasOwnBrowser(bot: Pick<Bot, "computer" | "browser">, config: Fe
   return builtInBrowserEnabled(config) && bot.browser !== false && bot.computer !== "off";
 }
 
-export function isComputerPlace(place: EffectivePlace): place is "cloud" | "vm" | "local" {
-  return place === "cloud" || place === "vm" || place === "local";
+export function isComputerPlace(place: EffectivePlace): place is "cloud" | "local" {
+  return place === "cloud" || place === "local";
 }
 
 export function placeLabelKey(place: EffectivePlace): LocaleKey {

@@ -40,8 +40,7 @@ async function openInFolders(path: string, folders: BotFolders): Promise<OpenedM
     throw new Unreadable(error.status === 403 ? "Only files in your working folder or attached to this conversation can be read. Save it there first." : `Nothing was found at ${path.slice(0, 200)}.`);
   }
   if (!(await stat(source)).isFile()) throw new Unreadable("That is a folder, not a file.");
-  const { roots, vmWorkspace } = await folders();
-  return openMessageFile(source, vmWorkspace ? [vmWorkspace, ...roots] : roots);
+  return openMessageFile(source, await folders());
 }
 
 async function textOf(file: OpenedMessageFile, signal: AbortSignal): Promise<string> {

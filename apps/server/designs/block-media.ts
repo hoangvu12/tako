@@ -58,8 +58,7 @@ export async function readChatFile(path: string, { folders, openAttachment }: Ch
   let opened = await openAttachment(path);
   try {
     if (!opened) {
-      const { roots, vmWorkspace } = await folders();
-      opened = await openMessageFile(await botFileSource(path, folders), vmWorkspace ? [vmWorkspace, ...roots] : roots);
+      opened = await openMessageFile(await botFileSource(path, folders), await folders());
     }
   } catch (error) {
     const { status, message } = error as Error & { status?: number };

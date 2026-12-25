@@ -36,7 +36,7 @@ function carriedChat(chat: TaskRecord, dataDir: string): Record<string, unknown>
   return {
     ...rest,
     ...(approvalMode === "custom" ? {} : { approvalMode, autoApprove }),
-    ...(surface === "local" || surface === "vm" ? {} : { surface, surfaceSource }),
+    ...(surface === "local" ? {} : { surface, surfaceSource }),
     ...(folderElsewhere(cwd as string | null | undefined, dataDir) ? {} : { cwd }),
   };
 }

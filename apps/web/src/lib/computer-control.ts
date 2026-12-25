@@ -2,7 +2,7 @@ import type { ComputerHelpRef } from "../../../../packages/shared/wire";
 
 export type ComputerControlAction = "take" | "release";
 
-const HELP_PLACES = new Set(["browser", "local", "vm", "cloud"]);
+const HELP_PLACES = new Set(["browser", "local", "cloud"]);
 
 export function parseComputerHelp(value: unknown): ComputerHelpRef | null {
   const ref = value as Partial<Record<keyof ComputerHelpRef, unknown>> | null;

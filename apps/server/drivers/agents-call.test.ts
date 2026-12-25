@@ -272,7 +272,7 @@ describe("select_computer with nothing to select", () => {
     }
   });
   it("adds nothing when a computer is available", async () => {
-    const result = await callTool("select_computer", {}, context({ client: { api: async () => ({ current: "off", options: [{ surface: "vm", available: true }] }), apiResponse: async () => ({ ok: true, status: 200, body: {} }) } }));
+    const result = await callTool("select_computer", {}, context({ client: { api: async () => ({ current: "off", options: [{ surface: "cloud", available: true }] }), apiResponse: async () => ({ ok: true, status: 200, body: {} }) } }));
     expect(result.text).not.toContain("need none");
   });
   it("adds nothing when one of the person's computers is on, and says so when that one is off too", async () => {

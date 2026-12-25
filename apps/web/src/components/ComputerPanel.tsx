@@ -1,14 +1,12 @@
 import { trailHeaders } from "@/lib/trail";
 import { cloudEngineOf } from "@/lib/remote-desktop";
 import { canWorkOnCloud } from "../../../../packages/shared/cloud-computer";
-import { viewerTargetId } from "../../../../packages/shared/desktop-viewer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveDesktop } from "./live-desktop-module";
 import { lastScreen, rememberScreen, SteadyImage } from "./bot-panel/last-screen";
 import { phoneApp } from "@/lib/store-app";
 import { confirmWithSystem } from "@/lib/system-dialog";
 import { z } from "zod";
-import { waitForLocalVmReady } from "@/lib/local-vm-readiness";
 import { api, ApiError, currentTaskBot, useStore, type Bot } from "@/state/store";
 import { AsleepMascot, COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT, COMPUTER_WAKE_BUTTON_CLASS, ComputerWaking } from "./bot-panel/ComputerScreenMascot";
 import { takeQueuedComputerWake } from "./bot-panel/computer-wake-queue";
@@ -56,8 +54,6 @@ type Phase =
   | "checking"
   | "starting"
   | "ready"
-  | "vm"
-  | "vm-unavailable"
   | "vps-unconfigured"
   | "vps-incompatible"
   | "vps-stopped"
@@ -66,26 +62,6 @@ type Phase =
   | "browser"
   | "off"
   | "error";
-
-interface LocalVmStatus {
-  resumable?: boolean;
-  stop_reason?: "idle" | null;
-  mode: "shared" | "per-bot" | "pool";
-  max_instances: number;
-  image: boolean;
-  create_supported: boolean;
-  container: "running" | "stopped" | "missing";
-  imageMatches: boolean;
-  managed: boolean;
-  network: "loopback" | "unsafe" | "unknown";
-  security: "hardened" | "unsafe" | "unknown";
-  persistence: "durable" | "unsafe" | "unknown";
-  desktopReady: boolean;
-  ready: boolean;
-  problem: string | null;
-  viewer_url: string;
-  target_key: string;
-}
 
 /** Readiness checks while a cloud computer starts: twenty quick ones, then every two seconds, about half a minute. */
 const STARTING_POLLS = 33;
@@ -125,7 +101,6 @@ export function ComputerPanel({
   const { capabilities } = useDesktopCapabilities();
   const placeSeat = usePlaceSeat(capabilities.host.platform);
   const canManageCloud = placeSeat.role === "admin" && (livePlace === "cloud" || livePlace === "auto");
-  const canManageVm = placeSeat.role === "admin" && profileBot.computer === "vm" && livePlace === "vm";
   const [phase, setPhase] = useState<Phase>("checking");
   const [persistedComputerSelection, setPersistedComputerSelection] = useState<{
     botId: string;
@@ -194,13 +169,9 @@ export function ComputerPanel({
   const [containerState, setContainerState] = useState<string | null>(null);
   const [polledFrame, setPolledFrame] = useState<{ png: string; mime: string } | null>(null);
   const [previewError, setPreviewError] = useState<Error | string | null>(null);
-  const [vmFrame, setVmFrame] = useState<string | null>(null);
-  const [vmStatus, setVmStatus] = useState<LocalVmStatus | null>(null);
   const [vpsStatus, setVpsStatus] = useState<VpsComputerStatus | null>(null);
   const viewerConnectionKey = `${bot.id}:${bot.threadId}:${bot.computer}:vps:${vpsStatus?.resourceKey ?? ""}:${vpsStatus?.viewerKey ?? ""}`;
-  const [pending, setPending] = useState<
-    "provision" | "replace" | "vm-start" | null
-  >(null);
+  const [pending, setPending] = useState<"provision" | "replace" | null>(null);
   const [controlPending, setControlPending] = useState(false);
   // the person woke this computer: its picture is asked for beside the wake, keyed to the conversation it began in
   const [wakeViewer, setWakeViewer] = useState<string | null>(null);
@@ -246,7 +217,7 @@ export function ComputerPanel({
       if (controller.signal.aborted) return;
       const surface = status.surface;
       setAutoSurface({ key: connectionKey, revision: retry, surface:
-        surface === "cloud" || surface === "vm" || surface === "local" || surface === "browser" || surface === "off"
+        surface === "cloud" || surface === "local" || surface === "browser" || surface === "off"
           ? surface : undefined, ...(surface === "cloud" && typeof status.ready === "boolean" ? { status } : {}) });
     }).catch((cause) => {
       if (controller.signal.aborted) return;
@@ -255,16 +226,6 @@ export function ComputerPanel({
     });
     return () => controller.abort();
   }, [connectionKey, livePlace, computerSelectionPersisted, threadPath, retry]);
-  const vmResumable = phase === "vm-unavailable" && vmStatus?.resumable === true;
-  const vmReadinessAttempts = useRef(0);
-  const vmActionController = useRef<AbortController | null>(null);
-  useEffect(() => {
-    if (vmActionController.current?.signal.aborted) {
-      vmActionController.current = null;
-      setPending(null);
-    }
-    return () => { vmActionController.current?.abort(); };
-  }, [bot.id, bot.threadId, bot.computer]);
   const selectedInstance = state.instances.find(
     (instance) => instance.instanceId === bot.modelSelection.instanceId,
   );
@@ -294,14 +255,7 @@ export function ComputerPanel({
     };
   }, [bot.id]);
 
-  useEffect(() => {
-    vmReadinessAttempts.current = 0;
-  }, [bot.id, bot.computer]);
   const enginesUnknown = state.instances.length === 0;
-  const vmSupported = enginesUnknown || Boolean(
-    selectedInstance?.snapshot.state === "available" &&
-      selectedInstance.capabilities?.computerMcp,
-  );
   const cloudSupported = enginesUnknown || canWorkOnCloud(cloudEngineOf(selectedInstance));
   useEffect(() => {
     let alive = true;
@@ -313,8 +267,6 @@ export function ComputerPanel({
       setPhase("checking");
       setPolledFrame(null);
       setPreviewError(null);
-      setVmFrame(null);
-      setVmStatus(null);
       setVpsStatus(null);
       setError(null);
     }
@@ -340,59 +292,6 @@ export function ComputerPanel({
       return;
     }
     if (!selectedInstance && !state.hydrated) { setPhase("checking"); return; }
-    if (bot.computer === "vm") {
-      if (!vmSupported) {
-        setError(new LocalizedPanelError("computer.err.vmEngine"));
-        setPhase("vm-unavailable");
-        return;
-      }
-      let retryTimer: number | undefined;
-      api(threadPath("local-computer"))
-        .then((rawStatus) => {
-          if (!alive) return;
-          const status: LocalVmStatus = rawStatus;
-          setResolvedComputerSelection({ botId: bot.id, threadId: bot.threadId, computer: bot.computer, cloudBackend });
-          setVmStatus(status);
-          if (status.ready) {
-            vmReadinessAttempts.current = 0;
-            setPhase("vm");
-          } else if (
-            status.container === "running" &&
-            status.imageMatches &&
-            status.managed &&
-            status.network === "loopback" &&
-            status.security === "hardened" &&
-            status.persistence === "durable" &&
-            !status.desktopReady &&
-            vmReadinessAttempts.current < 15
-          ) {
-            vmReadinessAttempts.current += 1;
-            setError(null);
-            setPhase("checking");
-            retryTimer = window.setTimeout(() => setRetry((n) => n + 1), 2000);
-          }
-          else {
-            const canCreateHere =
-              status.mode === "per-bot" &&
-              status.container === "missing" &&
-              status.image &&
-              status.create_supported;
-            setError(canCreateHere || status.resumable ? null : new LocalizedPanelError(
-              "computer.err.vmOpenSettings", status.problem, "computer.err.vmNotReady",
-            ));
-            setPhase("vm-unavailable");
-          }
-        })
-        .catch((e) => {
-          if (!alive) return;
-          setError(e.message);
-          setPhase("vm-unavailable");
-        });
-      return () => {
-        alive = false;
-        if (retryTimer !== undefined) window.clearTimeout(retryTimer);
-      };
-    }
     if (bot.computer === "cloud" && !cloudSupported) {
       setPhase("error");
       return;
@@ -482,7 +381,6 @@ export function ComputerPanel({
     retry,
     selectedInstance?.driverKind,
     state.hydrated,
-    vmSupported,
     cloudSupported,
     state.config?.vps?.sshAlias,
     computerSelectionPersisted,
@@ -527,13 +425,12 @@ export function ComputerPanel({
   }, [bot.id, dispatch]);
   const wakingHere = wakeViewer === viewerConnectionKey && pending === "provision" && bot.computer === "cloud" && !vpsStatus?.sharedComputer;
   const liveTarget = !computerStatusCurrent ? null
-    : phase === "vm" && vmStatus?.viewer_url && vmStatus.target_key ? viewerTargetId({ key: vmStatus.target_key })
-      : cloudPreviewReady || wakingHere ? `vps/${bot.id}` : null;
+    : cloudPreviewReady || wakingHere ? `vps/${bot.id}` : null;
   const windowVisible = usePageVisible();
   const pageVisible = windowVisible && visible;
   // the viewer's code is fetched while the computer sleeps, so waking it never waits on a download; without it (a
   // failed download) the screen is shown in pictures instead
-  const viewerCode = useLiveDesktop(Boolean(liveTarget) || bot.computer === "cloud" || bot.computer === "vm");
+  const viewerCode = useLiveDesktop(Boolean(liveTarget) || bot.computer === "cloud");
   const viewerLoads = viewerCode.kind !== "failed";
   const livePreview = Boolean(liveTarget) && viewerLoads && livePreviewFailed !== viewerConnectionKey && pageVisible;
   const takeover = useComputerTakeover({
@@ -611,54 +508,13 @@ export function ComputerPanel({
     };
   }, [cloudPreviewReady, threadPath, cloudBackend, viewerOpen, liveHere, livePreview, pageVisible, pending, controlPending]);
 
-  useEffect(() => {
-    if (phase !== "vm" || !computerStatusCurrent || viewerOpen || liveHere || livePreview || !pageVisible) return;
-    const controller = new AbortController();
-    let inFlight = false;
-    let lastAttemptAt = -Infinity;
-    let retryDelay: number | null = null;
-    let initialAttempt = true;
-    const shoot = async () => {
-      if (inFlight || controller.signal.aborted) return;
-      if (Date.now() - lastAttemptAt < (retryDelay ?? (bot.busy ? 3000 : 30_000))) return;
-      inFlight = true;
-      retryDelay = null;
-      try {
-        const { image } = await api(threadPath("local-computer/screenshot"), { method: "POST", signal: controller.signal });
-        if (!controller.signal.aborted && typeof image === "string") {
-          setVmFrame(image);
-          setPreviewError(null);
-        }
-      } catch (e) {
-        if (!controller.signal.aborted) {
-          retryDelay = 5000;
-          if (initialAttempt) setError(friendlyError(e));
-          else setPreviewError(e instanceof Error ? e : new LocalizedPanelError("computer.err.screenUnavailable"));
-        }
-      } finally {
-        inFlight = false;
-        initialAttempt = false;
-        lastAttemptAt = Date.now();
-      }
-    };
-    void shoot();
-    const timer = window.setInterval(() => void shoot(), bot.busy ? 3000 : 30_000);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-    };
-  }, [phase, computerStatusCurrent, threadPath, viewerOpen, liveHere, livePreview, pageVisible, bot.busy, setError, setPreviewError, setVmFrame]);
-
-  const frameSrc = !computerStatusCurrent ? null :
-    phase === "vm"
-      ? vmFrame
-      : cloudPreviewReady || (bot.computer === "cloud" && phase === "starting")
-        ? polledFrame && `data:${polledFrame.mime};base64,${polledFrame.png}`
-        : null;
+  const frameSrc = computerStatusCurrent && (cloudPreviewReady || (bot.computer === "cloud" && phase === "starting"))
+    ? polledFrame && `data:${polledFrame.mime};base64,${polledFrame.png}`
+    : null;
   // the phone shows an awake computer's last picture while its view comes back, and each new one only once it is decoded
   const phone = phoneApp();
   useEffect(() => { if (phone) rememberScreen(bot.id, bot.threadId, frameSrc); }, [phone, bot.id, bot.threadId, frameSrc]);
-  const picture = frameSrc ?? (phone && computerStatusCurrent && (cloudPreviewReady || phase === "vm") ? lastScreen(bot.id, bot.threadId) : null);
+  const picture = frameSrc ?? (phone && computerStatusCurrent && cloudPreviewReady ? lastScreen(bot.id, bot.threadId) : null);
 
   useEffect(() => {
     let alive = true;
@@ -714,7 +570,7 @@ export function ComputerPanel({
 
   const wakeCloudComputer = () => {
     if (computerAction.current) return;
-    void follow(startComputerWake(wakeKey, "provision", viewerConnectionKey, () => api(threadPath("computer/provision"), { method: "POST" })), new AbortController(), viewerConnectionKey);
+    void follow(startComputerWake(wakeKey, viewerConnectionKey, () => api(threadPath("computer/provision"), { method: "POST" })), new AbortController(), viewerConnectionKey);
   };
 
   const follow = (request: Promise<VpsComputerStatus>, controller: AbortController, viewer: string) => {
@@ -766,38 +622,6 @@ export function ComputerPanel({
     if (!controller.signal.aborted) wakeCloudComputer();
   };
 
-  const startVm = () => {
-    if (vmActionController.current) return;
-    const lifecyclePath = vmStatus?.mode === "per-bot" ? `/api/bots/${bot.id}/local-computer/start` : "/api/local-computer/start";
-    const statusPath = threadPath("local-computer");
-    void followVm(startComputerWake(wakeKey, "vm-start", viewerConnectionKey, async () =>
-      waitForLocalVmReady(await api(lifecyclePath, { method: "POST", body: "{}" }), () => api(statusPath), new AbortController().signal)), new AbortController());
-  };
-
-  const followVm = async (request: Promise<LocalVmStatus>, controller: AbortController) => {
-    vmActionController.current = controller;
-    setPending("vm-start");
-    setError(null);
-    vmReadinessAttempts.current = 0;
-    try {
-      const status = await request;
-      if (controller.signal.aborted) return;
-      if (!status.ready) throw new Error(status.problem ?? t("computer.err.vmNotReady"));
-      setVmStatus(status);
-      setPhase("vm");
-    } catch (e) {
-      if (controller.signal.aborted) return;
-      setError(friendlyError(e));
-      setPhase("vm-unavailable");
-    } finally {
-      if (vmActionController.current === controller && !controller.signal.aborted) {
-        vmActionController.current = null;
-        setPending(null);
-        setRetry((n) => n + 1);
-      }
-    }
-  };
-
   const openConnectionSettings = () => dispatch({ type: "toggleAppSettings", open: true, section: "computer" });
 
   const cloudView = placeViewFor({
@@ -811,9 +635,6 @@ export function ComputerPanel({
   });
   const screenLine = cloudPreviewReady ? t("computer.waitingFrame")
     : phase === "ready" ? t("computer.autoChooseCloudOpen")
-    : phase === "vm" ? t("computer.capturingVm")
-    : vmResumable ? t("computer.phase.vmStopped")
-    : phase === "vm-unavailable" ? t("computer.phase.vmUnavailable")
     : phase === "vps-incompatible" ? t("computer.phase.vpsIncompatible")
     : phase === "vps-unconfigured" || (bot.computer === "cloud" && placeBlocked(cloudView)) ? cloudView.line
     : phase === "off" ? t("botPanel.ui.placeViewOffShort")
@@ -823,22 +644,17 @@ export function ComputerPanel({
   const wakeOnWay = useComputerWake(wakeKey);
   useEffect(() => {
     if (!wakeOnWay || wakeOnWay.settled) return;
-    const following = wakeOnWay.kind === "provision" ? computerAction.current : vmActionController.current;
-    if (following && !following.signal.aborted) return;
-    const controller = new AbortController();
-    if (wakeOnWay.kind === "provision") void follow(wakeOnWay.promise as Promise<VpsComputerStatus>, controller, wakeOnWay.viewer);
-    else void followVm(wakeOnWay.promise as Promise<LocalVmStatus>, controller);
+    if (computerAction.current && !computerAction.current.signal.aborted) return;
+    void follow(wakeOnWay.promise as Promise<VpsComputerStatus>, new AbortController(), wakeOnWay.viewer);
   }, [wakeOnWay, pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const wakeCloud = canManageCloud && vpsStatus?.configured && (phase === "vps-stopped" || phase === "vps-unconfigured" || phase === "error");
-  const wakeVm = canManageVm && vmResumable && vmStatus.mode !== "pool";
   useEffect(() => {
     if (queuedWake === null) return;
     if (queuedWake !== wakeKey) return setQueuedWake(null);
     if (phase === "checking" || pending !== null) return;
     setQueuedWake(null);
     if (wakeCloud) wakeCloudComputer();
-    else if (wakeVm) startVm();
   });
 
   // a wake that updates the computer says so, rather than "waking up" for minutes
@@ -861,7 +677,7 @@ export function ComputerPanel({
 
   const wakeQueued = queuedWake === wakeKey;
   const checking = phase === "checking" && pending === null;
-  const waking = pending === "provision" || pending === "replace" || pending === "vm-start" || phase === "starting" || wakeQueued;
+  const waking = pending === "provision" || pending === "replace" || phase === "starting" || wakeQueued;
   const problem = phase === "vps-stopped" || phase === "vps-unconfigured" || waking ? null
     : computerProblem({ phase, failed: Boolean(errorText), vps: vpsStatus })
       ?? (errorText ? { line: "computer.problem.failed" as const, fix: "retry" as const, keepsFiles: true } : null);
@@ -869,7 +685,6 @@ export function ComputerPanel({
     if (kind === "replace") void replaceComputer(keepsFiles);
     else if (kind === "settings") openConnectionSettings();
     else if (wakeCloud) wakeCloudComputer();
-    else if (wakeVm) startVm();
     else { setError(null); setRetry(value => value + 1); }
   };
   const noComputer = phase === "browser" || phase === "local" || phase === "auto-unavailable" || (phase === "off" && profileBot.computer !== "off");
@@ -881,19 +696,18 @@ export function ComputerPanel({
   const wake = () => {
     if (checking) setQueuedWake(wakeKey);
     else if (wakeCloud) wakeCloudComputer();
-    else if (wakeVm) startVm();
     else if (ownComputer) { chooseItsComputer(); setQueuedWake(wakeKey); }
     else if (phase === "vps-incompatible" && problem) fix(problem.fix, problem.keepsFiles);
     else if (phase === "vps-unconfigured") openConnectionSettings();
     else setRetry(value => value + 1);
   };
-  const frameActionLabel = waking ? t("computer.wakingUp") : checking || wakeCloud || wakeVm || ownComputer ? t("botPanel.screen.wake")
+  const frameActionLabel = waking ? t("computer.wakingUp") : checking || wakeCloud || ownComputer ? t("botPanel.screen.wake")
     : needsAdmin ? t("place.askAdmin")
     : phase === "vps-incompatible" && problem ? t(problem.line, { name: bot.name }) : screenLine;
   const frame = remoteFrame ?? (!waking && picture ? phone
       ? <SteadyImage src={picture} alt={t("computer.screenOf", { name: bot.name })} className="absolute inset-0 size-full object-contain" />
       : <img src={picture} alt={t("computer.screenOf", { name: bot.name })} className="absolute inset-0 size-full object-contain" /> : null);
-  const pictureOnWay = !frame && !waking && (cloudPreviewReady || phase === "vm") && !previewError;
+  const pictureOnWay = !frame && !waking && cloudPreviewReady && !previewError;
   const stage = remoteFrame ? desktopDecoded ? "screen" : "loading" : frame ? "screen" : waking || pictureOnWay ? "loading" : phase === "off" && !noComputer ? "off" : "asleep";
   const wakeRequested = !frame && (waking || pictureOnWay);
   const wakingShown = wakeRequested || Boolean(remoteFrame && !desktopDecoded && !takeover.expanded && !(phone && picture));

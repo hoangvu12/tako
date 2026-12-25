@@ -6,13 +6,12 @@ import { phoneApp } from "@/lib/store-app";
 import { ThreadLinkContext } from "@/components/ThreadLinkMenu";
 import { ChatBusyContext } from "@/components/MessageActions";
 import { localSystemVoiceActive } from "@/lib/local-voice";
-import { computerStartLine, useScreensWhile } from "@/lib/computer-start";
 import { useCaptionChrome } from "@/components/DesktopCapabilities";
 import { api, currentTaskBot, shownTranscript, useStore, visibleMessages, type Bot, type ConfigStatus, type InstanceInfo, type Message } from "@/state/store";
 import { ChatRowsContext, hiddenChatRow, MessagesList, type ChatRows, type ChatShows } from "./ChatRows";
 import { codexUsageLimitReached } from "../../../../packages/shared/codex-usage-limit";
 import { ComposerNoticeSlot } from "./ComposerNoticeSlot";
-import { useSurfaceOpener } from "./right-side/use-surface-opener"; import { ComputerStartPill } from "./ComputerStartPill";
+import { useSurfaceOpener } from "./right-side/use-surface-opener";
 import { isConversational, useThreadOpenedAt } from "./ConversationalReply";
 import { isStoppedTurnName } from "../../../../packages/shared/client-cancel";
 import { poolWords } from "@/lib/friendly-activity";
@@ -205,7 +204,6 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
   const canWrite = !subagent && !bot.deviceOffline;
 
   const browserPart = browserPartFor(state.browserPart, bot.id);
-  const computerStarting = computerStartLine(state.computerStarts[bot.id], bot.name); useScreensWhile(Boolean(computerStarting));
   const mascotMotion = state.mascotMotion?.botId === bot.id ? state.mascotMotion : null;
   const root = useRef<HTMLElement>(null);
   const [findOpen, setFindOpen] = useState(false);
@@ -579,7 +577,6 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
               <BrowserPartLine part={browserPart} />
             </div>
           )}
-          {computerStarting && <ComputerStartPill opens={surfaceOpener?.("computer")}>{computerStarting}</ComputerStartPill>}
           <TranscriptCardSlot key={transcriptKey}><FailedReplyCard rows={rescuing ? null : trailing} botId={bot.id} threadId={bot.threadId} onRetry={canRegenerate ? regenerate : undefined} routine={routineRetryKnown ?? undefined} /></TranscriptCardSlot>
           <div className={statusSlot ? cn("turn-status-slot h-9 shrink-0", presenceUnderBubble && SIMPLE_STACKED) : "contents"}>
           {(presenceVisible || presenceShown) && (!turnLineSays || live.lastSurface) && <TurnPresence

@@ -11,7 +11,7 @@ const listed = {
   id: "scout", threadId: "main", name: "Scout", title: "", unread: false, color: "green", deviceOffline: false, fromIndex: true,
   modelSelection: { instanceId: "fake", model: "m" }, tasks: [{ threadId: "main", title: "Main", createdAt: 1 }],
 } as unknown as BotAnnouncement;
-const ownerRecord = { ...listed, fromIndex: undefined, description: "Keeps the ledger", notifications: true, approvalMode: "edits", computer: "vm" } as unknown as Bot;
+const ownerRecord = { ...listed, fromIndex: undefined, description: "Keeps the ledger", notifications: true, approvalMode: "edits", computer: "cloud" } as unknown as Bot;
 
 afterEach(() => { initialState.bots = []; vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
@@ -31,7 +31,7 @@ it("reads a bot on another Device from its Owner when its phone profile opens, s
   await act(async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); });
 
   expect(asked).toEqual(["/api/bots/scout"]);
-  expect(seen.state!.bots[0]).toMatchObject({ description: "Keeps the ledger", approvalMode: "edits", computer: "vm" });
+  expect(seen.state!.bots[0]).toMatchObject({ description: "Keeps the ledger", approvalMode: "edits", computer: "cloud" });
   expect(document.body.textContent).not.toContain("Loading…");
   act(() => root.unmount());
 });

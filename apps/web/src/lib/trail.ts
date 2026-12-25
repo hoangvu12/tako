@@ -201,11 +201,11 @@ export function trailApiCall(path: string, method: string, status: number, start
   } catch { /* never */ }
 }
 
-type Screen = { target: string; path: string; fallback?: string; at: string };
+type Screen = { path: string; fallback?: string; at: string };
 let screen: Screen | null = null;
 /** how the live desktop last connected: webrtc (direct or cloudflare-turn) or the websocket over the link */
-export function noteScreen(target: string, path: string, fallback?: string): void {
-  screen = { target: target.startsWith("vps/") ? "vps" : "vm", path, ...(fallback ? { fallback } : {}), at: new Date().toISOString() };
+export function noteScreen(path: string, fallback?: string): void {
+  screen = { path, ...(fallback ? { fallback } : {}), at: new Date().toISOString() };
 }
 export function lastScreen(): Screen | undefined {
   return screen ?? undefined;

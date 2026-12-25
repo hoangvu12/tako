@@ -13,7 +13,6 @@ const PLACE_LINE: Partial<Record<PlaceChoice, (name: string) => string>> = {
   auto: (name) => t("botPanel.where.auto", { name }),
   local: () => t("botPanel.where.local"),
   cloud: () => t("botPanel.where.cloud"),
-  vm: () => t("computer.dest.vmDesc"),
   off: (name) => t("botPanel.where.off", { name }),
 };
 

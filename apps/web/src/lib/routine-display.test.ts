@@ -12,7 +12,6 @@ describe("where a routine runs", () => {
     expect(routineRunsOn({ runOn: "cloud" })).toEqual({
       label: "Cloud desktop", hint: "Runs the whole job on the bot's cloud desktop while Tako is open.",
     });
-    expect(routineRunsOn({ computer: "vm" }).label).toBe("The bot's private desktop");
   });
 });
 

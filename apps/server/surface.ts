@@ -7,7 +7,7 @@ export type { Surface, PlaceSource };
 /** The bot's "Works on" setting; undefined = Auto. */
 export type Destination = Surface | "off" | undefined;
 
-export type ComputerWant = "cloud" | "vm" | "local" | "off" | undefined;
+export type ComputerWant = "cloud" | "local" | "off" | undefined;
 
 export interface MountedSurfaces {
   computer: Surface | null;
@@ -23,25 +23,15 @@ export interface SurfacePlan {
   botOpened?: true;
 }
 
-const SURFACES: ReadonlySet<string> = new Set(["cloud", "vm", "local", "browser"]);
+const SURFACES: ReadonlySet<string> = new Set(["cloud", "local", "browser"]);
 
 export function parseSurface(value: unknown): Surface | undefined {
-  // SAFETY: the set membership check is the narrowing; only the four literals pass.
+  // SAFETY: the set membership check is the narrowing; only the three literals pass.
   return typeof value === "string" && SURFACES.has(value) ? (value as Surface) : undefined;
 }
 
-export function surfaceOfComputerKind(kind: "box" | "vps" | "vm" | "local" | null): Surface | null {
-  if (kind === "box" || kind === "vps") return "cloud";
-  return kind;
-}
-
-export type ComputerKind = "thisComputer" | "localVm" | "box" | "vps";
-
-export function computerKindForResource(resource: string): ComputerKind | undefined {
-  if (resource === "computer:host") return "thisComputer";
-  if (resource.startsWith("computer:vm:")) return "localVm";
-  if (resource.startsWith("computer:box:") || resource.startsWith("computer:box-bot:")) return "box";
-  if (resource.startsWith("computer:vps:")) return "vps";
+export function surfaceOfComputerKind(kind: "vps" | "local" | null): Surface | null {
+  return kind === "vps" ? "cloud" : kind;
 }
 
 const NO_BROWSER_NOTE =
@@ -171,8 +161,6 @@ export function surfaceLabel(surface: Surface): string {
   switch (surface) {
     case "cloud":
       return "the cloud computer";
-    case "vm":
-      return "the Local VM";
     case "local":
       return "this computer";
     case "browser":

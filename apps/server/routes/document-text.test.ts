@@ -23,7 +23,7 @@ writeFileSync(join(elsewhere, "secret.txt"), "not yours");
 async function read(body: unknown, deps: Partial<DocumentTextContext> = {}) {
   const json = vi.fn();
   await documentTextRoute({ method: "POST", path: "/api/internal/document-text", res: new EventEmitter() as never, json, readBody: async () => body,
-    folders: async () => ({ roots: [work], vmWorkspace: null }), openAttachment: async () => null, ...deps });
+    folders: async () => [work], openAttachment: async () => null, ...deps });
   const [, status, payload] = json.mock.calls[0]!;
   return { status: status as number, ...(payload as { text?: string; error?: string }) };
 }

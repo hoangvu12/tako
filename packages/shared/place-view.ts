@@ -4,7 +4,7 @@
 // English mirrors apps/web/src/locales/en.json `place.*` exactly (a test holds them
 // together): the server has no i18n.
 
-export type Place = "cloud" | "vm" | "local" | "browser";
+export type Place = "cloud" | "local" | "browser";
 
 /** Every state a place can be in. cc-* is the cloud computer. */
 export const PLACE_STATES = [
@@ -13,7 +13,7 @@ export const PLACE_STATES = [
   "cc-no-hours", "cc-at-once", "cc-unavailable", "cc-ended", "cc-no-start", "cc-clearing", "cc-provider",
   "cc-on-my-cloud", "cc-needs-key", "vps",
   "browser", "browser-off", "browser-cannot",
-  "local", "local-unavailable", "vm", "vm-cannot", "place-failed",
+  "local", "local-unavailable", "place-failed",
   "off",
 ] as const;
 export type PlaceState = (typeof PLACE_STATES)[number];
@@ -27,7 +27,7 @@ export type PlaceSource = "works-on" | "pin" | "auto-pin" | "routine";
  * stored row, one sentence a phone can read. */
 export const PLACE_ACTIONS = [
   "choose-model", "open-tools", "sign-in", "start", "wake", "watch", "manage-computers",
-  "try-again", "add-vps", "turn-on-browser", "open-vm-settings",
+  "try-again", "add-vps", "turn-on-browser",
   "clear-pin", "change-routine", "open-computer-panel",
 ] as const;
 export type PlaceActionId = (typeof PLACE_ACTIONS)[number];
@@ -75,7 +75,7 @@ export type ServerKind = "mac" | "pc" | "linux";
 
 /** The facts a place's state is read from. */
 export interface PlaceFacts {
-  /** The place to describe: Auto, Off, or one of the four places. */
+  /** The place to describe: Auto, Off, or one of the three places. */
   place: Place | "auto" | "off";
   server: ServerKind;
   bot: string;
@@ -110,8 +110,8 @@ export interface PlaceFacts {
 /** The English catalog, mirrored by en.json. */
 export const PLACE_EN = {
   "place.view.auto.short": "Chooses for you",
-  "place.view.auto.lineDesktop": "Uses the built-in browser, a private desktop on this computer, or this computer's screen, whichever the task needs.",
-  "place.view.auto.lineLinux": "Uses the built-in browser, or a running private desktop when a task needs one.",
+  "place.view.auto.lineDesktop": "Uses the built-in browser or this computer's screen, whichever the task needs.",
+  "place.view.auto.lineLinux": "Uses the built-in browser, or its cloud desktop when a task needs one.",
   "place.view.ccCannot.short": "Not with this model",
   "place.view.ccCannot.line": "{model} can't use a desktop. Choose a model that can, such as Claude or ChatGPT.",
   "place.view.ccToolsOff.short": "Not allowed",
@@ -148,10 +148,6 @@ export const PLACE_EN = {
   "place.view.local.line": "Uses your screen, mouse, and keyboard.",
   "place.view.localUnavailable.short": "Can't use it yet",
   "place.view.localUnavailable.line": "{reason}",
-  "place.view.vm.short": "Separate from your screen",
-  "place.view.vm.line": "A private Linux desktop on this device, separate from your own screen.",
-  "place.view.vmCannot.short": "Not with this model",
-  "place.view.vmCannot.line": "{model} can't use a private desktop. Choose a model that can, such as Claude or ChatGPT.",
   "place.view.placeFailed.short": "Didn't start",
   "place.view.placeFailed.line": "{cause}",
   "place.view.off.short": "No screen",
@@ -166,7 +162,6 @@ export const PLACE_EN = {
   "place.action.tryAgain": "Try again",
   "place.action.addVps": "Add your own machine",
   "place.action.turnOnBrowser": "Turn on the browser",
-  "place.action.openVmSettings": "Private desktop settings",
   "place.action.clearPin": "Clear this conversation's place",
   "place.action.usePlace": "Use {place}",
   "place.action.changeRoutine": "Change where it runs",
@@ -190,7 +185,6 @@ export const PLACE_WORDS: Record<PlaceActionId, string> = {
   "try-again": "Try again.",
   "add-vps": "Add your own machine in Settings → Computer.",
   "turn-on-browser": "Turn on the built-in browser in the bot's settings.",
-  "open-vm-settings": "Check it in Settings → Computer.",
   "clear-pin": "Start a new conversation to continue.",
   "change-routine": "Change where this routine runs.",
   "open-computer-panel": "Check it in its Computer tab.",
@@ -232,8 +226,6 @@ const STATE: Record<PlaceState, { key: string; action: PlaceActionId | null }> =
   "browser-cannot": { key: "browserCannot", action: "choose-model" },
   local: { key: "local", action: null },
   "local-unavailable": { key: "localUnavailable", action: null },
-  vm: { key: "vm", action: "open-vm-settings" },
-  "vm-cannot": { key: "vmCannot", action: "choose-model" },
   "place-failed": { key: "placeFailed", action: "open-computer-panel" },
   off: { key: "off", action: null },
 };
@@ -244,7 +236,7 @@ const PASSING: ReadonlySet<PlaceState> = new Set(["cc-unavailable", "cc-no-start
 
 const ADMIN_ONLY: ReadonlySet<PlaceActionId> = new Set([
   "choose-model", "open-tools", "sign-in", "manage-computers",
-  "add-vps", "turn-on-browser", "open-vm-settings", "change-routine",
+  "add-vps", "turn-on-browser", "change-routine",
 ]);
 /** Starting or waking a computer early: a User's own message does it, so
  * there is nothing to ask anyone for. */
@@ -261,7 +253,6 @@ const ACTION_KEY: Record<PlaceActionId, PlaceKey> = {
   "try-again": "place.action.tryAgain",
   "add-vps": "place.action.addVps",
   "turn-on-browser": "place.action.turnOnBrowser",
-  "open-vm-settings": "place.action.openVmSettings",
   "clear-pin": "place.action.clearPin",
   "change-routine": "place.action.changeRoutine",
   "open-computer-panel": "place.action.openComputerPanel",
@@ -280,9 +271,6 @@ export function placeState(facts: PlaceFacts): { state: PlaceState; params: Plac
     return facts.local?.ready === false
       ? { state: "local-unavailable", params: { bot, reason: facts.local.reason ?? "" } }
       : { state: "local", params: { bot } };
-  }
-  if (facts.place === "vm") {
-    return facts.engine.computer ? { state: "vm", params: { bot } } : { state: "vm-cannot", params: { bot, model } };
   }
   if (!facts.engine.computer) return { state: "cc-cannot", params: { bot, model } };
   if (!facts.toolsAllowComputer) return { state: "cc-tools-off", params: { bot } };
@@ -358,8 +346,6 @@ export function placeViewOf(state: PlaceState, params: PlaceParams, context: Pla
   // A failed row never offers what only the panel can do on the spot.
   if (context.source && (action === "start" || action === "wake" || action === "watch")) action = null;
   if (context.source === "auto-pin") line = `${line} ${translate("place.backOnAuto")}`;
-  // Simple mode leaves Local VM setup to Advanced.
-  if (action === "open-vm-settings" && context.mode === "simple") action = null;
   if (action && context.role === "user" && ADMIN_SHORTCUT.has(action)) action = null;
   if (action && context.role === "user" && ADMIN_ONLY.has(action)) {
     action = null;

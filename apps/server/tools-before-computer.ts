@@ -55,7 +55,7 @@ export function toolForTask(text: string, tools: readonly ConnectedTool[]): Conn
 
 /** The person asked for a computer themselves, so nothing points them elsewhere. */
 export function asksForComputer(text: string): boolean {
-  return /\b(?:computer|vps|desktop|sandbox|local vm|vm|screen|cloud pc)\b/i.test(text);
+  return /\b(?:computer|vps|desktop|sandbox|vm|screen|cloud pc)\b/i.test(text);
 }
 
 export const TOOL_FIRST_STATUS = "use_tool_first";

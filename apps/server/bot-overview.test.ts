@@ -251,7 +251,6 @@ describe("buildBotOverview", () => {
   it("names the bot's computer preference", () => {
     const reach = (computer: OverviewFacts["bot"]["computer"]) => buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, computer } })).reaches[0];
     expect(reach("local")).toBe("Computer preference: this computer.");
-    expect(reach("vm")).toBe("Computer preference: Local VM.");
     expect(reach("cloud")).toBe("Computer preference: cloud computer.");
     expect(reach("browser")).toBe("Computer preference: browser only.");
     expect(reach(undefined)).toBe("Computer preference: Auto; availability is checked when a task starts.");

@@ -279,7 +279,7 @@ export async function launchVerificationServer(
   if (localVm) {
     const endpoint = new URL(localVm.host);
     if (endpoint.protocol !== "ssh:" || endpoint.hostname !== "127.0.0.1" || endpoint.password) {
-      throw new ControlTakoError("Local VM verification requires an explicit loopback Podman machine");
+      throw new ControlTakoError("VPS verification requires an explicit loopback Podman machine");
     }
   }
   // TAKO_TEST_PORTS=19975-19999 keeps a recipe's fixture in a range of its own.
@@ -359,7 +359,7 @@ export async function launchVerificationServer(
 
   const log = openSync(logPath, "a", 0o600);
   const childEnv = verificationServerEnvironment(parentEnv, dataDir, port);
-  // Opt-in live Local VM fixture: keep the temporary home and fake engine,
+  // Opt-in VPS fixture: keep the temporary home and fake engine,
   // granting only the explicitly selected machine connection and static UI.
   if (localVm) Object.assign(childEnv, {
     TAKO_EXTRA_PATH: [localVm.binDir, ...(process.platform === "win32" ? [join(childEnv.SYSTEMROOT || "C:\\Windows", "System32")] : [])].join(delimiter),

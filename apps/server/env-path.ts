@@ -78,7 +78,6 @@ function windowsKnownDirs(): string[] {
     join(home, ".deno", "bin"),
     join(home, "go", "bin"),
     join(programFiles, "Docker", "Docker", "resources", "bin"), // Docker Desktop installer
-    join(programFiles, "RedHat", "Podman"), // Podman installer, also run by Podman Desktop
   ];
 }
 

@@ -44,7 +44,7 @@ export const moveRequest = linkRoute("bot-move-request", z.object({
 }), answer);
 
 export const carriedComputer = z.object({
-  computer: z.enum(["cloud", "vm", "local", "browser", "off"]).optional(),
+  computer: z.enum(["cloud", "local", "browser", "off"]).optional(),
   vpsAlias: z.string().refine(isValidSshAlias).optional(),
   auto: z.object({ computerId: z.string().min(1).max(128), kind: z.enum(["ssh", "e2b"]) }).optional(),
 });
