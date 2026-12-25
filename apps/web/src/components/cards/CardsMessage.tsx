@@ -10,5 +10,5 @@ export function CardsMessage({ botId, threadId, messageId, card }: { botId: stri
     if (threadId && store.state().rightSide) store.dispatch({ type: "openTab", tab: { kind: "card", botId, threadId, messageId, itemId: id, name } });
     else void openExternalLink(url);
   };
-  return <ChatCardView card={card} openItem={openItem} ask={(text) => store.dispatch({ type: "send", botId, threadId, text })} />;
+  return <ChatCardView card={card} openItem={openItem} sendAsPerson={(text) => store.dispatch({ type: "send", botId, threadId, text })} />;
 }

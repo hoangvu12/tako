@@ -26,8 +26,6 @@ async function read(threadId: string, messageId: string, key: string): Promise<v
   }
 }
 
-/** A message however far back it is: the loaded one, or else read on its own from the server. Null once the server says it
- * is gone, undefined while it is being read. */
 export function useMessage(threadId: string, messageId: string | undefined, loaded: Message | undefined): Message | null | undefined {
   const key = messageId && !loaded ? `${threadId}\n${messageId}` : "";
   const snapshot = () => (key ? found.get(key) : undefined);
@@ -38,6 +36,5 @@ export function useMessage(threadId: string, messageId: string | undefined, load
   return loaded ?? fetched;
 }
 
-/** The message a reply quotes. */
 export const useQuotedMessage = (threadId: string, replyToId: string | undefined, loaded: Message | undefined): Message | undefined =>
   useMessage(threadId, replyToId, loaded) ?? undefined;

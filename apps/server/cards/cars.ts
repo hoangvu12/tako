@@ -1,4 +1,4 @@
 import { cars } from "../../../packages/shared/cards/cars.ts";
-import { givenCard } from "./maker.ts";
+import { cardGivenByBot } from "./maker.ts";
 
-export const carsMaker = givenCard(cars);
+export const carsMaker = cardGivenByBot(cars);

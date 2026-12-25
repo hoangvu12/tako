@@ -13,7 +13,7 @@ export function CardTab({ tab: { botId, threadId, messageId, itemId } }: { tab: 
   if (message === null) return <Gone>{t("cards.gone")}</Gone>;
   return (
     <div data-card-tab className="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 pb-4 pt-1">
-      {message?.cards && <ChatCardDetail card={message.cards} itemId={itemId} ask={(text) => dispatch({ type: "send", botId, threadId, text })} />}
+      {message?.cards && <ChatCardDetail card={message.cards} itemId={itemId} sendAsPerson={(text) => dispatch({ type: "send", botId, threadId, text })} />}
     </div>
   );
 }

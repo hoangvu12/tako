@@ -1,4 +1,3 @@
-// The "Confirm purchase" card a bot posts before it buys.
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 

@@ -71,7 +71,7 @@ export function Card({ card: { verdict, products }, openItem }: CardProps<"shopp
 
 const BUTTON = "inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[14px] font-medium leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
-export function Detail({ card, itemId, ask }: DetailProps<"shopping">) {
+export function Detail({ card, itemId, sendAsPerson }: DetailProps<"shopping">) {
   const product = card.products.find(({ id }) => id === itemId)!;
   const { title, url, photo, note, price, rating } = product;
   const source = price?.source ?? rating?.source;
@@ -90,7 +90,7 @@ export function Detail({ card, itemId, ask }: DetailProps<"shopping">) {
         {note && <p dir="auto" className="text-[14px] leading-5">{note}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => ask(`${buy}\n${url}`)} className={cn(BUTTON, "bg-ink text-app hover:opacity-90")}>{t("cards.shopping.buy")}</button>
+        <button type="button" onClick={() => sendAsPerson(`${buy}\n${url}`)} className={cn(BUTTON, "bg-ink text-app hover:opacity-90")}>{t("cards.shopping.buy")}</button>
         <button type="button" onClick={() => void openExternalLink(url)} className={cn(BUTTON, "bg-ink/[0.06] hover:bg-ink/[0.1]")}>
           {t("cards.openPage")}<ExternalLink size={14} aria-hidden="true" />
         </button>

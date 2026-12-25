@@ -80,7 +80,6 @@ export function withSource<Fact extends object>(fact: Fact | undefined, source: 
 export const moneyText = ({ amount, currency }: Money, locale: string): string =>
   new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount);
 
-/** The object without the keys that hold nothing, so an absent fact is an absent field. */
-export function present<Value extends object>(value: Value): { [Key in keyof Value as undefined extends Value[Key] ? never : Key]: Value[Key] } & { [Key in keyof Value as undefined extends Value[Key] ? Key : never]?: Exclude<Value[Key], undefined> } {
-  return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)) as ReturnType<typeof present<Value>>;
+export function withoutUndefined<Value extends object>(value: Value): { [Key in keyof Value as undefined extends Value[Key] ? never : Key]: Value[Key] } & { [Key in keyof Value as undefined extends Value[Key] ? Key : never]?: Exclude<Value[Key], undefined> } {
+  return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)) as ReturnType<typeof withoutUndefined<Value>>;
 }

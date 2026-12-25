@@ -46,7 +46,7 @@ TAKO_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts app
   transcript draw them, on desktop and phone alike (the phone renders the same
   chat): the whole order with Cancel and Confirm purchase and no Always allow;
   the email with Edit and Send email carrying the edits; the record once
-  answered; product cards whose photos load only when asked.
+  answered.
 - `apps/server/computer-purchase.test.ts`: on a computer (This Mac, a Local VM, a
   cloud computer) each driver bridge reads its screen from the driver's own
   answers (page addresses, window titles, element labels by index) and marks a

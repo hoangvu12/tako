@@ -1,11 +1,10 @@
 import { CardRefusal, type CardBase, type CardShape, type Money, type Rating, type Sourced } from "./card.ts";
-import { moneyText, needed, present, readFields, readHttps, readList, readMoney, readRating, readSource, readText, SOURCE_FIELDS, withSource } from "./read.ts";
+import { moneyText, needed, withoutUndefined, readFields, readHttps, readList, readMoney, readRating, readSource, readText, SOURCE_FIELDS, withSource } from "./read.ts";
 
 export interface Product {
   /** Names the product within its card, for the detail tab. */
   id: string;
   title: string;
-  /** The product page. */
   url: string;
   photo?: string;
   store?: string;
@@ -33,7 +32,7 @@ function readProduct(value: unknown, index: number, cardSource: unknown, now: nu
   if (oldPrice && (oldPrice.currency !== price?.currency || oldPrice.amount <= price.amount)) {
     throw new CardRefusal(`${at}.old_price: must be higher than price and in the same currency.`);
   }
-  return present({
+  return withoutUndefined({
     id: String(index),
     title: needed(readText(fields.title, `${at}.title`, 200), `${at}.title`),
     url: needed(readHttps(fields.url, `${at}.url`), `${at}.url`),
@@ -47,10 +46,10 @@ function readProduct(value: unknown, index: number, cardSource: unknown, now: nu
 }
 
 export const shopping: CardShape<ShoppingCard> = {
-  fields: `shopping takes fields {products, verdict?, source?}. products: 1 to ${MAX_PRODUCTS} of {title, url, photo?, store?, note?, price?, old_price?, rating?, source?}. price and old_price: {amount, currency}, like {"amount": 59, "currency": "USD"}. rating: {value, count?}, value out of 5. source: ${SOURCE_FIELDS}, the page the price and rating were read on; on the card it counts for every product without its own; read_at (ISO) only when you read it earlier. url and photo: https, from the page itself.`,
+  fieldsHelp: `shopping takes fields {products, verdict?, source?}. products: 1 to ${MAX_PRODUCTS} of {title, url, photo?, store?, note?, price?, old_price?, rating?, source?}. price and old_price: {amount, currency}, like {"amount": 59, "currency": "USD"}. rating: {value, count?}, value out of 5. source: ${SOURCE_FIELDS}, the page the price and rating were read on; on the card it counts for every product without its own; read_at (ISO) only when you read it earlier. url and photo: https, from the page itself.`,
   parse(value, now) {
     const fields = readFields(value, ["products", "verdict", "source"], "fields");
-    return present({
+    return withoutUndefined({
       kind: "shopping" as const, v: 1 as const, sentAt: now,
       verdict: readText(fields.verdict, "verdict", 200),
       products: readList(fields.products, "products", MAX_PRODUCTS).map((product, index) => readProduct(product, index, fields.source, now)),

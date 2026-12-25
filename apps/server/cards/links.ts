@@ -1,4 +1,4 @@
 import { links } from "../../../packages/shared/cards/links.ts";
-import { givenCard } from "./maker.ts";
+import { cardGivenByBot } from "./maker.ts";
 
-export const linksMaker = givenCard(links);
+export const linksMaker = cardGivenByBot(links);

@@ -14,7 +14,6 @@ export type LazyScreen<P> = ((props: P) => ReactNode) & {
 export function lazyScreen<Props>(
   name: string,
   load: () => Promise<(props: Props) => ReactNode>,
-  Waiting: (props: NonNullable<Props>) => ReactNode = () => null,
 ): LazyScreen<NonNullable<Props>> {
   type P = NonNullable<Props>;
   let ready: ComponentType<P> | undefined;
@@ -43,7 +42,7 @@ export function lazyScreen<Props>(
       };
     }, [Loaded]);
     if (Loaded) return <Loaded {...props} />;
-    return failed ? <ScreenUnavailable /> : <Waiting {...props} />;
+    return failed ? <ScreenUnavailable /> : null;
   }
   return Object.assign(Screen, { preload });
 }

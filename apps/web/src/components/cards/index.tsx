@@ -14,16 +14,15 @@ import { size as xSize } from "./x/size";
 import type { CardProps, CardSize, CardView, DetailProps } from "./view";
 
 interface LoadedView<Kind extends CardKind> {
+  size: CardSize<Kind>;
   Card: LazyScreen<CardProps<Kind>>;
   Detail: LazyScreen<DetailProps<Kind>>;
 }
 
 function loaded<Kind extends CardKind>(kind: Kind, size: CardSize<Kind>, load: () => Promise<CardView<Kind>>): LoadedView<Kind> {
   return {
-    Card: lazyScreen<CardProps<Kind>>(`${kind} card`, async () => (await load()).Card, ({ card }) => {
-      const { width, height } = size(card);
-      return <div aria-hidden="true" className="w-full" style={{ maxWidth: width, height }} />;
-    }),
+    size,
+    Card: lazyScreen<CardProps<Kind>>(`${kind} card`, async () => (await load()).Card),
     Detail: lazyScreen<DetailProps<Kind>>(`${kind} detail`, async () => (await load()).Detail),
   };
 }
@@ -44,8 +43,9 @@ const VIEWS: { [Kind in CardKind]: LoadedView<Kind> } = {
 const viewOf = (card: ChatCard) => VIEWS[card.kind] as unknown as LoadedView<CardKind>;
 
 export function ChatCardView(props: CardProps<CardKind>) {
-  const { Card } = viewOf(props.card);
-  return <Card {...props} />;
+  const { size, Card } = viewOf(props.card);
+  const { width, height } = size(props.card);
+  return <div className="w-full min-w-0" style={{ maxWidth: width, minHeight: height }}><Card {...props} /></div>;
 }
 
 export function ChatCardDetail(props: DetailProps<CardKind>) {
