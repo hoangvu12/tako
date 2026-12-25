@@ -438,8 +438,11 @@ class LoginRun {
   }
 
   private async failed(text: string, rejected?: FillLoginOutcome["rejected"]): Promise<FillLoginOutcome> {
-    await this.clear();
-    return { ...this.outcome(false, `${text} The password was cleared from the page.`), ...(rejected ? { rejected } : {}) };
+    const cleared = await this.clear().then(() => true, () => false);
+    const outcome = cleared
+      ? this.outcome(false, `${text} The password was cleared from the page.`)
+      : this.outcome(false, `${text} The password could not be cleared from the page yet.`, this.holdUntilCleared());
+    return { ...outcome, ...(rejected ? { rejected } : {}) };
   }
 
   private async find(step: number, waitMs: number): Promise<Found | null> {
@@ -457,7 +460,7 @@ class LoginRun {
     try {
       return await this.steps();
     } catch (error) {
-      await this.clear();
+      await this.clear().catch(() => undefined);
       throw error;
     }
   }
@@ -538,9 +541,13 @@ class LoginRun {
     return `Filled ${this.filledWords()} for ${this.who()} on ${this.host} and submitted it; the page is now ${pageAddress(href)}${named}. Check you are signed in.`;
   }
 
+  private holdUntilCleared(): SecretHold | undefined {
+    return this.secretUrl ? { url: this.secretUrl, ms: SECRET_HOLD_MS, clear: () => this.clear(), unsentStands: () => this.stands() } : undefined;
+  }
+
   /** The filled values stay for the bot or the person to submit, and are cleared if they are still there when the hold ends. */
   private leave(next: string): FillLoginOutcome {
-    const held = this.secretUrl ? { url: this.secretUrl, ms: SECRET_HOLD_MS, clear: () => this.clear(), unsentStands: () => this.stands() } : undefined;
+    const held = this.holdUntilCleared();
     const kept = held ? ` The password is cleared from the page in ${SECRET_HOLD_MS / 1000} seconds.` : "";
     return this.outcome(true, `Filled ${this.filledWords()} for ${this.who()} on ${this.host}. ${next}${kept} You never see the password; do not read it back from the page.`, held);
   }
