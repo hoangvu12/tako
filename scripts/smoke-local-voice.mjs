@@ -65,7 +65,7 @@ async function openPage(port) {
 }
 
 const debugPort = await freePort();
-const child = spawn(app, [`--remote-debugging-port=${debugPort}`, `--user-data-dir=${path.join(work, "window")}`], {
+const child = spawn(app, [`--remote-debugging-port=${debugPort}`, "--use-mock-keychain", "--password-store=basic", `--user-data-dir=${path.join(work, "window")}`], {
   env: { ...process.env, TAKO_DATA_DIR: path.join(work, "data"), TAKO_VOICE_MODELS_DIR: models, TAKO_NO_TEST_BOTS: "1" },
   stdio: "inherit",
 });
