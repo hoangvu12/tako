@@ -34,6 +34,15 @@ it("adds a bot's new detail to the contact it already has", () => {
   expect(contacts.list("owner")).toEqual([expect.objectContaining({ emails: ["mira@a.example"], phones: ["+1 555 0100"] })]);
 });
 
+it("refuses a detail a full contact has no room for, and still takes one it already holds", () => {
+  const { contacts } = fresh();
+  const emails = Array.from({ length: 10 }, (_, index) => `mira${index}@a.example`);
+  contacts.save("owner", { name: "Mira Rao", emails }, "merge");
+  expect(contacts.save("owner", { name: "Mira Rao", emails: ["new@a.example"] }, "merge")).toMatchObject({ ok: false, error: expect.stringContaining("already has 10 emails") });
+  expect(contacts.save("owner", { name: "Mira Rao", emails: [emails[9]!], phones: ["+1 555 0100"] }, "merge")).toMatchObject({ ok: true });
+  expect(contacts.list("owner")).toEqual([expect.objectContaining({ emails, phones: ["+1 555 0100"] })]);
+});
+
 it("recognises contact details in a sentence and leaves ordinary facts alone", () => {
   expect(contactDetail("Her email is mira@example.com")).toBe("email");
   expect(contactDetail("Call him on +44 20 7946 0958")).toBe("phone");

@@ -74,7 +74,7 @@ const REPLACEMENT_STARTS_WITHIN_MS = 30_000;
 export const vpsTransportTiming = { retryDelays: [400, 1_500] as readonly number[] };
 const pendingStatuses = new Map<string, Promise<VpsComputerStatus>>();
 const pendingFreshStatuses = new Map<string, Promise<VpsComputerStatus>>();
-const pendingProvisions = new Map<string, Promise<VpsComputerStatus>>();
+const pendingProvisions = new Map<string, { status: Promise<VpsComputerStatus>; shared: SharedStart }>();
 // outdated desktops being replaced on their home volume, by a turn or by the background update
 const pendingUpdates = new Map<string, Promise<VpsComputerStatus>>();
 const updatingDesktops = new Set<string>();
@@ -112,8 +112,8 @@ export function vpsStartsForTurn(input: { wants: "cloud" | "local" | "off" | und
 }
 
 export function vpsUnavailableHint(input: { automationSource?: string; autoStartVps?: boolean; reachable?: boolean }): string {
-  if (input.automationSource) return "This scheduled run tried to start the VPS computer and could not reach it. Check the VPS connection in Settings → Models → API keys.";
-  if (input.autoStartVps || input.reachable === false) return "Check the VPS connection in Settings → Models → API keys.";
+  if (input.automationSource) return "This scheduled run tried to start the VPS computer and could not reach it. Check the VPS connection in Settings → Computer.";
+  if (input.autoStartVps || input.reachable === false) return "Check the VPS connection in Settings → Computer.";
   return input.reachable ? "To wake it, set where this bot works to Cloud desktop in its settings." : "";
 }
 
@@ -240,7 +240,7 @@ function emptyStatus(botId: string, alias: string | null): VpsComputerStatus {
     desktop_error: null,
     ready: false,
     problem: isThisServerVps(alias) ? "Docker is not running on this server"
-      : alias ? "Docker over SSH is not reachable" : "Configure a VPS SSH alias in Settings → Models → API keys",
+      : alias ? "Docker over SSH is not reachable" : "Configure a VPS SSH alias in Settings → Computer",
     image_ref: BOT_DESKTOP_IMAGE,
     keepsFiles: true,
     container_name: vpsContainerName(botId),
@@ -275,7 +275,6 @@ function viewerPassword(env: string[] | undefined): string | null {
 }
 
 function statusProblem(status: VpsComputerStatus): string | null {
-  if (!status.configured) return "Configure a VPS SSH alias in Settings → Models → API keys";
   if (!status.daemonUp) return "Docker over SSH could not reach the VPS; check the SSH alias and Docker on the VPS";
   if (status.outdated) return "This computer is on an older version and updates itself before its next use";
   if (status.managed && !status.keepsFiles) return "This computer was made with an older image that Tako no longer runs, so a new one is needed. Its files stay in the old one until it is replaced";
@@ -752,7 +751,7 @@ export async function removeManagedVpsComputer(
   cfg = snapshotVpsConfig(cfg);
   const alias = vpsSshAlias(cfg);
   if (!alias) {
-    throw Object.assign(new Error("VPS is not configured: add an SSH config alias in Settings → Models → API keys"), { status: 409 });
+    throw Object.assign(new Error("VPS is not configured: add an SSH config alias in Settings → Computer"), { status: 409 });
   }
   if (!MANAGED_VPS_CONTAINER_NAME.test(containerName)) {
     throw Object.assign(new Error("invalid managed VPS computer name"), { status: 400 });
@@ -811,21 +810,48 @@ export async function removeManagedVpsComputer(
   });
 }
 
+interface VpsActionCaller {
+  expectedContainerId?: string;
+  stillAllowed?: () => boolean;
+  onStarting?: () => void;
+  onProgress?: (step: BotDesktopProgress) => void;
+}
+
+interface SharedStart {
+  callers: VpsActionCaller[];
+  starting?: true;
+  step?: BotDesktopProgress;
+}
+
 export async function vpsComputerAction(
   action: VpsLifecycleAction,
   cfg: AppConfig,
   botId: string,
   runner: VpsCommandRunner = defaultRunner,
-  guard: { expectedContainerId?: string; stillAllowed?: () => boolean; onStarting?: () => void; onProgress?: (step: BotDesktopProgress) => void } = {},
+  guard: VpsActionCaller = {},
 ): Promise<VpsComputerStatus> {
   cfg = snapshotVpsConfig(cfg);
   const alias = vpsSshAlias(cfg);
-  if (!alias) throw Object.assign(new Error("VPS is not configured: add an SSH config alias in Settings → Models → API keys"), { status: 409 }); const preparing = action === "provision" || action === "start" ? prepareHostForDesktop(alias) : null; if (preparing) await preparing;
+  if (!alias) throw Object.assign(new Error("VPS is not configured: add an SSH config alias in Settings → Computer"), { status: 409 }); const preparing = action === "provision" || action === "start" ? prepareHostForDesktop(alias) : null; if (preparing) await preparing;
   const key = `${alias}:${vpsContainerName(botId)}`;
   const pending = action === "provision" ? pendingProvisions.get(key) : undefined;
-  if (pending) return pending;
+  if (pending) {
+    pending.shared.callers.push(guard);
+    if (pending.shared.starting) guard.onStarting?.();
+    if (pending.shared.step) guard.onProgress?.(pending.shared.step);
+    return pending.status;
+  }
+  const shared: SharedStart = { callers: [guard] };
+  const onStarting = () => {
+    shared.starting = true;
+    for (const caller of shared.callers) caller.onStarting?.();
+  };
+  const onProgress = (step: BotDesktopProgress) => {
+    shared.step = step;
+    for (const caller of shared.callers) caller.onProgress?.(step);
+  };
   const requireAllowed = () => {
-    if (guard.stillAllowed?.() === false) throw Object.assign(new Error("This VPS computer action was cancelled"), { status: 409, code: "vps_action_cancelled" });
+    if (shared.callers.every((caller) => caller.stillAllowed?.() === false)) throw Object.assign(new Error("This VPS computer action was cancelled"), { status: 409, code: "vps_action_cancelled" });
   };
   const guardedRunner: VpsCommandRunner = (args, options) => { requireAllowed(); return runner(args, options); };
   const operation = async () => {
@@ -848,25 +874,25 @@ export async function vpsComputerAction(
       const admit = <T>(start: (limits: VpsDesktopLimits) => Promise<T>) => admitVpsDesktop({ alias, containerName: before.container_name, shared: botId.startsWith("computer_"),
         local: isThisServerVps(alias), environmentId: vpsEnvironmentId(), docker: (args, timeoutMs) => run(args, timeoutMs), requireAllowed }, start);
       const wake = () => admit(limits => run(desktopUpdateArgs(containerRef, limits), 30_000).catch(() => {}).then(() => run(["start", containerRef])));
-      const provision = (onProgress = guard.onProgress, beforeCreate?: () => Promise<void>) => provisionBotDesktop((args, timeoutMs) => run(args, timeoutMs), {
+      const provision = (report = onProgress, beforeCreate?: () => Promise<void>) => provisionBotDesktop((args, timeoutMs) => run(args, timeoutMs), {
         containerName: before.container_name, imageId: before.image ? before.image_id : null, hostKey: alias,
-        labels: vpsOwnershipLabels(before.container_name), viewerSecret: randomBytes(18).toString("base64url"), onProgress, admit, beforeCreate,
+        labels: vpsOwnershipLabels(before.container_name), viewerSecret: randomBytes(18).toString("base64url"), onProgress: report, admit, beforeCreate,
       });
       if (before.outdated && action !== "stop" && action !== "remove") {
         if (action !== "update") {
-          guard.onStarting?.();
-          guard.onProgress?.("building");
+          onStarting();
+          onProgress("building");
         }
         try {
           await replaceOutdatedDesktop(before, containerRef, {
             run, restore: (args) => runner(vpsDockerArgs(alias, args), { timeoutMs: 2 * 60_000 }),
             provision: async (beforeCreate) => {
-              await provision((step) => { if (step === "strict") guard.onProgress?.(step); }, beforeCreate);
+              await provision((step) => { if (step === "strict") onProgress(step); }, beforeCreate);
               await run(desktopProbeOn(before.container_name, REPLACEMENT_STARTS_WITHIN_MS), REPLACEMENT_STARTS_WITHIN_MS + 15_000);
             },
           });
         } catch (error) {
-          if (action !== "update" && (error as { code?: unknown }).code !== "vps_action_cancelled") guard.onProgress?.("unchanged");
+          if (action !== "update" && (error as { code?: unknown }).code !== "vps_action_cancelled") onProgress("unchanged");
           throw error;
         }
         // the background update leaves the new desktop asleep (nothing could use the old one); the next wake starts it
@@ -875,7 +901,7 @@ export async function vpsComputerAction(
           return await computeVpsComputerStatus(cfg, botId, runner);
         }
       } else if (action === "provision") {
-        if (before.container === "missing" || before.container === "stopped") guard.onStarting?.();
+        if (before.container === "missing" || before.container === "stopped") onStarting();
         if (before.container === "missing") await provision();
         else {
           assertUsableContainer(before);
@@ -885,7 +911,7 @@ export async function vpsComputerAction(
         if (before.container === "missing") throw Object.assign(new Error("No VPS container exists for this bot"), { status: 409 });
         if (before.container === "running") throw Object.assign(new Error("The VPS container is already running"), { status: 409 });
         assertUsableContainer(before);
-        guard.onStarting?.();
+        onStarting();
         await wake();
       } else if (action === "remove") {
         if (before.container === "missing") return before;
@@ -908,11 +934,12 @@ export async function vpsComputerAction(
   if (updating && action !== "update") await updating.catch(() => {});
   else if (updating) return updating;
   const preparation = withVpsLifecycleLock(key, operation, action === "provision" || action === "update" ? PREPARATION_LOCK_TIMEOUT_MS : LOCK_ACQUIRE_TIMEOUT_MS);
-  const registry = action === "provision" ? pendingProvisions : action === "update" ? pendingUpdates : null;
-  registry?.set(key, preparation);
+  if (action === "provision") pendingProvisions.set(key, { status: preparation, shared });
+  if (action === "update") pendingUpdates.set(key, preparation);
   try { return await preparation; }
   finally {
-    if (registry?.get(key) === preparation) registry.delete(key);
+    if (pendingProvisions.get(key)?.status === preparation) pendingProvisions.delete(key);
+    if (pendingUpdates.get(key) === preparation) pendingUpdates.delete(key);
     listChanged("bot-desktops");
   }
 }

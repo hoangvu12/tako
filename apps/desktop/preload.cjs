@@ -399,7 +399,6 @@ const bridge = {
   trail: {
     write: (events) => { if (Array.isArray(events) && events.length) ipcRenderer.send("trail:write", events.slice(0, 200)); },
   },
-  saveFile: (filePath) => invokeWithPlainError("desktop:save-file", filePath),
   revealInFolder: (filePath) => ipcRenderer.invoke("desktop:reveal-file", filePath),
   openHtmlInBrowser: (source, name) => invokeWithPlainError("desktop:open-html", source, name),
   // This app's own logs folder (server.log, desktop-crashes.log); the page names no path.

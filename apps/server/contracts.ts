@@ -294,6 +294,8 @@ export interface ProviderAdapter {
   sendTurn(input: SendTurnInput): Promise<TurnStartResult>;
   /** A chat-completions engine's one streamed request, for another chat engine's turn to fall back to. */
   chatCompletion?: ChatCompletion;
+  /** Whether this model may be sent pictures over this engine's own connection. */
+  chatSeesImages?: (model: string) => boolean;
   interruptTurn(threadId: ThreadId, turnId?: TurnId, reason?: "reply-sent"): Promise<void>;
   /** A subagent or command the engine runs in the background is still running, and its end wakes the turn. Absent when
    * the engine never holds a turn for background work. */

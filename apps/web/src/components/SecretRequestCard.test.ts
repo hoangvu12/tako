@@ -246,6 +246,28 @@ describe("SecretRequestCard key analytics", () => {
     expect(button().disabled).toBe(false);
   });
 
+  it("says the bot carries on after a declined request", async () => {
+    await show("fishAudioKey", { dismissed: true, resumed: true });
+    await act(async () => { document.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click(); });
+    expect(document.body.textContent).toContain("You chose not to provide this credential. Your bot is continuing the task.");
+  });
+
+  it.each([
+    ["declined", { dismissed: true }, "You chose not to provide this credential. Your bot could not continue yet."],
+    ["saved", { provided: true }, "Saved securely. Your bot could not continue yet."],
+  ])("never promises that the bot will continue after a %s request it could not carry on from", async (_answer, answered, says) => {
+    await show("fishAudioKey", { ...answered, error: "The bot could not be resumed." });
+    expect(document.body.textContent).toContain(says);
+    expect(document.body.textContent).not.toContain("will continue");
+    expect(alert()).toContain("The bot could not be resumed.");
+    expect([...document.querySelectorAll("button")].map((button) => button.textContent)).toContain("Try again");
+  });
+
+  it("does not say a declined secret was saved", async () => {
+    await show("fishAudioKey", { dismissed: true, error: "The bot could not be resumed." });
+    expect(document.body.textContent).not.toMatch(/saved/i);
+  });
+
   it("cancels a backup that waits for the bots", async () => {
     fixture.api.mockResolvedValueOnce({ dismissed: true });
     await show("customSecret", { delivery: "backup", provided: true, resumed: true, backup: "waiting" });

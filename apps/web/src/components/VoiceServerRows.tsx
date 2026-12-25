@@ -109,6 +109,12 @@ export function BotVoiceNotice() {
     }
   };
 
+  const cancel = () => {
+    setOpen(false);
+    setDraft("");
+    setProblem(null);
+  };
+
   return (
     <div data-bot-voice-missing="" role="alert" className="contents">
       <SettingRow title={t("settings.voice.botVoice.title")} subtitle={t("settings.voice.botVoice.body")}>
@@ -134,15 +140,14 @@ export function BotVoiceNotice() {
                 if (event.key === "Escape") {
                   event.preventDefault();
                   event.stopPropagation();
-                  setOpen(false);
-                  setDraft("");
+                  cancel();
                 }
               }}
               className={INPUT}
             />
             <span className="flex shrink-0 items-center gap-2">
               <button type="submit" data-bot-voice-save="" className="ui-button ui-button-primary" disabled={!draft.trim() || busy}>{t("settings.voice.save")}</button>
-              <button type="button" className="ui-button" onClick={() => { setOpen(false); setDraft(""); setProblem(null); }}>{t("settings.voice.cancel")}</button>
+              <button type="button" className="ui-button" disabled={busy} onClick={cancel}>{t("settings.voice.cancel")}</button>
             </span>
           </form>
           {target.href && (

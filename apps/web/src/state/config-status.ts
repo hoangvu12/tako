@@ -153,6 +153,10 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     onboarding: frame.onboarding,
     browserEngine: frame.browserEngine,
     browserProfiles: frame.browserProfiles,
+    references: frame.references,
+    offersThisComputer: frame.offersThisComputer,
+    waitingForRoom: frame.waitingForRoom,
+    defaultModelSelection: frame.defaultModelSelection,
     ...(frame.configFile ? { configFile: frame.configFile } : {}),
   };
 }

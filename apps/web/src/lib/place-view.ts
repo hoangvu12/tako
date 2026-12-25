@@ -52,7 +52,7 @@ export function placeFacts(input: {
     server: seat.server,
     bot: bot.name,
     backend: "vps",
-    vpsConfigured: config?.vps?.configured === true || Boolean(bot.vpsAlias),
+    vpsConfigured: config?.vps?.configured === true || config?.vps?.anyBot === true || Boolean(bot.vpsAlias),
     engine: engineFacts(instance, bot.modelSelection.model),
     toolsAllowComputer: canUseMcpServer(bot.toolScope, "computer"),
     browserOn: builtInBrowserEnabled(config) && browserAvailable(config),

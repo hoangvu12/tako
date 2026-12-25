@@ -112,3 +112,10 @@ test("the server hears about every port this app listens on, and about new ones 
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("every spelling of this computer's address counts as its server", () => {
+  for (const host of ["localhost", "localhost.", "app.localhost.", "127.0.0.1.", "[::1]", "[::ffff:127.0.0.1]", "[::ffff:0.0.0.0]"]) {
+    assert.equal(targetsServer(`http://${host}:${SERVER_PORT}/`, SERVER_PORT), true, host);
+  }
+  assert.equal(targetsServer(`http://example.com.:${SERVER_PORT}/`, SERVER_PORT), false);
+});

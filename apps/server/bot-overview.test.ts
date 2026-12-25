@@ -228,6 +228,7 @@ describe("buildBotOverview", () => {
         { id: "c", name: "Review", enabled: true, schedule: { type: "daily", time: "08:00", weekdays: [3] }, nextRunAt: null },
         { id: "d", name: "Launch", enabled: true, schedule: { type: "once", at: Date.UTC(2026, 8, 5, 12) }, nextRunAt: null },
         { id: "e", name: "Hourly", enabled: true, schedule: { type: "interval", everyMinutes: 60 }, nextRunAt: null },
+        { id: "f", name: "Inbox", enabled: true, schedule: { type: "interval", everyMinutes: 15, weekdays: [1, 2, 3, 4, 5], window: { start: "09:00", end: "17:00" }, endsAt: Date.UTC(2026, 8, 30, 12) }, nextRunAt: null },
       ],
     }));
     expect(overview.does).toEqual([
@@ -236,6 +237,7 @@ describe("buildBotOverview", () => {
       "Weekly on Wednesday at 8:00 AM: Review.",
       "Once on September 5 at 12:00 PM: Launch.",
       "Every hour: Hourly.",
+      "Every 15 minutes on weekdays from 9:00 AM to 5:00 PM until September 30: Inbox.",
     ]);
   });
 

@@ -310,10 +310,6 @@ const __APP_VERSION__: string;
       trail?: {
         write(events: Array<{ ev: string; ts?: string } & Record<string, unknown>>): void;
       };
-      /** Asks where to save a bot-created file (inside ~/.tako), copies
-       * it there and reveals it. Resolves the chosen path, or null if the
-       * user cancelled the dialog. */
-      saveFile?(filePath: string): Promise<string | null>;
       /** Desktop only: opens HTML this page already showed in the default browser, from a temp copy main writes. */
       openHtmlInBrowser?(source: string, name: string): Promise<unknown>;
       /** Points this computer's file manager at a file a bot linked outside

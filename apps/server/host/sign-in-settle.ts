@@ -36,12 +36,20 @@ export function signInAnsweredNote(sites: readonly string[], line: string): stri
 }
 
 const SETTLES_SIGN_IN = /\b(done|signed in|logged in|login worked|i'?m in|skip|cancel|never ?mind|forget it|stop)\b/iu;
-const ASKS = /\?|^\s*(where|what|how|why|which|who|when|can|could|is|are|do|does|did|should|will|would|have|has)\b/iu;
+const ASKS = /\?|^\s*(where|what|how|why|which|who|when|can|could|am|is|are|was|do|does|did|should|will|would|have|has)\b/iu;
+
+const QUESTION = new RegExp([
+  String.raw`^\s*(where|what|how|why|which|who)\b`,
+  String.raw`^\s*(am|is|are|was|does|did|when|do|should|have|has)\b.*\?`,
+  String.raw`^\s*(am|is|are|was|does|did|do|should|have|has)\s+(i|you|we|they)\b`,
+  String.raw`^\s*(is|was|does|has|should)\s+(it|this|that|the|my|your)\b`,
+].join("|"), "iu");
 
 /** A question, such as "where is the browser tab?", leaves the sign-in card open; a clear done, skip or cancel, or any
  * other line (a new task), settles it. */
 export function lineSettlesSignIn(line: string): boolean {
-  return SETTLES_SIGN_IN.test(line) || !ASKS.test(line);
+  const sentences = line.split(/(?<=[.!?])\s+|\n/u);
+  return sentences.some((sentence) => SETTLES_SIGN_IN.test(sentence) && !QUESTION.test(sentence)) || !ASKS.test(line);
 }
 
 export function createSignInSettle(deps: SignInSettleDeps) {

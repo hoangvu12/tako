@@ -951,10 +951,8 @@ and restart it; the restart stops every running turn.
 
 ## Updating
 
-`tako update --check` tells you whether a newer Tako is out, lists
-what changed for the server and the CLI since your version (from
-https://dusk.bot/releases/changelog.json, with the issue or pull request for
-each line) and names the one step that updates this install. It never changes
+`tako update --check` tells you whether a newer Tako is out,
+links its release notes and names the one step that updates this install. It never changes
 anything. Exit code 0 means up to date, 10 an update is available, 1 the check
 failed; `--json` prints one document. `tako version` prints the version
 and how this copy was installed; `tako --version` prints only the number.

@@ -369,7 +369,7 @@ export function createDesktopViewer(deps: {
       dialing.opened.then(() => clearTimeout(timeout), () => { clearTimeout(timeout); close(); });
       join();
     }
-    if (ended || stopped) { close(); return json(res, 410, { error: "Viewer access expired", reason: "signal-failed" }); }
+    if (ended || stopped) { close(); peer.close(); return json(res, 410, { error: "Viewer access expired", reason: "signal-failed" }); }
     return json(res, 200, peer.answer);
   }
 

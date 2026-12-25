@@ -64,7 +64,7 @@ function placeOfLastScreen(place: Surface, path: readonly Message[]): Surface {
 
 export function createSignInRequests(deps: SignInRequestDeps) {
   const now = deps.now ?? Date.now;
-  const recovered = new Map<string, number>();
+  const recovered = new Map<string, { at: number; homeTried: boolean }>();
 
   function postCard(from: BotRecord, threadId: string, target: { url: string; site: string }, place: Surface, reason: string, check: boolean): SignInCard {
     const language = deps.threadLanguage(threadId);
@@ -119,13 +119,14 @@ export function createSignInRequests(deps: SignInRequestDeps) {
     if (asked.length) return { site, place, outcome: "asked-before" };
 
     const key = `${from.id}\u0000${threadId}\u0000${site}`;
-    for (const [entry, at] of recovered) if (now() - at > RECOVERED_MS) recovered.delete(entry);
-    const quick = recovered.has(key);
+    for (const [entry, { at }] of recovered) if (now() - at > RECOVERED_MS) recovered.delete(entry);
+    const earlier = recovered.get(key);
+    const quick = earlier !== undefined;
     const result = deps.recoverCheck ? await deps.recoverCheck({ botId: from.id, threadId, site, place }, { quick }) : { outcome: "unreadable" as const };
-    if (result.outcome !== "unreadable") recovered.set(key, now());
+    const homeTried = earlier?.homeTried === true || ("homeTried" in result && result.homeTried);
+    if (result.outcome !== "unreadable") recovered.set(key, { at: now(), homeTried });
     if (result.outcome === "cleared") { recovered.delete(key); return { site, place, outcome: "cleared", via: result.via }; }
     if (result.outcome === "none") return { site, place, outcome: "no-check" };
-    const homeTried = "homeTried" in result && result.homeTried;
     // a block is no check a person can answer: another route, or the person hears what could not be done
     if (result.outcome === "blocked") return { site, place, outcome: "blocked", homeTried, hint: otherRoutesHint(site) };
     if (!otherRoutes) return { site, place, outcome: "other-routes", homeTried, hint: otherRoutesHint(site) };

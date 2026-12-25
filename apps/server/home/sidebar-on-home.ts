@@ -4,7 +4,7 @@ import { z } from "zod";
 import { botMoveRefusal } from "../bot-moves.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { linkRoute } from "../device-link/route.ts";
-import { FILE_SECTIONS, SECTION_CONTEXTS_FILE } from "../section-context.ts";
+import { FILE_SECTIONS, readSectionsOrThrow, SECTION_CONTEXTS_FILE } from "../section-context.ts";
 import type { Store } from "../store.ts";
 import type { SharedSettings } from "./settings.ts";
 import type { HomeState, HomeVault } from "./vault.ts";
@@ -132,7 +132,7 @@ export function startSidebarOnHome(deps: {
     if (ownedHere()) return;
     deps.settings.touch();
     if (!existsSync(SECTION_CONTEXTS_FILE)) return;
-    took(await onHome.sectionsAdd(FILE_SECTIONS.read()));
+    took(await onHome.sectionsAdd(readSectionsOrThrow()));
     rmSync(SECTION_CONTEXTS_FILE, { force: true });
   }
   const loop = async () => {

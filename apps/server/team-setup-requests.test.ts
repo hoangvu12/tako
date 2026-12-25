@@ -595,6 +595,24 @@ describe("team setup below Full access", () => {
     expect(await undo(h, response.requestId)).toEqual({ claimed: true, state: "already_undone" });
   });
 
+  it("finishes an Undo that stopped halfway because one bot could not be deleted", async () => {
+    const h = harness(); h.autoApply.mockReturnValue("level"); h.peer.title = "Analyst";
+    const response = await h.submit([specialist("Mira", "Work"), specialist("Noor", "Work"), { action: "update", botId: h.peer.id, fields: { title: "Lead" } }]);
+    const [first, second] = ["Mira", "Noor"].map((name) => h.store.bots.find((bot) => bot.name === name)!.id);
+    const deleteBot = h.deleteBot.getMockImplementation()!;
+    let busy = true;
+    h.deleteBot.mockImplementation(async (id: string, ...rest: any[]) => {
+      if (busy && id === second) throw new Error("Its computer is busy.");
+      return (deleteBot as any)(id, ...rest);
+    });
+    expect(await undo(h, response.requestId)).toMatchObject({ state: "invalid", error: "Its computer is busy." });
+    expect(h.store.bot(first!)).toBeUndefined();
+    busy = false;
+    expect(await undo(h, response.requestId)).toEqual({ claimed: true, state: "undone" });
+    expect(h.store.bot(second!)).toBeUndefined();
+    expect(h.peer.title).toBe("Analyst");
+  });
+
   it("gives updated bots back what the card showed", async () => {
     const h = harness(); h.autoApply.mockReturnValue("level"); h.peer.title = "Analyst";
     const response = await h.submit([specialist("Mira", "Research"), { action: "update", botId: h.peer.id, fields: { title: "Research lead" } }], ["Research"]);

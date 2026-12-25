@@ -3,7 +3,7 @@ import { act, createElement, useReducer } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { setLocale } from "@/lib/i18n";
+import { loadLocale, setLocale } from "@/lib/i18n";
 import type { Routine, RoutineRun } from "@/lib/routines";
 import type { WebhookTrigger } from "@/lib/webhooks";
 import { emptyRightSide, frontTab, openTabs } from "@/state/right-side";
@@ -59,11 +59,11 @@ beforeEach(() => {
     const ask = `${init?.method ?? "GET"} ${String(path)}`;
     const body = typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : {};
     if (init?.method) writes.push([ask, body]);
-    const answer = answers[ask]?.(body) ?? {};
+    const answer = await answers[ask]?.(body) ?? {};
     return answer instanceof Response ? answer : new Response(JSON.stringify(answer));
   }));
 });
-afterEach(() => { act(() => root.unmount()); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root.unmount()); vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
 const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
 const click = async (one: HTMLElement) => { await act(async () => one.click()); await settle(); };
@@ -115,7 +115,6 @@ describe("a routine's tab", () => {
     ["the hours it may run in", hourly, () => pick("Only between", "7:00 AM"), { schedule: { type: "interval", everyMinutes: 60, anchorAt: 1, window: { start: "07:00", end: "23:00" } } }],
     ["running at any time again", { ...hourly, schedule: { ...hourly.schedule, window: { start: "07:00", end: "23:00" } } as Routine["schedule"] }, () => pick("Start time", "Any time"), { schedule: { type: "interval", everyMinutes: 60, anchorAt: 1, window: null } }],
     ["how late it may start", routine, async () => { await press("MoreAI, weekly cap, late start, address"); await type("Start late up to (minutes)", "45"); await leave(); }, { catchUpMinutes: 45 }],
-    ["the exact time", routine, async () => { await press("MoreAI, weekly cap, late start, address"); await pick("How exact", "Around this time"); }, { timing: "around" }],
   ])("saves %s at once, on its own", async (_what, given, change, saved) => {
     await open({ routines: [given] });
     await change();
@@ -249,5 +248,44 @@ describe("a routine's tab", () => {
     await open();
     await act(async () => update({ type: "routineDeleted", routineId: "r1" }));
     expect(text()).toBe("This routine was deleted.");
+  });
+
+  it("says in the app's language that the address could not be copied", async () => {
+    await loadLocale("de");
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("refused"));
+    answers["GET /api/webhooks/h1/address"] = () => ({ credential: { url: "https://tako.example/hook", secret: "s", endpointId: "wh_abc" } });
+    await open({ webhooks: [webhook] }, "Sales leads");
+    await click(document.querySelector<HTMLElement>("[data-routine-action=address]")!);
+    expect(alerts()).toEqual(["Kopieren fehlgeschlagen"]);
+  });
+
+  it.each<[string, string, boolean]>([
+    ["longer", "Summarize my inbox and calendar. Skip newsletters.", false],
+    ["back to what they were", "Summarize my inbox.", false],
+    ["back to what they were after switching tabs", "Summarize my inbox.", true],
+  ])("keeps the words typed while a save is on its way, %s, and saves them next", async (_how, typed, switchesTabs) => {
+    await open();
+    const save = answers["PATCH /api/routines/r1"]!;
+    let answer = () => {};
+    answers["PATCH /api/routines/r1"] = (change) => new Promise((resolve) => { answer = () => resolve(save(change)); });
+    await type("What to do", "Summarize my inbox and calendar.");
+    await press("Save");
+    if (switchesTabs) {
+      await act(async () => update({ type: "frontTab", id: "bot" }));
+      await act(async () => update({ type: "openRoutine", routineId: "r1" }));
+    }
+    await type("What to do", typed);
+    await act(async () => answer());
+    const see = (check: () => void) => vi.waitFor(async () => { await act(async () => {}); check(); });
+    await see(() => expect(named("Save").disabled).toBe(false));
+    expect(named("What to do").value).toBe(typed);
+
+    answers["PATCH /api/routines/r1"] = save;
+    await press("Save");
+    await see(() => expect(() => named("Save")).toThrow());
+    expect(named("What to do").value).toBe(typed);
+    await act(async () => update({ type: "frontTab", id: "bot" }));
+    await act(async () => update({ type: "openRoutine", routineId: "r1" }));
+    expect(named("What to do").value).toBe(typed);
   });
 });

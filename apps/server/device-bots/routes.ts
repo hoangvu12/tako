@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { ATTACHMENTS_DIR, FILE_MIMES, imageMimeOf, saveNamedAttachment } from "../attachments.ts";
 import { CHAT_ATTACHMENT } from "../cloud-send-chats.ts";
+import { decodeAttachmentAttribute } from "../message-file.ts";
 import { onJsonBody, peekBody, peekedBody, replacePeekedBody } from "../harness/http.ts";
 import { runsOn } from "../bot-moves.ts";
 import { livesOn, type MovedOutEntries } from "../device-move/moved-out.ts";
@@ -347,7 +348,10 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const message = JSON.parse(body.toString("utf8")) as { text?: unknown };
     if (typeof message.text !== "string") return body;
     let text = message.text;
-    for (const [tag, local, name] of message.text.matchAll(ATTACHED)) text = text.replace(tag, tag.replace(local!, await handOver(deviceId, local!, name!)));
+    for (const [tag, local, name] of message.text.matchAll(ATTACHED)) {
+      const there = await handOver(deviceId, local!, decodeAttachmentAttribute(name!));
+      text = text.replace(tag, () => tag.replace(local!, () => there));
+    }
     return text === message.text ? body : Buffer.from(JSON.stringify({ ...message, text }));
   }
 
@@ -383,8 +387,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       const stored = IN_AN_ATTACHMENTS_FOLDER.exec(path!)?.[1];
       if (!stored) continue;
       const here = join(ATTACHMENTS_DIR, stored);
-      if (!existsSync(here)) await bringAttachment(stored, name!);
-      text = text.replace(tag, tag.replace(path!, here));
+      if (!existsSync(here)) await bringAttachment(stored, decodeAttachmentAttribute(name!));
+      text = text.replace(tag, () => tag.replace(path!, () => here));
     }
     if (text !== message.text) replacePeekedBody(req, Buffer.from(JSON.stringify({ ...message, text })));
   }

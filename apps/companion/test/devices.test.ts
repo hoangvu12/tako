@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -7,6 +7,7 @@ import {
   bearerToken,
   cleanDeviceName,
   DeviceRegistry,
+  MAX_DEVICES,
   MAX_PAIRING_ATTEMPTS,
   PAIRING_TTL_MS,
 } from "../src/devices.ts";
@@ -281,6 +282,55 @@ describe("DeviceRegistry", () => {
     pair(registry);
     expect(registry.devicesUnreadable()).toBe(false);
     expect(new DeviceRegistry().devicesUnreadable()).toBe(false);
+  });
+});
+
+describe("a device list that cannot be read at start", () => {
+  const file = join(DATA_DIR, "devices.json");
+  beforeEach(() => {
+    rmSync(DATA_DIR, { recursive: true, force: true });
+  });
+
+  it("keeps the phones in it when it can be read again by the next pairing", () => {
+    const first = pair(new DeviceRegistry(), "iPhone");
+    const saved = readFileSync(file, "utf8");
+    rmSync(file);
+    mkdirSync(file);
+    const registry = new DeviceRegistry();
+    rmSync(file, { recursive: true });
+    writeFileSync(file, saved);
+
+    const second = pair(registry, "Pixel");
+    for (const phone of [first, second]) expect(new DeviceRegistry().authenticate(phone.token)?.id).toBe(phone.device.id);
+  });
+
+  it("still allows no more phones than the limit once it can be read again", () => {
+    const full = new DeviceRegistry();
+    for (let n = 0; n < MAX_DEVICES; n += 1) pair(full, `Phone ${n}`);
+    const saved = readFileSync(file, "utf8");
+    rmSync(file);
+    mkdirSync(file);
+    const registry = new DeviceRegistry();
+    rmSync(file, { recursive: true });
+    writeFileSync(file, saved);
+
+    expect(registry.redeem(registry.openPairing().code, "One more")).toEqual({ error: "too many paired devices: remove one first" });
+    expect(new DeviceRegistry().count()).toBe(MAX_DEVICES);
+  });
+
+  it("is left where it is while it still cannot be read, and the pairing says it was not saved", () => {
+    mkdirSync(file, { recursive: true });
+    const registry = new DeviceRegistry();
+    expect(registry.redeem(registry.openPairing().code, "Pixel")).toEqual({ error: expect.stringMatching(/^could not save the pairing: /) });
+    expect(readdirSync(DATA_DIR)).toEqual(["devices.json"]);
+  });
+
+  it("sets a damaged one aside before the next pairing writes a new one", () => {
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(file, "{ damaged");
+    pair(new DeviceRegistry());
+    const aside = readdirSync(DATA_DIR).filter((name) => name.startsWith("devices.json.unreadable-"));
+    expect(aside.map((name) => readFileSync(join(DATA_DIR, name), "utf8"))).toEqual(["{ damaged"]);
   });
 });
 

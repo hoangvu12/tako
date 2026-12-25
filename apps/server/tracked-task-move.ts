@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { conversationsDb, transaction } from "./message-db.ts";
+import { MAX_LINK, MAX_MESSAGE_ID } from "./tracked-tasks.ts";
 
 const text = z.string().max(100_000);
 const id = z.string().min(1).max(200);
@@ -15,8 +16,8 @@ const ledgerSchema = z.object({
     worker_thread: id.nullable(), worker_attempt: z.number().int().nonnegative(), archived_at: time.nullable(),
   }).strict()).max(20_000),
   revisions: z.array(z.object({ key: id, version: z.number().int().positive(), fields: z.string().max(400), editor: id, at: time }).strict()).max(200_000),
-  links: z.array(z.object({ key: id, kind: z.enum(["pr", "url"]), url: z.string().max(4000), label: z.string().max(400).nullable() }).strict()).max(100_000),
-  messages: z.array(z.object({ key: id, thread_id: id, message_id: id }).strict()).max(200_000),
+  links: z.array(z.object({ key: id, kind: z.enum(["pr", "url"]), url: z.string().max(MAX_LINK), label: z.string().max(400).nullable() }).strict()).max(100_000),
+  messages: z.array(z.object({ key: id, thread_id: id, message_id: z.string().min(1).max(MAX_MESSAGE_ID) }).strict()).max(200_000),
 }).strict();
 
 export type BotLedger = z.infer<typeof ledgerSchema>;
