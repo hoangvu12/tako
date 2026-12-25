@@ -223,7 +223,7 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
       <SettingsFold title={t("settings.docs.advanced")} hint={t("settings.docs.advancedHint")} open={more} onToggle={() => setMore(!more)}>
         {has("computer") && elsewhere && (
           <SettingsRows>
-            <PageRow page="elsewhere" title={t("settings.simple.computer.elsewhere")} hint={t("settings.hint.elsewhere")} />
+            <PageRow page="elsewhere" title={t("settings.simple.computer.browser")} hint={t("settings.hint.browser")} />
           </SettingsRows>
         )}
         <KeepAwakeGroup phones={phoneAppEnabled()} />

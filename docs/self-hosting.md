@@ -536,7 +536,7 @@ With `service` on a self-hosted server:
   the server refuses one anyway, `serve` says why and keeps running.
 - `tako pair` and `tako sessions`, run later from another
   terminal, are refused like any other admin change and say so. Pair from
-  Settings → Remote access while signed in as an admin.
+  Settings → Computer → Advanced → Use in a browser while signed in as an admin.
 - A browser on an SSH tunnel gets the sign-in page instead of the app.
 - The MCP server script works with `DUSK_TOKEN` set to a paired session.
 
@@ -686,9 +686,9 @@ For the proxy boundary and offline regression checks, see the
 ## Using it from your phone
 
 Signed in on a hosted server as an admin (with a pairing code or your
-email)? Settings → Remote access → **Pair a phone or another computer**
-creates a one-time code with a QR right in the browser, and lists every
-paired device with a sign-out button. Nobody needs the command line.
+email)? Settings → Computer → Advanced → Use in a browser → **Create code**
+makes a one-time code and its link right in the browser, and lists every
+signed-in device with a sign-out button. Nobody needs the command line.
 
 The iOS app pairs with a server the same way a laptop does: scan the QR
 code that `tako serve` (or `tako pair`) prints, paste the

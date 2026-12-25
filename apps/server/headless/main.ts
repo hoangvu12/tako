@@ -71,7 +71,8 @@ export const VERB_HELP: Record<string, string> = {
   "engine list": "tako engine list\n  The engines, whether each is ready, and which keys are set (never their values).",
   connect: `tako connect [URL] [--code CODE] --out FILE [--label NAME] [--client] [--force]
   Get a token for a workspace you reach over the network, saved to FILE (only you can read it).
-  On this computer's own server the code is made for you; elsewhere, get one from Settings → Phone.
+  On this computer's own server the code is made for you; elsewhere, get one from
+  Settings → Computer → Advanced → Use in a browser.
   Then use it: --url URL --token-file FILE (or DUSK_URL and DUSK_TOKEN).`,
   mcp: "tako mcp\n  Serve the Tako MCP tools on stdin and stdout, for an agent (docs/mcp-server.md).",
 };

@@ -11,13 +11,12 @@ import { lastSeen, minutesLeft } from "../lib/pairing-time";
 import { SettingsSelect } from "./SettingsSelect";
 import { Card as RowsCard, ItemRow, NoteRow } from "./ListRows";
 import { friendlyError } from "@/lib/plain-error";
+import { isLoopbackHost } from "../../../../packages/shared/logins";
 
 interface PairingOffer {
   id: string;
   code: string;
   expiresAt: number;
-  url: string | null;
-  hint: string | null;
 }
 
 interface PairedDevice {
@@ -38,6 +37,7 @@ export function canPairDevices(state: SessionState | null): boolean {
 
 export function ServerPairingCard() {
   const [session, setSession] = useState<SessionState | null>(null);
+  const [address, setAddress] = useState<string | null>(null);
   const [scope, setScope] = useState<"admin" | "client">("admin");
   const [offer, setOffer] = useState<PairingOffer | null>(null);
   const [devices, setDevices] = useState<PairedDevice[]>([]);
@@ -61,9 +61,13 @@ export function ServerPairingCard() {
   }
 
   useEffect(() => {
-    void readSessionState().then((state) => {
+    void readSessionState().then(async (state) => {
+      if (canPairDevices(state)) {
+        void loadDevices();
+        const pairing = await api("/api/auth/pairing").catch(() => null);
+        if (typeof pairing?.publicUrl === "string") setAddress(pairing.publicUrl);
+      }
       setSession(state);
-      if (canPairDevices(state)) void loadDevices();
     });
   }, []);
 
@@ -75,10 +79,14 @@ export function ServerPairingCard() {
     return () => clearInterval(timer);
   }, [offer]);
 
+  if (!session) return null;
+  const base = address ?? location.origin;
+  const onlyHere = isLoopbackHost(new URL(base).hostname);
+  const intro = <p className="m-0 px-3 text-[13px] leading-[18px] text-ink-secondary">{t(onlyHere ? "settings.elsewhere.introHere" : "settings.elsewhere.intro")}</p>;
   if (!canPairDevices(session)) {
     return (
       <div data-settings-elsewhere="" className="flex flex-col gap-5">
-        <p className="m-0 px-2.5 text-[13px] leading-[18px] text-ink-secondary">{t("settings.elsewhere.intro")}</p>
+        {intro}
       </div>
     );
   }
@@ -127,23 +135,23 @@ export function ServerPairingCard() {
   const live = offer && !expired ? offer : null;
   const copyCode = async () => {
     if (!live) return;
-    const result = await copyText(live.url ?? live.code);
+    const result = await copyText(`${base}/pair#code=${live.code}`);
     if (result !== "empty") setCopied(result);
   };
   return (
     <div data-settings-elsewhere="" className="flex flex-col gap-5">
-      <p className="m-0 px-2.5 text-[13px] leading-[18px] text-ink-secondary">{t("settings.elsewhere.intro")}</p>
+      {intro}
       <RowsCard label={t("settings.elsewhere.code")} data-settings-block="pair-code">
         <div data-pairing-offer={live ? "" : undefined} className="flex flex-col items-start gap-2 px-2.5 py-2">
           {live && <code aria-label={t("settings.w6.pairing.code")} className="select-all whitespace-nowrap font-mono text-[22px] leading-8 tracking-[0.1em] text-ink">{live.code}</code>}
           <p className="m-0 text-[13px] leading-[18px] text-ink-secondary">
-            {live ? t(live.url ? "settings.elsewhere.codeLive" : "remote.serverPairing.expires", { minutes: minutesLeft(live.expiresAt, now) }) : expired ? t("remote.serverPairing.expired") : t("settings.elsewhere.codeHint")}
+            {live ? t(onlyHere ? "settings.elsewhere.codeLiveHere" : "settings.elsewhere.codeLive", { minutes: minutesLeft(live.expiresAt, now) })
+              : expired ? t("remote.serverPairing.expired") : t(onlyHere ? "settings.elsewhere.codeHintHere" : "settings.elsewhere.codeHint")}
           </p>
-          {live && !live.url && <p data-pairing-no-address="" className="m-0 text-[13px] leading-[18px] text-ink-secondary [text-wrap:pretty]">{t("settings.elsewhere.noAddress")}</p>}
           <div className="flex flex-wrap items-center gap-2">
             {live && (
               <button type="button" data-pairing-copy="" className="ui-button ui-button-primary" onClick={() => void copyCode()}>
-                {t(copied === "copied" ? "remote.serverPairing.copied" : copied === "failed" ? "common.copyFailed" : "settings.elsewhere.copy")}
+                {t(copied === "copied" ? "remote.serverPairing.copied" : copied === "failed" ? "common.copyFailed" : "settings.mobile.copyLink")}
               </button>
             )}
             <button type="button" onClick={() => void create()} disabled={busy} className={live ? "ui-button" : "ui-button ui-button-primary"}>
