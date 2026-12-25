@@ -731,10 +731,15 @@ export function channelLinks(machine: SetupMachine, ref: string): ChannelLink[] 
   const env = envKeys(machine, join(dir, ".env"));
   const channels = isRecord(config) ? (isRecord(config.channels) ? config.channels : config) : {};
   const telegram = isRecord(channels.telegram) ? channels.telegram : {};
-  const firstAccount = (section: Record<string, unknown>) => (isRecord(section.accounts) ? Object.values(section.accounts).filter(isRecord).find((account) => account.enabled !== false) : undefined) ?? {};
+  const accountsOf = (section: Record<string, unknown>) => (isRecord(section.accounts) ? Object.values(section.accounts).filter(isRecord) : []);
+  const firstAccount = (section: Record<string, unknown>) => accountsOf(section).find((account) => account.enabled !== false) ?? {};
+  const envToken = (section: Record<string, unknown>, key: string) => {
+    const accounts = accountsOf(section);
+    return accounts.length && accounts.every((account) => account.enabled === false) ? "" : env.get(key) ?? "";
+  };
   const discord = isRecord(channels.discord) ? channels.discord : {};
-  add("telegram", telegram, tokenOf(telegram.botToken) || tokenOf(firstAccount(telegram).botToken) || env.get("TELEGRAM_BOT_TOKEN") || "", ids(telegram.allowFrom ?? firstAccount(telegram).allowFrom));
-  add("discord", discord, tokenOf(discord.token) || tokenOf(firstAccount(discord).token) || env.get("DISCORD_BOT_TOKEN") || "",
+  add("telegram", telegram, tokenOf(telegram.botToken) || tokenOf(firstAccount(telegram).botToken) || envToken(telegram, "TELEGRAM_BOT_TOKEN"), ids(telegram.allowFrom ?? firstAccount(telegram).allowFrom));
+  add("discord", discord, tokenOf(discord.token) || tokenOf(firstAccount(discord).token) || envToken(discord, "DISCORD_BOT_TOKEN"),
     ids(discord.allowFrom ?? (isRecord(discord.dm) ? discord.dm.allowFrom : undefined) ?? firstAccount(discord).allowFrom));
   return links;
 }

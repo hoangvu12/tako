@@ -280,6 +280,14 @@ describe("chat apps that move along", () => {
     for (const ref of [`openclaw:${join(home, ".openclaw")}`, `hermes:${join(home, ".hermes")}`]) expect(channelLinks(machineAt(home), ref).map((link) => link.platform), ref).toEqual(["telegram"]);
   });
 
+  it("leaves out an OpenClaw chat app whose accounts are all switched off, also with a token in .env", () => {
+    const home = newHome();
+    const put = putter(home);
+    put(".openclaw/.env", `TELEGRAM_BOT_TOKEN=${TG}\nDISCORD_BOT_TOKEN=${DC}\n`);
+    put(".openclaw/openclaw.json", JSON.stringify({ channels: { telegram: { accounts: { home: { enabled: false, botToken: TG }, work: { enabled: false } } }, discord: { accounts: { main: {} } } } }));
+    expect(channelLinks(machineAt(home), `openclaw:${join(home, ".openclaw")}`).map((link) => link.platform)).toEqual(["discord"]);
+  });
+
   it("reads OpenClaw's settings from the place OPENCLAW_CONFIG_PATH names, as the look does", () => {
     const home = newHome();
     const put = putter(home);
