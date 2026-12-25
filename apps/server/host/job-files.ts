@@ -3,7 +3,7 @@ import { basename, extname, join } from "node:path";
 
 import { escapeAttribute } from "../../web/src/lib/composer-attachments.ts";
 import type { BotAttachment } from "../bot-attachment.ts";
-import { safeFileName } from "../browser/cdp/downloads.ts";
+import { safeFileName } from "../browser-upload.ts";
 import type { HandoffView } from "../coordinator.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
 import { mimeFor } from "../message-file.ts";

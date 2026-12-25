@@ -28,7 +28,7 @@ const flush = () => act(async () => { for (let i = 0; i < 10; i++) await new Pro
 async function mount() {
   const input = vi.fn<(message: PreviewStreamInput) => void>();
   let events!: PreviewStreamEvents;
-  const connect = vi.fn((_t: unknown, handlers: PreviewStreamEvents) => { events = handlers; return { send: () => true, stop() {} }; });
+  const connect = vi.fn((_t: unknown, handlers: PreviewStreamEvents) => { events = handlers; return { send: () => true, stop() {}, transport: { send() {}, drain: async () => {}, settle: async () => {}, size: () => 0, stopped: () => false, take: async () => {}, release: async () => {} } }; });
   await act(async () => root.render(createElement(StreamSurface, { connect, input })));
   await flush();
   const control: PreviewStreamControl = { canOperate: true, controller: "you", generation: 1, dialog: null };

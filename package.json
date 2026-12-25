@@ -55,7 +55,6 @@
     "bench:observation": "node --experimental-strip-types scripts/bench-observation.ts",
     "bench:persistence": "node --experimental-strip-types scripts/bench-persistence.ts",
     "bench:today": "node --experimental-strip-types scripts/bench-today.ts",
-    "bench:browser-stream": "node --experimental-strip-types scripts/bench-browser-stream.ts",
     "bench:desktop": "node --experimental-strip-types scripts/bench-desktop.ts",
     "bench:switching": "node --experimental-strip-types scripts/bench-switching.ts",
     "test:watch": "vp test",

@@ -15,9 +15,9 @@ const notesFrom = (memoryIds: (botId: string) => readonly string[]) => ({ memory
 describe("site notes on browser landing", () => {
   it("names the site a landing call goes to, by its registrable domain", () => {
     expect(landingSite("agent_browser_open", { url: "https://docs.github.com/en/pages" })).toBe("github.com");
-    expect(landingSite("agent_browser_navigate", { url: "https://www.bbc.co.uk/news" })).toBe("bbc.co.uk");
+    expect(landingSite("agent_browser_open", { url: "https://www.bbc.co.uk/news" })).toBe("bbc.co.uk");
     expect(landingSite("agent_browser_click", { url: "https://github.com" })).toBeNull();
-    expect(landingSite("agent_browser_navigate", { action: "back" })).toBeNull();
+    expect(landingSite("agent_browser_open", {})).toBeNull();
     expect(landingSite("agent_browser_open", { url: "file:///etc/passwd" })).toBeNull();
     expect(landingSite("agent_browser_open", { url: "http://localhost:3000/" })).toBeNull();
   });

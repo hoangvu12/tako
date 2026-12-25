@@ -790,12 +790,12 @@ describe("a config.json saved with a byte order mark", () => {
   it("keeps the browser's allow-list when the owner flips its local-sites switch", () => {
     const path = join(DATA_DIR, "config.json");
     mkdirSync(DATA_DIR, { recursive: true });
-    writeFileSync(path, JSON.stringify({ browserEngine: { engine: "chrome", egress: { allow: ["10.0.0.5"] } } }));
+    writeFileSync(path, JSON.stringify({ browserEngine: { idleTimeoutMinutes: 30, egress: { allow: ["10.0.0.5"] } } }));
     try {
       saveConfig({ browserEngine: { egress: { localNetwork: true } } });
-      expect(JSON.parse(readFileSync(path, "utf8")).browserEngine).toEqual({ engine: "chrome", egress: { allow: ["10.0.0.5"], localNetwork: true } });
+      expect(JSON.parse(readFileSync(path, "utf8")).browserEngine).toEqual({ idleTimeoutMinutes: 30, egress: { allow: ["10.0.0.5"], localNetwork: true } });
       saveConfig({ browserEngine: { egress: { localNetwork: false } } });
-      expect(JSON.parse(readFileSync(path, "utf8")).browserEngine).toEqual({ engine: "chrome", egress: { allow: ["10.0.0.5"], localNetwork: false } });
+      expect(JSON.parse(readFileSync(path, "utf8")).browserEngine).toEqual({ idleTimeoutMinutes: 30, egress: { allow: ["10.0.0.5"], localNetwork: false } });
     } finally {
       rmSync(path, { force: true });
     }

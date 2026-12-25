@@ -80,7 +80,6 @@ function fakeChannel() {
   let closed = false;
   const channel: ScreenChannel = {
     send: (bytes) => { if (closed) return false; sent.push(Buffer.from(bytes)); return true; },
-    sendMessage: (bytes) => { if (closed) return false; sent.push(Buffer.from(bytes)); return true; },
     buffered: () => 0,
     onDrain: (callback) => { handlers.drain = callback; },
     onMessage: (callback) => { handlers.message = callback; },
@@ -131,6 +130,6 @@ it("counts relay screens by why they were not direct, with no personal data", ()
   expect(stats.relay.reasons).toMatchObject({ "ice-failed": 1, none: 1, timeout: 0 });
   expect(stats.paths["our-relay"]).toBe(2);
   // a screen on a link that already goes direct counts as direct
-  direct.relayCounted("link-direct");
+  direct.relayOpened("link-direct");
   expect(direct.stats().paths).toMatchObject({ direct: 1, "our-relay": 2 });
 });

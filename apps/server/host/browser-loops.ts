@@ -73,7 +73,7 @@ export function createBrowserLoops(deps: { stop(stop: BrowserStop): void }) {
     /** What the bot is answered for one browser call: the result as it came, with a final note, or a stop. */
     answer(threadId: string, name: string, args: Record<string, unknown> | undefined, result: Result): Result {
       const state = thread(threadId);
-      const target = name === "agent_browser_open" || name === "agent_browser_navigate" ? hostOf(args?.url) : null;
+      const target = name === "agent_browser_open" ? hostOf(args?.url) : null;
       if (target && state.final.has(target)) {
         const kind = state.final.get(target)!;
         return halt(threadId, { kind, site: target }, `${target} was tried again after ${NOTE[kind]}`);

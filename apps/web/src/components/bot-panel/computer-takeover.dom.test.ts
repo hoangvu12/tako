@@ -13,7 +13,7 @@ vi.mock("@/state/store", async (original) => ({
   ...await original<typeof import("@/state/store")>(),
   useStore: () => ({
     state: {
-      config: { vps: { configured: true }, browserEngine: { engine: "chrome" }, features: { browser: f.browser } },
+      config: { vps: { configured: true }, features: { browser: f.browser } },
       signInFocus: f.signInFocus,
       computerControl: f.computerControl,
     },

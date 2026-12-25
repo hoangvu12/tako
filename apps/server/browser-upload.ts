@@ -1,11 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { closeSync, constants, fstatSync, mkdirSync, openSync, read, readdirSync, readlinkSync, realpathSync, rmSync, statSync, write, writeFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, mkdirSync, openSync, read, readdirSync, readlinkSync, realpathSync, rmSync, statSync, write } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, relative } from "node:path";
 import { promisify } from "node:util";
 
 import { BROWSER_UPLOAD_MAX_BYTES, FILE_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
-import { safeFileName } from "./browser/cdp/downloads.ts";
 import { inSecretFolder, SECRET_FILE_REFUSAL } from "./secret-folder.ts";
 
 const MAX_FILES = 10;
@@ -13,6 +12,16 @@ const readChunk = promisify(read), writeChunk = promisify(write);
 // Node 24 omits Darwin's O_NOFOLLOW_ANY, which rejects symlinks in every path component.
 const O_NOFOLLOW_ANY = 0x20000000;
 const NAMED_COPY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+const UNSAFE_NAME = /[\p{Cc}<>:"/\\|?*]/gu;
+
+export function safeFileName(suggested: string): string {
+  const base = suggested.split(/[\\/]/).pop() ?? "";
+  const cleaned = base.replace(UNSAFE_NAME, "_").replace(/^[.\s]+|[.\s]+$/g, "");
+  let name = cleaned || "download";
+  while (Buffer.byteLength(name, "utf8") > 255) name = name.slice(0, -1);
+  return name;
+}
 
 export class BrowserUploadRefusal extends Error {}
 
@@ -132,18 +141,6 @@ async function copyUpload({ input, size }: { input: number; size: number }, dest
   } finally {
     closeSync(output);
   }
-}
-
-/** Files a person picked on their own device for a page's file picker, kept under their own names for a day. */
-export function storeUploads(files: ReadonlyArray<{ name: string; bytes: Uint8Array }>, folder: string, now = Date.now()): string[] {
-  sweepNamedCopies(folder, now);
-  return files.map(({ name, bytes }) => {
-    const dir = join(folder, randomUUID());
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const path = join(dir, safeFileName(name));
-    writeFileSync(path, bytes, { mode: 0o600 });
-    return path;
-  });
 }
 
 export function sweepNamedCopies(folder: string, now: number): void {
