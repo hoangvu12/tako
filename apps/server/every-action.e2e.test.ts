@@ -9,7 +9,6 @@ import type { Action } from "./action-catalog/action.ts";
 import { requiredFields, routeCall } from "./action-catalog/call.ts";
 import { ACTION_CATALOG } from "./action-catalog/index.ts";
 import { AGENT_BROWSER_VERSION } from "./browser-engine-release.ts";
-import { TEAM_LIBRARY_RAW_ROOT } from "./team-library.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 
@@ -168,11 +167,6 @@ async function newWorld(): Promise<World> {
 }
 
 const TEAM = { format: "tako.team", version: 2, team: { name: "Sample", members: [{ key: "lead", name: "Lead", title: "Lead", description: "Leads.", appearance: { color: "purple" } }] } };
-const TEAM_FILE = "teams/sample/team.mausteam.json";
-const TEAM_CATALOG = { format: "tako.catalog", version: 1, teams: [
-  { slug: "sample", name: "Sample", summary: "A sample team.", category: "Sample", manifest: TEAM_FILE, readme: "teams/sample/README.md", members: 1, skills: [], requires: { apps: [] } },
-] };
-
 function onGithub(url: string, content: unknown): void {
   const file = join(rawGithub, new URL(url).pathname);
   mkdirSync(dirname(file), { recursive: true });
@@ -182,8 +176,6 @@ function onGithub(url: string, content: unknown): void {
 beforeAll(async () => {
   mkdirSync(programs);
   writeFileSync(join(programs, "agent-browser"), `#!/bin/sh\necho "agent-browser ${AGENT_BROWSER_VERSION}"\n`, { mode: 0o755 });
-  onGithub(`${TEAM_LIBRARY_RAW_ROOT}/catalog.json`, TEAM_CATALOG);
-  onGithub(`${TEAM_LIBRARY_RAW_ROOT}/${TEAM_FILE}`, TEAM);
   onGithub("https://raw.githubusercontent.com/example/sample/main/team.json", TEAM);
   server = await launchRestartableServer({ scripted: true, pathFirst: programs, env: {
     TAKO_TEST_SKILL_SITE: rawGithub, NODE_OPTIONS: `--import ${pathToFileURL(join(import.meta.dirname, "testing", "skill-site.mjs")).href}`,
@@ -199,7 +191,7 @@ const REFUSED_HERE: ReadonlyArray<{ because: string; says: RegExp; actions: read
   { because: "needs an account or a key of the person's", says: /key|sign-in|Sign-in|account|login|server owner|Telegram|There is no such app|finished sign-in|bots that exist|no such session|OpenAI-compatible|Antigravity/, actions: "engine.sign-in-status engine.sign-in-cancel engine.sign-out engine.add-antigravity engine.set-config-dir engine.set-tools engine.set-reply-wait engine.leftover-files engine.leftover-files-remove provider.connect key.test login.set-bots login.delete onepassword.set-vault-bots connector.app-actions connector.sign-in connector.sign-in-finish app-token.device-start app-token.remove messenger.allow messenger.remove-access tts.add-voice tts.speak updates.apply updates.set-automatic updates.progress session.revoke live.voices".split(" ") },
   { because: "only takes a request from the desktop app on its own computer", says: /Only the desktop app/, actions: "setup-import.scan setup-import.bots setup-import.grok setup-import.apply setup-import.channels setup-import.notes".split(" ") },
   { because: "needs a server reached by its address, with a sign-in", says: /reached by URL/, actions: "mcp.sign-in mcp.sign-in-status mcp.sign-in-finish mcp.sign-in-cancel mcp.sign-in-cancel-flow mcp.sign-out".split(" ") },
-  { because: "needs something a bot or a person made while working", says: /[a-z]/, actions: "preset.delete secret.remove bot.soul-apply-file bot.soul-discard-file memory.keep memory.forget memory.undo memory.rollback doc.read doc.update doc.restore doc.delete design.read design.rename design.delete msg.truncate queue.cancel queue.steer command.output card.mark connector-card.status connector-card.dismiss setup-card.pick thread.compact tracked-task.finish msg.tool-output msg.image msg.file msg.file-preview request.status request.interrupt thread.undo proactive.stop watch-suggestion.answer waits.cancel routine-run.cancel notification.read storage.clean-chat evidence.step limits.after-reset usage.trace offer.answer kept.use kept.remove inbox.read inbox.done live.end".split(" ") },
+  { because: "needs something a bot or a person made while working", says: /[a-z]/, actions: "preset.delete secret.remove bot.soul-apply-file bot.soul-discard-file memory.keep memory.forget memory.undo memory.rollback doc.read doc.update doc.restore doc.delete design.read design.rename design.delete msg.truncate queue.cancel queue.steer command.output card.mark connector-card.status connector-card.dismiss setup-card.pick thread.compact tracked-task.finish msg.tool-output msg.image msg.file msg.file-preview request.status request.interrupt thread.undo proactive.stop waits.cancel routine-run.cancel notification.read storage.clean-chat evidence.step limits.after-reset usage.trace offer.answer kept.use kept.remove inbox.read inbox.done live.end".split(" ") },
   { because: "needs the browser or a voice to be installed", says: /agent-browser is not installed|no longer kept|profile|getting ready|downloaded hearing model/, actions: "bot.set-browser-profile browser.recent-picture browser-sites browser-sites.sign-out voice.local-speak voice.hear-remove".split(" ") },
   { because: "takes a choice this server doesn't have", says: /Only your helper|backup model|link|turned off/, actions: "bot.set-sidebar-hidden config.set-automatic-recovery team-library.grok".split(" ") },
 ];

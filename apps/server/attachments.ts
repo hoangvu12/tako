@@ -419,7 +419,7 @@ export function sanitizeSharedFileName(name: string, mime: string): string {
   const extension = extensionForFileMime(mime);
   if (!extension) throw statusError(400, "content-type must be a supported document or audio type");
 
-  const normalized = name.normalize("NFKC").trim();
+  const normalized = name.normalize("NFC").trim();
   if (!normalized) throw statusError(400, "name is required");
   if (normalized.length > 512) throw statusError(400, "name is too long");
   if (/[\\/]/.test(normalized) || /%(?:00|2f|5c)/i.test(normalized)) {
