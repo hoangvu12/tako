@@ -162,19 +162,24 @@ test("a bot's picture comes only from the page's own origin, and a failed one st
   }
 });
 
-test("the bridge asks main, and holds a click that comes back before the page has listened", async () => {
+function preloadBridge(ipcRenderer) {
   const require = createRequire(import.meta.url);
-  const channels = new Map(), invoked = [];
   let api = null;
   const electron = require.resolve("electron");
   const held = require.cache[electron];
   require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: {
-    ipcRenderer: { on: (channel, run) => channels.set(channel, run), removeListener: () => undefined, invoke: async (...args) => { invoked.push(args); return true; }, send: () => undefined, sendSync: () => undefined },
+    ipcRenderer: { on: () => undefined, removeListener: () => undefined, send: () => undefined, sendSync: () => undefined, ...ipcRenderer },
     contextBridge: { exposeInMainWorld: (_name, exposed) => { api = exposed; } }, webUtils: { getPathForFile: () => "" },
   } };
   const preload = require.resolve("./preload.cjs");
   delete require.cache[preload];
   try { require(preload); } finally { if (held) require.cache[electron] = held; else delete require.cache[electron]; delete require.cache[preload]; }
+  return api;
+}
+
+test("the bridge asks main, and holds a click that comes back before the page has listened", async () => {
+  const channels = new Map(), invoked = [];
+  const api = preloadBridge({ on: (channel, run) => channels.set(channel, run), invoke: async (...args) => { invoked.push(args); return true; } });
   assert.equal(await api.desktopNotifications.show(NOTE), true);
   assert.deepEqual(invoked.at(-1), ["desktop-notifications:show", NOTE]);
   const target = { botId: "scout", threadId: "work-thread" };
@@ -264,23 +269,12 @@ test("this computer's idle time and lock reach only the window's own page, and n
   assert.equal(await w.presence({ sender: {}, senderFrame: w.webContents.mainFrame }), null, "the rail or a viewer");
   assert.equal(await w.presence({ sender: w.webContents, senderFrame: { url: `${CLOUD}/frame` } }), null, "a frame inside the page");
   assert.equal(await world({ powerMonitor, mayNotify: false }).presence(), null, "a place that may not notify");
-  assert.equal(await world().presence(), null, "no power monitor");
   assert.equal(await world({ powerMonitor: { getSystemIdleTime: () => { throw new Error("no X11"); }, getSystemIdleState: () => "unknown" } }).presence(), null);
 });
 
 test("the bridge sends withdrawals capped and as strings, and asks main for presence", async () => {
-  const require = createRequire(import.meta.url);
   const sent = [], invoked = [];
-  let api = null;
-  const electron = require.resolve("electron");
-  const held = require.cache[electron];
-  require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: {
-    ipcRenderer: { on: () => undefined, removeListener: () => undefined, invoke: async (...args) => { invoked.push(args); return { idleSeconds: 3, locked: false }; }, send: (...args) => sent.push(args), sendSync: () => undefined },
-    contextBridge: { exposeInMainWorld: (_name, exposed) => { api = exposed; } }, webUtils: { getPathForFile: () => "" },
-  } };
-  const preload = require.resolve("./preload.cjs");
-  delete require.cache[preload];
-  try { require(preload); } finally { if (held) require.cache[electron] = held; else delete require.cache[electron]; delete require.cache[preload]; }
+  const api = preloadBridge({ invoke: async (...args) => { invoked.push(args); return { idleSeconds: 3, locked: false }; }, send: (...args) => sent.push(args) });
   api.desktopNotifications.withdraw(Array.from({ length: 300 }, (_, index) => index));
   assert.equal(sent.at(-1)[0], "desktop-notifications:withdraw");
   assert.equal(sent.at(-1)[1].length, 200);

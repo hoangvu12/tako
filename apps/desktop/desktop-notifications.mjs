@@ -30,7 +30,7 @@ const IDLE_THRESHOLD_S = 60;
  *   mayNotify: (contents: unknown, url: string) => boolean,
  *   reveal: () => void,
  *   openPlace: (origin: string) => unknown,
- *   powerMonitor?: { getSystemIdleTime(): number, getSystemIdleState(threshold: number): string },
+ *   powerMonitor: { getSystemIdleTime(): number, getSystemIdleState(threshold: number): string },
  *   now?: () => number }} deps
  * `window`: the main window, if any. `mayNotify`: the same rule that lets its page use `new Notification`. `reveal`: raises
  * the window. `openPlace`: main's own switch to the place at an origin.
@@ -38,9 +38,7 @@ const IDLE_THRESHOLD_S = 60;
 export function installDesktopNotifications({ ipcMain, Notification, nativeImage, fetch, window, mayNotify, reveal, openPlace, powerMonitor, now = Date.now }) {
   // Electron drops a notification's handlers once nothing holds it, so each is held until it is replaced or dismissed.
   const live = new Map();
-  /** notifications read anywhere, per origin: a banner still loading its icon, or asked for after, never goes up */
   const withdrawn = new Map();
-  /** Per origin, the bots its page last said wait on the person. */
   const waitingAt = new Map();
   let waiting = null;
 
@@ -125,7 +123,7 @@ export function installDesktopNotifications({ ipcMain, Notification, nativeImage
   });
 
   ipcMain.handle("desktop-notifications:presence", (event) => {
-    if (!askingOrigin(event) || !powerMonitor) return null;
+    if (!askingOrigin(event)) return null;
     try {
       const idleSeconds = powerMonitor.getSystemIdleTime();
       return Number.isFinite(idleSeconds) ? { idleSeconds, locked: powerMonitor.getSystemIdleState(IDLE_THRESHOLD_S) === "locked" } : null;

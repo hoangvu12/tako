@@ -1,13 +1,11 @@
-import { BACKGROUND_HEADERS } from "./cloud-power.mjs";
-
 /**
  * @param {any[]} environments
  * @returns {{ id: string, name: string }[]}
  */
 export function placesElsewhere(environments) {
   return environments
-    .filter((entry) => entry?.kind === "remote" && typeof entry.id === "string" && typeof entry.origin === "string" && typeof entry.name === "string" && entry.name.trim())
-    .map((entry) => ({ id: entry.id, name: entry.name.trim().slice(0, 80) }));
+    .filter((entry) => entry.kind === "remote")
+    .map((entry) => ({ id: entry.id, name: entry.name }));
 }
 
 /** The person's own bots in a JSON answer of GET /api/bots: tako, the helper every place gets, and bots off the sidebar
@@ -17,15 +15,14 @@ export function ownBotCount(body) {
 }
 
 /**
- * @param {{ places: Array<{ id: string, origin: string }>, fetch: (url: string, init?: RequestInit) => Promise<Response>,
- *   headers?: Record<string, string>, timeoutMs?: number }} input
+ * @param {{ places: Array<{ id: string, origin: string }>, fetch: (url: string, init?: RequestInit) => Promise<Response> }} input
  * @returns {Promise<Record<string, number>>}
  */
-export async function readBotCounts({ places, fetch, headers = BACKGROUND_HEADERS, timeoutMs = 8_000 }) {
+export async function readBotCounts({ places, fetch }) {
   const counts = {};
   await Promise.all(places.filter((place) => typeof place?.origin === "string").map(async (place) => {
     try {
-      const response = await fetch(`${place.origin}/api/bots?messages=0`, { headers, credentials: "include", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(timeoutMs) });
+      const response = await fetch(`${place.origin}/api/bots?messages=0`, { credentials: "include", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8_000) });
       const count = response?.ok ? ownBotCount(await response.json().catch(() => null)) : null;
       if (count !== null) counts[place.id] = count;
     } catch { /* unreachable or signed out: no count */ }
@@ -64,5 +61,5 @@ export function installBotsElsewhere({ ipcMain, guard, places, open, counts, cho
     } catch (error) { log(`bots elsewhere: ${error?.message ?? error}`); return false; }
   }));
   ipcMain.handle("elsewhere:stay", guard("elsewhere:stay", () => { chosen.choose(); return true; }));
-  ipcMain.handle("elsewhere:counts", guard("elsewhere:counts", () => counts().catch(() => ({}))));
+  ipcMain.handle("elsewhere:counts", guard("elsewhere:counts", () => counts()));
 }

@@ -80,7 +80,7 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   const read = async (url) => {
     const contents = appPage();
     if (!contents) throw new Error("no page");
-    const response = await contents.session.fetch(url, { credentials: "include", headers: { "x-tako-background": "1" } });
+    const response = await contents.session.fetch(url, { credentials: "include" });
     if (!response.ok) throw new Error(`${response.status}`);
     return response.json();
   };

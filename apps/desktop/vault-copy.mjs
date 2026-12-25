@@ -6,15 +6,14 @@
 // person chose in the copy; never more. A saved secret no bot there may use is not copied.
 import { botsOnCloud } from "./cloud-logins.mjs";
 import { cloudSealer } from "./cloud-seal.mjs";
+import { record } from "./cloud-send-parts.mjs";
 
-const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const ID = /^[\w-]{1,128}$/u;
 
 export async function copyVaultItems({ source, dest, items, localRequest, handoff, log = () => {} }) {
   if (!record(items) || (!items.logins?.length && !items.secrets?.length && !items.onePassword)) {
     throw new Error("Choose at least one Vault item to copy.");
   }
-  if (source.key && dest.key && source.key === dest.key) throw new Error("Pick a different place to copy to.");
 
   const exported = await readSource(source, items, handoff, log);
   const destBots = new Set((await listBots(dest, localRequest)).map((bot) => bot.id));
@@ -56,15 +55,11 @@ export async function copyVaultItems({ source, dest, items, localRequest, handof
     const plain = `${dest.label} could not keep this secret.`;
     if (!granted.length) { failed("secret", label, `Choose who can use this secret on ${dest.label}, then copy it again.`, "no bot of its there"); continue; }
     try {
-      let saved = dest.kind === "local"
+      const saved = dest.kind === "local"
         ? await write("POST", "/api/saved-secrets", { label: secret.label, bots: granted, value: secret.value })
         : await sealer.savedSecret(secret, granted);
-      // a place on an older release has only the move's route, which takes a secret only for bots it has
-      if (!saved?.ok && dest.kind !== "local" && (saved?.status === 404 || saved?.status === 405)) {
-        saved = await sealer.vaultSecret(secret, granted);
-      }
       if (saved?.ok) result.kept.push({ kind: "secret", label });
-      else failed("secret", label, saved?.status === 404 || saved?.status === 405 ? `Update ${dest.label}, then copy this secret again.` : plain, why(saved));
+      else failed("secret", label, plain, why(saved));
     } catch (error) { failed("secret", label, plain, thrown(error)); }
   }
 

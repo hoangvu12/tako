@@ -41,9 +41,6 @@ export interface DesktopPrefs {
   quickAsksChat(server: string): { botId: string; threadId: string } | null;
   setQuickAsksChat(server: string, chat: { botId: string; threadId: string }): void;
 }
-type Files = Pick<typeof import("node:fs"), "readFileSync" | "writeFileSync" | "renameSync" | "rmSync">;
-export declare function jsonFile(file: string, files?: Files): { read(): unknown; write(value: unknown): void };
-export declare function createDesktopPrefs(options: { read(): unknown; write(value: unknown): void }): DesktopPrefs;
 export declare function registerDesktopPrefs(options: {
   /** Used instead of making a store from read/write. */
   prefs?: DesktopPrefs;
@@ -53,4 +50,4 @@ export declare function registerDesktopPrefs(options: {
   page(event: unknown): "local" | "server" | null;
   localConfig?(): unknown;
   languageChanged?(language: string, sender: unknown): void;
-}): null;
+}): void;

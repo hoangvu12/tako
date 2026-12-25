@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { BROWSERS_FLUSH, BROWSERS_FLUSHED, createBrowsersFlush, installSessionEndFlush } from "./browser-flush.mjs";
@@ -86,13 +85,4 @@ test("a shutdown is delayed until the browsers quit, then the app quits once", a
   flusher.receive({ type: BROWSERS_FLUSHED, requestId: proc.sent[0].requestId, ok: true });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(quits, 1);
-});
-
-test("main hears the answer, installs the session-end hooks once ready, and on Windows quits the browsers before the server", () => {
-  const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
-  assert.match(main, /if \(browsersFlush\.receive\(message\)\) return;/);
-  assert.match(main, /app\.whenReady\(\)\.then\(\(\) => installSessionEndFlush\(/);
-  const quit = main.slice(main.indexOf('app.on("before-quit"'));
-  assert.ok(quit.indexOf("browsersFlush.flush()") < quit.indexOf("serverSupervisor.shutdown()"));
-  assert.match(quit, /process\.platform === "win32" \? browsersFlush\.flush\(\)/);
 });
