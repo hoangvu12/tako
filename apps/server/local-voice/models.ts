@@ -1,20 +1,49 @@
-// The built-in voice's model files, fetched on first use from pinned revisions and checked against their hashes.
+// The built-in voice's runtime and model files, fetched on first use from pinned revisions and checked against their hashes.
 // Licenses: Kokoro-82M weights Apache-2.0 (hexgrad); Moonshine base English MIT (Useful Sensors); misaki lexicons
 // Apache-2.0 (hexgrad); cmu_misaki_us.json Apache-2.0 (KittenML), derived from CMUdict (BSD-style). Parakeet TDT 0.6B v3
-// CC-BY-4.0 (NVIDIA), ONNX export by istupakov (onnx-asr).
+// CC-BY-4.0 (NVIDIA), ONNX export by istupakov (onnx-asr). ONNX Runtime MIT (Microsoft).
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
 
 export interface ModelFile {
   path: string;
   url: string;
   bytes: number;
   sha256: string;
+  /** The download is a .tar.gz, of which only this file is kept. */
+  packed?: { member: string; bytes: number };
 }
+
+const RUNTIME = "https://github.com/microsoft/onnxruntime/releases/download/v1.31.1";
+const ADDON = "https://unpkg.com/onnxruntime-node@1.31.1/bin/napi-v6";
+export const RUNTIME_ADDON = "runtime/onnxruntime_binding.node";
+
+const RUNTIMES: Readonly<Record<string, readonly ModelFile[]>> = {
+  "linux-x64": [
+    { path: "runtime/libonnxruntime.so.1", url: `${RUNTIME}/onnxruntime-linux-x64-1.31.1.tgz`, bytes: 11413655, sha256: "c849e36a1ef3e22d4ff217b9d1ce4a3cf5b9467b975610913ae959ad5b16bdc9", packed: { member: "onnxruntime-linux-x64-1.31.1/lib/libonnxruntime.so.1.31.1", bytes: 29345384 } },
+    { path: RUNTIME_ADDON, url: `${ADDON}/linux/x64/onnxruntime_binding.node`, bytes: 519712, sha256: "e3a108803b8bd33c8e9691b52921c37bede7a6886251aa41219f053d268ee231" },
+  ],
+  "linux-arm64": [
+    { path: "runtime/libonnxruntime.so.1", url: `${RUNTIME}/onnxruntime-linux-aarch64-1.31.1.tgz`, bytes: 10332381, sha256: "5317505e2da99be65f8e2775ba3c2afd6d2961fd78aba1bd8f56159f48820c78", packed: { member: "onnxruntime-linux-aarch64-1.31.1/lib/libonnxruntime.so.1.31.1", bytes: 25266408 } },
+    { path: RUNTIME_ADDON, url: `${ADDON}/linux/arm64/onnxruntime_binding.node`, bytes: 551752, sha256: "5d943f6bf8f65c40213bac636f19bcb227ee1d188417c4b6a6f70062579cfb84" },
+  ],
+  "darwin-arm64": [
+    { path: "runtime/libonnxruntime.1.dylib", url: `${RUNTIME}/onnxruntime-osx-arm64-1.31.1.tgz`, bytes: 36936435, sha256: "2e1344a1926ee50eb25b38153cb6992c3567515aef0e677a1a520a1798896d6f", packed: { member: "onnxruntime-osx-arm64-1.31.1/lib/libonnxruntime.1.31.1.dylib", bytes: 44797256 } },
+    { path: RUNTIME_ADDON, url: `${ADDON}/darwin/arm64/onnxruntime_binding.node`, bytes: 323512, sha256: "95ab5698fbcb34d035ea98266156ad5a06b76d0ee739ea42d660df6901df390a" },
+  ],
+};
+
+/** ONNX Runtime for this computer; empty where the voice cannot run. */
+export const RUNTIME_FILES: readonly ModelFile[] = RUNTIMES[`${process.platform}-${process.arch}`] ?? [];
 
 const KOKORO = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231";
 const MOONSHINE = "https://huggingface.co/onnx-community/moonshine-base-ONNX/resolve/b1e9b6aae3c3c7298f10c3798393fdf38e8fbbad";
@@ -24,8 +53,9 @@ const KITTEN = "https://huggingface.co/KittenML/kitten-tts-2-mini/resolve/8e89ae
 
 const voice = (id: string, sha256: string): ModelFile => ({ path: `kokoro/voices/${id}.bin`, url: `${KOKORO}/voices/${id}.bin`, bytes: 522240, sha256 });
 
-/** Hearing first: it is the smaller half, and a call can speak with the computer's own voice until the rest lands. */
+/** The runtime, then hearing: it is the smaller half, and a call can speak with the computer's own voice until the rest lands. */
 export const MODEL_FILES: readonly ModelFile[] = [
+  ...RUNTIME_FILES,
   { path: "moonshine/encoder_model_quantized.onnx", url: `${MOONSHINE}/onnx/encoder_model_quantized.onnx`, bytes: 20513063, sha256: "1dd9ab0a7f987113d30affcba5a068d11c8f90fa0223caa3e491ade431ad9751" },
   { path: "moonshine/decoder_model_merged_quantized.onnx", url: `${MOONSHINE}/onnx/decoder_model_merged_quantized.onnx`, bytes: 42498870, sha256: "cc9f3cd6698a369c6008b41aa60aa3fb3322e7f03c9bdf19d8e6b7200afca4f3" },
   { path: "moonshine/tokenizer.json", url: `${MOONSHINE}/tokenizer.json`, bytes: 3761754, sha256: "7b913404bdd039af4756783218af4440bc07fb7d6d8258d677e34f95b3ec416f" },
@@ -47,6 +77,7 @@ export const MODEL_FILES: readonly ModelFile[] = [
 export const TOTAL_BYTES = MODEL_FILES.reduce((sum, file) => sum + file.bytes, 0);
 
 export const PARAKEET_FILES: readonly ModelFile[] = [
+  ...RUNTIME_FILES,
   { path: "parakeet/nemo128.onnx", url: `${PARAKEET}/nemo128.onnx`, bytes: 139764, sha256: "a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f" },
   { path: "parakeet/vocab.txt", url: `${PARAKEET}/vocab.txt`, bytes: 93939, sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d" },
   { path: "parakeet/decoder_joint-model.int8.onnx", url: `${PARAKEET}/decoder_joint-model.int8.onnx`, bytes: 18202004, sha256: "eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70" },
@@ -66,7 +97,8 @@ export const PARAKEET_LANGUAGES = ["bg", "cs", "da", "de", "el", "en", "es", "et
 
 export type ModelGroup = "hear" | "speak";
 
-export function groupOf(file: ModelFile): ModelGroup {
+export function groupOf(file: ModelFile): ModelGroup | "runtime" {
+  if (file.path.startsWith("runtime/")) return "runtime";
   return file.path.startsWith("moonshine/") || file.path.startsWith("parakeet/") ? "hear" : "speak";
 }
 
@@ -83,7 +115,7 @@ export type DownloadState =
   | { phase: "missing"; hear: boolean; speak: boolean }
   | { phase: "downloading"; received: number; total: number; hear: boolean; speak: boolean }
   | { phase: "ready"; hear: true; speak: true }
-  | { phase: "failed"; error: string; received: number; total: number; hear: boolean; speak: boolean };
+  | { phase: "failed"; error: string; offline: boolean; received: number; total: number; hear: boolean; speak: boolean };
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -101,14 +133,28 @@ function sizeOf(file: string): number {
   }
 }
 
+class Unreachable extends Error {}
+
+const installedBytes = (file: ModelFile) => file.packed?.bytes ?? file.bytes;
+
 export class ModelStore {
+  /** Both stores need the runtime: one that finds a file already on its way waits for it. */
+  private static readonly arriving = new Map<string, Promise<void>>();
   readonly dir: string;
   private state: DownloadState;
   private running: Promise<void> | null = null;
   private readonly fetchImpl: Fetch;
   private readonly files: readonly ModelFile[];
+  private readonly quietMs: number;
 
-  constructor({ dir = defaultModelDir(), fetchImpl = fetch, files = MODEL_FILES }: { dir?: string; fetchImpl?: Fetch; files?: readonly ModelFile[] } = {}) {
+  constructor({ dir = defaultModelDir(), fetchImpl = fetch, files = MODEL_FILES, quietMs = 15_000 }: {
+    dir?: string;
+    fetchImpl?: Fetch;
+    files?: readonly ModelFile[];
+    /** A connection that sends nothing for this long is given up. */
+    quietMs?: number;
+  } = {}) {
+    this.quietMs = quietMs;
     this.dir = dir;
     this.fetchImpl = fetchImpl;
     this.files = files;
@@ -121,11 +167,11 @@ export class ModelStore {
 
   /** Whether every file one half of the voice needs is here. */
   ready(group: ModelGroup): boolean {
-    return this.files.filter((file) => groupOf(file) === group).every((file) => this.present(file));
+    return this.files.filter((file) => groupOf(file) === group || groupOf(file) === "runtime").every((file) => this.present(file));
   }
 
   private present(file: ModelFile): boolean {
-    return sizeOf(this.file(file.path)) === file.bytes;
+    return sizeOf(this.file(file.path)) === installedBytes(file);
   }
 
   private rest(): DownloadState {
@@ -135,15 +181,13 @@ export class ModelStore {
   }
 
   status(): DownloadState {
+    if (this.state.phase === "downloading") return { ...this.state, received: this.received() };
     if (!this.running && this.state.phase !== "failed") this.state = this.rest();
     return this.state;
   }
 
   private received(): number {
-    return this.files.reduce((sum, file) => {
-      const done = sizeOf(this.file(file.path));
-      return sum + (done === file.bytes ? done : Math.min(sizeOf(`${this.file(file.path)}.part`), file.bytes));
-    }, 0);
+    return this.files.reduce((sum, file) => sum + (this.present(file) ? file.bytes : Math.min(sizeOf(`${this.file(file.path)}.part`), file.bytes)), 0);
   }
 
   ensure(): Promise<void> {
@@ -160,14 +204,23 @@ export class ModelStore {
     this.state = { phase: "downloading", received: this.received(), total, ...halves() };
     try {
       for (const file of this.files) {
-        await this.fetchFile(file);
+        await this.arrive(file);
         if (this.state.phase === "downloading") this.state = { ...this.state, ...halves() };
       }
       this.state = { phase: "ready", hear: true, speak: true };
     } catch (error) {
-      this.state = { phase: "failed", error: error instanceof Error ? error.message : String(error), received: this.received(), total, ...halves() };
+      this.state = { phase: "failed", error: error instanceof Error ? error.message : String(error), offline: error instanceof Unreachable, received: this.received(), total, ...halves() };
       throw error;
     }
+  }
+
+  private arrive(file: ModelFile): Promise<void> {
+    const target = this.file(file.path);
+    const running = ModelStore.arriving.get(target);
+    if (running) return running;
+    const started = this.fetchFile(file).finally(() => ModelStore.arriving.delete(target));
+    ModelStore.arriving.set(target, started);
+    return started;
   }
 
   private async fetchFile(file: ModelFile): Promise<void> {
@@ -182,24 +235,12 @@ export class ModelStore {
           rmSync(part, { force: true });
           have = 0;
         }
-        if (have < file.bytes) {
-          const res = await this.fetchImpl(file.url, { headers: have ? { range: `bytes=${have}-` } : {}, redirect: "follow" });
-          if (!res.ok || !res.body) throw new Error(`downloading ${path.basename(file.path)} failed (${res.status})`);
-          // A server that ignores Range answers 200 with the whole file.
-          const append = have > 0 && res.status === 206;
-          const base = append ? have : 0;
-          let written = 0;
-          const counted = Readable.fromWeb(res.body as never).on("data", (chunk: Buffer) => {
-            written += chunk.length;
-            if (this.state.phase === "downloading") this.state = { ...this.state, received: this.received() - sizeOf(part) + base + written };
-          });
-          await pipeline(counted, createWriteStream(part, { flags: append ? "a" : "w" }));
-        }
+        if (have < file.bytes) await this.fetchPart(file, part, have);
         if (sizeOf(part) !== file.bytes || (await sha256Of(part)) !== file.sha256) {
           rmSync(part, { force: true });
           throw new Error(`${path.basename(file.path)} did not match its expected contents`);
         }
-        renameSync(part, target);
+        await this.keep(file, part, target);
         return;
       } catch (error) {
         if (attempt >= 3) throw error;
@@ -208,10 +249,38 @@ export class ModelStore {
     }
   }
 
-  /** Deletes this store's files, part files included. Refused while a download is running. */
+  private async fetchPart(file: ModelFile, part: string, have: number): Promise<void> {
+    const quiet = new AbortController();
+    const timer = setTimeout(() => quiet.abort(), this.quietMs);
+    try {
+      const res = await this.fetchImpl(file.url, { headers: have ? { range: `bytes=${have}-` } : {}, redirect: "follow", signal: quiet.signal });
+      if (!res.ok || !res.body) throw new Error(`downloading ${path.basename(file.path)} failed (${res.status})`);
+      // A server that ignores Range answers 200 with the whole file.
+      const append = have > 0 && res.status === 206;
+      const body = Readable.fromWeb(res.body as never).on("data", () => timer.refresh());
+      await pipeline(body, createWriteStream(part, { flags: append ? "a" : "w" }), { signal: quiet.signal });
+    } catch (error) {
+      // fetch reports every network failure, before or during the body, as a TypeError.
+      if (quiet.signal.aborted || error instanceof TypeError) throw new Unreachable(`downloading ${path.basename(file.path)} failed: no connection`, { cause: error });
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async keep(file: ModelFile, part: string, target: string): Promise<void> {
+    if (!file.packed) return renameSync(part, target);
+    const { stdout } = await run("tar", ["-xzOf", part, file.packed.member], { encoding: "buffer", maxBuffer: file.packed.bytes + 1 });
+    const unpacked = `${target}.unpacked`;
+    await writeFile(unpacked, stdout);
+    renameSync(unpacked, target);
+    rmSync(part, { force: true });
+  }
+
+  /** Deletes this store's models, part files included, and leaves the runtime. Refused while a download is running. */
   remove(): void {
     if (this.running) throw new Error("the download is still running");
-    for (const file of this.files) {
+    for (const file of this.files.filter((entry) => groupOf(entry) !== "runtime")) {
       rmSync(this.file(file.path), { force: true });
       rmSync(`${this.file(file.path)}.part`, { force: true });
     }

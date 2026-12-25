@@ -4,15 +4,16 @@ A call from a chat's composer with no key or account: the page's microphone
 (echo-cancelled by Chromium, so the person can talk over the bot), a turn
 detector in the page, Moonshine base hearing on the harness, the bot's normal
 turn (marked `via: "call"` with the call's id, and told its reply is spoken),
-and Kokoro-82M saying the reply once it is in the chat. The models (about 160 MB)
-are fetched when a person first starts a call or downloads the hearing model in
+and Kokoro-82M saying the reply once it is in the chat. The models and ONNX Runtime,
+which no package carries (178 MB together on Linux), are fetched when a person first starts a call or downloads the hearing model in
 Settings > Voice, never before; a download that stopped resumes where it was.
-They come from each model's pinned upstream revision, hash-checked.
+They come from each one's pinned upstream revision, hash-checked.
 
 ## Sub-features
 
-- `GET /api/voice/local` says whether the runtime loads here, the download's
-  progress, and the voices; `POST /api/voice/local/prepare` downloads and warms;
+- `GET /api/voice/local` says whether the runtime exists for this computer, the
+  download's progress (`failed` with `offline` when there is no connection), and the
+  voices; `POST /api/voice/local/prepare` downloads and warms, call or no call;
   `POST /api/voice/local/speak` answers a WAV; `POST /api/voice/local/transcribe`
   takes a WAV of one spoken turn.
 - A line said on a call carries `voiceCall: { callId }`; the route turns it into
