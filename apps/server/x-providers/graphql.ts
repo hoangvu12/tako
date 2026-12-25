@@ -1,7 +1,7 @@
 // X's own GraphQL answers, as x.com's pages fetch them (SearchTimeline, UserTweets, TweetDetail, UserByScreenName) and
 // as its logged-out pages embed them: timelines of entries holding `tweet_results`, and users in two shapes (`legacy`
 // counts, or 2026's `core` / `relationship_counts` / `tweet_counts`).
-import { at, firstCount, firstText, isRow, timeOf, toPost, type XPost, type XProfile } from "../x-research.ts";
+import { at, firstCount, firstText, isRow, timeOf, toPost, X_MESSAGES, XResearchError, type XPost, type XProfile } from "../x-research.ts";
 
 type Row = Record<string, unknown>;
 
@@ -27,6 +27,22 @@ export function timelinePosts(timeline: unknown, knownHandle?: string): XPost[] 
     }
   }
   return posts;
+}
+
+const ENTRY_WITHOUT_POSTS = /^(?:cursor|promoted|who-to-follow|toptabsrpusermodule|messageprompt)/i;
+const INSTRUCTIONS_WITHOUT_ENTRIES = new Set<unknown>(["TimelineClearCache", "TimelineTerminateTimeline", "TimelinePinEntry", "TimelineShowAlert"]);
+
+export function postsOrChangedShape(timeline: unknown, knownHandle?: string): XPost[] {
+  const posts = timelinePosts(timeline, knownHandle);
+  if (!posts.length && !holdsNoPosts(timeline)) throw new XResearchError("unavailable", X_MESSAGES.unavailable);
+  return posts;
+}
+
+function holdsNoPosts(timeline: unknown): boolean {
+  const instructions = at(timeline, "instructions");
+  return Array.isArray(instructions) && instructions.every((instruction) => Array.isArray(at(instruction, "entries"))
+    ? instruction.entries.every((entry: unknown) => ENTRY_WITHOUT_POSTS.test(String(at(entry, "entryId"))))
+    : INSTRUCTIONS_WITHOUT_ENTRIES.has(at(instruction, "type") ?? at(instruction, "__typename")));
 }
 
 function tweetResults(value: unknown, depth = 0): Row[] {

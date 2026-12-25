@@ -164,6 +164,18 @@ describe("a send that ends its turn", () => {
     expect(sends.endedNeedingResume(THREAD, "codex")).toBe(false);
   });
 
+  it("stops the engine after a reaction that ends the turn, but lets it go on after one that was refused", () => {
+    const reaction = (ok?: boolean) => at({ type: ok === undefined ? "item.started" : "item.completed", itemType: "tool", itemId: "heart", title: "react", input: { emoji: "❤️", end_turn: true }, ok });
+    for (const ok of [true, false]) {
+      const { sends, interrupted } = fixture();
+      sends.mark(started);
+      sends.mark(reaction());
+      sends.mark(reaction(ok));
+      sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "Anything" }));
+      expect(interrupted).toEqual(ok ? [THREAD] : []);
+    }
+  });
+
   it("lets a call already running in the send's step finish, and stops the engine at its next step", () => {
     const { sends, interrupted } = fixture();
     sends.mark(started);

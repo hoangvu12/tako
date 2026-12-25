@@ -155,3 +155,102 @@ describe("a token app's guide", () => {
     expect(button("Sign in again to Notion as Acme")).toBeUndefined();
   });
 });
+
+it("disconnecting the account that was being signed in again doesn't say the app is connected", async () => {
+  let accounts = [
+    { id: "a1a1a1a1a1a1a1a1", app: "notion", label: "Acme", server: "notion", via: "token", connectedAt: "2026-11-13T00:00:00Z", needsReconnect: true },
+    { id: "b2b2b2b2b2b2b2b2", app: "notion", label: "Side job", server: "notion-2", via: "token", connectedAt: "2026-11-13T00:00:00Z" },
+  ];
+  fixture.api.mockImplementation(async (path: string, init?: { method?: string }) => {
+    if (init?.method === "DELETE") accounts = accounts.filter((account) => !path.endsWith(account.id));
+    return status({}, accounts);
+  });
+  await mount("notion");
+  const press = async (name: string) => { await act(async () => { button(name).click(); }); await flush(); };
+  await press("Sign in again to Notion as Acme");
+  await press("Disconnect Acme");
+  await press("Disconnect Acme");
+  expect(card().textContent).not.toContain("Acme");
+  expect(card().querySelector("[data-guide-finished]")).toBeNull();
+});
+
+describe("a sign-in with a code, while Tako waits for it", () => {
+  const start = { handle: "h".repeat(32), userCode: "ABCD-EFGH", verificationUrl: "https://www.google.com/device", expiresIn: 1800, interval: 0.01 };
+  const drive = { id: "d1d1d1d1d1d1d1d1", app: "googledrive", label: "ada@acme.test", server: "drive", via: "device", connectedAt: "2026-11-13T00:00:00Z" };
+  const see = (check: () => void) => vi.waitFor(async () => { await act(async () => {}); check(); });
+  const signInPressed = () => act(async () => { button("Sign in with Google Drive").click(); });
+  const code = () => card().querySelector("[data-device-code]")?.textContent;
+
+  it("asks no more once cancelled, even when a check was already on its way", async () => {
+    const asked = { first: 0, second: 0 };
+    let answerFirst!: (poll: unknown) => void;
+    const starts = [{ ...start, handle: "first" }, { ...start, handle: "second", userCode: "WXYZ-2345" }];
+    fixture.api.mockImplementation(async (path: string) => {
+      if (path === "/api/app-tokens/googledrive/device") return starts.shift();
+      if (path.endsWith("/device/first")) { asked.first += 1; return new Promise((resolve) => { answerFirst = resolve; }); }
+      if (path.endsWith("/device/second")) { asked.second += 1; return { status: "waiting" }; }
+      return status({ googledrive: true });
+    });
+    await mount("googledrive");
+    await signInPressed();
+    await see(() => expect(asked.first).toBe(1));
+    await act(async () => { button("Cancel").click(); });
+    expect(steps()).toEqual(["sign-in:current", "finish:next"]);
+    await signInPressed();
+    await see(() => expect(code()).toBe("WXYZ-2345"));
+    await act(async () => { answerFirst({ status: "waiting" }); });
+    const before = asked.second;
+    await see(() => expect(asked.second).toBeGreaterThan(before + 3));
+    expect(asked.first).toBe(1);
+  });
+
+  it("asks for nothing more when the sign-in succeeds after Cancel", async () => {
+    let finish: ((poll: unknown) => void) | undefined;
+    let lists = 0;
+    fixture.api.mockImplementation(async (path: string) => {
+      if (path === "/api/app-tokens/googledrive/device") return start;
+      if (path.startsWith("/api/app-tokens/device/")) return new Promise((resolve) => { finish = resolve; });
+      lists += 1;
+      return status({ googledrive: true });
+    });
+    await mount("googledrive");
+    const listsBefore = lists;
+    await signInPressed();
+    await see(() => expect(finish).toBeDefined());
+    await act(async () => { button("Cancel").click(); });
+    await act(async () => { finish!({ status: "connected", account: drive }); });
+    await signInPressed();
+    await see(() => expect(code()).toBe("ABCD-EFGH"));
+    expect(lists).toBe(listsBefore);
+  });
+
+  it("shows only the newer sign-in when an older one is refused late", async () => {
+    const begun: Array<{ resolve: (started: unknown) => void; reject: (cause: Error) => void }> = [];
+    fixture.api.mockImplementation(async (path: string) => {
+      if (path === "/api/app-tokens/googledrive/device") return new Promise((resolve, reject) => { begun.push({ resolve, reject }); });
+      return path.startsWith("/api/app-tokens/device/") ? { status: "waiting" } : status({ googledrive: true });
+    });
+    await mount("googledrive");
+    await signInPressed();
+    await signInPressed();
+    await act(async () => { begun[0]!.reject(new Error("Google is busy.")); });
+    await act(async () => { begun[1]!.resolve(start); });
+    await see(() => expect(code()).toBe("ABCD-EFGH"));
+    expect(card().textContent).not.toContain("Google is busy.");
+  });
+
+  it("asks for the list again when it can't be read right after the sign-in", async () => {
+    let signedIn = false;
+    let failedOnce = false;
+    fixture.api.mockImplementation(async (path: string) => {
+      if (path === "/api/app-tokens/googledrive/device") return start;
+      if (path.startsWith("/api/app-tokens/device/")) { signedIn = true; return { status: "connected", account: drive }; }
+      if (signedIn && !failedOnce) { failedOnce = true; throw new Error("no answer"); }
+      return status({ googledrive: true }, signedIn ? [drive] : []);
+    });
+    await mount("googledrive");
+    await signInPressed();
+    await see(() => expect(card().textContent).toContain("ada@acme.test"));
+    expect(failedOnce).toBe(true);
+  });
+});

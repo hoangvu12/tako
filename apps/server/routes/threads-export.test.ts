@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
+import { contentDispositionFilename } from "../../web/src/lib/download-filename.ts";
 import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples.ts";
 import { createAgentCard, prepareWidgetPress } from "../chat-widgets.ts";
 import { DATA_DIR } from "../config.ts";
@@ -79,5 +80,16 @@ describe("GET /api/threads/:id/export", () => {
     expect(exported.messages.map((message) => message.kind)).toEqual(["text", "widget", "text"]);
     expect(exported.messages[1]).toMatchObject({ id: shown.messageId, widget: { v: 1, root: { type: "ListView", title: "Pull requests" }, settled: { ref: "confirm", label: "Merge the two ready", tone: "confirm" } } });
     expect(exported.messages[2]).toMatchObject({ replyToId: shown.messageId });
+  });
+
+  it("names the download after the conversation, in its own letters", async () => {
+    const store = new Store(() => sonnet);
+    const bot = store.createBot({ name: "Scout" }, { seedMessages: false });
+    const { threadId } = store.createTask(bot.id, "Trợ lý đặt hàng")!;
+    const base = await serve(store);
+    for (const [format, extension] of [["markdown", "md"], ["json", "json"]]) {
+      const answer = await fetch(`${base}/api/threads/${threadId}/export?format=${format}`);
+      expect(contentDispositionFilename(answer.headers.get("content-disposition"))).toBe(`Trợ lý đặt hàng.${extension}`);
+    }
   });
 });

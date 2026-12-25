@@ -115,18 +115,18 @@ describe("a thread a bot works in apart", () => {
 describe("chats a bot made by itself before", () => {
   const made = (task: Partial<TaskRecord>) => ({ threadId: "x", title: "Chat", createdAt: 1, ...task }) as TaskRecord;
 
-  it("are the ones a bot opened and the automatic ones, while the person never wrote there", () => {
+  it("are the ones a bot opened, while the person never wrote there", () => {
     expect(botMadeChat(made({ openedBy: { botId: "b", name: "B", at: 1 } }))).toBe(true);
-    for (const title of ["Daily · Results", "Updates", "What Pepper can do"]) expect(botMadeChat(made({ title }))).toBe(true);
-    expect(botMadeChat(made({ title: "Daily · Results", askedAt: 5 }))).toBe(false);
-    expect(botMadeChat(made({ title: "Planning" }))).toBe(false);
+    expect(botMadeChat(made({ openedBy: { botId: "b", name: "B", at: 1 }, askedAt: 5 }))).toBe(false);
+    for (const title of ["Planning", "Updates", "What Pepper can do", "Daily · Results"]) expect(botMadeChat(made({ title })), title).toBe(false);
     expect(botMadeChat(made({ openedBy: { botId: "b", name: "B", at: 1 }, pinned: true }))).toBe(false);
     expect(botMadeChat(made({ openedBy: { kind: "pair", botId: "b", name: "B", at: 1 } }))).toBe(false);
   });
 
   it("are hidden, never deleted, and never the bot's open or starred chat", () => {
-    const bots = [{ id: "bot", threadId: "open", tasks: [made({ threadId: "open", title: "Updates" }), made({ threadId: "starred", title: "What Pepper can do" }),
-      made({ threadId: "results", title: "Daily · Results" }), made({ threadId: "mine", title: "Planning" })] }] as unknown as BotRecord[];
+    const openedBy = { botId: "b", name: "B", at: 1 } as const;
+    const bots = [{ id: "bot", threadId: "open", tasks: [made({ threadId: "open", openedBy }), made({ threadId: "starred", openedBy }),
+      made({ threadId: "results", openedBy }), made({ threadId: "mine", title: "Updates" })] }] as unknown as BotRecord[];
     const patchTask = vi.fn();
     expect(hideBotMadeChats({ bots, patchTask } as never, () => "starred")).toBe(1);
     expect(patchTask).toHaveBeenCalledWith("bot", "results", { background: true });

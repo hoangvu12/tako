@@ -3,7 +3,7 @@
 // the GraphQL answers it was rendered from as JSON text (`kind:"Result.Ok",value:"…"`, measured 2026-11-21); search
 // is not served signed out.
 import { X_MESSAGES, XResearchError, at, postList, withReplies, type XPostList, type XPostWithReplies, type XProfile } from "../x-research.ts";
-import { timelinePosts, toProfile } from "./graphql.ts";
+import { postsOrChangedShape, timelinePosts, toProfile } from "./graphql.ts";
 import { httpGet, unavailable, type HttpOptions } from "./http.ts";
 import { XSkip, type PostInput, type UserPostsInput, type XProvider } from "./types.ts";
 
@@ -55,7 +55,7 @@ export function createXPageProvider(options: HttpOptions = {}): XProvider {
         if (status === 404) throw new XResearchError("not_found", X_MESSAGES.accountNotFound(input.handle));
         throw unavailable();
       }
-      const posts = timelinePosts(timeline, input.handle).sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1));
+      const posts = postsOrChangedShape(timeline, input.handle).sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1));
       // The page shows only the latest few, so a watch is answered only when they reach back to the post it last saw;
       // otherwise there may be posts between, and the next route must read them.
       if (input.sinceId !== undefined && !posts.some((post) => BigInt(post.id) <= BigInt(input.sinceId!))) {

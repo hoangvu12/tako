@@ -607,6 +607,7 @@ describe("shared files", () => {
 
   it("sanitizes the display name and derives its extension from the mime", () => {
     expect(sanitizeSharedFileName("  Quarterly: report.exe  ", "application/pdf")).toBe("Quarterly_ report.pdf");
+    expect(sanitizeSharedFileName("売上／利益：３月は？.pdf", "application/pdf")).toBe("売上／利益：３月は？.pdf");
     expect(sanitizeSharedFileName("notes", "text/markdown")).toBe("notes.md");
     expect(sanitizeSharedFileName("rename.py", "text/plain")).toBe("rename.py");
     expect(sanitizeSharedFileName("rename.py", "application/pdf")).toBe("rename.pdf");

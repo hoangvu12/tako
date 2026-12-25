@@ -1,5 +1,6 @@
 import { SEND_MESSAGE_TOOL, STATUS_LABEL_MAX, STATUS_TOOL } from "../../../packages/shared/turn-progress.ts";
 import { SERVER_PREFIXES, USE_TOOL } from "../drivers/agents-bridge.ts";
+import { REACT_TOOL } from "../drivers/agents-react-tool.ts";
 import { newId, type RuntimeEvent } from "../contracts.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { derivedLabel, LABEL_HOLD_MS, MODEL_HOLD_MS } from "./derived-status.ts";
@@ -75,9 +76,16 @@ export function sendCall(title: string | undefined, input: unknown): SendCall {
   return { kind: "other" };
 }
 
+function reactionEndsTurn(title: string | undefined, input: unknown): boolean {
+  const name = bareName(title);
+  const args = parsed(input);
+  const reaction = name === USE_TOOL && record(args) && args.name === REACT_TOOL ? args.arguments : name === REACT_TOOL ? args : undefined;
+  return record(reaction) && reaction.end_turn === true;
+}
+
 export function endsTurn(title: string | undefined, input: unknown): boolean {
   const call = sendCall(title, input);
-  return call.kind === "silent-end" || (call.kind === "send" && call.endTurn);
+  return call.kind === "silent-end" || (call.kind === "send" && call.endTurn) || reactionEndsTurn(title, input);
 }
 
 const TRAILING = /[\s.,;:!?…]+$/u;
