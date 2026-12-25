@@ -131,7 +131,7 @@ async function call<T>(token: string, method: string, query: Record<string, stri
   try { return JSON.parse(answer.body); } catch { return { ok: false, error_code: answer.status, description: `Telegram answered ${answer.status}` }; }
 }
 
-const list = (value: string | undefined) => (value ?? "").split(",").map((part) => part.trim()).filter(Boolean);
+const list = (value: string | undefined): string[] => value ? JSON.parse(value) as string[] : [];
 
 /** A token Telegram refuses never starts working by itself: say so once and end, so the job is not restarted. */
 async function refused(): Promise<void> {

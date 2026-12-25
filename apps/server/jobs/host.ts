@@ -278,8 +278,8 @@ export function createJobsHost(deps: JobsHostDeps) {
     if (body.template === "telegram_watch") {
       if (!body.secret) return fail("telegram_watch needs secret: the label the person's Telegram bot token is saved under (request_credential first if you don't have it).");
       secrets.TELEGRAM_BOT_TOKEN = body.secret;
-      if (body.chats?.length) env.TELEGRAM_WATCH_CHATS = body.chats.join(",");
-      if (body.keywords?.length) env.TELEGRAM_WATCH_KEYWORDS = body.keywords.join(",");
+      if (body.chats?.length) env.TELEGRAM_WATCH_CHATS = JSON.stringify(body.chats);
+      if (body.keywords?.length) env.TELEGRAM_WATCH_KEYWORDS = JSON.stringify(body.keywords);
       command = nodeScriptCommand(TELEGRAM_WATCH_SCRIPT, deps.execPath);
     } else if (body.secret || body.chats || body.keywords) {
       return fail("secret, chats and keywords go with a template; for your own command use secrets ({ \"ENV_NAME\": \"Vault label\" }) and env.");
