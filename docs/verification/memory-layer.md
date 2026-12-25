@@ -46,12 +46,12 @@ FAKE_CLAUDE_PROMPTS=/tmp/memory-prompts.ndjson \
 From a second terminal, with the printed URL:
 
 ```sh
-pnpm control:Tako new-bot --name Probe --url http://127.0.0.1:PORT
-pnpm control:Tako send --bot BOT_ID --text "remember my sister Sally lives in Porto" --url http://127.0.0.1:PORT
-pnpm control:Tako wait --bot BOT_ID --timeout 30 --url http://127.0.0.1:PORT
+pnpm control:tako new-bot --name Probe --url http://127.0.0.1:PORT
+pnpm control:tako send --bot BOT_ID --text "remember my sister Sally lives in Porto" --url http://127.0.0.1:PORT
+pnpm control:tako wait --bot BOT_ID --timeout 30 --url http://127.0.0.1:PORT
 curl -s "http://127.0.0.1:PORT/api/bots/BOT_ID/library"
-pnpm control:Tako send --bot BOT_ID --text "where does Sally live?" --url http://127.0.0.1:PORT
-pnpm control:Tako wait --bot BOT_ID --timeout 30 --url http://127.0.0.1:PORT
+pnpm control:tako send --bot BOT_ID --text "where does Sally live?" --url http://127.0.0.1:PORT
+pnpm control:tako wait --bot BOT_ID --timeout 30 --url http://127.0.0.1:PORT
 ```
 
 Expect:
