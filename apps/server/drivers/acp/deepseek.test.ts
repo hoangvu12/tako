@@ -229,8 +229,6 @@ describe("DeepSeek live catalog", () => {
     });
   });
 
-  // A fake `dsh --profile acp`: newline JSON-RPC on stdio, the real initialize
-  // shape, session/new from FAKE_DSH_SESSION, every request dumped to FAKE_DSH_DUMP.
   const FAKE_CLI_SOURCE = `#!/usr/bin/env node
 const fs = require("node:fs");
 const mode = process.env.FAKE_DSH_MODE || "happy";

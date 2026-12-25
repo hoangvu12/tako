@@ -21,7 +21,6 @@ vi.mock("../procs.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../procs.ts")>();
   return {
     ...actual,
-    // Always runs the real kill for cleanup; the override only forces the verdict and records the budget.
     spawnCli: (...args: Parameters<typeof actual.spawnCli>) => {
       spawned.push({ owner: args[3], opts: args[2] });
       return actual.spawnCli(...args);
@@ -85,8 +84,6 @@ function fixture(body = "", toolSchema: Record<string, unknown> = schema) {
   };
 }
 
-/** A configured server that cannot mount is left out of the turn, closed,
- * and reported, rather than failing every other server with it. */
 async function expectSkipped(f: ReturnType<typeof fixture>, reason: RegExp) {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   try {
@@ -964,13 +961,11 @@ describe("Chat MCP servers past the tool limit", () => {
 });
 
 describe("Chat MCP startup budgets", () => {
-  /** Lets real I/O run, the faked clock standing still, until `condition`. */
   async function untilReal(condition: () => boolean): Promise<void> {
     const started = Date.now();
     while (!condition() && Date.now() - started < 15_000) await new Promise((resolve) => setImmediate(resolve));
     expect(condition()).toBe(true);
   }
-  /** Past a deadline: steps the faked clock too, by at most `budgetMs`, pausing in real time so a process can exit. */
   async function settleWithin(budgetMs: number, condition: () => boolean): Promise<void> {
     for (let spent = 0; !condition() && spent < budgetMs; spent += 25) {
       const until = Date.now() + 20;
@@ -992,7 +987,6 @@ describe("Chat MCP startup budgets", () => {
     try {
       const mounting = watch(mountChatTools({ custom: { whop: { type: "http", url: remote.url, headers: {} } } }, controller.signal));
       await untilReal(() => remote.delayedToolsLists === 1);
-      // well past the 8 seconds a command server gets
       await vi.advanceTimersByTimeAsync(20_000);
       await untilReal(() => mounting.done);
       expect(mounting.error).toBeUndefined();
@@ -1014,7 +1008,6 @@ describe("Chat MCP startup budgets", () => {
       await vi.advanceTimersByTimeAsync(7_900);
       expect(mounting.done).toBe(false);
       await vi.advanceTimersByTimeAsync(200);
-      // stopped at 8 seconds: well short of the 30 a URL server gets
       await settleWithin(1_000, () => mounting.done);
       expect(mounting.error).toBeUndefined();
       expect(mounting.value?.skipped).toEqual([{ server: "audit", reason: expect.stringMatching(/timed out/) }]);

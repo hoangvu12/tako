@@ -34,7 +34,6 @@ const UNSUPPORTED_OUTPUT = /unexpected argument ["']?usage|flags? provided but n
 const SIGNED_OUT_OUTPUT = /please sign in|not signed in|sign in again|invalid_grant|unauthenticated/iu;
 const RATE_LIMITED_OUTPUT = /\b429\b|resource[_ ]exhausted|too many requests|rate[- ]?limit/iu;
 
-/** `unsupported`: no runtime, or one without `agy usage`; such an instance shows no usage at all. */
 export type AntigravityUsageRead =
   | { kind: "ok"; body: unknown }
   | { kind: "unsupported" }

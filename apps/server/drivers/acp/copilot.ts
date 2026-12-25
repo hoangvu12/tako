@@ -130,7 +130,6 @@ const refusedTurn = (key: string): boolean => {
 
 interface SignInAnswer { signedIn: boolean; forMs: number }
 
-/** Shares one probe between concurrent callers, then keeps its answer for as long as it holds. */
 function rememberSignIn(key: string, answer: Promise<SignInAnswer>): Promise<boolean> {
   const signedIn = answer.then((value) => value.signedIn);
   signIns.set(key, { signedIn, until: Number.POSITIVE_INFINITY });
@@ -150,7 +149,6 @@ const signedInAfter = (discovery: Promise<unknown>): Promise<SignInAnswer> => di
     ? { signedIn: false, forMs: SIGNED_OUT_FOR_MS }
     : { signedIn: true, forMs: UNPROVEN_FOR_MS });
 
-/** A refresh also answers the sign-in question, so the snapshot after it starts nothing. */
 export function resolveCopilotModels(env: Record<string, string | undefined>, config: Pick<AcpConfig, "cli">): Promise<ModelCatalog> {
   const catalog = discoverAcpModels(env, config.cli, SPAWN_ARGS, DISCOVERY);
   void rememberSignIn(signInKey(env, config.cli), signedInAfter(catalog));

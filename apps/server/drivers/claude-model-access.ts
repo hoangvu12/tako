@@ -49,8 +49,6 @@ export function claudeAccountFiles(env: Record<string, string | undefined>): str
   return [join(folder || join(home, ".claude"), ".config.json"), join(folder || home, ".claude.json")];
 }
 
-/** The catalog as this account may use it. A blocked default gives way to the first model the organization allows, so a
- * new bot never starts on one. */
 export function withOrgBlocks(catalog: ModelCatalog, blocked: ReadonlySet<string>): ModelCatalog {
   const options: ModelCatalog["options"] = catalog.options.map(({ orgBlocked: _stale, ...option }) =>
     !option.custom && blocked.has(claudeModelKey(option.id)) ? { ...option, orgBlocked: true as const } : option);
@@ -108,9 +106,6 @@ export function otherModelAnswered(picked: string | null | undefined, answered: 
 
 const told = new WeakMap<object, Set<string>>();
 
-/** The line telling the person a turn came back from another model: once per engine session for each pair, since the
- * model menu shows the same thing until they choose. A subagent's frame says nothing about the turn's own model. Null when
- * there is nothing to tell. */
 export function modelSwapNotice(
   session: object,
   threadId: string,

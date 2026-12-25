@@ -154,7 +154,6 @@ describe("the chat-app tools", () => {
     const tools = new Map(availableTools(PROFILE).map((tool) => [tool.name, tool as unknown as { description: string; inputSchema: { required: string[] }; annotations?: unknown }]));
     expect(tools.get("show_html")!.description).toMatch(/^Show a small self-contained web page in this chat, where the person watches it appear and can point at a part to change: /);
     expect(tools.get("show_html")!.description).toContain("or `jsx`, one React component file with a default export");
-    // Its last sentence points a dashboard at the bundled data-dashboards skill.
     expect(tools.get("show_html")!.description).toMatch(/At most 256 KB\. To replace a page you showed, in place, call this again with the app_id it returned and new html, jsx or path; it reloads, so anything the person did in it is lost\. Never put secrets in it\. For a data dashboard, follow the data-dashboards skill\.$/);
     expect(tools.get("show_html")!.inputSchema).not.toHaveProperty("required");
     expect(Object.keys((tools.get("show_html")!.inputSchema as unknown as { properties: object }).properties)).toEqual(expect.arrayContaining(["html", "jsx", "path", "title", "app_id"]));

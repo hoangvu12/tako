@@ -1503,7 +1503,6 @@ describe("OpenCode free model that never answers, or answers nothing", () => {
   }, 30_000);
 
   it("gives the first free model its full wait when the engine was slow to start", async () => {
-    // a start that outlasts the turn's free budget once left the first model no time at all, failing a model that answers
     process.env.TAKO_ACP_FREE_TURN_MS = "1000";
     const { done, events } = await firstMessage("", {
       FAKE_ACP_SESSION_NEW_MS: "1500", FAKE_ACP_TEXT_REPLY_MS: "400", FAKE_ACP_EMPTY_MODELS: "opencode/none",
@@ -1512,8 +1511,6 @@ describe("OpenCode free model that never answers, or answers nothing", () => {
     expect(events.some((event) => event.type === "runtime.error")).toBe(false);
   }, 20_000);
 
-  // The owner's Mac (no AI connected): OpenCode's auth.json held only a stray codex key, so the turn was not treated as a
-  // free model at all and sat on "Waiting on the model" for minutes instead of handing off or stopping at the limit.
   describe("on this computer, with a stored login that opens no OpenCode model", () => {
     const stray = { codex: { type: "api", key: "sk-stray" } };
 

@@ -1,5 +1,3 @@
-// Codex owns history; this receipt only remembers which bot rules and which
-// volatile context digest the native thread last carried.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -43,7 +41,6 @@ export function codexDeveloperInstructions(config: unknown, botInstructions: str
   if (configured != null && typeof configured !== "string") {
     throw new Error("Codex returned invalid developer instructions; cannot safely update bot instructions.");
   }
-  // Native rules go last, keeping their precedence over the bot's.
   return configured
     ? `${botInstructions || "No Tako-specific instructions remain."}\n\n${configured}`
     : botInstructions;
@@ -108,7 +105,6 @@ export async function syncCodexInstructions(
   const deliverVolatile = !resumed || previous?.volatile !== volatileFingerprint || mentionTurn;
   const hadVolatile = typeof previous?.volatile === "string" && previous.volatile !== digest("");
   if (!resumed || previous?.instructions !== fingerprint) {
-    // The volatile digest stays pending until the provider accepts the turn, so a rejected one redelivers.
     mkdirSync(directory, { recursive: true });
     writeFileAtomic(path, JSON.stringify({ instructions: fingerprint }), { mode: 0o600 });
   }

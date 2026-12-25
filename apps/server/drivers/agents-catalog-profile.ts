@@ -1,22 +1,16 @@
-// The TAKO_* switches the harness gives the agents proxy, read into the profile agents-catalog.ts lists tools for.
-
 /** Which tools a conversation is shown, the same on every one of its turns. Presentation only: the server still
  * authenticates and scopes every call. */
 export interface CatalogProfile {
   skillAuthoring: boolean;
   voiceNotes: boolean;
-  /** This bot's research switch is on: x_search is mounted (its free routes need no key). Absent means off. */
   xResearch?: boolean;
   research?: boolean;
   memoryEnabled?: boolean;
-  /** This bot may read other bots' chats: session_search takes bot. Absent means off; the server sets it unless the
-   * person turned it off. */
   readsOtherChats?: boolean;
   /** The section's Chief of Staff; the server refuses Chief-only tools to every other bot. */
   chief: boolean;
   /** Only for Watcher's own tool. Never written into a schema: a list that names its bot can't share a prompt cache with other bots. */
   botId: string;
-  /** The person's Tako with a Chief's powers: its notification tools are mounted. */
   tako?: boolean;
   /** A direct chat whose bot may pick where it works (Works on is not Off and no team computer is its own): select_computer
    * is mounted, and the harness refuses a pick on any turn but a person's own message. */
@@ -24,7 +18,6 @@ export interface CatalogProfile {
   /** The engine searches the web on its own at no cost to the person (Claude Code, Codex): the paid web_search_many is
    * not mounted. Absent means off. */
   nativeWeb?: boolean;
-  /** The engine has no fetch of its own: read_pages is mounted. Absent means off. */
   pageReader?: boolean;
   devices?: boolean;
   builtInBrowser?: boolean;
@@ -32,7 +25,6 @@ export interface CatalogProfile {
   scripts?: boolean;
 }
 
-/** Everything is off unless the harness says "1". */
 export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
   return {
     skillAuthoring: env.TAKO_SKILL_AUTHORING_ENABLED === "1",

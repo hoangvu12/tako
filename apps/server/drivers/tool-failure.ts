@@ -1,6 +1,3 @@
-// Why a chat-engine turn (openai-chat.ts) stopped on a tool call that failed or was not allowed: which calls, so the
-// person, a routine's run log and a Chief read the cause. The calls' own output stays in their steps: a tool's error text
-// ("403", "quota exceeded") must not read as the engine's own sign-in or usage limit to the failure classifiers.
 const SHOWN = 3;
 const NAME_CHARS = 80;
 
@@ -13,7 +10,6 @@ function list(names: readonly string[]): string {
   return shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}` : shown[0] ?? "";
 }
 
-/** `failed`: the calls whose result was a failure, in order, refused ones included; `refused`: the ones not allowed. */
 export function toolFailureMessage(failed: readonly string[], refused: readonly string[]): string {
   const notAllowed = [...new Set(refused)];
   const broke = [...new Set(failed)].filter((name) => !notAllowed.includes(name));

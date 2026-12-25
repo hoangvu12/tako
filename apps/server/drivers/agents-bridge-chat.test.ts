@@ -1,10 +1,3 @@
-// Why a name the bridge does not know comes back from use_tool as a failed
-// tool result and not as the JSON-RPC error a direct call gets: on the
-// chat-completions runtime a protocol error on tools/call is a broken
-// transport, and ends the turn on the spot (chat-mcp-tools.ts closes the
-// session, openai-chat.ts rethrows). A model that guessed a name wrong must
-// be told so and carry on, on exactly the engines that have no tool search of
-// their own. One whole turn, through the real driver and the real proxy.
 import { randomUUID } from "node:crypto";
 import { createServer, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
@@ -69,8 +62,6 @@ it("a bridged turn on the chat-completions runtime carries on after use_tool nam
     await new Promise<void>((resolve) => provider.close(() => resolve()));
   });
 
-  // The agents proxy as the harness mounts it for a bridged turn. Neither
-  // call below gets as far as a harness, so there is none.
   const agents: NonNullable<SendTurnInput["integrations"]>["agents"] = {
     command: process.execPath,
     args: [join(dirname(fileURLToPath(import.meta.url)), "agents-proxy.ts")],
@@ -99,8 +90,6 @@ it("a bridged turn on the chat-completions runtime carries on after use_tool nam
   expect(tools).toEqual([false, true]);
   expect(recorder.events.some((event) => event.type === "item.completed" && event.itemType === "assistant_text" && event.text === "The tool for that is create_trigger.")).toBe(true);
 
-  // This fixture is on this machine, so the model counts as local: having searched and answered, it is not failed for
-  // its first guess, and nothing reads as a transport that broke under it.
   const errors = recorder.events.flatMap((event) => event.type === "runtime.error" ? [event.message] : []);
   expect(completed).toMatchObject({ ok: true });
   expect(errors).toEqual([]);

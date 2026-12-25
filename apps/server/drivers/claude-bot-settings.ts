@@ -1,5 +1,3 @@
-// A bot's own Claude Code settings (`.claude/settings.json` in its working folder, else in its own folder) for a turn
-// that runs in another folder: a thread's own folder, or one chosen for the thread.
 import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -7,12 +5,10 @@ import { execCli } from "../procs.ts";
 
 type Settings = Record<string, unknown>;
 
-/** Far above any real settings file; only bounds what is read for a turn. */
 const MAX_BYTES = 1024 * 1024;
 
 const isObject = (value: unknown): value is Settings => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** `value`'s entries that `keep` maps to something, or undefined when none does. */
 function entriesOf(value: unknown, keep: (entry: unknown, name: string) => unknown): Settings | undefined {
   if (!isObject(value)) return undefined;
   const entries = Object.entries(value).map(([name, entry]) => [name, keep(entry, name)] as const).filter(([, entry]) => entry !== undefined);

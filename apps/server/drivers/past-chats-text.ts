@@ -1,4 +1,3 @@
-// session_search's whole-conversation calls as the bot reads them: the list of its chats and one chat a stretch at a time.
 import type { Json } from "./agents-client.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import { otherChatsNote } from "./other-chats-text.ts";

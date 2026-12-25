@@ -1,4 +1,3 @@
-// Real HTTP and real stdio MCP: what a model on this machine gets that a hosted one does not.
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
@@ -56,7 +55,6 @@ async function fixture(script: Script, driver: "local" | "hosted" = "local") {
   const server = createServer(async (request, response) => {
     if (request.url === "/v1/models") { response.setHeader("content-type", "application/json"); response.end('{"data":[]}'); return; }
     let data = "";
-    // Only a turn's POST carries a body; the Ollama probe GETs /api/version first (ollama-context.ts).
     if (request.method !== "POST") { response.writeHead(404); response.end(); return; }
     for await (const part of request) data += part.toString();
     const body = JSON.parse(data) as ChatRequest;
@@ -256,7 +254,6 @@ describe("a local model repeating itself", () => {
   });
 
   it("a hosted model that went on to use more tools after a failed call ends ok, and the failed step still shows failed", async () => {
-    // Real HTTP and a real MCP server: one bad call mid-turn, then the bot works around it and answers.
     const f = await fixture((_body, response, round) => {
       if (round === 1) structured(response, "audit_write", "call-1");
       else if (round === 2) structured(response, "audit_fail", "call-2");

@@ -66,7 +66,6 @@ describe("CodexDriver.decodeConfig", () => {
     expect(codexUserError(refusal, "plan")).toBe("This model isn't available on your ChatGPT plan, so it's now hidden from this account's model list. Pick another model.");
     expect(codexUserError(refusal, "own")).toBe("This ChatGPT account can't use this model in Codex, so it's now hidden from Codex's model list. Your next message will use Codex's default model.");
     expect(codexUserError(refusal, "other")).toBe(refusal);
-    // our sentences drop Codex's words, so the usage record reads them from Codex's own
     const readAs = (raw: string, route: "plan" | "own") => failureOf(codexUserError(raw, route), { code: codexUsageCode(raw, codexUserError(raw, route), "other"), stopReason: "rpc_error" });
     expect(readAs(refusal, "plan")).toEqual({ reason: "model_not_found", detail: "other" });
     expect(readAs(refusal, "own")).toEqual({ reason: "model_not_found", detail: "other" });
@@ -235,7 +234,6 @@ describe("CodexDriver turns (fake app-server)", () => {
 
   it("says which tool calls codex refused as unsupported this turn, and not the ones from earlier turns", async () => {
     const rollout = join(scratch, "rollout.jsonl");
-    // An earlier turn's refusal is already in the rollout: it was reported then.
     writeFileSync(rollout, `${JSON.stringify({ type: "response_item", payload: { type: "function_call_output", call_id: "old", output: "unsupported call: coordinate_bots" } })}\n`);
     await create({ environment: { HOME: scratch, CODEX_HOME: join(scratch, ".codex"), FAKE_CODEX_ROLLOUT: rollout } });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -701,7 +699,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(recorder.events.at(-1)).toMatchObject({ type: "turn.completed", ok: true, usage: { input: 7, output: 3, cachedInput: 4 } });
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    // The app-server stays up for the thread's next message until the provider goes away.
     expect(processIsAlive(seen.pid)).toBe(true);
     await instance.dispose();
     await expect.poll(() => processIsAlive(seen.pid), { timeout: 5_000 }).toBe(false);
@@ -719,7 +716,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
 
   it("keeps the developer slot stable and delivers volatile context in-turn", async () => {
     await create({ mode: "resume" });
-    // Each turn spawns a fresh app-server whose dump overwrites the file, so every turn writes its own.
     const send = async (dumpName: string, text: string, volatile: string, cursor?: string, mentionTurn?: boolean) => {
       process.env.FAKE_CODEX_DUMP = join(scratch, dumpName);
       const { turnId } = await instance.adapter.sendTurn({
@@ -1530,7 +1526,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       expect(seen.argv.join(" ")).not.toContain("tok-voluum");
     });
 
-    // withMcpSignIn gives every turn a fresh bearer, and Codex starts a new app-server per turn.
     it("connects each turn with that turn's sign-in token", async () => {
       let current = "tok-first";
       strict = await startFakeHttpMcp({ strictInitialize: "http-400", tools: STRICT_TOOLS, acceptBearer: (authorization) => authorization === `Bearer ${current}` });
@@ -1642,13 +1637,11 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     const dump = join(scratch, "mount-env-shell.json"); process.env.FAKE_CODEX_DUMP = dump;
     const policy = { exclude: ["USER_SECRET_*"] };
     await create({ environment: { HOME: scratch, CODEX_HOME: join(scratch, ".codex"), FAKE_CODEX_SHELL_ENVIRONMENT_POLICY: JSON.stringify(policy),
-      // already here before any mount: one passed along unchanged, one a mount overrides
       SHARED_SETTING: "same", OVERRIDDEN: "person", ELECTRON_RUN_AS_NODE: "1" } });
     await instance.adapter.sendTurn({ threadId: "mount-env-shell", text: "go", integrations: {
       agents: { command: process.execPath, args: ["/tmp/agents-proxy.js"], env: { ELECTRON_RUN_AS_NODE: "1", TAKO_COMMS_TOKEN: "agents-capability" } },
       apps: { command: process.execPath, args: ["/tmp/apps-bridge.js"], env: { TAKO_MCP_TOKEN_CONNECTORS: "connector-capability" } },
       custom: {
-        // TZ is a variable no shell should lose, whoever set it
         notes: { command: "npx", args: ["-y", "@x/notes-mcp"], env: { GITHUB_PERSONAL_ACCESS_TOKEN: "ghp-synthetic", SHARED_SETTING: "same", OVERRIDDEN: "server", TZ: "UTC" } },
         docs: { type: "http", url: "https://docs.example/mcp", headers: { Authorization: "Bearer tok-docs" } },
       },
@@ -1946,8 +1939,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     const envVars = JSON.parse(seen.argv.find((arg: string) => arg.startsWith("mcp_servers.bundled.env_vars=")).split("=").slice(1).join("="));
     expect(envVars).toContain("ELECTRON_RUN_AS_NODE");
-    // The shared environment keeps the harness's value, and the agent's shell
-    // never inherits it.
     expect(seen.env.ELECTRON_RUN_AS_NODE).toBe("1");
     const thread = seen.calls.find((call: { method: string }) => call.method === "thread/start");
     expect(thread.params.config["shell_environment_policy.exclude"]).toContain("ELECTRON_RUN_AS_NODE");
@@ -2316,7 +2307,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       await expect(instance.startAuthentication!()).rejects.toThrow("being disconnected");
     };
     try {
-      // The first attempt lands during process shutdown, the second while token revocation is pending.
       await assertBlocked();
       expect(revoke).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(revoke).toHaveBeenCalledOnce());
@@ -2627,7 +2617,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await expect(recorder.until((event) => event.type === "turn.completed")).resolves.toMatchObject({ ok: false });
     expect(readFileSync(attempts, "utf8")).toBe("1");
     const calls = JSON.parse(readFileSync(dump, "utf8")).calls;
-    // resume-then-missing submitted against native history first, so it must not replay into a fresh session.
     expect(calls.filter((call: { method: string }) => call.method === "thread/start")).toHaveLength(mode === "happy" ? 1 : 0);
     expect(recorder.events.filter((event) => event.type === "turn.retrying")).toHaveLength(mode === "happy" ? 0 : 1);
   });
@@ -2653,7 +2642,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     const instructions = "You are Testy. Follow the bot rules. ".repeat(100);
     const systems = [instructions, instructions, "You are Renamed. Use the new rules.", "", undefined];
     for (const [index, system] of systems.entries()) {
-      // Disposing the instance also rules out an in-memory instruction cache.
       if (index > 0) {
         recorder.stop();
         await instance.dispose();
@@ -3209,7 +3197,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
 
   it("a refused steer queues, and the follow-up turn needs no mid-turn kill", async () => {
     vi.stubEnv("TAKO_CODEX_WARM", "0");
-    // killCliTree legitimately reaps the catalog probe and a finished turn server, never the running turn's child.
     const dump = join(scratch, "codex-queue-nokill.json");
     process.env.FAKE_CODEX_DUMP = dump;
     process.env.FAKE_CODEX_STEER_ERROR = JSON.stringify({ code: -32000, message: "active turn is not steerable" });
@@ -3418,7 +3405,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await recorder.until((event) => event.type === "turn.completed");
     const { argv } = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[] };
     expect(argv.slice(0, 5)).toEqual(["app-server", "-c", 'skills.config=[{name="docs",enabled=false}]', "-c", "model_verbosity=low"]);
-    // The driver's own overrides still come later, so they keep the last word.
     expect(argv.indexOf("features.computer_use=false")).toBeGreaterThan(4);
   });
 
@@ -3717,7 +3703,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       process.env.FAKE_CODEX_TURN_MODELS = turns;
       const refused = await runTurn("t-own-refused", "gpt-6-luna");
       delete process.env.FAKE_CODEX_TURN_MODELS;
-      // D-MK7E: gpt-6.2-sol on codex-cli 0.160 failed the turn with "Try again"; the person never needs to see it
       expect(refused).toMatchObject({ done: { ok: true }, errors: [] });
       expect(readFileSync(turns, "utf8").trim().split("\n")).toEqual(["gpt-6-luna", "gpt-fake-default"]);
       expect(recorder.events.filter((e) => e.type === "turn.retrying" && e.turnId === refused.done.turnId)).toEqual([]);
@@ -3743,7 +3728,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       expect(refused.errors).toHaveLength(1);
       expect((refused.errors[0] as { message: string }).message).toMatch(/^This ChatGPT account can't use this model in Codex/);
       expect(refused.errors[0]).not.toHaveProperty("setup");
-      // the usage record reads why from Codex's words, which our sentence no longer carries
       const shown = refused.errors[0] as { message: string; errorCode?: string };
       expect(failureOf(shown.message, { code: shown.errorCode, stopReason: (refused.done as { stopReason?: string }).stopReason }).reason).toBe("model_not_found");
     });

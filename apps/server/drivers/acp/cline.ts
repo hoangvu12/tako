@@ -1,4 +1,3 @@
-// Cline owns its saved provider/model configuration; no static Tako catalog switches providers.
 import { mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";

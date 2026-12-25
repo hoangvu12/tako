@@ -85,7 +85,6 @@ async function lookupWithAccessToken(accessToken: string, signal = AbortSignal.t
     if (!email) return undefined;
     return { email, method: "login" };
   } catch {
-    // Identity lookup failure must not mark a working engine as signed out.
     return undefined;
   }
 }

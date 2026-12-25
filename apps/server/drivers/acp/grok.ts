@@ -26,7 +26,6 @@ export const STATIC_GROK_MODELS: ModelCatalog = {
 
 const SLUG = /^[a-z0-9][a-z0-9._-]*$/i;
 
-/** `$GROK_HOME`, else `~/.grok`: Grok's sign-in, config and catalog. */
 export function grokHome(env: Record<string, string | undefined> = process.env): string {
   return env.GROK_HOME || harnessHome("grok", env);
 }
@@ -76,7 +75,6 @@ export function grokSignedIn(env: Record<string, string | undefined>): boolean {
   }
 }
 
-/** A turn grok refused for want of a login: signed out until auth.json changes. */
 export function grokTurnRefusedLogin(env: Record<string, string | undefined>): void {
   const path = grokAuthFile(env);
   const stamp = authFileStamp(path);
@@ -215,7 +213,6 @@ function quoteToml(value: string): string {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
-/** Write a [model.slug] block so `grok -m` can reach the injected host. */
 export function ensureGrokInjectSlug(
   modelId: string,
   env: Record<string, string | undefined> = process.env,

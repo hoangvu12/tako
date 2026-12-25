@@ -10,7 +10,6 @@ import { parseVersionTriple, versionAtLeast, type VersionTriple } from "./acp/ve
 
 export const DYNAMIC_TOOLS_MIN_CODEX: VersionTriple = [0, 167, 0];
 
-/** thread/start's dynamicTools for this Codex, or nothing on one too old to take them. */
 export function codexStatusThreadParams(version: string | null): { dynamicTools?: unknown[] } {
   const parsed = version === null ? null : parseVersionTriple(version);
   if (parsed === null || !versionAtLeast(parsed, DYNAMIC_TOOLS_MIN_CODEX)) return {};

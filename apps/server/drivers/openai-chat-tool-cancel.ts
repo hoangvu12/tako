@@ -5,9 +5,7 @@ export type ActiveChatTurn = {
   abort: AbortController;
   turnId: string;
   done: Promise<void>;
-  /** Set once the turn stops taking rounds: a later steer goes to the next turn instead. */
   ending: boolean;
-  /** The calls of the turn's current batch, by provider call id, each with its own abort. */
   toolAborts: Map<string, AbortController>;
 };
 

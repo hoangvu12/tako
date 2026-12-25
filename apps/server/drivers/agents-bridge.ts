@@ -59,7 +59,6 @@ function compactSchema(schema: unknown, depth = 0): unknown {
         : [[key, compactSchema(value, key === "properties" || key === "items" ? depth + 1 : depth)]]));
 }
 
-/** The short listing of a big tool; the same name, call shape and checks as the whole one. */
 export function compactBridgeTool(tool: BridgeTool): BridgeTool {
   if (JSON.stringify(tool).length <= BRIDGE_COMPACT_OVER_CHARS) return tool;
   return { ...tool, description: `${lead(tool.description, LEAD_CHARS)} Before your first call in a chat, read its full guide with ${FIND_TOOL}("${tool.name}").`, inputSchema: compactSchema(tool.inputSchema) as Json };

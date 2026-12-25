@@ -50,8 +50,6 @@ const CLAUDE_LIMIT_NAMES: Record<string, string> = {
 /** A weekly window for one model family (seven_day_opus, seven_day_sonnet…), not the overage windows. */
 const modelWindow = (window: string | null | undefined): boolean => /^seven_day_(?!overage)[a-z]+$/.test(window ?? "");
 
-/** The reset to hold the whole engine until: only a window every model shares refuses the account, so a credits refusal
- * or one model's weekly window leaves the engine free for its other models. */
 export function claudeEngineReset(limit: ClaudeLimit | null | undefined): { limitResetsAt: number } | undefined {
   if (!limit?.resetsAt || limit.credits || modelWindow(limit.window)) return undefined;
   return { limitResetsAt: limit.resetsAt * 1000 };

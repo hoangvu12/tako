@@ -1,10 +1,5 @@
 // OpenCode's own builds, for installing it without Node.js: the version `npm install -g opencode-ai` gives (latest on
 // npm, 2026-10-24), from https://github.com/anomalyco/opencode/releases/tag/v1.19.4.
-// Anomaly publishes no checksum file. Each archive SHA-256 below was measured on 2026-10-24 by downloading the asset
-// and running `shasum -a 256` on it (twice, on separate downloads), and equals the `digest` GitHub reports for that asset
-// (`gh api repos/anomalyco/opencode/releases/tags/v1.19.4`); each size is the byte count both agree on. Each program
-// SHA-256 is `shasum -a 256` of the executable unpacked from that same verified archive (`unzip -p` / `tar -xzO`); the
-// app checks it after unpacking, before reusing an installed copy and at every start.
 // Every archive holds a single file at its root, the executable. x64 takes the "baseline" builds, which need no AVX2
 // (older Intel CPUs, Rosetta); a Linux without glibc takes the musl builds. Both macOS executables are signed with
 // Anomaly Innovations' Developer ID, Team 5NZ4Q7NXJ4 (checked with codesign).

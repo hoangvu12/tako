@@ -1,5 +1,3 @@
-// The agents catalog's checklist tool: the bot's progress list for one job over many items. The internal route
-// (apps/server/routes/checklist.ts) keeps it in the conversation's task workspace; the harness reads it to carry the rest on.
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 
 export const CHECKLIST_TOOL = "checklist";

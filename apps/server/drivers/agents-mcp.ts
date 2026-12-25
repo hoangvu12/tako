@@ -1,6 +1,3 @@
-// The "agents" MCP server's answers (JSON-RPC 2.0, no MCP SDK), every tool routed through the harness. `env` is what the
-// harness sets for it (see agents-proxy.ts): the stdio proxy an engine starts and the HTTP endpoint an engine reaches
-// both answer through it.
 import { resolveAgentsCall } from "../../../packages/shared/agents-tool-names.ts";
 import { BRIDGE_HOT_TOOL_NAMES, TOOL_BRIDGE_ENV, createToolBridge } from "./agents-bridge.ts";
 import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts";
@@ -17,7 +14,6 @@ import { toolSchemaProfileFromEnv } from "../tool-schema-profile.ts";
 /** Claude Code reads this per tool; false keeps one tool of an always-loaded server behind tool search. */
 const ALWAYS_LOAD_META = "anthropic/alwaysLoad";
 
-/** What the agents server lists for `env`, before any tool limit. */
 export function agentsToolList(env: NodeJS.ProcessEnv) {
   const available = availableTools(catalogProfileFromEnv(env));
   const bridge = env[TOOL_BRIDGE_ENV] === "1" ? createToolBridge(available) : undefined;

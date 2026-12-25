@@ -259,7 +259,6 @@ describe("stopCause", () => {
   });
 
   it("says in plain words what an ACP stop reason that names its cause means, with the advice that fits it", () => {
-    // no cause carries another reason's actions whole: the advice is per reason, not one shared line
     const advice: Record<string, RegExp[]> = {
       refusal: [/again|retry/, /reword/, /switch/],
       max_tokens: [/continue/, /shorter/],

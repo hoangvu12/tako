@@ -7,7 +7,6 @@ import { failureReason } from "../../../packages/shared/usage-signals.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { CodexDeviceAuthController, codexDevicePrompt } from "./codex-device-auth.ts";
 
-// Every subprocess is this script in a disposable HOME: no real Codex, network or credentials.
 const FAKE = `#!/usr/bin/env node
 import { appendFileSync, existsSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -274,11 +273,9 @@ describe("Codex server-owned device authentication", () => {
     const controller = create("status-hang", { startupTimeoutMs: 1000 });
     const starting = controller.start();
     const rejection = expect(starting).rejects.toThrow("cancelled");
-    // As long as the controller's own startup window, so this poll cannot expire before cancel matters.
     await expect.poll(() => existsSync(join(home, "calls.jsonl")), { timeout: 10_000 }).toBe(true);
     await controller.cancel();
     await rejection;
-    // One deliberately short window, so the missing-code deadline is still exercised quickly.
     await expect(create("status-hang", { startupTimeoutMs: 250 }).start()).rejects.toThrow("did not provide");
   });
 
@@ -355,7 +352,6 @@ describe("Codex server-owned device authentication", () => {
   });
 
   it("expires and reaps an unattended flow", async () => {
-    // Long enough for two fake-CLI spawns on a loaded machine, short enough to expire promptly.
     const controller = create("waiting", { lifetimeMs: 1500 });
     const start = await controller.start();
     await expect.poll(async () => (await controller.get(start.flowId!)).phase, { timeout: 5000 }).toBe("expired");

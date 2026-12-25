@@ -50,12 +50,8 @@ export function parseAntigravityAuthorizationUrl(
 
 const LOGIN_CODE = /^[\w./~-]{1,2048}$/u;
 
-/** What a paste turned into: the line for `agy acp --login`, or why it was turned away. `stale` is a page from an
- * earlier sign-in, whose code only that sign-in's ended login process could have used. */
 export type AntigravityLoginPaste = { line: string } | { refused: "invalid" | "stale" };
 
-/** A paste as people bring it: wrapped across lines, in quotes, with a label in front, the code still %-encoded, or
- * the page's address with or without its `https://`. */
 export function readAntigravityLoginResponse(
   pending: Pick<AntigravityAuthorizationUrl, "redirectUri" | "state">,
   response: string,

@@ -119,8 +119,6 @@ export interface SessionModelPick {
   notice: string | null;
 }
 
-/** The model this turn asks the live session for, before the setter runs: a legacy id the driver maps
- * onto the session's catalog, or the driver's fallback for a model the session no longer offers. */
 export function pickSessionModel(
   support: Pick<AcpSupport, "displayName" | "normalizeSessionSelection" | "fallbackModel" | "sessionModelEnv">,
   input: {

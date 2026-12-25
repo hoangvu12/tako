@@ -130,7 +130,6 @@ describe("picking the session model before the setter runs", () => {
     expect(pick({ displayName: "Agent" }, "retired", session)).toMatchObject({ turn: { model: "retired" }, notice: null });
   });
 
-  // a saved list still naming Gemini 3.8 Flash after Google retired it made every pooled turn ask for it (-32602)
   it("respawns a pooled process only for a catalog model the account's latest list offers, else falls back", () => {
     const listed = { default: "one", options: [{ id: "one", label: "One" }, { id: "gone", label: "Gone" }] };
     const pooled = (accountModels: ReadonlySet<string> | null) => pickSessionModel({ displayName: "Agent", fallbackModel: () => "one" }, {

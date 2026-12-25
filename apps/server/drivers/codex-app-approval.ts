@@ -1,5 +1,3 @@
-// The MCP app-access approval forms Codex asks for, moved out of codex.ts (file-size ratchet).
-
 export type McpApprovalForm = {
   tool: string;
   summary: string;

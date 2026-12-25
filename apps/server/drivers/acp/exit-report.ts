@@ -1,6 +1,3 @@
-// What an engine's exit means, in plain words, and the last lines it wrote to stderr with anything secret-shaped masked.
-// The one description of an ACP engine's exit: a turn's (host.ts, core.ts) and Antigravity's setup (antigravity-acp.ts).
-// Lines are masked as they arrive and only the last few are kept, so no raw sign-in code or key is held.
 import { mask, redactSecretsInText } from "../../../../packages/shared/redact.ts";
 
 const SIGNAL_WORDS: Partial<Record<NodeJS.Signals, string>> = {
@@ -78,7 +75,6 @@ export class StderrTail {
     this.#partialChars = partialChars;
   }
 
-  /** Raw output; whole lines are kept masked. Only a chunk's last few lines can stay, so only they are masked. */
   write(chunk: string): void {
     let text = chunk;
     if (this.#droppingLine) {
@@ -95,7 +91,6 @@ export class StderrTail {
     for (const line of shown.slice(-this.#keep)) this.#remember(line);
   }
 
-  /** One whole line, already split by the caller. */
   note(line: string): void {
     const shown = this.#outsideKey(line);
     if (shown) this.#remember(shown);
@@ -118,7 +113,6 @@ export class StderrTail {
     if (this.#lines.length > this.#keep) this.#lines.shift();
   }
 
-  /** The unfinished last line counts once the process has closed. */
   flush(): void {
     const rest = this.#partial;
     this.#partial = "";
@@ -137,7 +131,6 @@ export class StderrTail {
   }
 }
 
-/** What follows "<engine> exited <code>": the meaning and the last output, or nothing when neither is known. */
 export function exitDetail(code: number | null, signal: NodeJS.Signals | null, tail: string): string {
   const words = exitInWords(code, signal);
   if (words && tail) return `: ${words}. Last output: ${tail}`;
@@ -145,7 +138,6 @@ export function exitDetail(code: number | null, signal: NodeJS.Signals | null, t
   return tail ? `: ${tail}` : "";
 }
 
-/** Keeps an engine's last stderr lines from now on; the returned function words an exit before it answered. */
 export function earlyExitReport(engine: string, stderr: NodeJS.ReadableStream): (code: number | null, signal: NodeJS.Signals | null) => string {
   const tail = new StderrTail();
   stderr.setEncoding("utf8");

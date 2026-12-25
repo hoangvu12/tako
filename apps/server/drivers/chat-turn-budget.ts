@@ -1,6 +1,3 @@
-// An API engine resends the whole turn on every step, so each tool result rides every later request. Once the results the
-// model has already read pass a budget, the oldest are cut to their start, down to half the budget, so the cut happens
-// rarely and the requests between cuts keep one unchanged prefix for the provider's cache.
 import type { OpenAIChatMessage } from "./openai-chat.ts";
 
 export const TURN_RESULTS_BUDGET_BYTES = 48_000;
@@ -25,8 +22,6 @@ function shortened(content: string): string | null {
   return JSON.stringify({ ok: parsed.ok, result: `${head(parsed.result, SHORTENED_RESULT_BYTES)}\n${shortenedNote(kb)}` });
 }
 
-/** Cuts, in place, the tool results after `from` that a later step already followed; the newest step's results stay whole.
- * Answers the bytes it freed. */
 export function boundTurnResults(messages: OpenAIChatMessage[], from: number, budget = TURN_RESULTS_BUDGET_BYTES): number {
   const lastCall = messages.findLastIndex((message, index) => index > from && message.role === "assistant" && Boolean(message.tool_calls?.length));
   const results = messages.flatMap((message, index) =>

@@ -34,7 +34,6 @@ const modelCard = z.object({ id: z.string().trim().min(1) });
 // /models also lists image, speech and segmentation models, which cannot answer a chat turn.
 const NON_CHAT_MODELS = /^(?:muse-image|muse-voice|sam-)/i;
 
-/** "muse-spark-1.3-contributor" → "Muse Spark 1.3 Contributor". */
 function museLabel(id: string): string {
   if (!/^muse-/i.test(id)) return id;
   return id.split("-").map(word => /^\d/.test(word) ? word : word.charAt(0).toUpperCase() + word.slice(1)).join(" ");

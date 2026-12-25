@@ -1,4 +1,3 @@
-// Each Claude session's last few cost snapshots, so a resumed session's running total is split back into turns.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DATA_DIR } from "../config.ts";

@@ -8,7 +8,6 @@ import { totalmem } from "node:os";
 const SUFFIX = /-tako-(\d+)k$/;
 const MIN_WINDOW = 16_384;
 const MAX_WINDOW = 65_536;
-/** An estimate, generous on purpose: what a token of window costs in memory varies with the architecture. */
 const WINDOW_BYTES_PER_TOKEN = 64 * 1024;
 /** What macOS lets the GPU wire by default, and a fair share of a PC's memory. */
 const MEMORY_SHARE = 0.75;
@@ -17,10 +16,8 @@ const nameFor = (model: string, window: number) => `${model.includes(":") ? mode
 
 export const isContextName = (model: string) => SUFFIX.test(model);
 
-/** The name a person picked, for one of ours coming back in a server's lists. */
 export const pickedName = (model: string) => model.replace(SUFFIX, "");
 
-/** The largest power of two that leaves the weights room, between what an agent needs and what stays fast on a laptop. */
 export function windowFor(modelBytes: number | undefined, trained: number | undefined, memoryBytes = totalmem()): number {
   const room = modelBytes === undefined ? 0 : memoryBytes * MEMORY_SHARE - modelBytes;
   let window = MIN_WINDOW;
@@ -29,7 +26,6 @@ export function windowFor(modelBytes: number | undefined, trained: number | unde
 }
 
 interface ShowFacts {
-  /** A window the person set in a Modelfile. */
   pinned?: number;
   trained?: number;
   remote: boolean;
@@ -45,7 +41,6 @@ export function showFacts(show: unknown): ShowFacts {
 
 export interface ServedModel {
   model: string;
-  /** Known only once decided; absent leaves the catalog's own figure. */
   window?: number;
 }
 
@@ -54,7 +49,6 @@ const checkedAt = new Map<string, number>();
 const deciding = new Map<string, Promise<ServedModel>>();
 const cacheKey = (origin: string, model: string) => `${origin}\n${model}`;
 
-/** What was decided for this model, without asking the server. */
 export function servedModel(origin: string, model: string): ServedModel | undefined {
   return decided.get(cacheKey(origin, model));
 }
@@ -87,8 +81,6 @@ const RETRY_AFTER_MS = 60_000;
 const RECHECK_AFTER_MS = 60_000;
 const forgetLater = (forget: () => void) => { setTimeout(forget, RETRY_AFTER_MS).unref(); };
 
-/** Never throws: anything that goes wrong (another server on this port, an older Ollama, a name it refuses) leaves the
- * model as it was for a minute, then tries again. */
 export function serveWithWindow(origin: string, model: string, fetchImpl: typeof fetch = fetch, memoryBytes?: number): Promise<ServedModel> {
   if (isContextName(model)) return Promise.resolve({ model });
   const key = cacheKey(origin, model);
@@ -96,7 +88,6 @@ export function serveWithWindow(origin: string, model: string, fetchImpl: typeof
   if (known && (known.model === model || Date.now() - (checkedAt.get(key) ?? 0) < RECHECK_AFTER_MS)) return Promise.resolve(known);
   const running = deciding.get(key);
   if (running) return running;
-  // Someone tidying `ollama list` may have removed our name. Only a clear "not found" counts: a busy server is still fine.
   const stillThere = known
     ? fetchImpl(`${origin}/api/show`, { ...post({ model: known.model }), signal: AbortSignal.timeout(3_000) }).then((response) => response.status !== 404, () => true)
     : Promise.resolve(false);
@@ -124,7 +115,6 @@ export function isOllama(origin: string, fetchImpl: typeof fetch = fetch): Promi
       .then((body) => typeof (body as { version?: unknown } | null)?.version === "string")
       .catch(() => false);
     answersAsOllama.set(origin, answer);
-    // A server that was simply not up yet must not be written off for good.
     void answer.then((yes) => { if (!yes) forgetLater(() => answersAsOllama.delete(origin)); });
   }
   return answer;

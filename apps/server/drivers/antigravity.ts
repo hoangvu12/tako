@@ -1,5 +1,3 @@
-// Google Antigravity through its official CLI ACP server (`agy acp`): managed runtime,
-// isolated Google profile, model/mode configuration, `--login` OAuth, and ACP `logout`.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";

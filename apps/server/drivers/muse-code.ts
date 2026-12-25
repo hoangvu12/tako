@@ -1,9 +1,3 @@
-// Muse Code, Meta's coding agent, driven over its own Muse Session Protocol
-// (MSP) through Meta's SDK, the way t3code does (MIT, pingdotgg/t3code
-// packages/provider-muse). Muse Code speaks no ACP: `muse serve` hosts MSP
-// sessions over stdio. The person signs in once with `muse login` (or gives
-// the instance a META_API_KEY), and the models come from Muse itself, so a
-// new Muse model reaches the picker without an app release.
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
@@ -61,7 +55,6 @@ const configSchema = z.object({
 });
 type MuseConfig = z.output<typeof configSchema>;
 
-/** "muse-spark-1.3-contributor" → "Muse Spark 1.3 Contributor". */
 export function museModelLabel(id: string, displayLabel?: string): string {
   if (displayLabel && displayLabel !== id) return displayLabel;
   if (!/^muse-/i.test(id)) return id;
@@ -91,7 +84,6 @@ export function museCatalog(result: unknown, preferred?: string): ModelCatalog |
   return { default: preferred ?? listedDefault ?? options[0].id, options };
 }
 
-/** Full runs without asking or Muse's sandbox; every other level lets Muse's own policy ask. */
 export function museApprovalMode(mode: ApprovalMode | undefined): "allowAll" | "promptUnmatched" {
   return mode === "full" ? "allowAll" : "promptUnmatched";
 }
@@ -111,9 +103,6 @@ interface MuseApproval {
   subject?: { kind?: string; command?: string; path?: string; host?: string; target?: string; toolName?: string; workspaceRoot?: string };
 }
 
-/** The native choice for an answer: the narrowest allow (once before session),
- * a session-wide allow for "Always allow this session", and Muse's own deny,
- * or its Reject (abort) where a shell ask offers no deny. */
 export function museChoice(choices: readonly MuseChoice[], behavior: "allow" | "deny", always = false): MuseChoice | undefined {
   if (behavior === "allow") {
     const once = choices.find(choice => choice.decision === "approved");
@@ -200,7 +189,6 @@ interface ActiveTurn {
   items: Map<string, MuseItem>;
   streamed: Map<string, string>;
   finished: boolean;
-  /** Set once Stop sends turn/interrupt: resolves when the turn has ended, so a later Stop and dispose wait for the same shutdown. */
   stopping?: Promise<void>;
   onFinished?: () => void;
   receipt?: { key: string; receipt: PromptSplitReceipt };
@@ -212,7 +200,6 @@ interface Host {
   exited: Promise<unknown>;
   grantedMcp: boolean;
   mcpNames?: ReadonlyMap<string, string>;
-  /** A turn needing another posture or other MCP servers gets a fresh host resuming the same session. */
   key: string;
   closed: boolean;
 }

@@ -32,7 +32,6 @@ export async function requestLoginCard(args: Json, context: ToolCallContext): Pr
   return { text: `A secure login card for ${site} is now in this conversation, and the person was notified. End this turn now and say in one line that you are waiting for it; Tako resumes you when they save it or decline, and then you sign in with fill_login. Never ask for the password in chat.` };
 }
 
-/** A secret Tako does not keep: the person agrees to one use, and the bot gets a secretRef or a file path back. */
 export async function requestCustomSecret(args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   const r = await context.client.apiResponse("/api/internal/request-credential", {
     method: "POST",

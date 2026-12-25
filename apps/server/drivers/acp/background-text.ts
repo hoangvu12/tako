@@ -16,7 +16,6 @@ export interface AcpOneShotInput {
   env: Record<string, string | undefined>;
   cwd: string;
   prompt: string;
-  /** The model usage is booked to when the session names none. */
   defaultModel: string;
   pickAuthMethod: (methods: Array<{ id?: string }>) => string | null;
   authRequired: boolean | "if-requested";

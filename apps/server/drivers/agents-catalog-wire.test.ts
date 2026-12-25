@@ -29,7 +29,6 @@ const TAKO_ADDS = 0.02;
 const RESEARCH_TOOLS = ["web_search_many", "x_search", "research_search", "research_endpoint", "research_call"];
 const FULL = "skills+voice+x+team";
 
-/** Bytes when the budget was last set; a profile may move at most 2% either way (lower it to lock in a win). */
 const BUDGET_BASELINE: Record<string, number> = {
   "default": 89458,
   "voice": 90214,
@@ -50,7 +49,6 @@ const BUDGET_BASELINE: Record<string, number> = {
 
 const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';
 
-/** One tools/list `result` from a fresh proxy, sliced out of the raw stdout line, never re-serialized. */
 async function toolsListWire(entry: string, env: Record<string, string>): Promise<string> {
   // A developer shell or a Tako turn can carry TAKO_* switches; the profile must be the only source.
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("TAKO_")));
@@ -251,7 +249,6 @@ describe("agents proxy tools/list from the packaged bundle", () => {
   });
 
   it("serves the same bytes with no source tree beside it", async () => {
-      // Same esbuild options as scripts/bundle-server.mjs: the proxy runs as its own process from one inlined file.
     directory = realpathSync(mkdtempSync(join(tmpdir(), "tako-agents-proxy-bundle-")));
     await build({
       entryPoints: [PROXY_SOURCE],

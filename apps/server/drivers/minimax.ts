@@ -1,4 +1,3 @@
-// MiniMax API driver over the OpenAI chat-completions protocol.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";

@@ -16,9 +16,7 @@ export interface OfferedTool {
 }
 
 export type TextToolCalls =
-  /** `text` is what the model said before the calls. */
   | { kind: "calls"; calls: ChatToolCall[]; text: string }
-  /** It tried to call a tool and the call cannot be read: worth one request to send it again. */
   | { kind: "unreadable"; text: string };
 
 const MAX_CALLS = 32;
@@ -39,7 +37,6 @@ function declaredType(tool: OfferedTool, key: string): unknown {
   return object(object(tool.function.parameters?.properties)?.[key])?.type;
 }
 
-/** A parameter's body is text; the tool's schema says when it is a number, an object or a list. */
 function parameterValue(tool: OfferedTool, key: string, raw: string): unknown {
   const value = raw.replace(/^\n/, "").replace(/\n$/, "");
   const type = declaredType(tool, key);
@@ -69,7 +66,6 @@ function functionCall(body: string, offered: ReadonlyMap<string, OfferedTool>): 
   return toCall(block[1]!, args);
 }
 
-/** Each call's body in order, or undefined if anything but calls follows the first one. */
 function taggedBodies(text: string): string[] | undefined {
   const bodies: string[] = [];
   let rest = text;
@@ -103,7 +99,6 @@ const withoutThinking = (text: string) => {
   return end === -1 ? text : text.slice(end + THINK_END.length);
 };
 
-/** Null when the reply is a reply. */
 export function textToolCalls(reply: string, tools: readonly OfferedTool[]): TextToolCalls | null {
   const offered = new Map(tools.map((tool) => [tool.function.name, tool]));
   const text = withoutThinking(reply).trim();
@@ -115,7 +110,6 @@ export function textToolCalls(reply: string, tools: readonly OfferedTool[]): Tex
   }
   const said = text.slice(0, at).trimEnd();
   const bodies = taggedBodies(text.slice(at));
-  // Calls followed by more words: an example or a quotation, not a request to run something.
   if (!bodies?.length || bodies.length > MAX_CALLS) return null;
   const calls: ChatToolCall[] = [];
   for (const body of bodies) {
@@ -136,8 +130,6 @@ function partialMarkerLength(text: string): number {
   return 0;
 }
 
-/** Keeps a call out of the streamed reply: words before it show as they arrive, and from where a call might start the
- * text waits until the reply ends and `textToolCalls` has decided. */
 export class TextCallHoldback {
   private seen = "";
   private shown = 0;
@@ -145,7 +137,6 @@ export class TextCallHoldback {
   feed(delta: string): string {
     this.seen += delta;
     const start = this.seen.trimStart();
-    // A reply opening like this may be one bare JSON call, which is only known at the end.
     if (!start || start.startsWith("{") || "```".startsWith(start.slice(0, 3)) || start.startsWith("```")) return "";
     const at = firstCallAt(this.seen);
     const end = at !== -1 ? at : this.seen.length - partialMarkerLength(this.seen);
@@ -155,7 +146,6 @@ export class TextCallHoldback {
     return visible;
   }
 
-  /** What is still held, for a reply that turned out to have no call in it. */
   rest(): string {
     const held = this.seen.slice(this.shown);
     this.shown = this.seen.length;

@@ -1,5 +1,3 @@
-// The agents tools' only way to the harness: loopback /api/internal/* with this turn's capability token;
-// the harness authenticates and scopes every call.
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 
@@ -8,9 +6,7 @@ export type Json = Record<string, unknown>;
 export type HarnessRequest = { method?: string; body?: string; headers?: Record<string, string>; signal?: AbortSignal };
 
 export interface HarnessClient {
-  /** The route's JSON body; a refusal throws an Error carrying the route's `error` sentence. */
   api(path: string, init?: HarnessRequest): Promise<Json>;
-  /** Like api, but a refusal comes back as its body. */
   apiResponse(path: string, init?: HarnessRequest): Promise<{ ok: boolean; status: number; body: Json }>;
 }
 
@@ -52,9 +48,6 @@ export function createHarnessClient(baseUrl: string, token: string, stop?: Abort
   return { api, apiResponse };
 }
 
-/** The client a spawned proxy was given:
- *   TAKO_HARNESS_URL  base URL of the harness (http://127.0.0.1:8799)
- *   TAKO_COMMS_TOKEN  the capability token for the internal endpoints */
 export function harnessClientFromEnv(env: NodeJS.ProcessEnv, stop?: AbortSignal): HarnessClient {
   return createHarnessClient(env.TAKO_HARNESS_URL ?? "http://127.0.0.1:8799", env.TAKO_COMMS_TOKEN ?? "", stop);
 }

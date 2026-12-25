@@ -1,13 +1,9 @@
-// An agents tool's input schema twice over: the full one in the catalog, which every call is held to before the tool
-// runs, and the one tools/list advertises, which leaves out bounds a model reads from the words or never comes near.
-// The advertised schema may only leave out what callTool enforces, so a shorter list never loosens a call.
 import type { Json } from "./agents-client.ts";
 
 /** Checked on every call wherever they sit in the full schema; the only keywords the advertised schema may omit. A
  * free-form object keeps `additionalProperties: true`: Moonshot reads a bare `{"type":"object"}` as endless recursion. */
 export const ENFORCED_KEYWORDS = ["minLength", "maxLength", "minimum", "maximum", "minItems", "maxItems", "uniqueItems", "pattern"] as const;
 
-/** A cap at least this generous is left out: no sensible value comes near it, and a call past it is refused in words. */
 const GENEROUS_MAX_LENGTH = 200;
 const GENEROUS_MAX_ITEMS = 32;
 const PROBLEMS_SHOWN = 4;
@@ -16,7 +12,6 @@ function record(value: unknown): value is Json {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-/** "1440" or "1,440" standing alone in the words. */
 function stated(value: number, words: string): boolean {
   const grouped = String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return [...new Set([String(value), grouped])].some((form) => new RegExp(`(?<![\\d,.])${form.replace(/[.,]/g, "\\$&")}(?![\\d,])`).test(words));
@@ -50,7 +45,6 @@ function compact(node: unknown, toolWords: string): unknown {
   return out;
 }
 
-/** The input schema tools/list sends for a tool described by `description`. */
 export function advertisedSchema<T>(schema: T, description: string): T {
   return compact(schema, description) as T;
 }
@@ -84,9 +78,6 @@ function check(node: unknown, value: unknown, where: string, problems: string[])
   }
 }
 
-/** Why `args` falls outside the full schema's bounds, in words a model can act on; undefined when it fits. A null
- * stands for a field left out, as providers send unused optional fields. Types, enums and required fields are each
- * tool's own to check: several accept a stringified object, a camelCase alias or a case variant on purpose. */
 export function outOfBounds(tool: string, schema: unknown, args: Json): string | undefined {
   const problems: string[] = [];
   check(schema, args, "", problems);

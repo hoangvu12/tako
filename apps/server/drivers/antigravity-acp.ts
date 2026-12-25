@@ -50,7 +50,6 @@ const UNPACK_COUNT_BUDGET_MS = 5_000;
 // A new session names thinking levels only for its current model, so discovery switches through the rest (~1.5 s each).
 const VARIANT_SURVEY_MS = 15_000;
 const MAX_PROTOCOL_LINE_BYTES = 16 * 1024 * 1024;
-// Past the 16 KiB ceiling parseAntigravityAuthorizationUrl accepts, so no partial link is dropped.
 export const MAX_DIAGNOSTIC_LINE_CHARS = 64 * 1024;
 // A forced stop on Windows skips the runtime's cleanup of what it unpacked; exiting on its own removes it.
 export const GRACEFUL_EXIT_MS = 5_000;
@@ -286,7 +285,6 @@ export function withAntigravityHome(environment: NodeJS.ProcessEnv, home: string
   return { ...next, HOME: home, USERPROFILE: home };
 }
 
-/** Signed in while the profile holds a readable Google token; a lost or half-written file is first put back from the copy. */
 export async function antigravityProfileAuthenticated(profile: Pick<AntigravityProfile, "tokenPath"> & Partial<Pick<AntigravityProfile, "legacyTokenPath">>): Promise<boolean> {
   await ensureAntigravitySignIn(profile).catch(() => "none");
   const state = await antigravityTokenState(profile.tokenPath);
@@ -309,7 +307,6 @@ export class AntigravityAcpClient {
   private startupOutputBytes = 0;
   private startupDiagnosticBytes = 0;
   private nativeStartupHint?: string;
-  /** What it printed since it last answered, masked (sign-in links are taken out before), for the exit message. */
   private readonly stderrTail = new StderrTail();
   private closed = false;
   private stopping?: Promise<boolean>;
@@ -422,7 +419,6 @@ export class AntigravityAcpClient {
     this.pending.clear();
   }
 
-  /** When `timeoutMs` passes, `expired` decides: a number waits that many milliseconds more, an Error fails the request. */
   request(
     method: string,
     params: unknown,
@@ -452,7 +448,6 @@ export class AntigravityAcpClient {
     });
   }
 
-  /** `complete` is false when the count ran out of time: `bytes` is then only a lower bound. */
   private async unpackedBytes(): Promise<{ bytes: number; complete: boolean }> {
     if (!this.tempDirectory) return { bytes: 0, complete: true };
     return folderBytes(this.tempDirectory, Date.now() + UNPACK_COUNT_BUDGET_MS);

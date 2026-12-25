@@ -42,7 +42,6 @@ const SELECT_MODEL_SUPPORT: AcpSupport = {
 };
 const SelectModelDriver = createAcpDriver(SELECT_MODEL_SUPPORT);
 
-/** Image input is a per-harness opt-in, kept apart from production harnesses whose support is unverified. */
 const NativeImageDriver = createAcpDriver({
   ...SELECT_MODEL_SUPPORT,
   driverKind: "nativeImageTest",
@@ -340,9 +339,7 @@ describe("ACP turns (fake CLI)", () => {
     expect(completed.get(started[3])).toMatchObject({ ok: true, output: expect.stringContaining("unkeyed") });
     expect(started[4]).toMatch(/^acp-tool-unkeyed-/);
     expect(completed.get(started[4])).toMatchObject({ ok: false });
-    // a tool's screenshot stays in its step: only the agent's own message carries a picture into the chat
     expect(recorder.events.some((e) => e.type === "item.completed" && e.itemType === "assistant_image")).toBe(false);
-    // The stall watchdog sees no tool left running, so the turn's own silence limit applies.
     let now = 0;
     const limits: number[] = [];
     const dog = new TurnWatchdog({ stallMs: 10, toolStallMs: 1_000, checkMs: 60_000, now: () => now, onStall: (_turn, silentMs) => limits.push(silentMs) });
@@ -426,7 +423,6 @@ describe("ACP turns (fake CLI)", () => {
     process.env.FAKE_ACP_DUMP = dump;
     process.env.FAKE_ACP_DUMP_PROMPT = "1";
     await create();
-    // Receipts are keyed by thread and session id, so a unique thread keeps the run hermetic.
     const threadId = "t-acp-prompt-split-" + randomUUID();
     const promptOf = () =>
       (JSON.parse(readFileSync(dump + ".prompt.json", "utf8")) as Array<{ type: string; text: string }>)[0]?.text;
@@ -477,7 +473,6 @@ describe("ACP turns (fake CLI)", () => {
     expect(messages[9]).toBe(full + "\n\nturn 9");
   });
 
-  // usage() sets the context sizes the fake reports next turn; send() returns the prompt the agent received.
   const FULL = "Standing rules.\n\nMemory: likes quiet hours.";
   const usageThread = async (name: string) => {
     const dump = join(scratch, `acp-${name}.json`);
@@ -593,7 +588,6 @@ describe("ACP turns (fake CLI)", () => {
     await create(driver);
     const threadId = `t-acp-${name}-` + randomUUID();
     let lastTurnId = "";
-    /** Whole session/update params, for a `_meta` beside the update. */
     const reportParams = (...params: object[]) => writeFileSync(updatesFile, JSON.stringify(params));
     const report = (...updates: object[]) => reportParams(...updates.map((update) => ({ update })));
     const send = async (text: string, ok = true) => {
@@ -610,7 +604,6 @@ describe("ACP turns (fake CLI)", () => {
     };
     return { threadId, report, reportParams, send, lastTurn: () => recorder.events.filter((event) => event.turnId === lastTurnId) };
   };
-  /** A turn's usage events, down to their figures: an absent key stays absent. */
   const usageFigures = (events: EventRecorder["events"]) => events.flatMap((event) => {
     if (event.type !== "thread.token-usage.updated") return [];
     const usage = event;
@@ -626,7 +619,6 @@ describe("ACP turns (fake CLI)", () => {
       { sessionUpdate: "usage_update", usage: { used: 61_000, size: 128_000 } },
     );
     await send("turn 1");
-    // The turn's token count is still the prompt result's, the last usage event.
     expect(usageFigures(lastTurn())).toStrictEqual([
       { input: 0, output: 0, contextTokens: 48_000, contextWindow: 200_000 },
       { input: 0, output: 0, contextTokens: 61_000, contextWindow: 128_000 },
@@ -676,7 +668,6 @@ describe("ACP turns (fake CLI)", () => {
   it("re-anchors the full prompt on the turn after Hermes reports a compression", async () => {
     const { report, send } = await reportingThread("hermes-compression");
     expect(await send("turn 1")).toBe(FULL + "\n\nturn 1");
-    // Hermes compressed its history mid-turn and said so, so the next turn is full
     report(provenance({ reason: "compression", compressionDepth: 1 }));
     expect(await send("turn 2")).toBe("turn 2");
     report();
@@ -687,10 +678,8 @@ describe("ACP turns (fake CLI)", () => {
   it("re-anchors once for each rise in Hermes's compression depth", async () => {
     const { report, send } = await reportingThread("hermes-depth");
     expect(await send("turn 1")).toBe(FULL + "\n\nturn 1");
-    // no stated reason: a depth above the last one seen is the marker
     report(provenance({ compressionDepth: 1 }));
     expect(await send("turn 2")).toBe("turn 2");
-    // the same depth again is the same compaction, not another
     report(provenance({ compressionDepth: 1 }));
     expect(await send("turn 3")).toBe(FULL + "\n\nturn 3");
     report(provenance({ compressionDepth: 2 }));
@@ -746,7 +735,6 @@ describe("ACP turns (fake CLI)", () => {
       provenance({ compressionDepth: null }),
     );
     expect(await send("turn 2")).toBe("turn 2");
-    // silently: nothing about it reaches the transcript
     expect(lastTurn().filter((event) => event.type === "runtime.error" || event.type === "runtime.notice")).toEqual([]);
     report();
     expect(await send("turn 3")).toBe("turn 3");
@@ -757,7 +745,6 @@ describe("ACP turns (fake CLI)", () => {
     const chunk = (sessionUpdate: string, text: string) => ({ sessionUpdate, messageId, content: { type: "text", text } });
     const say = (...texts: string[]) => texts.map((text) => chunk("agent_message_chunk", text));
     const reasoned = "💭 **Reasoning:**\n```\nSix times seven.\n```\n\nThe answer is 42.";
-    /** Each turn's replies after the fake's own "hello from fake acp". */
     const replyingThread = async (name: string, driver?: typeof GrokAgentDriver) => {
       const { report, send, lastTurn } = await reportingThread(name, driver);
       return async (...updates: object[]) => {
@@ -776,7 +763,6 @@ describe("ACP turns (fake CLI)", () => {
       expect(await repliesTo(...say("The answer", " is 42.", `\n\n${reasoned}`))).toEqual(["The answer is 42."]);
       expect(await repliesTo(...say("    indented", "> 💭 **Reasoning:**\n> Six times seven.\n\n    indented")))
         .toEqual(["indented"]);
-      // chunks that only end with the text so far are deltas
       expect(await repliesTo(...say("a", "ba"))).toEqual(["aba"]);
       expect(await repliesTo(...say("42.", "Explanation:\n\n42."))).toEqual(["42.Explanation:\n\n42."]);
     });
@@ -817,7 +803,6 @@ describe("ACP turns (fake CLI)", () => {
     sessionUpdate: "plan",
     entries: entries.map(([status, content]) => ({ content, priority: "medium", status })),
   });
-  /** A turn's plan lines: each started step's title with how it completed. */
   const planSteps = (events: EventRecorder["events"]) => events.flatMap((event) => {
     if (event.type !== "item.started" || event.itemType !== "tool" || !event.title?.startsWith("Plan:")) return [];
     const done = events.find((other) => other.type === "item.completed" && other.itemType === "tool" && other.itemId === event.itemId);
@@ -829,7 +814,6 @@ describe("ACP turns (fake CLI)", () => {
     report(plan(["in_progress", "Read the brief"], ["pending", "Write the tests"]));
     await send("turn 1");
     expect(planSteps(lastTurn())).toEqual([]);
-    // the fake's own tool call is the turn's only step
     expect(lastTurn().filter((event) => event.type === "item.started")).toHaveLength(1);
   });
 
@@ -838,13 +822,10 @@ describe("ACP turns (fake CLI)", () => {
     const { report, send, lastTurn } = await reportingThread("plan-lines");
     report(
       plan(["pending", "Read the brief"], ["pending", "Write the tests"], ["pending", "Ship it"]),
-      // the same list again says nothing new
       plan(["pending", "Read the brief"], ["pending", "Write the tests"], ["pending", "Ship it"]),
       plan(["in_progress", "Read the brief"], ["pending", "Write the tests"], ["pending", "Ship it"]),
       plan(["completed", "Read the brief"], ["in_progress", "Write the tests"], ["pending", "Ship it"]),
-      // a later entry reworded: the line a person reads is the same
       plan(["completed", "Read the brief"], ["in_progress", "Write the tests"], ["pending", "Ship it on Friday"]),
-      // not a plan anyone can read: nothing is shown, and nothing is forgotten
       { sessionUpdate: "plan", entries: "Read the brief" },
       { sessionUpdate: "plan" },
       { sessionUpdate: "plan", entries: [] },
@@ -858,7 +839,6 @@ describe("ACP turns (fake CLI)", () => {
       { title: "Plan: 1 of 3 done, Write the tests", ok: true },
       { title: "Plan: 3 of 3 done", ok: true },
     ]);
-    // each line is its own step, with the whole list one click away
     const started = lastTurn().filter((event) => event.type === "item.started" && event.itemType === "tool" && event.title?.startsWith("Plan:"));
     expect(new Set(started.map((event) => event.itemId)).size).toBe(4);
     expect(started[2]).toMatchObject({ input: expect.stringContaining("Ship it") });
@@ -888,7 +868,6 @@ describe("ACP turns (fake CLI)", () => {
     process.env.FAKE_ACP_MODE = "empty-reply";
     const { report, send, lastTurn } = await reportingThread("plan-no-reply");
     report(plan(["in_progress", "Read the brief"]));
-    // a turn that only planned is still a lost turn, not a success
     await send("turn 1", false);
     expect(planSteps(lastTurn())).toEqual([{ title: "Plan: 0 of 1 done, Read the brief", ok: true }]);
     expect(lastTurn().at(-1)).toMatchObject({ type: "turn.completed", ok: false, stopReason: "empty_turn" });
@@ -900,10 +879,8 @@ describe("ACP turns (fake CLI)", () => {
       { sessionUpdate: "tool_call", toolCallId: "vf-1", title: "view_file", kind: "read", status: "pending" },
       { sessionUpdate: "tool_call_update", toolCallId: "vf-1", status: "in_progress" },
       { sessionUpdate: "tool_call_update", toolCallId: "vf-1", content: [{ type: "content", content: { type: "text", text: "file text" } }] },
-      // an edit's content is a diff in progress, never its end
       { sessionUpdate: "tool_call", toolCallId: "ed-1", title: "edit", kind: "edit", status: "pending" },
       { sessionUpdate: "tool_call_update", toolCallId: "ed-1", content: [{ type: "diff", path: "/w/a.txt", oldText: "a", newText: "b" }] },
-      // the step's late sweep says nothing new about the read
       { sessionUpdate: "tool_call_update", toolCallId: "vf-1", status: "failed" },
       { sessionUpdate: "tool_call_update", toolCallId: "ed-1", status: "completed" },
     );
@@ -948,7 +925,6 @@ describe("ACP turns (fake CLI)", () => {
     const { turnId } = await instance.adapter.sendTurn({
       threadId: "t-acp-image-fallback",
       text,
-      // A missing path proves the driver did not attempt native ingestion.
       images: [{ path: join(scratch, "missing.png"), mime: "image/png", bytes: 12 }],
     });
     await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
@@ -1030,7 +1006,6 @@ describe("ACP turns (fake CLI)", () => {
     ).toBe(false);
   });
 
-  /** The fake hardcodes its prompt result, so these tests rewrite the session/prompt result in flight. */
   const splicePromptResult = (rewrite: (result: Record<string, unknown>) => Record<string, unknown>) => {
     const spawn = procs.spawnCli;
     vi.spyOn(procs, "spawnCli").mockImplementation((...args) => {
@@ -1056,7 +1031,6 @@ describe("ACP turns (fake CLI)", () => {
     });
   };
 
-  /** The usage at the root of the result or under _meta. */
   const stubPromptResultUsage = (usage: Record<string, unknown>, at: "root" | "meta") =>
     splicePromptResult((result) => at === "root"
       ? { ...result, usage: { ...usage }, _meta: {} }
@@ -1534,7 +1508,6 @@ describe("ACP turns (fake CLI)", () => {
     await instance.adapter.respondToRequest("t-acp-explicit-cwd", opened.requestId!, { behavior: "deny" });
     await recorder.until((event) => event.type === "turn.completed");
 
-    // A separate process observes a new fake provider payload.
     await instance.dispose();
     recorder.stop();
     process.env.FAKE_ACP_PERMISSION_TOOL_CALL = JSON.stringify({ kind: "execute", rawInput: { command, cwd: scratch, workdir: directory } });
@@ -1597,7 +1570,6 @@ describe("ACP turns (fake CLI)", () => {
     await create(GrokAgentDriver, "question");
     await instance.adapter.sendTurn({ threadId: "t-question-answer", text: "go" });
     const opened = await recorder.until((e) => e.type === "request.opened");
-    // Exactly what the tabbed QuestionCard submits: one Q:/A: block, not a bare option label.
     const outcome = await instance.adapter.respondToRequest("t-question-answer", (opened as { requestId: string }).requestId, {
       behavior: "answer",
       message: "The user answered your questions.\n\nQ: Which color?\nA: Green",
@@ -1755,7 +1727,6 @@ describe("ACP turns (fake CLI)", () => {
       }, "full");
       const opened = await recorder.until((e) => e.type === "request.opened");
       expect(opened).toMatchObject({ requestType: "question", questions: [{ question: "Which caches?", multiSelect: true }] });
-      // a multi-select question has no flat one-tap answer
       expect(opened).not.toHaveProperty("choices");
       await instance.adapter.respondToRequest("t-grok-ask-full", (opened as { requestId: string }).requestId, { behavior: "answer", message: "Cold path" });
       await recorder.until((e) => e.type === "turn.completed");
@@ -1776,7 +1747,6 @@ describe("ACP turns (fake CLI)", () => {
       expect(reply()).toMatchObject({ error: { code: -32602 } });
       expect(recorder.events.filter((e) => e.type === "request.opened")).toHaveLength(1);
 
-      // More questions than one card holds: refused whole, not partly answered.
       const seven = Array.from({ length: 7 }, (_, i) => ({ question: `Question ${i}?`, options: [{ label: "Yes" }, { label: "No" }] }));
       process.env.FAKE_ACP_ASK_PARAMS = JSON.stringify({ ...GROK_ASK, questions: seven });
       const many = await instance.adapter.sendTurn({ threadId: "t-grok-ask-deny", text: "seven" });
@@ -1887,7 +1857,6 @@ describe("ACP turns (fake CLI)", () => {
     expect(recorder.events.filter((e) => e.type === "request.opened")).toHaveLength(1);
     expect(readFileSync(answer, "utf8")).toBe("allow-once");
 
-    // The pool keeps the native session alive; stopAll closes it so the third turn gets a fresh one.
     await instance.adapter.stopAll();
     const third = await instance.adapter.sendTurn({ threadId: "t-always-memory", text: "fresh", approvalMode: "ask" });
     const reopened = await recorder.until((e) => e.type === "request.opened" && e.turnId === third.turnId);
@@ -2321,7 +2290,6 @@ describe("ACP turns (fake CLI)", () => {
     expect(done).toMatchObject({ type: "turn.completed", ok: false, stopReason: "rpc_error" });
     const err = recorder.events.find((e) => e.type === "runtime.error");
     expect(err?.message).toMatch(/no tool running/i);
-    // Plain words for the person: no setting names.
     expect(err?.message).toMatch(/Send the message again to retry\.$/);
     expect(err?.message).not.toContain("TAKO_ACP_PROMPT_IDLE_TIMEOUT_MS");
     expect(err).toMatchObject({ stalled: true });
@@ -2463,7 +2431,6 @@ describe("ACP turns (fake CLI)", () => {
       threadId: "t-resume-model",
       text: "go",
       model: "m-two",
-      // Not "fake-acp-session": a load that fell back to session/new would emit the same id.
       resumeCursor: "resumed-thread-1",
     });
 
@@ -2700,7 +2667,6 @@ describe("ACP turns (fake CLI)", () => {
       const startedStopping = new Promise<void>((resolve) => { stopping = resolve; });
       const kill = procs.killCliTree;
       vi.spyOn(procs, "killCliTree").mockImplementation(async (child, timeout) => {
-        // Delayed cleanup from another test must not release this turn's gate.
         if (child === startupChild) { stopping(); await gate; }
         return kill(child, timeout);
       });
@@ -2767,7 +2733,6 @@ describe("ACP turns (fake CLI)", () => {
     };
 
     it("names a Grok account out of credits, with Grok's own reason, as the account failure it is", async () => {
-      // what Cloud routine runs recorded, as far as the aggregate kept it
       refuse("API error (status 402 Payment Required): Grok Build us…");
       await create(GrokAgentDriver);
       const { completed, errors } = await failed("t-grok-402");
@@ -2958,7 +2923,6 @@ describe("ACP turns (fake CLI)", () => {
       const done = await recorder.until((e) => e.type === "turn.completed" && e.turnId === second.turnId);
       expect(done).toMatchObject({ ok: true });
       expect(launches()).toBe(2);
-      // the dump is per-process and overwritten on spawn, so this is the resumed child
       expect(rpc()).toContain("session/load");
       expect(rpc()).toContain("initialize");
     }, 30_000);
@@ -3068,7 +3032,6 @@ describe("ACP turns (fake CLI)", () => {
         await stopping;
         await instance.adapter.interruptTurn("qwen-stop");
         release();
-        // The person's Stop ends the turn as a stop, never as an error.
         expect(await recorder.until((e) => e.type === "turn.completed" && e.turnId === second.turnId)).toMatchObject({ ok: true, stopReason: "cancelled" });
         expect(recorder.events.filter((e) => e.type === "runtime.error" && e.turnId === second.turnId)).toEqual([]);
         const calls = readFileSync(appendFile, "utf8").trim().split("\n").map((line) => JSON.parse(line).method);
@@ -3097,7 +3060,6 @@ describe("ACP turns (fake CLI)", () => {
       const kill = procs.killCliTree;
       let rejectCleanup = reason === "failed cleanup";
       vi.spyOn(procs, "killCliTree").mockImplementation(async (child, timeout) => {
-        // Hold only the original writer: Stop must still close its uninitialized replacement.
         if (child === children[0]) {
           stopping();
           await gate;
@@ -3139,7 +3101,6 @@ describe("ACP turns (fake CLI)", () => {
         const retry = await instance.adapter.sendTurn({
           threadId: "qwen-retry", text: "retry", resumeCursor: "fake-acp-session", integrations: integration("three"),
         });
-        // Observe writes directly: the retry must not even initialize while cleanup is unconfirmed.
         expect(calls().filter((call) => call.method === "initialize")).toHaveLength(1);
         expect(calls().filter((call) => call.method === "session/load")).toHaveLength(0);
         release();
@@ -3161,7 +3122,6 @@ describe("ACP turns (fake CLI)", () => {
       const appendFile = join(scratch, "rpc-all.jsonl");
       const rejectFile = join(scratch, "reject-live-load");
       process.env.FAKE_ACP_LAUNCH_COUNT_FILE = countFile;
-      // The per-process dump holds only the replacement's calls; the append log keeps both, pid-tagged.
       process.env.FAKE_ACP_RPC_APPEND_FILE = appendFile;
       process.env.FAKE_ACP_REJECT_LIVE_LOAD_FILE = rejectFile;
       await create();
@@ -3415,7 +3375,6 @@ describe("ACP snapshot", () => {
       config: { cli: FAKE_CLI, fullAuto: false },
     });
     try {
-      // without the await this is a Promise: truthy, but not `true`
       expect((await instance.snapshot()).authenticated).toBe(true);
     } finally {
       await instance.dispose();

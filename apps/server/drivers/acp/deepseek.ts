@@ -1,6 +1,3 @@
-// DeepSeek Harness support, DeepSeek's `dsh` (github.com/deepseek-ai/deepseek-harness)
-// over ACP stdio (`dsh --profile acp`). The generic protocol runtime lives in
-// acp/core.ts; this file is only the per-harness quirks. Verified against
 // @deepseek-ai/dsh 0.2.1-rc.2 on 2026-10-22:
 //
 //   - initialize answers protocolVersion 1, authMethods [] (no sign-in step:
@@ -13,16 +10,11 @@
 //     grouped per provider) and `reasoning_effort` (category "thought_level":
 //     off | low | high | max). Both are set with session/set_config_option,
 //     which answers with the full configOptions so the core can confirm the
-//     change. That is exactly the OpenCode-shaped path (selectModel +
-//     modelVariants), so model and effort need no driver code of their own.
 //   - Warm boot to initialize is 1.6 s; the first boot after an install
 //     creates $DSH_HOME/profiles/acp (a cold `npx` boot took ~120 s because
 //     it downloaded the dependency tree, so the catalog is only probed on an
 //     explicit Refresh, never at app startup).
 //
-// Picker ids are `<provider>/<model>` so bot settings, badges and config.json
-// stay readable; resolveTurnModel turns them into dsh's wire pair just before
-// the core selects the model.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,15 +35,12 @@ export const DEEPSEEK_MODELS: ModelCatalog = {
   ],
 };
 
-/** `provider/model` → dsh's `["provider","model"]`. An id with no provider
- * is handed to dsh as-is so its own error names the problem. */
 export function deepseekWireValue(pickerId: string): string {
   const slash = pickerId.indexOf("/");
   if (slash <= 0 || slash === pickerId.length - 1) return pickerId;
   return JSON.stringify([pickerId.slice(0, slash), pickerId.slice(slash + 1)]);
 }
 
-/** Inverse of deepseekWireValue; null for anything but a two-string pair. */
 export function deepseekPickerId(wireValue: string): string | null {
   let parsed: unknown;
   try {
@@ -89,7 +78,6 @@ function storedCredentialPresent(path: string): boolean {
 
 const DOTENV_LINE = /^[ \t]*(?:export[ \t]+)?DEEPSEEK_API_KEY[ \t]*=(.*)$/;
 
-/** One dotenv assignment with a non-empty value, quotes and a trailing comment stripped. */
 function dotenvValuePresent(path: string): boolean {
   let text: string;
   try {
@@ -118,7 +106,6 @@ export function hasDeepSeekKey(env: Record<string, string | undefined>): boolean
   return storedCredentialPresent(join(home, ".credentials.yaml")) || dotenvValuePresent(join(home, ".env"));
 }
 
-/** Every `value` string under a select option, descending into groups. */
 function offeredWireValues(sessionConfig: unknown, configId: string): { values: string[]; current: string | null } {
   const options = (sessionConfig as { configOptions?: unknown[] } | undefined)?.configOptions;
   const option = (Array.isArray(options) ? options : []).find(
@@ -181,9 +168,6 @@ function catalogTimeoutMs(env: Record<string, string | undefined>): number {
   return Number.isInteger(parsed) && parsed > 0 && parsed <= 2_147_483_647 ? parsed : DEEPSEEK_MODELS_DEFAULT_TIMEOUT_MS;
 }
 
-/** Ask the installed dsh what it offers: initialize, session/new in `cwd`,
- * read the catalog, session/close. Rejects on any failure so the core keeps
- * the last usable catalog; never resolves to an empty or guessed list. */
 export function fetchDeepSeekCatalog(
   cli: string,
   env: Record<string, string | undefined>,
@@ -262,7 +246,6 @@ export function fetchDeepSeekCatalog(
           try {
             catalog = parseDeepSeekCatalog(msg.result);
           } catch (error) {
-            // Best effort: the close is sent, but an unusable answer does not wait on it.
             if (sessionId) send("session/close", { sessionId });
             return finish({ error: error instanceof Error ? error : new Error(String(error)) });
           }

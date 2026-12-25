@@ -1,5 +1,3 @@
-// Runs one agents tool: check arguments, call the harness, render the model's text. Stateless;
-// per-turn limits are the harness's, since one proxy can serve many turns of a warm engine.
 import { coordinateCall } from "./agents-coordinate-call.ts";
 import { callSubmitOutput } from "./agents-submit-output.ts";
 import { SUBMIT_OUTPUT_TOOL } from "../runtime/output.ts";
@@ -52,7 +50,6 @@ import { recallLink } from "./recall-link.ts"; import { callEngineList } from ".
 import { callTrackedTaskTool, TRACKED_TASK_TOOL_NAMES } from "./agents-tracked-tasks.ts";
 import { callRemoteThread, remoteThreadLines, threadExists, threadState } from "./agents-remote-threads.ts"; import { callMessageThread, callWorkerThread, MESSAGE_THREAD_TOOL, READ_THREAD_TOOL, STOP_THREAD_TOOL } from "./agents-thread-messages.ts";
 
-/** What a turn with no computer still does: most "use your computer" asks are reads a page fetch answers. */
 export const NO_COMPUTER_NOTE = "\nNo computer is available here, but reading pages and searching the web need none: do every part of the task you can with those and your other tools, and say in one line only what setup would let you do the rest.";
 
 export interface ToolCallContext {
@@ -224,7 +221,6 @@ function recallSpeaker(hit: Json): string {
   return hit.role === "user" ? "user" : "you";
 }
 
-/** Local time: every other date the bot sees (since/until, the brief, daily logs) is local. */
 function recallWhen(at: unknown, dateOnly: boolean): string {
   if (typeof at !== "number" || !Number.isFinite(at)) return "";
   const said = new Date(at);

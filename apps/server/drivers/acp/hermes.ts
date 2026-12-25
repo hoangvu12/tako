@@ -50,7 +50,6 @@ function upsertHermesProvider(text: string, hostId: string, baseUrl: string, api
   return `${prefix}\nproviders:\n${block}`;
 }
 
-/** Replace `  hostId:` through the next sibling 2-space key or a top-level key. */
 function replaceHermesHostBlock(text: string, hostId: string, block: string): string | null {
   const lines = text.split("\n");
   const start = lines.findIndex((line) => line === `  ${hostId}:`);
@@ -343,7 +342,6 @@ export function hermesConfigModelId(env: Record<string, string | undefined>): st
   return provider && provider !== "auto" ? `${provider}:${picked.model}` : picked.model;
 }
 
-/** `openrouter:qwen/x` and `qwen/x` name the same model when one side carries no provider. */
 function sameHermesModel(a: string | null | undefined, b: string | null | undefined): boolean {
   if (!a || !b) return false;
   if (a === b) return true;
@@ -355,7 +353,6 @@ function hermesModelName(id: string): string {
   return id.startsWith("custom:") ? id.split(":").slice(2).join(":") || id : id.replace(/^[a-z0-9_-]+:/i, "");
 }
 
-/** Hermes notices already shown per session, so a resumed or respawned session says it once, not every turn. */
 const hermesNoticesShown = new Map<string, string>();
 function noticeOnce(sessionId: string, message: string, notice: (message: string) => void) {
   if (hermesNoticesShown.get(sessionId) === message) return;

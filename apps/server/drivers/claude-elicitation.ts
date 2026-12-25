@@ -11,17 +11,14 @@ type ElicitationEvent = Body<Extract<RuntimeEvent, { type: "request.opened" | "r
 const CARD_PREFIX = "elicitation:";
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
-/** `write` settles true once the frame reached the CLI's stdin, false when it could not be sent. */
 export function claudeElicitations(write: (frame: unknown) => Promise<boolean>, emit: (event: ElicitationEvent) => void) {
   const pending = new Set<string>();
-  // Answers still being written to the CLI; true once the card was withdrawn meanwhile.
   const sending = new Map<string, boolean>();
   const reply = (id: string, response: Record<string, unknown>) =>
     write({ type: "control_response", response: { subtype: "success", request_id: id, response } });
   const resolved = (id: string, behavior: "allow" | "deny", source: "user" | "timeout" | "system") =>
     emit({ type: "request.resolved", requestId: CARD_PREFIX + id, behavior, source });
   return {
-    /** Consumes an elicitation frame or its withdrawal; false for every other frame. */
     frame(o: any): boolean {
       if (o?.type === "control_cancel_request") {
         if (typeof o.request_id !== "string") return false;
@@ -70,10 +67,6 @@ export function claudeElicitations(write: (frame: unknown) => Promise<boolean>, 
       });
       return true;
     },
-    /**
-     * The person's answer to one of these cards: "sent" once the CLI has it, "failed" when it could not be
-     * delivered (the card is withdrawn, never shown as approved), false when the card is not an open elicitation.
-     */
     async answer(requestId: string, behavior: "allow" | "deny" | "answer"): Promise<"sent" | "failed" | false> {
       const id = requestId.startsWith(CARD_PREFIX) ? requestId.slice(CARD_PREFIX.length) : "";
       if (!pending.delete(id)) return false;
@@ -81,7 +74,6 @@ export function claudeElicitations(write: (frame: unknown) => Promise<boolean>, 
       const delivered = await reply(id, behavior === "allow" ? { action: "accept", content: {} } : { action: "decline" });
       const cancelled = sending.get(id);
       sending.delete(id);
-      // The card was withdrawn (CLI cancelled, session closed) while the answer was on its way: it never counts.
       if (cancelled) return "failed";
       if (!delivered) {
         resolved(id, "deny", "system");
@@ -90,11 +82,9 @@ export function claudeElicitations(write: (frame: unknown) => Promise<boolean>, 
       resolved(id, behavior === "allow" ? "allow" : "deny", "user");
       return "sent";
     },
-    /** The CLI that asked is gone: every open card is withdrawn. */
     close(): void {
       for (const id of pending) resolved(id, "deny", "system");
       pending.clear();
-      // Answers still on their way are withdrawn now too; answer() then reports them as failed.
       for (const [id, withdrawn] of sending) {
         if (withdrawn) continue;
         resolved(id, "deny", "system");

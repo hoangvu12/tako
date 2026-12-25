@@ -1,5 +1,3 @@
-// Transcript-replay driver for OpenRouter, Groq, Together, llama.cpp, and
-// other endpoints that speak the OpenAI chat-completions contract.
 import { isIP } from "node:net";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { isLoopback } from "../provider-key-check.ts";
@@ -140,7 +138,6 @@ function decodeEffortLevels(value: unknown): Record<string, EffortLevel[]> | und
   return levels;
 }
 
-/** Declared levels win for their models; any other model gets what the address implies. */
 function compatEffort(declared: Record<string, EffortLevel[]> | undefined, implied: ModelEffort["forModel"] | undefined): ModelEffort | undefined {
   const own = Object.entries(declared ?? {}).filter(([, levels]) => levels.length);
   if (!own.length && !implied) return undefined;
@@ -309,7 +306,6 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
               }
             }
           } catch {
-            // Native LM Studio catalog unavailable; try OpenAI-compatible /models below.
           }
         }
         const response = await fetch(`${config.url}/models`, {

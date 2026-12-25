@@ -1,6 +1,3 @@
-// Which OpenCode program a turn runs: the person's own copy on PATH, unless it is older than the build this app pins, in
-// which case the pinned build runs, installed first when it is not here yet. OpenCode Go refuses requests without an
-// x-opencode-session header ("MissingSessionID"), which older OpenCode builds never send.
 import { statSync } from "node:fs";
 
 import { appStandaloneProgram, installStandaloneEngine, isAppStandaloneCopy, standaloneAssetFor } from "../../engine-standalone.ts";

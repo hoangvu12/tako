@@ -1,5 +1,3 @@
-// Shared local-host inject: probe oMLX / Ollama / EXO / LM Studio / Unsloth, list what they serve
-// under Custom, and decode a pick into a host + API id.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -80,7 +78,6 @@ export function decodeInjectId(id: string | null | undefined): { host: string; m
   return { host, model: (isOllamaHost(host) ? servedModel(hostOrigin(known), model)?.model : undefined) ?? model };
 }
 
-/** The window a local pick will run with, once its turn has decided it. */
 export function injectedContextWindow(id: string | null | undefined): number | undefined {
   const sep = id?.indexOf(INJECT_SEP) ?? -1;
   if (sep <= 0) return undefined;
@@ -88,7 +85,6 @@ export function injectedContextWindow(id: string | null | undefined): number | u
   return known && isOllamaHost(known.id) ? servedModel(hostOrigin(known), id!.slice(sep + INJECT_SEP.length))?.window : undefined;
 }
 
-/** Before a turn on an Ollama pick, settle the name that carries its window. */
 export function withLocalContext(instance: ProviderInstance): ProviderInstance {
   const adapter = instance.adapter;
   (instance as { adapter: ProviderInstance["adapter"] }).adapter = {

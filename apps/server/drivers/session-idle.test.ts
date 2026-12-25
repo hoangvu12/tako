@@ -82,7 +82,6 @@ describe("an idle engine's keep-alive", () => {
     expect(engineIdleMs("telegram", policy, cloud(1), now)).toBe(10 * 60_000);
     expect(engineIdleMs("open", policy, cloud(0.5), now)).toBe(5 * 60_000);
     expect(engineIdleMs("open", policy, cloud(0.1), now)).toBe(60_000);
-    // A teammate's report resuming the conversation clears "person asked"; the person was still there a minute ago.
     personAsks.delete("telegram");
     expect(engineIdleMs("telegram", policy, cloud(1), now)).toBe(10 * 60_000);
     expect(engineIdleMs("open", { idleMs: 60_000, minimumMs: 10_000 }, cloud(0.1), now)).toBe(10_000);

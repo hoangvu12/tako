@@ -1556,9 +1556,6 @@ describe("Antigravity driver over shared ACP", () => {
     expect(prompts.map((prompt) => prompt.model)).toEqual(["gemini-4-hydrogen", "gemini-4-hydrogen"]);
   });
 
-  // Prod 2026-12-04: bots saved on Gemini 3.8 Flash still failed every other turn with -32602 on 0.2.40+. When Google's
-  // list could not be read at start, the list saved before the retirement still names the model, so a chat's second turn
-  // on its live process asked for it again (or a new process was told to start on it).
   for (const [label, checkedAt] of [["an unconfirmed saved list", 0], ["a list read before the retirement", Date.UTC(2026, 10, 20)]] as const) {
     it(`never asks Antigravity for a retired model on any turn of a chat, with ${label}`, async () => {
       ensureDirs();

@@ -1,5 +1,3 @@
-// Two conversations on a small box with little memory free: the one idle longest gives back its engine as soon as the
-// other goes idle, and its next turn resumes by session id.
 import { randomUUID } from "node:crypto";
 import { chmodSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";

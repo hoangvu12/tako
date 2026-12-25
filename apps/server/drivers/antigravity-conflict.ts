@@ -12,7 +12,6 @@ const PATTERNS: ReadonlyArray<[RegExp, ForeignAntigravity]> = [
   [/Gemini\.app[\\/]|[\\/]Gemini\.exe|@google[\\/]gemini-cli|[\\/]bin[\\/]gemini(?:\s|$)/iu, "gemini"],
 ];
 
-/** Which of the person's own Gemini or Antigravity programs a process list shows, leaving out Tako's managed copy. */
 export function foreignAntigravityIn(commandLines: readonly string[], ownRoot: string): ForeignAntigravity[] {
   const plain = (text: string) => text.replaceAll("\\", "/").toLowerCase();
   const own = plain(resolve(ownRoot)).replace(/^[a-z]:/u, "");
@@ -38,7 +37,6 @@ function processList(platform: NodeJS.Platform): Promise<string[]> {
   });
 }
 
-/** Empty when the list cannot be read: a conflict is then not claimed. */
 export async function foreignAntigravityRunning(options: {
   dataDir?: string;
   platform?: NodeJS.Platform;

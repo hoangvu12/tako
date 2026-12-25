@@ -102,7 +102,6 @@ export interface LeftoverFolder {
 export interface LeftoverScan {
   folders: LeftoverFolder[];
   bytes: number;
-  /** False when counting ran out of time: `bytes` is then a lower bound. */
   complete: boolean;
 }
 
@@ -255,7 +254,6 @@ async function claimAndRemove(directory: string, countBytes: boolean): Promise<n
 
 const sweeps = new Map<string, Promise<number>>();
 
-/** Touches nothing outside dataDir/tmp/agy/<instance>. */
 export function sweepAntigravityTemp(instanceId: string, options: AntigravityTempOptions = {}): Promise<number> {
   const dataDir = options.dataDir ?? DATA_DIR;
   const key = antigravityTempDir(dataDir, instanceId);

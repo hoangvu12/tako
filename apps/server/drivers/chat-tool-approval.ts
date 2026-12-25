@@ -1,22 +1,18 @@
-// Per-turn ask gate. Register before publishing: a harness listener may answer synchronously.
 import { newId, type RequestOutcome } from "../contracts.ts";
 import { floorBlockForToolCall, type FloorBlock } from "../safety-floor-gate.ts";
 import type { AskQuestion } from "../../../packages/shared/ask-question.ts";
 import type { ChatToolCallView } from "./chat-mcp-tools.ts";
 import { REFUSED_NEXT_STEP } from "../reply-habits.ts";
 
-/** `grant`: what "Always allow this session" would keep allowed; absent when the card can only allow once. */
 interface Ask { id: string; tool: string; summary: string; grant?: string; sendKey?: string }
 type Source = "user" | "timeout" | "system";
 
 interface Card {
   kind: "permission" | "question";
   ask: Ask;
-  /** Exactly-once: a second finish is a no-op because the card left the map. */
   finish(source: Source, decision?: { allowed?: boolean; always?: boolean; message?: string }): void;
 }
 
-/** The text a refused call hands the model; a floor block also raises its line through `notice`. */
 export function refusal(block: FloorBlock | null, notice: (line: string) => void): string {
   if (!block) return `Permission denied or expired; the tool was not executed.${REFUSED_NEXT_STEP}`;
   notice(block.line);
@@ -29,18 +25,14 @@ export function createChatToolApproval(options: {
   resolved(ask: Ask, allowed: boolean, source: Source): void;
   openQuestion(ask: Ask, questions: AskQuestion[]): void;
   resolvedQuestion(ask: Ask, answered: boolean, source: Source): void;
-  /** The conversation's session grants: an ask they cover is allowed without a card. */
   granted?: Set<string>;
   timeoutMs?: number;
 }) {
   const pending = new Map<string, Card>();
   let closed = false;
-  /** Whether a kept "Always allow this session" answers this ask with no card. */
   const covered = (grant?: string): boolean => grant !== undefined && options.granted?.has(grant) === true;
   return {
     covered,
-    /** The floor's block, already logged, for a call this gate would answer itself (Full access or a kept session
-     * allow), or null. A card a person answers is never touched. */
     floored(call: { full: boolean; threadId: string; botId?: string; shown: ChatToolCallView; summary?: string }): FloorBlock | null {
       if (!call.shown.ask || !(call.full || covered(call.shown.grant))) return null;
       return floorBlockForToolCall({ threadId: call.threadId, botId: call.botId, tool: call.shown.title, summary: call.summary, input: call.shown.input });
@@ -107,7 +99,6 @@ export function createChatToolApproval(options: {
         card.finish("user", { allowed: true, always: always === true });
         return "allowed-once";
       }
-      // A question settles only on a real reply, never a blank.
       if (behavior === "answer" && typeof message === "string" && message.trim()) {
         card.finish("user", { message });
         return "answered";

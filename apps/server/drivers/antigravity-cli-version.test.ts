@@ -33,7 +33,6 @@ function script(directory: string, name: string, body: string): string {
   return path;
 }
 
-/** A CLI found on PATH by name, its probe faked so it never runs: Windows looks for the .exe. */
 function onPath(directory: string, name: string): string {
   if (process.platform !== "win32") return script(directory, name, "");
   const path = join(directory, `${name}.exe`);

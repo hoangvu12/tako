@@ -114,7 +114,6 @@ export function parseKeepWarmResult(stdout: string, stderr: string, code: number
   };
 }
 
-/** Never throws. The credentialed MCP config, settings and prompt live in a 0700 temp dir removed at exit. */
 export function runKeepWarmPing(opts: {
   cli: string;
   contract: KeepWarmContract;
@@ -133,7 +132,6 @@ export function runForkedPrompt<T>(opts: {
   cli: string;
   contract: KeepWarmContract;
   sessionId: string;
-  /** what the fork is, in the failure reasons: "the ping timed out" */
   what: string;
   prompt: string;
   persist: boolean;

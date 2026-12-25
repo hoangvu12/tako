@@ -7,8 +7,6 @@ import { GroqDriver } from "./groq.ts";
 import { MetaDriver } from "./meta.ts";
 import { MistralDriver } from "./mistral.ts";
 
-/** The hosted drivers that take their key over the wire. Their rule is the same one the key check uses: https, or
- * plain http to this machine. */
 const drivers = [
   { name: "Mistral", decode: MistralDriver.decodeConfig },
   { name: "Groq", decode: GroqDriver.decodeConfig },
@@ -28,8 +26,6 @@ describe("the hosted drivers' key transport", () => {
   });
 
   it("takes the key to this machine over plain http however the address is written", () => {
-    // The rule is "this machine", so every way of naming it counts. The key check already knows how to read a
-    // hostname; the drivers answer the same question and must agree with it.
     for (const host of ["127.0.0.2", "127.1.2.3", "[::1]"]) {
       expect(isLoopback(host), host).toBe(true);
       for (const { name, decode } of drivers) {

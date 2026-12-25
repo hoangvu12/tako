@@ -1,4 +1,3 @@
-// The MCP servers a pi turn mounts, each gated by the turn's tool scope like every other engine's.
 import { canUseMcpServer, parseToolScope } from "../../../packages/shared/tool-scope.ts";
 import type { SendTurnInput } from "../contracts.ts";
 import { appMountFor, customServerGate, gateServer, mcpStdioServer } from "../mcp-gate-config.ts";

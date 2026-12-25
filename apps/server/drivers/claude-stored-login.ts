@@ -55,7 +55,6 @@ export function readClaudeStoredLogin(file: string | null): ClaudeStoredLogin {
   return { state: "oauth", expiresAt, renewable: refresh.length > 0, accessHash: createHash("sha256").update(access).digest("hex") };
 }
 
-/** The CLI will renew this login the next time it starts. */
 export function claudeRenewalDue(login: ClaudeStoredLogin, now = Date.now()): boolean {
   return login.state === "oauth" && login.renewable && login.expiresAt !== null && login.expiresAt - now <= CLAUDE_RENEWAL_MARGIN_MS;
 }

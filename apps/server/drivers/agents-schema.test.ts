@@ -8,13 +8,11 @@ import { advertisedSchema, ENFORCED_KEYWORDS, outOfBounds } from "./agents-schem
 
 const record = (value: unknown): value is Json => value !== null && typeof value === "object" && !Array.isArray(value);
 
-/** Every switch on: each tool the catalog can list, in the form tools/list sends it. */
 const LISTED = availableTools(catalogProfileFromEnv({
   TAKO_BOT_ID: WATCHER_OPTIONS_CARD_BOT_ID, TAKO_CHIEF_OF_STAFF: "1", TAKO_SKILL_AUTHORING_ENABLED: "1",
   TAKO_VOICE_NOTES: "1", TAKO_X_RESEARCH: "1", TAKO_RESEARCH: "1", TAKO_TEAM_PEOPLE: "1", TAKO_DEFAULT_BOT: "1", TAKO_READS_OTHER_CHATS: "1",
 }));
 
-/** Each keyword the advertised node lacks, with where it sat in the full one. */
 function omitted(full: unknown, listed: unknown, path: string, out: Array<{ path: string; keyword: string; value: unknown }>) {
   if (!record(full)) return out;
   for (const [key, value] of Object.entries(full)) {
@@ -43,7 +41,6 @@ function sampleItem(node: Json, index: number): unknown {
   return items.type === "object" ? { n: index } : items.type === "integer" || items.type === "number" ? index : `item-${index}`;
 }
 
-/** A value that breaks exactly this bound. */
 function breaking({ keyword, value, node }: Bound): unknown {
   const n = Number(value);
   if (keyword === "minLength") return "a".repeat(n - 1);
@@ -56,7 +53,6 @@ function breaking({ keyword, value, node }: Bound): unknown {
   return "!";
 }
 
-/** Arguments that reach the bound's node along its path, with the breaking value there. */
 function argumentsBreaking(bound: Bound): Json {
   const leaf = breaking(bound);
   const build = (path: string[]): unknown => {

@@ -207,8 +207,6 @@ const versionProbes = new Map<string, Promise<string | null>>();
 const warnedOld = new Set<string>();
 const refusedAcp = new Set<string>();
 
-/** A CLI Tako did not install that turned `agy acp --login` away as an unknown command is skipped from now on,
- * so the next status read offers the managed install instead of the same failed sign-in. */
 export function markAntigravityRuntimeOutdated(runtime: AntigravityRuntime): void {
   if (runtime.source === "managed" || refusedAcp.has(runtime.executablePath)) return;
   refusedAcp.add(runtime.executablePath);
@@ -221,7 +219,6 @@ export function parseAntigravityVersion(output: string): string | null {
 
 export type AntigravityVersionProbe = (executablePath: string, env: NodeJS.ProcessEnv) => Promise<string | null>;
 
-/** `--version` of a CLI Tako did not install, cached per file; null when it could not be read. */
 const probeVersion: AntigravityVersionProbe = async (executablePath, env) => {
   let key = executablePath;
   try {
@@ -255,8 +252,6 @@ export function setAntigravityVersionProbe(probe: AntigravityVersionProbe | null
   refusedAcp.clear();
 }
 
-/** A CLI found on PATH that reports a version older than `agy acp`, or that sign-in found too old, is skipped; one
- * whose version cannot be read is still tried. */
 async function usableExternal(runtime: AntigravityRuntime, env: NodeJS.ProcessEnv): Promise<AntigravityRuntime | null> {
   if (refusedAcp.has(runtime.executablePath)) return null;
   const version = await versionProbe(runtime.executablePath, env);
@@ -406,7 +401,6 @@ async function pruneInactiveReleases(versionsDirectory: string, activeReleaseId:
   } catch {}
 }
 
-/** Anything that stops the download, short of a full disk, is the network's: a proxy, VPN or filter between here and Google. */
 function downloadFailure(error: unknown): InstallFailure {
   if (error instanceof InstallFailure) return error;
   const reason = installFailureReason(error);
@@ -556,7 +550,6 @@ async function installOnce(options: AntigravityInstallOptions): Promise<Antigrav
     failed = true;
     throw error;
   } finally {
-    // Cleanup must never replace the real error; only this attempt's directory is touched.
     try {
       await removeReleaseDirectory(staging);
     } catch (cleanupError) {

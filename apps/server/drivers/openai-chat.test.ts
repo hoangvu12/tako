@@ -20,7 +20,6 @@ afterEach(() => vi.unstubAllGlobals());
 
 const sse = (body: string) => new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
 
-/** `body` is every request's stream, or a factory per chat completion (the catalog fetch then gets a 404). */
 async function runTurn(body: string | (() => Response), driver: "openai-compat" | "minimax" = "openai-compat") {
   vi.stubGlobal("fetch", vi.fn(async (url: string | URL) => typeof body === "string" ? sse(body)
     : String(url).endsWith("/chat/completions") ? body() : new Response("", { status: 404 })));
@@ -323,7 +322,6 @@ describe("createOpenAIChatRuntime tool approvals", () => {
       const completed = events.find((event) => event.type === "turn.completed") as any;
       expect(completed.ok).toBe(false);
       expect(completed.stopReason).toBe("tool_error");
-      // It says which call failed, so a routine's log and the person read the cause.
       expect(events.filter((event) => event.type === "runtime.error").map((event) => (event as any).message))
         .toEqual(["Stopped because the tool call “fx_write” failed. The bot's reply isn't proof the work was done; the failed step shows the error."]);
       expect(events.some((event) => event.type === "cap.exhausted")).toBe(false);
@@ -459,7 +457,6 @@ describe("createOpenAIChatRuntime tool approvals", () => {
     }, 20_000);
 
     it("without rounds, a bot that went on to run tools after a failure ends ok; one whose last calls failed does not", async () => {
-      // Seen on a hosted model: 137 turns in a week ended failed for one bad query the bot had already worked around.
       expect(await run([toolCall("c1", "nope"), toolCall("c2", "fx_write"), answer], 0, { custom: { fx: toolServer() } }))
         .toEqual({ requests: 3, corrective: 0, ok: true, stopReason: null });
       expect(await run([toolCall("c1", "fx_write"), toolCall("c2", "nope"), answer], 0, { custom: { fx: toolServer() } }))
@@ -495,7 +492,6 @@ describe("createOpenAIChatRuntime tool approvals", () => {
         return found;
       }, { timeout: 10_000 });
       expect(opened).toMatchObject({ requestType: "question", tool: "ask_user" });
-      // Close the card unanswered: the same null the 15-minute timeout produces.
       expect(await instance.adapter.respondToRequest("noreply", opened.requestId!, { behavior: "deny" })).toBe("rejected");
       await vi.waitFor(() => {
         if (!events.some((event) => event.type === "turn.completed")) throw new Error("turn still running");
@@ -697,7 +693,6 @@ describe("createOpenAIChatRuntime mid-turn steer", () => {
       threadId: "t", text: "hi", approvalMode: "full",
       integrations: { custom: { fx: toolServer() } },
     });
-    // Request 1 must be in flight before the asides are parked: they belong to the next round.
     await vi.waitFor(() => {
       if (bodies.length < 1) throw new Error("first request not sent yet");
     }, { timeout: 10_000 });
@@ -771,7 +766,6 @@ describe("createOpenAIChatRuntime stream termination", () => {
     const events: RuntimeEvent[] = [];
     instance.adapter.onEvent((event) => events.push(event));
     await instance.adapter.sendTurn({ threadId: "thread", text: "hi" });
-    // The final frame's tail arrives in a second chunk, after a complete earlier frame.
     controller!.enqueue(
       encoder.encode(
         'data: {"choices":[{"index":0,"delta":{"content":"Hello"}}]}\n\n' +
@@ -790,7 +784,6 @@ describe("createOpenAIChatRuntime stream termination", () => {
   });
 
   it("settles a turn whose stream was cut mid-frame instead of failing it", async () => {
-    // A stop or a dropped connection leaves a partial frame in the buffer.
     const events = await runTurn(
       'data: {"choices":[{"index":0,"delta":{"content":"Hello"},"finish_reason":"stop"}]}\n\n'
         + 'data: {"choices":[{"index":0,"delta":{"content":" wor',

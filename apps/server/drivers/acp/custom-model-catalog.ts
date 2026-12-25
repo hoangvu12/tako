@@ -13,7 +13,6 @@ const DISCOVERY_TIMEOUT_MS = 60_000;
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
 const MAX_LINE_BYTES = 1024 * 1024;
 const MAX_MODELS = 128;
-/** The `clientInfo.name` every discovery session is opened with. */
 export const DISCOVERY_CLIENT_NAME = "tako-model-discovery";
 
 export interface AcpDiscoveryOptions {
@@ -53,7 +52,6 @@ function record(value: unknown): Record<string, unknown> | undefined {
     ? value as Record<string, unknown> : undefined;
 }
 
-/** Stops the agent, first letting it exit on its own when asked to. Returns whether it stopped. */
 async function stopDiscovery(child: ReturnType<typeof spawnCli> | undefined, graceMs: number | undefined): Promise<boolean> {
   if (!child) return true;
   if (graceMs !== undefined && child.exitCode === null && child.signalCode === null) {
@@ -225,7 +223,6 @@ export async function discoverAcpModels(
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
-    // The discovery's own failure says more than a process that would not stop.
     if (!stopped) thrown ??= new Error("The ACP discovery process could not be stopped.");
   }
   if (thrown !== undefined) throw thrown;

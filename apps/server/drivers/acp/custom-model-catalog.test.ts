@@ -4,7 +4,6 @@ import { basename, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { DISCOVERY_CLIENT_NAME, discoverAcpModels, resolveCustomAcpModels } from "./custom-model-catalog.ts";
 
-/** Lets a test see a process that reports it would not stop; the real stop still runs. */
 const stop = vi.hoisted(() => ({ refuses: false }));
 vi.mock("../../procs.ts", async (original) => {
   const procs = await original<typeof import("../../procs.ts")>();

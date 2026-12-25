@@ -239,7 +239,6 @@ describe("StdioMcp", () => {
 });
 
 describe("Pi MCP startup budgets", () => {
-  /** Lets real I/O run, the faked clock standing still, until `condition`. */
   async function untilReal(condition: () => boolean): Promise<void> {
     const started = Date.now();
     while (!condition() && Date.now() - started < 15_000) await new Promise((resolve) => setImmediate(resolve));
@@ -628,7 +627,6 @@ describe("Pi ask_user tool", () => {
     const { asked, ctx } = dialogs(["Green", "Ship it on Friday"]);
     const result = await tool.execute("call-1", QUESTIONS, undefined, undefined, ctx);
     expect(asked).toEqual([
-      // the description shows under the question; the labels stay exact
       { method: "select", title: "Which color?\n\nGreen: the calm one", options: ["Blue", "Green"] },
       { method: "input", title: "Any notes?" },
     ]);

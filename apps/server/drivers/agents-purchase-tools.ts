@@ -1,5 +1,3 @@
-// The shopping tools of the agents catalog: the "Confirm purchase" card a bot posts before it buys, and product results
-// shown as cards.
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 

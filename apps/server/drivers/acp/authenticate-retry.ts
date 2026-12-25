@@ -7,9 +7,6 @@ export interface AuthenticateRetryPolicy {
   momentaryAuthNote?: string;
 }
 
-/** Runs `authenticate`, trying again after each configured delay while the failure may be momentary. Returns whether it
- * succeeded; throws the plain note a turn shows when it did not (the sign-in note, or the momentary one when only
- * network-like failures were seen), and returns false for engines that continue on an ambient login. */
 export async function authenticateWithRetry(
   policy: AuthenticateRetryPolicy,
   attempt: () => Promise<unknown>,

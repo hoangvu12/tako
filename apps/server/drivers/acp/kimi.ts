@@ -365,7 +365,6 @@ function hasTomlTable(text: string, heading: string): boolean {
   return name !== null && tomlTables(text).some((table) => table.name === name);
 }
 
-/** Insert missing keys into an existing table, never overwriting set values. */
 function patchTomlTable(text: string, heading: string, rows: string[]): string {
   const name = canonicalizeTomlHeading(heading);
   if (!name) return text;

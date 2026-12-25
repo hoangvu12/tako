@@ -54,7 +54,6 @@ export function openQuestionRequest(
     type: "request.opened",
     requestId,
     requestType: "question",
-    // the name the ASKS_A_PERSON backstop knows
     tool: "ask_user",
     summary: askQuestionSummary(parsed.questions),
     questions: parsed.questions,

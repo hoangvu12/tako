@@ -16,7 +16,6 @@ export function codexIdleMs(env: Record<string, string | undefined> = process.en
   return env.TAKO_CODEX_SESSION_IDLE_MS || env.TAKO_SESSION_IDLE_MS ? policy.idleMs : Math.min(CODEX_IDLE_MS, policy.idleMs);
 }
 
-/** TAKO_CODEX_WARM=0 starts one app-server per turn, as before warm reuse. */
 export function codexWarmEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return env.TAKO_CODEX_WARM !== "0";
 }
@@ -42,7 +41,6 @@ export interface LoadedThread {
   lastUsed: number;
 }
 
-/** What the turn holding the process hears from it. */
 export interface AppServerSink {
   message(message: any): void;
   stderr(chunk: string): void;
@@ -58,7 +56,6 @@ export type CompactionSeen = (server: CodexAppServer, nativeThreadId: string, ph
 export class CodexAppServer {
   readonly threads = new Map<string, LoadedThread>();
   readonly sideForks = new Set<string>();
-  /** The initialize reply, once the process answered it. */
   initialized: unknown = undefined;
   leased = false;
   /** Closes when released: it may hold a thread another process now runs. */
@@ -113,7 +110,6 @@ export class CodexAppServer {
     if (this.sink === sink) this.sink = null;
   }
 
-  /** A request of the pool's own while no turn holds the process. */
   request(method: string, params: unknown, timeoutMs: number): Promise<any> {
     return new Promise((resolve, reject) => {
       const id = this.id();
@@ -247,7 +243,6 @@ export class CodexAppServerPool {
     });
   }
 
-  /** Stops the process and drops it. */
   close(server: CodexAppServer, graceMs?: number): Promise<boolean> {
     this.forget(server);
     if (!server.alive()) return Promise.resolve(true);

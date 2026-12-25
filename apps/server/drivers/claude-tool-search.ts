@@ -11,10 +11,6 @@
 // over its own process environment, so a value in the project's or the person's .claude settings
 // would beat one set on the process; settings passed with --settings beat both.
 //
-// Tako's own small servers stay loaded (`alwaysLoad` in claude.ts): `tako` (approvals and
-// questions) and `agents`, plus the browser when the turn plans to browse. Of `agents` only the hot
-// tools load up front (BRIDGE_HOT_TOOL_NAMES); the rest (routines, widgets, pages, threads, skills...)
-// carry `_meta["anthropic/alwaysLoad"]: false` and are found through tool search like any other.
 import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -57,7 +53,6 @@ export function claudeToolSearchValue(value: string | undefined): string {
   return percent > 0 && percent < 100 ? "true" : value;
 }
 
-/** ENABLE_TOOL_SEARCH in a settings file's `env`, or undefined when the file is missing, not JSON or silent. */
 function settingsValue(file: string): string | undefined {
   const text = smallFile(file);
   if (text === null) return undefined;

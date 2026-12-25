@@ -21,7 +21,6 @@ export function mcpServerNamesInToml(toml: string): Set<string> {
   return names;
 }
 
-/** config.toml's servers: every name it declares, and each one's table where the file can be read. */
 export interface CodexConfigMcp {
   names: Set<string>;
   tables: Record<string, unknown>;

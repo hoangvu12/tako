@@ -2,7 +2,6 @@ import { TOOL_BRIDGE_ENV } from "./agents-bridge.ts";
 import { TOOL_LIMIT_ENV } from "../tool-count-limit.ts";
 import { TOOL_SCHEMA_PROFILE_ENV } from "../tool-schema-profile.ts";
 
-/** "1" from the Claude driver: only the hot tools load up front, the rest wait behind Claude Code's tool search. */
 export const AGENTS_DEFER_ENV = "TAKO_AGENTS_DEFER";
 
 /** The settings the harness gives the agents MCP server, and the only ones a request may carry over HTTP. */

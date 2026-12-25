@@ -1,4 +1,3 @@
-// Spawns the agents proxy exactly as a driver's mcpServers entry does, against a stub of /api/internal.
 import { compactBridgeTool, type BridgeTool } from "./agents-bridge.ts";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, type Server } from "node:http";
@@ -365,7 +364,6 @@ beforeAll(async () => {
       lastSessionReadUrl = req.url;
       const found = req.url.includes("messageId=m-audit");
       const peer = req.url.includes("messageId=m-peer");
-      // said late in the UTC evening, already the next day where the bot runs
       const late = req.url.includes("messageId=m-late");
       res.writeHead(found || peer || late ? 200 : 404, { "content-type": "application/json" });
       return res.end(JSON.stringify(found
@@ -408,9 +406,7 @@ beforeAll(async () => {
       TAKO_COMMS_TOKEN: TOKEN,
       TAKO_TURN_DEPTH: "0",
       TAKO_SKILL_AUTHORING_ENABLED: "1",
-      // A Chief's turn, so the Chief-only team tools are mounted too.
       TAKO_CHIEF_OF_STAFF: "1",
-      // A person's own request, which may pick its computer.
       TAKO_COMPUTER_SELECTION: "1",
     },
     stdio: ["pipe", "pipe", "inherit"],
@@ -899,7 +895,6 @@ describe("agents-proxy MCP surface", () => {
   });
 
   it("counts no threads of its own: a proxy serving several turns leaves the per-turn limit to the harness", async () => {
-    // three threads were already opened above
     threadResponse = { threadId: "thread-n", title: "More", botId: "bot-asker", botName: "Asker", self: true, state: "running", limit: 3 };
     const before = threadCalls;
     for (let i = 0; i < 3; i++) {
@@ -1042,7 +1037,6 @@ describe("agents-proxy MCP surface", () => {
   });
 
   it("assignment_status relays the harness's refusal to read an assignment handed out this turn", async () => {
-    // Which turn made it is the harness's to know: a warm proxy serves many.
     assignmentStatusCode = 409;
     assignmentStatusResponse = { error: "Assignment asg-abc123 was handed out during this turn. Finish your response now so the teammate can work; its result returns to this conversation and resumes you. Do not check or wait for it until a later turn." };
     try {
@@ -1249,7 +1243,6 @@ describe("agents-proxy MCP surface", () => {
     expect(lastSessionSearchUrl).not.toContain("q=");
     const text = res.result.content[0].text as string;
     expect(text).toContain("2 messages from your earlier conversations (newest first)");
-    // 09:05Z and 17:00Z on the bot's own clock (+05:30)
     expect(text).toContain('[2026-09-16 14:35 · task "Standup" ·');
     expect(text).toContain('[2026-09-15 22:30 · task "Site audit" ·');
 
@@ -1286,7 +1279,6 @@ describe("agents-proxy MCP surface", () => {
     expect(missing.result.isError).toBe(true);
   });
 
-  // This child runs in Asia/Kolkata, where 20:30Z is already 02:00 the next day.
   it("dates a recalled line on the bot's own clock, not in UTC", async () => {
     sessionSearchResponse = {
       hits: [{ threadId: "thread-old", messageId: "m-late", at: Date.UTC(2026, 8, 16, 20, 30), role: "bot", snippet: "filed the report", task: "Site audit", current: false }],
@@ -1890,7 +1882,6 @@ describe("standing external runtime", () => {
 
   it("sees the same one tool surface as every turn: the switches it sets change nothing", async () => {
     const list = await externalRpc("tools/list");
-    // the main child is a Chief's turn that may pick its computer; this one is neither, so only those differ
     const chiefOnly = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"];
     const everyTurn = (await rpc("tools/list")).result.tools.filter((tool: any) => !chiefOnly.includes(tool.name) && tool.name !== "select_computer");
     const names = list.result.tools.map((tool: any) => tool.name);
@@ -1941,7 +1932,6 @@ describe("standing external runtime", () => {
   });
 });
 
-// A separate child is the only honest check: the tool list is frozen at module load.
 describe("with computer sharing off and no Chief of Staff (the defaults)", () => {
   let gated: ChildProcess;
   const gatedPending = new Map<number, (msg: any) => void>();
@@ -1966,7 +1956,6 @@ describe("with computer sharing off and no Chief of Staff (the defaults)", () =>
         TAKO_COMMS_TOKEN: TOKEN,
         TAKO_TURN_DEPTH: "0",
         TAKO_SKILL_AUTHORING_ENABLED: "1",
-        // deliberately no TAKO_CHIEF_OF_STAFF
       },
       stdio: ["pipe", "pipe", "inherit"],
     });
@@ -1996,7 +1985,6 @@ describe("with computer sharing off and no Chief of Staff (the defaults)", () =>
     for (const name of ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"]) {
       expect(tools.has(name), name).toBe(false);
     }
-    // any bot makes a bot its person asks it for directly
     expect(tools.get("create_bot")!.description).toMatch(/^Make a new bot when the person asks you for one in your chat with them/);
     for (const name of ["propose_profile", "propose_model"]) {
       expect(tools.get(name)!.inputSchema.properties).not.toHaveProperty("for_bot_id");
@@ -2099,12 +2087,6 @@ describe("coordinate_bots arguments", () => {
   });
 });
 
-// The tool bridge (agents-bridge.ts): a short hot list plus find_tool and
-// use_tool in place of the whole catalog. The tool list is fixed when the
-// proxy starts, so each profile under test is its own child, as above; all
-// of them talk to the same scripted harness, and the main child (a Chief
-// with the same switches and no bridge) is what a bridged call is compared
-// against.
 describe("tool bridge", () => {
   type Rpc = (method: string, params?: unknown) => Promise<any>;
   const started: ChildProcess[] = [];
@@ -2140,7 +2122,6 @@ describe("tool bridge", () => {
     });
   }
 
-  /** The main child's switches: a Chief with skills. */
   const CHIEF = { TAKO_SKILL_AUTHORING_ENABLED: "1", TAKO_CHIEF_OF_STAFF: "1", TAKO_COMPUTER_SELECTION: "1" };
   const CHIEF_ONLY = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"];
   const HOT = ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "confirm_purchase", "request_credential", "use_secret", "list_devices"];
@@ -2152,8 +2133,6 @@ describe("tool bridge", () => {
     proxy("tools/call", { name: "use_tool", arguments: { name, ...(args === undefined ? {} : { arguments: args }) } });
   const matchesOf = (response: any): Array<{ name: string; description: string; inputSchema: unknown }> => JSON.parse(response.result.content[0].text).matches;
   const listed = async (proxy: Rpc): Promise<any[]> => (await proxy("tools/list")).result.tools;
-  /** A bridged call that was refused: a failed tool call the model reads,
-   * never a protocol error, and its words. */
   const refusalOf = (response: any): string => {
     expect(response.error).toBeUndefined();
     expect(response.result.isError).toBe(true);
@@ -2162,7 +2141,6 @@ describe("tool bridge", () => {
 
   beforeAll(async () => {
     chief = startProxy({ ...CHIEF, TAKO_AGENTS_TOOL_BRIDGE: "1" });
-    // not a Chief, nothing optional, a person's own request: bridged
     plain = startProxy({ TAKO_COMPUTER_SELECTION: "1", TAKO_AGENTS_TOOL_BRIDGE: "1" });
     off = startProxy({ ...CHIEF, TAKO_AGENTS_TOOL_BRIDGE: "0" });
     for (const proxy of [chief, plain, off]) {
@@ -2188,10 +2166,8 @@ describe("tool bridge", () => {
     for (const proxy of [chief, plain]) {
       const tools = await listed(proxy);
       expect(tools.map((tool) => tool.name)).toEqual([...HOT, "find_tool", "use_tool"]);
-      // each hot tool is what the unbridged turn lists, a big one as its short listing
       for (const tool of tools.slice(0, HOT.length)) expect(JSON.stringify(tool), tool.name).toBe(JSON.stringify(compactBridgeTool(unbridged.get(tool.name) as BridgeTool)));
     }
-    // A role changes only what sits behind use_tool, and what find_tool says exists.
     const describes = async (proxy: Rpc) => (await listed(proxy)).find((tool) => tool.name === "find_tool").description as string;
     for (const name of CHIEF_ONLY) {
       expect(await describes(chief), name).toContain(name);
@@ -2199,7 +2175,6 @@ describe("tool bridge", () => {
     }
     expect(await describes(chief)).toContain("wait_until");
     expect(await describes(plain)).toContain("cancel_wait");
-    // find_tool is a read and carries the marks the catalog's reads do; use_tool claims nothing
     const [findTool, useTool] = (await listed(chief)).slice(-2);
     expect(findTool.annotations).toEqual(unbridged.get("trigger_info").annotations);
     expect(findTool.annotations).toMatchObject({ readOnlyHint: true });
@@ -2213,7 +2188,6 @@ describe("tool bridge", () => {
     const { name, description, inputSchema } = unbridged.get("cancel_wait");
     expect(matches[0]).toEqual({ name, description, inputSchema });
     expect(matchesOf(await find(chief, "create a new specialist bot"))[0]!.name).toBe("create_bot");
-    // a search that could not be made is a failed call, told how to search
     expect(refusalOf(await find(chief, "   "))).toContain('find_tool needs { "query": ');
   });
 
@@ -2236,13 +2210,11 @@ describe("tool bridge", () => {
     lastRoutineRequestBody = null;
     lastAuth = undefined;
     const bridged = await use(chief, "create_trigger", routine);
-    // the same capability, the same request, the same answer
     expect(lastAuth).toBe(`Bearer ${TOKEN}`);
     expect(lastRoutineRequestBody).toEqual(directBody);
     expect(lastRoutineRequestBody).toMatchObject({ fromBotId: "bot-asker", fromThreadId: "thread-asker-routine", action: "create", routine: { name: "Morning brief", timeoutMinutes: 15 } });
     expect(bridged.result).toEqual(direct.result);
     expect(bridged.result.content[0].text).toContain("applied at once");
-    // a tool that takes nothing, called with no arguments at all
     lastRoutineQuery = "";
     const routines = await use(chief, "list_triggers");
     expect(routines.result).toEqual((await callTool("list_triggers", {})).result);
@@ -2251,7 +2223,6 @@ describe("tool bridge", () => {
 
   it("use_tool refuses a name outside the profile in the words a direct call to it is refused with, as a failed call the model can read", async () => {
     for (const name of ["made_up", "skill_manage", "send_voice_note", "find_tool", "use_tool"]) {
-      // find_tool and use_tool are this proxy's own, so only the bridged form is unknown
       if (name !== "find_tool" && name !== "use_tool") {
         const direct = await plain("tools/call", { name, arguments: {} });
         expect(direct.error, name).toEqual({ code: -32602, message: `Unknown tool: ${name}` });
@@ -2277,16 +2248,12 @@ describe("tool bridge", () => {
     expect(lastProfileRequestBody).toEqual(directBody);
     expect(lastProfileRequestBody).toMatchObject({ fromBotId: "bot-asker", forBotId: "bot-helper" });
     expect(bridged.result).toEqual(direct.result);
-    // A Chief's own turn reaches them through the bridge.
     const mine = await use(chief, "create_bot", { name: "Scout", role: "Ops", instructions: "Work." });
     expect(mine.result.isError).toBeFalsy();
     expect(lastCreateBody).toMatchObject({ name: "Scout", role: "Ops" });
   });
 
   it("use_tool is neither stricter nor looser than a direct call: the tool reads its own arguments", async () => {
-    // What a schema would refuse and the tool takes on purpose
-    // (normalizeScheduleInput): a schedule sent as text, "Daily", short
-    // weekday names. Bridged, it makes the request a direct call makes.
     const lenient = { when: "schedule", name: "Brief", instructions: "Summarize the queue.", schedule: JSON.stringify({ type: "Weekly", time: "09:00", weekdays: ["mon", "fri"] }) };
     lastRoutineRequestBody = null;
     const direct = await callTool("create_trigger", lenient);
@@ -2297,7 +2264,6 @@ describe("tool bridge", () => {
     expect(lastRoutineRequestBody).toEqual(directBody);
     expect(lastRoutineRequestBody).toMatchObject({ action: "create", routine: { name: "Brief" } });
     expect(bridged.result).toEqual(direct.result);
-    // And what the tool itself refuses, it refuses in its own words either way.
     for (const [name, args] of [
       ["create_trigger", { when: "schedule", name: "Brief", instructions: "Summarize.", schedule: { type: "hourly" } }],
     ] as const) {
@@ -2305,7 +2271,6 @@ describe("tool bridge", () => {
       expect(refused.result.isError, name).toBe(true);
       expect((await use(chief, name, args)).result, name).toEqual(refused.result);
     }
-    // Only the call's own shape is the bridge's to refuse: a name, and arguments that are an object.
     for (const shapeless of [{ arguments: {} }, { name: "list_triggers", arguments: "{}" }, { name: "list_triggers", arguments: [1] }]) {
       expect(refusalOf(await chief("tools/call", { name: "use_tool", arguments: shapeless })), JSON.stringify(shapeless)).toContain('use_tool needs { "name": ');
     }
@@ -2323,16 +2288,12 @@ describe("tool bridge", () => {
   });
 
   it("will not run an outward action under another name: confirm_purchase is called directly", async () => {
-    // The restart policy reads a turn's tool names to know it already reached outside.
     const text = refusalOf(await use(chief, "confirm_purchase", { items: [] }));
     expect(text).toContain("confirm_purchase is in your tool list: call it directly");
     expect(text).toContain("Nothing was run");
   });
 
   it("leaves every limit with the harness: its refusal of a bridged call is the refusal a direct call gets", async () => {
-    // The proxy counts nothing (a warm engine keeps it across turns), so the
-    // per-turn limit on opened threads is the harness's to enforce and to
-    // word, whichever way the call came.
     const original = threadResponse;
     threadResponse = { error: "You have already opened 5 threads this turn, which is the limit. Do not retry." };
     try {
@@ -2374,7 +2335,6 @@ describe("tool bridge", () => {
     const direct = await chief("tools/call", { name: "list_triggers", arguments: {} });
     expect(direct.result.isError).toBeFalsy();
     expect(lastRoutineQuery).toContain("fromBotId=bot-asker");
-    // and a name outside the profile called directly is the protocol error it always was
     expect((await plain("tools/call", { name: "list_team_setup", arguments: {} })).error).toEqual({ code: -32602, message: "Unknown tool: list_team_setup" });
   });
 });

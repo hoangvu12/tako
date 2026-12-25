@@ -84,8 +84,6 @@ async function proxyLines(entry: string, env: Record<string, string>, requests: 
 
 const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';
 
-/** The exact `result` text of one tools/list answer from a freshly spawned
- * proxy. Sliced out of the raw stdout line, never re-serialized. */
 async function toolsListWire(entry: string, env: Record<string, string>): Promise<string> {
   const [line] = await proxyLines(entry, env, [{ method: "tools/list" }]);
   expect(line!.startsWith(RPC_PREFIX) && line!.endsWith("}")).toBe(true);

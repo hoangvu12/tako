@@ -35,11 +35,8 @@ async function rmLegacyAndKeep(profile: AntigravityProfile): Promise<void> {
   await acceptNewAntigravitySignIn(profile).catch(() => {});
 }
 
-/** How long a link waits after it was last handed out; the onboarding sheet waits as long. */
 const AUTH_TIMEOUT_MS = 15 * 60_000;
-/** One `--login` process is never kept longer than this, however often its link is opened again. */
 const MAX_FLOW_MS = 60 * 60_000;
-/** Closer than this to MAX_FLOW_MS, starting again spawns a new login instead of reopening the old link. */
 const REUSE_MIN_LEFT_MS = 60_000;
 const COMPLETE_TIMEOUT_MS = 90_000;
 const EARLIER_STATES_KEPT = 8;
@@ -103,7 +100,6 @@ export function antigravityCliOutdated(stderr: string): boolean {
 
 export class AntigravityAuthController {
   private flow: LoginFlow | null = null;
-  /** `state` of links whose login process ended, newest last: a paste of their page is told apart from a typo. */
   private readonly earlierStates: string[] = [];
   private startingStop: (() => Promise<boolean>) | null = null;
   private readonly onSignedIn: () => void;

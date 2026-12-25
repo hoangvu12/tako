@@ -1,6 +1,3 @@
-// A long browser run on an API model sends the whole turn every step: forty page snapshots and screenshots in, the model
-// loses the list it was working through and every request costs more. Before each step, only the latest few page
-// snapshots and screenshots stay; older ones become a one-line placeholder. Their refs are stale by then anyway.
 import type { ChatContentPart } from "./chat-images.ts";
 import type { OpenAIChatMessage } from "./openai-chat.ts";
 

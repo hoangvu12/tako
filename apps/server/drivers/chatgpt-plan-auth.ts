@@ -27,7 +27,6 @@ type Flow = {
 };
 
 interface Options {
-  /** A private per-instance directory. Its parent is shared by this host's ChatGPT accounts. */
   directory: string;
   onAuthenticated?: () => Promise<void>;
   /** Synthetic loopback endpoints only; never read from provider configuration. */
@@ -86,7 +85,6 @@ export class ChatGptPlanAuthController {
   private disposed = false;
   private starting: Promise<ProviderAuthenticationStart> | null = null;
   private retryClientId: string | null = null;
-  /** Refusals this run already knows about, cleared with the saved list on sign-in and sign-out. */
   private readonly refusedNow = new Set<string>();
 
   constructor(options: Options) {
@@ -152,12 +150,10 @@ export class ChatGptPlanAuthController {
   }
   async refuseModel(slug: string): Promise<void> {
     if (this.disposed || !string(slug, 256)) return;
-    // Seen at once by the next turn, before the saved list below is written under the lock.
     this.refusedNow.add(slug);
     this.prepare();
     await locked(this.options.directory, async () => {
       const subject = this.read()?.subject;
-      // A saved list that can't be read throws here, so it is never overwritten with this one model.
       const models = subject ? this.savedRefused(subject) : [];
       if (subject && !models.includes(slug)) writeFileAtomic(this.refusedPath(), JSON.stringify({ subject, models: [...models, slug] }), { mode: 0o600 });
     });
