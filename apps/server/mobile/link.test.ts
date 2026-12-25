@@ -178,6 +178,20 @@ describe("mobile link", () => {
     unread = 0;
   });
 
+  it("sends the test notification the way real ones go: drawn by the Android app, its text sealed to that phone, with the count", async () => {
+    const mobile = link({ unreadCount: () => 3 });
+    const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
+    const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0211", device: { name: "p", platform: "android" } })).body as MobileRedeemResponse;
+    const auth: RequestAuth = { kind: "session", session: sessions.authenticate(phone.token)!, via: "bearer", scopes: phone.scopes };
+    const keys = generateKeyPairSync("x25519");
+    await call(mobile, auth, "PUT", "/api/mobile/push", { service: "fcm", token: "fcm-token-0123456789", previewKey: keys.publicKey.export({ format: "jwk" }).x!, draws: true });
+    expect((await call(mobile, auth, "POST", "/api/mobile/push/test")).body.results).toMatchObject([{ outcome: "sent" }]);
+    const [{ target, message }] = sent;
+    expect(target).toEqual({ service: "fcm", token: "fcm-token-0123456789", draws: true });
+    expect(message.badge).toBe(3);
+    expect(message.sealed && openPreview(keys.privateKey, message.sealed)).toBe("Test notification");
+  });
+
   it("shows what a bot said, and for an ask what it is with its detail", () => {
     expect(pushPreview({ kind: "done", title: "Nova finished", body: "All  set\nfor Friday" })).toBe("All set for Friday");
     expect(pushPreview({ kind: "approval", title: "Nova needs your OK", body: "Send the invoice" })).toBe("Nova needs your OK: Send the invoice");

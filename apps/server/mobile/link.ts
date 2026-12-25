@@ -29,7 +29,7 @@ import { labelFromUserAgent, ownerOrAdmin, requestSource, type RequestAuth } fro
 import type { Scope, SessionRegistry } from "../sessions.ts";
 import { createDesktopHolds, type HeldPush } from "./desktop-holds.ts";
 import { createDesktopPresence, createPhonePresence } from "./presence.ts";
-import { createPushSender, READ_KIND, type PushMessage, type PushSender } from "./push.ts";
+import { createPushSender, READ_KIND, TEST_KIND, type PushMessage, type PushOutcome, type PushSender } from "./push.ts";
 import { pushDigest, reportPushedTo, type NotifyPhonesOptions } from "./pushed-to.ts";
 import { createTurnActivities, sealToPhone } from "./turn-activity.ts";
 import { PUSH_PREVIEW_SEAL, type TurnActivityAttributes, type TurnActivityEvent } from "../../../packages/shared/phone-activity.ts";
@@ -295,10 +295,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
     return { ...message, ...(environmentId ? { environmentId } : {}), ...(sealed ? { sealed } : {}), ...(badge !== undefined ? { badge } : {}) };
   }
 
-  /** sends now; a push the service could not take goes again at 10 s, 60 s and 5 min while it is still news to the phone */
-  function deliver(device: DeviceRecord, message: PushMessage, preview: string, attempt = 0): Promise<void> {
-    const registration = device.push;
-    if (!registration) return Promise.resolve();
+  function sendNow(device: DeviceRecord, registration: NonNullable<DeviceRecord["push"]>, message: PushMessage, preview: string): Promise<PushOutcome> {
     const shown = forPhone(registration, message, preview);
     return push.send({
       service: registration.service, token: registration.token,
@@ -308,6 +305,16 @@ export function createMobileLink(deps: MobileLinkDeps) {
       .then((outcome) => {
         if (outcome === "sent" && registration.service === "apns" && shown.badge !== undefined) iconShows.set(device.id, shown.badge);
         if (outcome === "gone" && device.push === registration) { device.push = null; persist(); }
+        return outcome;
+      });
+  }
+
+  /** sends now; a push the service could not take goes again at 10 s, 60 s and 5 min while it is still news to the phone */
+  function deliver(device: DeviceRecord, message: PushMessage, preview: string, attempt = 0): Promise<void> {
+    const registration = device.push;
+    if (!registration) return Promise.resolve();
+    return sendNow(device, registration, message, preview)
+      .then((outcome) => {
         if (outcome === "sent" && withdraws(registration)) remember(device, message);
         const wait = PUSH_RETRY_MS[attempt];
         if (outcome !== "failed" || wait === undefined) return;
@@ -495,9 +502,8 @@ export function createMobileLink(deps: MobileLinkDeps) {
       const registration = device.push;
       const base = { id: device.id, name: device.name, platform: device.platform, service: registration?.service ?? null };
       if (!registration) return { ...base, outcome: "unregistered" as const };
-      const message: PushMessage = { id: `push-test-${randomUUID()}`, kind: "test", title: "Test notification", botId: "tako", botName: "Tako", threadId: "push-test" };
-      const outcome = await push.send({ service: registration.service, token: registration.token, ...(registration.environment ? { environment: registration.environment } : {}) }, message).catch(() => "failed" as const);
-      if (outcome === "gone" && device.push === registration) { device.push = null; persist(); }
+      const message: PushMessage = { id: `push-test-${randomUUID()}`, kind: TEST_KIND, title: "Test notification", botId: "tako", botName: "Tako", threadId: "push-test" };
+      const outcome = await sendNow(device, registration, message, message.title);
       return { ...base, outcome: outcome === "refused" ? "failed" as const : outcome };
     }));
     return { results };
