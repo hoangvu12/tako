@@ -68,14 +68,21 @@ export function LocalLines({ local }: { local: LocalVoice }) {
   const { model } = local;
   const size = formatBytes(local.size);
   let top: ReactNode;
-  if (model.phase === "downloading") {
+  if ("received" in model) {
     top = (
       <>
         <div role="progressbar" aria-valuemin={0} aria-valuemax={model.total} aria-valuenow={model.received} aria-label={t("voice.local.name")} className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-ink/10">
           <span className="block h-full rounded-full bg-ink" style={{ width: `${model.total ? (model.received / model.total) * 100 : 0}%` }} />
         </div>
         <span className="shrink-0 ps-1 pe-1 tabular-nums text-ink-secondary">{t("voice.local.progress", { done: String(Math.round(model.received / MEGABYTE)), size })}</span>
-        <button type="button" className={ROW_BUTTON} onClick={act(cancelLocalVoice)}>{t("voice.key.cancel")}</button>
+        {model.phase === "downloading"
+          ? <button type="button" className={ROW_BUTTON} onClick={act(cancelLocalVoice)}>{t("voice.key.cancel")}</button>
+          : (
+            <>
+              <button type="button" data-voice-local-clear="" className={ROW_BUTTON} onClick={act(cancelLocalVoice)}>{t("voice.local.remove")}</button>
+              <button type="button" data-voice-download="" className={cn(ROW_BUTTON, "ui-button-primary")} onClick={act(downloadLocalVoice)}>{t("voice.local.download")}</button>
+            </>
+          )}
       </>
     );
   } else if (model.phase === "ready") {
@@ -89,11 +96,10 @@ export function LocalLines({ local }: { local: LocalVoice }) {
       </>
     );
   } else {
-    const stopped = failed || model.phase !== "missing";
     top = (
       <>
-        <span role={stopped ? "alert" : undefined} className={cn("min-w-0 flex-1 truncate", stopped ? "text-danger" : "text-ink-secondary")}>
-          {stopped ? t("voice.local.failed") : t("voice.local.about", { size })}
+        <span role={failed ? "alert" : undefined} className={cn("min-w-0 flex-1 truncate", failed ? "text-danger" : "text-ink-secondary")}>
+          {failed ? t("voice.local.failed") : t("voice.local.about", { size })}
         </span>
         <button type="button" data-voice-download="" className={cn(ROW_BUTTON, "ui-button-primary")} onClick={act(downloadLocalVoice)}>{t("voice.local.download")}</button>
       </>

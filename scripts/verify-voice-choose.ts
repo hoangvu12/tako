@@ -155,7 +155,7 @@ try {
       await delay(200);
     };
     const measure = (expression: string) => page.evaluate(`JSON.stringify((() => { const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; }; return ${expression}; })())`).then(JSON.parse);
-    const SETUP = `({ list: box(document.querySelector("[data-voice-setup-list]")), button: box(document.querySelector("[data-voice-continue], [data-voice-skip]")), rowButtons: [...document.querySelectorAll("[data-voice-setup-list] .ui-button")].map(box),
+    const SETUP = `({ list: box(document.querySelector("[data-voice-setup-list]")), button: box(document.querySelector("[data-voice-continue], [data-voice-skip]")), rowButtons: [...document.querySelectorAll("[data-voice-setup-list] .ui-button:not([data-voice-local-clear])")].map(box),
       searchBoxes: document.querySelectorAll('input[type="search"], [role="searchbox"]').length, grid: (() => { const grid = document.querySelector("[data-voice-grid]"); return grid ? { ...box(grid), scrollbar: getComputedStyle(grid).scrollbarWidth, voices: grid.querySelectorAll("[data-voice]").length } : null; })() })`;
     const SLIDER = `(() => { const slider = document.querySelector("[data-speed-slider]"); if (!slider) return null; return { bar: box(slider.firstElementChild), knob: box(slider.querySelector("[data-speed-knob]")), dots: slider.querySelectorAll("[data-speed-dot]").length, value: slider.querySelector("[data-speed-value]").textContent }; })()`;
     const PAGE = `({ title: document.querySelector(".settings-pane-title")?.textContent, buttons: [...document.querySelectorAll(".settings-pane .ui-button")].map((el) => ({ text: el.textContent.trim(), ...box(el) })), headings: [...document.querySelectorAll("[data-settings-heading]")].map((el) => el.textContent) })`;
@@ -207,6 +207,9 @@ try {
       await open("setup", "[data-voice-setup-list]");
       await press('[data-voice-service="local"] [role="radio"]');
       await save("choose-47b-setup-local-cut-short", SETUP);
+      await press("[data-voice-setup-list] [data-voice-local-clear]");
+      await save("choose-47c-setup-local-cleared", SETUP);
+      report.setupCutShortCleared = { server: now.local.model.phase };
       now = scene();
       await open("setup", "[data-voice-setup-list]");
       await press("[data-voice-skip]");
@@ -315,6 +318,8 @@ try {
   }
   const cleared = report.cutShortCleared as { server: string; page: string } | undefined;
   if (cleared && (cleared.server !== "missing" || cleared.page !== "missing")) wrong.push(`clearing a download cut short left the server at "${cleared.server}" and the page at "${cleared.page}"`);
+  const setupCleared = report.setupCutShortCleared as { server: string } | undefined;
+  if (setupCleared && setupCleared.server !== "missing") wrong.push(`clearing a download cut short in first setup left the server at "${setupCleared.server}"`);
   report.wrong = wrong;
   writeFileSync(join(shots, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   console.log(JSON.stringify(report, null, 2));

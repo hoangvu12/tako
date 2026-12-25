@@ -418,7 +418,7 @@ function LocalPage() {
     : model.phase === "ready"
       ? { title: t("voice.local.downloaded"), hint: t("voice.local.space", { size }), button: t("voice.local.remove"), run: act(removeLocalVoice) }
       : stopped
-        ? { title: t("voice.settings.local.failed"), hint: cutShort ? soFar(model.received) : t("voice.settings.local.size", { size }), button: t("common.tryAgain"), run: act(downloadLocalVoice) }
+        ? { title: t("voice.settings.local.failed"), hint: cutShort ? soFar(model.received) : t("voice.settings.local.size", { size }), button: cutShort ? t("voice.local.download") : t("common.tryAgain"), run: act(downloadLocalVoice) }
         : { title: t("voice.local.notDownloaded"), hint: t("voice.settings.local.size", { size }), button: t("voice.local.download"), run: act(downloadLocalVoice) };
   return (
     <>
@@ -427,8 +427,8 @@ function LocalPage() {
         footnote={model.phase === "downloading" ? `${t("voice.local.limits")} ${t("voice.local.goesOn")}` : t("voice.local.limits")}>
         <SettingsRows>
           <div data-voice-local={model.phase} className={cn(rowCls, "min-h-[52px]")}>
-            <RowText title={row.title} hint={row.hint} tone={stopped && model.phase !== "downloading" && model.phase !== "ready" ? "danger" : undefined} />
-            {model.phase === "downloading" && (
+            <RowText title={row.title} hint={row.hint} tone={model.phase === "failed" || (failed && model.phase === "missing") ? "danger" : undefined} />
+            {"received" in model && (
               <div role="progressbar" aria-label={row.title} aria-valuemin={0} aria-valuemax={model.total} aria-valuenow={model.received} className="h-1.5 w-[180px] shrink overflow-hidden rounded-full bg-ink/10">
                 <span className="block h-full rounded-full bg-ink" style={{ width: `${model.total ? (model.received / model.total) * 100 : 0}%` }} />
               </div>
