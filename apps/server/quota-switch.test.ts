@@ -467,6 +467,21 @@ describe("quota switch", () => {
       expect(notices()).toEqual([{ name: "notice: switched to Codex. Your request is still under way here and continues on Codex.", ok: true }]);
     });
 
+    it("goes by the request's newest turn when an earlier one ended and another left no record", async () => {
+      const messageId = said("ask the team for the numbers");
+      const earlier = begin(bot.threadId, { messageId });
+      coordinator.endTurn(earlier.id, { ok: false, text: QUOTA });
+      const turn = begin(bot.threadId, { messageId });
+      requests.get(bot.threadId)!.generations = new Set([earlier.id, turn.id, "unrecorded"]);
+      const mate = store.createBot();
+      coordinator.enqueue({ botId: bot.id, threadId: bot.threadId }, turn.id, undefined, { botId: mate.id, threadId: mate.threadId }, "Pull the quarter's numbers");
+      coordinator.endTurn(turn.id, { ok: false, text: QUOTA });
+      await ranOut(turn);
+      expect(thread().modelSelection).toEqual(CODEX);
+      expect(resend).not.toHaveBeenCalled();
+      expect(notices()).toEqual([{ name: "notice: switched to Codex. Your request is still under way here and continues on Codex.", ok: true }]);
+    });
+
     describe("when nothing can take over", () => {
       let holds: Array<Parameters<NonNullable<QuotaSwitchDeps["hold"]>>[0]>;
       let mode: "wait" | "ask" | "free";

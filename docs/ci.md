@@ -9,7 +9,7 @@
 ## Checking main locally: `pnpm test:main`
 
 While GitHub Actions is off, `pnpm test:main` (scripts/test-main.mjs) is how an agent or the coordinator checks main's
-health: the locale check, lint, `pnpm typecheck`, `check:electron`, the dashboard's and phone app's typechecks and page
+health: the locale check, lint, `pnpm typecheck:tsc`, `check:electron`, the dashboard's and phone app's typechecks and page
 tests, the whole root vitest suite (`DUSK_VITEST_WORKERS`, default half the cores up to 6), the broker's workerd tests
 and the node --test suites (electron and deploy). Every step runs even after one fails; logs go to
 `.dusk-scratch/test-main/<step>.log` and the end lists each step and the failing test names. `--only=lint,vitest`,
@@ -26,11 +26,12 @@ on Linux in sixteen shards.
 (`DUSK_VITEST_WORKERS`), one for each of the runner's vCPUs.
 Most of a shard's time is waiting on real servers and fake engines: one file at
 a time it took 16 minutes with the machine 70% idle, and four at a time 5.
-Windows and macOS shards, and every local run, still run one file at a time. So
+Without `DUSK_VITEST_WORKERS`, a run on Linux takes up to four files at a time, by
+its core count; Windows and macOS shards still run one file at a time. So
 that files side by side never share a port, each worker picks from its own
 (`apps/server/testing/worker-port.ts`); a test that picks a port some other way can
-meet another file's. Four files share the runner's CPU, so test and hook
-timeouts double there, as on Windows (`apps/server/testing/host-timeout.ts`).
+meet another file's. Files side by side share the CPU, so test and hook
+timeouts double then, as on Windows (`apps/server/testing/host-timeout.ts`).
 
 **Which files run where.** Linux runs every file. Most e2e files drive
 dusk bot's own logic through a real server and fake engines, which is the same on

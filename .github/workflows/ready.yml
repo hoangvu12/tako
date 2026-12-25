@@ -37,7 +37,7 @@ jobs:
       - name: types
         if: ${{ !cancelled() }}
         working-directory: src
-        run: pnpm typecheck:fast
+        run: pnpm typecheck
 
   rules:
     runs-on: ubuntu-24.04
@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
