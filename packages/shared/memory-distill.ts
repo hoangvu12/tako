@@ -43,17 +43,14 @@ export function noiseReason(line: string, now = Date.now()): NoiseReason | null 
   return null;
 }
 
-const words = (line: string) => line.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word.length > 1);
+const words = (line: string) => line.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word.length > 1 || /\p{N}/u.test(word));
 
-/** Two lines that say the same thing in nearly the same words. */
-export function nearDuplicate(a: string, b: string): boolean {
-  const left = new Set(words(a));
-  const right = new Set(words(b));
-  if (!left.size || !right.size) return false;
-  let shared = 0;
-  for (const word of left) if (right.has(word)) shared += 1;
-  const smaller = Math.min(left.size, right.size);
-  return shared / (left.size + right.size - shared) >= 0.8 || (smaller >= 4 && shared / smaller >= 0.9);
+/** Whether a line adds nothing to a known one: all its words and numbers are there, and it is no mere fragment. */
+function repeats(line: string, known: string): boolean {
+  const said = new Set(words(line));
+  const there = new Set(words(known));
+  if (!said.size || [...said].some((word) => !there.has(word))) return false;
+  return said.size >= 4 || said.size / there.size >= 0.8;
 }
 
 export interface Distilled {
@@ -74,7 +71,7 @@ export function distillLines(lines: readonly string[], options: { cap: number; n
   let dropped = 0;
   for (const raw of lines) {
     const line = raw.replace(/\s+/g, " ").trim();
-    if (noiseReason(line, options.now) || [...known, ...kept, ...later].some((other) => nearDuplicate(line, other))) {
+    if (noiseReason(line, options.now) || [...known, ...kept, ...later].some((other) => repeats(line, other))) {
       dropped += 1;
       continue;
     }

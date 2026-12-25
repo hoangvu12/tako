@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { NOISY_MEMORIES } from "../../apps/server/testing/agent-app-fixtures.ts";
-import { DISTILL_CHUNK_CHARS, DISTILL_MAX_CHARS, distillChunks, distillLines, NOTE_MAX_CHARS, nearDuplicate, noiseReason } from "./memory-distill.ts";
+import { DISTILL_CHUNK_CHARS, DISTILL_MAX_CHARS, distillChunks, distillLines, NOTE_MAX_CHARS, noiseReason } from "./memory-distill.ts";
 import { redactSecretsInText } from "./redact.ts";
 
 const NOW = Date.UTC(2026, 10, 13);
@@ -40,8 +40,15 @@ describe("the rules pass over another app's memory", () => {
     expect(first.keep).toHaveLength(40);
     expect(first.later).toHaveLength(10);
     expect(distillLines([many[0]!, "Something else entirely new here"], { cap: 40, seen }).keep).toEqual(["Something else entirely new here"]);
-    expect(nearDuplicate("Prefers replies under five lines, no emoji.", "prefers replies under five lines and no emoji")).toBe(true);
-    expect(nearDuplicate("Sister lives in Lisbon", "Brother lives in Porto")).toBe(false);
+  });
+
+  it("keeps a line that adds a fact or a number to one it already has, and drops one that adds nothing", () => {
+    const lines = [
+      "Books the family table for 4 people at Hartwell Coffee",
+      "Books the family table for 6 people at Hartwell Coffee",
+      "Books the family table for 4 people at Hartwell Coffee, Meera is allergic to nuts",
+    ];
+    expect(distillLines([...lines, "books the family table for 4 people"], { cap: 40 })).toEqual({ keep: lines, later: [], dropped: 1 });
   });
 
   it("chunks passages for the engine within its size, without the noise lines", () => {
