@@ -13,6 +13,7 @@ import { backup, DatabaseSync } from "node:sqlite";
 import { pipeline } from "node:stream/promises";
 import { Worker } from "node:worker_threads";
 import { writeFileAtomic } from "./atomic.ts";
+import { readEnvironmentId } from "./environment.ts";
 import { cleanUp, clearPreparation, removeTree } from "./workspace-backup-cleanup.ts";
 import { WORKSPACE_BACKUP_CLIENT_KEYS } from "../../packages/shared/workspace-backup-client.ts";
 import { INSTRUCTION_FILE, restorePaths, validRelative } from "./workspace-backup-paths.ts";
@@ -42,9 +43,11 @@ const EXCLUDED = new Set([
   "set-aside-bots",
   WAITS_FILE,
 ]);
+/** Kept through a restore, these make Home take what the backup left out for deleted, and delete it on every device. */
+const AGREED_WITH_HOME = ["agreed", "versions", "seen", "joinedHome"];
 const EXCLUSION_NOTES = [
   "Device pairing, server identity, live leases and runtime files (existing destination identities are preserved).",
-  "Saved credentials, provider and MCP connections, managed provider login homes and browser login profiles are not transferred. Destination connections are preserved; reconnect on a new device.",
+  "Saved credentials, mailboxes, Vault contacts, provider and MCP connections, managed provider login homes and browser login profiles are not transferred. Destination connections are preserved; reconnect on a new device.",
   "Downloaded tools and caches (they can be installed again), and recorded browser step screenshots (export them from a conversation to keep them).",
   "Installed dependency folders (node_modules) and symbolic links inside conversation work folders; reinstall or recreate them in the project.",
   "External project folders, CLI login homes, browser session homes, OS keychains, companion devices and other servers.",
@@ -726,6 +729,11 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
     const after = paths.text(before);
     if (after !== before) writeFileAtomic(join(prepared, entry.path), after, { mode: entry.mode });
   }
+  changeJson("home.json", (value) => {
+    if (!record(value)) throw new Error("Invalid Home choice in workspace backup.");
+    const isHome = value.home === readEnvironmentId(join(dataDir, "environment-id"));
+    if (!isHome) for (const field of AGREED_WITH_HOME) delete value[field];
+  });
   // Never install source connection settings.
   const oldConfig = join(dataDir, "config.json");
   const newConfig = join(prepared, "config.json");
