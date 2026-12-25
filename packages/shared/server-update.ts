@@ -1,6 +1,6 @@
-export type InstallKind = "desktop" | "docker" | "podman" | "npm" | "git" | "unknown";
+export type InstallKind = "desktop" | "npm" | "git" | "unknown";
 
-/** GET /api/updates/check for the current workspace. Only a signed-in owner receives host controls. */
+/** GET /api/updates/check for the current workspace. */
 export interface UpdateCheck {
   current: string;
   install: InstallKind;
@@ -11,14 +11,4 @@ export interface UpdateCheck {
   restart?: boolean;
   /** this server installs `latest` itself once no bot is working; `command` installs it now */
   automatic?: boolean;
-  pinned?: string;
-  compose?: ComposeUpdateStatus;
-}
-
-/** The host updater's state, as seen by the authenticated owner of its workspace. */
-export interface ComposeUpdateStatus {
-  supported: boolean;
-  automatic: boolean;
-  phase: "idle" | "updating" | "updated" | "failed" | "waiting";
-  message?: string;
 }

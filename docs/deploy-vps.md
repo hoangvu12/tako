@@ -7,7 +7,7 @@ Two ways to make the server reachable are covered. Pick one; the rest of the gui
 | | You need | Who can reach it | Best for |
 |---|---|---|---|
 | **A. Your Tailscale network** (the release package, `--tailscale`) | Tailscale on the server and your devices | only your tailnet | the most private; nothing public at all |
-| **B. Your own domain** (Docker + Caddy) | a domain name, ports 80/443 | anyone with a pairing code, over HTTPS | a permanent address you own |
+| **B. Your own domain** (the release package, `--domain`) | a domain name, ports 80/443 | anyone with a pairing code, over HTTPS | a permanent address you own |
 
 Whichever you pick, the login is the same: you **pair** each device once with a short code and it stays signed in. A session lasts 30 days; using it with half that or less left renews it to a full 30, up to 180 days from pairing (`TAKO_SESSION_TTL_DAYS` and `TAKO_SESSION_MAX_DAYS` change both numbers). There is no password.
 
@@ -38,13 +38,12 @@ Needs the desktop app instead: dictation and controlling the server's own deskto
 ## Before you start
 
 1. **A server.** Any Linux VPS: Ubuntu 22.04 or 24.04, 2 CPUs and 4 GB of RAM is plenty. You need `sudo` or root. Hetzner, DigitalOcean, Lightsail, a Mac mini in a cupboard: all fine.
-2. **Node 24 or newer** for path A (`node --version`). On Ubuntu:
+2. **Node 24 or newer** (`node --version`). On Ubuntu:
 
    ```sh
    curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash - && sudo apt-get install -y nodejs
    ```
 
-   Path B uses Docker instead and needs no Node on the host.
 3. **Your engine accounts.** Bots run on the same engine CLIs you use on your laptop, with your subscriptions. You sign them in on the server once, the same way.
 
 Connect to the server for everything below:
@@ -53,7 +52,7 @@ Connect to the server for everything below:
 ssh root@YOUR_SERVER_IP
 ```
 
-For path A, use the same unprivileged Linux account for setup and the
+Use the same unprivileged Linux account for setup and the
 running service. The examples below use `tako` with home `/home/tako`. From an
 administrator shell, create it if it does not already exist, then switch to it:
 
@@ -67,69 +66,45 @@ Run the `tako` commands and engine sign-ins below in this account. Keep a separa
 administrator shell for system packages and systemd. If you already signed in as
 root, sign in again as `tako`; those accounts have different homes and credentials.
 
+## Install the server package
+
+From the `tako` shell, install the server package from a release on
+https://github.com/hoangvu12/tako/releases, replacing `X.Y.Z` with its version:
+
+```sh
+npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/download/vX.Y.Z/tako-X.Y.Z.tgz
+export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
+```
+
 ## Path A: your Tailscale network
 
 1. From the administrator shell, install Tailscale on the server and sign in
    (`curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`). Enable HTTPS certificates for your
    tailnet once in the admin console (DNS → HTTPS Certificates).
-2. From the `tako` shell, install the server package from a release on
-   https://github.com/hoangvu12/tako/releases, replacing `X.Y.Z` with its version:
-
-   ```sh
-   npm install --global --prefix "$HOME/.local" https://github.com/hoangvu12/tako/releases/download/vX.Y.Z/tako-X.Y.Z.tgz
-   export PATH="$HOME/.local/bin:$PATH"   # once, or add it to your shell profile
-   ```
-
-3. Keep it running (below), or try it first in the foreground with `tako serve --tailscale`, which prints a
+2. Keep it running (below), or try it first in the foreground with `tako serve --tailscale`, which prints a
    pairing link and QR code when it starts.
-4. Make a pairing link with `tako pair --label desktop`, and in the app choose **Add your own server** and paste
+3. Make a pairing link with `tako pair --label desktop`, and in the app choose **Add your own server** and paste
    what it printed.
 
 Tailscale terminates HTTPS with its own certificate and the pairing link uses the server's MagicDNS name (`https://tako.tail1234.ts.net`). Only devices on your tailnet can reach it, which is a very good property for a server that can run tools.
 
 Older guides used `tako login` and `tako serve --tunnel`. Those sign in to a secure access service that dusk.bot does not run today, so they fail; use path A or B.
 
-## Path B: your own domain, with Docker
+## Path B: your own domain
 
-One container for the server plus Caddy for HTTPS at `https://tako.example.com`.
+HTTPS at `https://tako.example.com`, with a certificate Tako gets and renews through Caddy.
 
 1. **Point a name at the server.** In your DNS provider add an **A record** (name `tako`, value the server's public IP). After a few minutes `ping tako.example.com` should answer with that IP. Ports 80 and 443 must be open; most providers open them by default.
-2. **Install Docker:**
+2. Write the service from the `tako` shell with `tako service install --domain tako.example.com`, then install and start it with the commands it prints ([keep it running](#keep-it-running)). The service may bind ports 80 and 443 without root. `tako serve --domain tako.example.com` tries it in the foreground first; when the ports are refused, it prints the one command that allows them.
+3. Make a pairing link with `tako pair --label desktop`, and in the app choose **Add your own server** and paste what it printed.
 
-   ```sh
-   curl -fsSL https://get.docker.com | sh
-   docker compose version   # prints a version; if "command not found", log out and back in
-   ```
+The first start downloads a pinned Caddy, and Caddy requests the certificate on its own; give it a minute. Then `https://tako.example.com` shows a page asking for a pairing code. That is correct: nothing works until you pair.
 
-3. **Get the deploy files and set the name:**
-
-   ```sh
-   git clone https://github.com/hoangvu12/tako && cd tako/deploy
-   cp .env.example .env
-   nano .env                # DOMAIN=tako.example.com ; ENGINES=@anthropic-ai/claude-code @openai/codex
-   ```
-
-   The published image has Claude Code and Codex. `ENGINES` lists the engine CLIs baked in when you build the image yourself (`docker compose up -d --build`), separated by spaces; other engines install from Settings → Models.
-
-4. **Start it:**
-
-   ```sh
-   docker compose pull tako && docker compose up -d
-   docker compose ps        # tako "healthy", caddy "running"
-   ```
-
-   Caddy requests the certificate on its own; give it a minute. Then `https://tako.example.com` shows a page asking for a pairing code. That is correct: nothing works until you pair.
-
-In this path, every `tako …` command below is run inside the container instead:
-
-```sh
-docker compose exec tako node dist-server/tako.js pair --label "My MacBook"
-```
+Screens you watch use UDP ports the system picks. Behind a firewall that opens ports one by one, set `TAKO_SCREEN_DIRECT_PORTS=50000-50100` for the server and open that UDP range; without it Tako falls back to sending the screen over the page's own connection.
 
 ## Give the bots a browser (optional)
 
-Bots can browse on a server. Docker (path B) ships the engine and Chrome in
-the image. For path A, install Linux system libraries once from the
+Bots can browse on a server. Install Linux system libraries once from the
 administrator shell:
 
 ```sh
@@ -161,8 +136,8 @@ gets its own isolated session whose logins persist across restarts.
 
 ## Install and sign the engines in
 
-The npm Tako package does not install model engine CLIs. For path A,
-install the engine you use in the service account, then sign it in. For example,
+The npm Tako package does not install model engine CLIs.
+Install the engine you use in the service account, then sign it in. For example,
 from the `tako` shell, for Claude:
 
 ```sh
@@ -173,8 +148,7 @@ claude
 
 For Codex, use `@openai/codex` as the npm package and run `codex login --device-auth`
 to sign in from a headless server. Complete the CLI's account flow in your browser. Repeat only for the
-engines you use. For path B, run the installed CLI inside the container, for
-example `docker compose exec tako claude`.
+engines you use.
 
 Engine logins belong to the service user's home (for example `~/.codex` and
 `~/.claude`), separately from Tako's `~/.tako`. Keep that home when
@@ -212,7 +186,7 @@ tako status                # what the server says about itself
 
 ## Keep it running
 
-`tako serve` is a plain foreground process. For path A, stop it with Ctrl-C, then from the `tako` shell write a
+`tako serve` is a plain foreground process. Stop it with Ctrl-C, then from the `tako` shell write a
 systemd unit for the same options:
 
 ```sh
@@ -229,10 +203,9 @@ sudo systemctl enable --now tako
 journalctl -u tako -f            # the server's log
 ```
 
-Behind your own HTTPS domain, use `--domain your.host` instead of `--tailscale`. Run `tako service install` again with
+For your own domain (path B), use `--domain your.host` instead of `--tailscale`. Run `tako service install` again with
 other options to change them, then `sudo systemctl daemon-reload && sudo systemctl restart tako`. `--no-pair` skips
-printing a code at every restart; mint one with `tako pair` when you need it. Docker (path B) restarts on its own
-(`restart: unless-stopped`).
+printing a code at every restart; mint one with `tako pair` when you need it.
 
 ### Time zone
 
@@ -247,12 +220,11 @@ To fix one zone instead, add `Environment=TZ=Area/City` (for example `TZ=Asia/Ko
 
 ## Update
 
-- **Path A:** nothing to do. A server run by `tako serve` (the service above runs it) installs new releases itself
-  while no bot is working
-  ([self-hosting](self-hosting.md#a-server-installed-from-the-release-package-updates-itself));
-  `tako update --check` says whether a newer release is out and what changed, and `tako update` installs it now
-  (verified against the signed release; then `sudo systemctl restart tako`).
-- **Path B:** `cd tako/deploy && docker compose pull tako && docker compose up -d`.
+Nothing to do. A server run by `tako serve` (the service above runs it) installs new releases itself
+while no bot is working
+([self-hosting](self-hosting.md#a-server-installed-from-the-release-package-updates-itself));
+`tako update --check` says whether a newer release is out and what changed, and `tako update` installs it now
+(verified against the signed release; then `sudo systemctl restart tako`).
 
 Routines and queued work survive a restart. A teammate turn running at that moment runs again once at the next start, told to check what it already did, and the bot that asked for it is told. A person's own turn and a running routine are not run again: the conversation says it was interrupted. Update between runs where you can.
 
@@ -263,7 +235,7 @@ process, or `sudo systemctl stop tako` from the administrator shell for
 the service above. Stop any engine processes and managed desktops still writing
 files you intend to back up.
 
-For path A, this backs up application state (bots, chats, routines, tunnel
+This backs up application state (bots, chats, routines, tunnel
 credentials, and paired sessions). Run it from the service account's shell:
 
 ```sh
@@ -278,21 +250,11 @@ A full backup also needs your engine credential/configuration paths, such as
 any configured home/data-directory overrides, and workspaces outside the app
 directory. These are not included in the command above.
 
-For path B, the whole `/data` volume includes the container's CLI homes. From
-`Tako/deploy`, stop the app before archiving; `deploy_data` is the default
-volume name, so use your actual volume name if you changed the Compose project:
-
-```sh
-docker compose stop tako
-backup_dir=$(mktemp -d "$PWD/tako-backup.XXXXXX")
-docker run --rm -v deploy_data:/data:ro -v "$backup_dir":/b alpine sh -c 'umask 077; tar czf /b/tako-data.tgz -C /data .'
-```
-
-Each command creates a fresh private folder in the current directory, so it
+The command creates a fresh private folder in the current directory, so it
 cannot overwrite an older archive with more permissive access. Keep the
 archive inside that folder privately on another machine. Restore with the server stopped,
 using the same paths and original ownership. After backup or restore, start the
-service with `sudo systemctl start tako`, or `docker compose start tako`.
+service with `sudo systemctl start tako`.
 
 ## The rules the setup relies on
 
@@ -300,7 +262,7 @@ Read this before putting anything else in front of the server.
 
 - The server only ever listens on loopback (`127.0.0.1:8799`). Never publish that port yourself. The tunnel, Caddy and Tailscale each reach it from the same machine.
 - A request that arrives through a proxy or the tunnel is treated as remote and needs a session, whatever headers it carries. A proxy of your own (nginx, Traefik, Cloudflare Tunnel) must forward the real `Host` and add `X-Forwarded-For` and `X-Forwarded-Proto`, must not buffer the event stream, and must **not** rewrite `Host` to `127.0.0.1`.
-- Pairing is the login. Want a second wall in front of it? Path B's `Caddyfile` has a commented `basic_auth` block for a shared password.
+- Pairing is the login.
 - The session cookie is marked `Secure`; do not serve this over plain HTTP on the public internet.
 - The one thing a stranger can read is `/.well-known/tako/environment` (the server's id, label, version, capabilities) and `/api/health` (only the app name). Everything else answers "pair this device".
 
@@ -308,7 +270,7 @@ Read this before putting anything else in front of the server.
 
 **`tako login` or `serve --tunnel` fails with "Secure access is not available" or "the service behind `tako login`".** dusk.bot does not run that service today. Serve it with `--tailscale` (path A) or your own domain (path B).
 
-**Path B: the page never loads or shows a certificate error.** Caddy could not get a certificate. Check that the name resolves to the server and that ports 80 and 443 are open; `docker compose logs caddy` shows the reason.
+**Path B: the page never loads or shows a certificate error.** Caddy could not get a certificate. Check that the name resolves to the server and that ports 80 and 443 are open; the server's log (`journalctl -u tako`) shows the reason in its `caddy:` lines.
 
 **"forbidden: pair this device to use the server remotely" / "this request came through a proxy".** Expected before pairing, and for tools that call the API without a session. Pair the device. Scripts send `Authorization: Bearer <token>` with the token from the pairing response instead of a cookie.
 
@@ -318,7 +280,7 @@ Read this before putting anything else in front of the server.
 
 **What does the server think it is?** `https://<address>/.well-known/tako/environment` is public and shows its id, label, version and capabilities; `tako status` prints the same on the server.
 
-**Something else.** `journalctl -u tako --since -10m` (or `docker compose logs tako --tail 100`) shows the server's startup lines. Paste them with your question in the community channel.
+**Something else.** `journalctl -u tako --since -10m` shows the server's startup lines. Paste them with your question in the community channel.
 
 ### Ubuntu 24.04 browser sandbox
 
@@ -327,7 +289,7 @@ shows an AppArmor `DENIED` for `userns`, the browser download is installed but
 Ubuntu is blocking its sandbox. [Chromium documents this restriction](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md).
 Do not add `--no-sandbox` or disable `kernel.apparmor_restrict_unprivileged_userns` globally.
 
-For path A, an administrator can allow only a trusted, root-owned Chrome
+An administrator can allow only a trusted, root-owned Chrome
 copy. Find the service user's downloaded executable:
 
 ```sh

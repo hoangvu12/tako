@@ -10,7 +10,6 @@ import { blockMap, blocksName } from "../apps/desktop/app-update-blocks.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const SOURCE_REPO = "hoangvu12/tako";
 export const DOWNLOADS_REPO = "hoangvu12/tako";
-export const SERVER_IMAGE = "ghcr.io/hoangvu12/tako";
 
 export type AssetKind = "mac" | "windows" | "linux" | "android" | "cli" | "checksums" | "manifest" | "blocks";
 export interface Asset {
@@ -75,13 +74,12 @@ export const sha256File = (file: string) => createHash("sha256").update(readFile
 
 export interface Extras {
   cli?: { version: string; url: string; sha256: string };
-  docker: string;
 }
 /** the fields latest.json carries beside its signature (docs/releasing.md, "What latest.json says"): each sha256 is that
  * file's line in SHA256SUMS, whose own hash the signature vouches for */
 export function releaseExtras(dir: string, version: string): Extras {
   const url = (name: string) => `https://github.com/${DOWNLOADS_REPO}/releases/download/v${version}/${name}`;
-  const out: Extras = { docker: `${SERVER_IMAGE}:v${version}` };
+  const out: Extras = {};
   const cli = `tako-${version}.tgz`;
   if (existsSync(join(dir, cli))) out.cli = { version, url: url(cli), sha256: sha256File(join(dir, cli)) };
   return out;
@@ -109,7 +107,6 @@ function table(version: string, check: Check, sizes: Map<string, number>, log: (
     const size = sizes.get(a.name);
     log(`  ${ok ? "ok     " : "MISSING"} ${a.name.padEnd(42)} ${a.kind.padEnd(9)} ${size ? `${(size / 1048576).toFixed(1).padStart(7)} MB` : "".padStart(10)}  ${a.label}`);
   }
-  log(`  ${"docker".padEnd(7)} ${`${SERVER_IMAGE}:v${version}`.padEnd(42)} ${"server".padEnd(9)} ${"".padStart(10)}  Server image (release.yml on publish)`);
   for (const name of check.extra) log(`  extra   ${name}`);
 }
 

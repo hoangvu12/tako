@@ -95,7 +95,7 @@ describe("which Chrome the bots' browser runs", () => {
     expect(resolveChromePlan(host("linux", []), { managed: false }).kind).toBe("legacy");
   });
 
-  it("wraps a Chrome named by the environment, as the Docker image names its Chrome for Testing", () => {
+  it("wraps a Chrome named by the environment", () => {
     const named = (env: NodeJS.ProcessEnv, files: string[]) => host("linux", files, { env });
     expect(resolveChromePlan(named({ AGENT_BROWSER_EXECUTABLE_PATH: "/opt/tako-browser/chrome" }, ["/opt/tako-browser/chrome"]), null))
       .toEqual({ kind: "chrome", chrome: { path: "/opt/tako-browser/chrome", source: "named" }, fallback: null });
