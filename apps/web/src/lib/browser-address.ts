@@ -24,8 +24,8 @@ function webUrl(text: string): string | null {
   }
 }
 
-// What Chrome's address bar keeps in code: ShouldUnescapeCodePoint in chromium's base/strings/escape.cc.
-const INVISIBLE_OR_MISLEADING = /[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u{2800}\u{1F50F}\u{1F510}\u{1F512}\u{1F513}]/gu;
+const BLANK_BRAILLE = "\u{2800}", LOCK_SYMBOLS = "\u{1F50F}\u{1F510}\u{1F512}\u{1F513}";
+const INVISIBLE_OR_MISLEADING = new RegExp(`[\\p{C}\\p{Z}\\p{Default_Ignorable_Code_Point}${BLANK_BRAILLE}${LOCK_SYMBOLS}]`, "gu");
 
 export function readableAddress(url: string): string {
   return url.replace(/(?:%[89a-f][\da-f])+/gi, (coded) => {
