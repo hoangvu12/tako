@@ -16,6 +16,7 @@ import { join } from "node:path";
 import type { CacheWarmPingResult } from "../contracts.ts";
 import { spawnCli } from "../procs.ts";
 import { serveListOnly } from "../session-mcp.ts";
+import { nodeHook } from "./claude-bot-settings.ts";
 import { enterClaudeRenewal, killClaudeTree } from "./claude-stored-login.ts";
 import { USAGE_LIMIT } from "./retry.ts";
 
@@ -71,11 +72,11 @@ export function keepWarmMcpServers(mcpServers: Record<string, unknown>, listOnly
 }
 
 /** Hooks never enter the request prefix. */
-export function keepWarmSettings(settings: Record<string, unknown> | null, denyCommand: string): Record<string, unknown> {
+export function keepWarmSettings(settings: Record<string, unknown> | null, denyHook: ReturnType<typeof nodeHook>): Record<string, unknown> {
   const { hooks: _harnessHooks, ...rest } = settings ?? {};
   return {
     ...rest,
-    hooks: { PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command: denyCommand, timeout: 10 }] }] },
+    hooks: { PreToolUse: [{ matcher: "*", hooks: [{ type: "command", ...denyHook, timeout: 10 }] }] },
   };
 }
 
@@ -157,7 +158,7 @@ export function runForkedPrompt<T>(opts: {
     const denyPath = join(dir, "deny-tools.mjs");
     writeFileSync(denyPath, KEEP_WARM_DENY_HOOK, { mode: 0o600 });
     const settingsPath = join(dir, "settings.json");
-    writeFileSync(settingsPath, JSON.stringify(keepWarmSettings(contract.settings, `"${process.execPath}" "${denyPath}"`)), { mode: 0o600 });
+    writeFileSync(settingsPath, JSON.stringify(keepWarmSettings(contract.settings, nodeHook(denyPath))), { mode: 0o600 });
     let mcpConfigPath: string | null = null;
     if (contract.mcpServers) {
       mcpConfigPath = join(dir, "mcp.json");

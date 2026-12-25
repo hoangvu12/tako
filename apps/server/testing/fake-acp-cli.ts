@@ -7,7 +7,8 @@
 //   FAKE_ACP_CACHED_LIVE_LOAD  a live session/load is acknowledged but keeps the old MCP credentials, like Qwen
 //   FAKE_ACP_PLAIN_TEXT=1  message chunks stay plain text; unset, once a prompt says only send_message reaches the person,
 //     each run of chunks is sent through send_message when the next frame comes
-//   FAKE_ACP_TEXT_REPLY  answer every session/prompt with only this text, after FAKE_ACP_TEXT_REPLY_MS when set
+//   FAKE_ACP_TEXT_REPLY  answer every session/prompt with only this text, after FAKE_ACP_TEXT_REPLY_MS when set,
+//     reporting FAKE_ACP_TEXT_REPLY_USAGE (JSON) when set
 //   FAKE_ACP_MODE  happy (default) | image | empty-reply | reasoning-only | exit-early | fail-after-text | crash-in-prompt
 //     | abort-in-prompt (a sign-in link, then a TCMalloc CHECK line on stderr, then exit 134 as bubblewrap reports SIGABRT) | hang
 //     | hang-initialize | unkeyed-tool | finished-tools (tool_call frames that arrive already completed or failed, one updated again)
@@ -1154,7 +1155,7 @@ function handle(msg: any) {
       if (process.env.FAKE_ACP_TEXT_REPLY !== undefined) {
         const reply = () => {
           out({ jsonrpc: "2.0", method: "session/update", params: { sessionId: msg.params?.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: process.env.FAKE_ACP_TEXT_REPLY } } } });
-          result(msg.id, { stopReason: "end_turn", _meta: { inputTokens: 12, outputTokens: 4 } });
+          result(msg.id, { stopReason: "end_turn", _meta: process.env.FAKE_ACP_TEXT_REPLY_USAGE ? JSON.parse(process.env.FAKE_ACP_TEXT_REPLY_USAGE) : { inputTokens: 12, outputTokens: 4 } });
         };
         if (process.env.FAKE_ACP_TEXT_REPLY_MS) setTimeout(reply, Number(process.env.FAKE_ACP_TEXT_REPLY_MS));
         else reply();

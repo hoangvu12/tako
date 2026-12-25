@@ -45,3 +45,16 @@ it.skipIf(process.platform === "win32")("follows links, also ones that lead back
   symlinkSync(join(folder, ".codex", "skills"), join(folder, ".codex", "skills", "loop"));
   expect(pathsOff({ HOME: folder })).toEqual([join(folder, ".codex/skills/review/SKILL.md"), elsewhere]);
 });
+
+it("passes over a project's switched-off skill that is gone by the time the turn starts", () => {
+  const { folder, put } = home();
+  const off = put("work/.agents/skills/off/SKILL.md");
+  expect(pathsOff({ HOME: folder }, { projectSkills: [{ name: "gone", file: join(folder, "work/.agents/skills/gone/SKILL.md"), on: false }, { name: "off", file: off, on: false }] })).toEqual([off]);
+});
+
+it.skipIf(process.platform === "win32")("keeps a project's switched-off skill off when its file is there but cannot be resolved", () => {
+  const { folder } = home();
+  const off = join(folder, "SKILL.md");
+  symlinkSync(off, off);
+  expect(pathsOff({ HOME: folder }, { projectSkills: [{ name: "off", file: off, on: false }] })).toEqual([off]);
+});

@@ -185,8 +185,18 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
       const result = await request("session/prompt", { sessionId, prompt: [{ type: "text", text: promptText }] });
       const reported = result?.usage ?? result?._meta ?? {};
       const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
-      if (count(reported.inputTokens) !== undefined || count(reported.outputTokens) !== undefined) {
-        usage = { model: model ?? input.defaultModel, input: count(reported.inputTokens), output: count(reported.outputTokens) };
+      const inputTokens = count(reported.inputTokens), outputTokens = count(reported.outputTokens);
+      if (inputTokens !== undefined || outputTokens !== undefined) {
+        // opencode 1.18.25 reports cache reads beside inputTokens; other agents count them inside.
+        const cached = count(reported.cachedReadTokens) || undefined;
+        const total = count(reported.totalTokens);
+        const beside = cached !== undefined && (total === undefined || total >= (inputTokens ?? 0) + (outputTokens ?? 0) + cached);
+        usage = {
+          model: model ?? input.defaultModel,
+          input: beside ? (inputTokens ?? 0) + cached : inputTokens,
+          output: outputTokens,
+          ...(cached !== undefined ? { cachedInput: beside ? cached : Math.min(cached, inputTokens ?? 0) } : {}),
+        };
       }
       if (result?.stopReason !== "end_turn") throw new Error(`${name} background call stopped: ${String(result?.stopReason ?? "unknown")}`);
       finish();

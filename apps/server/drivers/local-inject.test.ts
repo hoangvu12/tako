@@ -290,6 +290,22 @@ describe("ensureGrokInjectSlug", () => {
     expect(text).toContain(`api_key = "unsloth-secret"`);
   });
 
+  it.skipIf(process.platform === "win32").each([
+    ["it makes", false],
+    ["already there", true],
+  ])("keeps a settings file %s to the person's own account", (_which, exists) => {
+    const home = mkdtempSync(join(tmpdir(), "tako-grok-modes-"));
+    scratchDirs.push(home);
+    const file = join(home, ".grok", "config.toml");
+    if (exists) {
+      mkdirSync(join(home, ".grok"));
+      writeFileSync(file, "", { mode: 0o644 });
+    }
+    ensureGrokInjectSlug("unsloth::local-model", { HOME: home, UNSLOTH_STUDIO_AUTH_TOKEN: "unsloth-secret" });
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    if (!exists) expect(statSync(join(home, ".grok")).mode & 0o777).toBe(0o700);
+  });
+
   it("puts the resolved oMLX slug after agent on the Grok child argv", async () => {
     const home = mkdtempSync(join(tmpdir(), "tako-grok-argv-"));
     scratchDirs.push(home);
