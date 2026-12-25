@@ -7,7 +7,6 @@ import { HomeOffline } from "../home/vault.ts";
 import { createRoutineChecks, type CheckReport } from "../host/routine-checks.ts";
 import type { Routine } from "../routines.ts";
 import { appAccountsDevice, request, type AppAccountsDevice } from "../testing/app-accounts-device.ts";
-import { removeTempDir } from "../testing/cleanup.ts";
 import { fakeActivepieces } from "../testing/fake-activepieces.ts";
 import { linkDevices } from "../testing/linked-devices.ts";
 
@@ -29,8 +28,8 @@ async function meetingCheck(dataDir: string, { accounts }: AppAccountsDevice): P
 
 it("accounts whose key comes a moment after the start are away until then, never gone, on Home and on another device", async () => {
   const activepieces = fakeActivepieces();
-  const { root, devices: [homeLink, readerLink] } = await linkDevices(["home", "reader"], savedHome);
-  cleanUp.push(() => removeTempDir(root));
+  const { devices: [homeLink, readerLink], close } = await linkDevices(["home", "reader"], savedHome);
+  cleanUp.push(close);
   const start = async (link: typeof homeLink, keyArrives?: Promise<void>) => {
     const device = await appAccountsDevice({ ...link!, activepieces, now: Date.now, ...(keyArrives ? { keyArrives } : {}) });
     cleanUp.unshift(() => device.server.close());
