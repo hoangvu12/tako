@@ -143,6 +143,25 @@ describe("augmentedPath", () => {
     }
   });
 
+  posixIt("keeps the process PATH when a rescan starts while the login shell is still being read", async () => {
+    const shell = join(homedir(), "slow-login-shell");
+    const ran = join(homedir(), "slow-login-shell-ran");
+    writeFileSync(shell, `#!/bin/sh\nsleep 0.1\nprintf '__TAKO_PATH__/rc-only/bin'\n: > '${ran}'\n`);
+    chmodSync(shell, 0o755);
+    vi.stubEnv("SHELL", shell);
+    vi.stubEnv("VITEST", undefined);
+    vi.stubEnv("PATH", ["/opt/only-in-process-path", process.env.PATH].join(delimiter));
+    try {
+      augmentedPath();
+      resetPathCache();
+      await vi.waitFor(() => expect(existsSync(ran)).toBe(true), { timeout: 5_000 });
+      await readLoginShellPath(shell);
+      expect(augmentedPath().split(delimiter)).toEqual(expect.arrayContaining(["/opt/only-in-process-path", "/rc-only/bin"]));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   posixIt("keeps a sealed fixture off machine-wide install dirs and the login shell (#2035)", async () => {
     // Real directories on this machine: Homebrew's codex lives in one of them.
     const machineDirs = ["/opt/homebrew/bin", "/usr/local/bin"].filter((dir) => existsSync(dir));
