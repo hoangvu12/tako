@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-
 import { LOCAL, pageWithPreload } from "./fixtures/preload-page.mjs";
 
 const app = (origin, argv = [`--tako-local-origin=${LOCAL}`, "--tako-app-version=0.1.127"]) => ({ ...pageWithPreload(origin, { argv }).bridge.app });

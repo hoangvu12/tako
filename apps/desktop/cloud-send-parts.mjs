@@ -33,7 +33,9 @@ export const itemKey = Object.freeze({
   moved: (kind, id) => `${kind}:${id}`,
 });
 
-const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+export const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+export const list = (value) => (Array.isArray(value) ? value : []);
+export const sentence = (value) => (typeof value === "string" && value.trim() ? value.trim().replace(/\s+/g, " ").slice(0, 300) : null);
 const KEY = /^(?:bot|routine|call|webhook|app-event|tracked-tasks):[\w-]{1,128}$/u;
 const PART = /^[a-z]{1,20}$/u;
 const HASH = /^[\w:.-]{1,80}$/u;
@@ -46,13 +48,12 @@ export function parseSendSummary(value) {
     const parts = Object.fromEntries(Object.entries(item.parts).filter(([part, hash]) => PART.test(part) && typeof hash === "string" && HASH.test(hash)));
     items.push({
       key: item.key, kind: item.kind, label: typeof item.label === "string" ? item.label.slice(0, 200) : "",
-      ...(typeof item.detail === "string" && item.detail ? { detail: item.detail.slice(0, 200) } : {}),
       ...(typeof item.id === "string" && item.id.length <= 300 ? { id: item.id } : {}),
       ...(typeof item.bot === "string" && /^[\w-]{1,128}$/u.test(item.bot) ? { bot: item.bot } : {}),
       parts,
     });
   }
-  return { v: 1, appVersion: typeof value.appVersion === "string" ? value.appVersion.slice(0, 40) : null, items, ...(value.chats === 1 ? { chats: true } : {}) };
+  return { items };
 }
 
 export function planSend({ local, cloud, sent = {}, off = {}, force = [] }) {
@@ -64,12 +65,12 @@ export function planSend({ local, cloud, sent = {}, off = {}, force = [] }) {
   const ordered = [...(local?.items ?? [])].sort((a, b) => (a.kind === "bot" ? 0 : 1) - (b.kind === "bot" ? 0 : 1));
   for (const item of ordered) {
     here.add(item.key);
-    const base = { key: item.key, kind: item.kind, label: item.label, ...(item.detail ? { detail: item.detail } : {}), ...(item.id ? { id: item.id } : {}),
+    const base = { key: item.key, kind: item.kind, label: item.label, ...(item.id ? { id: item.id } : {}),
       ...(item.bot ? { bot: item.bot } : {}) };
     const parent = item.bot ? botRow.get(itemKey.bot(item.bot)) : null;
     const settled = (row) => { rows.push(row); if (item.kind === "bot") botRow.set(item.key, row); };
-    if (off[item.key] || (parent && (parent.state === "off" || parent.state === "removed"))) {
-      settled({ ...base, state: off[item.key] === "removed" || parent?.state === "removed" ? "removed" : "off" });
+    if (off[item.key] || parent?.state === "removed") {
+      settled({ ...base, state: "removed" });
       continue;
     }
     const theirs = there.get(item.key), last = record(sent[item.key]) ? sent[item.key] : null;
