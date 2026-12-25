@@ -210,6 +210,8 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       if (active) setNav((current) => ({ ...current, url: active.url }));
     } else if (message.type === "url" && typeof message.url === "string") {
       setNav((current) => ({ ...current, url: message.url as string }));
+    } else if (message.type === "history") {
+      setNav((current) => ({ ...current, canGoBack: message.canGoBack === true, canGoForward: message.canGoForward === true }));
     } else if (message.type === "asleep") {
       setConnected(false);
       setPainted(false);

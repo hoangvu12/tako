@@ -29,6 +29,11 @@ export function threadOfTabLabel(label: unknown): string | null {
   return THREAD_ID.test(threadId) ? threadId : null;
 }
 
+export function frontTarget(tabs: unknown): string | undefined {
+  const front = Array.isArray(tabs) ? tabs.find((tab) => tab?.active === true) as { targetId?: unknown } | undefined : undefined;
+  return typeof front?.targetId === "string" ? front.targetId : undefined;
+}
+
 function engineData(result: unknown): Record<string, unknown> | null {
   const response = (result as { structuredContent?: { response?: { success?: unknown; data?: unknown } } } | null)?.structuredContent?.response;
   return response?.success === true && response.data && typeof response.data === "object" ? response.data as Record<string, unknown> : null;

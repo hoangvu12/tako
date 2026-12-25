@@ -845,6 +845,35 @@ describe("authenticated browser viewer relay", () => {
       expect(nativeClose).not.toHaveBeenCalled();
     });
 
+    it("says of the tab in front whether it can go back and forward, as it navigates and as another tab comes to the front", async () => {
+      const tools = devTools();
+      const histories: Record<string, { currentIndex: number; entries: Array<{ url: string }> }> = {
+        "page-1": { currentIndex: 0, entries: [{ url: "https://a.test/" }] },
+        "page-2": { currentIndex: 1, entries: [{ url: "about:blank" }, { url: "https://b.test/" }, { url: "https://c.test/" }] },
+      };
+      const send = tools.cdp.send;
+      tools.cdp.send = async (method, params, sessionId) => (method === "Page.getNavigationHistory" ? { ...histories[sessionId!] } : send(method, params, sessionId));
+      const tabs = (front: string) => ({ type: "tabs", tabs: ["T1", "T2"].map((targetId, at) => ({ tabId: `t${at + 1}`, targetId, title: "", url: "https://a.test/", active: targetId === front })) });
+      SocketFixture.initialMessages = [tabs("T1")];
+      live = new BrowserLive({ runtime, devTools: { url: tools.url, connect: tools.connect } });
+      const a = await open();
+      const shown = (canGoBack: boolean, canGoForward: boolean) => vi.waitFor(() => expect(a.res.events("history").at(-1)).toEqual({ canGoBack, canGoForward }));
+      tools.emit("Target.attachedToTarget", { sessionId: "page-1", targetInfo: { type: "page", targetId: "T1" } });
+      tools.emit("Target.attachedToTarget", { sessionId: "page-2", targetInfo: { type: "page", targetId: "T2" } });
+      await shown(false, false);
+      histories["page-1"] = { currentIndex: 1, entries: [{ url: "https://a.test/" }, { url: "https://a.test/next" }] };
+      tools.emit("Page.frameNavigated", {}, "page-1");
+      await shown(true, false);
+      a.socket.receive(tabs("T2"));
+      await shown(false, true);
+      held.set("profile-a", "admin-b");
+      const before = a.res.events("history").length;
+      histories["page-2"]!.currentIndex = 2;
+      tools.emit("Page.navigatedWithinDocument", {}, "page-2");
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(a.res.events("history"), "nothing of a page another person holds").toHaveLength(before);
+    });
+
     it("stops watching with the last view", async () => {
       const tools = devTools();
       live = new BrowserLive({ runtime, devTools: { url: tools.url, connect: tools.connect } });

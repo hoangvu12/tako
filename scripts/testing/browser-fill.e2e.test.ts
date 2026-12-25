@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { agentBrowserIntegration, closeBrowserSession, prepareBrowserSessionState, resolveAgentBrowserBinary, setBrowserViewport } from "../../apps/server/browser-engine.ts";
 import { BrowserLive } from "../../apps/server/browser-live.ts";
 import { BROWSER_VIEWPORT, type PageSize } from "../../apps/server/browser-page-size.ts";
-import { relay, RelayPorts, relayTarget } from "../../apps/server/browser-relay.ts";
+import { relay, relayDevTools, RelayPorts, relayTarget } from "../../apps/server/browser-relay.ts";
 import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../apps/server/browser-runtime.ts";
 import { openGate, type EgressGate } from "../../apps/server/browser/egress/gate.ts";
 import { refusalFor } from "../../apps/server/browser/egress/policy.ts";
@@ -26,6 +26,7 @@ const enabled = forced || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_
 if (!enabled) {
   console.log(`skipping browser fill e2e: no agent-browser binary resolves (looked in ${UI_TOOLS_DIR}, DUSK_AGENT_BROWSER_PATH and PATH); set DUSK_UI_E2E=1 to install the pinned release`);
 }
+const LINKED = (name: string) => `<!doctype html><title>${name}</title><body style="margin:0"><h1>${name}</h1><a id="next" href="/b" style="position:absolute;left:0;top:100px;width:300px;height:100px;background:#ddd">Next</a>`;
 const run = enabled ? it : it.skip;
 const posix = process.platform !== "win32";
 
@@ -93,9 +94,9 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
   beforeAll(async () => {
     if (!enabled) return;
     const browser = await ensureUiBrowser(process.env, () => {}, UI_TOOLS_DIR);
-    server = createServer((_req, res) => {
+    server = createServer((req, res) => {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-      res.end(PAGE);
+      res.end(req.url === "/a" ? LINKED("Page A") : req.url === "/b" ? LINKED("Page B") : PAGE);
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -119,7 +120,7 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
       },
       closeBrowser: (name, value) => closeBrowserSession(value.command, browserRuntimeEnv({ ...value.env, AGENT_BROWSER_SESSION: name })),
     });
-    live = new BrowserLive({ runtime });
+    live = new BrowserLive({ runtime, devTools: relayDevTools });
   }, 600_000);
 
   afterAll(async () => {
@@ -186,5 +187,33 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     expect((await call("get_url")).isError).not.toBe(true);
     expect(await size()).toEqual([BROWSER_VIEWPORT.width, BROWSER_VIEWPORT.height]);
     expect(applied.at(-1)?.size).toEqual(BROWSER_VIEWPORT);
+  }, 300_000);
+
+  run("offers Back and Forward only where the page has somewhere to go, and goes there", async () => {
+    const view = new SseRecorder();
+    await live.open({ botId: "bot-e2e", session, spec, owner: "local-owner", isCurrent: () => true, res: view.response, together: true });
+    const viewerId = String(view.events.find((event) => event.type === "ready")?.data.viewerId);
+    const act = (body: Record<string, unknown>) => live.action({ viewerId, botId: "bot-e2e", owner: "local-owner", body });
+    const offered = () => view.events.filter((event) => event.type === "history").at(-1)?.data;
+    const shows = async (title: string, canGoBack: boolean, canGoForward: boolean) => {
+      await until(async () => ({ title: await page<string>("document.title"), ...offered() }), same({ title, canGoBack, canGoForward }));
+      console.log(`${title}: Back ${canGoBack ? "offered" : "greyed out"}, Forward ${canGoForward ? "offered" : "greyed out"}`);
+    };
+    await act({ type: "tab-new", url: `${base}/a` });
+    await shows("Page A", false, false);
+    for (const eventType of ["mousePressed", "mouseReleased"]) await act({ type: "input_mouse", eventType, x: 50, y: 150, button: "left", clickCount: 1 });
+    await shows("Page B", true, false);
+    expect(await act({ type: "back" })).toEqual({ ok: true });
+    await shows("Page A", false, true);
+    expect(await act({ type: "forward" })).toEqual({ ok: true });
+    await shows("Page B", true, false);
+    expect((await call("open", { url: `${base}/` })).isError).not.toBe(true);
+    await act({ type: "back" });
+    await shows("Page B", true, true);
+    await act({ type: "tab-new", url: `${base}/a` });
+    await shows("Page A", false, false);
+    await page("history.pushState({}, '', '/a#more')");
+    await shows("Page A", true, false);
+    view.destroy();
   }, 300_000);
 });
