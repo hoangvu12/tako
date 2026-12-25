@@ -6,6 +6,7 @@ import { CdpConnection } from "../../browser/cdp/connection.ts";
 import { sandboxDisabled } from "../../browser/chrome/host-setup.ts";
 import { needsNoSandbox } from "../../browser/chrome/identity.ts";
 import { FIRST_START_MS, launchChrome } from "../../browser/chrome/launch.ts";
+import { hasSnapChromium, type ChromeHost } from "../../browser/chrome/resolve.ts";
 import { openGate } from "../../browser/egress/gate.ts";
 import type { ExportProgress } from "./exporter.ts";
 
@@ -14,7 +15,10 @@ const PART_BYTES = 1024 * 1024;
 const WAITING_MS = 250;
 const NOWHERE = "This browser only prints our own files.";
 
-export const NO_BROWSER = "A PDF is printed with a browser, and the computer this bot runs on has none that Tako can use. Install Google Chrome there, then export again.";
+export function noBrowser(host: ChromeHost): string {
+  const snap = hasSnapChromium(host) ? " The Chromium there is a Snap, which can't open Tako's files." : "";
+  return `A PDF is printed with a browser, and the computer this bot runs on has none that Tako can use.${snap} Install Google Chrome there, then export again.`;
+}
 
 async function pdfOf(browser: CdpConnection, url: string): Promise<Buffer> {
   const { targetId } = await browser.root.send<{ targetId: string }>("Target.createTarget", { url: "about:blank" });

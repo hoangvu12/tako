@@ -140,6 +140,8 @@ export function agentBrowserChrome(host: ChromeHost): string | null {
   return versions.map((version) => join(browsers, version, layout)).find((candidate) => host.exists(candidate)) ?? null;
 }
 
+export const hasSnapChromium = (host: ChromeHost): boolean => host.platform === "linux" && host.exists("/snap/bin/chromium");
+
 const LINUX_SYSTEM_CHROMES = ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium"];
 
 export function anyChrome(host: ChromeHost): string | null {

@@ -413,10 +413,10 @@ function completePackage(bundle: NonNullable<ReturnType<typeof packagedBrowser>>
   return [bundle.manifest, bundle.engine, bundle.chrome, bundle.licenses].every(exists);
 }
 
-export function browserForOwnPages(dataDir: string): string | null {
+export function browserForOwnPages(host: ChromeHost): string | null {
   const bundle = packagedBrowser({});
   if (bundle && completePackage(bundle, existsSync)) return bundle.chrome;
-  const host = chromeHost({ dataDir }), plan = resolveChromePlan(host, { managed: true });
+  const plan = resolveChromePlan(host, { managed: true });
   return plan.kind === "chrome" ? plan.chrome.path : anyChrome(host);
 }
 

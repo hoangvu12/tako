@@ -93,7 +93,7 @@ Linux image (fuse3 3.18, gtk3 3.24, mesa 26.2): the app opens to the welcome scr
 
 The packages carry no browser, only `agent-browser`, the helper that drives one. Exporting a design as a PDF uses the one on your computer: Google Chrome, Microsoft
 Edge, Chromium or Brave. With none of them, the export asks you to install Google Chrome. Chromium from the Snap store
-is not used, because a Snap cannot open files in Tako's data folder.
+is not used, because a Snap cannot open files in Tako's data folder; when it is the only browser, the message says so.
 
 Application data remains local in `~/.tako`. Electron browser data and window state use the normal XDG
 configuration directory (`~/.config/tako` unless the environment overrides it).
