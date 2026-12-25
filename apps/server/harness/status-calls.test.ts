@@ -70,6 +70,7 @@ describe("send_message calls", () => {
       expect(status.take({ ...started(title, input), type: "item.completed", ok: true } as unknown as RuntimeEvent)).toEqual({});
     }
     expect(status.take(started("send_message", { text: "Fares are up 4%.", end_turn: true }))?.message).toMatchObject({ text: "Fares are up 4%.", sent: true, endTurn: true });
+    for (const input of [{ end_turn: true }, { text: " ", end_turn: true }]) expect(status.take(started("send_message", input))).toEqual({});
     expect(sendCall("send_message", "{}")).toEqual({ kind: "unreadable" });
     expect(sendCall("Bash", JSON.stringify({ text: "x" }))).toEqual({ kind: "other" });
   });

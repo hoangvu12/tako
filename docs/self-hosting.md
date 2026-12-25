@@ -193,13 +193,13 @@ relay. The image sets that range as `DUSK_SCREEN_DIRECT_PORTS` and the compose
 file publishes it; with it closed, screens still work over the relay.
 
 ```sh
-git clone https://github.com/DuskBotAI/duskbot && cd duskbot/deploy
+git clone https://github.com/hoangvu12/tako && cd tako/deploy
 cp .env.example .env            # set DOMAIN
 docker compose pull dusk && docker compose up -d
 ```
 
 That uses the image published for each release
-(`ghcr.io/duskbotai/duskbot`, tagged `v…` and `latest`, for amd64 and
+(`ghcr.io/hoangvu12/tako`, tagged `v…` and `latest`, for amd64 and
 arm64, with Claude Code and Codex installed). Set `DUSK_IMAGE` in `.env` to
 pin a version. To build from your checkout instead, with the engines
 `ENGINES` lists: `docker compose up -d --build`. The server owner can also [update from the workspace](#update-an-official-compose-server-from-its-workspace) after installing the optional host helper.
@@ -1135,7 +1135,7 @@ On a server running an official image release containing the update check, open 
 
 #### Install the optional host updater
 
-The **Update now** action supports a single-owner workspace on a Linux Docker host using the published `ghcr.io/duskbotai/duskbot:latest` image and the official Caddy sidecar. Run the helper as the host account that already manages this project, with its usual Docker context and Compose environment. It needs Python 3.9+ and Docker Compose v2 with `config --hash` and `up --wait`. Keep the deployment files and helper under the operator's control.
+The **Update now** action supports a single-owner workspace on a Linux Docker host using the published `ghcr.io/hoangvu12/tako:latest` image and the official Caddy sidecar. Run the helper as the host account that already manages this project, with its usual Docker context and Compose environment. It needs Python 3.9+ and Docker Compose v2 with `config --hash` and `up --wait`. Keep the deployment files and helper under the operator's control.
 
 1. In the existing `deploy` directory, create the socket directory with `install -d -m 700 .dusk-updater && install -d -m 755 .dusk-updater/socket`. Add the volume in [the updater override](../deploy/compose-updater/override.yml) to the existing `dusk` service's overrides. If you have no override yet, copy that file to `docker-compose.override.yml`. Keep the override in every subsequent Compose invocation.
 2. At an idle moment, run `docker compose up -d --no-build dusk caddy` to mount the directory. The server gets a read-only mount containing one narrow control socket. Docker credentials and the Docker socket stay on the host.

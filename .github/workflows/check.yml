@@ -26,8 +26,12 @@ on:
       os:
         description: Runner to use
         type: choice
-        options: [ubuntu-24.04, windows-latest]
+        options: [ubuntu-24.04, ubuntu-24.04-arm, windows-latest]
         default: ubuntu-24.04
+      minutes:
+        description: Minutes until the run is stopped
+        type: number
+        default: 90
 
 permissions:
   contents: read
@@ -36,7 +40,7 @@ jobs:
   run:
     name: ${{ inputs.ref }} (${{ inputs.os }})
     runs-on: ${{ inputs.os }}
-    timeout-minutes: 120
+    timeout-minutes: ${{ fromJSON(inputs.minutes) }}
     defaults:
       run:
         shell: bash

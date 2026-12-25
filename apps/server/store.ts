@@ -41,8 +41,9 @@ import type {
   BotActivity, TaskClosedBy, TaskOpenedBy, TaskUsage, WireBot,
   WireMessage, WireTask, BotProject as BotProjectRecord,
 } from "../../packages/shared/wire.ts";
-import { mainThread } from "./main-thread.ts";
-import { apartThread, betweenBots, movesThreadToTop, nextOpenThread, onBotRow, type BotMovedTo } from "../../packages/shared/wire.ts";
+import { taskCountsAsBotUnread } from "./bot-unread.ts";
+import { mainThread, staysLastAsked } from "./main-thread.ts";
+import { apartThread, betweenBots, movesThreadToTop, nextOpenThread, type BotMovedTo } from "../../packages/shared/wire.ts";
 import { parseConnectorTools } from "./connector-tools.ts";
 import { sameModelSelection } from "../../packages/shared/thread-model.ts";
 import { initialGreetingMessage } from "./initial-greeting.ts"; import { createDefaultBot, defaultBotRefusal } from "./default-bot.ts";
@@ -113,7 +114,7 @@ export type StoreChange =
   | { type: "message.patch"; threadId: string; message: Message }
   | { type: "thread"; threadId: string; activeLeafId: string }
   | { type: "thread.deleted"; threadId: string }
-  | { type: "bot"; botId: string }
+  | { type: "bot"; botId: string; hostOnly?: true }
   | { type: "bot.deleted" | "bot.left"; botId: string }
   /** The fleet was reordered as a whole; the broadcast carries every id in its new place. */
   | { type: "bots.order" };
@@ -171,10 +172,6 @@ function tightenRegistryFile(file: string): void {
 const messagesFile = (threadId: string) => join(DATA_DIR, `messages-${threadId}.json`);
 
 export const sectionKey = (section?: string | null): string => section?.trim() || "";
-
-export function taskCountsAsBotUnread(task: { unread?: boolean; routineRunId?: string; background?: true; chatGroup?: unknown }): boolean {
-  return Boolean(task.unread) && onBotRow(task);
-}
 
 export class Store {
   bots: BotRecord[] = [];
@@ -716,22 +713,15 @@ export class Store {
     if (loaded && index >= 0) loaded[index] = { ...loaded[index]!, media };
   }
 
-  /** One pass over stored rows that show pictures without sizes, a batch per macrotask so requests keep flowing. */
-  async backfillMediaSizes(batch = 200): Promise<number> {
-    let after = 0;
+  async backfillMediaSizes(maxBlockMs = 4): Promise<number> {
     let filled = 0;
-    for (;;) {
-      const rows = mdb.messagesMissingMediaSizes(after, batch);
-      if (!rows.length) return filled;
-      for (const row of rows) {
-        after = row.rowid;
-        const media = missingMediaSizes(row.message);
-        if (!media) continue;
-        this.keepMediaSizes(row.threadId, row.message.id, media);
-        filled += 1;
-      }
-      await new Promise((resolve) => setImmediate(resolve));
-    }
+    await mdb.visitMessagesMissingMediaSizes(maxBlockMs, (threadId, message) => {
+      const media = missingMediaSizes(message);
+      if (!media) return;
+      this.keepMediaSizes(threadId, message.id, media);
+      filled += 1;
+    });
+    return filled;
   }
 
   threadPreviews(threadIds: readonly string[], limit: number): Map<string, ThreadPage> {
@@ -1436,7 +1426,7 @@ export class Store {
     if (isDeepStrictEqual(task?.resumeCursors[instanceId], cursor) && (!mirrored || isDeepStrictEqual(bot.resumeCursors[instanceId], cursor))) return;
     if (task) task.resumeCursors[instanceId] = cursor; if (mirrored) bot.resumeCursors[instanceId] = cursor;
     saveRegistryFor("the conversation's engine session", () => this.saveBotsSoon());
-    this.emit({ type: "bot", botId });
+    this.emit({ type: "bot", botId, hostOnly: true });
   }
 
   markTaskDispatched(botId: string, threadId: string, instanceId: string) {
@@ -1640,6 +1630,7 @@ export class Store {
     if (!bot || !task) return null;
     if (patch.projectId !== undefined && this.ownBot(botId) && !this.project(botId, patch.projectId)) return null;
     const revocation = keptRevocation(threadApproval(task, bot), threadApproval({ ...task, ...patch }, bot), patch);
+    const alreadyRead = task.unread === false && patch.unread === false && Object.keys(patch).length === 1;
     this.commitBotChange(bot, "the thread change", () => {
       for (const key of TASK_PATCH_FIELDS) {
         if (Object.prototype.hasOwnProperty.call(patch, key)) {
@@ -1653,7 +1644,7 @@ export class Store {
       if (bot.threadId === threadId) this.mirrorActiveTask(bot, task);
       bot.unread = bot.tasks!.some(taskCountsAsBotUnread);
     }, revocation && (() => Object.assign(task, revocation)), Object.keys(patch).every((key) => TURN_MARKS.has(key)) ? "later" : touchesPermissions(patch) ? "now" : "soon");
-    this.emit({ type: "bot", botId });
+    this.emit({ type: "bot", botId, ...(alreadyRead ? { hostOnly: true } : {}) });
     return task;
   }
 
@@ -1815,9 +1806,10 @@ export class Store {
   setTaskAskedAt(botId: string, threadId: string, at: number): TaskRecord | null {
     const task = this.taskByThread(botId, threadId);
     if (!task || !Number.isFinite(at) || (task.askedAt ?? -1) >= at) return task ?? null;
+    const mainThreadStays = staysLastAsked(this.tasks(botId), task);
     task.askedAt = at;
     saveRegistryFor("when you last wrote in this thread", () => this.saveBotsLater());
-    this.emit({ type: "bot", botId });
+    this.emit({ type: "bot", botId, ...(mainThreadStays ? { hostOnly: true } : {}) });
     return task;
   }
 

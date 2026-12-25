@@ -7,7 +7,7 @@ describe("codex set_status dynamic tool", () => {
     expect(codexStatusThreadParams("0.167.0").dynamicTools).toContainEqual(
       expect.objectContaining({ type: "function", name: "set_status", deferLoading: false, inputSchema: expect.objectContaining({ required: ["status"] }) }),
     );
-    expect(codexStatusThreadParams("0.167.0").dynamicTools).toContainEqual(expect.objectContaining({ name: "send_message", deferLoading: false, inputSchema: expect.objectContaining({ required: ["text", "end_turn"] }) }));
+    expect(codexStatusThreadParams("0.167.0").dynamicTools).toContainEqual(expect.objectContaining({ name: "send_message", deferLoading: false, inputSchema: expect.objectContaining({ required: ["end_turn"] }) }));
     expect(codexStatusThreadParams("0.170.2").dynamicTools).toHaveLength(2);
     expect(codexStatusThreadParams("0.166.9")).toEqual({});
     expect(codexStatusThreadParams(null)).toEqual({});

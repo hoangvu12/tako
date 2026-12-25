@@ -963,7 +963,11 @@ export class RoutineManager {
     try {
       const now = this.now();
       for (const run of this.runs) { const stop = stopDue(run, now); if (stop) await this.stopRun(run, stop.detail, stop.status); }
-      removeSpentOnce(this.routines, this.runs, now, (id) => this.remove(id));
+      removeSpentOnce(this.routines, this.runs, now, {
+        drop: (ids, markSeen) => this.commitMutation(() => { this.routines = this.routines.filter((routine) => !ids.includes(routine.id)); markSeen(); }),
+        runChanged: (run) => this.emitRun(run),
+        deleted: (routineId) => this.options.emit?.({ kind: "routine.deleted", routineId }),
+      });
       if (this.options.heldAfterWake?.()) return;
       const isDue = (routine: Routine) => !this.closing && routine.enabled && this.targetState(routine) !== "missing" && (!routine.checks
         ? routine.nextRunAt != null && routine.nextRunAt <= now

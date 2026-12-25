@@ -13,13 +13,13 @@ import { ensureThreadResultLog } from "./thread-result-log.ts";
 import { ensureFactStore, ensureLibraryStore, ensureMemoryIndex } from "./message-db-memory-index.ts";
 import { currentMessageDb, messageSearchWorker, preparedStatement } from "./message-db-connection.ts";
 import { readableJson, rowToMessage, threadPreviewRows, threadRowsBefore, type ThreadRows, type ThreadTailRows } from "./message-db-rows.ts";
-import { afterLatestReset, searchMessagesInDatabase, type SearchHit } from "./message-search-query.ts";
+import { afterLatestReset, CLEARED_OR_DAMAGED_ROW, searchMessagesInDatabase, type SearchHit } from "./message-search-query.ts";
 import { ensureMessageSearchIndex, ensureRecallIndex } from "./message-text-index.ts";
 import { rollbackKeeping } from "./sqlite-rollback.ts"; import { closedOnThrow, openAtStart, ownerOnly } from "./message-db-recover.ts"; import { ensureRoom } from "./disk-room.ts";
 import type { Notification, NotificationLogEntry } from "../../packages/shared/notification.ts";
 export { closeMessageDb, closeMessageSearch } from "./message-db-connection.ts";
 export type { SearchHit } from "./message-search-query.ts";
-export type { ThreadRows, ThreadTailRows } from "./message-db-rows.ts"; import { missingMediaRows, setMediaRow } from "./message-media-rows.ts";
+export type { ThreadRows, ThreadTailRows } from "./message-db-rows.ts"; import { setMediaRow, visitMissingMediaRows } from "./message-media-rows.ts";
 
 const DB_FILE = () => join(DATA_DIR, "messages.db");
 /** The rows the Today page reads, and among them the failed tool calls. JSON.stringify escapes every quote inside a
@@ -27,6 +27,7 @@ const DB_FILE = () => join(DATA_DIR, "messages.db");
 const WORK_KINDS = "kind IN ('activity', 'digest', 'options')";
 const CARD_KINDS = "kind IN ('secret', 'signin', 'connector')";
 const FAILED_CALL = "kind = 'activity' AND instr(json, '\"ok\":false') > 0";
+const START_SWEEP = "(kind IN ('goal.run', 'compacted') OR (kind = 'activity' AND instr(json, '\"rescue\":{') > 0) OR (kind = 'text' AND instr(json, '\"setupSuggestion\":{') > 0))";
 
 function open(): DatabaseSync {
   mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
@@ -54,9 +55,11 @@ function schemaOn(db: DatabaseSync): DatabaseSync {
     CREATE INDEX IF NOT EXISTS messages_thread_at ON messages(thread_id, at);
     -- Partial, so no other query's plan can move onto them: only a statement that repeats the WHERE may use one.
     CREATE INDEX IF NOT EXISTS messages_work_at ON messages(kind, at) WHERE ${WORK_KINDS};
+    CREATE INDEX IF NOT EXISTS messages_start_sweep ON messages(kind) WHERE ${START_SWEEP};
     CREATE INDEX IF NOT EXISTS messages_cards_at ON messages(kind, at) WHERE ${CARD_KINDS};
     CREATE INDEX IF NOT EXISTS messages_design ON messages(kind) WHERE kind = 'design';
     CREATE INDEX IF NOT EXISTS messages_failed_at ON messages(at) WHERE ${FAILED_CALL};
+    CREATE INDEX IF NOT EXISTS messages_cleared_at ON messages(thread_id, at) WHERE ${CLEARED_OR_DAMAGED_ROW};
     CREATE TABLE IF NOT EXISTS thread_state (
       thread_id TEXT PRIMARY KEY,
       active_leaf_id TEXT
@@ -448,14 +451,14 @@ export function updateMessage(threadId: string, message: Message): void {
   prepared("UPDATE messages SET at = ?, role = ?, kind = ?, text = ?, json = ? WHERE thread_id = ? AND id = ?").run(message.at, message.role, message.kind, message.text ?? null, JSON.stringify(message), threadId, message.id);
 }
 
-export const messagesMissingMediaSizes = (afterRowid: number, limit: number) => missingMediaRows(db(), afterRowid, limit);
+export const visitMessagesMissingMediaSizes = (maxBlockMs: number, visit: (threadId: string, message: Message) => void) => visitMissingMediaRows(db, maxBlockMs, visit);
 export const setMessageMediaSizes = (threadId: string, messageId: string, media: NonNullable<Message["media"]>) => setMediaRow(db(), threadId, messageId, media);
 
 export function workingGoalRunMessages(): Array<{ threadId: string; message: Message }> {
   const rows = db()
     .prepare(
-      "SELECT thread_id, json FROM messages " +
-      "WHERE kind = 'goal.run' AND json_extract(json, '$.goalRun.status') = 'working'",
+      `SELECT thread_id, json FROM messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} ` +
+      "AND kind = 'goal.run' AND json_extract(json, '$.goalRun.status') = 'working'",
     )
     .all() as Array<{ thread_id: string; json: string }>;
   return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
@@ -463,7 +466,7 @@ export function workingGoalRunMessages(): Array<{ threadId: string; message: Mes
 
 export function runningCompactionMessages(): Array<{ threadId: string; message: Message }> {
   const rows = db()
-    .prepare("SELECT thread_id, json FROM messages WHERE kind = 'compacted' AND json_extract(json, '$.compacted.state') = 'running'")
+    .prepare(`SELECT thread_id, json FROM messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} AND kind = 'compacted' AND json_extract(json, '$.compacted.state') = 'running'`)
     .all() as Array<{ thread_id: string; json: string }>;
   return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
 }
@@ -486,7 +489,7 @@ export function designCards(of: "designId" | "botId", id: string): Array<{ threa
 export function openRescueMessages(): Array<{ threadId: string; message: Message }> {
   const rows = db()
     .prepare(
-      "SELECT thread_id, json FROM messages WHERE kind = 'activity' AND json_extract(json, '$.tool.rescue') IS NOT NULL " +
+      `SELECT thread_id, json FROM messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} AND kind = 'activity' AND json_extract(json, '$.tool.rescue') IS NOT NULL ` +
       "AND json_extract(json, '$.tool.rescue.settled') IS NULL AND json_extract(json, '$.tool.rescue.over') IS NULL",
     )
     .all() as Array<{ thread_id: string; json: string }>;
@@ -686,17 +689,22 @@ export function deleteThreads(threadIds: readonly string[], beforeCommit?: () =>
   });
 }
 
-/** Option-card rows whose card names one of `tools`, oldest first; the caller judges each card itself. */
+/** Option cards neither answered nor dismissed that name one of `tools`, oldest first; the caller judges each card itself. */
 export function optionCardsForTools(tools: readonly string[]): Array<{ threadId: string; messageId: string }> {
   if (tools.length === 0) return [];
   const rows = db()
-    .prepare(`SELECT thread_id, id FROM messages WHERE kind = 'options' AND json_extract(json, '$.card.tool') IN (${tools.map(() => "?").join(", ")}) ORDER BY rowid`)
+    .prepare(
+      `SELECT thread_id, id FROM messages INDEXED BY messages_work_at WHERE ${WORK_KINDS} AND kind = 'options' AND json_extract(json, '$.card.tool') IN (${tools.map(() => "?").join(", ")}) ` +
+      "AND coalesce(json_extract(json, '$.card.answered'), 0) IN (0, '') AND coalesce(json_extract(json, '$.card.dismissed'), 0) IN (0, '') ORDER BY rowid",
+    )
     .all(...tools) as Array<{ thread_id: string; id: string }>;
   return rows.map((row) => ({ threadId: row.thread_id, messageId: row.id }));
 }
 
 export function threadsWithSuggestion(kind: string, text: string): string[] {
-  const rows = db().prepare("SELECT DISTINCT thread_id FROM messages WHERE kind = 'text' AND text = ? AND json_extract(json, '$.setupSuggestion.kind') = ?").all(text, kind) as Array<{ thread_id: string }>;
+  const rows = db().prepare(
+    `SELECT DISTINCT thread_id FROM messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} AND kind = 'text' AND text = ? AND json_extract(json, '$.setupSuggestion.kind') = ?`,
+  ).all(text, kind) as Array<{ thread_id: string }>;
   return rows.map((row) => row.thread_id);
 }
 

@@ -4417,6 +4417,47 @@ describe("a one-time routine is cleaned up after it runs and can be switched off
   });
 });
 
+describe("several finished one-time routines are cleaned up together", () => {
+  const start = Date.parse("2026-09-13T08:00:00Z");
+  const twoFinished = () => {
+    const h = harness(start);
+    const ids = ["Call the bank", "Water the plants"].map((name) => h.manager.create({
+      name, prompt: "Remind me", botId: "maus-1", enabled: false, schedule: { type: "once", at: start + 60_000 },
+    }).id);
+    h.setNow(start + 120_000);
+    h.emitted.length = 0;
+    return { ...h, ids, deleted: () => h.emitted.filter((frame) => frame.kind === "routine.deleted").map((frame) => frame.routineId) };
+  };
+
+  it("keeps them all and announces nothing while the save fails, then removes them at the next pass", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const h = twoFinished();
+    rmSync(h.options.file!);
+    mkdirSync(h.options.file!);
+    await h.manager.tick();
+    expect(h.manager.listRoutines().map((routine) => routine.id).sort()).toEqual([...h.ids].sort());
+    expect(h.deleted()).toEqual([]);
+
+    rmSync(h.options.file!, { recursive: true });
+    await h.manager.tick();
+    expect(h.deleted().sort()).toEqual([...h.ids].sort());
+    expect(new RoutineManager(h.options).listRoutines()).toEqual([]);
+  });
+
+  it("still announces the others when a listener fails on one", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const h = twoFinished();
+    const told: string[] = [];
+    h.options.emit = (frame) => {
+      if (frame.kind !== "routine.deleted") return;
+      told.push(String(frame.routineId));
+      if (told.length === 1) throw new Error("listener failed");
+    };
+    await h.manager.tick();
+    expect(told.sort()).toEqual([...h.ids].sort());
+  });
+});
+
 describe("a restart that clears stuck work", () => {
   it("fails a running run for good, so the next start never runs it a second time", async () => {
     const h = harness();
