@@ -464,16 +464,14 @@ export class McpOAuthManager {
       this.markNeedsSignIn(name, record.url);
       return null;
     }
-    let answer: Awaited<ReturnType<typeof postForm>>;
-    try {
-      answer = await postForm(record.tokenEndpoint, {
-        grant_type: "refresh_token",
-        refresh_token: tokens.refresh,
-        resource: record.url,
-      }, client);
-    } catch {
-      return stillValid ? tokens.access : null;
-    }
+    const answer = await postForm(record.tokenEndpoint, {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh,
+      resource: record.url,
+    }, client).catch(() => null);
+    const kept = this.store.get(name, record.url);
+    if (kept?.tokens?.access !== tokens.access || kept.tokens.refresh !== tokens.refresh) return kept?.tokens?.access ?? null;
+    if (!answer) return stillValid ? tokens.access : null;
     const next = answer.status >= 200 && answer.status < 300 ? tokensFrom(answer.body, tokens) : null;
     if (!next) {
       const dead = (answer.status === 400 || answer.status === 401)
@@ -482,8 +480,6 @@ export class McpOAuthManager {
       this.markNeedsSignIn(name, record.url);
       return null;
     }
-    // the entry may have been removed or re-pointed while this was in flight
-    if (!this.store.get(name, record.url)) return null;
     this.store.put(name, { ...record, state: "signed-in", tokens: next });
     return next.access;
   }
