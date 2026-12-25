@@ -1898,13 +1898,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const bot = botInThread(stateRef.current, botId, threadId);
       return bot?.threadId === threadId ? bot?.messages : undefined;
     };
-    const persistCard = (botId: string, messageId: string, patch: Partial<OptionCardData>) => {
-      fetch(`/api/bots/${botId}/cards/${messageId}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(patch),
-      }).catch(() => {});
-    };
+    const persistCard = (botId: string, messageId: string, patch: Partial<OptionCardData>) =>
+      api(`/api/bots/${botId}/cards/${messageId}`, { method: "PATCH", body: JSON.stringify(patch) });
 
     const waitForExecutionSettings = async (expectedBots: Bot[], threadId?: string) => {
       // Capture this send's task save before waiting on slower profile saves.
@@ -2136,7 +2131,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             });
           break;
         case "send": {
-          if (quizBeforeSend) persistCard(action.botId, quizBeforeSend.id, { dismissed: true });
+          if (quizBeforeSend) persistCard(action.botId, quizBeforeSend.id, { dismissed: true }).catch(() => rawDispatch({ type: "dismissCardFailed", botId: action.botId, messageId: quizBeforeSend.id }));
           const threadId =
             action.threadId ?? stateRef.current.bots.find((bot) => bot.id === action.botId)?.threadId;
           const sendId = action.sendId ?? randomUuid();
@@ -2259,7 +2254,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                   }),
                 });
               }
-              persistCard(action.botId, action.messageId, { answered: action.answer, dismissed: true });
+              persistCard(action.botId, action.messageId, { answered: action.answer, dismissed: true }).catch(showError);
               return api(`/api/bots/${action.botId}/messages`, {
                 method: "POST",
                 body: JSON.stringify({ text: action.answer, threadId: action.threadId }),
@@ -2276,17 +2271,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         case "dismissCard": {
           const { host, card } = cardTarget(action);
-          if (card?.requestId && host) {
-            api(`/api/threads/${action.threadId ?? host.threadId}/respond`, {
+          const saved = card?.requestId && host
+            ? api(`/api/threads/${action.threadId ?? host.threadId}/respond`, {
               method: "POST",
               body: JSON.stringify({ requestId: card.requestId, ...dismissResponse(card) }),
-            }).catch((error) => {
-              rawDispatch({ type: "dismissCardFailed", botId: action.botId, messageId: action.messageId });
-              showError(error);
-            });
-          } else {
-            persistCard(action.botId, action.messageId, { dismissed: true });
-          }
+            })
+            : persistCard(action.botId, action.messageId, { dismissed: true });
+          saved.catch((error) => {
+            rawDispatch({ type: "dismissCardFailed", botId: action.botId, messageId: action.messageId });
+            showError(error);
+          });
           break;
         }
         case "newBot": {
