@@ -5,7 +5,7 @@ import { eachNode, sourcesUnder, unique, type Source as AnySource } from "./read
 
 export interface Doable { method: string; path: string }
 
-const LETS_THROUGH_OR_REFUSES = new Set(["device-bots/moving-bots.ts", "device-move/move-routes.ts", "host/bot-access-gate.ts", "host/team-private.ts", "request-auth.ts"]);
+const LETS_THROUGH_OR_REFUSES = new Set(["device-bots/moving-bots.ts", "device-move/move-routes.ts", "request-auth.ts"]);
 const FOR_BOTS_AND_TESTS = /^\/api\/(?:internal|testing)\//;
 
 const takes = (route: SourceRoute, one: Doable) => route.matches.test(samplePath(one.path));

@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { defaultBotPerson } from "../../../packages/shared/default-bot.ts";
 import type { HomePlan, StaysBehind } from "../../../packages/shared/device-move.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { linkRoute } from "../device-link/route.ts";
@@ -30,7 +29,7 @@ export function createHomePlan({ link, bots, staysBehind, approvedFor, index }: 
   approvedFor(home: string): ApprovedLists;
   index(): Pick<HomeIndex, "lastRead" | "gap">;
 }): { planFor(home: string): Promise<PlannedHome>; routes: RouteHandler } {
-  const mainBot = () => bots().find((bot) => bot.defaultBot && !defaultBotPerson(bot) && bot.movedTo?.state !== "moved");
+  const mainBot = () => bots().find((bot) => bot.defaultBot && bot.movedTo?.state !== "moved");
   const leaves = async (home: string, joins: boolean) => {
     const bot = mainBot();
     return bot ? { name: bot.name, staysBehind: await staysBehind(bot, home, joins) } : { name: null, staysBehind: [] };
@@ -41,7 +40,7 @@ export function createHomePlan({ link, bots, staysBehind, approvedFor, index }: 
   function unread(device: { id: string; name: string }): Array<{ device: string; name: string | null; list: StaysBehind[] }> {
     const view = index().gap() ? null : index().lastRead();
     const known = view?.devices.some(({ id }) => id === device.id);
-    const main = view?.bots.find((row) => row.owner === device.id && row.defaultBot && !defaultBotPerson(row));
+    const main = view?.bots.find((row) => row.owner === device.id && row.defaultBot);
     return known && !main ? [] : [{ device: device.id, name: main?.name ?? null, list: [{ kind: "unreadList", names: [device.name] }] }];
   }
 

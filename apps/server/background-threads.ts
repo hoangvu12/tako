@@ -120,7 +120,7 @@ const BOT_MADE_TITLE = /^(?:Updates|What .+ can do|.+ · Results)$/u;
 /** A chat a bot made by itself before only the person made chats: one a bot opened, and the
  * automatic results, updates and intro chats. Hidden only while the person never wrote there; nothing is deleted. */
 export function botMadeChat(task: TaskRecord): boolean {
-  if (task.openedBy?.kind === "pair" || task.background || task.routineRunId || task.askedAt !== undefined || task.pinned || task.sharedChat || task.private) return false;
+  if (task.openedBy?.kind === "pair" || task.background || task.routineRunId || task.askedAt !== undefined || task.pinned) return false;
   return Boolean(task.openedBy || BOT_MADE_TITLE.test(task.title));
 }
 

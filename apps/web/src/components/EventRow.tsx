@@ -8,7 +8,6 @@ import { openBot } from "@/state/thread-navigation";
 import { openBotSettingsPage } from "./bot-panel/panel-link";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
-import { PersonFace } from "./TeamOwner";
 import { useOpenDm } from "./right-side/use-open-dm";
 import { useOpenHelper } from "./right-side/use-open-helper";
 
@@ -19,7 +18,6 @@ export const LINE_ACTION = cn("inline-flex min-h-6 shrink-0 items-center gap-1 r
 
 function LineFace({ icon, bots }: { icon: LineIcon; bots: readonly Bot[] }) {
   if (icon.kind === "glyph") return icon.name === "subagent" ? <Split size={13} aria-hidden="true" /> : <Icon name={icon.name} size={13} />;
-  if (icon.kind === "person") return <PersonFace person={{ email: icon.email, name: icon.name, role: "member" }} size={16} />;
   const bot = bots.find((one) => one.id === icon.botId) ?? bots.find((one) => one.name === icon.name);
   return <BotAvatar bot={bot ?? { name: icon.name, color: "blue" }} state="happy" size={16} motion="none" motionKey={0} animated={false} />;
 }

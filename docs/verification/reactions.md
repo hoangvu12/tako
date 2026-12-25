@@ -39,16 +39,6 @@ engine receives `allow` and `deny`, and each card records
 Evidence is written beside the fixture's server log as
 `<server-log>.reactions.json` and `<server-log>.reaction-cards.json`.
 
-On a workspace several people share, each person reacts as their own key:
-
-```sh
-pnpm exec vp test run apps/server/bot-visibility.e2e.test.ts -t "reaction their own"
-```
-
-Ada's and Bob's 👍 sit side by side with their names, Ada's 👎 replaces only
-her own, `GET /api/auth/session` returns each session's `reactor` key, and the
-three replies reach the bot attributed to the person who reacted.
-
 ## A bot's reaction
 
 ```sh

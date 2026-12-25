@@ -57,7 +57,7 @@ export interface TaskRouteDeps {
   revokeInternalCapabilitiesForThread(threadId: string): void;
   stagedSkillCleanupsForThread(threadId: string): Array<{ botId: string; stagedId: string }>;
   rejectDeletedThreadSkillStages(cleanups: Array<{ botId: string; stagedId: string }>): void;
-  /** A person opened this conversation (a Team Cloud's Needs you lines for them there are done). */
+  /** A person opened this conversation (its Needs you lines are done). */
   threadRead?(auth: RequestAuth, threadId: string): void;
   /** A new chat was started from this one (`from`, the composer's /new): its memory is captured. */
   leftForNewChat?(botId: string, fromThreadId: string, newThreadId: string): void;
@@ -72,8 +72,7 @@ export interface TaskRouteDeps {
   engineHere?(instanceId: string): boolean;
 }
 
-/** `deleteTasks`: the same deletion for the server's own use (a person leaving a Team Cloud, host/team-member-left.ts). */
-export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTasks(botId: string, threadIds: string[]): ReturnType<TaskRouteDeps["store"]["deleteTasks"]> } {
+export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
   const {
     store, coordinator, handoffs, threadStarters, phoneSecretSubmissions, titleRegenerations,
     directTurnGenerationByThread, actorKey,
@@ -113,7 +112,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
     }
     return result;
   };
-  return Object.assign(async ({ req, res, url, path, method, auth, json, readBody }: Parameters<RouteHandler>[0]) => {
+  return async ({ req, res, url, path, method, auth, json, readBody }) => {
     let m: RegExpMatchArray | null = null;
 
     // Folders never own settings, transcripts or working directories; the "project" wire names stay.
@@ -207,7 +206,6 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       const task = store.createTask(bot.id, typeof body.title === "string" ? body.title : undefined, body.select !== false, body.projectId, undefined, body.approvalMode, undefined, cwd,
         startsSideConversation(store, bot.id));
       if (!task) return json(res, 500, { error: "couldn't create that task" });
-      // Who opened it decides who may answer its cards on a shared workspace.
       if (auth.kind === "session") threadStarters.set(task.threadId, actorKey(auth));
       archiveEmptySideConversations(store, bot.id, task.threadId, (threadId) => threadBusy(bot.id, threadId));
       if (body.select !== false) deps.starChat?.(bot.id, task.threadId);
@@ -450,5 +448,5 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       }
     }
     return PASS;
-  }, { deleteTasks });
+  };
 }

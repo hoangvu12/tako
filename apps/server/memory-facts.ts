@@ -289,9 +289,8 @@ export function markBotWritten(owner: string, added: ReadonlyArray<{ file: strin
   });
 }
 
-/** The About me owner: one per server, or one per person on a Team Cloud. */
-export function aboutOwner(person?: string): string {
-  return person ? `about:${createHash("sha256").update(person).digest("hex").slice(0, 16)}` : "about";
+export function aboutOwner(): string {
+  return "about";
 }
 
 export function parseAboutHistory(history: readonly HistoryEntry[]): ParsedFact[] {

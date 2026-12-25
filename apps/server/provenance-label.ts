@@ -2,7 +2,7 @@
 //
 //   [From <who> · <what> · <authority>]
 //
-// `who` names the sender and what it is: "Ada (person)", "Ada (person, Admin)", "@Sales (bot)",
+// `who` names the sender and what it is: "Ada (person, relayed by another app)", "@Sales (bot)",
 // "routine \"Daily brief\"", "webhook \"Stripe\"", "dusk bot".
 // `what` says what the line is: message, assignment, consultation, report, question, answer, event, run, notice.
 // `authority` is exactly one of three. Only a person's own typed or spoken line is their own request; work handed on
@@ -39,12 +39,6 @@ export function fromNoteWith(who: string, what: string, authority: Authority, se
   return `${note.slice(0, -1)}: ${noteField(sentence, SENTENCE_MAX)}]`;
 }
 
-export const ROLE_WORDS: Record<string, string> = { owner: "Super admin", admin: "Admin" };
-
-export const personWho = (name: string, role?: string): string => {
-  const word = role ? ROLE_WORDS[role] : undefined;
-  return `${name} (person${word ? `, ${word}` : ""})`;
-};
 export const relayedWho = (name: string | undefined): string => `${name?.trim() || "someone"} (person, relayed by another app)`;
 export const botWho = (name: string): string => `@${name} (bot)`;
 export const routineWho = (name: string | undefined): string => name?.trim() ? `routine ${JSON.stringify(name.trim())}` : "a routine";
@@ -53,15 +47,11 @@ export const appEventWho = (app: string, event?: string): string => `${app}${eve
 
 export type ProvenanceLine = Partial<Pick<Message, "role" | "kind" | "relayed" | "via" | "sender" | "peerAsk" | "aside" | "reaction">>;
 
-/** What a chat's person lines need: `shared` when more than one person can write in the chat, so each person's line is
- * named; `role` the team role of a line's sender, if any. */
 export interface LineLabels {
-  shared: boolean;
   name(line: Pick<Message, "sender">): string;
-  role?(line: Pick<Message, "sender">): string | undefined;
 }
 
-export const PRIVATE_CHAT: LineLabels = { shared: false, name: (line) => line.sender?.name ?? "" };
+export const PRIVATE_CHAT: LineLabels = { name: (line) => line.sender?.name ?? "" };
 
 /** The note a person-role line carries, or undefined for the person's own typed line in a one-on-one chat. Bot lines
  * (`peerAsk`) carry their own notes and are not this function's. */
@@ -71,7 +61,6 @@ export function lineNote(line: ProvenanceLine, labels: LineLabels): string | und
   if (app && line.relayed) return fromNote(`${labels.name(line) || "someone"} (person, in a ${MESSENGER_LABELS[app]} group)`, what, AUTHORITY.info);
   if (app) return fromNoteWith(`${labels.name(line) || "your person"} (on ${MESSENGER_LABELS[app]})`, what, AUTHORITY.own, chatAppStyle(app));
   if (line.relayed) return fromNote(relayedWho(labels.name(line)), what, AUTHORITY.info);
-  if (labels.shared) return fromNote(personWho(labels.name(line) || "someone", labels.role?.(line)), what, AUTHORITY.own);
   return undefined;
 }
 

@@ -1,4 +1,4 @@
-// Who each thread is for (server-private, 0600, never on the wire): decides whose session may answer its cards on a shared workspace.
+// Who each thread is for (server-private, 0600, never on the wire): which device's language its lines are written in.
 import { readFileSync } from "node:fs";
 
 import { writeFileAtomic } from "./atomic.ts";

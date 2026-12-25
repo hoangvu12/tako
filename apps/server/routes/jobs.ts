@@ -1,7 +1,5 @@
 // With `wait` and the `version` a previous read returned, the request is held until the job changes or the wait runs out.
-import type { RequestAuth } from "../request-auth.ts";
 import type { SessionRegistry } from "../sessions.ts";
-import type { Viewer, VisibleSet } from "../bot-visibility.ts";
 import type { Coordinator } from "../coordinator.ts";
 import { jobView, type ConversationState, type JobScope, type JobView } from "../job-view.ts";
 import { hasQueuedSteeredMessages } from "../steer-queue.ts";
@@ -16,8 +14,6 @@ const SETTLE_MS = 150;
 export interface JobRouteDeps {
   store: Pick<Store, "bot" | "botByThread" | "taskByThread" | "onChange">;
   coordinator: Pick<Coordinator, "job">;
-  viewerFor(auth: RequestAuth): Viewer;
-  visibleTo(viewer: Viewer): VisibleSet;
   /** A held read outlives its start: the session is asked again before it answers. */
   sessions: Pick<SessionRegistry, "isLive">;
   now?: () => number;
@@ -38,7 +34,7 @@ export function createJobRoutes(deps: JobRouteDeps): RouteHandler {
     };
   };
 
-  const read = (threadId: string, scope: JobScope, since: number, full: boolean, visible: VisibleSet): JobView | null => {
+  const read = (threadId: string, scope: JobScope, since: number, full: boolean): JobView | null => {
     const conversation = conversationOf(threadId);
     if (!conversation) return null;
     const owner = store.botByThread(threadId);
@@ -48,7 +44,6 @@ export function createJobRoutes(deps: JobRouteDeps): RouteHandler {
       activityOf: (row) => store.taskByThread(row.assignee.botId, row.assignee.destination.threadId)?.activity,
       nameOf: (botId) => store.bot(botId)?.name,
       titleOf: (row) => store.taskByThread(row.assignee.botId, row.assignee.destination.threadId)?.title,
-      visible: (thread) => visible.thread(thread),
     });
   };
 
@@ -73,9 +68,7 @@ export function createJobRoutes(deps: JobRouteDeps): RouteHandler {
     const since = params.has("since") ? sinceParam : now();
     const full = params.get("full") === "1";
     const known = params.get("version") ?? "";
-    const visible = deps.visibleTo(deps.viewerFor(auth));
-    if (!visible.thread(threadId)) return json(res, 404, { error: "no such conversation" });
-    const view = read(threadId, scope, since, full, visible);
+    const view = read(threadId, scope, since, full);
     if (!view) return json(res, 404, { error: "no such conversation" });
     if (!wait || view.version !== known) return json(res, 200, view);
 
@@ -95,7 +88,7 @@ export function createJobRoutes(deps: JobRouteDeps): RouteHandler {
       const look = (always: boolean) => {
         if (done) return;
         let next: JobView | null;
-        try { next = read(threadId, scope, since, full, visible); } catch (error) { return finish({ error }); }
+        try { next = read(threadId, scope, since, full); } catch (error) { return finish({ error }); }
         if (always || !next || next.version !== known) finish({ view: next });
       };
       const abandoned = () => finish({ view: null });
@@ -110,12 +103,11 @@ export function createJobRoutes(deps: JobRouteDeps): RouteHandler {
     if (res.writableEnded || res.destroyed) return;
     if ("error" in held) throw held.error;
     if (!held.view) return json(res, 404, { error: "no such conversation" });
-    // The hold may have outlived a sign-out or an audience change: authorize again.
+    // The hold may have outlived a sign-out: authorize again.
     if (auth.kind === "session" && !deps.sessions.isLive(auth.session.id)) {
       return json(res, 401, { error: "unauthorized: this session has expired or was revoked" });
     }
-    const visibleNow = deps.visibleTo(deps.viewerFor(auth));
-    const fresh = visibleNow.thread(threadId) ? read(threadId, scope, since, full, visibleNow) : null;
+    const fresh = read(threadId, scope, since, full);
     if (!fresh) return json(res, 404, { error: "no such conversation" });
     return json(res, 200, fresh);
   };

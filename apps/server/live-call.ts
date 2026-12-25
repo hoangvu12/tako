@@ -13,7 +13,7 @@ export const LIVE_NEEDS_AZURE = "Live calls through Azure OpenAI need the resour
  * Exception: Azure OpenAI refuses `session.client`, so an Azure call goes without this list and its caller's channel keeps
  * Azure's default events. Read that as: the caller may send session or item events and receive events holding the bot's
  * instructions (not checked against Azure itself). So an Azure call is only for an admin or the owner of a single-owner
- * server, never another team Member, a shared workspace's non-admin or anyone else: azureLiveCallRefusal in live-access.ts,
+ * server, never a chat-only device or anyone else: azureLiveCallRefusal in live-access.ts,
  * asked by LiveCallController.start. */
 export const LIVE_DATA_CHANNEL = {
   allowed_client_events: ["session.close"],

@@ -45,8 +45,7 @@ function workspaceIds(): string[] {
   return existsSync(WORKSPACES_DIR) ? readdirSync(WORKSPACES_DIR).filter((name) => statSync(join(WORKSPACES_DIR, name)).isDirectory()) : [];
 }
 
-/** `aboutMe`: the server's About me text, or null on a Team Cloud (each person's lives with them). */
-export function migrateMemory(dataDir: string, input: { botIds: readonly string[]; aboutMe: string | null; now?: Date }): MigrationReport | null {
+export function migrateMemory(dataDir: string, input: { botIds: readonly string[]; aboutMe: string; now?: Date }): MigrationReport | null {
   const marker = join(dataDir, MIGRATION_FILE);
   if (existsSync(marker)) return null;
   const now = input.now ?? new Date();
@@ -93,11 +92,9 @@ export function migrateMemory(dataDir: string, input: { botIds: readonly string[
     syncWorkspaceFacts(id, now);
     owners.push(id);
   }
-  if (input.aboutMe !== null) {
-    lines += new Set(parseAboutFacts(input.aboutMe).map((fact) => fact.ident)).size;
-    syncAboutFacts(aboutOwner(), input.aboutMe, now);
-    owners.push(aboutOwner());
-  }
+  lines += new Set(parseAboutFacts(input.aboutMe).map((fact) => fact.ident)).size;
+  syncAboutFacts(aboutOwner(), input.aboutMe, now);
+  owners.push(aboutOwner());
   const stats = factStats(owners);
   const facts = stats.active + stats.superseded + stats.expired + stats.merged;
   const report: MigrationReport = { at: now.getTime(), backup, bots: input.botIds.length, files, lines, facts };

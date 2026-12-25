@@ -42,7 +42,6 @@ import { friendlyError } from "@/lib/plain-error";
 import { shownReplyText } from "@/state/live-reply";
 import { TranscriptStaging } from "./transcript-staging";
 import { LiveToolsContext, useLiveToolIds } from "@/hooks/use-live-tool-ids";
-import { useTeammates } from "@/state/team-people";
 import { DeviceOfflineInstead, ViewOnlyInstead } from "./ComposerInstead";
 import { useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { userBubbleStyle } from "@/lib/user-bubble-tone";
@@ -55,7 +54,7 @@ import { ChatFindBar } from "./ChatFindBar";
 import { WeeklyLimitLine } from "./usage/WeeklyLimitLine";
 import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { ParentThreadShortcut, SubagentReadOnly } from "./ChildThreads";
 import { LiveConnectionStrip } from "./LiveConnectionStrip";
-import { ChatMoreMenu } from "./ChatMoreMenu"; import { TeamPrivateFirstLine } from "./TeamPrivateChatsLine";
+import { ChatMoreMenu } from "./ChatMoreMenu";
 import { useChatFindRequests } from "@/lib/chat-find";
 import { CallOverlay } from "./CallView";
 import { LiveCallBar } from "./LiveCallBar";
@@ -76,7 +75,6 @@ import { localDay, settledUnderYes, transcriptLookups } from "@/lib/transcript-d
 import { withoutCitationMarkers } from "@/lib/citations";
 import { EmptyChat } from "./ChatEmptyState";
 import { PinnedBanner } from "./ChatPinnedBanner";
-import { useReactor } from "@/lib/cloud-guest";
 import { latestFailure, latestReply, type TranscriptSnapshot } from "@/lib/transcript-announcer";
 import { pendingApprovals } from "./PendingApproval";
 import { TranscriptAnnouncer } from "./TranscriptAnnouncer";
@@ -206,7 +204,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
   const botPanel = useBotPanel();
   const currentTask = bot.tasks?.find((task) => task.threadId === bot.threadId), subagent = currentTask?.subagent;
   const busy = Boolean(bot.busy) || subagent?.status === "running";
-  const canWrite = !subagent && !bot.deviceOffline && bot.yourAccess !== "view";
+  const canWrite = !subagent && !bot.deviceOffline;
 
   const browserPart = browserPartFor(state.browserPart, bot.id);
   const computerStarting = computerStartLine(state.computerStarts[bot.id], bot.name); useScreensWhile(Boolean(computerStarting));
@@ -295,7 +293,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
   const unreadDivider = useUnreadDivider({ threadId: bot.threadId, messages, following });
 
   const bots = useDrawnBots(state.bots);
-  const teammates = useTeammates(); const mentionPeers = useMemo(() => [...bots.filter((peer) => peer.id !== bot.id), ...teammates.peers], [bots, bot.id, teammates]);
+  const mentionPeers = useMemo(() => bots.filter((peer) => peer.id !== bot.id), [bots, bot.id]);
   const tts = state.config?.tts;
   const localVoice = localSystemVoiceActive(tts, bot.voice);
   const locale = activeLocale();
@@ -310,18 +308,16 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
     const grok = grokUserBubbleFill(bot.color);
     return grok ? { ...rest, backgroundColor: `var(--grok-bubble, ${String(style.backgroundColor)})`, "--grok-bubble-fill": grok } as typeof style : rest;
   }, [colorMine, bot.color]);
-  const reactor = useReactor();
-  const viewerPersonKey = state.config?.team && reactor !== "user" ? reactor : null;
   const cancels = state.instances.find((i) => i.instanceId === bot.modelSelection.instanceId)?.capabilities?.cancelActiveTool === true;
   const stopStep = advancedFeature(state.config, "advancedStopStep");
   const cancelTool = useMemo(() => cancels && canWrite && stopStep
     ? (itemId: string) => sendCancelTool(api, { botId: bot.id, threadId: bot.threadId, itemId }, (error) => dispatch({ type: "error", message: friendlyError(error), threadId: bot.threadId }))
     : undefined, [cancels, canWrite, stopStep, bot.id, bot.threadId, dispatch]);
   const rows = useMemo<ChatRows>(
-    () => ({ botId: bot.id, threadId: bot.threadId, botName: bot.name, botColor: bot.color, voiceId: bot.voice, tts, localVoice, hasMore, bots, mentionPeers, mentionPerson: { profileName: state.config?.profile?.name }, focus, showToolCalls, locale, dispatch, bubbleStyle, conversational: isConversational(bot.replyStyle), canReact: canWrite, openedAt, viewerPersonKey, cancelTool, shows }),
-    [bot.id, bot.threadId, bot.name, bot.color, bot.voice, tts, localVoice, hasMore, bots, mentionPeers, state.config?.profile?.name, focus, showToolCalls, locale, dispatch, bubbleStyle, bot.replyStyle, canWrite, openedAt, viewerPersonKey, cancelTool, shows],
+    () => ({ botId: bot.id, threadId: bot.threadId, botName: bot.name, botColor: bot.color, voiceId: bot.voice, tts, localVoice, hasMore, bots, mentionPeers, mentionPerson: { profileName: state.config?.profile?.name }, focus, showToolCalls, locale, dispatch, bubbleStyle, conversational: isConversational(bot.replyStyle), canReact: canWrite, openedAt, cancelTool, shows }),
+    [bot.id, bot.threadId, bot.name, bot.color, bot.voice, tts, localVoice, hasMore, bots, mentionPeers, state.config?.profile?.name, focus, showToolCalls, locale, dispatch, bubbleStyle, bot.replyStyle, canWrite, openedAt, cancelTool, shows],
   );
-  const place = effectivePlace(bot, currentTask), team = state.config?.team, privateChat = Boolean(team) && currentTask?.private === true, ownHelper = Boolean(team) && !privateChat && Boolean(bot.defaultBot?.person), sharedChat = Boolean(team) && !privateChat && !ownHelper;
+  const place = effectivePlace(bot, currentTask);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   useEffect(() => setEditingId(null), [bot.id, bot.threadId]);
@@ -476,7 +472,6 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
           <ChatHeadPill
             bot={bot}
             avatar={{ state: "idle", motion: mascotMotion?.kind ?? "none", motionKey: mascotMotion?.nonce ?? 0, animated: false }}
-            privacy={privateChat ? { kind: "private" } : ownHelper ? { kind: "ownHelper" } : sharedChat && team ? { kind: "shared", team: team.name, onlyPeopleAdded: bot.onlyPeopleAdded } : null}
             onToggle={botPanel.toggle}
           />
           <ParentThreadShortcut bot={bot} />
@@ -493,7 +488,6 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
         </div>
       </div>}
 
-      {privateChat && team && <TeamPrivateFirstLine key={team.id} team={team} />}
       {findOpen && <ChatFindBar threadId={bot.threadId} onClose={() => setFindOpen(false)} />}
 
       <PinnedBanner

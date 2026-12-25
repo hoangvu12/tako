@@ -47,7 +47,6 @@ export function ConversationSwitcher({ bot, open, onClose, anchor }: {
   const motion = useMenuMotion(open);
   const newOnDevice = useNewDeviceThread();
   const menuRef = useRef<HTMLDivElement>(null);
-  const canEdit = bot.yourAccess !== "view";
   const compactableTask = openCompactableChat(bot);
   const [query, setQuery] = useState("");
   const all = botConversations(bot);
@@ -116,57 +115,55 @@ export function ConversationSwitcher({ bot, open, onClose, anchor }: {
           conversations={conversations}
           childMenu={needle ? undefined : { bot, onOpened: () => onClose(false) }}
           onOpen={openConversation}
-          onSetMain={canEdit ? (threadId) => setMainConversation(dispatch, bot.id, threadId) : undefined}
-          onDelete={canEdit ? (conversation) => {
+          onSetMain={(threadId) => setMainConversation(dispatch, bot.id, threadId)}
+          onDelete={(conversation) => {
             onClose(true);
             void confirmConversationDelete(askConfirm, conversation).then((confirmed) => {
               if (confirmed) dispatch({ type: "deleteTask", botId: bot.id, threadId: conversation.threadId });
             });
-          } : undefined}
-          onRename={canEdit ? (threadId, title) => dispatch({ type: "renameTask", botId: bot.id, threadId, title }) : undefined}
+          }}
+          onRename={(threadId, title) => dispatch({ type: "renameTask", botId: bot.id, threadId, title })}
         />
         {!needle && <BotDmRows bot={bot} menu={{ bot, onOpened: () => onClose(false) }} />}
-        {canEdit && (
-          <>
-            <div role="separator" className={MENU_ITEM_SEPARATOR} />
-            {compactableTask && (
-              <>
-                <button type="button" role="menuitem" data-conversation-compact="" onClick={() => { onClose(false); compactThread(bot.id, bot.threadId, "", dispatch); }} className={NEW_ITEM}>
-                  <Shrink size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-                  <span className="truncate">{t("chat.compact.menu")}</span>
-                </button>
-                <button type="button" role="menuitemcheckbox" aria-checked={compactsWhenIdle(compactableTask, state.config)} data-conversation-compact-idle=""
-                  onClick={() => dispatch({ type: "setTaskCompactIdle", botId: bot.id, threadId: bot.threadId, compactIdle: ownCompactIdleAfterToggle(compactableTask, state.config) })} className={NEW_ITEM}>
-                  <span aria-hidden="true" className="flex size-3.5 shrink-0 items-center justify-center text-ink-secondary">{compactsWhenIdle(compactableTask, state.config) && <Check size={14} />}</span>
-                  <span className="truncate">{t("chat.compactIdle.menu")}</span>
-                </button>
-              </>
-            )}
-            <button type="button" role="menuitem" data-conversation-reset="" onClick={() => { onClose(false); void resetConversation(askConfirm, bot.id, bot.threadId, dispatch); }} className={NEW_ITEM}>
-              <RotateCcw size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-              <span className="truncate">{t("chat.reset.menu")}</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              data-conversation-new=""
-              onClick={() => {
-                dispatch({ type: "newTask", botId: bot.id });
-                onClose(false);
-              }}
-              className={NEW_ITEM}
-            >
-              <SquarePen size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-              <span className="truncate">{t("botPanel.conversations.new")}</span>
-            </button>
-            {newOnDevice && (
-              <button type="button" role="menuitem" data-conversation-new-on-device="" onClick={() => { onClose(false); newOnDevice(bot.id); }} className={NEW_ITEM}>
-                <SquarePen size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-                <span className="truncate">{t("deviceMenu.newThread")}</span>
+        <>
+          <div role="separator" className={MENU_ITEM_SEPARATOR} />
+          {compactableTask && (
+            <>
+              <button type="button" role="menuitem" data-conversation-compact="" onClick={() => { onClose(false); compactThread(bot.id, bot.threadId, "", dispatch); }} className={NEW_ITEM}>
+                <Shrink size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
+                <span className="truncate">{t("chat.compact.menu")}</span>
               </button>
-            )}
-          </>
-        )}
+              <button type="button" role="menuitemcheckbox" aria-checked={compactsWhenIdle(compactableTask, state.config)} data-conversation-compact-idle=""
+                onClick={() => dispatch({ type: "setTaskCompactIdle", botId: bot.id, threadId: bot.threadId, compactIdle: ownCompactIdleAfterToggle(compactableTask, state.config) })} className={NEW_ITEM}>
+                <span aria-hidden="true" className="flex size-3.5 shrink-0 items-center justify-center text-ink-secondary">{compactsWhenIdle(compactableTask, state.config) && <Check size={14} />}</span>
+                <span className="truncate">{t("chat.compactIdle.menu")}</span>
+              </button>
+            </>
+          )}
+          <button type="button" role="menuitem" data-conversation-reset="" onClick={() => { onClose(false); void resetConversation(askConfirm, bot.id, bot.threadId, dispatch); }} className={NEW_ITEM}>
+            <RotateCcw size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
+            <span className="truncate">{t("chat.reset.menu")}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            data-conversation-new=""
+            onClick={() => {
+              dispatch({ type: "newTask", botId: bot.id });
+              onClose(false);
+            }}
+            className={NEW_ITEM}
+          >
+            <SquarePen size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
+            <span className="truncate">{t("botPanel.conversations.new")}</span>
+          </button>
+          {newOnDevice && (
+            <button type="button" role="menuitem" data-conversation-new-on-device="" onClick={() => { onClose(false); newOnDevice(bot.id); }} className={NEW_ITEM}>
+              <SquarePen size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
+              <span className="truncate">{t("deviceMenu.newThread")}</span>
+            </button>
+          )}
+        </>
       </div>
     </div>
   );

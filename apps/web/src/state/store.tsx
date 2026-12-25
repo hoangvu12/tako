@@ -2,7 +2,6 @@ import { pullSyncedPrefs } from "@/lib/synced-prefs";
 import type { LocaleKey } from "@/locales";
 import type { SettingsSection } from "../../../../packages/shared/app-places";
 import { refreshInbox } from "./inbox";
-import { refreshNeedsYou } from "./team-people";
 import { trailAction } from "@/lib/trail-actions";
 import { cloudAsleep, onCloudPower } from "../lib/cloud-power";
 import { cloudWakingLoad, WAKING_LOAD_MS } from "./waking-load"; import { onDeviceBack } from "./device-back";
@@ -15,12 +14,12 @@ import { bootPart, loadSnapshotBoundary, normalizeSnapshotFailure, readFirstChat
 export { backgroundSyncing, loadSnapshotBoundary } from "./startup-reads";
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import type { BotMovedTo, BotVisibility, CardAnswerer, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, LiveCallState, SteerQueueReason, WireBot, WireTask, OptionCardData as WireOptionCard } from "../../../../packages/shared/wire";
+import type { BotMovedTo, CardAnswerer, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, LiveCallState, SteerQueueReason, WireBot, WireTask, OptionCardData as WireOptionCard } from "../../../../packages/shared/wire";
 import { movesThreadToTop, onBotRow } from "../../../../packages/shared/wire"; import type { DefaultBotFields } from "../../../../packages/shared/default-bot";
 import { reorderStable } from "../../../../packages/shared/bot-order"; import { withStartedWorkWaits } from "@/lib/started-work";
 import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link"; import type { RoutinesAnswer } from "@/lib/routines"; import { missingDevicesText } from "@/lib/missing-devices";
 import type { SharedListGap } from "../../../../packages/shared/home";
-import { withOneChief } from "../../../../packages/shared/bot-owner";
+import { withOneChief } from "../../../../packages/shared/one-chief";
 import { DATA_ROUTES, type DataSheet, type DataTable } from "../../../../packages/shared/data-surface";
 import type { NotificationLogEntry } from "../../../../packages/shared/notification";
 import { phoneApp } from "@/lib/store-app";
@@ -140,7 +139,7 @@ export type SecretRequestCardData = Omit<import("../../../../packages/shared/wir
 
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../../../packages/shared/wire").ComputerHelpRef | null };
 
-export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "widget" | "ui" | "design" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "allowedRequest" | "relay" | "inbox" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply" | "compacted" | "botJob" | "jobPart" | "opened" | "event" | "forModel" | "backup"> {
+export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "widget" | "ui" | "design" | "app" | "fromApp" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "products" | "document" | "sender" | "setupSuggestion" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "allowedRequest" | "inbox" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply" | "compacted" | "botJob" | "jobPart" | "opened" | "event" | "forModel" | "backup"> {
   id: string;
   role: "bot" | "user";
   kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "compacted" | "call" | "widget" | "app" | "ui" | "design";
@@ -192,8 +191,8 @@ export interface ModelSelection {
   variant?: string;
 }
 
-export interface Task extends Pick<WireTask, "private" | "setupRequest" | "inbox" | "openAsks" | "backup" | "fallback" | "background" | "parent" | "subagent" | "commands" | "botJobs" | "compactIdle" | "cacheExpiresAt" | "chatGroup"> {
-  waitingForTeammates?: boolean; waitingOnStarted?: true; sharedChat?: true;
+export interface Task extends Pick<WireTask, "setupRequest" | "backup" | "fallback" | "background" | "parent" | "subagent" | "commands" | "botJobs" | "compactIdle" | "cacheExpiresAt" | "chatGroup"> {
+  waitingForTeammates?: boolean; waitingOnStarted?: true;
   threadId: string;
   routineRunId?: string;
   projectId?: string;
@@ -250,7 +249,7 @@ export interface TaskUsage {
   context?: { tokens?: number; window?: number };
 }
 
-export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "mascotFaceColor" | "look" | "takoBody" | "access" | "yourAccess" | "onlyPeopleAdded" | "skillsOn" | "skillsOff"> {
+export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "mascotFaceColor" | "look" | "takoBody" | "skillsOn" | "skillsOff"> {
   toolScope?: ToolScope;
   waitingForTeammates?: boolean; waitingOnStarted?: true;
   id: string;
@@ -298,7 +297,6 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "ma
   section?: string;
   pinnedMessageId?: string;
   chiefOfStaff?: boolean;
-  createdBy?: string; reportsTo?: string;
   approvePeerComms?: boolean;
   peers?: string[];
   composio?: boolean;
@@ -316,7 +314,6 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "ma
   mcpServers?: string[] | null;
   mcpServersOff?: string[];
   browserProfile?: string | null;
-  visibility?: BotVisibility;
   installedPackage?: InstalledPackageMetadata;
   messages: Message[];
   hasMore?: boolean;
@@ -1057,7 +1054,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       const motioned = kind ? withMascotMotion(state, action.bot.id, kind) : state;
       const animated = action.bot.busy === false && before?.busy && motioned.computerStarts[action.bot.id]
         ? reducer(motioned, { type: "computerStart", botId: action.bot.id, start: null }) : motioned;
-      const next = action.bot.chiefOfStaff ? { ...animated, bots: withOneChief(animated.bots, action.bot) } : animated;
+      const next = action.bot.chiefOfStaff ? { ...animated, bots: withOneChief(animated.bots, action.bot.id) } : animated;
       const switchedThread =
         typeof action.bot.threadId === "string" && action.bot.threadId !== before.threadId &&
         !action.bot.tasks?.some((task) => task.threadId === before.threadId);
@@ -1367,8 +1364,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       const animated = mascotChanged
         ? withMascotMotion(state, action.botId, "customize")
         : state;
-      const target = animated.bots.find((bot) => bot.id === action.botId);
-      const next = action.patch.chiefOfStaff ? { ...animated, bots: withOneChief(animated.bots, { ...target, ...action.patch, id: action.botId }) } : animated;
+      const next = action.patch.chiefOfStaff ? { ...animated, bots: withOneChief(animated.bots, action.botId) } : animated;
       const {
         acknowledgeLocalAuto: _localAck,
         applyToAllThreads: _allThreads,
@@ -2818,7 +2814,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (frame.chats) { publishMissedFrames(); void hydrate(); }
           else for (const part of peripheralParts) if (part.key === "notifications") void loadPeripheral(part, true).catch((error) => schedulePeripheralRetry(part, error));
           void refreshInbox();
-          refreshNeedsYou();
           break;
         case "automations.stale":
           for (const part of peripheralParts) if (part.key === "routines" || part.key === "webhooks") void loadPeripheral(part, true).catch((error) => schedulePeripheralRetry(part, error));

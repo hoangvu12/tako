@@ -105,8 +105,7 @@ The final startup JSON includes the server `url`, `previewUrl`, `pepperId`,
 
 Every routine of a bot works in its starred chat, whether it was made in a
 chat, the editor or the API, and whether a teammate (such as a Chief) asked
-for it. On a
-workspace several people use, a routine keeps the chat it was given. The
+for it. The
 starred chat is the one the person last starred or started with /new; with
 none starred, the open conversation a person last wrote in (until anyone has,
 the selected one, then the oldest); a bot with hidden threads opens there too. Conversations from

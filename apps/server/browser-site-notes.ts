@@ -1,8 +1,6 @@
 // "From your notes on <site>": when a bot's browser lands on a site, a few lines its own notes keep about it.
 import { getDomain } from "tldts";
 
-import { baseBotId } from "./audience.ts";
-
 const MAX_LINES = 3;
 
 export interface SiteNotesSource {
@@ -35,7 +33,7 @@ export function siteNotes(source: SiteNotesSource, botId: string, site: string):
   if (!botId) return null;
   const lines: string[] = [];
   for (const id of source.memoryIds(botId)) {
-    if (baseBotId(id) !== botId) continue;
+    if (id !== botId) continue;
     for (const line of source.lines(id, site, MAX_LINES)) {
       if (!lines.includes(line)) lines.push(line);
       if (lines.length >= MAX_LINES) break;

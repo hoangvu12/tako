@@ -1,6 +1,5 @@
 import type { ConnectorCardData } from "../../../../packages/shared/connector-card";
 import type { DefaultBotFields } from "../../../../packages/shared/default-bot";
-import { hiddenFromSidebar } from "./default-bot";
 import { onBotRow } from "../../../../packages/shared/wire";
 
 export const PINNED_SECTION_ID = "builtin:pinned";
@@ -74,9 +73,9 @@ export function pinnedCircleThreadListVisible(
 
 export function partitionSidebarBots<T extends SidebarBot>(
   bots: T[],
-  options?: { viewerEmail?: string | null; welcoming?: string | null },
+  options?: { welcoming?: string | null },
 ) {
-  const visible = bots.filter((bot) => !bot.hidden && !hiddenFromSidebar(bot, options?.viewerEmail) && bot.id !== options?.welcoming);
+  const visible = bots.filter((bot) => !bot.hidden && !bot.sidebarHidden && bot.id !== options?.welcoming);
   const pinnedBots = visible.filter((bot) => Boolean(bot.pinned));
   const pinnedIds = new Set(pinnedBots.map((bot) => bot.id));
   const unsectionedChief = visible.find((bot) => bot.chiefOfStaff && !bot.section && !pinnedIds.has(bot.id)) ?? null;

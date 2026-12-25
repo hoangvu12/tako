@@ -6,29 +6,12 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { MausColor } from "@/lib/mascot";
 import type { Bot } from "@/state/store";
-import { BotAvatar } from "./Avatar";
 import { HiddenCharactersNote, RevealedText } from "./RevealedText";
 
-/** The bot a card asks for: its face and name lead the card. */
+/** The bot a card asks for. */
 export type Asker = Pick<Bot, "name" | "color"> & Partial<Pick<Bot, "avatarUrl" | "avatarCrop" | "avatarZoom" | "avatarFocusX" | "avatarFocusY" | "look" | "mascotFaceColor">>;
 
-export function AskHeader({ asker, line, origin }: { asker: Asker; line: string; origin?: { label: string; hint: string; open(): void } }) {
-  return (
-    <div data-ask-header="" className="flex min-w-0 items-center gap-1.5 text-[13px] leading-[18px] text-ink-secondary">
-      <span aria-hidden="true" className="flex shrink-0"><BotAvatar bot={asker} state="happy" size={16} animated={false} motion="none" motionKey={0} label="" /></span>
-      <span dir="auto" className="min-w-0 truncate">{line}</span>
-      {origin && (
-        <button type="button" onClick={origin.open} aria-label={origin.hint} title={origin.hint}
-          className="-ms-1 min-w-0 shrink truncate rounded-md px-1 text-ink-tertiary hover:bg-ink/[0.06] hover:text-ink-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-          · {origin.label}
-        </button>
-      )}
-    </div>
-  );
-}
-
 export function AskCard({
-  header,
   source,
   media,
   icon,
@@ -44,8 +27,6 @@ export function AskCard({
   onKeyDown,
   quiet = false,
 }: {
-  /** An AskHeader: who asks, above the question. */
-  header?: ReactNode;
   /** Grok's titlebar: where the ask comes from, an icon in a small tile and a name, above the title. */
   source?: { icon: ReactNode; label: ReactNode };
   /** Edge to edge under the title, as grok's computer screen: only with a source. */
@@ -73,7 +54,7 @@ export function AskCard({
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.07] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-9",
         source ? "-me-1 size-6" : "-me-1.5 size-7",
-        !source && (header ? "-mt-7" : "-mt-0.5"),
+        !source && "-mt-0.5",
       )}
     >
       <X size={source ? 14 : 15} />
@@ -105,7 +86,6 @@ export function AskCard({
       onKeyDown={onKeyDown}
       className={cn(frame, "px-4 pt-3.5", footer ? "pb-3" : "pb-2")}
     >
-      {header && <div className="mb-1.5 pe-6">{header}</div>}
       <div className="flex min-w-0 items-start gap-2">
         {icon && <span aria-hidden="true" className="mt-[3px] flex shrink-0 text-ink-secondary">{icon}</span>}
         <div className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-[22px] text-ink">

@@ -3,11 +3,10 @@ import type { BotAvatarProps } from "@/components/Avatar";
 import { isMentionBoundary, isMentionNameContinuation } from "../../../../packages/shared/mention-boundary";
 import { personTagAt, personTagNames } from "../../../../packages/shared/person-mention";
 
-/** A name the @ list offers: a bot's, or (`person`) a teammate's on a Team Cloud. */
-export type MentionPeer = { name: string; hidden?: boolean; color?: MausColor; person?: true }
+export type MentionPeer = { name: string; hidden?: boolean; color?: MausColor }
   & Omit<Partial<BotAvatarProps["bot"]>, "name" | "color">;
 export type MentionBot = MentionPeer & { color: MausColor };
-export type MentionRange = { start: number; end: number; bot?: MentionBot; you?: true; person?: true };
+export type MentionRange = { start: number; end: number; bot?: MentionBot; you?: true };
 export type MentionPerson = { profileName?: string | null };
 
 export function sameMentionPerson(a?: MentionPerson, b?: MentionPerson): boolean {
@@ -31,11 +30,10 @@ export function mentionChoicesForQuery<T extends { name: string }>(pool: readonl
 }
 
 export function mentionRanges(text: string, peers: readonly MentionPeer[], person?: MentionPerson): MentionRange[] {
-  // The longest name wins; a teammate wins a tie with a bot of the same name, as the server reads it.
   const candidates = peers.filter((p) => !p.hidden && p.name.trim())
-    .sort((a, b) => b.name.length - a.name.length || Number(Boolean(b.person)) - Number(Boolean(a.person)));
+    .sort((a, b) => b.name.length - a.name.length);
   const personNames = person ? personTagNames(person.profileName) : [];
-  const botNames = candidates.filter((peer) => !peer.person).map(({ name }) => name);
+  const botNames = candidates.map(({ name }) => name);
   const ranges: MentionRange[] = [];
   let at = -1;
   while ((at = text.indexOf("@", at + 1)) !== -1) {
@@ -52,8 +50,8 @@ export function mentionRanges(text: string, peers: readonly MentionPeer[], perso
     const length = peer?.name.length;
     if (length === undefined) continue;
     // Only palette names reach the data-bot-color attribute.
-    const bot = peer && !peer.person && isMentionBot(peer) ? peer : undefined;
-    ranges.push({ start: at, end: at + length + 1, ...(bot ? { bot } : {}), ...(peer?.person ? { person: true as const } : {}) });
+    const bot = peer && isMentionBot(peer) ? peer : undefined;
+    ranges.push({ start: at, end: at + length + 1, ...(bot ? { bot } : {}) });
     at += length;
   }
   return ranges;
@@ -63,9 +61,8 @@ function isMentionBot(peer: MentionPeer): peer is MentionBot {
   return Boolean(peer.color && Object.hasOwn(MAUS_COLORS, peer.color));
 }
 
-export function mentionClassName(range: Pick<MentionRange, "you" | "person" | "bot">): string {
-  return range.you ? "mention-highlight mention-you" : range.person ? "mention-highlight mention-person"
-    : range.bot ? "mention-highlight bot-identity" : "mention-highlight";
+export function mentionClassName(range: Pick<MentionRange, "you" | "bot">): string {
+  return range.you ? "mention-highlight mention-you" : range.bot ? "mention-highlight bot-identity" : "mention-highlight";
 }
 
 type MarkdownNode = {

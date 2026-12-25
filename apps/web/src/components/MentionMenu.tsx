@@ -1,16 +1,14 @@
 import { useRef, type RefObject } from "react";
 import { File, FileText, MessageSquare } from "../icons";
 import type { Bot } from "@/state/store";
-import type { TeamPerson } from "@/state/team-people";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { RefChoice, RefSection } from "@/lib/mention-refs";
 import { BotAvatar } from "./Avatar";
 import { ComposerMenuRow } from "./ComposerMenuRow";
 import type { MenuMotion } from "./MenuMotion";
-import { PersonFace } from "./TeamOwner";
 
-export type MentionChoice = { id: string; name: string; bot?: Bot; person?: TeamPerson; ref?: RefChoice };
+export type MentionChoice = { id: string; name: string; bot?: Bot; ref?: RefChoice };
 
 const SECTION_TITLE = { made: "composer.mention.made", chats: "composer.mention.chats", files: "composer.mention.files" } as const;
 
@@ -24,11 +22,6 @@ function RefGlyph({ choice }: { choice: RefChoice }) {
 }
 
 const refKind = (choice: RefChoice) => t(choice.value.kind === "document" ? "composer.mention.document" : choice.value.kind === "thread" ? "composer.mention.chat" : "composer.mention.file");
-
-/** The @ list's rows for a Team Cloud's teammates, after the bots. */
-export function teammateChoices(people: readonly TeamPerson[]): MentionChoice[] {
-  return people.map((person) => ({ id: `person:${person.email}`, name: person.name, person }));
-}
 
 /** The composer's @ list, shared by every composer that tags bots. */
 export function MentionMenu({ listRef, motion, choices, highlight, onPick, onHighlight, className }: {
@@ -104,10 +97,10 @@ export function MentionMenu({ listRef, motion, choices, highlight, onPick, onHig
                 size={24}
                 animated={i === highlight}
               />
-            ) : choice.person && <PersonFace person={choice.person} size={24} />}
+            ) : null}
             name={choice.name}
             description={description || undefined}
-            kind={choice.bot ? t("composer.mention.agent") : t("composer.mention.person")}
+            kind={t("composer.mention.agent")}
           />
         );
       })}

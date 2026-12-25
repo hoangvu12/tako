@@ -1,8 +1,5 @@
 import type { NewBotDefaults } from "../../../../packages/shared/new-bot-defaults";
 import { api, type Action, type Bot } from "@/state/store";
-import { teamChats } from "@/state/team-chats";
-import { currentTeamPeople, departmentOwner, type TeamPeople } from "@/state/team-people";
-import { openBot } from "@/state/thread-navigation";
 import { BotCreationDraft } from "./bot-creation-draft";
 import { createConfiguredBot } from "./create-configured-bot";
 import { t } from "./i18n";
@@ -27,31 +24,22 @@ export function freeName(name: string, bots: ReadonlyArray<Pick<Bot, "name">>): 
   for (let next = 2; ; next++) if (!taken.has(`${name} ${next}`.toLowerCase())) return `${name} ${next}`;
 }
 
-/** Who a new team bot reports to: the person chosen, else whoever every bot of its department reports to, else this
- * person. */
-export function reportsToFor(chosen: string | null, section: string | undefined, bots: readonly Bot[], team: TeamPeople): string | null {
-  if (chosen) return chosen;
-  const department = bots.filter((bot) => !bot.hidden && (bot.section?.trim() || "") === (section?.trim() || ""));
-  return departmentOwner(department, team)?.email ?? team.me?.email ?? null;
-}
-
 /** The bot writes its own hello as its chat opens, from `template` too when it was made from a ready-made bot; the
  * server skips it once anyone has spoken there, and a bot with no AI to answer says a fixed hello. */
 export function greetNewBot(bot: Pick<Bot, "id">, request: typeof api = api, template?: string): void {
   void request(`/api/bots/${bot.id}/intro`, { method: "POST", ...(template ? { body: JSON.stringify({ template }) } : {}) }).catch(() => {});
 }
 
-/** A bot just made joins the sidebar and, unless the caller keeps its own place, its chat opens (and the bot greets the
- * person there): on a team's Cloud the creator's own conversation, never the main chat every member reads. */
+/** A bot just made joins the sidebar and, unless the caller keeps its own place, its chat opens and the bot greets
+ * the person there. */
 export function announceNewBot(dispatch: (action: Action) => void, bot: Bot, warnings: readonly string[],
   { preserveSelection = false, template, request = api }: { preserveSelection?: boolean; template?: string; request?: typeof api }) {
   if (!preserveSelection) greetNewBot(bot, request, template);
   dispatch({ type: "botAdded", bot, preserveSelection });
-  if (!preserveSelection && teamChats()) openBot(dispatch, bot);
   if (warnings.length) dispatch({ type: "error", message: warnings.join("\n") });
 }
 
-async function createNewBot(section: string | undefined, bots: readonly Bot[], team: TeamPeople | null, request: typeof api,
+async function createNewBot(section: string | undefined, bots: readonly Bot[], request: typeof api,
   choices?: Extract<Action, { type: "newBot" }>["choices"]) {
   const template = startingTemplate(await readBotDefaults(request), true);
   if (choices) Object.assign(template.profile, { name: choices.name, color: choices.color });
@@ -60,18 +48,16 @@ async function createNewBot(section: string | undefined, bots: readonly Bot[], t
   const draft = new BotCreationDraft(template, () => {});
   const startsOnAsk = draft.bot.approvalMode === "auto" && draft.bot.computer === "local";
   if (startsOnAsk) draft.patch({ approvalMode: "ask" });
-  const reportsTo = team ? reportsToFor(null, draft.bot.section, bots, team) ?? undefined : undefined;
-  return { ...await createConfiguredBot(draft, request, undefined, undefined, reportsTo, choices?.look, choices?.body), startsOnAsk };
+  return { ...await createConfiguredBot(draft, request, undefined, undefined, choices?.look, choices?.body), startsOnAsk };
 }
 
 /** New bot: a bot made at once from the New bot defaults, with its chat open and ready for the first message. */
 export async function makeNewBot(action: Extract<Action, { type: "newBot" }>, bots: readonly Bot[], dispatch: (action: Action) => void,
   here: typeof api = api): Promise<void> {
-  if (currentTeamPeople()?.admin === false) return;
   const request = action.device ? onDevice(here, action.device) : here;
   let made: Awaited<ReturnType<typeof createNewBot>>;
   try {
-    made = await createNewBot(action.section, bots, currentTeamPeople(), request, action.choices);
+    made = await createNewBot(action.section, bots, request, action.choices);
   } catch (cause) {
     const message = t("newBot.failed", { error: cause instanceof Error ? cause.message : String(cause) });
     if (action.onError) action.onError(message);

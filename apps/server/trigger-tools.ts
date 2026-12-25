@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { localIso } from "./local-time.ts";
-import { canManage, peerAllowed, resolveTeammate, type RosterMember } from "./peer-roster.ts";
+import { canReach, resolveTeammate, type RosterMember } from "./peer-roster.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { similarJob } from "./routine-bot-guard.ts";
 import type { JsonValue } from "./schema.ts";
@@ -245,15 +245,14 @@ export function parseTriggerRequest(body: unknown, kindOf: (id: string) => "sche
   return { ok: true, kind: "webhook", forBotId: request.forBotId, operation: { action: request.action, webhookId: request.triggerId, ...(changes ? { changes } : {}) }, ...(payload !== undefined ? { payload: payload as JsonValue } : {}) };
 }
 
-/** An automation is part of a bot's setup: another bot named by for_bot_id needs the sender's authority, not just reach. */
-/** `owner`: a turn the owner drove reaches any of their bots with the same audience; `managed`: what the bot manages;
+/** `owner`: a turn the owner drove reaches any of their bots; `managed`: what the bot itself reaches;
  * `none`: a turn from outside, where nothing confines what it starts, reaches no other bot's automations. */
 export type TriggerReach = "owner" | "managed" | "none";
 
 export function setsUpAutomations(from: RosterMember, target: RosterMember, reach: TriggerReach): boolean {
   if (target.id === from.id) return true;
   if (reach === "none") return false;
-  return reach === "owner" ? !target.hidden && peerAllowed({ visibility: from.visibility }, target) : canManage(from, target);
+  return reach === "owner" ? !target.hidden : canReach(from, target);
 }
 
 export interface AutomationsElsewhere {

@@ -7,8 +7,6 @@ import { parseToolScope } from "../../../packages/shared/tool-scope.ts";
 import { apartThread, isMausColor, LIMIT_MODES, MAUS_COLOR_NAMES, THREADS_USE, type LimitMode, type ThreadsUse, type WireBot } from "../../../packages/shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
-import { accessFromVisibility } from "../../../packages/shared/bot-access.ts";
-import { accessOf, AUDIENCE_ONLY_NARROWS, parseVisibility, widensAccess } from "../bot-visibility.ts";
 import type { BrowserLive } from "../browser-live.ts";
 import type { BrowserRuntime } from "../browser-runtime.ts";
 import type { CacheKeepWarm } from "../cache-keepwarm.ts";
@@ -22,7 +20,7 @@ import { profileSnapshot } from "../profile-revision.ts";
 import { recordProfileChange } from "../profile-versions.ts";
 import { SETTINGS_ALLOW_KEY } from "../../../packages/shared/settings-change.ts";
 import { ONLY_PERSON_ALWAYS_ALLOWS_SETTINGS } from "./bot-settings.ts";
-import { fromBrowser, madeByPerson, pressedByPerson, memberBotPatchViolation, type RequestAuth } from "../request-auth.ts"; import { defaultBotPatchRefusal, ownsDefaultBot } from "../default-bot.ts";
+import { fromBrowser, madeByPerson, pressedByPerson, clientBotPatchViolation } from "../request-auth.ts"; import { defaultBotPatchRefusal } from "../default-bot.ts";
 import type { RoutineManager } from "../routines.ts";
 import type { SessionRegistry } from "../sessions.ts";
 import { parseConnectorTools } from "../connector-tools.ts";
@@ -47,9 +45,7 @@ export interface BotPatchRouteDeps {
   activeVpsThreads: { has(botId: string): boolean };
   maxWorkspaceBots: number;
   desktopManaged: boolean;
-  broadcast(payload: Record<string, unknown>): void;
   wireBot(bot: BotRecord): WireBot;
-  audienceChanged(): void;
   storedAvatarExists(avatarUrl: string): boolean;
   requestedTaskBot(botId: string, rawThreadId: unknown): BotRecord;
   threadBusy(botId: string, threadId: string): boolean;
@@ -59,8 +55,6 @@ export interface BotPatchRouteDeps {
   interruptAllDirectThreads(botId: string): Promise<void>;
   assertTeamComputerChangeIdle(before: BotRecord, after: BotRecord): void | Promise<void>;
   forgetTemporaryBrowser(botId: string): Promise<void>;
-  /** What this session may do with the bot: off a Team Cloud a member chats with every bot they see. */
-  levelOf(auth: RequestAuth, botId: string): "none" | "view" | "chat" | "edit";
   mainThreadTasks(botId: string): readonly TaskRecord[];
 }
 
@@ -68,7 +62,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
   const {
     store, cfg, registry, sessions, browserRuntime, browserLive, cacheKeepWarm, supportsApprovalMode, activeVpsThreads,
     maxWorkspaceBots: MAX_WORKSPACE_BOTS,
-    broadcast, wireBot, audienceChanged, storedAvatarExists, requestedTaskBot, threadBusy,
+    wireBot, storedAvatarExists, requestedTaskBot, threadBusy,
     checkedModelSelection, engineSwitchNeedsAsk, currentBrowserSession, interruptAllDirectThreads,
     assertTeamComputerChangeIdle, forgetTemporaryBrowser,
   } = deps;
@@ -85,16 +79,12 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       }
       const pairedDevice = req.headers["x-dusk-companion"] === "1";
       if ((auth.kind === "session" && !auth.scopes.includes("admin")) || pairedDevice) {
-        const session = auth.kind === "session" ? auth.session : undefined;
-        const level = pairedDevice ? "chat" : deps.levelOf(auth, m[1]);
-        const field = memberBotPatchViolation(body, level === "none" ? "chat" : level, ownsDefaultBot(store.bot(m[1]), session?.email));
+        const field = clientBotPatchViolation(body);
         if (field) {
           return json(res, 403, {
             error: pairedDevice
               ? `forbidden: a paired device may change how a bot looks, not "${field}"; change it on the host computer`
-              : level === "edit" ? `forbidden: "${field}" is an admin's to change`
-                : level === "view" ? `forbidden: you can view this bot, not change "${field}"`
-                  : `forbidden: this session may change how a bot looks, not "${field}" (needs the admin scope)`,
+              : `forbidden: this session may change how a bot looks, not "${field}" (needs the admin scope)`,
           });
         }
       }
@@ -117,7 +107,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (rawSelection !== undefined) requirePinnedClientThread(m[1], body.threadId);
       const selectedTask = existingBot ? requestedTaskBot(existingBot.id, body.threadId) : null;
       const beforeProfile = existingBot ? profileSnapshot(existingBot) : undefined;
-      const beforeVisibility = existingBot?.visibility;
       if (body.requireAvailableModel !== undefined && typeof body.requireAvailableModel !== "boolean") {
         return json(res, 400, { error: "requireAvailableModel must be true or false" });
       }
@@ -521,7 +510,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         }
         patch.approvePeerComms = body.approvePeerComms;
       }
-      // null: every visible bot; an array (even empty) is the explicit wiring. Narrowing is free;
+      // null: every bot; an array (even empty) is the explicit wiring. Narrowing is free;
       // widening needs acknowledgePeerScope, since any loopback caller (a bot with Bash) gets admin.
       if (body.peers !== undefined) {
         let nextPeers: string[] | undefined;
@@ -544,15 +533,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           });
         }
         patch.peers = nextPeers;
-      }
-      // "everyone" (default), "admins" or { people: [...] }; members' PATCHes never get here.
-      if (Object.hasOwn(body, "visibility")) {
-        const parsed = parseVisibility(body.visibility);
-        if (!parsed.ok) return json(res, 400, { error: parsed.error });
-        if (existingBot && widensAccess(accessOf(existingBot), accessFromVisibility(parsed.visibility))) {
-          return json(res, 403, AUDIENCE_ONLY_NARROWS);
-        }
-        patch.visibility = parsed.visibility;
       }
       if (body.alwaysAllow !== undefined) {
         if (!Array.isArray(body.alwaysAllow) || body.alwaysAllow.some((t: unknown) => typeof t !== "string")) {
@@ -641,10 +621,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (beforeProfile) {
         const now = store.bot(bot.id)!;
         recordProfileChange(bot.id, "user", "api", beforeProfile, profileSnapshot(now));
-      }
-      if (Object.hasOwn(patch, "visibility") && JSON.stringify(beforeVisibility ?? "everyone") !== JSON.stringify(bot.visibility ?? "everyone")) {
-        broadcast({ kind: "sections", sections: store.sections });
-        audienceChanged();
       }
       return json(res, 200, { bot: wireBot(store.bot(bot.id)!),
         ...(vpsLeftOn ? { notice: vpsLeftBehindNotice("Moved", vpsLeftOn, vps.vpsContainerName(bot.id)) } : {}) });

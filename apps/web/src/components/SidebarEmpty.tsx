@@ -1,5 +1,5 @@
 import { t } from "@/lib/i18n";
-import { myDefaultBot, useViewerEmail } from "@/lib/default-bot";
+import { myDefaultBot } from "@/lib/default-bot";
 import { useStore } from "@/state/store";
 import { showDefaultBot } from "./DefaultBotControls";
 import { buttonCls } from "./bot-panel/rows";
@@ -7,7 +7,7 @@ import { buttonCls } from "./bot-panel/rows";
 /** A sidebar with no bot in it: says so, and offers the hidden main bot back and a new bot. */
 export function SidebarEmpty({ canAdd }: { canAdd: boolean }) {
   const { state, dispatch } = useStore();
-  const main = myDefaultBot(state.bots, useViewerEmail());
+  const main = myDefaultBot(state.bots);
   const hiddenMain = main && main.sidebarHidden && !main.hidden ? main : null;
   return (
     <div data-sidebar-empty="" className="flex flex-col items-center gap-2.5 px-3 py-6 text-center">

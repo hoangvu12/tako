@@ -1,7 +1,7 @@
 import { DEFAULT_OUTBOUND_POLICY } from "../../../packages/shared/outbound.ts";
 import { browserEngineStatus, ensureChrome, installAgentBrowserBinary, resolveAgentBrowserBinary } from "../browser-engine.ts";
 import { DATA_DIR, EVENTS_DIR, NATIVE_DIR, instanceConfigs, type AppConfig } from "../config.ts";
-import { readDecisions, type DecisionRow } from "../decision-log.ts";
+import { readDecisions } from "../decision-log.ts";
 import { flushNativeLog } from "../drivers/native.ts";
 import { noteKeyAccepted, noteKeyRejected } from "../key-rejections.ts";
 import type { OutboundCounts } from "../outbound-counts.ts";
@@ -13,7 +13,6 @@ import { checkTregKey } from "../research.ts";
 import type { Store } from "../store.ts";
 import { readThreadEvents } from "../thread-events.ts";
 import type { ConfigStatus } from "./config.ts";
-import type { RequestAuth } from "../request-auth.ts";
 import type { CardSealer } from "../card-seal.ts";
 import { unsealFields } from "../sealed-fields.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -29,8 +28,6 @@ export interface StatusRouteDeps {
   browserEngineInstallError: { set(error: string | null): void };
   /** The packaged app's downloaded browser (apps/server/app-parts.ts): while it is on its way, an install request tries it again. */
   browserPart?: { pending(): boolean; retry(): void };
-  /** On a Team Cloud: false for someone else's private chat, whose words never reach this session's lists. */
-  threadShown?(auth: RequestAuth): (threadId: string) => boolean;
   /** Opens a key sent to POST /api/keys/test sealed for this server; without it only this computer's own app may send one. */
   sealer?: CardSealer;
 }
@@ -66,12 +63,6 @@ export function browserNeedsAutoInstall(input: {
     && !input.installing && !input.failed && !input.sealedTest && !input.optedOut;
 }
 
-/** A decision in a conversation the reader may not see keeps its when, which bot, which tool and what was decided (the
- * activity a team's admin sees), never its words or where. */
-function readable(rows: DecisionRow[], shown: (threadId: string) => boolean): DecisionRow[] {
-  return rows.map((row) => shown(row.threadId) ? row : { ...row, threadId: "", summary: undefined, rule: undefined, requestId: undefined });
-}
-
 const MODEL_ID = /^[\w./:@+-]{1,200}$/;
 
 export function createStatusRoutes(deps: StatusRouteDeps): RouteHandler {
@@ -81,7 +72,6 @@ export function createStatusRoutes(deps: StatusRouteDeps): RouteHandler {
   } = deps;
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
     let m: RegExpMatchArray | null = null;
-    const shown = deps.threadShown?.(auth) ?? (() => true);
     // The packaged app's port fallback: the forked child proves it is ours by echoing its pid.
     if (method === "GET" && path === "/api/health") {
       return json(res, 200, { app: "duskbot", pid: process.pid, static: Boolean(STATIC_DIR), capabilities: {
@@ -182,7 +172,7 @@ export function createStatusRoutes(deps: StatusRouteDeps): RouteHandler {
       if (parsedLimit !== undefined && (!Number.isInteger(parsedLimit) || parsedLimit <= 0)) {
         return json(res, 400, { error: "limit must be a positive whole number" });
       }
-      return json(res, 200, { decisions: readable(readDecisions(DATA_DIR, parsedLimit ?? 200), shown) });
+      return json(res, 200, { decisions: readDecisions(DATA_DIR, parsedLimit ?? 200) });
     }
 
     m = path.match(/^\/api\/bots\/([\w-]+)\/outbound$/);

@@ -11,16 +11,16 @@ export const taskRow = z.object({
   threadId: z.string(), title: z.string(),
   createdAt: shown, updatedAt: shown, lastThreadOrderAt: shown, unread: shown, activity: shown, busy: shown, turnStartedAt: shown, waitingForTeammates: shown,
   pinned: shown, archivedAt: shown, closedBy: shown, snoozedUntil: shown, projectId: shown,
-  sharedChat: shown, inbox: shown, private: shown, side: shown, openedBy: shown, parent: shown, subagent: shown, routineRunId: shown, hostedOn: shown,
+  inbox: shown, side: shown, openedBy: shown, parent: shown, subagent: shown, routineRunId: shown, hostedOn: shown,
 });
 
 export const botRow = owned.extend({
   name: z.string(), title: shown,
   color: shown, mascotExpression: shown, mascotBody: shown, look: shown, takoBody: shown, mascotFaceColor: shown,
   avatarUrl: shown, avatarCrop: shown, avatarZoom: shown, avatarFocusX: shown, avatarFocusY: shown,
-  defaultBot: z.object({ person: z.string().optional() }).passthrough().optional(),
+  defaultBot: z.object({}).optional(),
   movedTo: z.object({ state: z.enum(["moving", "moved"]) }).passthrough().optional(),
-  sidebarHidden: z.boolean().optional(), hidden: shown, pinned: shown, section: shown, visibility: shown, createdAt: shown, modelSelection: shown, skillsOn: shown, skillsOff: shown,
+  sidebarHidden: z.boolean().optional(), hidden: shown, pinned: shown, section: shown, createdAt: shown, modelSelection: shown, skillsOn: shown, skillsOff: shown,
   threadId: shown, mainThreadId: shown, unread: shown, busy: shown, activity: shown, turnStartedAt: shown,
   tasks: z.array(taskRow).optional(),
 });

@@ -1,6 +1,6 @@
 // Pairing codes (60-bit, single use, 5 min), sessions (256-bit, only the sha256 stored) and stream tickets (EventSource cannot set headers).
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, unlinkSync } from "node:fs";
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { z } from "zod";
 import { listChanged } from "./list-changes.ts";
@@ -50,8 +50,6 @@ const sessionSchema = z.object({
   createdAt: z.number(),
   lastSeenAt: z.number(),
   expiresAt: z.number(),
-  userId: z.string().max(256).optional(),
-  email: z.string().max(320).optional(),
   /** A browser sign-in (PairingCode `browser`): accepted only as its browser's cookie, never as a bearer token. */
   cookieOnly: z.literal(true).optional(),
   owner: z.string().max(254).optional(),
@@ -71,7 +69,6 @@ export interface PublicSession {
   createdAt: number;
   lastSeenAt: number;
   expiresAt: number;
-  email?: string;
   owner?: string;
 }
 
@@ -159,20 +156,13 @@ function publicSession(record: SessionRecord): PublicSession {
     lastSeenAt: record.lastSeenAt,
     expiresAt: record.expiresAt,
   };
-  if (record.email) view.email = record.email;
   if (record.owner) view.owner = record.owner;
   return view;
 }
 
-export type EmailScopesResolver = (email: string) => readonly Scope[] | null;
 export interface SessionStoreOptions {
   file: string;
   now?: () => number;
-  emailScopes?: EmailScopesResolver;
-  emailScopesSnapshot?: () => EmailScopesResolver;
-  /** Between membershipChanged() calls, the hot paths (each request, stream frame and liveness check) recheck email
-   * membership at most this often. Default 0: every call. */
-  recheckMs?: number;
 }
 
 export class SessionRegistry {
@@ -185,29 +175,16 @@ export class SessionRegistry {
   private lastSeenWrites = new Map<string, number>();
   private readonly now: () => number;
   private readonly options: SessionStoreOptions;
-  private readonly openMarker: string;
   private closed = false;
-  private membershipCheckedAt = -Infinity;
 
   // No parameter properties: Node's strip-only TypeScript mode only erases types.
   constructor(options: SessionStoreOptions) {
     this.options = options;
     this.now = options.now ?? Date.now;
-    this.openMarker = `${options.file}.open`;
-    const unclean = existsSync(this.openMarker);
-    try {
-      mkdirSync(dirname(options.file), { recursive: true, mode: 0o700 });
-      // Write the guard before accepting any persisted bearer, so an unclean restart sees it.
-      writeFileAtomic(this.openMarker, "Session registry is open.\n", { mode: 0o600 });
-      this.syncDirectory();
-    } catch {
-      throw new Error("Could not establish safe session storage.");
-    }
-    this.load(!unclean);
-    this.revalidateEmailSessions();
+    this.load();
   }
 
-  private load(restoreAccounts: boolean): void {
+  private load(): void {
     if (!existsSync(this.options.file)) return;
     let raw: unknown;
     try {
@@ -216,7 +193,7 @@ export class SessionRegistry {
       return;
     }
     const parsed = fileSchema.safeParse(raw);
-    if (parsed.success) this.sessions = parsed.data.sessions.filter(session => restoreAccounts || (session.email === undefined && session.userId === undefined));
+    if (parsed.success) this.sessions = parsed.data.sessions;
   }
 
   private syncDirectory(): void {
@@ -236,21 +213,14 @@ export class SessionRegistry {
     listChanged("sign-ins");
   }
 
-  /** Call after HTTP/stream shutdown. Never remove the open marker before the reduced set is saved. */
+  /** Call after HTTP/stream shutdown. */
   close(): void {
     if (this.closed) return;
-    try {
-      this.revalidateEmailSessions();
-      this.persist();
-      unlinkSync(this.openMarker);
-      this.closed = true;
-    } catch {
-      throw new Error("Could not safely close session storage.");
-    }
+    this.persist();
+    this.closed = true;
   }
 
   private prune(): void {
-    this.recheckMembership();
     const now = this.now();
     this.pairings = this.pairings.filter((p) => p.expiresAt > now);
     this.replays = this.replays.filter((r) => r.expiresAt > now);
@@ -389,11 +359,7 @@ export class SessionRegistry {
     return result;
   }
 
-  issue(input: { label: string; scopes: Scope[]; userId?: string; email?: string }): { token: string; session: PublicSession } {
-    return this.issueAccount(input);
-  }
-
-  private issueAccount(input: { label: string; scopes: Scope[]; userId?: string; email?: string }): { token: string; session: PublicSession } {
+  issue(input: { label: string; scopes: Scope[] }): { token: string; session: PublicSession } {
     this.prune();
     const now = this.now();
     const token = `dusk_sess_${randomBytes(32).toString("base64url")}`;
@@ -406,8 +372,6 @@ export class SessionRegistry {
       lastSeenAt: now,
       expiresAt: now + Math.min(SESSION_TTL_MS, SESSION_MAX_AGE_MS),
     };
-    if (input.userId) record.userId = input.userId;
-    if (input.email) record.email = input.email;
     this.sessions.push(record);
     this.lastSeenWrites.set(record.id, now);
     this.persist();
@@ -427,52 +391,8 @@ export class SessionRegistry {
     this.failures.delete(source);
   }
 
-  /** The sign-in lists may have changed: the next recheckMembership() reads them. */
-  membershipChanged(): void {
-    this.membershipCheckedAt = -Infinity;
-  }
-
-  /** revalidateEmailSessions(), unless one ran within `recheckMs` and membershipChanged() has not been called since. */
-  recheckMembership(): void {
-    if (this.now() - this.membershipCheckedAt < (this.options.recheckMs ?? 0)) return;
-    this.revalidateEmailSessions();
-  }
-
-  /** Email membership is live: losing any scope revokes the token and its streams; promotions never widen existing credentials. */
-  revalidateEmailSessions(): void {
-    if (this.closed) throw new Error("Session registry is closed.");
-    this.membershipCheckedAt = this.now();
-    const eligible = this.sessions.filter(session => session.email !== undefined);
-    if (!eligible.length) return;
-    let resolveScopes = this.options.emailScopes;
-    try {
-      if (this.options.emailScopesSnapshot) resolveScopes = this.options.emailScopesSnapshot();
-    } catch {
-      resolveScopes = undefined; // Never fall back to stale membership after a failed snapshot.
-    }
-    const revoked = eligible.filter((session) => {
-      try {
-        const allowed = resolveScopes?.(session.email!);
-        return !allowed || session.scopes.some((scope) => !allowed.includes(scope));
-      } catch {
-        return true; // missing or unreadable membership must fail closed
-      }
-    });
-    if (!revoked.length) return;
-    const ids = new Set(revoked.map((session) => session.id));
-    this.sessions = this.sessions.filter((session) => !ids.has(session.id));
-    for (const session of revoked) this.forget(session.id);
-    try {
-      this.persist();
-    } catch {
-      // Revocation holds in memory and streams close; the boot marker stops old bearers reviving after an unclean restart.
-      console.error("Could not persist email session revocation.");
-    }
-  }
-
   authenticate(token: string | undefined): SessionRecord | null {
     if (!token) return null;
-    this.recheckMembership();
     const hash = sha256(token);
     const now = this.now();
     const record = this.sessions.find((s) => sameDigest(s.tokenHash, hash));
@@ -500,7 +420,6 @@ export class SessionRegistry {
 
   /** Call only after origin and scope checks pass; never revives an expired session. */
   renew(sessionId: string): boolean {
-    this.recheckMembership();
     const record = this.sessions.find((s) => s.id === sessionId);
     const now = this.now();
     if (!record || record.expiresAt <= now) return false;

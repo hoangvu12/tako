@@ -11,7 +11,6 @@ import { peerLine, peerRequest, threadMail, type MailPlace } from "./peer-messag
 
 export type LineIcon =
   | { kind: "bot"; botId?: string; name: string }
-  | { kind: "person"; name: string; email: string }
   | { kind: "glyph"; name: IconName | "subagent" };
 
 export type DmPlace = { jobId: string } | { time: number } | { threadId: string; messageId: string };
@@ -212,11 +211,6 @@ export function eventOf(message: Message, place: LinePlace): EventLine | null {
   }
   if (message.kind === "activity") {
     if (message.dataResult) return null;
-    if (message.relay?.kind === "told") {
-      const passed = message.tool?.output?.trim();
-      return line({ kind: "person", name: message.relay.name, email: message.relay.email }, t("chat.line.messaged", { names: message.relay.name }),
-        passed ? { opens: { kind: "text", text: passed } } : {});
-    }
     if (message.threadRef) return lineBeforeBotJobs(message, place.botId);
     const tool = message.tool;
     if (tool?.partial && !tool.owned && failedTurnCause(tool.name) !== null) {
@@ -232,7 +226,7 @@ export function eventOf(message: Message, place: LinePlace): EventLine | null {
     const mail = mailLine(message, place);
     if (mail) return mail;
     const peer = peerLine(message);
-    if (peer && peer.botId !== place.botId && !message.relay && !message.sender) {
+    if (peer && peer.botId !== place.botId && !message.sender) {
       return line({ kind: "bot", botId: peer.botId, name: peer.name }, t("chat.line.from", { name: peer.name }), { opens: { kind: "message" } });
     }
   }

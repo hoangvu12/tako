@@ -9,7 +9,7 @@ export class TalkServerError extends Error {
 }
 
 export function findDusk(bots) {
-  return bots.find(bot => bot.defaultBot && !bot.defaultBot.person?.trim())
+  return bots.find(bot => bot.defaultBot)
     ?? bots.find(bot => bot.chiefOfStaff && !bot.hidden)
     ?? null;
 }

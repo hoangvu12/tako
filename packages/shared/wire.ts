@@ -14,7 +14,7 @@ import type { ReplyStyle } from "./reply-style.ts";
 import type { SharedListGap } from "./home.ts";
 import type { CredentialTargetId, CUSTOM_SECRET_TARGET, SecretDelivery } from "./credential-request.ts";
 import type { TeamSetupRequest } from "./team-setup.ts"; import type { DefaultBotFields, HelperIntroField } from "./default-bot.ts";
-import type { SetupCardFields } from "./setup-card.ts"; import type { BotAccessFields } from "./bot-access.ts";
+import type { SetupCardFields } from "./setup-card.ts";
 import type { RoutineRequestCardData } from "./routine-request.ts";
 import type { WebhookRequestCardData } from "./webhook-request.ts"; import type { WaitCardField, WaitLineField } from "./wait-request.ts"; import type { PurchaseCardField } from "./purchase.ts"; import type { EmailCardField } from "./email-review.ts"; import type { MessageCardField } from "./message-review.ts"; import type { ProductsField } from "./products.ts";
 import type { ProfileRequestCardData } from "./profile-request.ts";
@@ -34,13 +34,11 @@ import type { RuntimeEvent } from "./runtime-events.ts";
 import type { NotificationLogEntry, NotifyPhoneState } from "./notification.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 import type { WebhookAttempt, WebhookTrigger } from "./webhooks.ts";
-import type { InboxItem, InboxTask } from "./inbox.ts";
+import type { InboxItem } from "./inbox.ts";
 import type { ChangedList, LIST_CHANGED_FRAME } from "./list-changes.ts";
 import type { TRACKED_TASKS_FRAME } from "./tracked-task-view.ts";
 import type { SKILLS_FRAME } from "./app-skills.ts";
 import type { LiveCallRecord, LiveCallState } from "./live-call-wire.ts";
-/** What a team bot's main chat is called, beside each person's own chats. */
-export const SHARED_CHAT_TITLE = "Shared chat";
 
 export type { LiveCallRecord, LiveCallState, LiveCallStatus, LiveClient, LiveEndReason, LiveKeySource, LiveProvider, LiveSettings } from "./live-call-wire.ts";
 
@@ -130,7 +128,7 @@ export interface BotMovedTo {
 
 /** One task = one conversation with its own context, thread and provider
  * session. */
-export interface WireTask extends InboxTask, TaskCompactionFields {
+export interface WireTask extends TaskCompactionFields {
   /** Outstanding handoffs, not an active provider turn. */
   waitingForTeammates?: boolean;
   threadId: string;
@@ -139,9 +137,6 @@ export interface WireTask extends InboxTask, TaskCompactionFields {
   /** The first message already drove a title attempt for this thread, so a
    * later one does not rename a thread the person may have retitled. */
   titleFromFirstMessage?: true;
-  /** Team Cloud only: this is the bot's main chat, everyone's who sees the bot. Its title is SHARED_CHAT_TITLE on every
-   * person's copy, whatever is stored, and it can't be renamed. */
-  sharedChat?: true;
   /** Organizational grouping only; never a directory or provider context. */
   projectId?: string;
   /** The commands the bot runs from this conversation, oldest first. */
@@ -155,8 +150,6 @@ export interface WireTask extends InboxTask, TaskCompactionFields {
   /** The view of a subagent the bot's engine ran in `parent` (Claude's Task/Agent, Codex's spawn_agent): read-only, nobody
    * writes here, and its own words never reach the engine. `status`: running until the subagent reports back. */
   subagent?: { status: "running" | "done" | "failed" }; /** Started by the person beside another open conversation (/new): writing here never makes it main. */ side?: true;
-  /** On a team's server: one person's conversation, seen by them alone (never by another member or an admin). */
-  private?: true;
   /** Set by close_thread; absent while the thread is open. */
   closedBy?: TaskClosedBy;
   archivedAt?: number;
@@ -211,9 +204,8 @@ export interface WireTask extends InboxTask, TaskCompactionFields {
   /** the folder this task's turns run in, pinned on its first turn; one in its own folder moves to its bot's working folder. */
   cwd?: string | null;
   /** Set me up was pressed here (apps/server/setup-request.ts): the person's next line in this conversation runs as a
-   * setup request. Server-owned; a client only shows it. `by`: who pressed, where several people share the place (their
-   * reactor key); only their next line takes it, and only they see its chip. */
-  setupRequest?: { at: number; by?: string };
+   * setup request. Server-owned; a client only shows it. */
+  setupRequest?: { at: number };
 }
 
 /** One thread's keep-warm window as a client shows it. Times are epoch ms. */
@@ -283,7 +275,7 @@ export const helperModelAllowed = (bot: { helperModel?: unknown }): boolean => b
 
 /** A bot as a client may see it. avatarUrl is always present (null when the
  * bot has none). */
-export interface WireBot extends DefaultBotFields, BotAccessFields, SkillSwitches {
+export interface WireBot extends DefaultBotFields, SkillSwitches {
   waitingForTeammates?: boolean;
   id: string;
   /** The task selected in the UI; running turns keep their own thread id. */
@@ -378,11 +370,6 @@ export interface WireBot extends DefaultBotFields, BotAccessFields, SkillSwitche
   pinnedMessageId?: string;
   /** The person's one Chief of Staff, who oversees and coordinates all their bots. */
   chiefOfStaff?: boolean;
-  /** Team Cloud only: the lowercased email of the member who created the bot (or moved it in). */
-  createdBy?: string;
-  /** Team Cloud only: the lowercased email of the member the bot reports to, whose inbox its questions, approvals,
-   * failures and routine results reach. Absent: it reports to `createdBy`. */
-  reportsTo?: string;
   /** Pause for human approval before this bot talks to a peer. */
   approvePeerComms?: boolean;
   /** Bot ids this bot is allowed to contact. */
@@ -430,14 +417,7 @@ export interface WireBot extends DefaultBotFields, BotAccessFields, SkillSwitche
   /** What the bot is doing right now; transient like busy. */
   activity?: BotActivity;
   createdAt: number;
-  /** Who may see this bot on a workspace several people share. Absent means
-   * everyone. Sent to admins only; a member's copy of a bot never carries it. */
-  visibility?: BotVisibility;
 }
-
-/** Who may see a bot: every signed-in person, admins only, or the listed
- * addresses (and `@domain` entries) plus admins. */
-export type BotVisibility = "everyone" | "admins" | { people: string[] };
 
 /** Where a person's line came from, when they didn't type it in the app: spoken on a Live call, or written in a chat app. */
 export type LineVia = "call" | import("./messengers.ts").MessengerPlatform;
@@ -449,7 +429,7 @@ export type LineVia = "call" | import("./messengers.ts").MessengerPlatform;
  * request raised. */
 export interface ResolvedSender {
   name: string;
-  id?: string; /** Not the server's owner or an admin: a member, a chat-only device, or another app relaying for someone. */ member?: true;
+  id?: string; /** A chat-only device, or another app relaying for someone. */ member?: true;
 }
 
 /** Who answered a card: a signed-in person (named as their messages are), the owner on this machine, a session-less
@@ -643,19 +623,14 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
    * lines, a failure notice an earlier version gave a Chief about the thread
    * in `threadId`, not its words; `notified`: the person was already buzzed. */
   peerAsk?: { botId: string; name: string; unattended?: boolean; incident?: { threadId: string; notified?: boolean } };
-  /** One reaction per person (packages/shared/reactions.ts REACTIONS). `by` is "user"
-   * on a workspace one person uses, otherwise that person's opaque key, the
-   * one GET /api/auth/session returns as `reactor`. `name` is attribution
-   * only; `at` is when they chose it. */
+  /** One reaction per person or bot (packages/shared/reactions.ts REACTIONS). `by` is "user" for the person, else the
+   * bot's key (botReactor); `name` is that bot's; `at` is when it was chosen. */
   reactions?: Array<{ emoji: string; by: string; name?: string; at?: number }>;
   /** user lines a 👍 or 👎 made: the person reacted with this emoji to
    * `replyToId` instead of typing. Clients show the reaction on that message
    * and draw no bubble for this line. */
   reaction?: string;
-  /** On a Team Cloud, a message passed between people: "told" on the chip in the asking conversation names whose inbox
-   * got it, "reply" on an answer that came back names who answered, "assistant" one their assistant answered for them. */
-  relay?: { kind: "told" | "reply" | "assistant"; email: string; name: string };
-  /** On a Team Cloud, a line in its person's inbox: who it is from and where it came from. */
+  /** A line the bot sent the person's inbox. */
   inbox?: InboxItem;
   /** thread chips: "Opened thread #Title on @X". */
   threadRef?: {

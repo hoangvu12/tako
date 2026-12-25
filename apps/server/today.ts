@@ -13,15 +13,6 @@ import { toolkitName } from "./activity.ts";
 import { classifyError } from "./drivers/retry.ts";
 import { attentionRows, requestSenders, successfulCallsMentioning, workRows, type AttentionRow, type WorkRow } from "./message-db.ts";
 
-export interface TodayViewer {
-  /** Engines, plans and connected apps are an admin's to fix; anyone else sees only their bots' questions. */
-  admin: boolean;
-  thread(threadId: string): boolean;
-  routine(run: { botId?: unknown }): boolean;
-  /** A Team Cloud: whether an ask in this conversation is this viewer's. It then holds approvals too, since each one
-   * waits on the one person it is for. */
-}
-
 interface RunRecord {
   id: string;
   routineId: string;
@@ -53,7 +44,7 @@ const OWNER_PLACES: ReadonlySet<PlaceState> = new Set([
   "browser-off", "browser-cannot", "vm-cannot",
 ]);
 const BROKEN_CONNECTION = /\b(?:401|unauthori[sz]ed|invalid[_ ]grant|(?:token|credentials?) (?:has |have )?(?:expired|been revoked)|expired (?:token|credentials?)|re-?authori[sz]e|re-?authenticate|reconnect|no (?:active )?connected account|connected ?account (?:not found|is (?:inactive|expired|disabled))|connection (?:is )?(?:inactive|expired|revoked|not found)|insufficient[_ ](?:scopes?|permissions?)|ACCESS_TOKEN_SCOPE_INSUFFICIENT|not connected)\b/i;
-const KIND_ORDER: Record<NeedsYouItem["kind"], number> = { "signed-out": 0, "usage-limit": 1, connection: 2, place: 3, question: 4, message: 5 };
+const KIND_ORDER: Record<NeedsYouItem["kind"], number> = { "signed-out": 0, "usage-limit": 1, connection: 2, place: 3, question: 4 };
 const DAY_MS = 24 * 60 * 60_000;
 const TITLE_CHARS = 160;
 /** A failed row and the summary its turn ends with are written this close together. */
@@ -109,10 +100,10 @@ function questionText(card: QuestionCard): string {
   return plainTitle(card.questionRequest?.questions?.[0]?.question || (card.requestType === "question" && card.subtitle) || card.title || card.subtitle || "");
 }
 
-export function todayReport(sources: TodaySources, viewer: TodayViewer, requestedSince: number, now = Date.now()): TodayReport {
+export function todayReport(sources: TodaySources, admin: boolean, requestedSince: number, now = Date.now()): TodayReport {
   const since = Math.min(now, Math.max(requestedSince, now - TODAY_MAX_WINDOW_MS));
   const owners = threadOwners(sources);
-  const seen = (threadId: string | undefined): threadId is string => Boolean(threadId && owners.has(threadId) && viewer.thread(threadId));
+  const seen = (threadId: string | undefined): threadId is string => Boolean(threadId && owners.has(threadId));
 
   const counts: OutcomeCounts = {};
   const byTurn = new Map<string, OutcomeCounts>();
@@ -148,7 +139,7 @@ export function todayReport(sources: TodaySources, viewer: TodayViewer, requeste
   const runWindows = new Map<string, Array<{ start: number; end: number }>>();
   for (const run of sources.routines?.listRuns(since - 2 * DAY_MS) ?? []) {
     const end = runEnd(run, now);
-    if (end === null || !viewer.routine(run)) continue;
+    if (end === null) continue;
     if (run.threadId && run.startedAt !== undefined) {
       const windows = runWindows.get(run.threadId) ?? [];
       windows.push({ start: run.startedAt, end: (run.finishedAt ?? now) + RUN_SETTLES_MS });
@@ -217,20 +208,20 @@ export function todayReport(sources: TodaySources, viewer: TodayViewer, requeste
     tiles: OUTCOME_CATEGORIES.flatMap((category) => counts[category] ? [{ category, count: counts[category]! }] : []),
     minutesSaved: minutesSaved(counts),
     routines,
-    needsYou: needsYou(sources, viewer, owners, seen, now),
+    needsYou: needsYou(sources, admin, owners, seen, now),
     lines: finished,
     moreLines: Math.max(0, lines.length - shown.length),
-    routineCount: (sources.routines?.listRoutines() ?? []).filter((routine) => viewer.routine(routine)).length,
+    routineCount: sources.routines?.listRoutines().length ?? 0,
   };
 }
 
-/** What only the person can fix right now, across every conversation the viewer may see. */
-export function needsYouNow(sources: TodaySources, viewer: TodayViewer, now = Date.now()): NeedsYouItem[] {
+/** What only the person can fix right now, across every conversation. `admin`: a chat-only session sees only the questions, never engines, plans and connected apps. */
+export function needsYouNow(sources: TodaySources, admin: boolean, now = Date.now()): NeedsYouItem[] {
   const owners = threadOwners(sources);
-  return needsYou(sources, viewer, owners, (threadId): threadId is string => Boolean(threadId && owners.has(threadId) && viewer.thread(threadId)), now);
+  return needsYou(sources, admin, owners, (threadId): threadId is string => Boolean(threadId && owners.has(threadId)), now);
 }
 
-function needsYou(sources: TodaySources, viewer: TodayViewer, owners: Map<string, Owner>, seen: (threadId: string | undefined) => threadId is string, now: number): NeedsYouItem[] {
+function needsYou(sources: TodaySources, admin: boolean, owners: Map<string, Owner>, seen: (threadId: string | undefined) => threadId is string, now: number): NeedsYouItem[] {
   const rows = attentionRows(now - NEEDS_YOU_WINDOW_MS).filter((row) => seen(row.threadId));
   const botOf = (row: AttentionRow) => row.digestBotId ?? row.fromBotId ?? owners.get(row.threadId)?.botId;
   const engineOf = new Map(sources.bots.map((bot) => [bot.id, bot.modelSelection?.instanceId]));
@@ -265,7 +256,7 @@ function needsYou(sources: TodaySources, viewer: TodayViewer, owners: Map<string
       keep(`question:${row.threadId}`, { kind: "question", id: row.id, at: row.at, botId, threadId: row.threadId, text: questionText(card) });
       continue;
     }
-    if (!viewer.admin || row.kind !== "activity" || !row.name) continue;
+    if (!admin || row.kind !== "activity" || !row.name) continue;
     const botId = botOf(row);
     if (!botId) continue;
     const cause = failedTurnCause(row.name);
@@ -296,7 +287,7 @@ function needsYou(sources: TodaySources, viewer: TodayViewer, owners: Map<string
     if (worked) items.delete(key);
   }
 
-  if (viewer.admin) {
+  if (admin) {
     for (const engine of sources.engines) {
       const key = `signed-out:${engine.instanceId}`;
       const signedOut = engine.snapshot?.state === "available" && engine.snapshot.authenticated === false;

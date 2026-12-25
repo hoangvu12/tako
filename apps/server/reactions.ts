@@ -7,14 +7,11 @@ import { isPurchaseTool } from "../../packages/shared/purchase.ts";
 import { reactionAnswer, type Reaction, type ReactionDelivery } from "../../packages/shared/reactions.ts";
 import type { OptionCardData } from "../../packages/shared/wire.ts";
 import { peerName } from "./peer-roster.ts";
-import { personOf, replyExcerpt, type PersonName, type ReplyTarget } from "./replies.ts";
+import { replyExcerpt, type ReplyTarget } from "./replies.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { BotRecord, Message, Store } from "./store.ts";
 
-export interface Reactor {
-  by: string;
-  name?: string;
-}
+const PERSON = "user";
 
 type CardReply = { behavior: "allow" | "deny" | "answer"; message?: string };
 type Entry = NonNullable<Message["reactions"]>[number];
@@ -51,19 +48,18 @@ export function cardReply(card: OptionCardData, answer: "yes" | "no"): CardReply
 }
 
 /** One line with no brackets or parentheses: a person's name cannot close the note or start a line of its own. */
-const reactorName = (reaction: Entry, userName: PersonName) =>
-  peerName((reaction.by === "user" ? personOf(userName, {}) : reaction.name ?? "Someone").replace(/[()]/g, " "));
+const reactorName = (userName: string) => peerName(userName.replace(/[()]/g, " "));
 const feelings = (message: Message) => (message.reactions ?? []).filter((reaction) => !reactionAnswer(reaction.emoji));
 
 /** `turnIds`: the lines this turn carries. */
-export function withReactionNotes(text: string, path: readonly Message[], turnIds: ReadonlySet<string>, userName: PersonName): string {
+export function withReactionNotes(text: string, path: readonly Message[], turnIds: ReadonlySet<string>, userName: string): string {
   const start = path.findIndex((message) => turnIds.has(message.id));
   if (start < 0) return text;
   const before = path.slice(0, start);
   const since = before.findLast((message) => message.role === "user" && !message.peerAsk)?.at ?? 0;
   const notes = before.flatMap((message) => message.role !== "bot" || message.from || !message.text ? [] : feelings(message)
     .filter((reaction) => (reaction.at ?? 0) > since)
-    .map((reaction) => `(${reactorName(reaction, userName)} reacted ${reaction.emoji} to your message “${replyExcerpt(message.text!, 160)}”.)`));
+    .map((reaction) => `(${reactorName(userName)} reacted ${reaction.emoji} to your message “${replyExcerpt(message.text!, 160)}”.)`));
   return notes.length ? `${notes.join("\n")}\n\n${text}` : text;
 }
 
@@ -80,8 +76,8 @@ export function createReactions(deps: ReactionDeps) {
   let lastStamp = 0;
   const stamp = () => (lastStamp = Math.max(Date.now(), lastStamp + 1));
 
-  function answersSent(threadId: string, messageId: string, by: string) {
-    const prefix = reactionSendPrefix(threadId, messageId, by);
+  function answersSent(threadId: string, messageId: string) {
+    const prefix = reactionSendPrefix(threadId, messageId, PERSON);
     const sent = store.messagesFor(threadId).filter((line) => line.sendId?.startsWith(prefix));
     return { latest: sent.at(-1)?.reaction, sendId: (entry: Entry) => `${prefix}${entry.at ?? 0}${reactionAnswer(entry.emoji) === "yes" ? "y" : "n"}` };
   }
@@ -107,21 +103,21 @@ export function createReactions(deps: ReactionDeps) {
 
   /** `on` sets (true) or clears (false) the person's `emoji`; absent, a second tap of the same emoji clears it. */
   async function react(input: {
-    auth: RequestAuth; threadId: string; messageId: string; emoji: Reaction; reactor: Reactor; on?: boolean;
+    auth: RequestAuth; threadId: string; messageId: string; emoji: Reaction; on?: boolean;
   }): Promise<{ message: Message; delivery: ReactionDelivery }> {
-    const { auth, threadId, messageId, emoji, reactor, on } = input;
+    const { auth, threadId, messageId, emoji, on } = input;
     const target = store.messagesFor(threadId).find((message) => message.id === messageId);
     if (!target) throw Object.assign(new Error("no such message"), { status: 404 });
-    const previous = target.reactions?.find((reaction) => reaction.by === reactor.by);
+    const previous = target.reactions?.find((reaction) => reaction.by === PERSON);
     const kept = previous?.emoji === emoji ? null : previous?.emoji ?? null;
     const next = on === true || (on === undefined && previous?.emoji !== emoji) ? emoji : kept;
     if (next === (previous?.emoji ?? null)) return { message: target, delivery: "none" };
 
     const owner = recipient(target, threadId);
-    const entry: Entry | null = next ? { emoji: next, by: reactor.by, ...(reactor.name ? { name: reactor.name } : {}), at: stamp() } : null;
-    const message = store.setReaction(threadId, messageId, reactor.by, entry) ?? target;
+    const entry: Entry | null = next ? { emoji: next, by: PERSON, at: stamp() } : null;
+    const message = store.setReaction(threadId, messageId, PERSON, entry) ?? target;
     if (!owner) return { message, delivery: "none" };
-    const sent = answersSent(threadId, messageId, reactor.by);
+    const sent = answersSent(threadId, messageId);
     const withdrawPrevious = () => {
       if (previous && reactionAnswer(previous.emoji)) deps.withdraw(threadId, owner, sent.sendId(previous));
     };
@@ -135,8 +131,8 @@ export function createReactions(deps: ReactionDeps) {
       withdrawPrevious();
       return { message: latest(), delivery };
     } catch (error) {
-      const current = latest().reactions?.find((reaction) => reaction.by === reactor.by);
-      if (current && current.at === entry.at && current.emoji === entry.emoji) store.setReaction(threadId, messageId, reactor.by, previous ?? null);
+      const current = latest().reactions?.find((reaction) => reaction.by === PERSON);
+      if (current && current.at === entry.at && current.emoji === entry.emoji) store.setReaction(threadId, messageId, PERSON, previous ?? null);
       throw error;
     }
   }

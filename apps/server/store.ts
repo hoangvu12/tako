@@ -7,7 +7,6 @@ import { OwnedFile, writeFileAtomic } from "./atomic.ts"; import { readRegistryF
 import { commitRegistryChange, keptRevocation, saveRegistryFor, touchesPermissions } from "./registry-save.ts";
 import { parseToolScope, toolScopeWidens } from "../../packages/shared/tool-scope.ts"; import { grantScopedApps } from "../../packages/shared/connector-scopes.ts";
 import { reorderStable } from "../../packages/shared/bot-order.ts"; 
-import { botOwner, chiefConflict, chiefScope, ownerEmail } from "../../packages/shared/bot-owner.ts";
 import { FILE_SECTIONS, type SectionList } from "./section-context.ts";
 import type { TeamComputers } from "./team-computers.ts";
 import { removeBotFolder, soulFile, soulHash, writeSoulMirror } from "./bot-folder.ts";
@@ -216,7 +215,7 @@ export class Store {
     let botsMigrated = rebaseStoredFolders(this.bots, DATA_DIR, isBot);
     const browserProfileAliases = loadBrowserProfileIdAliases();
     if (moveToTheOpenBrowser(this.bots)) botsMigrated = true;
-    const chiefSectionsSeen = new Set<string>();
+    let chiefSeen = false;
     for (const b of this.bots) {
       if (b.busy || (b.activity !== undefined && b.activity !== "idle")) botsMigrated = true;
       b.busy = false;
@@ -309,9 +308,8 @@ export class Store {
     }
     for (const b of this.bots) {
       if (!b.chiefOfStaff) continue;
-      const key = chiefScope(b);
-      if (!chiefSectionsSeen.has(key)) {
-        chiefSectionsSeen.add(key);
+      if (!chiefSeen) {
+        chiefSeen = true;
         if (b.hidden) {
           b.hidden = false;
           botsMigrated = true;
@@ -943,7 +941,7 @@ export class Store {
     profile: Partial<
       Pick<
         BotRecord,
-        "name" | "title" | "description" | "soul" | "color" | "mascotExpression" | "mascotBody" | "look" | "takoBody" | "mascotFaceColor" | "modelSelection" | "section" | "cwd" | "visibility" | "toolScope" | "createdBy" | "reportsTo"
+        "name" | "title" | "description" | "soul" | "color" | "mascotExpression" | "mascotBody" | "look" | "takoBody" | "mascotFaceColor" | "modelSelection" | "section" | "cwd" | "toolScope"
       >
     > = {},
     opts: {
@@ -969,8 +967,6 @@ export class Store {
       ...(profile.mascotBody ? { mascotBody: profile.mascotBody } : {}),
       ...(profile.look ? { look: profile.look } : {}),
       ...(profile.takoBody ? { takoBody: profile.takoBody } : {}),
-      // Restricted from its first frame: no one else is ever told it exists.
-      ...(profile.visibility && profile.visibility !== "everyone" ? { visibility: structuredClone(profile.visibility) } : {}),
       ...(toolScope.scope ? { toolScope: toolScope.scope } : {}),
       unread: false,
       modelSelection: this.newBotSelection(profile.modelSelection),
@@ -978,8 +974,6 @@ export class Store {
       createdAt: Date.now(), cloudBackend: "vps", movedTo: opts.id ? this.arriving.get(opts.id) : undefined,
     };
     if (section) bot.section = section;
-    if (profile.createdBy?.trim()) bot.createdBy = ownerEmail(profile.createdBy);
-    if (profile.reportsTo?.trim()) bot.reportsTo = ownerEmail(profile.reportsTo);
     if (profile.cwd) bot.cwd = profile.cwd;
     bot.tasks = [{
       threadId: bot.threadId,
@@ -1025,10 +1019,6 @@ export class Store {
           title: "", description: "", soul: "", notifications: true, color: rotationColor(nextBots.length), unread: false,
           resumeCursors: {}, createdAt, ...operation.fields, modelSelection,
           autoApprove: false, approvePeerComms: false,
-          // A restricted Chief never creates a bot everyone sees.
-          ...(chief.visibility && chief.visibility !== "everyone" ? { visibility: structuredClone(chief.visibility) } : {}),
-          // A Chief's new specialist reports to the Chief's own person.
-          ...(botOwner(chief) ? { createdBy: botOwner(chief)! } : {}),
           tasks: [{ threadId: operation.threadId, title: UNTITLED_THREAD, createdAt, updatedAt: createdAt, resumeCursors: {},
             unread: false, activity: "idle", busy: false }],
         };
@@ -1214,7 +1204,7 @@ export class Store {
     botIds: string[],
     section: string,
     validateOnly = false,
-  ): { ok: true; bots: BotRecord[] } | { ok: false; reason: "unavailable" | "chief-conflict" } {
+  ): { ok: true; bots: BotRecord[] } | { ok: false; reason: "unavailable" } {
     const ids = [...new Set(botIds)];
     const targets = ids.map((id) => this.bot(id));
     if (targets.some((bot) => !bot || bot.hidden)) return { ok: false, reason: "unavailable" };
@@ -1225,7 +1215,6 @@ export class Store {
     for (const bot of selected) {
       patches.set(bot.id, { section: targetSection || undefined });
     }
-    if (chiefConflict(this.bots.map((bot) => ({ ...bot, ...patches.get(bot.id) })))) return { ok: false, reason: "chief-conflict" };
 
     if (validateOnly) return { ok: true, bots: selected };
     const changedIds = new Set<string>();
@@ -1249,7 +1238,7 @@ export class Store {
   }
 
   updateTeamMembers(section: string, addIds: string[], removeIds: string[], validateOnly = false):
-    { ok: true; bots: BotRecord[] } | { ok: false; reason: "unavailable" | "chief-conflict" | "membership-changed" } {
+    { ok: true; bots: BotRecord[] } | { ok: false; reason: "unavailable" | "membership-changed" } {
     const key = sectionKey(section);
     if (!key || !this.sections.includes(key)) return { ok: false, reason: "unavailable" };
     const adds = new Set(addIds), removes = new Set(removeIds);
@@ -1262,7 +1251,6 @@ export class Store {
     }
     const next = this.bots.map(bot => ids.has(bot.id)
       ? { ...bot, section: adds.has(bot.id) ? key : undefined } : bot);
-    if (chiefConflict(next)) return { ok: false, reason: "chief-conflict" };
     if (validateOnly) return { ok: true, bots: next.filter(bot => ids.has(bot.id)) };
     if (ids.size) {
       this.saveBots(next);
@@ -1309,15 +1297,11 @@ export class Store {
     bot.busy = ACTIVITY_BUSY.has(this.legacyActivities.get(bot.id) ?? "idle") || (bot.tasks ?? []).some((task) => task.busy);
   }
 
-  /** Makes `id` its scope's one Chief (its owner's on a Team Cloud, else the workspace's), or with no `id` leaves
-   * the workspace without one. */
-  setChiefOfStaff(id: string | null, section?: string | null): BotRecord[] | null {
-    const selected = id ? this.bot(id) : null;
-    if (id && !selected) return null;
-    const scope = selected ? chiefScope(selected) : chiefScope({ section: section ?? undefined });
+  /** Makes `id` the workspace's one Chief, or with no `id` leaves it without one. */
+  setChiefOfStaff(id: string | null): BotRecord[] | null {
+    if (id && !this.bot(id)) return null;
     const changed: BotRecord[] = [];
     for (const bot of this.bots) {
-      if (chiefScope(bot) !== scope) continue;
       const next = bot.id === id;
       if (Boolean(bot.chiefOfStaff) === next && !(next && bot.hidden)) continue;
       if (next) {
@@ -1888,9 +1872,9 @@ export class Store {
 
   needsSeed() { return this.bots.length === 0; }
 
-  /** A new place's first bot is its Dusk and its Chief; a Team Cloud's (`defaultBot: false`) is the team's Chief only. */
-  seedIfEmpty({ defaultBot = true }: { defaultBot?: boolean } = {}) {
+  /** A new place's first bot is its Dusk and its Chief. */
+  seedIfEmpty() {
     if (!this.needsSeed()) return;
-    if (defaultBot) createDefaultBot(this, { chief: (id) => this.setChiefOfStaff(id) }); else this.setChiefOfStaff(this.createBot().id);
+    createDefaultBot(this, { chief: (id) => this.setChiefOfStaff(id) });
   }
 }

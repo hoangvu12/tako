@@ -11,7 +11,8 @@ The npm CLI supports a managed public tunnel, Tailscale, or your own proxy.
 > **Never expose that port directly and never bind it to a public interface.** Reach it through an SSH tunnel, a
 > private network you trust, or an authenticated remote path below. Requests
 > through the managed tunnel or a correctly configured proxy require a paired
-> session. If several people use one server, read
+> session. One server is one person's: whoever is signed in to it sees and uses
+> every bot. How far a local request is trusted is in
 > [Loopback trust](#loopback-trust-owner-or-service) below.
 
 Step by step, for a server you do not have yet: [Deploy dusk bot on a
@@ -316,8 +317,7 @@ Like `opencode` in a terminal, it reads provider keys from its environment
 (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`,
 `KIMI_API_KEY`, `MOONSHOT_API_KEY`, `MINIMAX_API_KEY`) and offers those
 providers' models, billed to that key. It does so only where the server's
-environment is one person's own: never on dusk cloud, an organisation-managed desktop, or a server whose sign-in list
-lets other people in (users, more than one admin, or a whole domain).
+environment is one person's own: never on dusk cloud.
 Providers added with `opencode auth login` work everywhere.
 
 ## Signing the engines in without a terminal
@@ -406,10 +406,8 @@ that teammate lives and how to bring them together, instead of only that it
 can't reach it: the app tells each place of yours the names of the bots your
 other places have, and nothing more.
 
-This is offered only for a server that is yours alone: you paired with it as an
-admin, and its sign-in list names no members and no other admin (Settings →
-People). A server other people sign in to keeps the explicit **Share this
-computer?** flow above, and its bots stay where they are. Both sides need this
+This is offered only for a server you paired with as an
+admin. Both sides need this
 release: an older server says to update it first.
 
 To move by hand instead, export a backup from this computer in **Settings →
@@ -420,7 +418,7 @@ computer here** is answered with "Update dusk bot to bring your bots here by
 itself."
 
 Only conversations you start yourself on that server can use what you share;
-other people's bots, routines and webhooks there cannot. Keys and sign-in
+routines and webhooks there cannot. Keys and sign-in
 stores (`~/.ssh`, cloud CLIs, browser profiles, keychains) and `.git`
 internals stay out of reach of any shared folder, and the desktop keeps a log
 of every request under **Computer access**.
@@ -499,10 +497,10 @@ Run `DUSK_DEV_TRUST_LOCAL_BROWSER=0 pnpm dev:server` to try the sign-in.
 ### Loopback trust: owner or service
 
 Every bot's shell runs on the server as the same user, so every bot is a
-loopback caller too. On a server one person uses that is fine: the bots are
-theirs. On a workspace several people share it is not: a user could ask a
-bot to `curl` the local API and change settings, keys, MCP servers or
-webhooks as the owner. The server therefore decides at start-up how far a
+loopback caller too. That is fine while every device
+signed in to the server has full access. With a chat-only device it may not be:
+it could ask a bot to `curl` the local API and change settings, keys, MCP
+servers or webhooks as the owner. The server therefore decides at start-up how far a
 loopback request **without a session** is trusted, and logs it:
 
 ```
@@ -521,7 +519,7 @@ webhooks, sessions and pairing, usage, budgets,
 the decision log, workspace backups, creating or loosening bots, and
 approving or answering any card. Paired sessions keep their own scopes.
 
-Set `DUSK_LOOPBACK_TRUST=service` on a self-hosted server people share.
+Set `DUSK_LOOPBACK_TRUST=service` on a self-hosted server you pair chat-only devices with.
 `DUSK_LOOPBACK_TRUST=owner` grants local callers owner access. Any other value
 means `service`. The desktop app ignores the setting: its local changes
 already need the app's own per-launch capability. dusk cloud ignores
@@ -542,7 +540,7 @@ With `service` on a self-hosted server:
 
 **What `service` does not close yet.** Any bot's shell can still read
 every bot's threads, open a thread, stop a request and decline a card. It
-cannot approve a card, change settings, keys, people or sessions, or loosen a
+cannot approve a card, change settings, keys or sessions, or loosen a
 bot's permissions. Files the server's user owns (`config.json`, the engine's
 environment) are also still readable from a bot's shell; that needs a second
 user for engines, a separate change.
@@ -550,84 +548,19 @@ user for engines, a separate change.
 ### Who may answer a card
 
 Approval cards are the provider's own (see the approval modes); dusk bot
-adds none. On a workspace several people share, an email sign-in list that
-names users narrows only whose answer counts, and only when the card can
-be traced to a person:
+adds none. Any device signed in to the server may answer one. A session-less
+local caller under `service` trust may only decline, and a chat-only device
+cannot save what came in from outside or review shared memory.
 
-- a card for a request a user sent, or in a thread a user opened, is
-  theirs to answer (admins and the owner may answer any card);
-- a thread a bot opened while working on someone's request (a job it handed
-  a teammate with `coordinate_bots`) is traced back to that person, so the cards of work done
-  for them are theirs too;
-- a card that names nobody — sent by the owner on this machine, by a
-  routine or webhook, or in a thread from before this existed — may be
-  answered by any user, as before;
-- a session-less local caller under `service` trust may only decline.
-
-On a workspace with one person, anyone who can chat may answer, as before.
 Each answered card records who answered it (`card.answeredBy`), and so does
-its row in the decision log. Who a thread was opened for is kept in a
-server-private file (`<data dir>/thread-starters.json`), never sent to clients.
-
-### Who can see a bot
-
-On a workspace several people share, an admin can limit who sees a bot:
-**Bot settings → Who can see it** (in the browser, for admins), or when
-creating it — **New bot** offers the same choice, and `POST /api/bots` and
-`POST /api/teams/import?visibility=…` take it — so a bot for a sensitive job
-is never shown to everyone first. Over the API it is `visibility`:
-
-- `"everyone"` — every signed-in person, the default and today's behaviour;
-- `"admins"` — admin sessions only;
-- `{ "people": ["ada@company.com", "@hr.company.com"] }` — the listed
-  addresses and `@domain` entries, plus admins.
-
-It is access control, not an approval step, and it applies at once. For a
-user who may not see a bot, the server answers the bot, its threads and
-their messages, images, exports, reactions, cards, sends, routines, runs and
-attachments exactly as it answers an id that does not exist (404), and leaves
-the bot out of the bot list, search results, routines, webhooks, the team map
-and the live event stream. Every bot a user is sent, by any route, comes
-without its audience list or the ids of teammates they cannot see. When an
-admin changes a bot's audience, every user's open app reconnects and
-reloads exactly what that person may now see (a user who was away and
-resumes from an older point gets the same fresh load); admins' apps are left
-alone.
-
-- **Departments.** A department (sidebar section) is listed to a user only when it
-  holds a bot they can see.
-- **Bots working together.** A bot reaches any teammate, in any department
-  (`coordinate_bots`, `list_bots`, @mentions, a Chief's team),
-  but only when exactly the same people can see both: otherwise one bot's
-  thread could carry the other's answers to people who cannot see it. Bots nobody restricted all
-  share "everyone", so nothing changes until an admin restricts one. A bot a
-  Chief creates (directly, or in a reviewed team setup) gets exactly the
-  Chief's audience, and a copy of the Chief's connected apps.
-- **Who sees everything.** Admin sessions, the owner on this machine, and a
-  session-less local service (under `service` trust) see
-  every bot. A pairing-code device with no email sees only bots everyone
-  can see. Users never receive a bot's audience list.
-- **Files.** An attachment is refused only when everything that uses it —
-  a message in a thread, a bot's picture — is hidden from that user. A
-  file nothing uses yet (someone's own upload) is served; its name is random.
-- **Not covered.** Words already quoted into a conversation a user can
-  see (an earlier hand-off, a message copied by hand, or something a bot
-  wrote into its own memory files with its file tools) stay there. A bot's
-  shell can still read files on the server, as it always could.
-
-The desktop app has no chat-only user sessions and does not show this setting;
-nothing there changes.
-
-On the Workspaces screen, creating a client workspace shows the same kind of
-link for that workspace's admin, so a client gets one address, one workspace
-and one link.
+its row in the decision log.
 
 ## Attachment storage
 
 Files people attach, and pictures a bot shows inline, live in the
 `attachments` folder of the data directory. Nothing there is deleted, since
 old messages still point at it, so the server stops taking new files once the
-folder holds 512 MB. A team fills that sooner: set
+folder holds 512 MB. To allow more, set
 `DUSK_ATTACHMENTS_MAX_BYTES` in the server's environment and restart, for
 example `DUSK_ATTACHMENTS_MAX_BYTES=4294967296` for 4 GB.
 
@@ -685,8 +618,7 @@ For the proxy boundary and offline regression checks, see the
 
 ## Using it from your phone
 
-Signed in on a hosted server as an admin (with a pairing code or your
-email)? Settings → Computer → Advanced → Use in a browser → **Create code**
+Signed in on a hosted server as an admin (with a pairing code)? Settings → Computer → Advanced → Use in a browser → **Create code**
 makes a one-time code and its link right in the browser, and lists every
 signed-in device with a sign-out button. Nobody needs the command line.
 
@@ -758,10 +690,9 @@ node --experimental-strip-types apps/companion/src/index.ts
 Every settled turn is appended to `<data dir>/usage/YYYY-MM.jsonl`: which
 bot, which model and engine, tokens in and out, the cost the engine reported
 (real on a metered key, an equivalent on a subscription, absent when the
-engine reports none), and who asked: the email a person signed in with, the
-device label otherwise, a routine, another bot, or this computer. No message
+engine reports none), and who asked: the device's label, a routine, another bot, or this computer. No message
 text is stored. **Settings → Usage → History** shows a period grouped by bot,
-model, person, day or engine, and **Save as a spreadsheet** downloads one line per turn.
+model, day or engine, and **Save as a spreadsheet** downloads one line per turn.
 Owners can read the same over the API:
 
 ```sh
@@ -870,7 +801,7 @@ background test messages, start the server with `DUSK_AI_CHECKS=0`.
 ### The decision log
 
 Every approval decision — a rule that let a tool call through, a card that
-was shown, and a person's answer, with who gave it (the session's email or
+was shown, and a person's answer, with who gave it (the session's
 device label, `loopback` for the owner, `worker` for a session-less local
 service) — is appended to `<data dir>/decisions/YYYY-MM.ndjson` (0600,
 credentials redacted). Month files are kept for at least 180 days; set

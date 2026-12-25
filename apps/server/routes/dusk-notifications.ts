@@ -17,7 +17,7 @@ export interface DuskNotificationsContext {
   readBody: () => Promise<unknown>;
 }
 
-export type LiveNotificationsDeps = Pick<NotificationsHost, "bot" | "team"> & {
+export type LiveNotificationsDeps = Pick<NotificationsHost, "bot"> & {
   broadcast(payload: Record<string, unknown>): void;
   elsewhere: NotificationsElsewhere;
 };
@@ -54,7 +54,6 @@ const READ = "/api/internal/notifications/read";
 export function createDuskNotificationRoutes(deps: LiveNotificationsDeps | NotificationsHost) {
   const ownHost: NotificationsHost = "recent" in deps ? deps : {
     bot: deps.bot,
-    team: deps.team,
     recent: () => recentNotificationLog(),
     markRead: markNotificationLogRead,
     announceRead: (threadId, ids) => deps.broadcast({ kind: "notifications.read", threadId, ids }),

@@ -12,7 +12,7 @@ import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
 import { UNDO_STALE } from "../direct-apply.ts";
 import { BOT_SKILLS_PATH } from "../drivers/agents-skill-tools.ts";
 import type { json as sendJson } from "../harness/http.ts";
-import { canManage, namesTeammate, reachRefusal, resolveTeammate, type RosterMember } from "../peer-roster.ts";
+import { namesTeammate, reachRefusal, resolveTeammate, type RosterMember } from "../peer-roster.ts";
 import { PASS } from "../routes/table.ts";
 import type { AppSkillsHost } from "./app-skills.ts";
 import type { ControlledWrite } from "./owner-control.ts";
@@ -28,7 +28,6 @@ export function skillTarget<T extends RosterMember>(bots: readonly T[], sender: 
   if (!target) return { ok: false, status: 404, error: "No such bot: call list_bots and copy its id." };
   const unreachable = reachRefusal(sender, target);
   if (unreachable) return { ok: false, status: 403, error: unreachable.replace("nothing was sent", "nothing was changed") };
-  if (!canManage(sender, target)) return { ok: false, status: 403, error: `${target.name} belongs to someone else, so its skills are theirs to change. Nothing was changed.` };
   return { ok: true, target };
 }
 
@@ -43,8 +42,8 @@ const bodySchema = z.strictObject({
 type Body = z.output<typeof bodySchema>;
 
 const askerSchema = z.object({
-  id: z.string().min(1), name: z.string(), chiefOfStaff: z.boolean().optional(), createdBy: z.string().optional(), reportsTo: z.string().optional(),
-  peers: z.array(z.string()).optional(), visibility: z.unknown().optional(),
+  id: z.string().min(1), name: z.string(), chiefOfStaff: z.boolean().optional(),
+  peers: z.array(z.string()).optional(),
 });
 const switchedSchema = z.union([z.object({ was: z.boolean() }), z.object({ error: z.string() })]);
 type Switched = z.output<typeof switchedSchema>;

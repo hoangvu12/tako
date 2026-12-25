@@ -4,7 +4,7 @@
 routes for the message sent with a given `sendId`. They do not grant a new paired-client permission or weaken Ask mode.
 On a hosted workspace, where session-less loopback is only a service, these
 are among the few routes it keeps
-([shared-workspace trust](shared-workspace-trust.md)).
+([loopback trust](loopback-trust.md)).
 
 - `GET /api/bots/:botId/requests/:sendId?threadId=...` returns
   `messageId`, `activeLeafId`, `phase`, `activeTurnId`, `executionId`, and

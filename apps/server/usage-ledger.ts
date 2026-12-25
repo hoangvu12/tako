@@ -1,6 +1,5 @@
 // Append-only usage rows under <data>/usage/ (0600): bookkeeping never fails the turn, and rows never carry message text.
 import { listChanged } from "./list-changes.ts";
-import { personOf } from "./usage-attribution.ts";
 import { readFileSync } from "node:fs";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,15 +13,13 @@ import { billableFor, type PriceList } from "./prices.ts";
 import type { RequestAuth } from "./request-auth.ts";
 
 /** `helper`: a job the helper model wrote for `botId`, kept apart from `bot` so its cost reads on its own. */
-/** `email` on an owner, routine, bot or helper row: the person it was spent for (`usage-attribution.ts`), such as the
- * person whose turn delegated to it. */
 export type UsageTrigger =
-  | { kind: "user"; email?: string; label?: string }
-  | { kind: "owner"; email?: string }
-  | { kind: "routine"; routineId?: string; label?: string; runId?: string; email?: string }
-  | { kind: "bot"; botId?: string; email?: string }
-  | { kind: "helper"; botId?: string; job?: string; email?: string }
-  | { kind: "upkeep"; botId?: string; job?: string; email?: string };
+  | { kind: "user"; label?: string }
+  | { kind: "owner" }
+  | { kind: "routine"; routineId?: string; label?: string; runId?: string }
+  | { kind: "bot"; botId?: string }
+  | { kind: "helper"; botId?: string; job?: string }
+  | { kind: "upkeep"; botId?: string; job?: string };
 
 export interface UsageRow {
   at: string;
@@ -239,7 +236,7 @@ export function parseUsageRange(from: string | null | undefined, to: string | nu
 
 export function usageTriggerFor(auth: RequestAuth): UsageTrigger {
   return auth.kind === "session"
-    ? { kind: "user", ...(auth.session.email ? { email: auth.session.email } : {}), label: auth.session.label }
+    ? { kind: "user", label: auth.session.label }
     : { kind: "owner" };
 }
 
@@ -252,7 +249,7 @@ export function queuedTurnTrigger(item: { trigger?: UsageTrigger; sender?: Resol
 export function triggerKey(trigger: UsageTrigger): string {
   switch (trigger.kind) {
     case "user":
-      return `user:${(trigger.email ?? trigger.label ?? "").toLowerCase() || "unknown"}`;
+      return `user:${(trigger.label ?? "").toLowerCase() || "unknown"}`;
     case "owner":
       return "owner";
     case "routine":
@@ -269,7 +266,7 @@ export function triggerKey(trigger: UsageTrigger): string {
 export function triggerLabel(trigger: UsageTrigger): string {
   switch (trigger.kind) {
     case "user":
-      return trigger.email ?? trigger.label ?? "Signed-in user";
+      return trigger.label ?? "Signed-in user";
     case "owner":
       return "This computer";
     case "routine":
@@ -289,11 +286,8 @@ function groupOf(row: UsageRow, groupBy: UsageGroupBy): { key: string; label: st
       return { key: `bot:${row.botId}`, label: row.botName || row.botId };
     case "model":
       return { key: `model:${row.driverKind}/${row.model}`, label: row.model };
-    case "user": {
-      // A routine's or a teammate's work for a known person counts as theirs.
-      const email = personOf(row.trigger);
-      return email ? { key: `user:${email.toLowerCase()}`, label: email } : { key: triggerKey(row.trigger), label: triggerLabel(row.trigger) };
-    }
+    case "user":
+      return { key: triggerKey(row.trigger), label: triggerLabel(row.trigger) };
     case "day": {
       const day = localDay(Date.parse(row.at));
       return { key: `day:${day}`, label: day };
@@ -360,13 +354,13 @@ export function summarizeUsage(rows: UsageRow[], groupBy: UsageGroupBy, prices: 
 function csvCell(value: string | number | null): string {
   if (value === null) return "";
   const text = String(value);
-  // A leading formula character is neutralised, so a spreadsheet never executes a bot name or an email.
+  // A leading formula character is neutralised, so a spreadsheet never executes a bot name.
   const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
   return /[",\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
 export function usageCsv(rows: UsageRow[], prices: PriceList | null = null): string {
-  const header = ["time", "bot", "model", "engine", "triggered_by", "input_tokens", "output_tokens", "cached_input_tokens", "cost_usd", "cost_source", ...(prices ? ["billable_usd"] : []), "thread", "person"];
+  const header = ["time", "bot", "model", "engine", "triggered_by", "input_tokens", "output_tokens", "cached_input_tokens", "cost_usd", "cost_source", ...(prices ? ["billable_usd"] : []), "thread"];
   const lines = [header.join(",")];
   for (const row of rows) {
     lines.push([
@@ -382,7 +376,6 @@ export function usageCsv(rows: UsageRow[], prices: PriceList | null = null): str
       costSourceOf(row),
       ...(prices ? [billableFor(row, prices)] : []),
       row.threadId,
-      personOf(row.trigger) ?? "",
     ].map(csvCell).join(","));
   }
   return lines.join("\n") + "\n";

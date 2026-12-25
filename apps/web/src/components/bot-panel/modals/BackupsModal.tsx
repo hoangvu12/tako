@@ -29,7 +29,6 @@ export function BackupsModal({ bot, derived }: {
   const automatic = bot.fallback === undefined;
   const chain = bot.fallback ?? automaticBackupList(bot, state.instances, MAX_BACKUPS);
   const addRef = useRef<HTMLButtonElement>(null);
-  const editable = bot.yourAccess !== "view";
   const onChange = (fallback: Backup[]) => derived.patch({ fallback });
   const others = (except: number | null) => new Set([bot.modelSelection, ...chain.filter((_, index) => index !== except)]
     .map((entry) => modelKey(entry.instanceId, entry.model)));
@@ -91,32 +90,30 @@ export function BackupsModal({ bot, derived }: {
                       ? <span data-panel-value="" className={providerCls}>{instance.displayName}</span>
                       : <span className="shrink-0 text-[12px] text-warning">{t("botPanel.ui.modelSimpleUnavailable")}</span>}
                   </BackupChooser>
-                  {editable && (
-                    <span className="relative flex shrink-0 items-center">
-                      {chain.length > 1 && (
-                        <>
-                          <RowIconButton icon="arrow-up" data-modal-action="backup-up" label={t("botPanel.backups.moveUp", { model: name })} disabled={index === 0} onClick={() => move(index, index - 1)} />
-                          <RowIconButton icon="arrow-down" data-modal-action="backup-down" label={t("botPanel.backups.moveDown", { model: name })} disabled={index === chain.length - 1} onClick={() => move(index, index + 1)} />
-                        </>
-                      )}
-                      <RowIconButton
-                        icon="trash"
-                        data-modal-action="backup-remove"
-                        label={t("botPanel.backups.remove", { model: name })}
-                        onClick={() => {
-                          onChange(chain.filter((_, at) => at !== index));
-                          addRef.current?.focus({ preventScroll: true });
-                        }}
-                      />
-                    </span>
-                  )}
+                  <span className="relative flex shrink-0 items-center">
+                    {chain.length > 1 && (
+                      <>
+                        <RowIconButton icon="arrow-up" data-modal-action="backup-up" label={t("botPanel.backups.moveUp", { model: name })} disabled={index === 0} onClick={() => move(index, index - 1)} />
+                        <RowIconButton icon="arrow-down" data-modal-action="backup-down" label={t("botPanel.backups.moveDown", { model: name })} disabled={index === chain.length - 1} onClick={() => move(index, index + 1)} />
+                      </>
+                    )}
+                    <RowIconButton
+                      icon="trash"
+                      data-modal-action="backup-remove"
+                      label={t("botPanel.backups.remove", { model: name })}
+                      onClick={() => {
+                        onChange(chain.filter((_, at) => at !== index));
+                        addRef.current?.focus({ preventScroll: true });
+                      }}
+                    />
+                  </span>
                   <span aria-hidden="true" className="-me-0.5 flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
                 </li>
               );
             })}
           </ol>
         )}
-        {editable && chain.length < MAX_BACKUPS && (
+        {chain.length < MAX_BACKUPS && (
           <BackupChooser
             bot={bot}
             current={null}
@@ -131,7 +128,7 @@ export function BackupsModal({ bot, derived }: {
             <span aria-hidden="true" className="-me-0.5 flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
           </BackupChooser>
         )}
-        {editable && !automatic && (
+        {!automatic && (
           <NavRow drill={false} data-sheet-row="backups-automatic" title={t("botPanel.backups.useAutomatic")} onClick={() => derived.patch({ fallback: null })} />
         )}
       </Card>

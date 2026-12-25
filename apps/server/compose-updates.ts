@@ -33,7 +33,6 @@ export function createComposeUpdates(deps: {
   check(): Promise<UpdateCheck>;
   idle(): boolean;
   reserve(): (() => void) | null;
-  eligible(): boolean;
   host?: typeof contactHost;
 }) {
   const host = deps.host ?? contactHost;
@@ -44,7 +43,6 @@ export function createComposeUpdates(deps: {
   let permit: { token: string; expires: number; release?: () => void } | undefined;
 
   async function request(action: Action) {
-    if (!deps.eligible()) throw new Error("This updater requires a single-owner Compose workspace.");
     const check = (action === "apply" || action === "auto") ? await deps.check() : undefined;
     if (check && (!check.available || !check.latest)) throw new Error("There is no newer stable server release.");
     if (check && !deps.idle()) throw new Error("The server is busy. Try again when work finishes.");
@@ -62,7 +60,7 @@ export function createComposeUpdates(deps: {
   // The host redeems an opaque intent against its own running container. A bot with socket access cannot mint one.
   function redeem(step: unknown, token: unknown) {
     if (typeof token !== "string" || !token) return null;
-    if (step === "claim" && intent && !intent.claimed && intent.token === token && deps.eligible()) {
+    if (step === "claim" && intent && !intent.claimed && intent.token === token) {
       const { action, current, latest } = intent;
       intent.claimed = true;
       if (action === "enable" || action === "disable") return { action };
@@ -72,7 +70,7 @@ export function createComposeUpdates(deps: {
     }
     if (!permit || permit.token !== token) return null;
     if (step === "release") { permit.release?.(); permit = undefined; return { ok: true }; }
-    if (step !== "reserve" || permit.expires < Date.now() || permit.release || !deps.eligible()) return null;
+    if (step !== "reserve" || permit.expires < Date.now() || permit.release) return null;
     const release = deps.reserve();
     if (!release) return { busy: true };
     const timer = setTimeout(() => { release(); permit = undefined; }, 180_000);
@@ -82,7 +80,7 @@ export function createComposeUpdates(deps: {
   }
 
   async function tick() {
-    if (!deps.eligible() || !deps.idle()) return;
+    if (!deps.idle()) return;
     const state = await status();
     if (state.supported && state.automatic && state.phase !== "updating" && state.phase !== "failed") {
       const check = await deps.check();

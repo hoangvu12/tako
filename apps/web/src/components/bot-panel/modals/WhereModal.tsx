@@ -29,7 +29,6 @@ export function WhereModal({ bot, derived, onClose }: {
   const { options, current, usingNow, thisComputerGone, choosePlace, warning } = usePlacePicker(bot, derived);
   const cloud = usePlaceViews(bot).cloud;
   const title = t("botPanel.ui.computerSimpleWhereWorks", { name: bot.name });
-  const editable = bot.yourAccess !== "view";
   const rows = current === "browser" ? options : options.filter((option) => option.value !== "browser");
   const setup = cloud.offered && (!cloud.reachable || placeHasIssue(cloud.view)) && cloud.view.action && !ON_CHOOSE.has(cloud.view.action.id)
     && !(phoneApp() && ACTIONS_IN_COMPUTER_SETTINGS.has(cloud.view.action.id))
@@ -38,8 +37,7 @@ export function WhereModal({ bot, derived, onClose }: {
   return (
     <SheetPane data-panel-modal="where" title={title}>
       <Card data-sheet-group="where" footnote={thisComputerGone ? <span data-panel-this-computer-gone>{t("botPanel.ui.thisComputerNotHere", { name: bot.name })}</span>
-        : usingNow ? <span data-panel-using-now>{t("botPanel.ui.computerSimpleUsingNow", { place: usingNow })}</span>
-        : !editable ? `only people who can edit ${bot.name} can change this.` : undefined}>
+        : usingNow ? <span data-panel-using-now>{t("botPanel.ui.computerSimpleUsingNow", { place: usingNow })}</span> : undefined}>
         <div role="radiogroup" aria-label={title} className="contents">
           {rows.map((option) => (
             <CheckRow
@@ -49,12 +47,12 @@ export function WhereModal({ bot, derived, onClose }: {
               title={option.label}
               hint={option.hint ?? PLACE_LINE[option.value]?.(bot.name)}
               checked={current === option.value}
-              disabled={option.disabled || !editable}
+              disabled={option.disabled}
               onClick={() => choosePlace(option.value)}
             />
           ))}
         </div>
-        {setup && editable && (
+        {setup && (
           <NavRow
             data-sheet-row={`cloud-setup:${setup.id}`}
             title={setup.label}

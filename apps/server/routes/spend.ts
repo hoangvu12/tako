@@ -7,8 +7,7 @@ import { PASS, type RouteHandler } from "./table.ts";
 export interface SpendRouteDeps {
   spend: Spend;
   botName(id: string): string | undefined;
-  /** A routine this viewer may see, or undefined. */
-  routine(auth: RequestAuth, id: string): (ForecastRoutine & { name: string }) | undefined;
+  routine(id: string): (ForecastRoutine & { name: string }) | undefined;
   mayChangeCaps(auth: RequestAuth): boolean;
   allowance?: Allowance;
   /** Other ids a routine's runs are booked under, such as its address's. */
@@ -21,7 +20,7 @@ export function createSpendRoutes(deps: SpendRouteDeps): RouteHandler {
   return async ({ req, res, path, method, auth, json, readBody }) => {
     if (method === "GET" && path === "/api/usage/battery") {
       res.setHeader("cache-control", "no-store");
-      return json(res, 200, deps.spend.battery({ bot: deps.botName, routine: (id) => deps.routine(auth, id) }));
+      return json(res, 200, deps.spend.battery({ bot: deps.botName, routine: deps.routine }));
     }
     if (method === "GET" && path === "/api/usage/daily") {
       res.setHeader("cache-control", "no-store");
@@ -34,7 +33,7 @@ export function createSpendRoutes(deps: SpendRouteDeps): RouteHandler {
       try { body = await readBody(req, 4_096); } catch { return json(res, 400, { error: "expected a small JSON body" }); }
       const cap = validCap(body);
       if (!cap) return json(res, 400, { error: "kind (bot or routine), id and usd (a positive amount, or null) are required" });
-      if (cap.kind === "routine" && !deps.routine(auth, cap.id)) return json(res, 404, { error: "no such routine" });
+      if (cap.kind === "routine" && !deps.routine(cap.id)) return json(res, 404, { error: "no such routine" });
       if (cap.kind === "bot" && deps.botName(cap.id) === undefined) return json(res, 404, { error: "no such bot" });
       deps.spend.setCap(cap);
       return json(res, 200, deps.spend.caps());
@@ -42,7 +41,7 @@ export function createSpendRoutes(deps: SpendRouteDeps): RouteHandler {
     if (deps.allowance && path.startsWith("/api/usage/allowance")) return allowanceRoute(deps.allowance, deps.mayChangeCaps(auth), { req, res, path, method, json, readBody });
     const forecast = method === "GET" ? FORECAST.exec(path) : null;
     if (forecast) {
-      const routine = deps.routine(auth, forecast[1]!);
+      const routine = deps.routine(forecast[1]!);
       if (!routine) return json(res, 404, { error: "no such routine" });
       res.setHeader("cache-control", "no-store");
       return json(res, 200, deps.spend.forecast(routine, deps.bookedAs?.(routine.id)));

@@ -47,7 +47,6 @@ export interface ConfigStatus {
     independentScreens?: boolean;
     maxScreens?: number;
     idleTimeoutMinutes?: 0 | 5 | 10 | 30;
-    sharingAllowed?: boolean;
     workspaceShared?: boolean;
   };
   /** Per-call ceiling (minutes) for a bot's MCP tools. Absent from servers

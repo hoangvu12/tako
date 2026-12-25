@@ -390,14 +390,13 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/sign-in-cards\/[\w-]+\/(?:done|cancel|save-login)$/ },
   // Where a login saved from the card would fill: the host of the bot's open page, which its live view shows anyway.
   { methods: ["GET"], path: /^\/api\/bots\/[\w-]+\/sign-in-cards\/[\w-]+\/save-login$/ },
-  // A member reaches only the bots shown to them.
   { methods: ["GET"], path: /^\/api\/bots\/[\w-]+\/browser\/live$/ },
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/browser\/action$/ },
   { methods: ["GET"], path: /^\/api\/bots\/[\w-]+\/browser\/(?:stream|download\/[\w-]+)$/ },
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/browser\/upload$/ },
   { methods: ["GET"], path: /^\/api\/bots\/[\w-]+\/connector-cards\/[\w-]+\/status$/ },
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/connector-cards\/[\w-]+\/(?:resume|dismiss)$/ },
-  // A member signs in to their own MCP server from its card; the handler keeps an app's card and a shared server's an admin's.
+  // The handler keeps an app's card and an MCP server's card for a device with full access.
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/connector-cards\/[\w-]+\/authorize$/ },
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/always-allow$/ }, // must match a pending card
   // an app reaches only its own MCP server, under the bot's rules; its context is bounded text
@@ -429,7 +428,7 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   { methods: ["GET"], path: /^\/api\/today$/ },
   // configured-or-not booleans; the handler strips the few identifying fields for clients
   { methods: ["GET"], path: /^\/api\/config$/ },
-  // the person opened the app: their own brief on a Team Cloud, nothing recorded for anyone else
+  // the person opened the app
   { methods: ["POST"], path: /^\/api\/presence\/active$/ },
   // what a bot asks of this person: their own questions and approvals only
   { methods: ["GET"], path: /^\/api\/needs-you$/ },
@@ -453,18 +452,17 @@ const CLIENT_BOT_PATCH_FIELDS = new Set([
   "unread", "pinned", "pinnedMessageId", "color", "mascotExpression", "mascotBody", "look", "takoBody", "mascotFaceColor",
   "avatarUrl", "avatarCrop", "avatarZoom", "avatarFocusX", "avatarFocusY", "sidebarHidden", "welcomed",
 ]);
-export function clientBotPatchViolation(body: unknown, ownDusk = false): string | null {
+export function clientBotPatchViolation(body: unknown): string | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return "body";
   for (const key of Object.keys(body)) {
-    if (ownDusk && key === "name") continue;
     if (!CLIENT_BOT_PATCH_FIELDS.has(key)) return key;
   }
   return null;
 }
 
-/** All a paired device or a Team Cloud move-in may give a bot it makes or brings in: who the bot is, how it looks, its
+/** All a paired device may give a bot it makes: who the bot is, how it looks, its
  * own playbooks and projects, and which of this place's models it runs on. Everything else (what it may
- * do and reach, where it runs, its department, whom it answers to or directs, whether it is the Dusk or a package's
+ * do and reach, where it runs, its department, whether it is the Dusk or a package's
  * bot) only an admin on the host sets. */
 const BOT_PROFILE_SETTINGS: ReadonlySet<string> = new Set([
   ...CLIENT_BOT_PATCH_FIELDS, ...BOT_PROFILE_PATCH_FIELDS, "hidden",
@@ -474,22 +472,6 @@ const BOT_PROFILE_SETTINGS: ReadonlySet<string> = new Set([
 /** The first field of `fields` beyond a bot's profile; null when there is none. */
 export function adminOnlyBotSetting(fields: Record<string, unknown>): string | null {
   return Object.keys(fields).find((key) => !BOT_PROFILE_SETTINGS.has(key)) ?? null;
-}
-
-/** What a Team Cloud member who can edit a bot may change: its profile and model (as a bot they bring in), and which of
- * the team's connected apps and MCP servers it uses. Never what it may do on its computer, where it runs, its department
- * or whom it answers to or directs: those stay an admin's. */
-const EDITOR_BOT_PATCH_FIELDS: ReadonlySet<string> = new Set([
-  ...BOT_PROFILE_SETTINGS, "threadId", "composio", "connectorTools", "connectorScopes", "mcpServers", "mcpServersOff",
-]);
-/** A member who can only view a bot marks it read, nothing else. */
-const VIEWER_BOT_PATCH_FIELDS: ReadonlySet<string> = new Set(["unread"]);
-
-export function memberBotPatchViolation(body: unknown, level: "view" | "chat" | "edit", ownDusk = false): string | null {
-  if (level === "chat") return clientBotPatchViolation(body, ownDusk);
-  if (!body || typeof body !== "object" || Array.isArray(body)) return "body";
-  const allowed = level === "edit" ? EDITOR_BOT_PATCH_FIELDS : VIEWER_BOT_PATCH_FIELDS;
-  return Object.keys(body).find((key) => !allowed.has(key)) ?? null;
 }
 
 export interface ResolveOptions {
@@ -508,8 +490,6 @@ export interface ResolveOptions {
   linkPersonToken?: string;
   /** resolveLoopbackTrust's `localBrowsers`: a development server lets this machine's browsers use loopback trust. */
   trustLocalBrowser?: boolean;
-  /** Why a session made for one task may not make this request (a Team Cloud's sign-in that moves one bot in), else null. */
-  restricted?(session: SessionRecord, method: string, path: string, url: URL): string | null;
   /** The sentence a person reads when their session lacks the scope for this request; null keeps the bare refusal. */
   scopeRefusal?(method: string, path: string): string | null;
 }
@@ -640,8 +620,6 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
       !provesSameOrigin(req)) {
       return deny(403, "forbidden: this browser's session makes changes only from its own page");
     }
-    const narrowed = options.restricted?.(session, method, path, options.url) ?? null;
-    if (narrowed) return deny(403, narrowed);
     const needed = requiredScope(method, path);
     if (!session.scopes.includes(needed)) {
       return deny(403, options.scopeRefusal?.(method, path) ?? `forbidden: this session lacks the ${needed} scope`);
@@ -653,7 +631,7 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
     return { auth: { kind: "session", session, via, scopes: session.scopes }, status: 401, error: "" };
   }
 
-  // A removed member's invalid credential must not fall back to loopback owner. The desktop window's own capability
+  // An invalid credential must not fall back to loopback owner. The desktop window's own capability
   // header still proves the owner: a stale cookie left in its session must not lock the person out of their own computer.
   if (via && !(via === "cookie" && provesDesktopOwner(req, options))) {
     return deny(401, "unauthorized: this session has expired or was revoked; pair this device again");

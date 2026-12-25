@@ -31,7 +31,6 @@ export function workspaceComputerId(environmentId: string): string {
 
 export interface BotPlacement {
   computer?: string; cloudBackend?: string; section?: string; vpsAlias?: string;
-  createdBy?: string; reportsTo?: string; defaultBot?: { person?: string };
 }
 
 export const teamComputerOwner = (id: string): string => `computer_${id}`;
@@ -97,7 +96,7 @@ export class TeamComputers {
       const assigned = this.forSection(bot.section);
       if (assigned) return assigned;
     }
-    if (bot.vpsAlias || bot.createdBy?.trim() || bot.reportsTo?.trim() || bot.defaultBot?.person?.trim()) return undefined;
+    if (bot.vpsAlias) return undefined;
     return "workspace";
   }
   create(name: string, id: string = randomUUID()): TeamComputerRecord {

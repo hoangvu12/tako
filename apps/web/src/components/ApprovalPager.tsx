@@ -94,7 +94,7 @@ export function ApprovalDock({ approval: { shown, running, arrowSpace, allowAll,
             <PendingApprovalActions part="primary" {...actions} allowAll={allowAll} arrowSpace={arrowSpace} />
           </fieldset>
         }
-        more={shown.message.inbox ? undefined : <PendingApprovalActions part="more" {...actions} />}
+        more={<PendingApprovalActions part="more" {...actions} />}
       />
     </div>
   );
