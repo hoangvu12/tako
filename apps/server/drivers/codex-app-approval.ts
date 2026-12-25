@@ -79,6 +79,5 @@ export function mcpAppApprovalForm(params: unknown): McpApprovalForm | null {
     content[key] = chosen;
   }
 
-  const tool = boundedLabel(appName) ?? boundedLabel(request.serverName) ?? "app_access";
-  return { tool, summary: message, allowResult: { action: "accept", content } };
+  return { tool: appName, summary: message, allowResult: { action: "accept", content } };
 }

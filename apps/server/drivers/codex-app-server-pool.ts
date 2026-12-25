@@ -260,14 +260,6 @@ export class CodexAppServerPool {
     return (await Promise.all(idle.map((server) => this.close(server)))).every(Boolean);
   }
 
-  size(): number {
-    return this.servers.size;
-  }
-
-  idleCount(): number {
-    return [...this.servers].filter((server) => !server.leased).length;
-  }
-
   /** Settles once no other process of this pool still holds `nativeThreadId` (Codex lets one process at a time write a
    * thread: another resuming it before then is refused with "already has a writer"). */
   async released(nativeThreadId: string): Promise<void> {

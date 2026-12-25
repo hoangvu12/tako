@@ -1,11 +1,5 @@
-import { stripVTControlCharacters } from "node:util";
-import { deviceSignInPrompt } from "../../../packages/shared/device-sign-in.ts";
 import { DeviceAuthController, type DeviceAuthOptions, type DeviceSignIn } from "./device-auth.ts";
 import { codexReportsLogin } from "./codex-login.ts";
-
-export function codexDevicePrompt(output: string): { authorizationUrl: string; userCode?: string } | null {
-  return deviceSignInPrompt("codex", stripVTControlCharacters(output));
-}
 
 /** codex-cli 0.170: "device auth failed with status <N>" when OpenAI answers a token poll with anything but success,
  * 403 or 404 (still waiting), "device code exchange failed: …" after approval, "failed to request device code: …" before

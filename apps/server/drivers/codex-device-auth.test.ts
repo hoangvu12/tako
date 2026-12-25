@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { failureReason } from "../../../packages/shared/usage-signals.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
-import { CodexDeviceAuthController, codexDevicePrompt } from "./codex-device-auth.ts";
+import { CodexDeviceAuthController } from "./codex-device-auth.ts";
 
 const FAKE = `#!/usr/bin/env node
 import { appendFileSync, existsSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -62,18 +62,6 @@ if (args.join(' ') === 'login status') {
   }
 } else process.exit(4);
 `;
-
-describe("Codex device prompt extraction", () => {
-  it("extracts only complete, bounded code lines at the official device page", () => {
-    const prompt = "  \u001b[36mhttps://auth.openai.com/codex/device\u001b[0m\n  0CSG-0IXIM\n";
-    expect(codexDevicePrompt(prompt)).toEqual({ authorizationUrl: "https://auth.openai.com/codex/device", userCode: "0CSG-0IXIM" });
-    expect(codexDevicePrompt(prompt.replace("0IXIM\n", "0IXI"))).toBeNull();
-    for (const url of ["http://auth.openai.com/codex/device", "https://evil.example/codex/device", "https://auth.openai.com/codex/device?token=secret", "https://auth.openai.com/codex/device#token", "https://user@auth.openai.com/codex/device"]) {
-      expect(codexDevicePrompt(`${url}\nABCD-EFGHI\n`)).toBeNull();
-    }
-    expect(codexDevicePrompt("https://auth.openai.com/codex/device\nsecret-token-value\n")).toBeNull();
-  });
-});
 
 describe("Codex server-owned device authentication", () => {
   let home: string;
@@ -223,7 +211,6 @@ describe("Codex server-owned device authentication", () => {
     it.each(["api", "unknown-status"])("preserves credentials when the current mode is %s", async (mode) => {
       await expect(create(mode).signOut()).rejects.toThrow("did not confirm a ChatGPT sign-in");
       expect(calls().map((call) => call.args)).toEqual([["login", "status"]]);
-      expect(calls().map((call) => call.args)).not.toContainEqual(["logout"]);
     });
 
     it("does not mutate credentials when already signed out", async () => {

@@ -272,7 +272,6 @@ name = "oMLX"
     });
     try {
       expect(instance.models.options.some((option) => option.id === "omlx::MiniMax-M3-4bit" && option.custom)).toBe(true);
-      expect(instance.refreshModels).toEqual(expect.any(Function));
     } finally {
       await instance.dispose();
     }

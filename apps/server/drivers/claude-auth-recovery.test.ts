@@ -209,13 +209,3 @@ describe("a usage-limit refusal", () => {
     expect(f.stopped).not.toHaveBeenCalled();
   });
 });
-
-});
-    recovery.frame("thread", { type: "system", subtype: "status" });
-    recovery.frame("thread", auth);
-    recovery.emit(completed);
-    return { turnId: "turn" };
-  });
-  await expect(sent).resolves.toEqual({ turnId: "turn" });
-  expect(stopped).not.toHaveBeenCalled();
-});

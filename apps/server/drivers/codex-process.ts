@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { splitCliString } from "../env-path.ts";
 
 /** Unlimited unless TAKO_CODEX_LAUNCH_SLOTS caps how many Codex app-servers may be starting at once. */
-export function codexLaunchLimit(): number {
+function codexLaunchLimit(): number {
   const configured = Number(process.env.TAKO_CODEX_LAUNCH_SLOTS);
   return Number.isInteger(configured) && configured > 0 ? configured : Number.POSITIVE_INFINITY;
 }
@@ -22,10 +22,6 @@ export function tryCodexLaunchSlot(): (() => void) | null {
     starting--;
     while (waiting.length && !waiting.shift()!());
   };
-}
-
-export function codexLaunchesStarting(): number {
-  return starting;
 }
 
 /** Resolves null when `signal` aborts first. */

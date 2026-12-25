@@ -8,7 +8,7 @@ import { refusesModel } from "../quick-model-fallback.ts";
 import { decodeCodexSelection, OFFICIAL_CODEX_PROVIDER } from "./codex-catalog.ts";
 import { codexToolSurfaceArgs } from "./codex-tool-surface.ts";
 
-export const CODEX_BACKGROUND_TIMEOUT_MS = 120_000;
+const CODEX_BACKGROUND_TIMEOUT_MS = 120_000;
 export const CODEX_BACKGROUND_MAX_CHARS = 200_000;
 const MAX_STDOUT_BYTES = 4_000_000;
 
@@ -108,8 +108,7 @@ export interface CodexOneShotInput {
   modelProvider?: string | null;
   providerArgs: readonly string[];
   options?: TextGenerationOptions;
-  timeoutMs?: number;
-  describeError?: (message: string) => string;
+  describeError: (message: string) => string;
 }
 
 export async function runCodexOneShot(input: CodexOneShotInput): Promise<string> {
@@ -120,7 +119,7 @@ export async function runCodexOneShot(input: CodexOneShotInput): Promise<string>
     return await new Promise<string>((resolve, reject) => {
       const argv = codexBackgroundArgs({ model: input.model, modelProvider: input.modelProvider, providerArgs: input.providerArgs, cwd });
       const child = input.spawn(input.cli, argv, { cwd, env: input.env, stdio: ["pipe", "pipe", "pipe"], botWork: true });
-      const describe = input.describeError ?? ((message: string) => message.slice(0, 400));
+      const describe = input.describeError;
       let settled = false;
       let closed = false;
       let buffer = "";
@@ -151,7 +150,7 @@ export async function runCodexOneShot(input: CodexOneShotInput): Promise<string>
         else resolve(answer.trim());
       };
       const abort = () => void finish(new Error("Codex background call aborted"));
-      const timer = setTimeout(() => void finish(new Error("Codex background call timed out")), input.timeoutMs ?? input.options?.timeoutMs ?? CODEX_BACKGROUND_TIMEOUT_MS);
+      const timer = setTimeout(() => void finish(new Error("Codex background call timed out")), input.options?.timeoutMs ?? CODEX_BACKGROUND_TIMEOUT_MS);
       timer.unref?.();
 
       const onEvent = (event: any) => {

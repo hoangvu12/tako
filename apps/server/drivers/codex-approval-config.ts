@@ -1,5 +1,4 @@
-const plainRecord = (value: unknown): Record<string, unknown> | null =>
-  value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+import { plainRecord } from "./codex-app-approval.ts";
 
 /** A Custom approval_policy as Codex accepts it: a named policy, or a granular record with only the keys it knows. */
 export function effectiveApprovalPolicy(value: unknown): unknown {

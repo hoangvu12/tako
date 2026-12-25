@@ -81,7 +81,6 @@ interface CodexAppServerModel {
 export function readCodexAppServerModelCatalog(
   cli: string,
   env: Record<string, string | undefined>,
-  timeoutMs = 8_000,
 ): Promise<ModelCatalog | null> {
   return new Promise((resolve) => {
     const child = spawnCli(cli, ["app-server"], {
@@ -115,7 +114,7 @@ export function readCodexAppServerModelCatalog(
     const requestModels = (cursor: string | null) => {
       request("model/list", { cursor, limit: 100 }, "models");
     };
-    const timer = setTimeout(() => finish(null), timeoutMs);
+    const timer = setTimeout(() => finish(null), 8_000);
     timer.unref?.();
 
     child.stdout.setEncoding("utf8");
@@ -176,7 +175,7 @@ export function readCodexAppServerModelCatalog(
           return;
         }
         finish({
-          default: defaultModel && seen.has(defaultModel) ? defaultModel : options[0].id,
+          default: defaultModel ?? options[0].id,
           options,
         });
       }
@@ -425,7 +424,7 @@ async function catalogAround(
   const named = collectCatalogNames(home);
   const extras: Array<{ provider: string; model: string }> = [];
 
-  const remember = (provider: string | undefined, model: string | undefined) => {
+  const remember = (provider: string | null | undefined, model: string | null | undefined) => {
     if (!provider || !model) return;
     if (!PROVIDER_ID.test(provider) || !MODEL_ID.test(model)) return;
     // A local provider may serve an official slug: keep its row provider-qualified.
@@ -447,9 +446,9 @@ async function catalogAround(
     remember(profile.modelProvider ?? main.modelProvider, profile.model);
   }
 
-  for (const [encoded, _label] of named) {
+  for (const encoded of named.keys()) {
     const decoded = decodeCodexSelection(encoded);
-    if (decoded.model && decoded.modelProvider) remember(decoded.modelProvider, decoded.model);
+    remember(decoded.modelProvider, decoded.model);
   }
 
   const live = await Promise.all(

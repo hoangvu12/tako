@@ -179,19 +179,3 @@ describe("ClaudeDriver catalog", () => {
     }
   });
 });
-    writeFileSync(join(dir, "settings.json"), JSON.stringify({ customModels: ["local-glm"] }));
-    const instance = await ClaudeDriver.create({
-      instanceId: "claude-catalog",
-      displayName: "Claude",
-      environment: { HOME: home },
-      enabled: true,
-      config: ClaudeDriver.defaultConfig(),
-    });
-    try {
-      expect(instance.models.options.some((option) => option.id === "local-glm" && option.custom)).toBe(true);
-      expect(instance.refreshModels).toEqual(expect.any(Function));
-    } finally {
-      await instance.dispose();
-    }
-  });
-});

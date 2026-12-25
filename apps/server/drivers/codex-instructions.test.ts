@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { DATA_DIR } from "../config.ts";
@@ -84,18 +84,6 @@ describe("Codex instruction receipts", () => {
     const cleared = await syncCodexInstructions(key, "native", "rules", "", true, request);
     cleared.commitVolatile?.();
     expect(cleared).toMatchObject({ deliverVolatile: true, hadVolatile: true });
-  });
-
-  it("treats a legacy bare-fingerprint receipt as unknown volatile context", async () => {
-    const key = randomUUID();
-    const request = vi.fn().mockResolvedValue({});
-    await syncCodexInstructions(key, "native", "rules", "", false, request);
-    const path = receiptPath(key, "native");
-    const fingerprint = JSON.parse(readFileSync(path, "utf8")).instructions;
-    writeFileSync(path, fingerprint, { mode: 0o600 });
-    const legacy = await syncCodexInstructions(key, "native", "rules", "memory v1", true, request);
-    expect(legacy).toMatchObject({ deliverVolatile: true, hadVolatile: false });
-    expect(request).not.toHaveBeenCalled();
   });
 
   it("delivers mention context on every tagged turn even when the volatile half is unchanged", async () => {

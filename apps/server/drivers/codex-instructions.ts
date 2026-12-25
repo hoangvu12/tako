@@ -15,10 +15,8 @@ const isFingerprint = (value: string) => /^[0-9a-f]{64}$/.test(value);
 
 function parseReceipt(raw: string | undefined): CodexInstructionReceipt | null {
   if (!raw) return null;
-  const trimmed = raw.trim();
-  if (isFingerprint(trimmed)) return { instructions: trimmed };
   try {
-    const parsed = JSON.parse(trimmed) as unknown;
+    const parsed = JSON.parse(raw) as unknown;
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       const record = parsed as { instructions?: unknown; volatile?: unknown };
       if (typeof record.instructions === "string" && isFingerprint(record.instructions)) {
@@ -110,9 +108,6 @@ export async function syncCodexInstructions(
   }
   const commitVolatile = previous?.instructions === fingerprint && previous?.volatile === volatileFingerprint
     ? null
-    : () => {
-        mkdirSync(directory, { recursive: true });
-        writeFileAtomic(path, JSON.stringify({ instructions: fingerprint, volatile: volatileFingerprint }), { mode: 0o600 });
-      };
+    : () => writeFileAtomic(path, JSON.stringify({ instructions: fingerprint, volatile: volatileFingerprint }), { mode: 0o600 });
   return { deliverVolatile, hadVolatile, commitVolatile };
 }
