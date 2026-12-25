@@ -9,13 +9,13 @@ import { parseProductsCard } from "./products.ts";
 describe("app tools that buy", () => {
   it.each([
     "SHOPIFY_CREATE_ORDER", "STRIPE_CREATE_PAYMENT_INTENT", "PAYPAL_CREATE_PAYMENT", "AMAZON_PLACE_ORDER", "CALENDLY_BOOK_MEETING_SLOT",
-    "STRIPE_CREATE_SUBSCRIPTION", "WISE_CREATE_TRANSFER", "SQUARE_CREATE_PAYMENT",
+    "STRIPE_CREATE_SUBSCRIPTION", "WISE_CREATE_TRANSFER", "SQUARE_CREATE_PAYMENT", "SHOPIFY_CHECK_OUT", "CHECK_OUT", "CHECK_OUT_CART", "mcp__shop__check_out", "mcp__shop__checkOutCart",
   ])("%s waits on Confirm purchase and counts as outbound", (slug) => {
     expect(isPurchaseTool(slug)).toBe(true);
     expect(isOutboundTool(slug)).toBe(true);
   });
 
-  it.each(["SHOPIFY_GET_ORDER", "SHOPIFY_LIST_ORDERS", "STRIPE_REFUND_PAYMENT", "SHOPIFY_UPDATE_ORDER", "STRIPE_CANCEL_SUBSCRIPTION", "GMAIL_SEND_EMAIL", "TODOIST_REORDER_TASKS"])("%s does not", (slug) => {
+  it.each(["SHOPIFY_GET_ORDER", "SHOPIFY_LIST_ORDERS", "STRIPE_REFUND_PAYMENT", "SHOPIFY_UPDATE_ORDER", "STRIPE_CANCEL_SUBSCRIPTION", "GMAIL_SEND_EMAIL", "TODOIST_REORDER_TASKS", "SHOPIFY_CHECK_OUT_OF_STOCK", "SHOPIFY_CHECK_ORDER"])("%s does not", (slug) => {
     expect(isPurchaseTool(slug)).toBe(false);
   });
 });
@@ -99,6 +99,14 @@ describe("the email review", () => {
     const call = { slug: "EMAIL_SEND_MESSAGE", arguments: { ...full, cc: ["c@x.com"], reply_to_uid: 4 } };
     expect(editedEmailArguments(call, { to: ["b@x.com", "e@x.com"], cc: [], body: "Hey" })).toEqual({ to: ["b@x.com", "e@x.com"], cc: [], subject: "Hi", text: "Hey", reply_to_uid: 4 });
     expect(editedEmailArguments(call, { subject: "Later" })).toEqual({ ...call.arguments, subject: "Later" });
+  });
+});
+
+describe("a long order", () => {
+  it("is never shown for approval with items missing", () => {
+    const items = Array.from({ length: 31 }, (_, i) => ({ name: `Part ${i}`, quantity: 1 }));
+    expect(parsePurchaseSummary({ merchant: "Acme", total: "$90.00", items })).toEqual({ ok: false, error: expect.stringContaining("at most 30") });
+    expect(parsePurchaseSummary({ merchant: "Acme", total: "$90.00", items: items.slice(1) })).toMatchObject({ ok: true, value: { items: items.slice(1) } });
   });
 });
 

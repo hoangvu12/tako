@@ -26,6 +26,5 @@ export function duplicateRoutineInput(source: Routine): RoutineInput {
     ...(source.chain ? { chain: source.chain } : {}),
     ...(source.attachments?.length ? { attachments: source.attachments } : {}),
     ...(source.probe ? { probe: source.probe } : {}),
-    ...(source.timing ? { timing: source.timing } : {}),
   };
 }
