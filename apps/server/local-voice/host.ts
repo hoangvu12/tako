@@ -1,11 +1,11 @@
 import { createLocalVoiceRoutes, type HearModelInfo, type HearState } from "../routes/local-voice.ts";
 import type { RouteHandler } from "../routes/table.ts";
-import { isBuiltInVoice, ortInstalled, DEFAULT_VOICE } from "./engine.ts";
-import { groupOf, MODEL_FILES, ModelStore, PARAKEET_FILES, PARAKEET_LANGUAGES, type DownloadState, type ModelFile } from "./models.ts";
+import { isBuiltInVoice, DEFAULT_VOICE } from "./engine.ts";
+import { groupOf, MODEL_FILES, ModelStore, PARAKEET_FILES, PARAKEET_LANGUAGES, RUNTIME_FILES, type DownloadState, type ModelFile } from "./models.ts";
 import { createVoiceProcess, type VoiceProcess } from "./voice-process.ts";
 
 const bytesOf = (files: readonly ModelFile[]) => files.reduce((sum, file) => sum + file.bytes, 0);
-export const MOONSHINE_BYTES = bytesOf(MODEL_FILES.filter((file) => groupOf(file) === "hear"));
+export const MOONSHINE_BYTES = bytesOf(MODEL_FILES.filter((file) => groupOf(file) !== "speak"));
 export const PARAKEET_BYTES = bytesOf(PARAKEET_FILES);
 
 /** One hearing model's share of a store's state. Its files download first, so the first `total` bytes received are
@@ -17,12 +17,12 @@ export function hearStateOf(status: DownloadState, ready: boolean, total: number
   return { phase: "missing" };
 }
 
-export function localVoiceRoutes({ models = new ModelStore(), parakeet = new ModelStore({ dir: models.dir, files: PARAKEET_FILES }), engine = createVoiceProcess({ modelDir: models.dir, log: (line) => console.warn(line) }), installed = ortInstalled() }: {
+export function localVoiceRoutes({ models = new ModelStore(), parakeet = new ModelStore({ dir: models.dir, files: PARAKEET_FILES }), engine = createVoiceProcess({ modelDir: models.dir, log: (line) => console.warn(line) }), runtimeAvailable = RUNTIME_FILES.length > 0 }: {
   models?: ModelStore;
   /** The multilingual hearing model, fetched only when someone picks it. */
   parakeet?: ModelStore;
   engine?: VoiceProcess;
-  installed?: boolean;
+  runtimeAvailable?: boolean;
 } = {}): RouteHandler {
   const halves = () => ({ hear: models.ready("hear"), speak: models.ready("speak") });
   const hearModels = (): HearModelInfo[] => [
@@ -30,7 +30,7 @@ export function localVoiceRoutes({ models = new ModelStore(), parakeet = new Mod
     { id: "parakeet-v3", bytes: PARAKEET_BYTES, languages: PARAKEET_LANGUAGES, state: hearStateOf(parakeet.status(), parakeet.ready("hear"), PARAKEET_BYTES) },
   ];
   return createLocalVoiceRoutes({
-    available: async () => installed && engine.usable(),
+    available: async () => runtimeAvailable && engine.usable(),
     status: () => models.status(),
     prepare: async () => {
       await engine.warm(halves());
@@ -47,7 +47,7 @@ export function localVoiceRoutes({ models = new ModelStore(), parakeet = new Mod
     removeHear: async (model) => {
       if (model !== "parakeet-v3") return;
       await engine.unload(model);
-      parakeet.remove();
+      parakeet.removeModelsKeepingRuntime();
     },
   });
 }
