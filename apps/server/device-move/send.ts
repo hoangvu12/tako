@@ -75,7 +75,7 @@ const sentence = (error: unknown) => (error instanceof Error && error.message.tr
 export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; moveTakoTo(bot: string, deviceId: string, approved: { at: number; list: readonly StaysBehind[] }, into?: string): void; start(): void; leaving(): MovingBot[] } {
   const { entries: journal, save } = savedById(join(deps.dataDir, "device-moves-out.json"), journalSchema);
   const outcomes = new Map<string, MoveView>();
-  const running = new Set<string>();
+  const running = new Map<string, Promise<void>>();
   const takoStopped = new Map<string, { deviceId: string; approvedAt: number; until: number }>();
   const moves = createBotMoves({ ...deps, waits: () => null, takoMoves: true });
 
@@ -170,7 +170,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     journal.set(key, { to: move.to, name: move.name, phase: "abandon", bot });
     journal.delete(bot);
     save();
-    await abandon(key, bot, move.to);
+    go(key, () => abandon(key, bot, move.to));
   }
 
   async function answered(call: () => Promise<unknown>): Promise<void> {
@@ -331,6 +331,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     const team = { id: move.to, name: move.name };
     const self = openSelfApi(deps.loopbackUrl, deps.sessions);
     try {
+      await running.get(abandonKey(bot, move.to));
       await refuseOlder(team);
       await whileThere(move.to, moveBegin, { bot, into: move.into, carriesSkills: true }, { timeoutMs: REQUEST_MS });
       const link = failFastSession(move.to, bot);
@@ -347,8 +348,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
 
   const go = (bot: string, work: () => Promise<void>) => {
     if (running.has(bot)) return;
-    running.add(bot);
-    void work().catch((error: unknown) => console.error(`device move: ${sentence(error)}`)).finally(() => running.delete(bot));
+    running.set(bot, work().catch((error: unknown) => console.error(`device move: ${sentence(error)}`)).finally(() => running.delete(bot)));
   };
 
   const start = () => {

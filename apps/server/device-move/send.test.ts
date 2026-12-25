@@ -61,4 +61,20 @@ describe("moving a bot to another device", () => {
     expect(await ask("POST")).toMatchObject({ status: 202 });
     await vi.waitFor(async () => expect((await ask("GET")).body.move).toMatchObject({ state: "failed", error: expect.stringContaining("does not have enough space") }), { timeout: 5_000 });
   });
+
+  it("starts again when asked while the failed move is still being cleaned up there", async () => {
+    let cleanUp!: (answer: unknown) => void;
+    const cleanedUp = new Promise<unknown>((resolve) => { cleanUp = resolve; });
+    const { ask, begun } = await sender((route) => {
+      if (route === moveBegin) throw new Error("The other device refused.");
+      return route === moveAbandon ? cleanedUp : {};
+    });
+    await ask("POST");
+    await vi.waitFor(async () => expect((await ask("GET")).body.move.state).toBe("failed"));
+    expect(await ask("POST")).toMatchObject({ status: 202, body: { move: { state: "moving" } } });
+    expect(begun()).toBe(1);
+    cleanUp({});
+    await vi.waitFor(async () => expect((await ask("GET")).body.move.state).toBe("failed"));
+    expect(begun()).toBe(2);
+  });
 });
