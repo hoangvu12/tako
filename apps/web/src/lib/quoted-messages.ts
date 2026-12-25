@@ -4,6 +4,7 @@ import type { Message } from "@/state/store";
 
 const found = new Map<string, Message | null>();
 const reading = new Set<string>();
+const RETRY_MS = 5_000;
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {
@@ -33,7 +34,16 @@ export function useQuotedMessage(threadId: string, replyToId: string | undefined
   const snapshot = () => (key ? found.get(key) : undefined);
   const fetched = useSyncExternalStore(subscribe, snapshot, snapshot);
   useEffect(() => {
-    if (key && replyToId && !found.has(key) && !reading.has(key)) void read(threadId, replyToId, key);
+    if (!key || !replyToId) return;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let left = false;
+    const attempt = async () => {
+      if (found.has(key)) return;
+      if (!reading.has(key)) await read(threadId, replyToId, key);
+      if (!left && !found.has(key)) retry = setTimeout(() => void attempt(), RETRY_MS);
+    };
+    void attempt();
+    return () => { left = true; clearTimeout(retry); };
   }, [key, threadId, replyToId]);
   return loaded ?? fetched ?? undefined;
 }
