@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
-import { checkNativeMachine, dataChannelPlatformPackage, installedPackage, pinnedDataChannelVersion, pinnedOnePasswordVersion, pinnedResvgVersion, resvgPlatformPackage, stageDuckdb, targetsFor, verifyDuckdbTree } from "./prepare-duckdb.mjs";
+import { checkNativeMachine, dataChannelPlatformPackage, installedPackage, pinnedDataChannelVersion, pinnedOnePasswordVersion, pinnedResvgVersion, resvgPlatformPackage, stageNativeModules, targetsFor, verifyNativeModules } from "./prepare-native-modules.mjs";
 
 const RESVG_PIN = "8.8.8";
 const OP_PIN = "7.7.7";
@@ -58,7 +58,7 @@ function writePackage(directory, name, version, files, scope, extra = {}) {
 }
 
 function flatInstall({ resvgVersion = RESVG_PIN, platform = "linux", arch = "x64", resvgBinary = "node", onePasswordCore = OP_PIN, dataChannelVersion = DC_PIN, dataChannelBinary } = {}) {
-  const root = temporary("tako-duckdb-root-");
+  const root = temporary("tako-native-modules-root-");
   fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ dependencies: { "@resvg/resvg-js": RESVG_PIN, "@1password/sdk": OP_PIN, "node-datachannel": DC_PIN } }));
   const nodeModules = path.join(root, "node_modules");
   const resvg = path.join(nodeModules, "@resvg");
@@ -86,11 +86,11 @@ describe("the installer", () => {
   it("copies the node_modules directory itself: electron-builder drops a root-level node_modules from any tree it copies", () => {
     // A Windows checkout may carry CRLF; the capture must not end in \r.
     const yml = fs.readFileSync(new URL("../build/electron-builder.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-    const entries = [...yml.matchAll(/from: (dist-native\/duckdb\/[^\n]+)\n\s+to: ([^\n]+)/g)].map((m) => [m[1], m[2]]);
+    const entries = [...yml.matchAll(/from: (dist-native\/native-modules\/[^\n]+)\n\s+to: ([^\n]+)/g)].map((m) => [m[1], m[2]]);
     expect(entries.length).toBeGreaterThanOrEqual(3);
     for (const [from, to] of entries) {
       expect(from, from).toMatch(/\/node_modules$/);
-      expect(to).toBe("duckdb/node_modules");
+      expect(to).toBe("native-modules/node_modules");
     }
   });
 });
@@ -123,8 +123,8 @@ describe("the pin", () => {
 describe("staging from an install", () => {
   it("copies the packages into a per-target tree that verifies", async () => {
     const { root } = flatInstall();
-    const staged = await stageDuckdb({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null });
-    const tree = path.join(root, "dist-native", "duckdb", "linux-x64");
+    const staged = await stageNativeModules({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null });
+    const tree = path.join(root, "dist-native", "native-modules", "linux-x64");
     expect(staged).toEqual([tree]);
     const resvg = path.join(tree, "node_modules", "@resvg");
     expect(fs.readdirSync(resvg).sort()).toEqual(["resvg-js", "resvg-js-linux-x64-gnu"]);
@@ -137,9 +137,9 @@ describe("staging from an install", () => {
     const modules = path.join(tree, "node_modules");
     expect(fs.readdirSync(modules).sort()).toEqual(["@1password", "@node-datachannel", "@resvg", "detect-libc", "node-datachannel"]);
     expect(fs.readdirSync(path.join(modules, "@node-datachannel"))).toEqual(["linux-x64-gnu"]);
-    await verifyDuckdbTree(tree, "linux", "x64", RESVG_PIN, OP_PIN, DC_PIN);
+    await verifyNativeModules(tree, "linux", "x64", RESVG_PIN, OP_PIN, DC_PIN);
     fs.rmSync(path.join(resvg, "resvg-js-linux-x64-gnu"), { recursive: true });
-    await expect(verifyDuckdbTree(tree, "linux", "x64", RESVG_PIN)).rejects.toThrow(/resvg-js-linux-x64-gnu/);
+    await expect(verifyNativeModules(tree, "linux", "x64", RESVG_PIN)).rejects.toThrow(/resvg-js-linux-x64-gnu/);
   });
 
   it("leaves typings, source maps, C++ sources and readmes out, and keeps every license text", async () => {
@@ -147,14 +147,14 @@ describe("staging from an install", () => {
     writePackage(path.join(nodeModules, "node-datachannel"), "node-datachannel", DC_PIN, {
       "LICENSE.md": "MPL", "README.md": "", "src/cpp/main.cpp": "", "src/cpp/main.h": "", "src/index.ts": "", "dist/types/index.d.cts": "", "dist/cjs/lib/index.cjs.map": "",
     }, "");
-    const [tree] = await stageDuckdb({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null });
+    const [tree] = await stageNativeModules({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null });
     const files = fs.readdirSync(path.join(tree, "node_modules", "node-datachannel"), { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile()).map((entry) => entry.name).sort();
     expect(files).toEqual(["LICENSE.md", "index.cjs", "package.json"]);
   });
 
   it("finds the 1Password core beside the SDK in pnpm's store, and refuses a tree without the core it needs", async () => {
-    const root = temporary("tako-duckdb-pnpm-1p-");
+    const root = temporary("tako-native-modules-pnpm-1p-");
     const nodeModules = path.join(root, "node_modules");
     const store = path.join(nodeModules, ".pnpm", `@1password+sdk@${OP_PIN}`, "node_modules", "@1password");
     writePackage(path.join(store, "sdk"), "sdk", OP_PIN, {}, "@1password");
@@ -167,13 +167,13 @@ describe("staging from an install", () => {
     expect(installedPackage(nodeModules, "sdk-core", "@1password", ["sdk"])).toBe(fs.realpathSync(core));
 
     const { root: other } = flatInstall({ onePasswordCore: "7.7.6" });
-    await expect(stageDuckdb({ root: other, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null }))
+    await expect(stageNativeModules({ root: other, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null }))
       .rejects.toThrow(/sdk-core .* is 7\.7\.6; @1password\/sdk needs 7\.7\.7/);
   });
 
   it("refuses an installed package whose version is not the pin", async () => {
     const { root } = flatInstall({ resvgVersion: "8.8.7" });
-    await expect(stageDuckdb({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null }))
+    await expect(stageNativeModules({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null }))
       .rejects.toThrow(/resvg-js at .* is 8\.8\.7; package\.json pins 8\.8\.8/);
   });
 
@@ -187,28 +187,28 @@ describe("staging from an install", () => {
       else writePackage(directory, name, version, { "node_datachannel.node": pe(0x8664) }, scope);
       return directory;
     };
-    const staged = await stageDuckdb({ root, targets: [{ platform: "win32", arch: "x64" }], pack, sign: false, log: null });
-    const cache = path.join(root, "node_modules", ".cache", "tako", "duckdb");
+    const staged = await stageNativeModules({ root, targets: [{ platform: "win32", arch: "x64" }], pack, sign: false, log: null });
+    const cache = path.join(root, "node_modules", ".cache", "tako", "native-modules");
     // Both native packages the host lacks are fetched, each at its own pin.
     expect(packed).toEqual([
       { name: "resvg-js-win32-x64-msvc", version: RESVG_PIN, cache, scope: "@resvg" },
       { name: "win32-x64-msvc", version: DC_PIN, cache, scope: "@node-datachannel" },
     ]);
-    await verifyDuckdbTree(staged[0], "win32", "x64", RESVG_PIN);
+    await verifyNativeModules(staged[0], "win32", "x64", RESVG_PIN);
 
     const wrong = async (name, version, cache, scope) => {
       const directory = path.join(cache, `${name}-other`);
       writePackage(directory, name, "8.8.7", { "resvgjs.win32-x64-msvc.node": "node" }, scope);
       return directory;
     };
-    await expect(stageDuckdb({ root, targets: [{ platform: "win32", arch: "x64" }], pack: wrong, sign: false, log: null }))
+    await expect(stageNativeModules({ root, targets: [{ platform: "win32", arch: "x64" }], pack: wrong, sign: false, log: null }))
       .rejects.toThrow(/is 8\.8\.7; package\.json pins/);
   });
 
   it("never fetches resvg-js itself: it must be installed", async () => {
     const { root, nodeModules } = flatInstall();
     fs.rmSync(path.join(nodeModules, "@resvg", "resvg-js"), { recursive: true });
-    await expect(stageDuckdb({ root, targets: [{ platform: "linux", arch: "x64" }], pack: async () => { throw new Error("must not pack"); }, sign: false, log: null }))
+    await expect(stageNativeModules({ root, targets: [{ platform: "linux", arch: "x64" }], pack: async () => { throw new Error("must not pack"); }, sign: false, log: null }))
       .rejects.toThrow(/resvg-js is not installed/);
   });
 });
@@ -230,17 +230,17 @@ describe("the direct screen path", () => {
   it.each([["darwin", "arm64"], ["darwin", "x64"], ["win32", "x64"]])("stages and verifies the %s-%s desktop addon, with the libc probe its loader requires", async (platform, arch) => {
     const target = dataChannelPlatformPackage(platform, arch);
     const { root } = flatInstall({ platform, arch });
-    const tree = path.join(root, "dist-native", "duckdb", `${platform}-${arch}`);
+    const tree = path.join(root, "dist-native", "native-modules", `${platform}-${arch}`);
     // the mac checks need lipo on real binaries; here only the addon path is under test
     if (platform === "darwin") {
       fs.cpSync(path.join(root, "node_modules"), path.join(tree, "node_modules"), { recursive: true });
     } else {
-      await stageDuckdb({ root, targets: [{ platform, arch }], sign: false, log: null });
+      await stageNativeModules({ root, targets: [{ platform, arch }], sign: false, log: null });
     }
     const modules = path.join(tree, "node_modules");
     expect(fs.readdirSync(path.join(modules, "@node-datachannel"))).toEqual([target.name]);
     expect(fs.existsSync(path.join(modules, "detect-libc", "lib", "detect-libc.js"))).toBe(true);
-    if (platform === "win32") await verifyDuckdbTree(tree, platform, arch, RESVG_PIN, OP_PIN, DC_PIN);
+    if (platform === "win32") await verifyNativeModules(tree, platform, arch, RESVG_PIN, OP_PIN, DC_PIN);
     checkNativeMachine(path.join(modules, "@node-datachannel", target.name, "node_datachannel.node"), target.format, target.machine, arch);
   });
 
@@ -267,7 +267,7 @@ describe("the direct screen path", () => {
   });
 
   it("stages the image's CPU from pnpm's store, fetching the platform package the install lacks at the pin", async () => {
-    const root = temporary("tako-duckdb-pnpm-dc-");
+    const root = temporary("tako-native-modules-pnpm-dc-");
     const { root: flat, nodeModules: flatModules } = flatInstall({ arch: "arm64" });
     fs.cpSync(flat, root, { recursive: true });
     const nodeModules = path.join(root, "node_modules");
@@ -286,26 +286,26 @@ describe("the direct screen path", () => {
       writePackage(directory, name, version, { "node_datachannel.node": elf(183) }, scope);
       return directory;
     };
-    const [tree] = await stageDuckdb({ root, targets: [{ platform: "linux", arch: "arm64" }], pack, sign: false, log: null });
+    const [tree] = await stageNativeModules({ root, targets: [{ platform: "linux", arch: "arm64" }], pack, sign: false, log: null });
     expect(packed).toEqual([`@node-datachannel/linux-arm64-gnu@${DC_PIN}`]);
     expect(fs.lstatSync(path.join(tree, "node_modules", "node-datachannel")).isSymbolicLink()).toBe(false);
     expect(fs.existsSync(path.join(tree, "node_modules", "detect-libc", "lib", "detect-libc.js"))).toBe(true);
-    await verifyDuckdbTree(tree, "linux", "arm64", RESVG_PIN, OP_PIN, DC_PIN);
+    await verifyNativeModules(tree, "linux", "arm64", RESVG_PIN, OP_PIN, DC_PIN);
   });
 
   it("refuses another version, a missing libc probe, or an addon for the wrong CPU", async () => {
-    await expect(stageDuckdb({ root: flatInstall({ dataChannelVersion: "6.6.5" }).root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null }))
+    await expect(stageNativeModules({ root: flatInstall({ dataChannelVersion: "6.6.5" }).root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null }))
       .rejects.toThrow(/node-datachannel at .* is 6\.6\.5; package\.json pins node-datachannel 6\.6\.6/);
-    await expect(stageDuckdb({ root: flatInstall({ dataChannelBinary: elf(183) }).root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null }))
+    await expect(stageNativeModules({ root: flatInstall({ dataChannelBinary: elf(183) }).root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null }))
       .rejects.toThrow(/ELF machine 183, not x64/);
-    await expect(stageDuckdb({ root: flatInstall({ dataChannelBinary: "node" }).root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null }))
+    await expect(stageNativeModules({ root: flatInstall({ dataChannelBinary: "node" }).root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null }))
       .rejects.toThrow(/not an ELF file/);
     const { root, nodeModules } = flatInstall();
-    const [tree] = await stageDuckdb({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null });
+    const [tree] = await stageNativeModules({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null });
     fs.rmSync(path.join(tree, "node_modules", "detect-libc", "lib"), { recursive: true });
-    await expect(verifyDuckdbTree(tree, "linux", "x64", RESVG_PIN, OP_PIN, DC_PIN)).rejects.toThrow(/detect-libc/);
+    await expect(verifyNativeModules(tree, "linux", "x64", RESVG_PIN, OP_PIN, DC_PIN)).rejects.toThrow(/detect-libc/);
     fs.rmSync(path.join(nodeModules, "node-datachannel"), { recursive: true });
-    await expect(stageDuckdb({ root, targets: [{ platform: "linux", arch: "x64" }], pack: async () => { throw new Error("must not pack"); }, sign: false, log: null }))
+    await expect(stageNativeModules({ root, targets: [{ platform: "linux", arch: "x64" }], pack: async () => { throw new Error("must not pack"); }, sign: false, log: null }))
       .rejects.toThrow(/node-datachannel is not installed/);
   });
 });
@@ -313,27 +313,27 @@ describe("the direct screen path", () => {
 describe("verifying a tree", () => {
   async function stagedTree() {
     const { root } = flatInstall();
-    const [tree] = await stageDuckdb({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null });
+    const [tree] = await stageNativeModules({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null });
     return { tree, native: path.join(tree, "node_modules", "@resvg", "resvg-js-linux-x64-gnu", "resvgjs.linux-x64-gnu.node") };
   }
 
   it("fails on a missing addon, a link, another CPU, or another version", async () => {
     const { tree, native } = await stagedTree();
-    await verifyDuckdbTree(tree, "linux", "x64", RESVG_PIN);
-    await expect(verifyDuckdbTree(tree, "linux", "x64", "8.8.7")).rejects.toThrow(/pins 8\.8\.7/);
-    await expect(verifyDuckdbTree(tree, "linux", "arm64", RESVG_PIN)).rejects.toThrow(/missing: .*resvg-js-linux-arm64-gnu/);
+    await verifyNativeModules(tree, "linux", "x64", RESVG_PIN);
+    await expect(verifyNativeModules(tree, "linux", "x64", "8.8.7")).rejects.toThrow(/pins 8\.8\.7/);
+    await expect(verifyNativeModules(tree, "linux", "arm64", RESVG_PIN)).rejects.toThrow(/missing: .*resvg-js-linux-arm64-gnu/);
     fs.renameSync(native, `${native}.bak`);
-    await expect(verifyDuckdbTree(tree, "linux", "x64", RESVG_PIN)).rejects.toThrow(/missing: .*resvgjs\.linux-x64-gnu\.node/);
+    await expect(verifyNativeModules(tree, "linux", "x64", RESVG_PIN)).rejects.toThrow(/missing: .*resvgjs\.linux-x64-gnu\.node/);
     fs.symlinkSync(`${native}.bak`, native);
-    await expect(verifyDuckdbTree(tree, "linux", "x64", RESVG_PIN)).rejects.toThrow(/regular file/);
+    await expect(verifyNativeModules(tree, "linux", "x64", RESVG_PIN)).rejects.toThrow(/regular file/);
   });
 
   it("fails without the 1Password core's WebAssembly, or with another SDK version", async () => {
     const { tree } = await stagedTree();
-    await verifyDuckdbTree(tree, "linux", "x64", RESVG_PIN, OP_PIN);
-    await expect(verifyDuckdbTree(tree, "linux", "x64", RESVG_PIN, "7.7.8")).rejects.toThrow(/@1password\/sdk .* pins 7\.7\.8/);
+    await verifyNativeModules(tree, "linux", "x64", RESVG_PIN, OP_PIN);
+    await expect(verifyNativeModules(tree, "linux", "x64", RESVG_PIN, "7.7.8")).rejects.toThrow(/@1password\/sdk .* pins 7\.7\.8/);
     fs.unlinkSync(path.join(tree, "node_modules", "@1password", "sdk-core", "nodejs", "core_bg.wasm"));
-    await expect(verifyDuckdbTree(tree, "linux", "x64", RESVG_PIN, OP_PIN)).rejects.toThrow(/core_bg\.wasm/);
+    await expect(verifyNativeModules(tree, "linux", "x64", RESVG_PIN, OP_PIN)).rejects.toThrow(/core_bg\.wasm/);
   });
 });
 
@@ -345,7 +345,7 @@ describe.skipIf(!canBuildMachO)("macOS slices", () => {
   let directory;
 
   beforeAll(() => {
-    directory = fs.mkdtempSync(path.join(os.tmpdir(), "tako-duckdb-macho-"));
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), "tako-native-modules-macho-"));
     fs.writeFileSync(path.join(directory, "main.c"), "int main(void) { return 0; }\n");
     for (const arch of ["arm64", "x86_64"]) {
       binaries[arch] = path.join(directory, arch);
@@ -358,17 +358,17 @@ describe.skipIf(!canBuildMachO)("macOS slices", () => {
   it.each([["arm64", "arm64"], ["x64", "x86_64"]])("stages the %s app's own slice, signed", async (arch, lipoArch) => {
     const binary = fs.readFileSync(binaries[lipoArch]);
     const { root } = flatInstall({ platform: "darwin", arch, resvgBinary: binary, dataChannelBinary: binary });
-    const [tree] = await stageDuckdb({ root, targets: [{ platform: "darwin", arch }], sign: true, log: null });
+    const [tree] = await stageNativeModules({ root, targets: [{ platform: "darwin", arch }], sign: true, log: null });
     const { name, binary: file } = resvgPlatformPackage("darwin", arch);
     const dataChannel = path.join(tree, "node_modules", "@node-datachannel", dataChannelPlatformPackage("darwin", arch).name, "node_datachannel.node");
     for (const addon of [path.join(tree, "node_modules", "@resvg", name, file), dataChannel]) {
       expect(spawnSync("/usr/bin/codesign", ["--verify", addon]).status, addon).toBe(0);
     }
-    await verifyDuckdbTree(tree, "darwin", arch, RESVG_PIN, OP_PIN, DC_PIN);
+    await verifyNativeModules(tree, "darwin", arch, RESVG_PIN, OP_PIN, DC_PIN);
   });
 
   it.each([["is universal", () => binaries.fat, /is \[(?:arm64 x86_64|x86_64 arm64)\], must be exactly arm64/], ["is for the other CPU", () => binaries.x86_64, /must be exactly arm64/], ["is not Mach-O", () => path.join(directory, "main.c"), /not a Mach-O/]])("refuses an addon that %s", async (_label, binary, reason) => {
     const { root } = flatInstall({ platform: "darwin", arch: "arm64", resvgBinary: fs.readFileSync(binary()) });
-    await expect(stageDuckdb({ root, targets: [{ platform: "darwin", arch: "arm64" }], sign: false, log: null })).rejects.toThrow(reason);
+    await expect(stageNativeModules({ root, targets: [{ platform: "darwin", arch: "arm64" }], sign: false, log: null })).rejects.toThrow(reason);
   });
 });
