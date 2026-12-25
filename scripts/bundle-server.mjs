@@ -84,7 +84,12 @@ const ENTRY_POINTS = [
   "jobs/telegram-watch.ts",
   // started by the person's browser, for the bots' own tabs in it
   "browser/open-browser/relay.ts",
+  "app-actions/runner.ts",
 ];
+
+// With splitting, esbuild runs shared code before a program's own first imports and reorders files that import each
+// other. Node lets the app runner read no file but its own.
+const ONE_FILE_EACH = ["index.ts", "tako.ts", "workspace-backup.worker.ts", "app-actions/runner.ts"];
 
 /** The values of the env names packages/shared/native-connectors.json lists, the ones this build's environment has. */
 function nativeClients() {
@@ -113,18 +118,11 @@ const bundling = {
   define: { TAKO_BUILD_DEVICE_CLIENTS: JSON.stringify(JSON.stringify(nativeClients())) },
 };
 
-await build({
-  ...bundling,
-  entryPoints: [
-    ...ENTRY_POINTS.map((entry) => ({ in: join(server, entry), out: entry.replace(/\.ts$/, "") })),
-    { in: join(root, "scripts", "mcp-server.ts"), out: "mcp-server" },
-  ],
-  outdir: join(root, "dist-server"),
-  splitting: true,
-});
-
-const buildAsTheOneFileItsPermissionsLetItRead = (entry) => build({ ...bundling, entryPoints: [join(server, `${entry}.ts`)], outfile: join(root, "dist-server", `${entry}.js`) });
-await buildAsTheOneFileItsPermissionsLetItRead("app-actions/runner");
+const inServer = (entry) => ({ in: join(server, entry), out: entry.replace(/\.ts$/, "") });
+const sharing = ENTRY_POINTS.filter((entry) => !ONE_FILE_EACH.includes(entry)).map(inServer);
+const outdir = join(root, "dist-server");
+await build({ ...bundling, outdir, entryPoints: ONE_FILE_EACH.map(inServer) });
+await build({ ...bundling, outdir, entryPoints: [...sharing, { in: join(root, "scripts", "mcp-server.ts"), out: "mcp-server" }], splitting: true });
 
 // The packaged desktop and the container launcher run this bootstrap to turn on Node's compile cache.
 // Copied, not bundled: esbuild would inline index.js into it.
