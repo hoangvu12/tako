@@ -1,7 +1,6 @@
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { hasHiddenCharacters } from "../../../../packages/shared/hidden-characters";
 import { ArrowUp, Check, Clock3, LoaderCircle, Square, X } from "../icons";
-import { botButton, type BotButton } from "@/lib/bot-button";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { TakoColor } from "@/lib/mascot";
@@ -13,32 +12,26 @@ export type Asker = Pick<Bot, "name" | "color"> & Partial<Pick<Bot, "avatarUrl" 
 export function AskCard({
   source,
   media,
-  icon,
   title,
   meta,
   explanation,
   onDismiss,
   dismissLabel,
   ariaLabel,
-  tour,
   children,
   footer,
-  onKeyDown,
   quiet = false,
 }: {
   source?: { icon: ReactNode; label: ReactNode };
   media?: ReactNode;
-  icon?: ReactNode;
   title: ReactNode;
   meta?: ReactNode;
   explanation?: ReactNode;
   onDismiss?: () => void;
   dismissLabel?: string;
   ariaLabel: string;
-  tour?: string;
   children?: ReactNode;
   footer?: ReactNode;
-  onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
   quiet?: boolean;
 }) {
   const dismiss = onDismiss && dismissLabel ? (
@@ -60,7 +53,7 @@ export function AskCard({
   const aside = quiet && typeof explanation === "string" ? explanation : undefined;
   if (source) {
     return (
-      <div role="group" aria-label={ariaLabel} data-tour={tour} data-ask-card="pending" onKeyDown={onKeyDown} className={cn(frame, media && "overflow-hidden")}>
+      <div role="group" aria-label={ariaLabel} data-ask-card="pending" className={cn(frame, media && "overflow-hidden")}>
         <CardTitlebar icon={source.icon} label={source.label} trailing={dismiss} />
         <div className="px-5 py-1">
           <p className="break-words text-[15px] font-semibold leading-[22px] text-ink"><bdi dir="auto">{title}</bdi></p>
@@ -76,13 +69,10 @@ export function AskCard({
     <div
       role="group"
       aria-label={ariaLabel}
-      data-tour={tour}
       data-ask-card="pending"
-      onKeyDown={onKeyDown}
       className={cn(frame, "px-4 pt-3.5", footer ? "pb-3" : "pb-2")}
     >
       <div className="flex min-w-0 items-start gap-2">
-        {icon && <span aria-hidden="true" className="mt-[3px] flex shrink-0 text-ink-secondary">{icon}</span>}
         <div className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-[22px] text-ink">
           <bdi dir="auto">{title}</bdi>
         </div>
@@ -245,10 +235,10 @@ export function AskChoices({ choices, label, onPick, sending = null, picked = []
   );
 }
 
-export function AskReply({ label, placeholder, color, onSend, sending = false, value, onChange, maxLength, multiline = false, letter }: {
+export function AskReply({ label, placeholder, onSend, sending = false, value, onChange, maxLength, multiline = false, letter }: {
   label: string;
   placeholder: string;
-  color: TakoColor | undefined;
+  color?: TakoColor;
   onSend(text: string): void;
   sending?: boolean;
   value: string;
@@ -263,7 +253,7 @@ export function AskReply({ label, placeholder, color, onSend, sending = false, v
     event?.preventDefault();
     if (ready) onSend(value.trim());
   };
-  const button = askPrimary(color, row ? ASK_ROW_SEND_SHAPE : ASK_ICON_SHAPE);
+  const button = askPrimary(row ? ASK_ROW_SEND_SHAPE : ASK_ICON_SHAPE);
   return (
     <form onSubmit={send} className={row
       ? "-mx-2 flex min-h-10 items-center gap-2.5 rounded-[16px] p-2 transition-[background-color] duration-[140ms] ease-[cubic-bezier(.16,1,.3,1)] hover:bg-ink/[0.06] focus-within:bg-ink/[0.06]"
@@ -286,7 +276,7 @@ export function AskReply({ label, placeholder, color, onSend, sending = false, v
         className={cn("block flex-1 resize-none bg-transparent text-[14px] leading-5 text-ink outline-none [field-sizing:content]", row ? "placeholder:text-ink/40" : "placeholder:text-ink-tertiary",
           row ? "min-h-5 py-0.5" : "min-h-8 py-1.5 pointer-coarse:min-h-9", multiline ? "max-h-40" : "max-h-28")}
       />
-      {(!row || ready || sending) && <button type="submit" disabled={!ready} aria-label={t("chat.send")} title={t("chat.send")} aria-busy={sending || undefined} {...button}>
+      {(!row || ready || sending) && <button type="submit" disabled={!ready} aria-label={t("chat.send")} title={t("chat.send")} aria-busy={sending || undefined} className={button}>
         {sending ? <LoaderCircle size={16} aria-hidden="true" className="motion-safe:animate-spin" /> : <ArrowUp size={16} strokeWidth={2.4} aria-hidden="true" />}
       </button>}
     </form>
@@ -357,19 +347,17 @@ export const ASK_BUTTON_SHAPE =
 const ASK_ROW_SEND_SHAPE = "inline-flex size-6 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed pointer-coarse:size-9";
 export const ASK_ICON_SHAPE = "tako-press inline-flex size-8 shrink-0 items-center justify-center rounded-full disabled:cursor-not-allowed pointer-coarse:size-9";
 const ASK_LOOK = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40";
-const ASK_CONTROL = `${ASK_SHAPE} ${ASK_LOOK}`;
+export const ASK_CONTROL = `${ASK_SHAPE} ${ASK_LOOK}`;
 const ASK_PRIMARY_LOOK = `${ASK_LOOK} ui-button-primary bg-accent text-accent-ink hover:brightness-110`;
 
 export const ASK_PRIMARY_BUTTON = `${ASK_SHAPE} ${ASK_PRIMARY_LOOK}`;
 
-export function askPrimary(_color: TakoColor | undefined, shape = ASK_BUTTON_SHAPE): BotButton {
-  return botButton(undefined, shape, ASK_PRIMARY_LOOK);
-}
+export const askPrimary = (shape = ASK_BUTTON_SHAPE) => `${shape} ${ASK_PRIMARY_LOOK}`;
 
 const CARD_BUTTON = "tako-press inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full text-[14px] leading-5 [&>svg]:shrink-0 disabled:cursor-not-allowed pointer-coarse:h-11";
 export const CARD_BUTTON_LG = `${CARD_BUTTON} h-9 px-4`;
 export const CARD_BUTTON_MD = `${CARD_BUTTON} h-8 px-3.5`;
-export const cardPrimary = (size: string = CARD_BUTTON_LG): BotButton => botButton(undefined, `${size} font-medium`, ASK_PRIMARY_LOOK);
+export const cardPrimary = (size: string = CARD_BUTTON_LG) => `${size} font-medium ${ASK_PRIMARY_LOOK}`;
 export const cardSecondary = (size: string = CARD_BUTTON_LG) => `${size} ${ASK_LOOK} font-medium bg-(--card-fill) text-ink enabled:hover:bg-ink/[0.1] enabled:active:bg-ink/[0.14]`;
 export const cardTertiary = (size: string = CARD_BUTTON_LG) => `${size} ${ASK_LOOK} font-normal text-ink-secondary enabled:hover:bg-ink/[0.06] enabled:hover:text-ink enabled:active:bg-ink/[0.1]`;
 
@@ -382,8 +370,7 @@ export const ASK_CHIP = `${ASK_CONTROL} max-w-full border`;
 export const ASK_CHIP_IDLE = "border-transparent bg-ink/[0.07] text-ink hover:bg-ink/[0.12]";
 export const ASK_CHIP_PICKED = "border-accent bg-accent/15 text-ink";
 
-export const ASK_SMALL_PILL = ASK_CONTROL;
-export const ASK_QUIET_BUTTON = `${ASK_SMALL_PILL} -my-1 text-ink-tertiary hover:bg-ink/[0.07] hover:text-ink-secondary`;
+export const ASK_QUIET_BUTTON = `${ASK_CONTROL} -my-1 text-ink-tertiary hover:bg-ink/[0.07] hover:text-ink-secondary`;
 
 /** iOS zooms the page into a focused field with text under 16px. */
 export const CARD_FIELD =
@@ -395,7 +382,7 @@ export function returnFocusToComposer(): void {
 }
 
 export function focusComposerWhenShown(frames = 60): void {
-  if (typeof requestAnimationFrame !== "function" || window.matchMedia?.("(hover: none) and (pointer: coarse)").matches) return;
+  if (window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
   const attempt = (left: number) => requestAnimationFrame(() => {
     const input = document.querySelector<HTMLTextAreaElement>('[data-tour="composer"] textarea');
     const active = document.activeElement;

@@ -201,7 +201,6 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   askerNamedAbove?: boolean;
   actions?: ReactNode;
   more?: ReactNode;
-  locale?: string;
 }) {
   const [openFor, setOpenFor] = useState<string>();
   const open = openFor === pending.requestId;
@@ -414,8 +413,7 @@ export function PendingApprovalActions({
           type="button"
           onClick={() => decide("allow")}
           disabled={isSkillRequest && !reviewedSha256}
-          className={cn(allow.className, allowAll ? "rounded-e-none pe-2 active:[scale:none]!" : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
-          style={allow.style}
+          className={cn(allow, allowAll ? "rounded-e-none pe-2 active:[scale:none]!" : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
         >
           {titled ? pending.message.card?.options[0] : isSkillRequest
             ? pending.message.card?.skillRequest?.action === "update"
@@ -470,7 +468,7 @@ function ReviewActions({ editKey, canSaveEdits, purchase, email, message, marked
           </button>
         )}
         <button type="button" {...marked("allow")} data-approval-allow="" onClick={() => { decide("allow", false, false, edits ?? undefined); setDraft(null); }}
-          disabled={Boolean(draft && !edits)} className={allow.className} style={allow.style}>
+          disabled={Boolean(draft && !edits)} className={allow}>
           {purchase ? t("purchase.confirm") : message ? t(message.post ? "messageReview.post" : "messageReview.send") : t("emailReview.send")}
         </button>
       </span>

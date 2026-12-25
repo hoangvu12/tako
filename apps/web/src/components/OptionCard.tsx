@@ -101,7 +101,6 @@ export function OptionCard({
             letter={options.length ? choiceLetter(options.length) : undefined}
             label={t("onboarding.card.custom")}
             placeholder={t(options.length ? "question.somethingElse" : "onboarding.card.custom")}
-            color={bot?.color}
             value={custom}
             onChange={setCustom}
             onSend={answer}

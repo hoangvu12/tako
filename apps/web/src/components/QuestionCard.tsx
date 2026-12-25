@@ -22,7 +22,7 @@ import {
   ASK_CARD_LIFT,
   ASK_CARD_RING,
   ASK_QUIET_BUTTON,
-  ASK_SMALL_PILL,
+  ASK_CONTROL,
   askPrimary,
   ChoiceLetter,
   choiceLetter,
@@ -167,7 +167,7 @@ export function QuestionCard({
       title={title ?? (asker ? t("question.card.named", { name: asker.name }) : t("question.card.title"))}
       meta={!single ? t("question.progress", { answered: answered.filter(Boolean).length, count: questions.length }) : undefined}
       footer={needsSubmit && current.options.length > 0 ? (
-        <button type="button" onClick={() => send(drafts)} disabled={!complete || sending} {...askPrimary(asker?.color)}>
+        <button type="button" onClick={() => send(drafts)} disabled={!complete || sending} className={askPrimary()}>
           {multi && single ? t("question.done") : questions.length > 1 ? t("question.submitAll") : t("question.submit")}
         </button>
       ) : undefined}
@@ -182,7 +182,7 @@ export function QuestionCard({
               role="tab"
               aria-selected={index === currentIndex}
               onClick={() => setActive(index)}
-              className={cn(ASK_SMALL_PILL, index === currentIndex ? "bg-ink/[0.08] text-ink" : "text-ink-secondary hover:bg-ink/[0.06] hover:text-ink")}
+              className={cn(ASK_CONTROL, index === currentIndex ? "bg-ink/[0.08] text-ink" : "text-ink-secondary hover:bg-ink/[0.06] hover:text-ink")}
             >
               {answered[index] && <Check size={13} strokeWidth={2.4} className="text-success" />}
               {tabLabel(question, index)}
@@ -212,7 +212,6 @@ export function QuestionCard({
             letter={current.options.length ? choiceLetter(current.options.length) : undefined}
             label={current.options.length ? t("question.somethingElse") : current.question}
             placeholder={current.options.length ? t("question.somethingElse") : t("question.answerPlaceholder")}
-            color={asker?.color}
             value={draft.custom}
             onChange={(value) => update(currentIndex, { custom: value })}
             onSend={typed}
@@ -261,7 +260,7 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
       {open && (
         <div className="mt-2">
           <p dir="auto" className="mb-2 text-[13px] leading-[18px] text-ink-secondary">{question}</p>
-          <AskReply label={question} placeholder={t("question.answerPlaceholder")} color={asker?.color} value={draft} onChange={setDraft}
+          <AskReply label={question} placeholder={t("question.answerPlaceholder")} value={draft} onChange={setDraft}
             onSend={send} sending={state === "sending"} maxLength={MAX_CUSTOM_ANSWER} />
           {state === "failed" && <AskError>{t("ask.error")}</AskError>}
         </div>

@@ -314,7 +314,7 @@ function SecretRequestCardBody({
             <LockKeyhole size={12} aria-hidden="true" className="shrink-0" />
             {passwordsDiffer ? <span role="alert" className="min-w-0 text-danger">{t("secretCard.backup.differ")}</span> : <span className="min-w-0">{note}</span>}
           </span>
-          <button type="submit" disabled={saving || (!value.trim() && !savedLocally) || (email && !address.trim()) || (backup && (value.length < 12 || again !== value))} className={submit.className} style={submit.style}>
+          <button type="submit" disabled={saving || (!value.trim() && !savedLocally) || (email && !address.trim()) || (backup && (value.length < 12 || again !== value))} className={submit}>
             {saving && <Loader2 size={14} className="animate-spin" />}
             {savedLocally ? "Continue task" : backup ? t("secretCard.backup.make") : custom ? t("secretCard.submit") : "Save securely"}
           </button>
