@@ -1,11 +1,10 @@
-import { afterEach, describe, expect, it } from "vite-plus/test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { typedOpenCodeModel, typedOpenCodeModelId } from "../../../../packages/shared/opencode-model-id.ts";
-import { DATA_DIR } from "../../config.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { recordEvents, type EventRecorder } from "../../testing/events.ts";
 import type { ModelCatalog, ProviderInstance } from "../../contracts.ts";
@@ -104,13 +103,21 @@ describe("OpenCode Refresh", () => {
   it("reads the models once the folder it reads them in can be made again", async () => {
     const { env } = home(STALE, STALE);
     const sessionOnly = { ...env, FAKE_ACP_MODELS_LIST: "v2" };
-    const parent = join(DATA_DIR, "providers", "opencode"), folder = join(parent, "discovery");
-    mkdirSync(parent, { recursive: true });
-    rmSync(folder, { recursive: true, force: true });
-    writeFileSync(folder, "in the way");
-    expect(ids(await discoverOpenCodeModels(sessionOnly, FAKE_CLI))).toEqual([]);
-    rmSync(folder);
-    expect(ids(await discoverOpenCodeModels(sessionOnly, FAKE_CLI))).toEqual(expect.arrayContaining(STALE.split("\n")));
+    const data = mkdtempSync(join(tmpdir(), "tako-opencode-data-"));
+    scratches.push(data);
+    const inTheWay = join(data, "providers");
+    writeFileSync(inTheWay, "a file where the folder goes");
+    vi.stubEnv("TAKO_DATA_DIR", data);
+    vi.resetModules();
+    try {
+      const fresh = await import("./opencode-go.ts");
+      expect(ids(await fresh.discoverOpenCodeModels(sessionOnly, FAKE_CLI))).toEqual([]);
+      rmSync(inTheWay);
+      expect(ids(await fresh.discoverOpenCodeModels(sessionOnly, FAKE_CLI))).toEqual(expect.arrayContaining(STALE.split("\n")));
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 
   it("starts a fresh OpenCode for the next turn only when the refresh changed the models", async () => {
