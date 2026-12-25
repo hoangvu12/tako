@@ -570,6 +570,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
     for (const prior of store.activePath(threadId)) {
       if (prior.id === message.id || !prior.secret || !isPendingCustomSecretRequest(prior, label)) continue;
       store.patchMessage(threadId, prior.id, { secret: { ...prior.secret, superseded: true } });
+      deps.followCard(threadId, prior.id, message.id);
     }
     return { status: 201, body: { messageId: message.id, label, delivery: "email" } };
   }

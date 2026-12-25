@@ -135,13 +135,13 @@ describe("redactSecrets", () => {
     expect(out.keys).toContain("redacted");
   });
 
-  it("survives cycles-adjacent depth and non-objects", () => {
+  it("masks a secret however deep it is nested, and leaves non-objects alone", () => {
     expect(redactSecrets("plain")).toBe("plain");
     expect(redactSecrets(null)).toBe(null);
     expect(redactSecrets(42)).toBe(42);
     let deep: Record<string, unknown> = { token: "deep-secret" };
     for (let i = 0; i < 20; i++) deep = { nested: deep };
-    expect(() => redactSecrets(deep)).not.toThrow();
+    expect(JSON.stringify(redactSecrets(deep))).not.toContain("deep-secret");
   });
 });
 

@@ -6,10 +6,10 @@ import { DATA_DIR } from "./config.ts";
 import { keepImported } from "./import-distill.ts";
 import { memoryProjection, memoryUpdate } from "./memory-library-tools.ts";
 import { recordStandingRule, verifiedRules } from "./standing-rule-store.ts";
-import { applyLibraryImport, applyProfileImport, backupSealer, importMemoryText, planLibraryImport, planProfileImport, restoreLegacy } from "./memory-library-import.ts";
+import { applyLibraryImport, applyProfileImport, backupSealer, importLegacyMemory, importMemoryText, planLibraryImport, planProfileImport, restoreLegacy } from "./memory-library-import.ts";
 import { botScope, factsIn, forgetExact, insertFact, libraryGeneration, recallFacts, userScope } from "./memory-library.ts";
 import { closeMessageDb } from "./message-db.ts";
-import { workspaceDir, writeMemoryFile, writeMemoryLog, writeMemoryTopic, WORKSPACES_DIR } from "./workspace.ts";
+import { readMemoryTopic, workspaceDir, writeMemoryFile, writeMemoryLog, writeMemoryTopic, WORKSPACES_DIR } from "./workspace.ts";
 
 beforeEach(() => {
   closeMessageDb();
@@ -117,6 +117,31 @@ it("keeps every line of a topic note given as plain prose, with or without a tit
   importMemoryText("quill", "memory/tone.md", "Warm.\n", "2026-06-01");
   importMemoryText("quill", "memory/clients.md", "# Clients\n\nAcme pays on the 5th.\n", "2026-06-01");
   expect(factsIn([botScope("quill")]).map((fact) => fact.text).sort()).toEqual(["Acme pays on the 5th.", "Warm."]);
+});
+
+it("leaves what the person wants to hear about, and their promises, in the files the app reads them from", () => {
+  const kept = { "proactive.md": "## Tell me about\n- Flight delays\n", "commitments.md": "## Open\n- Send Asha the deck\n" };
+  for (const [topic, text] of Object.entries(kept)) writeMemoryTopic("scout", topic, text);
+  writeMemoryTopic("scout", "trips.md", "- 2026-04-02 · Kyoto with Sam\n");
+  importLegacyMemory({ dataDir: DATA_DIR, layers: ["scout"], today: "2026-12-19", profile: null });
+  for (const [topic, text] of Object.entries(kept)) expect(readMemoryTopic("scout", topic)).toBe(text);
+  expect(factsIn([botScope("scout")]).map((fact) => fact.text)).toEqual(["Kyoto with Sam"]);
+});
+
+it("masks a key in the title of imported notes", () => {
+  const key = `sk-ant-api03-${"a1B2".repeat(12)}`;
+  importMemoryText("quill", "memory/setup.md", `---\ntitle: Staging ${key}\n---\nDeploys on Fridays\n`, "2026-06-01");
+  const [fact] = factsIn([botScope("quill")], ["live", "quarantine"]);
+  expect(fact!.name).toContain("Staging");
+  expect(JSON.stringify(fact)).not.toContain(key);
+});
+
+it("masks a key inside imported notes", () => {
+  const key = `sk-ant-api03-${"a1B2".repeat(12)}`;
+  importMemoryText("quill", "memory/setup.md", `The staging key is ${key}\n`, "2026-06-01");
+  const [fact] = factsIn([botScope("quill")], ["live", "quarantine"]);
+  expect(fact!.text).toContain("The staging key is");
+  expect(fact!.text).not.toContain(key);
 });
 
 it("keeps a rolled-back bot reading its old notes, and refuses changes until they come back into the library", () => {

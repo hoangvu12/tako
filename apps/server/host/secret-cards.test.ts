@@ -83,18 +83,19 @@ describe("the mailbox card", () => {
     };
     const connects: Array<Record<string, unknown>> = [];
     const resumed: string[] = [];
+    const followed: string[][] = [];
     const bot = { id: "ledger", name: "Ledger" } as BotRecord;
     const cards = createSecretCards({
       store: store as never, cfg: {} as never, botLogins: { credentialConfig: async (config) => ({ ...config, onePassword: { connected: false } }) },
       phoneSecrets: { provide: async () => {}, open: async () => PASSWORD } as never, phoneSecretSubmissions: { has: () => false, run: async (_card: unknown, _op: unknown, work: () => Promise<void>) => work() } as never,
-      connectorThread: () => ({ bot, group: undefined }), answerCardNode: (_thread, _id, text) => { resumed.push(text); return true; }, followCard: () => {}, dataDir,
+      connectorThread: () => ({ bot, group: undefined }), answerCardNode: (_thread, _id, text) => { resumed.push(text); return true; }, followCard: (...move) => { followed.push(move); }, dataDir,
       layerFolder: () => dataDir, turnVm: () => undefined,
       email: {
         connect: async (request) => { connects.push(request as never); return (options.connect?.(request as never) ?? { ok: true, account: ACCOUNT, inbox: { messages: 3 }, sending: { ok: true } }) as never; },
         refusal: () => options.refusal, connected: () => options.connected === true, profileAddress: () => options.profile,
       },
     });
-    return { cards, lines, bot, connects, resumed };
+    return { cards, lines, bot, connects, resumed, followed };
   }
   const ask = (fixture: ReturnType<typeof mail>, body: Record<string, unknown> = {}) => fixture.cards.requestCredential(fixture.bot, "t1", { credentialId: "email", ...body });
   const card = (fixture: ReturnType<typeof mail>) => fixture.lines.findLast((line) => line.kind === "secret")!;
@@ -116,7 +117,7 @@ describe("the mailbox card", () => {
     expect(card(unknown).secret!.address).toBeUndefined();
   });
 
-  it("doesn't ask again for a mailbox that works, and a newer card replaces an older one", async () => {
+  it("doesn't ask again for a mailbox that works, and a newer card replaces an older one, taking over the turn that waits on it", async () => {
     const working = mail({ connected: true });
     expect(await ask(working, { address: "me@shop.example" })).toEqual({ status: 200, body: { alreadyConfigured: true, label: "me@shop.example" } });
     expect(working.lines).toEqual([]);
@@ -125,6 +126,7 @@ describe("the mailbox card", () => {
     const first = card(fixture);
     await ask(fixture);
     expect(first.secret!.superseded).toBe(true);
+    expect(fixture.followed).toEqual([["t1", first.id, card(fixture).id]]);
   });
 
   it("is refused where a place can't have mailboxes, in its words", async () => {

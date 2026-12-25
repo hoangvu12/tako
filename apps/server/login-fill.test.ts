@@ -238,6 +238,17 @@ describe("a login the site refuses is cleared from the page", () => {
     expect(page.typed).toEqual(["alice@example.com", PASSWORD]);
   });
 
+  it("sends nothing, and blames no saved login, when the page does not take the password", async () => {
+    const { page: current, fill } = setup("https://example.com/login", LOGIN_FORM, [{ host: "example.com", username: "alice" }]);
+    const field = current.window.document.querySelector("#password")!;
+    field.addEventListener("focus", () => { (field as unknown as { blur(): void }).blur(); });
+    const outcome = await fill();
+    expect(outcome).toMatchObject({ ok: false, text: expect.stringContaining("did not take the password") });
+    expect(outcome.rejected).toBeUndefined();
+    expect(current.sent).toEqual([]);
+    expect(current.pressed).toEqual([]);
+  });
+
   it("clears the password when the page does not answer the submit at all", async () => {
     const { page, fill } = setup("https://example.com/login", LOGIN_FORM, [{ host: "example.com", username: "alice@example.com" }]);
     const outcome = await fill();
