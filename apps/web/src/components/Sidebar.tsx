@@ -70,11 +70,13 @@ import { SidebarToggle, useSidebarToggle } from "./SidebarToggle";
 import { BotContextMenu, GROK_LABEL, GROK_MENU_ITEM, GROK_ROW_FILL, GrokMenuIcon } from "./SidebarBotMenu";
 import { GROK_DANGER } from "./menu-recipe";
 export { BotContextMenu };
+import { RowFaces, createFaceFill, useRowFaceDrawn } from "./sidebar-face-fill";
 import { AvatarMark, FadedWhenOffline, RowStatusText, rowSurface, type RowMark } from "./SidebarRowMarkers";
 import { ShortcutBadge, useShortcutSlot } from "./SidebarShortcutHold";
 
 
 import { useLiveMedia } from "@/lib/live-call-media";
+import { MASCOT_INK } from "@/lib/mascot";
 import { LiveCallPill, liveBadgeFor } from "./LiveCallPill";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { myDefaultBot, useViewerEmail, useWelcomingBot } from "@/lib/default-bot";
@@ -184,6 +186,7 @@ function grokWaiting(preview: string): string {
 /** Grok's row glance: while the pointer is over the row, the mascot's eyes turn toward it. */
 function RowGazeAvatar(props: Omit<React.ComponentProps<typeof BotAvatar>, "gaze" | "trackPointer">) {
   const anchor = useRef<HTMLSpanElement>(null);
+  const drawn = useRowFaceDrawn(anchor);
   const [gaze, setGaze] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => {
     const row = anchor.current?.closest<HTMLElement>("[data-sidebar-bot-row]");
@@ -206,7 +209,9 @@ function RowGazeAvatar(props: Omit<React.ComponentProps<typeof BotAvatar>, "gaze
   }, []);
   return (
     <span ref={anchor} className="flex">
-      <BotAvatar {...props} gaze={gaze ?? undefined} hovered={gaze !== null} trackPointer={false} animated={props.animated || gaze !== null} />
+      {drawn
+        ? <BotAvatar {...props} gaze={gaze ?? undefined} hovered={gaze !== null} trackPointer={false} animated={props.animated || gaze !== null} />
+        : <span className="rounded-full" style={{ width: props.size, height: props.size, background: MASCOT_INK[props.bot.color] }} />}
     </span>
   );
 }
@@ -488,6 +493,7 @@ export function Sidebar({ open, onClose, beside }: {
   } | null>(null);
   const [query, setQuery] = useState("");
   const [rowStop, setRowStop] = useState<string | null>(null);
+  const [faceFill] = useState(createFaceFill);
   const density = useSidebarDensity();
   const simple = density !== "icons";
   const simpleDesk = simple && !phone;
@@ -805,6 +811,7 @@ export function Sidebar({ open, onClose, beside }: {
           setSidebarDensity(avatars ? "icons" : "comfortable");
         })} style={windowNoDragStyle} />}
 
+      <RowFaces value={faceFill}>
       <GlassScroller scrollbar={!rail} className={cn("scroll-pt-6", rail ? "scroll-pb-6" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
         <div className={cn("flex flex-col", simpleDesk ? "gap-2.5 pb-6 pt-1" : "gap-1 pb-2 pt-2")} onClickCapture={notePressedRow} onKeyDownCapture={notePressedRow} onKeyDown={walkRows}
           onFocus={simpleDesk ? (event) => { const id = event.target instanceof HTMLElement ? event.target.dataset.sidebarBotRow : undefined; if (id) setRowStop(id); } : undefined}>
@@ -913,6 +920,7 @@ export function Sidebar({ open, onClose, beside }: {
           {simpleDesk && <SidebarMoreUnreads edge="bottom" />}
         </div>
       </GlassScroller>
+      </RowFaces>
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {sections.announcement}
       </p>
