@@ -1,4 +1,4 @@
-import { SERVER_LEASE_NAME } from "../desktop/legacy-names.mjs";
+import { SERVER_LEASE_NAME } from "../desktop/app-names.mjs";
 import { createCipheriv, createHash, randomBytes, scryptSync } from "node:crypto";
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -88,7 +88,7 @@ const PAYLOAD_SALT = randomBytes(16);
 let payloadKey: Buffer | undefined;
 function encryptedPayload(root: string, plaintext: Buffer): string {
   const iv = randomBytes(12);
-  const header = Buffer.concat([Buffer.from("OMB-WORKSPACE-1\n"), PAYLOAD_SALT, iv]);
+  const header = Buffer.concat([Buffer.from("DUSK-WORKSPACE-1\n"), PAYLOAD_SALT, iv]);
   payloadKey ??= scryptSync(PASSWORD, PAYLOAD_SALT, 32, { N: 131_072, r: 8, p: 1, maxmem: 256 * 1024 ** 2 });
   const cipher = createCipheriv("aes-256-gcm", payloadKey, iv);
   cipher.setAAD(header);

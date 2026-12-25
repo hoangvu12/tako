@@ -480,7 +480,7 @@ describe("Runtime: one tree, one lane", () => {
   });
 
   it("hands the asking bot a teammate's computer failure as one plain sentence, never the raw docker error", async () => {
-    const raw = 'Docker over SSH failed while checking the VPS: error during connect: Get "http://%2Frun%2Fopenmausbot-docker%2Fdocker.sock/v1.56/images/x/json": EOF';
+    const raw = 'Docker over SSH failed while checking the VPS: error during connect: Get "http://%2Frun%2Fduskbot-docker%2Fdocker.sock/v1.56/images/x/json": EOF';
     const w = world(a => a.assignee.botId === "builder" ? { kind: "failed", outcome: "provider_error", text: raw } : undefined);
     const root = w.runtime.begin(beginReq());
     const child = ok(w.runtime.enqueue(toBot("builder", root.id)));

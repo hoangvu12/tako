@@ -361,7 +361,7 @@ describe("surface pin provenance against the real server", () => {
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
     await apiOk("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
     await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
-    vpsState({ unreachable: 'error during connect: Get "http://%2Frun%2Fopenmausbot-docker%2Fdocker.sock/v1.56/images/x/json": EOF' });
+    vpsState({ unreachable: 'error during connect: Get "http://%2Frun%2Fduskbot-docker%2Fdocker.sock/v1.56/images/x/json": EOF' });
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Review this paragraph for me.", threadId: task.threadId });
     const refused = JSON.stringify(await callComputer(await dump()));

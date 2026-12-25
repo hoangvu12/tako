@@ -19,7 +19,6 @@ import type { AmbientBot, AmbientMessage, AmbientSnapshot, AmbientStatus, Ambien
 import { liveReply, shownReplyText } from "@/state/live-reply";
 import { chiefFor, hiddenFromSidebar, myDefaultBot } from "@/lib/default-bot";
 import { isReceipt } from "@/lib/receipts";
-import { withoutCitationMarkers } from "@/lib/citations";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
 import { isClientCancellation } from "../../../../packages/shared/client-cancel";
 
@@ -86,8 +85,7 @@ export function chatOf(visible: readonly Message[], limit = CHAT_MESSAGES, chars
   for (let index = visible.length - 1; index >= 0 && said.length < limit; index--) {
     const message = visible[index]!;
     if (message.kind !== "text" || isReceipt(message)) continue;
-    const cited = withoutCitationMarkers(message.text ?? "");
-    const raw = message.role === "user" ? splitTranscriptAttachments(cited).display : cited;
+    const raw = message.role === "user" ? splitTranscriptAttachments(message.text ?? "").display : message.text ?? "";
     // a long stretch keeps its lines, each read plain; a preview is one line
     const text = (chars > CHAT_CHARS ? raw.split(/\n+/).map(plainPreviewText).filter(Boolean).join("\n") : plainPreviewText(raw)).slice(0, chars);
     if (!text || (message.role !== "user" && isClientCancellation(message.text ?? ""))) continue;

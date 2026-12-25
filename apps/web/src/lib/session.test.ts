@@ -18,7 +18,7 @@ describe("what the pair page says about why it was shown", () => {
 });
 
 describe("the dusk cloud page's \"Use in your browser\" link", () => {
-  const credential = `omb_pair_${"b".repeat(43)}`;
+  const credential = `dusk_pair_${"b".repeat(43)}`;
   it("is taken off the address bar and out of history before anything renders, whatever it carries", () => {
     const replaceState = vi.fn();
     vi.stubGlobal("history", { replaceState });

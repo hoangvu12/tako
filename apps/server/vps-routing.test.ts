@@ -287,7 +287,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     const originalContainer = readFileSync(containerFile, "utf8");
     const old = JSON.parse(originalContainer)[0];
     old.Config.Labels[BOT_DESKTOP_LABEL] = "1";
-    old.Config.Image = "ghcr.io/sidddevz/omb-bot-desktop:v1";
+    old.Config.Image = "ghcr.io/hoangvu12/dusk-desktop:v1";
     Object.assign(old, { Image: `sha256:${"e".repeat(64)}`, State: { Running: false } });
     writeFileSync(containerFile, JSON.stringify([old]));
     writeFileSync(failRun, "fail");

@@ -1,6 +1,6 @@
 // Encrypted filesystem snapshot: quiesce writers before create/commit; restore runs before config/store load.
 import { flushDeferredSaves } from "./save-batch.ts";
-import { SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "../desktop/legacy-names.mjs";
+import { SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "../desktop/app-names.mjs";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID, scrypt } from "node:crypto";
 import {
   chmodSync, closeSync, constants, cpSync, createReadStream, createWriteStream, existsSync,
@@ -21,14 +21,13 @@ import { omittedAsTeamPrivate, stripTeamPrivate, TEAM_PRIVATE_NOTE, teamPrivateA
 import type { WorkspaceBackupClientState, WorkspaceBackupPrivateMetadata, WorkspaceBackupSummary, WorkspaceLeftBehind } from "../../packages/shared/workspace-backup.ts";
 import { isSafetyCopy } from "./registry-file.ts";
 import { NOTHING_DELIVERED } from "./thread-result-log.ts";
-import { withCurrentFormat } from "../desktop/legacy-names.mjs";
 
 export type { WorkspaceBackupSummary, WorkspaceBackupPrivateMetadata } from "../../packages/shared/workspace-backup.ts";
 export const MAX_WORKSPACE_BACKUP_BYTES = 10 * 1024 ** 3;
 export const MAX_WORKSPACE_BACKUP_FILES = 100_000;
 export const MAX_WORKSPACE_BACKUP_UPLOAD_BYTES = MAX_WORKSPACE_BACKUP_BYTES + 256 * 1024 ** 2;
 const MAX_METADATA_BYTES = 16 * 1024 ** 2;
-const MAGIC = Buffer.from("OMB-WORKSPACE-1\n");
+const MAGIC = Buffer.from("DUSK-WORKSPACE-1\n");
 const HEADER_BYTES = MAGIC.length + 16 + 12;
 const TAG_BYTES = 16;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -447,7 +446,7 @@ const SUMMARY_KEYS = new Set(["format", "version", "id", "createdAt", "appVersio
 const SUMMARY_COUNTS = ["files", "directories", "bytes", "bots", "threads", "messages"] as const;
 const CLIENT_KEYS = new Set<string>(WORKSPACE_BACKUP_CLIENT_KEYS);
 function validSummaryHeader(value: unknown): value is Record<string, unknown> {
-  return record(value) && withCurrentFormat(value).format === "dusk.workspace-backup" && value.version === 1
+  return record(value) && value.format === "dusk.workspace-backup" && value.version === 1
     && typeof value.id === "string" && ID.test(value.id) && typeof value.createdAt === "string"
     && Number.isFinite(Date.parse(value.createdAt)) && typeof value.appVersion === "string"
     && Object.keys(value).every((key) => SUMMARY_KEYS.has(key));

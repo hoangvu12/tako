@@ -19,12 +19,6 @@ describe("reply display", () => {
     expect(replySnippet("123456", 5)).toBe("1234…");
   });
 
-  it("reads an old cited message without leaking metadata", () => {
-    const snippet = replySnippet("<!--omb-citation-v1:eyJraW5kIjoiY2l0YXRpb24ifQ-->\n> Quoted message:\n> quoted text\n\nComment:\nwhy?");
-    expect(snippet).toContain("quoted text");
-    expect(snippet).toContain("why?");
-    expect(snippet).not.toContain("dusk-citation");
-  });
 });
 
 describe("escapeCancelsReply", () => {

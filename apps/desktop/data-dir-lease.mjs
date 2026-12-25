@@ -1,4 +1,4 @@
-import { SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "./legacy-names.mjs";
+import { SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "./app-names.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { linkSync, mkdirSync, readdirSync, readFileSync, readlinkSync, unlinkSync, writeFileSync } from "node:fs";

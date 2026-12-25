@@ -64,12 +64,11 @@ export function trailingRows(messages: readonly Message[], scan = 200, now = Dat
 // the runtime's own words for a turn a restart cut, whose steps it lists (apps/server/runtime/tree.ts INTERRUPTED_OUTWARD)
 const RESTART_DID = /\bafter it already (.+?); not resumed\b/;
 
-const FORMER_APP_NAMES = /\b(?:OpenMausBot|OpenMaus|Open Maus Bot|MausBot|Maus Bot|Takodachi)\b/g;
-const OLD_IMAGE = /^The VPS container uses an incompatible or untrusted (?:OpenMausBot|OpenMaus|MausBot|dusk bot|Takodachi|Tako) image\b/i;
+const OLD_IMAGE = /^The VPS container uses an incompatible or untrusted Tako image\b/i;
 
 export function currentFailureWords(text: string): string {
   if (OLD_IMAGE.test(text.trim())) return t("failedReply.computerOutdated");
-  return text.replace(FORMER_APP_NAMES, "Tako");
+  return text;
 }
 
 /** What a turn a restart cut had already done outside, in the server's words: "sent an email (gmail_send)". */

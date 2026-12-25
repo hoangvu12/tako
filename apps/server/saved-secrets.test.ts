@@ -1,9 +1,7 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { renameSync } from "node:fs";
-import { LEGACY } from "../desktop/legacy-names.mjs";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { sealCardSecret } from "../web/src/lib/card-seal.ts";
@@ -65,27 +63,6 @@ describe("saved secrets at rest", () => {
     vault.secretSave({ label: "Shop key", botId: "heron", value: "another value" });
     expect(vault.secretList().map((secret) => secret.label)).toEqual(["Shop key"]);
     expect(store.find("Computer key 0a1b2c3d4e5f", "computers")?.value).toBe(CANARY);
-  });
-
-  it("a headless server from before the rename keeps its Vault: the old key file is found and copied, never replaced", () => {
-    const root = mkdtempSync(join(tmpdir(), "dusk-saved-secrets-legacy-"));
-    const previous = process.env.XDG_CONFIG_HOME;
-    process.env.XDG_CONFIG_HOME = join(root, "config");
-    removals.push(() => { if (previous === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = previous; });
-    // the old build: data in the old folder, its key under the old config folder name
-    const oldData = join(root, LEGACY.dataDirName);
-    const tag = createHash("sha256").update(oldData).digest("hex").slice(0, 16);
-    const oldKey = fileSavedSecretsKey(oldData, join(root, "config", LEGACY.devName, `saved-secrets-${tag}.key`));
-    new SavedSecretStore({ dataDir: oldData, key: oldKey }).save({ label: "Card", botId: "b", value: CANARY });
-    const moved = join(root, ".duskbot");
-    renameSync(oldData, moved);
-    const key = fileSavedSecretsKey(moved);
-    expect(key.peek()).toBe(oldKey.get());
-    const carried = fileSavedSecretsKey(moved);
-    expect(carried.get()).toBe(oldKey.get());
-    expect(new SavedSecretStore({ dataDir: moved, key }).list().map((item) => item.label)).toEqual(["Card"]);
-    expect(readFileSync(carried.file, "utf8").trim()).toBe(oldKey.get());
-    expect(existsSync(oldKey.file)).toBe(true);
   });
 
   it("seals every value under a key outside the data folder, 0600, and lists only labels", () => {

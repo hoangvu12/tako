@@ -1,4 +1,4 @@
-import { defaultDataDir } from "./legacy-names.mjs";
+import { defaultDataDir } from "./app-names.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";

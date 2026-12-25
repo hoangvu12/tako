@@ -73,7 +73,6 @@ import { tailWindowStart } from "@/lib/transcript-window";
 import { useUnreadDivider } from "@/hooks/use-unread-divider";
 import { useReplyDraft } from "@/lib/drafts";
 import { localDay, settledUnderYes, transcriptLookups } from "@/lib/transcript-derivations";
-import { withoutCitationMarkers } from "@/lib/citations";
 import { EmptyChat } from "./ChatEmptyState";
 import { PinnedBanner } from "./ChatPinnedBanner";
 import { useReactor } from "@/lib/cloud-guest";
@@ -340,9 +339,8 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
   }, [messages]);
   const lastTypedMessageHasAttachments = useMemo(() => {
     if (!lastTypedMessage?.text) return false;
-    const cited = withoutCitationMarkers(lastTypedMessage.text);
-    const attached = splitTranscriptAttachments(cited);
-    return cited !== lastTypedMessage.text || attached.images.length > 0 || attached.files.length > 0;
+    const attached = splitTranscriptAttachments(lastTypedMessage.text);
+    return attached.images.length > 0 || attached.files.length > 0;
   }, [lastTypedMessage]);
   const lastEditableMessageId = lastTypedMessage && !lastTypedMessageHasAttachments && !bot.busy && !lastTypedMessage.id.startsWith("optimistic-") ? lastTypedMessage.id : null;
   const onEditLast = useMemo(() => (lastEditableMessageId ? () => setEditingId(lastEditableMessageId) : undefined), [lastEditableMessageId]);

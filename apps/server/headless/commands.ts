@@ -1,5 +1,4 @@
 // `--json` prints a tool's result unchanged; plain output is a line per item.
-import { isOwnAppId } from "../../desktop/legacy-names.mjs";
 import { type ConnectableInstance, instanceReady } from "../../../packages/shared/model-providers.ts";
 import { EXIT, flag, parseCount, parseDuration, requiredFlag, usageError } from "./args.ts";
 import { newSendId, readMessage, resolveTarget, type Target, type VerbContext, type VerbOutcome } from "./context.ts";
@@ -49,7 +48,7 @@ async function doctorOnce(ctx: VerbContext): Promise<VerbOutcome> {
   const brokenEngines = instances.filter((instance) => botsOn.has(instance.instanceId) && !ready(instance));
   const problems: string[] = [];
   const warnings: string[] = [];
-  const isDusk = isOwnAppId(health.app);
+  const isDusk = health.app === "duskbot";
   if (!isDusk) problems.push(`${client.baseUrl} answered, but it is not Tako`);
   const tooOld = Boolean(server) && server!.capabilities?.jobs !== true;
   if (tooOld) problems.push(`Tako ${server!.version ?? "(unknown version)"} is too old for the headless commands: it cannot report a conversation's job`);

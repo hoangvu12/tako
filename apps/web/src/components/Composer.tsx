@@ -41,7 +41,6 @@ import { MentionTextarea } from "./MentionTextarea";
 import { ComposerAttachments, ComposerAttachmentStrip, pathForFile } from "./ComposerAttachments"; import { ComposerFailedSends, ComposerMarksNotSent } from "./ComposerFailedSends"; import { AttachNoticeCard, PickProblemCard, useComposerFilePickers } from "./ComposerFilePickers";
 import { PointedChips } from "./app/PointedChips"; import { SetupRequestChip, setupRequestPlaceholder } from "./SetupOffer";
 import { pointedChips, takePointedChips } from "@/lib/pointed-chips"; import { canvasInView } from "./designs/picks";
-import { withoutCitationMarkers } from "@/lib/citations";
 import { approvalModeFor } from "../../../../packages/shared/approval-mode";
 import { useOnCall } from "@/lib/call";
 import { isLiveCallRunning, useLiveMedia } from "@/lib/live-call-media";
@@ -465,7 +464,7 @@ export const Composer = memo(function Composer({
     if (!queued) return;
     const targetDraftId = draftId;
     const onCancelled = () => {
-      const words = withoutCitationMarkers(queued.text);
+      const words = queued.text;
       if (words) prependComposerDraft(targetDraftId, words);
       if (targetDraftId !== draftIdRef.current) return;
       requestAnimationFrame(() => {

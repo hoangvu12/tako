@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { COMPUTER_UNREACHABLE, plainComputerFailure } from "../../packages/shared/computer-unreachable.ts";
 import { failedTurnTool, failedTurnCause } from "../../packages/shared/failed-turn.ts";
 import { computerSkippedNote, continuesWithoutComputer } from "./surface.ts";
-import { SERVER_REPAIR_COMMAND, dockerUnreachableProblem, gateDockerHost, isGateSocket, isTransientDockerTransport, retryTransient } from "./vps-docker-transport.ts";
+import { SERVER_REPAIR_COMMAND, dockerUnreachableProblem, isGateSocket, isTransientDockerTransport, retryTransient } from "./vps-docker-transport.ts";
 
-const GATE_EOF = 'error during connect: Get "http://%2Frun%2Fopenmausbot-docker%2Fdocker.sock/v1.56/images/ghcr.io/duskbotai/dusk-desktop:v6/json": EOF';
+const GATE_EOF = 'error during connect: Get "http://%2Frun%2Fduskbot-docker%2Fdocker.sock/v1.56/images/ghcr.io/hoangvu12/dusk-desktop:v6/json": EOF';
 const RAW = `Docker over SSH failed while checking the VPS: ${GATE_EOF}`;
 
 describe("docker transport failures on a VPS", () => {
@@ -41,24 +41,16 @@ describe("docker transport failures on a VPS", () => {
       expect(here).toBe(`${COMPUTER_UNREACHABLE} If it keeps happening, run ${SERVER_REPAIR_COMMAND} on the server.`);
       expect(dockerUnreachableProblem(GATE_EOF, { thisServer: true, alias: "this-server" }, () => false)).toBe(COMPUTER_UNREACHABLE);
       for (const text of [here, dockerUnreachableProblem(GATE_EOF, { thisServer: false, alias: "vps" })]) {
-        expect(text).not.toMatch(/%2F|docker\.sock|EOF|error during connect|openmausbot/);
+        expect(text).not.toMatch(/%2F|docker\.sock|EOF|error during connect|duskbot/);
       }
-      expect(warn.mock.calls.at(-1)?.[0]).toContain("%2Frun%2Fopenmausbot-docker");
+      expect(warn.mock.calls.at(-1)?.[0]).toContain("%2Frun%2Fduskbot-docker");
     } finally {
       warn.mockRestore();
     }
   });
 
-  it("finds the docker gate under either name: an install from before the rename and a new one", () => {
-    const old = "unix:///run/openmausbot-docker/docker.sock", renamed = "unix:///run/duskbot-docker/docker.sock";
-    const only = (path: string) => (candidate: string) => candidate === path;
-    expect(gateDockerHost(old, only("/run/openmausbot-docker/docker.sock"))).toBe(old);
-    expect(gateDockerHost(old, only("/run/duskbot-docker/docker.sock"))).toBe(renamed);
-    expect(gateDockerHost(renamed, only("/run/openmausbot-docker/docker.sock"))).toBe(old);
-    expect(gateDockerHost(renamed, () => false)).toBe(renamed);
-    expect(gateDockerHost("unix:///var/run/docker.sock", () => false)).toBe("unix:///var/run/docker.sock");
-    expect(gateDockerHost(undefined)).toBeUndefined();
-    expect([old, renamed, "unix:///var/run/docker.sock", undefined].map(isGateSocket)).toEqual([true, true, false, false]);
+  it("knows a docker gate's socket from Docker's own", () => {
+    expect(["unix:///run/duskbot-docker/docker.sock", "unix:///var/run/docker.sock", undefined].map(isGateSocket)).toEqual([true, false, false]);
   });
 });
 

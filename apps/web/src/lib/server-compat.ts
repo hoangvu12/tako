@@ -13,8 +13,7 @@ export interface ServerCompat {
   missing: ServerFeature[];
 }
 
-/** Servers from before the rename describe themselves at the old name. */
-const DESCRIPTORS = ["/.well-known/duskbot/environment", "/.well-known/openmausbot/environment"];
+const DESCRIPTOR = "/.well-known/duskbot/environment";
 
 let reading: Promise<ServerCompat> | null = null;
 let described: Omit<ServerCompat, "missing"> | null = null;
@@ -23,10 +22,8 @@ const listeners = new Set<() => void>();
 const changed = () => { for (const listener of listeners) listener(); };
 
 async function describe(fetchImpl: typeof fetch): Promise<Omit<ServerCompat, "missing">> {
-  for (const path of DESCRIPTORS) {
-    const answer = await fetchImpl(path, { cache: "no-store" }).then((res) => (res.ok ? res.json() : null), () => null).catch(() => null);
-    if (answer && typeof answer === "object") return { level: serverApiLevel(answer), version: typeof answer.version === "string" ? answer.version : null };
-  }
+  const answer = await fetchImpl(DESCRIPTOR, { cache: "no-store" }).then((res) => (res.ok ? res.json() : null), () => null).catch(() => null);
+  if (answer && typeof answer === "object") return { level: serverApiLevel(answer), version: typeof answer.version === "string" ? answer.version : null };
   return { level: null, version: null };
 }
 

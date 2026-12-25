@@ -64,7 +64,6 @@ import { taskTitles } from "@/lib/task-titles";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { unreadMessageIds } from "@/lib/unread-divider";
 import { type TranscriptLookups } from "@/lib/transcript-derivations"; import { DaySeparator } from "./DaySeparator";
-import { withoutCitationMarkers } from "@/lib/citations";
 import { splitReplyBlocks, type ReplyBlock } from "@/lib/formatted-reply"; import { usePullRequestCards } from "@/lib/pull-requests"; import { PullRequestBlock } from "./PullRequestCard";
 import { otherSpeaker } from "@/lib/own-profile";
 import { SettledChangeEvent, showsSettledChange } from "./ApprovalCard";
@@ -186,10 +185,9 @@ const Bubble = memo(function Bubble({
   const blocks = useMemo(() => !user && !peer && !split && text ? splitReplyBlocks(text, cards) : null, [user, peer, split, text, cards]);
   const lifted = Boolean(blocks?.some((block) => block.kind !== "prose"));
   const webhookView = user ? webhookMessageView(text) : null;
-  const cited = user && !webhookView ? withoutCitationMarkers(text) : text;
-  const attachments = user && !webhookView ? splitTranscriptAttachments(cited) : null;
+  const attachments = user && !webhookView ? splitTranscriptAttachments(text) : null;
   const visibleText = webhookView?.task ?? attachments?.display ?? text;
-  const hasAttachments = Boolean(cited !== text || (attachments && (attachments.images.length || attachments.files.length)));
+  const hasAttachments = Boolean(attachments && (attachments.images.length || attachments.files.length));
   const imagesAbove = attachments && (attachments.images.length > 0 || attachments.files.length > 0) && visibleText.trim() ? attachments : null;
   const attachmentsOnly = !webhookView && !replyTarget && !visibleText.trim() &&
     (user ? hasAttachments : generatedPaths.length + linkedFiles.length > 0);

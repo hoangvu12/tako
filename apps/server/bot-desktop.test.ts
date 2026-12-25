@@ -1,4 +1,4 @@
-import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
+import { DOCKER_NAMES } from "../desktop/app-names.mjs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -166,9 +166,6 @@ describe("bot desktop isolation checks", () => {
     expect(containerBotDesktopMode({ [BOT_DESKTOP_MODE_LABEL]: "strict" }, ["VNC_PW=x"])).toBe("strict");
     expect(containerBotDesktopMode({ [BOT_DESKTOP_MODE_LABEL]: "free" }, ["DUSK_MODE=strict"])).toBeUndefined();
     expect(containerBotDesktopMode({}, [])).toBeUndefined();
-    expect(containerBotDesktopMode({ [BOT_DESKTOP_MODE_LABEL]: "free" }, ["OMB_MODE=free"])).toBe("free");
-    expect(containerBotDesktopMode({ [BOT_DESKTOP_MODE_LABEL]: "free" }, ["DUSK_MODE=strict", "OMB_MODE=free"])).toBeUndefined();
-    expect(containerBotDesktopMode({ [BOT_DESKTOP_MODE_LABEL]: "strict" }, ["OMB_MODE=free"])).toBeUndefined();
     expect(botDesktopIsHardened(freeInspected(), undefined)).toBe(false);
     expect(botDesktopIsHardened(freeInspected(), "strict")).toBe(false);
   });
@@ -316,7 +313,7 @@ describe("bot desktop provisioning", () => {
 
   it("never tries to build behind the docker gate, which forwards no build", async () => {
     expect(dockerHostBuilds({ DOCKER_HOST: "unix:///run/duskbot-docker/docker.sock" })).toBe(false);
-    expect(dockerHostBuilds({ DOCKER_HOST: "unix:///run/openmausbot-docker/docker.sock" })).toBe(false);
+    expect(dockerHostBuilds({ DOCKER_HOST: "unix:///run/duskbot-docker/docker.sock" })).toBe(false);
     expect(dockerHostBuilds({ DOCKER_HOST: "unix:///var/run/docker.sock" })).toBe(true);
     expect(dockerHostBuilds({})).toBe(true);
     vi.stubEnv("DOCKER_HOST", "unix:///run/duskbot-docker/docker.sock");

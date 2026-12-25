@@ -8,7 +8,6 @@ import { takeImportName } from "../../packages/shared/import-name.ts";
 import type { BotRecord, Message, Store } from "./store.ts";
 
 export type DefaultBotStore = Pick<Store, "bots" | "bot" | "createBot" | "patchBot" | "appendMessage" | "messagesFor" | "setChiefOfStaff">;
-export type LegacyNameStore = Pick<Store, "bots" | "patchBot" | "patchTask" | "messagesFor" | "patchMessage">;
 
 /** Where each place (key "") and Team Cloud member (their email) is recorded as having had its Dusk, so one that is
  * gone is never made twice. */
@@ -16,7 +15,6 @@ const LEDGER = "default-bot.json";
 
 /** The colour a new install gave its Dusk before Chrome, which an adopted Dusk trades for Chrome. */
 const STARTER_COLOR = "silver";
-const KEPT_HELPER_NAMES: readonly string[] = [DEFAULT_BOT_NAME, "dusk bot"];
 
 export const HELPER_ASKS = ["Help me plan my week", "Watch a price for me", "Research something for me"];
 
@@ -83,11 +81,10 @@ export function forgetDefaultBot(dataDir: string, person: string): void {
   writeFileAtomic(join(dataDir, LEDGER), JSON.stringify({ v: 1, places }), { mode: 0o600 });
 }
 
-export function seededDusk(bots: readonly BotRecord[], legacy = false): BotRecord | undefined {
+export function seededDusk(bots: readonly BotRecord[]): BotRecord | undefined {
   const oldest = bots.reduce<BotRecord | undefined>((first, bot) => !first || bot.createdAt < first.createdAt ? bot : first, undefined);
   if (!oldest || oldest.hidden || oldest.movedTo || oldest.section?.trim() || oldest.installedPackage) return undefined;
-  if (legacy) return legacyNamed(oldest) ? oldest : undefined;
-  return KEPT_HELPER_NAMES.includes(oldest.name) || legacyNamed(oldest) || oldest.color === STARTER_COLOR ? oldest : undefined;
+  return oldest.name === DEFAULT_BOT_NAME || oldest.color === STARTER_COLOR ? oldest : undefined;
 }
 
 /** Puts the intro where its person sees it next: at the end of its open conversation. */
@@ -107,34 +104,6 @@ export function createDefaultBot(store: DefaultBotStore, options: { person?: str
   const bot = store.patchBot(created.id, { defaultBot: person ? { person } : {} }) ?? created;
   store.appendMessage(bot.threadId, helperIntroMessage(bot));
   return bot;
-}
-
-const RENAMED_HELPER_NAMES = ["MausBot", "Dusk"] as const;
-
-const legacyName = (bot: Pick<BotRecord, "name">): string | undefined => RENAMED_HELPER_NAMES.find((name) => bot.name.trim() === name);
-const legacyNamed = (bot: Pick<BotRecord, "name">): boolean => legacyName(bot) !== undefined;
-
-export function renameLegacyDefaultBots(store: LegacyNameStore): number {
-  let renamed = 0;
-  for (const bot of store.bots.slice()) {
-    if (!legacyNamed(bot) || (!bot.defaultBot && seededDusk(store.bots, true)?.id !== bot.id)) continue;
-    const name = DEFAULT_BOT_NAME, old = legacyName(bot)!;
-    store.patchBot(bot.id, { name });
-    for (const task of bot.tasks ?? []) if (task.title === `What ${old} can do`) store.patchTask(bot.id, task.threadId, { title: `What ${name} can do` });
-    const threads = new Set([bot.threadId, ...(bot.tasks ?? []).map((task) => task.threadId)]);
-    for (const threadId of threads) {
-      for (const message of store.messagesFor(threadId)) {
-        if (!message.helperIntro || !message.text?.includes(`I'm ${old}`)) continue;
-        const swap = (value: string | undefined) => value?.replaceAll(`I'm ${old}`, `I'm ${name}`);
-        store.patchMessage(threadId, message.id, {
-          text: swap(message.text),
-          ...(message.card ? { card: { ...message.card, ...(message.card.title ? { title: swap(message.card.title) } : {}), ...(message.card.subtitle ? { subtitle: swap(message.card.subtitle) } : {}) } } : {}),
-        });
-      }
-    }
-    renamed++;
-  }
-  return renamed;
 }
 
 /** Makes sure this place (no `person`) or this Team Cloud member has had its Dusk once: the one it has, the new

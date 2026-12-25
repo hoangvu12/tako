@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { defaultCompanionDir } from "./legacy-names.mjs";
+import { defaultCompanionDir } from "./app-names.mjs";
 import { portTaken } from "./server-port.mjs";
 
 /** The desktop app serves its own page on the first of these that is free; each has its own page storage. */

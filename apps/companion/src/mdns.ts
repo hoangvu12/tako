@@ -1,6 +1,6 @@
 // mDNS / DNS-SD responder (RFC 6762/6763), answer-only: it neither browses
 // nor probes for name conflicts (§8.1).
-import { MDNS_HOST_PREFIX } from "../../desktop/legacy-names.mjs";
+import { MDNS_HOST_PREFIX } from "../../desktop/app-names.mjs";
 import { createHash } from "node:crypto";
 import { createSocket } from "node:dgram";
 import { hostname } from "node:os";

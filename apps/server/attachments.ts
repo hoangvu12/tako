@@ -43,7 +43,7 @@ function formatStoreLimit(bytes: number): string {
 /** Cleanup removes only our stale partial files, never a committed attachment a transcript may reference. */
 export const ATTACHMENT_PARTIAL_MAX_AGE_MS = 60 * 60 * 1000;
 
-const PARTIAL_NAME = /^\.(?:dusk|openmaus)-upload-[0-9a-f-]+-[0-9a-f-]+\.partial$/i;
+const PARTIAL_NAME = /^\.dusk-upload-[0-9a-f-]+-[0-9a-f-]+\.partial$/i;
 const UPLOAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const activePartials = new Set<string>();
 const uploadLocks = new Map<string, Promise<void>>();

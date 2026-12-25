@@ -6,9 +6,6 @@ artifactName: Tako-${version}-${arch}.${ext}
 protocols:
   - name: Tako package install
     schemes: [duskbot]
-  # links made before the rename (chat history, notifications) still open the app; apps/desktop/legacy-names.mjs reads them
-  - name: Tako links from before the rename
-    schemes: [openmausbot]
 
 publish: null
 

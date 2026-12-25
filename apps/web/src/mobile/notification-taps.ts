@@ -1,9 +1,9 @@
 import type { MobileOpenTarget } from "../../../../packages/shared/mobile-link";
 import { phoneActionFrom, type NativeAction } from "./phone-actions";
 
-/** A push the bot host sent: its ids in a `dusk` or `omb` block (APNs), or flat in FCM's data with the kind beside them. */
+/** A push the bot host sent: its ids in a `dusk` block (APNs), or flat in FCM's data with the kind beside them. */
 export function fromBotHost(data: Record<string, unknown>): boolean {
-  if (["dusk", "omb"].some((key) => data[key] && typeof data[key] === "object")) return true;
+  if (data.dusk && typeof data.dusk === "object") return true;
   return typeof data.kind === "string" && typeof data.threadId === "string" && typeof data.botId === "string";
 }
 
@@ -26,7 +26,7 @@ const NOT_A_CHAT = new Set(["read", "badge"]);
 /** The chat a push that reached the running app is about, or null for one that only clears or counts. */
 export function pushedChat(data: Record<string, unknown>): MobileOpenTarget | null {
   if (!fromBotHost(data)) return null;
-  const block = ["dusk", "omb"].map((key) => data[key]).find((value) => value && typeof value === "object") as Record<string, unknown> | undefined;
+  const block = data.dusk && typeof data.dusk === "object" ? data.dusk as Record<string, unknown> : undefined;
   if (NOT_A_CHAT.has(String((block ?? data).kind))) return null;
   const action = phoneActionFrom({ actionId: "received", data });
   return action?.kind === "open" ? action.target : null;

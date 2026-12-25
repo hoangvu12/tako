@@ -1,5 +1,4 @@
 // Alias for `tako pair`: docs and images reference dist-server/pair-cli.js.
-import "../desktop/legacy-names.mjs";
 import { main } from "./cli.ts";
 import { exitAfterFlush } from "./exit.ts";
 

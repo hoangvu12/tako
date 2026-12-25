@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSy
 import { hostname, tmpdir, uptime as osUptime } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { SERVER_CHILD_DIR, SERVER_LEASE_NAME as LEASE_NAME } from "./legacy-names.mjs";
+import { SERVER_CHILD_DIR, SERVER_LEASE_NAME as LEASE_NAME } from "./app-names.mjs";
 
 import {
   acquireDataDirLease,

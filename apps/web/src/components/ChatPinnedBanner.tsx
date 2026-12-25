@@ -2,7 +2,6 @@ import { Pin, X } from "../icons";
 import type { Bot, Message } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { peerLine } from "@/lib/peer-message";
-import { withoutCitationMarkers } from "@/lib/citations";
 import { ComposerNoticeSlot } from "./ComposerNoticeSlot";
 
 type BannerProps = {
@@ -35,7 +34,7 @@ function Banner({
   const pinnedPeer = peerLine(pinned);
   const sender =
     pinned.role === "user" ? (pinnedPeer?.name ?? t("chat.you")) : (pinned.from?.name ?? bot.name);
-  const text = withoutCitationMarkers(pinnedPeer?.body ?? pinned.text ?? "").replace(/\s+/g, " ").trim();
+  const text = (pinnedPeer?.body ?? pinned.text ?? "").replace(/\s+/g, " ").trim();
   if (!text) return null;
   return (
     <div className="w-full px-5">

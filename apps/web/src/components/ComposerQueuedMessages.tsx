@@ -4,12 +4,11 @@ import { Clock, CornerDownRight, Pencil, Trash2 } from "../icons";
 import type { SteerQueueReason } from "../../../../packages/shared/wire";
 import { t } from "@/lib/i18n";
 import { replySnippet } from "@/lib/replies";
-import { withoutCitationMarkers } from "@/lib/citations";
 
 const ATTACHMENT_TAG = /<attached-(?:image|file)\s/;
 
 function queuedMessageLabel(text: string): string {
-  return withoutCitationMarkers(text) !== text || ATTACHMENT_TAG.test(text) ? replySnippet(text, 500) : text;
+  return ATTACHMENT_TAG.test(text) ? replySnippet(text, 500) : text;
 }
 
 /** The full words show as a tooltip only when the row cuts them short. */

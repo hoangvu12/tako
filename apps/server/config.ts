@@ -1,5 +1,5 @@
 // ~/.duskbot/config.json, with env vars overriding its credentials.
-import { dataDirFor } from "../desktop/legacy-names.mjs";
+import { dataDirFor } from "../desktop/app-names.mjs";
 import { readFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";

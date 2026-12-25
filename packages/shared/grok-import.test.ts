@@ -76,20 +76,8 @@ describe("reading what a Bot wrote", () => {
     expect(refused({ format: GROK_EXPORT_FORMAT, version: 2, bots: [{ name: "x" }] }).code).toBe("newerVersion");
   });
 
-  it("reads a bare Bot file, and the earlier openmaus.grok/1 export", () => {
+  it("reads a bare Bot file", () => {
     expect(parseGrokExport(JSON.stringify({ name: "Bare", instructions: "x" }))[0]!.name).toBe("Bare");
-    const old = {
-      format: "openmaus.grok/1", source: "Grok Bot", name: "Old", description: "Does things.", instructions: "Be old.",
-      skills: [{ name: "s", description: "d", body: "the body" }],
-      routines: [{ name: "r", schedule: "0 9 * * 1-5", cron: "", timeZone: "Asia/Tokyo", prompt: "Go." }],
-      plugins: ["Slack"], memories: ["a"],
-    };
-    const [bot] = parseGrokExport(`\`\`\`json\n${JSON.stringify(old)}\n\`\`\``);
-    expect(bot).toMatchObject({ name: "Old", instructions: "Be old.", memories: ["a"] });
-    const moved = grokMovePlan(bot!, { timeZone: "UTC" });
-    expect(moved.skills.map((skill) => skill.folder)).toEqual(["s"]);
-    expect(moved.document.package.routines!.map((routine) => routine.name)).toEqual(["Old: r"]);
-    expect(moved.apps).toBe(1);
   });
 
   it("keeps what the Bot wrote beside its export as a quote in its memory, redacted and capped, and nowhere else", () => {

@@ -1,5 +1,5 @@
 // how many bot desktops one VPS keeps awake at once, and the limits each one runs under, so bots never take their host down.
-import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
+import { DOCKER_NAMES } from "../desktop/app-names.mjs";
 import { readFileSync } from "node:fs";
 import { totalmem } from "node:os";
 import { isThisServerVps } from "./vps-local.ts";

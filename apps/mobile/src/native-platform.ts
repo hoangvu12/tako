@@ -20,7 +20,6 @@ const keystore = SecureStorage as unknown as {
 };
 const SECRET_PREFIX = "dusk.";
 /** the prefix every Keychain/Keystore item had under the app's first name */
-const LEGACY_SECRET_PREFIX = "omb.";
 import { BarcodeScanner, BarcodeFormat, GoogleBarcodeScannerModuleInstallState, Resolution } from "@capacitor-mlkit/barcode-scanning";
 import { keychainSecrets } from "@/mobile/keychain";
 import { guardCleartext } from "@/mobile/cleartext";
@@ -42,7 +41,6 @@ import type { DeviceSpeaker } from "@/lib/device-voice";
 import { registerPhoneVoice } from "@/lib/voice-input/device";
 import { attachToComposer, PickProblem, setNativeAttach } from "@/lib/native-attach";
 import { FILE_MAX_BYTES } from "../../../packages/shared/upload-limits";
-import { appLinkFromUniversal } from "../../../packages/shared/mobile-link";
 import { t } from "@/lib/i18n";
 
 /** The app's own scanner on ios (ios/App/App/QrScannerPlugin.swift): the ML Kit plugin ships for CocoaPods only, and this
@@ -1045,7 +1043,6 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     get: async (key) => (await Preferences.get({ key })).value,
     set: (key, value) => Preferences.set({ key, value }),
     remove: (key) => Preferences.remove({ key }),
-    keys: async () => (await Preferences.keys()).keys,
   };
   const secrets = keychainSecrets({
     store: {
@@ -1055,15 +1052,6 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     },
     prefix: SECRET_PREFIX, ios: kind === "ios", active: async () => (await App.getState()).isActive, prefs,
   });
-  const legacySecrets: MobilePlatform["legacySecrets"] = {
-    keys: async () => (await keystore.internalGetPrefixedKeys({ prefix: LEGACY_SECRET_PREFIX, sync: false })).keys
-      .filter((key) => key.startsWith(LEGACY_SECRET_PREFIX)).map((key) => key.slice(LEGACY_SECRET_PREFIX.length)),
-    get: async (key) => {
-      const { data } = await keystore.internalGetItem({ prefixedKey: LEGACY_SECRET_PREFIX + key, sync: false });
-      return typeof data === "string" ? data : null;
-    },
-    remove: async (key) => { await keystore.internalRemoveItem({ prefixedKey: LEGACY_SECRET_PREFIX + key, sync: false }); },
-  };
   const speech = Capacitor.isPluginAvailable("DuskSpeech");
   const voice = Capacitor.isPluginAvailable("DuskVoice");
   const turnActivityOn = kind === "ios" && Capacitor.isPluginAvailable("DuskTurnActivity");
@@ -1210,11 +1198,10 @@ export async function nativePlatform(): Promise<MobilePlatform> {
       backRoute();
     },
     onAppUrl(listener) {
-      // a universal link (https://dusk.bot/m/...) arrives as the app link it stands for
-      const stop = unsubscribe([App.addListener("appUrlOpen", ({ url }) => listener(appLinkFromUniversal(url) ?? url))]);
+      const stop = unsubscribe([App.addListener("appUrlOpen", ({ url }) => listener(url))]);
       let stopped = false;
       void launchRead.then(() => {
-        if (!stopped && pendingLaunchUrl && listener(appLinkFromUniversal(pendingLaunchUrl) ?? pendingLaunchUrl)) pendingLaunchUrl = undefined;
+        if (!stopped && pendingLaunchUrl && listener(pendingLaunchUrl)) pendingLaunchUrl = undefined;
       });
       return () => { stopped = true; stop(); };
     },
@@ -1233,7 +1220,6 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     },
     prefs,
     secrets,
-    legacySecrets,
     chrome: chrome?.native ? nativeChrome(DuskChrome, chrome.push === true) : undefined,
     controls: chrome?.native && Capacitor.isPluginAvailable("DuskControls") ? {
       place: async (id, control, place) => { try { return (await DuskControls.place({ id, ...control, ...place })).tracked === true; } catch { return false; } },

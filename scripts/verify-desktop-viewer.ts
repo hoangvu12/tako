@@ -37,14 +37,14 @@ const labels = ${JSON.stringify({ ...FAKE_DESKTOP_IMAGE.Config.Labels, [MANAGED_
 const vpsDesktop = ${JSON.stringify(JSON.stringify(fakeBotDesktop("VPS_NAME", "b".repeat(64))))};
 let result;
 const imageId = ${JSON.stringify(FAKE_DESKTOP_IMAGE.Id)};
-if (args[0] === 'inspect' && /^(duskbot|openmausbot)-vps-/.test(args[1])) result = [{...JSON.parse(vpsDesktop.replaceAll('VPS_NAME', args[1])), State:{Running:!fs.existsSync(stopped)}}];
-else if (['start','stop'].includes(args[0]) && (/^(duskbot|openmausbot)-vps-/.test(args[1]) || args[1] === 'b'.repeat(64))) { if(args[0]==='start') fs.rmSync(stopped,{force:true}); else fs.writeFileSync(stopped,'stopped'); result = args[1]; }
+if (args[0] === 'inspect' && /^duskbot-vps-/.test(args[1])) result = [{...JSON.parse(vpsDesktop.replaceAll('VPS_NAME', args[1])), State:{Running:!fs.existsSync(stopped)}}];
+else if (['start','stop'].includes(args[0]) && (/^duskbot-vps-/.test(args[1]) || args[1] === 'b'.repeat(64))) { if(args[0]==='start') fs.rmSync(stopped,{force:true}); else fs.writeFileSync(stopped,'stopped'); result = args[1]; }
 else if (args[0] === 'inspect' && args[1] === '--format' && args[3] === 'b'.repeat(64)) result = (fs.existsSync(stopped) ? 'false 0 ' : 'true 4242 ') + imageId;
 else if (args[0] === 'run' && args.includes('dusk.role=sandbox-reaper')) { fs.writeFileSync(stopped, 'stopped'); result = ''; }
 else if (args[0] === 'exec') result = '';
 else if (args[0] === 'info') result = 'fixture';
 else if (args[0] === 'image' && args[1] === 'inspect') result = [{Id:imageId,Config:{Labels:labels}}];
-else if (args[0] === 'inspect' && args[1] === 'openmausbot-computer') result = [{
+else if (args[0] === 'inspect' && args[1] === 'duskbot-computer') result = [{
   Config:{Labels:labels,Env:['VNC_PW=fixture-password']},
   State:{Running:true},Image:imageId,
   HostConfig:{PortBindings:{'6901/tcp':[{HostIp:'127.0.0.1',HostPort:'${desktop.port}'}]}},

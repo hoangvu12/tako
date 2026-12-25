@@ -1,0 +1,10 @@
+export declare const SERVER_LEASE_NAME: string;
+export declare const SERVER_CHILD_DIR: string;
+export declare const SEAL_LABELS: Readonly<{ phoneCredential: string; phoneCredentialInfo: string; cardSecret: string; sealKey: string; sealedValue: string; workspaceComputer: string }>;
+export declare const DOCKER_NAMES: Readonly<{ label: (name: string) => string; computerContainer: string; vpsPrefix: string; desktopNetwork: string }>;
+export declare const MDNS_HOST_PREFIX: string;
+export declare function defaultDataDir(home: string): string;
+export declare function dataDirFor(configured: string | undefined, home: string): string;
+export declare function defaultCompanionDir(home: string): string;
+export declare function devAppName(name: string): string;
+export declare function hasTokenPrefix(value: string | null | undefined, kind: string): value is string;
