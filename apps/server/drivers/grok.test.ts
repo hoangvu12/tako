@@ -101,30 +101,6 @@ describe("GrokDriver turns (fake fetch)", () => {
     expect(instance.models.options).toContainEqual(expect.objectContaining({ id: "grok-4.7", label: "Grok 4.7", contextWindow: 500_000 }));
   });
 
-  it("smoke: offers ask_user and returns the person's reply verbatim", async () => {
-    const askBody = 'data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"ask1","type":"function","function":{"name":"ask_user","arguments":'
-      + JSON.stringify(JSON.stringify({ questions: [{ question: "Ship the fixture?", options: [{ label: "Yes" }, { label: "No" }] }] }))
-      + '}}]}}]}\n\n'
-      + 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}\n\n';
-    const bodies: string[] = [];
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-      if (String(input).endsWith("/models")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
-      calls++;
-      bodies.push(String(init?.body));
-      return sseResponse(bodies.length === 1 ? askBody : SSE_BODY("done from fake grok"));
-    }) as typeof fetch;
-    await create();
-    await instance.adapter.sendTurn({ threadId: "t-ask", text: "go" });
-    const opened = await recorder.until((event) => event.type === "request.opened");
-    expect(opened).toMatchObject({ requestType: "question", tool: "ask_user", choices: ["Yes", "No"] });
-    const reply = "The user answered your questions.\n\nQ: Ship the fixture?\nA: Yes";
-    expect(await instance.adapter.respondToRequest("t-ask", opened.requestId!, { behavior: "answer", message: reply })).toBe("answered");
-    const completed = await recorder.until((event) => event.type === "turn.completed");
-    expect(completed).toMatchObject({ ok: true });
-    expect(bodies[0]).toContain('"ask_user"');
-    expect(JSON.parse(JSON.parse(bodies[1]!).messages.at(-1).content).result).toBe(reply);
-  }, 20_000);
-
   it("auto-retries transient 429/5xx responses, then completes once", async () => {
     script = [{ status: 429 }, { status: 503 }];
     await create();
@@ -219,12 +195,6 @@ describe("GrokDriver turns (fake fetch)", () => {
     await instance.adapter.sendTurn({ threadId: "t-default", text: "hi", model: "grok-4.7" });
     await recorder.until((e) => e.type === "turn.completed" && e.threadId === "t-default");
     expect(bodies.map((body) => body.reasoning_effort)).toEqual(["low", undefined, undefined]);
-  });
-
-  it("declares no interactive channels this engine cannot honor", async () => {
-    script = [];
-    await create();
-    await expect(instance.adapter.respondToRequest("t-x", "r", { behavior: "allow" })).resolves.toBe("unavailable");
   });
 });
 

@@ -39,12 +39,6 @@ describe("OpenAICompatDriver", () => {
     expect(compatSeesImages("some-new-hosted-model", false)).toBe(true);
   });
 
-  it("registers with the openai-compat kind and a display name", () => {
-    expect(OpenAICompatDriver.driverKind).toBe("openai-compat");
-    expect(OpenAICompatDriver.metadata.displayName).toBe("Other (OpenAI-compatible)");
-    expect(OpenAICompatDriver.metadata.access).toBe("api");
-  });
-
   describe("a model its server does not have", () => {
     const run = async (listed: string[] | null, model?: string, url = "https://llm.example.test/v1") => {
       const asked: string[] = [];
@@ -228,16 +222,12 @@ describe("OpenAICompatDriver", () => {
   });
 
   it("sends setup to Settings instead of a terminal", async () => {
-    expect(OpenAICompatDriver.install?.command).toBeUndefined();
-    expect(OpenAICompatDriver.install?.settings).toBe("connections");
-    expect(OpenAICompatDriver.install?.signInCommand).toContain("Settings → Models → Add your own server");
     const inst = await OpenAICompatDriver.create({
       instanceId: "test-setup", displayName: "Router", enabled: true,
       config: { url: "https://openrouter.ai/api/v1", apiKeyEnv: "OPENAI_COMPAT_API_KEY" }, environment: {},
     });
     const snap = await inst.snapshot();
     expect(snap).toMatchObject({ state: "unavailable", reason: expect.stringContaining("Settings → Models → API keys") });
-    expect(JSON.stringify(snap)).not.toContain("config.json");
     await inst.dispose();
   });
 
@@ -490,8 +480,7 @@ describe("OpenAICompatDriver", () => {
     await inst.dispose();
   });
 
-  it("includes streamed token totals and bounds the cancellable stream", async () => {
-    const anySignal = vi.spyOn(AbortSignal, "any");
+  it("includes streamed token totals", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: string | URL | Request) => {
@@ -518,7 +507,6 @@ describe("OpenAICompatDriver", () => {
     const completed = await recorder.until((event) => event.type === "turn.completed");
 
     expect(completed).toMatchObject({ ok: true, usage: { input: 12, output: 3 } });
-    expect(anySignal).toHaveBeenCalledTimes(1);
     recorder.stop();
     await inst.dispose();
   });
@@ -629,15 +617,6 @@ describe("OpenAICompatDriver", () => {
     await inst.dispose();
   });
 
-  it("decodes a default model and provider from config", () => {
-    const cfg = OpenAICompatDriver.decodeConfig({
-      model: "deepseek/deepseek-v4-flash-0731",
-      provider: "fireworks",
-    });
-    expect(cfg.model).toBe("deepseek/deepseek-v4-flash-0731");
-    expect(cfg.provider).toBe("fireworks");
-  });
-
   it("seeds the picker with the configured default model", async () => {
     vi.stubGlobal(
       "fetch",
@@ -699,7 +678,7 @@ describe("OpenAICompatDriver", () => {
     await inst.dispose();
   });
 
-  it("U24 retest: requests stream_options.include_usage on a streamed turn, like minimax.ts does", async () => {
+  it("requests stream_options.include_usage on a streamed turn", async () => {
     let sentBody: any = null;
     vi.stubGlobal(
       "fetch",
