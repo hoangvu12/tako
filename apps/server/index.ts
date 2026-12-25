@@ -406,7 +406,6 @@ import { flushAllProfileHistory, flushProfileHistory, readHistory, recordProfile
 import { OutboundCounts } from "./outbound-counts.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
 import { createEmailCards } from "./email/cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerPurchases } from "./computer-purchase.ts"; import { purchaseGate } from "./purchase-gate.ts"; import { createAppsHost } from "./app-door/host.ts";
-import { bindThreadLogCapProvider } from "./thread-log-rotation.ts";
 import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"; import { createBotApiHost } from "./bot-api-host.ts"; import { BOT_API_PARTS, BOT_API_TOOLS, botApiRouteRefused, lockWords } from "./bot-api-fence.ts"; import type { MessengerPlatform } from "../../packages/shared/messengers.ts";
 import { addressFor } from "./webhook-address.ts";
 import { assertModelVariantSupported } from "./member-turn.ts";
@@ -639,7 +638,6 @@ const linkPersonToken = randomBytes(32).toString("base64url");
 let companionMutationToken: string | undefined = DESKTOP_MANAGED ? "" : undefined;
 const FALLBACK_PUBLIC_URL = process.env.DUSK_PUBLIC_URL?.trim().replace(/\/+$/, "") || null;
 const cfg = loadConfig();
-bindThreadLogCapProvider(() => threadEventLogMaxBytes(cfg));
 bindDecisionRetention(() => decisionRetentionDays(cfg.decisions?.retentionDays));
 bindSafetyFloor(() => cfg);
 const customDomainVerifier = createCustomDomainVerifier({ environmentId: ENVIRONMENT_ID });
@@ -9448,7 +9446,7 @@ async function perBotLocalVmCountForModeChange(): Promise<number | null> {
 
 function configStatus() {
   // Keys stay write-only: only settings and configured-or-not flags go out.
-  const eventLogMaxBytes = threadEventLogMaxBytes(cfg);
+  const eventLogMaxBytes = cfg.threads?.eventLogMaxBytes;
   const eventLogRetentionDays = threadEventLogRetentionDays(cfg);
   return {
     configFile: configFileProblem(), waitingForRoom: engineMemory.waiting(), ...(freeBackupDownloading() ? { freeBackupDownloading: true } : {}), xai: keyStatus(cfg.xai?.key),
@@ -9477,7 +9475,7 @@ function configStatus() {
     newBots: cfg.newBots?.effort ? { effort: cfg.newBots.effort } : {}, ...(cfg.defaultModelSelection ? { defaultModelSelection: cfg.defaultModelSelection } : {}),
     threads: {
       maxConcurrentPerBot: maxConcurrentBotThreads(cfg),
-      ...(eventLogMaxBytes !== null ? { eventLogMaxBytes } : {}),
+      ...(eventLogMaxBytes !== undefined ? { eventLogMaxBytes } : {}),
       ...(eventLogRetentionDays !== null ? { eventLogRetentionDays } : {}),
     },
     localVm: {
@@ -12122,7 +12120,7 @@ const firstSnapshot = whenFirstSnapshotServed(server); server.listen(PORT, "127.
     }
   });
   void afterFirstPaint([
-    () => startUpkeep({ bots: () => store.bots, retentionDays: () => threadEventLogRetentionDays(cfg), busy: threadBusy, openDirectHandoff: (threadId) => coordinator.activeDirect(threadId) }),
+    () => startUpkeep({ bots: () => store.bots, retentionDays: () => threadEventLogRetentionDays(cfg), maxLogBytes: () => threadEventLogMaxBytes(cfg), busy: threadBusy, openDirectHandoff: (threadId) => coordinator.activeDirect(threadId) }),
     () => { routines!.start(); botWaits.start(); proactive.start(); awayGuard.start(); runApprovals.start(); },
     () => { messengerHost.start(); jobs.start(); },
   ], { served: firstSnapshot, stopped: () => companyShutdown });

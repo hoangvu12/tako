@@ -1,70 +1,56 @@
-// Opt-in size cap for per-thread NDJSON logs: keep the newest half, cut on a line boundary, same filename.
-import { closeSync, fstatSync, openSync, readSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
+import { createReadStream, createWriteStream, renameSync, rmSync, statSync } from "node:fs";
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
+import { pipeline } from "node:stream/promises";
+import { EVENTS_DIR, NATIVE_DIR } from "./config.ts";
 
-let capProvider: () => number | null = () => null;
+const QUIET_MS = 60 * 60 * 1000;
 
-export function bindThreadLogCapProvider(provider: () => number | null): void {
-  capProvider = provider;
+export interface TrimmableThread {
+  threadId: string;
+  busy: () => boolean;
 }
 
-export function currentThreadLogCap(): number | null {
-  try {
-    return capProvider();
-  } catch {
-    return null;
+export async function trimThreadLogs(threads: Iterable<TrimmableThread>, maxBytes: number): Promise<number> {
+  let trimmed = 0;
+  for (const thread of threads) {
+    for (const dir of [EVENTS_DIR, NATIVE_DIR]) {
+      const file = join(dir, `${thread.threadId}.ndjson`);
+      try {
+        if (await trimToNewest(file, maxBytes, thread.busy)) trimmed++;
+      } catch (error) {
+        console.warn(`[retention] could not trim ${file}: ${(error as Error).message}`);
+      }
+    }
   }
+  return trimmed;
 }
 
-export function capThreadLog(file: string, maxBytes: number | null): void {
-  if (typeof maxBytes !== "number" || !Number.isFinite(maxBytes) || maxBytes <= 0) return;
-  let size: number;
-  try {
-    size = statSync(file).size;
-  } catch {
-    return;
-  }
-  if (size <= maxBytes) return;
-  trimToTail(file, Math.max(1, Math.floor(maxBytes / 2)));
-}
-
-function trimToTail(file: string, keepBytes: number): void {
+async function trimToNewest(file: string, maxBytes: number, busy: () => boolean): Promise<boolean> {
+  const before = await stat(file).catch(() => null);
+  if (!before || before.size <= maxBytes || Date.now() - before.mtimeMs < QUIET_MS || busy()) return false;
+  const keepBytes = Math.floor(maxBytes / 2);
+  const start = await nextLineStart(file, before.size - keepBytes);
+  if (start >= before.size) return false;
   const staging = `${file}.trim`;
   try {
-    const source = openSync(file, "r");
-    try {
-      const size = fstatSync(source).size;
-      const start = Math.max(0, size - keepBytes);
-      const window = Buffer.allocUnsafe(size - start);
-      // readSync may return fewer bytes than asked; zero means the file shrank, so leave it.
-      let filled = 0;
-      while (filled < window.length) {
-        const count = readSync(source, window, filled, window.length - filled, start + filled);
-        if (count === 0) return;
-        filled += count;
-      }
-      // Start on a record boundary; a window with no newline is one oversized record, so leave the file alone.
-      const firstNewline = window.indexOf(0x0a);
-      if (firstNewline === -1 || firstNewline + 1 >= window.length) return;
-      const target = openSync(staging, "w", 0o600);
-      try {
-        // writeSync can stop short too; zero progress is a failure.
-        let written = firstNewline + 1;
-        while (written < window.length) {
-          const count = writeSync(target, window, written, window.length - written);
-          if (count === 0) throw new Error(`no progress writing ${staging}`);
-          written += count;
-        }
-      } finally {
-        closeSync(target);
-      }
-    } finally {
-      closeSync(source);
-    }
+    // ext4 (auto_da_alloc) writes a new file's unflushed data inside the rename() that puts it over an old one, blocking this thread.
+    await pipeline(createReadStream(file, { start, end: before.size - 1 }), createWriteStream(staging, { mode: 0o600, flush: true }));
+    const changed = statSync(file, { throwIfNoEntry: false })?.size !== before.size;
+    if (changed || busy()) return false;
     renameSync(staging, file);
-  } catch {
-    try {
-      rmSync(staging, { force: true });
-    } catch {
-    }
+    return true;
+  } finally {
+    rmSync(staging, { force: true });
   }
+}
+
+async function nextLineStart(file: string, from: number): Promise<number> {
+  let position = from;
+  for await (const chunk of createReadStream(file, { start: from }) as AsyncIterable<Buffer>) {
+    const newline = chunk.indexOf(0x0a);
+    if (newline !== -1) return position + newline + 1;
+    position += chunk.length;
+  }
+  return position;
 }

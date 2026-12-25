@@ -6,7 +6,6 @@ import { EVENTS_DIR } from "../config.ts";
 import { flushNativeLog } from "../drivers/native.ts";
 import { redactSecrets } from "../redact.ts";
 import { batchSaves } from "../save-batch.ts";
-import { capThreadLog, currentThreadLogCap } from "../thread-log-rotation.ts";
 import { newId, type ProviderAdapter, type ProviderInstance, type RuntimeEvent, type RuntimeEventListener } from "../contracts.ts";
 import { LiveSteps } from "./live-steps.ts";
 import { ProgressGate } from "./progress-gate.ts";
@@ -62,7 +61,6 @@ export class EventBus {
   private kickScheduled = false;
   private readonly drainWaiters: Array<() => void> = [];
   private readonly queuedLogWarnings = new Map<string, RuntimeEvent>();
-  private readonly bytesSinceCap = new Map<string, number>();
   // A status-line report is live only: delivered to listeners, never queued for the log.
   private readonly status: TurnStatus;
   private readonly progress = new ProgressGate((event) => {
@@ -303,17 +301,6 @@ export class EventBus {
     try {
       await this.appendLog(file, payload, { mode: 0o600 });
       if (warning) this.pendingLogWarnings.delete(threadId);
-      const cap = currentThreadLogCap();
-      if (typeof cap === "number" && Number.isFinite(cap) && cap > 0) {
-        const added = (this.bytesSinceCap.get(threadId) ?? 0) + Buffer.byteLength(payload);
-        const checkEvery = Math.min(64 * 1024, Math.floor(cap / 4));
-        if (cap <= 64 * 1024 || added >= checkEvery) {
-          this.bytesSinceCap.set(threadId, 0);
-          capThreadLog(file, cap);
-        } else {
-          this.bytesSinceCap.set(threadId, added);
-        }
-      }
     } catch (error) {
       this.noteDiskFailure(events[0], error);
     } finally {
