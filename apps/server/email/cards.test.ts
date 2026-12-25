@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -287,7 +287,13 @@ describe("an email that waits on its card", () => {
     at.change({ type: "thread.deleted", threadId: "t1" });
     answer(outcome);
     await at.settled();
-    expect(JSON.parse(readFileSync(join(dir, "email-cards.json"), "utf8"))).toEqual([]);
+    const restarted = at.start();
+    restarted.start();
+    expect(restarted.waitingOf("b1")).toEqual([]);
+    expect(restarted.takeNews("t1")).toBe("");
+    at.tap(restarted, "allow");
+    await at.settled();
+    expect(at.sent).toHaveLength(1);
     expect(at.turns).toEqual([]);
   });
 
