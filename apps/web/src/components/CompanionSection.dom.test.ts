@@ -108,4 +108,16 @@ describe("pairing from the connection's own page", () => {
     expect(seen.mock.contexts).toContain(steps());
     seen.mockRestore();
   });
+
+  it("Pair after a phone was linked shows a code for the next phone", async () => {
+    const code = () => container.querySelector('[aria-label="Device pairing QR code"]');
+    await showAdvanced();
+    await act(async () => { pairButtons().at(-1)!.click(); });
+    await waitFor(() => expect(code()).not.toBeNull());
+    computer = { ...computer, pairing: null, devices: [pairedHere("c1", "Pixel")] };
+    await waitFor(() => expect(container.textContent).toContain("Your device is ready"), 4_000);
+    await act(async () => { pairButtons().at(-1)!.click(); });
+    await waitFor(() => expect(code()).not.toBeNull());
+    expect(container.textContent).not.toContain("Your device is ready");
+  }, 10_000);
 });
