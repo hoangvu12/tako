@@ -87,6 +87,7 @@ export interface SpendDeps {
   /** Once per crossing: a booked turn took a bot or routine to its cap. */
   onHit?: (hit: CapHit) => void;
   onSpike?: (hit: SpikeHit) => void;
+  routineOfAddress?: (addressId: string) => string | undefined;
 }
 
 function periodOf(entries: readonly Entry[]): UsagePeriod {
@@ -183,13 +184,16 @@ export function createSpend(deps: SpendDeps) {
     return month;
   }
 
+  const routineOf = (bookedAs: string) => deps.routineOfAddress?.(bookedAs) ?? bookedAs;
+  const ranFor = (routineId: string) => (entry: Entry) => entry.routineId !== undefined && routineOf(entry.routineId) === routineId;
+
   /** Use is dollars while anything in the week has a price, else tokens, as the battery reads it. */
   function spikeOf(routineId: string): { runs: number; share: number } | null {
     const rows = window();
     const dayStart = now() - DAY_MS;
     const priced = rows.some((entry) => entry.usd > 0);
     const amount = (list: readonly Entry[]) => list.reduce((sum, entry) => sum + (priced ? entry.usd : entry.tokens), 0);
-    const mine = rows.filter((entry) => entry.routineId === routineId);
+    const mine = rows.filter(ranFor(routineId));
     const today = mine.filter((entry) => entry.at >= dayStart);
     const runs = new Set(today.map((entry) => entry.runId).filter(Boolean)).size;
     if (runs < SPIKE_MIN_RUNS) return null;
@@ -204,17 +208,18 @@ export function createSpend(deps: SpendDeps) {
 
   function checkSpike(entry: Entry): void {
     if (!entry.routineId) return;
-    const key = `spike:${entry.routineId}`;
+    const routineId = routineOf(entry.routineId);
+    const key = `spike:${routineId}`;
     const told = caps.told[key];
     if (told !== undefined && now() - told < WEEK_MS) return;
-    const spike = spikeOf(entry.routineId);
+    const spike = spikeOf(routineId);
     if (!spike) return;
     caps.told[key] = now();
     save();
-    deps.onSpike?.({ routineId: entry.routineId, botId: entry.botId, name: entry.routineName ?? entry.routineId, ...spike });
+    deps.onSpike?.({ routineId, botId: entry.botId, name: entry.routineName ?? routineId, ...spike });
   }
 
-  const of = (kind: "bot" | "routine", id: string) => window().filter((entry) => (kind === "bot" ? entry.botId : entry.routineId) === id);
+  const of = (kind: "bot" | "routine", id: string) => window().filter(kind === "bot" ? (entry) => entry.botId === id : ranFor(id));
   const elsewhere = (kind: "bot" | "routine", id: string) => (caps.capOnlyTurnsFromOtherDevices[`${kind}:${id}`] ?? []).filter((turn) => turn.at >= now() - WEEK_MS);
   const spent = (kind: "bot" | "routine", id: string) => [...of(kind, id), ...elsewhere(kind, id)].reduce((sum, turn) => sum + turn.usd, 0);
   const capOf = (kind: "bot" | "routine", id: string): number | undefined => (kind === "bot" ? caps.bots : caps.routines)[id];
@@ -246,14 +251,15 @@ export function createSpend(deps: SpendDeps) {
       if (!Number.isFinite(entry.at)) return null;
       window().push(entry);
       check("bot", entry.botId, entry.botId, entry.botName);
-      if (entry.routineId) check("routine", entry.routineId, entry.botId, entry.routineName ?? entry.routineId);
+      if (entry.routineId) check("routine", routineOf(entry.routineId), entry.botId, entry.routineName ?? entry.routineId);
       checkSpike(entry);
       month?.push(entry);
       return entry;
     },
 
     /** The cap that holds this bot's unattended work back right now, its routine's own first. */
-    over(botId: string, routineId?: string): CapHit | null {
+    over(botId: string, bookedAs?: string): CapHit | null {
+      const routineId = bookedAs && routineOf(bookedAs);
       return (routineId ? hitOf("routine", routineId, botId, of("routine", routineId)[0]?.routineName ?? routineId) : null) ??
         hitOf("bot", botId, botId, of("bot", botId).at(-1)?.botName ?? botId);
     },
@@ -344,11 +350,9 @@ export function createSpend(deps: SpendDeps) {
       return dailyUsage(entries, { now: at, days, offsetMinutes, botName: input.bot });
     },
 
-    /** `also`: the ids its runs are booked under besides its own, such as its address's. */
-    forecast(routine: ForecastRoutine, also: readonly string[] = []): RoutineForecast {
+    forecast(routine: ForecastRoutine): RoutineForecast {
       const rows = window();
-      const ids = new Set([routine.id, ...also]);
-      const mine = rows.filter((entry) => entry.routineId !== undefined && ids.has(entry.routineId));
+      const mine = rows.filter(ranFor(routine.id));
       const byRun = new Map<string, { usd: number; at: number }>();
       for (const entry of mine) {
         if (!entry.runId) continue;
@@ -378,7 +382,7 @@ export function createSpend(deps: SpendDeps) {
         ],
         ...(capUsd !== undefined ? { capUsd } : {}),
         spentUsd,
-        usage: { week: periodOf(mine), month: periodOf(monthWindow().filter((entry) => entry.routineId !== undefined && ids.has(entry.routineId))) },
+        usage: { week: periodOf(mine), month: periodOf(monthWindow().filter(ranFor(routine.id))) },
       };
     },
 

@@ -616,7 +616,10 @@ export class WebhookManager {
     for (const trigger of gone) this.options.emit?.({ kind: "webhook.deleted", webhookId: trigger.id });
   }
 
-  /** The address that runs this routine, if it has one. */
+  routineIdOf(addressId: string): string | undefined {
+    return this.webhooks.find((candidate) => candidate.id === addressId)?.routineId;
+  }
+
   forRoutine(routineId: string): WebhookTrigger | null {
     const trigger = this.webhooks.find((candidate) => candidate.routineId === routineId);
     return trigger ? publicTrigger(trigger) : null;

@@ -81,6 +81,18 @@ describe("spend", () => {
     expect(spend.over("inbox", "r2")).toBeNull();
   });
 
+  it("counts the runs its web address started toward a routine's cap", () => {
+    const hits: CapHit[] = [];
+    const spend = createSpend({ dataDir: dir(), now: () => NOW, routineOfAddress: (id) => (id === "hook" ? "r1" : undefined), onHit: (hit) => hits.push(hit) });
+    spend.setCap({ kind: "routine", id: "r1", usd: 0.5 });
+    spend.booked(row({ botId: "inbox", costUsd: 0.3, trigger: { kind: "routine", routineId: "r1", label: "News" } }));
+    expect(spend.over("inbox", "hook")).toBeNull();
+    spend.booked(row({ botId: "inbox", costUsd: 0.3, trigger: { kind: "routine", routineId: "hook", label: "News" } }));
+    expect(hits).toEqual([expect.objectContaining({ kind: "routine", id: "r1", capUsd: 0.5 })]);
+    expect(spend.over("inbox", "r1")).toMatchObject({ kind: "routine", id: "r1" });
+    expect(spend.over("inbox", "hook")).toMatchObject({ kind: "routine", id: "r1" });
+  });
+
   it("counts what a bot and its routine spent on another device until each turn is a week old, says so once, and reports only its own", async () => {
     const [laptop, desktop] = [dir(), dir()];
     const hits: CapHit[] = [];
@@ -165,8 +177,8 @@ describe("routine usage", () => {
     await appendUsage(data, routineRow("hook", "h", 3 * HOUR));
     await appendUsage(data, routineRow("other", "o", 3 * HOUR, 5));
     await flushUsageLedger(data);
-    const spend = createSpend({ dataDir: data, now: () => NOW });
-    const forecast = spend.forecast({ id: "r", botId: "b", schedule: { type: "daily", time: "09:00", weekdays: [1] } }, ["hook"]);
+    const spend = createSpend({ dataDir: data, now: () => NOW, routineOfAddress: (id) => (id === "hook" ? "r" : undefined) });
+    const forecast = spend.forecast({ id: "r", botId: "b", schedule: { type: "daily", time: "09:00", weekdays: [1] } });
     expect(forecast.usage?.week).toEqual({ runs: 2, usd: 0.4, tokens: 2_200 });
     expect(forecast.usage?.month.runs).toBe(3);
     expect(forecast.usage?.month.usd).toBeCloseTo(1.4);
