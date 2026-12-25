@@ -320,7 +320,7 @@ const autoCompactOff = process.env.DISABLE_AUTO_COMPACT === "1" || (() => {
     return false;
   }
 })();
-const settingsHooks: Record<string, Array<{ hooks?: Array<{ type?: string; command?: string; args?: string[]; timeout?: number }> }>> = (() => {
+const settingsHooks: Record<string, Array<{ matcher?: string; hooks?: Array<{ type?: string; command?: string; args?: string[]; timeout?: number }> }>> = (() => {
   if (process.env.FAKE_CLAUDE_HOOKS !== "1") return {};
   const i = argv.indexOf("--settings");
   if (i === -1) return {};
@@ -334,6 +334,7 @@ const settingsHooks: Record<string, Array<{ hooks?: Array<{ type?: string; comma
 function runHooks(event: string, payload: Record<string, unknown>): string {
   let stdout = "";
   for (const entry of settingsHooks[event] ?? []) {
+    if (event === "SessionStart" && entry.matcher && entry.matcher !== payload.source) continue;
     for (const hook of entry.hooks ?? []) {
       if (hook.type !== "command" || !hook.command) continue;
       // Like Claude Code: a hook with `args` starts `command` itself; otherwise `command` is a shell line.

@@ -418,7 +418,7 @@ export function hookTokenFile(threadId: string, botId?: string): string {
 export function claudeHookSettings(helperPath: string, platform: NodeJS.Platform = process.platform): Record<string, unknown> {
   const hook = { type: "command", ...nodeHook(helperPath, [], platform), timeout: 5 };
   const entry = [{ matcher: "", hooks: [hook] }];
-  return { PreToolUse: [{ matcher: "Bash", hooks: [hook] }], PostToolUse: entry, PostToolUseFailure: entry, PreCompact: entry, SessionStart: entry, Stop: entry };
+  return { PreToolUse: [{ matcher: "Bash", hooks: [hook] }], PostToolUse: entry, PostToolUseFailure: entry, PreCompact: entry, SessionStart: [{ matcher: "compact", hooks: [hook] }], Stop: entry };
 }
 
 export function createAskBroker(opts: {
@@ -1198,6 +1198,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         throw error;
       }
       renewal.track(child);
+      appendNative(threadId, { dir: "out", source: "claude.session", msg: { open: sessionId ? "resumed" : "new" } });
       if (turn.guestConfined) warmContracts.delete(threadId);
       else {
         warmContracts.set(threadId, {
