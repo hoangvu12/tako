@@ -90,7 +90,7 @@ const instance = await OpenAICompatDriver.create({
 });
 const recorder = recordEvents(instance.adapter);
 const custom = Object.fromEntries(Object.entries(FIXTURE_TOOLS).map(([name, tools]) => [name, { command: process.execPath, args: [server], env: { TOOLS: JSON.stringify(tools), LOG: log, NAME: name } }]));
-const agents = { command: process.execPath, args: [SPAWNED_PROXIES.agents], env: { TAKO_HARNESS_URL: harnessUrl, TAKO_BOT_ID: "everyday", TAKO_THREAD_ID: "everyday", TAKO_COMMS_TOKEN: "fixture" } };
+const agents = { command: process.execPath, args: [SPAWNED_PROXIES.agents], env: { TAKO_HARNESS_URL: harnessUrl, TAKO_BOT_ID: "everyday", TAKO_THREAD_ID: "everyday", TAKO_COMMS_TOKEN: "fixture", TAKO_TURN_DEPTH: "0" } };
 
 const rows: string[] = [];
 let passed = 0, total = 0;

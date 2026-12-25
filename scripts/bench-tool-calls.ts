@@ -45,7 +45,7 @@ async function main() {
   const agents = {
     command: process.execPath,
     args: [process.env.BENCH_AGENTS_PROXY ?? SPAWNED_PROXIES.agents],
-    env: { TAKO_HARNESS_URL: harness.url, TAKO_BOT_ID: "bench", TAKO_THREAD_ID: "bench-thread", TAKO_COMMS_TOKEN: "bench-token" },
+    env: { TAKO_HARNESS_URL: harness.url, TAKO_BOT_ID: "bench", TAKO_THREAD_ID: "bench-thread", TAKO_COMMS_TOKEN: "bench-token", TAKO_TURN_DEPTH: "0" },
   };
   const fake = { command: process.execPath, args: [join(import.meta.dirname, "../apps/server/testing/fake-mcp-server.ts")], env: { FAKE_MCP_TOOLS_FILE: toolsFile } };
   console.log(`agents proxy: ${agents.args[0]}`);

@@ -99,7 +99,7 @@ app.whenReady().then(async () => {
       TAKO_TEST_INTERNAL_CAPABILITY_KEY: testCapabilityKey,
       FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_DUMP: dump,
       FAKE_ACP_MODE: "permission", FAKE_ACP_AUTH_METHOD: "oauth-personal",
-      FAKE_ACP_MODELS: "gemini-3.8-flash-high,gemini-3.8-flash-low", FAKE_ACP_MODES: "default,accept-edits,auto",
+      FAKE_ACP_MODELS: "gemini-3.8-flash-high,gemini-3.8-flash-low", FAKE_ACP_MODES: "default,yolo",
     },
     stdio: "pipe",
   });
@@ -336,7 +336,7 @@ app.whenReady().then(async () => {
         assert.equal((await api(`/api/bots/${agyBot.id}/respond`, "POST", { requestId: card.requestId, behavior: "allow" })).status, 200);
         await until(async () => !(await api("/api/bots?messages=0")).body.bots.find((bot) => bot.id === agyBot.id)?.busy);
       }
-      const native = mode === "auto" ? "auto" : "default";
+      const native = mode === "full" ? "yolo" : "default";
       // One process serves every approval level of a conversation, so its
       // config log also holds earlier turns' switches. What counts is what
       // this turn's prompt ran under, which the fake records at the prompt.
@@ -385,8 +385,8 @@ app.whenReady().then(async () => {
     .tasks.find((task) => task.threadId === peerWorkThreadId)?.busy === false);
   assert.ok(!pendingCard((await api(`/api/threads/${peerWorkThreadId}/messages`)).body));
   assert.ok(!peerDecisions.some((row) => row.decision === "card-shown"));
-  assert.equal(lastPrompt().mode, "default");
-  console.log(JSON.stringify({ provider: "antigravity", mode: "full", peerInitiated: true, native: "default", autoApproved: true, humanApproved: false }));
+  assert.equal(lastPrompt().mode, "yolo");
+  console.log(JSON.stringify({ provider: "antigravity", mode: "full", peerInitiated: true, native: "yolo", autoApproved: true, humanApproved: false }));
 
   // Revoking the receiving thread's grant must restore prompts on the resumed
   // delegated session, even when the sender itself has Full access.
