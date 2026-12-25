@@ -91,6 +91,7 @@ export function createLoginRoutes(deps: LoginRouteDeps, sealer: CardSealer): Rou
     }
     // JSON only, so a form posted from another local page cannot add or change one.
     if (method !== "GET" && method !== "DELETE" && !isJson(req)) return json(res, 415, { error: "content-type must be application/json" });
+    // 1Password's own paths, ahead of the /api/logins/:id pattern they would match.
     if (path === ONE_PASSWORD && method === "POST") {
       const opened = await unseal(await readBody(req, 16_384), auth, "onepassword.connect", [], ["token"]);
       if (!opened.ok) return json(res, opened.status, opened.body);
