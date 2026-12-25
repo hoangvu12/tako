@@ -1,7 +1,6 @@
 import type { Routine, RoutineRun, RoutineStripEntry } from "./routines";
 import { appsInCode, runStrip } from "../../../../packages/shared/routines";
 import { appLabel } from "./app-tools";
-import en from "@/locales/en.json";
 import { activeLocale, t } from "./i18n";
 import { deviceHourCycle } from "@/lib/format-time";
 

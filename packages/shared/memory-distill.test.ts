@@ -60,7 +60,7 @@ describe("the rules pass over another app's memory", () => {
   });
 
   it("cuts nothing off a long passage or a long history", () => {
-    const passage = Array.from({ length: 2_000 }, (_, i) => `word${i}`).join(" ");
+    const passage = Array.from({ length: 2_000 }, (_, i) => `passage${i}`).join(" ");
     const history = Array.from({ length: 1_500 }, (_, i) => `- Decided the studio ${i} keeps Fridays for deep work`);
     const chunks = distillChunks([passage, history.join("\n")]);
     expect(chunks.every((chunk) => chunk.length <= DISTILL_CHUNK_CHARS)).toBe(true);
