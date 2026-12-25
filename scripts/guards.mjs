@@ -7,6 +7,10 @@ const HASHES = `${LOCALES}/source-hashes.json`;
 const options = { encoding: "utf8", maxBuffer: 1 << 28 };
 const git = (...args) => execFileSync("git", args, options);
 
+function fetchContentsAtOnce(base, commit) {
+  git("diff", "--shortstat", base, commit);
+}
+
 function leftoverMarkers(base, commit) {
   const { stdout } = spawnSync("git", ["diff", "--check", base, commit], options);
   return stdout.split("\n").filter((line) => line.endsWith(": leftover conflict marker"));
@@ -40,6 +44,7 @@ export function problemsOf(main, commit) {
   const changed = git("diff", "--name-only", "--no-renames", "--diff-filter=d", "-z", base, commit).split("\0").filter(Boolean);
   const reader = (rev) => (file) => git("show", `${rev}:${file}`);
   const read = reader(commit);
+  fetchContentsAtOnce(base, commit);
   const problems = leftoverMarkers(base, commit);
   if (problems.length > 0) return problems;
   return [
