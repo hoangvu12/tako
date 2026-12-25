@@ -1563,7 +1563,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
         const dump = join(scratch, "own-http.json");
         process.env.FAKE_CODEX_DUMP = dump;
         const agents = { command: process.execPath, args: [SPAWNED_PROXIES.agents],
-          env: { TAKO_HARNESS_URL: `http://127.0.0.1:${port}`, TAKO_COMMS_TOKEN: "turn-secret-token", TAKO_BOT_ID: "bot-own", TAKO_THREAD_ID: "t-own-http", TAKO_TURN_DEPTH: "0" } };
+          env: { TAKO_HARNESS_URL: `http://127.0.0.1:${port}`, TAKO_COMMS_TOKEN: "turn-secret-token", TAKO_BOT_ID: "bot-own", TAKO_THREAD_ID: "t-own-http" } };
         await instance.adapter.sendTurn({ threadId: "t-own-http", text: "go", integrations: { agents } });
         expect(await recorder.until((event) => event.type === "turn.completed")).toMatchObject({ ok: true });
         const seen = JSON.parse(readFileSync(dump, "utf8"));
@@ -1589,7 +1589,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       await instance.snapshot();
       const dump = join(scratch, "own-stdio.json");
       process.env.FAKE_CODEX_DUMP = dump;
-      const agents = { command: process.execPath, args: [SPAWNED_PROXIES.agents], env: { TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_COMMS_TOKEN: "t", TAKO_TURN_DEPTH: "0" } };
+      const agents = { command: process.execPath, args: [SPAWNED_PROXIES.agents], env: { TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_COMMS_TOKEN: "t" } };
       await instance.adapter.sendTurn({ threadId: "t-own-stdio", text: "go", integrations: { agents } });
       await recorder.until((event) => event.type === "turn.completed");
       const argv = JSON.parse(readFileSync(dump, "utf8")).argv.join(" ");
@@ -1973,7 +1973,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
             TAKO_BOT_ID: "captain",
             TAKO_THREAD_ID: "t-agents",
             TAKO_COMMS_TOKEN: "peer-comms-secret",
-            TAKO_TURN_DEPTH: "0",
           },
         },
       },

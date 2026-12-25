@@ -167,7 +167,7 @@ describe("the trigger tool", () => {
       sent.push(JSON.parse(String(init.body)));
       return { ok: true, status: 201, body: { resultId: "r-1", summary: "Saved", starts: "right away: Stand-in tells Tako the moment it happens." } };
     } };
-    const { text } = await callTool("create_trigger", { name: "Notes", instructions: "Tell me.", ...args }, { botId: "b", threadId: "t", depth: 0, externalRuntime: false, client } as unknown as ToolCallContext);
+    const { text } = await callTool("create_trigger", { name: "Notes", instructions: "Tell me.", ...args }, { botId: "b", threadId: "t", externalRuntime: false, client } as unknown as ToolCallContext);
     return { text, sent };
   };
 

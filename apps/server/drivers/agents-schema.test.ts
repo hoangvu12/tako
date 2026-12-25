@@ -3,10 +3,9 @@ import { describe, expect, it } from "vite-plus/test";
 import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../../packages/shared/options-card.ts";
 import { callTool, type ToolCallContext } from "./agents-call.ts";
 import { availableTools, catalogProfileFromEnv, fullInputSchema } from "./agents-catalog.ts";
+import { isRecord } from "../../../packages/shared/json.ts";
 import type { Json } from "./agents-client.ts";
 import { advertisedSchema, ENFORCED_KEYWORDS, outOfBounds } from "./agents-schema.ts";
-
-const record = (value: unknown): value is Json => value !== null && typeof value === "object" && !Array.isArray(value);
 
 const LISTED = availableTools(catalogProfileFromEnv({
   TAKO_BOT_ID: WATCHER_OPTIONS_CARD_BOT_ID, TAKO_CHIEF_OF_STAFF: "1", TAKO_SKILL_AUTHORING_ENABLED: "1",
@@ -14,12 +13,12 @@ const LISTED = availableTools(catalogProfileFromEnv({
 }));
 
 function omitted(full: unknown, listed: unknown, path: string, out: Array<{ path: string; keyword: string; value: unknown }>) {
-  if (!record(full)) return out;
+  if (!isRecord(full)) return out;
   for (const [key, value] of Object.entries(full)) {
-    if (!record(listed) || !Object.hasOwn(listed, key)) out.push({ path, keyword: key, value });
-    else if (key === "properties" && record(value)) {
+    if (!isRecord(listed) || !Object.hasOwn(listed, key)) out.push({ path, keyword: key, value });
+    else if (key === "properties" && isRecord(value)) {
       for (const [name, child] of Object.entries(value)) omitted(child, (listed.properties as Json)[name], `${path}.${name}`, out);
-    } else if ((key === "items" || key === "additionalProperties") && record(value)) omitted(value, listed[key], `${path}${key === "items" ? "[]" : "{}"}`, out);
+    } else if ((key === "items" || key === "additionalProperties") && isRecord(value)) omitted(value, listed[key], `${path}${key === "items" ? "[]" : "{}"}`, out);
     else expect(JSON.stringify(listed[key]), `${path} ${key}`).toBe(JSON.stringify(value));
   }
   return out;
@@ -28,16 +27,16 @@ function omitted(full: unknown, listed: unknown, path: string, out: Array<{ path
 type Bound = { path: string[]; keyword: string; value: unknown; node: Json };
 
 function bounds(node: unknown, path: string[] = [], out: Bound[] = []): Bound[] {
-  if (!record(node)) return out;
+  if (!isRecord(node)) return out;
   for (const keyword of ENFORCED_KEYWORDS) if (keyword in node) out.push({ path, keyword, value: node[keyword], node });
-  if (record(node.properties)) for (const [name, child] of Object.entries(node.properties)) bounds(child, [...path, name], out);
-  if (record(node.items)) bounds(node.items, [...path, "[]"], out);
-  if (record(node.additionalProperties)) bounds(node.additionalProperties, [...path, "{}"], out);
+  if (isRecord(node.properties)) for (const [name, child] of Object.entries(node.properties)) bounds(child, [...path, name], out);
+  if (isRecord(node.items)) bounds(node.items, [...path, "[]"], out);
+  if (isRecord(node.additionalProperties)) bounds(node.additionalProperties, [...path, "{}"], out);
   return out;
 }
 
 function sampleItem(node: Json, index: number): unknown {
-  const items = record(node.items) ? node.items : {};
+  const items = isRecord(node.items) ? node.items : {};
   return items.type === "object" ? { n: index } : items.type === "integer" || items.type === "number" ? index : `item-${index}`;
 }
 
@@ -70,7 +69,7 @@ function recordingContext(): { context: ToolCallContext; calls: string[] } {
   return {
     calls,
     context: {
-      botId: "bot-schema", threadId: "thread-schema", depth: 0, externalRuntime: false,
+      botId: "bot-schema", threadId: "thread-schema", externalRuntime: false,
       client: {
         api: async (path) => { calls.push(path); return {}; },
         apiResponse: async (path) => { calls.push(path); return { ok: true, status: 200, body: {} }; },

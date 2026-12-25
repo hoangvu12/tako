@@ -2,8 +2,8 @@
 // them up, so the agents server's copies were never in reach; a dynamic tool given at thread/start is sent with every request
 // (codex-cli 0.167.0 app-server, `dynamicTools` with `deferLoading: false`), persists with the thread, and is answered
 // here through `item/tool/call`.
-import { STATUS_TOOL } from "../../../packages/shared/turn-progress.ts";
-import { callSendMessageTool, SEND_MESSAGE_TOOL, SEND_MESSAGE_TOOL_DEFINITION } from "./agents-send-message-tool.ts";
+import { SEND_MESSAGE_TOOL, STATUS_TOOL } from "../../../packages/shared/turn-progress.ts";
+import { callSendMessageTool, SEND_MESSAGE_TOOL_DEFINITION } from "./agents-send-message-tool.ts";
 import type { HarnessClient } from "./agents-client.ts";
 import { STATUS_TOOL_DEFINITION } from "./agents-status-tool.ts";
 import { parseVersionTriple, versionAtLeast, type VersionTriple } from "./acp/version-probe.ts";

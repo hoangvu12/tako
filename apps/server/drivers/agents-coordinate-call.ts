@@ -2,15 +2,9 @@ import { oversizedBrief, peerBrief } from "../peer-brief.ts";
 import type { ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 
-const GONE = ["thread", "rework", "answers", "device"];
-
 export function coordinateCall(args: Json): { request: Json } | ToolCallResult {
   const given: Json = Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined && value !== null));
-  const old = GONE.filter((key) => given[key] !== undefined);
-  if (old.length) {
-    return { text: `coordinate_bots takes no ${old.join(" or ")}. To change, answer or repeat work you already gave, send its id as job (from the receipt or list_threads) with your message. New work takes bot_ids, title and message, and goes to the bot's own device by itself.`, isError: true };
-  }
-  const ids = given.bot_ids ?? given.botIds, doneWhen = given.done_when ?? given.doneWhen;
+  const ids = given.bot_ids, doneWhen = given.done_when;
   const optional = (key: string, type: "boolean" | "string") => given[key] === undefined || typeof given[key] === type;
   const usable = (given.job === undefined ? Array.isArray(ids) && ids.length > 0 : ids === undefined || Array.isArray(ids))
     && (ids === undefined || (ids as unknown[]).every((id) => typeof id === "string"))

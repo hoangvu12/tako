@@ -65,21 +65,18 @@ it("a bridged turn on the chat-completions runtime carries on after use_tool nam
   const agents: NonNullable<SendTurnInput["integrations"]>["agents"] = {
     command: process.execPath,
     args: [join(dirname(fileURLToPath(import.meta.url)), "agents-proxy.ts")],
-    env: { TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_BOT_ID: "bot-chat", TAKO_THREAD_ID: "thread-chat", TAKO_COMMS_TOKEN: "unused", TAKO_TURN_DEPTH: "0", [TOOL_BRIDGE_ENV]: "1" },
+    env: { TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_BOT_ID: "bot-chat", TAKO_THREAD_ID: "thread-chat", TAKO_COMMS_TOKEN: "unused", [TOOL_BRIDGE_ENV]: "1" },
   };
   const threadId = randomUUID();
   await instance.adapter.sendTurn({ threadId, text: "Schedule my morning brief.", model: "fixture-model", integrations: { agents } });
   const completed = await recorder.until((event) => event.type === "turn.completed");
 
-  // The model was handed the bridged list.
   const handed = requests[0]!.tools!.map((tool) => tool.function.name);
   expect(handed).toEqual(expect.arrayContaining(["agents_set_status", "agents_find_tool", "agents_use_tool"]));
   expect(handed).not.toContain("agents_trigger");
 
-  // The wrong guess came back as a failed call it could read...
   expect(requests[1]!.messages.at(-1)).toMatchObject({ role: "tool", tool_call_id: "call_guess" });
   expect(JSON.parse(requests[1]!.messages.at(-1)!.content as string)).toEqual({ ok: false, result: "Unknown tool: schedule_task" });
-  // ...and the turn went on: the search ran and answered, and the model had its say.
   expect(requests).toHaveLength(3);
   const searched = JSON.parse(requests[2]!.messages.at(-1)!.content as string) as { ok: boolean; result: string };
   expect(searched.ok).toBe(true);

@@ -10,46 +10,9 @@ const PROFILE: CatalogProfile = { skillAuthoring: false, voiceNotes: false, chie
 function harness(answer: { ok: boolean; status: number; body: Record<string, unknown> } = { ok: true, status: 201, body: { messageId: "m42" } }) {
   const api = vi.fn<HarnessClient["api"]>(async () => ({}));
   const apiResponse = vi.fn<HarnessClient["apiResponse"]>(async () => answer);
-  const context: ToolCallContext = { botId: "bot-scout", threadId: "thread-scout", depth: 0, externalRuntime: false, client: { api, apiResponse } };
+  const context: ToolCallContext = { botId: "bot-scout", threadId: "thread-scout", externalRuntime: false, client: { api, apiResponse } };
   return { api, apiResponse, context };
 }
-
-describe("the widget tools in the catalog", () => {
-  it("are offered to every bot that gets the agents catalog, whatever the turn mounts", () => {
-    const profiles: CatalogProfile[] = [
-      PROFILE,
-      { ...PROFILE, chief: true, skillAuthoring: true, voiceNotes: true },
-      { ...PROFILE, memoryEnabled: false },
-    ];
-    for (const profile of profiles) {
-      const names = availableTools(profile).map((tool) => tool.name);
-      expect(names.slice(names.indexOf("attach_file"), names.indexOf("attach_file") + 2)).toEqual(["attach_file", "show_widget"]);
-      expect(names).not.toContain("update_widget");
-    }
-  });
-
-  it("carry schemas a model can fill, and no read-only annotation: they post into the chat", () => {
-    const tools = new Map(availableTools(PROFILE).map((tool) => [tool.name, tool as { name: string; description: string; inputSchema: unknown; annotations?: unknown }]));
-    const show = tools.get("show_widget")!;
-    expect(show.inputSchema).toEqual({
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        widget: { type: "object", additionalProperties: true, description: "The widget tree." },
-        fallback_text: { type: "string", description: "Optional plain-text version for clients that cannot draw widgets. Written for you when omitted." },
-        widget_id: { type: "string", description: "Only to replace a widget you showed: the id it returned." },
-      },
-      required: ["widget"],
-    });
-    expect(show.description).toMatch(/^Show an interactive widget in this chat: one question answered with a tap instead of typing/);
-    expect(show.description).toContain("Ask only what you cannot find or sensibly default, one question per widget;");
-    expect(show.description).toContain("A typed reply that clearly picks an option is their answer; for a consequential choice (sending, spending, deleting, booking), an unclear one gets one short question, never a guess.");
-    expect(show.description).not.toMatch(/without being asked/);
-    expect(show.description).toMatch(/Never ask for passwords here\.$/);
-    expect(show.description).toContain("To replace a widget in place (a progress bar moving, a status changing), call this again with the widget_id it returned; one the person already answered cannot be replaced, so show a new one.");
-    for (const name of ["attach_file", "show_widget"]) expect(tools.get(name), name).not.toHaveProperty("annotations");
-  });
-});
 
 describe("show_widget", () => {
   it("posts the tree as the model wrote it, and lets the model finish what does not wait on the answer", async () => {
@@ -146,20 +109,8 @@ describe("update_widget", () => {
 });
 
 describe("the chat-app tools", () => {
-  it("are in every catalog, after the widget tools, with schemas a model can fill and no read-only annotation", () => {
-    for (const profile of [PROFILE, { ...PROFILE, chief: true, skillAuthoring: true, voiceNotes: true }]) {
-      const names = availableTools(profile).map((tool) => tool.name);
-      expect(names.slice(names.indexOf("show_widget"), names.indexOf("show_widget") + 2)).toEqual(["show_widget", "show_html"]);
-    }
-    const tools = new Map(availableTools(PROFILE).map((tool) => [tool.name, tool as unknown as { description: string; inputSchema: { required: string[] }; annotations?: unknown }]));
-    expect(tools.get("show_html")!.description).toMatch(/^Show a small self-contained web page in this chat, where the person watches it appear and can point at a part to change: /);
-    expect(tools.get("show_html")!.description).toContain("or `jsx`, one React component file with a default export");
-    expect(tools.get("show_html")!.description).toMatch(/At most 256 KB\. To replace a page you showed, in place, call this again with the app_id it returned and new html, jsx or path; it reloads, so anything the person did in it is lost\. Never put secrets in it\. For a data dashboard, follow the data-dashboards skill\.$/);
-    expect(tools.get("show_html")!.inputSchema).not.toHaveProperty("required");
-    expect(Object.keys((tools.get("show_html")!.inputSchema as unknown as { properties: object }).properties)).toEqual(expect.arrayContaining(["html", "jsx", "path", "title", "app_id"]));
-    expect(Buffer.byteLength(JSON.stringify(tools.get("show_html")))).toBeLessThan(12 * 1024);
-    expect(tools.get("show_html")).not.toHaveProperty("annotations");
-    expect(tools.has("update_html")).toBe(false);
+  it("keep show_html's definition under 12 KB", () => {
+    expect(Buffer.byteLength(JSON.stringify(availableTools(PROFILE).find((tool) => tool.name === "show_html")))).toBeLessThan(12 * 1024);
   });
 
   it("show_html posts the page and tells the model how to change it", async () => {

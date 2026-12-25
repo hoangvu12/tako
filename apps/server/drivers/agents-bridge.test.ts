@@ -123,9 +123,6 @@ describe("what a bridged turn is listed", () => {
   });
 
   it("never hides a tool the host counts as an outward action by its name", () => {
-    // The restart policy (docs/runtime-contract.md §5) reads a turn's tool
-    // names. A send must be seen under its own, so such a tool is always
-    // listed, whatever the hot list says.
     for (const { name, profile: turn } of everyProfile()) {
       const tools = availableTools(turn) as BridgeTool[];
       const bridge = createToolBridge(tools);
@@ -136,10 +133,7 @@ describe("what a bridged turn is listed", () => {
       }
     }
     expect(names(availableTools(profile({ ...FULL_CHIEF }))).filter((tool) => reportedAs(tool).some(isOutboundTool))).toEqual(["send_message", "confirm_purchase", "send_voice_note"]);
-    // and the bridge's own two names are not outward either
     for (const spelling of [...reportedAs(USE_TOOL), ...reportedAs(FIND_TOOL)]) expect(isOutboundTool(spelling), spelling).toBe(false);
-    // derived, not listed by hand: a future tool named like a send is kept,
-    // under whichever spelling the host would recognize it
     for (const invented of ["send_weekly_digest", "invite_guest", "find_post"]) {
       const tool: BridgeTool = { name: invented, description: "Does it.", inputSchema: { type: "object", properties: {} } };
       expect(names(createToolBridge([...(availableTools(profile()) as BridgeTool[]), tool]).listed), invented).toContain(invented);

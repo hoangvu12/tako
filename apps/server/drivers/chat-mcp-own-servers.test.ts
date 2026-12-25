@@ -54,7 +54,7 @@ const json = (response: ServerResponse, body: unknown) => {
 
 const agentsServer = (url: string) => ({
   command: process.execPath, args: [SPAWNED_PROXIES.agents],
-  env: { TAKO_HARNESS_URL: url, TAKO_BOT_ID: "bot-a", TAKO_THREAD_ID: "thread-a", TAKO_COMMS_TOKEN: "turn-token", TAKO_TURN_DEPTH: "0" },
+  env: { TAKO_HARNESS_URL: url, TAKO_BOT_ID: "bot-a", TAKO_THREAD_ID: "thread-a", TAKO_COMMS_TOKEN: "turn-token" },
 });
 
 async function mount(integrations: Parameters<typeof mountChatTools>[0], computerUse = false) {

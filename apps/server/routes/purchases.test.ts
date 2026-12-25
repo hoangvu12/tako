@@ -2,7 +2,8 @@ import type { ServerResponse } from "node:http";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { PURCHASE_REFUSAL, purchaseGate } from "../purchase-gate.ts";
-import { CONFIRM_PURCHASE_PATH, createPurchaseRoutes } from "./purchases.ts";
+import { CONFIRM_PURCHASE_PATH } from "../drivers/agents-purchase-tools.ts";
+import { createPurchaseRoutes } from "./purchases.ts";
 
 const summary = { merchant: "Acme", items: [{ name: "Kettle", quantity: 1 }], total: "$45.00" };
 const checkout = { content: [{ type: "text", text: 'Page t1: "Checkout" at https://shop.example/checkout\n- button "Place order" [ref=e9]' }] };
