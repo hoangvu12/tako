@@ -4,7 +4,6 @@ import { currentTaskBot, useStore, visibleMessages, type Bot } from "@/state/sto
 import { requestChatFind, useChatFindOpen } from "@/lib/chat-find";
 import { usageSummary } from "@/lib/chat-usage-summary";
 import {
-  copyTranscriptToClipboard,
   downloadMarkdownTranscript,
   formatTranscriptMarkdown,
   slugifyTranscriptFilename,
@@ -84,7 +83,7 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
       disabled: !hasMessages,
       keepOpen: true,
       trailing: copyStatus && <span role="status" className="text-[11px] text-ink-secondary">{t(copyStatus === "copied" ? "chat.export.copied" : "chat.export.copyFailed")}</span>,
-      onSelect: () => { void copyTranscriptToClipboard(transcript()).then((ok) => setCopyStatus(ok ? "copied" : "failed")); },
+      onSelect: () => { void copyText(transcript()).then((result) => setCopyStatus(result === "copied" ? "copied" : "failed")); },
     },
     {
       key: "download",
