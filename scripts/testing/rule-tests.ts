@@ -5,6 +5,7 @@ export const RULE_TESTS = [
   "apps/server/drivers/agents-catalog-wire.test.ts",
   "apps/server/drivers/agents-bridge-wire.test.ts",
   "scripts/ci-workflow.test.ts",
+  "scripts/packaged-native-modules.test.mjs",
   "scripts/testing/ci-retry-list.test.ts",
   "scripts/testing/duration-sequencer.test.ts",
   "scripts/testing/file-size-ratchet.test.ts",

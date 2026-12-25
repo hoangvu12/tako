@@ -3,7 +3,7 @@ import { aiChangedSince } from "./FailedReplyCard";
 
 describe("a failed reply's card closes once its AI changes", () => {
   it("stays under the AI it was first shown with, and closes after a model switch or connecting one's own AI", () => {
-    const seen = new Map<string, string>();
+    const seen = new Map();
     const free = { instanceId: "opencode", model: "free" };
     expect(aiChangedSince(seen, "m1", free, false)).toBe(false);
     expect(aiChangedSince(seen, "m1", free, false)).toBe(false);

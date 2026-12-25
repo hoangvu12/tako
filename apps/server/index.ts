@@ -293,7 +293,6 @@ import {
   endMemoryTurn,
   flushAllMemoryJournals,
   flushMemoryJournal,
-  journalMemoryWrite,
   type MemoryJournalEntry,
 } from "./memory-journal.ts";
 import { introAllowed, introFallback, introMoment, introName, introPrompt, toneSamples, type IntroFacts } from "./bot-intro.ts";
@@ -11236,7 +11235,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const created = createdId ? store.bot(createdId) : undefined;
         if (!created) return json(res, 201, proposed);
         for (const [file, text] of Object.entries(template?.notes ?? {})) {
-          try { journalMemoryWrite(created.id, file, text, { actor: "bot", via: `create_bot by @${chief.name}` }); } catch (error) { console.warn(`create_bot: template note ${file} not written: ${error instanceof Error ? error.message : String(error)}`); }
+          try { importMemoryText(created.id, file, text, memoryDate()); } catch (error) { console.warn(`create_bot: template note ${file} not written: ${error instanceof Error ? error.message : String(error)}`); }
         }
         // the new bot says hello in its own chat, as one made in the app does; never over a conversation already started
         // a specialist a Chief adds for work in hand starts on that work, not with a hello
