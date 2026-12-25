@@ -37,7 +37,6 @@ export function excludedWorkspaceAuthPath(path: string): boolean {
   if (/^(?:logins\.json\.enc|logins-key|webhook-key)(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   // Secrets saved to the Vault from a bot's card stay sealed on the computer they were saved on (their key is not in this folder either).
   if (/^(?:saved-secrets|api-keys|api-keys-of-this-device)\.json\.enc(?:$|\.unreadable-\d+$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
-  // Security: mailbox passwords and the address book never leave with a backup, nor do the keys that open them.
   if (/^(?:email\.json\.enc|email-key|contacts\.json\.enc|contacts-key)(?:$|\.unreadable-\d+$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   // Slack credentials and conversation links stay with the installation that connected them.
   if (/^(?:slack-secrets\.json\.enc(?:$|\.unreadable-\d+$|\.\d+\.[0-9a-f-]+\.tmp$)|slack-threads\.json(?:$|\.unreadable-\d+$|\.\d+\.[0-9a-f-]+\.tmp$))/.test(path)) return true;
