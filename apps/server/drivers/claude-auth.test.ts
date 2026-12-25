@@ -103,7 +103,9 @@ describe("Claude usage limits", () => {
     expect(claudeLimitRefusal({ status: "rejected", overageDisabledReason: "out_of_credits" })?.credits).toBe(true);
     expect(claudeEngineReset(credits)).toBeUndefined();
     expect(claudeEngineReset(claudeLimitRefusal({ ...WEEKLY, rateLimitType: "seven_day_opus" }))).toBeUndefined();
+    expect(claudeEngineReset(claudeLimitRefusal({ ...WEEKLY, rateLimitType: "seven_day_fable" }))).toBeUndefined();
     expect(claudeEngineReset(claudeLimitRefusal({ ...WEEKLY, rateLimitType: "seven_day_overage_included" }))).toBeUndefined();
+    expect(claudeEngineReset(claudeLimitRefusal({ ...WEEKLY, rateLimitType: "seven_day_overage_other" }))).toEqual({ limitResetsAt: 1791795600_000 });
     expect(claudeEngineReset(claudeLimitRefusal(WEEKLY))).toEqual({ limitResetsAt: 1791795600_000 });
     expect(claudeEngineReset(null)).toBeUndefined();
   });
@@ -121,6 +123,7 @@ describe("Claude usage limits", () => {
     expect(message).toContain("runs on extra usage for your account, and those credits are used up");
     expect(message).toContain("switch this bot to a model your plan includes");
     expect(message).not.toMatch(/reached its|resets|Oct 31/);
+    expect(claudeLimitMessage(claudeLimitRefusal({ ...WEEKLY, rateLimitType: "seven_day_fable" }), undefined, BEFORE_RESET, "UTC")).toContain("choose another model for this bot");
     expect(claudeLimitMessage(claudeLimitRefusal({ ...WEEKLY, rateLimitType: "seven_day_overage_included" }), undefined, BEFORE_RESET, "UTC"))
       .toBe("This Claude account has reached its weekly Fable limit, which resets Oct 12, 9:00 AM (UTC). Until then, choose another model for this bot.");
   });

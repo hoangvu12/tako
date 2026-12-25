@@ -49,7 +49,7 @@ const CLAUDE_LIMIT_NAMES: Record<string, string> = {
   seven_day_overage_included: "weekly Fable limit",
 };
 
-const isOneModelsWeeklyWindow = (window: string | null | undefined): boolean => Boolean(window?.startsWith("seven_day_"));
+const isOneModelsWeeklyWindow = (window: string | null | undefined): boolean => window === "seven_day_overage_included" || /^seven_day_(?!overage)[a-z]+$/.test(window ?? "");
 
 /** The reset to hold the whole engine until: only a window every model shares refuses the account, so a credits refusal
  * or one model's weekly window leaves the engine free for its other models. */
