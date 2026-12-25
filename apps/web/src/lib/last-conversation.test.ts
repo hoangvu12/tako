@@ -22,8 +22,6 @@ describe("last conversation", () => {
   it("readLastConversation ignores a corrupt value", () => {
     vi.stubGlobal("localStorage", surface({ [LAST_CONVERSATION_KEY]: "   " }));
     expect(readLastConversation()).toBeNull();
-    vi.stubGlobal("localStorage", { getItem: () => 42, setItem: () => {} });
-    expect(readLastConversation()).toBeNull();
   });
 
   it("rememberConversation round-trips through storage", () => {

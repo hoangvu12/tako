@@ -28,10 +28,3 @@ export function lateRoutineRuns(routines: readonly LateRoutine[], runs: readonly
   }
   return found;
 }
-
-/** The newest of `lateRoutineRuns` from the last few days: the moment Tako cloud is plainly worth it. */
-export function lateRoutineRun(routines: readonly LateRoutine[], runs: readonly LateRun[], now: number): LateRoutineRun | null {
-  let found: LateRoutineRun | null = null;
-  for (const run of lateRoutineRuns(routines, runs, now)) if (!found || run.dueAt > found.dueAt) found = run;
-  return found;
-}
