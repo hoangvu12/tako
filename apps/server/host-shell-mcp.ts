@@ -254,10 +254,9 @@ export async function findFiles(
     const result = await run(step.file, step.args, { cwd: home, env: { ...env, ...step.env }, timeoutMs: FIND_SECONDS * 1000 });
     const paths = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && style.isAbsolute(line) && !hiddenBy(options.hidden ?? [], line, style.sep));
     // where.exe and grep answer 1 when nothing matched, find answers 1 when a folder could not be read, and grep -s
-    // answers 2 without a word when a file could not be read: answers, not failures; a walk stopped at its time limit
-    // still answers with what it found by then
-    const looked = result.code === 1 || (result.code === 2 && !result.stderr.trim());
-    const answered = result.code === 0 || (!step.index && looked && !result.timedOut) || paths.length > 0;
+    // answers 2 without a word when a file could not be read
+    const exitMeansSearched = result.code === 1 || (result.code === 2 && !result.stderr.trim());
+    const answered = result.code === 0 || (!step.index && exitMeansSearched && !result.timedOut) || paths.length > 0;
     if (!answered) { failure = (result.stderr || (result.timedOut ? "the search ran past its time limit" : "the search could not run")).trim(); continue; }
     // an index that only knows files outside the person's own folders (apps, other volumes) has not looked in theirs
     if (step.index && !folder && paths.length && !paths.some(inHome)) { elsewhere = paths; continue; }

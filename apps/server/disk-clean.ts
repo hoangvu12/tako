@@ -188,7 +188,6 @@ export async function storageReport(plan: CleanPlan, options: { system?: boolean
   return { disk, system, almostFull: isAlmostFull(disk) || (system !== null && isAlmostFull(system)), items: shown, cleanableBytes };
 }
 
-/** Deletes what can be fetched or made again; returns the bytes the disk got back. */
 export async function cleanRegenerable(plan: CleanPlan): Promise<{ freedBytes: number; kinds: Array<{ kind: StorageItem["kind"]; bytes: number }> }> {
   const before = (await statfs(plan.dataDir).then(diskNumbers)).freeBytes;
   const kinds = new Map<StorageItem["kind"], number>();

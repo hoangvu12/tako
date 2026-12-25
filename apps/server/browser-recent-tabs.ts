@@ -1,6 +1,5 @@
 // The tabs a bot's browser had open when it closed (idle close, its bot stopped, or the person closed it), kept in memory for an hour so
-// the Computer tab can say what it worked on: title, address and the last screen of each. Never written to disk; a
-// restart of the server forgets them.
+// the Computer tab can say what it worked on: title, address and the last screen of each. Never written to disk.
 
 export interface ClosingTab {
   title: string;

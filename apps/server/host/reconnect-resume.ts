@@ -1,7 +1,7 @@
 // A one-on-one turn that stopped because an app needs reconnecting is carried on by itself once the person reconnects it:
 // the person should never have to type "reconnected". A turn waits on an app when a tool call came back refused for its
 // sign-in ("reconnect Notion in Connect apps"), or when its last words say the app needs reconnecting while the app's
-// sign-in is in fact one to redo. Each wait carries on once, within a day, and only while the chat is idle.
+// sign-in is in fact one to redo.
 import type { RuntimeEvent } from "../contracts.ts";
 
 export const RECONNECT_WAIT_MS = 24 * 60 * 60_000;
@@ -43,7 +43,6 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
   const later = deps.later ?? ((run: () => void, ms: number) => { setTimeout(run, ms).unref?.(); });
   const turns = new Map<string, Turn>();
   const waits = new Map<string, Wait>();
-  /** Threads whose next turn is the carry-on this started, so its start keeps nothing else. */
   const ours = new Set<string>();
 
   function settle(threadId: string, turn: Turn): void {
@@ -83,7 +82,6 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
       }
     },
 
-    /** The person finished reconnecting this server: every chat waiting on it carries on, once. */
     reconnected(server: string): void {
       for (const [threadId, wait] of waits) {
         const label = wait.servers.get(server);
