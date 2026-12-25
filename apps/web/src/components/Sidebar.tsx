@@ -588,7 +588,6 @@ export function Sidebar({ open, onClose, beside }: {
     .filter((b) => !q || botMatches(b, visibleMessages(b), state.instances, q));
   const parts = partitionSidebarBots(botDrag.preview(matchingBots));
   const mainBotId = myDefaultBot(state.bots)?.id ?? parts.unsectionedChief?.id ?? parts.sectionChiefs[0]?.id;
-  // grok keeps its main bot a row like any other, in its own section, marked with a star
   const placed = simpleDesk || rail
     ? { ...parts, primary: null, unsectionedChief: null, unsectionedBots: parts.unsectionedChief ? [parts.unsectionedChief, ...parts.unsectionedBots] : parts.unsectionedBots }
     : { ...parts, primary: null };
@@ -628,7 +627,6 @@ export function Sidebar({ open, onClose, beside }: {
     ...sectionNames.map(userSectionId),
   ];
   const layout = sections.arrange(naturalSectionIds);
-  // the main bot alone outside every department leads the list with no "Unassigned" header over it
   const loneMain = unsectionedBots.length === 1 && unsectionedBots[0]!.id === mainBotId;
   const sectionIds = loneMain ? mainBotLeads(layout.sectionIds, { belowPinned: rail }) : layout.sectionIds;
   const showPinnedCircleThreads = !simpleDesk && pinnedCircleThreadListVisible(pinnedCircles, density, pinnedBots.length);
