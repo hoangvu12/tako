@@ -176,8 +176,7 @@ const ABOUT_KEYS: Record<string, string> = {
 /** One file's (or part's) text after its front matter, as a JSON-shaped notes document. */
 function document(front: Record<string, string>, lines: string[]): Record<string, unknown> {
   const root = sections(lines);
-  // a heading the AI added around everything ("# My notes") is looked through
-  const top = root.children.flatMap((child) => (KNOWN_TOP.has(key(child.title)) ? [child] : child.children));
+  const { top, loose } = topSections(root.children);
   const at = (...names: string[]) => top.find((child) => names.includes(key(child.title)));
   const about: Record<string, string[]> = {};
   const aboutMe = at("about me", "about the user", "about you");
@@ -187,6 +186,10 @@ function document(front: Record<string, string>, lines: string[]): Record<string
       const name = ABOUT_KEYS[key(child.title)] ?? key(child.title).replace(/ /g, "_");
       about[name] = [...(about[name] ?? []), ...items(child.body), ...child.children.flatMap(listed)];
     }
+  }
+  for (const section of loose) {
+    const name = ABOUT_KEYS[key(section.title)] ?? "basics";
+    about[name] = [...(about[name] ?? []), ...items(section.body), ...section.children.flatMap(listed)];
   }
   const contacts = at("contacts", "people");
   if (contacts) about.people = [...(about.people ?? []), ...listed(contacts)];
@@ -219,6 +222,24 @@ const KNOWN_TOP = new Set([
   "instructions", "personalization", "memories", "saved memories", "open threads", "to dos", "todos", "routines", "recurring tasks",
   "scheduled tasks", "connected apps", "apps", "skills", "skills and tools", "bots", "assistants", "custom gpts", "agents",
 ]);
+
+const holdsKnown = (section: Section): boolean => section.children.some((child) => KNOWN_TOP.has(key(child.title)) || holdsKnown(child));
+
+/** The sections the format names, looking through a heading the AI added around them ("# My notes"), and the ones it
+ * does not name, whose lines are still about the person. */
+function topSections(children: Section[]): { top: Section[]; loose: Section[] } {
+  const top: Section[] = [];
+  const loose: Section[] = [];
+  for (const child of children) {
+    if (KNOWN_TOP.has(key(child.title))) top.push(child);
+    else if (holdsKnown(child)) {
+      const inside = topSections(child.children);
+      top.push(...inside.top);
+      loose.push({ ...child, body: child.body.filter((line) => BULLET.test(line)), children: [] }, ...inside.loose);
+    } else loose.push(child);
+  }
+  return { top, loose };
+}
 
 /** Front matter naming `format`: its keys, and where the text after it starts. */
 function frontMatterAt(lines: string[], from: number, format: string): { front: Record<string, string>; start: number; body: number } | null {

@@ -139,6 +139,14 @@ describe("the markdown notes file", () => {
     expect(notes.recurring[0]).toMatchObject({ name: "Standup", cron: "0 9 * * 1-5", timeZone: "Europe/Oslo" });
   });
 
+  it("keeps what stands under a heading the format does not name", () => {
+    const notes = parseNotes(file([
+      "# My export", "- Turned 40 in May", "## About me", "- Lives in Oslo", "## Health", "- Allergic to nuts",
+      "# Preferences", "- Metric units", "## Food", "- No coriander", "", "END OF TAKO NOTES",
+    ].join("\n")));
+    for (const fact of ["Turned 40 in May", "Lives in Oslo", "Allergic to nuts", "Metric units", "No coriander"]) expect(notes.aboutMe.join("\n")).toContain(fact);
+  });
+
   it("a bot answering for itself keeps its own instructions, memories, skills and routines, never the person's too", () => {
     const notes = parseNotes(file([
       "# How I like answers", "~~~text", "You run the shop.", "~~~", "# Memories", "- Tidepool sells out fastest", "- Maya hates phone calls",
