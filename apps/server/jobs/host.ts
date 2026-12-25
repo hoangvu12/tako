@@ -147,11 +147,13 @@ export function processStamp(pid: number): string | null {
   }
 }
 
+const TELLS_KEPT = 50;
+
 export function createJobsHost(deps: JobsHostDeps) {
   const now = deps.now ?? Date.now;
   const log = deps.log ?? ((line: string) => console.warn(line));
   const launch = createJobLauncher(deps);
-  const pendingTells: Array<{ job: JobRecord; text: string; until: number }> = [];
+  const pendingTells: Array<{ job: JobRecord; text: string }> = [];
 
   const chatOf = (job: JobRecord) => (deps.directChat(job.botId, job.threadId) ? job.threadId : deps.mainThread(job.botId));
   const post = (job: JobRecord, text: string): boolean => {
@@ -172,14 +174,15 @@ export function createJobsHost(deps: JobsHostDeps) {
   };
   const flushTells = () => {
     for (const pending of pendingTells.splice(0)) {
-      if (post(pending.job, pending.text)) continue;
-      if (now() < pending.until) pendingTells.push(pending);
+      if (!post(pending.job, pending.text)) pendingTells.push(pending);
     }
     if (pendingTells.length === 0) stopTellTimer();
   };
   const tell = (job: JobRecord, text: string) => {
     if (post(job, text)) return;
-    pendingTells.push({ job, text, until: now() + 30 * 60_000 });
+    pendingTells.push({ job, text });
+    const ofBot = pendingTells.filter((pending) => pending.job.botId === job.botId);
+    if (ofBot.length > TELLS_KEPT) pendingTells.splice(pendingTells.indexOf(ofBot[0]!), 1);
     if (!tellTimer) {
       tellTimer = setInterval(flushTells, 5_000);
       tellTimer.unref?.();

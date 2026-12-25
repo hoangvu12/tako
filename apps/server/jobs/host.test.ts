@@ -1,6 +1,6 @@
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { cpuTimeMs, JOB_MESSAGES, jobTurnRefusal } from "./host.ts";
 import { envNameRefusal } from "./launch.ts";
@@ -30,6 +30,25 @@ describe.skipIf(process.platform === "win32")("background jobs host", () => {
     expect(String((await fixture.call({ action: "list" })).body.text)).toContain("Deal watch");
     expect((await fixture.call({ action: "stop", id: started.body.id })).status).toBe(200);
     expect(fixture.host.busy()).toBe(false);
+  }, 30_000);
+
+  it("posts a --tell line once the chat is free, also after hours of work", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      let busy = true, clock = Date.now();
+      const fixture = await jobsFixture({ threadBusy: () => busy, now: () => clock });
+      fixtures.push(fixture);
+      const started = await fixture.call({ action: "start", label: "Deal watch", command: 'tako-notify --tell "Acme signed" && echo note-$((1+1)); sleep 30' });
+      await expect.poll(async () => String((await fixture.call({ action: "logs", id: started.body.id })).body.text), { timeout: 10_000 }).toContain("note-2");
+      clock += 2 * 60 * 60_000;
+      vi.advanceTimersByTime(5_000);
+      expect(fixture.lines).toEqual([]);
+      busy = false;
+      vi.advanceTimersByTime(5_000);
+      expect(fixture.lines).toEqual([{ threadId: "t-1", text: "Acme signed" }]);
+    } finally {
+      vi.useRealTimers();
+    }
   }, 30_000);
 
   it("starts in a new bot's own folder before anything was written there", async () => {
