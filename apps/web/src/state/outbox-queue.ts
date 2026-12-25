@@ -15,7 +15,6 @@ export interface OutboxPrefs {
 export const OUTBOX_MAX_AGE_MS = 24 * 60 * 60_000;
 /** how many times a send may come back without an answer before it is handed back to the person */
 export const OUTBOX_MAX_TRIES = 6;
-const MAX_ENTRIES = 50;
 
 type Entry = OutboxSend & { tries: number };
 
@@ -72,7 +71,6 @@ export function createOutbox(prefs: OutboxPrefs, key: SavedName, now: () => numb
       inFlight.add(one.sendId);
       if (entries.some((entry) => entry.sendId === one.sendId)) return;
       entries.push({ ...one, tries: 0 });
-      if (entries.length > MAX_ENTRIES) entries.splice(0, entries.length - MAX_ENTRIES);
       persist();
     },
     release(sendId) {

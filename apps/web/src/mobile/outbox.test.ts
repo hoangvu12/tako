@@ -94,6 +94,18 @@ describe("outbox", () => {
     expect(outbox.pending()).toEqual([]);
   });
 
+  it("keeps every unsent message across a restart, however many", async () => {
+    const { prefs } = memoryPrefs();
+    const outbox = createOutbox(prefs, "tako.mobile.outbox.k", () => 2_000);
+    await outbox.ready;
+    const ids = Array.from({ length: 60 }, (_, index) => `m${index}`);
+    for (const id of ids) { outbox.hold(send(id)); outbox.keep(id); }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const restarted = createOutbox(prefs, "tako.mobile.outbox.k", () => 3_000);
+    await restarted.ready;
+    expect(restarted.pending().map(({ sendId }) => sendId)).toEqual(ids);
+  });
+
   it("ignores a saved list it cannot read", async () => {
     const { prefs, values } = memoryPrefs();
     values.set("tako.mobile.outbox.k", "{not json");
