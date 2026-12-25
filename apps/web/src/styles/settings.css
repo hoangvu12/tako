@@ -1,15 +1,8 @@
 .settings-dialog,
 [data-settings-look] {
   --settings-sheet: var(--color-app);
-  --settings-card: var(--color-menu);
-  --settings-edge: color-mix(in srgb, var(--color-ink) 8%, transparent);
-  --settings-field-edge: color-mix(in srgb, var(--color-ink) 12%, transparent);
-  --settings-secondary: var(--color-ink-secondary);
   --settings-selected: color-mix(in srgb, var(--color-ink) 8%, transparent);
   --settings-hover: color-mix(in srgb, var(--color-ink) 3.5%, transparent);
-  --settings-row-hover: color-mix(in srgb, var(--color-ink) 3%, transparent);
-  --settings-pill: color-mix(in srgb, var(--color-ink) 6%, transparent);
-  --settings-pill-hover: color-mix(in srgb, var(--color-ink) 10%, transparent);
   --settings-switch-off: color-mix(in srgb, var(--color-ink) 12%, transparent);
   --settings-switch-off-hover: color-mix(in srgb, var(--color-ink) 16%, transparent);
   --settings-switch-on: var(--color-accent-border);
@@ -93,13 +86,10 @@
   text-align: start;
   cursor: pointer;
   outline: none;
-  transition: background-color 0.12s ease, color 0.12s ease;
 }
 .settings-nav-item:hover { background: var(--settings-hover); }
 .settings-nav-item[aria-current="page"] { background: var(--settings-selected); }
 .settings-nav-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-/* a bot's sheet: Grok's ink/6 hover reads as a second selection beside its ink/8, so hover stays at half of it */
-[data-bot-sheet] .settings-nav-item:not([aria-current="page"]):hover { background: color-mix(in srgb, var(--color-ink) 4%, transparent); }
 .settings-nav-item > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-nav-label {
   flex-shrink: 0;
@@ -139,7 +129,6 @@
   transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 .settings-close:hover {
-  background: color-mix(in srgb, var(--color-ink) 11%, transparent);
   color: var(--color-ink-secondary);
 }
 .settings-close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
@@ -250,9 +239,6 @@
 .settings-scrollbar > div:active { background: color-mix(in srgb, var(--color-ink) 12%, transparent); }
 
 /* Native selects left inside a pane's own panel take the select pill's frame, so they sit in a row like Grok's. */
-[data-settings-look] .settings-pane select:not([data-settings-select], [data-field]) {
-  border-radius: 10px;
-}
 .settings-dialog :is([role="combobox"], [role="switch"], [role="radio"], .ui-button, [data-settings-account] button, [data-settings-back]):focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
@@ -300,10 +286,7 @@
 }
 [data-settings-look] .settings-pane :is(div, label):has(> input.bg-transparent):is(.border) > input { height: 30px; padding-block: 0; }
 [data-settings-look] .settings-pane select:not([data-settings-select], [data-field]) {
-  height: 28px;
   padding-block: 0;
-  border: 1px solid transparent;
-  background-color: transparent;
   font-size: 13px;
   line-height: 18px;
 }
@@ -386,8 +369,7 @@
 :root .settings-dialog .settings-pane { letter-spacing: -0.08px; }
 :root .settings-dialog .settings-pane,
 :root .settings-dialog .settings-pane [data-panel-sections] { gap: 36px; }
-:root .settings-dialog .settings-pane section[data-settings-block],
-:root .settings-dialog .settings-pane [data-settings-block]:is(section) { gap: 6px; }
+:root .settings-dialog .settings-pane section[data-settings-block] { gap: 6px; }
 :root .settings-dialog .settings-pane [data-settings-group-head] {
   min-height: 0;
   margin-bottom: 6px;
@@ -596,7 +578,6 @@
     outline: none;
   }
   .settings-phone-close:active { background: var(--settings-hover); }
-  .settings-phone-close:focus-visible { outline: none; outline-offset: -2px; }
   .settings-nav-list { gap: 2px; margin-top: 8px; }
   [data-settings-sheet] .settings-nav-label { padding: 22px 16px 0; color: color-mix(in srgb, var(--color-ink) 60%, transparent); font-size: 14px; font-weight: 600; line-height: 20px; letter-spacing: 0; }
   [data-settings-sheet] .settings-phone-head + .settings-nav-group .settings-nav-label { padding-top: 8px; }

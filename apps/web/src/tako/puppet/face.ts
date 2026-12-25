@@ -14,7 +14,7 @@ export interface FacePaint {
   mouth?: string;
 }
 
-const f = (v: number) => v.toFixed(2);
+export const f = (v: number) => v.toFixed(2);
 export const SHUT_LIMIT = 0.15;
 
 export function faceMarkup(F: FaceMarks, look: FacePaint): string {

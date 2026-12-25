@@ -128,7 +128,7 @@ export function useSlideOnChange(target: () => HTMLElement | null | undefined, k
     const dx = from.left - rect.left;
     const dy = from.top - rect.top;
     if (!dx && !dy) return;
-    const easing = getComputedStyle(document.documentElement).getPropertyValue("--composer-spring").trim() || "ease-out";
+    const easing = getComputedStyle(document.documentElement).getPropertyValue("--tako-ease-spring").trim() || "ease-out";
     moved.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 300, easing });
   }, [key]);
 }

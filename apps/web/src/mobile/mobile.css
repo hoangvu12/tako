@@ -34,8 +34,7 @@
 .tako-mobile .mobile-float {
   box-shadow: 0 4px 14px -2px rgb(28 28 28 / .10), 0 1px 3px rgb(28 28 28 / .06);
 }
-[data-skin="grok-dark"] .tako-mobile .mobile-float,
-.tako-mobile[data-scheme="dark"] .mobile-float {
+[data-skin="grok-dark"] .tako-mobile .mobile-float {
   box-shadow: 0 4px 14px -2px rgb(0 0 0 / .5);
 }
 
@@ -44,7 +43,7 @@ html[data-mobile-app][data-skin="grok-dark"] { --color-menu: #2a2a2d; }
 .tako-mobile [data-unread-divider] .uppercase { text-transform: none; font-size: 13px; letter-spacing: 0; }
 
 .tako-mobile .mobile-page { box-shadow: -12px 0 32px rgb(10 10 12 / .10); }
-.tako-mobile .mobile-nav > [inert] :is(.tako-breathe, .tako-zzz, .tako-typing-dot, .tako-character, .tako-orbit, .tako-orbit-dot, .status-shimmer, .thinking-sheen > span) {
+.tako-mobile .mobile-nav > [inert] :is(.status-shimmer, .thinking-sheen > span) {
   animation-play-state: paused !important;
 }
 
@@ -103,7 +102,6 @@ html.mobile-scanning body,
 html.mobile-scanning #root,
 html.mobile-scanning .tako-mobile,
 html.mobile-scanning [data-scan-clear] { background: transparent !important; }
-html.mobile-scanning [data-scan-hide] { visibility: hidden; }
 
 html[data-mobile-app], html[data-mobile-app] body { overflow: hidden; overscroll-behavior: none; }
 html[data-mobile-app] { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-user-select: none; user-select: none; }
@@ -202,7 +200,7 @@ html[data-native-menu] .tako-mobile [data-mobile-chat] [data-message-row] [data-
   --g-rim: rgb(20 20 28 / .08);
   --g-shadow: 0 8px 24px -12px rgb(30 32 40 / .25);
 }
-[data-skin="grok-dark"] .tako-mobile :is([data-mobile-chat], [data-home-bar]), .tako-mobile[data-scheme="dark"] :is([data-mobile-chat], [data-home-bar]) {
+[data-skin="grok-dark"] .tako-mobile :is([data-mobile-chat], [data-home-bar]) {
   --g-tint: rgb(48 48 52 / .55);
   --g-tint-quiet: rgb(255 255 255 / .07);
   --g-solid: rgb(38 38 42 / .97);
@@ -237,9 +235,7 @@ html[data-mobile-app="android"] :is(.glass-surface, .m-glass, [data-tour="compos
 html[data-mobile-app="android"] .glass-bar::before { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html[data-mobile-app="android"] .tako-mobile :is([data-mobile-chat] :is(.m-glass, [data-tour="composer"], .chat-jump), [data-home-bar] .m-glass) { background-color: var(--g-solid); }
 html[data-mobile-app="android"] .glass-surface { background: var(--color-menu); }
-html[data-mobile-app="android"] :is(.glass-card, .glass-surface .bg-card) { background: var(--color-card); }
-html[data-mobile-app="android"] .glass-rail { background: var(--color-app); }
-html[data-mobile-app="android"] .glass-scrim { background: color-mix(in srgb, black 50%, transparent); }
+html[data-mobile-app="android"] .glass-surface .bg-card { background: var(--color-card); }
 html[data-mobile-app="android"] .glass-bar:not([data-glass-fade])::before { background: var(--glass-tint, var(--color-panel)); }
 html[data-mobile-app="android"] button.mobile-press.backdrop-blur-md { background-color: rgb(0 0 0 / .45); }
 /* android is Material, not glass: the composer is a tonal surface (M3's surface container) with a hairline and no
@@ -338,9 +334,9 @@ html[data-mobile-app="android"] .tako-mobile [data-ripple] {
   -webkit-backdrop-filter: blur(16px) saturate(180%);
   backdrop-filter: blur(16px) saturate(180%);
   box-shadow: inset 0 0 0 .5px var(--g-rim), 0 2px 10px -6px rgb(20 20 28 / .14);
-  animation: voice-call-fade 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tako-fade-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.tako-mobile [data-mobile-chat] .voice-call-pill-out { animation: voice-call-unfade 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.tako-mobile [data-mobile-chat] .voice-call-pill-out { animation: tako-fade-out 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 .tako-mobile [data-mobile-chat] .voice-call-pill > [data-call-wave] { flex: 1; min-width: 0; padding-inline: 0; }
 .tako-mobile [data-mobile-chat] .voice-call-pill .voice-call-press { width: 32px; height: 32px; }
 .tako-mobile [data-mobile-chat] .voice-call-pill .voice-call-press:not([data-call-filled]) { background-color: transparent; }
@@ -397,10 +393,9 @@ html[data-mobile-app="android"] .tako-mobile [data-mobile-chat] .voice-call-pill
 }
 .tako-mobile [data-mobile-chat] [data-composer-stop-ghost],
 .tako-mobile [data-mobile-chat] [data-composer-actions] [data-mic-spacer] { width: 32px; height: 32px; min-width: 32px; }
-.tako-mobile [data-mobile-chat] [data-composer-stop="slot"] .composer-stop-glyph { animation: composer-stop-in 260ms var(--composer-glyph-ease); }
 .tako-mobile [data-mobile-chat] .composer-mic-back > svg { animation: composer-glyph-in 200ms var(--composer-glyph-ease); }
 @media (prefers-reduced-motion: reduce) {
-  .tako-mobile [data-mobile-chat] :is([data-composer-stop="slot"] .composer-stop-glyph, .composer-mic-back > svg) { animation-name: composer-glyph-fade; }
+  .tako-mobile [data-mobile-chat] .composer-mic-back > svg { animation-name: tako-fade-in; }
   .tako-mobile [data-mobile-chat] [data-tour="composer"] { transition: none; }
 }
 .tako-mobile [data-mobile-chat] :active > [data-composer-plus] { scale: .9; transition-duration: .14s; }
@@ -430,7 +425,7 @@ html[data-mobile-app="android"] .tako-mobile [data-mobile-chat] .voice-call-pill
 .tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-composer-send], [data-voice-mic], [data-composer-discard]) { transition: scale .2s var(--m-ease-release); }
 .tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-composer-send], [data-voice-mic], [data-composer-discard]):active:not(:disabled) { scale: .9; transition-duration: .14s; }
 @media (prefers-reduced-motion: reduce) {
-  .tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-composer-send], [data-composer-discard], [data-voice-mic="done"]) svg { animation-name: composer-glyph-fade; }
+  .tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-composer-send], [data-composer-discard], [data-voice-mic="done"]) svg { animation-name: tako-fade-in; }
   .tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-composer-send], [data-voice-mic]):active { scale: 1; }
 }
 .tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-composer-send], [data-voice-mic="send"], [data-voice-mic="done"]) svg { width: 18px; height: 18px; stroke-width: 2.5; }

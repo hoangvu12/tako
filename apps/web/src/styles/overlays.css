@@ -19,10 +19,6 @@
   --shadow-modal: 0 0 #0000;
   --shadow-inline: 0 0 #0000;
 }
-:root[data-skin="grok-dark"] :is(.ui-dialog, .ui-toast) {
-  border-color: transparent;
-  box-shadow: none;
-}
 
 @keyframes overlay-fade-in {
   from { opacity: 0; }
@@ -118,9 +114,7 @@
   animation: overlay-fade-out calc(120ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)) forwards;
 }
 [data-raw-dialog] { animation: none !important; }
-.ui-scrim,
 .ui-dialog-scrim,
-.ui-dialog-scrim-panel,
 .settings-backdrop {
   animation: overlay-fade-in calc(160ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho));
 }
@@ -150,9 +144,7 @@
     bottom: mod(100vh - min(702px, 100vh - 32px), 2px);
   }
 }
-:is(.ui-scrim, .ui-dialog-scrim)[data-leaving] { pointer-events: none; animation: overlay-fade-out calc(120ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)) forwards; }
-.templates-fade { animation: overlay-fade-in calc(160ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)); }
-.templates-wait { animation: overlay-fade-in calc(160ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)) 200ms backwards; }
+.ui-dialog-scrim[data-leaving] { pointer-events: none; animation: overlay-fade-out calc(120ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)) forwards; }
 @media (prefers-reduced-motion: reduce) {
   :is([role="alertdialog"], [role="dialog"][aria-modal="true"], .ui-modal, .ui-dialog, .templates-sheet):not(.popover-surface, .menu-surface) {
     animation: overlay-fade-in 160ms ease-out;
@@ -170,20 +162,6 @@
 }
 .ui-dialog-scrim {
   background: var(--color-scrim);
-}
-.ui-dialog-title {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
-  letter-spacing: 0.01em;
-  color: var(--color-ink);
-}
-.ui-dialog-body {
-  font-size: 13px;
-  line-height: 18px;
-  letter-spacing: 0.015em;
-  color: var(--color-ink-secondary);
 }
 .ui-button.ui-button-danger {
   border-color: transparent;
@@ -261,14 +239,6 @@
   white-space: pre-line;
   pointer-events: none;
   user-select: none;
-}
-.ui-tooltip::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: none;
-  pointer-events: none;
 }
 .ui-tooltip[data-side="right"]::before {
   content: "";

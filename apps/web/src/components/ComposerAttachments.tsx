@@ -246,7 +246,7 @@ export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInC
     const style = getComputedStyle(shell);
     const grow = content.offsetHeight + (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0) - shell.offsetHeight;
     if (grow <= 0) return;
-    const easing = getComputedStyle(document.documentElement).getPropertyValue("--composer-spring").trim() || "ease-out";
+    const easing = getComputedStyle(document.documentElement).getPropertyValue("--tako-ease-spring").trim() || "ease-out";
     strip.animate([{ transform: `translateY(${grow}px)` }, { transform: "none" }], { duration: 300, easing });
     strip.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-out" });
   }, [shown]);

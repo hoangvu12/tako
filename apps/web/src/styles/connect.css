@@ -49,6 +49,3 @@
   .connect-stage-box, .connect-bar { transition: none; }
   .connect-stage-in, .connect-check-in { animation-name: tako-fade-in; }
 }
-:root[data-reduced-motion="true"] :is(.connect-reveal, .connect-reveal[data-leaving]) { grid-template-rows: 1fr; transition-property: opacity; }
-:root[data-reduced-motion="true"] :is(.connect-stage-box, .connect-bar) { transition: none; }
-:root[data-reduced-motion="true"] :is(.connect-stage-in, .connect-check-in) { animation-name: tako-fade-in; }

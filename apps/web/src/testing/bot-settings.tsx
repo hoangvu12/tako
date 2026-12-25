@@ -38,8 +38,7 @@ function Fixture() {
     const onKey = (event: KeyboardEvent) => {
       if (event.altKey && event.code === "KeyD") {
         event.preventDefault();
-        slowReads = !slowReads;
-        setDelayReads(slowReads);
+        toggleDelay();
         return;
       }
       if (!event.altKey || !/^[1-9]$/.test(event.key)) return;

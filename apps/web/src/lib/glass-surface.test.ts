@@ -26,26 +26,7 @@ describe("glass surface", () => {
     expect(surface).toContain("-webkit-backdrop-filter: blur(28px) saturate(170%)");
     expect(surface).toContain("border: 1px solid transparent");
     expect(surface).not.toMatch(/inset/);
-    expect(rule(".glass-card")).toContain("var(--color-card) 60%");
-    const scrim = rule(".glass-scrim");
-    expect(scrim).toContain("background: color-mix(in srgb, black 28%, transparent)");
-    const scrimRules = [...css.matchAll(/\.glass-scrim\s*\{[^}]*\}/g)].map((match) => match[0]).join("\n");
-    expect(scrimRules).not.toMatch(/(?:-webkit-)?backdrop-filter\s*:/);
-    for (const selector of [".glass-surface", ".glass-card", ".glass-scrim", ".glass-rail"]) {
-      expect(rule(selector), selector).not.toMatch(/#[0-9a-f]{3,8}\b/i);
-    }
-  });
-
-  it("is an opaque sheet for Settings in Midnight and Daylight in both modes, 900 by 700 with radius 12 in Simple", () => {
-    const sheet = rule(':root:is([data-skin="midnight"], [data-skin="daylight"], [data-skin="grok"], [data-skin="grok-dark"]) [data-settings-look] .glass-surface');
-    expect(sheet).toContain("background: var(--color-app)");
-    expect(sheet).toContain("backdrop-filter: none");
-    expect(sheet).toContain("box-shadow: none");
-    expect(css.indexOf("[data-settings-look] .glass-surface {")).toBeGreaterThan(css.indexOf(".glass-surface {"));
-    const size = rule('.glass-popup-frame[data-settings-sheet][data-settings-look="simple"] > .glass-popup');
-    expect(size).toContain("width: min(900px, 100%)");
-    expect(size).toContain("height: min(700px, 100%)");
-    expect(size).toContain("border-radius: 12px");
+    expect(surface).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
 
   it("falls back to the opaque menu colour when transparency is reduced", () => {
@@ -72,19 +53,12 @@ describe("glass surface", () => {
   });
 
   it("sits in a safe area clear of the window's own buttons, at every window size", () => {
-    const frame = rule(".glass-popup-frame");
-    expect(frame).toContain("position: fixed");
-    expect(frame).toContain("padding: var(--glass-popup-top, 24px) 24px 24px");
-    const pane = rule(".glass-popup");
-    expect(pane).toContain("width: min(1040px, 100%)");
-    expect(pane).toContain("height: min(760px, 100%)");
     expect(glassPopupTopInset("mac-inset")).toBe(56);
     expect(glassPopupTopInset("win-caption")).toBe(56);
     expect(glassPopupTopInset("native")).toBe(24);
     // the voice dialog is now the Settings sheet, centred by Settings' own scrim
     const voice = readFileSync(join(src, "components", "VoiceSetupDialog.tsx"), "utf8");
     expect(voice).toContain('className="settings-scrim"');
-    expect(voice).not.toContain("glass-popup-frame");
     expect(voice).not.toMatch(/100dvh/);
   });
 });

@@ -333,14 +333,6 @@
   line-height: 20px;
 }
 
-/* grok's working line: the phrase rests at 40% ink and a full-ink band sweeps across it */
-[data-turn-status] .turn-phrase-quiet .thinking-shimmer {
-  color: color-mix(in srgb, var(--color-ink) 40%, transparent);
-}
-[data-turn-status] .turn-phrase-quiet .thinking-sheen > span::before {
-  color: var(--color-ink);
-}
-
 /* the jump-to-latest pill rises 6px into place, as grok's centred floating pill does */
 @keyframes chat-jump-in {
   from { opacity: 0; transform: translateY(6px); }

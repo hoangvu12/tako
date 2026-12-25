@@ -1,5 +1,5 @@
 import type { TakoFace } from "../faces.ts";
-import { faceMarkup, type FacePaint, type FaceWear } from "./face.ts";
+import { f, faceMarkup, type FacePaint, type FaceWear } from "./face.ts";
 import { HEM_LINE, centroid, hemWave, openingArea, type HemWave } from "./hem.ts";
 import type { Point, TakoKey } from "./key.ts";
 import { BLUSH, EYE_WIDTH, INK, RING_GOLD, RING_LINE, STROKE, mixInk } from "./style.ts";
@@ -27,7 +27,6 @@ export const facePaint = (paint: PuppetPaint): FacePaint => ({
   eyeWidth: EYE_WIDTH * paint.faceLines, blush: { rx: BLUSH.rx * paint.faceLines, ry: BLUSH.ry * paint.faceLines },
 });
 
-const f = (v: number) => v.toFixed(2);
 const op = (v: number) => Math.max(0, Math.min(1, v));
 
 function smoothPath(pts: readonly Point[]): string {

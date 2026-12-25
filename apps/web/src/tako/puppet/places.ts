@@ -1,7 +1,7 @@
 import type { Point, TakoKey } from "./key.ts";
 import { REST } from "./rest.ts";
 
-const n = (v: number) => (Math.round(v * 100) / 100).toString();
+export const n = (v: number) => (Math.round(v * 100) / 100).toString();
 const MOUTH_WIDTH_IN_FACE_UNITS = 13.096;
 
 interface Box { O: Point; v: Point; d: Point; w: number; h: number }

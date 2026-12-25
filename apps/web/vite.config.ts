@@ -148,7 +148,7 @@ export default defineConfig({
     // trigger dev full-page reloads
     watch: {
       // only this checkout's own .claude: a dev server run inside .claude/worktrees still sees its edits
-      ignored: ["**/release/**", "**/build/**", "**/dist/**", "**/electron/resources/**", `${root.replace(/\\/g, "/")}.claude/**`],
+      ignored: ["**/release/**", "**/build/**", "**/dist/**", `${root.replace(/\\/g, "/")}.claude/**`],
     },
     proxy: {
       "/api": devApiProxy(process.env.TAKO_PORT || 8799),

@@ -1,8 +1,4 @@
 :root {
-  --composer-spring: linear(0, 0.01588 2%, 0.05618 4%, 0.11201 6%, 0.1768 8%, 0.2458 10%, 0.31562 12%, 0.38392 14%, 0.44914 16%,
-    0.51029 18%, 0.56683 20%, 0.61852 22%, 0.66534 24%, 0.70743 26%, 0.74501 28%, 0.77838 30%, 0.80788 32%, 0.83383 34%,
-    0.85658 36%, 0.87645 38%, 0.89376 40%, 0.92183 44%, 0.94282 48%, 0.95838 52%, 0.96984 56%, 0.97823 60%, 0.98435 64%,
-    0.98878 68%, 0.99198 72%, 0.99594 80%, 0.99829 90%, 1 100%);
   --composer-glyph-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --composer-bounce: linear(0, 0.063 4%, 0.235 9%, 0.47 15%, 0.7 21.5%, 0.87 28%, 0.98 35%, 1.035 42%, 1.05 48%, 1.04 55%, 1.015 66%, 0.998 80%, 1 100%);
 }
@@ -10,7 +6,7 @@
 .composer-pill {
   transition-property: height, border-radius, box-shadow;
   transition-duration: 300ms, 300ms, 150ms;
-  transition-timing-function: var(--composer-spring), var(--composer-spring), ease;
+  transition-timing-function: var(--tako-ease-spring), var(--tako-ease-spring), ease;
 }
 .composer-pill[data-growing] {
   overflow: clip;
@@ -54,14 +50,6 @@
 @keyframes composer-glyph-out {
   to { opacity: 0; transform: scale(0.5); }
 }
-/* a working bot's Stop takes the mic's place: the square turns in from a blur, the small mic springs in beside it and
-   fades back out when the turn ends */
-[data-glyph-swap] .composer-stop-glyph {
-  animation: composer-stop-in 260ms var(--composer-glyph-ease);
-}
-@keyframes composer-stop-in {
-  from { opacity: 0; transform: scale(0.4) rotate(-45deg); filter: blur(2px); }
-}
 .composer-mic-in {
   animation: composer-mic-in 420ms var(--composer-bounce) 40ms backwards;
 }
@@ -76,12 +64,8 @@
 }
 
 .composer-drop {
-  animation: composer-drop-in 120ms ease-out;
+  animation: tako-fade-in 120ms ease-out;
 }
-@keyframes composer-drop-in {
-  from { opacity: 0; }
-}
-
 .upload-ring {
   transition: opacity 180ms ease-out;
 }
@@ -119,29 +103,11 @@
     transition-timing-function: ease;
   }
   .composer-press:active:not(:disabled), .composer-press[data-composer-send]:active:not(:disabled) { transform: none; }
-  [data-glyph-swap] .composer-glyph { animation-name: composer-glyph-fade; }
+  [data-glyph-swap] .composer-glyph { animation-name: tako-fade-in; }
   .composer-pill[data-snap] { transition-duration: 0s, 120ms, 150ms; }
-  .composer-glyph-out { animation-name: composer-glyph-fade-out; }
-  [data-glyph-swap] .composer-stop-glyph, .composer-mic-in { animation-name: composer-glyph-fade; }
-  .composer-mic-out { animation-name: composer-glyph-fade-out; }
-}
-:root[data-reduced-motion="true"] .composer-pill {
-  transition-duration: 120ms, 120ms, 150ms;
-  transition-timing-function: ease;
-}
-:root[data-reduced-motion="true"] .composer-press:active:not(:disabled),
-:root[data-reduced-motion="true"] .composer-press[data-composer-send]:active:not(:disabled) { transform: none; }
-:root[data-reduced-motion="true"] [data-glyph-swap] .composer-glyph { animation-name: composer-glyph-fade; }
-:root[data-reduced-motion="true"] .composer-pill[data-snap] { transition-duration: 0s, 120ms, 150ms; }
-:root[data-reduced-motion="true"] .composer-glyph-out { animation-name: composer-glyph-fade-out; }
-:root[data-reduced-motion="true"] :is([data-glyph-swap] .composer-stop-glyph, .composer-mic-in) { animation-name: composer-glyph-fade; }
-:root[data-reduced-motion="true"] .composer-mic-out { animation-name: composer-glyph-fade-out; }
-:root[data-reduced-motion="true"] .upload-ring[data-indeterminate] .upload-ring-stroke { animation: none; stroke-dasharray: none; opacity: 0.4; }
-@keyframes composer-glyph-fade {
-  from { opacity: 0; }
-}
-@keyframes composer-glyph-fade-out {
-  to { opacity: 0; }
+  .composer-glyph-out { animation-name: tako-fade-out; }
+  .composer-mic-in { animation-name: tako-fade-in; }
+  .composer-mic-out { animation-name: tako-fade-out; }
 }
 
 .composer-voice {

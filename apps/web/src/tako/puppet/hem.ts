@@ -36,8 +36,8 @@ const WAVE = { spacing: 0.29, depth: 0.09, hang: 0.03, line: 2, corner: 0.35, le
 
 export const HEM_LINE = WAVE.line;
 
-function hemUp(key: TakoKey, hem: Hem): Point {
-  const o = key.outline, [L, R] = hem.corners.map((c) => o[c.i]!) as [Point, Point], c = centroid(o), hl = Math.hypot(R[0] - L[0], R[1] - L[1]) || 1;
+function hemUp(key: TakoKey): Point {
+  const o = key.outline, [L, R] = REST_HEM.corners.map((c) => o[c.i]!) as [Point, Point], c = centroid(o), hl = Math.hypot(R[0] - L[0], R[1] - L[1]) || 1;
   const u: Point = [(R[1] - L[1]) / hl, -(R[0] - L[0]) / hl];
   return u[0] * (c[0] - L[0]) + u[1] * (c[1] - L[1]) < 0 ? [-u[0], -u[1]] : u;
 }
@@ -45,9 +45,7 @@ function hemUp(key: TakoKey, hem: Hem): Point {
 const area = (pts: readonly Point[]) => Math.abs(pts.reduce((sum, p, i) => { const q = pts[(i + 1) % pts.length]!; return sum + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
 
 export function hemShown(key: TakoKey, tilt: readonly number[] = WAVE.tilt, open: readonly number[] = WAVE.open): number {
-  const hem = REST_HEM;
-  if (!hem.corners.length) return 0;
-  const u = hemUp(key, hem), kl = Math.hypot(...key.up) || 1, cos = (d: number) => Math.cos((d * Math.PI) / 180);
+  const u = hemUp(key), kl = Math.hypot(...key.up) || 1, cos = (d: number) => Math.cos((d * Math.PI) / 180);
   return (1 - ramp(area(key.inner) / 60, open[0]!, open[1]!)) * ramp(Math.min(-u[1], -key.up[1] / kl), cos(tilt[1]!), cos(tilt[0]!));
 }
 
@@ -61,8 +59,7 @@ export interface HemWave {
 export function hemWave(key: TakoKey, line: number): HemWave {
   const hem = REST_HEM, P = WAVE, o = key.outline, n = o.length;
   const none: HemWave = { show: 0, outline: o, back: [], hem: [] };
-  if (!hem.corners.length) return none;
-  const u = hemUp(key, hem), c = centroid(o);
+  const u = hemUp(key), c = centroid(o);
   const v = [-u[1], u[0]] as const, along = (p: Point) => -(p[0] * u[0] + p[1] * u[1]), side = (p: Point) => p[0] * v[0] + p[1] * v[1];
   const at = (s: number, a: number): Point => [s * v[0] - a * u[0], s * v[1] - a * u[1]];
   const show = Math.min(1, key.hemShow ?? hemShown(key)) * hemShown(key, P.wide.tilt, P.wide.open);
