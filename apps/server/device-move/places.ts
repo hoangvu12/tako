@@ -66,7 +66,6 @@ export const BOT_PLACES: Readonly<Record<string, Where>> = {
   "vm-homes/<bot>": "named beforehand",
 
   "checkpoints/<bot>": "stays: only the app uses it",
-  "memory-upkeep.json": "stays: only the app uses it",
   "thread-starters.json": "stays: only the app uses it",
   "delegations.json": "stays: only the app uses it",
   "delegation-receipts.json": "stays: only the app uses it",

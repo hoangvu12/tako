@@ -175,7 +175,7 @@ describe("Cline ACP driver", () => {
     await expect(instance.generateMemoryText!("remember this")).rejects.toThrow("set it up again");
   });
 
-  it("uses the configured model for tool-free memory upkeep too", async () => {
+  it("uses the configured model for tool-free background texts too", async () => {
     const { instance } = await create();
     vi.stubEnv("FAKE_ACP_TEXT_REPLY", "memory fixture");
     expect(await instance.generateMemoryText!("remember this")).toBe("memory fixture");

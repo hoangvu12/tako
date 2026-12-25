@@ -49,7 +49,6 @@ export const BOTS: readonly Action[] = [
   action("bot.set-helper-model", "PATCH /api/bots/:id", "Turn a bot's helper model on or off", { helperModel: z.unknown() }, { risk: "everyday" }),
   action("bot.set-cache-keep-warm", "PATCH /api/bots/:id", "Keep a bot's cache warm", { cacheKeepWarm: z.unknown() }, { risk: "everyday" }),
   action("bot.set-memory", "PATCH /api/bots/:id", "Turn a bot's memory on or off", { memoryEnabled: z.boolean() }, { risk: "everyday" }),
-  action("bot.set-memory-upkeep", "PATCH /api/bots/:id", "Turn a bot's memory upkeep on or off", { memoryUpkeep: z.boolean() }, { risk: "everyday" }),
   action("bot.set-browser", "PATCH /api/bots/:id", "Turn a bot's browser on or off", { browser: z.boolean() }, { risk: "borderline", asksOnlyWhen: (input) => input.browser === true }),
   action("bot.set-x-research", "PATCH /api/bots/:id", "Turn a bot's research and X tools on or off", { xResearch: z.boolean() }, { risk: "approval", asksOnlyWhen: (input) => input.xResearch === true }),
   action("bot.set-record-browser-steps", "PATCH /api/bots/:id", "Record a bot's browser steps", { recordBrowserSteps: z.boolean() }, { risk: "everyday" }),

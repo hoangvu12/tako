@@ -156,7 +156,7 @@ export interface HostedThreads {
 }
 
 const BOTS_FILE = join(DATA_DIR, "bots.json");
-const RETIRED_BOT_FIELDS = ["managedSections", "suggestions"] as const;
+const RETIRED_BOT_FIELDS = ["managedSections", "suggestions", "memoryUpkeep"] as const;
 /** Task fields every turn rewrites (store.saveBotsLater). */
 const TURN_MARKS = new Set(["unread", "lastReadMessageId", "cacheExpiresAt", "usage", "lastContextModel"]);
 const THREAD_MODEL_COPIES_CLEARED = join(DATA_DIR, "thread-model-copies-cleared");

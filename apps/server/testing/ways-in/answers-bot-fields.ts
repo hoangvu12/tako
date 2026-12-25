@@ -33,7 +33,6 @@ export const BOT_FIELD_ANSWERS = answers(
   [action("bot.set-look"), fields("look mascotExpression mascotFaceColor takoBody")],
   [action("bot.set-mcp-servers"), fields("mcpServers mcpServersOff")],
   [action("bot.set-memory"), fields("memoryEnabled")],
-  [action("bot.set-memory-upkeep"), fields("memoryUpkeep")],
   [action("bot.set-model"), fields("modelSelection")],
   [action("bot.set-name"), fields("name")],
   [action("bot.set-notifications"), fields("notifications")],

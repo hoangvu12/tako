@@ -3136,7 +3136,6 @@
   "trace.source.bot": "Work {bot} picked up from a teammate",
   "trace.source.helper": "Helper model work for {bot}",
   "trace.source.upkeep": "Background work for {bot}",
-  "trace.job.memory": "{bot} updating its memory",
   "trace.job.skillReview": "{bot} reviewing its skills",
   "trace.job.compaction": "Shortening {bot}'s long chat",
   "trace.group.browser": "Used the browser · {count} steps",

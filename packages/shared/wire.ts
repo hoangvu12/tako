@@ -412,9 +412,6 @@ export interface WireBot extends DefaultBotFields, BotAccessFields, SkillSwitche
   recordBrowserSteps?: boolean;
   /** session_search may read other bots' one-on-one chats, read-only, on the person's own message. On unless false. */
   readsOtherChats?: boolean;
-  /** Memory upkeep: the harness captures facts from finished chats into MEMORY.md and topic files, adds facts about
-   * the person to About me and tidies nightly. On unless explicitly false. */
-  memoryUpkeep?: boolean;
   /** Prompt-cache keep-warm for this bot's Claude threads. Off unless true. */
   cacheKeepWarm?: boolean;
   /** false: the workspace's helper model never writes this bot's background texts. Absent or true: allowed. */

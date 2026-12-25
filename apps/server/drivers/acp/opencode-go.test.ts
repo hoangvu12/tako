@@ -1612,7 +1612,7 @@ describe("OpenCode free model that never answers, or answers nothing", () => {
   });
 });
 
-describe("OpenCode one-off calls (connection checks, memory upkeep)", () => {
+describe("OpenCode one-off calls (connection checks, background texts)", () => {
   it("file their session under dusk bot's own OpenCode project, never the global one the person's other folders share", async () => {
     const scratch = mkdtempSync(join(tmpdir(), "dusk-opencode-oneshot-"));
     const requests = join(scratch, "requests.jsonl");

@@ -40,7 +40,6 @@ export type BotUpdatePatch = Partial<
     | "composio"
     | "browser"
     | "browserProfile"
-    | "memoryUpkeep"
     | "cacheKeepWarm"
     | "mcpServers"
     | "mcpServersOff"

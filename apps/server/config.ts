@@ -340,10 +340,6 @@ const appConfigSchema = z.object({
   language: optionalText, talkingStyle: z.enum(TALKING_STYLES).optional(), spokenProgress: z.enum(SPOKEN_PROGRESS).optional(), voiceInput: syncedVoiceInputSchema.optional(),
   mcp: mcpConfigSchema.optional(),
   context: z.object(replaySettings).optional(),
-  memory: z.object({
-    /** Local hour (0-23) after which the nightly tidy-up runs. */
-    tidyHour: z.number().int().min(0).max(23).optional(),
-  }).optional(),
   threads: threadsConfigSchema.optional(),
   /** Minimum days of decision-log month files kept; DUSK_DECISION_RETENTION_DAYS wins. */
   decisions: z.object({ retentionDays: z.number().int().min(1).max(3650).optional() }).strict().optional(),
@@ -421,7 +417,6 @@ export interface AppConfig extends HelperConfig {
   mcp?: { callTimeoutMinutes?: number };
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number };
   context?: { replayToolHistory?: boolean };
-  memory?: { tidyHour?: number };
   localVm?: { mode?: "shared" | "per-bot" | "pool"; maxInstances?: number; idleTimeoutMinutes?: number };
   features?: { skillAuthoring?: boolean; showToolCalls?: boolean; advancedMode?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; browser?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; smartSetupChoices?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; agentsToolBridge?: boolean; routineWakeAgain?: number };
   onboarding?: { completedAt?: string; version?: number; reelSeen?: boolean; hintsSeen?: string[]; firstTurnAt?: string };
@@ -556,12 +551,6 @@ export function skillAuthoringEnabled(cfg: AppConfig): boolean {
   return cfg.features?.skillAuthoring !== false;
 }
 
-export const DEFAULT_TIDY_HOUR = 3;
-
-export function tidyHour(cfg: AppConfig): number {
-  return cfg.memory?.tidyHour ?? DEFAULT_TIDY_HOUR;
-}
-
 export function quickUpdatesEnabled(cfg: Pick<AppConfig, "features">): boolean {
   return cfg.features?.quickUpdates === true;
 }
@@ -623,9 +612,9 @@ export function ensureDirs() {
   moveComputerNameToDevices(DATA_DIR);
 }
 
-const RETIRED_SECTIONS = ["box", "decider"] as const;
+const RETIRED_SECTIONS = ["box", "decider", "memory"] as const;
 const RETIRED_FEATURES = ["suggestions", "suggestionsPerDay"] as const;
-const RETIRED_FILES = ["decider-log", "helper-suggestion.json", "offers.json", "suggestion-goals.md"] as const;
+const RETIRED_FILES = ["decider-log", "helper-suggestion.json", "offers.json", "suggestion-goals.md", "memory-upkeep.json"] as const;
 
 function withoutRetiredSettings(disk: JsonObject): JsonObject {
   const kept: JsonObject = { ...disk };
@@ -819,7 +808,7 @@ export function saveConfig(
   const storedProfiles = storedBrowserProfilesSchema.safeParse(disk.browserProfiles);
   if (storedProfiles.success) disk.browserProfiles = storedProfiles.data;
   for (const name of RETIRED_SECTIONS) delete disk[name];
-  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "groq", "greenference", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "opencodeGo", "tts", "live", "profile", "mcp", "threads", "context", "memory", "localVm", "features", "decisions", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
+  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "groq", "greenference", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "opencodeGo", "tts", "live", "profile", "mcp", "threads", "context", "localVm", "features", "decisions", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
     const section = checkedPatch[key];
     if (!section) continue;
     const current = jsonObjectSchema.safeParse(disk[key]);

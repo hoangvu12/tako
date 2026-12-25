@@ -123,7 +123,7 @@ export interface TraceRootSummary extends TraceTotals {
   id: string;
   title: string;
   source: TraceSource;
-  /** The background job a "helper" or "upkeep" root was, such as "memory" or "skill-review". */
+  /** The background job a "helper" or "upkeep" root was, such as "compaction" or "thread-title". */
   job?: string;
   startedAt: number;
   endedAt: number;

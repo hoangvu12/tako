@@ -1,4 +1,4 @@
-// One tool-free ACP exchange for memory upkeep: a fresh process and session, no MCP servers, an empty
+// One tool-free ACP exchange for background work: a fresh process and session, no MCP servers, an empty
 // folder. It fails closed: any agent request, or any tool call it reports, ends the call.
 import type { TextGenerationOptions, TextGenerationUsage } from "../../contracts.ts";
 import type { killCliTree, spawnCli } from "../../procs.ts";

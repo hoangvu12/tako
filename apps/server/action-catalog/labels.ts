@@ -81,7 +81,6 @@ export const ACTION_LABELS = {
   "bot.set-helper-model": { noControl: "no screen has this switch" },
   "bot.set-cache-keep-warm": { noControl: "no screen has this switch" },
   "bot.set-memory": ["botPanel.ui.memoryEnable"],
-  "bot.set-memory-upkeep": { noControl: "no screen has this switch" },
   "bot.set-browser": { noControl: "the page with a bot's own browser switch is no longer opened" },
   "bot.set-x-research": ["botPanel.sheet.researchRow", "botPanel.ui.researchSwitch"],
   "bot.set-record-browser-steps": { noControl: "the page with this switch is no longer opened" },

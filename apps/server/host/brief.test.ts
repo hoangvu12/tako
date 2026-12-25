@@ -25,7 +25,7 @@ const standup: CalendarEvent = {
   attendees: [{ email: "me@x.test", self: true, organizer: true }, { email: "ada@x.test", name: "Ada", self: false, organizer: false }],
 };
 
-function setup(options: { needsYou?: NeedsYouItem[]; language?: string; ideas?: string[]; session?: BriefDeps["session"]; timeZone?: string } = {}) {
+function setup(options: { needsYou?: NeedsYouItem[]; language?: string; session?: BriefDeps["session"]; timeZone?: string } = {}) {
   let watching = true;
   const dir = mkdtempSync(join(tmpdir(), "dusk-brief-"));
   dirs.push(dir);
@@ -44,7 +44,6 @@ function setup(options: { needsYou?: NeedsYouItem[]; language?: string; ideas?: 
     notify: (_bot, _thread, detail) => notified.push(detail), runs: () => runs, needsYou: () => options.needsYou ?? [], engineName: () => "Claude",
     timeZone: () => options.timeZone ?? "UTC", language: () => options.language, session: options.session ?? (async () => null),
     failRun: (id, why) => failed.push([id, why]), keep: (key) => kept.push(key), items: (key) => items.get(key) ?? null,
-    ideas: (botId) => (botId === chief.id && options.ideas ? { ideas: options.ideas, conversations: 3 } : { ideas: [], conversations: 0 }),
   });
   let brief = make();
   const thread = () => store.bot(chief.id)!.threadId;
@@ -118,22 +117,12 @@ describe("the brief", () => {
     expect(text.endsWith(ENGLISH_BRIEF.waitingCount(3))).toBe(true);
   });
 
-  it("offers the night's ideas as plain text on the first open of the day, without a notification", async () => {
-    const s = setup({ ideas: ["Make the Friday report a routine", "<b>Save</b> the draft checklist as a skill"] });
-    expect((await s.brief.active("desktop")).open).toEqual({ botId: s.chief.id, threadId: s.thread() });
-    expect(s.shown()).toContain("- An idea from your chats: Make the Friday report a routine");
-    expect(s.shown()).toContain("- An idea from your chats: &lt;b&gt;Save&lt;/b&gt; the draft checklist as a skill");
-    expect(s.notified).toEqual([]);
-  });
-
-  it("lists ideas after routines, counts them in the summary, and says one quiet line when there is nothing", () => {
+  it("lists routines up to the cap, counts them in the summary, and says one quiet line when there is nothing", () => {
     const facts = { now: Date.parse("2026-10-22T08:00:00Z"), timeZone: "UTC", intro: false, needs: [], meetings: null, emails: [], routines: [] };
     const none = briefMessage(facts);
     expect(none.text).toBe(ENGLISH_BRIEF.nothingNeedsYou);
-    const many = briefMessage({ ...facts, routines: [{ text: "Tidy my inbox", note: "Done." }], ideas: Array.from({ length: 7 }, (_, i) => ({ text: `Idea ${i}`, note: "" })) });
-    expect(many.text.indexOf("Tidy my inbox")).toBeLessThan(many.text.indexOf("Idea 0"));
+    const many = briefMessage({ ...facts, routines: Array.from({ length: 8 }, (_, i) => ({ text: `Routine ${i}`, note: "Done." })) });
     expect(many.text).toContain("- and 4 more");
-    expect(many.summary).toContain("7 ideas");
   });
 
   it("is not there while it has nothing for the person, so an open never takes the screen for an empty message", async () => {

@@ -101,12 +101,12 @@ describe("trace helpers", () => {
 describe("traceRootTitle", () => {
   const bots = [{ id: "p", name: "Pepper" }];
   it("names a bot's background job by what it was, never as work picked up from a teammate", () => {
-    expect(traceRootTitle({ title: "", source: "upkeep", job: "memory", bots })).toBe("Pepper updating its memory");
+    expect(traceRootTitle({ title: "", source: "upkeep", job: "compaction", bots })).toBe("Shortening Pepper's long chat");
     expect(traceRootTitle({ title: "", source: "helper", job: "skill-review", bots })).toBe("Pepper reviewing its skills");
     expect(traceRootTitle({ title: "", source: "upkeep", job: "turn-beat", bots })).toBe("Background work for Pepper");
   });
   it("keeps what was asked, and the teammate wording for real hand-offs", () => {
-    expect(traceRootTitle({ title: "Check the inbox", source: "upkeep", job: "memory", bots })).toBe("Check the inbox");
+    expect(traceRootTitle({ title: "Check the inbox", source: "upkeep", job: "compaction", bots })).toBe("Check the inbox");
     expect(traceRootTitle({ title: "", source: "bot", bots })).toBe("Work Pepper picked up from a teammate");
   });
 });

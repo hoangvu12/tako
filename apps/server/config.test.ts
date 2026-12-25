@@ -1599,10 +1599,10 @@ describe("credential env preference", () => {
     expect(loadConfig().profile).toEqual({ name: "Ada" });
   });
 
-  it("removes the settings and files of Suggestions at startup, and nothing beside them", () => {
+  it("removes the settings and files of Suggestions and the nightly memory job at startup, and nothing beside them", () => {
     const file = join(DATA_DIR, "config.json");
-    const retired = ["offers.json", "suggestion-goals.md"], kept = "watch.json";
-    writeFileSync(file, JSON.stringify({ features: { suggestions: false, suggestionsPerDay: 3, quickUpdates: true }, profile: { name: "Ada" } }));
+    const retired = ["offers.json", "suggestion-goals.md", "memory-upkeep.json"], kept = "watch.json";
+    writeFileSync(file, JSON.stringify({ features: { suggestions: false, suggestionsPerDay: 3, quickUpdates: true }, memory: { tidyHour: 4 }, profile: { name: "Ada" } }));
     for (const name of [...retired, kept]) writeFileSync(join(DATA_DIR, name), "{}");
     dropRetiredSettings(DATA_DIR);
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ features: { quickUpdates: true }, profile: { name: "Ada" } });

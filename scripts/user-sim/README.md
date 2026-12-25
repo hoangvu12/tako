@@ -88,7 +88,7 @@ One JSON file in `scenarios/` (its id is the file name); `scenario.ts` is the fo
 
 Steps: `chat` (a conversation: `thread` is `new` by default, `main`, `same`, or a word naming one to come back to),
 `advance` (`+1d 08:05`, `+3h`, `+45m`), `inject` (new mail, events, Slack messages, orders, files arrive), `fault`,
-`settle` (wait for runs and memory upkeep). Between conversations the runner waits for memory upkeep to file the facts.
+`settle` (wait for runs to finish).
 App checks address the state by path: `sent`, `drafts`, `events`, `cancelled`, `mail`, `notes`,
 `slack.channels.<name>.messages`, `github.repos.0.issues`, `shop.orders`, `crm.deals`, `log`; `where` maps a field
 (dotted paths allowed) to a case-insensitive regex. Regexes stay tolerant ("thu|thursday").

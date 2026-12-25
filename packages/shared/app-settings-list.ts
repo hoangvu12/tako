@@ -98,7 +98,6 @@ export const BOT_SETTINGS = {
   parkDirectMessages: NO_ROW,
   cacheKeepWarm: NO_ROW,
   helperModel: NO_ROW,
-  memoryUpkeep: NO_ROW,
   skillsOn: OWN_ACTIONS,
   skillsOff: OWN_ACTIONS,
   projects: OWN_ACTIONS,
@@ -200,7 +199,6 @@ export const CONFIG_SETTINGS = {
   mcp: NO_ROW,
   threads: NO_ROW,
   context: NO_ROW,
-  memory: NO_ROW,
   helper: NO_ROW,
 } as const;
 

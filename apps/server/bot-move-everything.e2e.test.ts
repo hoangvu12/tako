@@ -142,7 +142,7 @@ it("carries a bot with something in every field of its record, its chats and its
     look: "hat", takoBody: "tall", mascotFaceColor: "white", avatarUrl: `/api/attachments/${basename(avatar.path)}`, avatarCrop: "circle", avatarZoom: 1.5, avatarFocusX: 0.25, avatarFocusY: 0.75,
     unread: true, rewound: true, pinnedMessageId: "m1", modelSelection: bot.modelSelection, modelChosen: true, fallback: [{ instanceId: "claude", model: "backup-model" }], limitMode: "ask", helperModel: false, cacheKeepWarm: false,
     cloudBackend: "vps", autoStartVps: false, autoApprove: false, approvalMode: "ask", alwaysAllow: ["read_file"], approvePeerComms: true, peers: [friend.id], speakReplies: true, replyStyle: "conversational", voice: "voice-1", voiceSpeed: "1.25", voiceLanguage: "de", voiceNotes: false,
-    xResearch: true, memoryEnabled: true, memoryUpkeep: false, parkDirectMessages: true, pinned: true, hidden: false, sidebarHidden: true, section: "Birds", chiefOfStaff: false,
+    xResearch: true, memoryEnabled: true, parkDirectMessages: true, pinned: true, hidden: false, sidebarHidden: true, section: "Birds", chiefOfStaff: false,
     createdBy: "sam@example.com", reportsTo: "alex@example.com", visibility: "admins", access: { everyone: "view", people: {} } as unknown as NonNullable<BotRecord["access"]>, onlyPeopleAdded: true,
     composio: true, connectorTools: { gmail: { tools: ["GMAIL_FETCH"] } }, connectorScopes: { apps: { gmail: "read" } }, outbound: { policy: "ask", dailyCap: 7 }, emailReview: false, browser: false, recordBrowserSteps: true, readsOtherChats: false,
     mcpServers: ["garden"], mcpServersOff: ["greenhouse"], toolScope: { deny: ["native:shell"] } as BotRecord["toolScope"] & object, playbooks: [{ key: "beds", name: "Beds", summary: "How to dig", triggers: ["dig"], instructions: "Dig." }],
@@ -329,7 +329,6 @@ it("knows every place that holds something of a bot, and brings along what goes 
   put(`task-workspaces/${bot.id}/${bot.threadId}/beds.txt`, "beds");
   put(`box-uploads/${bot.id}/${bot.threadId}/seeds.pdf`, "seeds");
   put("thread-starters.json", JSON.stringify({ [bot.threadId]: "person-1" }));
-  put("memory-upkeep.json", JSON.stringify({ bots: { [bot.id]: { dreamedTo: AT } } }));
   put("skill-curator.json", JSON.stringify({ version: 2, bots: { [bot.id]: { digging: { seenAt: AT, usedAt: AT, uses: 3, pinned: true } } } }));
   write(laptopC, bot.id, "skills/digging/SKILL.md", "---\nname: digging\ndescription: How to dig.\n---\n\nDig.\n");
   put(`memory-journal/${bot.id}.ndjson`, `${JSON.stringify({ id: "1", at: AT, botId: bot.id, path: "MEMORY.md", actor: "person", via: "editor", before: null, after: "Basil likes sun." })}\n`);
