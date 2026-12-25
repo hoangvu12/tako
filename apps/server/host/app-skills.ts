@@ -83,6 +83,10 @@ const POOL_MATCHES_MAX = 8;
 const fileOf = (folder: string) => join(folder, "SKILL.md");
 const readingFor = (instance: TurnInstance | undefined): SkillReading => (instance && !supportsWorkspaceFiles(instance.driverKind) ? "tool" : "files");
 
+export const threadSkillsBlock = (skills: ReadonlyArray<Pick<IndexEntry, "name" | "description" | "uses">>): string =>
+  skillIndexBlock("Skills for this thread", "This thread was opened with these skills for its job. Before a task one covers, load it with read_skill (its name) and follow it.",
+    skills.map((skill) => ({ ...skill, howToOpen: "" })));
+
 export function createAppSkillsHost(deps: AppSkillsHostDeps) {
   const { store } = deps;
   const currentRecord = (bot: BotRecord) => store.bot(bot.id) ?? bot;
@@ -173,8 +177,8 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
     return new Set(asked && typedByPerson(asked) ? skillMentions(asked.text ?? "") : []);
   };
 
-  const readableSkills = (bot: BotRecord, threadId = bot.threadId): ReadableSkill[] => {
-    const switches = currentRecord(bot), called = calledNow(threadId);
+  const readableSkills = (bot: BotRecord, threadId = bot.threadId, named: readonly string[] = threadSkills(bot.id, threadId)): ReadableSkill[] => {
+    const switches = currentRecord(bot), called = new Set([...calledNow(threadId), ...named]);
     const fromApp = appSkills().map((skill) => ({ skill, wire: appSkillWire(skill) }))
       .filter(({ skill, wire }) => !wire.waiting && (!skill.personOnly || called.has(skill.name)))
       .map(({ skill, wire }): ReadableSkill => ({ name: skill.name, description: skill.description, on: switchIsOn(switches, wire), project: false, pagesReadable: true,
@@ -220,8 +224,7 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
     const uses = usesOf(bot.id);
     const notInItsPromptYet = (skill: ReadableSkill) => (ownEngineSetup || !skill.on) && !skill.project;
     const skills = readableSkills(bot, threadId).filter((skill) => named.has(skill.name) && notInItsPromptYet(skill));
-    return skillIndexBlock("Skills for this thread", "This thread was opened with these skills for its job. Before a task one covers, load it with read_skill (its name) and follow it.",
-      skills.map((skill) => ({ name: skill.name, description: skill.description, howToOpen: "", uses: uses(skill.name) })));
+    return threadSkillsBlock(skills.map((skill) => ({ name: skill.name, description: skill.description, uses: uses(skill.name) })));
   };
   const skillsIndex = (bot: BotRecord, threadId: string | undefined, instance?: TurnInstance, setup: SkillSetup = {}): string =>
     onDemandSkillLines(bot, threadId) + (setup.ownEngineSetup || newsOf(instance, setup) !== "not-listed" ? "" : ownSkillsPrompt(ownSkills(bot, instance), instance))
@@ -283,10 +286,13 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       return names.filter((name) => !reachable.has(name));
     },
 
+    namedSkills: (bot: BotRecord, threadId: string, names: readonly string[]): Array<{ name: string; description: string }> =>
+      readableSkills(bot, threadId, names).filter((skill) => names.includes(skill.name)).map(({ name, description }) => ({ name, description })),
+
     skillsIndex,
 
-    turnSkills(bot: BotRecord, threadId: string, instance: TurnInstance, setup: SkillSetup, carried?: string): TurnSkills {
-      if (carried !== undefined) return carriedSkills(threadId, setup.ownEngineSetup ? "" : carried);
+    turnSkills(bot: BotRecord, threadId: string, instance: TurnInstance, setup: SkillSetup, carried?: { skills: string; threadSkills: string }): TurnSkills {
+      if (carried) return carriedSkills(threadId, (setup.ownEngineSetup ? "" : carried.skills) + carried.threadSkills);
       const now = setup.ownEngineSetup ? [] : ownSkills(bot, instance), news = newsOf(instance, setup), toldFor = JSON.stringify([bot.id, instance.driverKind, setup]);
       const held = conversations.get(threadId);
       const told = held?.for === toldFor ? held
@@ -296,9 +302,9 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
     },
     listAfresh: (threadId: string): void => void conversations.delete(threadId),
 
-    async readSkillTool(bot: BotRecord, threadId: string, request: { name?: string; file?: string; query?: string }): Promise<{ text: string; isError?: true }> {
+    async readSkillTool(bot: BotRecord, threadId: string, request: { name?: string; file?: string; query?: string }, named: readonly string[] = threadSkills(bot.id, threadId)): Promise<{ text: string; isError?: true }> {
       if (request.query) return searchPool(bot, threadId, request.query);
-      const skill = readableSkills(bot, threadId).find((candidate) => candidate.name === request.name);
+      const skill = readableSkills(bot, threadId, named).find((candidate) => candidate.name === request.name);
       if (!skill) return { text: `No skill named "${request.name ?? ""}" among the ones you can read. Search for one with read_skill query.`, isError: true };
       const pages = skill.pagesReadable ? skillPages(skill.folder) : [];
       if (request.file) {
@@ -308,7 +314,7 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       const body = skill.text();
       if (body === null) return { text: `The skill "${skill.name}" could not be read.`, isError: true };
       const files = pages.length ? `\n\nOther files in this skill (read one with read_skill and file): ${pages.map((page) => page.path).join(", ")}` : "";
-      const off = skill.on || threadSkills(bot.id, threadId).includes(skill.name) ? "" : "\n\nThis skill is off for you: follow it for this job only if the person asked for this skill. It stays off until they ask to switch it on, with manage_bot_skills.";
+      const off = skill.on || named.includes(skill.name) ? "" : "\n\nThis skill is off for you: follow it for this job only if the person asked for this skill. It stays off until they ask to switch it on, with manage_bot_skills.";
       return { text: `${body}${files}\n\nIts folder, with any scripts it names: ${skill.folder}${off}` };
     },
 

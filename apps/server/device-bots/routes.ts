@@ -633,8 +633,9 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return { ...(bot ? withHosted(bot) : {}), id: botId, threadId, messages, hasMore, activeLeafId };
   }
 
-  async function answerHere(ctx: RouteContext, path: string, body: Buffer | undefined, botId?: string): Promise<void> {
-    const answer = await ownRequest(deps.own, { method: ctx.method, path, ...(ctx.req.headers["content-type"] ? { type: ctx.req.headers["content-type"] } : {}), ...(body?.length ? { body: body.toString("base64") } : {}) }, true, deps.person(ctx.auth));
+  async function answerHere(ctx: RouteContext, botId?: string): Promise<void> {
+    const body = ctx.method === "GET" || ctx.method === "HEAD" ? undefined : await peekBody(ctx.req);
+    const answer = await ownRequest(deps.own, { method: ctx.method, path: `${ctx.path}${ctx.url.search}`, ...(ctx.req.headers["content-type"] ? { type: ctx.req.headers["content-type"] } : {}), ...(body?.length ? { body: body.toString("base64") } : {}) }, true, deps.person(ctx.auth));
     let bytes = Buffer.from(answer.body, "base64");
     if (botId && answer.type.startsWith("application/json")) {
       const { bot, ...rest } = JSON.parse(bytes.toString("utf8")) as { bot?: Wire };
@@ -659,13 +660,13 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     }
     const host = typeof threadId === "string" ? hostOf(botId, threadId) : undefined;
     const ownOnly = Boolean(ctx.req.headers[OWN_ONLY_HEADER]);
-    if (host === link.id) return answerHere(ctx, `${ctx.path}${ctx.url.search}`, body, botId);
+    if (host === link.id) return answerHere(ctx, botId);
     if (host && !ownOnly) return forward(host, ctx);
     if (!body) return PASS;
     const { device: holder, refusal } = ownOnly ? { device: link.id } : await places.whoHas("bot", botId);
     if (refusal) return ctx.json(ctx.res, 409, { error: refusal });
     if (!holder) return PASS;
-    return holder === link.id ? answerHere(ctx, `${ctx.path}${ctx.url.search}`, body) : forward(holder, ctx);
+    return holder === link.id ? answerHere(ctx) : forward(holder, ctx);
   }
 
   function threadIsHere(threadId: string): boolean {

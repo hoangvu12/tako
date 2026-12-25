@@ -139,6 +139,7 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
       if (input.action === "stop" && !input.outside) deps.stopOwed(exact.threadId, by);
       const done = await onDevice(exact.deviceId, { ...input, botId: exact.parent.botId });
       if (input.action !== "read") deps.stopOwed(exact.threadId, undefined);
+      if (done?.stopped) deps.stopped(exact.threadId);
       return done;
     }
     const online = new Set(link.devices().filter((device) => device.online && !device.self).map((device) => device.id));

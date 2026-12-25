@@ -27,14 +27,15 @@ export const cutToRead = (text: string) => (text.length > SESSION_READ_MAX_CHARS
 export function createOtherBotChats(deps: {
   link: Pick<DeviceLink, "id" | "name" | "devices" | "call" | "handle">;
   bot(id: string): BotRecord | undefined;
-  threadsOtherBotsMayRead(bot: BotRecord): string[];
+  recallThreads(bot: BotRecord): string[];
+  guestDriven(threadId: string): boolean;
   store: Pick<Store, "taskByThread">;
   pastChats: ReturnType<typeof createPastChats>;
 }) {
   const { link, pastChats } = deps;
 
   function answerHere(bot: BotRecord, asked: Recall): Reply {
-    const threads = deps.threadsOtherBotsMayRead(bot), other = { bot, threads }, unused = { botId: bot.id, fromThreadId: "", recall: () => threads };
+    const threads = deps.recallThreads(bot).filter((threadId) => !deps.guestDriven(threadId)), other = { bot, threads }, unused = { botId: bot.id, fromThreadId: "", recall: () => threads };
     const title = (threadId: string) => deps.store.taskByThread(bot.id, threadId)?.title;
     switch (asked.kind) {
       case "chats": return pastChats.list({ ...unused, other, q: asked.q, range: asked.range, limit: asked.limit ?? 0 });
