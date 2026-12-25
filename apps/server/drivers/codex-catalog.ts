@@ -199,6 +199,7 @@ function unquote(raw: string): string {
 }
 
 const BARE_KEY = /^[A-Za-z0-9_-]+$/;
+const TABLE_HEADING = /^\[\[?((?:"[^"]*"|'[^']*'|[^\]"'])+)\]\]?\s*(?:#.*)?$/;
 
 function tomlValueWithoutComment(raw: string): string {
   const value = raw.trim();
@@ -246,8 +247,8 @@ function parseCodexToml(text: string): CodexToml {
   for (const line of text.split(/\r?\n/)) {
     const stripped = line.trim();
     if (!stripped || stripped.startsWith("#")) continue;
-    if (stripped.startsWith("[") && stripped.endsWith("]")) {
-      const inner = stripped.slice(1, -1);
+    const inner = TABLE_HEADING.exec(stripped)?.[1];
+    if (inner !== undefined) {
       const match = /^model_providers\.(.+)$/.exec(inner);
       if (match) {
         let id = match[1];

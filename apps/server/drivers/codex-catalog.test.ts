@@ -179,6 +179,23 @@ base_url = "http://127.0.0.1:9/v1" # the shed
     expect(asked).toContain("http://127.0.0.1:9/v1/models");
   });
 
+  it("keeps a profile's model out of the main settings when the profile's heading has a comment", async () => {
+    const home = scratchHome({ "config.toml": `
+model_provider = "omlx"
+model = "mine"
+
+[model_providers.omlx]
+base_url = "http://127.0.0.1:9/v1"
+
+[profiles.work] # office
+name = "Work"
+base_url = "http://127.0.0.1:10/v1"
+` });
+    const asked: string[] = [];
+    await readCodexModelCatalog({ HOME: home }, async (input) => { asked.push(String(input)); return new Response("{}", { status: 500 }); });
+    expect(asked).toContain("http://127.0.0.1:9/v1/models");
+  });
+
   it("honors CODEX_HOME over HOME and merges live /v1/models", async () => {
     const ignored = scratchHome({
       "config.toml": `model_provider = "omlx"\nmodel = "ignored"\n`,
