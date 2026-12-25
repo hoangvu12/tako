@@ -31,8 +31,8 @@ function filesUnder(dir, out = []) {
   return out;
 }
 
-const launcherFile = ["scripts/control-dusk.ts", "scripts/control-omb.ts"].map((file) => path.join(oldRoot, file)).find(existsSync);
-if (!launcherFile) throw new Error("the old checkout has no fixture launcher");
+const launcherFile = path.join(oldRoot, "scripts/control-dusk.ts");
+if (!existsSync(launcherFile)) throw new Error("the old checkout has no fixture launcher");
 const launcher = await import(launcherFile);
 const reply = "Local UI reply from the older server, streamed in small pieces so the page shows it arriving.";
 const env = { ...process.env, FAKE_CLAUDE_REPLIES: JSON.stringify([reply]), FAKE_CLAUDE_STREAM_CADENCE: "2:120", FAKE_CLAUDE_TOOL_CALLS: "[]" };
