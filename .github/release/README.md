@@ -1,4 +1,4 @@
-# dusk nightly
+# How Tako is released
 
 **Forked from [DuskBotAI/duskbot](https://github.com/DuskBotAI/duskbot)** at
 upstream 0.2.48.
@@ -15,24 +15,24 @@ dusk bot is licensed under the PolyForm Noncommercial License 1.0.0
 Every release carries that file. Use these builds only for personal,
 noncommercial purposes.
 
-The `patches` branch holds the earlier setup, where each nightly was
+The `patches` branch holds the earlier setup, where each build was
 assembled from upstream plus a patch queue. It is kept for its history.
 
 ## The fork's own files
 
-- `.github/workflows/nightly.yml`: the nightly. Upstream's workflows are
+- `.github/workflows/release.yml`: the release run. Upstream's workflows are
   left out of this repo: some run on a push to main or on a release, and
   would publish under this repo.
 - `.github/workflows/check.yml`: runs one command on a branch, by hand.
-- `.github/actions/nightly-tree`: in each job, installs dependencies.
-- `.github/nightly/server-image.sh`: builds, starts, uploads and tags the
+- `.github/actions/install`: in each job, installs dependencies.
+- `.github/release/server-image.sh`: builds, starts, uploads and tags the
   server's Docker image.
-- `.github/nightly/check-license.py`: fails unless an artifact carries
+- `.github/release/check-license.py`: fails unless an artifact carries
   `LICENSE`.
 
 ## How a release is made
 
-`nightly.yml` runs on demand (Actions → nightly → Run workflow; tick *force*
+`release.yml` runs on demand (Actions → release → Run workflow; tick *force*
 to rebuild unchanged code).
 
 1. The version is the one in `package.json`: raise it there before each
@@ -46,13 +46,16 @@ to rebuild unchanged code).
    The server package is installed and started, and each artifact is
    checked for `LICENSE`. The server's Docker image is built and started on
    amd64 and arm64, and uploaded without a tag.
-4. Only when every job passed, the image is tagged
+4. Only when every job but the Mac build passed, the image is tagged
    `ghcr.io/hoangvu12/tako:v<version>`, then the release `v<version>` is
    published and marked latest, with the commits since the last release as
    its notes.
 5. The release's `latest.json` is signed with the `DUSK_RELEASE_SIGNING_KEY`
    secret and copied into the `feed` release, which installed apps and
    servers update from. Last, the image's `latest` tag moves to this version.
+6. The Mac app joins the release when its build ends: its files are added,
+   and `SHA256SUMS` and `latest.json` are written again with them. Until
+   then a Mac app that checks for updates finds none for it in the release.
 
 A run on a `check/*` branch with *publish* off tests without releasing. It
 leaves out the Mac app unless *mac* is ticked; a release always builds it.

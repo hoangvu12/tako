@@ -52,15 +52,15 @@ a browser it did not launch.
 
 ```sh
 H=/tmp/tako-verify-data-XXXXXX/ui.json
-pnpm control:Tako ui flag --ui $H --set features.showToolCalls=true --dry-run
-pnpm control:Tako ui flag --ui $H --set features.showToolCalls=true
-pnpm control:Tako ui snapshot --ui $H --interactive
-pnpm control:Tako ui type --ui $H --name "Message Pepper" --text hello
-pnpm control:Tako ui press --ui $H --keys Enter
-pnpm control:Tako ui wait-settle --ui $H --timeout 60
-pnpm control:Tako ui snapshot --ui $H
-pnpm control:Tako ui click --ui $H --name "Save as skill"
-pnpm control:Tako ui eval --ui $H --js "document.querySelector('textarea[aria-label=\"Message Pepper\"]').value"
+pnpm control:tako ui flag --ui $H --set features.showToolCalls=true --dry-run
+pnpm control:tako ui flag --ui $H --set features.showToolCalls=true
+pnpm control:tako ui snapshot --ui $H --interactive
+pnpm control:tako ui type --ui $H --name "Message Pepper" --text hello
+pnpm control:tako ui press --ui $H --keys Enter
+pnpm control:tako ui wait-settle --ui $H --timeout 60
+pnpm control:tako ui snapshot --ui $H
+pnpm control:tako ui click --ui $H --name "Save as skill"
+pnpm control:tako ui eval --ui $H --js "document.querySelector('textarea[aria-label=\"Message Pepper\"]').value"
 ```
 
 `snapshot` returns the accessibility tree with `@eN` refs and a `refs` table
@@ -83,9 +83,9 @@ too, so read the transcript landmark, not the whole tree.
 ## Evidence
 
 ```sh
-pnpm control:Tako ui screenshot --ui $H --out .tako-scratch/verify-evidence/chat-ui.png
-pnpm control:Tako ui console --ui $H
-pnpm control:Tako ui eval --ui $H --js "document.title"
+pnpm control:tako ui screenshot --ui $H --out .tako-scratch/verify-evidence/chat-ui.png
+pnpm control:tako ui console --ui $H
+pnpm control:tako ui eval --ui $H --js "document.title"
 ```
 
 Keep the `wait-settle` JSON, both snapshots, the screenshot and the printed

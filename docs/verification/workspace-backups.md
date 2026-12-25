@@ -16,8 +16,10 @@ The downloaded archive is encrypted; private staging and safety directories
 are not. They contain private workspace data and require normal host/disk
 protection. The latest successful restore's staging is retained for recovery.
 
-Saved account credentials and connections are not transferred. Reconnect on a
-new machine; existing credentials and connections on the destination remain
+Saved account credentials, mailboxes, Vault contacts and connections are not
+transferred. A restored device that shares a Home gets its mailboxes and
+contacts from Home again; otherwise reconnect or enter them on the new machine.
+Existing credentials and connections on the destination remain
 unchanged. Conversations, drafts and user files are not automatically redacted
 and may still contain pasted secrets, so the archive must remain private.
 

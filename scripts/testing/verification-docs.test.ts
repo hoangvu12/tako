@@ -46,8 +46,10 @@ const PLACEHOLDER = /^(ID|:[\w-]+|<[^>]+>|\{[^}]+\})$/;
 const slug = (heading: string) => heading.trim().toLowerCase().replace(/[^\w\- ]/g, "").replace(/\s+/g, "-");
 
 describe("docs/verification recipes cite things that exist", () => {
-  it("use control:Tako verbs that help lists", () => {
-    const used = cited(/pnpm control:Tako ([a-z][\w-]*)/g);
+  it("use control:tako verbs that help lists", () => {
+    const { scripts } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+    expect(cited(/(control:tako)\b/gi).filter((hit) => !(target(hit) in scripts))).toEqual([]);
+    const used = cited(/pnpm control:tako ([a-z][\w-]*)/g);
     expect(used.length).toBeGreaterThan(0);
     expect(used.filter((hit) => !helpVerbs.has(target(hit)))).toEqual([]);
     // the launcher form may also name `launch`, which pnpm cannot run

@@ -56,7 +56,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: ./src/.github/actions/nightly-tree
+      - uses: ./src/.github/actions/install
         if: inputs.setup != 'node'
       - name: command
         working-directory: src

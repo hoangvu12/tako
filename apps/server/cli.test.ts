@@ -134,7 +134,7 @@ describe("tako command line", () => {
 
   it("serve: starts the server, prints the pairing link, and stops on SIGTERM", async () => {
     const home = mkdtempSync(join(tmpdir(), "tako-cli-serve-"));
-    const port = workerPort(21000, 9000);
+    const port = workerPort();
     const child = spawn(process.execPath, ["--experimental-strip-types", join(SERVER_DIR, "tako.ts"), "serve", "--port", String(port), "--data-dir", join(home, "data"), "--label", "cli test", "--public-url", "https://mini.example"], {
       cwd: join(SERVER_DIR, "..", ".."),
       env: { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", PATH: dirname(process.execPath), TAKO_TEST_SEALED_PATH: "1", HOME: home, USERPROFILE: home, TAKO_WEBHOOK_PORT: String(port + 1), TAKO_BROWSER_CONNECTION: join(home, "browser-connection.json") },
@@ -365,7 +365,7 @@ describe.skipIf(process.platform === "win32")("serve --domain", () => {
     mkdirSync(dataDir, { recursive: true });
     const fake = join(home, "fake-caddy");
     writeFileSync(fake, `#!/bin/sh\necho "$@" > "${join(home, "caddy-args.txt")}"\necho $$ > "${join(home, "caddy.pid")}"\nexec sleep 300\n`, { mode: 0o755 });
-    const port = workerPort(21000, 9000);
+    const port = workerPort();
     const child = spawn(process.execPath, ["--experimental-strip-types", join(SERVER_DIR, "tako.ts"), "serve", "--domain", "tako.example.test", "--port", String(port), "--data-dir", dataDir], {
       cwd: join(SERVER_DIR, "..", ".."),
       env: { PATH: [dirname(process.execPath), "/usr/bin", "/bin"].join(":"), TAKO_TEST_SEALED_PATH: "1", HOME: home, USERPROFILE: home, TAKO_WEBHOOK_PORT: String(port + 1), TAKO_BROWSER_CONNECTION: join(home, "browser-connection.json"), TAKO_CADDY_PATH: fake },

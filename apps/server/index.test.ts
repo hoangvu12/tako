@@ -32,9 +32,9 @@ import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
 import { OWN_MCP_HTTP_PATH } from "./routes/own-mcp-http-path.ts";
 
 const FAKE_MCP_SERVER = join(SERVER_DIR, "testing", "fake-mcp-server.ts");
-const PORT = workerPort(18800, 10_000);
+const PORT = workerPort();
 const BASE = `http://127.0.0.1:${PORT}`;
-const WEBHOOK_PORT = workerPort(39000, 10_000);
+const WEBHOOK_PORT = PORT + 1;
 const WEBHOOK_BASE = `http://127.0.0.1:${WEBHOOK_PORT}`;
 let child: ChildProcess;
 let integrationStub: Server;

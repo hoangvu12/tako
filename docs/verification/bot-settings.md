@@ -131,9 +131,9 @@ tabbed panel instead, and that one is driven through
 node --experimental-strip-types scripts/control-tako.ts ui launch
 H=/tmp/tako-verify-data-XXXXXX/ui.json
 # The preview reads as an existing install, so it starts in Advanced mode.
-pnpm control:Tako ui eval --ui $H --js "localStorage.setItem('tako-advanced-mode','0'); location.reload(); 'simple'"
-pnpm control:Tako ui click --ui $H --name "Open Pepper's profile"
-pnpm control:Tako ui snapshot --ui $H --interactive
+pnpm control:tako ui eval --ui $H --js "localStorage.setItem('tako-advanced-mode','0'); location.reload(); 'simple'"
+pnpm control:tako ui click --ui $H --name "Open Pepper's profile"
+pnpm control:tako ui snapshot --ui $H --interactive
 ```
 
 Expected: six tabs (Details, Memory, Library, Skills, Routines, Vault), and on

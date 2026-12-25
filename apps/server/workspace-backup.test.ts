@@ -10,6 +10,8 @@ import { browserProfilesRoot } from "./browser-engine.ts";
 import { openRuntimeStore } from "./runtime/store.ts";
 import type { Assignment } from "./runtime/types.ts";
 import { afterEach, describe, expect, it } from "vite-plus/test";
+import { EmailStore } from "./email/store.ts";
+import { createVaultContacts } from "./host/vault-contacts.ts";
 import {
   applyPendingWorkspaceRestore, commitPendingWorkspaceRestore, createWorkspaceBackup,
   readLastWorkspaceRestore, readPendingWorkspaceRestoreMetadata, readStagedWorkspaceBackup,
@@ -389,6 +391,7 @@ describe("encrypted full workspace backups", () => {
       "tmp/tako-mcp-123/mcp.json", ".tmp/secret",
       "logins.json.enc", "logins-key", "logins.json.enc.123.05a7b3e0-1234.tmp",
       "highlevel.json.enc", "highlevel-key", "connected-apps-installation.json", "webhook-key",
+      "email.json.enc", "email-key", "contacts.json.enc", "contacts-key",
     ];
     for (const root of [source, target]) {
       for (const path of authPaths) {
@@ -420,6 +423,20 @@ describe("encrypted full workspace backups", () => {
     expect(readJson(join(target, "webhooks.json")).webhooks[0]).toMatchObject({ secretHash: "b".repeat(64), sealedSecret: "DESTINATION_SEALED", enabled: false, verificationPending: false });
     for (const path of authPaths) expect(readFileSync(join(source, path), "utf8")).toBe("SOURCE_SAVED_SECRET");
     expect(readJson(join(source, "webhooks.json")).webhooks[0].secretHash).toBe("a".repeat(64));
+  });
+
+  it("carries neither the mailboxes and contacts of a workspace nor the keys that open them, and says so", async () => {
+    const source = directory();
+    writeFileSync(join(source, "notes.md"), "kept");
+    new EmailStore(source).put({ address: "me@shop.example", username: "me@shop.example", password: "fake-mailbox-password", imap: { host: "imap.shop.example", port: 993, secure: true }, connectedAt: 1 });
+    createVaultContacts({ dataDir: source }).save("me", { name: "Mira", relation: "", emails: ["mira@a.example"], phones: [], addresses: [] });
+    expect(readdirSync(source).sort()).toEqual(["contacts-key", "contacts.json.enc", "email-key", "email.json.enc", "notes.md"]);
+    const exported = await createWorkspaceBackup(source, { password: PASSWORD });
+    expect(exported.summary.exclusions.join()).toMatch(/mailboxes, Vault contacts.* are not transferred/);
+    const target = directory();
+    const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
+    const data = join(target, ".backups", staged.id, "staged", "data");
+    expect(readdirSync(data)).toEqual(["notes.md"]);
   });
 
   it("never lists a per-turn hook token directory in a backup manifest", async () => {

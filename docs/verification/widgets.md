@@ -46,12 +46,12 @@ file to let the turn finish, then:
 
 ```sh
 H=/tmp/tako-verify-data-XXXXXX/ui.json
-pnpm control:Tako ui snapshot --ui $H
-pnpm control:Tako ui click --ui $H --name "Create routine"
-pnpm control:Tako ui wait-settle --ui $H --timeout 60
-pnpm control:Tako ui click --ui $H --name "Details"
-pnpm control:Tako ui screenshot --ui $H --out .tako-scratch/verify-evidence/widgets.png
-pnpm control:Tako ui console --ui $H
+pnpm control:tako ui snapshot --ui $H
+pnpm control:tako ui click --ui $H --name "Create routine"
+pnpm control:tako ui wait-settle --ui $H --timeout 60
+pnpm control:tako ui click --ui $H --name "Details"
+pnpm control:tako ui screenshot --ui $H --out .tako-scratch/verify-evidence/widgets.png
+pnpm control:tako ui console --ui $H
 ```
 
 Expected: the snapshot holds a `Pull requests` list with three rows and the
