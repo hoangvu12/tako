@@ -41,6 +41,19 @@ describe("callView", () => {
     expect(callView({ name: "apply_patch", ok: true, input: unified })).toMatchObject({ added: 1, removed: 1 });
   });
 
+  it("keeps a change block's last lines when they look like file names, and names only the real files", () => {
+    const unified = "--- a/a.sql\n+++ b/a.sql\n@@ -1,2 +1,2 @@\n select 1;\n--- old\n+++ new\n--- a/b.sql\n+++ b/b.sql\n@@ -4 +4 @@\n--- old\n+++ new";
+    const view = callView({ name: "apply_patch", ok: true, input: unified });
+    expect(view).toMatchObject({ added: 2, removed: 2 });
+    const text = JSON.stringify(view);
+    expect(text).toContain("-- old");
+    expect(text).toContain("++ new");
+    const uncounted = "--- a/a.sql\n+++ b/a.sql\n@@\n--- old\n+++ new\n@@\n--- older\n+++ newer\n--- a/b.sql\n+++ b/b.sql\n@@\n+select 1;";
+    expect(callView({ name: "apply_patch", ok: true, input: uncounted })).toMatchObject({ added: 3, removed: 2 });
+    const patch = "*** Begin Patch\n*** Update File: a.sql\n@@\n--- old\n+++ new\n*** End Patch";
+    expect(callView({ name: "apply_patch", ok: true, input: patch })).toMatchObject({ target: "a.sql", added: 1, removed: 1 });
+  });
+
   it("reads an apply_patch's files and counts", () => {
     const patch = "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-old\n+new\n+more\n*** End Patch";
     expect(callView({ name: "apply_patch", ok: true, input: patch })).toMatchObject({ kind: "edit", target: "a.ts", added: 2, removed: 1 });

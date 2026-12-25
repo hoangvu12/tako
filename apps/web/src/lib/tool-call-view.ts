@@ -315,7 +315,10 @@ export function resultLines(output: string | undefined): string[] | undefined {
 function patchFiles(patch: string): string[] {
   const files = new Set<string>();
   for (const match of patch.matchAll(/^\*\*\* (?:Update|Add|Delete) File: (.+)$/gm)) files.add(match[1]!.trim());
-  for (const match of patch.matchAll(/^\+\+\+ (?:b\/)?(.+)$/gm)) if (match[1] !== "/dev/null") files.add(match[1]!.trim());
+  for (const { line, names } of patchLines(patch)) {
+    const name = names && /^\+\+\+ (?:b\/)?(.+)$/.exec(line)?.[1]!.trim();
+    if (name && name !== "/dev/null") files.add(name);
+  }
   return [...files];
 }
 
@@ -346,12 +349,37 @@ function editDiff(fields: Record<string, unknown> | null, text: string | undefin
   return text && /^(?:\*\*\* Begin Patch|@@|--- |\+\+\+ )/m.test(text) ? patchDiff(text) : undefined;
 }
 
+/** A patch's lines, `names` on the `---` and `+++` pair that names a file: never one inside a change block, nor in an apply_patch, which names files its own way. */
+function patchLines(patch: string): Array<{ line: string; names: boolean }> {
+  const source = patch.split("\n");
+  const named = /^\*\*\* (?:Begin Patch|(?:Update|Add|Delete) File:)/m.test(patch);
+  const sameFile = (at: number) => source[at]!.slice(4).replace(/^a\//, "") === source[at + 1]!.slice(4).replace(/^b\//, "") || source[at] === "--- /dev/null" || source[at + 1] === "+++ /dev/null";
+  let before = 0, after = 0, uncounted = false;
+  let pair = -1;
+  return source.map((line, at) => {
+    const block = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
+    if (block) {
+      before = Number(block[1] ?? 1);
+      after = Number(block[2] ?? 1);
+      uncounted = false;
+      return { line, names: false };
+    }
+    if (line.startsWith("@@")) uncounted = true;
+    if (before > 0 || after > 0) {
+      if (!line.startsWith("+") && !line.startsWith("\\")) before--;
+      if (!line.startsWith("-") && !line.startsWith("\\")) after--;
+      return { line, names: false };
+    }
+    if (!named && line.startsWith("--- ") && source[at + 1]?.startsWith("+++ ")
+      && (uncounted ? sameFile(at) : !source[at + 2] || source[at + 2]!.startsWith("@@"))) pair = at;
+    return { line, names: pair >= 0 && at - pair < 2 };
+  });
+}
+
 function patchDiff(patch: string): DiffLine[] {
   const lines: DiffLine[] = [];
-  const source = patch.split("\n");
-  const namesFiles = (at: number) => Boolean(source[at]?.startsWith("--- ") && source[at + 1]?.startsWith("+++ ") && (!source[at + 2] || source[at + 2]!.startsWith("@@")));
-  for (const [at, line] of source.entries()) {
-    if (namesFiles(at) || namesFiles(at - 1)) continue;
+  for (const { line, names } of patchLines(patch)) {
+    if (names) continue;
     if (/^(?:\*\*\* (?:Begin|End) Patch|\*\*\* (?:Update|Add|Delete) File:|diff --git|index )/.test(line)) continue;
     if (line.startsWith("@@")) { lines.push({ type: "fold", text: "", count: 0 }); continue; }
     if (line.startsWith("+")) lines.push({ type: "add", text: line.slice(1) });
