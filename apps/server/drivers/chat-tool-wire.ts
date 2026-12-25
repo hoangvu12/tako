@@ -54,7 +54,7 @@ function strict(node: unknown, root: Json, depth: number, refs: ReadonlySet<stri
   if (typeof source.exclusiveMinimum === "number" && source.minimum === undefined) source.minimum = source.exclusiveMinimum;
   if (typeof source.exclusiveMaximum === "number" && source.maximum === undefined) source.maximum = source.exclusiveMaximum;
   const alternatives = [source.anyOf, source.oneOf].flatMap((list) => (Array.isArray(list) ? list : []));
-  const merged = Array.isArray(source.allOf) ? source.allOf.filter(isObject) : [];
+  const merged = Array.isArray(source.allOf) ? source.allOf.filter(isRecord) : [];
   for (const part of merged) {
     if (isRecord(part.properties)) source.properties = { ...part.properties, ...(isRecord(source.properties) ? source.properties : {}) };
     if (Array.isArray(part.required)) source.required = [...new Set([...(Array.isArray(source.required) ? source.required : []), ...part.required])];

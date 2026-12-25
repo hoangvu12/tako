@@ -112,9 +112,6 @@ describe("Muse Code's process", () => {
       environment: { HOME: home }, config: MuseCodeDriver.decodeConfig({ cli }) });
     let engine: ReturnType<typeof procs.spawnCli> | undefined;
     try {
-      const completed = new Promise<RuntimeEvent>((resolve) => instance.adapter.onEvent((event) => {
-        if (event.type === "turn.completed") resolve(event);
-      }));
       await instance.adapter.sendTurn({ threadId: "t-bob", text: "hi", cwd: root });
       expect(await until((event) => event.type === "turn.completed")).toMatchObject({ ok: true });
 
@@ -398,9 +395,6 @@ describe("Muse Code's process", () => {
       const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
         environment: { HOME: root, XDG_CONFIG_HOME: join(root, "config") }, config: MuseCodeDriver.decodeConfig({ cli }) });
       try {
-        const completed = new Promise<RuntimeEvent>((resolve) => instance.adapter.onEvent((event) => {
-          if (event.type === "turn.completed") resolve(event);
-        }));
         await instance.adapter.sendTurn({ threadId: "t-mcp", text: "hi", cwd: root, resumeCursor, integrations: { custom: { sentry: injected } } });
         await ready;
         const index = spawned.mock.calls.findIndex((call) => call[3] === "bot");

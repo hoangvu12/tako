@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { agentsCatalogProfiles } from "../testing/agents-catalog-profiles.ts";
-import { bytes, proxyLines, readJson, toolsListWire, toolsOf, wireForEveryProfile, writeJson, type RpcAnswer, type RpcRequest, type WireTool } from "../testing/agents-proxy-wire.ts";
+import { bytes, proxyLines, readJson, toolsListWire, wireForEveryProfile, writeJson, type RpcAnswer, type RpcRequest, type WireTool } from "../testing/agents-proxy-wire.ts";
 import { FIND_TOOL, USE_TOOL, createToolBridge, type BridgeTool } from "./agents-bridge.ts";
 import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 

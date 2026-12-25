@@ -58,7 +58,7 @@ beforeEach(() => {
   windows = [];
   const handlers = new Map(), listeners = new Map();
   const ipcMain = { handle: (channel, answer) => handlers.set(channel, answer), on: (channel, listener) => listeners.set(channel, listener) };
-  page = Object.assign(new EventEmitter(), { sent: [], send(...said) { this.sent.push(said); }, isDestroyed: () => false, getURL: () => `${ORIGIN}/` });
+  page = Object.assign(new EventEmitter(), { sent: [], send(...said) { this.sent.push(said); }, isDestroyed: () => false, getURL: () => `${ORIGIN}/`, setBackgroundThrottling() {} });
   displays = [FIRST];
   cursor = { x: 20, y: 110 };
   const under = ({ x }) => displays.findLast(({ bounds }) => x >= bounds.x) ?? displays[0];
