@@ -283,6 +283,14 @@ describe("around every bot's browser call", () => {
     expect(JSON.stringify(kept.map(step => ({ ...step, at: 0 })))).not.toContain("4242");
   });
 
+  it.each([["account_pin", true], ["pin_code", true], ["cardPin", true], ["PIN", true], ["PINCODE", true], ["Shipping address", false], ["Opinion", false], ["Pinterest link", false], ["PINTEREST", false]])(
+    "hides what was typed into a field named %s: %s", async (name, hidden) => {
+      const { evidence, run } = await setup({ record: true });
+      await run("snapshot", {}, undefined, { content: [{ type: "text", text: `- textbox "${name}" [ref=e1]` }] });
+      await run("fill", { selector: "@e1", text: "4821" });
+      expect(evidence.list("thread-1").steps.at(-1)!.action).toBe(`Filled the "${name}" textbox with ${hidden ? "••••" : '"4821"'}`);
+    });
+
   it("records closing the browser without a screenshot, and forgets its page", async () => {
     const { daemon, evidence, run } = await setup({ record: true });
     await run("close");
