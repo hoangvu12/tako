@@ -658,3 +658,53 @@ test("a release with a block map is fetched as a delta from the update this app 
   assert.deepEqual(readdirSync(plain.dir).sort(), ["Tako-1.1.0-arm64.zip"]);
   done(plain);
 });
+
+test("waking during an update check leaves one look every half hour, not two", async () => {
+  let now = 0, ids = 0, answer;
+  const waiting = new Map();
+  const timers = { setTimeout: (fn, ms) => { waiting.set(++ids, { fn, at: now + ms }); return ids; }, clearTimeout: (id) => waiting.delete(id) };
+  const w = world({ extra: { [DESKTOP_MANIFEST_URL]: () => new Promise((resolve) => { answer = () => resolve(new Response("gone", { status: 404 })); }) },
+    options: { timers, firstDelayMs: 0, intervalMs: 30, jitterMs: 0 } });
+  const next = () => { const [id, { fn, at }] = [...waiting].sort(([, a], [, b]) => a.at - b.at)[0]; waiting.delete(id); now = at; fn(); };
+  const answered = async () => { const looked = w.updater.check(); answer(); await looked; await new Promise((resolve) => setImmediate(resolve)); };
+  w.updater.start();
+  next();
+  w.updater.soon(10);
+  await answered();
+  const looks = [];
+  for (let i = 0; i < 4; i += 1) { next(); looks.push(now); await answered(); }
+  assert.deepEqual(looks.slice(1).map((at, i) => at - looks[i]), [30, 30, 30]);
+  done(w);
+});
+
+test("a version that did not install is tried once more when the person asks, and offered by hand at the checks after", async () => {
+  let tries = 0;
+  const w = world({ options: { installer: { failed: () => true, prepare: async () => { tries += 1; throw new Error("signature refused"); }, install() {} } } });
+  await w.updater.check();
+  assert.equal(tries, 0);
+  await w.updater.check({ again: true });
+  assert.equal(tries, 1);
+  await w.updater.check();
+  assert.equal(tries, 1);
+  assert.equal(w.updater.state().manual?.version, "1.1.0");
+  done(w);
+});
+
+test("asking again while the release cannot be read, or where the app cannot be replaced, does not make a later check install by itself", async () => {
+  let place = null, tries = 0;
+  const w = world({ options: { blocked: async () => place, installer: { failed: () => true, prepare: async () => { tries += 1; }, install() {} } } });
+  const manifestText = w.routes.get(DESKTOP_MANIFEST_URL);
+  w.routes.delete(DESKTOP_MANIFEST_URL);
+  await w.updater.check({ again: true });
+  w.routes.set(DESKTOP_MANIFEST_URL, manifestText);
+  await w.updater.check();
+  assert.equal(tries, 0);
+
+  place = "readonly";
+  await w.updater.check({ again: true });
+  place = null;
+  await w.updater.check();
+  assert.equal(tries, 0);
+  assert.equal(w.updater.state().manual?.version, "1.1.0");
+  done(w);
+});

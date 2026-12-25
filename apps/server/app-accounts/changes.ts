@@ -75,10 +75,11 @@ export function watchAccounts(deps: { dataDir: string; listed: () => Promise<Acc
     seen = next;
     upToDateWith = home;
     for (const change of changes) announce(change);
+    if (changes.length && home === link.id) {
+      for (const device of link.devices()) if (!device.self) toTell.add(device.id);
+      tellOthers(link);
+    }
     writeFileAtomicIfChanged(file, `${JSON.stringify({ accounts: seen })}\n`);
-    if (!changes.length || home !== link.id) return;
-    for (const device of link.devices()) if (!device.self) toTell.add(device.id);
-    tellOthers(link);
   }
 
   async function look(): Promise<void> {

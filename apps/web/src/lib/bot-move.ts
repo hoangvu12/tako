@@ -114,11 +114,9 @@ async function groupUnder(name: string, bots: GrokReport["bots"], dispatch: (act
 
 export interface AppReport { app: AppMove; report: GrokReport }
 
-/** Facts about the person the bots that came over knew, each once however many of them knew it. */
+/** Facts about the person that were saved, each once however many of the bots knew it. */
 export function factsBrought(reports: readonly AppReport[]): number {
-  return new Set(reports.flatMap(({ app, report }) => app.preview.plans
-    .filter((plan) => !report.failed.includes(plan.name) && !report.moved.includes(plan.name))
-    .flatMap((plan) => plan.facts.map(factKey)))).size;
+  return new Set(reports.flatMap(({ report }) => report.bots.flatMap((bot) => bot.facts.map(factKey)))).size;
 }
 
 /** Moves app by app, bot by bot; one that fails is named and the rest carry on. `onBot` hears each as it starts. Each

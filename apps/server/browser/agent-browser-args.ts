@@ -16,9 +16,9 @@ const firstText = (args: Args, keys: readonly string[]): string | undefined => {
   for (const key of keys) { const value = text(args[key]); if (value !== undefined) return value; }
   return undefined;
 };
-const wholeMs = (value: unknown): number | undefined => {
+const wholeMs = (value: unknown, unitMs = 1): number | undefined => {
   const number = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
-  return typeof number === "number" && Number.isFinite(number) ? Math.min(60_000, Math.max(0, Math.round(number))) : undefined;
+  return typeof number === "number" && Number.isFinite(number) ? Math.min(60_000, Math.max(0, Math.round(number * unitMs))) : undefined;
 };
 const tabId = (value: unknown): unknown => typeof value === "number" || (typeof value === "string" && /^\d+$/u.test(value)) ? `t${value}` : value;
 
@@ -117,7 +117,7 @@ export function agentBrowserArguments(name: string, given: Args): Args {
       break;
     }
     case "agent_browser_wait_ms": {
-      const ms = wholeMs(args.ms) ?? wholeMs(args.timeoutMs) ?? wholeMs(args.time) ?? (wholeMs(args.seconds) !== undefined ? Math.min(60_000, wholeMs(args.seconds)! * 1_000) : undefined);
+      const ms = wholeMs(args.ms) ?? wholeMs(args.timeoutMs) ?? wholeMs(args.time) ?? wholeMs(args.seconds, 1_000);
       if (ms !== undefined) args.ms = ms;
       delete args.timeoutMs; delete args.time; delete args.seconds;
       break;

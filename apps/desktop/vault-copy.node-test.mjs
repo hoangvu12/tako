@@ -120,3 +120,17 @@ test("a Device linked to this computer's Home is no place to copy to, while a se
   assert.deepEqual(await handlers.get("vault-copy:places")({ origin: "https://linked.example.test" }), { here: "server:https://linked.example.test", places: [{ key: "server:https://other.example.test", kind: "server", label: "VPS" }] });
   await assert.rejects(handlers.get("vault-copy:run")({ page: "local" }, { dest: "server:https://linked.example.test", logins: ["l1"] }), /already uses this Vault through Home/);
 });
+
+test("a destination that cannot list its bots gets nothing copied, and the page hears why", async () => {
+  for (const answer of [() => reply({ error: "starting" }, 503), () => { throw new Error("timed out"); }]) {
+    const posts = [];
+    await assert.rejects(copyVaultItems({
+      source: { key: "local", kind: "local", label: "This computer" },
+      dest: { key: "local-2", kind: "local", label: "VPS" },
+      items: { logins: ["login-1"] },
+      handoff: async () => ({ ok: true, login: { site: "ex.test", exactHost: false, username: "u", password: "fake-p", totp: null, bots: ["ember"] } }),
+      localRequest: async (route) => { if (route.startsWith("/api/bots")) return answer(); posts.push(route); return reply({ ok: true }); },
+    }), { message: "VPS did not answer with its bots. Try again in a moment." });
+    assert.deepEqual(posts, []);
+  }
+});

@@ -188,6 +188,22 @@ describe("an OpenAI-compatible provider that refuses large requests", () => {
     expect(logged[0]).not.toMatch(/earlier \d|Summarize|Fixture system/);
   });
 
+  it("still resends smaller when the provider first refused the attached picture", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let first = true;
+    const f = await provider((bytes) => {
+      if (!first) return above(40_000)(bytes);
+      first = false;
+      return { status: 400, body: '{"error":{"message":"This model does not support image input"}}' };
+    });
+    const done = await f.run({ transcript: transcript(20, 3_000) });
+    expect(f.errors()).toEqual([]);
+    expect(done).toMatchObject({ ok: true });
+    expect(f.requests).toHaveLength(3);
+    expect(f.requests[2]!.messages.at(-1)).toEqual(f.requests[1]!.messages.at(-1));
+    expect(f.requests[2]!.messages.at(-1)!.content).toContain("Summarize our conversation.");
+  });
+
   it("fails with one plain message when the smaller resend is still too large", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const f = await provider(above(10_000));

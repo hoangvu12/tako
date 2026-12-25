@@ -522,7 +522,12 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
         case "userInput/requested": {
           if (!active || typeof params.userInputId !== "string") return;
           const questions = museQuestions(params.questions);
-          if (!questions) return;
+          if (!questions) {
+            void host.connection.command("userInput/cancel", { sessionId: String(params.sessionId), userInputId: params.userInputId,
+              reason: "Nobody was shown this question: each one needs its own id and question text. Ask again, or continue without it." })
+              .catch((error: unknown) => failTurn(state, active, error instanceof Error ? error.message : String(error)));
+            return;
+          }
           state.pending.set(params.userInputId, { kind: "question", sessionId: String(params.sessionId), userInputId: params.userInputId, questions });
           emit({ type: "request.opened", threadId, turnId: active.turnId, requestId: params.userInputId, requestType: "question",
             tool: String(params.toolName ?? "ask_user"), summary: questions[0].question.question, questions: questions.map(entry => entry.question) });

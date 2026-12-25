@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -9,7 +11,7 @@ import { afterEach, expect, it } from "vite-plus/test";
 import WebSocket from "ws";
 
 import { removeTempDir } from "../../testing/cleanup.ts";
-import { botAddress, endRelay, openBrowsers } from "./address.ts";
+import { botAddress, endRelay, openBrowsers, saveAddress } from "./address.ts";
 import { NativeMessages } from "./native-messages.ts";
 
 const RELAY = fileURLToPath(new URL("./relay.ts", import.meta.url));
@@ -50,8 +52,8 @@ async function openBrowserIn(folder: string) {
   };
   cleanups.push(close);
   extension.send(hello(BUILD));
-  while (!openBrowsers(folder).length) await sleep(20);
-  return { address: openBrowsers(folder)[0]!, received, tell: (message: object) => extension.send({ to: [1], m: message }), close };
+  while (!(await openBrowsers(folder)).length) await sleep(20);
+  return { address: (await openBrowsers(folder))[0]!, received, tell: (message: object) => extension.send({ to: [1], m: message }), close };
 }
 
 async function connect(address: string) {
@@ -182,10 +184,35 @@ it("is at the same address when the browser opens again, and at none while it is
   const folder = folderForAddresses();
   const first = await openBrowserIn(folder);
   await first.close();
-  expect(openBrowsers(folder)).toEqual([]);
+  expect(await openBrowsers(folder)).toEqual([]);
 
   const again = await openBrowserIn(folder);
   expect(botAddress(again.address, PAINTER)).toBe(botAddress(first.address, PAINTER));
+});
+
+it("is not taken for open after a crash, when another program has its relay's old process number", async () => {
+  const folder = folderForAddresses();
+  const { address, close } = await openBrowserIn(folder);
+  await close();
+  saveAddress(folder, { ...address, pid: process.pid });
+  expect(await openBrowsers(folder)).toEqual([]);
+});
+
+it("is not taken for open when another program answers on its port, which never gets its secret", async () => {
+  const folder = folderForAddresses();
+  const heard: string[] = [];
+  const other = createServer((request, response) => {
+    heard.push(JSON.stringify([request.url, request.headers]));
+    response.end("hello");
+  }).listen(0, "127.0.0.1");
+  cleanups.push(() => { other.closeAllConnections(); other.close(); });
+  await once(other, "listening");
+  const address = { browser: "chrome", instance: "one", port: (other.address() as AddressInfo).port, secret: "a".repeat(64), pid: process.pid };
+  saveAddress(folder, address);
+  expect(await openBrowsers(folder)).toEqual([]);
+  await endRelay(address);
+  expect(heard).toHaveLength(2);
+  expect(heard.join()).not.toContain(address.secret);
 });
 
 it("has an extension of another version of the app reload itself, and takes no bot for it", async () => {
@@ -196,14 +223,14 @@ it("has an extension of another version of the app reload itself, and takes no b
   const extension = new NativeMessages(relay.stdout, relay.stdin, (message) => told.push(message));
   extension.send(hello("an older one"));
   await expect.poll(() => told).toEqual([{ reload: true }]);
-  expect(openBrowsers(folder)).toEqual([]);
+  expect(await openBrowsers(folder)).toEqual([]);
 });
 
 it("ends when the app says so, and for nobody without the key", async () => {
   const folder = folderForAddresses();
   const { address } = await openBrowserIn(folder);
   await endRelay({ ...address, secret: "0".repeat(64) });
-  expect(openBrowsers(folder)).toHaveLength(1);
+  expect(await openBrowsers(folder)).toHaveLength(1);
   await endRelay(address);
   await expect.poll(() => openBrowsers(folder)).toEqual([]);
 });

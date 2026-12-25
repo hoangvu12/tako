@@ -98,7 +98,7 @@ describe("bringing the chosen in", () => {
       memory: { added: 12, sources: ["claudeCode" as const], failed: false },
     }));
     f.api.mockResolvedValue({ ok: true });
-    f.runBotMove.mockResolvedValue([{ app: app("OpenClaw", []), report: { bots: [{ id: "a", skills: 0, memories: 0, notes: 0 }, { id: "b", skills: 0, memories: 0, notes: 0 }], moved: [], unreadable: [], failed: [] } }]);
+    f.runBotMove.mockResolvedValue([{ app: app("OpenClaw", []), report: { bots: [{ id: "a", skills: 0, memories: 0, notes: 0, facts: [] }, { id: "b", skills: 0, memories: 0, notes: 0, facts: [] }], moved: [], unreadable: [], failed: [] } }]);
     const finds = localFinds(plan(app("OpenClaw", ["Atlas", "Juno"])), DETECTION, { now: NOW });
     const run = bringChosen(finds, { dispatch: vi.fn(), firstBotId: "tako", client: { detect: vi.fn(), apply } });
     expect(bringRunNow()).toEqual({ kind: "working", ids: finds.map((find) => find.id), brought: [] });
@@ -120,8 +120,8 @@ describe("bringing the chosen in", () => {
       { name: "Pip", addedAs: "Pip", facts: ["Uses GitHub"] },
     ] as never;
     f.runBotMove.mockResolvedValue([{ app: grok, report: {
-      bots: [{ id: "a", name: "Ada", skills: 2, skillsOff: [], memories: 6, notes: 1, routines: 2, apps: 3, facts: 2 },
-        { id: "f", name: "Fen", skills: 1, skillsOff: [], memories: 3, notes: 0, routines: 1, apps: 2, facts: 2 }],
+      bots: [{ id: "a", name: "Ada", skills: 2, skillsOff: [], memories: 6, notes: 1, routines: 2, apps: 3, facts: ["Name: Priya Lennox", "Time zone: Europe/London"] },
+        { id: "f", name: "Fen", skills: 1, skillsOff: [], memories: 3, notes: 0, routines: 1, apps: 2, facts: ["Name:  Priya Lennox", "Wants briefs under 600 words"] }],
       moved: [], unreadable: [], failed: ["Pip"] } }]);
     const finds = localFinds(plan(app("Grok Bot", ["Ada", "Fen", "Pip"])), null, { now: NOW });
     await bringChosen(finds, { dispatch: vi.fn(), firstBotId: "tako", client: { detect: vi.fn(), apply: vi.fn() } });
@@ -157,16 +157,22 @@ describe("bringing the chosen in", () => {
 
   it("names a failure and keeps what did come in", async () => {
     const apply = vi.fn(async () => { throw new Error("offline"); });
-    f.runBotMove.mockResolvedValue([{ app: app("OpenClaw", []), report: { bots: [{ id: "a", skills: 0, memories: 0, notes: 0 }], moved: [], unreadable: [], failed: [] } }]);
+    f.runBotMove.mockResolvedValue([{ app: app("OpenClaw", []), report: { bots: [{ id: "a", skills: 0, memories: 0, notes: 0, facts: [] }], moved: [], unreadable: [], failed: [] } }]);
     await bringChosen(localFinds(plan(app("OpenClaw", ["Atlas"])), DETECTION, { now: NOW }), { dispatch: vi.fn(), firstBotId: null, client: { detect: vi.fn(), apply } });
     expect(bringRunNow()).toMatchObject({ kind: "done", failed: true, line: "Brought in 1 bot. Some of it couldn't come in. Try again from settings → general → bring in from other apps." });
     expect(bringRunNow(), "a failed find stays one to import again").toMatchObject({ brought: [] });
   });
 
+  it("says some of it couldn't come in when a moved bot's memory is not whole", async () => {
+    f.runBotMove.mockResolvedValue([{ app: app("OpenClaw", []), report: { bots: [{ id: "a", skills: 0, memories: 0, notes: 0, facts: [], memoryLost: true }], moved: [], unreadable: [], failed: [] } }]);
+    await bringChosen(localFinds(plan(app("OpenClaw", ["Atlas"])), {}, { now: NOW }), { dispatch: vi.fn(), firstBotId: null });
+    expect(bringRunNow()).toMatchObject({ failed: true, line: expect.stringContaining("Some of it couldn't come in.") });
+  });
+
   it("brings one app in on its own Import, and remembers it alongside the next", async () => {
     const apply = vi.fn(async () => ({ memory: { added: 12, sources: ["claudeCode" as const], failed: false } }));
     f.api.mockResolvedValue({ ok: true });
-    f.runBotMove.mockResolvedValue([{ app: app("OpenClaw", []), report: { bots: [{ id: "a", skills: 0, memories: 0, notes: 0 }], moved: [], unreadable: [], failed: [] } }]);
+    f.runBotMove.mockResolvedValue([{ app: app("OpenClaw", []), report: { bots: [{ id: "a", skills: 0, memories: 0, notes: 0, facts: [] }], moved: [], unreadable: [], failed: [] } }]);
     const finds = localFinds(plan(app("OpenClaw", ["Atlas"])), DETECTION, { now: NOW });
     const [openclaw, claude] = ["bots:openclaw", "setup:claudeCode"].map((id) => finds.find((find) => find.id === id)!);
     await bringChosen([openclaw!], { dispatch: vi.fn(), firstBotId: null, client: { detect: vi.fn(), apply } });

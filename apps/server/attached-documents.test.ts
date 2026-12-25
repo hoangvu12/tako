@@ -30,6 +30,14 @@ describe("attached documents in the turn", () => {
     expect(existsSync(join(cacheDir, `${basename(path)}.txt`))).toBe(true);
   });
 
+  it("gives the bot a document's text when it can't be kept", async () => {
+    const path = upload(".pdf", pdfFixture(["Invoice INV-2292"]));
+    const notAFolder = join(home, "not-a-folder");
+    writeFileSync(notAFolder, "");
+    const result = await withAttachedDocuments(tag(path, "invoice.pdf"), { vision: false, imageRoom: 10, attachmentsDir, cacheDir: notAFolder });
+    expect(result.text).toContain("Invoice INV-2292");
+  });
+
   it("reads Word and Excel uploads", async () => {
     const docx = upload(".docx", buildZip([{ name: "word/document.xml", data: "<w:p><w:r><w:t>Notice period:</w:t></w:r><w:r><w:tab/><w:t xml:space=\"preserve\">60 days &amp; negotiable</w:t></w:r></w:p>" }]));
     const xlsx = upload(".xlsx", buildZip([

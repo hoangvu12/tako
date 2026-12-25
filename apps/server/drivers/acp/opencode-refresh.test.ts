@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vite-plus/test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,9 @@ import { typedOpenCodeModel, typedOpenCodeModelId } from "../../../../packages/s
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { recordEvents, type EventRecorder } from "../../testing/events.ts";
 import type { ModelCatalog, ProviderInstance } from "../../contracts.ts";
+import { readStartupModelCacheEntry } from "../../startup-model-catalog.ts";
 import {
+  canRunOpenCode,
   createOpenCodeDriver,
   discoverOpenCodeModels,
   openCodeSpawnFingerprint,
@@ -86,6 +88,38 @@ describe("OpenCode Refresh", () => {
     expect(asked.at(-1)).toBe(true);
   });
 
+  it("keeps the models it has when OpenCode stops answering, without calling them just read", async () => {
+    const { env } = home(STALE, STALE);
+    let broken = {};
+    const { instance } = await start("opencode-refresh-broken", env, (environment, cli, options) => discoverOpenCodeModels({ ...environment, ...broken }, cli, options));
+    await instance.refreshModels?.();
+    expect(readStartupModelCacheEntry("opencode-refresh-broken")?.checkedAt).toEqual(expect.any(Number));
+    broken = { FAKE_ACP_MODE: "exit-early", FAKE_ACP_MODELS_LIST: "v2" };
+    await instance.refreshModels?.();
+    expect(ids(instance.models)).toEqual(expect.arrayContaining(STALE.split("\n")));
+    expect(readStartupModelCacheEntry("opencode-refresh-broken")).toMatchObject({ checkedAt: 0 });
+  });
+
+  it("reads the models once the folder it reads them in can be made again", async () => {
+    const { env } = home(STALE, STALE);
+    const sessionOnly = { ...env, FAKE_ACP_MODELS_LIST: "v2" };
+    const data = mkdtempSync(join(tmpdir(), "tako-opencode-data-"));
+    scratches.push(data);
+    const inTheWay = join(data, "providers");
+    writeFileSync(inTheWay, "a file where the folder goes");
+    vi.stubEnv("TAKO_DATA_DIR", data);
+    vi.resetModules();
+    try {
+      const fresh = await import("./opencode-go.ts");
+      expect(ids(await fresh.discoverOpenCodeModels(sessionOnly, FAKE_CLI))).toEqual([]);
+      rmSync(inTheWay);
+      expect(ids(await fresh.discoverOpenCodeModels(sessionOnly, FAKE_CLI))).toEqual(expect.arrayContaining(STALE.split("\n")));
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   it("starts a fresh OpenCode for the next turn only when the refresh changed the models", async () => {
     const { env, upstream } = home(STALE, STALE);
     await discoverOpenCodeModels(env, FAKE_CLI);
@@ -95,6 +129,26 @@ describe("OpenCode Refresh", () => {
     writeFileSync(upstream, FRESH);
     await discoverOpenCodeModels(env, FAKE_CLI, { refresh: true });
     expect(openCodeSpawnFingerprint(env, FAKE_CLI)).not.toBe(before);
+  });
+
+  it("keeps two people's OpenCode apart, though they run the same program", async () => {
+    const mine = home(STALE, FRESH), theirs = home(STALE, STALE);
+    const nothing = async () => ({ default: "", options: [] });
+    expect(await canRunOpenCode(theirs.env, FAKE_CLI, nothing)).toBe(false);
+    await discoverOpenCodeModels(mine.env, FAKE_CLI);
+    expect(await canRunOpenCode(mine.env, FAKE_CLI, nothing)).toBe(true);
+    expect(await canRunOpenCode(theirs.env, FAKE_CLI, nothing)).toBe(false);
+    const before = openCodeSpawnFingerprint(theirs.env, FAKE_CLI);
+    await discoverOpenCodeModels(mine.env, FAKE_CLI, { refresh: true });
+    expect(openCodeSpawnFingerprint(theirs.env, FAKE_CLI)).toBe(before);
+  });
+
+  it.each(["OPENCODE_AUTH_CONTENT", "OPENCODE_API_KEY"])("keeps two logins given by %s apart in the same folders", async (name) => {
+    const { env } = home(STALE, STALE);
+    const nothing = async () => ({ default: "", options: [] });
+    await discoverOpenCodeModels({ ...env, [name]: '{"openrouter":{"key":"one"}}' }, FAKE_CLI);
+    expect(await canRunOpenCode({ ...env, [name]: '{"openrouter":{"key":"one"}}' }, FAKE_CLI, nothing)).toBe(true);
+    expect(await canRunOpenCode({ ...env, [name]: '{"openrouter":{"key":"two"}}' }, FAKE_CLI, nothing)).toBe(false);
   });
 
   it("runs a newly offered model on the turn right after the refresh", async () => {

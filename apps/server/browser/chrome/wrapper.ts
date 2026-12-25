@@ -92,7 +92,9 @@ export async function primaryScreen(platform: NodeJS.Platform, env: NodeJS.Proce
     if (platform === "win32") return parse(await runCommand("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_SCREEN], 15_000)) ?? SERVER_SCREEN;
     if (platform === "linux" && env.DISPLAY) {
       const lines = (await runCommand("xrandr", ["--current"], 5_000)).split("\n").filter((line) => / connected /u.test(line));
-      return parse(lines.find((line) => / primary /u.test(line)) ?? lines[0] ?? "") ?? SERVER_SCREEN;
+      const pixels = parse(lines.find((line) => / primary /u.test(line)) ?? lines[0] ?? "") ?? SERVER_SCREEN;
+      const scale = Number(env.GDK_SCALE) || 1;
+      return { width: Math.round(pixels.width / scale), height: Math.round(pixels.height / scale) };
     }
   } catch {}
   return SERVER_SCREEN;
