@@ -116,7 +116,8 @@ export function createTurnSends(deps: TurnSendsDeps) {
         turn.endCall = event.itemId ?? "";
         if (!event.itemId) arm(turn, threadId);
       } else if (!turn.endArmed && event.type === "item.completed" && event.itemType === "tool" && event.itemId === turn.endCall) {
-        arm(turn, threadId);
+        if (event.ok) arm(turn, threadId);
+        else turn.endCall = undefined;
       }
       return event;
     },
