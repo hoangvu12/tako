@@ -134,6 +134,13 @@ describe.skipIf(process.platform === "win32")("background job supervisor", () =>
     await expect.poll(() => supervisor.logs(job.id, "bot-a")).toBe("key [secret] then s3cr");
   });
 
+  it("never shows a secret whose start came out as output and whose end as an error", async () => {
+    const { supervisor } = harness();
+    const { job } = await supervisor.start(spec("printf 'key s3cr3t-'; exec 1>&-; sleep 0.3; printf 'value end' >&2"));
+    await expect.poll(() => supervisor.get(job.id, "bot-a")?.state, { timeout: 5_000 }).toBe("done");
+    await expect.poll(() => supervisor.logs(job.id, "bot-a")).toBe("key [secret] end");
+  });
+
   it("hands a notify from the live run to the host, rate-limited, and refuses a stale token", async () => {
     const { supervisor, delivered, tokens } = harness({ limits: { notifiesPerHour: 2, restartBaseMs: 20 } });
     const { job } = await supervisor.start(spec("sleep 30"));

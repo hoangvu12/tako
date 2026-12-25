@@ -345,10 +345,16 @@ export class JobSupervisor {
       const stamp = this.options.stamp?.(child.pid);
       if (stamp) job.pidStamp = stamp; else delete job.pidStamp;
     }
-    for (const output of [child.stdout, child.stderr]) {
-      const redactor = chunkRedactor(live.secrets);
-      output?.on("data", (chunk: Buffer | string) => this.appendLog(job, redactor.next(chunk)));
-      output?.once("end", () => this.appendLog(job, redactor.rest()));
+    const redactor = outputRedactor(live.secrets);
+    const open = new Set(OUTPUTS.filter((name) => child[name]));
+    for (const name of open) {
+      const decoder = new StringDecoder("utf8");
+      child[name]!.on("data", (chunk: Buffer | string) => this.appendLog(job, redactor.next(name, typeof chunk === "string" ? chunk : decoder.write(chunk))));
+      child[name]!.once("end", () => {
+        this.appendLog(job, redactor.next(name, decoder.end()));
+        open.delete(name);
+        if (!open.size) this.appendLog(job, redactor.rest());
+      });
     }
     let ended = false;
     const exited = (code: number | null, signal: NodeJS.Signals | null, error?: Error) => {
@@ -484,19 +490,28 @@ export function redact(text: string, secrets: readonly string[]): string {
   return out;
 }
 
-function chunkRedactor(secrets: readonly string[]): { next(chunk: Buffer | string): string; rest(): string } {
-  const decoder = new StringDecoder("utf8");
-  let possibleSecretStart = "";
+const OUTPUTS = ["stdout", "stderr"] as const;
+type Output = typeof OUTPUTS[number];
+
+function outputRedactor(secrets: readonly string[]): { next(output: Output, text: string): string; rest(): string } {
+  const possibleSecretStart: Record<Output, string> = { stdout: "", stderr: "" };
   const startsSecret = (ending: string) => secrets.some((secret) => secret.length > ending.length && secret.startsWith(ending));
   const longest = Math.max(0, ...secrets.map((secret) => secret.length - 1));
   return {
-    next(chunk) {
-      const text = redact(possibleSecretStart + (typeof chunk === "string" ? chunk : decoder.write(chunk)), secrets);
+    next(output, added) {
+      const other = output === "stdout" ? "stderr" : "stdout";
+      let text = redact(possibleSecretStart[output] + added, secrets);
+      const afterOther = possibleSecretStart[other] + text;
+      const acrossBoth = redact(afterOther, secrets);
+      if (acrossBoth !== afterOther) {
+        text = acrossBoth;
+        possibleSecretStart[other] = "";
+      }
       let from = Math.max(0, text.length - longest);
       while (from < text.length && !startsSecret(text.slice(from))) from += 1;
-      possibleSecretStart = text.slice(from);
+      possibleSecretStart[output] = text.slice(from);
       return text.slice(0, from);
     },
-    rest: () => possibleSecretStart + decoder.end(),
+    rest: () => redact(possibleSecretStart.stdout + possibleSecretStart.stderr, secrets),
   };
 }
