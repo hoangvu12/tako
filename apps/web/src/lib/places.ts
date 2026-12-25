@@ -40,15 +40,12 @@ export function usePlaces(): RailState {
   return state;
 }
 
-export type PlaceRemoveOutcome = "removed" | "unsupported" | "failed";
+export type PlaceRemoveOutcome = "removed" | "failed";
 
 export async function removePlace(id: string): Promise<PlaceRemoveOutcome> {
-  const remove = bridge()?.remove;
-  if (!remove) return "unsupported";
-  const answer = await remove(id).catch(() => null);
-  if (!answer) return "failed";
-  if (answer.outcome === "removed") void refreshPlaces();
-  return answer.outcome;
+  const answer = await bridge()?.remove?.(id).catch(() => null);
+  if (answer?.outcome === "removed") void refreshPlaces();
+  return answer?.outcome ?? "failed";
 }
 
 export type { RailPlace, RailState };

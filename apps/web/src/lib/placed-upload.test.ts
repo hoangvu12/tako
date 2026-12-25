@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { pendingFileAttachment, type FileAttachment } from "./composer-attachments";
+import { optimisticImageAttachment, pendingFileAttachment, type FileAttachment } from "./composer-attachments";
 import { appendDraftAttachments, getDraftAttachments, setDraftAttachments } from "./drafts";
+import { uploadFailure } from "./intake-files";
 import { retryPlacedUpload, sendPlacedUpload } from "./placed-upload";
 import { cancelUpload, uploadSource, uploadState } from "./upload-progress";
 import { setUploadRoute, type UploadInit, type UploadProgress } from "./upload-request";

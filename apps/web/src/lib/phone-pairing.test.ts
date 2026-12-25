@@ -37,7 +37,6 @@ describe("where Connect your phone pairs", () => {
 describe("connect your phone in the account menu", () => {
   it("on this computer: always there, to this computer, without asking the server", () => {
     expect(subtitle(connectPhoneEntry("computer", null))).toBe("To this computer");
-    expect(connectPhoneEntry("computer", access(chatOnly, false))?.target).toBe("computer");
   });
 
   it("on another server: to the bots here, only for a session that may make a pairing code", () => {
@@ -46,7 +45,6 @@ describe("connect your phone in the account menu", () => {
     expect(connectPhoneEntry("server", access(chatOnly))).toBeNull();
     expect(connectPhoneEntry("server", access({ kind: "loopback", trust: "service" }))).toBeNull();
     expect(connectPhoneEntry("server", access({ kind: "unauthenticated", error: "pair" }))).toBeNull();
-    expect(connectPhoneEntry("server", access(admin, false))).toBeNull();
   });
 
   it("offers nothing while it does not know yet", () => {

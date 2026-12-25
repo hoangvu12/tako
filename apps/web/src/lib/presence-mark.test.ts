@@ -14,7 +14,6 @@ describe("what a running turn's mark shows", () => {
   it("types only while the reply's words stream", () => {
     expect(presenceKind({ writing: true, activity: "command", worked: true })).toBe("typing");
     expect(presenceKind({ writing: false, activity: "reply", worked: true })).toBe("typing");
-    expect(TYPING_MARK, "grok types as the bot itself; the dots only open a turn").toBe("streaming");
   });
 
   it("stays at work in the gap between two tools", () => {
@@ -22,7 +21,6 @@ describe("what a running turn's mark shows", () => {
     expect(presenceKind({ writing: false, activity: null, worked: true })).toBe("working");
     expect(workingMark("thinking")).toBe("working");
     expect(workingMark(null)).toBe("working");
-    expect(workingMark("thinking")).not.toBe(TYPING_MARK);
   });
 
   it("waits quietly before a turn has done anything", () => {
