@@ -196,6 +196,20 @@ describe("snapshot", () => {
     expect(readFileSync(join(cwd, "secret.txt"), "utf8")).toBe("tracked until ignored");
   });
 
+  it("never stores what is written to a tracked file after it became ignored", async () => {
+    const { bot, cwd } = workspace();
+    const storedObjects = () => userGit(shadowOf(bot, cwd), "cat-file", "--batch-all-objects", "--batch-check=%(objectname)").trim().split("\n");
+    const contentId = () => userGit(cwd, "hash-object", "secret.txt").trim();
+    writeFileSync(join(cwd, "secret.txt"), "harmless while tracked");
+    const first = await snapshot(bot, cwd, "tracked");
+    expect(storedObjects()).toContain(contentId());
+    writeFileSync(join(cwd, ".gitignore"), "secret.txt\n");
+    writeFileSync(join(cwd, "secret.txt"), "private once ignored");
+    expect(await diffWorkingTree(bot, cwd, first!)).toEqual({ changed: [], added: [".gitignore"], deleted: ["secret.txt"] });
+    expect(await snapshot(bot, cwd, "ignored")).not.toBe(first);
+    expect(storedObjects()).not.toContain(contentId());
+  });
+
   it("matches a from-empty rebuild when a folder becomes, then stops being, a nested repo", async () => {
     const { bot, cwd } = workspace();
     writeFileSync(join(cwd, "a.txt"), "outer");

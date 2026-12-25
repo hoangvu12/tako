@@ -272,18 +272,12 @@ async function readHead(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSigna
   return { hash, tree, base };
 }
 
-/** Rewrites its config files on every use so exclude-list updates reach existing shadows. */
-async function ensureShadow(cwd: string, env: NodeJS.ProcessEnv, shadow: string, signal?: AbortSignal): Promise<Head> {
-  signal?.throwIfAborted();
-  mkdirSync(shadow, { recursive: true, mode: 0o700 });
-  writeFileSync(join(shadow, "gitconfig"), GITCONFIG, { mode: 0o600 });
-  writeFileSync(join(shadow, "gitconfig_empty"), "", { mode: 0o600 });
-  if (!existsSync(join(shadow, ".git", "HEAD"))) {
-    // --template= keeps the user's init.templateDir hooks/config out
-    await runGit(["init", "--initial-branch=main", "--template="], cwd, env, signal);
-  }
-  mkdirSync(join(shadow, ".git", "info"), { recursive: true });
-  writeFileSync(join(shadow, ".git", "info", "exclude"), EXCLUDES);
+async function waitForAllThenThrow<T extends readonly unknown[] | []>(work: T) {
+  await Promise.allSettled(work);
+  return Promise.all(work);
+}
+
+async function taggedCachePatterns(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<Set<string>> {
   // Cargo and other tools put caches outside target/ or build/; honour the standard CACHEDIR.TAG.
   const tags = (await runGit(["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "**/CACHEDIR.TAG"], cwd, env, signal)).split("\0");
   const cachePatterns = new Set<string>();
@@ -299,11 +293,28 @@ async function ensureShadow(cwd: string, env: NodeJS.ProcessEnv, shadow: string,
     } catch {
     }
   }
+  return cachePatterns;
+}
+
+/** Rewrites its config files on every use so exclude-list updates reach existing shadows. */
+async function ensureShadow(cwd: string, env: NodeJS.ProcessEnv, shadow: string, signal?: AbortSignal): Promise<Head> {
+  signal?.throwIfAborted();
+  mkdirSync(shadow, { recursive: true, mode: 0o700 });
+  writeFileSync(join(shadow, "gitconfig"), GITCONFIG, { mode: 0o600 });
+  writeFileSync(join(shadow, "gitconfig_empty"), "", { mode: 0o600 });
+  if (!existsSync(join(shadow, ".git", "HEAD"))) {
+    // --template= keeps the user's init.templateDir hooks/config out
+    await runGit(["init", "--initial-branch=main", "--template="], cwd, env, signal);
+  }
+  mkdirSync(join(shadow, ".git", "info"), { recursive: true });
+  writeFileSync(join(shadow, ".git", "info", "exclude"), EXCLUDES);
+  const [cachePatterns, currentHead] = await waitForAllThenThrow([
+    taggedCachePatterns(cwd, env, signal),
+    readHead(cwd, env, signal).catch(() => null),
+  ]);
   writeFileSync(join(shadow, ".git", "info", "exclude"), EXCLUDES + [...cachePatterns].join("\n") + "\n");
-  let head: Head;
-  try {
-    head = await readHead(cwd, env, signal);
-  } catch {
+  let head = currentHead;
+  if (head === null) {
     await runGit(["commit", "--no-verify", "--allow-empty", "-m", "checkpoint base"], cwd, env, signal);
     head = await readHead(cwd, env, signal);
   }
@@ -362,10 +373,11 @@ async function indexNeedsRebuild(cwd: string, env: NodeJS.ProcessEnv, signal?: A
     if (e instanceof GitTimeoutError || signal?.aborted) throw e;
     return null;
   });
-  const ignored = await list(["ls-files", "--cached", "--ignored", "--exclude-standard", "-z"]);
-  if (ignored === null || ignored.length > 0) return true;
-  const staged = await list(["ls-files", "--stage", "-z"]);
-  if (staged === null) return true;
+  const [ignored, staged] = await waitForAllThenThrow([
+    list(["ls-files", "--cached", "--ignored", "--exclude-standard", "-z"]),
+    list(["ls-files", "--stage", "-z"]),
+  ]);
+  if (ignored === null || ignored.length > 0 || staged === null) return true;
   const paths: string[] = [];
   const parents = new Set<string>();
   for (const entry of staged.split("\0")) {
@@ -383,6 +395,9 @@ async function indexNeedsRebuild(cwd: string, env: NodeJS.ProcessEnv, signal?: A
   return (process.platform === "darwin" || process.platform === "win32") && (await caseRenamed(cwd, paths));
 }
 
+/** Git streams files over this size into one pack instead of writing an object file for each, except files it has to convert. */
+const INTO_ONE_PACK = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.bigFileThreshold", GIT_CONFIG_VALUE_0: "1" };
+
 async function stageWorkTree(cwd: string, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<void> {
   if (await indexNeedsRebuild(cwd, env, signal)) await runGit(["read-tree", "--empty"], cwd, env, signal);
   await runGit(["add", "-A", "--ignore-errors", "."], cwd, env, signal);
@@ -393,7 +408,8 @@ type CommitResult = { hash: string; advanced: boolean; compacted: boolean };
 /** A partial capture never replaces the last usable checkpoint; with `pin`, the pin lands in the ref transaction that moves HEAD. */
 async function commitAll(cwd: string, env: NodeJS.ProcessEnv, head: Head, label: string, pin?: string, signal?: AbortSignal): Promise<CommitResult | null> {
   try {
-    await stageWorkTree(cwd, env, signal);
+    const nothingCaptured = head.hash === head.base;
+    await stageWorkTree(cwd, nothingCaptured ? { ...env, ...INTO_ONE_PACK } : env, signal);
   } catch (e) {
     if (e instanceof GitTimeoutError) throw e;
     return null;
