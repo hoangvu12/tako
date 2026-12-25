@@ -19,9 +19,16 @@ afterEach(() => {
 });
 
 it("draws the person's bars in the new ink after a switch between light and dark", async () => {
-  const painted: string[] = [];
-  const context = { setTransform() {}, clearRect() {}, beginPath() {}, roundRect() {}, fill() {}, set fillStyle(colour: string) { painted.push(colour); } };
-  const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+  const drawn: string[] = [];
+  let isOutlined = false;
+  const context: Pick<CanvasRenderingContext2D, "setTransform" | "clearRect" | "beginPath" | "roundRect" | "fill" | "fillStyle"> = {
+    fillStyle: "", setTransform() {}, clearRect() {},
+    beginPath() { isOutlined = false; },
+    roundRect(_x, _y, width, height = 0) { isOutlined = width > 0 && height > 0; },
+    fill() { if (isOutlined) drawn.push(String(this.fillStyle)); },
+  };
+  const own = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext")!;
+  Object.defineProperty(HTMLCanvasElement.prototype, "getContext", { configurable: true, value: () => context });
   const page = document.documentElement;
   const wear = (scheme: string, ink: string) => {
     page.style.setProperty("--code-color-scheme", scheme);
@@ -31,11 +38,11 @@ it("draws the person's bars in the new ink after a switch between light and dark
   try {
     wear("dark", "rgb(240, 241, 242)");
     await act(async () => root.render(createElement(VoiceCallWave, { source: () => ({ level: 1, who: "person" as const }), botColor: "rgb(9, 9, 9)" })));
-    await vi.waitFor(() => expect(painted.at(-1)).toContain("rgba(240, 241, 242"));
+    await vi.waitFor(() => expect(drawn.at(-1)).toContain("rgba(240, 241, 242"));
     await act(async () => { wear("light", "rgb(20, 21, 22)"); });
-    await vi.waitFor(() => expect(painted.at(-1)).toContain("rgba(20, 21, 22"));
+    await vi.waitFor(() => expect(drawn.at(-1)).toContain("rgba(20, 21, 22"));
   } finally {
-    getContext.mockRestore();
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", own);
     page.removeAttribute("style");
     delete page.dataset.skin;
   }
