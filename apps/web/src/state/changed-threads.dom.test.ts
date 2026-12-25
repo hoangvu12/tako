@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { createThreadFrames } from "../../../server/host/thread-frames";
+import { refreshSnapshot } from "../mobile/refresh";
 import { StoreProvider, useStore } from "./store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,6 +24,7 @@ let root: Root;
 let sent: number;
 let kinds: string[];
 let bots: ReturnType<typeof row>[];
+let snapshotReads: number;
 let slowAnswer: (body: object) => void;
 let noteSentAndShorten: ReturnType<typeof createThreadFrames>;
 
@@ -53,12 +55,16 @@ beforeEach(async () => {
   localStorage.clear();
   sent = 0;
   kinds = [];
+  snapshotReads = 0;
   bots = [row("front", [thread("front-chat")]), row("ada", [thread("chat"), thread("report", { busy: true }), thread("count", { busy: true })]), row("bo", [thread("bo-chat"), thread("bo-job", { busy: true })])];
   noteSentAndShorten = createThreadFrames((id) => ({ kind: "bot", bot: bots.find((bot) => bot.id === id)! }), () => false);
   vi.stubGlobal("EventSource", FixtureEventSource);
-  vi.stubGlobal("fetch", (path: string, init?: RequestInit) => init?.method === "POST" && path.endsWith("/projects")
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
+    if (path.startsWith("/api/bots?")) snapshotReads++;
+    return init?.method === "POST" && path.endsWith("/projects")
     ? new Promise<Response>((resolve) => { slowAnswer = (body) => resolve(new Response(JSON.stringify(body))); })
-    : Promise.resolve(new Response(JSON.stringify(path.startsWith("/api/bots?") ? { bots } : path.startsWith("/api/transcripts") ? { threads: [] } : path.startsWith("/api/routines") ? { routines: [], runs: [] } : path.startsWith("/api/webhooks") ? { webhooks: [], attempts: [] } : path.startsWith("/api/instances") ? { instances: [] } : {}))));
+    : Promise.resolve(new Response(JSON.stringify(path.startsWith("/api/bots?") ? { bots } : path.startsWith("/api/transcripts") ? { threads: [] } : path.startsWith("/api/routines") ? { routines: [], runs: [] } : path.startsWith("/api/webhooks") ? { webhooks: [], attempts: [] } : path.startsWith("/api/instances") ? { instances: [] } : {})));
+  });
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root.render(createElement(StoreProvider, null, createElement(Screen))));
   await settle();
@@ -69,22 +75,82 @@ beforeEach(async () => {
 });
 afterEach(async () => { await act(async () => root.unmount()); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
-it.each([["the same bot", "ada", "count"], ["another bot", "bo", "bo-job"]])("stops showing a finished thread as working, after a slow answer brought that back, once a turn of %s ends", async (_which, endsBot, endsThread) => {
-  await act(async () => store.dispatch({ type: "createProject", botId: "ada", name: "Numbers" }));
-  const asItWas = bots.find((bot) => bot.id === "ada")!;
-  await patch("ada", "report", { busy: false });
-  await patch("ada", "report", { unread: true });
-  expect(held("ada", "report")).toMatchObject({ busy: false, unread: true });
-
-  slowAnswer({ bot: asItWas, project: { id: "p1", name: "Numbers" } });
+const askSlowly = () => act(async () => store.dispatch({ type: "createProject", botId: "ada", name: "Numbers" }));
+const answerWith = async (bot: object) => {
+  slowAnswer({ bot, project: { id: "p1", name: "Numbers" } });
   await settle();
-  expect(held("ada", "report")).toMatchObject({ busy: true, unread: false });
+};
+const ada = () => bots.find((bot) => bot.id === "ada")!;
+
+it("shows a finished thread as finished when an answer from before its end arrives after it, with nothing else happening", async () => {
+  await askSlowly();
+  const asItWas = ada();
+  await patch("ada", "report", { busy: false, unread: true });
+  expect(kinds).toEqual(["bot"]);
+
+  await answerWith(asItWas);
+  expect(held("ada", "report")).toMatchObject({ busy: false, unread: true });
+  expect(kinds).toEqual(["bot"]);
+});
+
+it("keeps an edit still being saved when it reads the chats again after a late answer", async () => {
+  await askSlowly();
+  const asItWas = ada();
+  await patch("ada", "report", { busy: false });
+  await act(async () => store.dispatch({ type: "updateBot", botId: "ada", patch: { description: "Being typed" } }));
+  await answerWith(asItWas);
+  expect(held("ada", "report")).toMatchObject({ busy: false });
+  expect(store.state.bots.find((bot) => bot.id === "ada")).toMatchObject({ description: "Being typed" });
+});
+
+it("keeps a bot deleted when an answer from before the deletion arrives after it", async () => {
+  await askSlowly();
+  const asItWas = ada();
+  bots = bots.filter((bot) => bot.id !== "ada");
+  await receive(`id: run:${++sent}\ndata: ${JSON.stringify({ kind: "bot.deleted", botId: "ada" })}\n\n`);
+  await answerWith(asItWas);
+  expect(store.state.bots.map((bot) => bot.id)).toEqual(["front", "bo"]);
+});
+
+it("shows a finished thread as finished after a pull to refresh that was answered from before its end", async () => {
+  let answerRefresh!: () => void;
+  const older = JSON.stringify({ bots });
+  const usual = fetch;
+  vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => { answerRefresh = () => resolve(new Response(older)); }));
+  const refreshed = refreshSnapshot(store.state, store.dispatch);
+  vi.stubGlobal("fetch", usual);
+  await patch("ada", "report", { busy: false });
+  answerRefresh();
+  await act(async () => refreshed);
+  await settle();
+  expect(held("ada", "report")).toMatchObject({ busy: false });
+});
+
+it("does not read the chats again for an answer no frame overtook, or one that changes nothing", async () => {
+  const before = snapshotReads;
+  await askSlowly();
+  bots = bots.map((bot) => (bot.id === "ada" ? { ...bot, name: "Ada L" } : bot));
+  await answerWith(ada());
+  expect(store.state.bots.find((bot) => bot.id === "ada")!.name).toBe("Ada L");
+
+  await askSlowly();
   await patch("ada", "chat", { title: "Renamed" });
-  expect(held("ada", "report")).toMatchObject({ busy: true, unread: false });
+  await answerWith(ada());
+  expect(held("ada", "chat")).toMatchObject({ title: "Renamed" });
+  expect(snapshotReads).toBe(before);
+});
+
+it.each([["the same bot", "ada", "count"], ["another bot", "bo", "bo-job"]])("catches up on a change it missed once a turn of %s ends", async (_which, endsBot, endsThread) => {
+  bots = bots.map((bot) => (bot.id === "ada" ? { ...bot, tasks: bot.tasks.map((task) => (task.threadId === "report" ? { ...task, unread: true } : task)) } : bot));
+  const missed = { kind: "bot", bot: ada() };
+  noteSentAndShorten(missed, `id: run:${++sent}\ndata: ${JSON.stringify(missed)}\n\n`);
+  await patch("ada", "chat", { title: "Renamed" });
+  expect(kinds).toEqual(["bot.threads"]);
+  expect(held("ada", "report")).toMatchObject({ unread: false });
 
   await patch(endsBot, endsThread, { busy: false });
   expect(held(endsBot, endsThread)).toMatchObject({ busy: false });
-  expect(held("ada", "report")).toMatchObject({ busy: false, unread: true });
+  expect(held("ada", "report")).toMatchObject({ unread: true });
   expect(held("ada", "chat")).toMatchObject({ title: "Renamed" });
 });
 

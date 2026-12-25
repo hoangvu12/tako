@@ -255,7 +255,7 @@ import { createLiveApprovalMode } from "./host/live-approval.ts";
 import { escapeNotes, labelledLine, oneLineJson, OUTSIDE, peerLineText, reportNote, requestWorkOrigin, type WorkOrigin } from "./peer-provenance.ts"; import { passedOnFrom, passedOnIn, passedOnLead, passOn, type PersonWords } from "./passed-on.ts"; import { PROVENANCE_PROMPT } from "./provenance-label.ts"; import { createLineLabels } from "./host/line-labels.ts";
 import { messagePages, pageMessage, pageSize, slimMessage } from "./host/message-pages.ts";
 import { createPersonBehind } from "./host/person-behind.ts";  import { createQueuedReason } from "./host/queued-reason.ts";
-import { ReplayBuffer, type ReplayFrame } from "./host/sse-replay.ts"; import { createThreadFrames } from "./host/thread-frames.ts";
+import { ReplayBuffer, type ReplayFrame } from "./host/sse-replay.ts"; import { createThreadFrames, takesChangedThreads } from "./host/thread-frames.ts";
 import { createRuntimeFrames } from "./host/runtime-frames.ts";
 import {
   sectionKey,
@@ -3600,7 +3600,7 @@ const streamFor = (client: SseClient, person: string | undefined) => !person || 
 const seesEveryThread = (client: SseClient) => client.viewer.kind === "all" && !visibleTo(client.viewer).filtersThreads;
 
 function frameFor(client: SseClient, { seq, payload, frame, clientFrame, changedThreadsFrame }: ReplayFrame): string | null {
-  if (changedThreadsFrame && client.changedThreads && client.admin && seesEveryThread(client)) return changedThreadsFrame;
+  if (changedThreadsFrame && takesChangedThreads(client, visibleTo(client.viewer))) return changedThreadsFrame;
   // Admin-only frames (clientFrame null) never reach members, and a member never falls back to the admin frame.
   const own = client.admin ? frame : clientFrame;
   return payload ? memberFrame(client, seq, payload, own) : own;

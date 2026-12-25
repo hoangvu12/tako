@@ -5,6 +5,9 @@ type SentThreads = Map<string, { json: string; busy: boolean }>;
 
 const dataLine = (payload: object) => `data: ${JSON.stringify(payload)}\n\n`;
 
+export const takesChangedThreads = (client: { changedThreads: boolean; admin: boolean; viewer: { kind: string } }, visible: { filtersThreads: boolean }) =>
+  client.changedThreads && client.admin && client.viewer.kind === "all" && !visible.filtersThreads;
+
 export function createThreadFrames(botFrameNow: (botId: string) => Payload | null, isRelayed: (payload: Payload) => boolean) {
   const sent = new Map<string, SentThreads>();
   const shortSinceWhole = new Set<string>();

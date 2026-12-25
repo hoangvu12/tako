@@ -89,7 +89,7 @@ import { t } from "@/lib/i18n";
 import { createBotPatchQueue, flushWhenLeaving, keepaliveFits, type BotUpdatePatch } from "./bot-patch-queue"; import { createNewTaskOnce } from "./new-task-once";
 import { liveCallFromFrame, nextLiveCallLookup } from "./live-call";
 import { isNoAiRefusal, refusalConnects, refusalFoundAi, useChatErrorClear } from "./chat-error";
-import { openLiveEvents, publishLiveFrame, publishMissedFrames, withoutScreenPixels, type PageFrame } from "@/lib/live-events"; import { mergeChangedThreads } from "./changed-threads";
+import { openLiveEvents, publishLiveFrame, publishMissedFrames, withoutScreenPixels, type PageFrame } from "@/lib/live-events"; import { mergeChangedThreads } from "./changed-threads"; import { noteBotFrameApplied, rereadsAfterLateAnswers } from "./late-answers";
 import { readOnCurrentRoute } from "@/lib/route-change";
 import { unlessRefused } from "@/lib/admin-scope";
 import { olderRunsSince, ROUTINE_RUNS_WINDOW_MS, trimRoutineRuns, withOlderRoutineRuns } from "./routine-runs";
@@ -636,7 +636,7 @@ export type Action =
   | { type: "duplicateBot"; botId: string }
   | { type: "markUnread"; botId: string }
   | { type: "botPatched"; bot: BotAnnouncement }
-  | { type: "botThreadsPatched"; bot: BotAnnouncement; threadIds: string[] }
+  | { type: "botFrame"; bot: BotAnnouncement; threadIds?: string[] }
   | { type: "messageAdded"; threadId: string; message: Message }
   | { type: "messagePatched"; threadId: string; message: Message }
   | { type: "optimisticMessageRemoved"; threadId: string; sendId: string; restoreLeafId?: string | null }
@@ -1029,7 +1029,8 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     }
     case "markUnread":
       return updateBot(withMascotMotion(state, action.botId, "surprise"), action.botId, (b) => ({ ...b, unread: true }));
-    case "botThreadsPatched": {
+    case "botFrame": {
+      if (!action.threadIds) return reducer(state, { type: "botPatched", bot: action.bot });
       const tasks = mergeChangedThreads(state.bots.find((b) => b.id === action.bot.id)?.tasks, action.bot.tasks ?? [], action.threadIds);
       return tasks ? reducer(state, { type: "botPatched", bot: { ...action.bot, tasks } }) : { ...state, snapshotRereads: (state.snapshotRereads ?? 0) + 1 };
     }
@@ -1808,7 +1809,9 @@ export function retryLoad(): void {
   retryHydrate?.();
 }
 
-let rereadSnapshot: (() => void) | null = null;
+const storeReducer = rereadsAfterLateAnswers(reducer);
+
+let rereadSnapshot: ((alsoAfterThisOne?: boolean) => void) | null = null;
 /** Reads the whole snapshot again while the live stream cannot open, so what it would have brought (a reply, a turn
  * ending) still arrives. A no-op while a read is already under way. */
 export function rereadWithoutStream(): void {
@@ -1823,7 +1826,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
   const shelfScope = useContext(TranscriptShelfScope);
   const [[preread, transcriptCache]] = useState(() => { const read = takeSavedStart(shelfScope); return [read, createTranscriptCache(read?.shelf ?? indexedDbShelf(undefined, shelfScope), { opensOn: (saved) => savedSelection(saved, readLastConversation()), started: read?.started })] as const; });
-  const [state, rawDispatch] = useReducer(reducer, initialState, (first) => withSavedStart(withLastBotSection({ ...first, rightSide: phoneApp() ? null : savedRightSide() }), preread?.value, reducer));
+  const [state, rawDispatch] = useReducer(storeReducer, initialState, (first) => withSavedStart(withLastBotSection({ ...first, rightSide: phoneApp() ? null : savedRightSide() }), preread?.value, reducer));
   const stateRef = useRef(state), selectionRevision = useRef(0);
   stateRef.current = state; const hostTts = state.config?.tts; useEffect(() => noteHostVoice(hostTts), [hostTts]); const sharedVoiceInput = state.config?.voiceInput; useEffect(() => noteServerVoiceInput(sharedVoiceInput), [sharedVoiceInput]);
   const invalidateTranscripts = useSelectedTranscript(state, rawDispatch, MESSAGE_PAGE_SIZE, transcriptCache);
@@ -1832,7 +1835,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     rawDispatch({ type: "error", message: null });
   }, []);
   useChatErrorClear(state.error, clearChatError);
-  useEffect(() => { if (state.snapshotRereads) rereadWithoutStream(); }, [state.snapshotRereads]);
+  useEffect(() => { if (state.snapshotRereads) rereadSnapshot?.(true); }, [state.snapshotRereads]);
   useEffect(() => {
     if (state.selectedId) rememberConversation(state.selectedId);
   }, [state.selectedId]);
@@ -2660,7 +2663,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
     const applyChat = ({ bots, sections, sharedList, computerControl, botQueuedMessages, loadedThreads }: ChatSnapshot, marks: LoadMarks) => rawDispatch({
       type: "hydrate",
-      bots,
+      bots: bots.map((bot) => ({ ...withTaskWrites({ ...bot, ...botPatchQueue.overlayFor(bot.id) }), messages: bot.messages })),
       sections: sections ?? [],
       sharedList,
       computerControl: computerControl ?? {},
@@ -2786,7 +2789,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case "bot":
         case "bot.threads": {
-          const bot = clearDeviceOfOwnBot(frame.bot as BotAnnouncement); dropContextsTheRecordReplaces(bot.tasks);
+          const bot = clearDeviceOfOwnBot(frame.bot as BotAnnouncement); dropContextsTheRecordReplaces(bot.tasks); noteBotFrameApplied(bot.id);
           const selected = stateRef.current.bots.find((candidate) => candidate.id === bot.id);
           const shown = selected?.switchingTo ?? selected?.threadId;
           const selectedTask = bot.tasks?.find((task) => task.threadId === shown);
@@ -2797,7 +2800,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             fetch(`/api/bots/${bot.id}/read`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ threadId: shown }) }).catch(() => {});
           }
           const patched = withTaskWrites({ ...bot, ...botPatchQueue.overlayFor(bot.id) });
-          rawDispatch(frame.kind === "bot" ? { type: "botPatched", bot: patched } : { type: "botThreadsPatched", bot: patched, threadIds: frame.threadIds });
+          rawDispatch({ type: "botFrame", bot: patched, ...(frame.kind === "bot" ? {} : { threadIds: frame.threadIds }) });
           break;
         }
         case "notify":
@@ -2869,7 +2872,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           rawDispatch({ type: "dataSheet", sheet: frame.sheet });
           break;
         case "bot.deleted": {
-          botPatchQueue.cancel(frame.botId);
+          botPatchQueue.cancel(frame.botId); noteBotFrameApplied(frame.botId);
           const lost = stateRef.current.deletingBots[frame.botId] ? undefined : lostRow(stateRef.current.bots.find((bot) => bot.id === frame.botId));
           sayOpenChatIsGone(frame.botId, lost);
           rawDispatch({ type: "deleteBot", botId: frame.botId, lost });
@@ -2920,7 +2923,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
     }); };
     retryHydrate = () => { if (!hydrated) { clearTimeout(loadRetry); wakeGaveUp = false; void hydrate(); } }; const stopBackRetry = onDeviceBack(() => { if (!hydrationPromise && (loadAttempts > 0 || wakeGaveUp)) retryHydrate?.(); });
-    rereadSnapshot = () => { if (!hydrationPromise) void hydrate(); };
+    rereadSnapshot = (alsoAfterThisOne) => { if (alsoAfterThisOne || !hydrationPromise) void hydrate(); };
     const navigationBeforeFirstRead = { navigationAtStart: selectionRevision.current, navigationSince: stateRef.current.transcriptGeneration };
     void readOnCurrentRoute((signal) => readFirstChat<ChatSnapshot>(selectedChat(), <T,>(path: string) => readSnapshot<T>(path, signal)), lifecycle.signal).then((first) => {
       if (!alive) return;
