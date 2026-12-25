@@ -43,11 +43,13 @@ ENV HOME=/data
 CMD ["node", "dist-server/server-launcher.js"]
 """)
         shutil.copytree(ROOT / "dist-server", "dist-server")
-        Path("fake-engine").mkdir()
-        for file in ("fake-claude-cli.ts", "launch-note.ts", "cleanup.ts", "room-handoff-agent.ts"):
-            shutil.copy2(ROOT / "apps/server/testing" / file, Path("fake-engine") / file)
+        for file in ("testing/fake-claude-cli.ts", "testing/launch-note.ts", "testing/cleanup.ts", "testing/room-handoff-agent.ts",
+                     "testing/mounted-mcp.ts", "routes/own-mcp-http-path.ts"):
+            copy = Path("fake-engine") / file
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / "apps/server" / file, copy)
         Path("config.json").write_text(json.dumps({"features": {"smartSetupChoices": False}, "instances": {
-            "claude": {"driver": "claudeAgent", "displayName": "Fixture", "config": {"cli": "/app/fake-engine/fake-claude-cli.ts"}}}}))
+            "claude": {"driver": "claudeAgent", "displayName": "Fixture", "config": {"cli": "/app/fake-engine/testing/fake-claude-cli.ts"}}}}))
         run("docker", "build", "-q", "-t", base, ".")
         cleanup.callback(run, "docker", "image", "rm", base)
         Path("release.mjs").write_text("""
