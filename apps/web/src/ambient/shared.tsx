@@ -108,8 +108,6 @@ export function usePointerRegion(bridge: Pick<AmbientBridge, "pointer" | "trace"
   return inside;
 }
 
-// poses that keep the bot's own body on screen: a dock or island mascot is how you tell who it is, so none of Grok's
-// stand-ins (thinking dots, the search radar, the "!") that replace it
 const MARK: Record<AmbientStatus, MarkState> = {
   idle: "idle",
   thinking: "computing",
@@ -173,7 +171,6 @@ export function BotMark({ bot, size, state, animated, awake = false, shown, inde
     const started = Date.now(), last = 220 + (moves.length - 1) * 640;
     return () => {
       for (const timer of timers) clearTimeout(timer);
-      // cut short before it played (a remount, or the mark held still): it plays the next time it can
       if (Date.now() - started < last) played.current = "";
     };
   }, [momentKey, momentMoves, alive]);
@@ -235,7 +232,6 @@ export function useAllClear(busyOrNews: boolean, ms: number): { smiling: boolean
 }
 
 export const SETTLE_MS = 600;
-/** Once the island shows a bot, it keeps it at least this long before showing another. */
 export const HOLD_MS = 4000;
 
 export function useSteady(key: string, settle = SETTLE_MS, hold = 0): string {

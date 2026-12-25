@@ -48,7 +48,6 @@ describe("a calm island", () => {
     expect(glanceViewing([nova], viewing)).toEqual(["nova:idle"]);
     const replied = bot("nova", { unread: true, messages: [asked, message({ text: "Booked." })] });
     expect(glanceViewing([replied], viewing)).toEqual(["nova:idle"]);
-    // and it stays quiet once the card goes, until something new happens
     expect(glanceViewing([replied], null)).toEqual(["nova:idle"]);
     const again = bot("nova", { busy: true, turnStartedAt: 900, messages: [asked, message({ role: "user", text: "And hotels" })] } as Partial<Bot>);
     expect(glanceViewing([again], null)).toEqual(["nova:working"]);

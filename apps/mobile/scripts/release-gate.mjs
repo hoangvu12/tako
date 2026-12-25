@@ -5,8 +5,7 @@
 //   node apps/mobile/scripts/release-gate.mjs --record       (rewrite flagged-assets.txt from the files still in the repo)
 //
 // The Xcode Release build runs it on App/public (ios/App/release-gate.sh). The flagged list holds SHA-1 hashes and labels
-// only, never the files; scripts/testing/third-party-asset-hashes.txt (the source tree's own guard) is read too once it
-// has merged, so one list never has to be kept in two places.
+// only, never the files.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, relative, sep } from "node:path";

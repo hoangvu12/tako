@@ -706,9 +706,6 @@ const UNSUPPORTED = new Set(["recognizer-unavailable", "unsupported-locale"]);
 // android has no separate speech permission, so `speech` is absent there
 const speechAllowed = (state: SpeechPermissions) => state.microphone === "granted" && (state.speech === undefined || state.speech === "granted");
 
-/** The VoiceBridge over the native recognizer. Permissions are asked on the first start; a refusal ends the session.
- * The recognizers only end a session when asked, so a call's `endpointMs` is kept here: that long with no new words
- * finishes the turn. */
 export function phoneVoiceOut(plugin: VoicePlugin): DeviceSpeaker {
   let next = 0;
   const starts = new Map<number, () => void>();

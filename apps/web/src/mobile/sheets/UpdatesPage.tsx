@@ -1,5 +1,3 @@
-// Settings > Check for updates on the phone: this app's version and the server's, whether either is behind, and the one
-// tap that fixes it (the newest APK, the App Store, or the server's update command). Settings > What's new: the changelog.
 import { useCallback, useEffect, useState } from "react";
 import { RELEASES_URL } from "@/lib/app-links";
 import { productName } from "@/lib/brand";

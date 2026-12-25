@@ -68,8 +68,6 @@ enum PickedFiles {
         return write(data, name: name, type: type).map { .file($0) } ?? .failed
     }
 
-    /// A picture as the page can show it anywhere: PNG, GIF and JPEG stay as they are; HEIC and the rest become JPEG,
-    /// as Safari's own file input does.
     static func image(_ image: UIImage, index: Int) -> [String: Any]? {
         guard let data = image.jpegData(compressionQuality: 0.9) else { return nil }
         return write(data, name: "image-\(index + 1).jpg", type: "image/jpeg")

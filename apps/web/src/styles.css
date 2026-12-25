@@ -45,8 +45,6 @@
 }
 @custom-variant active (&:active:where(:not(html[data-mobile-app] *)));
 
-/* Inline mentions keep the surrounding font metrics, including in the
-   textarea mirror. No padding/border/font-weight changes that shift the caret. */
 .mention-highlight {
   color: var(--color-ink);
   font-weight: 500;
@@ -92,7 +90,6 @@ button.place-chip:is(:hover, :focus-visible) {
   position: relative;
   color: transparent;
 }
-/* centred on the "@" and no wider than it, so the face stays inside the mirror's box, which is the field's own */
 .mention-at-face {
   display: flex;
   position: absolute;
@@ -145,7 +142,6 @@ a.link-pill:focus-visible {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-/* a coloured bubble can be the link colour itself, so its link keeps the bubble's text colour and is underlined */
 .user-bubble-colored .link-pill {
   color: inherit;
   text-decoration: underline 1px color-mix(in srgb, currentColor 40%, transparent);
@@ -223,7 +219,6 @@ a.link-pill:focus-visible {
 .table-action:focus-visible { outline: none; outline-offset: 1px; }
 @media (pointer: coarse) { .table-action { min-width: 40px; min-height: 40px; } }
 .file-chip .table-action { width: 24px; height: 24px; min-width: 24px; min-height: 24px; border-radius: 9999px; }
-/* a table card's hover plate fits the card's 24px top band; touch keeps 40px targets in a taller band */
 @media (pointer: fine) { .table-plate .table-action { width: 24px; height: 24px; min-width: 24px; min-height: 24px; } }
 
 @theme {
@@ -233,20 +228,13 @@ a.link-pill:focus-visible {
   --animate-caret: caret-blink 1s step-end infinite;
   --animate-msg-in: msg-in 0.18s cubic-bezier(0.22, 1, 0.36, 1);
   --animate-status-pulse: status-pulse 1.6s steps(2, jump-none) infinite;
-  /* onboarding: a block of copy or a row arriving in a beat; `.stagger`
-     spaces siblings out. Rare, first-time motion, so it may run past the
-     300ms UI ceiling. */
   --animate-rise: rise 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-fade-in: fade-in 0.2s ease-out both;
   --animate-meet-caret: meet-caret 1s linear infinite;
-  /* onboarding: a surface reacting once to an event (a routine firing) */
   --animate-ripple: ripple 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
-  /* onboarding: a bolt travelling from a webhook address to the bot */
   --animate-bolt: bolt 0.9s cubic-bezier(0.77, 0, 0.175, 1) infinite;
-  /* Team map: a computer whose bot is acting breathes; its link to the bot carries a slow flow of dashes. */
   --animate-computer-glow: computer-glow 2.4s ease-in-out infinite;
   --animate-link-flow: link-flow 1.1s linear infinite;
-  /* Team map: a card's border acknowledging a message sent to it from the map. */
   --animate-sent-border: sent-border 1.2s ease-out forwards;
 
   --color-app: #121212;
@@ -276,7 +264,6 @@ a.link-pill:focus-visible {
   --color-success: #38d591;
   --color-danger: #ff5667;
   --color-warning: #ff9800;
-  /* the dim under every modal: half in a light skin, deeper in a dark one */
   --color-scrim: rgb(0 0 0 / 0.5);
 
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont,
@@ -289,9 +276,6 @@ a.link-pill:focus-visible {
   --shadow-xl: 0 10px 28px -12px rgb(0 0 0 / 0.24), 0 2px 6px -2px rgb(0 0 0 / 0.08);
   --shadow-2xl: 0 16px 40px -16px rgb(0 0 0 / 0.3), 0 4px 10px -4px rgb(0 0 0 / 0.1);
 
-  /* Add a rounded transition class.
-     For situations where multiple transition-properties need to be set simultaneously,
-     please use transition-[...], for example, transition-[color,background,border-radius] */
   --transition-property-rounded: border-radius;
 }
 
@@ -303,7 +287,6 @@ a.link-pill:focus-visible {
   --chat-card-pct: 88%;
   --chat-prose-max: 44rem;
   --chat-column-max: 60rem;
-  /* Menus; a phone rounds them like its sheets. */
   --radius-menu: 14px;
 }
 :root[data-chat-width="wide"] {
@@ -329,7 +312,6 @@ a.link-pill:focus-visible {
   --color-bubble-user-ink: #f5f5f5;
   --color-success-ink: #072114;
   --color-scrollbar: #3d3d3d;
-  /* second speed line of the mascot, contrasts against the app ground */
   --color-tako-line: #f5f5f5;
   --shadow-float: 0 0 #0000;
 }
@@ -343,7 +325,7 @@ a.link-pill:focus-visible {
   --color-composer: #1f1f1f;
   --color-composer-ring: #2a2a2a;
   --color-card: #1f1f1f;
-  --color-menu: #1f1f1f;    /* = card: unchanged */
+  --color-menu: #1f1f1f;
   --color-menu-hover: #f5f5f50f;
   --color-menu-active: #f5f5f514;
   --color-inset: #1b1b1b;
@@ -357,7 +339,7 @@ a.link-pill:focus-visible {
   --color-accent-text: #7fc0ff;
   --color-accent-ink: #ffffff;
   --color-bubble-user: #5a5a5a;
-  --color-bubble-user-ink: #f5f5f5;   /* = ink: unchanged */
+  --color-bubble-user-ink: #f5f5f5;
   --color-success: #38d591;
   --color-danger: #ff5667;
   --color-danger-ink: #ffffff;
@@ -401,39 +383,37 @@ a.link-pill:focus-visible {
 [data-skin="atelier"] {
   --code-color-scheme: light;
   --frame-shade: 3%;
-  --color-app: #f5f1eb;           /* outermost ground */
-  --color-panel: #fbf8f2;         /* sidebar */
-  --color-raised: #ffffff;        /* content, raised means lighter here */
-  --color-raised-hover: #f2e9dc;  /* warm beige doubles as the hover fill */
-  --color-composer: #ffffff;    /* = raised: unchanged */
+  --color-app: #f5f1eb;
+  --color-panel: #fbf8f2;
+  --color-raised: #ffffff;
+  --color-raised-hover: #f2e9dc;
+  --color-composer: #ffffff;
   --color-composer-ring: transparent;
   --color-card: #ffffff;
-  --color-menu: #ffffff;    /* = card: unchanged */
+  --color-menu: #ffffff;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
   --color-menu-active: var(--color-raised);
-  --color-inset: #f5f1eb;         /* inset surfaces pick the rail tone back up */
-  --color-control: #ece4d6;       /* raised is white here and so is a card, so
-                                     a control needs its own tone: 1.26:1 on a
-                                     card, and raised-hover still lifts off it */
-  --color-hairline: #c8bda8;      /* #ece7dd was 1.11:1 on the rail → 1.65:1 */
+  --color-inset: #f5f1eb;
+  --color-control: #ece4d6;
+  --color-hairline: #c8bda8;
 
-  --color-ink: #1a1a18;           /* 17.4:1 on white */
-  --color-ink-secondary: #6b6559; /* #8b8578 was 3.67:1 → 5.78:1 */
+  --color-ink: #1a1a18;
+  --color-ink-secondary: #6b6559;
   --color-ink-tertiary: #6d685c;
 
-  --color-accent: #a05f25;        /* #b06a2c darkened → 5.05:1 */
-  --color-accent-border: #b06a2c; /* the original tone lives on as the border */
-  --color-accent-text: #96551f;   /* for links on a light ground, 5.81:1 */
+  --color-accent: #a05f25;
+  --color-accent-border: #b06a2c;
+  --color-accent-text: #96551f;
   --color-focus: #83817d;
   --color-accent-ink: #ffffff;
-  --color-bubble-user: #f2e9dc;   /* your own messages in the badge beige */
-  --color-bubble-user-ink: #1a1a18;   /* = ink: unchanged */
+  --color-bubble-user: #f2e9dc;
+  --color-bubble-user-ink: #1a1a18;
 
   --color-success: #3f6b47;
   --color-danger: #a33a32;
   --color-danger-ink: #ffffff;
   --color-success-ink: #ffffff;
-  --color-warning: #7a5f31;       /* darkened → 4.98:1 */
+  --color-warning: #7a5f31;
   --color-scrollbar: #c9c0ae;
   --color-tako-line: #6b6559;
 
@@ -466,34 +446,34 @@ a.link-pill:focus-visible {
 
 [data-skin="foundry"] {
   --code-color-scheme: dark;
-  --color-app: #100e0b;           /* deepest ground, warm black */
-  --color-panel: #171410;         /* sidebar */
-  --color-raised: #262019;        /* raised means warmer, not just lighter */
+  --color-app: #100e0b;
+  --color-panel: #171410;
+  --color-raised: #262019;
   --color-raised-hover: #322b21;
-  --color-composer: #262019;    /* = raised: unchanged */
+  --color-composer: #262019;
   --color-composer-ring: transparent;
   --color-card: #1e1a14;
-  --color-menu: #1e1a14;    /* = card: unchanged */
+  --color-menu: #1e1a14;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
   --color-menu-active: var(--color-raised);
-  --color-inset: #0b0a08;         /* inset sinks below the ground */
-  --color-control: #262019;       /* = raised: Foundry is unchanged */
-  --color-hairline: #3d3529;      /* visible on purpose, this UI has edges */
+  --color-inset: #0b0a08;
+  --color-control: #262019;
+  --color-hairline: #3d3529;
 
-  --color-ink: #f4efe4;           /* warm off-white, never pure #fff */
-  --color-ink-secondary: #b0a696; /* 6.7:1 on raised, 5.9:1 on hover */
+  --color-ink: #f4efe4;
+  --color-ink-secondary: #b0a696;
   --color-ink-tertiary: #9c9384;
 
   --color-accent: #d99a3e;
   --color-accent-border: #e8b25e;
-  --color-accent-text: #e0a44c;   /* 8.6:1 on the ground, for links */
+  --color-accent-text: #e0a44c;
   --color-focus: #706d66;
-  --color-accent-ink: #1c150c;    /* 7.4:1 on the brass fill */
-  --color-bubble-user: #2a2318;   /* your own messages, one step out of the card */
-  --color-bubble-user-ink: #f4efe4;   /* = ink: unchanged */
+  --color-accent-ink: #1c150c;
+  --color-bubble-user: #2a2318;
+  --color-bubble-user-ink: #f4efe4;
 
   --color-success: #57b078;
-  --color-danger: #e0685e;        /* a lamp, not a paint chip */
+  --color-danger: #e0685e;
   --color-danger-ink: #1c0d0b;
   --color-success-ink: #1c150c;
   --color-warning: #dfa441;
@@ -534,33 +514,27 @@ a.link-pill:focus-visible {
   --color-panel: #ecf4f3;
   --color-raised: #ffffff;
   --color-raised-hover: #cfe4e1;
-  --color-composer: #ffffff;    /* = raised: unchanged */
+  --color-composer: #ffffff;
   --color-composer-ring: transparent;
   --color-card: #ffffff;
-  --color-menu: #ffffff;    /* = card: unchanged */
+  --color-menu: #ffffff;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
   --color-menu-active: var(--color-raised);
   --color-inset: #d5e8e5;
-  --color-control: #c3dcd9;       /* Lagoon's surfaces climb white → panel →
-                                     app → inset → hover in small steps, so a
-                                     control has to sit below the lot to clear
-                                     every one it can land on: 1.44:1 on a
-                                     card, 1.29:1 on the panel, 1.13:1 on an
-                                     inset row, 1.09:1 under the hover tone. */
-  --color-hairline: #aebfbd;      /* 1.60:1, level with the other three */
+  --color-control: #c3dcd9;
+  --color-hairline: #aebfbd;
 
-  --color-ink: #14201f;           /* dark petrol; a neutral black would read
-                                     as a foreign object on a tinted ground */
-  --color-ink-secondary: #4d5c5b; /* 7.0:1 on white, 5.8:1 on the ground */
+  --color-ink: #14201f;
+  --color-ink-secondary: #4d5c5b;
   --color-ink-tertiary: #566564;
 
-  --color-accent: #11736d;        /* deep teal, carries white at 5.68:1 */
+  --color-accent: #11736d;
   --color-accent-border: #14807a;
-  --color-accent-text: #0d5f5a;   /* 7.5:1 on a card */
+  --color-accent-text: #0d5f5a;
   --color-focus: #6d7a79;
   --color-accent-ink: #ffffff;
   --color-bubble-user: #cfe4e1;
-  --color-bubble-user-ink: #14201f;   /* = ink: unchanged */
+  --color-bubble-user-ink: #14201f;
 
   --color-success: #2f6b4f;
   --color-danger: #a8382f;
@@ -603,10 +577,10 @@ a.link-pill:focus-visible {
   --color-panel: #181a1d;
   --color-raised: #2a2d32;
   --color-raised-hover: #353941;
-  --color-composer: #2a2d32;    /* = raised: unchanged */
+  --color-composer: #2a2d32;
   --color-composer-ring: transparent;
   --color-card: #22252a;
-  --color-menu: #22252a;    /* = card: unchanged */
+  --color-menu: #22252a;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
   --color-menu-active: var(--color-raised);
   --color-inset: #0d0e10;
@@ -623,7 +597,7 @@ a.link-pill:focus-visible {
   --color-focus: #76787a;
   --color-accent-ink: #ffffff;
   --color-bubble-user: #30343a;
-  --color-bubble-user-ink: #f2f4f7;   /* = ink: unchanged */
+  --color-bubble-user-ink: #f2f4f7;
 
   --color-success: #63b58a;
   --color-danger: #dd6b73;
@@ -667,10 +641,10 @@ a.link-pill:focus-visible {
   --color-panel: #f5f6f8;
   --color-raised: #ffffff;
   --color-raised-hover: #e1e6ed;
-  --color-composer: #ffffff;    /* = raised: unchanged */
+  --color-composer: #ffffff;
   --color-composer-ring: transparent;
   --color-card: #ffffff;
-  --color-menu: #ffffff;    /* = card: unchanged */
+  --color-menu: #ffffff;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
   --color-menu-active: var(--color-raised);
   --color-inset: #e6e9ee;
@@ -687,7 +661,7 @@ a.link-pill:focus-visible {
   --color-focus: #75797f;
   --color-accent-ink: #ffffff;
   --color-bubble-user: #e1e6ed;
-  --color-bubble-user-ink: #1d2229;   /* = ink: unchanged */
+  --color-bubble-user-ink: #1d2229;
 
   --color-success: #2f704f;
   --color-danger: #a83d48;
@@ -730,10 +704,10 @@ a.link-pill:focus-visible {
   --color-panel: #19161c;
   --color-raised: #2b2630;
   --color-raised-hover: #37303d;
-  --color-composer: #2b2630;    /* = raised: unchanged */
+  --color-composer: #2b2630;
   --color-composer-ring: transparent;
   --color-card: #231f27;
-  --color-menu: #231f27;    /* = card: unchanged */
+  --color-menu: #231f27;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
   --color-menu-active: var(--color-raised);
   --color-inset: #0d0b0f;
@@ -750,7 +724,7 @@ a.link-pill:focus-visible {
   --color-focus: #757277;
   --color-accent-ink: #ffffff;
   --color-bubble-user: #332b38;
-  --color-bubble-user-ink: #f4eff6;   /* = ink: unchanged */
+  --color-bubble-user-ink: #f4eff6;
 
   --color-success: #6fad83;
   --color-danger: #db727a;
@@ -790,14 +764,14 @@ a.link-pill:focus-visible {
 [data-skin="daylight"] {
   --code-color-scheme: light;
   --frame-shade: 6%;
-  --color-app: #fdfdfd;           /* the thread */
-  --color-panel: #f7f7f7;         /* sidebar */
+  --color-app: #fdfdfd;
+  --color-panel: #f7f7f7;
   --color-frame: var(--color-panel);
-  --color-raised: #e4e4e4;        /* the sidebar's selected row: 8% ink on the panel */
+  --color-raised: #e4e4e4;
   --color-raised-hover: #d8d8d8;
-  --color-card: #efefef;          /* what a bot says: 6% ink on the page */
-  --color-inset: #e9e9e9;         /* the search field */
-  --color-control: #e2e2e2;       /* a chip on a card */
+  --color-card: #efefef;
+  --color-inset: #e9e9e9;
+  --color-control: #e2e2e2;
   --color-hairline: #1c1c1c3d;
   --color-edge: #1c1c1c14;
 
@@ -815,7 +789,7 @@ a.link-pill:focus-visible {
   --color-menu: #ffffff;
   --color-menu-hover: #1c1c1c0f;
   --color-menu-active: #1c1c1c14;
-  --color-bubble-user: #1c1c1c;   /* your own messages, inverted */
+  --color-bubble-user: #1c1c1c;
   --color-bubble-user-ink: #fcfcfc;
 
   --color-success: #007a44;
@@ -860,37 +834,37 @@ a.link-pill:focus-visible {
 [data-skin="grok"] {
   --code-color-scheme: light;
   --frame-shade: 6%;
-  --color-app: #fdfdfd;           /* sand-bg-chrome: the thread */
-  --color-panel: #f7f7f7;         /* sand-bg-sidebar */
+  --color-app: #fdfdfd;
+  --color-panel: #f7f7f7;
   --color-frame: var(--color-panel);
-  --color-raised: #e4e4e4;        /* sand-bg-active (#1c1c1c14) on the sidebar */
+  --color-raised: #e4e4e4;
   --color-raised-hover: #d8d8d8;
-  --color-card: #efefef;          /* sand-fill-bubble-agent (#1c1c1c0f) on the page */
+  --color-card: #efefef;
   --color-inset: #e9e9e9;
   --color-control: #e2e2e2;
-  --color-hairline: #1c1c1c3d;    /* sand-border-primary-translucent */
-  --color-edge: #1c1c1c14;        /* sand-border-tertiary-translucent */
+  --color-hairline: #1c1c1c3d;
+  --color-edge: #1c1c1c14;
 
   --color-ink: #1c1c1c;
   --color-ink-secondary: #1c1c1cad;
   --color-ink-tertiary: #1c1c1ca6;
 
   --color-accent: #126fd4;
-  --color-accent-border: #1680f3; /* sand-bg-accent-primary, the switch blue */
+  --color-accent-border: #1680f3;
   --color-accent-text: #0b69cc;
-  --color-unread: #0b6dd3;        /* sand-text-accent-primary, grok's unread dot */
+  --color-unread: #0b6dd3;
   --color-focus: #7f7f7f;
   --color-accent-ink: #ffffff;
   --color-composer: #ffffff;
   --color-composer-ring: #1c1c1c1f;
   --color-menu: #ffffff;
-  --color-menu-hover: #1c1c1c0f;  /* sand-bg-hover */
-  --color-menu-active: #1c1c1c14; /* sand-bg-active */
-  --color-bubble-user: #1c1c1c;   /* sand-fill-bubble-user */
+  --color-menu-hover: #1c1c1c0f;
+  --color-menu-active: #1c1c1c14;
+  --color-bubble-user: #1c1c1c;
   --color-bubble-user-ink: #fcfcfc;
 
   --color-success: #007a44;
-  --color-danger: #cd2834;        /* sand-text-danger-primary */
+  --color-danger: #cd2834;
   --color-danger-ink: #ffffff;
   --color-success-ink: #ffffff;
   --color-warning: #9c5b00;
@@ -938,30 +912,30 @@ a.link-pill:focus-visible {
   --color-raised: #202020;
   --color-raised-hover: #2c2c2c;
   --color-composer: #1f1f1f;
-  --color-composer-ring: #f5f5f51a; /* the composer frame at rest, ink/10 */
+  --color-composer-ring: #f5f5f51a;
   --color-card: #1f1f1f;
   --color-menu: #1f1f1f;
   --color-menu-hover: #f5f5f50f;
   --color-menu-active: #f5f5f514;
   --color-inset: #1b1b1b;
   --color-control: #282828;
-  --color-hairline: #f5f5f538;    /* sand-border-primary-translucent */
+  --color-hairline: #f5f5f538;
   --color-ink: #f5f5f5;
   --color-ink-secondary: #f5f5f5a8;
-  --color-ink-tertiary: #f5f5f58a; /* sand-text-tertiary */
-  --color-accent: #116dd2;        /* sand-bg-accent-primary */
-  --color-accent-border: #116dd2; /* the switch blue, as in light */
-  --color-accent-text: #4d9bff;   /* sand-text-accent-primary */
+  --color-ink-tertiary: #f5f5f58a;
+  --color-accent: #116dd2;
+  --color-accent-border: #116dd2;
+  --color-accent-text: #4d9bff;
   --color-focus: #727272;
   --color-accent-ink: #ffffff;
-  --color-bubble-user: #3b3b3b;   /* sand-fill-bubble-user (#f5f5f52e) on the thread */
+  --color-bubble-user: #3b3b3b;
   --color-bubble-user-ink: #f5f5f5;
-  --color-success: #00ba69;       /* sand-text-success-primary */
-  --color-danger: #ff6463;        /* sand-text-danger-primary */
+  --color-success: #00ba69;
+  --color-danger: #ff6463;
   --color-danger-ink: #1e0b0e;
   --color-success-ink: #072114;
-  --color-warning: #e28600;       /* sand-text-warn-primary */
-  --color-scrollbar: #393939;     /* text-quaternary at 45% */
+  --color-warning: #e28600;
+  --color-scrollbar: #393939;
   --color-tako-line: #f5f5f5;
 
   --color-edge: #f5f5f50f;
@@ -1001,13 +975,13 @@ a.link-pill:focus-visible {
 [data-skin="meadow"] {
   --code-color-scheme: light;
   --frame-shade: 6%;
-  --color-app: #ffffff;           /* the thread */
-  --color-panel: #f6f8f6;         /* sidebar */
+  --color-app: #ffffff;
+  --color-panel: #f6f8f6;
   --color-raised: #e9eeea;
-  --color-raised-hover: #d6efdf;  /* the selected row, mint */
-  --color-card: #f1f5f2;          /* what a bot says */
-  --color-inset: #e7ece8;         /* the search field */
-  --color-control: #dce3de;       /* a chip on a card */
+  --color-raised-hover: #d6efdf;
+  --color-card: #f1f5f2;
+  --color-inset: #e7ece8;
+  --color-control: #dce3de;
   --color-hairline: #c9d3cc;
 
   --color-ink: #0f1a13;
@@ -1024,7 +998,7 @@ a.link-pill:focus-visible {
   --color-menu: #ffffff;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
   --color-menu-active: var(--color-raised);
-  --color-bubble-user: #e1e9e3;   /* your own messages, a step under a bot's card */
+  --color-bubble-user: #e1e9e3;
   --color-bubble-user-ink: #0f1a13;
 
   --color-success: #1a7a48;
@@ -1065,10 +1039,10 @@ a.link-pill:focus-visible {
 [data-skin="pop"] {
   --code-color-scheme: light;
   --frame-shade: 6%;
-  --color-app: #fdf5ea;           /* the page */
-  --color-panel: #f6ebdb;         /* sidebar */
+  --color-app: #fdf5ea;
+  --color-panel: #f6ebdb;
   --color-raised: #efe3d1;
-  --color-raised-hover: #e4d4bc;  /* the selected row */
+  --color-raised-hover: #e4d4bc;
   --color-card: #ffffff;
   --color-inset: #f2e8d7;
   --color-control: #ece0cc;
@@ -1088,7 +1062,7 @@ a.link-pill:focus-visible {
   --color-menu: #ffffff;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
   --color-menu-active: var(--color-raised);
-  --color-bubble-user: #1b1613;   /* your own messages, inverted */
+  --color-bubble-user: #1b1613;
   --color-bubble-user-ink: #ffffff;
 
   --color-success: #1f7a4d;
@@ -1270,11 +1244,8 @@ a.link-pill:focus-visible {
   text-align: start;
 }
 
-/* Chat copy. 15px stays; the line box goes from Tailwind's leading-relaxed
-   (1.625) to 1.75 so Arabic and Latin both get a little more air without
-   moving the surrounding chrome. Arabic and Hebrew use a local face when
-   the machine has one. Geist and the UI stack do not carry those glyphs,
-   and a generic family listed later would otherwise win. */
+/* Geist and the UI stack do not carry Arabic or Hebrew glyphs, and a generic family listed later would otherwise win over
+   the local faces. */
 @font-face {
   font-family: "tako-chat";
   src: local("Noto Naskh Arabic"), local("Noto Sans Arabic"), local("Geeza Pro"), local("SF Arabic");
@@ -1308,7 +1279,6 @@ a.link-pill:focus-visible {
 [data-simple-rows] > [data-tuck] > :first-child {
   margin-top: -4px;
 }
-/* Hand-off rows one after another sit 4px apart, one short list. */
 [data-simple-rows] > [data-handoff-next] > :first-child {
   margin-top: -12px;
 }
@@ -1379,9 +1349,6 @@ body,
     env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
-/* the phone layout: the app ends on top of the software keyboard (apps/web/src/lib/phone-viewport.ts sets the inset, and the
-   home indicator hides under an open keyboard), the page itself never rubber-bands, and a tap gets a press state in
-   place of the browser's grey flash. */
 @media (max-width: 767.98px) {
   html, body { overscroll-behavior: none; }
   #root { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px)); }
@@ -1529,11 +1496,7 @@ body {
     font-weight: 500;
     line-height: 1rem;
   }
-  /* Inline code inside prose. Sized off the surrounding text so it reads at
-     the same optical size in a 15px bubble or a 13px note. It stays an
-     inline box, not inline-flex, so a long path can still wrap mid-line;
-     an inline background already centers on the glyphs, and `clone` keeps
-     the padding on every wrapped piece. */
+  /* an inline box, unlike inline-flex, wraps a long path mid-line, and `clone` keeps the padding on every wrapped piece. */
   .ui-code-chip {
     padding: 0.125em 0.35em;
     border-radius: 0.25rem;
@@ -1590,7 +1553,6 @@ body {
   :root:is([data-skin="daylight"], [data-skin="grok"]) .ui-button:enabled:is(:hover, :active):where(:not(html[data-mobile-app] *)) {
     background: color-mix(in srgb, var(--color-ink) 13%, transparent);
   }
-  /* A dialog for the first-run surfaces: the menu tone on a hairline of ink, lifted only in Daylight. */
   .ui-modal {
     border: 0.5px solid transparent;
     border-radius: 14px;
@@ -1614,7 +1576,6 @@ body {
     background: var(--color-scrim);
     animation: fade-in 200ms ease-out both;
   }
-  /* A lighter dim, for a dialog about the app behind it, which should still show through as it changes. */
   .ui-scrim-light { background: rgb(0 0 0 / 0.2); }
   @container style(--code-color-scheme: dark) {
     .ui-scrim-light { background: rgb(0 0 0 / 0.4); }
@@ -1635,11 +1596,6 @@ body {
     0 16px 40px -16px color-mix(in srgb, black 35%, transparent),
     0 2px 8px color-mix(in srgb, black 10%, transparent);
 }
-/* Where a glass pop-up sits: inside the window less a safe area. The top
-   inset clears the macOS traffic lights and the Windows caption buttons
-   (--glass-popup-top, set from lib/glass-popup.ts); 24px elsewhere. The pane
-   is min(1040px, 100% - 48px) wide and min(760px, 100% - top - 24px) tall:
-   the padding takes the insets off, so 100% here is what is left. */
 .glass-popup-frame {
   position: fixed;
   inset: 0;
@@ -1654,7 +1610,6 @@ body {
   height: min(760px, 100%);
   min-height: 0;
 }
-/* On a phone Settings is a sheet: it fills the width, rises from the bottom and rounds only its top corners. */
 @media (max-width: 767.98px) {
   .glass-popup-frame[data-settings-sheet] {
     align-items: flex-end;
@@ -1666,21 +1621,16 @@ body {
     border-radius: 24px 24px 0 0;
   }
 }
-/* Cards and rails sitting on the glass: a second, thinner pane. */
 .glass-card {
   background: color-mix(in srgb, var(--color-card) 60%, transparent);
   border: 1px solid transparent;
 }
-/* Existing pages dropped onto glass (every Settings page) keep their markup;
-   their solid cards turn into the same thinner pane. */
 .glass-surface .bg-card {
   background-color: color-mix(in srgb, var(--color-card) 60%, transparent);
 }
 .glass-rail {
   background: color-mix(in srgb, var(--color-app) 22%, transparent);
 }
-/* Behind a glass pop-up: dim without adding a second, full-window blur pass.
-   The pop-up surface provides the glass blur over the content it covers. */
 .glass-scrim {
   background: color-mix(in srgb, black 28%, transparent);
 }
@@ -1749,18 +1699,6 @@ body {
   }
 }
 
-/* Glass bars (GlassScrollFrame): the sidebar's head and foot and the chat
-   header float over their scroller, which runs on underneath them. The glass
-   is a layer behind the bar's own controls: the tint of the surface the bar
-   sits on, so at rest the bar reads as that surface, over a blur of whatever
-   scrolls beneath. A top bar's inner edge fades out across --glass-edge, so
-   content melts into the glass instead of meeting a hard line. A bottom bar
-   can be one short row (Simple mode's profile row), where a fade inside it
-   left a half-sharp strip of text showing above the row: its glass is solid
-   to the bar's edge and reaches --glass-reach past it instead, fading there,
-   and the list gets that much more room at its end so a resting row is never
-   blurred. The layer is a pseudo-element, so the bar itself never becomes a
-   containing block for the fixed-position menus it opens. */
 [data-glass-frame] {
   --glass-reach: 24px;
 }
@@ -1886,10 +1824,7 @@ body {
   --table-line: color-mix(in srgb, var(--color-ink) 7%, transparent);
 }
 
-/* The brand draws no lines, so keyboard focus is a tint, never a ring: the focused control darkens (or, on a dark
-   skin, lightens) by a tenth of the ink over its own fill. Unlayered and !important on the line colours, so no
-   outline-*, ring-* or inset-ring-* utility, nor a component's own focus outline, can draw one. Forced colours keep
-   the system ring, which is what those users rely on. */
+/* Forced colours keep the system ring, which is what those users rely on. */
 @media not (forced-colors: active) {
   :focus-visible,
   :focus-visible::before,
@@ -1902,8 +1837,6 @@ body {
   }
   :focus { --tw-ring-color: transparent !important; --tw-inset-ring-color: transparent !important; }
 }
-/* the bot panel's model pill keeps one look: its 7% hairline at rest and after a pick (the focus reset above would clear
-   it), swapped for a 6% fill on hover, open or keyboard focus, never both */
 [data-panel-row="model"] [data-tour="model"] { --tw-inset-ring-color: color-mix(in oklab, var(--color-ink) 7%, transparent) !important; }
 [data-panel-row="model"] [data-tour="model"]:is([aria-expanded="true"], :focus-visible) {
   --tw-inset-ring-color: transparent !important;
@@ -1918,7 +1851,6 @@ body {
 :root[data-focus-nav] :focus-visible:not(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select, [contenteditable="true"], [role="textbox"])) {
   background-image: linear-gradient(color-mix(in srgb, var(--color-ink) 10%, transparent), color-mix(in srgb, var(--color-ink) 10%, transparent));
 }
-/* native checkboxes, radios, sliders, colour wells and file pickers paint no background, so their tint is a halo */
 :root[data-focus-nav] input:is([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]):focus-visible {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-ink) 22%, transparent);
 }
@@ -1969,13 +1901,7 @@ body {
   background-color: var(--color-menu-hover);
 }
 
-/* Text fields already sit in a bordered card (the composer pill especially).
-   Chromium treats a pointer click as :focus-visible on inputs, so the
-   global ring above becomes a sharp blue rectangle inside the rounded
-   chrome. Buttons still use the :focus-visible ring. Checkboxes, radios,
-   sliders, colour wells and file pickers are not text fields: they have no
-   border to repaint, so they keep the ring, or a keyboard user tabbing onto
-   one sees nothing. */
+/* Chromium treats a pointer click as :focus-visible on inputs. */
 :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select):focus,
 :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select):focus-visible {
   outline: none;
@@ -2000,15 +1926,7 @@ body {
 
 .side-panel :is(input, textarea, [contenteditable="true"], [role="alert"], [data-selectable]) { user-select: text; }
 
-/* Scrollbars: a slim pill in each skin's own --color-scrollbar, never a
-   full-height slab. At rest it is a 2px line, enough to say "this scrolls";
-   with the pointer on it (anywhere across the 8px gutter, since the
-   transparent border is part of the thumb) or while dragged it widens to a
-   6px pill and darkens, as macOS and Windows 11 scrollbars do. The gutter
-   never changes width, so nothing reflows, and the track stays clear, so no
-   gray rail runs down a panel. (Widening on hover of the scrolling area
-   instead, via `*:hover::-webkit-scrollbar-thumb`, does not repaint in
-   Chromium, so it is not used.) */
+/* Widening on hover of the scrolling area instead, via `*:hover::-webkit-scrollbar-thumb`, does not repaint in Chromium. */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -2045,7 +1963,6 @@ body {
   from { transform: scale(1) translateY(0); opacity: 1; }
   to { transform: scale(0.96) translateY(6px); opacity: 0; }
 }
-/* streaming caret: a true typing blink (step, not fade) */
 @keyframes caret-blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
@@ -2094,7 +2011,6 @@ body {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-/* The first screen's demo caret: on for the first half of each second, off for the rest. */
 @keyframes meet-caret {
   0%, 45% { opacity: 1; }
   55%, 100% { opacity: 0; }
@@ -2127,16 +2043,9 @@ body {
   40% { transform: translateX(6px) scale(1.05); opacity: 1; }
   100% { transform: translateX(22px) scale(0.85); opacity: 0; }
 }
-/* Siblings of a `.stagger` group arrive 40ms apart. Each child sets `--i`
-   (its index) inline; the delay is decorative and never blocks input. */
 .stagger > * {
   animation-delay: calc(var(--stagger, 40ms) * var(--i, 0));
 }
-/* Cloud setup (CloudEngineSignIn, CloudSetup) shares the welcome flow's
-   rare, first-time motion. A step's details open on grid rows, the one
-   height animation allowed because an accordion has no transform
-   equivalent. A finished step's check lands with a small overshoot, then
-   its tick draws in. */
 .step-open {
   display: grid;
   animation: step-open 0.3s cubic-bezier(0.23, 1, 0.32, 1) both;
@@ -2166,21 +2075,11 @@ body {
 @keyframes check-draw {
   to { stroke-dashoffset: 0; }
 }
-/* Cloud intent (CloudIntent.tsx): the first-job box, the job waiting above
-   the sign-in, and the chat's composer are one element across each change,
-   so the box rises into the sign-in and then settles into the composer. The
-   composer takes the name only while that hand-off runs. */
 html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: cloud-intent; }
 ::view-transition-group(cloud-intent) {
   animation-duration: 0.5s;
   animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
-/* Cloud setup progress: each segment fills left to right on clip-path, so
-   its rounded ends stay round, on a 160/22 spring. A segment that fills (on
-   arrival, or when a step finishes) waits for the step's check to land, and
-   the ones after it run on one by one (--fill-delay), so the bar reads as one
-   fill passing its notches. Transitions, so a change mid-fill retargets.
-   Emptying is quick. */
 .progress-fill {
   clip-path: inset(0 100% 0 0 round 999px);
   transition: clip-path 0.2s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.3s ease;
@@ -2249,7 +2148,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   color: var(--color-ink);
   animation: sheen-letters var(--sheen-period) linear var(--sheen-delay) infinite;
 }
-/* Simple mode's typing row is quieter: the sheen runs from tertiary ink up to secondary. */
 .turn-phrase-quiet .thinking-shimmer { color: var(--color-ink-tertiary); }
 .turn-phrase-quiet .thinking-sheen > span::before { color: var(--color-ink-secondary); }
 @keyframes turn-phrase-in {
@@ -2318,9 +2216,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   transition: none !important;
 }
 
-/* SupaTako vector motion. The fast horizontal compression is the edge-on
-   moment of a turn; face parallax, surface lighting, and orbiting vector marks
-   sell the 3D rotation without duplicate silhouettes, raster frames, or WebGL. */
 .tako-character,
 .tako-orbit,
 .tako-face,
@@ -2394,8 +2289,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
 }
 
 .tako-speed-line--two {
-  /* the mascot's own --tako-color is set per motion; this line reads against
-     the app ground instead, so it follows the skin */
   stroke: var(--color-tako-line);
   stroke-width: 2.5px;
 }
@@ -2784,9 +2677,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
 
   .tako-eyes { transform: none; }
 
-  /* Stop spatial motion instead of accelerating infinite animations. Loading
-     icons keep a slow opacity pulse, so progress remains visible without
-     rotation, bounce, or flicker. */
   *,
   *::before,
   *::after {
@@ -2983,8 +2873,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   box-shadow: 1.5px 1.5px 0 var(--color-accent-border);
 }
 
-/* The main pane only, and never the picker miniature. Isolation keeps the
-   bats behind the conversation. */
 @scope ([data-skin="halloween"]:not([data-skin-preview])) to ([data-skin]) {
   main.bg-app {
     isolation: isolate;
@@ -3052,9 +2940,7 @@ button:disabled.bg-danger {
   }
 }
 
-/* Wide-gamut displays. The sRGB values above stay the fallback.
-   On Display P3 the same hue is a little more chromatic, with lightness
-   held, so the skin reads less dull without moving the neutrals. */
+/* On Display P3 the same hue is a little more chromatic, with lightness held; the sRGB values above stay the fallback. */
 @media (color-gamut: p3) {
   :is([data-skin="midnight"]) {
     --color-accent: color(display-p3 0.2062 0.5041 0.9917);
@@ -3171,8 +3057,6 @@ button:disabled.bg-danger {
 }
 
 @media (max-width: 767.98px) {
-  /* The window's frame keeps the desktop ground at any width: the rail of places is a page 36px wide beside a full
-     page, and both draw the frame's top bar or rail in one colour. */
   :is([data-skin="midnight"]) {
     --color-frame: color-mix(in oklab, #121212, black var(--frame-shade));
     --color-app: #141414;
@@ -3208,18 +3092,8 @@ button:disabled.bg-danger {
   }
 }
 
-/* Window drag regions. A header marked by useCaptionChrome().dragProps is
-   the window's title bar on macOS and frameless Windows; every control in it
-   opts back out so it stays clickable, and so do menus and dialogs, which
-   may overlap a header from a portal later in the DOM (Blink resolves
-   regions in DOM order, so a later no-drag cuts into an earlier drag). The
-   property inherits, so a select's or input's wrapper is cut out too: its
-   chevron or icon overlay would otherwise drag over the field. A modal's
-   full-window backdrop is cut out with its dialog, so a press on it over a
-   header still closes the dialog instead of moving the window. The
-   full-screen live desktop covers the headers beneath it the same way. A
-   full-window screen's WindowDragStrip comes first in it, so every control
-   after the strip is cut back out of it the same way. */
+/* Window drag regions. Blink resolves them in DOM order, so a later no-drag cuts into an earlier drag, and the property inherits, so the
+   wrapper of a select or an input is cut out too. */
 [data-window-drag] :has(> :is(select, input)),
 [data-window-drag] :is(button, a[href], input, select, textarea, label, summary, [role="button"], [role="link"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [role="slider"], [role="separator"], [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])),
 [data-window-drag-strip] ~ :is(button, a[href], input, select, textarea, label, summary, [role="button"], [role="link"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [role="slider"], [role="separator"], [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])),
@@ -3264,7 +3138,6 @@ button:disabled.bg-danger {
   color: var(--bubble-selection-ink, #ffffff);
 }
 
-/* Tako cloud's plans: the landing's pricing cards, a pastel underlip on the picked one, the pixel art dimmed after dark. */
 .cloud-plans {
   color-scheme: var(--code-color-scheme);
   --cloud-plan-dim: light-dark(transparent, rgb(0 0 0 / 0.26));
@@ -3276,7 +3149,6 @@ button:disabled.bg-danger {
 .cloud-plan[data-plan-on] { box-shadow: inset 0 -6px 0 var(--cloud-plan-lip); }
 .cloud-plan-art { image-rendering: pixelated; }
 .cloud-plan-dim { background: var(--cloud-plan-dim); }
-/* the radio is hidden, so the card it fills takes the keyboard tint */
 :root[data-focus-nav] .cloud-plan:has(:focus-visible) {
   background-image: linear-gradient(color-mix(in srgb, var(--color-ink) 10%, transparent), color-mix(in srgb, var(--color-ink) 10%, transparent));
 }
@@ -3309,7 +3181,6 @@ button:disabled.bg-danger {
 .trace-step-box { background: color-mix(in srgb, #8b7cf6 14%, var(--color-card)); border-color: color-mix(in srgb, #8b7cf6 30%, var(--color-card)); }
 .trace-step-ink { color: color-mix(in srgb, #7c6cf0 85%, var(--color-ink)); }
 .trace-tool-ink { color: color-mix(in srgb, #1f9a8c 80%, var(--color-ink)); }
-/* the composer's mirror must keep the textarea's metrics, so no weight change there */
 .mention-editor-mirror .mention-highlight {
   font-weight: inherit;
 }

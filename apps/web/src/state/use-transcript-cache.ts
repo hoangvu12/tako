@@ -5,9 +5,6 @@ import { transcriptOwners } from "./side-thread";
 import { createTranscriptCache, indexedDbShelf, type TranscriptCache } from "./transcript-cache";
 import type { Action, AppState } from "./store";
 
-/** Keeps this device's transcript cache current with what the store holds, saves it with the chat list on a person's
- * own workspace, draws the saved list and open chat before the server answers, and fills conversations the snapshot
- * only previewed from it, for the newest page to confirm. */
 export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, cache?: TranscriptCache): void {
   const [own] = useState(() => cache ?? createTranscriptCache(indexedDbShelf()));
   const [shelfRead, setShelfRead] = useState(false);

@@ -24,11 +24,6 @@ export function recentOf(bots: readonly AmbientBot[], seen: ReadonlySet<string>,
   return bots.filter((bot) => isSeenEvent(bot, seen) && bot.line).sort((a, b) => b.at - a.at).slice(0, max);
 }
 
-/**
- * The seen keys main keeps, and how a surface adds to them. While `looking` (its panel open), every fresh reply or
- * failure it shows is noted; once the panel closes after a real look they count as seen, so nothing changes under the
- * person's eyes.
- */
 export function useSeen(bridge: AmbientBridge, bots: readonly AmbientBot[], looking: boolean) {
   const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
   useEffect(() => bridge.onSeen?.((keys) => setSeen(new Set(keys))), [bridge]);

@@ -143,10 +143,6 @@ export function usePictureTaken(key: string): boolean {
   );
 }
 
-/** The system presents one sheet. A sheet opened from inside another draws over it in the same one; a sheet that takes
- * another's place (Settings to Notifications) keeps it up and changes what is in it; it comes down when the last of the
- * page's sheets has closed and none is on its way. `count`: sheets up; `opening`: sheets asked for and not up yet;
- * `system`: the system's sheet is presented. */
 export const sheetsUp = { count: 0, opening: 0, system: false };
 
 let chain: Promise<unknown> = Promise.resolve();

@@ -140,7 +140,6 @@ export function forgetLiveReplies(): void {
   for (const threadId of Array.from(replies.keys())) clear(threadId);
 }
 
-/** Tests only. */
 export function resetLiveReplies(): void {
   for (const timer of orphanTimers.values()) clearTimeout(timer);
   orphanTimers.clear();

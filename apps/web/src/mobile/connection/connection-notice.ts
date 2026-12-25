@@ -28,8 +28,6 @@ const answeredRecently = (input: Pick<NoticeInput, "answeredAt" | "now">) => inp
 const since = { down: null as number | null, waking: null as number | null };
 const restarted = new Set<() => void>();
 
-/** Tracks when the connection dropped and when a wake began, once for every screen that asks, and re-renders when a
- * time box runs out. */
 export function useConnectionNotice(input: Omit<NoticeInput, "downSince" | "wakingSince" | "now">, clock: () => number = Date.now) {
   const { hydrated, connected, offline, waking, resuming, asleep, answeredAt } = input;
   const down = hydrated && !connected && !offline && !waking && !resuming && !asleep;

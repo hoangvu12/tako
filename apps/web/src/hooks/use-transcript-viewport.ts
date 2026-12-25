@@ -507,8 +507,6 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     const el = scrollRef.current;
     return !el || el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_FOLLOW_THRESHOLD;
   };
-  /** Back to the newest row in one quick glide, aimed at the end again every frame, so a reply still growing is followed
-   * to its true bottom. */
   const toLatest = (clock: "jump" | "send") => {
     const phone = phoneApp();
     let held = phone && scrollRef.current ? scrollAnchor(scrollRef.current, transcriptKey, "top", lift.current) : null;
@@ -545,7 +543,6 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
       const ms = sendClock ? PHONE_SEND_FLOW.duration : pacedMs(JUMP_MS);
       const ease = (t: number) => (sendClock ? sendRowsEase(t) : easeAt(MOTION.easeOut, t));
       const step = (now: number) => {
-        // the window may let its rows go a frame after the glide began
         from += keepHeld();
         const t = Math.min(1, Math.max(0, (now - began) / ms));
         el.scrollTop = t < 1 ? from + (end() - from) * ease(t) : end();

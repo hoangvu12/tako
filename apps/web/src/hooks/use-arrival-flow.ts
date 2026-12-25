@@ -95,8 +95,6 @@ interface Snapshot {
   key: string;
   max: number;
   top: number;
-  /** the newest row then and where it was drawn, its glide taken out: rows let go above it as new ones arrive (a long
-   * chat's window moving on) shift the scroll by their height, so how far the rows moved on screen is read from it */
   last: { row: Element; at: number } | null;
 }
 

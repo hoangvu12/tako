@@ -274,7 +274,6 @@ public final class PhoneNotifications {
         return new File(avatarDir(context), botId.replaceAll("[^A-Za-z0-9_-]", "_") + ".png");
     }
 
-    /** keeps the given bots' avatars (base64 png) and drops the rest */
     static void cacheAvatars(Context context, Map<String, String> pngs) {
         File dir = avatarDir(context);
         if (!dir.isDirectory() && !dir.mkdirs()) return;

@@ -44,8 +44,6 @@ html[data-mobile-app][data-skin="grok-dark"] { --color-menu: #2a2a2d; }
 .tako-mobile [data-unread-divider] .uppercase { text-transform: none; font-size: 13px; letter-spacing: 0; }
 
 .tako-mobile .mobile-page { box-shadow: -12px 0 32px rgb(10 10 12 / .10); }
-/* the list under an open chat is out of sight: its working dots and other loops hold still until it shows again. Named
-   loops only: a rule on every element under it restyles the whole list each time a chat opens and closes */
 .tako-mobile .mobile-nav > [inert] :is(.tako-breathe, .tako-zzz, .tako-typing-dot, .tako-character, .tako-orbit, .tako-orbit-dot, .status-shimmer, .thinking-sheen > span) {
   animation-play-state: paused !important;
 }
@@ -107,9 +105,7 @@ html.mobile-scanning .tako-mobile,
 html.mobile-scanning [data-scan-clear] { background: transparent !important; }
 html.mobile-scanning [data-scan-hide] { visibility: hidden; }
 
-/* the phone app's document never scrolls sideways: a focused field or a wide row must not shift the whole screen */
 html[data-mobile-app], html[data-mobile-app] body { overflow: hidden; overscroll-behavior: none; }
-/* an app, not a page: no pinch or double-tap zoom, no text-size jumps, no stray text selection outside what you type */
 html[data-mobile-app] { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-user-select: none; user-select: none; }
 html[data-mobile-app] :is(input, textarea, [contenteditable="true"]) { -webkit-user-select: text; user-select: text; }
 html[data-mobile-app] [data-selectable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
@@ -171,8 +167,6 @@ html[data-mobile-app] [data-selectable] :is(button, [role="button"]) { -webkit-u
   .tako-mobile [data-mobile-chat] [data-testid="message-actions"] { scale: 1; }
 }
 
-/* with the system's context menu (iOS 26) a message's actions live in that menu: the bar leaves the row, still there
-   for VoiceOver and for the menu to read, and the bubble takes the room it held */
 html[data-native-menu] .tako-mobile [data-mobile-chat] [data-message-row] [data-testid="message-actions"] {
   position: absolute;
   width: 1px;
@@ -417,7 +411,6 @@ html[data-mobile-app="android"] .tako-mobile [data-mobile-chat] .voice-call-pill
 }
 .tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-voice-mic="start"], [data-call-button="composer"], [data-composer-discard]) svg { width: 22px; height: 22px; }
 .tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-composer-discard], [data-voice-mic="done"]) svg { animation: composer-glyph-in 200ms var(--composer-glyph-ease); }
-/* a press scales; the narrow layout's dim on top of it read as the button flashing lighter */
 .tako-mobile [data-mobile-chat] [data-composer-actions] button:active { opacity: 1; }
 
 .tako-mobile [data-mobile-chat] [data-grok-inset]::before {
@@ -446,11 +439,7 @@ html[data-native-glass-header] .tako-mobile [data-glass-nav] [data-glass] { opac
 html[data-native-glass-home] .tako-mobile [data-home-bar] [data-home-glass] { opacity: 0; }
 html[data-native-glass-jump] .tako-mobile [data-mobile-chat] .chat-jump { opacity: 0; }
 .tako-mobile [data-home-bar] [data-home-glass].mobile-press { transition: scale .2s var(--m-ease-release), background-color .15s ease; }
-/* the glass and the page's header swap in one frame both ways: a press's opacity fade here would leave a blank header
-   (or two) for its length */
 .tako-mobile [data-glass-nav] [data-glass].mobile-press { transition: scale .2s var(--m-ease-release), background-color .15s ease; }
-/* where the native glass draws the header, a sheet hands it to the page's own (the glass cannot sit under the sheet):
-   that one wears the glass's symbols, its live dot and its pill's inset, so the swap shows nothing */
 html[data-native-glyphs~="back"] .tako-mobile [data-glass-nav] [data-glass="back"] > svg,
 html[data-native-glyphs~="right"] .tako-mobile [data-glass-nav] [data-glass="right"] > svg,
 html[data-native-glyphs~="jump"] .tako-mobile [data-mobile-chat] .chat-jump > svg { visibility: hidden; }
@@ -504,7 +493,6 @@ html[data-native-glass-composer] .tako-mobile [data-mobile-chat] [data-tour="com
 .tako-mobile [data-mobile-chat] [data-chat-bubble] .chat-md code.ui-code-chip { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .tako-mobile [data-mobile-chat] [data-media-reactions] > [role="group"] { inset-inline-end: 0; }
 
-/* the shared desktop switch (a bot's own colour, 32 by 20) takes the phone's one switch: 51 by 31, ink when on */
 .tako-mobile [data-ui-toggle] { width: 51px; height: 31px; }
 .tako-mobile [data-ui-toggle][aria-checked="true"] { background-color: var(--color-ink); }
 .tako-mobile [data-ui-toggle][aria-checked="false"] { background-color: color-mix(in srgb, var(--color-ink) 14%, transparent); }

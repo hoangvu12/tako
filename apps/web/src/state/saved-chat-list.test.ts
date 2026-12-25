@@ -13,8 +13,6 @@ import { LAST_CONVERSATION_KEY } from "../lib/last-conversation";
 
 type Rows = Map<IDBValidKey, unknown>;
 
-/** Just enough of IndexedDB for the shelf: databases of key-value stores, every request answered on a later tick, a
- * transaction done after its requests. An open of a name in `blocked` waits on an older tab and never succeeds. */
 function memoryIndexedDb(blocked = new Set<string>()) {
   const databases = new Map<string, Map<string, { keyPath?: string; rows: Rows }>>();
   const opened: Array<{ onversionchange: null | (() => void); closed: boolean }> = [];

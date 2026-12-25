@@ -286,7 +286,6 @@ export function TextField({ label, send, focus = true, onPin, onCancel, onSend }
   useEffect(() => {
     if (focus) input.current?.focus({ preventScroll: true });
   }, [focus]);
-  // an unsent draft holds the surface open (and keeps the keyboard); an empty field, or one just sent, does not
   const drafting = focused && text.trim().length > 0;
   useEffect(() => { onPin(drafting); }, [drafting, onPin]);
   useEffect(() => () => onPin(false), [onPin]);

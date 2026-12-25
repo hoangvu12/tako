@@ -113,8 +113,6 @@ final class RootViewController: UIViewController, UINavigationControllerDelegate
         (app.bridge?.plugin(withName: "TakoGlass") ?? app.bridge?.plugin(withName: "GlassChromePlugin")) as? GlassChromePlugin
     }
 
-    /// A push the page asked for and has not committed: a picture of the page it leaves and that page's bar, the bar
-    /// the next page asks for meanwhile, and the picture over the sheet that the next page draws itself under.
     private struct PreparingPush {
         let snapshot: UIView
         let previousBar: ChromeBarSpec?
@@ -122,14 +120,11 @@ final class RootViewController: UIViewController, UINavigationControllerDelegate
         let cover: UIView?
     }
 
-    /// A pop the page asked for, until the system has shown the page under it.
     private struct ProgrammaticPop {
         let token: String
         let done: (Bool) -> Void
     }
 
-    /// A pop that has landed: a picture of the sheet stays over it until the page says it has drawn itself there, or
-    /// the timer stops waiting for it.
     private struct FinishingPop {
         let cover: UIView?
         let timer: Timer
@@ -459,7 +454,6 @@ final class RootViewController: UIViewController, UINavigationControllerDelegate
         done(true)
     }
 
-    /// While a push is being prepared, the bar the page sets is the next page's: kept for the commit. False otherwise.
     func holdBarForPush(_ spec: ChromeBarSpec) -> Bool {
         guard preparingPush != nil else { return false }
         preparingPush?.nextBar = spec

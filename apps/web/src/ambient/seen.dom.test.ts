@@ -76,7 +76,6 @@ describe("what the person has seen", () => {
     await act(async () => { bridge.ready(); await Promise.resolve(); feed([failed]); });
     expect(host.querySelector(".amb-compact-tile")).toBeNull();
     expect(host.querySelector(".amb-emoji-glyph")).toBeNull();
-    // its mascot stays in the row, with nothing to say
     expect(host.querySelector('[data-row="Echo"] .amb-strip-bot')).not.toBeNull();
     expect(host.querySelector('[data-row="Echo"] :is(.amb-bubble, .amb-state-dot)')).toBeNull();
     expect(host.querySelector('[data-row="Echo"] .amb-strip-state')?.textContent).not.toMatch(/fail|error/i);

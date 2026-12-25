@@ -10,7 +10,6 @@ import { visibleNotificationThread } from "./thread-navigation";
 export const BULK_PAGE = 50;
 export const BULK_CHUNK = 20;
 const BULK_RETRY_MS = 3_000;
-/** After this many failures the person is told, once; the reads keep trying, further apart, so a late server still lands. */
 const BULK_REPORT_AFTER = 3;
 export const PREFETCH_LIMIT = 4;
 

@@ -36,7 +36,6 @@ export const sheetNav = { stiffness: 600, damping: 54, push: 10 } as const;
 /** Content moving to a new place (rows reordering, a list making room): the vertical curve iOS, Telegram iOS and both
  * Telegram web clients use for a sent message's flight. */
 export const contentMove = { ms: 250, css: "cubic-bezier(0.1992, 0.0106, 0.2792, 0.9103)" } as const;
-/** A long press as Telegram iOS answers it: still for 120ms, then the held thing shrinks by 15pt of its width over 200ms. */
 export const holdPress = { stillMs: 120, shrinkMs: 200, inset: 15 } as const;
 
 export interface PhoneTabMove {

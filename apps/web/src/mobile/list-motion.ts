@@ -4,10 +4,7 @@ import { contentMove, feel, prefersReducedMotion } from "./motion";
 
 const KEY = "data-flip-key";
 
-/** Moves between two renders of a list: rows that changed place glide from where they were, rows that are new arrive
- * through a small blur, rows that are gone fade out where they were. Positions come from offsetTop, which a transform
- * on the page around the list (a push, a sheet stepping it back) does not change. Runs on `translate`, so a row's own
- * press scale is left alone. */
+/** Positions come from offsetTop, which a transform on the page around the list does not change. */
 export function useListFlip(listRef: RefObject<HTMLElement | null>, signature: string): void {
   const last = useRef<{ signature: string; at: Map<string, number>; drawn: Map<string, Drawn> } | null>(null);
     useLayoutEffect(() => {
@@ -15,7 +12,6 @@ export function useListFlip(listRef: RefObject<HTMLElement | null>, signature: s
     if (!list) return;
     if (last.current?.signature === signature) return;
     const rows = [...list.querySelectorAll<HTMLElement>(`[${KEY}]`)];
-    // relative to the rows' own container: something above the list growing between renders is not a move
     const now = new Map(rows.map((row) => [row.getAttribute(KEY)!, row.offsetTop - (row.parentElement?.offsetTop ?? 0)]));
     const prev = last.current;
     last.current = { signature, at: now, drawn: new Map(rows.map((row) => [row.getAttribute(KEY)!, { row, top: row.offsetTop, left: row.offsetLeft, width: row.offsetWidth }])) };
@@ -32,7 +28,6 @@ export function useListFlip(listRef: RefObject<HTMLElement | null>, signature: s
         );
       } else if (Math.abs(was - now.get(key)!) > 0.5) {
         const delta = was - now.get(key)!;
-        // added to any glide still running, so a second move mid-flight carries on from where the row is drawn
         const anim = row.animate([{ translate: `0 ${delta}px` }, { translate: "0 0" }], { duration: contentMove.ms, easing: contentMove.css, composite: "add" });
         if (Math.abs(delta) > row.offsetHeight) {
           row.style.position = "relative";

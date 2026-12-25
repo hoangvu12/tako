@@ -479,9 +479,6 @@
 }
 :root .settings-dialog .settings-pane [data-panel-value] { color: color-mix(in srgb, var(--color-ink) 56%, transparent); }
 
-/* the props: a small object at the start of the heading line, centred on the heading and its hint; it tips over when the
-   group is hovered, as the site's do */
-
 :root .settings-dialog .settings-pane select:not([data-settings-select], [data-field]) {
   height: 28px;
   padding-inline: 12px 24px;

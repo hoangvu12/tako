@@ -1,7 +1,6 @@
 /** CapacitorHttp 8.6 (`native-bridge.js`, its fetch patch) sends every request but GET, HEAD, OPTIONS and TRACE through
- * URLSession without the request's AbortSignal, with a 600 s timeout (`HttpRequestHandler.swift`). On a connection that
- * died under it a send waited up to ten minutes and no timeout of ours could end it. The page's promise now settles
- * when its signal aborts; the native request runs on unheard. */
+ * URLSession without the request's AbortSignal, with a 600 s timeout (`HttpRequestHandler.swift`): the page's promise
+ * settles when its signal aborts, and the native request runs on unheard. */
 export function honorAbort(send: typeof fetch): typeof fetch {
   return (input, init) => {
     const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);

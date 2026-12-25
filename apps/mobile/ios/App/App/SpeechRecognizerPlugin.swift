@@ -331,7 +331,7 @@ public class SpeechRecognizerPlugin: CAPPlugin, CAPBridgedPlugin {
 
 /// The session's words across utterances and recognition tasks. Apple's recognizer can report a finished utterance
 /// (metadata, sometimes without isFinal) and then start the next one from an empty transcript; this keeps what came
-/// before. Same rules as electron/speech-transcript.mjs.
+/// before.
 struct SpeechTranscript {
     private var committed = ""
     private var current = ""

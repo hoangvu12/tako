@@ -1,6 +1,3 @@
-// One bot's chat, small: its newest messages (scrollable, the newest at the bottom), what it is doing now, any ask it
-// waits on answered in place, and a field to reply that sends through the app's own send path, so the message lands in
-// the real chat. The dock's card and an opened row of the island both show it.
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, CircleAlert, Square, X } from "../icons";

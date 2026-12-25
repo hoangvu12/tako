@@ -3,7 +3,7 @@ import { RELEASES_PAGE } from "../../../../../packages/shared/release-notes";
 import { MIN_SERVER_API_LEVEL, phoneTooOld, serverApiLevel } from "../../../../../packages/shared/server-api";
 import type { MobilePlatform } from "../platform";
 
-/** the App Store's numeric id for the iPhone app (apps/site/releases.json "ios") */
+/** the App Store's numeric id for the iPhone app */
 export const IOS_APP_STORE_ID: string | null = "6834725640";
 export const ANDROID_APP_URL = RELEASES_PAGE;
 

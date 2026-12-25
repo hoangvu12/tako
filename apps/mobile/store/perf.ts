@@ -90,8 +90,6 @@ const INSTRUMENT = `(() => {
     perf.glass.push([performance.now(), kind, state === undefined ? 0 : JSON.stringify(state).length, swap]);
   };
   window.__perfGlass = { update: glass("update"), setText: glass("text"), setAvatar: glass("avatar"), focus() {}, blur() {}, clear: glass("clear"), slide: glass("slide"), onEvent: (fn) => { perf.emit = fn; return () => {}; } };
-  // the pushed page's position each frame, for when a slide starts and lands
-  // read as drawn only while it may move (an inline transform changed, or keyframes run), so a resting page is not restyled
   let inline = null, x = null;
   const watch = () => {
     const el = document.querySelector(".mobile-page");
@@ -99,7 +97,6 @@ const INSTRUMENT = `(() => {
     else if (el.style.transform !== inline || el.getAnimations().length) { inline = el.style.transform; x = new DOMMatrixReadOnly(getComputedStyle(el).transform).m41; }
     const last = perf.pagePath?.at(-1);
     if (perf.pagePath && (!last || last[1] !== x)) perf.pagePath.push([performance.now(), x]);
-    // an open sheet's rise: its y each frame while one is on screen
     const sheet = document.querySelector(".mobile-sheet");
     const y = sheet ? new DOMMatrixReadOnly(getComputedStyle(sheet).transform).m42 : null;
     const top = perf.sheetPath?.at(-1);
@@ -178,7 +175,6 @@ async function measure(stage: Stage, label: string, act: () => Promise<void>, se
       // the native header taken down and put back: each one swaps the glass pill for the page's own
       glassHeaderSwaps: p.glass.filter(([, , , swap]) => swap).length,
       glassBytes: p.glass.reduce((n, [, , b]) => n + b, 0),
-      // what the page holds once the interaction settles: every element, the open chat's own and its message rows
       domNodes: document.getElementsByTagName("*").length,
       chatNodes: document.querySelector("[data-mobile-chat]")?.getElementsByTagName("*").length ?? 0,
       messageRows: document.querySelectorAll("[data-mobile-chat] [data-message-row]").length,

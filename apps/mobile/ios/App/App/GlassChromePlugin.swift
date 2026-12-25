@@ -1634,7 +1634,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
             let oldKinds = actionKinds
             let hadBeside = oldKinds.dropLast().contains { Self.besideKinds.contains($0) }
             let hasBeside = kinds.dropLast().contains { Self.besideKinds.contains($0) }
-            // the slot keeps one button and one frame through mic, Send and Stop: only its symbol changes
             let keep: UIButton? = {
                 guard let last = actions.last, let was = oldKinds.last, let now = kinds.last,
                       Self.slotKinds.contains(was), Self.slotKinds.contains(now) else { return nil }
@@ -1724,8 +1723,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         }, for: .touchUpInside)
         button.gestureRecognizers?.filter { $0 is SendHold }.forEach(button.removeGestureRecognizer)
         if kind == "send" || kind == "waits" {
-            // a held Send does the other follow-up (steer instead of queue), the page's Ctrl/⌘-click; the press then
-            // never reaches touchUpInside
             let hold = SendHold { [weak self] in
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                 self?.emit(["type": "button", "index": index, "kind": kind, "alternate": true])
@@ -1919,11 +1916,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         }
     }
 
-    /// The words leave the field with the press: the flight draws them over everything where they sat and carries
-    /// them toward their bubble, on the page's plan when it has one, so the field empties at once. A page that answers
-    /// each press says whether it took the send; one that does not is taken to have refused it when no bubble or clear
-    /// comes for the words within `SendFlights.refuseAfter`. A refused send's words go back into the field before
-    /// anything typed since.
     private var pageAnswersSends = false
     private var wordsUnseenByPage = false
     private var flightPlan: SendFlightTarget?

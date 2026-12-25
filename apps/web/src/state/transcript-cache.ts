@@ -53,7 +53,6 @@ export function reconcileTranscript(
   };
 }
 
-/** A message as the shelf keeps it: long tool output clipped. */
 export function foldSnapshotOntoStreamed(
   current: readonly Message[],
   heldAtStart: ReadonlySet<Message>,
@@ -77,7 +76,6 @@ export function storableMessage(message: Message): Message {
   return { ...message, tool: { ...message.tool!, output: output.slice(0, CACHED_TOOL_OUTPUT), clipped: true } };
 }
 
-/** What of a transcript is worth keeping on disk: its newest messages, within a size budget. */
 export function cacheEntry(threadId: string, messages: readonly Message[], hasMore: boolean | undefined, activeLeafId: string | null | undefined, savedAt: number): CachedTranscript & { bytes: number } {
   let kept = messages.slice(-CACHED_MESSAGES).filter((message) => !message.id.startsWith("optimistic-")).map(storableMessage);
   let bytes = JSON.stringify(kept).length;
@@ -147,7 +145,6 @@ export async function pageServerId(fetchImpl: typeof fetch = fetch): Promise<str
   return known;
 }
 
-/** Keeps the shelf to one server: what another server left on it goes before anything is read. */
 async function claim(db: IDBDatabase, server: string): Promise<void> {
   const tx = db.transaction([STORE, START], "readwrite");
   const start = tx.objectStore(START);
@@ -296,7 +293,6 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
   let listBytes = 0;
   let listSavedThisRun = false;
 
-  // a shelf that held a saved list was this person's own last time: it keeps saving until the workspace says otherwise
   let keptBefore = false;
   const started: Promise<SavedStart | null> = preread ?? (shelf && opensOn ? readStart(shelf, opensOn).catch(() => null) : Promise.resolve(null));
   void started.then((start) => {

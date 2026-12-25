@@ -546,8 +546,6 @@ const DockMascot = memo(function DockMascot({ index, cheer, bot, labels, tile, c
 }, (a, b) => sameMascot(a.bot, b.bot) && a.index === b.index && a.cheer === b.cheer && a.labels === b.labels && a.tile === b.tile && a.cell === b.cell
   && a.live === b.live && a.reduced === b.reduced && a.showing === b.showing && a.news === b.news && a.state === b.state && a.handlers === b.handlers);
 
-/** A bot's chat as far back as it has been seen: the summary's newest messages after the older ones kept from before
- * (each message's longer copy wins: a summary for a bot not on show carries only a line of each). */
 export function keepHistory(kept: readonly AmbientMessage[] | undefined, chat: readonly AmbientMessage[]): AmbientMessage[] {
   if (!kept?.length || !chat.length) return chat as AmbientMessage[];
   const start = kept.findIndex((message) => message.id === chat[0]!.id);

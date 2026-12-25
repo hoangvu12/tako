@@ -1205,7 +1205,6 @@ final class SendFlights: NSObject {
         CATransaction.commit()
     }
 
-    /// The page shows its bubble, waits a committed frame, then ends the flight.
     func end(_ id: Int) {
         guard let flight = flights.first(where: { $0.id == id }) else { return }
         remove(flight)

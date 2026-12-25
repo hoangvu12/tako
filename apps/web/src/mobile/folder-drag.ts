@@ -100,7 +100,6 @@ export function useFolderDrag({ enabled, names, onOrder }: { enabled: boolean; n
       settle(event.type === "pointercancel");
     };
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); settle(true); } };
-    // a finger that held still for the lift must not scroll the list once it moves
     const onTouchMove = (event: TouchEvent) => { if (event.cancelable) event.preventDefault(); };
     const onMenu = (event: Event) => event.preventDefault();
     window.addEventListener("pointermove", onMove);

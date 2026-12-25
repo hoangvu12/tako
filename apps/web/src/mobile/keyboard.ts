@@ -148,11 +148,7 @@ function safeBottom(root: HTMLElement): number {
   return value;
 }
 
-/** Moves the chat with the software keyboard. For the native glass composer's own field the native side lifts the whole
- * page in the keyboard's animation and the page's layout stays as it is (see `liftedInset`). Otherwise the transcript
- * and composer ride up on the compositor with the keyboard's own curve, and the layout takes the space only once it has
- * settled (and gives it back before it leaves), each swap paired with a scroll offset so nothing visibly jumps. In a
- * browser the visual viewport is the only signal and the browser already animates it, so the inset simply follows. */
+/** In a browser the visual viewport is the only signal and the browser already animates it, so the inset simply follows. */
 export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const root = rootRef.current;

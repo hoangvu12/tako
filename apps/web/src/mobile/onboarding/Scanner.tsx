@@ -16,8 +16,6 @@ let lastStop: Promise<unknown> = Promise.resolve();
 /** Android's web view fills a video that has no picture yet with a large play button, unless the video brings a poster. */
 const CLEAR_POSTER = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
-/** Our own viewfinder over the live camera: four soft corners, a slow sweep, and a mascot peeking over the top edge that
- * looks down at the code. */
 export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: {
   platform: MobilePlatform;
   busy: boolean;

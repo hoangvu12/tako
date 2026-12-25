@@ -571,8 +571,6 @@ export function slideStart(now = performance.timeOrigin + performance.now()): nu
   return Math.round(now);
 }
 
-/** The native field keeps the highest sequence it has taken for as long as the app runs, across chats: a count that
- * started again with each chat had every later chat's text (a send clearing the field among it) refused as stale. */
 let textSeq = 0;
 export function nextTextSeq(): number {
   textSeq += 1;

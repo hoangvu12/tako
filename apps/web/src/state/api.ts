@@ -56,7 +56,6 @@ export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
   }).catch((error: unknown) => {
     trailApiCall(path, method, 0, startedAt, rest.body, sent.get(TRAIL_HEADER), error);
     if (error instanceof DOMException && error.name === "TimeoutError") throw new DOMException(t("error.plain.timeout"), "TimeoutError");
-    // still a TypeError: callers read "not an ApiError" as "no answer came" and send again
     if (error instanceof TypeError) {
       console.warn("[api]", path, error.message);
       throw new TypeError(t("error.plain.unreachable"), { cause: error });

@@ -91,7 +91,6 @@ if [ "$mode" = unsigned ]; then
   exit 0
 fi
 
-# ---------------------------------------------------------------- throwaway signing keychain
 work=$(mktemp -d "${TMPDIR:-/tmp}/tako-ios-release.XXXXXX")
 keychain=""
 original_keychains=()

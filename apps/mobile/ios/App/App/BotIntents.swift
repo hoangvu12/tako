@@ -1,15 +1,12 @@
 import AppIntents
 import Foundation
 
-/// A bot as Siri, Spotlight and the Shortcuts app show it.
 struct BotEntity: AppEntity {
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Bot"
     static var defaultQuery = BotQuery()
 
-    /// the place and the bot's id there, joined by a tab
     let id: String
     let bot: ShortcutBot
-    /// set when another linked place has a bot of the same name
     let placeShown: Bool
 
     var displayRepresentation: DisplayRepresentation {

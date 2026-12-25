@@ -61,8 +61,6 @@ const stepOf = (live: TurnLive): AmbientStep | null => {
   return activity && STEPS.has(activity as AmbientStep) ? (activity as AmbientStep) : null;
 };
 
-/** Every bot's summary holds this many of its newest messages, each cut to this length; the bot a surface shows holds
- * up to AmbientViewing.limit of them, each cut to the longer length. */
 export const CHAT_MESSAGES = 6;
 const CHAT_CHARS = 500;
 export const VIEWED_CHARS = 2000;
@@ -76,7 +74,6 @@ export function chatOf(visible: readonly Message[], limit = CHAT_MESSAGES, chars
     const message = visible[index]!;
     if (message.kind !== "text" || isReceipt(message)) continue;
     const raw = message.role === "user" ? splitTranscriptAttachments(message.text ?? "").display : message.text ?? "";
-    // a long stretch keeps its lines, each read plain; a preview is one line
     const text = (chars > CHAT_CHARS ? raw.split(/\n+/).map(plainPreviewText).filter(Boolean).join("\n") : plainPreviewText(raw)).slice(0, chars);
     if (!text || (message.role !== "user" && isClientCancellation(message.text ?? ""))) continue;
     said.unshift({ id: message.id, from: message.role === "user" ? "you" : "bot", text, at: message.at, ...(written ? { written: raw.slice(0, WRITTEN_CHARS), ...(message.sendId && { sendId: message.sendId }) } : {}) });
