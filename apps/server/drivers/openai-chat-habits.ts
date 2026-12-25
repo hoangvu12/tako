@@ -24,6 +24,8 @@ export function claimsUnmadeChange(text: string, effectful: number): boolean {
 // tools that only report: they never change anything a person would call done
 const LOOKUP_TOOL = /(?:^|_)(?:set_status|find_tool|ask_user|list_[a-z_]+|[a-z_]+_info|search[a-z_]*|read[a-z_]*|get[a-z_]*|describe|describe_tool|show|load|sql|recall)$/;
 
+const CHANGES_WHAT_IT_READS = /(?:^|_)(?:mark|send)_/;
+
 /** a call that runs another tool by name: the agents bridge's use_tool, or call_tool of a server reached by tool search */
 export const BRIDGE_TOOL = /(?:^|_)(?:use_tool|call_tool)$/;
 
@@ -32,7 +34,7 @@ export function effectfulCall(name: string, rawArgs: string): boolean {
   let args: unknown;
   try { args = JSON.parse(rawArgs); } catch { args = null; }
   const bridged = BRIDGE_TOOL.test(name) && args && typeof args === "object" && typeof (args as { name?: unknown }).name === "string" ? (args as { name: string }).name : name;
-  return !LOOKUP_TOOL.test(bridged);
+  return CHANGES_WHAT_IT_READS.test(bridged) || !LOOKUP_TOOL.test(bridged);
 }
 
 /** longest wait a mid-turn retry may take; a provider asking for more than this is a limit, not a hiccup */

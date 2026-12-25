@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 type Availability = boolean | null;
 
 const UNANSWERED_RETRY_MS = 5_000;
+const NOT_DOWNLOADED_RETRY_MS = 30_000;
 
 let current: Availability = null;
 let asking: Promise<void> | null = null;
@@ -16,19 +17,24 @@ function pageCanCall(): boolean {
     && typeof globalThis.AudioContext === "function";
 }
 
-async function placeAnswer(): Promise<boolean | null> {
+async function placeAnswer(): Promise<boolean | "not-downloaded" | null> {
   try {
     const res = await fetch("/api/voice/local");
     if (!res.ok) return null;
-    const body: { available?: boolean } = await res.json();
-    return body.available === true;
+    const { available, model }: { available: boolean; model: { phase: string } } = await res.json();
+    return available && model.phase !== "ready" ? "not-downloaded" : available;
   } catch {
     return null;
   }
 }
 
+const askAgainIn = (ms: number) => {
+  clearTimeout(retry);
+  if (watchers.size > 0) retry = setTimeout(ask, ms);
+};
+
 function ask(): void {
-  if (current !== null || asking) return;
+  if (asking) return;
   if (!pageCanCall()) {
     current = false;
     return;
@@ -37,19 +43,18 @@ function ask(): void {
   asking = placeAnswer().then((answer) => {
     if (askedOf !== place) return;
     asking = null;
-    if (answer === null) {
-      clearTimeout(retry);
-      if (watchers.size > 0) retry = setTimeout(ask, UNANSWERED_RETRY_MS);
-      return;
-    }
-    current = answer;
+    if (answer === null) return askAgainIn(UNANSWERED_RETRY_MS);
+    if (answer === "not-downloaded") askAgainIn(NOT_DOWNLOADED_RETRY_MS);
+    const known = answer === true;
+    if (known === current) return;
+    current = known;
     for (const fn of Array.from(watchers)) fn();
   });
 }
 
 /** Whether a voice call with the built-in voice can run here: null until the server has answered. */
 export function useLocalVoiceCall(): Availability {
-  useEffect(ask, []);
+  useEffect(() => { if (current === null) ask(); }, []);
   return useSyncExternalStore(
     (fn) => {
       watchers.add(fn);

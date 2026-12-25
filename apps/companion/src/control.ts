@@ -431,7 +431,6 @@ function render(s) {
   }
 }
 
-render(await api("/state"));
 // Two cadences, keyed to what the page is actually waiting for.
 //
 // While a code is on screen it has to count down, and the same tick is what
@@ -443,11 +442,16 @@ render(await api("/state"));
 // Self-scheduling rather than setInterval: a slow reply cannot stack up
 // another poll behind it.
 const poll = async () => {
-  const s = await api("/state");
-  render(s);
-  setTimeout(poll, s.pairing ? 1000 : 10000);
+  let wait = 1000;
+  try {
+    const s = await api("/state");
+    render(s);
+    if (!s.pairing) wait = 10000;
+  } catch {
+  }
+  setTimeout(poll, wait);
 };
-setTimeout(poll, 1000);
+poll();
 </script>
 `;
 }
