@@ -173,6 +173,17 @@ describe("WebhookManager", () => {
     expect(manager.authorize(used.webhook.endpointId, used.secret)).toBe(true);
   });
 
+  it("does not bring back an automation's old address beside its new one", () => {
+    const h = harness();
+    const manager = new WebhookManager({ ...h.options, routinePrompt: () => ({ name: "Brief", prompt: "Write the brief." }) });
+    const address = () => manager.create({ name: "Brief", prompt: "", botId: "tako-sales", routineId: "r1" }).webhook.id;
+    const old = address();
+    manager.remove(old);
+    const current = address();
+    expect(manager.restore(old)).toBeNull();
+    expect(manager.list().map((webhook) => webhook.id)).toEqual([current]);
+  });
+
   it("turns an authenticated delivery into a queued, untrusted-data task", () => {
     const h = harness();
     const { webhook, secret } = create(h.manager);

@@ -563,6 +563,7 @@ export class WebhookManager {
     this.assertWritable();
     const entry = this.deleted.find((candidate) => candidate.webhook.id === id && candidate.at >= this.now() - RESTORE_WINDOW_MS);
     if (!entry || this.webhooks.some((candidate) => candidate.id === id || candidate.endpointId === entry.webhook.endpointId)) return null;
+    if (entry.webhook.routineId && this.forRoutine(entry.webhook.routineId)) return null;
     if (this.options.botState(entry.webhook.botId) === "missing") fail(410, "The assigned bot no longer exists");
     const trigger: StoredWebhookTrigger = { ...entry.webhook, updatedAt: this.now() };
     this.deleted = this.deleted.filter((candidate) => candidate !== entry);
