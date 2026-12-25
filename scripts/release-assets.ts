@@ -84,11 +84,9 @@ export function releaseExtras(dir: string, version: string): Extras {
   return out;
 }
 
-/** packs the `tako` package (scripts/build-npm-package.mjs) into <dir>/tako-<version>.tgz and its stable copy */
-export function packCli(dir: string, version: string): string {
+export function packCli(folder: string, version: string): string {
   const run = (cmd: string, args: string[], cwd: string) => execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
-  // npm pack runs in release/npm, so a relative --pack-destination would land under it (release.yml passes "release")
-  dir = resolve(dir);
+  const dir = resolve(folder);
   run(process.execPath, [join(ROOT, "scripts", "build-npm-package.mjs")], ROOT);
   const npmDir = join(ROOT, "release", "npm");
   const pkg = JSON.parse(readFileSync(join(npmDir, "package.json"), "utf8")) as { version: string };

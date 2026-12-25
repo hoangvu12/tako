@@ -87,7 +87,6 @@ export class Browser {
     this.listeners.add(listener);
   }
 
-  /** A fresh page with every frame, worker and request reported, including out-of-process frames. */
   async newPage(): Promise<Page> {
     const { targetId } = await this.send("Target.createTarget", { url: "about:blank" }) as { targetId: string };
     const { sessionId } = await this.send("Target.attachToTarget", { targetId, flatten: true }) as { sessionId: string };

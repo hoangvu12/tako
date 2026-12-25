@@ -25,8 +25,6 @@ const KEY_SURFACES = [
   "onboarding:welcome", "onboarding:account", "onboarding:ai",
   "chat:empty", "chat:typing", "chat:error", "chat:notice",
 ];
-/** the small surfaces a person meets daily: menus, pickers, inline states, a tooltip and toasts (not yet the avatar
- * editor, whose open card the overlap check still counts as its header's own paint) */
 const KEY_SMALL = [
   "bot-actions", "bot-context", "plus-menu", "mention-menu", "slash-menu", "message-actions", "account-menu", "sidebar-search",
   "panel-share", "panel-computer", "panel-advanced", "panel-rename", "settings-select", "settings-sending",

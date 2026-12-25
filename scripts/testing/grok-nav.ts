@@ -12,7 +12,6 @@ export async function settled(ui: Ui): Promise<void> {
   })`);
 }
 
-/** Click the one element with this role (or a button or menuitem) and name, once React has painted it. */
 export async function clickByName(ui: Ui, name: string | RegExp, role?: string, timeout = 10_000): Promise<void> {
   let matches: Array<[string, Ref]> = [];
   const roles = role ? [role] : ["button", "menuitem"];
@@ -21,9 +20,7 @@ export async function clickByName(ui: Ui, name: string | RegExp, role?: string, 
     matches = Object.entries(state.refs as Record<string, Ref>).filter(([, entry]) => roles.includes(entry.role)
       && (typeof name === "string" ? entry.name === name : name.test(entry.name)));
     return matches.length;
-  }, { timeout, message: `one ${roles.join("/")} named ${String(name)}` }).toBe(1).catch((error: Error) => {
-    throw error;
-  });
+  }, { timeout, message: `one ${roles.join("/")} named ${String(name)}` }).toBe(1);
   await settled(ui);
   await ui("click", "--ref", `@${matches[0]![0]}`);
 }

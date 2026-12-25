@@ -1,7 +1,3 @@
-// Bundles the phones' app host page into the committed packages/shared/app-frame/app-host.html. Its first line holds
-// the sha256 of everything after it, which the phone tests compare with their fixture's.
-//
-//   node --experimental-strip-types scripts/build-app-host.ts           write it
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
