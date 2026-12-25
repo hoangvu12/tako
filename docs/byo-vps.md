@@ -24,7 +24,7 @@ passphrase, and never runs an agent remotely.
 ## Prerequisites
 
 - **Locally:** an OpenSSH client (`ssh`). No Docker is needed on this computer.
-- **On the VPS:** a running Docker daemon (`dockerd`) on arm64 or x86_64 Linux. For a box the bot can fully use
+- **On the VPS:** a running Docker daemon (`dockerd`, version 23 or newer) on arm64 or x86_64 Linux. For a box the bot can fully use
   (sudo, installs, servers), also gVisor or user-namespace remapping and the network fence: see
   [the bot desktop's host setup](../deploy/bot-desktop/README.md#host-setup-the-box-expects).
   Without them the box still works, in its strict mode (read-only, no sudo, fenced from inside), picked automatically; when the box has neither gVisor nor user-namespace remapping, the bot's chat says so once when its computer is created.
