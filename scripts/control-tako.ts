@@ -403,10 +403,11 @@ export async function launchVerificationServer(
       try {
         const timeout = AbortSignal.timeout(1_000);
         const response = await fetch(`${url}/api/health`, {
+          headers: { origin: url },
           signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         });
-        const body = response.ok ? await response.json() as { app?: string } : null;
-        if (body?.app === "tako") break;
+        const body = response.ok ? await response.json() as { pid?: number } : null;
+        if (body?.pid === child.pid) break;
       } catch {
       }
       if (Date.now() >= deadline) throw new Error(`verification server did not become ready; see ${logPath}${logTail()}`);
