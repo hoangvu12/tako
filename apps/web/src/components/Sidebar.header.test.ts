@@ -54,7 +54,7 @@ describe("sidebar header", () => {
     const html = render();
     expect(html).not.toContain('aria-label="Inbox"');
     expect(html).not.toContain('aria-label="Active threads"');
-    expect(html).toContain('aria-label="New or share"');
+    expect(html).toContain('aria-label="New bot"');
     expect(html).toContain(density === "icons" ? 'aria-label="Expand sidebar" aria-expanded="false"' : 'aria-label="Collapse sidebar" aria-expanded="true"');
     expect(html, "the edge that is dragged, open or as avatars, so the avatars are never a dead end").toMatch(/role="separator" aria-label="Resize sidebar"/);
   });
@@ -68,7 +68,7 @@ describe("sidebar top row", () => {
   });
   const topRow = (html: string) => {
     const start = html.indexOf("data-sidebar-top-row");
-    const end = html.indexOf('aria-label="New or share"');
+    const end = html.indexOf('aria-label="New bot"');
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     return html.slice(start, end);
@@ -89,7 +89,7 @@ describe("sidebar top row", () => {
     const { lights, slot, buttons } = order(row);
     expect(lights > -1, "room for the traffic lights").toBe(windowChrome === "mac-inset");
     const names = [...html.slice(html.indexOf("data-sidebar-top-row")).matchAll(/<button[^>]*?aria-label="([^"]*)"/g)].map(([, name]) => name);
-    expect(names.slice(0, 3)).toEqual(["Collapse sidebar", "Search", "New or share"]);
+    expect(names.slice(0, 3)).toEqual(["Collapse sidebar", "Search", "New bot"]);
     expect(row.indexOf('aria-label="Collapse sidebar"')).toBeLessThan(slot);
     expect(buttons).toBeGreaterThan(slot);
   });
@@ -108,9 +108,9 @@ describe("sidebar top row", () => {
     const html = render();
     const foot = html.indexOf("data-sidebar-rail-footer");
     const names = (part: string) => [...part.matchAll(/<button[^>]*?aria-label="([^"]*)"/g)].map(([, name]) => name);
-    expect(names(html.slice(html.indexOf("data-sidebar-top-row"), foot)).slice(0, 3)).toEqual(["Expand sidebar", "Search", "New or share"]);
+    expect(names(html.slice(html.indexOf("data-sidebar-top-row"), foot)).slice(0, 3)).toEqual(["Expand sidebar", "Search", "New bot"]);
     expect(names(html.slice(foot))[0]).toBe("Connect apps");
     expect(html.indexOf("data-sidebar-account")).toBeGreaterThan(html.indexOf('data-sidebar-nav="apps"'));
-    expect(html.match(/aria-label="New or share"/g)).toHaveLength(1);
+    expect(html.match(/aria-label="New bot"/g)).toHaveLength(1);
   });
 });

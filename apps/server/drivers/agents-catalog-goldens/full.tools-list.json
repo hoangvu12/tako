@@ -404,6 +404,10 @@
           "message_id": {
             "type": "string",
             "description": "Omit for their latest message; else an id from a session_search hit in this chat. Other ids are refused."
+          },
+          "end_turn": {
+            "type": "boolean",
+            "description": "true when the reaction is your whole reply: it ends the turn right there."
           }
         },
         "required": [
@@ -1456,7 +1460,7 @@
     },
     {
       "name": "list_team_library",
-      "description": "Ready-made bots (templates for create_bot); a Chief of Staff also gets ready-made teams with their roles (lead = the team's Chief).",
+      "description": "Ready-made bots (templates for create_bot).",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -1939,7 +1943,7 @@
     },
     {
       "name": "tell_me_about",
-      "description": "Save what the person wants to hear about without asking, in their words: rule tell (bring it up), never (don't), or quiet (hours with no messages, two times in text, \"21:30 to 08:00\"). The day watch and every routine read it. Only from the person's own message.",
+      "description": "Save what the person wants to hear about without asking, in their words: rule tell (bring it up), never (don't), or quiet (hours with no messages, two times in text, \"21:30 to 08:00\"). Every routine reads it. Only from the person's own message.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -1964,7 +1968,7 @@
     },
     {
       "name": "commitment",
-      "description": "Track an explicit promise to or from someone, in the person's words: text, who is waiting or owes it, and due when there is a date. done with the text as saved closes it. The day watch and their automations read these.",
+      "description": "Track an explicit promise to or from someone, in the person's words: text, who is waiting or owes it, and due when there is a date. done with the text as saved closes it. Their automations read these.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -2589,10 +2593,6 @@
                 "type": "string",
                 "maxLength": 128,
                 "description": "Required for cron: the person's IANA timezone, such as Asia/Kolkata or UTC; never a numeric offset or an abbreviation. For weekly/daily: a zone the person named (\"10:00 London\" = Europe/London)."
-              },
-              "exact": {
-                "type": "boolean",
-                "description": "true when the person named the time: kept to the minute. Omit when you picked it; it may move a few minutes."
               },
               "at": {
                 "type": "string",

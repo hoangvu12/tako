@@ -45,7 +45,7 @@ export function helperIntroMessage(bot: Pick<BotRecord, "name" | "chiefOfStaff">
   }
   const title = `Hi! I'm ${bot.name}, your helper for everything here.`;
   const subtitle = [
-    "Ask me how to do anything here. I can set up bots, apps and routines with you, and keep an eye on your day.",
+    "Ask me how to do anything here. I can set up bots, apps and routines with you.",
     serverLine(undefined, "server.helperIntro.start"),
   ].join(" ");
   return { role: "bot", kind: "options", text: `${title} ${subtitle}`, helperIntro: true, card: { title, subtitle, options: [...HELPER_ASKS], fixedOptions: true } };
@@ -89,11 +89,6 @@ export function createDefaultBot(store: DefaultBotStore, options: { chief?: (id:
   store.appendMessage(bot.threadId, helperIntroMessage(bot));
   return bot;
 }
-
-/** Makes sure this place has had its Tako once: the one it has, the new
- * install's own adopted, or a new one. A Tako that is gone is never made again. Two marked ones keep the oldest. A
- * place with no Chief of Staff at all gets Tako as its Chief, so someone keeps an eye on the day; one that has a
- * Chief keeps it. */
 
 export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: string }): BotRecord | null {
   const marked = store.bots.filter((bot) => bot.defaultBot)

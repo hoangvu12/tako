@@ -84,7 +84,6 @@ export function createMovingBots(deps: {
   return {
     holds: (botId: string) => all().some((bot) => bot.id === botId),
     refusalFor: (ids: readonly string[]) => ids.map((id) => botMoveRefusal(moving(id))).find((refusal) => refusal !== null) ?? null,
-    any: () => all().length > 0,
     assertStays,
     changing: (botId: string) => underWay.has(botId),
     async during<T>(botId: string, work: () => Promise<T>): Promise<T> {
