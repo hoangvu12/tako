@@ -4,15 +4,12 @@ import { planShards } from "./duration-sequencer.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
-export const WAITING_FOR_AN_APP_FIX = [
-  "apps/web/src/components/designs/renderer.e2e.test.ts",
-  "scripts/testing/advanced-mode-live.e2e.test.ts",
-  "scripts/testing/trust-controls-ui.e2e.test.ts",
-];
-export const NEEDS_THE_BUILT_APP = ["scripts/testing/web-app-ui.e2e.test.ts"];
+const NEEDS_THE_BUILT_APP = "scripts/testing/web-app-ui.e2e.test.ts";
 
 const SECONDS: Record<string, number> = {
+  "apps/web/src/components/designs/renderer.e2e.test.ts": 224,
   "apps/server/designs/export/pages.e2e.test.ts": 31,
+  "scripts/testing/advanced-mode-live.e2e.test.ts": 30,
   "scripts/testing/advanced-mode-ui.e2e.test.ts": 147,
   "scripts/testing/chat-gallery.e2e.test.ts": 278,
   "scripts/testing/column-glide.e2e.test.ts": 30,
@@ -29,14 +26,7 @@ const SECONDS: Record<string, number> = {
   "scripts/testing/usage-details-ui.e2e.test.ts": 93,
 };
 
-export function browserSuites(): string[] {
-  const found = execFileSync("git", ["grep", "-l", "TAKO_UI_E2E", "--", "*.e2e.test.ts"], { cwd: ROOT, encoding: "utf8" }).trim().split("\n");
-  return found.filter((file) => !WAITING_FOR_AN_APP_FIX.includes(file) && !NEEDS_THE_BUILT_APP.includes(file));
-}
-
-if (import.meta.main) {
-  const [part, parts] = process.argv[2]!.split("/").map(Number) as [number, number];
-  const files = browserSuites();
-  const { shardOf } = planShards(files, SECONDS, parts);
-  console.log(files.filter((_, index) => shardOf[index] === part - 1).join("\n"));
-}
+const [part, parts] = process.argv[2]!.split("/").map(Number) as [number, number];
+const files = execFileSync("git", ["grep", "-l", "TAKO_UI_E2E", "--", "*.e2e.test.ts"], { cwd: ROOT, encoding: "utf8" }).trim().split("\n").filter((file) => file !== NEEDS_THE_BUILT_APP);
+const { shardOf } = planShards(files, SECONDS, parts);
+console.log(files.filter((_, index) => shardOf[index] === part - 1).join("\n"));
