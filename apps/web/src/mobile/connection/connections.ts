@@ -7,6 +7,7 @@ import { outboxKey } from "./active";
 import { PairError } from "./pair";
 import { raceRoutes, routeTryMs, routeHeadStart, routeKey, routeOrder, type RouteOutcome } from "./route-order";
 import { asleepAnswer, wakingAnswer } from "@/lib/cloud-power";
+import type { SealPin } from "@/lib/seal-pin";
 
 /** `asleep`: the place's edge said its Tako cloud sleeps (or is waking). It is still the place: the app opens on it and
  * wakes it, because the edge never wakes a cloud for a read, so asking again could never get past this answer. */
@@ -111,6 +112,7 @@ type ConnectionStore = {
   setRoutes(id: string, via: MobileTransport[]): Promise<void>;
   /** the place now lists this phone as one of its paired phones */
   setDevice(id: string, deviceId: string): Promise<void>;
+  sealPin(id: string): SealPin;
 };
 const stores = new WeakMap<MobilePlatform, ConnectionStore>();
 
@@ -194,6 +196,12 @@ export function createConnectionStore(platform: MobilePlatform): ConnectionStore
     },
     setDevice(id, deviceId) {
       return serialize(async () => write((await read()).map((entry) => entry.id === id ? { ...entry, deviceId } : entry)));
+    },
+    sealPin(id) {
+      return {
+        read: async () => (await store.list()).find((entry) => entry.id === id)?.identityPin ?? null,
+        save: (identityPin) => serialize(async () => write((await read()).map((entry) => entry.id === id ? { ...entry, identityPin } : entry))),
+      };
     },
   };
   stores.set(platform, store);

@@ -269,7 +269,7 @@ export interface MobileConnectionRecord {
   sessionId?: string;
   deviceId?: string;
   capabilities: MobileCapabilities;
-  /** Server identity pin (SPKI) recorded at pairing. */
+  /** The identity that signs this server's sealing keys, saved on the first connection after pairing. */
   identityPin?: string;
   addedAt: number;
   lastUsedAt: number;

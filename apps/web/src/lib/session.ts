@@ -1,3 +1,4 @@
+import { forgetPageSealPin } from "@/lib/seal-pin";
 import { SESSION_PATH, takeBootRead } from "@/state/boot-reads";
 
 export interface EnvironmentDescriptor {
@@ -114,7 +115,10 @@ export async function pairWithCode(
     return { ok: false, error: `could not reach the server (${error instanceof Error ? error.message : String(error)})` };
   }
   const body: unknown = await res.json().catch(() => ({}));
-  if (res.ok) return { ok: true };
+  if (res.ok) {
+    forgetPageSealPin();
+    return { ok: true };
+  }
   const error = Reflect.get(Object(body), "error");
   return { ok: false, error: typeof error === "string" ? error : `${res.status} ${res.statusText}` };
 }

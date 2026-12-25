@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { MascotLoader } from "@/components/MascotLoader";
+import { keepSealIdentity, sealForPlace } from "@/lib/sealed-send";
 import { readSessionState } from "@/lib/session";
 import { resetSessionEnded, useSessionEnded } from "@/lib/session-ended";
 import { THEME_SKINS } from "@/lib/skins";
@@ -105,6 +106,7 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
         // retry (a refused request, Try again) always checks first, so a session that ended never mounts the app again
         const early = attempt === 0 ? (await Promise.all([openLastRoute(active.record, active.token, platform), settledOrLate(saved, SAVED_START_WAIT_MS)]))[0] : null;
         if (stopped) return;
+        sealForPlace(store.sealPin(active.record.id));
         const ready = () => setState((s) => s.kind === "ready" && s.id === active.record.id ? s : { kind: "ready", id: active.record.id });
         if (early) {
           if (saved?.value) contentComing();
@@ -125,6 +127,7 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
           ready();
           void store.touch(active.record.id).catch(() => {});
           void learnRoutes(active.record, transport, store.setRoutes);
+          if (!transport.asleep) void keepSealIdentity().catch(() => {});
         } catch (error) {
           if (stopped) return;
           dropSavedStart(active.record.id);
@@ -151,6 +154,7 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
         preloaded = null;
         await settledOrLate(preloadSavedStart(null, opensOnFor("same-origin")), SAVED_START_WAIT_MS);
         if (stopped) return;
+        sealForPlace(null);
         uninstall.current = installTransport({ kind: "same-origin", origin: window.location.origin });
         setState({ kind: "ready", id: "same-origin" });
       } else setState({ kind: "pair" });
@@ -243,7 +247,9 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
     uninstall.current?.();
     uninstall.current = installTransport(transport);
     route.current = transport;
+    sealForPlace(store.sealPin(record.id));
     if (transport.asleep) markCloudAsleep();
+    else void keepSealIdentity().catch(() => {});
     void learnRoutes(record, transport, store.setRoutes);
     resetSessionEnded();
     // the system's own notifications question, over the screen, right as the link is made
