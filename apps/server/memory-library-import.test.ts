@@ -119,6 +119,14 @@ it("keeps every line of a topic note given as plain prose, with or without a tit
   expect(factsIn([botScope("quill")]).map((fact) => fact.text).sort()).toEqual(["Acme pays on the 5th.", "Warm."]);
 });
 
+it("masks a key inside imported notes", () => {
+  const key = `sk-ant-api03-${"a1B2".repeat(12)}`;
+  importMemoryText("quill", "memory/setup.md", `The staging key is ${key}\n`, "2026-06-01");
+  const [fact] = factsIn([botScope("quill")], ["live", "quarantine"]);
+  expect(fact!.text).toContain("The staging key is");
+  expect(fact!.text).not.toContain(key);
+});
+
 it("keeps a rolled-back bot reading its old notes, and refuses changes until they come back into the library", () => {
   seed("scout");
   applyLibraryImport(planLibraryImport("scout", "2026-12-19"), deps());
