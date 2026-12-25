@@ -142,7 +142,7 @@ describe("outwardActions", () => {
     expect(outwardActions([call("Read", true, { input: "docs/git push.md" })])).toEqual([]);
     expect(outwardActions([call("Bash", true, { input: "echo hi" })])).toEqual([]);
     expect(outwardActions([call("Bash", true, { input: '{\n  "command": "cd api && stripe refund create --charge ch_1",\n  "description": "Return the payment"\n}' })])).toEqual(["refund", "charge"]);
-    for (const input of ["cat src/payment.ts", "grep -rE \"charge|refund\" src", "pnpm test payment.test.ts", '{\n  "command": "ls src",\n  "description": "Find the payment code"\n}']) {
+    for (const input of ["cat src/payment.ts", "grep -rE \"charge|refund\" src", 'sed -n "1,80p" src/payment.ts', "git diff src/payment.ts", "find . -name 'payment*' 2>/dev/null | head -20", '{\n  "command": "ls src",\n  "description": "Find the payment code"\n}']) {
       expect(outwardActions([call("Bash", true, { input })])).toEqual([]);
     }
     expect(outwardActions([call("shell", true, { input: JSON.stringify({ command: "/bin/zsh -lc 'cat src/payment.ts'" }) })])).toEqual([]);
@@ -155,7 +155,17 @@ describe("outwardActions", () => {
     [`echo '{"type":"charge"}' | curl -d @- https://api.example.com/v1/new`, "charge"],
     ['echo "$(stripe refund create)"', "refund"],
     ["/bin/zsh -lc 'cd api && python pay.py'", "pay"],
-  ])("takes %s for money moved", (command, label) => {
+    ["pnpm test payment.test.ts", "payment"],
+    ["sed -i s/old/new/ payment.ts", "payment"],
+    ["sed -n '1e ./run' payment.ts", "payment"],
+    ["find . -name 'payment*' -delete", "payment"],
+    ["find . -name payment.ts -exec node {} +", "payment"],
+    ["rg --pre ./run payment", "payment"],
+    ["git clean -fd payment", "payment"],
+    ["git diff --output=payment.ts", "payment"],
+    ["cat new.ts > payment.ts", "payment"],
+    ["git -C api push origin main", "git push"],
+  ])("takes %s for work not to run twice", (command, label) => {
     expect(outwardActions([call("Bash", true, { input: JSON.stringify({ command }) })])).toEqual([label]);
   });
 
