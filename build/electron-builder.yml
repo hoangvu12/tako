@@ -222,9 +222,8 @@ linux:
 deb:
   packageCategory: utils
   priority: optional
-  # This list replaces electron-builder's default one, which lacks libgbm1 and libasound2. apparmor is the parser of the
-  # browser policy. Debian 13 and Ubuntu 24.04 have libasound2 as libasound2t64; it comes first because on Ubuntu 24.04
-  # liboss4-salsa-asound2 also answers to libasound2.
+  # This list replaces electron-builder's default one, which lacks libgbm1 and libasound2. Debian 13 and Ubuntu 24.04 have
+  # libasound2 as libasound2t64; it comes first because on Ubuntu 24.04 liboss4-salsa-asound2 also answers to libasound2.
   depends:
     - libgtk-3-0
     - libnotify4
