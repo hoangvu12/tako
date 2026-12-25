@@ -15,16 +15,15 @@ import { ROWS, TILE, type LinksLayout } from "./size";
 const HOVER = "transition-colors duration-[120ms] ease-out hover:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))] focus-visible:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))]";
 const HAIRLINE = "shadow-[0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_8%,transparent)]";
 
-/** The page as the server read it, or as this app reads it when the server sent the card before the page answered. */
-function usePage({ url, page }: Link): LinkPage | undefined {
-  const [late, setLate] = useState(() => (page ? undefined : cachedLinkPreview(url)));
+function usePageFromCardOrPreview({ url, page }: Link): LinkPage | undefined {
+  const [readByApp, setReadByApp] = useState(() => (page ? undefined : cachedLinkPreview(url)));
   useEffect(() => {
     if (page) return;
     let shown = true;
-    void loadLinkPreview(url).then((preview) => { if (shown) setLate(preview); });
+    void loadLinkPreview(url).then((preview) => { if (shown) setReadByApp(preview); });
     return () => { shown = false; };
   }, [url, page]);
-  return page ?? (late ? pageOf(late) : undefined);
+  return page ?? (readByApp ? pageOf(readByApp) : undefined);
 }
 
 function SiteIcon({ site, size, globe, className }: { site: string; size: number; globe: number; className?: string }) {
@@ -71,7 +70,7 @@ function Words({ link, page }: { link: Link; page: LinkPage | undefined }) {
 }
 
 function One({ link }: { link: Link }) {
-  const page = usePage(link);
+  const page = usePageFromCardOrPreview(link);
   return (
     <Opener link={link} className={cn("flex h-[72px] w-full items-center gap-2.5 rounded-[22px] p-4", TILE_SURFACE, "bg-[color-mix(in_srgb,var(--color-ink)_3%,var(--color-card))]")}>
       <Picture page={page} site={siteOf(link.url)} icon={{ size: 24, globe: 20, className: "rounded-[6px]" }} className={cn("size-10 rounded-[6px]", HAIRLINE)} />
@@ -82,7 +81,7 @@ function One({ link }: { link: Link }) {
 }
 
 function LinkTile({ link, noteLines }: { link: Link; noteLines: number }) {
-  const page = usePage(link);
+  const page = usePageFromCardOrPreview(link);
   const site = siteOf(link.url);
   const title = page?.title ?? site;
   return (
@@ -102,7 +101,7 @@ function LinkTile({ link, noteLines }: { link: Link; noteLines: number }) {
 }
 
 function Row({ link, focused }: { link: Link; focused: boolean }) {
-  const page = usePage(link);
+  const page = usePageFromCardOrPreview(link);
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => { if (focused) row.current?.querySelector("a")?.focus(); }, [focused]);
   return (

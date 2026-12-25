@@ -9,13 +9,12 @@ const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
 interface Size { width: number; height: number }
 export interface SniffedImage extends Size {
   type: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
-  /** Its top left corner is fully clear, as a logo's is and a photo's is not. */
-  seeThrough: boolean;
+  topLeftClear: boolean;
 }
 
 const PNG_CHANNELS: Record<number, number> = { 4: 2, 6: 4 };
 
-function pngSeeThrough(bytes: Buffer): boolean {
+function pngTopLeftClear(bytes: Buffer): boolean {
   const depth = bytes[24]!, colour = bytes[25]!;
   let clearEntries: Buffer | null = null;
   for (let at = 8; at + 12 <= bytes.length;) {
@@ -71,15 +70,15 @@ function jpegSize(bytes: Buffer): Size | null {
 
 function claimedImage(bytes: Buffer): SniffedImage | null {
   if (bytes.length >= 24 && bytes.subarray(0, 8).equals(PNG_SIGNATURE)) {
-    return { type: "image/png", width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), seeThrough: pngSeeThrough(bytes) };
+    return { type: "image/png", width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), topLeftClear: pngTopLeftClear(bytes) };
   }
   if (bytes.length >= 10 && bytes.toString("latin1", 0, 4) === "GIF8") {
-    return { type: "image/gif", width: bytes.readUInt16LE(6), height: bytes.readUInt16LE(8), seeThrough: false };
+    return { type: "image/gif", width: bytes.readUInt16LE(6), height: bytes.readUInt16LE(8), topLeftClear: false };
   }
   const jpeg = jpegSize(bytes);
-  if (jpeg) return { type: "image/jpeg", ...jpeg, seeThrough: false };
+  if (jpeg) return { type: "image/jpeg", ...jpeg, topLeftClear: false };
   const webp = webpSize(bytes);
-  return webp && { type: "image/webp", ...webp, seeThrough: false };
+  return webp && { type: "image/webp", ...webp, topLeftClear: false };
 }
 
 export function sniffImage(bytes: Buffer): SniffedImage | null {

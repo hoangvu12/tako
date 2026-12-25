@@ -35,7 +35,6 @@ export function createLinkPreviewRoutes(previews: LinkPreviews): RouteHandler {
 }
 
 let previews: LinkPreviews | null = null;
-/** The cache sits in the data folder's device-only cache, made on the first request. */
 export const linkPreviews = (): LinkPreviews => previews ??= createLinkPreviews({ dir: join(DATA_DIR, "cache", "link-previews") });
 
 let shared: RouteHandler | null = null;

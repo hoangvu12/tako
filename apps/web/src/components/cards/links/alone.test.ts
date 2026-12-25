@@ -17,7 +17,7 @@ it.each([
   ["https://shop.example/desk https://shop.example/chair"],
   ["https://shop.example/desk\nhttps://shop.example/chair"],
   ["http://shop.example/desk"],
-  ["https://"],
+  ["https://[shop"],
   ["https://github.com/someone/project/pull/12"],
   [""],
 ])("leaves %j as words", (text) => {

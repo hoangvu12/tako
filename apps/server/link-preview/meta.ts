@@ -1,3 +1,5 @@
+import type { LinkProduct } from "../../../packages/shared/link-preview.ts";
+
 // Reads what a page says about itself (Open Graph, Twitter cards, oEmbed, plain <title>/<meta>) as plain text.
 // Nothing here is ever rendered as markup: tags are stripped and entities decoded, then the client renders text.
 
@@ -9,16 +11,7 @@ export interface PageMeta {
   video: boolean;
   /** A JSON oEmbed endpoint the page links to, absolute. */
   oembed: string | null;
-  product: PageProduct | null;
-}
-
-/** What a shop's page publishes about the one product it sells (schema.org Product, or Open Graph price tags). */
-export interface PageProduct {
-  name: string | null;
-  /** The shop's own address of the photo. */
-  photo: string | null;
-  price: { amount: number; /** ISO 4217. */ currency: string } | null;
-  rating: { /** Out of 5. */ value: number; count: number | null } | null;
+  product: LinkProduct | null;
 }
 
 export const EMPTY_META: PageMeta = { title: null, description: null, siteName: null, image: null, video: false, oembed: null, product: null };
@@ -82,7 +75,6 @@ function attributeUrl(raw: string | null | undefined, base: URL): string | null 
 
 const withoutComments = (html: string): string => html.replace(/<!--[\s\S]*?(?:-->|$)/g, " ");
 
-/** Markup that is never the page's own metadata: scripts, styles, templates. */
 const withoutInertBlocks = (uncommented: string): string => uncommented.replace(/<(script|style|noscript|template|svg)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, " ");
 
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {});
@@ -93,12 +85,12 @@ function amountOf(value: unknown): number | null {
   return Number.isFinite(amount) && amount >= 0 ? amount : null;
 }
 
-function priceOf(amount: unknown, currency: unknown): PageProduct["price"] {
+function priceOf(amount: unknown, currency: unknown): LinkProduct["price"] {
   const read = amountOf(amount);
   return read !== null && typeof currency === "string" && /^[a-z]{3}$/i.test(currency.trim()) ? { amount: read, currency: currency.trim().toUpperCase() } : null;
 }
 
-function offeredPrice(offers: unknown): PageProduct["price"] {
+function offeredPrice(offers: unknown): LinkProduct["price"] {
   for (const offer of list(offers).map(record)) {
     const priced = [offer, ...list(offer.priceSpecification).map(record)]
       .map((one) => priceOf(one.price ?? one.lowPrice, one.priceCurrency ?? offer.priceCurrency))
@@ -108,7 +100,7 @@ function offeredPrice(offers: unknown): PageProduct["price"] {
   return null;
 }
 
-function ratingOf(value: unknown): PageProduct["rating"] {
+function ratingOf(value: unknown): LinkProduct["rating"] {
   const rating = record(value);
   const score = amountOf(rating.ratingValue);
   const best = amountOf(rating.bestRating) ?? 5;
@@ -119,7 +111,7 @@ function ratingOf(value: unknown): PageProduct["rating"] {
 
 const isProduct = (node: Record<string, unknown>) => list(node["@type"]).some((type) => type === "Product" || type === "ProductGroup");
 
-function productInJsonLd(uncommented: string, base: URL): PageProduct | null {
+function productInJsonLd(uncommented: string, base: URL): LinkProduct | null {
   for (const [, body] of uncommented.matchAll(/<script\b[^>]*\btype\s*=\s*["']?application\/ld\+json\b[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
     let data: unknown;
     try {
@@ -130,10 +122,10 @@ function productInJsonLd(uncommented: string, base: URL): PageProduct | null {
     const product = list(data).flatMap((node) => [node, ...list(record(node)["@graph"])]).map(record).find(isProduct);
     if (!product) continue;
     const variants = list(product.hasVariant).map(record);
-    const photo = list(product.image).map((image) => (typeof image === "string" ? image : record(image).url)).find((url) => typeof url === "string");
+    const photo = absoluteUrl(list(product.image).map((image) => (typeof image === "string" ? image : record(image).url)).find((url) => typeof url === "string") as string | undefined, base);
     return {
       name: cleanText(product.name, TITLE_MAX),
-      photo: absoluteUrl(photo as string | undefined, base),
+      photo: photo?.startsWith("https:") ? photo : null,
       price: [product, ...variants].map((one) => offeredPrice(one.offers)).find(Boolean) ?? null,
       rating: ratingOf(product.aggregateRating),
     };
@@ -263,30 +255,29 @@ const LANGUAGES = new Set(["english", "deutsch", "español", "français", "portu
 
 const lettersOf = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
-/** "wikivoyage" of en.wikivoyage.org, "bbc" of bbc.co.uk. */
-function mainWord(host: string): string {
+function siteWordOfHost(host: string): string {
   const labels = host.split(".");
   const beforeEnding = labels.at(-2) ?? host;
-  return labels.length > 2 && beforeEnding.length <= 3 ? labels.at(-3)! : beforeEnding;
+  const endingHasTwoParts = labels.length > 2 && beforeEnding.length <= 3;
+  return endingHasTwoParts ? labels.at(-3)! : beforeEnding;
 }
 
-/** The site's name in its own title is already on the card's footer, and so is the language of its page. A title this
- * would leave as one word stays whole. */
 export function tidyTitle(title: string | null, host: string, siteName: string | null = null): string | null {
   if (!title) return title;
   const rule = TITLE_SUFFIXES.find(([pattern]) => pattern.test(host));
   const named = rule ? title.replace(rule[1], "") || title : title;
-  const site = lettersOf(siteName ?? ""), word = mainWord(host);
-  const saysNothing = (part: string) => {
+  const site = lettersOf(siteName ?? ""), word = siteWordOfHost(host);
+  const repeatsSiteOrLanguage = (part: string) => {
     const letters = lettersOf(part);
     return letters === site || (word.length > 2 && letters.includes(word)) || LANGUAGES.has(part.toLowerCase());
   };
   const parts = named.split(/(\s+[-–—|]\s+)/);
   let from = 0, to = parts.length;
-  while (to - from > 1 && saysNothing(parts[to - 1]!)) to -= 2;
-  while (to - from > 1 && saysNothing(parts[from]!)) from += 2;
+  while (to - from > 1 && repeatsSiteOrLanguage(parts[to - 1]!)) to -= 2;
+  while (to - from > 1 && repeatsSiteOrLanguage(parts[from]!)) from += 2;
   const said = parts.slice(from, to).join("");
-  return /\s/.test(said) ? said : named;
+  const hasSeveralWords = /\s/.test(said);
+  return hasSeveralWords ? said : named;
 }
 
 export const LIMITS = { TITLE_MAX, DESCRIPTION_MAX, SITE_MAX } as const;

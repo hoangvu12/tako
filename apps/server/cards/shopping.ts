@@ -9,9 +9,7 @@ const PAGE_WAIT_MS = 8_000;
 
 class PageWithoutProduct extends Error {}
 
-/** A product given as its page's address alone is read from what the shop's page publishes. */
-async function readFromPage(url: unknown, index: number, previews: LinkPreviews): Promise<unknown> {
-  if (typeof url !== "string") return url;
+async function readFromPage(url: string, index: number, previews: LinkPreviews): Promise<unknown> {
   let giveUp: ReturnType<typeof setTimeout> | undefined;
   const preview = await Promise.race([previews.get(url), new Promise<null>((resolve) => { giveUp = setTimeout(resolve, PAGE_WAIT_MS, null); })]);
   clearTimeout(giveUp);
@@ -35,7 +33,7 @@ export function shoppingMakerFrom(previews: () => LinkPreviews): CardMaker<Shopp
   return async (fields) => {
     if (!isRecord(fields) || !Array.isArray(fields.products)) return given(fields);
     try {
-      return await given({ ...fields, products: await Promise.all(fields.products.map((product, index) => readFromPage(product, index, previews()))) });
+      return await given({ ...fields, products: await Promise.all(fields.products.map((product, index) => (typeof product === "string" ? readFromPage(product, index, previews()) : product))) });
     } catch (error) {
       if (!(error instanceof PageWithoutProduct)) throw error;
       return { ok: false, error: `${error.message} ${shopping.fieldsHelp}` };

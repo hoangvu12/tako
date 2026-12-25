@@ -170,15 +170,14 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
     const image = meta.image && fetchableUrl(new URL(meta.image.url)) ? meta.image : null;
     const imageId = image && registerImage(image.url);
     const picture = imageId ? await loadImage(imageId).catch(() => null) : null;
-    const product = meta.product && { ...meta.product, photo: meta.product.photo?.startsWith("https:") ? meta.product.photo : null };
     const preview: LinkPreview = {
       url: finalUrl.href,
       title,
       description: meta.description && meta.description !== title ? meta.description : null,
       siteName: meta.siteName,
-      image: image ? { src: `${LINK_PREVIEW_IMAGE_PATH}${imageId}`, width: image.width, height: image.height, ...(picture?.sniffed.seeThrough ? { logo: true as const } : {}) } : null,
+      image: image ? { src: `${LINK_PREVIEW_IMAGE_PATH}${imageId}`, width: image.width, height: image.height, ...(picture?.sniffed.topLeftClear ? { logo: true as const } : {}) } : null,
       video: meta.video,
-      ...(product ? { product } : {}),
+      ...(meta.product ? { product: meta.product } : {}),
     };
     return { at: now(), ok: Boolean(preview.title || preview.image || preview.description), preview };
   }

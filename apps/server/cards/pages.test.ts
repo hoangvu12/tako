@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { pngWithAlpha } from "../link-preview/image.test.ts";
 import type { Answer, PinnedRequest } from "../link-preview/net.ts";
 import { createLinkPreviews } from "../link-preview/service.ts";
-import { linksMakerFrom, PAGES_WAIT_MS } from "./links.ts";
+import { linksMakerFrom, LEAVE_PAGE_TO_APP_AFTER_MS } from "./links.ts";
 import { shoppingMakerFrom } from "./shopping.ts";
 
 const dirs: string[] = [];
@@ -19,13 +19,14 @@ afterEach(() => {
 const recorded = (name: string) => readFileSync(join(import.meta.dirname, "..", "link-preview", "fixtures", name));
 const html = (head: string) => Buffer.from(`<!doctype html><html><head>${head}</head><body></body></html>`);
 
-/** The web as these tests know it: the pages given answer, "never" does not answer at all, anything else is a 404. */
-function web(pages: Record<string, Partial<Answer> | "never">) {
+const NEVER_ANSWERS = "never";
+
+function previewsOfWebWith(pages: Record<string, Partial<Answer> | typeof NEVER_ANSWERS>) {
   const dir = mkdtempSync(join(tmpdir(), "tako-card-pages-"));
   dirs.push(dir);
   const request: PinnedRequest = (url) => {
     const page = pages[url.href];
-    if (page === "never") return new Promise(() => {});
+    if (page === NEVER_ANSWERS) return new Promise(() => {});
     return Promise.resolve(page ? { status: 200, location: null, type: "text/html", body: Buffer.alloc(0), ...page } : { status: 404, location: null, type: "", body: Buffer.alloc(0) });
   };
   const resolve = async (): Promise<LookupAddress[]> => [{ address: "93.184.215.14", family: 4 }];
@@ -40,7 +41,7 @@ const KIT = "https://clocks.example/kit";
 
 describe("a link list", () => {
   it("shows each page under its own title, without the site's name, and says the same in text", async () => {
-    const show = linksMakerFrom(web({
+    const show = linksMakerFrom(previewsOfWebWith({
       [GUIDE]: { body: html(`<title>Two days in Lisbon | Guide Example</title><meta property="og:site_name" content="Guide Example"><meta property="og:image" content="https://guide.example/tram.png">`) },
       "https://guide.example/tram.png": { type: "image/png", body: pngWithAlpha([232, 179, 122, 255], [61, 90, 128, 255]) },
       [BOARD]: { body: html(`<title>Harbour notices</title><meta property="og:image" content="/mark.png">`) },
@@ -57,17 +58,17 @@ describe("a link list", () => {
   });
 
   it("goes out without a page that has not answered in time, leaving it unread", async () => {
-    const previews = web({ [GUIDE]: { body: html("<title>Two days in Lisbon</title>") }, "https://slow.example/": "never" });
+    const previews = previewsOfWebWith({ [GUIDE]: { body: html("<title>Two days in Lisbon</title>") }, "https://slow.example/": NEVER_ANSWERS });
     await previews().get(GUIDE);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const making = linksMakerFrom(previews)({ urls: [GUIDE, "https://slow.example/"] });
-    await vi.advanceTimersByTimeAsync(PAGES_WAIT_MS);
+    await vi.advanceTimersByTimeAsync(LEAVE_PAGE_TO_APP_AFTER_MS);
     expect(await making).toMatchObject({ ok: true, card: { links: [{ url: GUIDE, page: { title: "Two days in Lisbon" } }, { id: "1", url: "https://slow.example/" }] } });
     expect((await making as { card: { links: object[] } }).card.links[1]).not.toHaveProperty("page");
   });
 
   it("names the address that is not an https page, then the fields the kind takes", async () => {
-    const show = linksMakerFrom(web({}));
+    const show = linksMakerFrom(previewsOfWebWith({}));
     expect(await show({ urls: [GUIDE, "http://guide.example/"] })).toMatchObject({ ok: false, error: expect.stringMatching(/^urls\[1\]\.url: must be an https address\. links takes fields \{urls\}/) });
     expect(await show({ urls: [{ url: GUIDE, title: "Mine" }] })).toMatchObject({ ok: false, error: expect.stringMatching(/^urls\[0\]: has no field "title"\./) });
     expect(await show({ urls: [] })).toMatchObject({ ok: false, error: expect.stringMatching(/^urls: /) });
@@ -75,7 +76,7 @@ describe("a link list", () => {
 });
 
 describe("shopping from product pages", () => {
-  const shop = () => shoppingMakerFrom(web({
+  const shop = () => shoppingMakerFrom(previewsOfWebWith({
     [PACK]: { body: recorded("product.html") },
     [KIT]: { body: recorded("product-tags.html") },
     [GUIDE]: { body: html("<title>Two days in Lisbon</title>") },
