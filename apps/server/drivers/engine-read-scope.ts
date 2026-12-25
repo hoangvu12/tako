@@ -1,6 +1,6 @@
 // Security: what an engine's own file tools may not touch: the server's data folder minus this bot's own folders, the
 // server's SSH keys and app settings, and Tako's other install folders. The engines enforce these rules themselves.
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
 import { savedFilesDir, taskWorkspaceIds, under } from "../conversation-folders.ts";
@@ -29,6 +29,8 @@ export interface EngineReadScope {
   readOnly: string[];
   /** Readable folders filled during the turn, which must exist before it starts. */
   missing: string[];
+  closedFolders: string[];
+  ownPaths: string[];
 }
 
 const children = (path: string): string[] => {
@@ -64,18 +66,19 @@ export function engineReadScope(input: ReadScopeInput): EngineReadScope {
   ])];
   const readable = granted.filter((path) => !under(path, cwd));
   const readOnly = [...(soul ? [soul] : []), ...(input.extraReadOnly ?? [])];
-  const keep = [cwd, ...granted, ...readOnly, skills,
+  const ownPaths = [...granted, ...readOnly, skills,
     ...(botId ? [join(dataDir, "task-workspaces", botId)] : [])];
+  const keep = [cwd, ...ownPaths];
 
-  const roots = [
-    ...new Set([...children(dataDir), ...ALWAYS_HIDDEN_DATA.map((name) => join(dataDir, name))]),
+  const outside = [
     join(home, ".ssh"),
     join(home, ".config"),
     ...[[home, ".tako"], ...INSTALL_FAMILIES].flatMap(([parent, prefix]) =>
       children(parent!).filter((path) => basename(path).startsWith(prefix!))),
   ];
+  const roots = [...new Set([...children(dataDir), ...ALWAYS_HIDDEN_DATA.map((name) => join(dataDir, name))]), ...outside];
   const missing = outputs && readable.includes(outputs) && !existsSync(outputs) ? [outputs] : [];
-  return { hidden: [...new Set(roots.flatMap((root) => around(root, keep)))], readable, readOnly, missing };
+  return { hidden: [...new Set(roots.flatMap((root) => around(root, keep)))], readable, readOnly, missing, closedFolders: [...new Set([dataDir, ...outside])], ownPaths };
 }
 
 /** A path in Claude Code's permission rule form: `//` is the filesystem root, Windows drives as `//c/...`, glob
@@ -103,14 +106,37 @@ export function claudeDenyRules(scope: EngineReadScope, platform: NodeJS.Platfor
 
 export const CODEX_WORKSPACE_PROFILE = "tako-workspace";
 
-/** A Codex 0.167 `[permissions.<id>.filesystem]` table: the whole disk readable, the workspace roots and temp folders
- * writable, the hidden paths not even listable. The narrower entry wins. */
-export function codexWorkspaceFilesystem(scope: EngineReadScope): Record<string, "read" | "write" | "none"> {
-  return {
-    ":root": "read",
-    ":workspace_roots": "write",
-    ":tmpdir": "write",
-    ":slash_tmp": "write",
-    ...Object.fromEntries(scope.hidden.map((path) => [path, "none" as const])),
+type CodexFilesystem = Record<string, "read" | "write" | "none">;
+
+const realPath = (path: string): string | null => {
+  try { return realpathSync(path); } catch { return null; }
+};
+
+function readableOutside(folders: readonly string[]): string[] {
+  const real = [...new Set(folders.flatMap((path) => [path, realPath(path) ?? path]))];
+  const staysOutside = (path: string) => {
+    const target = realPath(path);
+    return target !== null && !real.some((folder) => under(target, folder) || under(folder, target));
   };
+  return around("/", real).filter(staysOutside);
+}
+
+function codexLinuxReads({ closedFolders, ownPaths }: EngineReadScope, writable: readonly string[]): CodexFilesystem {
+  const roots = writable.flatMap((path) => [path, realPath(path) ?? path]);
+  const inWritable = (path: string) => roots.some((root) => under(path, root));
+  const grants = [...readableOutside(closedFolders), ...ownPaths].filter((path) => !inWritable(path) && !/[*?[\]]/.test(path) && path !== "/dev" && path !== "/proc");
+  const hidden = closedFolders.filter((path) => inWritable(path) || !ownPaths.some((own) => under(own, path)));
+  const reopened = ownPaths.filter((path) => inWritable(path) && hidden.some((folder) => under(path, folder)));
+  return {
+    ":minimal": "read",
+    ...Object.fromEntries(grants.map((path) => [path, "read" as const])),
+    ...Object.fromEntries(hidden.map((path) => [path, "none" as const])),
+    ...Object.fromEntries(reopened.map((path) => [path, "write" as const])),
+  };
+}
+
+/** In a Codex `[permissions.<id>.filesystem]` table the narrower entry wins. */
+export function codexReads(scope: EngineReadScope, writable: readonly string[]): CodexFilesystem {
+  if (process.platform === "linux") return codexLinuxReads(scope, writable);
+  return { ":root": "read", ...Object.fromEntries(scope.hidden.map((path) => [path, "none" as const])) };
 }
