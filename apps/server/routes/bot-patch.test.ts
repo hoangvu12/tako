@@ -180,6 +180,7 @@ describe("PATCH /api/bots/:id vpsAlias relocation guard", () => {
 
     expect(blocked.status).toBe(409);
     expect(blocked.body.error).toBe(VPS_BOT_ALIAS_RESOURCES_ERROR);
+    expect(blocked.body.error).toContain("(Settings → Computer)");
   });
 
   it("refuses while a VPS computer action is still running, before or during the scan", async () => {
