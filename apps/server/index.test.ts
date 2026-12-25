@@ -4727,7 +4727,7 @@ describe("harness HTTP API", () => {
     for (const surface of ["box", "desktop", 42, true]) {
       const rejected = await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface });
       expect(rejected.status, String(surface)).toBe(400);
-      expect(rejected.body.error).toMatch(/surface must be cloud, vm, local, browser, or null/);
+      expect(rejected.body.error).toMatch(/surface must be cloud, local, browser, or null/);
     }
     const cleared = await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: null });
     expect(cleared.status).toBe(200);
@@ -4742,7 +4742,7 @@ describe("harness HTTP API", () => {
       (await api("GET", "/api/bots?messages=0")).body.bots.find((b: { id: string }) => b.id === bot.id)?.busy,
     { timeout: 10_000 }).toBe(false);
     try {
-      expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps" } })).status).toBe(200);
+      expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } })).status).toBe(200);
       await api("PATCH", `/api/bots/${bot.id}`, { browser: false, computer: "off", cloudBackend: "vps" });
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Describe your available computer tools" })).status).toBe(202);
