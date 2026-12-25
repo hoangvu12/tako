@@ -98,9 +98,15 @@ function bySite(hosts: Iterable<string>): Map<string, string[]> {
 export const ONE_PASSWORD_MALFORMED = "That is not a whole 1Password service account token. Copy all of it (it starts with ops_ and is very long), or make a new one in 1Password under Developer → Service accounts.";
 export const ONE_PASSWORD_REFUSED = "1Password did not accept the token: it may have been revoked, expired, or lost access to its vault. Make a new service account token in 1Password and paste it here.";
 
+class OnePasswordSupersededError extends Error {
+  constructor() {
+    super("1Password was disconnected or connected with another token while this one was being checked, so this one was not used.");
+  }
+}
+
 /** Words for the person, never the token. A fault of this installation is never blamed on the token. */
 export function onePasswordProblem(error: unknown): string {
-  if (error instanceof OnePasswordUnavailableError) return error.message;
+  if (error instanceof OnePasswordUnavailableError || error instanceof OnePasswordSupersededError) return error.message;
   const name = error instanceof Error ? error.name : "";
   const text = error instanceof Error ? error.message : String(error);
   if (name === "RateLimitExceededError" || /rate limit/iu.test(text)) return "1Password is limiting requests right now. Try again in a few minutes.";
@@ -123,6 +129,8 @@ export class OnePasswordLogins {
   private error: string | undefined;
   private refreshing: Promise<OnePasswordStatus> | null = null;
   private latestRead = 0;
+  private latestConnect = 0;
+  private settledConnect = 0;
   private readonly lastUsed = new Map<string, number>();
 
   constructor(options: { token: () => string | null; connect: (token: string) => Promise<OnePasswordClient>; grants?: () => Record<string, LoginBots>; now?: () => number }) {
@@ -165,8 +173,9 @@ export class OnePasswordLogins {
 
   private async read(candidate?: string): Promise<OnePasswordStatus> {
     const token = candidate ?? this.token();
-    if (!token) { this.clear(); return this.status(); }
+    if (!token) return this.status();
     const read = ++this.latestRead;
+    const connect = candidate ? ++this.latestConnect : null;
     try {
       const client = await this.clientFor(token);
       const vaults = await client.vaults();
@@ -191,7 +200,12 @@ export class OnePasswordLogins {
         }
         counted.push({ id: vault.id, title: vault.title, items });
       }
-      if (!candidate && read !== this.latestRead) return this.status();
+      if (connect === null) {
+        if (read !== this.latestRead) return this.status();
+      } else {
+        if (connect <= this.settledConnect) throw new OnePasswordSupersededError();
+        this.settledConnect = connect;
+      }
       this.latestRead++;
       this.entries = entries.sort((a, b) => a.site.localeCompare(b.site) || a.username.localeCompare(b.username));
       this.vaults = counted.sort((a, b) => a.title.localeCompare(b.title));
@@ -210,6 +224,7 @@ export class OnePasswordLogins {
 
   clear(): void {
     this.latestRead++;
+    this.settledConnect = this.latestConnect;
     this.client = null;
     this.entries = [];
     this.vaults = [];
