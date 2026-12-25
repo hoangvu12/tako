@@ -81,6 +81,13 @@ describe("who the served UI is on its own machine", () => {
     expect(isOwnerOrAdmin({ kind: "session", id: "s", label: "l", scopes: ["admin", "client"], expiresAt: 1 })).toBe(true);
     expect(isOwnerOrAdmin(null)).toBe(false);
   });
+
+  it("is nobody behind a network's own login page", async () => {
+    const loginPage = (async () => new Response("<html>Sign in to the Wi-Fi</html>", { status: 200 })) as unknown as typeof fetch;
+    const state = await readSessionState(loginPage);
+    expect(state.kind).toBe("unreachable");
+    expect(isConnected(state)).toBe(false);
+  });
 });
 
 describe("the profile shown for a signed-in session", () => {

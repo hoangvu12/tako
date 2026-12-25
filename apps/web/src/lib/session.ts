@@ -55,6 +55,7 @@ async function fetchSessionState(fetchImpl: typeof fetch): Promise<SessionState>
       expiresAt: typeof record.expiresAt === "number" ? record.expiresAt : 0,
     };
   }
+  if (record.kind !== "loopback") return { kind: "unreachable", error: `${res.status} ${res.statusText}` };
   return record.trust === "service" ? { kind: "loopback", trust: "service" } : { kind: "loopback" };
 }
 
