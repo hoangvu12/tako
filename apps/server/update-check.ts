@@ -7,7 +7,8 @@ import { compareVersions, RELEASE_VERSION } from "../../packages/shared/update-g
 import type { InstallKind, UpdateCheck } from "../../packages/shared/server-update.ts";
 export type { InstallKind, UpdateCheck } from "../../packages/shared/server-update.ts";
 
-export const OFFICIAL_SERVER_IMAGE = "ghcr.io/duskbotai/duskbot";
+export const OFFICIAL_SERVER_IMAGE = "ghcr.io/hoangvu12/tako";
+const OFFICIAL_REFERENCE = new RegExp(`^${OFFICIAL_SERVER_IMAGE.replaceAll(".", "\\.")}(?::[\\w][\\w.-]{0,127})?(?:@sha256:[0-9a-f]{64})?$`);
 export function tracksOfficialLatest(image: string | undefined): boolean {
   return image === OFFICIAL_SERVER_IMAGE || image === `${OFFICIAL_SERVER_IMAGE}:latest`;
 }
@@ -97,7 +98,7 @@ export function createUpdateChecker(options: {
   return async function check(): Promise<UpdateCheck> {
     const base: UpdateCheck = { current: options.current, install: options.install, available: false };
     const image = options.composeImage;
-    const official = image ? /^ghcr\.io\/duskbotai\/duskbot(?::[\w][\w.-]{0,127})?(?:@sha256:[0-9a-f]{64})?$/.test(image) : options.releaseImage === OFFICIAL_SERVER_IMAGE;
+    const official = image ? OFFICIAL_REFERENCE.test(image) : options.releaseImage === OFFICIAL_SERVER_IMAGE;
     if (options.install === "docker" && official) {
       const latest = await stableRelease();
       const result = { ...base, latest, available: newerVersion(latest, options.current),

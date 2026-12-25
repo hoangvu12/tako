@@ -181,14 +181,14 @@ describe("container images", () => {
 
   it("pulls the server image from the namespace the docs name", () => {
     const service = parse(readFileSync(new URL("../deploy/docker-compose.yml", import.meta.url), "utf8")).services.dusk;
-    expect(service.image).toBe("${DUSK_IMAGE:-ghcr.io/duskbotai/duskbot:latest}");
+    expect(service.image).toBe("${DUSK_IMAGE:-ghcr.io/hoangvu12/tako:latest}");
     // compose builds only when asked to (--build), so `pull` gets the published image
     expect(service.pull_policy).toBeUndefined();
     expect(service.build.dockerfile).toBe("deploy/docker/Dockerfile");
     for (const doc of ["../docs/self-hosting.md", "../deploy/.env.example"]) {
       const text = readFileSync(new URL(doc, import.meta.url), "utf8");
-      expect(text, doc).toContain("ghcr.io/duskbotai/duskbot");
-      expect(text, doc).not.toMatch(/ghcr\.io\/(?!duskbotai\/)[\w-]+\/duskbot\b/);
+      expect(text, doc).toContain("ghcr.io/hoangvu12/tako");
+      expect(text, doc).not.toMatch(/ghcr\.io\/(?!hoangvu12\/)[\w-]+\/(?:duskbot|tako)\b/);
     }
   });
 

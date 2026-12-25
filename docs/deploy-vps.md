@@ -104,7 +104,7 @@ One container for the server plus Caddy for HTTPS at `https://maus.example.com`.
 3. **Get the deploy files and set the name:**
 
    ```sh
-   git clone https://github.com/DuskBotAI/duskbot && cd duskbot/deploy
+   git clone https://github.com/hoangvu12/tako && cd tako/deploy
    cp .env.example .env
    nano .env                # DOMAIN=maus.example.com ; ENGINES=@anthropic-ai/claude-code @openai/codex
    ```
@@ -252,7 +252,7 @@ To fix one zone instead, add `Environment=TZ=Area/City` (for example `TZ=Asia/Ko
   ([self-hosting](self-hosting.md#a-server-installed-from-the-release-package-updates-itself));
   `tako update --check` says whether a newer release is out and what changed, and `tako update` installs it now
   (verified against the signed release; then `sudo systemctl restart duskbot`).
-- **Path B:** `cd duskbot/deploy && docker compose pull dusk && docker compose up -d`.
+- **Path B:** `cd tako/deploy && docker compose pull dusk && docker compose up -d`.
 
 Routines and queued work survive a restart. A teammate turn running at that moment runs again once at the next start, told to check what it already did, and the bot that asked for it is told. A person's own turn and a running routine are not run again: the conversation says it was interrupted. Update between runs where you can.
 
