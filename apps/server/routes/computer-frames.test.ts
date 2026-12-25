@@ -4,11 +4,11 @@ import { createComputerFramesRoutes, frameForCaller, mapComputers, parseHave } f
 import { PASS } from "./table.ts";
 
 const bots = [
-  { id: "ada", name: "Ada", section: "Research", computer: "cloud" as const },
+  { id: "ada", name: "Ada", section: "Research" },
   { id: "ben", name: "Ben", section: "Research" },
   { id: "cy", name: "Cy", section: "Design" },
-  { id: "dee", name: "Dee", section: "Design", computer: "cloud" as const, cloudBackend: "vps" as const },
-  { id: "eve", name: "Eve", section: "Design", computer: "cloud" as const, hidden: true },
+  { id: "dee", name: "Dee", section: "Design", computer: "0123456789ab" },
+  { id: "eve", name: "Eve", section: "Design", hidden: true },
   { id: "fay", name: "Fay", section: "Ops" },
   { id: "gus", name: "Gus", section: "Ops", computer: "off" as const },
 ];
@@ -19,10 +19,10 @@ const teamComputers = [
 
 describe("map computers", () => {
   it("draws a bot's own cloud computer and one shared node per team computer", () => {
-    const machines = new Map([["gus", { owner: "gus", boxId: "bx_g", state: "exited" }]]);
+    const machines = new Map(["ada", "cy", "eve", "gus"].map((owner) => [owner, { owner, boxId: `bx_${owner}`, state: owner === "gus" ? "exited" : "running" }]));
     const nodes = mapComputers({ bots, teamComputers, machine: (owner) => machines.get(owner), working: () => false });
     expect(nodes).toEqual([
-      { id: "ada", kind: "bot", name: "Ada", botIds: ["ada"], state: "off" },
+      { id: "ada", kind: "bot", name: "Ada", botIds: ["ada"], state: "idle" },
       { id: "dee", kind: "bot", name: "Dee", botIds: ["dee"], state: "off" },
       { id: "gus", kind: "bot", name: "Gus", botIds: ["gus"], state: "asleep" },
       { id: "computer_11111111-1111-4111-8111-111111111111", kind: "team", name: "Design desktop", section: "Design", botIds: ["cy"], state: "off" },
@@ -66,7 +66,7 @@ describe("GET /api/computers/frames", () => {
     expect((await request(handler, "/api/other")).out).toBe(PASS);
     const { body } = await request(handler);
     expect(body.configured).toBe(false);
-    expect(body.computers.map((computer: { id: string }) => computer.id)).toEqual(["ada", "dee", "computer_11111111-1111-4111-8111-111111111111"]);
+    expect(body.computers.map((computer: { id: string }) => computer.id)).toEqual(["dee", "computer_11111111-1111-4111-8111-111111111111"]);
     expect(lists).toBe(0);
     expect(frames.watching()).toBe(false);
   });

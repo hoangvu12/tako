@@ -53,7 +53,7 @@ export async function runScript(input: {
 
   const end = await new Promise<ScriptEnd>((resolve) => {
     const stop = (said: string) => resolve({ ok: false, said });
-    const stoppedOutside = () => stop("The request ended, so the script was stopped.");
+    const stoppedOutside = () => stop(typeof input.signal.reason === "string" ? input.signal.reason : "The request ended, so the script was stopped.");
     if (input.signal.aborted) return stoppedOutside();
     input.signal.addEventListener("abort", stoppedOutside, { signal: over.signal });
     timer = setTimeout(() => stop("The script's sandbox did not start, so nothing ran."), SANDBOX_START_TIMEOUT_MS);

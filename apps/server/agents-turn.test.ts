@@ -65,7 +65,7 @@ describe("one conversation's agents tools", () => {
     const selects = async (conversation: AgentsConversation) => (await everyTurn(conversation))[0]!.wire.includes('"name":"select_computer"');
     expect(await selects({ ...CHAT, bot: { ...CHAT.bot, computer: "off" } })).toBe(false);
     expect(await selects({ ...CHAT, teamComputer: true })).toBe(false);
-    expect(await selects({ ...CHAT, bot: { ...CHAT.bot, computer: "browser" } })).toBe(true);
+    expect(await selects({ ...CHAT, bot: { ...CHAT.bot, computer: "7d8f2c4e-1b3a-4c5d-9e6f-0a1b2c3d4e5f" } })).toBe(true);
   });
 });
 
@@ -89,6 +89,6 @@ describe("what a turn that may not use a listed tool is told", () => {
     expect(computerPickRefusal("handoff")).toBe("Picking a computer works only on a person's own message. This turn is a teammate's hand-off, so carry on with the computer already in use.");
     expect(computerPickRefusal("continuation")).toBe("Picking a computer works only on a person's own message. This turn continues earlier work, so carry on with the computer already in use.");
     expect(computerPickRefusal(undefined)).toMatch(/^Picking a computer works only once per request, on a person's own message\. Carry on with/);
-    expect(COMPUTER_OFF_REFUSAL).toMatch(/Works on setting is Off/);
+    expect(COMPUTER_OFF_REFUSAL).toMatch(/"Use computer" setting is Off/);
   });
 });

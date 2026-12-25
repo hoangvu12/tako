@@ -13,7 +13,8 @@ it.skipIf(process.platform === "win32")("protects an admitted shared-screen turn
     const api = fixtureApi(fixture.info.url);
     await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: true,
       lifecycle: { browserIdleMinutes: 0, screenIdleMinutes: 0, computerIdleMinutes: 0 } } });
-    const bot = (await api("POST", "/api/bots", { name: "Admitted screen setup", settings: { computer: "cloud", browser: false } })).bot;
+    const bot = (await api("POST", "/api/bots", { name: "Admitted screen setup", settings: { browser: false } })).bot;
+    await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" });
     const ready = await api("POST", `/api/bots/${bot.id}/computer/provision`, {});
     expect(ready.viewerKey).toBeTypeOf("string");
     expect(ready.viewerKey).not.toBe("unallocated");

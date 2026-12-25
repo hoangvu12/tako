@@ -36,7 +36,7 @@ describe("a bot whose model is gone from here", () => {
     const store = new Store(() => missing);
     const own = store.createBot({}, { seedMessages: false });
     const away: BotRecord = { ...structuredClone(own), id: "away", threadId: "away-1", tasks: ["away-1", "away-2"].map((threadId) => ({ ...structuredClone(own.tasks![0]!), threadId, modelSelection: missing })) };
-    store.hostThreads({ bot: (id) => id === "away" ? away : undefined, botByThread: (threadId) => threadId.startsWith("away-") ? away : undefined, computerAllowed: () => undefined, save: () => undefined });
+    store.hostThreads({ bot: (id) => id === "away" ? away : undefined, botByThread: (threadId) => threadId.startsWith("away-") ? away : undefined, limitsOf: () => ({}), save: () => undefined });
     const { gone } = fixture({ store });
     gone.move("away", "away-1");
     gone.move("away", "away-1");

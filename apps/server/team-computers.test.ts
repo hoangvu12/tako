@@ -72,14 +72,14 @@ describe("named team computer ownership", () => {
     expect(registry.forSection("__proto__")?.id).toBe(two.id);
   });
 
-  it("only Auto inherits; explicit permission choices and other sections do not", () => {
+  it("only a bot that may use all computers inherits; Off, one computer and other sections do not", () => {
     const { registry } = fixture();
     const computer = registry.create("Shared desktop");
     registry.assign(computer.id, "Design");
     expect(registry.forBot({ section: "Design" })?.id).toBe(computer.id);
     expect(registry.forBot({ section: "Design", cloudBackend: "box" })?.id).toBe(computer.id);
-    for (const mode of ["cloud", "local", "vm", "off", "browser"]) {
-      expect(registry.forBot({ section: "Design", computer: mode })).toBeUndefined();
+    for (const setting of ["off", randomUUID()]) {
+      expect(registry.forBot({ section: "Design", computer: setting })).toBeUndefined();
     }
     expect(registry.forBot({ section: "Design", cloudBackend: "vps" })?.id).toBe(computer.id);
     expect(registry.forBot({ section: "Other" })).toBeUndefined();
