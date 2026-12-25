@@ -180,13 +180,14 @@ describe("E2B sandboxes", () => {
     expect(calls("POST", /\/pause$/)).toBe(0);
   });
 
-  it.each([["before", 0], ["after", 1]])("leaves the sandbox running for an action that comes %s E2B is asked to pause it", async (_when, pausesAsked) => {
+  it.each(["before", "after"])("leaves the sandbox running for an action that comes %s E2B is asked to pause it", async (when) => {
     const e2b = provider();
     await e2b.wake("bot-a");
     const [sandbox] = [...fake.sandboxes.values()];
     clock += 15 * MINUTE;
+    const asked = fake.nextPause();
     const sweeping = e2b.sweep();
-    while (calls("POST", /\/pause$/) < pausesAsked) await new Promise((resolve) => setImmediate(resolve));
+    if (when === "after") await asked;
     await e2b.wake("bot-a");
     await sweeping;
     expect(sandbox!.state).toBe("running");
@@ -216,6 +217,13 @@ describe("E2B sandboxes", () => {
     clock += 15 * MINUTE;
     await expect(e2b.wake("bot-a")).rejects.toThrow(/out of credit/);
     expect(calls("POST", /^\/sandboxes$/)).toBe(2);
+  });
+
+  it("waits 15 minutes after any refusal of a create, also one that is not about credit", async () => {
+    fake.refuseCreates(400, { code: 400, message: "Template is not compatible" });
+    const e2b = provider();
+    for (let attempt = 0; attempt < 2; attempt++) await expect(e2b.wake("bot-a")).rejects.toThrow("E2B could not create a sandbox (Template is not compatible). Tako will not try again for 15 minutes.");
+    expect(calls("POST", /^\/sandboxes$/)).toBe(1);
   });
 
   it("asks again at the next action after E2B itself had trouble", async () => {
