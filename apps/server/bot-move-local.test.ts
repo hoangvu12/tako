@@ -300,6 +300,6 @@ describe("chat apps that move along", () => {
     expect(channelLinks(machine, "hermes:relative/path")).toEqual([]);
     expect(channelLinks(machine, `shell:${home}`)).toEqual([]);
     const setup = look.apps.find((app) => app.source === "openclaw")!.bots[0]!.memoryFiles!["memory/openclaw-setup.md"]!;
-    expect(setup).toContain("Telegram and Discord came along");
+    expect(setup).toContain("Telegram and Discord answer here only once connected to this bot in Tako.");
   });
 });

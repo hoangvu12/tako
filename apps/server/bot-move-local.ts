@@ -194,7 +194,7 @@ function movedChannels(labels: string[], app: string): string {
   const carried = labels.filter((label) => label === "Telegram" || label === "Discord");
   const left = labels.filter((label) => label !== "Telegram" && label !== "Discord");
   return [
-    carried.length ? ` ${carried.join(" and ")} came along: the same bot answers here now. Turn ${carried.length > 1 ? "them" : "it"} off in ${app}, or both apps answer and each gets only some of the messages.` : "",
+    carried.length ? ` ${carried.join(" and ")} answer${carried.length > 1 ? "" : "s"} here only once connected to this bot in Tako. Then turn ${carried.length > 1 ? "them" : "it"} off in ${app}, or both apps answer and each gets only some of the messages.` : "",
     left.length ? ` ${left.join(", ")} stay${left.length > 1 ? "" : "s"} in ${app}.` : "",
   ].join("");
 }
