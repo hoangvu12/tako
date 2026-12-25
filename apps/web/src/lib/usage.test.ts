@@ -42,6 +42,7 @@ describe("usage formatting", () => {
   it("keeps small dollar amounts visible", () => {
     expect(formatUsd(0)).toBe("$0");
     expect(formatUsd(0.004)).toBe("$0.004");
+    expect(formatUsd(0.0002)).toBe("<$0.001");
     expect(formatUsd(0.31)).toBe("$0.31");
   });
 
