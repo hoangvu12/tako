@@ -56,6 +56,11 @@ describe("Command palette and Settings", () => {
     expect(search(query).some((row) => row.startsWith(name))).toBe(true);
   });
 
+  it("lists nothing for a word no command has, and still finds a command by its other words", () => {
+    expect(search("apple")).toEqual([]);
+    expect(search("dark mode").some((row) => row.startsWith("Theme: Dark"))).toBe(true);
+  });
+
   it("finds pointing only where the app can point at the screen", () => {
     expect(search("screen").some((row) => row.startsWith("Point and ask"))).toBe(false);
     window.takoDesktop = { point: {} } as typeof window.takoDesktop;

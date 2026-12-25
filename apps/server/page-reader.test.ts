@@ -36,9 +36,14 @@ describe("readableText", () => {
     expect(text).not.toContain("junk");
   });
 
-  it("stays fast on hostile markup", () => {
+  it.each([
+    ["unclosed tags", "<".repeat(200_000) + "<a href='".repeat(50_000) + "<div".repeat(50_000)],
+    ["unclosed titles", "<title".repeat(150_000)],
+    ["a main region of unclosed tags", `<main>${"<".repeat(400_000)}</main`],
+    ["empty scripts", "<script></script>".repeat(60_000)],
+  ])("stays fast on %s", (_name, html) => {
     const started = performance.now();
-    readableText("<".repeat(200_000) + "<a href='".repeat(50_000) + "<div".repeat(50_000), base);
+    readableText(html, base);
     expect(performance.now() - started).toBeLessThan(2_000);
   });
 });

@@ -68,7 +68,8 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
   const [sort, setSort] = useState<TableSort>(null);
   const [wrap, setWrap] = useState(true);
   const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement | null>(null);
+  const trigger = useRef<HTMLElement | null>(null);
+  const inChat = useRef<{ query: string; sort: TableSort }>({ query, sort });
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const values = useMemo(() => rows.map((row) => row.map((cell) => cell.text)), [rows]);
   const order = useMemo(() => tableRowOrder(values, deferredQuery, sort), [values, deferredQuery, sort]);
@@ -92,10 +93,19 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
     </label>
   );
   const phone = phoneBridge();
-  const expand = (opener: HTMLElement | null) => {
-    if (phone) return phone.view({ kind: "table", columns, rows, name, direction });
-    trigger.current = opener as HTMLButtonElement | null;
+  const openLarge = (opener: HTMLElement) => {
+    trigger.current = opener;
+    inChat.current = { query, sort };
     setOpen(true);
+  };
+  const closeLarge = () => {
+    setOpen(false);
+    setQuery(inChat.current.query);
+    setSort(inChat.current.sort);
+  };
+  const expand = (opener: HTMLElement) => {
+    if (phone) return phone.view({ kind: "table", columns, rows, name, direction });
+    openLarge(opener);
   };
   const sortBy = (column: number) => setSort(sort?.column !== column ? { column, descending: false } : !sort.descending ? { column, descending: true } : null);
   const long = rows.length > SEARCHABLE_TABLE_ROWS;
@@ -142,7 +152,7 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
         {!small && <button type="button" className="table-action" aria-label={t("table.wrap")} title={t("table.wrap")} aria-pressed={wrap} onClick={() => setWrap(!wrap)}><WrapText size={14} /></button>}
         <button type="button" className="table-action" aria-label={t("table.copy")} title={t("table.copy")} onClick={() => void copy()}>{copyState === "copied" ? <Check size={14} /> : <Copy size={14} />}</button>
         <button type="button" className="table-action" aria-label={t("table.download")} title={t("table.download")} onClick={download}><Download size={14} /></button>
-        {!large && <button type="button" className="table-action" aria-label={t("table.expand")} title={t("table.expand")} onClick={(event) => { trigger.current = event.currentTarget; setOpen(true); }}><Maximize2 size={14} /></button>}
+        {!large && <button type="button" className="table-action" aria-label={t("table.expand")} title={t("table.expand")} onClick={(event) => openLarge(event.currentTarget)}><Maximize2 size={14} /></button>}
     </>;
     return (
     <div className="rich-table w-fit min-w-[min(100%,var(--chat-prose-max))] max-w-full overflow-hidden rounded-2xl bg-(--chat-card) text-ink" dir="ltr">
@@ -162,7 +172,7 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
     </div>
     );
   };
-  return <><div hidden={open} className="chat-table">{surface(expanded)}</div>{open && <TableDialog title={name} returnFocus={trigger.current} onClose={() => setOpen(false)}>{surface(true)}</TableDialog>}</>;
+  return <><div hidden={open} className="chat-table">{surface(expanded)}</div>{open && <TableDialog title={name} returnFocus={trigger.current} onClose={closeLarge}>{surface(true)}</TableDialog>}</>;
 }
 
 type TableLook = "quiet" | "card";

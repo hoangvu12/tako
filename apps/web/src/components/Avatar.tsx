@@ -190,7 +190,7 @@ export function BotAvatar({ bot, size = 44, label, apartFromBot = false, ...masc
     >
       <img
         src={profile.avatarUrl}
-        alt={label ?? (bot.name ? `${bot.name} avatar` : "Bot avatar")}
+        alt={label ?? bot.name ?? ""}
         width={size}
         height={size}
         draggable={false}

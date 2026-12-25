@@ -136,7 +136,7 @@ describe("the setup card under a new bot's greeting", () => {
     for (const text of ["What's the weather in Paris?", "/learn the inbox"]) {
       const view = renderOffer(offered, [offered, { id: "u1", role: "user", kind: "text", at: 2, text } as Message]);
       expect(view.html).toContain("What should I help you with first?");
-      expect(view.html).not.toContain("your answer");
+      expect(view.html).not.toContain("Your answer");
       expect(view.choices.every((node) => node.props.disabled === true)).toBe(true);
     }
     fixture.instances = [{ instanceId: "claude", capabilities: { agentsMcp: false } }];

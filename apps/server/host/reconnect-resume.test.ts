@@ -10,12 +10,18 @@ function harness(needing: NeedsReconnect[] = [{ server: "notion", label: "Notion
   const carried: Array<{ botId: string; threadId: string; note: string }> = [];
   const lines: string[] = [];
   let held = false;
+  let starting: Promise<void> | null = null;
+  let refuses = false;
   let clock = 1_000;
   const resume = createReconnectResume({
     botOf: (threadId) => (threadId.startsWith("shared") ? null : "bot-1"),
     needing: () => needing,
     held: () => held,
-    carryOn: async (botId, threadId, note) => { carried.push({ botId, threadId, note }); },
+    carryOn: async (botId, threadId, note) => {
+      if (refuses) throw new Error("this provider account is being updated: try again shortly");
+      if (starting) await starting;
+      carried.push({ botId, threadId, note });
+    },
     line: (threadId) => lines.push(threadId),
     now: () => clock,
     later: (run) => run(),
@@ -30,7 +36,7 @@ function harness(needing: NeedsReconnect[] = [{ server: "notion", label: "Notion
     send({ type: "item.completed", itemType: "assistant_text", text: opts.text }, opts.threadId);
     send({ type: "turn.completed", ok: true, ...(opts.stopReason ? { stopReason: opts.stopReason } : {}) } as Body, opts.threadId);
   };
-  return { resume, carried, lines, turn, send, hold: (on: boolean) => { held = on; }, tick: (ms: number) => { clock += ms; } };
+  return { resume, carried, lines, turn, send, hold: (on: boolean) => { held = on; }, refuse: (on: boolean) => { refuses = on; }, startsWhen: (start: Promise<void>) => { starting = start; }, tick: (ms: number) => { clock += ms; } };
 }
 
 describe("reconnect resume", () => {
@@ -40,15 +46,15 @@ describe("reconnect resume", () => {
     expect(refusedApps("Page created.")).toEqual([]);
   });
 
-  it("carries the task on once the refused app is reconnected, once, with a quiet line", () => {
+  it("carries the task on once the refused app is reconnected, once, with a quiet line", async () => {
     const h = harness();
     h.turn({ output: REFUSAL, text: "Notion needs reconnecting in Connect apps; I'll finish once it is." });
     expect(h.resume.waiting()).toEqual(["t1"]);
     h.resume.reconnected("linear");
     expect(h.carried).toEqual([]);
     h.resume.reconnected("notion");
-    expect(h.lines).toEqual(["t1"]);
-    expect(h.carried).toEqual([{ botId: "bot-1", threadId: "t1", note: reconnectNote(["Notion"]) }]);
+    expect(h.carried).toEqual([{ botId: "bot-1", threadId: "t1", note: reconnectNote("Notion") }]);
+    await expect.poll(() => h.lines).toEqual(["t1"]);
     h.resume.reconnected("notion");
     expect(h.carried).toHaveLength(1);
   });
@@ -58,6 +64,28 @@ describe("reconnect resume", () => {
     h.turn({ text: "I drafted the checklist. Notion needs reconnecting in Connect apps, then I'll add it there." });
     h.resume.reconnected("notion");
     expect(h.carried).toHaveLength(1);
+  });
+
+  it("names only the app that was reconnected, and carries on again once the other one is", () => {
+    const h = harness([{ server: "notion", label: "Notion" }, { server: "linear", label: "Linear" }]);
+    h.turn({ text: "Notion and Linear need reconnecting in Connect apps." });
+    h.resume.reconnected("notion");
+    expect(h.carried.map(({ note }) => note)).toEqual([reconnectNote("Notion")]);
+    h.send({ type: "turn.started" });
+    h.resume.reconnected("linear");
+    expect(h.carried.map(({ note }) => note)).toEqual([reconnectNote("Notion"), reconnectNote("Linear")]);
+  });
+
+  it("shows no line for a carry-on that could not start, and keeps the wait for the next reconnect", async () => {
+    const h = harness();
+    h.turn({ output: REFUSAL, text: "Notion needs reconnecting." });
+    h.refuse(true);
+    h.resume.reconnected("notion");
+    await expect.poll(() => h.resume.waiting()).toEqual(["t1"]);
+    expect(h.lines).toEqual([]);
+    h.refuse(false);
+    h.resume.reconnected("notion");
+    await expect.poll(() => h.lines).toEqual(["t1"]);
   });
 
   it("leaves a turn alone that never hit the app, or whose app is fine now", () => {
@@ -88,12 +116,30 @@ describe("reconnect resume", () => {
     expect(late.carried).toEqual([]);
   });
 
-  it("does not start over a busy chat, and its own carry-on keeps no stale wait", () => {
-    const h = harness();
-    h.turn({ output: REFUSAL, text: "Notion needs reconnecting." });
-    h.hold(true);
+  it("does not start over a busy chat, and carries on once that chat is free", () => {
+    const h = harness([{ server: "notion", label: "Notion" }, { server: "linear", label: "Linear" }]);
+    h.turn({ text: "Notion and Linear need reconnecting in Connect apps." });
     h.resume.reconnected("notion");
-    expect(h.carried).toEqual([]);
+    h.send({ type: "turn.started" });
+    h.hold(true);
+    h.resume.reconnected("linear");
+    expect(h.carried.map(({ note }) => note)).toEqual([reconnectNote("Notion")]);
+    h.hold(false);
+    h.send({ type: "turn.completed", ok: true } as Body);
+    expect(h.carried.map(({ note }) => note)).toEqual([reconnectNote("Notion"), reconnectNote("Linear")]);
+  });
+
+  it("does not bring back a wait the person wrote past while its carry-on failed to start", async () => {
+    const h = harness();
+    let fail = (_error: Error) => {};
+    h.startsWhen(new Promise((_resolve, reject) => { fail = reject; }));
+    h.turn({ output: REFUSAL, text: "Notion needs reconnecting." });
+    h.resume.reconnected("notion");
+    h.send({ type: "turn.started" });
+    h.turn({ text: "Sure, here is the weather." });
+    fail(new Error("the chat went on"));
+    await new Promise((resolve) => setImmediate(resolve));
     expect(h.resume.waiting()).toEqual([]);
+    expect(h.lines).toEqual([]);
   });
 });

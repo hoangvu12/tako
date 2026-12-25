@@ -14,11 +14,15 @@ import {
 } from "./memory-library.ts";
 import { looksLikeInstruction } from "./memory-trust.ts";
 import { memoryStoreDb } from "./message-db.ts";
+import { redactSecretsInText } from "./redact.ts";
+import { COMMITMENTS_TOPIC } from "./host/commitments.ts";
+import { PROACTIVE_TOPIC } from "./host/proactive-prefs.ts";
 import { contactDetail } from "./host/vault-contacts.ts";
 import { isArchiveTopic, parseTopicHeader, topicBody } from "../../packages/shared/memory-topics.ts";
 import { isMemorySeed, syncMemoryIndex, workspaceDir, WORKSPACES_DIR } from "./workspace.ts";
 
 const UNVERIFIED_FILE = "memory/unverified.md";
+const STILL_KEPT_AS_FILES = [PROACTIVE_TOPIC, COMMITMENTS_TOPIC].map((topic) => `memory/${topic}`);
 const IMPORTED_TOPIC = /^imported-[^/]+\.md$/;
 const LOG_DAY = /^memory\/log\/(\d{4}-\d{2}-\d{2})\.md$/;
 const LOG_MONTH = /^memory\/log\/\d{4}-\d{2}\.md$/;
@@ -82,6 +86,7 @@ function legacyFiles(layer: string): Record<string, string> {
     }
   };
   walk(join(root, "memory"));
+  for (const path of STILL_KEPT_AS_FILES) delete out[path];
   if (out["MEMORY.md"] !== undefined && isMemorySeed(out["MEMORY.md"])) delete out["MEMORY.md"];
   return out;
 }
@@ -200,7 +205,7 @@ function insertItems(scope: Scope, items: readonly ImportItem[], ledger = false)
   const report: ImportReport = { inputs: items.length, mapped: 0, history: 0, quarantined: 0, skipped: 0, duplicates: 0 };
   for (const item of items) {
     const outcome = insertFact(scope, {
-      type: item.type, meta: item.name ? { name: item.name } : {}, text: item.text, state: item.state, learnedAt: item.learnedAt, importKey: item.key,
+      type: item.type, meta: item.name ? { name: redactSecretsInText(item.name) } : {}, text: redactSecretsInText(item.text), state: item.state, learnedAt: item.learnedAt, importKey: item.key,
       writer: item.writerName ? { id: item.writerId ?? "", name: item.writerName } : null, source: "import", ...(item.messageId ? { messageId: item.messageId } : {}),
     }, { ledger });
     if (outcome.status === "known") report.duplicates++;

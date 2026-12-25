@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { createElement } from "react";
 import * as React from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
@@ -110,6 +112,22 @@ describe("mention highlighting", () => {
     }));
     expect(html).not.toContain("<img");
     expect(html).not.toContain('<script');
+  });
+});
+
+describe("a mention of a bot that changes while the chat is open", () => {
+  it("is drawn with the bot's new look, then with its new picture", () => {
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const draw = (scout: object) => flushSync(() => root.render(createElement(ChatMarkdown, { text: "Ask @Scout", mentionPeers: [{ name: "Scout", color: "teal", ...scout }] })));
+    const face = () => host.querySelector("[data-bot-color]")!.innerHTML;
+    draw({});
+    const plain = face();
+    draw({ look: "cape" });
+    expect(face()).not.toBe(plain);
+    draw({ avatarUrl: "/api/attachments/scout.png", avatarCrop: "circle" });
+    expect(host.querySelector("img")?.getAttribute("src")).toBe("/api/attachments/scout.png");
+    flushSync(() => root.unmount());
   });
 });
 
@@ -393,6 +411,22 @@ it("requests both code palettes for skin-aware highlighting", async () => {
   } finally {
     for (const close of cleanup) if (typeof close === "function") close();
     effect.mockImplementation(originalUseEffect);
+    shiki.codeToHtml.mockReset();
+  }
+});
+
+it("shows the new code when a block changes to a language with no colours", async () => {
+  shiki.codeToHtml.mockResolvedValue("<pre>coloured old code</pre>");
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(CodeBlock, { code: "old code", lang: "js" })));
+    await vi.waitFor(() => expect(host.textContent).toContain("coloured old code"));
+    flushSync(() => root.render(createElement(CodeBlock, { code: "new code", lang: "nosuchlanguage" })));
+    await vi.waitFor(() => expect(host.textContent).toContain("new code"));
+    expect(host.textContent).not.toContain("old code");
+  } finally {
+    flushSync(() => root.unmount());
     shiki.codeToHtml.mockReset();
   }
 });
@@ -756,13 +790,13 @@ describe("ChatMarkdown attachments", () => {
     }
   });
 
-  it("keeps an unscoped legacy file link inert", () => {
+  it("keeps a file link outside a chat message inert, without calling the file unavailable", () => {
     const html = renderToStaticMarkup(createElement(ChatMarkdown, {
       text: "[Download the report](/workspace/final-report.pdf)",
     }));
 
     expect(html).toContain("Download the report");
-    expect(html).toContain("Unavailable legacy file reference");
+    expect(html).not.toContain("Unavailable");
     expect(html).not.toContain("href=\"/workspace/final-report.pdf\"");
     expect(html).not.toContain("type=\"button\"");
   });

@@ -21,7 +21,7 @@ let desktopD: LinkedServer;
 let serverA: LinkedServer;
 let gates: string;
 let release: string;
-let writer: { id: string };
+let writer: { id: string; threadId: string };
 let scout: { id: string; threadId: string };
 
 type ListedBot = { id: string; threadId: string; name: string; approvalMode?: string; section?: string; device?: { id: string; name: string }; deviceOffline?: boolean; unread?: boolean; defaultBot?: unknown; sidebarHidden?: boolean; tasks?: Array<{ threadId: string; activity?: string; unread?: boolean }> };
@@ -140,7 +140,7 @@ describe("one bot list across Devices", () => {
     const notes = Buffer.from("Repos to check: web, api\n");
     const picture = await upload("/api/attachments", "image/png", PIXEL);
     const file = await upload("/api/files?name=notes.txt", "text/plain", notes);
-    const text = `What is this?\n<attached-image path="${picture}" name="dot.png" />\n<attached-file path="${file}" name="notes.txt" />`;
+    const text = `What is this?\n<attached-image path="${picture}" name="dot.png" />\n<attached-file path="${file}" name="R&amp;D $$ notes.txt" />`;
     expect((await api(desktopD, "POST", `/api/bots/${scout.id}/messages`, { text, threadId: scout.threadId })).status).toBeLessThan(300);
 
     const sent = await vi.waitFor(async () => {
@@ -148,12 +148,31 @@ describe("one bot list across Devices", () => {
       if (!found) throw new Error("the message has not reached server-a");
       return String(found.text);
     }, POLL);
+    expect(sent).toContain('name="R&amp;D $$ notes.txt"');
     for (const [kind, bytes] of [["image", PIXEL], ["file", notes]] as const) {
       const there = new RegExp(`<attached-${kind} path="([^"]+)"`).exec(sent)![1]!;
       expect(there.startsWith(serverA.dataDir), kind).toBe(true);
       expect(readFileSync(there).equals(bytes), kind).toBe(true);
     }
+
+    const onServerA = /<attached-file [^>]+>/.exec(sent)![0];
+    expect((await api(desktopD, "POST", `/api/bots/${writer.id}/messages`, { text: `Scout made this.\n${onServerA}`, threadId: writer.threadId })).status).toBeLessThan(300);
+    const back = await vi.waitFor(async () => {
+      const found = (await messages(desktopD, writer.threadId)).find((message) => message.role === "user" && String(message.text).startsWith("Scout made this."));
+      if (!found) throw new Error("the message is not in the chat yet");
+      return String(found.text);
+    }, POLL);
+    const [, here, name] = /<attached-file path="([^"]+)" name="([^"]*)"/.exec(back)!;
+    expect(name).toBe("R&amp;D $$ notes.txt");
+    expect(here!.startsWith(desktopD.dataDir)).toBe(true);
+    expect(readFileSync(here!).equals(notes)).toBe(true);
   }, 60_000);
+
+  it("names a file no Device has any more as the person sees it, with its & as it is", async () => {
+    const text = `Read this.\n<attached-file path="/elsewhere/attachments/${randomUUID()}.xlsx" name="Q&amp;A.xlsx" />`;
+    expect(await api(desktopD, "POST", `/api/bots/${writer.id}/messages`, { text, threadId: writer.threadId }))
+      .toMatchObject({ status: 409, error: "Q&A.xlsx isn't on any of your devices any more. Nothing was sent." });
+  });
 
   it("adds a tool server meant for one bot on the Device that bot lives on, and one for every bot where it was asked", async () => {
     const add = async (name: string, more: object = {}) => (await api(desktopD, "POST", "/api/mcp/servers", { name, command: "node", enabled: false, ...more })).status;

@@ -18,7 +18,7 @@ import { codeNowAndNext, type OneTimeCode, type TotpKey } from "../totp.ts";
 type Spec = { command: string; env: Record<string, string> };
 type Turn = { botId: string; threadId: string; generation: string };
 type Answer = { ok: boolean; text: string };
-type LoginInput = Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click" | "reloadIfBotsScriptRan">;
+type LoginInput = Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click" | "reloadIfBotsScriptRan" | "inEveryTab">;
 
 /** The page in front of the bot's own desktop Chromium, held for one fill: `finish` lets the computer go again and clears
  * what a fill left on the page once its hold ends. */

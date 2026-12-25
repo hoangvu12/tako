@@ -216,7 +216,7 @@ export async function bringChosen(finds: readonly LocalFind[], context: {
         memories = moved.reduce((sum, bot) => sum + bot.memories + bot.notes, 0);
         routines = moved.reduce((sum, bot) => sum + bot.routines, 0);
         reconnect = moved.reduce((sum, bot) => sum + bot.apps, 0);
-        failed ||= reports.some((one) => one.report.failed.length > 0);
+        failed ||= reports.some((one) => one.report.failed.length > 0) || moved.some((bot) => bot.memoryLost);
       }
     } catch {
       failed = true;

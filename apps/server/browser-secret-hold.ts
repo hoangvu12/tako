@@ -13,6 +13,9 @@ export interface SecretHold {
 
 type Hold = { url: string; until: number; clears: boolean; tab: string | null; note: string | null; unsentStands?: () => Promise<boolean>; timer?: NodeJS.Timeout };
 
+const inTab = (hold: Hold, tab: string | undefined) => hold.tab === null || tab === undefined || tab === hold.tab;
+const samePage = (a: string, b: string) => a.split("#", 1)[0] === b.split("#", 1)[0];
+
 export const SECRET_ON_PAGE = "A saved password was just filled on this page, so agent_browser_eval is refused here for now. Submit the form or open another page first; to read this page, use agent_browser_snapshot or agent_browser_get_text.";
 /** Told to the bot when a page script is refused on a page the person typed into beside it. */
 export const PERSON_TYPED_ON_PAGE = "The person typed on this page while you worked, maybe a password, so agent_browser_eval is refused here for now. Read the page with agent_browser_snapshot or agent_browser_get_text instead.";
@@ -21,10 +24,8 @@ const PICTURE_LAG_MS = 500;
 /** How long a page the person typed into keeps page scripts away: what they typed may be a password. */
 export const PERSON_TYPED_MS = 10 * 60_000;
 
-/** Per browser session, the page a fill left a secret on. `runClear` runs a clear in the browser's lane and says whether
- * it ran. */
 export class SecretHolds {
-  private readonly holds = new Map<string, Hold>();
+  private readonly holds = new Map<string, Hold[]>();
   private readonly typing = new Set<string>();
   private readonly watched = new Set<string>();
   private readonly runClear: (session: string, clear: () => Promise<void>) => Promise<boolean>;
@@ -64,7 +65,7 @@ export class SecretHolds {
         hides = await this.hidesPage(session, this.live.frontTab?.(session));
         await new Promise((resolve) => { setTimeout(resolve, PICTURE_LAG_MS).unref(); });
         await this.live.hide(session, hides || this.typing.has(session));
-      } while (hides || this.typing.has(session) || this.current(session)?.unsentStands);
+      } while (hides || this.typing.has(session) || this.current(session).some((hold) => hold.unsentStands));
     } finally {
       this.watched.delete(session);
     }
@@ -72,59 +73,60 @@ export class SecretHolds {
 
   async hidesPage(session: string, tab?: string): Promise<boolean> {
     if (this.typing.has(session)) return true;
-    const hold = this.current(session);
-    if (!hold?.unsentStands || (hold.tab !== null && tab !== undefined && tab !== hold.tab)) return false;
-    return hold.unsentStands();
+    for (const hold of this.current(session)) if (hold.unsentStands && inTab(hold, tab) && await hold.unsentStands()) return true;
+    return false;
   }
 
-  private current(session: string): Hold | undefined {
-    const hold = this.holds.get(session);
-    if (!hold || hold.clears || Date.now() < hold.until) return hold;
-    this.holds.delete(session);
-    return undefined;
+  private current(session: string): Hold[] {
+    for (const hold of this.holds.get(session) ?? []) if (!hold.clears && Date.now() >= hold.until) this.end(session, hold);
+    return this.holds.get(session) ?? [];
+  }
+
+  private end(session: string, ended: Hold): void {
+    const left = (this.holds.get(session) ?? []).filter((hold) => hold !== ended);
+    if (left.length) this.holds.set(session, left);
+    else this.holds.delete(session);
   }
 
   hold(session: string, held: SecretHold): void {
-    this.drop(session);
     const hold: Hold = { url: held.url, until: Date.now() + held.ms, clears: Boolean(held.clear), tab: held.tab ?? null, note: held.note ?? null, unsentStands: held.unsentStands };
     const clear = held.clear;
     if (clear) {
       hold.timer = setTimeout(() => {
         hold.timer = undefined;
         // A clear that could not run (a person holds the browser, or it stayed busy) leaves the hold until the page moves.
-        void this.runClear(session, clear).then((ran) => { if (ran && this.holds.get(session) === hold) this.holds.delete(session); }, () => undefined);
+        void this.runClear(session, clear).then((ran) => { if (ran) this.end(session, hold); }, () => undefined);
       }, held.ms);
       hold.timer.unref();
     }
-    this.holds.set(session, hold);
+    const others = this.current(session).filter((other) => other.timer || other.tab !== hold.tab || (other.clears && !samePage(other.url, hold.url)));
+    this.holds.set(session, [...others, hold]);
   }
 
   /** Fails closed: a page whose address cannot be read counts as the page that holds the secret. */
   async refuses(session: string, pageUrl: () => Promise<string>, tab?: string): Promise<boolean> {
-    const hold = this.current(session);
-    if (!hold) return false;
-    if (hold.tab !== null && tab !== undefined && tab !== hold.tab) return false;
+    const holds = this.current(session).filter((hold) => inTab(hold, tab));
+    if (!holds.length) return false;
     const url = await pageUrl();
-    if (!url || url.split("#", 1)[0] === hold.url.split("#", 1)[0]) return true;
-    if (!hold.clears) this.holds.delete(session);
+    if (!url || holds.some((hold) => samePage(url, hold.url))) return true;
+    for (const hold of holds) if (!hold.clears) this.end(session, hold);
     return false;
   }
 
   /** The person typed on `url` beside the bot: page scripts there are refused as after a fill, since it may be a password.
    * A fill's own hold is never replaced by it. */
   personTyped(session: string, url: string, note: string, tab?: string): void {
-    const current = this.holds.get(session);
-    if (!url || (current && current.note !== note && (current.clears || Date.now() < current.until))) return;
+    if (!url || this.current(session).some((hold) => hold.note !== note)) return;
     this.hold(session, { url, ms: PERSON_TYPED_MS, note, ...(tab ? { tab } : {}) });
   }
 
   /** What the bot is told when `refuses` says yes; read before asking, which may end the hold. */
   note(session: string): string | null {
-    return this.holds.get(session)?.note ?? null;
+    return this.holds.get(session)?.at(-1)?.note ?? null;
   }
 
   drop(session: string): void {
-    clearTimeout(this.holds.get(session)?.timer);
+    for (const hold of this.holds.get(session) ?? []) clearTimeout(hold.timer);
     this.holds.delete(session);
   }
 

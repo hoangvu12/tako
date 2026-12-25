@@ -25,12 +25,13 @@ export function menuKeyDown(event: KeyboardEvent<HTMLDivElement>, onClose: (rest
     return;
   }
   if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") return;
+  if (event.target instanceof HTMLInputElement && (event.key === "Home" || event.key === "End")) return;
   const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role^=menuitem]")];
   if (!items.length) return;
   event.preventDefault();
   const at = items.indexOf(document.activeElement as HTMLElement);
   const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
-    : (at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+    : event.key === "ArrowDown" ? (at + 1) % items.length : (at <= 0 ? items.length : at) - 1;
   items[next]!.focus();
 }
 

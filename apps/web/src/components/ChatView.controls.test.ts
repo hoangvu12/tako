@@ -147,7 +147,7 @@ describe("thread control placement", () => {
     const render = () => renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false, messages } }));
     expect(render()).toContain("Try again</button>");
     messages.push({ id: "next", role: "user", kind: "text", at: T0 + 4, text: "A different request" });
-    expect(render()).not.toContain("try again</button>");
+    expect(render()).not.toContain("Try again</button>");
   });
   it("keeps Retry on a failed turn after hanging up, when the call's record is the last row", () => {
     const T0 = Date.now();
@@ -163,7 +163,7 @@ describe("thread control placement", () => {
     expect(render()).toContain("Try again</button>");
     expect(render()).toContain('data-testid="call-record"');
     messages.push({ id: "next", role: "user", kind: "text", at: T0 + 4, text: "A different request" });
-    expect(render()).not.toContain("try again</button>");
+    expect(render()).not.toContain("Try again</button>");
   });
   it("keeps recovery visible and outside tool folds", () => {
     const explanation = "automatic recovery: Qwen could not start. Trying Backup · fixture-model once in this thread.";
@@ -174,13 +174,17 @@ describe("thread control placement", () => {
       { id: "bash", role: "bot", kind: "activity", at: 4, tool: { name: "Bash", ok: true } },
       { id: "write", role: "bot", kind: "activity", at: 5, tool: { name: "Write", ok: true } },
     ];
-    const markup = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false, messages } }));
-    expect(markup).toMatch(/data-mid="recovery"><div[^>]*data-event-line=""/);
-    expect(markup).not.toContain("data-chat-error");
-    expect(markup).toContain(explanation);
-    expect(markup).not.toContain(`recovery: ${explanation}`);
-    expect(markup.match(/automatic recovery:/g)).toHaveLength(1);
-    expect(markup).not.toContain('data-testid="tool-activity"');
+    try {
+      const markup = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false, messages } }));
+      expect(markup).toMatch(/data-line-of="recovery"[^>]*data-event-line=""/);
+      expect(markup).not.toContain("data-chat-error");
+      expect(markup).toContain(explanation);
+      expect(markup).not.toContain(`recovery: ${explanation}`);
+      expect(markup.match(/automatic recovery:/g)).toHaveLength(1);
+      if (!showToolCalls) expect(markup).not.toContain('data-testid="tool-activity"');
+    } finally {
+      fixture.showToolCalls = false;
+    }
   });
   it("shows a model notice as a status row", () => {
     const explanation = "OpenCode no longer offers opencode/x-preview-f-free, so this conversation uses opencode/big-pickle.";
@@ -190,11 +194,15 @@ describe("thread control placement", () => {
       { id: "bash", role: "bot", kind: "activity", at: 3, tool: { name: "Bash", ok: true } },
       { id: "reply", role: "bot", kind: "text", at: 4, text: "ok" },
     ];
-    const markup = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false, messages } }));
-    expect(markup).toMatch(/data-mid="notice"[^>]*><div[^>]*data-event-line=""/);
-    expect(markup.match(/no longer offers/g)).toHaveLength(1);
-    expect(markup).not.toContain(`notice: ${explanation}`);
-    expect(markup).not.toContain('data-testid="tool-activity"');
+    try {
+      const markup = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false, messages } }));
+      expect(markup).toMatch(/data-line-of="notice"[^>]*data-event-line=""/);
+      expect(markup.match(/no longer offers/g)).toHaveLength(1);
+      expect(markup).not.toContain(`notice: ${explanation}`);
+      if (!showToolCalls) expect(markup).not.toContain('data-testid="tool-activity"');
+    } finally {
+      fixture.showToolCalls = false;
+    }
   });
 
   it.each([

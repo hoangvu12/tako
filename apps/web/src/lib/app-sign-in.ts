@@ -175,7 +175,7 @@ export async function startAppSignIn(request: AppSignInRequest, device: string):
     wait(started);
     return true;
   } catch (cause) {
-    if (flow !== mine && attempt === null) return true;
+    if (flow !== mine) return true;
     popup?.close();
     settle("failed", { problem: signInProblem(cause) });
     return false;

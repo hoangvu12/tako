@@ -180,6 +180,31 @@ describe("E2B sandboxes", () => {
     expect(calls("POST", /\/pause$/)).toBe(0);
   });
 
+  it.each(["before", "after"])("leaves the sandbox running for an action that comes %s E2B is asked to pause it", async (when) => {
+    const e2b = provider();
+    await e2b.wake("bot-a");
+    const [sandbox] = [...fake.sandboxes.values()];
+    clock += 15 * MINUTE;
+    const asked = fake.nextPause();
+    const sweeping = e2b.sweep();
+    if (when === "after") await asked;
+    await e2b.wake("bot-a");
+    await sweeping;
+    expect(sandbox!.state).toBe("running");
+  });
+
+  it("wakes the sandbox for an action that comes after two pauses were asked for at once", async () => {
+    const e2b = provider();
+    await e2b.wake("bot-a");
+    const [sandbox] = [...fake.sandboxes.values()];
+    const pauses = [e2b.pause("bot-a"), e2b.pause("bot-a")];
+    await Promise.race(pauses);
+    await e2b.wake("bot-a");
+    await Promise.all(pauses);
+    expect(sandbox!.state).toBe("running");
+    expect(calls("POST", /\/pause$/)).toBe(1);
+  });
+
   it("says plainly when E2B refuses a create and does not ask again for every screen action", async () => {
     fake.refuseCreates(403, { code: 403, message: "Team has run out of credits" });
     const e2b = provider();
@@ -191,6 +216,20 @@ describe("E2B sandboxes", () => {
 
     clock += 15 * MINUTE;
     await expect(e2b.wake("bot-a")).rejects.toThrow(/out of credit/);
+    expect(calls("POST", /^\/sandboxes$/)).toBe(2);
+  });
+
+  it("waits 15 minutes after any refusal of a create, also one that is not about credit", async () => {
+    fake.refuseCreates(400, { code: 400, message: "Template is not compatible" });
+    const e2b = provider();
+    for (let attempt = 0; attempt < 2; attempt++) await expect(e2b.wake("bot-a")).rejects.toThrow("E2B could not create a sandbox (Template is not compatible). Tako will not try again for 15 minutes.");
+    expect(calls("POST", /^\/sandboxes$/)).toBe(1);
+  });
+
+  it("asks again at the next action after E2B itself had trouble", async () => {
+    fake.refuseCreates(503, { code: 503, message: "upstream unavailable" });
+    const e2b = provider();
+    for (let attempt = 0; attempt < 2; attempt++) await expect(e2b.wake("bot-a")).rejects.toThrow("E2B could not create a sandbox (upstream unavailable).");
     expect(calls("POST", /^\/sandboxes$/)).toBe(2);
   });
 

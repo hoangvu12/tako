@@ -64,8 +64,9 @@ export function createPicking({ helper, readsUntil, areaLabel, onChange, onPick,
       const point = at, during = round;
       isLooking = true;
       const found = await answered(helper.look(point, readsUntil()));
+      if (during !== round) return;
       isLooking = false;
-      if (during !== round || !at) return;
+      if (!at) return;
       asked = point;
       askedWhen = Date.now();
       if (found.box && !contains(found.box, at)) {

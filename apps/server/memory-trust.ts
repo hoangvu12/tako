@@ -87,7 +87,7 @@ export const typedInThisChat = (message: PersonLine): boolean => typedByPerson(m
 
 export const senderOf = (message: PersonLine): string | undefined => message.sender?.id ?? message.sender?.name;
 
-const sentFromOwnersDevice = ({ sender }: PersonLine): boolean => sender?.id !== undefined && !sender.member;
+const sentFromOwnersDevice = ({ sender }: PathMessage): boolean => sender?.id !== undefined && !sender.member;
 const otherPerson = (message: PersonLine): string | undefined => sentFromOwnersDevice(message) ? undefined : senderOf(message);
 
 export function writtenByPersonOf(path: readonly PersonLine[]): (message: PersonLine) => boolean {
@@ -173,7 +173,7 @@ export function saidByPerson(text: string, said: readonly string[]): boolean {
 export type WriteTrust = { from: "person" }
   | { from: "outside"; source: Extract<FactSource, "tool" | "web" | "other-bot">; personSaid?: readonly string[] };
 
-export function ownersOwnAsk(path: ReadonlyArray<{ role: string; kind?: string; sender?: unknown; peerAsk?: unknown }>): boolean {
+export function ownersOwnAsk(path: readonly PathMessage[]): boolean {
   const asked = path.findLast((message) => message.role === "user" && message.kind === "text");
-  return Boolean(asked) && !asked!.sender && !asked!.peerAsk;
+  return asked !== undefined && !asked.peerAsk && (!asked.sender || sentFromOwnersDevice(asked));
 }

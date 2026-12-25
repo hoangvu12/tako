@@ -103,6 +103,7 @@ export const SAVED_NAMES = {
   "tako.mobile.shortcut.held": { own: "a Siri or share request held over a reload" },
   "tako.mobile.phoneAction.held": { own: "a notification's tap held over a reload" },
 
+  "tako.seal.identity": { own: "the identity of the server this page is signed in to" },
   "tako.mobile.install": { own: "this app install's own id" },
   "tako.mobile.grantSeen.<id>": { own: "when a pairing code was first read" },
   "tako.mobile.attempt.<id>": { own: "the id of one pairing try" },

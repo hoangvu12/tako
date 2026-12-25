@@ -160,6 +160,43 @@ describe("the browser on an assigned VPS computer", () => {
     ]);
   });
 
+  it("does not go on in the earlier computer's browser when closing it fails, and closes it at the next try", async () => {
+    let endpoint = "http://127.0.0.1:49222";
+    const { host } = setup({ boxChrome: async () => endpoint });
+    await host.browserIntegration("scout", undefined, turn);
+    endpoint = "http://127.0.0.1:49333";
+    vi.mocked(closeBrowserSession).mockResolvedValueOnce(false).mockResolvedValueOnce(false);
+    for (let attempt = 0; attempt < 2; attempt++) await expect(host.browserIntegration("scout", undefined, turn)).rejects.toThrow("still connected to this bot's earlier computer");
+    expect((await host.browserIntegration("scout", undefined, turn))?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
+  });
+
+  it("does not use a browser left from before a restart that will not close", async () => {
+    const { host } = setup({ boxChrome: async () => "http://127.0.0.1:49222" });
+    vi.mocked(closeBrowserSession).mockResolvedValueOnce(false);
+    await expect(host.browserIntegration("scout", undefined, turn)).rejects.toThrow("still connected to this bot's earlier computer");
+    expect((await host.browserIntegration("scout", undefined, turn))?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser("http://127.0.0.1:49222"));
+  });
+
+  it("knows which computer the browser is on after two changes at once, the first of which failed", async () => {
+    let endpoint = "http://127.0.0.1:49222";
+    const { host } = setup({ boxChrome: async () => endpoint });
+    await host.browserIntegration("scout", undefined, turn);
+    let firstCloses: ((closed: boolean) => void) | undefined;
+    vi.mocked(closeBrowserSession).mockImplementationOnce(() => new Promise((resolve) => { firstCloses = resolve; }));
+    endpoint = "http://127.0.0.1:49333";
+    const first = host.browserIntegration("scout", undefined, turn).then(() => "went on", () => "refused");
+    await vi.waitFor(() => expect(firstCloses).toBeDefined());
+    endpoint = "http://127.0.0.1:49444";
+    const second = host.browserIntegration("scout", undefined, turn);
+    await new Promise((resolve) => setImmediate(resolve));
+    firstCloses!(false);
+    expect(await first).toBe("refused");
+    await second;
+    endpoint = "http://127.0.0.1:49222";
+    vi.mocked(closeBrowserSession).mockResolvedValueOnce(false);
+    await expect(host.browserIntegration("scout", undefined, turn)).rejects.toThrow("still connected to this bot's earlier computer");
+  });
+
   it("prepares no browser or capability while the person owns the shared computer", async () => {
     const resources = new TurnResources();
     const resource = "computer:cloud:shared-fixture";

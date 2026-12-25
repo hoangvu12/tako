@@ -27,13 +27,16 @@ import { openBotSettings } from "./bot-panel/panel-link";
 import type { RoutineRetry } from "@/lib/routine-retry";
 
 const dismissed = new Set<string>();
-const shownUnder = new Map<string, string>();
+const aiWhenFirstShown = new Map<string, FirstShown>();
 
-export function aiChangedSince(seen: Map<string, string>, messageId: string, selection: ModelSelection | undefined, ownAi: boolean): boolean {
-  const now = `${selection?.instanceId ?? ""}/${selection?.model ?? ""}/${ownAi ? 1 : 0}`;
+interface FirstShown { model: string; ownAi?: boolean }
+
+export function aiChangedSince(seen: Map<string, FirstShown>, messageId: string, selection: ModelSelection | undefined, ownAi: boolean | undefined): boolean {
+  const model = `${selection?.instanceId ?? ""}/${selection?.model ?? ""}`;
   const first = seen.get(messageId);
-  if (first === undefined) { seen.set(messageId, now); return false; }
-  return first !== now;
+  if (!first) { seen.set(messageId, { model, ownAi }); return false; }
+  first.ownAi ??= ownAi;
+  return first.model !== model || ownAi !== undefined && first.ownAi !== ownAi;
 }
 
 export const FoldedNoticesContext = createContext<ReadonlySet<string>>(new Set());
@@ -84,14 +87,15 @@ export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, rout
   const [confirming, setConfirming] = useState<string | null>(null);
   const [connecting, setConnecting] = useState<boolean | AiTileId>(false);
   const ownAi = state.instances.some((instance) => !freeFallback(instance) && engineReady(instance));
+  const aisLoaded = state.instances.length > 0 || state.sync.peripherals === "idle";
   const failures = rows?.failures ?? [];
   const notices = (rows?.notices ?? []).filter((m) => !dismissed.has(m.id));
   const items = failures.filter((m) => !dismissed.has(m.id)).map((message) => {
     const id = message.from?.botId ?? ownBotId;
     const bot = state.bots.find((candidate) => candidate.id === id);
     const engine = botEngine(bot, state.instances);
-    const freeGone = message.tool?.reason === "no_ai" && engine !== undefined && !freeFallback(engine);
-    if (freeGone || aiChangedSince(shownUnder, message.id, bot?.modelSelection, ownAi)) { dismissed.add(message.id); return null; }
+    const answersOnOwnAiNow = message.tool?.reason === "no_ai" && engine !== undefined && !freeFallback(engine);
+    if (answersOnOwnAiNow || aiChangedSince(aiWhenFirstShown, message.id, bot?.modelSelection, aisLoaded ? ownAi : undefined)) { dismissed.add(message.id); return null; }
     return { message, bot, engine, kind: failedReplyKind(message.tool!, engine, ownAi) };
   }).filter((item) => item !== null);
   const lead = mostActionable(items);

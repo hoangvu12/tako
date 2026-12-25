@@ -85,6 +85,20 @@ describe("ApprovalCard routine proposals", () => {
     expect(markup).not.toContain("Waiting for your confirmation");
   });
 
+  it("asks for confirmation of a model change that waits, as it does for the other proposals", () => {
+    const markup = renderToStaticMarkup(createElement(ApprovalCard, { message: {
+      id: "model-card", role: "bot", kind: "options", at: 1,
+      card: {
+        title: "Change model", subtitle: "", options: ["Confirm", "Cancel"], requestId: "m", tool: "update_model",
+        modelRequest: {
+          version: 1, requestId: "m", botId: "bot-1", threadId: "thread-1", targetBotId: "bot-1", targetName: "Scout",
+          createdAt: 1, reason: "asked", selection: { instanceId: "codex", model: "gpt-fixture" }, before: { instanceId: "claude", model: "sonnet" },
+        },
+      },
+    } }));
+    expect(markup).toContain("Waiting for your confirmation below");
+  });
+
   it("keeps a script check's card open for the person's Confirm, as the server waits on it", () => {
     const message: Message = {
       id: "script-check-card",

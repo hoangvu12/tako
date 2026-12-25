@@ -22,23 +22,28 @@ interface Shot { name: string; phone?: boolean; query: string; steps?: string[];
 const SHOTS: Shot[] = [
   { name: "01-desktop-settings-current", query: "app=current&server=desktop", ready: "[data-settings-open='app-update']" },
   { name: "02-desktop-settings-downloading", query: "app=downloading&server=desktop", ready: "[data-settings-open='app-update']" },
-  { name: "19-desktop-place-ready", query: "app=place-ready&server=newer", wait: 2500 },
+  { name: "19-desktop-place-ready", query: "app=place-ready&server=newer", steps: [clickText("Check for updates")], wait: 2500 },
   { name: "20-desktop-place-current", query: "app=place&server=newer", wait: 2500 },
   { name: "04-desktop-settings-no-changelog", query: "app=current&server=desktop&changelog=0", ready: "[data-settings-open='app-update']" },
   { name: "05-desktop-whats-new", query: "app=current&server=desktop", ready: "[data-settings-open='whats-new']", steps: [`document.querySelector("[data-settings-open='whats-new']").click()`], wait: 900 },
-  { name: "06-desktop-after-update-line", query: "updated=0.2.31&from=0.2.30&server=desktop", wait: 2500 },
+  { name: "06-desktop-after-update-line", query: "updated=0.2.31&from=0.2.29&server=desktop", ready: "[data-whats-new-notes]" },
   { name: "07-phone-settings", phone: true, query: "os=android&v=1.2.9&feed=behind&server=behind", steps: [openYou, scrollEnd], wait: 1500 },
-  { name: "08-phone-updates-behind", phone: true, query: "os=android&v=1.2.9&feed=behind&server=behind", steps: [openYou, scrollEnd, clickText("Check for updates")], wait: 2500 },
-  { name: "09-phone-updates-current", phone: true, query: "os=android&v=1.2.12&feed=current&server=current", steps: [openYou, scrollEnd, clickText("Check for updates")], wait: 2500 },
-  { name: "10-phone-updates-iphone", phone: true, query: "os=ios&v=1.2.12&feed=current&server=current", steps: [openYou, scrollEnd, clickText("Check for updates")], wait: 2500 },
+  { name: "08-phone-updates-behind", phone: true, query: "os=android&v=1.2.9&feed=behind&server=behind", steps: [openYou, scrollEnd, clickText("Updates")], wait: 2500 },
+  { name: "09-phone-updates-current", phone: true, query: "os=android&v=1.2.12&feed=current&server=current", steps: [openYou, scrollEnd, clickText("Updates")], wait: 2500 },
+  { name: "10-phone-updates-iphone", phone: true, query: "os=ios&v=1.2.12&feed=current&server=current", steps: [openYou, scrollEnd, clickText("Updates")], wait: 2500 },
   { name: "11-phone-whats-new", phone: true, query: "os=android&v=1.2.12&feed=current&server=current", steps: [openYou, scrollEnd, clickText("What's new")], wait: 2000 },
   { name: "12-phone-whats-new-no-changelog", phone: true, query: "os=android&v=1.2.12&feed=current&server=current&changelog=0", steps: [openYou, scrollEnd, clickText("What's new")], wait: 2000 },
   { name: "13-phone-home-apk-behind", phone: true, query: "os=android&v=1.2.9&feed=behind&server=current", wait: 7000 },
   { name: "14-phone-home-apk-current", phone: true, query: "os=android&v=1.2.12&feed=current&server=current", wait: 3000 },
   { name: "15-phone-home-feed-missing", phone: true, query: "os=android&v=1.2.9&feed=missing&server=current", wait: 3000 },
   { name: "17-phone-home-app-too-old", phone: true, query: "os=android&v=1.2.12&feed=current&server=current&old=1", wait: 7000 },
-  { name: "16-phone-after-update-line", phone: true, query: "os=android&v=1.2.12&last=1.2.9&feed=current&server=current", wait: 3000 },
+  { name: "16-phone-after-update-line", phone: true, query: "os=android&v=1.2.12&last=1.2.9&lastRelease=0.2.29&feed=current&server=current", ready: "[data-whats-new-notes]" },
 ];
+
+async function runStep(page: HeadlessPage, expression: string) {
+  const { exceptionDetails } = await page.send("Runtime.evaluate", { expression });
+  if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+}
 
 async function shoot(page: HeadlessPage, url: string, shot: Shot, file: string, dark: boolean) {
   await page.send("Emulation.setDeviceMetricsOverride", shot.phone ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1100, height: 760, deviceScaleFactor: 2, mobile: false });
@@ -57,7 +62,7 @@ async function shoot(page: HeadlessPage, url: string, shot: Shot, file: string, 
     await page.until(`Boolean(document.querySelector('[data-preview-ready]'))`, 60_000);
     await delay(1200);
   }
-  for (const step of shot.steps ?? []) { await page.evaluate(step); await delay(1300); }
+  for (const step of shot.steps ?? []) { await runStep(page, step); await delay(1300); }
   if (shot.ready) await page.until(`Boolean(document.querySelector(${JSON.stringify(shot.ready)}))`, 20_000);
   await delay(shot.wait ?? 900);
   writeFileSync(file, await page.capture());
@@ -87,6 +92,7 @@ try {
         await shoot(page, `${base}?${shot.query}${skin}`, shot, file, dark);
         console.log(file);
       } catch (error) {
+        process.exitCode = 1;
         console.error(`${shot.name}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
