@@ -34,5 +34,6 @@ rule that guards correctness; fix the code.
 | An Action that needs the person names a place from the closed list | The type `DoneIn` in `packages/shared/ways-in.ts` |
 | The page saves a choice only through `apps/web/src/lib/saved.ts` or `saved-databases.ts`, and only `apps/mobile/src/native-platform.ts` talks to the phone | `no-restricted-globals`, `no-restricted-properties`, `no-restricted-imports` and `typescript/no-restricted-types` in `vite.config.ts` |
 | Every Action that changes something names the label of its button, switch or menu row, or why it has none, and a search for those words shows it in the first five | `apps/server/action-catalog/labels.test.ts` |
+| A name the app had before Tako stands only where `ALLOWED` in `scripts/old-names.mjs` says why (a licence, history, another project's address) | `scripts/testing/old-names.test.ts` |
 
 More specific `AGENTS.md` files override this note within their directories.
