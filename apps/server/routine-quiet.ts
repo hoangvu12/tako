@@ -3,6 +3,7 @@
 import { ROUTINE_AROUND_MS, runStrip, STRIP_RUNS, type RoutineAppEvent, type RoutineCheck, type RoutineCheckTick, type RoutineProbe, type RoutineStripEntry, type RoutineTiming } from "../../packages/shared/routines.ts";
 export { SELF_CAP_STOP } from "../../packages/shared/routines.ts";
 import type { Routine, RoutineCheckResult, RoutineRun } from "./routines.ts";
+import { intervalHasRestrictions } from "./routine-intervals.ts";
 import type { RoutineSchedule } from "./routine-schedules.ts";
 
 const MAX_URL = 2_000;
@@ -136,7 +137,7 @@ export function recordCheck(routine: Routine, result: RoutineCheckResult, at: nu
 }
 
 export const dueMovesOnlyTimes = ({ probe, schedule }: Pick<Routine, "probe" | "schedule">): boolean =>
-  probe?.kind === "event" && schedule.type === "interval" && schedule.endsAt === undefined;
+  probe?.kind === "event" && schedule.type === "interval" && !intervalHasRestrictions(schedule);
 
 export function recordTimesOnlyInMemory(routine: Routine, result: RoutineCheckResult, at: number): boolean {
   if (routine.probe?.kind !== "event" || !result.held || result.run || troubleOf(result) !== routine.checkTrouble) return false;

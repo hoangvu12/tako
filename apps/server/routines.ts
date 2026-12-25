@@ -272,7 +272,7 @@ export class RoutineManager {
   private ownerNotices: RoutineOwnerNotice[] = [];
   private readonly failureFacts = new Map<string, RoutineFailureFacts>(); private readonly worked = new Set<string>();
   /** Saves are refused while unreadable, so an empty state never overwrites the file; malformedAttachments: a saved list failed to load, so no clear may trust attachmentPaths(). */
-  private unreadable = false; private malformedAttachments = false;
+  private unreadable = false; private malformedAttachments = false; private lastSaveFailed = false;
   private frozenPending = false;
   private readonly bootedAt: number;
   private readonly checking = new Set<string>();
@@ -1024,7 +1024,7 @@ export class RoutineManager {
           this.advancePastOccurrence(routine, now, scheduledFor);
         }
       };
-      if (dueRoutines.every(dueMovesOnlyTimes)) takeDue();
+      if (!this.lastSaveFailed && dueRoutines.every(dueMovesOnlyTimes)) takeDue();
       else this.commitMutation(takeDue, () => this.discardResultsThreads(allocations));
       // Publish only after new runs are durable: reporting may persist transcript cards.
       for (const routine of dueRoutines) this.emitRoutine(routine);
@@ -1493,13 +1493,11 @@ export class RoutineManager {
     // Evict only terminal receipts: an active one owns cancellation, timeout and event routing.
     let excess = this.runs.length - MAX_RUNS;
     for (let index = 0; index < this.runs.length && excess > 0;) {
-      if (["queued", "running", "waiting"].includes(this.runs[index]!.status)) {
-        index += 1;
-        continue;
-      }
+      if (["queued", "running", "waiting"].includes(this.runs[index]!.status)) { index += 1; continue; }
       this.runs.splice(index, 1);
       excess -= 1;
     }
+    this.lastSaveFailed = true;
     mkdirSync(dirname(this.file), { recursive: true });
     this.disk.write(JSON.stringify({
       version: 1,
@@ -1511,5 +1509,6 @@ export class RoutineManager {
       ...(this.startupLaunchId === undefined ? {} : { startupLaunchId: this.startupLaunchId }),
       ...(this.ownerNotices.length ? { ownerNotices: this.ownerNotices } : {}),
     } satisfies RoutineFile));
+    this.lastSaveFailed = false;
   }
 }
