@@ -1,42 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { cloudAsleep, markCloudAsleep, resetCloudPowerForTests } from "../lib/cloud-power";
-import { api, ApiError } from "./store";
+import { api } from "./store";
 
-afterEach(() => { vi.unstubAllGlobals(); resetCloudPowerForTests(); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
-describe("api() and a Cloud home that sleeps", () => {
-  it("marks background polls, and leaves every other request as before", async () => {
+describe("api()", () => {
+  it("sends JSON unless the caller sets its own headers", async () => {
     const fetch = vi.fn(async (_path: string, _init?: RequestInit) => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetch);
-    await api("/api/team-map", { background: true });
     await api("/api/threads");
     await api("/api/upload", { method: "PUT", headers: { "x-tako-sha256": "abc" } });
     const sent = fetch.mock.calls.map(([, init]) => new Headers(init?.headers));
-    expect(sent[0].get("x-tako-background")).toBe("1");
     expect(sent[0].get("content-type")).toBe("application/json");
-    expect(sent[1].get("x-tako-background")).toBeNull();
-    expect(sent[1].get("content-type")).toBe("application/json");
-    expect(sent[2].get("content-type")).toBeNull();
-    expect(sent[2].get("x-tako-sha256")).toBe("abc");
-  });
-
-  it("never sends a background poll while the home sleeps; anything else wakes it", async () => {
-    const fetch = vi.fn(async (_path: string, _init?: RequestInit) => new Response("{}", { status: 200 }));
-    vi.stubGlobal("fetch", fetch);
-    markCloudAsleep(undefined);
-    await expect(api("/api/team-map", { background: true })).rejects.toMatchObject({ status: 503 });
-    expect(fetch).not.toHaveBeenCalled();
-    await api("/api/threads");
-    expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/cloud/wake", "/api/threads"]);
-    // a POST naming the intent: through the public edge, only a credentialed POST starts a stopped machine
-    expect(fetch.mock.calls[0]![1]).toMatchObject({ method: "POST", body: JSON.stringify({ intent: "click" }) });
-    expect(cloudAsleep()).toBe(false);
-  });
-
-  it("goes quiet on the home's asleep answer", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "asleep" }), { status: 503, headers: { "x-tako-cloud-power": "asleep" } })));
-    await expect(api("/api/sync")).rejects.toBeInstanceOf(ApiError);
-    expect(cloudAsleep()).toBe(true);
+    expect(sent[1].get("content-type")).toBeNull();
+    expect(sent[1].get("x-tako-sha256")).toBe("abc");
   });
 
   it("holds background requests while the page is hidden, one per path, and sends them once it shows", async () => {
@@ -51,25 +27,20 @@ describe("api() and a Cloud home that sleeps", () => {
     page.show();
     await Promise.all(held);
     expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/threads", "/api/limit-resets", "/api/inbox", "/api/inbox/a/read"]);
-    expect(new Headers(fetch.mock.calls[1]![1]?.headers).get("x-tako-background")).toBe("1");
     expect(page.listeners.size).toBe(0);
   });
 
-  it("wakes a home that fell asleep while the page was hidden as soon as it shows, then sends the held read, and lets a caller's signal end the wait", async () => {
+  it("lets a caller's signal end the wait", async () => {
     const fetch = vi.fn(async (_path: string, _init?: RequestInit) => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetch);
     const page = hiddenPage();
     vi.stubGlobal("document", page);
-    const held = api("/api/limit-resets", { background: true });
     const controller = new AbortController();
     const mine = api("/api/team-map", { background: true, signal: controller.signal });
     controller.abort();
     await expect(mine).rejects.toMatchObject({ name: "AbortError" });
-    markCloudAsleep(undefined, page as unknown as Document);
     page.show();
-    // the page showing again is the person back: it wakes the home first, then the held read goes out
-    await expect(held).resolves.toEqual({});
-    expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/cloud/wake", "/api/limit-resets"]);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 

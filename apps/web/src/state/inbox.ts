@@ -4,27 +4,18 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { InboxRow, InboxView } from "../../../../packages/shared/inbox";
 import { api } from "./api";
+import { valueStore } from "./value-store";
 import { randomUuid } from "../lib/random-uuid";
 
-function store<T>(initial: T) {
-  let value = initial;
-  const listeners = new Set<() => void>();
-  return {
-    get: () => value,
-    set(next: T) { value = next; for (const listener of listeners) listener(); },
-    subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
-  };
-}
-
-const list = store<InboxView | null>(null);
+const list = valueStore<InboxView | null>(null);
 export const currentInbox = list.get;
 export const useInboxView = (): InboxView | null => useSyncExternalStore(list.subscribe, list.get, list.get);
 
-const failed = store(false);
+const failed = valueStore(false);
 export const useInboxReadFailed = (): boolean => useSyncExternalStore(failed.subscribe, failed.get, failed.get);
 
 export type InboxSupport = "unknown" | "yes" | "no";
-const support = store<InboxSupport>("unknown");
+const support = valueStore<InboxSupport>("unknown");
 export const useInboxSupport = (): InboxSupport => useSyncExternalStore(support.subscribe, support.get, support.get);
 /** Tests and previews say what the server does. */
 export const setInboxSupport = support.set;
@@ -119,7 +110,7 @@ export async function replyToInboxRow(row: Pick<InboxRow, "id" | "origin">, text
   void refreshInbox();
 }
 
-const line = store<string | null>(null);
+const line = valueStore<string | null>(null);
 export const useInboxLine = (): string | null => useSyncExternalStore(line.subscribe, line.get, line.get);
 export const readInboxLine = line.set;
 

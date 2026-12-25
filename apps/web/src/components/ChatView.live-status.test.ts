@@ -35,9 +35,9 @@ vi.mock("./ModelPicker", () => ({ ModelPicker: (_props: ComponentProps<typeof Mo
 vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: (_props: ComponentProps<typeof ApprovalModeSelector>) => createElement("span") }));
 
 const { ChatView } = await import("./ChatView");
-const { noteTurnEvent, resetTurnLive } = await import("@/state/turn-status");
+const { forgetTurnStatuses, noteTurnEvent } = await import("@/state/turn-status");
 const { resetLandedReplies } = await import("@/hooks/use-landed-reply");
-const { noteSentTurn, resetSentTurns } = await import("@/state/sent-turn");
+const { dropSentTurn, noteSentTurn } = await import("@/state/sent-turn");
 
 const THREAD = "selected";
 const started = Date.UTC(2026, 9, 23, 12, 0, 0);
@@ -69,9 +69,9 @@ const statusLine = () => {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: started + 72_000 });
-  resetTurnLive();
+  forgetTurnStatuses();
   resetLandedReplies();
-  resetSentTurns();
+  dropSentTurn(THREAD);
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200, headers: { "content-type": "application/json" } })));
   host = document.createElement("div");
   document.body.append(host);
@@ -142,7 +142,7 @@ describe("the working line", () => {
   it("shows within 100 ms of a send from this window, and stays put when the server's turn arrives seconds later", () => {
     vi.setSystemTime(started);
     const sentAsk: Message = { ...ask, id: "optimistic-s1", sendId: "s1" };
-    act(() => noteSentTurn(THREAD, "s1", started));
+    act(() => noteSentTurn(THREAD, "s1"));
     render(busyBot([sentAsk], false));
     act(() => void vi.advanceTimersByTime(100));
     expect(line(), "the bot is at it the moment the bubble is").not.toBeNull();
@@ -234,7 +234,7 @@ describe("the working line", () => {
 
     const next: Message = { id: "optimistic-s2", role: "user", kind: "text", at: Date.now(), text: "Now the February ones", sendId: "s2" };
     render(busyBot([ask, done, next], false));
-    act(() => noteSentTurn(THREAD, "s2", Date.now()));
+    act(() => noteSentTurn(THREAD, "s2"));
     act(() => void vi.advanceTimersByTime(100));
     expect(statusLine(), "the new turn's own word from its first frame").toBe("Thinking");
     act(() => void vi.advanceTimersByTime(STATUS_HOLD_MS));
@@ -368,7 +368,7 @@ describe("the line after a reply has taken its place, on the phone", () => {
   it("waits for a send to reach the server before it says the bot is at work", () => {
     vi.setSystemTime(started);
     const sending: Message = { ...ask, id: "optimistic-s1", sendId: "s1" };
-    act(() => noteSentTurn(THREAD, "s1", started));
+    act(() => noteSentTurn(THREAD, "s1"));
     render(busyBot([sending], false));
     act(() => void vi.advanceTimersByTime(3_000));
     expect(line(), "the bubble still says Sending…: nothing has reached the bot").toBeNull();
@@ -382,7 +382,7 @@ describe("the line after a reply has taken its place, on the phone", () => {
   it("shows the line at once when the server starts the turn before the send's answer arrives", () => {
     vi.setSystemTime(started);
     const sending: Message = { ...ask, id: "optimistic-s1", sendId: "s1" };
-    act(() => noteSentTurn(THREAD, "s1", started));
+    act(() => noteSentTurn(THREAD, "s1"));
     render(busyBot([sending], false));
     expect(line()).toBeNull();
     engine({ type: "turn.started" });

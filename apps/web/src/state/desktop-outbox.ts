@@ -26,7 +26,7 @@ export function useDesktopOutbox(): void {
   useEffect(() => {
     if (!ready) return;
     const online = () => void outbox.flush(dispatch);
-    globalThis.addEventListener?.("online", online);
-    return () => globalThis.removeEventListener?.("online", online);
+    globalThis.addEventListener("online", online);
+    return () => globalThis.removeEventListener("online", online);
   }, [ready, outbox, dispatch]);
 }

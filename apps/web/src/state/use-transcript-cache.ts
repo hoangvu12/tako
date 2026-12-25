@@ -2,11 +2,10 @@ import { useEffect, useState, type Dispatch } from "react";
 import { listenLiveFrames } from "../lib/live-events";
 import { savedChatListOf } from "./saved-chat-list";
 import { transcriptOwners } from "./side-thread";
-import { createTranscriptCache, indexedDbShelf, type TranscriptCache } from "./transcript-cache";
+import type { TranscriptCache } from "./transcript-cache";
 import type { Action, AppState } from "./store";
 
-export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, cache?: TranscriptCache): void {
-  const [own] = useState(() => cache ?? createTranscriptCache(indexedDbShelf()));
+export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, own: TranscriptCache): void {
   const [shelfRead, setShelfRead] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -21,7 +20,7 @@ export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, 
 
   const known = state.config !== null && state.config !== undefined;
   useEffect(() => {
-    if (known) own.setEnabled(true);
+    if (known) own.enable();
   }, [own, known]);
   useEffect(() => {
     // a phone app sent to the background may never run again: what it holds is saved on the way out
@@ -37,7 +36,7 @@ export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, 
   }, [own]);
   const { source, bots, sections, sideThread } = state;
   useEffect(() => {
-    if (source === "fresh") own.keepChatList(() => savedChatListOf({ bots, sections }, Date.now()));
+    if (source === "fresh") own.keepChatList(() => savedChatListOf({ bots, sections }));
   }, [own, source, bots, sections]);
   useEffect(() => listenLiveFrames({ onFrame: (frame) => own.follow(frame), onMissedFrames: () => own.forgetConfirmed() }), [own]);
 

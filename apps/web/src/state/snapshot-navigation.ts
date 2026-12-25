@@ -1,5 +1,5 @@
 import { sinceCleared } from "../../../../packages/shared/chat-commands";
-import { optimisticMessageId } from "./optimistic-send";
+import { optimisticMessageId } from "./optimistic-id";
 import type { Bot, Message } from "./store";
 import { reconcileTranscript } from "./transcript-cache";
 

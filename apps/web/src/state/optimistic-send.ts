@@ -4,7 +4,7 @@ import { listenLiveFrames, onLiveEventsOpen } from "../lib/live-events";
 import { holdCloudWaking } from "../lib/cloud-power";
 import { t } from "../lib/i18n";
 import { optimisticMessageId } from "./optimistic-id";
-export { isOptimisticId, optimisticMessageId } from "./optimistic-id";
+export { optimisticMessageId } from "./optimistic-id";
 
 export function optimisticUserMessage(
   text: string,
@@ -89,9 +89,9 @@ export interface SendDelivery {
 
 function confirmsSend(body: unknown, threadId: string): boolean {
   if (!body || typeof body !== "object") return false;
-  const receipt = body as { ok?: unknown; threadId?: unknown; message?: { id?: unknown }; queued?: unknown; queueId?: unknown; handled?: unknown };
+  const receipt = body as { ok?: unknown; threadId?: unknown; message?: { id?: unknown }; queued?: unknown; queueId?: unknown };
   return receipt.ok === true && receipt.threadId === threadId &&
-    (typeof receipt.message?.id === "string" || (receipt.queued === true && typeof receipt.queueId === "string") || receipt.handled === true);
+    (typeof receipt.message?.id === "string" || (receipt.queued === true && typeof receipt.queueId === "string"));
 }
 
 export async function sendReconciled<T>(

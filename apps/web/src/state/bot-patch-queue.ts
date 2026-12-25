@@ -8,7 +8,6 @@ export type BotUpdatePatch = Partial<
     | "description"
     | "soul"
     | "notifications"
-    | "cloudBackend"
     | "autoStartVps"
     | "color"
     | "mascotExpression"
@@ -84,7 +83,6 @@ interface BotPatchQueueEntry {
 }
 
 export interface BotPatchQueueOptions {
-  delayMs?: number;
   send: (
     botId: string,
     patch: BotUpdatePatch,
@@ -109,9 +107,6 @@ export interface BotPatchQueue {
 }
 
 const hasFields = (patch: BotUpdatePatch): boolean => Object.keys(patch).length > 0;
-const hasOwn = (value: object, key: PropertyKey): boolean =>
-  Object.prototype.hasOwnProperty.call(value, key);
-
 const isAbortError = (error: unknown): boolean =>
   Boolean(error && typeof error === "object" && (error as { name?: unknown }).name === "AbortError");
 
@@ -130,12 +125,9 @@ const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
     ...fields
   } = patch;
   const normalized: BotStatePatch = { ...fields };
-  if (computer === null) normalized.computer = undefined;
-  else if (computer !== undefined) normalized.computer = computer;
-  if (connectorTools === null) normalized.connectorTools = undefined;
-  else if (connectorTools !== undefined) normalized.connectorTools = connectorTools;
-  if (connectorScopes === null) normalized.connectorScopes = undefined;
-  else if (connectorScopes !== undefined) normalized.connectorScopes = connectorScopes;
+  if (computer !== undefined) normalized.computer = computer ?? undefined;
+  if (connectorTools !== undefined) normalized.connectorTools = connectorTools ?? undefined;
+  if (connectorScopes !== undefined) normalized.connectorScopes = connectorScopes ?? undefined;
   if (peers !== undefined) normalized.peers = peers ?? undefined;
   if (fallback !== undefined) normalized.fallback = fallback ?? undefined;
   if (typeof mainThreadChoice === "string") normalized.mainThreadId = mainThreadChoice;
@@ -144,7 +136,6 @@ const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
 
 export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueue {
   const entries = new Map<string, BotPatchQueueEntry>();
-  const delayMs = options.delayMs ?? 400;
   let disposed = false;
 
   const settleIfIdle = (entry: BotPatchQueueEntry) => {
@@ -170,7 +161,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
     } catch (caught) {
       if (!disposed && !entry.cancelled) {
         const supersededApproval = controller.signal.aborted &&
-          hasOwn(entry.pending, "approvalMode") &&
+          Object.hasOwn(entry.pending, "approvalMode") &&
           isAbortError(caught);
         if (supersededApproval) return;
         // A lost HTTP response may still have committed and broadcast: re-read before rolling back.
@@ -201,7 +192,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
     entry.timer = setTimeout(() => {
       entry.timer = null;
       void drain(entry);
-    }, delayMs);
+    }, 400);
   };
 
   return {
@@ -220,21 +211,21 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
       };
       entries.set(botId, entry);
       entry.pending = { ...entry.pending, ...patch };
-      if (hasOwn(patch, "approvalMode") && !hasOwn(patch, "applyToAllThreads")) delete entry.pending.applyToAllThreads;
+      if (Object.hasOwn(patch, "approvalMode") && !Object.hasOwn(patch, "applyToAllThreads")) delete entry.pending.applyToAllThreads;
       // A private Full/Custom grant cannot be cancelled once it crosses the Electron bridge.
       const inFlightMode = entry.inFlight.approvalMode;
       if (
         entry.running &&
         (inFlightMode === "full" || inFlightMode === "custom") &&
-        hasOwn(patch, "approvalMode") &&
+        Object.hasOwn(patch, "approvalMode") &&
         patch.approvalMode !== inFlightMode
       ) {
         entry.controller?.abort();
       }
       // Execution-boundary edits skip the debounce: work must never start under stale permissions or revoked tools.
-      const immediate = Object.prototype.hasOwnProperty.call(patch, "approvalMode") ||
-        Object.prototype.hasOwnProperty.call(patch, "modelSelection") ||
-        Object.prototype.hasOwnProperty.call(patch, "connectorTools");
+      const immediate = Object.hasOwn(patch, "approvalMode") ||
+        Object.hasOwn(patch, "modelSelection") ||
+        Object.hasOwn(patch, "connectorTools");
       if (immediate) {
         if (entry.timer !== null) clearTimeout(entry.timer);
         entry.timer = null;

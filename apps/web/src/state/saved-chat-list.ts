@@ -4,18 +4,9 @@ import type { Action, AppState, Bot, Message } from "./store";
 
 export type DataSource = "none" | "saved" | "fresh";
 
-/** Every move `AppState.source` may make: saved data only before anything is shown, the server's snapshot from anywhere. */
-export const SOURCE_MOVES = { none: ["saved", "fresh"], saved: ["fresh"], fresh: ["fresh"] } as const satisfies Record<DataSource, readonly DataSource[]>;
-
-export function canMove(from: DataSource, to: DataSource): boolean {
-  const allowed: readonly DataSource[] = SOURCE_MOVES[from];
-  return allowed.includes(to);
-}
-
 export interface SavedChatList {
   bots: Bot[];
   sections: string[];
-  savedAt: number;
 }
 
 const SAVED_PREVIEW_MESSAGES = 4;
@@ -32,13 +23,12 @@ export function rowPreviewFor(bot: Bot, threadId: string): Pick<Bot, "previewMes
   return { previewMessages: inGroupChat({ ...bot, threadId }) ? previewLines(bot) : bot.previewMessages };
 }
 
-export function savedChatListOf(state: Pick<AppState, "bots" | "sections">, savedAt: number): SavedChatList {
+export function savedChatListOf(state: Pick<AppState, "bots" | "sections">): SavedChatList {
   const row = (owner: Bot) =>
     ({ ...owner, messages: [], transcriptLoaded: false, transcriptStale: undefined, previewMessages: previewLines(owner) });
   return {
     bots: state.bots.map((bot) => ({ ...row(bot), switchingTo: undefined, awaitingThreadSnapshot: undefined })),
     sections: state.sections ?? [],
-    savedAt,
   };
 }
 
@@ -54,7 +44,7 @@ export function savedSelection(list: SavedChatList, lastOpen: string | null): st
 }
 
 export function showSaved(state: AppState, { list, selectedId }: SavedStart): AppState {
-  if (!canMove(state.source, "saved")) return state;
+  if (state.source !== "none") return state;
   return {
     ...state,
     bots: list.bots,

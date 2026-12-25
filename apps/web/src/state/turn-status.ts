@@ -114,8 +114,3 @@ export function onAnyTurnLive(listener: () => void): () => void {
   anyListeners.add(listener);
   return () => { anyListeners.delete(listener); };
 }
-
-/** Tests only. */
-export function resetTurnLive(): void {
-  threads.clear();
-}

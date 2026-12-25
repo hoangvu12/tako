@@ -101,7 +101,7 @@ export function liveReply(threadId: string | null | undefined): LiveReply | null
   return (threadId && replies.get(threadId)) || null;
 }
 
-function subscribe(threadId: string | null | undefined, listener: () => void): () => void {
+export function listenTo(listeners: Map<string, Set<() => void>>, threadId: string | null | undefined, listener: () => void): () => void {
   if (!threadId) return () => {};
   let set = listeners.get(threadId);
   if (!set) listeners.set(threadId, (set = new Set()));
@@ -119,7 +119,7 @@ const liveActive = (threadId: string | null | undefined) => {
 
 export function useLiveReplyActive(threadId: string | null | undefined): boolean {
   return useSyncExternalStore(
-    (listener) => subscribe(threadId, listener),
+    (listener) => listenTo(listeners, threadId, listener),
     () => liveActive(threadId),
     () => liveActive(threadId),
   );
@@ -138,11 +138,4 @@ export function shownReplyText(text: string): string {
 
 export function forgetLiveReplies(): void {
   for (const threadId of Array.from(replies.keys())) clear(threadId);
-}
-
-export function resetLiveReplies(): void {
-  for (const timer of orphanTimers.values()) clearTimeout(timer);
-  orphanTimers.clear();
-  replies.clear();
-  streamed.clear();
 }

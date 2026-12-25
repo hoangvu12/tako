@@ -2,7 +2,7 @@ let until = 0;
 const held: Array<() => void> = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 
-const now = () => globalThis.performance?.now() ?? Date.now();
+const now = () => performance.now();
 
 function schedule(): void {
   if (timer !== null || held.length === 0) return;
@@ -37,12 +37,4 @@ export function afterSendMotion(run: () => void): void {
   if (held.length === 0 && now() >= until) { run(); return; }
   held.push(run);
   schedule();
-}
-
-/** Tests only. */
-export function resetSendHold(): void {
-  if (timer !== null) clearTimeout(timer);
-  timer = null;
-  until = 0;
-  held.length = 0;
 }

@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+import { listenTo } from "./live-reply";
+
 export interface SentTurn {
   sendId: string;
   at: number;
@@ -21,9 +23,9 @@ function dropTimer(threadId: string): void {
   giveUps.delete(threadId);
 }
 
-export function noteSentTurn(threadId: string, sendId: string, at = Date.now()): void {
+export function noteSentTurn(threadId: string, sendId: string): void {
   dropTimer(threadId);
-  sent.set(threadId, { sendId, at, phase: "sending" });
+  sent.set(threadId, { sendId, at: Date.now(), phase: "sending" });
   changed(threadId);
 }
 
@@ -43,7 +45,6 @@ export function sentTurnAccepted(threadId: string, sendId: string): void {
     giveUps.delete(threadId);
     if (sent.get(threadId)?.sendId === sendId && sent.get(threadId)?.phase === "sending") dropSentTurn(threadId, sendId);
   }, SENT_TURN_GIVE_UP_MS);
-  (timer as { unref?: () => void }).unref?.();
   giveUps.set(threadId, timer);
 }
 
@@ -63,35 +64,18 @@ export function sentTurn(threadId: string | null | undefined): SentTurn | null {
   return (threadId && sent.get(threadId)) || null;
 }
 
-function subscribe(threadId: string | null | undefined, listener: () => void): () => void {
-  if (!threadId) return () => {};
-  let set = listeners.get(threadId);
-  if (!set) listeners.set(threadId, (set = new Set()));
-  set.add(listener);
-  return () => {
-    set.delete(listener);
-    if (set.size === 0) listeners.delete(threadId);
-  };
-}
-
 export function useSentTurn(threadId: string | null | undefined): SentTurn | null {
   return useSyncExternalStore(
-    (listener) => subscribe(threadId, listener),
+    (listener) => listenTo(listeners, threadId, listener),
     () => sentTurn(threadId),
     () => sentTurn(threadId),
   );
 }
 
-/** Tests only. */
-export function resetSentTurns(): void {
-  for (const threadId of Array.from(giveUps.keys())) dropTimer(threadId);
-  sent.clear();
-}
-
 export function followSendReceipt(sent: { body: unknown } | { arrived: true }, threadId: string, sendId: string): void {
   const body = "body" in sent && sent.body && typeof sent.body === "object"
-    ? sent.body as { message?: { steered?: unknown }; queued?: unknown; handled?: unknown; steered?: unknown } : null;
-  if (body && (body.queued === true || body.handled === true || body.steered === true || body.message?.steered === true)) {
+    ? sent.body as { message?: { steered?: unknown }; queued?: unknown; steered?: unknown } : null;
+  if (body && (body.queued === true || body.steered === true || body.message?.steered === true)) {
     dropSentTurn(threadId, sendId);
     return;
   }

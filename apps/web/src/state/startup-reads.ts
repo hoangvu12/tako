@@ -1,5 +1,5 @@
 import { answerOf, ApiError, snapshotArrays } from "./api";
-import { bootPath, chatSnapshotPath, takeBootReply } from "./boot-reads";
+import { bootPath, takeBootReply } from "./boot-reads";
 import { ROUTINE_RUNS_WINDOW_MS } from "./routine-runs";
 import type { BootReply } from "../../../../packages/shared/boot";
 import type { AppState } from "./store";
@@ -26,9 +26,8 @@ export async function readFirstChat<Chat extends { bots: unknown[] }>(selected: 
   try {
     const reply = await (taken ? taken.response.then((res) => answerOf<BootReply>(res)) : read<BootReply>(bootPath(selected, since)));
     return { chat: snapshotArrays(bootPart<Chat>(reply.chat), "bots"), boot: { reply, since } };
-  } catch (error) {
-    if (!(error instanceof ApiError && (error.status === 404 || error.status === 403))) return null;
-    return read<Chat>(chatSnapshotPath(selected)).then((chat) => ({ chat: snapshotArrays(chat, "bots") }), () => null);
+  } catch {
+    return null;
   }
 }
 

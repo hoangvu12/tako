@@ -7,14 +7,14 @@ import { friendlyError } from "@/lib/plain-error";
 import { servePrefetch } from "./push-prefetch";
 import { visibleNotificationThread } from "./thread-navigation";
 
-export const BULK_PAGE = 50;
-export const BULK_CHUNK = 20;
+const BULK_PAGE = 50;
+const BULK_CHUNK = 20;
 const BULK_RETRY_MS = 3_000;
 const BULK_REPORT_AFTER = 3;
-export const PREFETCH_LIMIT = 4;
+const PREFETCH_LIMIT = 4;
 
 export function bulkRetryDelay(attempts: number): number {
-  return Math.min(30_000, BULK_RETRY_MS * 2 ** Math.max(0, Math.min(attempts - 1, 4)));
+  return Math.min(30_000, BULK_RETRY_MS * 2 ** (attempts - 1));
 }
 
 const needsPage = (owner: Bot | undefined) => Boolean(owner && (owner.transcriptLoaded === false || owner.transcriptStale));
@@ -38,14 +38,13 @@ export function recentFirst(state: Pick<AppState, "bots">, threadIds: readonly s
     if (owner.unread && !owner.tasks?.some((task) => task.unread)) unread.add(owner.threadId);
     for (const task of owner.tasks ?? []) {
       note(task.threadId, task.updatedAt);
-      if ("unread" in task && task.unread) unread.add(task.threadId);
+      if (task.unread) unread.add(task.threadId);
     }
   }
   return [...threadIds].sort((a, b) => Number(unread.has(b)) - Number(unread.has(a)) || (at.get(b) ?? 0) - (at.get(a) ?? 0) || a.localeCompare(b));
 }
 
-export function mainThreadsNeedingPages(bots: readonly Bot[], cache: Pick<TranscriptCache, "current"> | undefined): string[] {
-  if (!cache) return [];
+export function mainThreadsNeedingPages(bots: readonly Bot[], cache: Pick<TranscriptCache, "current">): string[] {
   return bots.flatMap((bot) => bot.mainThreadId && bot.mainThreadId !== bot.threadId && bot.tasks?.some((task) => task.threadId === bot.mainThreadId) &&
     !cache.current(bot.mainThreadId) ? [bot.mainThreadId] : []).sort();
 }
@@ -71,7 +70,7 @@ function useReadUntilCurrent(threadId: string | undefined, generation: AppState[
   }, [threadId, generation, finishedReads, read, dispatch]);
 }
 
-export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action>, pageSize: number, cache?: TranscriptCache): () => void {
+export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action>, pageSize: number, cache: TranscriptCache): () => void {
   const current = useRef(state);
   current.current = state;
   const epoch = useRef(0);
@@ -141,7 +140,7 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
     const chunk = wanted.slice(0, BULK_CHUNK);
     for (const threadId of chunk) asked.current.threads.add(threadId);
     const starts = new Map(chunk.flatMap((threadId) => { const start = fence(threadId); return start ? [[threadId, start] as const] : []; }));
-    const cachedAtStart = new Map(chunk.map((threadId) => [threadId, cache?.get(threadId)?.messages ?? []]));
+    const cachedAtStart = new Map(chunk.map((threadId) => [threadId, cache.get(threadId)?.messages ?? []]));
     const startedEpoch = epoch.current;
     const controller = new AbortController();
     const key = `${startedEpoch}:bulk:${chunk.join(",")}`;
@@ -155,7 +154,7 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
         for (const page of threads) {
           const start = starts.get(page.threadId);
           if (start) deliver(page.threadId, page, start);
-          else if (cache && Array.isArray(page.messages) && !current.current.bots.some((bot) => bot.threadId === page.threadId)) cache.confirm(page.threadId, page.messages, page.hasMore, page.activeLeafId, cachedAtStart.get(page.threadId));
+          else if (Array.isArray(page.messages) && !current.current.bots.some((bot) => bot.threadId === page.threadId)) cache.confirm(page.threadId, page.messages, page.hasMore, page.activeLeafId, cachedAtStart.get(page.threadId));
         }
       })
       .catch((error: unknown) => {
@@ -191,7 +190,7 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
       if (pending) { prefetching.current += 1; void pending.catch(() => {}).finally(settled); }
       return;
     }
-    if (!cache || cache.current(threadId) || !now.bots.some((bot) => bot.tasks?.some((task) => task.threadId === threadId)) || turnRunning(now, threadId)) return;
+    if (cache.current(threadId) || !now.bots.some((bot) => bot.tasks?.some((task) => task.threadId === threadId)) || turnRunning(now, threadId)) return;
     const key = `${startedEpoch}:${threadId}`;
     const entryAtStart = cache.get(threadId);
     const heldAtStart = entryAtStart?.messages ?? [];

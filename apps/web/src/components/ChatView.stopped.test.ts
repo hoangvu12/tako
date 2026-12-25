@@ -14,7 +14,7 @@ vi.mock("./ModelPicker", () => ({ ModelPicker: () => null }));
 const { ChatView } = await import("./ChatView");
 const { BotEditorStore, initialState } = await import("@/state/store");
 const { forgetStops, sendStop } = await import("@/lib/stop-turn");
-const { noteReplyEvent, resetLiveReplies } = await import("@/state/live-reply");
+const { forgetLiveReplies, noteReplyEvent } = await import("@/state/live-reply");
 const { t } = await import("@/lib/i18n");
 const { LINE_SPECS, WORKING_LINE } = await import("@/lib/working-line");
 const { PERSON_STOPPED_TURN_NAME, STOPPED_TURN_NAME } = await import("../../../../packages/shared/client-cancel");
@@ -23,7 +23,7 @@ let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {
   forgetStops();
-  resetLiveReplies();
+  forgetLiveReplies();
   vi.stubGlobal("fetch", () => new Promise(() => {}));
   container = document.createElement("div");
   document.body.append(container);

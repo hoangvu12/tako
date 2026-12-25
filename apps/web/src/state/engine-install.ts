@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+import { valueStore } from "./value-store";
+
 export interface EngineInstall {
   platform?: "darwin" | "win32" | "linux";
   command?: Partial<Record<"darwin" | "win32" | "linux", string>>;
@@ -31,36 +33,21 @@ export function installCommandFor(install: EngineInstall | undefined): string | 
   return install?.command?.[install.platform ?? hostPlatform()] ?? null;
 }
 
-let switched: ReadonlySet<string> = new Set();
-const listeners = new Set<() => void>();
-
-function publish(next: ReadonlySet<string>): void {
-  switched = next;
-  for (const listener of listeners) listener();
-}
+const switched = valueStore<ReadonlySet<string>>(new Set());
 
 export function noteAppCopySwitch(instanceId: string, didSwitch: boolean): void {
-  if (switched.has(instanceId) === didSwitch) return;
-  const next = new Set(switched);
+  if (switched.get().has(instanceId) === didSwitch) return;
+  const next = new Set(switched.get());
   if (didSwitch) next.add(instanceId);
   else next.delete(instanceId);
-  publish(next);
-}
-
-export function dismissAppCopySwitch(instanceId: string): void {
-  noteAppCopySwitch(instanceId, false);
+  switched.set(next);
 }
 
 export function forgetAppCopySwitches(): void {
-  if (switched.size) publish(new Set());
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  if (switched.get().size) switched.set(new Set());
 }
 
 export function useAppCopySwitch(instanceId: string): boolean {
-  const read = () => switched.has(instanceId);
-  return useSyncExternalStore(subscribe, read, read);
+  const read = () => switched.get().has(instanceId);
+  return useSyncExternalStore(switched.subscribe, read, read);
 }

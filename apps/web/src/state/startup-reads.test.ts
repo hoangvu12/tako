@@ -16,12 +16,6 @@ function server(bootStatus: number) {
 }
 
 describe("readFirstChat", () => {
-  it.each([404, 403])("reads the chat alone when an older server answers the boot read %i", async (status) => {
-    const { asked, read } = server(status);
-    expect(await readFirstChat("bot-7", read)).toEqual({ chat: CHAT });
-    expect(asked).toEqual([expect.stringMatching(/^\/api\/boot\?/), "/api/bots?messages=200&selected=bot-7"]);
-  });
-
   it("does not read the chat alone when the boot read fails for any other reason", async () => {
     const { asked, read } = server(500);
     expect(await readFirstChat("bot-7", read)).toBeNull();

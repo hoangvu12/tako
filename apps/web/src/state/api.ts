@@ -1,4 +1,4 @@
-import { asleepAnswer, BACKGROUND_HEADERS, cloudAsleep, markCloudAsleep, markCloudAwake, pageHidden, pageShown, wakingAnswer } from "../lib/cloud-power";
+import { pageHidden, pageShown, wakingAnswer } from "../lib/cloud-power";
 import { lacksAdminScope } from "../lib/admin-scope";
 import { noteRefusedRequest } from "../lib/session-ended";
 import { plainErrorLine } from "../lib/plain-error";
@@ -36,12 +36,7 @@ const heldReads = new Map<string, Promise<unknown>>();
 export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
   const { timeoutMs, signal, background, headers, ...rest } = init ?? {};
   if (background && pageHidden()) return heldUntilShown<T>(path, init!);
-  if (cloudAsleep()) {
-    if (background) throw new ApiError("The server is asleep", 503, { error: "asleep" });
-    markCloudAwake();
-  }
   const sent = new Headers(headers ?? { "content-type": "application/json" });
-  if (background) for (const [name, value] of Object.entries(BACKGROUND_HEADERS)) sent.set(name, value);
   const method = (rest.method ?? "GET").toUpperCase(), startedAt = performance.now();
   if (method !== "GET" && method !== "HEAD" && trailAvailable() && !sent.has(TRAIL_HEADER)) sent.set(TRAIL_HEADER, newTrailId());
   const askedAt = botFramesReceived();
@@ -67,7 +62,6 @@ export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
 }
 
 export async function answerOf<T = any>(res: Response): Promise<T> {
-  if (asleepAnswer(res)) markCloudAsleep();
   if (wakingAnswer(res)) { await res.body?.cancel().catch(() => {}); throw new ApiError("The server is waking up", 503, { error: "waking" }); }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {

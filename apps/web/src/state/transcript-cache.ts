@@ -1,7 +1,7 @@
 import { ENVIRONMENT_PATH, takeBootRead } from "./boot-reads";
 import { notePageServer } from "@/lib/page-server";
 import { savedDatabases, type SavedDatabases } from "@/lib/saved-databases";
-import { optimisticMessageId } from "./optimistic-send";
+import { optimisticMessageId } from "./optimistic-id";
 import { isSavedChatList, type SavedChatList } from "./saved-chat-list";
 import type { Message } from "./store";
 
@@ -14,9 +14,9 @@ export interface CachedTranscript {
 }
 
 export const CACHED_THREADS = 200;
-export const CACHED_BYTES = 32 * 1024 * 1024;
+const CACHED_BYTES = 32 * 1024 * 1024;
 export const CACHED_THREAD_BYTES = 512 * 1024;
-export const CACHED_MESSAGES = 200;
+const CACHED_MESSAGES = 200;
 export const SAVED_LIST_BYTES = 2 * 1024 * 1024;
 export const PREFETCHED_KEPT = 50;
 const CACHED_TOOL_OUTPUT = 1_000;
@@ -72,7 +72,7 @@ export function foldSnapshotOntoStreamed(
 
 export function storableMessage(message: Message): Message {
   const output = message.tool?.output;
-  if (message.kind !== "activity" || output === undefined || output.length <= CACHED_TOOL_OUTPUT || message.roomRequest || message.threadRef) return message;
+  if (message.kind !== "activity" || output === undefined || output.length <= CACHED_TOOL_OUTPUT || message.threadRef) return message;
   return { ...message, tool: { ...message.tool!, output: output.slice(0, CACHED_TOOL_OUTPUT), clipped: true } };
 }
 
@@ -136,12 +136,11 @@ function committed(tx: IDBTransaction): Promise<void> {
   });
 }
 
-export async function pageServerId(fetchImpl: typeof fetch = fetch): Promise<string | null> {
-  const early = fetchImpl === fetch ? takeBootRead(ENVIRONMENT_PATH) : undefined;
-  const answer: unknown = await (early ?? fetchImpl(ENVIRONMENT_PATH, { cache: "no-store" })).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+export async function pageServerId(): Promise<string | null> {
+  const answer: unknown = await (takeBootRead(ENVIRONMENT_PATH) ?? fetch(ENVIRONMENT_PATH, { cache: "no-store" })).then((res) => (res.ok ? res.json() : null)).catch(() => null);
   const id = typeof answer === "object" && answer !== null ? (answer as { environmentId?: unknown }).environmentId : undefined;
   const known = typeof id === "string" && id ? id : null;
-  if (fetchImpl === fetch) notePageServer(known);
+  notePageServer(known);
   return known;
 }
 
@@ -164,7 +163,7 @@ async function claim(db: IDBDatabase, server: string): Promise<void> {
 export function indexedDbShelf(
   factory: SavedDatabases | undefined = savedDatabases(),
   scope: string | null = null,
-  serverId: (() => Promise<string | null>) | null = scope === null ? () => pageServerId() : null,
+  serverId: (() => Promise<string | null>) | null = scope === null ? pageServerId : null,
 ): TranscriptShelf | null {
   if (!factory) return null;
   let opened: Promise<IDBDatabase> | null = null;
@@ -288,7 +287,7 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
   const dirty = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let writing: Promise<void> = Promise.resolve();
-  let saving: "unknown" | "on" | "off" = "unknown";
+  let saving = false;
   let listDue: (() => SavedChatList) | undefined;
   let listBytes = 0;
   let listSavedThisRun = false;
@@ -311,7 +310,7 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
       }
     }, () => undefined).finally(() => { shelfRead = true; })
     : Promise.resolve();
-  const savingOn = () => saving === "on" || (saving === "unknown" && keptBefore);
+  const savingOn = () => saving || keptBefore;
 
   const flush = (): Promise<void> => {
     clearTimeout(timer);
@@ -445,27 +444,10 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
       listDue = build;
       schedule();
     },
-    /** Off on a shared workspace, where what one person was shown must never wait on disk for the next: that also
-     * empties the shelf. */
-    setEnabled(next: boolean) {
-      const to = next ? "on" : "off";
-      if (to === saving) return;
-      saving = to;
-      if (next) {
-        schedule();
-        return;
-      }
-      clearTimeout(timer);
-      timer = undefined;
-      due = Infinity;
-      listDue = undefined;
-      listBytes = 0;
-      if (!shelf) return;
-      writing = writing.then(() => loaded).then(() => {
-        const remove = [...saved.keys()];
-        saved.clear();
-        return shelf.write([], remove, null);
-      }).catch(() => {});
+    enable() {
+      if (saving) return;
+      saving = true;
+      schedule();
     },
     flush,
   };

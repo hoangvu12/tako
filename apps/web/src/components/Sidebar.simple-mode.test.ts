@@ -16,7 +16,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 
 import { BotListItem, botRowProps, PinnedBotCircle, type BotRowProps } from "./Sidebar";
 import { sidebarBotActivityTasks } from "./SidebarBotActivity";
-import { noteTurnEvent, resetTurnLive } from "@/state/turn-status";
+import { forgetTurnStatuses, noteTurnEvent } from "@/state/turn-status";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
 
 const bot: Bot = {
@@ -167,7 +167,7 @@ describe("bot-first sidebar", () => {
 
   it.each([false])("says the step a working bot is on in place of its last message, and its last message again once done (Advanced: %s)", (advanced) => {
     fixture.advanced = advanced;
-    resetTurnLive();
+    forgetTurnStatuses();
     const said: Bot["messages"] = [{ id: "hi", role: "bot", kind: "text", at: 1, text: "Here are the leads from Monday." }];
     const leads = { threadId: "leads", title: "Leads", createdAt: 1 };
     const candidate: Bot = { ...bot, threadId: "leads", messages: said, unread: false, projects: [], tasks: [{ ...leads, busy: true, activity: "working" }], busy: true };
@@ -179,7 +179,7 @@ describe("bot-first sidebar", () => {
       // grok's working row keeps its last words; the mascot is what works
       expect(working).toContain("Here are the leads from Monday.");
       expect(working).not.toContain("scrape.py");
-      resetTurnLive();
+      forgetTurnStatuses();
       return;
     }
     expect(working).toContain('<span dir="Auto" data-sidebar-working-phrase="" class="truncate">running scrape.py</span>');
@@ -187,7 +187,7 @@ describe("bot-first sidebar", () => {
     const done = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...candidate, busy: false, tasks: [{ ...leads, busy: false, activity: "idle" }] })));
     expect(done).toContain("Here are the leads from Monday.");
     expect(done).not.toContain("scrape.py");
-    resetTurnLive();
+    forgetTurnStatuses();
   });
 
   it("keeps a working bot's line when a follow-up is queued, and says Queued once it is idle", () => {

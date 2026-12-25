@@ -6,11 +6,10 @@ export type NotificationFeedAction =
   | { type: "notificationsHydrated"; notifications: NotificationLogEntry[]; idsHeldWhenAsked: readonly string[] }
   | { type: "notificationReceived"; entry: NotificationLogEntry }
   | { type: "notificationRead"; id: string }
-  | { type: "notificationsRead"; ids: string[] }
-  | { type: "notificationsMarkAllRead" };
+  | { type: "notificationsRead"; ids: string[] };
 
 const FEED_ACTIONS: ReadonlySet<string> = new Set<NotificationFeedAction["type"]>([
-  "notificationsHydrated", "notificationReceived", "notificationRead", "notificationsRead", "notificationsMarkAllRead",
+  "notificationsHydrated", "notificationReceived", "notificationRead", "notificationsRead",
 ]);
 
 export function isNotificationFeedAction(action: { type: string }): action is NotificationFeedAction {
@@ -33,7 +32,5 @@ export function reduceNotificationFeed(feed: NotificationLogEntry[], action: Not
       const ids = new Set(action.ids);
       return feed.map((entry) => (ids.has(entry.id) && !entry.read ? { ...entry, read: true } : entry));
     }
-    case "notificationsMarkAllRead":
-      return feed.map((entry) => (entry.read ? entry : { ...entry, read: true }));
   }
 }

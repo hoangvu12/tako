@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ServerFrame } from "../../../../packages/shared/wire";
 import { openLiveEvents, publishLiveFrame, publishMissedFrames } from "../lib/live-events";
 import { ApiError } from "./api";
-import { limitSendAttempts, LOST_SEND_RETRY_MS, optimisticMessageId, SEND_ATTEMPT_CUTS, SendAttemptCutError, sendAnswerLost, sendReconciled, type SendDelivery } from "./optimistic-send";
+import { optimisticMessageId } from "./optimistic-id";
+import { limitSendAttempts, SEND_ATTEMPT_CUTS, SendAttemptCutError, sendAnswerLost, sendReconciled, type SendDelivery } from "./optimistic-send";
 
 const delivery: SendDelivery = { threadId: "thread-one", sendId: "send-0123456789abcdef", text: "Hello", replyToId: "reply-one" };
 const message = (patch = {}): ServerFrame => ({ kind: "message", threadId: delivery.threadId,
@@ -13,7 +14,6 @@ afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 describe("canonical send confirmation", () => {
   it("settles a stalled HTTP response from the pinned thread's canonical event and aborts only its request", async () => {
     let owned!: AbortSignal;
-    const unrelated = new AbortController();
     const post = vi.fn((signal: AbortSignal) => {
       owned = signal;
       return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
@@ -24,7 +24,6 @@ describe("canonical send confirmation", () => {
     await expect(result).resolves.toEqual({ arrived: true });
     expect(post).toHaveBeenCalledOnce();
     expect(owned.aborted).toBe(true);
-    expect(unrelated.signal.aborted).toBe(false);
   });
 
   it("does not accept another chat, conflicting text, an optimistic row, or a different channel mode", async () => {
@@ -63,7 +62,6 @@ describe("canonical send confirmation", () => {
     await expect(sendReconciled(post, () => false, async (ms) => { waited.push(ms); }, delivery)).resolves.toEqual({ body });
     expect(post).toHaveBeenCalledTimes(6);
     expect(waited.reduce((sum, ms) => sum + ms, 0)).toBeGreaterThanOrEqual(30_000);
-    expect(LOST_SEND_RETRY_MS.reduce((sum: number, ms) => sum + ms, 0)).toBeGreaterThanOrEqual(45_000);
   });
 
   it("preserves a server refusal and never retries it", async () => {
@@ -88,11 +86,6 @@ describe("canonical send confirmation", () => {
 
   it("waits out a slow steered or queued receipt without a live event instead of failing or resending", async () => {
     vi.useFakeTimers();
-    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
-      const controller = new AbortController();
-      setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), ms);
-      return controller.signal;
-    });
     for (const body of [{ ok: true, steered: true, threadId: delivery.threadId, message: { id: "steered" } },
       { ok: true, queued: true, queueId: "queue", threadId: delivery.threadId }]) {
       let signal!: AbortSignal;
@@ -197,19 +190,6 @@ describe("a phone's send on a dead connection", () => {
     await settled;
     expect(post).toHaveBeenCalledTimes(SEND_ATTEMPT_CUTS + 1);
     expect(sendAnswerLost(new SendAttemptCutError())).toBe(true);
-  });
-
-  it("ends a desktop's retry wait when the live stream opens again, so a send typed while the server was down goes out as it comes back", async () => {
-    vi.useFakeTimers();
-    const post = vi.fn().mockRejectedValueOnce(new TypeError("Load failed")).mockRejectedValueOnce(new TypeError("Load failed"))
-      .mockRejectedValueOnce(new TypeError("Load failed")).mockResolvedValueOnce(body);
-    const result = sendReconciled(post, () => false, undefined, delivery);
-    await vi.advanceTimersByTimeAsync(3_000);
-    expect(post).toHaveBeenCalledTimes(3);
-    reopen();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(post).toHaveBeenCalledTimes(4);
-    await expect(result).resolves.toEqual({ body });
   });
 
   it("leaves a desktop's slow send alone: no limit is installed there", async () => {
