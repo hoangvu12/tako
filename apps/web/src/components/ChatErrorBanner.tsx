@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useOtherDevice } from "@/lib/other-device";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { plainCauseReason } from "../../../../packages/shared/failure-plan";
 import type { FailedReplyReason } from "../../../../packages/shared/failed-turn";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { errorWaitsForFix } from "@/state/chat-error";
-import { useDeviceApi } from "@/lib/other-device";
 import { useStore, type AppState } from "@/state/store";
 import { ErrorDetailsCopy } from "./ErrorDetailsCopy";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
@@ -51,7 +50,7 @@ function UseFoundAi({ found }: { found: { instanceId: string; name: string } }) 
   const use = () => {
     setBusy(true);
     void api(`/api/instances/${encodeURIComponent(found.instanceId)}`, { method: "PATCH", body: JSON.stringify({ chosen: true }) })
-      .then(() => refreshInstances().catch(() => {}))
+      .then(() => refreshInstances())
       .then(() => dispatch({ type: "notice", notice: null }), () => setBusy(false));
   };
   return (

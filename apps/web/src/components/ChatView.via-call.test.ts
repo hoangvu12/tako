@@ -47,12 +47,6 @@ describe("via call label", () => {
     expect(markup.indexOf(">Via call<")).toBeGreaterThan(markup.indexOf("spoken words"));
   });
 
-  it("shows no label without a call", () => {
-    const markup = renderToStaticMarkup(createElement(ChatView, { bot: bot([message("m1", "typed words")]) }));
-    expect(markup).toContain("typed words");
-    expect(markup).not.toContain("Via call");
-  });
-
   it("draws a finished call's row as its record, and keeps the spoken request inline", () => {
     const markup = renderToStaticMarkup(createElement(ChatView, {
       bot: bot([

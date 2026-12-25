@@ -1,16 +1,10 @@
 import { createContext, use, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { AnimatePresence } from "motion/react";
-import { Check, Copy, X } from "../icons";
 import { Icon } from "./Icon";
 import { popoverClosesOnKey, usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { cn } from "@/lib/cn";
-import { useCopyFeedback } from "@/lib/copy-text";
-import { copyMessage } from "@/lib/message-copy";
 import { useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { MENU_ITEM, MENU_SHEET } from "./menu-recipe";
-import { EASE_OUT, REDUCED, SPRING } from "@/lib/motion-presets";
-import { MotionSpan, useMotionReduced } from "./ui/SheetMotion";
 
 export const ACTION_ICON = { size: 16, strokeWidth: 1.6 } as const;
 
@@ -35,24 +29,14 @@ export const MESSAGE_ROW = "data-message-row";
 const INTERACTIVE = "a, button, input, textarea, select, summary, label, [role=button], [contenteditable=true]";
 const LONG_PRESS_MS = 450;
 
-function focusVisible(target: EventTarget | null): boolean {
-  try {
-    return target instanceof Element && target.matches(":focus-visible");
-  } catch {
-    return false;
-  }
-}
-
 export function MessageActions({
   side,
   forceOpen = false,
-  className,
   menu: items = [],
   children,
 }: {
   side: "user" | "bot";
   forceOpen?: boolean;
-  className?: string;
   menu?: MessageMenuItem[];
   children?: ReactNode;
 }) {
@@ -80,7 +64,7 @@ export function MessageActions({
     let press: { x: number; y: number; at: number; timer: ReturnType<typeof setTimeout> } | null = null;
     const enter = (event: PointerEvent) => { if (event.pointerType !== "touch") setHovered(true); };
     const leave = (event: PointerEvent) => { if (event.pointerType !== "touch") setHovered(false); };
-    const focusIn = (event: FocusEvent) => setKeyboardFocus(focusVisible(event.target));
+    const focusIn = (event: FocusEvent) => setKeyboardFocus(event.target instanceof Element && event.target.matches(":focus-visible"));
     const focusOut = (event: FocusEvent) => {
       if (event.relatedTarget instanceof Node && row.contains(event.relatedTarget)) return;
       setKeyboardFocus(false);
@@ -184,7 +168,6 @@ export function MessageActions({
         "relative flex items-center gap-0.5 self-center transition-opacity duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
         mirrored && "flex-row-reverse",
         shown ? "opacity-100" : "pointer-events-none opacity-0",
-        className,
       )}
       data-testid="message-actions"
       data-shown={shown ? "true" : undefined}
@@ -259,50 +242,5 @@ export function ReplyAction({ onReply, own = false }: { onReply: () => void; own
     <button type="button" onClick={onReply} aria-label={t("chat.replyToMessage")} title={t("chat.replyToMessage")} className={messageActionClass}>
       <Icon name={own ? "arrow-u-up-right" : "arrow-u-up-left"} size={14} />
     </button>
-  );
-}
-
-export function CopyButton({ text, className }: { text: string; className?: string }) {
-  const { state, copy } = useCopyFeedback(text, copyMessage);
-  const label = t(state === "copied" ? "chat.copyMessageDone" : state === "failed" ? "chat.copyMessageFailed" : "chat.copyMessage");
-  return (
-    <button
-      onClick={copy}
-      aria-label={label}
-      title={label}
-      className={cn(
-        "rounded-md p-1.5 text-ink-secondary opacity-0 transition-opacity hover:bg-raised hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100",
-        state !== "idle" && "opacity-100",
-        className,
-      )}
-    >
-      <CopyGlyph state={state} />
-    </button>
-  );
-}
-
-export function CopyGlyph({ state }: { state: "idle" | "copied" | "failed" }) {
-  const reduced = useMotionReduced();
-  const still = { opacity: 0 };
-  return (
-    <span className="relative flex size-4 items-center justify-center">
-      <AnimatePresence initial={false}>
-        {state === "idle" ? (
-          <MotionSpan key="copy" className="absolute flex"
-            initial={reduced ? still : { opacity: 0, scale: 0.7 }}
-            animate={{ opacity: 1, scale: 1, rotate: 0, transition: reduced ? REDUCED : SPRING.fade }}
-            exit={reduced ? { ...still, transition: REDUCED } : { opacity: 0, scale: 0.5, rotate: -40, transition: { duration: 0.15, ease: EASE_OUT } }}>
-            <Copy {...ACTION_ICON} />
-          </MotionSpan>
-        ) : (
-          <MotionSpan key={state} className="absolute flex"
-            initial={reduced ? still : { opacity: 0, scale: 0.5 }}
-            animate={{ opacity: 1, scale: 1, transition: reduced ? REDUCED : { ...SPRING.pop, opacity: { duration: 0.12, ease: EASE_OUT } } }}
-            exit={reduced ? { ...still, transition: REDUCED } : { opacity: 0, scale: 0.6, transition: { duration: 0.12, ease: EASE_OUT } }}>
-            {state === "copied" ? <Check {...ACTION_ICON} className="text-success" /> : <X {...ACTION_ICON} className="text-danger" />}
-          </MotionSpan>
-        )}
-      </AnimatePresence>
-    </span>
   );
 }

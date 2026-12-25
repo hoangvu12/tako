@@ -1,4 +1,3 @@
-import { localizedTaskTitle } from "@/lib/task-title";
 import { Ellipsis } from "../icons";
 import { Fragment, useCallback, useEffect, useRef, useState, type ComponentProps, type MouseEvent, type RefObject } from "react";
 
@@ -19,8 +18,6 @@ import { useMenuMotion } from "./MenuMotion";
 
 export const HEAD_COLUMNS = "grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]";
 
-const UNTITLED = "New thread";
-
 const CHAT_HEAD_PILL = "chat-head-pill group relative isolate flex min-w-0 max-w-full items-center gap-2 rounded-full border-[0.5px] border-transparent bg-composer py-[7.5px] pl-[7.5px] pr-[13.5px] text-ink shadow-(--shadow-float) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-ink/[0.035] before:opacity-0 before:content-[''] hover:before:opacity-100 focus-visible:before:opacity-100";
 
 interface ChatHeadPillProps {
@@ -39,7 +36,7 @@ export function ChatHeadPill({ bot, avatar, onToggle }: ChatHeadPillProps) {
   const shown = bot?.tasks?.find((task) => task.threadId === bot.threadId);
   const title = shown?.title;
   const conversation = !bot ? null : !awayFromMainThread(bot) || shown?.openedBy?.kind === "work" ? null
-    : !title || title === UNTITLED ? t("task.untitledConversation") : localizedTaskTitle(title);
+    : conversationLabel({ main: false, title: title ?? "" });
   const label = t("chat.openProfileAria", { name: bot?.name ?? "" });
   const conversations = bot ? botConversations(bot) : [];
   const ancestors = bot ? threadPathAbove(state.bots, bot.threadId) : [];

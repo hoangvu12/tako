@@ -190,9 +190,9 @@ function Chips({ threadId, message, bots = [], align = "start", canReact = true,
         const chip = float
           ? cn("chat-reaction-pill flex h-[30px] items-center rounded-full bg-composer px-[7px] text-[12px] leading-4 text-ink/[0.68]", fresh && "chat-reaction-pop")
           : cn(
-            "flex items-center gap-1 rounded-full border px-2 py-0.5 text-[13px] leading-5",
+            "flex items-center gap-1 rounded-full border border-transparent px-2 py-0.5 text-[13px] leading-5",
             fresh && "animate-pop-in",
-            mine === emoji ? "border-transparent bg-ink/[0.08]" : "border-transparent bg-panel",
+            mine === emoji ? "bg-ink/[0.08]" : "bg-panel",
           );
         const face = (
           <>

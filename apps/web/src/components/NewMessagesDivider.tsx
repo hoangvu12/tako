@@ -12,7 +12,7 @@ export function NewMessagesDivider({ fading, tint, grokTint }: { fading: boolean
       data-unread-divider
       className={cn(
         "grid ease-out transition-[grid-template-rows,opacity,margin-bottom] motion-reduce:transition-none",
-        fading && !phoneApp() ? "-mb-3 grid-rows-[0fr] opacity-0" : "mt-1 mb-2 grid-rows-[1fr]",
+        fading && !phoneApp() ? "-mb-3 grid-rows-[0fr]" : "mt-1 mb-2 grid-rows-[1fr]",
         fading ? "opacity-0" : "opacity-100",
       )}
       style={{

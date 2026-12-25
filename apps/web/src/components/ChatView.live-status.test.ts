@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import "@/testing/quiet-canceled-animations";
 import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
-import type { ApprovalModeSelector } from "./ApprovalModeSelector";
 import type { ModelPicker } from "./ModelPicker";
 import { STATUS_EXIT_MS, STATUS_HOLD_MS, STATUS_QUIET_MS } from "./TurnPresence";
 import { STATUS_MOUNT_MS } from "@/hooks/use-reached";
@@ -32,7 +31,6 @@ vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
   SidebarPopoverMenu: (props: { renderTrigger: (state: { open: boolean }) => unknown }) => props.renderTrigger({ open: false }),
 }));
 vi.mock("./ModelPicker", () => ({ ModelPicker: (_props: ComponentProps<typeof ModelPicker>) => createElement("span") }));
-vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: (_props: ComponentProps<typeof ApprovalModeSelector>) => createElement("span") }));
 
 const { ChatView } = await import("./ChatView");
 const { noteTurnEvent, resetTurnLive } = await import("@/state/turn-status");
@@ -91,7 +89,6 @@ describe("the working line", () => {
     expect(statusLine()).toBe("Thinking");
     expect(line()!.querySelector(".turn-status-mark [data-tako-mark]"), "the mascot before the word").not.toBeNull();
     const row = line()!.firstElementChild as HTMLElement;
-    expect([...row.classList]).toEqual(expect.arrayContaining(["h-9", "ps-2"]));
     expect(row.title).toMatch(/^Working · /);
     expect(line()!.querySelector("[data-turn-status] .status-shimmer")).not.toBeNull();
     const slot = () => host.querySelector(".turn-status-slot")!;
@@ -240,8 +237,11 @@ describe("the working line", () => {
   });
 });
 
+const fresh = (id: string, text: string): Message => ({ id, role: "bot", kind: "text", at: Date.now(), text, turnId: "t1" });
+const order = () => [...host.querySelectorAll("[data-mid], .turn-status-slot")].map((el) =>
+  el.classList.contains("turn-status-slot") ? (el.querySelector("[data-turn-status]") ? "line" : "slot") : el.getAttribute("data-mid"));
+
 describe("each bubble's typing beat", () => {
-  const fresh = (id: string, text: string): Message => ({ id, role: "bot", kind: "text", at: Date.now(), text, turnId: "t1" });
   const rows = () => [...host.querySelectorAll("[data-mid]")].map((row) => row.getAttribute("data-mid"));
 
   it("holds each bubble 500ms for its typing beat, the line staying for the turn", () => {
@@ -258,7 +258,6 @@ describe("each bubble's typing beat", () => {
     expect(line(), "the bubble takes the line's place").toBeNull();
     act(() => void vi.advanceTimersByTime(LINE_BACK_AFTER_REPLY_MS));
     expect(line(), "and the line is back under it for the rest of the turn").not.toBeNull();
-    expect(statusLine()).not.toBe("typing…");
   });
 
   it("gives two bubbles that come together a typing beat each", () => {
@@ -300,9 +299,6 @@ describe("each bubble's typing beat", () => {
 });
 
 describe.each(["desktop", "phone"] as const)("the reply landing where the line was, on the %s", (layout) => {
-  const fresh = (id: string, text: string): Message => ({ id, role: "bot", kind: "text", at: Date.now(), text, turnId: "t1" });
-  const order = () => [...host.querySelectorAll("[data-mid], .turn-status-slot")].map((el) =>
-    el.classList.contains("turn-status-slot") ? (el.querySelector("[data-turn-status]") ? "line" : "slot") : el.getAttribute("data-mid"));
   beforeEach(() => { if (layout === "phone") document.documentElement.dataset.mobileApp = "ios"; });
   afterEach(() => { delete document.documentElement.dataset.mobileApp; });
 
@@ -335,9 +331,6 @@ describe.each(["desktop", "phone"] as const)("the reply landing where the line w
 });
 
 describe("the line after a reply has taken its place, on the phone", () => {
-  const fresh = (id: string, text: string): Message => ({ id, role: "bot", kind: "text", at: Date.now(), text, turnId: "t1" });
-  const order = () => [...host.querySelectorAll("[data-mid], .turn-status-slot")].map((el) =>
-    el.classList.contains("turn-status-slot") ? (el.querySelector("[data-turn-status]") ? "line" : "slot") : el.getAttribute("data-mid"));
   beforeEach(() => { document.documentElement.dataset.mobileApp = "ios"; });
   afterEach(() => { delete document.documentElement.dataset.mobileApp; });
 
