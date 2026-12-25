@@ -46,12 +46,20 @@ function filesInParts(part: Record<string, unknown>): EmailFile[] {
   return [...own, ...recordsIn(part.parts).flatMap(filesInParts)];
 }
 
+const textOfHtml = (html: string) => html.replace(/<[^>]+>/gu, " ").replace(/[ \t]+/gu, " ").trim();
+
 function gmailDraftIn(output: unknown): StoredMail | null {
   const payload = isRecord(output) && isRecord(output.message) ? output.message.payload : undefined;
   if (!isRecord(payload)) return null;
   const header = (wanted: string) => recordsIn(payload.headers).find(({ name }) => String(name).toLowerCase() === wanted)?.value;
-  const body = partText(payload, "text/plain") || partText(payload, "text/html").replace(/<[^>]+>/gu, " ").replace(/[ \t]+/gu, " ").trim();
+  const body = partText(payload, "text/plain") || textOfHtml(partText(payload, "text/html"));
   return { from: addressList(header("from")), replyTo: [], to: addressList(header("to")), cc: addressList(header("cc")), bcc: addressList(header("bcc")), subject: String(header("subject") ?? ""), body, files: filesInParts(payload) };
+}
+
+function textOfBody(body: unknown): string {
+  if (!isRecord(body)) return "";
+  const content = String(body.content ?? "");
+  return String(body.contentType).toLowerCase() === "html" ? textOfHtml(content) : content;
 }
 
 function messageIn(output: unknown): StoredMail | null {
@@ -59,7 +67,7 @@ function messageIn(output: unknown): StoredMail | null {
   const { body } = output;
   return {
     from: addressesIn(output.from), replyTo: addressesIn(output.replyTo), to: addressesIn(output.to ?? output.toRecipients), cc: addressesIn(output.cc ?? output.ccRecipients), bcc: addressesIn(output.bccRecipients),
-    subject: String(output.subject ?? ""), body: isRecord(body) ? String(body.content ?? "") : "", files: [],
+    subject: String(output.subject ?? ""), body: textOfBody(body), files: [],
   };
 }
 
