@@ -1,24 +1,12 @@
-import { createServer, request, type Server } from "node:http";
+import { createServer, request } from "node:http";
 import { once } from "node:events";
 import { createConnection } from "node:net";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { createProxyHandler } from "../src/proxy.ts";
+import { testServers } from "./servers.ts";
 
-const servers: Server[] = [];
-async function listen(server: Server): Promise<number> {
-  servers.push(server);
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("no test port");
-  return address.port;
-}
-afterEach(async () => {
-  for (const server of servers.splice(0).reverse()) {
-    server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  }
-});
+const { listen, close } = testServers();
+afterEach(close);
 
 const rawStatus = (port: number, path: string, headers: Record<string, string> = {}) =>
   new Promise<number>((resolve, reject) => {

@@ -1,19 +1,14 @@
-import { createServer, type Server, type ServerResponse } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { createProxyHandler, proxyHeadersTimeoutMs } from "../src/proxy.ts";
-import { scrub } from "../src/wire.ts";
+import { testServers } from "./servers.ts";
 
 const TOKEN = "tako_test_token";
 
-const deeplyNested = (() => {
-  let body = JSON.stringify({ resumeCursors: { agent: "cursor-value" } });
-  for (let i = 0; i < 6_000; i++) body = `{"a":${body}}`;
-  return body;
-})();
+// Deep enough that `scrub`, which recurses, runs out of stack; JSON.parse does not.
+const deeplyNested = `${'{"a":'.repeat(100_000)}{"resumeCursors":{"agent":"cursor-value"}}${"}".repeat(100_000)}`;
 
-let harness: Server;
-let sidecar: Server;
 let sidecarPort = 0;
 let cloudDesktopAccess = true;
 let companionMarker = "";
@@ -21,11 +16,8 @@ let companionDevice = "";
 let companionRange = "";
 let respond: (res: ServerResponse) => void = (res) => res.end();
 
-const listen = (server: Server): Promise<number> =>
-  new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve((server.address() as { port: number }).port)));
-
-const close = (server: Server | undefined): Promise<void> =>
-  new Promise((resolve) => (server ? server.close(() => resolve()) : resolve()));
+const { listen, close } = testServers();
+afterAll(close);
 
 const device = async (
   path = "/api/bots",
@@ -44,7 +36,7 @@ const device = async (
 };
 
 beforeAll(async () => {
-  harness = createServer((req, res) => {
+  const harness = createServer((req, res) => {
     companionMarker = String(req.headers["x-tako-companion"] ?? "");
     companionDevice = String(req.headers["x-tako-companion-device"] ?? "");
     companionRange = String(req.headers.range ?? "");
@@ -52,7 +44,7 @@ beforeAll(async () => {
   });
   const harnessPort = await listen(harness);
 
-  sidecar = createServer(
+  const sidecar = createServer(
     createProxyHandler({
       harnessPort,
       authenticate: (t) => (t === TOKEN ? { id: "phone-1", cloudDesktopAccess, browserControlAccess: false } : null),
@@ -61,11 +53,6 @@ beforeAll(async () => {
     }),
   );
   sidecarPort = await listen(sidecar);
-});
-
-afterAll(async () => {
-  await close(sidecar);
-  await close(harness);
 });
 
 describe("preparing a harness response for a device", () => {
@@ -155,33 +142,7 @@ describe("preparing a harness response for a device", () => {
     expect(refused.text).not.toContain("vm-secret");
   });
 
-  it("never forwards a body it could not scrub", async () => {
-    // `scrub` recurses, so deep nesting throws RangeError where JSON.parse does
-    // not. Stack depth belongs to the runtime, so the assertion is the
-    // invariant: never a success carrying the field the scrubber removes.
-    respond = (res) => {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(deeplyNested);
-    };
-
-    const { status, text } = await device();
-    expect(status === 200 && text.includes("resumeCursors")).toBe(false);
-    expect(text).not.toContain("cursor-value");
-  });
-
   it("answers 502 when scrubbing actually throws", async () => {
-    // Checked rather than assumed, so a deeper stack reports "not exercised".
-    let scrubThrows = false;
-    try {
-      scrub(JSON.parse(deeplyNested));
-    } catch {
-      scrubThrows = true;
-    }
-    if (!scrubThrows) {
-      expect(scrubThrows).toBe(false); // documents the skip rather than passing silently
-      return;
-    }
-
     respond = (res) => {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(deeplyNested);
