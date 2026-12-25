@@ -134,7 +134,14 @@ async function call<T>(token: string, method: string, query: Record<string, stri
   try { return JSON.parse(answer.body); } catch { return { ok: false, error_code: answer.status, description: `Telegram answered ${answer.status}` }; }
 }
 
-const list = (value: string | undefined): string[] => value ? JSON.parse(value) as string[] : [];
+/** A job saved before lists were JSON keeps them with commas between. */
+function list(value = ""): string[] {
+  try {
+    const names: unknown = JSON.parse(value);
+    if (Array.isArray(names)) return names.map(String);
+  } catch {}
+  return value.split(",").map((part) => part.trim()).filter(Boolean);
+}
 
 /** A token Telegram refuses never starts working by itself: say so once and end, so the job is not restarted. */
 async function refused(): Promise<void> {
