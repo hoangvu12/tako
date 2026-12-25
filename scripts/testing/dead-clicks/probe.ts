@@ -61,6 +61,7 @@ export function installDeadClickProbe(): void {
   // a native confirm, alert or prompt is something a person sees; the runner dismisses it
   for (const dialog of ["confirm", "alert", "prompt"]) wrap(w, dialog as never, "opened");
   wrap(HTMLMediaElement.prototype, "play", "played");
+  wrap(Element.prototype, "requestFullscreen", "opened");
   wrap(HTMLAnchorElement.prototype, "click", "opened");
   wrap(HTMLFormElement.prototype, "requestSubmit", "requests");
   if (navigator.clipboard) { wrap(navigator.clipboard, "writeText", "copied"); wrap(navigator.clipboard, "write", "copied"); }
@@ -90,7 +91,7 @@ export function installDeadClickProbe(): void {
   };
   const nameOf = (element: Element) => (element.getAttribute("aria-label") || (element as HTMLElement).innerText || element.getAttribute("title") || element.getAttribute("value") || "").replace(/\s+/g, " ").trim().slice(0, 80);
   const roleOf = (element: Element) => element.getAttribute("role") || element.tagName.toLowerCase();
-  const disabled = (element: Element) => (element as HTMLButtonElement).disabled === true || element.getAttribute("aria-disabled") === "true" || Boolean(element.closest("fieldset[disabled]"));
+  const disabled = (element: Element): boolean => (element instanceof HTMLLabelElement && element.control !== null && disabled(element.control)) || (element as HTMLButtonElement).disabled === true || element.getAttribute("aria-disabled") === "true" || Boolean(element.closest("fieldset[disabled]"));
 
   const list = (scope = "body") => {
     const root = document.querySelector(scope) ?? document.body;

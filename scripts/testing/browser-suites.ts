@@ -17,7 +17,7 @@ const SECONDS: Record<string, number> = {
   "scripts/testing/chat-gallery.e2e.test.ts": 278,
   "scripts/testing/column-glide.e2e.test.ts": 30,
   "scripts/testing/control-tako-ui.e2e.test.ts": 76,
-  "scripts/testing/dead-clicks.e2e.test.ts": 600,
+  "scripts/testing/dead-clicks.e2e.test.ts": 660,
   "scripts/testing/design-canvas.e2e.test.ts": 97,
   "scripts/testing/design-export.e2e.test.ts": 41,
   "scripts/testing/design-live-card.e2e.test.ts": 92,
