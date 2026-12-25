@@ -19,8 +19,8 @@ async function open(botId?: string) {
   const at = new Date();
   at.setHours(23, 59, 0, 0);
   let waits = [
-    { id: "w1", botId: "scout", label: "Send the summary", at: at.getTime(), until: at.getTime() },
-    { id: "w2", botId: "atlas", label: "Check the build", until: at.getTime() },
+    { id: "w1", botId: "scout", threadId: "thread-scout", label: "Send the summary", waitsFor: { kind: "time", at: at.getTime() }, until: at.getTime() },
+    { id: "w2", botId: "atlas", threadId: "thread-atlas", label: "Check the build", waitsFor: { kind: "url_contains", url: "https://ci.example/42", text: "Passed" }, followUp: "Tell me it is green.", until: at.getTime() },
   ];
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (path, init) => {
     const cancelled = init?.method === "POST" && /^\/api\/waits\/(\w+)\/cancel$/.exec(String(path));
@@ -50,4 +50,12 @@ it("lists every bot's from the page for all bots", async () => {
   await open();
   expect(document.body.textContent).toContain("Send the summary");
   expect(document.body.textContent).toContain("Check the build");
+});
+
+it("opens one to what it waits for and what happens then", async () => {
+  await open();
+  await act(async () => [...document.querySelectorAll("button")].find((one) => one.textContent?.includes("Check the build"))!.click());
+  await settle();
+  expect(document.body.textContent).toContain("https://ci.example/42 to say “Passed”");
+  expect(document.body.textContent).toContain("Tell me it is green.");
 });

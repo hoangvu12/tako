@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { followUpWhen, useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
+import { cancelFollowUp, followUpWhen, useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
 import { automationSentence, automationsFrom, automationStatus, plainWhen, type Automation } from "@/lib/automations";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
@@ -8,12 +8,14 @@ import { t } from "@/lib/i18n";
 import { lowerFirst, upperFirst } from "@/lib/lower-first";
 import { phoneApp } from "@/lib/store-app";
 import { isPassedOnceRoutine, type RoutinesAnswer } from "@/lib/routines";
+import { FollowUpPage } from "@/mobile/FollowUpPage";
 import { RoutinePage } from "@/mobile/RoutinePage";
 import { api, useStore, type Bot } from "@/state/store";
 import { ROUTINE_RUNS_WINDOW_MS } from "@/state/routine-runs";
 import { useAutomationActions } from "../automations/actions";
 import { BotSwitch, buttonCls, Card, PanelEmpty, rowCls, RowText } from "../bot-panel/rows";
 import { MissingDevicesLine } from "../MissingDevicesLine";
+import { OffWhileOffline } from "../OfflineDevice";
 
 /** The last phoneRoutineFocus a list acted on: the panel mounts its list after the request, and acts on each one once. */
 let handledFocus = 0;
@@ -26,13 +28,14 @@ function whenLine(automation: Automation): string {
 export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }) {
   const { state, dispatch } = useStore();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openWaitId, setOpenWaitId] = useState<string | null>(null);
   const remote = typeof window !== "undefined" && window.duskDesktop?.remoteClient?.active === true;
   const automations = useMemo(() => automationsFrom({
     routines: state.routines.filter((routine) => routine.botId === bot.id && !isPassedOnceRoutine(routine, state.routineRuns, Date.now())).sort((a, b) => a.createdAt - b.createdAt),
     webhooks: remote ? [] : state.webhooks.filter((webhook) => webhook.botId === bot.id),
     runs: state.routineRuns,
   }), [state.routines, state.webhooks, state.routineRuns, bot.id, remote]);
-  const { followUps, missing: missingFollowUps, failed: followUpsFailed, retry: readFollowUps, cancel: cancelFollowUp } = useBotFollowUps(bot.id, state.routineRuns);
+  const { followUps, missing: missingFollowUps, failed: followUpsFailed, retry: readFollowUps } = useBotFollowUps(bot.id, state.routineRuns);
   const missing = !bot.deviceOffline && bot.device && [...state.routinesMissing, ...missingFollowUps].some((device) => device.id === bot.device!.id) ? [bot.device] : [];
 
   const focus = state.phoneRoutineFocus;
@@ -44,7 +47,17 @@ export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }
   }, [focus, automations]);
 
   const open = (routineId: string) => (phoneApp() ? setOpenId(routineId) : dispatch({ type: "openRoutine", routineId, botId: bot.id }));
-  const page = phoneApp() && <RoutinePage id={openId} onClose={() => setOpenId(null)} onOpenCopy={setOpenId} />;
+  const openFollowUp = (item: FollowUp) => {
+    if (item.kind === "again") open(item.routineId);
+    else if (phoneApp()) setOpenWaitId(item.id);
+    else dispatch({ type: "openTab", tab: { kind: "followUp", botId: bot.id, waitId: item.id, name: item.name } });
+  };
+  const page = phoneApp() && (
+    <>
+      <RoutinePage id={openId} onClose={() => setOpenId(null)} onOpenCopy={setOpenId} />
+      <FollowUpPage id={openWaitId} onClose={() => setOpenWaitId(null)} />
+    </>
+  );
 
   const loadFailed = state.routinesLoadState === "error" || (followUpsFailed && !bot.deviceOffline);
   if (automations.length === 0 && followUps.length === 0) {
@@ -71,7 +84,7 @@ export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }
             onOpen={() => open(automation.id)}
           />
         ))}
-        {followUps.map((item) => <FollowUpRow key={`${item.kind}:${item.id}`} item={item} color={bot.color} onCancel={() => cancelFollowUp(item)} />)}
+        {followUps.map((item) => <FollowUpRow key={`${item.kind}:${item.id}`} item={item} color={bot.color} onOpen={() => openFollowUp(item)} />)}
         <MissingDevicesLine devices={missing} />
       </Card>
       {page}
@@ -79,20 +92,36 @@ export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }
   );
 }
 
-/** A follow-up the bot set itself: its name, when it fires, and Cancel. */
-function FollowUpRow({ item, color, onCancel }: { item: FollowUp; color: Bot["color"]; onCancel: () => Promise<void> }) {
+const openRowCls = cn(rowCls, "relative transition-colors duration-100 hover:bg-ink/[0.035]");
+
+function OpenButton({ name, hint, tone, onOpen }: { name: string; hint: string; tone?: string; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`${name}, ${hint}`}
+      className="min-w-0 flex-1 text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
+    >
+      <RowText title={<span className="block truncate">{name}</span>} hint={<span className={cn("block truncate", tone)}>{hint}</span>} />
+    </button>
+  );
+}
+
+function FollowUpRow({ item, color, onOpen }: { item: FollowUp; color: Bot["color"]; onOpen: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cancel = () => {
     setBusy(true);
     setError(null);
-    onCancel().catch((cause: unknown) => setError(friendlyError(cause))).finally(() => setBusy(false));
+    cancelFollowUp(item).catch((cause: unknown) => setError(friendlyError(cause))).finally(() => setBusy(false));
   };
   return (
     <div data-panel-follow-up={item.id} className="rounded-lg">
-      <div className={rowCls}>
-        <RowText title={<span className="block truncate">{item.name}</span>} hint={<span className="block truncate">{followUpWhen(item)}</span>} />
-        <BotSwitch color={color} checked={!busy} disabled={busy} aria-label={t("botPanel.followUp.cancel", { name: item.name })} onClick={cancel} />
+      <div className={openRowCls}>
+        <OpenButton name={item.name} hint={followUpWhen(item)} onOpen={onOpen} />
+        <OffWhileOffline>
+          <BotSwitch color={color} checked={!busy} disabled={busy} aria-label={t("botPanel.followUp.cancel", { name: item.name })} onClick={cancel} className="relative z-[1]" />
+        </OffWhileOffline>
       </div>
       {error && <p role="alert" className="m-0 px-[var(--row-x,8px)] pb-1.5 text-[12px] leading-4 text-danger">{error}</p>}
     </div>
@@ -128,26 +157,18 @@ function AutomationRow({ bot, automation, onOpen }: { bot: Bot; automation: Auto
 
   return (
     <div data-panel-routine={automation.id} className="rounded-lg">
-      <div className={cn(rowCls, "relative transition-colors duration-100 hover:bg-ink/[0.035]")}>
-        <button
-          type="button"
-          onClick={onOpen}
-          aria-label={`${name}, ${hint}`}
-          className="min-w-0 flex-1 text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
-        >
-          <RowText
-            title={<span className="block truncate">{name}</span>}
-            hint={<span className={cn("block truncate", status.state === "needs-you" && "text-warning")}>{hint}</span>}
+      <div className={openRowCls}>
+        <OpenButton name={name} hint={hint} tone={status.state === "needs-you" ? "text-warning" : undefined} onOpen={onOpen} />
+        <OffWhileOffline>
+          <BotSwitch
+            color={bot.color}
+            checked={automation.enabled}
+            aria-label={t(automation.enabled ? "botPanel.routine.pause" : "botPanel.routine.resume", { name, schedule: lowerFirst(when) })}
+            disabled={actions.busy === `toggle:${automation.id}`}
+            onClick={() => void actions.toggle(automation)}
+            className="relative z-[1]"
           />
-        </button>
-        <BotSwitch
-          color={bot.color}
-          checked={automation.enabled}
-          aria-label={t(automation.enabled ? "botPanel.routine.pause" : "botPanel.routine.resume", { name, schedule: lowerFirst(when) })}
-          disabled={actions.busy === `toggle:${automation.id}`}
-          onClick={() => void actions.toggle(automation)}
-          className="relative z-[1]"
-        />
+        </OffWhileOffline>
       </div>
       {actions.error && <p role="alert" className="m-0 px-[var(--row-x,8px)] pb-1.5 text-[12px] leading-4 text-danger">{actions.error}</p>}
     </div>

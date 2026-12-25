@@ -19,6 +19,7 @@ interface TabContents {
   helper: { botId: string; threadId: string; name: string };
   dm: { botId: string; withBotId: string; name: string };
   routine: { botId: string; routineId: string; name: string };
+  followUp: { botId: string; waitId: string; name: string };
   computer: { botId: string; wake?: true };
   screen: { deviceId: string; name: string };
 }
@@ -79,6 +80,11 @@ const KINDS: { [K in Exclude<TabKind, "bot">]: Kind<TabOf<K>> } & { bot: Omit<Ki
     belongsTo: "bot", expands: () => false, identity: ["botId", "routineId"], named: true,
     icon: () => Clock, title: ({ name }) => name || t("side.tab.routine"),
     Draw: lazyScreen("RoutineTab", async () => (await import("./RoutineTab")).RoutineTab),
+  },
+  followUp: {
+    belongsTo: "bot", expands: () => false, identity: ["botId", "waitId"], named: true,
+    icon: () => Clock, title: ({ name }) => name,
+    Draw: lazyScreen("FollowUpTab", async () => (await import("./FollowUpTab")).FollowUpTab),
   },
   browser: {
     belongsTo: "bot", expands: () => true, identity: ["botId"], named: false,

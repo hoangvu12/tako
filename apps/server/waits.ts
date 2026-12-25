@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 
-import { WAIT_HOURS, type BotWaitView, type WaitKind } from "../../packages/shared/waits.ts";
+import { WAIT_HOURS, type BotWaitView, type WaitKind, type WaitsFor } from "../../packages/shared/waits.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { startDueTimer, type DueTimer } from "./due-timer.ts";
@@ -26,12 +26,6 @@ export const WAIT_LIMITS = { perBot: 10, total: 50 } as const;
 export const WAIT_TICK_MS = 5_000, URL_CHECK_MS = 60_000, URL_BACKOFF_MAX_MS = 15 * 60_000;
 export const NO_PROCESS_LIST = "This computer can't list its programs, so a program wait can't work here. Wait for a file or a page instead.";
 
-export type NewWaitCondition =
-  | { kind: "url_contains" | "url_missing"; url: string; text: string }
-  | { kind: "file_exists" | "file_missing" | "file_changed"; path: string }
-  | { kind: "process_running" | "process_gone"; process: string }
-  | { kind: "bot_idle"; botId: string; botName: string }
-  | { kind: "time"; at: number };
 export type WaitCondition =
   | { kind: "url_contains"; url: string; text: string }
   /** `sawText`: a check found the text, so its going counts (a page its scripts draw reads bare from the start). */
@@ -48,7 +42,7 @@ export interface WaitRecord {
   /** Decided and saved first; posted once its chat is free. */
   ending?: WaitNotice;
 }
-export interface NewWait { botId: string; threadId: string; label: string; condition: NewWaitCondition; followUp?: string; hours?: number }
+export interface NewWait { botId: string; threadId: string; label: string; condition: WaitsFor; followUp?: string; hours?: number }
 export type CreateWaitResult =
   | { state: "created"; wait: WaitRecord; note?: string }
   | { state: "already"; text: string }
@@ -95,7 +89,7 @@ export const waitRecordSchema = z.object({
 });
 const fileSchema = z.object({ version: z.literal(1), waits: z.array(z.unknown()) });
 
-export function describeCondition(condition: NewWaitCondition | WaitCondition): string {
+export function describeCondition(condition: WaitsFor | WaitCondition): string {
   switch (condition.kind) {
     case "url_contains": return `${condition.url} says “${condition.text}”`;
     case "url_missing": return `${condition.url} no longer says “${condition.text}”`;
@@ -128,8 +122,17 @@ const openWaitIds = (waits: readonly WaitRecord[]) => waits.filter((w) => !w.end
 /** A time wait still fires this long after its moment, for a computer that was asleep then. */
 const TIME_GRACE_MS = 24 * 3_600_000;
 
-export function waitView(wait: WaitRecord): BotWaitView {
-  return { id: wait.id, botId: wait.botId, label: wait.label, ...(wait.condition.kind === "time" ? { at: wait.condition.at } : {}), until: wait.expiresAt };
+function waitsFor(condition: WaitCondition): WaitsFor {
+  switch (condition.kind) {
+    case "url_missing": return { kind: condition.kind, url: condition.url, text: condition.text };
+    case "file_changed": return { kind: condition.kind, path: condition.path };
+    case "bot_idle": return { kind: condition.kind, botId: condition.botId, botName: condition.botName };
+    default: return condition;
+  }
+}
+
+export function waitView({ id, botId, threadId, label, condition, followUp, expiresAt }: WaitRecord): BotWaitView {
+  return { id, botId, threadId, label, waitsFor: waitsFor(condition), ...(followUp ? { followUp } : {}), until: expiresAt };
 }
 
 export function waitList(waits: readonly WaitRecord[]): string {
@@ -138,7 +141,7 @@ export function waitList(waits: readonly WaitRecord[]): string {
     .join("\n");
 }
 
-const isPage = (condition: NewWaitCondition | WaitCondition) => condition.kind === "url_contains" || condition.kind === "url_missing";
+const isPage = (condition: WaitsFor | WaitCondition) => condition.kind === "url_contains" || condition.kind === "url_missing";
 
 function interval(kind: WaitKind, errors: number): number {
   if (kind !== "url_contains" && kind !== "url_missing") return WAIT_TICK_MS;
@@ -244,7 +247,7 @@ export class WaitManager {
     return null;
   }
 
-  private async startingCondition(condition: NewWaitCondition): Promise<WaitCondition> {
+  private async startingCondition(condition: WaitsFor): Promise<WaitCondition> {
     switch (condition.kind) {
       case "file_changed": return { ...condition, before: await this.probes.stamp(condition.path) };
       case "file_exists":

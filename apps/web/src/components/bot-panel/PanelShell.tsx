@@ -7,7 +7,7 @@ import { MotionDiv } from "../ui/SheetMotion";
 import { t } from "@/lib/i18n";
 import type { Bot, BotSettingsSection } from "@/state/store";
 import { Icon } from "../Icon";
-import { OfflineLine, OffWhileOffline } from "../OfflineDevice";
+import { OfflineLine, OffWhen, OffWhileOffline } from "../OfflineDevice";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { TabBoundary } from "./TabBoundary";
 import { panelTabs, phoneApp, screenViewAllowed } from "@/lib/store-app";
@@ -33,6 +33,8 @@ export const PanelDesignsTab = lazyScreen("BotPanelDesigns", async () => (await 
 function initialTarget(section: BotSettingsSection | null, link: PanelLink | null): PanelTarget {
   return section ? resolveTarget(linkTarget(section, link)) : { tab: "details" };
 }
+
+const READ_OFFLINE: ReadonlySet<SimplePageId> = new Set(["routines", "threads"]);
 
 interface LeftAt { tab: PanelTab; stack: SimplePageId[]; section: BotSettingsSection | null; link: PanelLink | null; computerRequest: number }
 const panelLeftAt = new Map<string, LeftAt>();
@@ -170,12 +172,12 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   }
 
   const tabContent = (
-    <OffWhileOffline>
+    <OffWhen off={bot.deviceOffline && tab !== "details"}>
       {tab === "details" && <PanelDetailsTab bot={bot} derived={derived} onOpen={openPage} />}
       {tab === "computer" && screenViewAllowed() && <TabBoundary name={bot.name}><PanelComputerTab bot={bot} /></TabBoundary>}
       {tab === "designs" && <PanelDesignsTab bot={bot} />}
       {tab === "advanced" && <PanelAdvancedTab bot={bot} derived={derived} onOpen={openPage} />}
-    </OffWhileOffline>
+    </OffWhen>
   );
 
   const tabsView = (
@@ -288,7 +290,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
       </div>
       {PAGES[page].intro && <p className="mx-3 mb-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{t(PAGES[page].intro, { name: bot.name })}</p>}
       <OfflineLine name={bot.name} />
-      <OffWhileOffline>
+      <OffWhen off={bot.deviceOffline && !READ_OFFLINE.has(page)}>
         <div className="flex flex-col gap-3">
           <PanelPageBody
             page={page}
@@ -299,7 +301,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
             onEditInstructions={setEditingInstructions}
           />
         </div>
-      </OffWhileOffline>
+      </OffWhen>
     </div>
   );
 
@@ -393,7 +395,7 @@ function PhonePanelStack({ stack, index, bot, derived, onOpen, onPopTo, editingI
         <div data-panel-page-view={shown} className="px-4 pb-8 pt-2">
           {PAGES[shown].intro && <p className="mx-3 mb-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{t(PAGES[shown].intro, { name: bot.name })}</p>}
           <OfflineLine name={bot.name} />
-          <OffWhileOffline>
+          <OffWhen off={bot.deviceOffline && !READ_OFFLINE.has(shown)}>
             <div className="flex flex-col gap-3">
               <PanelPageBody
                 page={shown}
@@ -404,7 +406,7 @@ function PhonePanelStack({ stack, index, bot, derived, onOpen, onPopTo, editingI
                 onEditInstructions={onEditInstructions}
               />
             </div>
-          </OffWhileOffline>
+          </OffWhen>
         </div>
       </div>
       <PhonePanelStack
