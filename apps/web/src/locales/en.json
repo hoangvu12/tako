@@ -7220,6 +7220,7 @@
   "cards.openPage": "Open page",
   "cards.readOn": "Read on {site}, {time}",
   "cards.gone": "This card was deleted.",
+  "cards.notLoaded": "This card could not be loaded.",
   "server.purchase.title": "Confirm purchase",
   "server.emailReview.title": "Send this email?",
   "server.messageReview.title": "Send this message?",

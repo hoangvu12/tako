@@ -6411,6 +6411,7 @@
   "cards.openPage": "Seite öffnen",
   "cards.readOn": "Gelesen auf {site}, {time}",
   "cards.gone": "Diese Karte wurde gelöscht.",
+  "cards.notLoaded": "Diese Karte konnte nicht geladen werden.",
   "server.purchase.title": "Kauf bestätigen",
   "server.emailReview.title": "Diese E-Mail senden?",
   "server.messageReview.title": "Diese Nachricht senden?",

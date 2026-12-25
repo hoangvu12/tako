@@ -6295,6 +6295,7 @@
   "cards.openPage": "Abrir página",
   "cards.readOn": "Leído en {site}, {time}",
   "cards.gone": "Esta tarjeta se eliminó.",
+  "cards.notLoaded": "No se pudo cargar esta tarjeta.",
   "server.purchase.title": "Confirmar compra",
   "server.emailReview.title": "¿Enviar este correo?",
   "server.messageReview.title": "¿Enviar este mensaje?",
