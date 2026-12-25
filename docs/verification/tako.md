@@ -46,9 +46,7 @@ pnpm exec vp test run apps/server/default-bot.test.ts apps/server/default-bot.e2
   Current first-run UI is covered by `apps/web/src/components/onboarding/WelcomeFlow.test.ts`,
   not the removed Meet Tako popup.
 - `apps/server/default-bot.test.ts` also: a place with no Chief gets Tako as its
-  Chief; a place with a Chief keeps it. Either way the daily brief comes from
-  Tako, hidden from the sidebar or not, and its intro says so. How the watch
-  moves to Tako is in [Proactive routines and the brief](proactive-routines.md).
+  Chief; a place with a Chief keeps it.
 
 ## By hand
 

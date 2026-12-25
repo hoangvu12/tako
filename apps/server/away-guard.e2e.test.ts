@@ -17,7 +17,7 @@ it("asks a person who has been gone a week, pauses their routines three days lat
   };
   const daysOn = (days: number) => writeFileSync(join(dataDir, "resume-clock-ms"), String(days * DAY));
   try {
-    const seen = () => api("POST", "/api/presence/active", { source: "desktop" });
+    const seen = () => api("POST", "/api/presence/active", {});
     const bots = (await api("GET", "/api/bots")).bots as any[];
     const main = bots.find((bot) => bot.defaultBot) ?? bots[0];
     const { routine } = await api("POST", "/api/routines", { name: "Yearly report", prompt: "Write it.", botId: main.id, enabled: true, schedule: { type: "once", at: Date.now() + 60 * DAY } });

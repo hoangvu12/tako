@@ -56,12 +56,12 @@ export const VERB_HELP: Record<string, string> = {
   --job follows the threads of one conversation's job; --until-settled ends with it.`,
   team: "tako team apply FILE | team export --out FILE   (see help team apply, help team export)",
   "team apply": `tako team apply FILE [--dry-run | --check] [--prune] [--rotate-secrets] [--wait-idle 2m]
-  Make the workspace match a team file (YAML or JSON): teams and briefs, bots, skills, Chiefs
+  Make the workspace match a team file (YAML or JSON): teams, bots, skills, Chiefs
   and engines. Prints the plan, then applies it; a second apply prints "No changes.".
   --dry-run only prints the plan; --check exits 6 if anything would change. --prune deletes bots
   the file leaves out, in teams marked prune: true. Keys come from { env } or { file },
   and a key already set is kept unless --rotate-secrets. docs/headless-cli.md has the format.`,
-  "team export": "tako team export [--team NAME]… --out FILE\n  Write the workspace (or some teams) as a team file; skills go beside it, keys as placeholders,\n  and a key written into a soul, brief or skill is taken out.",
+  "team export": "tako team export [--team NAME]… --out FILE\n  Write the workspace (or some teams) as a team file; skills go beside it, keys as placeholders,\n  and a key written into a soul or skill is taken out.",
   engine: "tako engine set KIND … | engine list   (see help engine set)",
   "engine set": `tako engine set KIND (--key-env VAR | --key-file FILE) [--base-url URL] [--only-claude-api] [--install] [--rotate] [--dry-run]
   Give the workspace an engine key: claude, openai, openrouter, openai-compatible, xai, groq, greenference, mistral or cerebras.

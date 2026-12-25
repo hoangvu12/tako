@@ -23,9 +23,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  static:
+  rules:
+    name: static and rules
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      parts: ${{ steps.selection.outputs.parts }}
+      files: ${{ steps.selection.outputs.files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,29 +55,51 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: src
         run: pnpm typecheck
-
-  rules:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: src
-      - uses: ./src/.github/actions/install
-      - working-directory: src
+      - name: rule tests
+        if: ${{ !cancelled() }}
+        working-directory: src
         env:
           TAKO_VITEST_SUBSET: rules
           TAKO_VITEST_WORKERS: "4"
         run: |
           files=$(node -p 'require("./scripts/testing/rule-tests.ts").RULE_TESTS.join(" ")')
           vp test run $files
+      - name: which tests, in how many parts
+        id: selection
+        if: ${{ success() || (!cancelled() && (inputs.every-test || github.event_name == 'workflow_dispatch')) }}
+        working-directory: src
+        env:
+          BASE: ${{ inputs.base || 'origin/main' }}
+          EVERY_TEST: ${{ inputs.every-test || github.event_name == 'workflow_dispatch' }}
+          TAKO_VITEST_E2E: all
+          TAKO_VITEST_SUBSET: changed
+        run: |
+          if [ "$EVERY_TEST" = true ]; then
+            echo "parts=[1, 2, 3, 4, 5, 6, 7, 8]" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          git diff --name-only --no-renames --diff-filter=d "$BASE...HEAD" > "$RUNNER_TEMP/changed"
+          mapfile -t files < <(grep -E '^(apps|packages|scripts)/.*\.([cm]?[jt]sx?|json)$' "$RUNNER_TEMP/changed")
+          if grep -qx apps/server/index.ts "$RUNNER_TEMP/changed"; then
+            files+=(apps/server/turn-watchdog.test.ts apps/server/turn-cleanup.test.ts apps/server/routes/sign-in.test.ts)
+          fi
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No code changed."
+            echo "parts=[]" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          mapfile -t together < <(node scripts/testing/changed-together.mjs "$BASE" HEAD)
+          echo "End-to-end tests that often changed together with this: ${together[*]:-none}"
+          node scripts/testing/ready-parts.ts "${files[@]}" "${together[@]}"
 
   tests:
     name: tests (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: rules
+    if: ${{ !cancelled() && needs.rules.outputs.parts != '' && needs.rules.outputs.parts != '[]' }}
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((inputs.every-test || github.event_name == 'workflow_dispatch') && '[1, 2, 3, 4, 5, 6, 7, 8]' || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]') }}
+        shard: ${{ fromJSON(needs.rules.outputs.parts) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -87,32 +113,19 @@ jobs:
         id: tests
         working-directory: src
         env:
-          BASE: ${{ inputs.base || 'origin/main' }}
+          FILES: ${{ needs.rules.outputs.files }}
+          TAKO_VITEST_E2E: all
           TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
-          EVERY_TEST: ${{ inputs.every-test || github.event_name == 'workflow_dispatch' }}
           TAKO_VITEST_SUBSET: ${{ !inputs.every-test && github.event_name != 'workflow_dispatch' && 'changed' || '' }}
           TAKO_VITEST_WORKERS: "4"
-        run: |
-          reporters=(--reporter=default --reporter=github-actions)
-          if [ "$EVERY_TEST" = true ]; then
-            vp test run --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${reporters[@]}"
-            exit
-          fi
-          git diff --name-only --no-renames --diff-filter=d "$BASE...HEAD" > "$RUNNER_TEMP/changed"
-          mapfile -t files < <(grep -E '^(apps|packages|scripts)/.*\.([cm]?[jt]sx?|json)$' "$RUNNER_TEMP/changed")
-          if grep -qx apps/server/index.ts "$RUNNER_TEMP/changed"; then
-            files+=(apps/server/turn-watchdog.test.ts apps/server/turn-cleanup.test.ts apps/server/routes/sign-in.test.ts)
-          fi
-          if [ ${#files[@]} -eq 0 ]; then echo "No code changed."; exit 0; fi
-          mapfile -t together < <(node scripts/testing/changed-together.mjs "$BASE" HEAD)
-          echo "End-to-end tests that often changed together with this: ${together[*]:-none}"
-          vp test related --run "${files[@]}" "${together[@]}" --shard=${{ matrix.shard }}/${{ strategy.job-total }} --passWithNoTests "${reporters[@]}"
+        run: vp test run $FILES --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions
       - name: once more, what was red (the job stays red)
         if: ${{ failure() && steps.tests.outcome == 'failure' }}
         continue-on-error: true
         timeout-minutes: 6
         working-directory: src
         env:
+          TAKO_VITEST_E2E: all
           TAKO_VITEST_WORKERS: "4"
         run: |
           vp test run --last-failed --reporter=default
@@ -124,13 +137,26 @@ jobs:
         run: node scripts/testing/ci-retry-summary.mjs
 
   ready:
-    needs: [static, rules, tests]
+    needs: [rules, tests]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          RULES: ${{ needs.rules.result }}
+          PARTS: ${{ needs.rules.outputs.parts }}
         run: |
           echo "$RESULTS"
-          [ "$RESULTS" = "success success success" ]
+          if [ "$RESULTS" = "success skipped" ] && [ "$PARTS" = "[]" ]; then
+            reason="No tests to run: no test covers what this branch changed."
+            echo "::notice title=No tests to run::$reason"
+            echo "$reason" >> "$GITHUB_STEP_SUMMARY"
+            exit
+          fi
+          if [ "$RULES" = failure ] && [ -z "$PARTS" ]; then
+            reason="The tests were not started, because \"static and rules\" is red. Fix the red step there and push again; the tests run once it is green."
+            echo "::error title=Tests not started::$reason"
+            echo "$reason" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          [ "$RESULTS" = "success success" ]

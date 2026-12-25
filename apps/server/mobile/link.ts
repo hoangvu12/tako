@@ -747,7 +747,7 @@ function pushMessageOf(notification: NotificationLogEntry): PushMessage {
   };
 }
 
-const MESSAGE_KINDS = new Set(["done", "mention", "brief", "wait", "delegation-settled", "notice"]);
+const MESSAGE_KINDS = new Set(["done", "mention", "wait", "delegation-settled", "notice"]);
 const PREVIEW_MAX = 240;
 
 /** The line a phone shows under the bot's name: what the bot said, or for an ask or a problem what it is and its detail. */
