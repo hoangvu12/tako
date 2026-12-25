@@ -95,7 +95,8 @@ describe("pairing from the connection's own page", () => {
     phones = [];
     computer = { enabled: true, keepAwake: false, port: 8810, devices: [], pairing: null, lan: "192.168.1.34", endpoints: [] } as CompanionState;
     const { takoDesktop } = globalThis as unknown as { takoDesktop: { companion: Record<string, unknown> } };
-    takoDesktop.companion.pairing = async (open: boolean) => (computer = { ...computer, pairing: open ? { code: "123456", token: `tako_pair_${"a".repeat(43)}`, expiresAt: Date.now() + 120_000 } : null });
+    let codes = 0;
+    takoDesktop.companion.pairing = async (open: boolean) => (computer = { ...computer, pairing: open ? { code: "123456", token: `tako_pair_${String(++codes).padStart(43, "a")}`, expiresAt: Date.now() + 120_000 } : null });
     root = createRoot(container);
     await act(async () => { root.render(createElement(SubPageContext, { value: { at: PHONE_ADVANCED_PAGE, open: () => {}, back: () => {} } as never }, createElement(CompanionSection))); });
   }
@@ -107,6 +108,19 @@ describe("pairing from the connection's own page", () => {
     await act(async () => { pairButtons().at(-1)!.click(); });
     await waitFor(() => expect(steps()).not.toBeNull());
     expect(document.activeElement).toBe(steps());
+    expect(seen.mock.contexts).toContain(steps());
+    seen.mockRestore();
+  });
+
+  it("Pair pressed again brings the steps back into view", async () => {
+    await showAdvanced();
+    await act(async () => { pairButtons().at(-1)!.click(); });
+    await waitFor(() => expect(document.activeElement).toBe(steps()));
+    await waitFor(() => expect(pairButtons().at(-1)!.disabled).toBe(false));
+    const seen = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
+    pairButtons().at(-1)!.focus();
+    await act(async () => { pairButtons().at(-1)!.click(); });
+    await waitFor(() => expect(document.activeElement).toBe(steps()));
     expect(seen.mock.contexts).toContain(steps());
     seen.mockRestore();
   });
