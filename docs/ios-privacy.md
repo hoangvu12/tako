@@ -2,8 +2,7 @@
 
 TakoMobile is a companion for a Tako service chosen and operated
 by the user. Local Wi-Fi and Tailscale connections work without a Tako
-account. A user may separately sign in on the desktop to enable the optional
-**Use your phone anywhere** HTTPS connection.
+account.
 
 ## Data handling
 
@@ -13,8 +12,7 @@ account. A user may separately sign in on the desktop to enable the optional
   private App Group and its pairing token through a shared Keychain access
   group. No other app receives those values.
 - The computer remains the source of bots, transcripts, approvals, credentials,
-  SQLite data, and screen images. Tako's hosted control plane does not
-  store a copy of that content.
+  SQLite data, and screen images.
 - When a user completes a supported credential request on the phone, the value
   exists only in the native secure field long enough to encrypt it with the
   public key pinned by that computer's QR code. The app clears that field
@@ -22,44 +20,25 @@ account. A user may separately sign in on the desktop to enable the optional
   long enough to retry the exact same operation after an interrupted response;
   that ciphertext is never persisted and is discarded when the app exits.
   Submission is available only
-  through hosted HTTPS or Tailscale, not cleartext LAN or Bonjour HTTP. The
-  sidecar and optional hosted relay receive an HPKE ciphertext, not the value.
+  through HTTPS or Tailscale, not cleartext LAN or Bonjour HTTP. The
+  sidecar receives an HPKE ciphertext, not the value.
   Only the paired packaged
   desktop processes receive the private key: the embedded server decrypts and
   passes the value over Electron's private process channel to commit through
   the same operating-system-encrypted store used by Settings. The value is not
   written to
-  iOS preferences or Keychain by TakoMobile, chat, SQLite, logs, or the
-  hosted control-plane database. The user's chosen Password AutoFill provider
+  iOS preferences or Keychain by TakoMobile, chat, SQLite or logs. The user's chosen Password AutoFill provider
   may separately store it under that provider's own settings and privacy terms.
 - On a local Wi-Fi or Tailscale connection, phone traffic goes directly to the
   user's computer. Tailscale is a separate service with its own privacy terms.
-- If the desktop user enables optional hosted access, Tako stores the
-  account email address, an internal account ID, and computer installation
-  metadata: an opaque installation ID, opaque client ID, computer display name,
-  operating system, app version, status, and security timestamps. It also stores
-  opaque Cloudflare Tunnel/DNS resource IDs and redacted operational errors.
-  These records are used only for sign-in, ownership, abuse prevention,
-  provisioning, revocation, support, and reliability.
-- The optional HTTPS route is proxied by Cloudflare to an outbound-only
-  `cloudflared` connector on the user's computer. Messages, approvals,
-  transcript responses, and screen frames pass through Cloudflare in transit,
-  but are not written to the Tako control-plane database. Cloudflare may
-  process IP addresses and connection/request metadata as Tako's service
-  provider under Cloudflare's privacy terms.
-- Connector tokens stay in the desktop operating system's encrypted credential
-  store. Pairing tokens and the phone's device credential are not stored in
-  the hosted control-plane database.
 - Closed-app alerts: when the phone allows notifications, the app gives its
   paired computer the Apple Push Notification service device token for this
-  app install. A computer with optional hosted access registers that token
-  with the Tako control plane, which stores it with the installation
-  ID, the APNs environment and timestamps so it can ask Apple to deliver an
-  alert. An alert carries only its kind, the bot's name and
+  app install. That computer keeps the token and asks Apple to deliver an
+  alert with its own keys. An alert carries only its kind, the bot's name and
   opaque IDs; never message text, replies, file paths or secrets. Apple
   processes the token and alert under its own terms. The token is deleted
-  when the phone is unpaired or removes the computer, when Apple reports it
-  invalid, and when the computer's hosted access is revoked.
+  when the phone is unpaired or removes the computer, and when Apple reports
+  it invalid.
 - When a user explicitly chooses Tako from another app's Share sheet, or
   uses the attachment button in a chat, the selected text, link, image, or
   supported document is sent to the bot the user confirms. Images and
@@ -79,14 +58,13 @@ account. A user may separately sign in on the desktop to enable the optional
 - Opening a file link sent by a bot requests that exact file from the paired
   computer over the selected authenticated companion connection. The app keeps
   a temporary local preview only while it is open, then removes it. Ordinary
-  web links continue to open in the system browser. The hosted control plane
-  does not store either the source file or its preview.
+  web links continue to open in the system browser.
 - The app contains no advertising or analytics SDKs, does not track users
   across other companies' apps or websites, and does not sell personal data.
 
 Local HTTP connections should only be used on a network the user trusts.
-Tailscale and hosted HTTPS access are encrypted alternatives for untrusted or
-remote networks; neither makes a sleeping or powered-off computer reachable.
+Tailscale is the encrypted alternative for untrusted or remote networks; it
+does not make a sleeping or powered-off computer reachable.
 
 ## Retention, control, and deletion
 
@@ -94,21 +72,6 @@ Unpairing removes the computer address and pairing token from the phone.
 Revoking the phone in Tako's Companion settings invalidates that device
 credential. Transcript deletion is controlled by the Tako installation
 that stores the transcript.
-
-Signing out of optional hosted access stops advertising the hosted address,
-revokes the computer installation credential, and schedules deletion of its
-Cloudflare Tunnel and DNS record. Account email, account identifiers,
-installation/security metadata, and operational records are retained while
-needed to operate and protect the service, and otherwise until the account
-holder asks for deletion. Some minimal records may be retained when required
-for security, fraud prevention, dispute resolution, or law.
-
-To request a copy or deletion of hosted account data, open an
-[Tako Support](https://github.com/hoangvu12/tako/issues) request
-without posting an OTP, pairing code, device token, connector token, or other
-secret. The maintainer will provide a private way to verify control of the
-email address. Deleting hosted account data does not delete transcripts stored
-on the user's own computer.
 
 ## Support
 
