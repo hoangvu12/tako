@@ -259,7 +259,7 @@ export class RoutineManager {
   private ticking = false;
   private closing = false;
   private ownerNotices: RoutineOwnerNotice[] = [];
-  private readonly failureFacts = new Map<string, RoutineFailureFacts>(); private readonly worked = new Set<string>();
+  private readonly failureFacts = new Map<string, RoutineFailureFacts>(); private readonly toolSucceeded = new Map<string, boolean>();
   /** Saves are refused while unreadable, so an empty state never overwrites the file; malformedAttachments: a saved list failed to load, so no clear may trust attachmentPaths(). */
   private unreadable = false; private malformedAttachments = false; private lastSaveFailed = false;
   private frozenPending = false;
@@ -1223,21 +1223,21 @@ export class RoutineManager {
       if (this.closing && (!event.ok || event.stopReason === "cancelled" || event.stopReason === "interrupted")) return null;
       if (event.cost != null) run.cost = (run.cost ?? 0) + event.cost;
       if (event.denials?.length) run.denials = [...new Set([...(run.denials ?? []), ...event.denials])];
-      const failReason = run.failReason, silent = silentEnd(run, event.stopReason, this.worked.has(run.id));
+      const failReason = run.failReason, silent = silentEnd(run, event.stopReason, this.toolSucceeded.has(run.id));
       delete run.failReason;
-      if (silent === "again" && requeueOnce(run, "provider", routineFailure(run.error, event.stopReason), this.now())) { this.failureFacts.delete(run.id); this.worked.delete(run.id); this.saveLater(); this.emitRun(run); queueMicrotask(() => this.tickInBackground()); return cloneRun(run); }
+      if (silent === "again" && requeueOnce(run, "provider", routineFailure(run.error, event.stopReason), this.now())) { this.failureFacts.delete(run.id); this.toolSucceeded.delete(run.id); this.saveLater(); this.emitRun(run); queueMicrotask(() => this.tickInBackground()); return cloneRun(run); }
       if (!event.ok && !silent) {
         this.settleFailure(run, routineFailure(run.error, event.stopReason), { ...this.failureFacts.get(run.id), stopReason: event.stopReason });
         return cloneRun(run);
       }
-      this.failureFacts.delete(run.id); this.worked.delete(run.id);
+      this.failureFacts.delete(run.id); this.toolSucceeded.delete(run.id);
       if (failReason) { this.failRun(run, failReason, "failed", undefined, "bot_failed"); queueMicrotask(() => this.tickInBackground()); return cloneRun(run); }
       const waitsOnTeammates = this.options.hasPendingDelegations?.(event.threadId) === true, handoffRefused = waitsOnTeammates ? null : this.options.refusedHandoff?.(event.threadId);
       if (handoffRefused) { this.failRun(Object.assign(run, { partial: Boolean(run.output) || undefined }), handoffRefused); queueMicrotask(() => this.tickInBackground()); return cloneRun(run); }
       if (waitsOnTeammates) this.wait(run, "Waiting for work it handed on to finish");
       else { Object.assign(run, { status: "completed", attention: undefined, finishedAt: this.now() } satisfies Partial<RoutineRun>); this.ownerNotices = this.ownerNotices.filter((notice) => notice.botId !== run.botId); }
       run.error = undefined;
-    } else { if (event.type === "item.completed" && event.itemType === "tool") this.worked.add(run.id); return null; }
+    } else { if (event.type === "item.completed" && event.itemType === "tool") this.toolSucceeded.set(run.id, event.ok || this.toolSucceeded.get(run.id) === true); return null; }
     this.saveLater();
     this.emitRun(run);
     if (event.type === "turn.completed") queueMicrotask(() => this.tickInBackground());
@@ -1279,7 +1279,8 @@ export class RoutineManager {
 
   private settleFailure(run: RoutineRun, failure: string, facts: RoutineFailureFacts) {
     this.failureFacts.delete(run.id);
-    const worked = this.worked.delete(run.id);
+    const worked = this.toolSucceeded.get(run.id) === true;
+    this.toolSucceeded.delete(run.id);
     if (this.closing) return;
     const held = facts.limit !== undefined || facts.limitResetsAt !== undefined ? facts.limit ?? "engine" : facts.stopReason === "auth_required" ? "signed-out" : undefined, backupReady = held !== undefined && this.options.limitBackup?.(run.botId, held, run.threadId) === true;
     const recovery = recoverRun(run, failure, { ...facts, worked, ...(backupReady ? { backupReady } : {}) }, this.now(), this.ownerNotices);
@@ -1344,7 +1345,7 @@ export class RoutineManager {
   }
 
   private failRun(run: RoutineRun, message: string, status: "failed" | "missed" = "failed", alert?: RoutineAlert | null, failedFor?: RoutineFailedFor) {
-    Object.assign(run, { status, attention: undefined, error: redactSecretsInText(message).slice(0, 500), finishedAt: this.now(), failedFor } satisfies Partial<RoutineRun>); this.worked.delete(run.id);
+    Object.assign(run, { status, attention: undefined, error: redactSecretsInText(message).slice(0, 500), finishedAt: this.now(), failedFor } satisfies Partial<RoutineRun>); this.toolSucceeded.delete(run.id);
     this.saveLater();
     this.emitRun(run);
     const repeat = failsLikeLastOutcome(this.runs, run) || (run.checkKey !== undefined && outcomesNewestFirst(this.runs, run.routineId, run.id)[0]?.status === "failed");

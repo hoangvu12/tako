@@ -253,6 +253,16 @@ describe("an unattended run that fails for a passing reason", () => {
     expect(h.started).toHaveLength(1);
   });
 
+  it("never starts again a run that crashed when every tool it used had failed", async () => {
+    const h = harness();
+    const run = await h.start(h.routine().id);
+    h.event("thread-1", { type: "item.completed", itemType: "tool", itemId: "t1", ok: false });
+    h.fail("thread-1", CRASH);
+    expect(h.run(run.id)).toMatchObject({ status: "failed", error: `${CRASH} (not retried: it failed before doing anything)` });
+    await h.advance(MINUTE);
+    expect(h.started).toHaveLength(1);
+  });
+
   it("starts again once a run that crashed after using a tool, and says it was retried when it crashes at once the second time", async () => {
     const h = harness();
     const run = await h.start(h.routine().id);
