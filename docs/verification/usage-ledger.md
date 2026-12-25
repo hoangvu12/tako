@@ -60,9 +60,9 @@ For the same by hand:
 
 ```sh
 node --experimental-strip-types scripts/control-tako.ts launch
-pnpm control:Tako new-bot --name Probe --url http://127.0.0.1:PORT
-pnpm control:Tako send --bot BOT_ID --text "hello" --url http://127.0.0.1:PORT
-pnpm control:Tako wait --bot BOT_ID --timeout 30 --url http://127.0.0.1:PORT
+pnpm control:tako new-bot --name Probe --url http://127.0.0.1:PORT
+pnpm control:tako send --bot BOT_ID --text "hello" --url http://127.0.0.1:PORT
+pnpm control:tako wait --bot BOT_ID --timeout 30 --url http://127.0.0.1:PORT
 cat DATA_DIR/usage/$(date -u +%Y-%m).jsonl
 ```
 

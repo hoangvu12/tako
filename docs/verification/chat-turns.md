@@ -17,11 +17,11 @@ Starting or selecting another bot task does not stop the previous one.
 ## Driving it
 
 ```sh
-pnpm control:Tako new-bot --name Probe --url http://127.0.0.1:PORT
+pnpm control:tako new-bot --name Probe --url http://127.0.0.1:PORT
 # Copy bot.id from the JSON above as BOT_ID.
-pnpm control:Tako send --bot BOT_ID --text "hello" --url http://127.0.0.1:PORT
-pnpm control:Tako wait --bot BOT_ID --timeout 30 --url http://127.0.0.1:PORT
-pnpm control:Tako messages --bot BOT_ID --limit 10 --url http://127.0.0.1:PORT
+pnpm control:tako send --bot BOT_ID --text "hello" --url http://127.0.0.1:PORT
+pnpm control:tako wait --bot BOT_ID --timeout 30 --url http://127.0.0.1:PORT
+pnpm control:tako messages --bot BOT_ID --limit 10 --url http://127.0.0.1:PORT
 ```
 
 The wait result must be `settled`, and the messages result must contain the
@@ -34,7 +34,7 @@ command without starting a turn.
   reading, or stopping. Pass `--task THREAD_ID` to target another owned bot task
   without changing the selection.
 - `set-model --bot BOT_ID --task THREAD_ID --instance INSTANCE_ID --model MODEL_ID`
-  changes only that idle task. Get exact available IDs from `control:Tako models`.
+  changes only that idle task. Get exact available IDs from `control:tako models`.
   Without `--task`, the legacy model operation updates the bot default and its
   selected idle task, leaving other tasks unchanged.
 - `needs-user`, `failed`, and `stalled` are results, not successful settlement.
@@ -48,16 +48,16 @@ pinned from the composer chip wins over the bot's Works on, except Off.
 
 ```sh
 node --experimental-strip-types scripts/control-tako.ts launch
-pnpm control:Tako new-bot --name Orbit --url http://127.0.0.1:PORT
+pnpm control:tako new-bot --name Orbit --url http://127.0.0.1:PORT
 curl -s -X PATCH "http://127.0.0.1:PORT/api/bots/BOT_ID" \
   -H 'content-type: application/json' -d '{"computer":"cloud"}'
-pnpm control:Tako send --bot BOT_ID --text "compare shipping prices on two sites" --url http://127.0.0.1:PORT
-pnpm control:Tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
+pnpm control:tako send --bot BOT_ID --text "compare shipping prices on two sites" --url http://127.0.0.1:PORT
+pnpm control:tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
 # pin this conversation to the browser, the way the composer chip does
 curl -s -X PATCH "http://127.0.0.1:PORT/api/bots/BOT_ID/tasks/THREAD_ID" \
   -H 'content-type: application/json' -d '{"surface":"browser"}'
-pnpm control:Tako send --bot BOT_ID --text "compare shipping prices on two sites" --url http://127.0.0.1:PORT
-pnpm control:Tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
+pnpm control:tako send --bot BOT_ID --text "compare shipping prices on two sites" --url http://127.0.0.1:PORT
+pnpm control:tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
 ```
 
 In `fake-claude-dump.json` the Cloud turn's `systemPrompt` must say everything
@@ -81,14 +81,14 @@ it to narrate a browser it cannot call.
 ```sh
 node --experimental-strip-types scripts/control-tako.ts launch
 # second terminal, using the printed URL
-pnpm control:Tako new-bot --name Orbit --url http://127.0.0.1:PORT
-pnpm control:Tako send --bot BOT_ID --text "list my calendar events" --url http://127.0.0.1:PORT
-pnpm control:Tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
+pnpm control:tako new-bot --name Orbit --url http://127.0.0.1:PORT
+pnpm control:tako send --bot BOT_ID --text "list my calendar events" --url http://127.0.0.1:PORT
+pnpm control:tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
 # the fixture's own API sets the destination the Works on picker sets
 curl -s -X PATCH "http://127.0.0.1:PORT/api/bots/BOT_ID" \
   -H 'content-type: application/json' -d '{"computer":"off"}'
-pnpm control:Tako send --bot BOT_ID --text "open a browser and check my calendar" --url http://127.0.0.1:PORT
-pnpm control:Tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
+pnpm control:tako send --bot BOT_ID --text "open a browser and check my calendar" --url http://127.0.0.1:PORT
+pnpm control:tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
 ```
 
 After each settled turn read `fake-claude-dump.json` in the fixture's printed

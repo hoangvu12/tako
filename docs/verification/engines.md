@@ -14,8 +14,8 @@ Open a bot's model picker or Settings → Models.
 ## Driving it
 
 ```sh
-pnpm control:Tako doctor --url http://127.0.0.1:PORT
-pnpm control:Tako models --url http://127.0.0.1:PORT
+pnpm control:tako doctor --url http://127.0.0.1:PORT
+pnpm control:tako models --url http://127.0.0.1:PORT
 ```
 
 `doctor.ok` is true only when the endpoint is Tako and at least one

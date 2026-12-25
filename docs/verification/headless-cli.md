@@ -22,11 +22,11 @@ By hand, against a fixture (`TAKO_TEST_PORTS` keeps it in a range):
 
 ```sh
 TAKO_TEST_PORTS=19975-19999 node --experimental-strip-types scripts/control-tako.ts launch
-pnpm control:Tako doctor --url http://127.0.0.1:PORT
-pnpm control:Tako team apply team.yaml --dry-run --url http://127.0.0.1:PORT
-pnpm control:Tako team apply team.yaml --url http://127.0.0.1:PORT
-pnpm control:Tako run --bot ID --text "Say hello" --url http://127.0.0.1:PORT
-pnpm control:Tako export --thread THREAD_ID --out /tmp/tako-export --url http://127.0.0.1:PORT
+pnpm control:tako doctor --url http://127.0.0.1:PORT
+pnpm control:tako team apply team.yaml --dry-run --url http://127.0.0.1:PORT
+pnpm control:tako team apply team.yaml --url http://127.0.0.1:PORT
+pnpm control:tako run --bot ID --text "Say hello" --url http://127.0.0.1:PORT
+pnpm control:tako export --thread THREAD_ID --out /tmp/tako-export --url http://127.0.0.1:PORT
 ```
 
 `control-tako` runs the same verbs as `tako` (docs/headless-cli.md) and

@@ -34,7 +34,7 @@ cross the same way, loopback only.
 Pass the printed URL explicitly from a second terminal:
 
 ```sh
-pnpm control:Tako doctor --url http://127.0.0.1:PORT
+pnpm control:tako doctor --url http://127.0.0.1:PORT
 ```
 
 Mutating commands refuse silent port discovery. This prevents a verification

@@ -71,10 +71,10 @@ Then, with the printed handle:
 
 ```sh
 H=/tmp/tako-verify-data-XXXXXX/ui.json
-pnpm control:Tako ui type --ui $H --name "Message Pepper" --text "Draft an email to Sam about Friday."
-pnpm control:Tako ui press --ui $H --keys Enter
-pnpm control:Tako ui wait-settle --ui $H --timeout 60
-pnpm control:Tako ui snapshot --ui $H --interactive
+pnpm control:tako ui type --ui $H --name "Message Pepper" --text "Draft an email to Sam about Friday."
+pnpm control:tako ui press --ui $H --keys Enter
+pnpm control:tako ui wait-settle --ui $H --timeout 60
+pnpm control:tako ui snapshot --ui $H --interactive
 ```
 
 The question's action row holds **Add reaction**; the snapshot lists one per
@@ -83,12 +83,12 @@ keyboard focus; hover it first with `ui eval` (a `pointerenter` with
 `pointerType: "mouse"` on its `[data-message-row]`), then:
 
 ```sh
-pnpm control:Tako ui click --ui $H --ref @eN
-pnpm control:Tako ui screenshot --ui $H --out .tako-scratch/verify-evidence/reactions-open.png
-pnpm control:Tako ui click --ui $H --name "Thumbs up: yes, go ahead"
-pnpm control:Tako ui wait-settle --ui $H --timeout 60
-pnpm control:Tako ui snapshot --ui $H
-pnpm control:Tako ui console --ui $H
+pnpm control:tako ui click --ui $H --ref @eN
+pnpm control:tako ui screenshot --ui $H --out .tako-scratch/verify-evidence/reactions-open.png
+pnpm control:tako ui click --ui $H --name "Thumbs up: yes, go ahead"
+pnpm control:tako ui wait-settle --ui $H --timeout 60
+pnpm control:tako ui snapshot --ui $H
+pnpm control:tako ui console --ui $H
 ```
 
 Expected: the open row is a toolbar named `Reactions` with six toggle buttons,
