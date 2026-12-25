@@ -831,6 +831,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           if (sentLast) {
             const last = sentSinceFailure.at(-1);
             if (last !== undefined && !ownsUp(last) && !onlyLookupsFailed(last)) throw toolFailureStop(last);
+            if (turnEntry.asides.length) continue;
             ok = true; break;
           }
         }
