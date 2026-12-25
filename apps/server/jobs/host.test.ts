@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { cpuTimeMs, JOB_MESSAGES, jobTurnRefusal } from "./host.ts";
+import { cpuTimeMs, JOB_MESSAGES, JOB_NOTIFY_PATH, jobTurnRefusal } from "./host.ts";
 import { envNameRefusal, labelSlug } from "./launch.ts";
 import { apiBase, messagesOf, notesFor, wanted } from "./telegram-watch.ts";
 import { jobsFixture, PERSON_TURN } from "./testing.ts";
@@ -46,6 +46,31 @@ describe.skipIf(process.platform === "win32")("background jobs host", () => {
       busy = false;
       vi.advanceTimersByTime(5_000);
       expect(fixture.lines).toEqual([{ threadId: "t-1", text: "Acme signed" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 30_000);
+
+  it("keeps every --tell line it took for a busy chat, and tells the job when it takes no more", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      let busy = true;
+      const fixture = await jobsFixture({ threadBusy: () => busy });
+      fixtures.push(fixture);
+      const sender = await fixture.call({ action: "start", label: "Deal watch", command: 'echo "$TAKO_JOB_TOKEN" > token; echo note-$((1+1)); sleep 30' });
+      await expect.poll(async () => String((await fixture.call({ action: "logs", id: sender.body.id })).body.text), { timeout: 10_000 }).toContain("note-2");
+      const token = readFileSync(join(fixture.workspace, "token"), "utf8").trim();
+      const send = (text: string) => fetch(`http://127.0.0.1:${fixture.port}${JOB_NOTIFY_PATH}`, { method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ text, tell: true }) });
+      const taken: string[] = [];
+      let answer = await send("deal 0");
+      while (answer.ok && taken.length < 55) { taken.push(`deal ${taken.length}`); answer = await send(`deal ${taken.length}`); }
+      expect(answer.status).toBe(429);
+      expect(await answer.json()).toEqual({ error: expect.stringContaining("Send it again later") });
+      busy = false;
+      vi.advanceTimersByTime(5_000);
+      expect(fixture.lines.map(({ text }) => text)).toEqual(taken);
+      expect((await send("one more")).status).toBe(202);
     } finally {
       vi.useRealTimers();
     }

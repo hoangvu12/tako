@@ -181,29 +181,31 @@ export function createJobsHost(deps: JobsHostDeps) {
   const tell = (job: JobRecord, text: string) => {
     if (post(job, text)) return;
     pendingTells.push({ job, text });
-    const ofBot = pendingTells.filter((pending) => pending.job.botId === job.botId);
-    if (ofBot.length > TELLS_KEPT) pendingTells.splice(pendingTells.indexOf(ofBot[0]!), 1);
     if (!tellTimer) {
       tellTimer = setInterval(flushTells, 5_000);
       tellTimer.unref?.();
     }
   };
 
-  const deliver = (job: JobRecord, note: JobNote) => {
+  const deliver = (job: JobRecord, note: JobNote): string | undefined => {
     if (note.tell) {
-      tell(job, note.text);
-      return;
+      const chat = chatOf(job);
+      if (pendingTells.filter((pending) => pending.job.botId === job.botId && chatOf(pending.job) === chat).length >= TELLS_KEPT) {
+        return `This message was not taken: ${TELLS_KEPT} already wait for this chat to be free. Send it again later.`;
+      }
+      return void tell(job, note.text);
     }
     const delivery = { id: randomUUID(), at: now(), text: note.text };
     const webhookId = `job:${job.id}`;
     const routines = deps.routines();
     const merged = routines.mergeIntoQueuedRun(webhookId, delivery.id, (prompt) => mergeEventBlock(prompt, jobBlock(job, delivery)));
-    if (merged) return;
+    if (merged) return undefined;
     const chat = deps.directChat(job.botId, job.threadId) ? job.threadId : undefined;
     routines.enqueueWebhook({
       webhookId, webhookName: job.label, prompt: jobRunPrompt(job, delivery), botId: job.botId, runOn: "here",
       deliveryId: delivery.id, receivedAt: delivery.at, eventSource: "job", ...(chat ? { resultsThreadId: chat } : {}),
     });
+    return undefined;
   };
 
   const supervisor = new JobSupervisor({
