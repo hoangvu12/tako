@@ -1,13 +1,17 @@
+// A chat-completions round that ends with nothing to show: one nudged retry, then a plain failure, never silence.
 import { ChatProtocolError } from "./openai-chat-protocol.ts";
 
+/** failures where the provider ran nothing and showed nothing, so asking once more repeats no work */
 const RETRY_ONCE = new Set(["empty_reply", "stream_cut", "tool_call_malformed", "tools_unavailable", "no_choice", "no_completion"]);
 
 const NUDGE = "Your last reply came back empty. Answer the person's last message now, in plain words.";
 const NUDGE_NO_TOOLS = "No tools are available in this turn. Answer the person's last message now, in plain words, without calling a tool.";
 
+/** Sent back after a reply the provider cut off at its output limit, so the rest arrives instead of an error. */
 export const CUT_OFF_NOTE = "[Tako app: your last reply was cut off at the output limit before it finished. Continue exactly where it stopped, without repeating anything already sent; if it stopped inside a table or list, start again from the cut row or item. Keep the rest short enough to finish this time.]";
 export const MAX_CUT_CONTINUES = 2;
 
+/** A reply with words in it that the provider stopped at its output limit, and that may still be carried on. */
 export const continuesCut = (reply: string, finishReason: string | null, continued: number): boolean =>
   finishReason === "length" && !!reply.trim() && continued < MAX_CUT_CONTINUES;
 
@@ -20,10 +24,12 @@ const SAID = {
   reasoning_leak: `The model sent its working notes instead of a reply. ${AGAIN}`,
 } as const;
 
+/** the failure a provider error code stands for, worded for the person; the code rides along for usage reasons */
 export function noReplyError(code: keyof typeof SAID): ChatProtocolError {
   return new ChatProtocolError(SAID[code], code === "empty_reply" ? "no_reply:empty_reply" : code);
 }
 
+/** why a round that called no tool cannot be the turn's answer; null when `reply` is a finished answer */
 export function unfinishedReply(reply: string, finishReason: string | null): ChatProtocolError | null {
   if (!reply.trim()) {
     if (finishReason === "length") return new ChatProtocolError("The model spent its whole output allowance before it wrote a reply (finish_reason: length). Ask for a shorter answer, or switch this bot to another model.", "finish_length");
@@ -42,21 +48,27 @@ const contentFiltered = () => new ChatProtocolError("The provider's content filt
 const FINALIZE = "Your tools have finished and you wrote no reply. Without calling another tool, write your final answer now from what they returned.";
 const FINALIZE_FAILED = " A step failed: say plainly what failed, what you did not do, and what would get it done.";
 
+/** the message to send once more for a reply with nothing in it, or null when this failure is not retried or already was.
+ * After tools ran (`after`), it asks for the final answer from their results, never more work. */
 export function nudgeOnce(error: unknown, retried: boolean, after?: { toolsRan: number; failed: boolean }): string | null {
   if (retried || !(error instanceof ChatProtocolError) || !error.code || !RETRY_ONCE.has(error.code.replace(/^no_reply:/, ""))) return null;
   if (error.code === "tools_unavailable") return NUDGE_NO_TOOLS;
   return after?.toolsRan ? FINALIZE + (after.failed ? FINALIZE_FAILED : "") : NUDGE;
 }
 
+/** a protocol failure's code for the turn's runtime.error */
 export const failureCodeOf = (error: unknown): string | undefined => error instanceof ChatProtocolError ? error.code : undefined;
 
+/** a coded no-reply failure in the person's words, whatever the protocol layer called it; anything else as it is */
 export function inPlainWords(error: unknown): unknown {
   const code = failureCodeOf(error)?.replace(/^no_reply:/, "");
   return code && Object.hasOwn(SAID, code) ? noReplyError(code as keyof typeof SAID) : error;
 }
 
+/** Sent once a turn has spent its steps, so it ends on an answer the person can read instead of an error. */
 export const STEP_LIMIT_NOTE = "[Tako app: this reply has used all of its steps, so no more tools can run in it. Do not call a tool. Write your final answer to the person now: what you did and found, anything that failed, and what is still left, so they can ask you to carry on.]";
 
+/** The answer at the step limit when the model wrote none: the steps that ran, in plain words. */
 export function stepLimitSummary(steps: readonly { title: string; ok: boolean }[]): string {
   const failed = steps.filter((step) => !step.ok).length;
   const last: string[] = [];

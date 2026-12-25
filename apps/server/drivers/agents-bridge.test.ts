@@ -1,3 +1,9 @@
+// The agents tool bridge as a pure module: which tools of a profile stay
+// listed, which go behind find_tool / use_tool, what a search returns, what a
+// bridged call comes to, and the three small helpers the gates and the
+// harness use to see through it. The stdio surface built on it is driven end
+// to end in agents-proxy.test.ts, and its bytes are pinned in
+// agents-bridge-wire.test.ts.
 import { describe, expect, it } from "vite-plus/test";
 import { isOutboundTool } from "../../../packages/shared/outbound.ts";
 import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../../packages/shared/options-card.ts";
@@ -123,6 +129,9 @@ describe("what a bridged turn is listed", () => {
   });
 
   it("never hides a tool the host counts as an outward action by its name", () => {
+    // The restart policy (docs/runtime-contract.md §5) reads a turn's tool
+    // names. A send must be seen under its own, so such a tool is always
+    // listed, whatever the hot list says.
     for (const { name, profile: turn } of everyProfile()) {
       const tools = availableTools(turn) as BridgeTool[];
       const bridge = createToolBridge(tools);
@@ -133,7 +142,10 @@ describe("what a bridged turn is listed", () => {
       }
     }
     expect(names(availableTools(profile({ ...FULL_CHIEF }))).filter((tool) => reportedAs(tool).some(isOutboundTool))).toEqual(["send_message", "confirm_purchase", "send_voice_note"]);
+    // and the bridge's own two names are not outward either
     for (const spelling of [...reportedAs(USE_TOOL), ...reportedAs(FIND_TOOL)]) expect(isOutboundTool(spelling), spelling).toBe(false);
+    // derived, not listed by hand: a future tool named like a send is kept,
+    // under whichever spelling the host would recognize it
     for (const invented of ["send_weekly_digest", "invite_guest", "find_post"]) {
       const tool: BridgeTool = { name: invented, description: "Does it.", inputSchema: { type: "object", properties: {} } };
       expect(names(createToolBridge([...(availableTools(profile()) as BridgeTool[]), tool]).listed), invented).toContain(invented);
@@ -245,6 +257,10 @@ describe("find_tool", () => {
       for (const hidden of bridge.hidden) {
         const match = (await found(bridge, hidden.name)).matches[0]!;
         const listed = tools.find((tool) => tool.name === hidden.name)!;
+        // The description carries the rules a bot must follow (end the turn,
+        // never claim success, call only when asked), so it is not shortened;
+        // the schema is this turn's own, a Chief-only parameter left out
+        // where the turn's list leaves it out. Nothing else rides along.
         expect(JSON.stringify(match), hidden.name).toBe(JSON.stringify({ name: listed.name, description: listed.description, inputSchema: listed.inputSchema }));
       }
       // every catalog description is one line already
@@ -262,6 +278,10 @@ describe("find_tool", () => {
   });
 
   it("never answers with more than a model should be handed, so no schema is cut short", async () => {
+    // 24,000 characters is where the proxy starts cutting a result
+    // (agents-result.ts), and a schema cut in half is not a schema.
+    // The cap applies from the second match on and the first is always
+    // whole, so the largest single definition is what could break it.
     for (const { name, profile: turn } of everyProfile()) {
       const bridge = createToolBridge(availableTools(turn) as BridgeTool[]);
       expect(Math.max(...bridge.hidden.map((tool) => JSON.stringify(tool).length)), name).toBeLessThan(20_000);
@@ -319,6 +339,11 @@ describe("use_tool", () => {
   });
 
   it("is neither stricter nor looser than a direct call: the tool reads its own arguments", () => {
+    // What a schema would refuse and the tool takes on purpose
+    // (normalizeScheduleInput in agents-call.ts): a schedule sent as text,
+    // "Daily", a short weekday. And what the tool, or the harness behind
+    // it, refuses itself: a wrong type, a missing field, a parameter only
+    // a Chief has.
     for (const args of [
       { name: "create_trigger", arguments: { name: "Brief", instructions: "Summarize.", schedule: JSON.stringify({ type: "Daily", time: "09:00" }) } },
       { name: "create_trigger", arguments: { name: "Brief", instructions: "Summarize.", schedule: { type: "weekly", time: "09:00", weekdays: ["mon"] } } },

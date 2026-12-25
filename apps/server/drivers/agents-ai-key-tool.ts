@@ -1,13 +1,13 @@
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 
-export const AI_KEY_TOOL = "connect_ai_key";
+export const AI_KEY_TOOL_NAMES: ReadonlySet<string> = new Set(["connect_ai_key"]);
 
 const strings = (value: unknown): string[] | undefined => Array.isArray(value)
   ? value.filter((item): item is string => typeof item === "string" && item.trim() !== "")
   : typeof value === "string" && value.trim() ? [value] : undefined;
 
-export async function callAiKeyTool(args: Json, context: ToolCallContext): Promise<ToolCallResult> {
+export async function callAiKeyTool(_name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   if (typeof args.provider !== "string" || !args.provider.trim()) return { text: "connect_ai_key needs provider: the AI provider the person named, for example MiniMax.", isError: true };
   const useFor = strings(args.use_for);
   const body = {
@@ -23,7 +23,7 @@ export async function callAiKeyTool(args: Json, context: ToolCallContext): Promi
 
 export const AI_KEY_TOOL_DEFINITIONS = [
   {
-    name: AI_KEY_TOOL,
+    name: "connect_ai_key",
     description:
       "An AI provider key (MiniMax, OpenAI...) the person pasted here: connect it. Tako reads it from their message; never copy it, ask again or send them to Settings or the Vault.",
     inputSchema: {

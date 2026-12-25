@@ -81,9 +81,11 @@ it("stops waiting soon after a local server stops answering, long before the rep
     frozen = true;
   });
   try {
+    const started = Date.now();
     await fixture.inst.adapter.sendTurn({ threadId: "frozen", text: "fixture" });
     const done = await fixture.recorder.until((event) => event.type === "turn.completed", 10_000);
     expect(done).toMatchObject({ ok: false });
+    expect(Date.now() - started).toBeLessThan(10_000);
     expect(fixture.recorder.events.find((event) => event.type === "runtime.error")).toMatchObject({ message: expect.stringContaining("stopped answering") });
   } finally {
     await fixture.close();

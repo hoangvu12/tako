@@ -2,6 +2,7 @@ import { SEND_MESSAGE_TOOL } from "../../../packages/shared/turn-progress.ts";
 import type { HarnessClient } from "./agents-client.ts";
 import type { ToolCallResult } from "./agents-call.ts";
 
+export { SEND_MESSAGE_TOOL };
 export const SEND_MESSAGE_MAX = 8_000;
 export const SEND_MESSAGE_PATH = "/api/internal/send-message";
 

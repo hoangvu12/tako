@@ -33,6 +33,8 @@ export function isOpenAIAddress(apiUrl: string): boolean {
   return own && url.protocol === "https:" && url.pathname.replace(/\/+$/, "") === "/v1";
 }
 
+/** Each model only moves forward (chat, responses, chat-reasoning-off), so a resend can never loop. A call without tools
+ * never meets the refusal and stays on Chat Completions. */
 export function createModelRoutes(apiUrl: string) {
   const servesResponses = isOpenAIAddress(apiUrl);
   const routes = new Map<string, ModelRoute>();
@@ -40,6 +42,7 @@ export function createModelRoutes(apiUrl: string) {
   return {
     routeFor: (model: string, hasTools: boolean): ModelRoute => hasTools ? routes.get(model) ?? "chat" : "chat",
     summaries: (model: string) => !noSummaries.has(model),
+    /** False when the model has nothing left to try. */
     advance(model: string, refusal: RouteRefusal): boolean {
       const route = routes.get(model) ?? "chat";
       if (refusal === "summaries-refused") {
@@ -64,6 +67,7 @@ function errorIn(body: string): Record<string, unknown> | undefined {
   try { return object(object(JSON.parse(body))?.error); } catch { return undefined; }
 }
 
+/** The answer that moves a model to another route, read from what the provider said rather than from a list of models. */
 export function routeRefusal(route: ModelRoute, status: number, body: string): RouteRefusal | null {
   if (route !== "responses") {
     // "Function tools with reasoning_effort are not supported for gpt-6.1-sol in /v1/chat/completions. To use function

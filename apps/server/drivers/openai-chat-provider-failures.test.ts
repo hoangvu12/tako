@@ -1,3 +1,5 @@
+// The own-API-key chat engine against a fake provider on a real socket, one failure class each: a tool schema the
+// provider rejects, a model without tool support, rate limits, a dropped connection. Each turn must end in a reply.
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 process.env.FAKE_CHAT_RETRY_SCALE = "0.001";
 
@@ -9,6 +11,8 @@ import { sseText, startFakeOpenAIProvider, type FakeOpenAIProvider, type FakePro
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai";
 const REMOTE = "https://api.example.test/v1";
 
+/** Parameters with every keyword some provider refuses: a type list, const, a $ref, a free-form object, a uri format,
+ * a number enum, exclusive bounds and additionalProperties. */
 const RICH_SCHEMA = {
   $schema: "http://json-schema.org/draft-07/schema#",
   type: "object",
@@ -64,7 +68,7 @@ async function setup(url: string, model: string, reply: (request: FakeProviderRe
     await instance.adapter.sendTurn({ threadId: `t${Math.random()}`, text: "Read example.com", approvalMode: "full",
       integrations: { custom: { web: { type: "http", url: mcp!.url, headers: {} } } }, ...extra });
     await vi.waitFor(() => expect(events.some((event) => event.type === "turn.completed")).toBe(true), { timeout: 20_000 });
-    off();
+    (off as unknown as (() => void) | undefined)?.();
     return {
       events,
       text: events.filter((event) => event.type === "item.completed" && (event as any).itemType === "assistant_text").map((event) => (event as any).text).join(""),
@@ -117,6 +121,7 @@ describe("tool schemas a provider rejects", () => {
       expect(toolNames(provider!.requests.at(-1)!)).not.toContain("web_odd");
       const before = provider!.requests.length;
       expect((await turn()).errors).toEqual([]);
+      // the next turn goes out in the form that worked
       expect(provider!.requests.length).toBe(before + 1);
     } finally { await instance.dispose(); }
   }, 30_000);
@@ -135,6 +140,7 @@ describe("models without tool support", () => {
       expect(first.errors).toEqual([]);
       expect(first.text).toBe("Hello without tools.");
       expect(first.notices.some((notice) => notice.includes("can't use tools"))).toBe(true);
+      // the model is told it has no tools, so it never answers as if it had looked
       const plain = provider!.requests.find((request) => !request.body.tools?.length)!;
       expect(plain.body.messages[0]).toMatchObject({ role: "system", content: expect.stringContaining("this model can't use tools") });
       const before = provider!.requests.length;

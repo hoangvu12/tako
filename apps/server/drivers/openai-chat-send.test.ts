@@ -82,7 +82,7 @@ async function runTurn(replies: Array<(response: ServerResponse) => void>, writt
   const agents: NonNullable<SendTurnInput["integrations"]>["agents"] = {
     command: process.execPath,
     args: [join(dirname(fileURLToPath(import.meta.url)), "agents-proxy.ts")],
-    env: { TAKO_HARNESS_URL: origin, TAKO_BOT_ID: "bot-chat", TAKO_THREAD_ID: "thread-chat", TAKO_COMMS_TOKEN: "fixture-token" },
+    env: { TAKO_HARNESS_URL: origin, TAKO_BOT_ID: "bot-chat", TAKO_THREAD_ID: "thread-chat", TAKO_COMMS_TOKEN: "fixture-token", TAKO_TURN_DEPTH: "0" },
   };
 
   await instance.adapter.sendTurn({ threadId, text: "How big is the backup?", model: "fixture-model", integrations: { agents } });

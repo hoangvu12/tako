@@ -1,3 +1,4 @@
+// xAI API driver over the OpenAI chat-completions contract, with the shared retry policy.
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
 import { requireHttpsOrThisNetwork } from "./openai-compat.ts";
@@ -80,7 +81,7 @@ export const GrokDriver: ProviderDriver<GrokConfig> = {
       apiKey,
       apiUrl: config.url,
       tools: config.tools,
-      imageInput: (model) => /^grok-(?:4|2-vision)/i.test(model) && !/code/i.test(model),
+      computerUse: true, imageInput: (model) => /^grok-(?:4|2-vision)/i.test(model) && !/code/i.test(model),
       models: () => catalog,
       refreshModels,
       effort: { levels: ["low", "medium", "high", "xhigh"], forModel: xaiEffortLevels },
@@ -89,6 +90,7 @@ export const GrokDriver: ProviderDriver<GrokConfig> = {
       missingKeyError: `Save an xAI API key in Settings → Models → API keys, or set ${config.apiKeyEnv}.`,
       unavailableReason: "No xAI API key: open Settings → Models → API keys.",
       timeoutMs: 120_000,
+      retryScale: Number(process.env.FAKE_GROK_RETRY_SCALE ?? "1"),
       generateModel: () => "grok-3-mini",
       nativeLog: {
         source: "xai.chat.completions",

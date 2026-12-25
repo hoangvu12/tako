@@ -2,14 +2,15 @@
 // size: every engine converts this JSON for its provider, and it rides every turn. To change a tool on
 // purpose, run with UPDATE_AGENTS_CATALOG_GOLDENS=1, review the golden diff, and move BUDGET_BASELINE by hand.
 import { OPENER_ONLY_AGENT_TOOL_NAMES } from "../agent-tool-policy.ts";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { agentsCatalogProfiles } from "../testing/agents-catalog-profiles.ts";
-import { bytes, readJson, toolsOf, wireForEveryProfile, writeJson, type WireTool } from "../testing/agents-proxy-wire.ts";
+import { waitForExit } from "../testing/cleanup.ts";
 import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -17,7 +18,7 @@ const PROXY_SOURCE = join(HERE, "agents-proxy.ts");
 const GOLDENS = join(HERE, "agents-catalog-goldens");
 const UPDATE = process.env.UPDATE_AGENTS_CATALOG_GOLDENS === "1";
 
-const PROFILES = agentsCatalogProfiles();
+const PROFILES = Object.fromEntries(Object.entries(agentsCatalogProfiles()).map(([name, env]) => [name, { env }]));
 const CHIEF_ONLY_TOOLS = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"];
 const CHIEF_TARGET_TOOLS = ["propose_profile", "propose_model"];
 const CHIEF_PROFILE_TARGET = " A Chief of Staff may pass for_bot_id (from list_bots) for a requested change to another bot.";
@@ -26,8 +27,9 @@ const TAKO_TOOLS = ["list_unread_notifications", "mark_notifications_read"];
 /** Tako's tools may make its list at most this much longer than the same Chief's without them. */
 const TAKO_ADDS = 0.02;
 const RESEARCH_TOOLS = ["web_search_many", "x_search", "research_search", "research_endpoint", "research_call"];
-const FULL = "skills+voice+x";
+const FULL = "skills+voice+x+team";
 
+/** Bytes when the budget was last set; a profile may move at most 2% either way (lower it to lock in a win). */
 const BUDGET_BASELINE: Record<string, number> = {
   "default": 89458,
   "voice": 90214,
@@ -38,19 +40,68 @@ const BUDGET_BASELINE: Record<string, number> = {
   "skills+non-chief": 87050,
   "skills+voice+non-chief": 87806,
   "skills+voice+x": 98595,
+  "skills+voice+x+team": 98595,
+  "default+legacy-switches": 89458,
   "default+tako": 90109,
   "skills+voice+tako": 93832,
   "default+no-computer-pick": 87836,
   "default+opened": 66032,
 };
 
+const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';
+
+/** One tools/list `result` from a fresh proxy, sliced out of the raw stdout line, never re-serialized. */
+async function toolsListWire(entry: string, env: Record<string, string>): Promise<string> {
+  // A developer shell or a Tako turn can carry TAKO_* switches; the profile must be the only source.
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("TAKO_")));
+  const child = spawn(process.execPath, [entry], {
+    env: { ...inherited, TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_BOT_ID: "bot-golden", TAKO_THREAD_ID: "thread-golden", TAKO_COMMS_TOKEN: "unused", TAKO_TURN_DEPTH: "0", ...env },
+    stdio: ["pipe", "pipe", "inherit"],
+  });
+  try {
+    const line = await new Promise<string>((resolve, reject) => {
+      let buffer = "";
+      child.stdout.setEncoding("utf8");
+      child.stdout.on("data", (chunk: string) => {
+        buffer += chunk;
+        const newline = buffer.indexOf("\n");
+        if (newline !== -1) resolve(buffer.slice(0, newline));
+      });
+      child.on("error", reject);
+      child.on("exit", (code) => reject(new Error(`agents proxy exited (${code}) before answering tools/list`)));
+      // stdin stays open until the answer is read: on Windows a pipe write in flight dies with the proxy.
+      child.stdin.write('{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n');
+    });
+    expect(line.startsWith(RPC_PREFIX) && line.endsWith("}")).toBe(true);
+    return line.slice(RPC_PREFIX.length, -1);
+  } finally {
+    await waitForExit(child, { signal: "SIGTERM" });
+  }
+}
+
+async function wireForEveryProfile(entry: string): Promise<Record<string, string>> {
+  const names = Object.keys(PROFILES);
+  const wires = await Promise.all(names.map((name) => toolsListWire(entry, PROFILES[name]!.env)));
+  return Object.fromEntries(names.map((name, index) => [name, wires[index]!]));
+}
+
+const bytes = (text: string) => Buffer.byteLength(text, "utf8");
+type Tool = { name: string };
+const toolsOf = (wire: string) => (JSON.parse(wire) as { tools: Tool[] }).tools;
+
 const goldenPath = join(GOLDENS, "full.tools-list.json");
+// Pretty-printed for readable diffs and compared after JSON.parse, so a CRLF checkout cannot fail them.
+const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
+const writeJson = (path: string, value: unknown) => {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+};
 
 let wires: Record<string, string> = {};
-const withTriggers = () => Object.fromEntries(Object.entries(wires).filter(([name]) => PROFILES[name]!.TAKO_OPENED_THREAD !== "1"));
+const withTriggers = () => Object.fromEntries(Object.entries(wires).filter(([name]) => PROFILES[name]!.env.TAKO_OPENED_THREAD !== "1"));
 
 beforeAll(async () => {
-  wires = await wireForEveryProfile(PROXY_SOURCE, PROFILES);
+  wires = await wireForEveryProfile(PROXY_SOURCE);
   if (UPDATE) writeJson(goldenPath, JSON.parse(wires[FULL]!));
 }, 120_000);
 
@@ -75,7 +126,7 @@ describe("agents proxy tools/list golden", () => {
 
   it("lists for every profile the full golden's tools without the ones its switches leave out", () => {
     const names = (name: string) => toolsOf(wires[name]!).map((tool) => tool.name);
-    for (const [name, env] of Object.entries(PROFILES)) {
+    for (const [name, { env }] of Object.entries(PROFILES)) {
       const leftOut = new Set([
         ...(env.TAKO_VOICE_NOTES === "1" ? [] : ["send_voice_note"]),
         ...(env.TAKO_SKILL_AUTHORING_ENABLED === "1" ? [] : ["skills_list", "skill_manage"]),
@@ -92,23 +143,26 @@ describe("agents proxy tools/list golden", () => {
     const full = new Map(toolsOf(wires[FULL]!).map((tool) => [tool.name, JSON.stringify(tool)]));
     for (const [name, profile] of Object.entries(PROFILES)) {
       for (const tool of toolsOf(wires[name]!)) {
-        if (profile.TAKO_CHIEF_OF_STAFF === "0" && CHIEF_TARGET_TOOLS.includes(tool.name)) continue;
-        if (profile.TAKO_DEFAULT_BOT === "1" && TAKO_TOOLS.includes(tool.name)) continue;
+        if (profile.env.TAKO_CHIEF_OF_STAFF === "0" && CHIEF_TARGET_TOOLS.includes(tool.name)) continue;
+        if (profile.env.TAKO_DEFAULT_BOT === "1" && TAKO_TOOLS.includes(tool.name)) continue;
         expect(JSON.stringify(tool), `${name}: ${tool.name}`).toBe(full.get(tool.name));
       }
     }
   });
 
   it("gives every turn the one teamwork surface, with start_thread on the bot itself", () => {
-    type SchemaTool = Omit<WireTool, "inputSchema"> & { inputSchema: { properties: Record<string, { enum?: string[]; description?: string }> } };
+    type SchemaTool = Tool & { description: string; inputSchema: { properties: Record<string, { enum?: string[]; description?: string }> } };
     for (const [name, wire] of Object.entries(wires)) {
       const tools = new Map((toolsOf(wire) as SchemaTool[]).map((tool) => [tool.name, tool]));
       for (const tool of TEAMWORK_TOOLS) expect(tools.has(tool), `${name}: ${tool}`).toBe(true);
+      for (const alias of ["delegate_bot", "ask_bot", "send_to_bot", "check_delegation", "wait_delegation"]) expect(tools.has(alias), `${name}: ${alias}`).toBe(false);
+      expect(JSON.stringify([...tools.values()])).not.toMatch(/Deprecated alias|works for this release/);
       const coordinate = tools.get("coordinate_bots")!.inputSchema.properties;
       expect(Object.keys(coordinate)).toEqual(["bot_ids", "message", "title", "job", "files", "in_my_folder", "isolation", "reply", "consult", "done_when", "expecting", "context", "mode", "output_schema"]);
       expect(coordinate.reply!.enum).toEqual(["resume", "none"]);
       expect(Object.keys(tools.get("assignment_status")!.inputSchema.properties)).toEqual(["id", "wait_ms"]);
       expect(tools.get("start_thread")!.inputSchema.properties.bot_id).toBeUndefined();
+      expect(wire).not.toMatch(/Brief synchronous consultation|DEFAULT FOR ASSIGNING WORK|BLOCKING status tool/);
     }
   });
 
@@ -121,13 +175,20 @@ describe("agents proxy tools/list golden", () => {
     }
   });
 
+  it("mounts message_person everywhere: every plan's bots can reach the person's Inbox", () => {
+    const names = (wire: string) => toolsOf(wire).map((tool) => tool.name);
+    for (const name of Object.keys(PROFILES)) expect(names(wires[name]!), name).toContain("message_person");
+  });
+
   it("shows only a Chief of Staff the Chief-only tools, and for_bot_id on another bot's profile or model", () => {
-    type SchemaTool = Omit<WireTool, "inputSchema"> & { inputSchema: { properties: Record<string, unknown> } };
-    const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.TAKO_CHIEF_OF_STAFF === "0");
+    type SchemaTool = Tool & { description: string; inputSchema: { properties: Record<string, unknown> } };
+    const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.env.TAKO_CHIEF_OF_STAFF === "0");
     expect(nonChief).toHaveLength(4);
     for (const name of nonChief) {
       const chiefTools = toolsOf(wires[name.startsWith("non-chief") ? name.replace("non-chief", "default") : name.replace("+non-chief", "")]!) as SchemaTool[];
       const tools = new Map((toolsOf(wires[name]!) as SchemaTool[]).map((tool) => [tool.name, tool]));
+      expect(chiefTools.map((tool) => tool.name)).toEqual(expect.arrayContaining(CHIEF_ONLY_TOOLS));
+      expect([...tools.keys()], name).toEqual(chiefTools.map((tool) => tool.name).filter((tool) => !CHIEF_ONLY_TOOLS.includes(tool)));
       for (const chiefTool of chiefTools.filter((tool) => tools.has(tool.name))) {
         let expected: SchemaTool = chiefTool;
         if (CHIEF_TARGET_TOOLS.includes(chiefTool.name)) {
@@ -145,22 +206,34 @@ describe("agents proxy tools/list golden", () => {
     }
   });
 
-  it("offers x_search alone when only X is on", () => {
-    const xOnly = availableTools(catalogProfileFromEnv({ TAKO_BOT_ID: "bot-golden", ...PROFILES[FULL]!, TAKO_RESEARCH: "0" })).map((tool) => tool.name);
-    expect(xOnly).toEqual(toolsOf(wires[FULL]!).map((tool) => tool.name).filter((tool) => tool === "x_search" || !RESEARCH_TOOLS.includes(tool)));
+  it("shows the X and research tools only where research is on, and adds nothing else", () => {
+    for (const [name, profile] of Object.entries(PROFILES)) {
+      const names = toolsOf(wires[name]!).map((tool) => tool.name);
+      for (const tool of RESEARCH_TOOLS) expect(names.includes(tool), `${name}: ${tool}`).toBe(profile.env.TAKO_X_RESEARCH === "1" && profile.env.TAKO_RESEARCH === "1");
+    }
+    const switchedOn = Object.keys(PROFILES).filter((name) => name.endsWith("+x"));
+    expect(switchedOn).toHaveLength(1);
+    for (const name of switchedOn) {
+      const without = toolsOf(wires[name.slice(0, -"+x".length)]!).map((tool) => tool.name);
+      expect(toolsOf(wires[name]!).map((tool) => tool.name).filter((tool) => !RESEARCH_TOOLS.includes(tool))).toEqual(without);
+      // A plan's relay can have X without research: x_search alone, and nothing else changes.
+      const xOnly = availableTools(catalogProfileFromEnv({ TAKO_BOT_ID: "bot-golden", ...PROFILES[name]!.env, TAKO_RESEARCH: "0" })).map((tool) => tool.name);
+      expect(xOnly).toEqual(toolsOf(wires[name]!).map((tool) => tool.name).filter((tool) => tool === "x_search" || !RESEARCH_TOOLS.includes(tool)));
+    }
   });
 
   it("is what the catalog module computes in-process, so another front end mounts the same tools", () => {
     for (const [name, profile] of Object.entries(PROFILES)) {
-      const tools = availableTools(catalogProfileFromEnv({ TAKO_BOT_ID: "bot-golden", ...profile }));
+      const tools = availableTools(catalogProfileFromEnv({ TAKO_BOT_ID: "bot-golden", ...profile.env }));
       expect(JSON.stringify({ tools }), name).toBe(wires[name]);
     }
   });
 
   it("writes the trigger fields out once, for every action of the trigger tool", () => {
-    type TriggerTool = Omit<WireTool, "inputSchema"> & { inputSchema: { properties: Record<string, unknown> } };
+    type TriggerTool = Tool & { inputSchema: { properties: Record<string, unknown> } };
     const trigger = toolsOf(wires[FULL]!).find((tool) => tool.name === "trigger") as TriggerTool;
     expect(Object.keys(trigger.inputSchema.properties)).toEqual(expect.arrayContaining(["action", "trigger_id", "when", "name", "instructions", "schedule", "run_on", "timeout_minutes", "clear_timeout", "continuity", "overlap", "run_on_startup", "for_bot_id"]));
+    expect(trigger.inputSchema.properties).not.toHaveProperty("changes");
     for (const wire of Object.values(withTriggers())) expect(wire.match(/"every_minutes":/g)).toHaveLength(1);
   });
 
@@ -178,6 +251,7 @@ describe("agents proxy tools/list from the packaged bundle", () => {
   });
 
   it("serves the same bytes with no source tree beside it", async () => {
+      // Same esbuild options as scripts/bundle-server.mjs: the proxy runs as its own process from one inlined file.
     directory = realpathSync(mkdtempSync(join(tmpdir(), "tako-agents-proxy-bundle-")));
     await build({
       entryPoints: [PROXY_SOURCE],
@@ -192,7 +266,7 @@ describe("agents proxy tools/list from the packaged bundle", () => {
     const bundled = join(directory, "drivers", "agents-proxy.js");
     expect(existsSync(bundled)).toBe(true);
     expect(readFileSync(bundled, "utf8")).not.toMatch(/from\s+["']\.{1,2}\//);
-    expect(await wireForEveryProfile(bundled, PROFILES)).toEqual(wires);
+    expect(await wireForEveryProfile(bundled)).toEqual(wires);
   }, 120_000);
 });
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
-import { keyProviderConfig, keyProviderModels, listedRows, type KeyProviderConfig } from "./openai-key-provider.ts";
+import { requireHttpsOrLoopback } from "../provider-key-check.ts";
 
 // Chat Completions: https://greenference.com/docs/chat-completions
 const DEFAULT_URL = "https://llm.eu.greenference.com/v1";
@@ -18,7 +18,19 @@ const DEFAULT_MODELS: ModelCatalog = {
   ],
 };
 const DEFAULT_IMAGE_MODELS = ["greenference/glm-5.3-flash"];
-const decodeConfig = keyProviderConfig(DEFAULT_URL, "Greenference");
+const configSchema = z.object({
+  url: z.string().trim().url().default(DEFAULT_URL),
+  model: z.string().trim().min(1).optional(),
+  tools: z.boolean().optional(),
+});
+type GreenferenceConfig = z.output<typeof configSchema>;
+
+function decodeConfig(raw: unknown): GreenferenceConfig {
+  const config = configSchema.parse(raw ?? {});
+  config.url = config.url.replace(/\/+$/, "");
+  requireHttpsOrLoopback(config.url, "Greenference");
+  return config;
+}
 
 const modelCard = z.object({
   id: z.string().trim().min(1),
@@ -38,7 +50,7 @@ const answersBots = (model: ModelCard) => model.is_ready !== false &&
 // The catalog names models "Qwen: Qwen3 14B"; the picker already says Greenference.
 const modelLabel = (model: ModelCard) => model.name?.replace(/^[^:]+:\s*/, "").trim() || model.id;
 
-export const GreenferenceDriver: ProviderDriver<KeyProviderConfig> = {
+export const GreenferenceDriver: ProviderDriver<GreenferenceConfig> = {
   driverKind: "greenference",
   metadata: { displayName: "Greenference (API)", supportsMultipleInstances: true, access: "api" },
   models: DEFAULT_MODELS,
@@ -54,27 +66,45 @@ export const GreenferenceDriver: ProviderDriver<KeyProviderConfig> = {
     // A custom host must bring its own credential; the workspace key goes only to Greenference.
     const apiKey = (input.environment.GREENFERENCE_API_KEY ??
       (config.url === DEFAULT_URL ? process.env.GREENFERENCE_API_KEY : undefined) ?? "").trim();
+    const withConfiguredModel = (options: ModelCatalog["options"]): ModelCatalog => {
+      const preferred = config.model ?? DEFAULT_MODELS.default;
+      if (config.model && !options.some((option) => option.id === config.model)) {
+        options = [{ id: config.model, label: config.model }, ...options];
+      }
+      return { default: options.some((option) => option.id === preferred) ? preferred : options[0].id, options };
+    };
+    let catalog = withConfiguredModel(DEFAULT_MODELS.options);
     let imageModels = new Set(DEFAULT_IMAGE_MODELS);
-    const { models, refreshModels } = keyProviderModels({
-      config, apiKey, defaults: DEFAULT_MODELS,
-      read: (answer) => {
+    const refreshModels = async () => {
+      if (!apiKey) return;
+      try {
+        // The list is public; with the key it also has the account's own models.
+        const response = await fetch(`${config.url}/models`, {
+          headers: { authorization: `Bearer ${apiKey}` }, redirect: "error",
+          signal: AbortSignal.timeout(8_000),
+        });
+        if (!response.ok) return;
+        const rows = z.object({ data: z.array(z.unknown()) }).parse(await response.json()).data;
         const options: ModelCatalog["options"] = [];
         const images = new Set<string>();
-        for (const row of listedRows(answer)) {
+        for (const row of rows) {
           const parsed = modelCard.safeParse(row);
           if (!parsed.success || !answersBots(parsed.data) || options.some((option) => option.id === parsed.data.id)) continue;
           const model = parsed.data;
           options.push({ id: model.id, label: modelLabel(model), ...(model.context_length ? { contextWindow: model.context_length } : {}) });
           if (model.input_modalities?.includes("image")) images.add(model.id);
         }
-        if (options.length) imageModels = images;
-        return options;
-      },
-    });
+        if (options.length) {
+          catalog = withConfiguredModel(options);
+          imageModels = images;
+        }
+      } catch {}
+    };
+    if (apiKey) void refreshModels();
     return createOpenAIChatRuntime({
       input, driverKind: "greenference", apiKey, apiUrl: config.url,
-      tools: config.tools, models, refreshModels, reasoning: true,
-      imageInput: (model) => imageModels.has(model),
+      tools: config.tools, models: () => catalog, refreshModels, reasoning: true,
+      computerUse: true, imageInput: (model) => imageModels.has(model),
       requestBody: (model, messages, stream) => ({ model, messages, stream }),
       httpErrorLabel: "Greenference",
       missingKeyError: "Save a Greenference API key in Settings → Models → API keys, or set GREENFERENCE_API_KEY.",

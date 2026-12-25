@@ -1,3 +1,4 @@
+// read_pages: web pages as readable text, for a conversation whose engine has no fetch of its own. Free, read-only.
 import { readPage, type PageRead } from "../page-reader.ts";
 import type { ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
@@ -22,6 +23,7 @@ export const READ_PAGES_DEFINITION = {
 
 type Reader = (url: string) => Promise<PageRead>;
 
+/** A refusal is about this reader only: a page on the computer Tako runs on is still reachable from a job there. */
 const LOCAL_PAGE_ROUTE = "This reader opens only public pages, but a page on this computer is still yours to check: a background job (background_job) runs on this computer and can read it on a schedule, and so can your shell or browser when you have them. Only a page on another machine of theirs needs that machine under Works on.";
 
 function onThisComputer(raw: string): boolean {
@@ -48,6 +50,7 @@ function pageText(page: PageRead, offset: number): string {
 export async function callReadPages(args: Json, read: Reader = (url) => readPage(url)): Promise<ToolCallResult> {
   const urls = [...new Set((Array.isArray(args.urls) ? args.urls : []).filter((url): url is string => typeof url === "string").map((url) => url.trim()).filter(Boolean))];
   if (!urls.length) return { text: `${READ_PAGES_TOOL} needs urls: 1 to ${MAX_URLS} web addresses.`, isError: true };
+  if (urls.length > MAX_URLS) return { text: `${READ_PAGES_TOOL} reads at most ${MAX_URLS} pages per call.`, isError: true };
   const offset = typeof args.offset === "number" && Number.isInteger(args.offset) && args.offset > 0 ? args.offset : 0;
   const pages = await Promise.all(urls.map((url) => read(url).catch((): PageRead => ({ ok: false, url, error: "The page could not be reached." }))));
   const text = pages.map((page) => pageText(page, offset)).join("\n\n");

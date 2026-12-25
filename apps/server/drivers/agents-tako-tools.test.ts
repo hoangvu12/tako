@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { availableTools, catalogProfileFromEnv, fullInputSchema } from "./agents-catalog.ts";
+import { TAKO_TOOL_DEFINITIONS } from "./agents-tako-tools.ts";
 
 const listed = (env: Record<string, string>) => availableTools(catalogProfileFromEnv({ TAKO_BOT_ID: "milo", TAKO_CHIEF_OF_STAFF: "1", ...env }));
 
@@ -21,5 +22,6 @@ describe("Tako's two notification tools on the wire", () => {
     ]);
     expect(milo[1]!.inputSchema.properties.ids).toEqual({ type: "array", items: { type: "string" } });
     expect(fullInputSchema("mark_notifications_read")).toMatchObject({ properties: { ids: { type: "array", maxItems: 40 } } });
+    expect(JSON.stringify(TAKO_TOOL_DEFINITIONS)).not.toMatch(/"(oneOf|anyOf|allOf|const|format)"/);
   });
 });

@@ -1,10 +1,13 @@
+export { TOOL_CANCELLED } from "../../../packages/shared/tool-cancel.ts";
 export const TOOL_INTERRUPTED = "Tool interrupted; an operation already dispatched may have taken effect. Verify its state before retrying.";
 
 export type ActiveChatTurn = {
   abort: AbortController;
   turnId: string;
   done: Promise<void>;
+  /** Set once the turn stops taking rounds: a later steer goes to the next turn instead. */
   ending: boolean;
+  /** The calls of the turn's current batch, by provider call id, each with its own abort. */
   toolAborts: Map<string, AbortController>;
 };
 

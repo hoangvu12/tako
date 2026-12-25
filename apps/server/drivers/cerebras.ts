@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
-import { keyProviderConfig, keyProviderModels, listedRows, type KeyProviderConfig } from "./openai-key-provider.ts";
+import { requireHttpsOrLoopback } from "../provider-key-check.ts";
 
 const DEFAULT_URL = "https://api.cerebras.ai/v1";
 // The account tier is unknown: use the shared free-tier limit, not paid 128K.
@@ -13,14 +13,26 @@ const DEFAULT_MODELS: ModelCatalog = {
     { id: "qwen-3.8-27b", label: "Qwen3.8 27B", contextWindow: 65536 },
   ],
 };
-const decodeConfig = keyProviderConfig(DEFAULT_URL, "Cerebras");
+const configSchema = z.object({
+  url: z.string().trim().url().default(DEFAULT_URL),
+  model: z.string().trim().min(1).optional(),
+  tools: z.boolean().optional(),
+});
+type CerebrasConfig = z.output<typeof configSchema>;
+
+function decodeConfig(raw: unknown): CerebrasConfig {
+  const config = configSchema.parse(raw ?? {});
+  config.url = config.url.replace(/\/+$/, "");
+  requireHttpsOrLoopback(config.url, "Cerebras");
+  return config;
+}
 
 const modelCard = z.object({ id: z.string().min(1) });
 
 /** Cerebras answers "Only 'text' content type can be used" for these. */
 const TEXT_ONLY_MODELS = /^(?:gpt-oss|llama3\.1-8b|llama-3\.3-70b)/i;
 
-export const CerebrasDriver: ProviderDriver<KeyProviderConfig> = {
+export const CerebrasDriver: ProviderDriver<CerebrasConfig> = {
   driverKind: "cerebras",
   metadata: { displayName: "Cerebras (API)", supportsMultipleInstances: true, access: "api" },
   models: DEFAULT_MODELS,
@@ -36,25 +48,42 @@ export const CerebrasDriver: ProviderDriver<KeyProviderConfig> = {
     const apiKey = (input.environment.CEREBRAS_API_KEY ??
       (config.url === DEFAULT_URL ? process.env.CEREBRAS_API_KEY : undefined) ?? "").trim();
     const known = new Map(DEFAULT_MODELS.options.map((option) => [option.id, option]));
-    const { models, refreshModels } = keyProviderModels({
-      config, apiKey, defaults: DEFAULT_MODELS,
-      read: (answer) => {
+    const withConfiguredModel = (options: ModelCatalog["options"]): ModelCatalog => {
+      const preferred = config.model ?? DEFAULT_MODELS.default;
+      if (config.model && !options.some((option) => option.id === config.model)) {
+        options = [{ id: config.model, label: config.model }, ...options];
+      }
+      return { default: options.some((option) => option.id === preferred) ? preferred : options[0].id, options };
+    };
+    let catalog = withConfiguredModel(DEFAULT_MODELS.options);
+    const refreshModels = async () => {
+      if (!apiKey) return;
+      try {
+        const response = await fetch(`${config.url}/models`, {
+          headers: { authorization: `Bearer ${apiKey}` },
+          redirect: "error",
+          signal: AbortSignal.timeout(8_000),
+        });
+        if (!response.ok) return;
+        const json: unknown = await response.json();
+        const rows = Array.isArray(json) ? json : z.object({ data: z.array(z.unknown()) }).parse(json).data;
         const options: ModelCatalog["options"] = [];
         const seen = new Set<string>();
-        for (const row of listedRows(answer)) {
+        for (const row of rows) {
           const parsed = modelCard.safeParse(row);
           if (!parsed.success || !parsed.data.id.trim() || seen.has(parsed.data.id)) continue;
           seen.add(parsed.data.id);
           options.push(known.get(parsed.data.id) ?? { id: parsed.data.id, label: parsed.data.id });
         }
-        return options;
-      },
-    });
+        if (options.length) catalog = withConfiguredModel(options);
+      } catch {}
+    };
+    if (apiKey) void refreshModels();
     return createOpenAIChatRuntime({
       input, driverKind: "cerebras", apiKey, apiUrl: config.url,
-      tools: config.tools, models, refreshModels, reasoning: true,
+      tools: config.tools, models: () => catalog, refreshModels, reasoning: true,
       reasoningReplayField: "reasoning",
-      imageInput: (model) => !TEXT_ONLY_MODELS.test(model),
+      computerUse: true, imageInput: (model) => !TEXT_ONLY_MODELS.test(model),
       requestBody: (model, messages, stream) => ({
         model, messages, stream,
         ...(stream ? { stream_options: { include_usage: true } } : {}),

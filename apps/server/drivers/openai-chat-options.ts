@@ -31,6 +31,8 @@ export interface RuntimeOptions<Config> {
   missingKeyError: string;
   unavailableReason: string;
   timeoutMs: number;
+  /** Ask a server on this machine or network for its models this often while a reply is pending, and stop the reply
+   * when it misses LIVENESS_MISSES checks in a row: it crashed, froze or left the network. */
   livenessEveryMs?: number;
   nativeLog: NativeLog;
   refreshModels?: () => Promise<void>;
@@ -41,13 +43,19 @@ export interface RuntimeOptions<Config> {
   contentText?: (content: unknown) => string;
   billing?: "metered";
   includeUsageInCompleted?: boolean;
+  noBodyError?: string;
+  retryScale?: number;
   tools?: boolean;
+  computerUse?: boolean;
+  /** A text-only model keeps the computer and browser tools but never receives a screenshot or attachment. */
   imageInput?: (model: string) => boolean;
   /** The name to send for a model, when its server knows it by another. */
   servedModel?: (model: string) => Promise<string>;
   /** A model on this machine or network: read a tool call it wrote as text, stop it repeating itself, and send it back
    * to fix a failed call instead of ending the turn on it. */
   localModel?: boolean;
+  /** Which models take a reasoning effort, and at which levels; any other model is sent none. */
   effort?: ModelEffort;
+  /** The models the server lists now, and the one of them a model it refused clearly means; null when it lists none. */
   resolveModel?: (model: string) => Promise<{ use?: string; listed: string[] } | null>;
 }

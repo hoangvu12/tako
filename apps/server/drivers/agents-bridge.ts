@@ -6,7 +6,6 @@ import { isOutboundTool } from "../../../packages/shared/outbound.ts";
 import { READ_ONLY_ANNOTATIONS } from "../agent-tool-policy.ts";
 import { bm25Ranker } from "../mcp-directory.ts";
 import { AGENTS_TOOL_ALIASES } from "../../../packages/shared/agents-tool-names.ts";
-import { isRecord } from "../../../packages/shared/json.ts";
 import type { Json } from "./agents-client.ts";
 import { TAKO_SCRIPT_TOOL } from "./agents-script-tool.ts";
 
@@ -23,11 +22,13 @@ export type BridgeTool = {
   annotations?: unknown;
 };
 
+/** What a bridge tool answers itself, when it runs nothing. */
 export interface BridgeAnswer {
   text: string;
   isError?: boolean;
 }
 
+/** What one bridge call comes to: the tool to run, or the answer to give. */
 export type BridgeRoute = { name: string; arguments: Json; writeToFile?: true } | { answer: BridgeAnswer };
 
 const EVERY_TURN_TOOLS = ["set_status", "send_message"];
@@ -51,13 +52,14 @@ function lead(text: string, max: number): string {
 
 function compactSchema(schema: unknown, depth = 0): unknown {
   if (Array.isArray(schema)) return schema.map((entry) => compactSchema(entry, depth));
-  if (!isRecord(schema)) return schema;
+  if (!record(schema)) return schema;
   return Object.fromEntries(Object.entries(schema).flatMap(([key, value]): Array<[string, unknown]> =>
     key === "description" && typeof value === "string" ? (depth > 1 ? [] : [[key, lead(value, FIELD_LEAD_CHARS)]])
       : key === "enum" || key === "required" || key === "const" || key === "default" || key === "examples" ? [[key, value]]
         : [[key, compactSchema(value, key === "properties" || key === "items" ? depth + 1 : depth)]]));
 }
 
+/** The short listing of a big tool; the same name, call shape and checks as the whole one. */
 export function compactBridgeTool(tool: BridgeTool): BridgeTool {
   if (JSON.stringify(tool).length <= BRIDGE_COMPACT_OVER_CHARS) return tool;
   return { ...tool, description: `${lead(tool.description, LEAD_CHARS)} Before your first call in a chat, read its full guide with ${FIND_TOOL}("${tool.name}").`, inputSchema: compactSchema(tool.inputSchema) as Json };
@@ -68,8 +70,14 @@ export const FIND_MATCHES_MAX = 3;
 /** Under the proxy's 24,000-character result cut, so no schema is cut in half; the first match is always whole. */
 const FIND_CHARS_MAX = 20_000;
 const QUERY_CHARS = 1_000;
+/** Room for the hidden tools' names in find_tool's own description. */
 export const BRIDGE_NAMES_MAX_CHARS = 1_200;
+/** Room kept to say how many names were left out. */
 const MORE_NAMES_CHARS = 24;
+
+function record(value: unknown): value is Json {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
 
 /** The agents server's prefix on its tools, per engine: Claude `mcp__agents__`, ACP `agents__`, the chat
  * runtime and Pi `agents_`, Codex none. */
@@ -83,7 +91,7 @@ function calledByItsOwnName(name: string): boolean {
 
 /** The tool a use_tool call names, for a gate that judges a call by its name; undefined otherwise. */
 export function bridgedCallTarget(name: string, args: unknown): string | undefined {
-  const target = name === USE_TOOL && isRecord(args) ? args.name : undefined;
+  const target = name === USE_TOOL && record(args) ? args.name : undefined;
   return typeof target === "string" && target.trim() ? target : undefined;
 }
 
@@ -187,7 +195,7 @@ export function createToolBridge(tools: readonly BridgeTool[]): ToolBridge {
   const listedNames = new Set(listed.map((tool) => tool.name));
 
   async function find(args: unknown): Promise<BridgeAnswer> {
-    const query = isRecord(args) && typeof args.query === "string" ? args.query.trim() : "";
+    const query = record(args) && typeof args.query === "string" ? args.query.trim() : "";
     if (!query || query.length > QUERY_CHARS) return { text: FIND_USAGE, isError: true };
     const named = Object.hasOwn(AGENTS_TOOL_ALIASES, query) ? AGENTS_TOOL_ALIASES[query]!.tools[0]! : query;
     const shortened = hot.find((tool) => tool.name === named && compactBridgeTool(tool) !== tool);
@@ -196,7 +204,7 @@ export function createToolBridge(tools: readonly BridgeTool[]): ToolBridge {
     const ranked = await bm25Ranker(named, hidden, FIND_MATCHES_MAX);
     const matches: Array<Pick<BridgeTool, "name" | "description" | "inputSchema">> = [];
     let chars = 0;
-    for (const candidate of ranked) {
+    for (const candidate of ranked.slice(0, FIND_MATCHES_MAX)) {
       // Security: only ever a tool of this turn's profile, whatever the ranker returns.
       const tool = hidden.find((entry) => entry.name === candidate.name);
       if (!tool) continue;
@@ -213,10 +221,10 @@ export function createToolBridge(tools: readonly BridgeTool[]): ToolBridge {
 
   // Only the call's shape is checked here: the tool reads its own arguments, as on a direct call.
   function use(args: unknown): BridgeRoute {
-    const name = isRecord(args) && typeof args.name === "string" ? args.name : "";
-    const input = isRecord(args) ? args.arguments : undefined;
-    const writeToFile = isRecord(args) ? args.write_to_file : undefined;
-    if (!name.trim() || (input != null && !isRecord(input)) || (writeToFile !== undefined && typeof writeToFile !== "boolean")) return { answer: { text: USE_USAGE, isError: true } };
+    const name = record(args) && typeof args.name === "string" ? args.name : "";
+    const input = record(args) ? args.arguments : undefined;
+    const writeToFile = record(args) ? args.write_to_file : undefined;
+    if (!name.trim() || (input != null && !record(input)) || (writeToFile !== undefined && typeof writeToFile !== "boolean")) return { answer: { text: USE_USAGE, isError: true } };
     // Security: a name outside the profile is passed on, so the proxy's one unknown-tool check refuses it
     // exactly as it would a direct call.
     if (profile.has(name) && calledByItsOwnName(name)) {

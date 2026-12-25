@@ -1,3 +1,6 @@
+// Tako's notification tools: read the unread notifications, then mark finished work read. The catalog shows them
+// only to a Tako; the internal route (apps/server/routes/tako-notifications.ts) refuses every other bot regardless.
+// The guidance lives in their results, so the descriptions that ride every Tako turn stay short.
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 import { agentToolAnnotations } from "../agent-tool-policy.ts";
