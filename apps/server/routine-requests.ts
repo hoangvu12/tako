@@ -862,7 +862,6 @@ function routineSnapshot(routine: Routine, action: "update" | "delete"): Routine
     ...(routine.resultsThreadId ? { resultsThreadId: routine.resultsThreadId } : {}),
     ...(routine.checks ? { checks: routine.checks } : {}),
     ...(routine.access ? { access: routine.access } : {}),
-    ...(routine.timing ? { timing: routine.timing } : {}),
     ...(routine.modelSelection ? { modelSelection: routine.modelSelection } : {}),
     ...(routine.fallback ? { fallback: routine.fallback } : {}),
     ...(notes ? { notes } : {}),
@@ -1124,7 +1123,7 @@ export class RoutineRequestService {
             ...(before.runOnStartup ? { runOnStartup: true } : {}), watch: before.watch,
             ...(before.probe ? { probe: before.probe } : {}), ...(before.chain ? { chain: before.chain } : {}),
             ...(before.resultsThreadId ? { resultsThreadId: before.resultsThreadId } : {}),
-            checks: before.checks, access: before.access, timing: before.timing, modelSelection: before.modelSelection, fallback: before.fallback,
+            checks: before.checks, access: before.access, modelSelection: before.modelSelection, fallback: before.fallback,
           }, undefined, { fromOutside: before.changedFromOutside === true, sourceThreadId: before.sourceThreadId }).id;
           if (before.notes) this.routines.setNotes(restoredId, before.notes);
           break;

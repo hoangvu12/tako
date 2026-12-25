@@ -2088,12 +2088,12 @@ describe("a bot's own routine changes", () => {
     expect(routines.listRoutines()).toEqual([expect.objectContaining({ name: "Mugs", probe, checks: ["probe"] })]);
   });
 
-  it("brings a deleted routine back with its access limit, checks, timing, AI, notes and outside mark", async () => {
+  it("brings a deleted routine back with its access limit, checks, AI, notes and outside mark", async () => {
     const { service, routines } = own();
     const daily = { type: "daily" as const, time: "09:00", weekdays: [1] };
     const kept = {
       drafts: { access: "read-and-draft" as const, checks: ["mail" as const], modelSelection: { instanceId: "codex", model: "gpt-5" }, fallback: [{ instanceId: "claude", model: "sonnet" }] },
-      flexible: { timing: "around" as const, fallback: [] },
+      "no backups": { fallback: [] },
     };
     const made = Object.entries(kept).map(([name, fields]) =>
       routines.create({ botId: "bot-a", name, prompt: `Do ${name}.`, schedule: daily, ...fields }, undefined, { fromOutside: name === "drafts" }));
@@ -2104,8 +2104,8 @@ describe("a bot's own routine changes", () => {
     }
     const restored = (name: string) => routines.listRoutines().find((routine) => routine.name === name);
     expect(restored("drafts")).toMatchObject({ ...kept.drafts, notes: "Rosa already has an answer.", changedFromOutside: true });
-    expect(restored("flexible")).toMatchObject(kept.flexible);
-    expect(restored("flexible")).not.toHaveProperty("changedFromOutside");
+    expect(restored("no backups")).toMatchObject(kept["no backups"]);
+    expect(restored("no backups")).not.toHaveProperty("changedFromOutside");
   });
 
   it("brings a deleted one-off watch back with the chat it was made in, so it still ends with its first report", async () => {

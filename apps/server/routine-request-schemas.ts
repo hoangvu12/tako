@@ -272,7 +272,6 @@ export const storedSnapshotSchema = storedDefinitionSchema.extend({
   resultsThreadId: z.string().min(1).max(128).optional(),
   checks: z.array(z.enum(ROUTINE_CHECKS)).optional(),
   access: z.literal("read-and-draft").optional(),
-  timing: z.literal("around").optional(),
   modelSelection: aiSchema.optional(),
   fallback: z.array(aiSchema).max(MAX_BACKUPS).optional(),
   notes: z.string().max(ROUTINE_NOTES_MAX).optional(),
