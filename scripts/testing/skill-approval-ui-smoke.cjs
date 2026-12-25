@@ -85,9 +85,7 @@ module.exports = async function verifySkillApprovalUi({ root, home, url, api, un
     });
     for (const window of windows) await until(async () => (await state(window)).messageIds.includes(reply.id));
     writeFileSync(join(evidence, "after-delete.png"), (await windows[0].webContents.capturePage()).toPNG());
-    const result = { deny: true, missingStageDeny: true, activeThreadDeletion: true, secondClient: true, savedConversationIntact: true, sentAfterDeletion: true, botRetained: true };
-    writeFileSync(join(evidence, "results.json"), JSON.stringify(result, null, 2));
-    console.log(JSON.stringify({ ...result, evidence }));
+    console.log(evidence);
   } catch (error) {
     writeFileSync(join(evidence, "failure.json"), JSON.stringify({ bot: await readBot(), ui: await state(windows[0]) }, null, 2));
     writeFileSync(join(evidence, "failure.png"), (await windows[0].webContents.capturePage()).toPNG());

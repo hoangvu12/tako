@@ -42,7 +42,6 @@ const { values } = parseArgs({
     bots: { type: "string", default: "150" },
     threads: { type: "string", default: "300" },
     messages: { type: "string", default: "2000" },
-    advanced: { type: "boolean", default: false },
     out: { type: "string" },
     keep: { type: "boolean", default: false },
     screenshots: { type: "string" },
@@ -51,7 +50,7 @@ const { values } = parseArgs({
 const only = new Set((values.only ?? PHASES.join(",")).split(",").map((phase) => phase.trim()).filter(Boolean));
 for (const phase of only) if (!(PHASES as readonly string[]).includes(phase)) throw new Error(`unknown phase ${phase}; phases: ${PHASES.join(", ")}`);
 const IDLE_MS = Number(values["idle-seconds"]) * 1000;
-const STORAGE = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1", "tako-advanced-mode": values.advanced ? "1" : "0" };
+const STORAGE = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "grok-move-2026-11": "1", "tako-advanced-mode": values.advanced ? "1" : "0" };
 const log = (line: string) => process.stderr.write(`bench-desktop: ${line}\n`);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const round = (value: number, digits = 1) => Math.round(value * 10 ** digits) / 10 ** digits;
@@ -368,7 +367,7 @@ const cpuDelta = (before: Record<string, number>, after: Record<string, number>)
   Object.fromEntries(Object.keys(after).map((type) => [type, Math.round((after[type]! - (before[type] ?? 0)) * 1000)]));
 
 const COMPONENT_GROUPS: Record<string, RegExp> = {
-  sidebar: /^(Sidebar|BotThreadList|BotListItem|GroupListItem|PinnedCircle|ThreadRow|PlacesRail)/,
+  sidebar: /^(Sidebar|BotListItem|PinnedCircle|ThreadRow)/,
   composer: /Composer|MentionTextarea/,
   transcript: /^(ChatView|ChatRows?|MessagesList|Bubble|MessageActions|ReactionChips|AttachmentGallery|ActivityChip|TurnPresence|CallRecordRow)/,
   markdown: /Markdown/,
@@ -598,7 +597,7 @@ async function main() {
       const firstOpen: Record<string, Record<string, number>> = {};
       for (const [condition, { cpu, latencyMs }] of Object.entries(conditions)) {
         firstOpen[condition] = {};
-        for (const name of ["SettingsModal", "ConnectAppsWindow", "ComputerPanel", "BotSettingsDialog", "TeamMapPage"]) {
+        for (const name of ["SettingsModal", "ConnectAppsWindow", "ComputerPanel", "BotSettingsDialog"]) {
           const file = assets.find((asset) => asset.startsWith(`${name}-`) && asset.endsWith(".js"));
           if (!file) continue;
           const open = await chrome.newPage({ storage: STORAGE });

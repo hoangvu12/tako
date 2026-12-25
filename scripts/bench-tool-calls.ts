@@ -90,7 +90,6 @@ async function main() {
     })) { /* drain */ }
     console.log(`${`batch of ${count} independent reads at ${READ_MS} ms each`.padEnd(54)} wall ${(performance.now() - started).toFixed(0).padStart(7)} ms`);
   }
-  console.log(`stub harness requests: ${harness.requests()}`);
   await harness.close();
   await rm(folder, { recursive: true, force: true });
 }

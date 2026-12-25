@@ -67,7 +67,7 @@ module.exports = async function verifyApprovalUi({ root, url, api, until, grant 
     await until(async () => (await text()).includes("Just do it in every chat"));
     assert.equal(calls, 2);
     writeFileSync(join(evidence, "all-threads.png"), (await window.webContents.capturePage()).toPNG());
-    console.log(JSON.stringify({ ui: true, threadFullAtOnce: true, allThreadsFullAtOnce: true, noConfirmation: true, sentAfterGrant: true, narrowLayout: true, safetyGuidance: true, evidence }));
+    console.log(evidence);
   } catch (error) {
     console.error("Approval fixture UI:", await text());
     throw error;

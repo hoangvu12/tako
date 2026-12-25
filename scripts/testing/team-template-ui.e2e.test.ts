@@ -85,6 +85,5 @@ describe("additive template imports in the real renderer", () => {
     }
     const evidence = join(ROOT, ".tako-scratch", "verify-evidence", "template-import-sections.png");
     await ui("screenshot", "--out", evidence);
-    process.stdout.write(`${JSON.stringify({ fixture: info!, screenshot: evidence, libraryAndFileImports: true, originalConversationUnchanged: true })}\n`);
   }, launchTimeout + 120_000);
 });

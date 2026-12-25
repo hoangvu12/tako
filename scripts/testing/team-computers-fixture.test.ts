@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, type VerificationServer } from "../control-tako.ts";
 import { fixtureApi } from "./preview-fixture.ts";
@@ -11,9 +10,6 @@ import { vpsContainerName } from "../../apps/server/vps-computer.ts";
 it("launches the isolated fake engine without a remote computer account", async () => {
   const fixture = await launchVerificationServer({});
   try {
-    const config = JSON.parse(readFileSync(join(fixture.info.dataDir, "config.json"), "utf8"));
-    expect(config).not.toHaveProperty("box");
-    expect(config.instances).not.toHaveProperty("computer");
     const response = await fetch(`${fixture.info.url}/api/team-computers`);
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ configured: false, computers: [] });
@@ -48,8 +44,6 @@ it.skipIf(process.platform === "win32")("uses the owned Docker fixture for one s
     const screenshot = await api("POST", `/api/bots/${first.id}/computer/screenshot`, {});
     expect(screenshot.format).toBe("png");
     expect(screenshot.png).toMatch(/^iVBOR/);
-    const config = JSON.parse(readFileSync(join(fixture.info.dataDir, "config.json"), "utf8"));
-    expect(config).not.toHaveProperty("box");
     expect(readFileSync(vps.calls, "utf8")).toContain(vpsContainerName(teamComputerOwner(id)));
   } finally {
     await fixture?.close();

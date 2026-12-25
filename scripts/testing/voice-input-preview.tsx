@@ -7,7 +7,6 @@ import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/Deskt
 import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
-import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
 import { DEFAULT_VOICE_PREFS, setVoicePrefs } from "../../apps/web/src/lib/voice-input/prefs";
 import { StoreProvider, useStore } from "../../apps/web/src/state/store";
 import "../../apps/web/src/styles.css";
@@ -15,7 +14,6 @@ import "../../apps/web/src/styles/overlays.css";
 import "../../apps/web/src/styles/motion.css";
 
 setLocale("en");
-setEmailGateDone("skipped");
 const params = new URLSearchParams(location.search);
 applySkin(SKINS.find((one) => one.id === params.get("skin"))?.id ?? "grok");
 setVoicePrefs({ ...DEFAULT_VOICE_PREFS, firstRunSeen: !params.has("firstRun") });

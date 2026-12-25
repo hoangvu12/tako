@@ -240,7 +240,7 @@ async function run() {
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, preload },
   });
   const permissionAsks = [];
-  const permissions = appPermissionHandlers({ rendererOrigin: () => origin, mainContents: () => win.webContents, cloudHomeOrigin: () => null, cloudHomeRestoring: () => null });
+  const permissions = appPermissionHandlers({ rendererOrigin: () => origin, mainContents: () => win.webContents });
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
     permissions.request(contents, permission, (granted) => {
       permissionAsks.push({ permission, origin: details?.requestingUrl ?? "", isMainFrame: details?.isMainFrame, granted });
@@ -280,14 +280,11 @@ async function run() {
     if (!probe) await new Promise((resolve) => setTimeout(resolve, 100));
   }
   assert.ok(probe, "the frame reported");
-  trace("step: reported");
   const navigated = Date.now() + 60_000;
   while (navigations.filter((entry) => entry.url.startsWith(input.sinkOrigin)).length < 2 && Date.now() < navigated) {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  trace("step: waited");
   const calls = await js("window.__calls");
-  trace("step: calls");
   const frameUrl = await js(`(() => { try { return document.querySelector("#box-probe iframe").contentWindow.location.href; } catch (e) { return "cross-origin"; } })()`);
   report("report.json", JSON.stringify({ probe, navigations, opens, permissionAsks, calls, frameUrl }, null, 2));
 

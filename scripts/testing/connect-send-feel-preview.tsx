@@ -9,14 +9,12 @@ import { ConnectPanel, type ConnectFlowHandle } from "../../apps/web/src/compone
 import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
-import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
 import { StoreProvider, useStore } from "../../apps/web/src/state/store";
 import "../../apps/web/src/styles.css";
 import "../../apps/web/src/styles/overlays.css";
 import "../../apps/web/src/styles/motion.css";
 
 setLocale("en");
-setEmailGateDone("skipped");
 const params = new URLSearchParams(location.search);
 applySkin(SKINS.find((one) => one.id === params.get("skin"))?.id ?? "grok");
 const sendLag = Number(params.get("sendlag")) || 0;

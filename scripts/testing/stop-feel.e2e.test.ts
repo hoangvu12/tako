@@ -181,7 +181,6 @@ type Run = { rows: Row[]; serverIdle: number | null; interruptMs: number | null 
     const lagged = await run("02-stop-400ms", 400);
     report.errors = errors;
     writeFileSync(join(evidence, "report.json"), JSON.stringify(report, null, 1));
-    console.log(JSON.stringify(report, null, 1));
     for (const summary of [local, lagged]) {
       expect(summary.buttonGone, "the Stop button gives way within a frame or two").not.toBeNull();
       expect(summary.buttonGone!).toBeLessThanOrEqual(50);

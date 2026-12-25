@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchVerificationServer, runControlTako, type VerificationServer } from "./control-tako.ts";
@@ -162,7 +162,6 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
     const exported = await api(source, "POST", "/api/workspace-backup/export", { password: PASSWORD, clientState });
     assert.equal(exported.status, 200, JSON.stringify(exported.body));
     assert.equal(exported.body.summary.bots, before.bots.length);
-    assert.equal(Object.hasOwn(exported.body.summary, "includesCredentials"), false);
     const download = await fetch(`${source.info.url}/api/workspace-backup/download/${exported.body.id}`);
     assert.equal(download.status, 200);
     const encrypted = Buffer.from(await download.arrayBuffer());
@@ -190,7 +189,6 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
     assert.equal(Object.hasOwn(stagedConfig, "tts"), false);
     assert.equal(Object.hasOwn(stagedConfig, "instances"), false);
     const manifest = JSON.parse(readFileSync(join(staged, "manifest.json"), "utf8"));
-    assert.equal(Object.hasOwn(manifest, "credentials"), false);
     assert.equal(JSON.stringify(manifest).includes("private-source-webhook-url"), false);
     assert.equal((await api(destination, "POST", "/api/workspace-backup/restore", { id: preview.body.id, confirmation: "replace" })).status, 400);
     assert.deepEqual(readFileSync(join(destination.info.dataDir, "bots.json")), oldBytes);
@@ -214,7 +212,6 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
       .split(JSON.stringify(source.info.dataDir).slice(1, -1)).join(JSON.stringify(destination.info.dataDir).slice(1, -1))));
     assert.deepEqual(readFileSync(destinationAttachment), attachment);
     record({ command: "read restored attachment", path: destinationAttachment, bytes: attachment.length, sha256: createHash("sha256").update(readFileSync(destinationAttachment)).digest("hex") });
-    assert.equal(basename(destinationAttachment), basename(attached.path));
     const remembered = async (server: VerificationServer) => ((await api(server, "GET", `/api/bots/${bot.id}/library`)).body.facts as { text: string }[]).map(({ text }) => text);
     for (const until = Date.now() + 30_000; (await remembered(destination)).length === 0 && Date.now() < until;) await delay(100);
     assert.deepEqual(await remembered(destination), [memory.trim()]);

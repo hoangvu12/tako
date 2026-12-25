@@ -220,14 +220,6 @@ describe("page health and browser steps on the real engine", () => {
     expect(size[0]).toContain("1280x720");
   }, 120_000);
 
-  run("costs little per call: logged for the record", async () => {
-    const recorded = timings.filter((timing) => timing.tool !== "preview_frame" && timing.stepsMs !== undefined);
-    expect(recorded.length).toBeGreaterThan(5);
-    const by = (tool: string) => recorded.filter((timing) => timing.tool === tool).map((timing) => Math.round(timing.stepsMs!));
-    console.log(`browser evidence e2e steps ms: ${JSON.stringify({ open: by("agent_browser_open"), click: by("agent_browser_click"), fill: by("agent_browser_fill"), snapshot: by("agent_browser_snapshot"), eval: by("agent_browser_eval") })}`);
-    const images = steps().filter((step) => step.bytes).map((step) => step.bytes as number);
-    console.log(`browser evidence e2e image bytes: ${JSON.stringify(images)}`);
-  });
 });
 
 describe("recorded browser steps through the real server", () => {

@@ -39,10 +39,8 @@ export function readStories(dir: string): Story[] {
     const [apps = "", afterApps = ""] = rest.split("\n\n--- checks\n");
     const [checks = ""] = afterApps.split("\n\n--- judge\n");
     const title = head!.split("\n")[0]!;
-    // stories recorded before the runner hid quiet runs: a bare NOTHING NEW was never shown to the person
-    const shown = head!.split("\n\n").filter((block) => !block.trim().endsWith("): NOTHING NEW")).join("\n\n");
     const world = loadWorld(r?.world ?? "founder");
-    return { id: r?.id ?? key.replace(/-\d+$/, ""), run: String(r?.run ?? 1), title, story: shown.slice(title.length).trim(), apps, checks, botName: world.botName, person: world.persona.name.split(" ")[0]! };
+    return { id: r?.id ?? key.replace(/-\d+$/, ""), run: String(r?.run ?? 1), title, story: head!.slice(title.length).trim(), apps, checks, botName: world.botName, person: world.persona.name.split(" ")[0]! };
   });
 }
 

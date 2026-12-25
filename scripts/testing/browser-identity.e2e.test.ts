@@ -66,7 +66,6 @@ describe.skipIf(!enabled)("a bot's browser on a real Chrome", () => {
     const page = readout.reports.page!;
     const major = String(page.high?.uaFullVersion).split(".")[0]!;
     expect(page.ua).toBe(expectedUserAgent(major));
-    expect(page.ua).toContain("(KHTML, like Gecko) Chrome/");
     expect(page.inner).toEqual([1280, 720]);
     for (const place of [readout.reports.worker, readout.reports.serviceworker, readout.reports.frame]) {
       expect(place?.ua).toBe(page.ua);

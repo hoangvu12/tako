@@ -1005,7 +1005,6 @@ export async function processMcpMessage(
     }
 
     if (method === "notifications/initialized") {
-      log("MCP client initialized session");
       return null;
     }
 

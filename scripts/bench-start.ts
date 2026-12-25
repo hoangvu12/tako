@@ -46,7 +46,7 @@ const RUNS = Number(opts.runs);
 const RTT_MS = Number(opts.rtt);
 const only = new Set(opts.only!.split(",").map((part) => part.trim()));
 const QUIET_MS = 800;
-const STORAGE = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1", "tako-advanced-mode": "0" };
+const STORAGE = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "grok-move-2026-11": "1" };
 const OPEN_CHAT_KEY = "tako.mobile.openChat";
 
 const log = (line: string) => process.stderr.write(`bench-start: ${line}\n`);

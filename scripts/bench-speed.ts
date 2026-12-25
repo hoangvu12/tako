@@ -136,11 +136,9 @@ async function coldStart() {
   const listening: number[] = [], health: number[] = [], bots: number[] = [], restartHealth: number[] = [];
   for (let run = 0; run < runs; run += 1) {
     const fixture = await startFixture(null, run === 0 ? opts["cpu-prof"] : undefined);
-    if (process.env.TAKO_BENCH_TRACE) console.log(fixture.log.filter((line) => line.includes(process.env.TAKO_BENCH_TRACE!)).join("\n"));
     listening.push(fixture.marks.listening); health.push(fixture.marks.health); bots.push(fixture.marks.bots);
     await stop(fixture, true);
     const again = await startFixture(fixture.dataDir, run === 0 ? opts["cpu-prof"] : undefined);
-    if (process.env.TAKO_BENCH_TRACE) console.log(again.log.filter((line) => line.includes(process.env.TAKO_BENCH_TRACE!)).join("\n"));
     restartHealth.push(again.marks.health);
     await stop(again);
   }
@@ -177,7 +175,7 @@ async function ui() {
     const routes = new Map<string, number[]>();
     for (let run = 0; run < Number(opts.runs); run += 1) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-      await context.addInitScript((storage: Record<string, string>) => { for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value); }, { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1" });
+      await context.addInitScript((storage: Record<string, string>) => { for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value); }, { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "grok-move-2026-11": "1" });
       const page = await context.newPage();
       const started = new Map<any, number>();
       page.on("request", (request: any) => started.set(request, performance.now()));
@@ -282,11 +280,6 @@ async function reply() {
       spawned.push(at("spawn")); firstEngineText.push(at("first-text"));
       firstFrame.push(marks.frame - t0); done.push(marks.done - t0);
       overhead.push(at("stdin")); delivered.push(marks.frame - t0 - at("first-text"));
-      if (process.env.TAKO_BENCH_TRACE) {
-        console.log(fixture.log.filter((line) => line.includes(process.env.TAKO_BENCH_TRACE!)).join("\n"));
-        console.log(`stamps: ${stamps.map((stamp) => `${stamp.event}@${stamp.at - wall0}`).join(" ")} frame@${round(marks.frame - t0)} sent@${round(t0 - fixture.t0)} accepted@${round(marks.accepted - fixture.t0)}`);
-        fixture.log.length = 0;
-      }
       await waitIdle(fixture, bot.id);
       await new Promise((resolve) => setTimeout(resolve, 300));
     }

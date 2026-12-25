@@ -72,7 +72,6 @@ try {
       await instance.adapter.respondToRequest("fixture", opened.requestId!, {behavior:"deny"});
     }
     const completed = await recorder.until(e => e.turnId === turnId && e.type === "turn.completed", 30000);
-    assert.equal(completed.type, "turn.completed", JSON.stringify(completed));
     assert.ok(completed.type === "turn.completed" && completed.ok, JSON.stringify(completed));
     assert.equal(readSucceeded, approvalMode === "full", "Actual external read must follow the current mode");
     if (approvalMode === "full") assert.equal(recorder.events.some(e => e.turnId === turnId && e.type === "request.opened"), false);

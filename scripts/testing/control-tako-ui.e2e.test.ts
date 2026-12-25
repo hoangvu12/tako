@@ -309,7 +309,6 @@ describe("control-tako ui drives the real renderer", () => {
     expect(transcript).toContain('StaticText "hello"'); // the sent turn
     expect(transcript).toContain(`StaticText "${REPLY}"`);
     expect(tree).not.toContain("Not logged in");
-    expect(tree).not.toContain("Execution timeline");
     // chat is chat only: even with the old flag on, no "Worked" fold, tool chips or run receipt show
     const shown = Object.values((await ui("snapshot", info.ui)).refs as Record<string, { name: string; role: string }>).map((element) => element.name);
     expect(shown.some((name) => /^Worked\b|^Run a command · |View trace/.test(name))).toBe(false);

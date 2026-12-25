@@ -14,9 +14,9 @@ const enabled = process.env.TAKO_UI_E2E === "1";
 if (!enabled) console.log("skipping the surfaces gallery: set TAKO_UI_E2E=1 for isolated browser qualification");
 
 const SETTINGS: AppSettingsSection[] = [
-  "general", "appearance", "looks", "engines", "connections", "apps", "computer", "logins", "usage", "people",
-  "backups", "skills", "import", "updates", "texting", "advanced", "builder", "about", "transfer",
-  "experimental", "companion", "remote", "desktopWorkspaces", "organization",
+  "general", "appearance", "looks", "engines", "connections", "apps", "computer", "logins", "usage",
+  "backups", "skills", "import", "updates", "texting", "advanced", "builder", "about",
+  "experimental", "companion", "remote", "desktopWorkspaces",
 ];
 const PANEL: BotSettingsSection[] = [
   "overview", "identity", "soul", "skills", "memory", "library", "routines", "access", "model", "permissions", "voice",

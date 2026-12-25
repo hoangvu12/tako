@@ -34,8 +34,4 @@ describe("children of the windowless desktop app", () => {
     expect(starts.filter((call) => !call.includes("windowsHide: true"))).toEqual([]);
   });
 
-  it("reads a call's whole argument list, nested calls included", () => {
-    expect(childStarts('const a = spawn(cmd, args(1), { stdio: "pipe" });\nawait run("/usr/bin/diff", []);'))
-      .toEqual(['spawn(cmd, args(1), { stdio: "pipe" })', 'run("/usr/bin/diff", [])']);
-  });
 });

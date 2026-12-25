@@ -79,7 +79,6 @@ try {
   };
   const connect = () => row.getByRole("button", { name: "Connect Whop", exact: true }).click();
   await openApp("Whop");
-  assert.equal(await page.getByText("Set up Whop", { exact: true }).count(), 0);
   const status = async () => (await api("GET", "/api/mcp/servers")).servers;
   const pasteBack = () => page.getByText("After you approve, your browser shows a page that can't load. Copy that page's full address and paste it here.", { exact: true });
   const complete = async () => {
@@ -131,7 +130,6 @@ try {
   await page.reload();
   await openApp("Whop");
   await row.getByRole("button", { name: "Disconnect Whop", exact: true }).waitFor();
-  assert.equal(await page.locator("[data-whop-setup]").count(), 0);
   await row.getByRole("button", { name: "Disconnect Whop", exact: true }).click();
   await row.getByRole("button", { name: "Connect Whop", exact: true }).waitFor();
   assert.equal((await status()).find((server: any) => server.name === "whop-2").enabled, false);

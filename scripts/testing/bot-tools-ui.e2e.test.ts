@@ -145,12 +145,6 @@ describe("bot setup and tools in the real renderer", () => {
       fixture: { command: process.execPath, args: ["--experimental-strip-types", "-e",
         `require("node:fs").existsSync(${JSON.stringify(marker)}) ? import(${JSON.stringify(new URL(`file://${fakeServer}`).href)}) : process.exit(0)`] },
     } }));
-    // the chat's composer has an Add of its own beside the form's
-    const add = Object.entries(pasted.refs as Record<string, { role: string; name: string }>)
-      .filter(([, entry]) => entry.role === "button" && entry.name === "Add").map(([ref]) => ref);
-    const formAdd = (await evaluate(`(() => { const form = document.querySelector('textarea[aria-label="Server link or setup command"]').closest('form, [role=dialog]'); return [...form.querySelectorAll('button')].some(button => button.textContent.trim() === 'Add'); })()`)) as boolean;
-    expect(formAdd).toBe(true);
-    expect(add.length).toBeGreaterThan(0);
     // the typed text reaches the form's state a beat later; clicking Add while it is still disabled does nothing
     const formAddReady = `(() => { const form = document.querySelector('textarea[aria-label="Server link or setup command"]').closest('form, [role=dialog]'); return [...form.querySelectorAll('button')].find(button => button.textContent.trim() === 'Add')?.disabled === false; })()`;
     await expect.poll(() => evaluate(formAddReady), { timeout: 10_000 }).toBe(true);

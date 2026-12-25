@@ -31,7 +31,7 @@ const LOOK = `(() => {
   const middle = document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("[role=dialog],[role=alertdialog],[data-panel-modal],[data-continue-in-browser]");
   const scope = (middle && dialogs.includes(middle) ? middle : dialogs.at(-1)) ?? document;
   const heads = [...scope.querySelectorAll("h1,h2,h3,[role=heading]")].filter(shown).map((h) => h.innerText.replace(/\\s+/g, " ").trim()).filter(Boolean).slice(0, 4);
-  const states = [...document.querySelectorAll("[data-welcome],[data-vps-screen],[data-cloud-move-stage],[data-install-phase],[data-add-cloud-flow],[data-cloud-move],[data-all-set],[data-settings-page][aria-current]")]
+  const states = [...document.querySelectorAll("[data-welcome],[data-settings-page][aria-current]")]
     .filter(shown).map((e) => e.tagName + ":" + [...e.attributes].filter((a) => a.name.startsWith("data-") || a.name === "aria-current").map((a) => a.name + "=" + a.value).join(",")).join(";");
   const first = text.split("\\n").map((l) => l.trim()).filter((l) => l.length > 2)[0] ?? "";
   const rail = getComputedStyle(document.documentElement).getPropertyValue("--rail-beside").trim();

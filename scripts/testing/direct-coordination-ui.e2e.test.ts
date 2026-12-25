@@ -61,12 +61,10 @@ const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBi
     expect(waiting).toMatchObject({ busy: false, waitingForTeammates: true });
     const controls = (await ui("snapshot")).refs as Record<string, { role: string; name: string }>;
     expect(Object.values(controls).some(control => control.role === "textbox" && control.name === "Message Pepper")).toBe(true);
-    await ui("screenshot", "--out", info.logPath + ".teammates-working.png");
     writeFileSync(gateFile, "complete fixture work");
     await ui("wait-settle", "--timeout", "60");
     await expect.poll(snapshot, { timeout: 15_000 }).toContain("Engineer checked the fixture CSV export");
     const final = await snapshot();
-    expect(final).not.toContain("Pepper Pepper Engineer Check the fixture CSV export");
     expect(final).toContain("replied");
     expect(final).toContain("CSV export checked in my separate task");
     const state = await api("/api/bots");

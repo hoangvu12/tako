@@ -109,7 +109,6 @@ type SendRow = { t: number; send: boolean; disabled: boolean; mic: boolean; fill
     const firstDisabled = sendRows.find((row) => row.disabled)?.t ?? null;
     const released = sendRows.find((row, index) => index > 0 && !row.send)?.t ?? null;
     const fading = sendRows.find((row) => row.arrow)?.t ?? null;
-    console.log(JSON.stringify({ firstDisabled, released, fading }));
     expect(firstDisabled, "Send grays within a frame or two of the press").not.toBeNull();
     expect(firstDisabled!).toBeLessThanOrEqual(50);
     expect(released, "Send stays until the held POST answers").not.toBeNull();
