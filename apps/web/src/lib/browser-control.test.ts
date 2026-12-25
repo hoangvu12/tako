@@ -9,7 +9,7 @@ const deferred = () => {
 };
 const settle = async () => { for (let turn = 0; turn < 50; turn++) await Promise.resolve(); };
 const ACTIONS = { mousePressed: "down", mouseReleased: "up", mouseMoved: "move" } as const;
-const mouse = (eventType: keyof typeof ACTIONS, button: "left" | "none" = "left"): PreviewStreamInput => ({ type: "mouse", action: ACTIONS[eventType], x: 10, y: 20, button, buttons: eventType === "mousePressed" ? 1 : 0, clickCount: 1, modifiers: 0 });
+const mouse = (eventType: keyof typeof ACTIONS, button: "left" | "none" = "left"): PreviewStreamInput => ({ type: "mouse", action: ACTIONS[eventType], x: 10, y: 20, button, clickCount: 1, modifiers: 0 });
 const key = (eventType: "keyDown" | "keyUp", value = "a"): PreviewStreamInput => ({ type: "key", action: eventType === "keyDown" ? "down" : "up", key: value,
   code: value === "Shift" ? "ShiftLeft" : `Key${value.toUpperCase()}`, modifiers: 0 });
 const press = mouse("mousePressed"), lift = mouse("mouseReleased"), hover = mouse("mouseMoved", "none");

@@ -54,7 +54,7 @@ describe("the live view of one conversation's browser", () => {
 
 describe("the live view in the panel's words", () => {
   it("turns v2 input into the frozen v1 actions, within their limits", () => {
-    expect(liveAction({ type: "mouse", action: "down", x: -4, y: 9000, button: "left", buttons: 1, clickCount: 7, modifiers: 2 }))
+    expect(liveAction({ type: "mouse", action: "down", x: -4, y: 9000, button: "left", clickCount: 7, modifiers: 2 }))
       .toEqual({ type: "input_mouse", eventType: "mousePressed", x: 0, y: 8192, button: "left", clickCount: 3, modifiers: 2 });
     expect(liveAction({ type: "wheel", x: 5, y: 6, deltaX: 0, deltaY: 50_000, modifiers: 0 }))
       .toEqual({ type: "input_mouse", eventType: "mouseWheel", x: 5, y: 6, button: "none", deltaX: 0, deltaY: 10_000, modifiers: 0 });
@@ -73,14 +73,14 @@ describe("the live view in the panel's words", () => {
   });
 
   it("names who holds the browser as v2 does, and that the person holds it from another view of theirs", () => {
-    expect(liveControl({ held: true, owned: true, controlling: true }, 3)).toEqual({ canOperate: true, controller: "you", generation: 3, dialog: null, owned: true });
-    expect(liveControl({ held: true, owned: true, controlling: false }, 1)).toMatchObject({ controller: "agent", owned: true });
-    expect(liveControl({ held: true, owned: false }, 1).controller).toBe("another-viewer");
-    expect(liveControl({ held: true, owned: false }, 1)).not.toHaveProperty("owned");
-    expect(liveControl({ held: false }, 1).controller).toBe("unclaimed");
-    expect(liveControl({ held: true, owned: true, controlling: true, dialog: { type: "confirm", message: "Leave?", defaultValue: "" } }, 1).dialog)
+    expect(liveControl({ held: true, owned: true, controlling: true })).toEqual({ controller: "you", dialog: null, owned: true });
+    expect(liveControl({ held: true, owned: true, controlling: false })).toMatchObject({ controller: "agent", owned: true });
+    expect(liveControl({ held: true, owned: false }).controller).toBe("another-viewer");
+    expect(liveControl({ held: true, owned: false })).not.toHaveProperty("owned");
+    expect(liveControl({ held: false }).controller).toBe("unclaimed");
+    expect(liveControl({ held: true, owned: true, controlling: true, dialog: { type: "confirm", message: "Leave?", defaultValue: "" } }).dialog)
       .toEqual({ type: "confirm", message: "Leave?", defaultValue: "" });
-    expect(liveControl({ held: true, owned: true, dialog: { type: "confirm", message: 7 } }, 1).dialog).toBeNull();
+    expect(liveControl({ held: true, owned: true, dialog: { type: "confirm", message: 7 } }).dialog).toBeNull();
   });
 
   it("reads a frame's size from its JPEG, and the page's from the metadata unless that describes the window", () => {
@@ -169,7 +169,7 @@ describe("the live client", () => {
     expect(post).toHaveBeenCalledWith({ type: "take" }, "v1");
     source.emit("control", { held: true, owned: true, controlling: true });
     expect(handlers.onControl).toHaveBeenLastCalledWith(expect.objectContaining({ controller: "you" }));
-    client.transport.send({ type: "mouse", action: "down", x: 1, y: 2, button: "left", buttons: 1, clickCount: 1, modifiers: 0 });
+    client.transport.send({ type: "mouse", action: "down", x: 1, y: 2, button: "left", clickCount: 1, modifiers: 0 });
     client.transport.send({ type: "text", text: "hi" });
     await client.transport.settle();
     expect(post.mock.calls.slice(1).map(([body]) => body.type)).toEqual(["input_mouse", "input_keyboard"]);
@@ -204,7 +204,7 @@ describe("the live client", () => {
     expect(handlers.onControl).toHaveBeenLastCalledWith(expect.objectContaining({ controller: "you", dialog }));
     const held = deferred();
     post.mockImplementationOnce(() => held.promise.then(() => ({ ok: true })));
-    client.transport.send({ type: "mouse", action: "up", x: 1, y: 2, button: "left", buttons: 0, clickCount: 1, modifiers: 0 });
+    client.transport.send({ type: "mouse", action: "up", x: 1, y: 2, button: "left", clickCount: 1, modifiers: 0 });
     client.transport.send({ type: "text", text: "after" });
     expect(client.send({ type: "dialog", accept: true })).toBe(true);
     expect(post).toHaveBeenLastCalledWith({ type: "dialog", accept: true }, "v1");
@@ -249,10 +249,10 @@ describe("the live client", () => {
     source.fail({ retryable: false, message: "Too many browser views are open." });
     expect(FixtureEventSource.instances).toHaveLength(1);
     expect(handlers.onMessage).toHaveBeenCalledWith({ type: "notice", message: "Too many browser views are open." });
-    expect(handlers.onGone).toHaveBeenCalledWith("Too many browser views are open.");
+    expect(handlers.onGone).toHaveBeenCalledOnce();
   });
 
-  it("gives up with the server's last reason, never one from a view that opened since", () => {
+  it("gives up once its reconnects run out", () => {
     vi.useFakeTimers();
     const { handlers, source } = open();
     source.fail({ retryable: true, message: "The browser could not start." });
@@ -262,7 +262,7 @@ describe("the live client", () => {
       vi.advanceTimersByTime(delay);
       FixtureEventSource.instances.at(-1)!.fail();
     }
-    expect(handlers.onGone).toHaveBeenCalledWith(undefined);
+    expect(handlers.onGone).toHaveBeenCalledOnce();
   });
 });
 
@@ -403,7 +403,7 @@ describe("a live view whose stream dropped", () => {
     source.emit("ready", { viewerId: "gone-viewer" });
     source.emit("control", { held: true, owned: true, controlling: true });
     post.mockRejectedValueOnce(Object.assign(new Error("this browser view is no longer available. Reopen the browser panel."), { status: 404 }));
-    client.transport.send({ type: "mouse", action: "down", x: 4, y: 5, button: "left", buttons: 1, clickCount: 1, modifiers: 0 });
+    client.transport.send({ type: "mouse", action: "down", x: 4, y: 5, button: "left", clickCount: 1, modifiers: 0 });
     await vi.advanceTimersByTimeAsync(0);
     expect(source.close).toHaveBeenCalledOnce();
     expect(handlers.onMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "notice" }));
@@ -419,7 +419,7 @@ describe("a live view whose stream dropped", () => {
     vi.advanceTimersByTime(1_000);
     latest().emit("ready", { viewerId: "new-viewer" });
     latest().emit("control", { held: true, owned: true, controlling: true });
-    client.transport.send({ type: "mouse", action: "down", x: 4, y: 5, button: "left", buttons: 1, clickCount: 1, modifiers: 0 });
+    client.transport.send({ type: "mouse", action: "down", x: 4, y: 5, button: "left", clickCount: 1, modifiers: 0 });
     await client.transport.settle();
     await client.transport.release();
     expect(post.mock.calls.filter(([body]) => body.type !== "ack").map(([body, viewer]) => [body.type, viewer])).toEqual([

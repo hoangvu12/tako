@@ -10,9 +10,7 @@ export interface PreviewStreamViewport {
 export type PreviewStreamMouseButton = "none" | "left" | "middle" | "right";
 
 export interface PreviewStreamControl {
-  readonly canOperate: boolean;
   readonly controller: "agent" | "you" | "another-viewer" | "unclaimed";
-  readonly generation: number;
   readonly dialog: null | {
     readonly type: string;
     readonly message: string;
@@ -29,8 +27,6 @@ export type PreviewStreamInput =
       readonly x: number;
       readonly y: number;
       readonly button: PreviewStreamMouseButton;
-      /** Pressed buttons: left 1, right 2, middle 4. */
-      readonly buttons: number;
       readonly clickCount: number;
       readonly modifiers: number;
     }
@@ -82,7 +78,7 @@ export interface PreviewStreamEvents {
   readonly onClipboard?: (text: string) => void;
   readonly onMessage?: (message: Readonly<Record<string, unknown>>) => void;
   readonly onConnectedChange: (connected: boolean) => void;
-  readonly onGone?: (reason?: string) => void;
+  readonly onGone?: () => void;
 }
 
 export interface PreviewFramePainter {

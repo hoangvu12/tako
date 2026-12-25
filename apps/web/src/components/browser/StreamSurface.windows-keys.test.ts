@@ -31,7 +31,7 @@ async function mount() {
   const connect = vi.fn((_t: unknown, handlers: PreviewStreamEvents) => { events = handlers; return { send: () => true, stop() {}, transport: { send() {}, drain: async () => {}, settle: async () => {}, size: () => 0, stopped: () => false, take: async () => {}, release: async () => {} } }; });
   await act(async () => root.render(createElement(StreamSurface, { connect, input })));
   await flush();
-  const control: PreviewStreamControl = { canOperate: true, controller: "you", generation: 1, dialog: null };
+  const control: PreviewStreamControl = { controller: "you", dialog: null };
   await act(async () => { events.onViewport({ width: 1600, height: 1000 }); events.onConnectedChange(true); events.onControl?.(control); events.onFrame(new ArrayBuffer(8)); });
   await flush();
   return { input, page: host.querySelector("textarea")! };

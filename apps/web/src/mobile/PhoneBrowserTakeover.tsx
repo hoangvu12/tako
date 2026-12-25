@@ -247,11 +247,11 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
         } else {
           clickCount = pointerState.current.lastClick?.button === button ? pointerState.current.lastClick.count : 1;
         }
-        send({ type: "mouse", action: down ? "down" : "up", x, y, button, buttons: nextButtons, clickCount, modifiers: 0 });
+        send({ type: "mouse", action: down ? "down" : "up", x, y, button, clickCount, modifiers: 0 });
         return;
       }
       const heldButton: PreviewStreamMouseButton = nextButtons & 1 ? "left" : nextButtons & 2 ? "right" : "none";
-      send({ type: "mouse", action: "move", x, y, button: heldButton, buttons: nextButtons, clickCount: 0, modifiers: 0 });
+      send({ type: "mouse", action: "move", x, y, button: heldButton, clickCount: 0, modifiers: 0 });
     },
     key: (_keysym, code) => {
       const info = KEY_CODES[code];

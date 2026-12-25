@@ -152,12 +152,12 @@ export function createLiveInputQueue(send: (body: Body) => Promise<unknown>, onE
   };
 }
 
-export function liveControl(value: { held?: unknown; owned?: unknown; controlling?: unknown; dialog?: unknown }, generation: number): PreviewStreamControl {
+export function liveControl(value: { held?: unknown; owned?: unknown; controlling?: unknown; dialog?: unknown }): PreviewStreamControl {
   const controller = value.owned === true ? (value.controlling === true ? "you" : "agent") : value.held === true ? "another-viewer" : "unclaimed";
   const dialog = value.dialog as { type?: unknown; message?: unknown; defaultValue?: unknown } | null | undefined;
   const shown = dialog && typeof dialog.type === "string" && typeof dialog.message === "string" && typeof dialog.defaultValue === "string"
     ? { type: dialog.type, message: dialog.message, defaultValue: dialog.defaultValue } : null;
-  return { canOperate: true, controller, generation, dialog: shown, ...(value.owned === true ? { owned: true } : {}) };
+  return { controller, dialog: shown, ...(value.owned === true ? { owned: true } : {}) };
 }
 
 export function createLiveStreamClient(botId: string, events: PreviewStreamEvents, post: LivePost, resume: LiveResume = { viewer: "" }, scope: Readonly<Record<string, string>> = {}, initialSize: { width: number; height: number } | null = null): LiveStreamClient {
@@ -168,14 +168,12 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
   let viewerId = "";
   let heardAt = 0;
   let attempts = 0;
-  let generation = 0;
   let control: PreviewStreamControl | null = null;
   let viewport: { width: number; height: number } | null = null;
   let retry: ReturnType<typeof setTimeout> | null = null;
   let inputBatch = 1;
   let size = initialSize;
   let sizing: { width: number; height: number } | null = null;
-  let dropReason = "";
 
   const dropped = (live: EventSource, retryable: boolean) => {
     live.close();
@@ -191,7 +189,7 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
     if (delay === undefined) {
       stopped = true;
       revivable = retryable;
-      events.onGone?.(dropReason || undefined);
+      events.onGone?.();
       return;
     }
     retry = setTimeout(connect, delay);
@@ -240,11 +238,9 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
       heardAt = Date.now();
       try { handler(JSON.parse((event as MessageEvent).data) as Record<string, unknown>); } catch {}
     });
-    listen("waiting", () => events.onMessage?.({ type: "starting" }));
     listen("ready", (data) => {
       if (typeof data.viewerId !== "string" || !data.viewerId) return;
       viewerId = data.viewerId;
-      dropReason = "";
       inputBatch = Number.isSafeInteger(data.inputBatch) ? Math.max(1, Math.min(Number(data.inputBatch), 64)) : 1;
       resume.viewer = "";
       events.onConnectedChange(true);
@@ -278,9 +274,9 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
       events.onViewport(viewport);
     });
     listen("control", (data) => {
-      const next = liveControl(data, generation);
+      const next = liveControl(data);
       if (control && next.controller === control.controller && next.owned === control.owned && JSON.stringify(next.dialog) === JSON.stringify(control.dialog)) return;
-      control = next.controller === control?.controller ? next : liveControl(data, ++generation);
+      control = next;
       events.onControl?.(control);
     });
     live.addEventListener("error", (event) => {
@@ -291,10 +287,7 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
           const data = JSON.parse(event.data) as { retryable?: unknown; message?: unknown; asleep?: unknown };
           retryable = data.retryable === true;
           if (data.asleep === true) events.onMessage?.({ type: "asleep" });
-          else if (typeof data.message === "string") {
-            dropReason = data.message;
-            events.onMessage?.({ type: "notice", message: data.message });
-          }
+          else if (typeof data.message === "string") events.onMessage?.({ type: "notice", message: data.message });
         } catch {}
       }
       dropped(live, retryable);
@@ -326,8 +319,7 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
       sendSize();
       return true;
     }
-    if (!viewerId || !control?.canOperate) return false;
-    if (control.controller !== "you") return false;
+    if (!viewerId || control?.controller !== "you") return false;
     const action = liveAction(input);
     if (!action) return false;
     // The page's question holds the input queued behind it, so its answer goes straight to the server.

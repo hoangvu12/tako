@@ -89,7 +89,7 @@ export function isAltGraph(event: Pick<KeyboardEvent, "key" | "code" | "ctrlKey"
 }
 
 export const operable = (control: PreviewStreamControl | null): boolean =>
-  control !== null && control.canOperate && control.controller !== "another-viewer";
+  control !== null && control.controller !== "another-viewer";
 
 /** How a frame of `canvas` px sits in a box of `box` px: scaled to fit and centred, as `object-contain` draws it. */
 export function letterbox(box: { width: number; height: number }, canvas: { width: number; height: number }) {
@@ -131,7 +131,7 @@ export function StreamSurface(props: {
   readonly onConnectedChange?: (connected: boolean) => void;
   readonly onFirstFrame?: () => void;
   readonly onViewport?: (viewport: PreviewStreamViewport) => void;
-  readonly onGone?: (reason?: string) => void;
+  readonly onGone?: () => void;
   /** Keep the remote browser at a fixed desktop viewport (e.g. 1280x800) instead of matching the container's phone size. */
   readonly fixedViewport?: { readonly width: number; readonly height: number };
   /** Overrides default clipboard handling when the server sends copied text back. */
@@ -316,7 +316,7 @@ export function StreamSurface(props: {
           propsRef.current.onConnectedChange?.(next);
           if (!next) setControlState(null);
         },
-        onGone: (reason) => propsRef.current.onGone?.(reason),
+        onGone: () => propsRef.current.onGone?.(),
       },
     );
     clientRef.current = client;
@@ -381,9 +381,9 @@ export function StreamSurface(props: {
       flushInput();
       const clickCount = countClick("left", clientX, clientY, event.timeStamp);
       const at = { x: point.x, y: point.y, modifiers: 0 };
-      send({ type: "mouse", action: "move", ...at, button: "none", buttons: 0, clickCount: 0 });
-      send({ type: "mouse", action: "down", ...at, button: "left", buttons: 1, clickCount });
-      send({ type: "mouse", action: "up", ...at, button: "left", buttons: 0, clickCount });
+      send({ type: "mouse", action: "move", ...at, button: "none", clickCount: 0 });
+      send({ type: "mouse", action: "down", ...at, button: "left", clickCount });
+      send({ type: "mouse", action: "up", ...at, button: "left", clickCount });
       return;
     }
     const previous = mouseButtonsRef.current;
@@ -392,35 +392,32 @@ export function StreamSurface(props: {
     const point = pagePoint(clientX, clientY, type !== "pointerdown" && (cancelled || type === "pointerup" || previous !== 0 || event.buttons !== 0));
     if (!point) return;
     const at = { x: point.x, y: point.y, modifiers: previewStreamModifiers(event) };
-    const mouse = (action: "down" | "up", button: PreviewStreamMouseButton, buttons: number) => {
+    const mouse = (action: "down" | "up", button: PreviewStreamMouseButton) => {
       if (action === "down") mouseClicksRef.current[button] = countClick(button, clientX, clientY, event.timeStamp);
-      send({ type: "mouse", action, ...at, button, buttons, clickCount: mouseClicksRef.current[button] });
+      send({ type: "mouse", action, ...at, button, clickCount: mouseClicksRef.current[button] });
     };
     if (type === "pointerdown") {
       focusInput();
       event.currentTarget.setPointerCapture(pointerId);
       flushInput();
       mouseButtonsRef.current = event.buttons & 7;
-      mouse("down", buttonOf(event.button), event.buttons);
+      mouse("down", buttonOf(event.button));
     } else if (type === "pointerup") {
       flushInput();
-      mouse("up", buttonOf(event.button), event.buttons);
+      mouse("up", buttonOf(event.button));
     } else {
       // Chords arrive as pointermove. Cancellation releases every held button.
       const next = cancelled ? 0 : event.buttons & 7;
       const changed = previous ^ next;
       if (previous !== 0 && changed !== 0) {
         flushInput();
-        let buttons = previous;
         for (const bit of [1, 2, 4]) {
-          if (!(changed & bit)) continue;
-          buttons ^= bit;
-          mouse(next & bit ? "down" : "up", pressedButtonOf(bit), buttons);
+          if (changed & bit) mouse(next & bit ? "down" : "up", pressedButtonOf(bit));
         }
         mouseButtonsRef.current = next;
       }
       if (cancelled) return;
-      pendingMoveRef.current = { type: "mouse", action: "move", ...at, button: pressedButtonOf(event.buttons), buttons: event.buttons, clickCount: 0 };
+      pendingMoveRef.current = { type: "mouse", action: "move", ...at, button: pressedButtonOf(event.buttons), clickCount: 0 };
       scheduleFlush();
     }
   };
