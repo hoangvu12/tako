@@ -54,7 +54,6 @@ describe("what a duplicated routine is created with", () => {
     });
     const script = { kind: "script" as const, url: "", command: "./check.sh", post: true as const };
     expect(duplicateRoutineInput({ ...source, checks: ["probe"], probe: script })).toMatchObject({ checks: ["probe"], probe: script });
-    expect(duplicateRoutineInput({ ...source, deliver: "brief" }).deliver).toBe("brief");
   });
 
   it("keeps every kind of schedule as it is", () => {

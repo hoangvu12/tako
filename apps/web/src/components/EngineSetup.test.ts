@@ -236,6 +236,12 @@ describe("install from Settings on the server", () => {
     expect(markup).not.toContain("text-danger");
   });
 
+  it.each([true, false])("tells the person to install their own Codex when this computer has none (install button: %s)", (server) => {
+    const markup = render({ ...npmEngine({ state: "unavailable", reason: "Tako can't find Codex on this computer. Install your own copy with npm install -g @openai/codex, then check again." }, server), instanceId: "codex", driverKind: "codex", displayName: "Codex" });
+    expect(markup).toContain("Tako uses your own copy of Codex, and this computer has none. Install Codex to use it here.");
+    expect(markup).not.toContain("text-danger");
+  });
+
   it("says in one plain line when it can't install here, with no command to copy", () => {
     const markup = render(npmEngine({ state: "unavailable", reason: "`kimi` CLI not found" }, false));
     expect(markup).not.toContain("Install Kimi here");

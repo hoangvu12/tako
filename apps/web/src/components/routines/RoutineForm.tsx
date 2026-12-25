@@ -87,7 +87,7 @@ const dayName = (day: number) => new Date(2026, 0, 4 + day).toLocaleDateString(a
 
 const PROBE_KINDS = ["page", "feed", "price"] as const;
 const webKind = (probe: RoutineProbe | null) => PROBE_KINDS.find((kind) => kind === probe?.kind);
-const WAKING = { start: "07:00", end: "23:00" };
+const DAYTIME = { start: "07:00", end: "23:00" };
 
 /** One routine's name, when and what, edited in place: a new one for `bot`, or `routine` as it is saved, with how exact
  * its time is, the hours an hourly one keeps, and an optional page, feed or price it checks before waking the bot.
@@ -204,12 +204,12 @@ export function RoutineForm({ bot, routine, onDone }: {
                 <Toggle
                   checked={when.window !== null}
                   aria-label={upperFirst(t("routines.hours.quietAtNight"))}
-                  onClick={() => patchWhen({ window: when.window === null ? (routine ? WAKING : undefined) : null })}
+                  onClick={() => patchWhen({ window: when.window ? null : DAYTIME })}
                 />
               </div>
             ) : (
               <label className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink">
-                <input type="checkbox" checked={when.window !== null} onChange={(event) => patchWhen({ window: event.target.checked ? (routine ? WAKING : undefined) : null })} />
+                <input type="checkbox" checked={when.window !== null} onChange={(event) => patchWhen({ window: event.target.checked ? DAYTIME : null })} />
                 {upperFirst(t("routines.hours.quietAtNight"))}
               </label>
             )}
@@ -220,7 +220,6 @@ export function RoutineForm({ bot, routine, onDone }: {
                 <TimeField value={when.window.end} onChange={(end) => patchWhen({ window: { ...when.window!, end: end ?? "" } })} />
               </>
             )}
-            {when.window === undefined && <span className="text-[12px] leading-4 text-ink-secondary">{t("routines.hours.learned")}</span>}
           </div>
         )}
       </div>

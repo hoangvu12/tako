@@ -46,31 +46,22 @@ function nodes(value: ReactNode): ReactElement<Props>[] {
     return [child, ...nodes(child.props.children)];
   });
 }
-function words(value: ReactNode): string {
-  return Children.toArray(value).map((child) => {
-    if (typeof child === "string" || typeof child === "number") return String(child);
-    return isValidElement<Props>(child) ? words(child.props.children) : "";
-  }).join("");
-}
 function render() {
   fixture.index = 0;
   return nodes(Sidebar({ beside: 300, open: true, onClose: () => {} }));
 }
-function plusMenu(admin: boolean | null) {
+function newBotButtons(admin: boolean | null) {
   fixture.values = [];
   fixture.admin = admin;
-  render().find((node) => node.type === "button" && String(node.props["aria-label"]).startsWith("New"))!.props.onClick!();
-  return render().filter((node) => node.props.role === "menuitem").map((node) => words(node.props.children));
+  return render().filter((node) => node.type === "button" && node.props["aria-label"] === "New bot");
 }
 
-describe("the sidebar's + menu", () => {
-  it("offers a new bot and the templates to someone who can make one, and while that isn't known yet", () => {
-    for (const admin of [true, null]) expect(plusMenu(admin)).toEqual(["New bot", "Templates"]);
+describe("the sidebar's + button", () => {
+  it("is there for someone who can make a bot, and while that isn't known yet", () => {
+    for (const admin of [true, null]) expect(newBotButtons(admin)).toHaveLength(1);
   });
 
   it("is not there for a User, who can't make a bot", () => {
-    fixture.values = [];
-    fixture.admin = false;
-    expect(render().filter((node) => node.type === "button" && String(node.props["aria-label"]).startsWith("New"))).toEqual([]);
+    expect(newBotButtons(false)).toEqual([]);
   });
 });
