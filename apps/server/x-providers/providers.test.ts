@@ -170,6 +170,16 @@ describe("web search fallback", () => {
     await expect(createWebSearchProvider({ fetcher: fakeFetch([]) }).search!({ query: "x", sort: "latest", limit: 5, sinceId: "5" }, call)).rejects.toBeInstanceOf(XSkip);
   });
 
+  it("fails rather than answering empty when X refuses every post it found", async () => {
+    const fetcher = fakeFetch([["https://search.brave.com", 200, fixture("brave-from-openai.html")], ["https://cdn.syndication.twimg.com", 503, "busy"]]);
+    await expect(createWebSearchProvider({ fetcher }).search!({ query: "from:OpenAI science", sort: "top", limit: 10 }, call)).rejects.toMatchObject({ code: "unavailable" });
+  });
+
+  it("fails too when the posts X did not refuse are deleted", async () => {
+    const fetcher = fakeFetch([["https://search.brave.com", 200, fixture("brave-from-openai.html")], [`https://cdn.syndication.twimg.com/tweet-result?id=${POST_ID}`, 503, "busy"]]);
+    await expect(createWebSearchProvider({ fetcher }).search!({ query: "from:OpenAI science", sort: "top", limit: 10 }, call)).rejects.toMatchObject({ code: "unavailable" });
+  });
+
   it("fails rather than answering empty when the index can't be reached", async () => {
     await expect(createWebSearchProvider({ fetcher: fakeFetch([["https://search.brave.com", 503, ""]]) }).search!({ query: "x", sort: "latest", limit: 5 }, call))
       .rejects.toBeInstanceOf(XResearchError);

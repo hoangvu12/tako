@@ -22,14 +22,16 @@ export async function syndicationPost(id: string, options: HttpOptions = {}): Pr
   return toPost(body);
 }
 
-/** Posts by id, a few at a time; a post that could not be read is left out. */
+/** Posts by id, a few at a time; a post that could not be read is left out, unless none could. */
 export async function syndicationPosts(ids: readonly string[], options: HttpOptions & { concurrency?: number } = {}): Promise<XPost[]> {
   const found: Array<XPost | null> = Array.from({ length: ids.length }, () => null);
+  const failures: unknown[] = [];
   let next = 0;
   const worker = async () => {
-    for (let index = next++; index < ids.length; index = next++) found[index] = await syndicationPost(ids[index]!, options).catch(() => null);
+    for (let index = next++; index < ids.length; index = next++) found[index] = await syndicationPost(ids[index]!, options).catch((error: unknown) => { failures.push(error); return null; });
   };
   await Promise.all(Array.from({ length: Math.min(options.concurrency ?? 5, ids.length) }, worker));
+  if (failures.length && found.every((post) => post === null)) throw failures[0];
   return found.filter((post): post is XPost => post !== null);
 }
 

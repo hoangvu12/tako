@@ -169,9 +169,9 @@ export interface Assignment {
   deliveredAt?: number;
   redoOf?: string;
   folder?: JobFolder;
-  /** While parked: the exact question for the person. */
   /** Its reply only acknowledged: its requester takes no turn for it (status-reply.ts). */
   statusOnly?: boolean;
+  /** While parked: the exact question for the person. */
   question?: string;
   decide?: true;
   answer?: string;
@@ -303,6 +303,7 @@ export interface EndResult {
   continue?: { note: string; handoffPath?: string };
   /** The host's stall watchdog stopped the turn. */
   stalled?: boolean;
+  hostError?: boolean;
 }
 
 export interface Owner {

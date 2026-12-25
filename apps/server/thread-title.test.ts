@@ -8,6 +8,10 @@ const message = (role: Message["role"], text: string, extra: Partial<Message> = 
   id: `m${++next}`, role, kind: "text", text, at: next, ...extra,
 });
 
+it("takes the quotes off a title whatever stands after them", () => {
+  for (const reply of ['"Fix login".', '**"Fix login"**', '**"Fix login."**']) expect(titleFromLlm(reply), reply).toBe("Fix login");
+});
+
 describe("titleConversationExcerpt", () => {
   it("keeps user and bot text lines in order and leaves tool output, cards and asides out", () => {
     const excerpt = titleConversationExcerpt([
