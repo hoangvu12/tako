@@ -35,7 +35,7 @@ describe("what a duplicated bot is created with", () => {
     const source = {
       id: "src", threadId: "t", name: "Rio", title: "", description: "", notifications: true, color: "green", unread: false,
       modelSelection: { instanceId: "codex", model: "default" }, messages: [],
-      computer: "cloud", cloudBackend: "vps", autoStartVps: true, vpsAlias: "alpha-vps",
+      cloudBackend: "vps", autoStartVps: true, vpsAlias: "alpha-vps",
     } as Bot;
     expect(duplicateBotProfile(source)).toMatchObject({ name: "Rio copy", cloudBackend: "vps", autoStartVps: true, vpsAlias: "alpha-vps" });
     const { vpsAlias: _alias, ...onDefault } = source;

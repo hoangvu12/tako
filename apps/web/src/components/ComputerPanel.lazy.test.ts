@@ -75,6 +75,7 @@ const { ComputerPanel } = await import("./ComputerPanel");
 const { forgetComputerWakes } = await import("./bot-panel/computer-wake");
 const { BotEditorStore, initialState } = await import("@/state/store");
 
+const SERVER = "0a1b2c3d4e5f";
 const engine = {
   instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", access: "subscription",
   snapshot: { state: "available", version: "1", authenticated: true },
@@ -152,7 +153,7 @@ describe("VPS computer preparation", () => {
     fixture.daemonUp = true;
     let report: { detail: string | null } | null = null;
     if (!root) { const container = document.createElement("div"); document.body.append(container); root = createRoot(container); }
-    flushSync(() => root!.render(createElement(BotEditorStore, { value: value(), children: createElement(ComputerPanel, { bot: makeBot({ computer: "cloud" }), onReport: (next: { detail: string | null }) => { report = next; } }) })));
+    flushSync(() => root!.render(createElement(BotEditorStore, { value: value(), children: createElement(ComputerPanel, { bot: makeBot({ computer: SERVER }), onReport: (next: { detail: string | null }) => { report = next; } }) })));
     await settle();
     expect(text()).not.toContain("Fixture desktop is not running");
     expect(text()).not.toMatch(/start VPS automatically/i);
@@ -198,12 +199,12 @@ describe("VPS computer preparation", () => {
 
   it("is the wake button while the engine inventory loads, and asks nothing of the server unclicked", async () => {
     fixture.instancesLoaded = false;
-    await open(makeBot({ computer: "cloud" }));
+    await open(makeBot({ computer: SERVER }));
     expect(document.querySelector("[data-inline-computer]")?.getAttribute("data-stage")).toBe("asleep");
     expect(document.querySelector<HTMLButtonElement>("[data-panel-screen] button")?.disabled).toBe(false);
     expect(fixture.posts).toEqual([]);
     fixture.instancesLoaded = true;
-    await open(makeBot({ computer: "cloud" }));
+    await open(makeBot({ computer: SERVER }));
     expect(document.querySelector<HTMLButtonElement>("[data-panel-screen] button")?.disabled).toBe(false);
     expect(fixture.posts).toEqual([]);
   });
@@ -211,7 +212,7 @@ describe("VPS computer preparation", () => {
   it("shows admin guidance instead of a false wake action for a member", async () => {
     fixture.owner = false;
     fixture.container = "stopped";
-    await open(makeBot({ computer: "cloud" }));
+    await open(makeBot({ computer: SERVER }));
     const wake = document.querySelector<HTMLButtonElement>("[data-panel-screen] button");
     expect(wake?.disabled).toBe(true);
     expect(wake?.textContent).toContain("Ask an admin");
@@ -227,7 +228,7 @@ describe("VPS computer preparation", () => {
   });
 
   it("waits for an explicit inline click before preparing the selected VPS", async () => {
-    await open(makeBot({ computer: "cloud" }));
+    await open(makeBot({ computer: SERVER }));
     expect(fixture.posts).toEqual([]);
     const wake = document.querySelector<HTMLButtonElement>("[data-panel-screen] button");
     expect(wake?.disabled).toBe(false);
@@ -241,7 +242,7 @@ describe("VPS computer preparation", () => {
   it("asks for the live screen beside the wake, and keeps one waking picture until it paints", async () => {
     let finish!: () => void;
     fixture.provisionGate = new Promise((resolve) => { finish = resolve; });
-    await open(makeBot({ computer: "cloud" }));
+    await open(makeBot({ computer: SERVER }));
     flushSync(() => document.querySelector<HTMLButtonElement>("[data-panel-screen] button")!.click());
     await settle();
     // the viewer is already connecting while the wake is still running
@@ -259,7 +260,7 @@ describe("VPS computer preparation", () => {
   it("a wake shows the bot waking up in a screen-shaped frame, never a connecting line", async () => {
     let finish!: () => void;
     fixture.provisionGate = new Promise((resolve) => { finish = resolve; });
-    await open(makeBot({ computer: "cloud" }));
+    await open(makeBot({ computer: SERVER }));
     const frame = document.querySelector<HTMLElement>("[data-panel-screen]")!;
     expect(frame.style.aspectRatio).toMatch(/^1\.6\b/);
     flushSync(() => frame.querySelector<HTMLButtonElement>("button")!.click());
@@ -287,7 +288,7 @@ describe("VPS computer preparation", () => {
 
   it("does not provision before the VPS is configured", async () => {
     fixture.configured = false;
-    await open(makeBot({ computer: "cloud" }));
+    await open(makeBot({ computer: SERVER }));
     expect(fixture.posts).toEqual([]);
     expect(document.querySelector("[data-live-screen]")).toBeNull();
   });
@@ -295,7 +296,7 @@ describe("VPS computer preparation", () => {
   it("never replaces an incompatible existing computer on its own", async () => {
     fixture.container = "running";
     fixture.imageMatches = false;
-    await open(makeBot({ computer: "cloud" }));
+    await open(makeBot({ computer: SERVER }));
     expect(fixture.posts).toEqual([]);
     expect(document.querySelector("[data-live-screen]")).toBeNull();
   });
@@ -308,7 +309,7 @@ describe("VPS computer preparation", () => {
     fixture.provisionGate = new Promise<void>((resolve) => { release = resolve; });
     const reports: Array<{ detail: string | null }> = [];
     if (!root) { const container = document.createElement("div"); document.body.append(container); root = createRoot(container); }
-    flushSync(() => root!.render(createElement(BotEditorStore, { value: value(), children: createElement(ComputerPanel, { bot: makeBot({ computer: "cloud" }), onReport: (report: { detail: string | null }) => reports.push(report) }) })));
+    flushSync(() => root!.render(createElement(BotEditorStore, { value: value(), children: createElement(ComputerPanel, { bot: makeBot({ computer: SERVER }), onReport: (report: { detail: string | null }) => reports.push(report) }) })));
     await settle();
     expect(text()).not.toMatch(/Update ready|Fixture desktop|version|managed/);
     expect(document.querySelector("[data-panel-problem]")).toBeNull();
@@ -328,7 +329,7 @@ describe("VPS computer preparation", () => {
     fixture.container = "missing";
     fixture.imageMatches = false;
     fixture.updating = true;
-    await open(makeBot({ computer: "cloud" }));
+    await open(makeBot({ computer: SERVER }));
     expect(text()).toContain("Updating Scout's computer…");
     expect(document.querySelector("[data-panel-problem]")).toBeNull();
     expect(fixture.posts).toEqual([]);
@@ -339,7 +340,7 @@ describe("VPS computer preparation", () => {
     fixture.imageMatches = false;
     const reports: Array<{ detail: string | null }> = [];
     if (!root) { const container = document.createElement("div"); document.body.append(container); root = createRoot(container); }
-    flushSync(() => root!.render(createElement(BotEditorStore, { value: value(), children: createElement(ComputerPanel, { bot: makeBot({ computer: "cloud" }), onReport: (report: { detail: string | null }) => reports.push(report) }) })));
+    flushSync(() => root!.render(createElement(BotEditorStore, { value: value(), children: createElement(ComputerPanel, { bot: makeBot({ computer: SERVER }), onReport: (report: { detail: string | null }) => reports.push(report) }) })));
     await settle();
     expect(text()).not.toContain("Fixture desktop");
     expect(reports.at(-1)?.detail ?? null).toBeNull();
@@ -362,7 +363,7 @@ describe("VPS computer preparation", () => {
     const before = window.confirm;
     window.confirm = confirm;
     try {
-      await open(makeBot({ computer: "cloud" }));
+      await open(makeBot({ computer: SERVER }));
       expect(document.querySelector("[data-panel-problem]")?.textContent).toContain("Files saved inside it are removed.");
       flushSync(() => document.querySelector<HTMLButtonElement>('[data-panel-action="fix"]')!.click());
       await settle();
@@ -377,7 +378,7 @@ describe("VPS computer preparation", () => {
     fixture.shared = true;
     const external = vi.spyOn(window, "open").mockImplementation(() => null);
     try {
-      await open(makeBot({ computer: "cloud" }));
+      await open(makeBot({ computer: SERVER }));
       const settings = document.querySelector<HTMLButtonElement>("[data-panel-screen] button");
       expect(settings?.textContent).toContain("Update ready");
       expect(document.querySelector('[data-panel-action="fix"]')?.textContent).toBe("Open settings");
@@ -406,7 +407,7 @@ describe("VPS computer preparation", () => {
   it("keeps waking while the panel is away, and shows the wake again when it comes back", async () => {
     let finish!: () => void;
     fixture.provisionGate = new Promise((resolve) => { finish = resolve; });
-    await open(makeBot({ computer: "cloud" }));
+    await open(makeBot({ computer: SERVER }));
     flushSync(() => document.querySelector<HTMLButtonElement>("[data-panel-screen] button")!.click());
     await settle();
     expect(document.querySelector("[data-computer-waking]")).not.toBeNull();
@@ -415,7 +416,7 @@ describe("VPS computer preparation", () => {
     root = null;
     document.body.innerHTML = "";
     await settle();
-    await open(makeBot({ computer: "cloud" }));
+    await open(makeBot({ computer: SERVER }));
     expect(document.querySelector("[data-inline-computer]")?.getAttribute("data-stage")).toBe("loading");
     expect(document.querySelector("[data-computer-waking]")).not.toBeNull();
     expect(document.querySelector("[data-asleep-mascot]")).toBeNull();
@@ -430,7 +431,7 @@ describe("VPS computer preparation", () => {
     fixture.unreachable = true;
     let picture!: () => void;
     fixture.screenshotGate = new Promise((resolve) => { picture = resolve; });
-    await open(makeBot({ computer: "cloud" }));
+    await open(makeBot({ computer: SERVER }));
     await expect.poll(() => document.querySelector("[data-live-screen]")).toBeNull();
     expect(document.querySelector("[data-inline-computer]")?.getAttribute("data-stage")).toBe("loading");
     expect(document.querySelector("[data-asleep-mascot]")).toBeNull();
@@ -443,14 +444,14 @@ describe("VPS computer preparation", () => {
     try {
       fixture.container = "running";
       fixture.unreachable = true;
-      await open(makeBot({ computer: "cloud" }));
+      await open(makeBot({ computer: SERVER }));
       await expect.poll(() => document.querySelector("[data-inline-computer] img")?.getAttribute("src")).toBe("data:image/jpeg;base64,FRAME");
       root!.unmount();
       root = null;
       document.body.innerHTML = "";
       // the next picture holds back: the view must not wait on it, or blink empty, to show the screen
       fixture.screenshotGate = new Promise(() => {});
-      await open(makeBot({ computer: "cloud" }));
+      await open(makeBot({ computer: SERVER }));
       await expect.poll(() => document.querySelector("[data-inline-computer]")?.getAttribute("data-stage")).toBe("screen");
       expect(document.querySelector("[data-inline-computer] img")?.getAttribute("src")).toBe("data:image/jpeg;base64,FRAME");
       expect(document.querySelector("[data-computer-waking]")).toBeNull();

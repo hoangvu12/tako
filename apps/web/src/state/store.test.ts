@@ -1475,7 +1475,7 @@ describe("computer destination announcements", () => {
     const bot: Bot = {
       id: "computer-bot", threadId: "computer-thread", name: "Ziggy", title: "", description: "",
       notifications: true, color: "green", unread: false,
-      modelSelection: { instanceId: "codex", model: "default" }, computer: "browser",
+      modelSelection: { instanceId: "codex", model: "default" }, computer: "off",
       messages: [{ id: "message", role: "user", kind: "text", at: 1, text: "Keep this conversation" }],
     };
     const { computer: _oldComputer, ...announcement } = bot;
@@ -1636,7 +1636,7 @@ describe("section Chiefs", () => {
   });
 
   it("optimistically clears an explicit computer when Auto is selected", () => {
-    const current = { ...bot("cloud-bot", "Work"), computer: "cloud" as const, messages: [] };
+    const current = { ...bot("cloud-bot", "Work"), computer: "off", messages: [] };
     const next = reducer({ ...initialState, bots: [current] }, {
       type: "updateBot",
       botId: current.id,
