@@ -26,7 +26,7 @@ export function OfflineInMenu({ of }: { of: Pick<Bot, "device"> }) {
 }
 
 const ASKS: ReadonlySet<Message["kind"]> = new Set(["options", "secret", "signin", "connector", "ui"]);
-export const asksPerson = (message: Pick<Message, "kind" | "offer" | "setupSuggestion">) => ASKS.has(message.kind) || Boolean(message.offer || message.setupSuggestion);
+export const asksPerson = (message: Pick<Message, "kind" | "setupSuggestion">) => ASKS.has(message.kind) || Boolean(message.setupSuggestion);
 
 const Off = createContext<boolean | null>(null);
 export const useOff = () => useContext(Off) === true;

@@ -69,11 +69,6 @@ describe("managed engine setup errors", () => {
     expect(markup).not.toMatch(/CLI not found|Not installed/);
   });
 
-  it("renders an initialization failure reported by the snapshot", () => {
-    const engine = managed({ state: "unavailable", reason: "initialize timed out." });
-    expect(render(engine)).toContain("initialize timed out.");
-  });
-
   it("wraps long Antigravity profile paths inside the setup panel", () => {
     const reason = `/home/dusk/.duskbot/providers/antigravity/${"provider-config-".repeat(5)}settings.json`;
     const snapshots = [

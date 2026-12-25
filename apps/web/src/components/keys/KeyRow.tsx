@@ -321,7 +321,7 @@ export function KeyRow({
     setEngineCheckError(null);
     try {
       await api(`/api/instances/${encodeURIComponent(missingEngine.instanceId)}/install`, { method: "POST" });
-      await refreshInstances({ reportErrors: true });
+      await refreshInstances({ reportErrors: true, onlyEngine: missingEngine.instanceId });
     } catch (cause) {
       setEngineCheckError(installFailedText(installReasonOf(cause), missingEngine.displayName));
     } finally {

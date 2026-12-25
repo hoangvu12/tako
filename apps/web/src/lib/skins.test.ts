@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { SKINS, SKIN_IDS, SKIN_SCHEME, DEFAULT_SKIN_CHOICE, PRIOR_INSTALL_SKIN, THEME_SKINS, resolveSkin } from "./skins";
+import { SKINS, SKIN_IDS, SKIN_SCHEME, PRIOR_INSTALL_SKIN } from "./skins";
 
 const css = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), "../styles.css"),
@@ -72,14 +72,6 @@ describe("skins", () => {
       "midnight", "atelier", "foundry", "lagoon", "graphite", "linen", "dusk", "daylight",
     ]);
     expect(PRIOR_INSTALL_SKIN).toBe("midnight");
-  });
-
-  it("follows the computer between Grok and Grok Dark by default", () => {
-    expect(DEFAULT_SKIN_CHOICE).toBe("system");
-    expect(THEME_SKINS).toEqual({ light: "grok", dark: "grok-dark" });
-    expect(resolveSkin("system", false)).toBe("grok");
-    expect(resolveSkin("system", true)).toBe("grok-dark");
-    expect(resolveSkin("meadow", true)).toBe("meadow");
   });
 
   it("keeps Meadow's own bubble light, in the page's ink", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { hostTimeZone, partOfDay, takesTurnClock, turnClockLine, withTurnClock } from "./turn-clock.ts";
+import { partOfDay, takesTurnClock, turnClockLine, withTurnClock } from "./turn-clock.ts";
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -38,10 +38,6 @@ describe("turnClockLine", () => {
       .toEqual(["night", "morning", "morning", "afternoon", "afternoon", "evening", "evening", "night", "night", "night"]);
     expect(turnClockLine(at("2026-11-11T16:00:00Z"), "Asia/Kolkata")).toContain("Wednesday night, 2026-11-11 21:30 Asia/Kolkata");
     expect(turnClockLine(at("2026-11-11T03:30:00Z"), "Asia/Kolkata")).toContain("Wednesday morning, 2026-11-11 09:00");
-  });
-
-  it("reads the host timezone the routine scheduler uses", () => {
-    expect(hostTimeZone()).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   });
 
   it("costs a few dozen tokens at most", () => {

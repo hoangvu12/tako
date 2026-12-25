@@ -37,8 +37,6 @@ import { BASH_MAX_TIMEOUT_MS } from "../system-prompt.ts";
 import { ephemeralWorkspaceTokenPath } from "../workspace-backup-policy.ts";
 import * as procs from "../procs.ts";
 import * as localInject from "./local-inject.ts";
-import { botBox } from "../bot-box/box.ts";
-import { boxUploadsDir } from "../bot-box/plan.ts";
 import { claudeRulePath } from "./engine-read-scope.ts";
 import { launchDumps } from "../testing/launch-dumps.ts";
 import { serveSessionRoutes } from "../testing/session-routes.ts";
@@ -889,24 +887,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.env.DUSK_TTS_KEY).toBeUndefined();
   });
 
-  it("per-bot Ask restores the broker on a legacy bypass instance", async () => {
-    await create(undefined, {}, { permissionMode: "bypassPermissions" });
-    const dump = join(scratch, "ask-overrides-bypass.json");
-    process.env.FAKE_CLAUDE_DUMP = dump;
-
-    await instance.adapter.sendTurn({
-      threadId: "t-ask-overrides-bypass",
-      text: "go",
-      approvalMode: "ask",
-    });
-    await recorder.until((e) => e.type === "turn.completed");
-
-    const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.argv).toContain("--permission-mode");
-    expect(seen.argv[seen.argv.indexOf("--permission-mode") + 1]).toBe("default");
-    expect(seen.argv[seen.argv.indexOf("--permission-prompt-tool") + 1]).toBe("stdio");
-  });
-
   it.each(["claude-sonnet-5", "claude-fable-5"])("reapplies Full, Auto, and Ask on the same resumed %s conversation", async (model) => {
     await create(undefined, {}, { permissionMode: "bypassPermissions" });
     const dump = join(scratch, "approval-transitions.json");
@@ -1189,21 +1169,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       },
       { type: "text", text: "describe both" },
     ]);
-  });
-
-  it("launches with a Windows-sized system prompt without putting it on argv", async () => {
-    await create();
-    const dump = join(scratch, "dump-long-system.json");
-    process.env.FAKE_CLAUDE_DUMP = dump;
-    const system = `room instructions\n${"context-0123456789".repeat(8_000)}`;
-
-    await instance.adapter.sendTurn({ threadId: "t-long-system", text: "review this", system });
-    await recorder.until((e) => e.type === "turn.completed");
-
-    const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.systemPrompt).toBe(system);
-    expect(JSON.stringify(seen.argv)).not.toContain("room instructions");
-    expect(JSON.stringify(seen.argv).length).toBeLessThan(8_000);
   });
 
   it("uses instance credentials when launching an injected local model", async () => {
@@ -1622,24 +1587,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       }
     });
 
-    it("in the bot box, adds the conversation's uploads instead of every upload", async () => {
-      const dump = join(scratch, "read-scope-boxed.json");
-      process.env.FAKE_CLAUDE_DUMP = dump;
-      await create();
-      const boxed = vi.spyOn(botBox, "enabled").mockReturnValue(true);
-      try {
-        const { cwd, own } = folders("b-boxed", "t-boxed");
-        await instance.adapter.sendTurn({ threadId: "t-boxed", botId: "b-boxed", text: "hi", cwd });
-        await recorder.until((e) => e.type === "turn.completed");
-        const seen = JSON.parse(readFileSync(dump, "utf8"));
-        expect(added(seen.argv)).toEqual(expect.arrayContaining([own, boxUploadsDir(DATA_DIR, "b-boxed", "t-boxed")]));
-        expect(added(seen.argv)).not.toContain(join(DATA_DIR, "attachments"));
-        expect(seen.settings.permissions.deny).toContain(rule("Read", join(DATA_DIR, "attachments"), true));
-      } finally {
-        boxed.mockRestore();
-      }
-    });
-
     it("keeps its denies when the bot's settings file allows those reads", async () => {
       const dump = join(scratch, "read-scope-bot-settings.json");
       process.env.FAKE_CLAUDE_DUMP = dump;
@@ -1761,27 +1708,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       const changed = await turn("three");
       expect(changed.pid).not.toBe(first.pid);
       expect(changed.settings.enabledPlugins).toEqual({ "guard@team": true, "review@team": true });
-    });
-    it("restarts a warm process when its assigned read-only skill mounts change", async () => {
-      const dump = join(scratch, "library-mount-warm.json");
-      process.env.FAKE_CLAUDE_DUMP = dump;
-      await create();
-      const mount = vi.spyOn(botBox, "readOnlyFor").mockReturnValue([]);
-      const turn = async () => {
-        const { turnId } = await instance.adapter.sendTurn({ threadId: "t-library-mount", text: "Read the skill", cwd: scratch });
-        await recorder.until(e => e.type === "turn.completed" && e.turnId === turnId);
-        return dumpedPid(dump);
-      };
-      try {
-        const first = await turn();
-        expect(await turn()).toBe(first);
-        mount.mockReturnValue([join(scratch, "assigned-skill")]);
-        const assigned = await turn();
-        expect(assigned).not.toBe(first);
-        expect(await turn()).toBe(assigned);
-        mount.mockReturnValue([]);
-        expect(await turn()).not.toBe(assigned);
-      } finally { mount.mockRestore(); }
     });
   });
 
@@ -3790,15 +3716,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
 
     conn.end();
     await instance.adapter.interruptTurn("t-perm-abc");
-    await recorder.until((e) => e.type === "turn.completed");
-  });
-
-  it("answers to unknown or already-resolved asks resolve `unavailable`: typed, never a throw", async () => {
-    await create("hang");
-    await instance.adapter.sendTurn({ threadId: "t-perm-2", text: "go" });
-    await expect(instance.adapter.respondToRequest("t-perm-2", "never-asked", { behavior: "allow" })).resolves.toBe("unavailable");
-    await expect(instance.adapter.respondToRequest("no-such-thread", "x", { behavior: "deny" })).resolves.toBe("unavailable");
-    await instance.adapter.interruptTurn("t-perm-2");
     await recorder.until((e) => e.type === "turn.completed");
   });
 

@@ -35,8 +35,7 @@ dialog: visibility is access control.
 ```sh
 pnpm exec vp test run apps/server/bot-visibility.test.ts apps/server/bot-visibility.e2e.test.ts \
   apps/server/peer-roster.test.ts \
-  apps/server/cli.test.ts \
-  apps/web/src/components/bot-settings/VisibilitySection.test.ts
+  apps/server/cli.test.ts
 ```
 
 - `apps/server/bot-visibility.e2e.test.ts` boots a server with an admin (Boss) and

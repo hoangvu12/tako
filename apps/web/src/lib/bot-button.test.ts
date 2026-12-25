@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { BOT_BUTTON, botButton, botButtonStyle, botButtonTone } from "./bot-button";
 import { contrastRatio, mixSrgb } from "./color-contrast";
 import { MAUS_COLOR_NAMES, type MausColor } from "./mascot";
-import { SKIN_IDS, THEME_SKINS } from "./skins";
+import { SKIN_IDS } from "./skins";
 import { bothSchemes, grokFill, type Scheme } from "./user-bubble-tone";
 
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../styles.css"), "utf8");
@@ -92,10 +92,6 @@ describe("a bot's own button", () => {
       expect(contrastRatio("#ffffff", botButtonTone(color, "light").hover)).toBeGreaterThan(contrastRatio("#ffffff", botButtonTone(color, "light").fill));
       expect(contrastRatio("#ffffff", botButtonTone(color, "dark").hover)).toBeLessThan(contrastRatio("#ffffff", botButtonTone(color, "dark").fill));
     }
-  });
-
-  it("is a light and a dark theme by default, and every skin is checked below", () => {
-    expect(SKIN_IDS).toEqual(expect.arrayContaining([THEME_SKINS.light, THEME_SKINS.dark]));
   });
 
   it.each(SKIN_IDS)("keeps the focus ring and disabled look readable on %s", (id) => {

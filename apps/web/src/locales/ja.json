@@ -929,7 +929,6 @@
   "chat.line.appAdded": "アプリ {name} を追加しました",
   "chat.line.appUpdated": "アプリ {name} を更新しました",
   "chat.line.appRemoved": "アプリ {name} を削除しました",
-  "chat.line.appOffline": "{name} に接続できませんでした",
   "chat.line.deviceOff": "{name} はオフまたはスリープ中です",
   "chat.line.deviceLost": "{name} との接続が切れました",
   "chat.line.deviceLocked": "{name} はロックされています",

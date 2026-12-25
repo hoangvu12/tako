@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { createProactivePrefs, isQuiet, neverAbout, outsideQuiet, parsePrefs, prefsBlock, renderPrefs, routineNewsHeld, withRule } from "./proactive-prefs.ts";
+import { createProactivePrefs, isQuiet, outsideQuiet, parsePrefs, prefsBlock, renderPrefs, routineNewsHeld, withRule } from "./proactive-prefs.ts";
 
 describe("What to tell me about", () => {
   it("reads and writes the three sections, hand edits included", () => {
@@ -27,10 +27,8 @@ describe("What to tell me about", () => {
     expect(outsideQuiet({ start: "07:00", end: "23:00" }, null)).toEqual({ start: "07:00", end: "23:00" });
   });
 
-  it("matches a never line by its words", () => {
+  it("tells a run what the person said, and nothing when they said nothing", () => {
     const prefs = { tell: [], never: ["crypto prices"], quiet: null };
-    expect(neverAbout(prefs, "Crypto: prices are up 5%")).toBe("crypto prices");
-    expect(neverAbout(prefs, "Stock prices")).toBeNull();
     expect(prefsBlock({ tell: [], never: [], quiet: null })).toBe("");
     expect(prefsBlock(prefs)).toContain("Never: crypto prices");
   });

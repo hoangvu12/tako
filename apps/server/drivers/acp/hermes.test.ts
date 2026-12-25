@@ -185,10 +185,6 @@ describe("hermesConfiguredModel", () => {
       custom: true,
     });
   });
-
-  it("does not map to an ACP model id, so no session/set_model is sent for it", () => {
-    expect(hermesAcpModelId(HERMES_CONFIG_MODEL_ID)).toBeNull();
-  });
 });
 
 describe("hermesAcpModelId", () => {

@@ -8,8 +8,6 @@ import { parseWidgetInput, widgetToText } from "../../../../packages/shared/widg
 import {
   copyTranscriptToClipboard,
   downloadMarkdownTranscript,
-  formatExportDate,
-  formatMessageTime,
   formatTranscriptMarkdown,
   slugifyTranscriptFilename,
 } from "./export-transcript";
@@ -269,15 +267,5 @@ describe("export-transcript", () => {
     expect(await blob.text()).toBe("# Private transcript");
     vi.runAllTimers();
     expect(revoke).toHaveBeenCalledWith("blob:local-transcript");
-  });
-
-  it("formats dates and times consistently", () => {
-    const formattedDate = formatExportDate(fixedDate);
-    expect(typeof formattedDate).toBe("string");
-    expect(formattedDate.length).toBeGreaterThan(0);
-
-    const formattedTime = formatMessageTime(fixedDate.getTime());
-    expect(typeof formattedTime).toBe("string");
-    expect(formattedTime.length).toBeGreaterThan(0);
   });
 });

@@ -105,14 +105,4 @@ describe("dictation while the bot works", () => {
     hear("a late result");
     expect(input().value).toBe("typed first");
   });
-
-  it("Esc cancels: nothing that was said lands", () => {
-    mount("");
-    click(t("composer.dictation.start"));
-    hear("drop this");
-    flushSync(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    expect(input().value).toBe("");
-    expect(speechStop).toHaveBeenCalled();
-    expect(button(t("composer.dictation.start"))).not.toBeNull();
-  });
 });

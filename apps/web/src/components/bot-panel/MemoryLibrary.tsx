@@ -4,13 +4,12 @@ import { AnimatePresence } from "motion/react";
 import { cn } from "@/lib/cn";
 import { activeLocale, t, tPreferred } from "@/lib/i18n";
 import {
-  libraryGroups, type DigestPeriod, type DigestView, type LibraryFactView, type LibraryGroup, type LibraryGroupId,
+  libraryGroups, type LibraryFactView, type LibraryGroup, type LibraryGroupId,
   type LibraryImportReport, type NewFact, type WorldKind,
 } from "@/lib/memory-library";
 import type { LocaleKey } from "@/locales";
-import { openThread, useStore, type Bot } from "@/state/store";
+import { useStore, type Bot } from "@/state/store";
 import { useAskOnBotDevice } from "../AskConfirm";
-import { Icon } from "../Icon";
 import { Card, FormDialog, FormField, NavRow, NoteRow, rowCls } from "../ListRows";
 import { SettingsSelect } from "../SettingsSelect";
 import { RowIconButton, rowButtonCls, textAreaCls, textFieldCls } from "../ui/GrokDialog";
@@ -18,8 +17,8 @@ import { SearchField } from "../ui/SearchField";
 import { DELETE_UNDO_MS } from "../ui/Toast";
 import { EmptyNote } from "../ui/TakoPicture";
 import { UndoToast } from "../bot-access/ShareBotButton";
-import { MemoryReadError, Segmented } from "./rows";
-import { useDigests, useLibrarySearch, type MemoryLibraryState } from "./use-memory-library";
+import { MemoryReadError } from "./rows";
+import { useLibrarySearch, type MemoryLibraryState } from "./use-memory-library";
 
 const LABEL_MAX = 60;
 
@@ -122,53 +121,6 @@ function ReviewCard({ bot, facts, library, editable }: { bot: Bot; facts: readon
           </div>
         )} />
       ))}
-    </Card>
-  );
-}
-
-const PERIODS: readonly DigestPeriod[] = ["day", "week", "month"];
-
-function localDay(day: string): Date {
-  const [year, month, date] = day.split("-").map(Number);
-  return new Date(year!, month! - 1, date!);
-}
-
-function digestHeading(digest: DigestView): string {
-  const start = localDay(digest.start), end = localDay(digest.end);
-  if (digest.period === "month") return start.toLocaleDateString(activeLocale(), { month: "long", year: "numeric" });
-  if (digest.period === "day") return start.toLocaleDateString(activeLocale(), { weekday: "short", month: "short", day: "numeric" });
-  return new Intl.DateTimeFormat(activeLocale(), { month: "short", day: "numeric" }).formatRange(start, end);
-}
-
-function UpdatesCard({ bot }: { bot: Bot }) {
-  const [period, setPeriod] = useState<DigestPeriod>("day");
-  const { digests, failed } = useDigests(bot.id, period);
-  const { state, dispatch } = useStore();
-  const labels: Record<DigestPeriod, string> = { day: t("botPanel.memory.period.day"), week: t("botPanel.memory.period.week"), month: t("botPanel.memory.period.month") };
-  return (
-    <Card data-sheet-group="memory-updates" label={t("botPanel.memory.updates")}
-      action={<Segmented compact label={t("botPanel.memory.updates")} attr="data-memory-period" value={period} onChange={setPeriod} options={PERIODS.map((value) => ({ value, label: labels[value] }))} />}>
-      {failed ? <NoteRow tone="warn">{t("botPanel.memory.updatesFailed")}</NoteRow>
-        : digests === null ? <NoteRow>{t("botPanel.ui.commonChecking")}</NoteRow>
-          : digests.length === 0 ? <NoteRow>{t("botPanel.memory.updatesEmpty")}</NoteRow>
-            : digests.map((digest) => (
-              <section key={`${digest.start}:${digest.end}`} data-memory-digest={digest.start}>
-                <NameLabel name={digestHeading(digest)} />
-                <ul className="m-0 flex list-none flex-col p-0">
-                  {digest.spans.map((span, index) => (
-                    <li key={index}>
-                      {span.threadId ? (
-                        <button type="button" data-memory-update-link={span.threadId} onClick={() => openThread(dispatch, { botId: bot.id, threadId: span.threadId! }, state)}
-                          className={cn(rowCls, "w-full cursor-pointer text-left text-[13px] leading-[18px] text-ink hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>
-                          <span className="min-w-0 flex-1 text-pretty">{span.text}</span>
-                          <Icon name="chevron-right" size={12} className="shrink-0 text-ink-tertiary rtl:-scale-x-100" />
-                        </button>
-                      ) : <div className={cn(rowCls, "text-[13px] leading-[18px] text-ink")}>{span.text}</div>}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
     </Card>
   );
 }
@@ -289,7 +241,6 @@ export function MemoryLibrary({ bot, library }: { bot: Bot; library: MemoryLibra
           </Card>
         ))}
       {error && <Card><NoteRow tone="warn">{error}</NoteRow></Card>}
-      <UpdatesCard bot={bot} />
       <LibrarySourceCard bot={bot} library={library} editable={editable} />
       <AnimatePresence>{adding && <AddFactDialog key="memory-add" bot={bot} library={library} shared={shared} onClose={() => setAdding(false)} />}</AnimatePresence>
       {forgotten && <UndoToast key={forgotten.id} text={t("botPanel.memory.forgotten")} failedText={t("botPanel.memory.undoFailed")}

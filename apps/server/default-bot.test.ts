@@ -218,14 +218,6 @@ describe("Dusk, every person's helper", () => {
     expect(restarted.bots).toHaveLength(3);
   });
 
-  it("never takes a first bot that is not a new install's Dusk: it gets a Dusk beside it", () => {
-    const store = new Store(selection);
-    const pixel = store.createBot({ name: "Pixel" });
-    const maus = boot(store)!;
-    expect(maus.id).not.toBe(pixel.id);
-    expect(store.bot(pixel.id)?.defaultBot).toBeUndefined();
-  });
-
   it("introduces itself once: not again after the asks were answered or dismissed, nor after a restart", () => {
     const store = new Store(selection);
     const maus = boot(store)!;

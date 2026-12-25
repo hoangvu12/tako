@@ -62,7 +62,7 @@ export const SKIN_SCHEME: Record<SkinId, "light" | "dark"> = {
 export type SkinChoice = SkinId | "system";
 export const THEME_SKINS = { light: "grok", dark: "grok-dark" } as const satisfies Record<"light" | "dark", SkinId>;
 
-export const DEFAULT_SKIN_CHOICE: SkinChoice = "system";
+const DEFAULT_SKIN_CHOICE: SkinChoice = "system";
 export const PRIOR_INSTALL_SKIN: SkinId = "midnight";
 
 const KEY = "dusk-skin";

@@ -39,11 +39,6 @@ describe("bot-attached files", () => {
     expect(html).toContain("Play song.mp3");
     expect(render("Done: [the deck](/store/cccc.pptx)")).toBe(html);
   });
-
-  it("does not turn an unattached audio path into a player", () => {
-    const html = renderToStaticMarkup(createElement(AttachmentGallery, { files: [{ path: "/store/x.mp3", name: "x.mp3" }], message }));
-    expect(html).not.toContain("play x.mp3");
-  });
 });
 
 describe("audio attachments", () => {

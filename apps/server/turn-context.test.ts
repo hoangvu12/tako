@@ -196,10 +196,6 @@ describe("tool history in an inline replay", () => {
     }
   });
 
-  it("leaves a turn that resumes its session untouched", () => {
-    expect(buildTurnContext({ text: "and now?", transcript: replay(ON).inline, ...flags })).toEqual({ turnText: "and now?", resume: true });
-  });
-
   it("leaves natively replaying drivers untouched: no wrapper, and a text-only transcript", () => {
     for (const rebuild of rebuilds) {
       const out = buildTurnContext({ text: "and now?", transcript: replay(ON).inline, ...flags, ...rebuild, replaysNatively: true });

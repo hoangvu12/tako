@@ -38,7 +38,7 @@ export function helperSelection(cfg: HelperConfig, env: Record<string, string | 
 /** "turn-beat": the short ack and progress lines sent while a turn works (turn-beats.ts), on the engine's quick model. */
 /** "new-chat-greeting": the bot's first line in a chat the person opened (new-chat-greeting.ts), on the engine's quick model. */
 /** "thread-title": a conversation's title from its first message, on the engine's quick model. */
-export type SideJob = "compaction" | "memory" | "setup-suggestions" | "representative" | "status-reply" | "turn-beat" | "side-reply" | "suggestions" | "new-chat-greeting" | "thread-title" | "import-schedule";
+export type SideJob = "compaction" | "setup-suggestions" | "representative" | "status-reply" | "turn-beat" | "side-reply" | "new-chat-greeting" | "thread-title" | "import-schedule";
 
 export type SideJobInstance = Pick<ProviderInstance, "instanceId" | "driverKind" | "enabled" | "generateText" | "generateMemoryText" | "models" | "quickModelsUsable">;
 
@@ -61,8 +61,6 @@ export interface SideJobsDeps {
   helper: () => { instanceId: string; model?: string } | null;
   /** Small models each engine instance refused, kept across restarts. */
   smallModels: { refused(instanceId: string): ReadonlySet<string>; remember(instanceId: string, model: string): void };
-  /** Hosted workspaces only. */
-  modelAllowed?: (selection: { instanceId: string; model: string }) => boolean;
   book: (row: Omit<UsageRow, "at" | "costSource">, tokensReported: boolean) => void;
   log?: (line: string) => void;
 }
@@ -106,7 +104,7 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
     if (own.driverKind === "claudeAgent" || own.quickModelsUsable?.() === false) return {};
     const current = bot.modelSelection.instanceId === own.instanceId && bot.modelSelection.model ? bot.modelSelection.model : own.models.default;
     const model = fastModelFor(own.models, current, deps.smallModels.refused(own.instanceId));
-    return model && (!deps.modelAllowed || deps.modelAllowed({ instanceId: own.instanceId, model })) ? { model } : {};
+    return model ? { model } : {};
   };
 
   /** A refused quick model is remembered, so the next card skips it; there is no time left to retry this one. */
@@ -169,9 +167,6 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
     if (!instance) return unused(`the helper instance ${name} is not connected`);
     if (!instance.enabled) return unused(`the helper instance ${name} is switched off`);
     if (!instance.generateText) return unused(`the helper instance ${name} cannot make a one-off text call`);
-    if (helper.model && deps.modelAllowed && !deps.modelAllowed({ instanceId: helper.instanceId, model: helper.model })) {
-      return unused(`the helper model ${JSON.stringify(helper.model)} is not assigned to this workspace`);
-    }
     say(`small writing jobs for bots whose engine has no one-off text call are written by ${name}${helper.model ? ` (${helper.model})` : ""}`);
     return { instance, call: instance.generateText.bind(instance), ...(helper.model ? { model: helper.model } : {}) };
   }
@@ -184,7 +179,7 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
       const call = ownCall(job, own);
       if (job === "side-reply") {
         const model = at.conversationModel || (bot.modelSelection.instanceId === own.instanceId ? bot.modelSelection.model : undefined) || own.models.default;
-        if (!call || !model || (deps.modelAllowed && !deps.modelAllowed({ instanceId: own.instanceId, model }))) return null;
+        if (!call || !model) return null;
         return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ model })) };
       }
       if (call) {

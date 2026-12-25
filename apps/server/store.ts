@@ -156,6 +156,7 @@ export interface HostedThreads {
 }
 
 const BOTS_FILE = join(DATA_DIR, "bots.json");
+const RETIRED_BOT_FIELDS = ["managedSections", "suggestions", "memoryUpkeep"] as const;
 /** Task fields every turn rewrites (store.saveBotsLater). */
 const TURN_MARKS = new Set(["unread", "lastReadMessageId", "cacheExpiresAt", "usage", "lastContextModel"]);
 const THREAD_MODEL_COPIES_CLEARED = join(DATA_DIR, "thread-model-copies-cleared");
@@ -246,9 +247,9 @@ export class Store {
         delete b.autoStartVps;
         botsMigrated = true;
       }
-      // departments are gone: the Chief of Staff oversees every bot, so an old "also in charge of" list is dropped
-      if ("managedSections" in b) {
-        delete (b as { managedSections?: unknown }).managedSections;
+      for (const field of RETIRED_BOT_FIELDS) {
+        if (!(field in b)) continue;
+        Reflect.deleteProperty(b, field);
         botsMigrated = true;
       }
       if (b.approvalMode !== undefined && !isApprovalMode(b.approvalMode)) {
@@ -1330,38 +1331,6 @@ export class Store {
     if (changed.length) this.saveBots();
     for (const bot of changed) this.emit({ type: "bot", botId: bot.id });
     return changed;
-  }
-
-  renameInstances(ids: ReadonlyMap<string, string>): number {
-    const touches = (record?: Record<string, unknown>) => Boolean(record && Object.keys(record).some(key => ids.has(key)));
-    const rename = <T>(record: Record<string, T>): Record<string, T> => {
-      const next: Record<string, T> = {};
-      for (const [key, value] of Object.entries(record)) {
-        const target = ids.get(key);
-        if (!target) next[key] = value;
-        else if (!Object.prototype.hasOwnProperty.call(record, target)) next[target] = value;
-      }
-      return next;
-    };
-    const changed: BotRecord[] = [];
-    for (const bot of this.bots) {
-      let dirty = false;
-      const selected = ids.get(bot.modelSelection.instanceId);
-      if (selected) { bot.modelSelection = { ...bot.modelSelection, instanceId: selected }; dirty = true; }
-      if (touches(bot.resumeCursors)) { bot.resumeCursors = rename(bot.resumeCursors); dirty = true; }
-      for (const task of bot.tasks ?? []) {
-        const taskSelected = task.modelSelection && ids.get(task.modelSelection.instanceId);
-        if (task.modelSelection && taskSelected) { task.modelSelection = { ...task.modelSelection, instanceId: taskSelected }; dirty = true; }
-        if (touches(task.resumeCursors)) { task.resumeCursors = rename(task.resumeCursors); dirty = true; }
-        if (task.handedMessages && touches(task.handedMessages)) { task.handedMessages = rename(task.handedMessages); dirty = true; }
-        const last = task.lastInstanceId && ids.get(task.lastInstanceId);
-        if (last) { task.lastInstanceId = last; dirty = true; }
-      }
-      if (dirty) changed.push(bot);
-    }
-    if (changed.length) this.saveBots();
-    for (const bot of changed) this.emit({ type: "bot", botId: bot.id });
-    return changed.length;
   }
 
   retireInstances(ids: ReadonlySet<string>, replacement: ModelSelection, options: {

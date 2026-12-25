@@ -1,5 +1,4 @@
 // An in-progress login belongs to the admin session that started it: never put its device code on global SSE.
-import { BoxFenceError } from "./bot-box/plan.ts";
 import type { ProviderAuthenticationOptions, ProviderAuthenticationStart, ProviderInstance } from "./contracts.ts";
 
 type LoginInstance = Pick<ProviderInstance, "instanceId" | "startAuthentication" | "getAuthentication" | "completeAuthentication" | "cancelAuthentication" | "signOut">;
@@ -65,10 +64,6 @@ export class ProviderAuthSessions {
       return result;
     } catch (error) {
       if ((!resuming || flow.revoked) && this.flows.get(instance.instanceId) === flow) this.flows.delete(instance.instanceId);
-      if (error instanceof BoxFenceError) {
-        console.warn(`provider sign-in: the bot box refused ${error.path} for ${instance.instanceId}`);
-        throw failure("This AI's sign-in could not start on this server: its bot box would not let the AI use its own folder. Update Tako on this server, then try again.", 500);
-      }
       throw error;
     } finally {
       flow.busy = false;

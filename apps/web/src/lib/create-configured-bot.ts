@@ -1,7 +1,6 @@
 import { api, desktopApprovalBridge, persistBotUpdate, persistTaskApproval, type Bot } from "@/state/store";
 import type { Routine } from "./routines";
 import type { BotCreationDraft } from "./bot-creation-draft";
-import type { BotVisibility } from "../../../../packages/shared/wire";
 import type { TakoBodyId, TakoLookId } from "../../../../packages/shared/tako-looks";
 
 /** File setup and native consent finish before Chief handover or routine activation can affect other work. */
@@ -10,7 +9,6 @@ export async function createConfiguredBot(
   request: typeof api = api,
   update: typeof persistBotUpdate = persistBotUpdate,
   approvals = desktopApprovalBridge(),
-  visibility?: BotVisibility,
   reportsTo?: string,
   look?: TakoLookId,
   takoBody?: TakoBodyId,
@@ -25,7 +23,7 @@ export async function createConfiguredBot(
     method: "POST", body: JSON.stringify({ name: profile.name, title: profile.title,
       description: profile.description, ...chosenAi, section: profile.section,
       // A new bot's chat starts empty, as Grok Bot's does: no greeting and no setup card.
-      useDefaults: false, greeting: false, ...(visibility !== undefined ? { visibility } : {}), ...(reportsTo ? { reportsTo } : {}), ...(look ? { look } : {}), ...(takoBody ? { takoBody } : {}),
+      useDefaults: false, greeting: false, ...(reportsTo ? { reportsTo } : {}), ...(look ? { look } : {}), ...(takoBody ? { takoBody } : {}),
       ...(Object.hasOwn(template.profile, "toolScope") ? { settings: { toolScope } } : {}),
       ...(preset ? { preset: preset.id } : {}) }),
   });

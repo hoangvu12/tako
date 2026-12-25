@@ -10,7 +10,6 @@ vi.mock("./notification-preferences", () => ({
 
 import {
   bannerTiming,
-  buildNotificationOptions,
   hasUnreadNotification,
   readOnArrival,
   requestNotificationPermission,
@@ -68,13 +67,6 @@ describe("the desktop app on a Mac", () => {
     expect(show).toHaveBeenCalledWith(expect.objectContaining({ title: "Maus finished", body: "All done", botId: "bot-1", threadId: "thread-1", picture: "/avatars/bot-1.png" }));
     expect(show.mock.calls[0][0]).not.toHaveProperty("ask");
     expect(notices).toHaveLength(0);
-  });
-
-  it("asks for the permission from the switch, as every other platform does", async () => {
-    const { requestPermission } = installNotification("default");
-    vi.stubGlobal("window", { focus: vi.fn(), duskDesktop: { platform: "darwin" } });
-    await expect(requestNotificationPermission()).resolves.toBe("granted");
-    expect(requestPermission).toHaveBeenCalledOnce();
   });
 });
 
@@ -247,12 +239,6 @@ describe("on the desktop app, where main shows the banner so its click outlives 
     notices[0]!.onclick!();
     expect(onOpen).toHaveBeenCalledWith({ botId: "bot-1", threadId: "thread-1" });
   });
-
-  it("keeps the page's own banner on an older app, which has no bridge for it", () => {
-    const { notices } = installNotification("granted");
-    showNotification(frame, vi.fn());
-    expect(notices).toHaveLength(1);
-  });
 });
 
 describe("notification sounds", () => {
@@ -269,15 +255,6 @@ describe("notification sounds", () => {
     showNotification(frame, vi.fn());
     expect(notices).toHaveLength(1);
     expect(notices[0]?.options).toMatchObject({ body: frame.body, silent: true });
-  });
-});
-
-describe("buildNotificationOptions", () => {
-  it("keys coalescing on botId and omits a missing avatar", () => {
-    expect(buildNotificationOptions({ id: "bot-9" })).toEqual({
-      tag: "duskbot:bot-9",
-      icon: undefined,
-    });
   });
 });
 

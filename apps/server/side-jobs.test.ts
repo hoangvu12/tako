@@ -4,8 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { DATA_DIR, loadConfig, parseConfigPatch, parseStoredConfig } from "./config.ts";
 import type { TextGenerationOptions } from "./contracts.ts";
-import { createMemoryUpkeep, NO_DREAM_ENGINE, type UpkeepBot } from "./memory-upkeep.ts";
-import { closeMessageDb } from "./message-db.ts";
 import { createSideJobs, helperSelection, type SideJobBot, type SideJobInstance, type SideJobsDeps } from "./side-jobs.ts";
 
 type Booked = { row: Parameters<SideJobsDeps["book"]>[0]; tokensReported: boolean };
@@ -57,7 +55,7 @@ function backgroundEngine(instanceId: string, driverKind: string) {
 
 const bot = (id: string, instanceId: string): SideJobBot => ({ id, name: `Bot ${id}`, threadId: `main-${id}`, modelSelection: { instanceId } });
 
-function setup(options: { helper?: { instanceId: string; model?: string } | null; modelAllowed?: SideJobsDeps["modelAllowed"]; smallModels?: SideJobsDeps["smallModels"] } = {}) {
+function setup(options: { helper?: { instanceId: string; model?: string } | null; smallModels?: SideJobsDeps["smallModels"] } = {}) {
   const claude = textEngine("claude", "claudeAgent");
   const openrouter = textEngine("openrouter", "openai-compat");
   const acp = backgroundEngine("grok", "grokAgent");
@@ -80,7 +78,6 @@ function setup(options: { helper?: { instanceId: string; model?: string } | null
     bot: (id) => state.bots.get(id),
     instance: (id) => state.instances.get(id) ?? null,
     helper: () => state.helper,
-    ...(options.modelAllowed ? { modelAllowed: options.modelAllowed } : {}),
     smallModels: options.smallModels ?? { refused: () => new Set(), remember: () => {} },
     book: (row, tokensReported) => state.booked.push({ row, tokensReported }),
     log: (line) => state.logs.push(line),
@@ -146,7 +143,7 @@ describe("the helper setting", () => {
 
 describe("the setup card's answers", () => {
   const catalog: SideJobInstance["models"] = { default: "x-large", options: [{ id: "x-large", label: "X large" }, { id: "x-mini", label: "X mini" }] };
-  function card(options: { quickModelsUsable?: boolean; modelAllowed?: SideJobsDeps["modelAllowed"]; reply?: () => string } = {}) {
+  function card(options: { quickModelsUsable?: boolean; reply?: () => string } = {}) {
     const remembered: string[] = [];
     const booked: Booked[] = [];
     const api = textEngine("api", "openai-compat", options.reply, catalog);
@@ -157,7 +154,6 @@ describe("the setup card's answers", () => {
       bot: (id) => ({ ...bot(id, id), modelSelection: { instanceId: id, model: id === "api" ? "x-large" : undefined } }),
       instance: (id) => instances.get(id) ?? null,
       helper: () => ({ instanceId: "claude" }),
-      ...(options.modelAllowed ? { modelAllowed: options.modelAllowed } : {}),
       smallModels: { refused: () => new Set(), remember: (_instance, model) => remembered.push(model) },
       book: (row, tokensReported) => booked.push({ row, tokensReported }),
     });
@@ -172,12 +168,10 @@ describe("the setup card's answers", () => {
     expect(claude.calls[0]!.options?.model).toBeUndefined();
   });
 
-  it("name no model where the sign-in refuses small ones or the workspace has not assigned it", async () => {
-    for (const options of [{ quickModelsUsable: false }, { modelAllowed: () => false }]) {
-      const { jobs, api } = card(options);
-      await jobs.text("setup-suggestions", "api")!.generateText("p");
-      expect(api.calls[0]!.options?.model, JSON.stringify(options)).toBeUndefined();
-    }
+  it("name no model where the sign-in refuses small ones", async () => {
+    const { jobs, api } = card({ quickModelsUsable: false });
+    await jobs.text("setup-suggestions", "api")!.generateText("p");
+    expect(api.calls[0]!.options?.model).toBeUndefined();
   });
 
   it("remember a refused fast model, so the next card skips it", async () => {
@@ -198,12 +192,12 @@ describe("the setup card's answers", () => {
 describe("who writes a small job", () => {
   it("is the bot's own engine whenever it can: the helper is never called", async () => {
     const { jobs, state, claude, openrouter } = setup({ helper: { instanceId: "openrouter" } });
-    for (const job of ["compaction", "memory", "setup-suggestions"] as const) {
+    for (const job of ["compaction", "turn-beat", "setup-suggestions"] as const) {
       const text = jobs.text(job, "claude");
       expect(text?.via, job).toBe("engine");
       expect(await text!.generateText(`${job} prompt`)).toBe("claude wrote this");
     }
-    expect(claude.calls.map((call) => call.prompt)).toEqual(["compaction prompt", "memory prompt", "setup-suggestions prompt"]);
+    expect(claude.calls.map((call) => call.prompt)).toEqual(["compaction prompt", "turn-beat prompt", "setup-suggestions prompt"]);
     expect(openrouter.calls).toEqual([]);
     expect(state.booked.every((entry) => entry.row.instanceId === "claude")).toBe(true);
   });
@@ -211,7 +205,7 @@ describe("who writes a small job", () => {
   it("is the helper for an engine with no text call, Pi and Muse Code alike", async () => {
     const { jobs, claude } = setup();
     for (const botId of ["pi", "muse"]) {
-      for (const job of ["compaction", "memory", "setup-suggestions"] as const) {
+      for (const job of ["compaction", "turn-beat", "setup-suggestions"] as const) {
         const text = jobs.text(job, botId);
         expect(text?.via, `${botId} ${job}`).toBe("helper");
         expect(await text!.generateText(`${botId} ${job}`)).toBe("claude wrote this");
@@ -222,7 +216,7 @@ describe("who writes a small job", () => {
 
   it("is nobody when no helper is set: the job keeps the fallback it has today", () => {
     const { jobs, state } = setup({ helper: null });
-    for (const job of ["compaction", "memory", "setup-suggestions"] as const) {
+    for (const job of ["compaction", "turn-beat", "setup-suggestions"] as const) {
       expect(jobs.text(job, "pi"), job).toBeNull();
       expect(jobs.text(job, "muse"), job).toBeNull();
     }
@@ -241,13 +235,13 @@ describe("who writes a small job", () => {
     expect(all.jobs.text("representative", "claude")?.via, "an engine's one-off text call has no tools").toBe("engine");
   });
 
-  it.each(["grok", "codex"] as const)("gives %s the helper for the compaction summary only: its own background call keeps memory upkeep", async (botId) => {
+  it.each(["grok", "codex"] as const)("gives %s the helper for the compaction summary only: its own background call keeps the progress lines", async (botId) => {
     const all = setup();
     const { jobs, claude } = all;
     const own = botId === "grok" ? all.acp : all.codex;
-    expect(jobs.text("memory", botId)?.via).toBe("engine");
-    expect(await jobs.text("memory", botId)!.generateText("memory prompt")).toBe(`${botId}'s own engine wrote this`);
-    expect(own.calls.map((call) => call.prompt)).toEqual(["memory prompt"]);
+    expect(jobs.text("turn-beat", botId)?.via).toBe("engine");
+    expect(await jobs.text("turn-beat", botId)!.generateText("turn-beat prompt")).toBe(`${botId}'s own engine wrote this`);
+    expect(own.calls.map((call) => call.prompt)).toEqual(["turn-beat prompt"]);
     expect(claude.calls).toEqual([]);
     // that call starts a whole agent process, so the summary a turn waits for never uses it
     const summary = jobs.text("compaction", botId);
@@ -286,12 +280,12 @@ describe("who writes a small job", () => {
 
   it("asks the helper for the model the setting names, and for its own default otherwise", async () => {
     const named = setup({ helper: { instanceId: "openrouter", model: "openai/gpt-5.4-mini" } });
-    await named.jobs.text("memory", "pi")!.generateText("p");
+    await named.jobs.text("turn-beat", "pi")!.generateText("p");
     expect(named.openrouter.calls[0]!.options?.model).toBe("openai/gpt-5.4-mini");
     expect(named.state.booked[0]!.row.model).toBe("openai/gpt-5.4-mini");
 
     const unnamed = setup();
-    await unnamed.jobs.text("memory", "pi")!.generateText("p");
+    await unnamed.jobs.text("turn-beat", "pi")!.generateText("p");
     expect(unnamed.claude.calls[0]!.options).not.toHaveProperty("model");
     expect(unnamed.state.booked[0]!.row.model).toBe("claude-small");
   });
@@ -299,7 +293,7 @@ describe("who writes a small job", () => {
   it("passes the job's own stop signal through to whoever writes", async () => {
     const { jobs, claude } = setup();
     const controller = new AbortController();
-    await jobs.text("memory", "pi")!.generateText("p", { signal: controller.signal });
+    await jobs.text("turn-beat", "pi")!.generateText("p", { signal: controller.signal });
     expect(claude.calls[0]!.options?.signal).toBe(controller.signal);
   });
 });
@@ -317,10 +311,10 @@ describe("the small model a bot's own engine writes on", () => {
     const smallModels = refusals();
     const { jobs, state, codex } = setup({ smallModels });
     state.bots.set("codex", { ...bot("codex", "codex"), modelSelection: { instanceId: "codex", model: "gpt-6-astra" } });
-    const memory = jobs.text("memory", "codex")!;
-    await memory.generateText("first");
+    const lines = jobs.text("turn-beat", "codex")!;
+    await lines.generateText("first");
     codex.calls[0]!.options!.fallback!.onRefused("gpt-5.4-mini");
-    await memory.generateText("second");
+    await lines.generateText("second");
     expect(codex.calls.map((call) => call.options?.fallback)).toEqual([
       expect.objectContaining({ model: "gpt-6-astra", refused: new Set() }),
       expect.objectContaining({ model: "gpt-6-astra", refused: new Set(["gpt-5.4-mini"]) }),
@@ -332,9 +326,9 @@ describe("the small model a bot's own engine writes on", () => {
   it("names no model of the bot's on another engine, and is never sent to a helper", async () => {
     const { jobs, state, claude, codex } = setup({ smallModels: refusals() });
     state.bots.set("pi", { ...bot("pi", "pi"), modelSelection: { instanceId: "pi", model: "pi-large" } });
-    await jobs.text("memory", "pi", { instance: state.instances.get("codex")! })!.generateText("p");
+    await jobs.text("turn-beat", "pi", { instance: state.instances.get("codex")! })!.generateText("p");
     expect(codex.calls[0]!.options?.fallback).not.toHaveProperty("model");
-    await jobs.text("memory", "pi")!.generateText("p");
+    await jobs.text("turn-beat", "pi")!.generateText("p");
     expect(claude.calls[0]!.options).not.toHaveProperty("fallback");
   });
 });
@@ -342,17 +336,17 @@ describe("the small model a bot's own engine writes on", () => {
 describe("what a helper call is booked as", () => {
   it("is its own usage row: the bot it was for, the helper's instance and model, and a trigger that says helper", async () => {
     const { jobs, state } = setup();
-    await jobs.text("memory", "pi")!.generateText("p");
+    await jobs.text("turn-beat", "pi")!.generateText("p");
     await jobs.text("compaction", "codex")!.generateText("p");
     await jobs.text("setup-suggestions", "muse")!.generateText("p");
     expect(state.booked.map((entry) => entry.row)).toEqual([
-      expect.objectContaining({ botId: "pi", botName: "Bot pi", instanceId: "claude", driverKind: "claudeAgent", model: "claude-small", input: 120, output: 30, costUsd: 0.002, trigger: { kind: "helper", botId: "pi", job: "memory" } }),
+      expect.objectContaining({ botId: "pi", botName: "Bot pi", instanceId: "claude", driverKind: "claudeAgent", model: "claude-small", input: 120, output: 30, costUsd: 0.002, trigger: { kind: "helper", botId: "pi", job: "turn-beat" } }),
       expect.objectContaining({ botId: "codex", instanceId: "claude", trigger: { kind: "helper", botId: "codex", job: "compaction" } }),
       expect.objectContaining({ botId: "muse", instanceId: "claude", trigger: { kind: "helper", botId: "muse", job: "setup-suggestions" } }),
     ]);
     // one row per call, never two calls under one key
     expect(state.booked.map((entry) => entry.row.threadId)).toEqual([
-      expect.stringMatching(/^memory-[0-9a-f-]{36}$/),
+      expect.stringMatching(/^turn-beat-[0-9a-f-]{36}$/),
       expect.stringMatching(/^compaction-[0-9a-f-]{36}$/),
       expect.stringMatching(/^setup-suggestions-[0-9a-f-]{36}$/),
     ]);
@@ -366,19 +360,19 @@ describe("what a helper call is booked as", () => {
       options?.onUsage?.({ model: "claude-small" });
       return "text";
     } });
-    await jobs.text("memory", "pi")!.generateText("p");
+    await jobs.text("turn-beat", "pi")!.generateText("p");
     expect(state.booked[0]).toMatchObject({ row: { input: 0, output: 0, costUsd: null }, tokensReported: false });
   });
 
   it("books the bot's own background calls, its summary included, as its upkeep with the job named", async () => {
     const { jobs, state } = setup();
-    await jobs.text("memory", "claude")!.generateText("p");
+    await jobs.text("turn-beat", "claude")!.generateText("p");
     await jobs.text("compaction", "claude")!.generateText("p");
-    await jobs.text("memory", "codex")!.generateText("p");
+    await jobs.text("turn-beat", "codex")!.generateText("p");
     expect(state.booked.map((entry) => entry.row)).toEqual([
-      expect.objectContaining({ botId: "claude", instanceId: "claude", driverKind: "claudeAgent", threadId: expect.stringMatching(/^memory-/), trigger: { kind: "upkeep", botId: "claude", job: "memory" } }),
+      expect.objectContaining({ botId: "claude", instanceId: "claude", driverKind: "claudeAgent", threadId: expect.stringMatching(/^turn-beat-/), trigger: { kind: "upkeep", botId: "claude", job: "turn-beat" } }),
       expect.objectContaining({ botId: "claude", instanceId: "claude", threadId: expect.stringMatching(/^compaction-/), trigger: { kind: "upkeep", botId: "claude", job: "compaction" } }),
-      expect.objectContaining({ botId: "codex", instanceId: "codex", driverKind: "codex", model: "codex-own", threadId: expect.stringMatching(/^memory-/), trigger: { kind: "upkeep", botId: "codex", job: "memory" } }),
+      expect.objectContaining({ botId: "codex", instanceId: "codex", driverKind: "codex", model: "codex-own", threadId: expect.stringMatching(/^turn-beat-/), trigger: { kind: "upkeep", botId: "codex", job: "turn-beat" } }),
     ]);
   });
 });
@@ -387,33 +381,25 @@ describe("when the helper is not used", () => {
   it("never takes over from a bot whose own engine is missing", () => {
     const { jobs, state } = setup();
     state.instances.delete("pi");
-    for (const job of ["compaction", "memory", "setup-suggestions"] as const) {
+    for (const job of ["compaction", "turn-beat", "setup-suggestions"] as const) {
       expect(jobs.text(job, "pi"), job).toBeNull();
       expect(jobs.text(job, "no-such-bot"), job).toBeNull();
     }
   });
 
-  it("is never a model a hosted workspace has not been assigned", () => {
-    const assigned = (selection: { instanceId: string; model: string }) => selection.instanceId === "claude" && selection.model === "company-haiku";
-    expect(setup({ helper: { instanceId: "claude", model: "claude-opus-5-5" }, modelAllowed: assigned }).jobs.text("memory", "pi")).toBeNull();
-    expect(setup({ helper: { instanceId: "claude", model: "company-haiku" }, modelAllowed: assigned }).jobs.text("memory", "pi")?.via).toBe("helper");
-    // with no model named the instance uses its own default, which a hosted workspace already limits
-    expect(setup({ helper: { instanceId: "claude" }, modelAllowed: assigned }).jobs.text("memory", "pi")?.via).toBe("helper");
-  });
-
   it("is skipped when the instance is not connected, switched off, or has no one-off text call of its own", () => {
     const missing = setup({ helper: { instanceId: "gone" } });
-    expect(missing.jobs.text("memory", "pi")).toBeNull();
+    expect(missing.jobs.text("turn-beat", "pi")).toBeNull();
     expect(missing.state.logs).toEqual([expect.stringContaining('"gone" is not connected')]);
 
     const off = setup();
     off.state.instances.set("claude", { ...off.state.instances.get("claude")!, enabled: false });
-    expect(off.jobs.text("memory", "pi")).toBeNull();
+    expect(off.jobs.text("turn-beat", "pi")).toBeNull();
 
     // Codex's or an ACP engine's background call starts a whole agent process: it serves its own bots only
     for (const instanceId of ["muse", "codex", "grok"]) {
       const unable = setup({ helper: { instanceId } });
-      expect(unable.jobs.text("memory", "pi"), instanceId).toBeNull();
+      expect(unable.jobs.text("turn-beat", "pi"), instanceId).toBeNull();
       expect(unable.jobs.text("compaction", "pi"), instanceId).toBeNull();
       expect(unable.state.logs).toEqual([expect.stringContaining("cannot make a one-off text call")]);
     }
@@ -438,11 +424,10 @@ describe("when the helper is not used", () => {
     const lookups = {
       "the setting": broken({ helper: () => { throw new Error("config.json could not be read"); } }),
       "the instance": broken({ instance: (id) => { if (id === "claude") throw new Error("the registry is reloading"); return turnsOnly("pi", "piAgent"); } }),
-      "the hosted list": broken({ helper: () => ({ instanceId: "claude", model: "m" }), modelAllowed: () => { throw new Error("no catalog"); } }),
     };
     for (const [what, { jobs, logs, claude }] of Object.entries(lookups)) {
       for (let i = 0; i < 3; i += 1) {
-        for (const job of ["compaction", "memory", "setup-suggestions"] as const) expect(jobs.text(job, "pi"), `${what} ${job}`).toBeNull();
+        for (const job of ["compaction", "turn-beat", "setup-suggestions"] as const) expect(jobs.text(job, "pi"), `${what} ${job}`).toBeNull();
       }
       expect(logs, what).toHaveLength(1);
       expect(logs[0], what).toContain("could not be looked up");
@@ -452,12 +437,12 @@ describe("when the helper is not used", () => {
 
   it("says where the text goes, or why it does not, once per change rather than on every call", () => {
     const { jobs, state } = setup({ helper: { instanceId: "gone" } });
-    for (let i = 0; i < 5; i += 1) jobs.text("memory", "pi");
+    for (let i = 0; i < 5; i += 1) jobs.text("turn-beat", "pi");
     expect(state.logs).toHaveLength(1);
     state.helper = { instanceId: "claude", model: "claude-haiku-4-5" };
-    for (let i = 0; i < 5; i += 1) expect(jobs.text("memory", "pi")?.via).toBe("helper");
+    for (let i = 0; i < 5; i += 1) expect(jobs.text("turn-beat", "pi")?.via).toBe("helper");
     state.helper = { instanceId: "gone" };
-    jobs.text("memory", "pi");
+    jobs.text("turn-beat", "pi");
     expect(state.logs).toEqual([
       expect.stringContaining('"gone" is not connected'),
       expect.stringContaining('are written by "claude" (claude-haiku-4-5)'),
@@ -465,7 +450,7 @@ describe("when the helper is not used", () => {
     ]);
     // a bot whose own engine writes says nothing
     const quiet = setup();
-    quiet.jobs.text("memory", "claude");
+    quiet.jobs.text("turn-beat", "claude");
     expect(quiet.state.logs).toEqual([]);
   });
 
@@ -473,7 +458,7 @@ describe("when the helper is not used", () => {
     const { jobs, state, claude } = setup();
     state.bots.set("pi", { ...bot("pi", "pi"), helperModel: false });
     state.bots.set("codex", { ...bot("codex", "codex"), helperModel: false });
-    for (const job of ["compaction", "memory", "setup-suggestions"] as const) expect(jobs.text(job, "pi"), job).toBeNull();
+    for (const job of ["compaction", "turn-beat", "setup-suggestions"] as const) expect(jobs.text(job, "pi"), job).toBeNull();
     expect(jobs.text("compaction", "codex")?.via).toBe("engine");
     expect(jobs.text("setup-suggestions", "codex")).toBeNull();
     // nothing was asked of the helper, and nothing is said about it either
@@ -482,93 +467,42 @@ describe("when the helper is not used", () => {
     expect(state.logs).toEqual([]);
 
     // a bot without the switch still gets the helper, beside it
-    for (const job of ["compaction", "memory", "setup-suggestions"] as const) expect(jobs.text(job, "muse")?.via, job).toBe("helper");
+    for (const job of ["compaction", "turn-beat", "setup-suggestions"] as const) expect(jobs.text(job, "muse")?.via, job).toBe("helper");
     // and switching it back on is all it takes
     state.bots.set("pi", { ...bot("pi", "pi"), helperModel: true });
-    expect(jobs.text("memory", "pi")?.via).toBe("helper");
+    expect(jobs.text("turn-beat", "pi")?.via).toBe("helper");
   });
 
   it("reads anything but an absent switch or a strict true as never: a hand-edited record fails closed", () => {
     const { jobs, state, claude } = setup();
     for (const odd of ["false", "true", 0, 1, null, {}, []]) {
       state.bots.set("pi", { ...bot("pi", "pi"), helperModel: odd as unknown as boolean });
-      for (const job of ["compaction", "memory", "setup-suggestions"] as const) expect(jobs.text(job, "pi"), `${JSON.stringify(odd)} ${job}`).toBeNull();
+      for (const job of ["compaction", "turn-beat", "setup-suggestions"] as const) expect(jobs.text(job, "pi"), `${JSON.stringify(odd)} ${job}`).toBeNull();
     }
     expect(claude.calls).toEqual([]);
     expect(state.logs).toEqual([]);
     // absent and true are the only two that allow it
     state.bots.set("pi", bot("pi", "pi"));
-    expect(jobs.text("memory", "pi")?.via).toBe("helper");
+    expect(jobs.text("turn-beat", "pi")?.via).toBe("helper");
     state.bots.set("pi", { ...bot("pi", "pi"), helperModel: true });
-    expect(jobs.text("memory", "pi")?.via).toBe("helper");
+    expect(jobs.text("turn-beat", "pi")?.via).toBe("helper");
   });
 
   it("leaves a bot's own engine writing when the bot is switched to never use the helper", async () => {
     const { jobs, state, claude, codex, openrouter } = setup({ helper: { instanceId: "openrouter" } });
     state.bots.set("claude", { ...bot("claude", "claude"), helperModel: false });
     state.bots.set("codex", { ...bot("codex", "codex"), helperModel: false });
-    for (const job of ["compaction", "memory", "setup-suggestions"] as const) expect(jobs.text(job, "claude")?.via, job).toBe("engine");
-    await jobs.text("memory", "claude")!.generateText("p");
-    await jobs.text("memory", "codex")!.generateText("p");
+    for (const job of ["compaction", "turn-beat", "setup-suggestions"] as const) expect(jobs.text(job, "claude")?.via, job).toBe("engine");
+    await jobs.text("turn-beat", "claude")!.generateText("p");
+    await jobs.text("turn-beat", "codex")!.generateText("p");
     expect(claude.calls).toHaveLength(1);
     expect(codex.calls).toHaveLength(1);
     expect(openrouter.calls).toEqual([]);
   });
 });
 
-describe("memory upkeep through the resolver", () => {
-  const BOT: UpkeepBot = { id: "pi", name: "Bot pi" };
-  const IDEAS = '{"ideas":[{"text":"Send brief project updates on a schedule","from":[1,2]}]}';
-
-  beforeEach(() => {
-    closeMessageDb();
-    rmSync(DATA_DIR, { recursive: true, force: true });
-  });
-
-  const upkeep = (jobs: ReturnType<typeof setup>["jobs"]) => createMemoryUpkeep({
-    bots: () => [BOT],
-    bot: (id) => (id === BOT.id ? BOT : undefined),
-    engine: (botId) => jobs.text("memory", botId),
-    busy: () => false,
-    conversations: () => ["a", "b"].map((threadId) => ({ threadId, lines: [{ by: "person", text: "Keep project updates brief." }] })),
-    tidyHour: () => 3,
-    now: () => new Date(2026, 8, 25, 10, 0),
-  });
-
-  it("dreams for a Pi bot once a helper is set", async () => {
-    const { jobs, state } = setup();
-    state.instances.set("claude", textEngine("claude", "claudeAgent", () => IDEAS).instance);
-    const service = upkeep(jobs);
-    expect(service.status(BOT.id).modelSteps).toBe(true);
-    expect((await service.dream(BOT.id)).ideas).toEqual(["Send brief project updates on a schedule"]);
-    expect(state.booked.length).toBeGreaterThan(0);
-    expect(state.booked.every((entry) => entry.row.botId === BOT.id && entry.row.instanceId === "claude" && entry.row.trigger.kind === "helper")).toBe(true);
-  });
-
-  it("dreams nothing without a helper, and says the engine cannot, as today", async () => {
-    const service = upkeep(setup({ helper: null }).jobs);
-    expect(service.status(BOT.id).modelSteps).toBe(false);
-    expect(await service.dream(BOT.id)).toMatchObject({ ideas: [], note: NO_DREAM_ENGINE });
-  });
-
-  it("dreams nothing for a bot switched to never use the helper, with a helper set: the same answer as with none", async () => {
-    const { jobs, state, claude } = setup();
-    state.bots.set(BOT.id, { ...bot(BOT.id, "pi"), helperModel: false });
-    const service = upkeep(jobs);
-    expect(service.status(BOT.id).modelSteps).toBe(false);
-    expect(await service.dream(BOT.id)).toMatchObject({ ideas: [], note: NO_DREAM_ENGINE });
-    expect(claude.calls).toEqual([]);
-  });
-
-  it("keeps no ideas and fails nothing when the helper throws", async () => {
-    const failing = setup();
-    failing.state.instances.set("claude", textEngine("claude", "claudeAgent", () => Promise.reject(new Error("503 from the provider"))).instance);
-    expect(await upkeep(failing.jobs).dream(BOT.id)).toMatchObject({ ideas: [], note: "The dream did not answer in time." });
-  });
-});
-
 describe("the quick reply while a bot works", () => {
-  function quickSetup(options: { helper?: { instanceId: string } | null; modelAllowed?: SideJobsDeps["modelAllowed"] } = {}) {
+  function quickSetup(options: { helper?: { instanceId: string } | null } = {}) {
     const fast = textEngine("api", "openai-compat", () => "api wrote this", { default: "big-model", options: [{ id: "big-model", label: "Big" }, { id: "big-model-mini", label: "Big mini" }] });
     const codex = backgroundEngine("codex", "codex");
     const helper = textEngine("claude", "claudeAgent", undefined, { default: "claude-main", options: [{ id: "claude-main", label: "Main" }] });
@@ -579,7 +513,6 @@ describe("the quick reply while a bot works", () => {
       bot: (id) => bots.get(id), instance: (id) => instances.get(id) ?? null,
       helper: () => options.helper ?? null, smallModels: { refused: () => new Set(), remember: () => {} },
       book: (row, tokensReported) => booked.push({ row, tokensReported }),
-      ...(options.modelAllowed ? { modelAllowed: options.modelAllowed } : {}),
     });
     return { jobs, fast, codex, helper, booked, bots };
   }
@@ -608,10 +541,9 @@ describe("the quick reply while a bot works", () => {
     expect(codex.calls[0]?.options?.model).toBe("codex-main");
   });
 
-  it("never goes to the helper or another engine: without the bot's own call or model, nothing writes it", () => {
+  it("never goes to the helper or another engine: without the bot's own call, nothing writes it", () => {
     const { jobs, helper } = quickSetup({ helper: { instanceId: "claude" } });
     expect(jobs.text("side-reply", "pi")).toBeNull();
-    expect(quickSetup({ modelAllowed: () => false }).jobs.text("side-reply", "api")).toBeNull();
     expect(helper.calls).toHaveLength(0);
   });
 

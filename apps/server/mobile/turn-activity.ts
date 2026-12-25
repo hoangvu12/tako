@@ -41,7 +41,7 @@ export function turnActivityAttributes(bot: { id: string; name: string; color: s
 }
 
 /** The reply's first line, readable only with the private half of `key` (X25519, base64url). */
-export function sealTurnLine(key: string, line: string): string {
+function sealTurnLine(key: string, line: string): string {
   return sealToPhone(key, line, TURN_LINE_SEAL);
 }
 

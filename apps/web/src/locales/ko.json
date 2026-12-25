@@ -987,7 +987,6 @@
   "chat.line.appAdded": "앱 {name}을(를) 추가했어요",
   "chat.line.appUpdated": "앱 {name}을(를) 업데이트했어요",
   "chat.line.appRemoved": "앱 {name}을(를) 제거했어요",
-  "chat.line.appOffline": "{name}이(가) 연결되지 않았어요",
   "chat.line.deviceOff": "{name}이(가) 꺼져 있거나 절전 중이에요",
   "chat.line.deviceLost": "{name}과(와) 연결이 끊겼어요",
   "chat.line.deviceLocked": "{name}이(가) 잠겨 있어요",

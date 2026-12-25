@@ -95,17 +95,12 @@ describe("Regenerate title", { timeout: 60_000 }, () => {
   let botId = "";
   let threadId = "";
 
-  it("offers itself through the config only while generated titles are on", async () => {
-    expect((await api("GET", "/api/config")).body.features.llmThreadTitles).toBe(true);
-  });
-
   it("names a renamed thread from its recent conversation, without tool output", async () => {
     const bot = (await api("POST", "/api/bots", {
       modelSelection: { instanceId: "titled", model: "claude-sonnet-5" }, requireAvailableModel: true,
     })).body.bot;
     botId = bot.id;
     // background memory capture is a one-shot too; keep it off this dump
-    expect((await api("PATCH", `/api/bots/${botId}`, { memoryUpkeep: false })).status).toBe(200);
     rmSync(titleFile, { force: true });
     const sent = await api("POST", `/api/bots/${botId}/messages`, { text: "every login hangs after the session expires" });
     expect(sent.status).toBe(202);

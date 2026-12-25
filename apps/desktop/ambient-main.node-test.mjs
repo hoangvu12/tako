@@ -245,17 +245,6 @@ test("the dock never takes the keyboard on hover: giving it back would fade the 
   ambient.close();
 });
 
-test("opening a bot from a surface goes to the place its bots came from, or the place the app's window shows", async () => {
-  const { windows, ambient, screen, opened, appPage } = fakes();
-  ambient.start(screen);
-  await tick();
-  const dock = surface(windows, "dock");
-  dock.webContents.emit("ipc-message", {}, "ambient:open", { botId: "nova", threadId: "t1" });
-  assert.deepEqual(opened.at(-1), ["nova", "t1", "http://127.0.0.1:5199"]);
-  ambient.close();
-  assert.ok(appPage);
-});
-
 test("a panel that already has the keyboard (the person clicked into it) is left alone, and other platforms never take it", async () => {
   const mac = fakes();
   mac.ambient.start(mac.screen);

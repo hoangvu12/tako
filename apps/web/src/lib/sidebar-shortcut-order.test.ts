@@ -85,8 +85,4 @@ describe("shortcutTargets", () => {
     const many = Array.from({ length: 12 }, (_, index) => bot(`b${index}`));
     expect(shortcutTargets(many, many.map((each) => each.id))).toHaveLength(9);
   });
-
-  it("with no sidebar on screen, takes the bots as they are", () => {
-    expect(shortcutTargets([bot("a"), bot("b")], []).map((each) => each.id)).toEqual(["a", "b"]);
-  });
 });

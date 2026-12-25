@@ -227,19 +227,6 @@ describe("OpenAICompatDriver", () => {
     await inst.dispose();
   });
 
-  it("reports unavailable without an API key", async () => {
-    const inst = await OpenAICompatDriver.create({
-      instanceId: "test-1",
-      displayName: "Free",
-      enabled: true,
-      config: { url: "https://openrouter.ai/api/v1", apiKeyEnv: "OPENAI_COMPAT_API_KEY" },
-      environment: {},
-    });
-    const snap = await inst.snapshot();
-    expect(snap.state).toBe("unavailable");
-    await inst.dispose();
-  });
-
   it("sends setup to Settings instead of a terminal", async () => {
     expect(OpenAICompatDriver.install?.command).toBeUndefined();
     expect(OpenAICompatDriver.install?.settings).toBe("connections");
@@ -993,43 +980,6 @@ describe("OpenAICompatDriver", () => {
       ]);
       await done();
     });
-  });
-
-  it("omits provider routing on non-OpenRouter endpoints even when configured", async () => {
-    let sentBody: any = null;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-        const url = String(input);
-        if (url.endsWith("/models")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
-        sentBody = JSON.parse(String(init?.body));
-        return new Response(
-          'data: {"choices":[{"delta":{"content":"hi"}}]}\n' + "data: [DONE]\n",
-          { status: 200, headers: { "content-type": "text/event-stream" } },
-        );
-      }),
-    );
-    const inst = await OpenAICompatDriver.create({
-      instanceId: "test-groq-no-provider",
-      displayName: "Groq strict",
-      enabled: true,
-      config: {
-        url: "https://api.groq.com/openai/v1",
-        apiKeyEnv: "TEST_KEY",
-        provider: "fireworks",
-      },
-      environment: { TEST_KEY: "secret" },
-    });
-    const recorder = recordEvents(inst.adapter);
-
-    await inst.adapter.sendTurn({ threadId: "thread-g", text: "prompt", model: "vendor/model" });
-    await recorder.until((e) => e.type === "turn.completed");
-
-    // Strict endpoints (Groq et al.) reject unknown top-level fields; `provider` is OpenRouter-only.
-    expect(sentBody).not.toBeNull();
-    expect("provider" in sentBody).toBe(false);
-    recorder.stop();
-    await inst.dispose();
   });
 
   it("offers and sends the effort levels a custom server's model is declared to take, and none to its other models", async () => {

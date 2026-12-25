@@ -48,7 +48,6 @@ const eventsAt = (now: number): WireEvent[] => [
   { kind: "ai", state: "retrying", why: "The connection broke off. Attempt 2 of 5." },
   { kind: "ai", state: "reconnected" },
   { kind: "batch", done: 3, total: 50, until: now + 4 * MINUTE, why: "The site asked to slow down." },
-  { kind: "app", state: "not-connected", name: "Linear", why: "connect ETIMEDOUT" },
   { kind: "app", state: "added", name: "Linear" },
   { kind: "app", state: "updated", name: "Linear" },
   { kind: "app", state: "removed", name: "Linear" },

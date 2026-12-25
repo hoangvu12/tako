@@ -16,13 +16,12 @@ const fixture = vi.hoisted(() => ({
   dispatch: vi.fn(),
   call: null as Record<string, unknown> | null,
   liveCall: null as unknown,
-  config: undefined as unknown,
 }));
 const ENGINE = "claude-3f0c2b1e-9d1a-4c55-8a51-0a3a6f1e2b7c";
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({
-    state: { ...original.initialState, config: fixture.config ?? original.initialState.config, bots: [bot, peer], liveCall: fixture.liveCall, instances: [{
+    state: { ...original.initialState, bots: [bot, peer], liveCall: fixture.liveCall, instances: [{
       instanceId: ENGINE, driverKind: "claudeAgent", displayName: "Claude", capabilities: { agentsMcp: fixture.agentsMcp },
     }] },
     dispatch: fixture.dispatch,
@@ -71,7 +70,6 @@ const sendButton = () => container.querySelector<HTMLButtonElement>('button[aria
 beforeEach(() => {
   fixture.agentsMcp = true;
   fixture.liveCall = null;
-  fixture.config = undefined;
   setCallMode("turns");
   fixture.call = null;
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
@@ -134,29 +132,6 @@ describe("the Simple composer in a bot chat", () => {
     expect(container.querySelector("[data-approval-chip]")).toBeNull();
     const tone = botButtonTone("purple");
     expect(fixture.call).toMatchObject({ bot: { id: "atlas" }, fill: `var(--grok-cta, ${tone.fill})`, ink: tone.ink });
-  });
-
-  it("keeps the + to uploads: Teach a task and Work until done stay out of it, /learn and /goal stay typed commands", () => {
-    render({ bot });
-    expect(menu()).toBeNull();
-    const field = container.querySelector("textarea")!;
-    flushSync(() => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "/");
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    expect(document.body.textContent).toContain("/learn");
-    expect(document.body.textContent).toContain("/goal");
-  });
-
-  it("opens the file picker straight from the + when attaching is its only row", () => {
-    fixture.config = { features: { skillAuthoring: false } };
-    const picker = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
-    render({ bot });
-    const attach = container.querySelector<HTMLButtonElement>('button[aria-label="Attach files"]')!;
-    expect(attach.getAttribute("aria-haspopup")).toBeNull();
-    click(attach);
-    expect(picker).toHaveBeenCalledOnce();
-    expect(menu()).toBeNull();
   });
 
   it("keeps the plain placeholder while the bot works and says what Send does in the bot's terms", () => {

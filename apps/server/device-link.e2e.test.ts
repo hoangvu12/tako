@@ -43,7 +43,7 @@ async function patch(server: LinkedServer, id: string, body: unknown) {
 }
 
 beforeAll(async () => {
-  linked = await launchLinkedServers(["desktop-d", "server-a"]);
+  linked = await launchLinkedServers(["desktop-d", "server-a"], { env: { DUSK_TEST_TAILNET_IN_PROCESS: "0" } });
   [desktopD, serverA] = linked.servers as [LinkedServer, LinkedServer];
 }, 120_000);
 

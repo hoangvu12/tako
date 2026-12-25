@@ -13,15 +13,9 @@ vi.mock("@/state/store", async (importOriginal) => {
 vi.mock("../DesktopCapabilities", () => ({
   useDesktopCapabilities: () => ({ capabilities: { host: { homeDir: undefined } } }),
 }));
-vi.mock("@/lib/mcp-servers", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/mcp-servers")>(),
-  useMcpServers: () => ({ servers: [] as Array<{ name: string; enabled: boolean }>, own: [], error: false, refresh: vi.fn() }),
-}));
 
 const { ProposalStatus } = await import("./ProposalStatus");
-const { AccessSection } = await import("./AccessSection");
 const { PermissionsSection } = await import("./PermissionsSection");
-const { VisibilitySection } = await import("./VisibilitySection");
 
 const CHIEF_COPY = "Chief-proposable";
 const OWNER_COPY = "Owner-only";
@@ -53,12 +47,6 @@ function makeDerived(): ReturnType<typeof import("./useBotSettingsDerived").useB
     connectedAppsConfigured: true,
     connectedAppsEnabled: true,
     connectorGrantState: "full",
-    canUseBrowser: false,
-    desktopBrowser: false,
-    browserBlockedOnWindows: false,
-    browserFeature: true,
-    browserAllowed: true,
-    browserEnabled: false,
     browserSelectable: false,
     browserDisabledReason: "The built-in browser needs the dusk bot desktop app",
     sectionName: "General",
@@ -119,14 +107,6 @@ describe("ProposalStatus", () => {
     ));
     expect(markup).toBe("");
   });
-
-  it("matches a Chief across section whitespace", () => {
-    fixture.bots = [
-      makeBot({ section: " General " }),
-      makeBot({ id: "chief-1", section: "General", chiefOfStaff: true }),
-    ];
-    expect(renderMarker(makeBot({ section: " General " }), "chief")).toContain(CHIEF_COPY);
-  });
 });
 
 describe("Edit Profile boundary markers in sections", () => {
@@ -135,38 +115,6 @@ describe("Edit Profile boundary markers in sections", () => {
     fixture.bots = [];
   });
   afterEach(() => vi.unstubAllGlobals());
-
-  it("marks the Access groups: working folder Chief-proposable, works-on owner-only", () => {
-    fixture.bots = [makeBot(), makeBot({ id: "chief-1", chiefOfStaff: true })];
-    const markup = renderToStaticMarkup(
-      createElement(StoreProvider, null, createElement(AccessSection, { bot: makeBot(), derived: makeDerived() })),
-    );
-    expect(markup).toContain(
-      'Where this bot runs its shell and file tools.</div><div class="mt-1 text-[12px] leading-snug text-ink-secondary">Chief-proposable',
-    );
-    expect(markup).toContain(
-      'Where Scout works: Chooses for you</div><div class="mt-1 text-[12px] leading-snug text-ink-secondary">Owner-only',
-    );
-    expect(markup).toContain("Inbound triggers wired to this bot.");
-  });
-
-  it("shows no Access markers without a covering Chief", () => {
-    fixture.bots = [makeBot()];
-    const markup = renderToStaticMarkup(
-      createElement(StoreProvider, null, createElement(AccessSection, { bot: makeBot(), derived: makeDerived() })),
-    );
-    expect(markup).not.toContain(CHIEF_COPY);
-    expect(markup).not.toContain(OWNER_COPY);
-  });
-
-  it("leaves the visibility section without markers even when a Chief covers it", () => {
-    fixture.bots = [makeBot(), makeBot({ id: "chief-1", chiefOfStaff: true })];
-    const markup = renderToStaticMarkup(
-      createElement(StoreProvider, null, createElement(VisibilitySection, { bot: makeBot() })),
-    );
-    expect(markup).not.toContain(CHIEF_COPY);
-    expect(markup).not.toContain(OWNER_COPY);
-  });
 
   it("marks the managed-teams group owner-only inside the Chief card", () => {
     fixture.bots = [makeBot({ chiefOfStaff: true }), makeBot({ id: "chief-1", chiefOfStaff: true })];

@@ -20,9 +20,9 @@ export function codexWarmEnabled(env: Record<string, string | undefined> = proce
 }
 
 /** What one app-server was launched with. Two turns with the same key may share a process. */
-export function codexSpawnKey(parts: { cli: string; args: readonly string[]; env: Record<string, string | undefined>; cwd: string; login: string | null; boxedScratch: string | null }): string {
+export function codexSpawnKey(parts: { cli: string; args: readonly string[]; env: Record<string, string | undefined>; cwd: string; login: string | null }): string {
   const env = Object.entries(parts.env).filter(([, value]) => value !== undefined).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return createHash("sha256").update(JSON.stringify([parts.cli, parts.args, env, parts.cwd, parts.login, parts.boxedScratch])).digest("hex");
+  return createHash("sha256").update(JSON.stringify([parts.cli, parts.args, env, parts.cwd, parts.login])).digest("hex");
 }
 
 export interface CodexUsageTotal { input: number; output: number; cachedInput: number }

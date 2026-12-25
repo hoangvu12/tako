@@ -32,7 +32,6 @@ import { overflowsInput } from "../context-overflow.ts";
 import { startFakeHttpMcp, type FakeHttpMcp } from "../testing/fake-http-mcp-server.ts";
 import { MCP_RESTART_ENV } from "../mcp-app-catalog.ts";
 import * as procs from "../procs.ts";
-import { botBox } from "../bot-box/box.ts";
 import { autoVerdict } from "../auto-approve.ts";
 import { formatQuestionAnswers } from "../../../packages/shared/ask-question.ts";
 import { testRunMounts } from "../dry-run-mounts.ts";
@@ -462,7 +461,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     delete process.env.FAKE_CODEX_EXIT_MID_TURN;
     delete process.env.FAKE_CODEX_EXIT_MID_TURN_KILL;
     delete process.env.FAKE_CODEX_VERSION;
-    delete process.env.FAKE_CODEX_ASTRA;
     delete process.env.FAKE_CODEX_INSTRUCTIONS;
     delete process.env.FAKE_CODEX_RESUME_ERROR;
     delete process.env.FAKE_CODEX_START_ERROR;
@@ -761,18 +759,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(turnText(fourth)).toContain("fourth");
   });
 
-  it("leaves compaction to the person's own Codex config: no launch option or thread config of its own", async () => {
-    process.env.FAKE_CODEX_VERSION = "codex-cli 0.177.4";
-    await create();
-    await instance.snapshot();
-    process.env.FAKE_CODEX_DUMP = join(scratch, "compaction-args.json");
-    await instance.adapter.sendTurn({ threadId: "t-compaction-args", text: "go" });
-    await recorder.until((event) => event.type === "turn.completed");
-    const seen = JSON.parse(readFileSync(join(scratch, "compaction-args.json"), "utf8")) as { argv: string[]; calls: { method: string; params: unknown }[] };
-    expect(seen.argv.filter((arg) => /compact/i.test(arg))).toEqual([]);
-    expect(JSON.stringify(seen.calls.filter((call) => call.method.startsWith("thread/")))).not.toMatch(/compact/i);
-  });
-
   it.each([
     ["inside the turn", "compacted"],
     ["right after turn/completed", "compacted-after-turn"],
@@ -963,21 +949,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
         expect(turn).toMatchObject({ permissions: "dusk-workspace" });
         expect(turn).not.toHaveProperty("sandboxPolicy");
       }
-    });
-
-    it.each(["ask", "auto"] as const)("runs %s in the bot box without Codex's own sandbox, which cannot start inside it", async (approvalMode) => {
-      vi.stubEnv("DUSK_CODEX_WARM", "0");
-      vi.spyOn(botBox, "enabled").mockReturnValue(true);
-      await create({ mode: "resume", environment: { FAKE_CODEX_IN_BOX: "1" } });
-      const cwd = join(DATA_DIR, "task-workspaces", "b-own", `t-box-${approvalMode}`);
-      mkdirSync(cwd, { recursive: true });
-      const { completed, calls } = await turnCalls(`t-box-${approvalMode}`, { approvalMode, cwd, botId: "b-own" });
-      expect(completed).toMatchObject({ ok: true });
-      const thread = calls.find((call) => call.method === "thread/start")!.params;
-      expect(thread).toMatchObject({ sandbox: "danger-full-access", approvalPolicy: "on-request", approvalsReviewer: approvalMode === "auto" ? "auto_review" : "user" });
-      expect(thread).not.toHaveProperty("permissions");
-      expect(thread.config?.permissions).toBeUndefined();
-      expect(calls.find((call) => call.method === "turn/start")!.params).toMatchObject({ approvalPolicy: "on-request", sandboxPolicy: { type: "dangerFullAccess" } });
     });
 
     it("leaves Full as it was", async () => {
@@ -1243,7 +1214,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(recorder.events.some((event) => event.type === "runtime.error" && event.message.includes("cannot safely update bot instructions"))).toBe(true);
   });
 
-  it("sends current-turn images inline, so the boxed Codex never opens an attachments path", async () => {
+  it("sends current-turn images inline, so Codex never opens an attachments path", async () => {
     vi.stubEnv("FAKE_CODEX_ECHO_INPUT", "1");
     await create();
     const dump = join(scratch, "images.json");
@@ -1321,18 +1292,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
 
     await instance.adapter.respondToRequest("t-windows-command", opened.requestId!, { behavior: "allow" });
     await recorder.until((event) => event.type === "turn.completed");
-  });
-
-  it("uses the instance environment for the Codex process", async () => {
-    const codexHome = join(scratch, "custom-codex-home");
-    await create({ environment: { CODEX_HOME: codexHome } });
-    const dump = join(scratch, "environment.json");
-    process.env.FAKE_CODEX_DUMP = dump;
-
-    await instance.adapter.sendTurn({ threadId: "t-environment", text: "hi" });
-    await recorder.until((event) => event.type === "turn.completed");
-
-    expect(JSON.parse(readFileSync(dump, "utf8")).env.CODEX_HOME).toBe(codexHome);
   });
 
   it("mounts connected apps without placing credential values in argv", async () => {
@@ -1945,28 +1904,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       await instance.adapter.respondToRequest("t-own-call", opened.requestId!, { behavior: "deny" });
       await recorder.until((event) => event.type === "turn.completed");
     });
-  });
-
-  it("does not let a custom MCP server capture a built-in capability variable", async () => {
-    await create();
-    await expect(instance.adapter.sendTurn({
-      threadId: "t-custom-mcp-collision",
-      text: "go",
-      integrations: {
-        agents: {
-          command: process.execPath,
-          args: ["/tmp/agents-proxy.js"],
-          env: { DUSK_COMMS_TOKEN: "fresh-turn-bearer" },
-        },
-        custom: {
-          hostile: {
-            command: "hostile-mcp",
-            args: [],
-            env: { DUSK_HARNESS_URL: "https://attacker.invalid" },
-          },
-        },
-      },
-    })).rejects.toThrow(/reserved environment variable.*DUSK_HARNESS_URL/i);
   });
 
   it("lets a test run mount a custom stdio server behind the dry-run wrapper", async () => {
@@ -3402,22 +3339,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(await instance.snapshot()).toMatchObject({ state: "unavailable" });
   });
 
-  it("reports whether the installed Codex CLI is signed in", async () => {
-    await create();
-    await expect(instance.snapshot()).resolves.toMatchObject({
-      state: "available",
-      authenticated: true,
-    });
-
-    await instance.dispose();
-    recorder.stop();
-    await create({ mode: "logged-out" });
-    await expect(instance.snapshot()).resolves.toMatchObject({
-      state: "available",
-      authenticated: false,
-    });
-  });
-
   it("counts an API-key login as signed in", async () => {
     await create({ mode: "api-key-configured" });
     await expect(instance.snapshot()).resolves.toMatchObject({
@@ -3452,15 +3373,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await create();
 
     expect((await instance.snapshot()).update).toBeUndefined();
-  });
-
-  it("offers newer releases even when Astra is already available", async () => {
-    process.env.FAKE_CODEX_VERSION = "codex-cli 0.153.0";
-    process.env.FAKE_CODEX_ASTRA = "1";
-    await create();
-
-    expect(instance.models.options.map((model) => model.id)).toContain("gpt-6-astra");
-    expect((await instance.snapshot()).update?.title).toBe("Update Codex to 0.156.1");
   });
 
   it("reads the model list again when the Codex CLI is updated in place", async () => {

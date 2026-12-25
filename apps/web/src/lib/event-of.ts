@@ -115,7 +115,7 @@ function openedLine(opened: WireOpenedThread): EventLine {
 const WAITING = { computer: "chat.line.computerWaiting", browser: "chat.line.browserWaiting", cloud: "chat.line.cloudWaiting" } as const;
 const WAITED = { computer: "chat.line.computerWaited", browser: "chat.line.browserWaited" } as const;
 const WAIT_STOPPED = { computer: "chat.line.computerStopped", browser: "chat.line.browserStopped" } as const;
-const APP = { "not-connected": "chat.line.appOffline", added: "chat.line.appAdded", updated: "chat.line.appUpdated", removed: "chat.line.appRemoved" } as const;
+const APP = { added: "chat.line.appAdded", updated: "chat.line.appUpdated", removed: "chat.line.appRemoved" } as const;
 const ROUTINE = { paused: "chat.line.routinePaused", stopped: "chat.line.routineStopped", done: "chat.line.routineDone", "could-not-check": "chat.line.routineCouldntCheck" } as const;
 
 const COMPUTER = {

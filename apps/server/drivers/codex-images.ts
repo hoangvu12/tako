@@ -1,7 +1,5 @@
-// Codex runs in the bot box, where the server's data folder is an empty tmpfs, so it cannot open a `localImage` path
-// under attachments/. The server reads the file and sends an `image` input with a data URL instead: codex-cli 0.160.1
-// and 0.164.0 accept it on turn/start and pass it to the model unchanged as `input_image`. Security invariant: never
-// bind the attachments folder into the box to make a path readable; it holds every conversation's files.
+// codex-cli 0.160.1 and 0.164.0 accept an `image` input with a data URL on turn/start and pass it to the model unchanged
+// as `input_image`.
 import { readFile } from "node:fs/promises";
 
 import type { TurnImageInput } from "../contracts.ts";

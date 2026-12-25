@@ -81,8 +81,7 @@ const CHECKING = /^Checking engine status$/;
 
 export interface ConnectDeps {
   api<T = unknown>(path: string, init?: { method?: string; body?: string; signal?: AbortSignal }): Promise<T>;
-  /** Reads every AI's status again and answers with the fresh list. */
-  refresh(): Promise<readonly ConnectInstance[]>;
+  refresh(onlyEngine?: string): Promise<readonly ConnectInstance[]>;
   /** Opens a link in the person's browser; false when it could not. */
   open(link: string): Promise<boolean>;
   trail(ev: string, fields: Record<string, string | number | boolean | null | undefined>): void;
@@ -348,8 +347,8 @@ export class ConnectFlow {
     const base = (id: string) => `/api/instances/${encodeURIComponent(id)}`;
     let link: string | null = null;
     let latest: readonly ConnectInstance[] = [];
-    const read = async () => {
-      latest = await this.deps.refresh();
+    const read = async (onlyEngine?: string) => {
+      latest = await this.deps.refresh(onlyEngine);
       return this.find(latest, target);
     };
     try {
@@ -399,7 +398,7 @@ export class ConnectFlow {
                 if (stageSignal.aborted || resumed >= INSTALL_RESUMES || !droppedRequest(cause)) throw cause;
                 this.deps.trail("connect.install.resume", { tile: target.tile, instance: installId, resumed: resumed + 1 });
                 await sleep(INSTALL_RESUME_MS, stageSignal);
-                const now = await read().catch(() => null);
+                const now = await read(installId).catch(() => null);
                 if (now && (now.reused || (now.usable ?? now.first)?.snapshot.state === "available")) return null;
               }
             }
@@ -408,7 +407,7 @@ export class ConnectFlow {
             await watching;
           }
         }));
-        found = await read();
+        found = await read(installId);
         if (found.reused) return this.set({ stage: "connected", reused: false }, run);
         const now = found.usable ?? found.first;
         if (!now || now.snapshot.state !== "available") {
@@ -632,7 +631,7 @@ export class ConnectFlow {
     if (this.state.stage !== "confirming") this.set({ stage: "confirming", since: this.now() }, run);
     await this.within("confirming", signal, async (stageSignal) => {
       for (;;) {
-        const found = this.find(await this.deps.refresh().catch(() => []), target);
+        const found = this.find(await this.deps.refresh(this.instanceId).catch(() => []), target);
         if (found.reused) return;
         await sleep(POLL_MS, stageSignal);
       }

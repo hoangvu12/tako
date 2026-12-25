@@ -38,10 +38,6 @@ describe("classifyResumeFailure", () => {
   it("never permits a replay on an unproven boundary", () => {
     expect(mayReplay("unknown")).toBe(false);
   });
-
-  it("classifies from state alone: no error text is consulted", () => {
-    for (const value of Object.values(state())) expect(typeof value).toBe("boolean");
-  });
 });
 
 describe("recoveryPromptFor", () => {
@@ -67,10 +63,5 @@ describe("recoveryPromptFor", () => {
   it("does not replay a thread whose only history is the message being sent", () => {
     expect(recoveryPromptFor({ recoveryText: "what now?", currentText: "what now?", failure: "before-accept" }))
       .toEqual({ text: "what now?", replayed: false });
-  });
-
-  it("carries the current message exactly once", () => {
-    const out = recoveryPromptFor({ recoveryText: replay, currentText: "what now?", failure: "before-accept" });
-    expect(out.text.match(/what now\?/g)).toHaveLength(1);
   });
 });

@@ -180,7 +180,7 @@ export function runForkedPrompt<T>(opts: {
   return enterClaudeRenewal(env).then((renewal) => new Promise<T>((resolve) => {
     let child: ReturnType<typeof spawnCli>;
     try {
-      child = spawnCli(opts.cli, args, { cwd: contract.cwd, env, stdio: ["pipe", "pipe", "pipe"], engineHome: true, botWork: true });
+      child = spawnCli(opts.cli, args, { cwd: contract.cwd, env, stdio: ["pipe", "pipe", "pipe"], botWork: true });
       renewal.track(child);
     } catch (error) {
       renewal.release();

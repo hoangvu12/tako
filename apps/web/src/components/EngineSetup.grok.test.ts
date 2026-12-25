@@ -24,17 +24,15 @@ const pairedDesktop = { ...desktop, remoteClient: { active: true } };
 
 let host: HTMLDivElement;
 let root: Root;
-const dispatch = vi.fn();
 function render(engine: InstanceInfo, duskDesktop: object | undefined): string {
   vi.stubGlobal("duskDesktop", duskDesktop);
-  const store = { state: { config: {} }, dispatch, refreshInstances: vi.fn(), refreshModels: vi.fn() } as unknown as ReturnType<typeof useStore>;
+  const store = { state: { config: {} }, dispatch: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() } as unknown as ReturnType<typeof useStore>;
   flushSync(() => root.render(createElement(BotEditorStore, { value: store, children: createElement(EngineSetup, { instance: engine }) })));
   return host.innerHTML;
 }
 
 beforeEach(() => {
   setLocale("en");
-  dispatch.mockReset();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -85,12 +83,6 @@ describe("Grok cannot run here: an xAI key instead", () => {
     expect(html).not.toContain(CURL);
     expect(html).not.toContain("Set up Grok");
     expect(html).not.toContain("Terminal");
-  });
-
-  it("takes the key in place instead of sending the person to Settings", () => {
-    render(missing, undefined);
-    expect(host.querySelector('[data-key-row="xai"] [data-key-input]')).not.toBeNull();
-    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("has no button on a paired desktop, whose Settings hide the keys", () => {

@@ -59,7 +59,7 @@ import { ModelDirectory } from "./models/ModelDirectory";
 import { OwnServerPage } from "./models/OwnServerPage";
 import { reportsUsage, useEngineLimits } from "@/lib/limit-resets";
 import {
-  BotOrderRow, CompactIdleChatsRow, ExperimentalFeaturesRow, NeedsYouTopRow, FollowUpRow, LanguageRow, QuickUpdatesRow, SendKeyRow, SuggestionsRow, TalkingStyleRow,
+  BotOrderRow, CompactIdleChatsRow, ExperimentalFeaturesRow, NeedsYouTopRow, FollowUpRow, LanguageRow, QuickUpdatesRow, SendKeyRow, TalkingStyleRow,
 } from "./AppSettingsRows";
 
 export type Has = (id: AppSettingsSection) => boolean;
@@ -153,7 +153,6 @@ export function GeneralPane({ has, remoteActive }: { has: Has; remoteActive: boo
           <TalkingStyleRow />
           {!remoteActive && <QuickUpdatesRow />}
           {!remoteActive && <CompactIdleChatsRow />}
-          <SuggestionsRow />
         </SettingsRows>
       </SettingsGroup>
       {!remoteActive && (

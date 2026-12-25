@@ -450,7 +450,7 @@ async function test(deps: Deps, name: string, server: StoredMcpServer, signal: A
 async function probe(deps: Deps, name: string, server: StoredMcpServer, signal: AbortSignal): Promise<{ text: string; line: Line }> {
   const result = await deps.config.test(name, {
     signal,
-    asBot: { id: deps.sender.id, cwd: deps.ownCwd() },
+    asBot: { cwd: deps.ownCwd() },
   });
   if ("error" in result) return { text: `Not tested: ${result.error}`, line: ["server.mcp.testFailed"] };
   const probed = result.body as McpProbeResult;

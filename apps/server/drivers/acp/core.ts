@@ -16,7 +16,7 @@ import { DeviceAuthController, type DeviceSignIn } from "../device-auth.ts";
 import { deletePromptSplitReceipt, promptHalves, readPromptSplitReceipt, splitSessionPrompt, writePromptSplitReceipt } from "../prompt-split.ts";
 import type { PromptSplitReceipt } from "../prompt-split.ts";
 import { takesPluginCopies } from "../../app-skills/plugin-copies.ts";
-import { closedOrKilled, describeSpawnFailure, killCliTree, readOnlyBotFolders, spawnCli } from "../../procs.ts";
+import { closedOrKilled, describeSpawnFailure, killCliTree, spawnCli } from "../../procs.ts";
 import { runAcpOneShot } from "./background-text.ts";
 import { observeBackground, waitForWake, wakesLater } from "./background-wait.ts";
 import { sanitizeAcpToolMessage } from "./tool-log.ts";
@@ -72,7 +72,7 @@ import { engineFailureKind, engineFailureMessage, stopCause } from "../engine-er
 import { cliExitCode, failureCode, rpcFailureCode } from "../../../../packages/shared/usage-signals.ts";
 import { narrowsNativeTools, parseToolScope } from "../../../../packages/shared/tool-scope.ts";
 import { acpDirectoryPermission, acpMcpMountKey, acpMcpServers, directoryMcpServers, type AcpMcpServer } from "../turn-mcp.ts"; import { mountChanged, recordMount } from "./session-mounts.ts"; import { acpToolOutput, acpToolProgress } from "../tool-progress.ts";
-import { learnedMcpToolBudget, retryUnderToolLimit } from "../../tool-count-limit.ts"; import { instanceEnvNames } from "../../bot-box/env.ts"; import { botBox } from "../../bot-box/box.ts"; import { turnScratchFolder } from "../../scratch-folders.ts";
+import { learnedMcpToolBudget, retryUnderToolLimit } from "../../tool-count-limit.ts";
 
 /** Per-CLI specifics plugged into the shared ACP runtime; `askTool` is the native tool `questionRequests` come from. */
 export interface AcpSupport {
@@ -148,7 +148,6 @@ export interface AcpSupport {
    * or question reached the person runs once more on a new process, unseen; a second failure shows as usual. */
   retryUntouchedFailureOnce?: boolean;
   /** Plain words for a failure the shared engine wording does not know (undefined keeps the engine's text), and what it carries beyond its words, read before it is reworded. */ describeFailure?(message: string): string | undefined; failureDetails?(message: string): Pick<Extract<RuntimeEvent, { type: "runtime.error" }>, "accountCheck">;
-  /** False when this engine cannot run memory upkeep's one-shot text call cleanly; oneShotFolder holds a one-shot's folder. */
   backgroundText?: false; oneShotFolder?(): Promise<string>;
   /** Mutate the child env in place. `instanceEnvironment` tells a key put there on purpose from one
    *  riding along in the server's own env. */
@@ -158,7 +157,6 @@ export interface AcpSupport {
     instanceId: string,
     instanceEnvironment: Readonly<Record<string, string>>,
   ): void;
-  /** Names a boxed engine process may read beyond the bot box's allow-list, on top of the instance's settings. */ boxAllowEnv?: readonly string[];
   /** Resolve a managed or account-scoped executable just before use. */
   resolveCommand?(
     env: Record<string, string | undefined>,
@@ -627,7 +625,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         hostKey: string | null): AcpHost => {
         const running = sharedHost(hostKey);
         if (running) { stopIdleClose(hostIdleKey(running), null); return running; }
-        const child = spawnCli(launch.command, argv, { cwd, env, stdio: ["pipe", "pipe", "pipe"], box: { allowEnv: [...instanceEnvNames(input.environment, env), ...(support.boxAllowEnv ?? [])] } }, "bot");
+        const child = spawnCli(launch.command, argv, { cwd, env, stdio: ["pipe", "pipe", "pipe"] }, "bot");
         const host = new AcpHost(child, hostKey, { source: SOURCE, logMessage: nativeLogMessage, unrouted: refuse });
         const dropHost = () => { hosts.delete(host); stopIdleClose(hostIdleKey(host), host.recycle); host.recycle = null; };
         hosts.add(host);
@@ -1103,7 +1101,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           ? createHash("sha256").update(support.toolScopeCacheKey({ config: turnConfig, env, cwd })).digest("hex") : null;
         const processContract = [launch.command, launch.args ?? [], spawnArgs,
           support.sessionScopedApproval ? null : turnConfig.fullAuto === true, envFingerprint,
-          support.spawnFingerprint?.(spawnEnv, turnConfig) ?? null, readOnlyBotFolders(cwd), takesPluginCopies(DRIVER_KIND) ? [] : turn.ownSkills?.folders ?? []];
+          support.spawnFingerprint?.(spawnEnv, turnConfig) ?? null, takesPluginCopies(DRIVER_KIND) ? [] : turn.ownSkills?.folders ?? []];
         const contractKey = JSON.stringify([...processContract, cwd, turn.toolScope ?? null, inheritedScopeFingerprint]);
         const launchModel = support.sessionModelEnv && cliTurn.model && /^[\w.:/-]{1,200}$/u.test(cliTurn.model)
           && catalog.accountModels?.has(cliTurn.model) ? cliTurn.model : undefined;
@@ -1111,12 +1109,8 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           ? { ...spawnEnv, [support.sessionModelEnv]: launchModel }
           : spawnEnv;
         let launchedThisTurn = false;
-        // The folder and the tool selection ride session/new, so threads differing only there can share a process; never two audiences of a Team Cloud, whose engine homes differ.
-        // A bot box mounts only the folder its process started in, so a boxed process is never shared with another folder:
-        // another bot's session there finds no folder at all (OpenCode: "Invalid path …/task-workspaces/<bot>/<thread>").
-        const boxMounts = botBox.enabled() ? [cwd, turnScratchFolder() ?? null] : null;
         const hostKey = support.shareProcess && inheritedScopeFingerprint === null
-          ? JSON.stringify([...processContract, launchModel ?? null, boxMounts]) : null;
+          ? JSON.stringify([...processContract, launchModel ?? null]) : null;
         const launchSession = () => {
           const opened = openSession(threadId, launch, [...(launch.args ?? []), ...spawnArgs], launchEnv, cwd, contractKey, hostKey);
           opened.launchModel = launchModel;
@@ -1740,8 +1734,6 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         return { state: "available", version: probe.version, authenticated: await support.isAuthenticated(env, config, instanceId) };
       };
 
-    /** Memory upkeep's one-shot: a fresh process and session, no MCP servers, an empty folder, and
-     * every tool, file or permission request refused. */
       const generateMemoryText = (prompt: string, options: TextGenerationOptions = {}): Promise<string> => {
         if (options.toolFree) return Promise.reject(new Error(`${support.displayName} cannot prove a call has no tools.`));
         const asked = catalog.models.default, order = asked && support.selectModel ? support.freeModelOrder?.(asked, childEnv(), catalog.models) : null;

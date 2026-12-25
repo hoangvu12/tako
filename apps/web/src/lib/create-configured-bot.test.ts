@@ -30,16 +30,9 @@ describe("configured bot creation", () => {
     return { draft, events, bodies, request, approvals };
   }
 
-  it("sets the chosen audience in the first creation request", async () => {
-    const f = fixture("ask");
-    await createConfiguredBot(f.draft, f.request, persistBotUpdate, f.approvals, "admins");
-    expect(f.events[0]).toBe("POST /api/bots");
-    expect(f.bodies[0]).toMatchObject({ visibility: "admins", useDefaults: false });
-  });
-
   it("names who a new team bot reports to in the creation request, and nobody anywhere else", async () => {
     const team = fixture("ask");
-    await createConfiguredBot(team.draft, team.request, persistBotUpdate, team.approvals, undefined, "bob@acme.test");
+    await createConfiguredBot(team.draft, team.request, persistBotUpdate, team.approvals, "bob@acme.test");
     expect(team.bodies[0]).toMatchObject({ reportsTo: "bob@acme.test" });
     const solo = fixture("ask");
     await createConfiguredBot(solo.draft, solo.request, persistBotUpdate, solo.approvals);

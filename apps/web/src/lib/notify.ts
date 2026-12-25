@@ -34,7 +34,7 @@ export interface NotificationBotIdentity {
   avatarUrl?: string | null;
 }
 
-export function buildNotificationOptions(bot: NotificationBotIdentity): NotificationOptions {
+function buildNotificationOptions(bot: NotificationBotIdentity): NotificationOptions {
   return { tag: `duskbot:${bot.id}`, icon: bot.avatarUrl ?? undefined };
 }
 

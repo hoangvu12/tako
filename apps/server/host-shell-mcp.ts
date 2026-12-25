@@ -296,14 +296,11 @@ export function mountsHostShell(input: {
   return lent && input.model === "loopback" && input.platform !== "win32" && input.watched;
 }
 
-/** The server's launch line, working in `folder`, its search never listing what lies under `hidden`; where the bot box
- * is on (a dusk cloud home) it runs boxed with `folder` and the bot's own folder writable, as the bot's engine would. */
-export function hostShellLaunch(folder: string | undefined, hidden: readonly string[], outputDir: string, botId?: string): { command: string; args: string[]; env: Record<string, string>; box: { rw: string[]; botId?: string } } | null {
+export function hostShellLaunch(folder: string | undefined, hidden: readonly string[], outputDir: string): { command: string; args: string[]; env: Record<string, string> } | null {
   if (!folder || !isAbsolute(folder)) return null;
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   mkdirSync(outputDir, { recursive: true, mode: 0o700 });
-  return { command: process.execPath, args: [SPAWNED_PROXIES.hostShell], env: { ...AGENTS_NODE_FLAG, [HOST_SHELL_CWD_ENV]: folder, [HOST_SHELL_HIDDEN_ENV]: JSON.stringify(hidden), [HOST_SHELL_OUTPUT_ENV]: outputDir },
-    box: { rw: [folder, outputDir], ...(botId ? { botId } : {}) } };
+  return { command: process.execPath, args: [SPAWNED_PROXIES.hostShell], env: { ...AGENTS_NODE_FLAG, [HOST_SHELL_CWD_ENV]: folder, [HOST_SHELL_HIDDEN_ENV]: JSON.stringify(hidden), [HOST_SHELL_OUTPUT_ENV]: outputDir } };
 }
 
 export interface HostShellOptions { cwd: string; hidden: readonly string[]; outputDir: string }

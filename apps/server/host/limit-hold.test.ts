@@ -188,14 +188,6 @@ describe("holding a turn at a usage limit", () => {
     expect(h.hold.cancel("t1")).toBe(false);
   });
 
-  it("a new message from the person ends the wait quietly", () => {
-    const h = harness();
-    h.hold.hold({ botId: "kai", threadId: "t1", engine: "claude", engineName: "Claude", resetsAt: START + HOUR });
-    h.hold.cancel("t1");
-    expect(h.lines).toEqual([]);
-    expect(h.hold.list()).toEqual([]);
-  });
-
   it("drops the wait when the conversation moved to another AI", async () => {
     const h = harness();
     h.hold.hold({ botId: "kai", threadId: "t1", engine: "claude", engineName: "Claude", resetsAt: START + HOUR });

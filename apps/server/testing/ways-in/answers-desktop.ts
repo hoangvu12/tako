@@ -267,7 +267,5 @@ export const LIVE_ANSWERS = answers(
     WebSocket taken in apps/desktop/desktop-companion-client.mjs
     WebSocket taken in apps/server/routes/upgrades.ts`)],
   [no("a bot's own programs reaching their browser or the network, never a person"), each(`
-    WebSocket taken in apps/server/bot-box/broker.ts
-    WebSocket taken in apps/server/bot-box/harness-gate.ts
     WebSocket taken in apps/server/browser/open-browser/relay.ts`)],
 );

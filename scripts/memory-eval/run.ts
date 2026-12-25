@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { client, factLines } from "./client.ts";
 import { gatewayFromEnv, launchSandbox, type Gateway } from "./sandbox.ts";
-import { FAKE_TOKEN, IMPORTED, OVERNIGHT, PROBES, STORE_CHECKS, WEEKS, type StoreCheck } from "./scenario.ts";
+import { FAKE_TOKEN, IMPORTED, PROBES, STORE_CHECKS, WEEKS, type StoreCheck } from "./scenario.ts";
 import { aboutMeEntries, contactsText, duplicateFacts, factEntries, uniqueFacts } from "./entries.ts";
 import type { LibraryFactView } from "../../packages/shared/memory-library.ts";
 import type { VaultContact } from "../../packages/shared/vault-contacts.ts";
@@ -96,7 +96,6 @@ async function score(result: any, t0: number): Promise<void> {
     ...(t0 ? { minutes: Math.round((Date.now() - t0) / 6_000) / 10 } : { minutes: result.score?.minutes }),
   };
   log("SCORE", JSON.stringify(result.score));
-  log(`overnight: ${OVERNIGHT}`);
 }
 
 function write(result: any): void {
@@ -135,7 +134,6 @@ async function main() {
     const scout = await api.library(bots.Scout.id);
     const forge = await api.library(bots.Forge.id);
     result.memory = { aboutMe: await api.aboutMe(), shared: scout.shared, Scout: scout.facts, Forge: forge.facts, contacts: await api.contacts(), review: uniqueFacts([...scout.review, ...forge.review]) };
-    result.overnight = OVERNIGHT;
 
     // a week later, in fresh threads
     for (const probe of PROBES) {
