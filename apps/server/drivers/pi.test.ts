@@ -1139,6 +1139,16 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(await recorder.until((e) => e.type === "request.resolved")).toMatchObject({ behavior: "deny", source: "user" });
   });
 
+  it("shows what a gated tool call would send on its approval, with secrets masked", async () => {
+    await create("confirm");
+    await instance.adapter.sendTurn({ threadId: "t-confirm-detail", text: "go", approvalMode: "ask" });
+    const opened = await recorder.until((e) => e.type === "request.opened") as { requestId: string; summary: string };
+    expect(opened.summary).toContain("Allow mail:send?");
+    expect(opened.summary).toContain("ana@example.test");
+    expect(opened.summary).not.toContain("hunter2");
+    await instance.adapter.respondToRequest("t-confirm-detail", opened.requestId, { behavior: "deny" });
+  });
+
   it("holds an approval for as long as the turn says, not for the engine's 15 minutes", async () => {
     await create("confirm");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

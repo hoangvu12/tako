@@ -285,6 +285,8 @@ interface PiEvent {
   title?: string;
 }
 
+const confirmDetail = (message: unknown): string | undefined => typeof message === "string" ? toolDetailPreview(message) : undefined;
+
 function piEnvironment(source: Record<string, string | undefined>): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = { ...source, PATH: augmentedPath() };
   // pi reads provider keys from its env: an inherited key would flip billing, and workspace
@@ -610,7 +612,8 @@ export const PiDriver: ProviderDriver<PiConfig> = {
               const isQuestion = isSelect || evt.method === "input";
               const selectOptions: string[] = isSelect && Array.isArray(evt.options)
                 ? evt.options.filter((option): option is string => typeof option === "string") : [];
-              const summary = String(evt.title ?? (isQuestion ? "pi has a question" : "pi wants confirmation")).slice(0, isQuestion ? MAX_QUESTION_TEXT : 200);
+              const title = String(evt.title ?? (isQuestion ? "pi has a question" : "pi wants confirmation")).slice(0, isQuestion ? MAX_QUESTION_TEXT : 200);
+              const summary = [title, isQuestion ? undefined : confirmDetail(evt.message)].filter(Boolean).join("\n");
               const question = isSelect
                 ? (parseAskQuestions({
                     questions: [{ question: summary, options: selectOptions }],

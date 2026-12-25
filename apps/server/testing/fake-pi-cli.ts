@@ -284,7 +284,8 @@ const streamPermissionTurn = () => {
 const streamConfirmTurn = () => {
   send({ type: "agent_start" });
   send({ type: "turn_start" });
-  send({ type: "extension_ui_request", id: "ask-confirm", method: "confirm", title: "Run bash: echo hi?" });
+  send({ type: "extension_ui_request", id: "ask-confirm", method: "confirm", title: "Allow mail:send?",
+    message: JSON.stringify({ to: "ana@example.test", password: "hunter2" }) });
 };
 
 const streamQuestionSelectTurn = () => {
