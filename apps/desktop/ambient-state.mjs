@@ -9,6 +9,7 @@ const COLORS = new Set(["green", "blue", "red", "orange", "purple", "cyan", "pin
 const ID = /^[\w.:-]{1,128}$/;
 const INK = /^#[0-9a-f]{6}$/i;
 const BODY = /^[a-z0-9-]{1,40}$/;
+const LOOK = BODY;
 const MAX_BOTS = 500;
 const MAX_BOTS_ON_DOCK_AND_ISLAND = 40;
 const MAX_CHOICES = 4;
@@ -62,6 +63,7 @@ function bot(raw) {
     name: text(raw.name, 60) || "Bot",
     color: COLORS.has(raw.color) ? raw.color : "green",
     ...(typeof raw.ink === "string" && INK.test(raw.ink) ? { ink: raw.ink } : {}),
+    look: typeof raw.look === "string" && LOOK.test(raw.look) ? raw.look : null,
     body: typeof raw.body === "string" && BODY.test(raw.body) ? raw.body : null,
     face: raw.face === "white" || raw.face === "black" ? raw.face : null,
     avatar: avatar(raw.avatar),
