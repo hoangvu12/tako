@@ -68,6 +68,9 @@ export interface KeptView {
 const keptViews = new Map<string, KeptView>();
 export const keptKey = (botId: string, threadId: string | undefined) => `${botId}\n${threadId ?? ""}`;
 export function keptView(key: string): KeptView { return keptViews.get(key) ?? {}; }
+export function shownPagePicture(): string | null {
+  return document.querySelector<HTMLCanvasElement>('[data-local-browser-surface="painted"] canvas')?.toDataURL("image/jpeg", 0.8) ?? null;
+}
 export function keepView(key: string, patch: KeptView): void {
   keptViews.set(key, { ...keptViews.get(key), ...patch });
   // a handful of bots is all a person switches between

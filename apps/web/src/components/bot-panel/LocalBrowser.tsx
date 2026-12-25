@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import {
-  blankPage, browserHeadline, closeLocalBrowser, keepView, keptKey, keptView, localBrowserFixture, useLocalBrowser,
+  blankPage, browserHeadline, closeLocalBrowser, keepView, keptKey, keptView, localBrowserFixture, shownPagePicture, useLocalBrowser,
 } from "@/lib/local-browser";
 import { usePageVisible } from "@/lib/page-visible";
 import { withBrowserScope } from "@/lib/team-browser";
@@ -38,13 +38,6 @@ function tabsOf(value: unknown): StripTab[] {
   return value.flatMap((tab) => tab && typeof tab === "object" && typeof tab.tabId === "string"
     ? [{ tabId: tab.tabId, title: typeof tab.title === "string" ? tab.title : "", url: typeof tab.url === "string" ? tab.url : "", active: tab.active === true }]
     : []);
-}
-
-/** The page as painted, kept for the next time this view opens. */
-function snapshot(box: HTMLElement | null): string | null {
-  const canvas = box?.querySelector("canvas");
-  if (!canvas || !canvas.width || !canvas.height) return null;
-  try { return canvas.toDataURL("image/jpeg", 0.8); } catch { return null; }
 }
 
 function fixtureTabs(): StripTab[] | null {
@@ -122,7 +115,6 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const clientRef = useRef<LiveStreamClient | null>(null);
   const browserControl = useRef<BrowserControl | null>(null);
   const controlRef = useRef<PreviewStreamControl | null>(null);
-  const screenRef = useRef<HTMLDivElement | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const insideRef = useRef<HTMLDivElement | null>(null);
@@ -238,7 +230,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   // Leaving the tab, closing the panel or switching bots keeps the last picture for the next open. A layout cleanup runs
   // before the page's own surface lets go of its canvas.
   useLayoutEffect(() => () => {
-    const kept = snapshot(screenRef.current);
+    const kept = shownPagePicture();
     if (kept) keepView(key, { frame: kept });
   }, [key]);
 
@@ -299,7 +291,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
               if (url) send({ type: "navigate", url });
               else if (text.trim()) setError(t("browser.panel.enterAddress"));
             }} />
-          <div ref={screenRef} data-local-browser-page="" style={computerInUse && { aspectRatio: String(ownShape) }}
+          <div data-local-browser-page="" style={computerInUse && { aspectRatio: String(ownShape) }}
             className={cn("relative m-1 overflow-hidden rounded-[12px] bg-composer", computerInUse ? "max-h-[70dvh]" : phone ? "h-[46dvh] min-h-[300px] max-h-[480px]" : "aspect-[16/10]")}>
             {fixture ? <FixturePage tab={shown.find((tab) => tab.tabId === selected) ?? null} /> : pageVisible ? (
               <div data-local-browser-surface={painted ? "painted" : "waiting"} className={cn("absolute inset-0 flex flex-col transition-opacity duration-150 ease-out", !interactive && "pointer-events-none", !painted && "opacity-0")} inert={!interactive || undefined}>
@@ -327,7 +319,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
               <button type="button" data-local-browser-action="open-page" aria-label={t("localBrowser.expand")} onClick={openTab}
                 className="absolute inset-0 z-10 cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-md:cursor-default" />
             )}
-            {!fixture && !connected && !lastFrame && (
+            {!fixture && !painted && !lastFrame && (
               <div className="absolute inset-0 flex items-center justify-center gap-1.5 text-[12px] leading-4 text-ink/[0.56]">
                 <Loader2 size={14} aria-hidden="true" className="motion-safe:animate-spin" />{t("browser.panel.connecting")}
               </div>

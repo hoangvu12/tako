@@ -16,13 +16,13 @@ const START = 1_800_000_000_000;
 const PICTURE = "data:image/jpeg;base64,AAAA";
 const instances = [{ instanceId: "test", driverKind: "codex", displayName: "Test", snapshot: { state: "available" } } as InstanceInfo];
 
-let root: Root, container: HTMLDivElement, sent: Action[], pictures: number, using: ComputerInUse | null;
+let root: Root, container: HTMLDivElement, sent: Action[], pictures: number, browserIsBusy: boolean, using: ComputerInUse | null;
 let look: (seen: boolean) => void;
 beforeEach(() => {
   vi.useFakeTimers({ now: START + 100 });
   setLocale("en");
   forgetStops();
-  sent = []; pictures = 0; using = null;
+  sent = []; pictures = 0; browserIsBusy = false; using = null;
   vi.stubGlobal("IntersectionObserver", class {
     constructor(private readonly tell: (entries: { isIntersecting: boolean }[]) => void) {}
     observe(element: Element) {
@@ -35,7 +35,7 @@ beforeEach(() => {
   });
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const path = String(input);
-    if (path.includes("/computer-use/picture")) { pictures += 1; return Response.json({ picture: PICTURE }); }
+    if (path.includes("/computer-use/picture")) { pictures += 1; return Response.json({ picture: browserIsBusy ? null : PICTURE }); }
     if (path.includes("/computer-use?")) return Response.json({ using });
     if (path === "/api/devices") return Response.json({ tailnet: true, devices: [] });
     return Response.json({});
@@ -151,6 +151,29 @@ it("has a picture too when the person watches the computer on the right side fro
   await pass(7_000);
   await draw([step("s1", 100, { ok: true, ms: 6_000 })], {}, {}, { rightSide: reduceRightSide(emptyRightSide, { type: "openTab", tab: { kind: "computer", botId: "scout" } }, "scout") });
   expect(card()?.querySelector("img")?.getAttribute("src")).toBe(PICTURE);
+});
+
+it("has its picture within a second or so of the step that kept the browser busy", async () => {
+  browserIsBusy = true;
+  await draw([step("s1", 100, {})]);
+  await pass(6_000);
+  await pass(50);
+  expect([pictures, card()!.querySelector("img")]).toEqual([1, null]);
+  browserIsBusy = false;
+  await pass(1_100);
+  expect(card()?.querySelector("img")?.getAttribute("src")).toBe(PICTURE);
+});
+
+it("has the picture of the page on the right side while the bot's step keeps the browser busy", async () => {
+  browserIsBusy = true;
+  const page = document.body.appendChild(document.createElement("div"));
+  page.dataset.localBrowserSurface = "painted";
+  page.append(Object.assign(document.createElement("canvas"), { toDataURL: () => "data:image/jpeg;base64,PAGE" }));
+  await draw([step("s1", 100, {})], {}, {}, { rightSide: reduceRightSide(emptyRightSide, { type: "openTab", tab: { kind: "browser", botId: "scout" } }, "scout") });
+  await pass(6_000);
+  await pass(50);
+  expect(card()?.querySelector("img")?.getAttribute("src")).toBe("data:image/jpeg;base64,PAGE");
+  page.remove();
 });
 
 it("says it above the message box while the card is out of sight, with the same Stop", async () => {

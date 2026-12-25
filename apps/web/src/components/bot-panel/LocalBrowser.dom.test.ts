@@ -39,7 +39,7 @@ vi.mock("@/lib/local-browser", async (importOriginal) => ({
   closeLocalBrowser: async (botId: string, threadId: string | undefined) => { f.closes.push([botId, threadId]); return true; },
 }));
 vi.mock("../browser/StreamSurface", async () => {
-  const { useEffect, useImperativeHandle } = await import("react");
+  const { createElement, useEffect, useImperativeHandle } = await import("react");
   return {
     StreamSurface: (props: {
       ref?: unknown;
@@ -62,7 +62,7 @@ vi.mock("../browser/StreamSurface", async () => {
         props.onConnectedChange(true);
       }, []);
       f.surface = { onMessage: props.onMessage, onFirstFrame: props.onFirstFrame, onControl: props.onControl, quietNotice: props.quietNotice };
-      return null;
+      return createElement("canvas");
     },
   };
 });
@@ -193,6 +193,23 @@ describe("the compact browser in the Computer tab", () => {
     expect(q("[data-local-browser-surface]")!.className).toContain("opacity-0");
     await act(async () => { f.surface!.onFirstFrame(); });
     expect(q("[data-local-browser-surface]")!.className).not.toContain("opacity-0");
+  });
+
+  it("says that it connects until its first frame, and keeps a picture for the next time only from then on", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/jpeg;base64,PAGE");
+    const chat = { threadId: "kept-picture" };
+    const page = () => q("[data-local-browser-page]")!.textContent;
+    const kept = () => q("[data-local-browser-kept]")?.getAttribute("src");
+    const reopen = async () => { await act(async () => { root.render(null); }); await render(chat); };
+    await render(chat);
+    expect(page()).toBe("Connecting…");
+    await reopen();
+    expect([page(), kept()]).toEqual(["Connecting…", undefined]);
+    await act(async () => { f.surface!.onFirstFrame(); });
+    expect(page()).toBe("");
+    await reopen();
+    expect([page(), kept()]).toEqual(["", "data:image/jpeg;base64,PAGE"]);
+    vi.restoreAllMocks();
   });
 
   it("shows the front tab's address, reloads, and goes to a typed address on Enter", async () => {
