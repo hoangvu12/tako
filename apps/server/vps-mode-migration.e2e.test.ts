@@ -8,7 +8,7 @@ import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { workerPort } from "./testing/worker-port.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
-const PORT = workerPort(19400, 10_000);
+const PORT = workerPort();
 const BASE = `http://127.0.0.1:${PORT}`;
 const homes: string[] = [];
 

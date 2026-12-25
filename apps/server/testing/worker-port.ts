@@ -9,7 +9,7 @@ export function forWorker(port: number, poolId: string | undefined = process.env
   return port - (port % SLOTS) + ((id - 1) % (SLOTS / 2)) * 2;
 }
 
-/** A random port of this worker in `from`..`from + span`, for a suite that has no time to probe. */
-export function workerPort(from: number, span: number): number {
-  return forWorker(from + Math.floor(Math.random() * span));
+/** A random port of this worker, for a suite that has no time to probe. Linux gives 32768 and up to outgoing connections. */
+export function workerPort(): number {
+  return forWorker(22_600 + Math.floor(Math.random() * 10_000));
 }
