@@ -188,9 +188,12 @@ describe("find_files", () => {
     const [search, where] = findInvocations("it's 50%", { content: false, limit: 20, platform: "win32", home: "C:\\Users\\a" });
     expect(search!.file).toBe("powershell.exe");
     expect(search!.args.join(" ")).not.toContain("it's");
-    expect(search!.args.at(-1)).toContain("UTF8");
     expect(search!.env).toEqual({ FIND_QUERY: "it's 50%", FIND_CONTENT: "0", FIND_FOLDER: "", FIND_LIMIT: "20" });
     expect(where).toEqual({ file: "where.exe", args: ["/r", "C:\\Users\\a", "*it's 50%*"] });
+  });
+  it.runIf(process.platform === "win32")("reads accented names as Windows Search prints them", async () => {
+    const run: Runner = (file, args, options) => runProcess(file, file === "powershell.exe" ? [...args.slice(0, -1), args.at(-1)!.replace(/\$ErrorActionPreference[^]*/, "Write-Output 'C:\\Users\\a\\Zoë Nguyễn.docx'")] : args, options);
+    expect(await findFiles({ query: "zo" }, { platform: "win32", home: "C:\\Users\\a", env: process.env, run })).toEqual({ text: "C:\\Users\\a\\Zoë Nguyễn.docx" });
   });
   it("lists matches without Tako's own folders, and says when nothing matched", async () => {
     const run: Runner = async () => ({ code: 0, stdout: "/Users/a/Documents/invoice.pdf\n/Users/a/Library/Application Support/tako/x/invoice.json\n", stderr: "", output: "", timedOut: false });
