@@ -119,12 +119,18 @@ the throwaway profiles.
 ## App-in-a-browser suites
 
 The suites that read `TAKO_UI_E2E`, such as `scripts/testing/right-side.e2e.test.ts`, open the real app in a browser.
-No workflow sets it, so a green `ready.yml` or `main.yml` says nothing about them: they skip, unless a suite
-finds a browser already installed. Run the ones around a change by hand, on GitHub:
+`main.yml` runs them after a push to `main` that changes the app, once the other tests are green, one suite at a time on
+each machine:
+`scripts/testing/browser-suites.ts` finds them and divides them over five machines by their time, and
+`dead-clicks.e2e.test.ts`, which presses every button, has two more. `ready.yml` skips them, so a green one says nothing
+about them. Run the ones around a change by hand, on GitHub:
 
 ```sh
 gh workflow run check.yml -f ref=<branch> -f command='TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/right-side.e2e.test.ts'
 ```
+
+A suite that drives the app through agent-browser starts a Chrome that Ubuntu keeps from its sandbox; put
+`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0;` in front of its command.
 
 ## Flaky tests and Windows timeouts
 

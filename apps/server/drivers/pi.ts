@@ -20,6 +20,7 @@ import {
 import type { PromptSplitReceipt } from "./prompt-split.ts";
 import { SPAWNED_PROXIES } from "../proxy-paths.ts";
 import { commandSummary, toolDetailPreview } from "../tool-summary.ts";
+import { rebuiltSessionNotice } from "../resume-recovery.ts";
 
 import type {
   DriverCreateInput,
@@ -52,6 +53,7 @@ import { decodePiFrame, PiRpcChunks, piLineReader, readPiPromptImages, withoutIm
 import { piCatalogFromFrame, piModelId, splitPiModel } from "./pi-catalog.ts";
 import { PiRunUsage, piPromptTokens, type PiUsage, type TurnUsage } from "./pi-usage.ts";
 import { compactPiSession, piCompactionConfirmed, piCompactionUpdates, type PiCompactionFrame } from "./pi-compaction.ts";
+import { reopenOrRebuildPiSession, PiRpcRefusalError } from "./pi-session.ts";
 export { decodePiFrame, PiRpcChunks, piLineReader } from "./pi-rpc.ts";
 
 const DRIVER_KIND = "piAgent";
@@ -68,9 +70,6 @@ const PI_AGENT_END_GRACE_MS = 60_000;
  *  for that answer however long it takes, and says so in the chat after this long. */
 const PI_SESSION_SLOW_MS = 20_000;
 const PI_SESSION_SLOW = "Taking longer than usual to start. Press Stop to cancel.";
-
-/** pi answered success:false: an explicit refusal from a live runtime, not a transport failure. */
-class PiRpcRefusalError extends Error {}
 
 export function piThinkingLevel(effort: EffortLevel): (typeof EFFORT_LEVELS)[number] | "off" {
   return effort === "none" ? "off" : effort;
@@ -283,6 +282,7 @@ interface PiEvent {
   method?: string;
   options?: unknown[];
   title?: string;
+  confirmDetail?: string;
 }
 
 function piEnvironment(source: Record<string, string | undefined>): Record<string, string | undefined> {
@@ -431,6 +431,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
         }
       })();
       let assistantText = "";
+      let sessionFile: string | null = null;
       let compactionObserved = false;
       let nativeCompacted = false;
       let compactionEnded = false;
@@ -610,7 +611,8 @@ export const PiDriver: ProviderDriver<PiConfig> = {
               const isQuestion = isSelect || evt.method === "input";
               const selectOptions: string[] = isSelect && Array.isArray(evt.options)
                 ? evt.options.filter((option): option is string => typeof option === "string") : [];
-              const summary = String(evt.title ?? (isQuestion ? "pi has a question" : "pi wants confirmation")).slice(0, isQuestion ? MAX_QUESTION_TEXT : 200);
+              const title = String(evt.title ?? (isQuestion ? "pi has a question" : "pi wants confirmation")).slice(0, isQuestion ? MAX_QUESTION_TEXT : 200);
+              const summary = [title, evt.confirmDetail].filter(Boolean).join("\n");
               const question = isSelect
                 ? (parseAskQuestions({
                     questions: [{ question: summary, options: selectOptions }],
@@ -667,7 +669,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
             if (agentEndTimer) clearTimeout(agentEndTimer);
             agentEndTimer = null;
             // pi compaction (manual or automatic) can absorb the turn that carried the standing prompt.
-            if (sessionReady && sessionFile) {
+            if (sessionFile) {
               compactionObserved = true;
               deletePromptSplitReceipt("pi", JSON.stringify([threadId, sessionFile]));
             }
@@ -735,7 +737,8 @@ export const PiDriver: ProviderDriver<PiConfig> = {
         const frame = decodePiFrame(line, chunks);
         if (!frame) return;
         try {
-          onEvent(frame as unknown as PiEvent);
+          const { message, ...confirm } = frame;
+          onEvent((frame.method === "confirm" ? { ...confirm, confirmDetail: toolDetailPreview(message) } : frame) as unknown as PiEvent);
         } catch {}
       }));
       const failTurn = (message: string, setup?: boolean) => { rejectWaiters(new Error(message)); emit({ ...base(threadId, turnId), type: "runtime.error", message, setup }); settle(false); };
@@ -745,30 +748,16 @@ export const PiDriver: ProviderDriver<PiConfig> = {
 
       emit({ ...base(threadId, turnId), type: "turn.started" });
 
-      // The resumeCursor is pi's sessionFile, which switch_session takes as `sessionPath`.
-      const sessionPath = typeof turn.resumeCursor === "string" ? turn.resumeCursor : null;
-      let sessionFile = sessionPath;
-      let sessionId: string | null = sessionFile;
-      let sessionReady = false;
-      let sessionOpened = false;
       let confirmedModel: string | null = null;
-      try {
-        const command = sessionPath ? "switch_session" : "new_session";
-        const hsPromise = awaitResponse(command, Infinity);
-        send(sessionPath ? { type: "switch_session", sessionPath } : { type: "new_session" });
-        const slow = setTimeout(() => emit({ ...base(threadId, turnId), type: "runtime.notice", message: PI_SESSION_SLOW }), PI_SESSION_SLOW_MS);
-        await hsPromise.finally(() => clearTimeout(slow));
-        if (!sessionPath) {
-          const statePromise = awaitResponse("get_state");
-          send({ type: "get_state" });
-          sessionFile = (await statePromise as { sessionFile?: string } | undefined)?.sessionFile ?? null;
-        }
-        sessionId = sessionFile;
-        sessionReady = true;
-        sessionOpened = true;
-      } catch {
-        // pi --no-session accepts a prompt without an explicit session.
-      }
+      const session = await reopenOrRebuildPiSession({
+        send,
+        awaitResponse,
+        sayIfSlow: (answer) => {
+          const slow = setTimeout(() => emit({ ...base(threadId, turnId), type: "runtime.notice", message: PI_SESSION_SLOW }), PI_SESSION_SLOW_MS);
+          return answer.finally(() => clearTimeout(slow));
+        },
+      }, turn);
+      sessionFile = session.file;
       if (settled) return { turnId };
 
       const chosen = typeof turn.model === "string" ? splitPiModel(turn.model) : null;
@@ -798,7 +787,8 @@ export const PiDriver: ProviderDriver<PiConfig> = {
         } catch {}
       }
       if (settled) return { turnId };
-      if (sessionOpened) emit({ ...base(threadId, turnId), type: "session.started", sessionId, model: confirmedModel });
+      if (session.opened) emit({ ...base(threadId, turnId), type: "session.started", sessionId: session.file, model: confirmedModel, ...(session.rebuilt ? { rebuilt: true } : {}) });
+      if (session.rebuilt) emit({ ...base(threadId, turnId), type: "runtime.notice", message: rebuiltSessionNotice() });
 
       // After the model: the supported level set is model-dependent.
       if (turn.effort) {
@@ -826,7 +816,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
 
       if (turn.compact) {
         try {
-          if (!sessionPath || !sessionReady) throw new Error("this conversation has no Pi session to compact yet");
+          if (typeof turn.resumeCursor !== "string" || !session.opened) throw new Error("this conversation has no Pi session to compact yet");
           const result = await compactPiSession({ send, awaitResponse }, turn.compact.focus);
           if (!compactionEnded) for (const update of piCompactionUpdates({ type: "compaction_end", result })) emit({ ...base(threadId, turnId), ...update });
           await settle(true);
@@ -842,21 +832,21 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       const halves = promptHalves(turn);
       let message: string;
       let pendingReceipt: { key: string; receipt: PromptSplitReceipt } | null = null;
-      if (halves.stable !== null && sessionReady && sessionFile) {
-        const receiptKey = JSON.stringify([threadId, sessionFile]);
+      if (halves.stable !== null && session.file) {
+        const receiptKey = JSON.stringify([threadId, session.file]);
         const composed = splitSessionPrompt(
           halves.stable,
           halves.volatile,
           readPromptSplitReceipt("pi", receiptKey),
           turn.system,
-          turn.text,
+          session.textToSend,
           Boolean(turn.mentionTurn),
           PI_PROMPT_RE_ANCHOR_TURNS,
         );
         message = composed.text;
         pendingReceipt = { key: receiptKey, receipt: composed.receipt };
       } else {
-        message = turn.system ? `${turn.system}\n\n${turn.text}` : turn.text;
+        message = turn.system ? `${turn.system}\n\n${session.textToSend}` : session.textToSend;
       }
       try {
           // pi answers the prompt only after preflight accepts it, and rejects it while a compaction runs.
