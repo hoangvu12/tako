@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Tensor } from "onnxruntime-common";
+import type { SpeedChoice, Voice } from "../../../packages/shared/voice-services.ts";
 import { normalizeLoudness, normalizePeak } from "./wav.ts";
 import { createG2p, type LexiconTable } from "./g2p.ts";
 import { RUNTIME_ADDON, type HearModel, type ModelStore } from "./models.ts";
@@ -16,15 +17,16 @@ const PARAKEET_LAYERS = 2;
 const PARAKEET_HIDDEN = 640;
 
 export const BUILT_IN_VOICES = [
-  { id: "af_heart", label: "Heart", accent: "us" },
-  { id: "af_bella", label: "Bella", accent: "us" },
-  { id: "af_sarah", label: "Sarah", accent: "us" },
-  { id: "am_michael", label: "Michael", accent: "us" },
-  { id: "am_fenrir", label: "Fenrir", accent: "us" },
-  { id: "am_puck", label: "Puck", accent: "us" },
-  { id: "bf_emma", label: "Emma", accent: "gb" },
-  { id: "bm_george", label: "George", accent: "gb" },
-] as const;
+  { id: "af_heart", name: "Heart", languages: ["en"] },
+  { id: "af_bella", name: "Bella", languages: ["en"] },
+  { id: "af_sarah", name: "Sarah", languages: ["en"] },
+  { id: "am_michael", name: "Michael", languages: ["en"] },
+  { id: "am_fenrir", name: "Fenrir", languages: ["en"] },
+  { id: "am_puck", name: "Puck", languages: ["en"] },
+  { id: "bf_emma", name: "Emma", languages: ["en"] },
+  { id: "bm_george", name: "George", languages: ["en"] },
+] as const satisfies readonly Voice[];
+export const BUILT_IN_SPEEDS = { kind: "range", min: 0.7, max: 1.4, step: 0.05 } as const satisfies SpeedChoice;
 export type BuiltInVoice = (typeof BUILT_IN_VOICES)[number]["id"];
 export const DEFAULT_VOICE: BuiltInVoice = "af_heart";
 

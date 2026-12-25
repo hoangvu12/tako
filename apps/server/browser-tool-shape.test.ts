@@ -166,6 +166,13 @@ describe("browser tool shaping", () => {
       .toBe('The page is now https://app.example.com/callback?code=…&lang=en ("Welcome"). Refs from earlier snapshots do not apply to it; take a snapshot before acting on refs.');
   });
 
+  it("starts a long paragraph that appeared, and still names what came after it", () => {
+    const page = (text: string) => ({ url: "https://news.test/", title: "News", text });
+    const summary = describePageChange(page(""), page(`The council voted ${"on and on ".repeat(200)}\nOrder placed`));
+    expect(summary).toContain('"The council voted on and on');
+    expect(summary).toContain('…", "Order placed"');
+  });
+
   it("keeps page addresses free of tokens, credentials and fragments, but keeps a hash route", () => {
     expect(sanitizeUrl("https://user:pass@app.example.com/cb?code=abc&state=xyz&lang=en#id_token=secret")).toBe("https://app.example.com/cb?code=…&state=…&lang=en");
     expect(sanitizeUrl("https://app.example.com/invite?to=ada@example.com")).toBe("https://app.example.com/invite?to=…");
@@ -173,6 +180,8 @@ describe("browser tool shaping", () => {
     expect(sanitizeUrl("https://app.example.com/#/callback?access_token=fake")).toBe("https://app.example.com/");
     // A bare host, as agent-browser opens it, is read as https.
     expect(sanitizeUrl("example.com/reset?token=abc")).toBe("https://example.com/reset?token=…");
+    expect(sanitizeUrl("localhost:3000/orders?token=abc")).toBe("https://localhost:3000/orders?token=…");
+    expect(sanitizeUrl("example.com:8443/a")).toBe("https://example.com:8443/a");
     expect(sanitizeUrl("javascript:alert(1)")).toBe("javascript:…");
     expect(sanitizeUrl("about:blank")).toBe("about:blank");
     expect(sanitizeUrl("not a url")).toBe("");

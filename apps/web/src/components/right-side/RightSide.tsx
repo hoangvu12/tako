@@ -58,6 +58,7 @@ function Strip({ tabs, front, bot, loading, chatId, expanded }: { tabs: SideTab[
   const hideLabel = t(phoneWidth ? "side.hide" : "botPanel.closePanel");
   const list = useRef<HTMLDivElement>(null);
   const frontId = front && tabId(front);
+  const tabStopId = frontId ?? (tabs[0] && tabId(tabs[0]));
   const own = tabs.filter((tab) => tab.kind !== "bot" && kindOf(tab).belongsTo === "bot");
   const apps = tabs.filter((tab) => kindOf(tab).belongsTo === "app");
   useEffect(() => {
@@ -87,10 +88,10 @@ function Strip({ tabs, front, bot, loading, chatId, expanded }: { tabs: SideTab[
         }}
       >
         {loading && <LoadingPill />}
-        {tabs.filter((tab) => tab.kind === "bot").map((tab) => <Pill key="bot" tab={tab} bot={bot} isFront={frontId === tabId(tab)} />)}
+        {tabs.filter((tab) => tab.kind === "bot").map((tab) => <Pill key="bot" tab={tab} bot={bot} isFront={frontId === tabId(tab)} isTabStop={tabStopId === tabId(tab)} />)}
         <div ref={list} role="presentation" className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] empty:hidden">
-          <MovablePills tabs={own} bot={bot} frontId={frontId} />
-          <MovablePills tabs={apps} bot={bot} frontId={frontId} />
+          <MovablePills tabs={own} bot={bot} frontId={frontId} tabStopId={tabStopId} />
+          <MovablePills tabs={apps} bot={bot} frontId={frontId} tabStopId={tabStopId} />
         </div>
       </div>
       {bot && <PlusButton isFront={!front} />}
@@ -121,7 +122,7 @@ function LoadingPill() {
   );
 }
 
-function MovablePills({ tabs, bot, frontId }: { tabs: SideTab[]; bot: Bot | undefined; frontId: string | undefined }) {
+function MovablePills({ tabs, bot, frontId, tabStopId }: { tabs: SideTab[]; bot: Bot | undefined; frontId: string | undefined; tabStopId: string | undefined }) {
   const { dispatch } = useStore();
   const [dragging, setDragging] = useState(false);
   const group = useRef<HTMLDivElement>(null);
@@ -131,14 +132,14 @@ function MovablePills({ tabs, bot, frontId }: { tabs: SideTab[]; bot: Bot | unde
       {tabs.map((tab) => (
         <Reorder.Item as="div" role="presentation" key={tabId(tab)} value={tabId(tab)} dragConstraints={group} dragElastic={0} onDragStart={() => setDragging(true)} onDragEnd={() => setDragging(false)}
           transition={dragging ? undefined : { layout: { duration: 0 } }} className="shrink-0">
-          <Pill tab={tab} bot={bot} isFront={frontId === tabId(tab)} />
+          <Pill tab={tab} bot={bot} isFront={frontId === tabId(tab)} isTabStop={tabStopId === tabId(tab)} />
         </Reorder.Item>
       ))}
     </Reorder.Group>
   );
 }
 
-function Pill({ tab, bot, isFront }: { tab: SideTab; bot: Bot | undefined; isFront: boolean }) {
+function Pill({ tab, bot, isFront, isTabStop }: { tab: SideTab; bot: Bot | undefined; isFront: boolean; isTabStop: boolean }) {
   const { state, dispatch } = useStore();
   const closeTab = useCloseTab();
   const id = tabId(tab);
@@ -162,7 +163,7 @@ function Pill({ tab, bot, isFront }: { tab: SideTab; bot: Bot | undefined; isFro
         type="button"
         role="tab"
         aria-selected={isFront}
-        tabIndex={isFront ? 0 : -1}
+        tabIndex={isTabStop ? 0 : -1}
         onPointerDown={(event) => { if (event.button === 0) bringToFront(); }}
         onClick={bringToFront}
         className={cn("flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-full ps-3 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus", closes ? "pe-7 @max-[320px]:w-9 @max-[320px]:justify-center @max-[320px]:px-0" : "pe-3.5")}

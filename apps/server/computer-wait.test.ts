@@ -30,6 +30,7 @@ describe("computer wait wording", () => {
     expect(computerFreeAfterText({ name: "Engineering" }, 90_000)).toBe(
       "Computer free: continuing after waiting 2 minutes (Engineering held it)",
     );
+    expect(computerFreeAfterText(undefined, 59_700)).toBe("Computer free: continuing after waiting 1 minute");
     expect(computerFreeAfterText(undefined, 4_000)).toBe("Computer free: continuing after waiting 4 seconds");
     expect(computerStoppedWaitingText({ name: "Ada", task: "Refill" }, 2_500)).toBe(
       "Stopped waiting for the computer after 3 seconds (Ada is running Refill).",

@@ -1,22 +1,26 @@
 #!/usr/bin/env node
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 if (process.argv.includes("--version")) {
   console.log("1.4.9");
   process.exit(0);
 }
 const log = (entry) => appendFileSync(process.env.FAKE_MUSE_LOG, JSON.stringify(entry) + "\n");
-log({ argv: process.argv.slice(2), home: process.env.HOME });
-const { FAKE_MUSE_TURN, FAKE_MUSE_INTERRUPT, FAKE_MUSE_EXIT_DELAY_MS } = process.env;
+log({ argv: process.argv.slice(2), home: process.env.HOME, pid: process.pid });
+const { FAKE_MUSE_TURN, FAKE_MUSE_INTERRUPT, FAKE_MUSE_EXIT_DELAY_MS, FAKE_MUSE_START_FILE } = process.env;
 const savedNames = process.env.FAKE_MUSE_SAVED_NAMES;
 const resumeNames = process.env.FAKE_MUSE_RESUME_NAMES;
 const send = (frame) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...frame }) + "\n");
+let asking;
 const input = createInterface({ input: process.stdin });
 if (FAKE_MUSE_EXIT_DELAY_MS) input.on("close", () => setTimeout(() => process.exit(0), Number(FAKE_MUSE_EXIT_DELAY_MS)));
 input.on("line", (line) => {
   const { id, method, params = {} } = JSON.parse(line);
   if (id === undefined) return;
-  if (method === "initialize") return send({ id, result: { schema: { fingerprint: "sha256:fake" }, grantedCapabilities: savedNames ? ["sessionMcp"] : [] } });
+  if (method === "initialize") {
+    const ready = () => FAKE_MUSE_START_FILE && !existsSync(FAKE_MUSE_START_FILE) ? void setTimeout(ready, 10) : send({ id, result: { schema: { fingerprint: "sha256:fake" }, grantedCapabilities: savedNames ? ["sessionMcp"] : [] } });
+    return ready();
+  }
   if (method === "model/list") return send({ id, result: { models: [{ modelId: "muse-fake-1.0", isDefault: true }] } });
   if (method === "session/read") {
     log({ method, params });
@@ -45,6 +49,14 @@ input.on("line", (line) => {
   }
   if (method === "turn/interrupt" && FAKE_MUSE_INTERRUPT === "silent") return;
   send({ id, result: { commandId: params.commandId } });
+  if (FAKE_MUSE_TURN === "unreadable-question") {
+    if (method === "turn/start") {
+      asking = { sessionId: params.sessionId, turnId: params.commandId };
+      send({ method: "userInput/requested", params: { ...asking, userInputId: "u1", toolName: "ask_user", questions: [{ id: "q1" }] } });
+    }
+    if (method === "userInput/cancel" && params.userInputId === "u1") send({ method: "turn/completed", params: { ...asking, terminal: "completed" } });
+    return;
+  }
   if (method !== "turn/start" || FAKE_MUSE_TURN === "hang") return;
   const { sessionId, commandId: turnId } = params;
   if (FAKE_MUSE_TURN === "subagent") {

@@ -171,3 +171,19 @@ test("a proxy's own page for a gone server, Cloudflare's tunnel errors included,
   for (const code of [502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530]) assert.equal(proxyAnswersForDownServer(code), true, String(code));
   for (const code of [200, 204, 301, 401, 403, 404, 500, 501, 505]) assert.equal(proxyAnswersForDownServer(code), false, String(code));
 });
+
+test("a page that takes long to load is not started over while it loads", async (t) => {
+  const remote = await fakeServer();
+  t.after(() => remote.down().catch(() => {}));
+  const w = world(remote);
+  w.reconnect.lost(w.entry);
+  let fail;
+  w.window.loadURL = (url) => { w.loads.push(url); return new Promise((_resolve, reject) => { fail = reject; }); };
+  w.loads.length = 0;
+  await w.later(RETRY_MS[0]);
+  await w.later(RETRY_MS[4]);
+  assert.deepEqual(w.loads, [remote.origin]);
+  fail(new Error("ERR_CONNECTION_RESET"));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(w.reconnect.view().nextAt, w.clock + RETRY_MS[1], "looked at again once that load failed");
+});

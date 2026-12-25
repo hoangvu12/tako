@@ -128,6 +128,8 @@ export function resetFreeLadder(): void {
   warm = null;
 }
 
+const REFUSED: readonly FreeFailure[] = ["pool_limit", "rate_limited", "busy", "unavailable"];
+
 /** A one-shot call (a connection check, a background text) on free models: each rung is named, since an engine's own default
  * can be a model of a provider it has no access to (OpenCode 1.19 answers "Authentication required"), and a rung that
  * fails hands over to the next, up to `maxRungs` or the free limit every free model shares. */
@@ -144,6 +146,7 @@ export async function freeOneShot<T>(ladder: readonly FreeRung[], run: (rung: Fr
       failure = error;
       const reason = freeFailure(error instanceof Error ? error.message : String(error));
       trail("free_model.one_shot_failed", { model: rung.model, reason });
+      if (REFUSED.includes(reason)) coolFreeRung(rung.model, reason);
       if (reason === "pool_limit") break;
     }
   }

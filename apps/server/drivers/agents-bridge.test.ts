@@ -364,10 +364,10 @@ describe("use_tool", () => {
   });
 
   it("runs a listed tool too", () => {
-    const remember = { name: "memory_update", arguments: { action: "write", type: "workstream", fact: "The deploy script lives in scripts/.", meta: { name: "Deploys" } } };
-    expect(bridgeFor().use(remember)).toEqual(remember);
-    const hand = { name: "coordinate_bots", arguments: { bot_ids: ["bot-helper"], message: "please review the patch" } };
-    expect(bridgeFor().use(hand)).toEqual(hand);
+    const bridge = bridgeFor();
+    expect(names(bridge.listed)).toContain("set_status");
+    const status = { name: "set_status", arguments: { status: "Reviewing the patch" } };
+    expect(bridge.use(status)).toEqual(status);
   });
 
   it("sends an outward action back to its own name instead of running it", () => {
