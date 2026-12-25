@@ -900,6 +900,11 @@ export type SteerQueueReason = "capacity";
 export type BotQueuedMessages = Record<string, Array<{ queueId: string; text: string; /** Never steered: it waits for a turn of its own. */ runsAlone?: true; reason?: SteerQueueReason; /** The reason in plain words, shown as it is. */ why?: string }>>;
 
 
+/** What a `bot` frame becomes on a stream opened with `threads=changed` (the app's own page, for a person who sees
+ * everything): `bot.tasks` holds only the threads that differ from the bot frame before, `threadIds` names every thread
+ * in order. A whole `bot` frame still comes for a new bot, a thread switch, a bot on another device, a turn's end, and where this form would not be smaller. */
+export type BotThreadsFrame = { kind: "bot.threads"; bot: WireBot; threadIds: string[] };
+
 export type ServerFrame =
   | { kind: "sections"; sections: string[] }
   | { kind: "sharedList"; gap: SharedListGap }

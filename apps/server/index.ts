@@ -255,7 +255,7 @@ import { createLiveApprovalMode } from "./host/live-approval.ts";
 import { escapeNotes, labelledLine, oneLineJson, OUTSIDE, peerLineText, reportNote, requestWorkOrigin, type WorkOrigin } from "./peer-provenance.ts"; import { passedOnFrom, passedOnIn, passedOnLead, passOn, type PersonWords } from "./passed-on.ts"; import { PROVENANCE_PROMPT } from "./provenance-label.ts"; import { createLineLabels } from "./host/line-labels.ts";
 import { messagePages, pageMessage, pageSize, slimMessage } from "./host/message-pages.ts";
 import { createPersonBehind } from "./host/person-behind.ts";  import { createQueuedReason } from "./host/queued-reason.ts";
-import { ReplayBuffer } from "./host/sse-replay.ts";
+import { ReplayBuffer, type ReplayFrame } from "./host/sse-replay.ts"; import { createThreadFrames, takesChangedThreads } from "./host/thread-frames.ts";
 import { createRuntimeFrames } from "./host/runtime-frames.ts";
 import {
   sectionKey,
@@ -3430,6 +3430,7 @@ interface SseClient {
   /** On a Team Cloud, who the stream is for: its config frames carry that person's own profile. */
   person?: SessionRecord;
   screens: boolean;
+  changedThreads: boolean;
   /** Revoking or expiring this session must end the stream, not just future requests. */
   sessionId?: string;
   backpressured: boolean;
@@ -3539,6 +3540,10 @@ function cursorSeq(raw: string | string[] | undefined): number | null {
 }
 
 let shapeFrame: (payload: Record<string, unknown>) => Record<string, unknown> | null = (payload) => payload;
+const noteSentAndShorten = createThreadFrames((botId) => {
+  const bot = store.bot(botId);
+  return bot && shapeFrame({ kind: "bot", bot: wireBot(bot) });
+}, (payload) => Boolean(payload[RELAYED_FIELD]));
 
 /** `adminOnly` frames are withheld from client sessions, live and on replay; a `person`'s frames reach only their streams. */
 function broadcast(sent: Record<string, unknown>, options: { adminOnly?: boolean; person?: string } = {}) {
@@ -3553,11 +3558,11 @@ function broadcast(sent: Record<string, unknown>, options: { adminOnly?: boolean
   // Members get config as configured-or-not and every bot without its server alias.
   const clientPayload = options.adminOnly ? null : kind === "config" ? configForAccess(payload as ReturnType<typeof configStatus>, false) : memberFramePayload(payload);
   const clientFrame = clientPayload === null ? null : clientPayload === payload ? frame : `id: ${STREAM_ID}:${seq}\ndata: ${JSON.stringify({ ...clientPayload, seq })}\n\n`;
-  replayBuffer.push({ seq, kind, frame, clientFrame, payload, ...(options.person ? { person: options.person } : {}) });
+  const entry: ReplayFrame = { seq, kind, frame, clientFrame, payload, changedThreadsFrame: noteSentAndShorten(payload, frame), ...(options.person ? { person: options.person } : {}) };
+  replayBuffer.push(entry);
   for (const client of Array.from(sseClients)) {
     if (!wants(client, kind) || !streamFor(client, options.person)) continue;
-    // Admin-only frames (clientFrame null) never reach members, and a member never falls back to the admin frame.
-    const out = memberFrame(client, seq, payload, client.admin ? frame : clientFrame);
+    const out = frameFor(client, entry);
     if (out === null) continue;
     if (deliverSseFrame(client, kind, out) === "disconnected") client.close();
   }
@@ -3566,10 +3571,19 @@ function broadcast(sent: Record<string, unknown>, options: { adminOnly?: boolean
 /** A Team Cloud's config frame is each person's own: it carries their profile as "you". */
 const streamFor = (client: SseClient, person: string | undefined) => !person || (client.person !== undefined && personKey(client.person) === person);
 
+const seesEveryThread = (client: SseClient) => client.viewer.kind === "all" && !visibleTo(client.viewer).filtersThreads;
+
+function frameFor(client: SseClient, { seq, payload, frame, clientFrame, changedThreadsFrame }: ReplayFrame): string | null {
+  if (changedThreadsFrame && takesChangedThreads(client, visibleTo(client.viewer))) return changedThreadsFrame;
+  // Admin-only frames (clientFrame null) never reach members, and a member never falls back to the admin frame.
+  const own = client.admin ? frame : clientFrame;
+  return payload ? memberFrame(client, seq, payload, own) : own;
+}
+
 /** `clientFrame` is the frame this client would get unnarrowed: an admin's is the admin frame, narrowed on a Team Cloud. */
 function memberFrame(client: SseClient, seq: number, payload: Record<string, unknown>, clientFrame: string | null): string | null {
+  if (clientFrame === null || seesEveryThread(client)) return clientFrame;
   const visible = visibleTo(client.viewer);
-  if (clientFrame === null || (client.viewer.kind === "all" && !visible.filtersThreads)) return clientFrame;
   if (visible.everything) {
     noteSeen(payload, client.seen);
     return clientFrame;
@@ -11517,6 +11531,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         res: out,
         admin: auth.scopes.includes("admin"),
         screens: url.searchParams.get("screens") !== "off",
+        changedThreads: url.searchParams.get("threads") === "changed",
         backpressured: false,
         viewer,
         seen: viewer.kind === "all" && !visibleNow.filtersThreads ? { bots: new Set() } : {
@@ -11552,11 +11567,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       if (resumed) {
         for (const buffered of replayBuffer) {
           if (buffered.seq <= since || !wants(client, buffered.kind) || !streamFor(client, buffered.person)) continue;
-          const frame = buffered.payload
-              ? memberFrame(client, buffered.seq, buffered.payload, client.admin ? buffered.frame : buffered.clientFrame)
-              : client.admin
-                ? buffered.frame
-                : buffered.clientFrame;
+          const frame = frameFor(client, buffered);
           if (frame) out.write(frame);
         }
       }

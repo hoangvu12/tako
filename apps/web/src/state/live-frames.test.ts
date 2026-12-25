@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
+import type { PageFrame } from "@/lib/live-events";
 import type { LiveCallState, ServerFrame } from "../../../../packages/shared/wire";
 import type { AppState, BotAnnouncement } from "./store";
 
@@ -69,11 +70,11 @@ afterAll(() => {
 describe("live frames the store does not keep", () => {
   it("come from the app's one stream", () => {
     expect(seen.bots.map((candidate) => candidate.id)).toEqual(["bot"]);
-    expect(FixtureEventSource.opened.map((source) => source.url)).toEqual(["/api/events?screens=off"]);
+    expect(FixtureEventSource.opened.map((source) => source.url)).toEqual(["/api/events?screens=off&threads=changed"]);
   });
 
   it("hand a screen frame to its listener without touching app state", async () => {
-    const heard: ServerFrame[] = [];
+    const heard: PageFrame[] = [];
     const stop = listenLiveFrames({ onFrame: (frame) => heard.push(frame) });
     const before = seen;
     const rendered = renders;
@@ -110,7 +111,7 @@ describe("live frames the store does not keep", () => {
   });
 
   it("hand runtime events to listeners as they arrive", async () => {
-    const heard: ServerFrame[] = [];
+    const heard: PageFrame[] = [];
     const stop = listenLiveFrames({ onFrame: (frame) => heard.push(frame) });
     const event: RuntimeEvent = { type: "item.started", eventId: "e1", provider: "codex", threadId: "thread", createdAt: "2026-10-04T00:00:00.000Z", itemId: "i1", itemType: "tool", title: "ls" };
     await send({ kind: "runtime", event });
