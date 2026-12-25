@@ -903,7 +903,6 @@
   "chat.line.appAdded": "Adicionou o app {name}",
   "chat.line.appUpdated": "Atualizou o app {name}",
   "chat.line.appRemoved": "Removeu o app {name}",
-  "chat.line.appOffline": "{name} não se conectou",
   "chat.line.deviceOff": "{name} está desligado ou suspenso",
   "chat.line.deviceLost": "Contato perdido com {name}",
   "chat.line.deviceLocked": "{name} está bloqueado",
