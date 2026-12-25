@@ -70,7 +70,7 @@ export const LOGIN_FIELD_MAX = 512;
 /** The most sign-in hosts one login keeps. */
 export const LOGIN_HOSTS_MAX = 20;
 
-function isLoopbackHost(host: string): boolean {
+export function isLoopbackHost(host: string): boolean {
   return host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1" || host === "[::1]";
 }
 

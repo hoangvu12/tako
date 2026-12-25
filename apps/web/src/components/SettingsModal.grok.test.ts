@@ -165,7 +165,7 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(groups).toEqual(["you:You", "bots:Your bots", "app:This app"]);
   });
 
-  it("draws Computer's connect from elsewhere as its one simple page, without the phones", () => {
+  it("draws Computer's use in a browser as its one simple page, without the phones", () => {
     const remoteAccess = { phones: "PHONES", elsewhere: "ELSEWHERE" };
     const elsewhere = renderToStaticMarkup(createElement(SubPageContext.Provider, { value: { at: "elsewhere", open: () => {}, back: () => {} } },
       createElement(ComputerPane, { has: () => true, remoteAccess })));

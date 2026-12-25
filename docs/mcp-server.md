@@ -52,8 +52,8 @@ loopback without one. A hosted or shared server with service loopback trust
 session for almost every tool, reads included. To authorize an external MCP
 client:
 
-1. In dusk bot, open **Settings → Phone → Set up a phone** and reveal the
-   one-time pairing code.
+1. In dusk bot, open **Settings → Computer → Advanced → Use in a browser**
+   and press **Create code**.
 2. Exchange it locally (remove spaces from the displayed code):
 
    ```sh
@@ -74,8 +74,8 @@ client:
    }
    ```
 
-The paired client appears with phones under **Settings → Phone** and can be
-revoked there. Do not share the token or commit it to a repository.
+The paired client appears on the same page under **Signed-in devices** and can be
+signed out there. Do not share the token or commit it to a repository.
 
 ## From the installed desktop app
 
