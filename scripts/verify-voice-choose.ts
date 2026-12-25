@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import type { KeyVerdict, SpeedChoice, VoiceServiceStatus, VoiceSettings } from "../packages/shared/voice-services.ts";
+import type { KeyVerdict, SpeedChoice, Voice, VoiceServiceStatus, VoiceSettings } from "../packages/shared/voice-services.ts";
 import { launchVerificationServer } from "./control-tako.ts";
 import { openHeadlessChrome } from "./testing/headless-chrome.ts";
 import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, type PreviewRoute } from "./testing/preview-fixture.ts";
@@ -31,7 +31,7 @@ type Agent = { kind: "tako" } | { kind: "own"; id: string };
 interface Scene {
   services: VoiceServiceStatus[];
   voice: VoiceSettings;
-  local: { available: boolean; model: { phase: "missing" | "ready" } | { phase: "downloading" | "failed"; received: number; total: number }; downloadBytes: number; speeds: SpeedChoice; voices: Array<{ id: string; label: string }>; defaultVoice: string };
+  local: { available: boolean; size: number; model: { phase: "missing" | "ready" } | { phase: "downloading" | "unfinished" | "failed"; received: number; total: number }; speeds: SpeedChoice; voices: Voice[]; defaultVoice: string };
   agents: { agents: Array<{ id: string; name: string }>; tako: "none" | "added" | "deleted"; inUse: Agent | null };
   verdict: KeyVerdict;
   checkMs: number;
@@ -51,7 +51,7 @@ function scene(change: Partial<Scene> & { configured?: readonly string[] } = {})
       service("assemblyai", false, true, has("assemblyai")), service("sarvam", false, true), service("soniox", false, true), service("own-server", false, true),
     ],
     voice: { callService: has("deepgram") ? "deepgram" : null, dictationService: has("deepgram") ? "deepgram" : null, language: "auto", readTypedReplies: true, idleMinutes: 5, ownServerUrl: "", ownServerModel: "" } as VoiceSettings,
-    local: { available: true, model: { phase: "missing" }, downloadBytes: 185 * MB, speeds: { kind: "stops", stops: [0.75, 1, 1.25] }, voices: [{ id: "george", label: "George" }], defaultVoice: "george" },
+    local: { available: true, size: 185 * MB, model: { phase: "missing" }, speeds: { kind: "range", min: 0.7, max: 1.4, step: 0.05 }, voices: [{ id: "bm_george", name: "George", languages: ["en"] }], defaultVoice: "bm_george" },
     agents: { agents: ["Front desk", "Booking helper", "Order status", "Night line", "Survey caller"].map((name) => ({ id: name.toLowerCase().replace(" ", "-"), name })), tako: "none", inUse: null },
     verdict: { ok: true },
     checkMs: 0,
@@ -62,6 +62,7 @@ function scene(change: Partial<Scene> & { configured?: readonly string[] } = {})
 
 let now = scene();
 const DOWNLOADING = { phase: "downloading", received: 74 * MB, total: 185 * MB } as const;
+const CUT_SHORT = { phase: "unfinished", received: 74 * MB, total: 185 * MB } as const;
 
 const fixture = await launchVerificationServer();
 const closers: Array<() => Promise<void>> = [];
@@ -85,9 +86,13 @@ const standIn: PreviewRoute[] = [
   } },
   { path: "/api/voice/settings", method: "PATCH", handler: async (req, res) => { now.voice = { ...now.voice, ...(await bodyOf(req)) }; answer(res, 200, { voice: now.voice }); } },
   { path: "/api/voice/local", method: "GET", handler: (_req, res) => answer(res, 200, now.local) },
-  { path: "/api/voice/local/prepare", method: "POST", handler: (_req, res) => { now.local.model = DOWNLOADING; answer(res, 200, {}); } },
-  { path: "/api/voice/local/cancel", method: "POST", handler: (_req, res) => { now.local.model = { phase: "missing" }; answer(res, 200, {}); } },
-  { path: "/api/voice/local", method: "DELETE", handler: (_req, res) => { now.local.model = { phase: "missing" }; answer(res, 200, {}); } },
+  { path: "/api/voice/local/prepare", method: "POST", handler: (_req, res) => { now.local.model = DOWNLOADING; answer(res, 202, { model: now.local.model }); } },
+  { path: "/api/voice/local/cancel", method: "POST", handler: (_req, res) => { if (now.local.model.phase !== "ready") now.local.model = { phase: "missing" }; answer(res, 200, { model: now.local.model }); } },
+  { path: "/api/voice/local", method: "DELETE", handler: (_req, res) => {
+    if (now.local.model.phase === "downloading") return answer(res, 409, { error: "The voice is still downloading.", model: now.local.model });
+    now.local.model = { phase: "missing" };
+    answer(res, 200, { model: now.local.model });
+  } },
   { path: "/api/voice/services/elevenlabs/agents", method: "GET", handler: (_req, res) => answer(res, 200, now.agents) },
   { path: "/api/voice/services/elevenlabs/agent", method: "POST", handler: async (req, res) => {
     const { agent } = await bodyOf(req) as { agent: Agent | null };
@@ -198,6 +203,11 @@ try {
       await delay(1200);
       await save("choose-47-setup-local-ready", SETUP);
       now = scene();
+      now.local.model = CUT_SHORT;
+      await open("setup", "[data-voice-setup-list]");
+      await press('[data-voice-service="local"] [role="radio"]');
+      await save("choose-47b-setup-local-cut-short", SETUP);
+      now = scene();
       await open("setup", "[data-voice-setup-list]");
       await press("[data-voice-skip]");
       report["choose-06-skip"] = { saved: now.voice, wentOn: await page.evaluate(`document.body.hasAttribute("data-setup-done") || !document.querySelector("[data-voice-setup-list]")`) };
@@ -259,6 +269,16 @@ try {
       now.local.model = { phase: "ready" };
       await delay(1200);
       await save("choose-85-this-computer-downloaded", PAGE);
+
+      now = scene({ configured: ["deepgram"] });
+      now.local.model = CUT_SHORT;
+      await open("settings", "[data-voice-add]");
+      await press("[data-voice-add]");
+      await press('[data-voice-service="local"]');
+      await save("choose-70b-this-computer-cut-short", PAGE);
+      await press("[data-voice-local-clear]");
+      await save("choose-70c-this-computer-cleared", PAGE);
+      report.cutShortCleared = { server: now.local.model.phase, page: await page.evaluate(`document.querySelector("[data-voice-local]").getAttribute("data-voice-local")`) };
     }
 
     if (wanted("bot")) {
@@ -293,6 +313,8 @@ try {
     }
     if (seen?.slider && (seen.slider.bar.height !== 16 || seen.slider.knob.width !== 14 || seen.slider.knob.height !== 14)) wrong.push(`${name}: the slider's bar is ${seen.slider.bar.height} px and its knob ${seen.slider.knob.width} px`);
   }
+  const cleared = report.cutShortCleared as { server: string; page: string } | undefined;
+  if (cleared && (cleared.server !== "missing" || cleared.page !== "missing")) wrong.push(`clearing a download cut short left the server at "${cleared.server}" and the page at "${cleared.page}"`);
   report.wrong = wrong;
   writeFileSync(join(shots, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   console.log(JSON.stringify(report, null, 2));

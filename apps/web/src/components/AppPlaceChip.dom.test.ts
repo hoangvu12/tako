@@ -43,7 +43,7 @@ const answers: Record<string, unknown> = {
   "/api/model-providers": { place: {}, catalog: { origin: "test", updatedAt: "2026-12-24", providers: 0, models: 0 }, providers: [], more: [] },
   "/api/usage/daily": { days: [], basis: "tokens", total: 0, totals: [], series: [] },
   "/api/voice/services": { services: [] },
-  "/api/voice/local": { available: true, model: { phase: "missing" }, downloadBytes: 185 * 1024 * 1024, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" },
+  "/api/voice/local": { available: true, model: { phase: "missing" }, size: 185 * 1024 * 1024, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" },
 };
 const claude = { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", cliDefault: "claude", access: "subscription", snapshot: { state: "available", authenticated: true, installed: true }, models: { default: "m1", options: [{ id: "m1", label: "M1" }] } } as unknown as InstanceInfo;
 const codexSignedOut = { ...claude, instanceId: "codex", driverKind: "codex", displayName: "Codex", snapshot: { state: "available", authenticated: false, installed: true } } as unknown as InstanceInfo;

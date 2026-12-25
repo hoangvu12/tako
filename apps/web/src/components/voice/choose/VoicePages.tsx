@@ -131,7 +131,7 @@ function AddPage({ more }: { more: boolean }) {
       {!more && local?.available && !localSetUp(local) && (
         <SettingsGroup label={t("voice.settings.noKey")} block="voice-add-local">
           <SettingsRows>
-            <ServiceRow id="local" hint={t("voice.settings.localHint", { size: formatBytes(local.downloadBytes) })} onOpen={() => toService("local")} />
+            <ServiceRow id="local" hint={t("voice.settings.localHint", { size: formatBytes(local.size) })} onOpen={() => toService("local")} />
           </SettingsRows>
         </SettingsGroup>
       )}
@@ -409,14 +409,16 @@ function LocalPage() {
   if (!local) return null;
   const act = (run: () => Promise<void>) => () => { setFailed(false); void run().catch(() => setFailed(true)); };
   const { model } = local;
-  const size = formatBytes(local.downloadBytes);
-  const stopped = failed || model.phase === "failed";
+  const size = formatBytes(local.size);
+  const cutShort = model.phase === "unfinished" || model.phase === "failed";
+  const stopped = failed || cutShort;
+  const soFar = (received: number) => t("voice.local.progress", { done: String(Math.round(received / MEGABYTE)), size });
   const row = model.phase === "downloading"
-    ? { title: t("voice.settings.local.downloading"), hint: t("voice.local.progress", { done: String(Math.round(model.received / MEGABYTE)), size }), button: t("voice.key.cancel"), run: act(cancelLocalVoice) }
+    ? { title: t("voice.settings.local.downloading"), hint: soFar(model.received), button: t("voice.key.cancel"), run: act(cancelLocalVoice) }
     : model.phase === "ready"
       ? { title: t("voice.local.downloaded"), hint: t("voice.local.space", { size }), button: t("voice.local.remove"), run: act(removeLocalVoice) }
       : stopped
-        ? { title: t("voice.settings.local.failed"), hint: t("voice.settings.local.size", { size }), button: t("common.tryAgain"), run: act(downloadLocalVoice) }
+        ? { title: t("voice.settings.local.failed"), hint: cutShort ? soFar(model.received) : t("voice.settings.local.size", { size }), button: t("common.tryAgain"), run: act(downloadLocalVoice) }
         : { title: t("voice.local.notDownloaded"), hint: t("voice.settings.local.size", { size }), button: t("voice.local.download"), run: act(downloadLocalVoice) };
   return (
     <>
@@ -431,6 +433,7 @@ function LocalPage() {
                 <span className="block h-full rounded-full bg-ink" style={{ width: `${model.total ? (model.received / model.total) * 100 : 0}%` }} />
               </div>
             )}
+            {cutShort && <button type="button" data-voice-local-clear="" className="ui-button ui-button-pill shrink-0" onClick={act(cancelLocalVoice)}>{t("voice.local.remove")}</button>}
             <button type="button" data-voice-local-act="" className="ui-button ui-button-pill shrink-0" onClick={row.run}>{row.button}</button>
           </div>
         </SettingsRows>

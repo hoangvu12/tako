@@ -66,7 +66,7 @@ export function LocalLines({ local }: { local: LocalVoice }) {
   const [failed, setFailed] = useState(false);
   const act = (run: () => Promise<void>) => () => { setFailed(false); void run().catch(() => setFailed(true)); };
   const { model } = local;
-  const size = formatBytes(local.downloadBytes);
+  const size = formatBytes(local.size);
   let top: ReactNode;
   if (model.phase === "downloading") {
     top = (
@@ -89,7 +89,7 @@ export function LocalLines({ local }: { local: LocalVoice }) {
       </>
     );
   } else {
-    const stopped = failed || model.phase === "failed";
+    const stopped = failed || model.phase !== "missing";
     top = (
       <>
         <span role={stopped ? "alert" : undefined} className={cn("min-w-0 flex-1 truncate", stopped ? "text-danger" : "text-ink-secondary")}>

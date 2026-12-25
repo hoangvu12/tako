@@ -22,7 +22,7 @@ export function VoiceStep({ onNext }: { onNext: () => void }) {
   const language = state.config?.voice?.language ?? "auto";
   const list = useServiceVoices(service?.configured ? service.id : null);
   const offered = list && "voices" in list ? list.voices.filter((voice) => speaks(voice, language)) : [];
-  const ready = service ? service.configured : local !== null && local.model.phase !== "missing" && local.model.phase !== "failed";
+  const ready = service ? service.configured : local?.model.phase === "downloading" || local?.model.phase === "ready";
 
   const carryOn = () => {
     const voice = service && voices[service.id];

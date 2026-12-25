@@ -113,10 +113,10 @@ export async function voicesOf(id: VoiceServiceId): Promise<VoiceList> {
 
 export interface LocalVoice {
   available: boolean;
-  model: { phase: "missing" | "ready" } | { phase: "downloading" | "failed"; received: number; total: number };
-  downloadBytes: number;
+  size: number;
+  model: { phase: "missing" | "ready" } | { phase: "downloading" | "unfinished" | "failed"; received: number; total: number };
   speeds: SpeedChoice;
-  voices: ReadonlyArray<{ id: string; label: string }>;
+  voices: readonly Voice[];
   defaultVoice: string;
 }
 
@@ -142,8 +142,6 @@ const localAct = (path: string, method: "POST" | "DELETE") => async (): Promise<
 export const downloadLocalVoice = localAct("/api/voice/local/prepare", "POST");
 export const cancelLocalVoice = localAct("/api/voice/local/cancel", "POST");
 export const removeLocalVoice = localAct("/api/voice/local", "DELETE");
-
-export const localVoices = (found: LocalVoice): Voice[] => found.voices.map(({ id, label }) => ({ id, name: label }));
 
 export type AgentLack = "public" | "per-call-settings" | "job-tool";
 export type AgentChoice = { kind: "tako" } | { kind: "own"; id: string };

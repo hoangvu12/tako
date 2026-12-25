@@ -244,7 +244,7 @@ describe("choosing a voice", () => {
     const base = f.api.getMockImplementation()!;
     f.api.mockImplementation((path: string, init?: object) => (
       path === "/api/voice/services" ? Promise.resolve({ services: [{ id: "deepgram", calls: true, dictation: true, configured: false }] })
-        : path === "/api/voice/local" ? Promise.resolve({ available: true, model: { phase: "missing" }, downloadBytes: 185 * 1024 * 1024, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" })
+        : path === "/api/voice/local" ? Promise.resolve({ available: true, model: { phase: "missing" }, size: 185 * 1024 * 1024, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" })
           : base(path, init)));
   };
   const voiceSaves = () => f.api.mock.calls.filter(([path]) => path === "/api/voice/settings");
@@ -266,7 +266,7 @@ describe("choosing a voice", () => {
     noVoiceYet();
     const base = f.api.getMockImplementation()!;
     f.api.mockImplementation((path: string, init?: object) => (
-      path === "/api/voice/local" ? Promise.resolve({ available: true, model: { phase: "downloading", received: 1, total: 2 }, downloadBytes: 2, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" }) : base(path, init)));
+      path === "/api/voice/local" ? Promise.resolve({ available: true, model: { phase: "downloading", received: 1, total: 2 }, size: 2, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" }) : base(path, init)));
     await show();
     await press("Get started");
     await goesOn();
