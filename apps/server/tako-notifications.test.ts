@@ -63,7 +63,7 @@ describe("marking read", () => {
     expect(text).toContain("Nothing was deleted, approved or answered");
   });
 
-  it.each(["approval", "question", "sign-in", "incident", "turn-failed", "routine-failed", "routine-deferred", "mention", "spend", "brief"] satisfies NotifyKind[])("never marks a %s", (kind) => {
+  it.each(["approval", "question", "sign-in", "incident", "turn-failed", "routine-failed", "routine-deferred", "mention", "spend"] satisfies NotifyKind[])("never marks a %s", (kind) => {
     const { host, rows, announceRead } = setup([entry("x", kind)]);
     expect((markRead(host, "milo", ["x"]) as { text: string }).text).toContain("Marked none read.");
     expect(rows[0]!.read).toBe(false);

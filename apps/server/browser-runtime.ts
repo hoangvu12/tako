@@ -268,7 +268,7 @@ interface Gate {
   personActed: boolean;
 }
 
-type ClientEntry = { key: string; client: BrowserClient };
+type ClientEntry = { key: string; client: BrowserClient; onlyListedTools: boolean };
 
 /** Closes one session's native browser daemon; true only when it is gone. */
 export type CloseBrowser = (session: string, spec: BrowserSpawnSpec) => Promise<boolean>;
@@ -526,7 +526,7 @@ export class BrowserRuntime {
       const launchStarted = performance.now();
       let dispatched = false;
       if (method === "tools/call") await this.launchReady(spec);
-      const entry = this.connect(session, spec);
+      const entry = this.connect(session, spec, method === "tools/list");
       await entry.client.ready;
       beforeDispatch?.();
       if (method === "tools/call" && this.gate(session).owner !== null) throw this.taken(session);
@@ -790,15 +790,16 @@ export class BrowserRuntime {
     }
   }
 
-  private connect(session: string, spec: BrowserSpawnSpec): ClientEntry {
+  private connect(session: string, spec: BrowserSpawnSpec, listing = false): ClientEntry {
     const key = launchSettingsKey(spec);
     const existing = this.clients.get(session);
-    if (existing && existing.key !== key) throw new Error(LAUNCH_CHANGED);
-    if (existing) return existing;
+    if (existing && existing.key !== key && (listing || !existing.onlyListedTools)) throw new Error(LAUNCH_CHANGED);
+    if (existing?.key === key) { existing.onlyListedTools &&= listing; return existing; }
+    void existing?.client.stop(undefined, "transport");
     const client = new BrowserClient(spec, this.options.requestTimeoutMs, this.options.idleMs, this.options.maxPending, () => {
       if (this.clients.get(session)?.client === client) this.clients.delete(session);
     }, (params) => this.latchLostCall(session, toolNameOf(params) ?? "browser"));
-    const entry: ClientEntry = { key, client };
+    const entry: ClientEntry = { key, client, onlyListedTools: listing };
     this.clients.set(session, entry);
     this.pageSizes.forget(session);
     return entry;

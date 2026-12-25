@@ -7,7 +7,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { Resvg } from "@resvg/resvg-js";
 
 import { FONT_FILES } from "../../../build/art/pixel-scene.mjs";
-import { INK, PLUM, logoTako, logoTile, markPath, svg } from "../../../build/logo.mjs";
+import { GOLD, LOGO_MARK, logoTako, logoTile, svg } from "../../../build/logo.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -64,10 +64,10 @@ const splash = (ground) => svg(2732, 2732, `<rect width="2732" height="2732" fil
 const ios = join(root, "apps/mobile/ios/App/App/Assets.xcassets");
 write(join(ios, "AppIcon.appiconset/AppIcon-512@2x.png"), png(iosIcon, 1024));
 /** xcode's asset catalog wants the dark icon on a transparent background, which the system fills in, and the tinted icon
- * as a greyscale image; the white tako alone is both */
-const iosMark = png(svg(1024, 1024, `<path fill="${INK}" d="${logoTako({ unit: 8 })}"/>`), 1024, true);
-write(join(ios, "AppIcon.appiconset/AppIcon-dark.png"), iosMark);
-write(join(ios, "AppIcon.appiconset/AppIcon-tinted.png"), iosMark);
+ * as a greyscale image, which the system colours */
+const GREY = `<filter id="grey" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.266 0.894 0.09 0 0 0.266 0.894 0.09 0 0 0.266 0.894 0.09 0 0 0 0 0 1 0"/></filter>`;
+write(join(ios, "AppIcon.appiconset/AppIcon-dark.png"), png(svg(1024, 1024, logoTako()), 1024, true));
+write(join(ios, "AppIcon.appiconset/AppIcon-tinted.png"), png(svg(1024, 1024, `${GREY}<g filter="url(#grey)">${logoTako()}</g>`), 1024, true));
 write(join(ios, "Splash.imageset/splash-light.png"), png(splash(LIGHT), 2732));
 write(join(ios, "Splash.imageset/splash-dark.png"), png(splash(DARK), 2732));
 writeFileSync(join(ios, "Splash.imageset/Contents.json"), `${JSON.stringify({
@@ -80,9 +80,12 @@ writeFileSync(join(ios, "Splash.imageset/Contents.json"), `${JSON.stringify({
 
 const android = join(root, "apps/mobile/android/app/src/main/res");
 const legacy = svg(1024, 1024, logoTile({ radius: 180 }));
-const round = svg(1024, 1024, logoTile({ radius: 512 }));
-const foreground = svg(1024, 1024, `<path fill="${INK}" d="${markPath({ cx: 512, cy: 512, width: 1024 * 0.46 })}"/>`);
-const background = svg(1024, 1024, `<rect width="1024" height="1024" fill="${PLUM}"/>`);
+const FRAME_SHARE_KEEPING_EARS_IN_CIRCLE = 0.86;
+const takoInCircle = (circle) => logoTako({ size: circle * FRAME_SHARE_KEEPING_EARS_IN_CIRCLE, x: (1024 - circle * FRAME_SHARE_KEEPING_EARS_IN_CIRCLE) / 2, y: (1024 - circle * FRAME_SHARE_KEEPING_EARS_IN_CIRCLE) / 2 });
+const round = svg(1024, 1024, `<clipPath id="round"><circle cx="512" cy="512" r="512"/></clipPath><g clip-path="url(#round)"><rect width="1024" height="1024" fill="${GOLD}"/>${takoInCircle(1024)}</g>`);
+// an adaptive icon shows the middle 72 of its 108 dp
+const foreground = svg(1024, 1024, takoInCircle((1024 * 72) / 108));
+const background = svg(1024, 1024, `<rect width="1024" height="1024" fill="${GOLD}"/>`);
 /** android's launch images come in each screen shape; the logo is a fifth of the short side */
 const launch = (width, height) => {
   const side = Math.min(width, height) / 5;
@@ -90,16 +93,20 @@ const launch = (width, height) => {
 };
 write(join(android, "drawable/splash.png"), png(launch(480, 320), 480));
 // Android masks notification small icons by alpha alone.
+const STATUS_ICON_MARGIN = 37.5;
 const notificationIcon = [
   `<vector xmlns:android="http://schemas.android.com/apk/res/android"`,
   `    android:width="24dp"`,
   `    android:height="24dp"`,
-  `    android:viewportWidth="18"`,
-  `    android:viewportHeight="18">`,
-  `    <path`,
-  `        android:fillColor="#FFFFFFFF"`,
-  `        android:fillType="nonZero"`,
-  `        android:pathData="${markPath({ cx: 9, cy: 9, width: 16, small: true })}" />`,
+  `    android:viewportWidth="${600 + 2 * STATUS_ICON_MARGIN}"`,
+  `    android:viewportHeight="${600 + 2 * STATUS_ICON_MARGIN}">`,
+  `    <group android:translateX="${STATUS_ICON_MARGIN}" android:translateY="${STATUS_ICON_MARGIN}">`,
+  `        <clip-path android:pathData="M120 0H480A120 120 0 0 1 600 120V480A120 120 0 0 1 480 600H120A120 120 0 0 1 0 480V120A120 120 0 0 1 120 0Z" />`,
+  `        <path`,
+  `            android:fillColor="#FFFFFFFF"`,
+  `            android:fillType="evenOdd"`,
+  `            android:pathData="${LOGO_MARK}" />`,
+  `    </group>`,
   `</vector>`,
   "",
 ].join("\n");
@@ -112,17 +119,19 @@ for (const [density, size, short, long] of [["mdpi", 48, 320, 480], ["hdpi", 72,
   write(join(android, `drawable-port-${density}/splash.png`), png(launch(short, long), short));
   write(join(android, `drawable-land-${density}/splash.png`), png(launch(long, short), long));
 }
-// Android 13+ Material You themed launcher icon layer: a 108dp adaptive canvas whose safe zone is the central 66dp.
+const THEMED_FRAME = 72 * FRAME_SHARE_KEEPING_EARS_IN_CIRCLE, THEMED_CORNER = +((108 - THEMED_FRAME) / 2).toFixed(3);
 const monochromeLauncher = [
   `<vector xmlns:android="http://schemas.android.com/apk/res/android"`,
   `    android:width="108dp"`,
   `    android:height="108dp"`,
   `    android:viewportWidth="108"`,
   `    android:viewportHeight="108">`,
-  `    <path`,
-  `        android:fillColor="#FFFFFFFF"`,
-  `        android:fillType="nonZero"`,
-  `        android:pathData="${markPath({ cx: 54, cy: 54, width: 49 })}" />`,
+  `    <group android:translateX="${THEMED_CORNER}" android:translateY="${THEMED_CORNER}" android:scaleX="${THEMED_FRAME / 600}" android:scaleY="${THEMED_FRAME / 600}">`,
+  `        <path`,
+  `            android:fillColor="#FFFFFFFF"`,
+  `            android:fillType="evenOdd"`,
+  `            android:pathData="${LOGO_MARK}" />`,
+  `    </group>`,
   `</vector>`,
   "",
 ].join("\n");
@@ -131,5 +140,5 @@ write(join(android, "drawable/ic_launcher_monochrome.xml"), monochromeLauncher);
 /** google play rounds the listing icon's corners itself */
 const play = join(root, "docs/store/play");
 write(join(play, "icon-512.png"), png(iosIcon, 512));
-write(join(play, "feature-graphic.png"), png(svg(1024, 500, `<rect width="1024" height="500" fill="${PLUM}"/><path fill="${INK}" d="${markPath({ cx: 373, cy: 250, width: 280 })}"/>`
-  + `<text x="565" y="286" font-family="General Sans Semibold" font-size="104" letter-spacing="-2.6" fill="${INK}">Tako</text>`), 1024));
+write(join(play, "feature-graphic.png"), png(svg(1024, 500, `<rect width="1024" height="500" fill="${GOLD}"/>${logoTako({ size: 520, x: 530, y: 30 })}`
+  + `<text x="110" y="286" font-family="General Sans Semibold" font-size="104" letter-spacing="-2.6" fill="#000">Tako</text>`), 1024));

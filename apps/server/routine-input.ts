@@ -57,7 +57,6 @@ function cleanInput(input: RoutineInput, after: number): CleanRoutine {
   const probe = cleanProbe(input.probe);
   const chain = cleanChain(input.chain);
   if (chain?.after && probe) throw new Error("A routine that runs after others cannot also have a page, feed, price or script check; give that check to the routine it runs after");
-  if (chain?.handTo && input.deliver === "brief") throw new Error("A routine that reports to the brief cannot hand its reports to another bot too");
   if (chain && target !== "bot") throw new Error("Only a bot routine can read from, run after or hand to others");
   // a probe is its own check: giving one turns it on, removing one turns it off; `after` is the runs check
   const listed = Array.isArray(input.checks) ? input.checks.filter((check) => check !== "probe") : input.checks;
@@ -66,12 +65,10 @@ function cleanInput(input: RoutineInput, after: number): CleanRoutine {
   const checks = asked == null ? undefined : loadChecks(asked);
   if (asked != null && (!checks || checks.length !== new Set(asked).size)) throw new Error("Choose checks from calendar, mail and runs");
   if (probe && checks!.length > 1) throw new Error("A page, feed or price check runs on its own, without other checks");
-  if (probe && input.deliver === "brief") throw new Error("A page, feed or price check reports in its chat, not the brief");
   if (probe?.kind === "script" && runOn !== "here") throw new Error("A script check runs on this computer, so its routine runs here too");
   if (checks && (target !== "bot" || runsOnce(schedule))) throw new Error("Checks need a bot routine that repeats");
   if (input.access != null && input.access !== "read-and-draft") throw new Error("Choose read-and-draft access or none");
   if (input.access != null && probe?.kind === "apps") throw new Error("A routine with read-and-draft access cannot have a script that reads apps");
-  if (input.deliver != null && (input.deliver !== "brief" || target !== "bot")) throw new Error("Only a bot routine can deliver to the brief");
   return {
     name,
     prompt,
@@ -91,7 +88,6 @@ function cleanInput(input: RoutineInput, after: number): CleanRoutine {
     ...(input.runOnStartup === true && !runsOnce(schedule) ? { runOnStartup: true } : {}),
     ...(checks ? { checks } : {}),
     ...(input.access === "read-and-draft" ? { access: "read-and-draft" as const } : {}),
-    ...(input.deliver === "brief" ? { deliver: "brief" as const } : {}),
     ...(chain ? { chain } : {}),
     ...(probe ? { probe } : {}),
     ...(cleanTiming(input.timing, schedule, checks) ? { timing: "around" as const } : {}),
