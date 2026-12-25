@@ -1439,6 +1439,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       await inNewProcess("two");
       await inNewProcess("three");
       expect(sentTexts()).toEqual([expect.stringContaining("likes tea"), "two", "three"]);
+      expect(launchDumps(asks)).toHaveLength(3);
     });
 
     it("sends unchanged notes again when the turn tags a bot", async () => {
@@ -1496,6 +1497,59 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       process.env.FAKE_CLAUDE_MODE = "happy";
       await inNewProcess("three");
       expect(sentTexts()[2]).toContain("likes tea");
+    });
+
+    it("sends them again after a failed turn whose process stays open", async () => {
+      const apiError = join(scratch, "api-error");
+      await create("happy", { FAKE_CLAUDE_API_ERROR_FILE: apiError });
+      await endedTurn("one");
+      writeFileSync(apiError, "API Error: 529 Overloaded.");
+      expect(await endedTurn("two", { systemVolatile: OTHER_NOTES })).toMatchObject({ ok: false });
+      unlinkSync(apiError);
+      await endedTurn("three", { systemVolatile: OTHER_NOTES });
+      expect(launchDumps(asks)).toHaveLength(1);
+      expect(sentTexts()[2]).toContain("likes coffee");
+    });
+
+    it("sends them to another session the CLI moved to by itself", async () => {
+      await create();
+      await endedTurn("one");
+      process.env.FAKE_CLAUDE_SCRIPT = JSON.stringify([
+        { frame: { type: "system", subtype: "init", session_id: "moved-session", permissionMode: "acceptEdits", tools: [] } }, { text: "Done." },
+      ]);
+      try {
+        await inNewProcess("two");
+      } finally {
+        delete process.env.FAKE_CLAUDE_SCRIPT;
+      }
+      expect(session).toBe("moved-session");
+      await inNewProcess("three");
+      expect(sentTexts()[2]).toContain("likes tea");
+    });
+
+    it("sends them again after a compaction reported by a process that is closing", async () => {
+      await create("happy", { FAKE_CLAUDE_MCP_FAILED: "agents" });
+      process.env.FAKE_CLAUDE_SCRIPT = JSON.stringify([
+        { text: "Done." }, { endTurn: true },
+        { frame: { type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "auto", pre_tokens: 190_000, post_tokens: 40_000 } } },
+      ]);
+      try {
+        await endedTurn("one");
+      } finally {
+        delete process.env.FAKE_CLAUDE_SCRIPT;
+      }
+      await endedTurn("two");
+      await endedTurn("three");
+      expect(launchDumps(asks)).toHaveLength(3);
+      expect(sentTexts().slice(1).join("\n")).toContain("likes tea");
+    });
+
+    it("says that notes the session holds were cleared", async () => {
+      await create();
+      await endedTurn("one");
+      await inNewProcess("two", { systemVolatile: "" });
+      await inNewProcess("three", { systemVolatile: "" });
+      expect(sentTexts().slice(1)).toEqual([expect.stringMatching(/have been cleared[\s\S]*two$/), "three"]);
     });
 
     it("sends them to the fresh session that replaces a refused resume", async () => {

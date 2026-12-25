@@ -64,7 +64,7 @@ import { claudeApiErrorMessage, claudeLimitFacts, claudeLimitRefusal, claudeUsag
 import { createOrgModelBlocks, modelSwapNotice, withOrgBlocks } from "./claude-model-access.ts";
 import { TEAM_TOOLS_FAILED, failedCustomMcp, teamToolsFailed } from "./team-tools.ts";
 import { armIdleClose, engineIdleMs, sessionIdlePolicy, stopIdleClose } from "./session-idle.ts";
-import { promptHalves, withVolatileNote } from "./prompt-split.ts"; import { CLAUDE_OWN_MEMORY_OFF } from "./claude-own-memory.ts";
+import { launchNeedsNote, promptHalves, withVolatileNote } from "./prompt-split.ts"; import { CLAUDE_OWN_MEMORY_OFF } from "./claude-own-memory.ts";
 import { versionAtLeast } from "./acp/version-probe.ts";
 import { applyClaudeEffort, claudeEffortByControl } from "./claude-effort.ts";
 import { claudeCostSnapshot, claudeReportedWindow, readCostHistory, recordCostState, restoredCostBase, turnCostFromRunningTotal } from "./claude-cost-history.ts";
@@ -1287,7 +1287,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         active.delete(threadId);
         session.turn = null;
-        if (ok && !t.input.compact && session.sessionId && session.volatile !== null) notesInSession.set(threadId, { sessionId: session.sessionId, volatile: session.volatile });
+        if (!ok) session.volatile = null;
+        else if (!t.input.compact && session.sessionId && session.volatile !== null) notesInSession.set(threadId, { sessionId: session.sessionId, volatile: session.volatile });
         retryState.delete(threadId);
         // `claude update` cannot change code this child already loaded, and a signed-out child can keep holding the shared OAuth refresh lock: retire both before completing.
         if (stopReason === "update_required" || stopReason === "auth_required") closeSession(threadId, stopReason === "auth_required" ? "authentication required" : "update required");
@@ -1331,7 +1332,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           return;
         }
         if (o?.type === "system" && o.subtype === "compact_boundary") {
-          session.volatile = null;
+          const current = sessions.get(threadId);
+          if (current) current.volatile = null;
           notesInSession.delete(threadId);
         }
         if (session.closing) return;
@@ -1378,7 +1380,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               }
               if (session.turn) session.turn.awaitingInit = false;
               session.nativePermissionMode = typeof o.permissionMode === "string" ? o.permissionMode : null;
-              if (typeof o.session_id === "string") session.sessionId = o.session_id;
+              if (typeof o.session_id === "string" && o.session_id !== session.sessionId) [session.sessionId, session.volatile] = [o.session_id, null];
               const held = session.turn;
               if (held?.continuationGrace) {
                 clearTimeout(held.continuationGrace);
@@ -1849,8 +1851,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
 
       const inSession = notesInSession.get(threadId);
       notesInSession.delete(threadId);
-      const sendsNotes = !turn.compact && halves.volatile.trim() !== "" &&
-        (turn.mentionTurn || inSession?.sessionId !== sessionId || inSession?.volatile !== halves.volatile);
+      const sendsNotes = !turn.compact && launchNeedsNote(halves.volatile, inSession?.sessionId === sessionId ? inSession?.volatile : undefined, turn.mentionTurn);
       // Prompt over stdin, never argv (ARG_MAX); stdin stays open for steers and the next turn.
       if (!(await writePrompt(session, threadId, turn.effort, sendsNotes ? claudeUserMessage(withVolatileNote(turn.text, halves.volatile, true), turn.images) : promptMsg))) {
         if (!session.turn?.stopRequested) settle(false, "stdin_write_failed");
