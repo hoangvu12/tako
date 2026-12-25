@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
+import { listChanged } from "../list-changes.ts";
 import { EMAIL_ACCOUNTS_MAX } from "../../../packages/shared/email.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
@@ -81,6 +82,7 @@ export class EmailStore {
     mkdirSync(join(this.file, ".."), { recursive: true });
     writeFileAtomic(this.file, encryptBrowserState(JSON.stringify(parsed), key), { mode: 0o600 });
     this.cache = parsed;
+    listChanged("mailboxes");
   }
 
   list(): readonly EmailAccount[] {

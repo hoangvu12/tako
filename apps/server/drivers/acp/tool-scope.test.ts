@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -112,6 +112,29 @@ it("establishes the restricted Grok profile on the selected model without inheri
   expect(profile.disallowedTools).toContain("read_file");
   expect(f.recorder.events.filter(event => event.type === "runtime.error")).toEqual([]);
   expect(JSON.parse(readFileSync(rpc, "utf8"))).not.toContain("session/set_model");
+});
+
+it("gives Grok a skill switched on or off between turns by a reload of the same session", async () => {
+  const rpc = join(mkdtempSync(join(tmpdir(), "dusk-grok-rpc-")), "requests.json"); directories.push(dirname(rpc));
+  const f = await fixture(GrokAgentDriver, { FAKE_ACP_RPC_DUMP: rpc });
+  const store = dirname(f.dump), skill = (name: string) => { const folder = join(store, "store", name); mkdirSync(folder, { recursive: true }); writeFileSync(join(folder, "SKILL.md"), name); return folder; };
+  const pdf = skill("pdf"), travel = skill("travel");
+  let resumeCursor: unknown;
+  const turn = async (...folders: string[]) => {
+    f.recorder.events.length = 0;
+    await f.instance.adapter.sendTurn({ threadId: "grok-skills", text: "Fixture", cwd: store, resumeCursor, ownSkills: { folders, linkedIn: store } });
+    const done = await f.recorder.until(event => event.type === "turn.completed");
+    expect(done).toMatchObject({ ok: true });
+    const started = f.recorder.events.find(event => event.type === "session.started");
+    if (started?.type === "session.started") resumeCursor = started.sessionId;
+    const [plugin] = JSON.parse(readFileSync(`${f.dump}.session.json`, "utf8"))._meta.pluginDirs;
+    return readdirSync(join(plugin, "skills")).map(name => readFileSync(join(plugin, "skills", name, "SKILL.md"), "utf8"));
+  };
+  expect(await turn(pdf)).toEqual(["pdf"]);
+  expect((await turn(pdf, travel)).sort()).toEqual(["pdf", "travel"]);
+  expect(await turn(travel)).toEqual(["travel"]);
+  const requests: string[] = JSON.parse(readFileSync(rpc, "utf8"));
+  expect(requests.filter(method => /session\/(new|load|prompt)$|reload/.test(method))).toEqual(["session/new", ...Array(3).fill(["_x.ai/internal/reload_skills", "session/prompt"]).flat()]);
 });
 
 it("refuses a restricted Grok prompt when its selected model cannot be confirmed", async () => {

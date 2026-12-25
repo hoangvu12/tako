@@ -9,6 +9,7 @@ import type { ComputersView, NewComputer, SshLogin, WireComputer } from "../../.
 import { Segmented } from "./bot-panel/rows";
 import { BotDesktopRow, useBotDesktops } from "./BotDesktopRows";
 import { FormDialog, FormField, ItemRow, NavRow, NoteRow } from "./ListRows";
+import { MissingDevicesRow } from "./MissingDevicesLine";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { fieldLabelCls, textAreaCls, textFieldCls } from "./ui/GrokDialog";
 import { Laptop, Plus } from "../icons";
@@ -68,6 +69,7 @@ export function ComputersGroup() {
           </Fragment>
         ))}
         {elsewhere.map((desktop) => <BotDesktopRow key={`${desktop.vpsAlias}:${desktop.name}`} desktop={desktop} on={desktops} where={desktop.vpsAlias} />)}
+        {desktops.missing.length > 0 && <MissingDevicesRow devices={desktops.missing} />}
         {desktops.problem && (
           <ItemRow title={desktops.problem} tone="warn">
             <button type="button" className="ui-button" onClick={() => void desktops.read()}>{t("vm.refresh")}</button>

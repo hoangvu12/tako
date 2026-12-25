@@ -163,8 +163,8 @@ describe("cleaning up a chat's work folder", () => {
     file(join(skill, "SKILL.md"), 96 * KB);
     file(join(skill, "scripts", "run.sh"), 4 * KB);
     linkSkills(chat, [{ name: "pdf", folder: skill }]);
-    const links = [".claude", ".agents", ".grok"].map((engine) => join(chat, engine, "skills", "pdf"));
-    expect(links.map((link) => lstatSync(link).isSymbolicLink())).toEqual([true, true, true]);
+    const links = [".claude", ".agents"].map((engine) => join(chat, engine, "skills", "pdf"));
+    expect(links.map((link) => lstatSync(link).isSymbolicLink())).toEqual([true, true]);
     expect(readFileSync(join(links[0]!, "SKILL.md")).length).toBe(96 * KB);
     const outsideBefore = (readdirSync(w.outside, { recursive: true }) as string[]).sort();
 
@@ -173,7 +173,7 @@ describe("cleaning up a chat's work folder", () => {
     expect(cleaned.status).toBe(200);
     expect(cleaned.body.freedBytes).toBeGreaterThanOrEqual(16 * KB);
     expect(cleaned.body.freedBytes).toBeLessThan(64 * KB);
-    expect(links.map((link) => lstatSync(link, { throwIfNoEntry: false }))).toEqual([undefined, undefined, undefined]);
+    expect(links.map((link) => lstatSync(link, { throwIfNoEntry: false }))).toEqual([undefined, undefined]);
     expect(existsSync(chat)).toBe(false);
     expect((readdirSync(w.outside, { recursive: true }) as string[]).sort()).toEqual(outsideBefore);
     expect(readFileSync(join(skill, "SKILL.md")).length).toBe(96 * KB);

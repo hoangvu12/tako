@@ -13,7 +13,7 @@ const shipped = loadBundledSkills(SKILLS);
 const design = shipped.find(({ manifest }) => manifest.id === "design")!;
 const withoutDesign = shipped.filter((skill) => skill !== design);
 const LINE = `Built-in skill design (open it with read_skill, name design): ${design.manifest.description}`;
-const ENGINES = ["claudeAgent", "codex", "cursorAgent", "openai-compat"].map((driverKind) => ({ instanceId: driverKind, driverKind }));
+const ENGINES = ["cursorAgent", "openai-compat", "claudeAgent", "codex"].map((driverKind) => ({ instanceId: driverKind, driverKind }));
 
 const cleanup: string[] = [];
 afterEach(() => {
@@ -47,7 +47,7 @@ describe("the design skill", () => {
       expect(without.skillsIndex(bare, bare.threadId, engine), engine.driverKind).toBe("");
       expect(lines(skills.skillsIndex(bare, bare.threadId, engine)), engine.driverKind).toEqual([LINE]);
       const own = lines(without.skillsIndex(skilled, skilled.threadId, engine));
-      expect(own.join("\n"), engine.driverKind).toContain("weekly-report");
+      if (["cursorAgent", "openai-compat"].includes(engine.driverKind)) expect(own.join("\n"), engine.driverKind).toContain("weekly-report");
       expect(lines(skills.skillsIndex(skilled, skilled.threadId, engine)), engine.driverKind).toEqual([LINE, ...own]);
     }
   });

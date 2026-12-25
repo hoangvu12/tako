@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Copy } from "../../icons";
 
+import { useRereadOn } from "@/lib/list-changes";
 import { cn } from "@/lib/cn";
 import { copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
@@ -103,6 +104,7 @@ export function BotApiCard({ bot, webhooksLink = false, className }: { bot: Bot;
     window.setTimeout(() => setCopied(null), 1500);
   };
   const refreshCalls = () => { api<BotApiView>(path).then(setView).catch(() => undefined); };
+  useRereadOn(["bot-api"], refreshCalls);
   const webhookCount = state.webhooks.filter((webhook) => webhook.botId === bot.id).length;
   const canManage = view?.canManage ?? false;
 

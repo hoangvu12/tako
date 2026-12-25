@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useRereadOn } from "@/lib/list-changes";
 import { openExternalLink } from "@/lib/app-links";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
@@ -51,6 +52,8 @@ export function useTokenApps(): TokenApps {
       .catch(() => {});
     return () => { alive = false; clearTimeout(timer.current); };
   }, [request, save]);
+
+  useRereadOn(["connected-apps"], () => { (request("/api/app-tokens") as Promise<TokenAppsStatus>).then(save, () => {}); });
 
   const accounts = useCallback((app: string) => (status?.accounts ?? []).filter((account) => account.app === app), [status]);
 

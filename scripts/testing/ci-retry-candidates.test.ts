@@ -27,7 +27,7 @@ describe("retry-list candidates from reruns", () => {
       owner: "",
       reason: "Failed 2 attempts on 2 commits (ubuntu) between 2026-12-09 and 2026-12-11; passed on a later attempt of the same commit.",
       since: "2026-12-18",
-      expires: "2027-02-16",
+      expires: "2027-01-01",
     }]);
     expect(counts).toEqual({
       "listed flaky test": 2,

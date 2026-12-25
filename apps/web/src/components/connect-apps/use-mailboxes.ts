@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { useRereadOn } from "@/lib/list-changes";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import type { EmailAccountView, EmailStatus } from "../../../../../packages/shared/email";
@@ -28,5 +29,6 @@ export function useMailboxes(): Mailboxes {
   }, [device]);
   const reload = useCallback(() => request<EmailStatus>("/api/email").then(show, () => setFailed(true)), [request, show]);
   useEffect(() => { void reload(); }, [reload]);
+  useRereadOn(["mailboxes"], () => void reload());
   return { status, failed, reload, show };
 }

@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 import { callTool, toolCallContextFromEnv } from "./drivers/agents-call.ts";
@@ -29,10 +30,9 @@ it("keeps a skill a bot writes for that bot until another is given it, and one a
       await api("POST", `/api/bots/${bot.id}/interrupt`, {});
       await expect.poll(async () => (await api("GET", "/api/bots?messages=0")).bots.find((row: typeof author) => row.id === bot.id)?.busy).toBe(false);
     };
-    const toldPath = (dump: any) => {
-      const { content } = dump.prompt.message;
-      const told = dump.systemPrompt + (typeof content === "string" ? content : content.map((part: { text?: string }) => part.text ?? "").join("\n"));
-      return /invoice-review:[^\n]*Read "([^"]+SKILL\.md)"/.exec(told)?.[1];
+    const linkedPath = (dump: { cwd: string }) => {
+      const link = join(dump.cwd, ".claude", "skills", "invoice-review", "SKILL.md");
+      return existsSync(link) ? realpathSync(link) : undefined;
     };
     const listed = async (bot: typeof author) => (await api("GET", `/api/bots/${bot.id}/skills`)).skills.find((row: { name: string }) => row.name === "invoice-review");
 
@@ -43,12 +43,12 @@ it("keeps a skill a bot writes for that bot until another is given it, and one a
     expect(await listed(author)).toMatchObject({ enabled: true });
     expect(await listed(mate)).toMatchObject({ enabled: false });
     const without = await start(mate);
-    expect(toldPath(without.dump)).toBeUndefined();
+    expect(linkedPath(without.dump)).toBeUndefined();
     await stop(mate);
 
     await api("PATCH", `/api/bots/${mate.id}/skills/invoice-review`, { enabled: true });
     const reader = await start(mate);
-    const path = toldPath(reader.dump)!;
+    const path = linkedPath(reader.dump)!;
     expect(readFileSync(path, "utf8")).toContain("Version one.");
     const updated = await callTool("skill_manage", { action: "update", skill_name: "invoice-review", source: "conversation", skill_md: skill("Version two.") }, reader.context);
     expect(updated.isError, updated.text).not.toBe(true);
@@ -56,7 +56,7 @@ it("keeps a skill a bot writes for that bot until another is given it, and one a
     await stop(mate);
 
     const next = await start(author);
-    expect(readFileSync(toldPath(next.dump)!, "utf8")).toContain("Version two.");
+    expect(readFileSync(linkedPath(next.dump)!, "utf8")).toContain("Version two.");
     await stop(author);
   } finally {
     await fixture.close();

@@ -9,6 +9,7 @@ import { api, ApiError } from "@/state/store";
 import {
   CONTACT_NAME_MAX, CONTACT_VALUE_MAX, CONTACT_VALUES_MAX, type ContactField, type ContactInput, type VaultContact,
 } from "../../../../packages/shared/vault-contacts";
+import { useRereadOn } from "@/lib/list-changes";
 import { askConfirm } from "./ConfirmDialog";
 import { Card, FormDialog, FormField, LabelAction, NavRow, NoteRow } from "./ListRows";
 import { fieldLabelCls, mdSecondaryCls, RowIconButton, textFieldCls } from "./ui/GrokDialog";
@@ -153,6 +154,7 @@ export function useVaultContacts(active = true): {
     }
   }, []);
   useEffect(() => { if (active) void load(); }, [active, load]);
+  useRereadOn(["contacts"], () => { if (active) void load(); });
 
   return {
     contacts,
