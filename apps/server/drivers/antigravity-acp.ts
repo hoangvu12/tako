@@ -579,10 +579,15 @@ export async function probeAntigravityModels(input: {
     return Math.min(milliseconds, STARTUP_TIMEOUT_MS);
   };
   return new Promise((resolve, reject) => {
+    const queued = setTimeout(() => reject(new Error("Antigravity model discovery timed out.")), input.timeoutMs ?? STARTUP_CAP_MS);
     void withAntigravitySignInGate(`${input.profile.tokenPath}#process`, async () => {
+      clearTimeout(queued);
+      remaining();
       const client = new AntigravityAcpClient(input.runtime, input.profile, input.cwd ?? input.profile.directory);
       await readModels(client, input, deadline, remaining).then(resolve, reject);
-      await client.closeAndWait().then(() => ensureAntigravitySignIn(input.profile)).catch(() => {});
+      await client.closeAndWait().catch(() => {});
+      await client.exited;
+      await ensureAntigravitySignIn(input.profile).catch(() => {});
     }).catch(reject);
   });
 }

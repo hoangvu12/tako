@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { DATA_DIR } from "../config.ts";
 import { killCliTree, spawnCli } from "../procs.ts";
-import { AntigravityAcpClient, logoutAntigravity, validateAntigravityRuntime } from "./antigravity-acp.ts";
+import { AntigravityAcpClient, logoutAntigravity, probeAntigravityModels, validateAntigravityRuntime } from "./antigravity-acp.ts";
 import { AntigravityAuthController } from "./antigravity-auth.ts";
 import type { AntigravityRuntime } from "./antigravity-runtime.ts";
 import { VERIFICATION_TEMP_KEY, antigravityTempDir, folderBytes } from "./antigravity-temp.ts";
@@ -319,6 +319,24 @@ describe("Antigravity validation shutdown", () => {
     child.emit("close", 0);
     await expect(acp.closeAndWait(100)).resolves.toBe(true);
     expect(killCliTree).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts the next model read only once a runtime that would not stop is gone, and tells who waits too long", async () => {
+    const refusal = { error: { code: -32000, message: "no models today" } };
+    const lingering = fakeChild(refusal, { exitsOnEof: false });
+    vi.mocked(killCliTree).mockResolvedValue(false);
+    const directory = join(DATA_DIR, "lingering-runtime");
+    const read = () => probeAntigravityModels({ runtime, profile: { directory, tokenPath: join(directory, "token"), environment: {} } as Parameters<typeof probeAntigravityModels>[0]["profile"], fallbackDefault: "x", timeoutMs: 60_000 });
+    await expect(read()).rejects.toThrow("no models today");
+    const second = expect(read()).rejects.toThrow("timed out");
+    await vi.advanceTimersByTimeAsync(60_000);
+    await second;
+    const third = expect(read()).rejects.toThrow("no models today");
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(spawnCli).toHaveBeenCalledTimes(1);
+    fakeChild(refusal);
+    lingering.emit("close", 0);
+    await third;
   });
 
   it("rejects a validated runtime that does not stop, leaving its profile intact", async () => {
