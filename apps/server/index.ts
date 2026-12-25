@@ -4,7 +4,7 @@ import { wslPortShareWarning } from "./wsl-port-share.ts";
 import { resolveMentions } from "../../packages/shared/bot-mentions.ts";
 import { createGmailDrafts } from "./host/gmail-drafts.ts";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { existsSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { rm as removeDirectory } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -43,7 +43,7 @@ import { createApprovalModeSupport } from "./harness-capabilities.ts";
 import { signInOutcome, signInResumePrompt, signInWaits } from "../../packages/shared/sign-in-request.ts";
 
 import { createSignInSettle, lineSettlesSignIn } from "./host/sign-in-settle.ts"; import { createPersonLanguages, THIS_COMPUTER } from "./host/person-languages.ts"; import "./server-line-packs.ts"; import { conversationLanguage, serverLine, setConversationLanguage } from "./server-lines.ts";
-import { approvalHeldNote, approvalHeldReason, approvalModeForOrigin, autoVerdict, deliverFullAccessApproval, undeliveredApprovalTool } from "./auto-approve.ts"; import { readsOwnFiles, takoReadCommand } from "./own-file-reads.ts";
+import { approvalHeldNote, approvalHeldReason, approvalModeForOrigin, autoVerdict, deliverFullAccessApproval, undeliveredApprovalTool } from "./auto-approve.ts"; import { readsOwnFiles } from "./own-file-reads.ts";
 import { bindSafetyFloor, denyAtSafetyFloor, heldAtSafetyFloor, safetyFloorOn } from "./safety-floor-gate.ts";
 import { CommandAllowlistStore, commandAllowlistCandidate } from "./command-allowlist.ts";
 import { providerMcpTool, providerToolAllowKey } from "./provider-tool-allow.ts";
@@ -167,7 +167,7 @@ import {
 import { serveStatic } from "./static-files.ts";
 import { startUpkeep } from "./host/start-upkeep.ts"; import { afterFirstPaint, whenFirstSnapshotServed } from "./after-first-paint.ts";
 import { CONTROL_SILENCE_MS, ComputerControl, createControlSilenceSweeper } from "./computer-control.ts";
-import { resetPathCache } from "./env-path.ts"; import { createVaultPlaceholders, maskHeld, TOOL_ARGUMENTS } from "./host/vault-placeholders.ts"; import { createEngineShellIntegrations } from "./host/engine-shell-integrations.ts"; import { takoBotCliOn } from "./drivers/tako-commands.ts"; import type { TakoTurn } from "./drivers/tako-commands-mcp.ts"; import { TAKO_COMMAND, takoTokenFile } from "./secret-run-command.ts"; import { createVaultPlaceholderRoutes, SECRET_RUN_PATH } from "./routes/vault-placeholders.ts";
+import { resetPathCache } from "./env-path.ts"; import { createVaultPlaceholders, maskHeld, TOOL_ARGUMENTS } from "./host/vault-placeholders.ts"; import { createEngineShellIntegrations } from "./host/engine-shell-integrations.ts"; import type { ScriptTurn } from "./drivers/agents-script-call.ts"; import { createTakoScriptRoute } from "./routes/tako-script.ts"; import { createVaultPlaceholderRoutes, SECRET_RUN_PATH } from "./routes/vault-placeholders.ts";
 import { registerEnginesBinDir } from "./engine-install.ts";
 import { freeBackupArriving, freeBackupDownloading, startFreeBackupPreinstall } from "./free-backup.ts";
 import { appendUsage, flushUsageLedger, queuedTurnTrigger, usageTriggerFor, type UsageRow, type UsageTrigger } from "./usage-ledger.ts";
@@ -337,7 +337,7 @@ import {
   WIDGET_PROMPT, JUST_DO_IT_PROMPT, EXECUTION_PROMPT,
   LEARN_PROMPT,
   PROFILE_PROMPT,
-  TRIGGER_PROMPT, TAKO_CLI_PROMPT,
+  TRIGGER_PROMPT,
   workspacePrompt,
   OPENED_THREAD_PROMPT,
   ROUTINE_EXECUTION_PROMPT, SAVE_SCRIPT_PROMPT, READ_ONLY_ROUTINE_EXECUTION_PROMPT, NOT_YET_PROMPT,
@@ -880,7 +880,7 @@ const mcpOAuth = new McpOAuthManager({
 const connections = createConnectionsHost({ mcpOAuth, botMcp: (bot) => mcpServersHost.mounted(bot) });
 const firstEngineRead = holdUntilFirstEngineRead();
 await registry.load(instanceConfigs(cfg));
-const bundledSkills = loadBundledSkills().filter((skill) => skill.manifest.id !== TAKO_COMMAND || takoBotCliOn());
+const bundledSkills = loadBundledSkills();
 const availableSkills = () => mergeSkills(bundledSkills, loadUserSkills(join(DATA_DIR, "skills")));
 
 type DesktopPrivateMessage = BrowserCleanupWireRequest | BrowsersFlushReply | CompanionEndpointsRequest | import("./login-handoff.ts").LoginHandoffResult | { type: "tako:settings-changed" } | {
@@ -983,7 +983,7 @@ type InternalCapability = {
   threadId: string;
   generation: string;
   depth: number;
-  kind: "agents" | "connectors" | "computer" | "browser" | "hooks" | "secrets" | "data" | "email" | "cli";
+  kind: "agents" | "connectors" | "computer" | "browser" | "hooks" | "secrets" | "data" | "email";
   skillAuthoring: boolean;
   createdBots: number;
   orphanExpiresAt: number;
@@ -999,7 +999,7 @@ type InternalCapability = {
   externalRuntime?: ExternalRuntimeGrant;
   gmailDrafts?: Set<string>;
   appToolNames?: "dotted" | "plain";
-  tako?: TakoTurn;
+  script?: ScriptTurn;
 };
 const MAX_ATTACHED_FILES_PER_TURN = 10;
 const MAX_CREATED_BOTS_PER_TURN = 4;
@@ -1074,9 +1074,9 @@ function sessionBearer(capability: Omit<InternalCapability, "orphanExpiresAt">):
   return token;
 }
 
-function mintInternalCapability(capability: Omit<InternalCapability, "orphanExpiresAt" | "turnStartedAt">, { perTurn = false } = {}): string {
+function mintInternalCapability(capability: Omit<InternalCapability, "orphanExpiresAt" | "turnStartedAt">): string {
   if (activeInternalGenerationByThread.get(capability.threadId) !== capability.generation) throw new InactiveTurnError();
-  const token = perTurn ? randomBytes(24).toString("hex") : sessionBearer(capability);
+  const token = sessionBearer(capability);
   // Minted twice in one turn: keep that turn's record and its counters.
   if (internalCapabilities.get(token)?.generation !== capability.generation) {
     internalCapabilities.set(token, {
@@ -1089,18 +1089,12 @@ function mintInternalCapability(capability: Omit<InternalCapability, "orphanExpi
   return token;
 }
 
-function dropInternalCapability(token: string, capability: InternalCapability): void {
-  internalCapabilities.delete(token);
-  if (capability.kind !== "cli") return;
-  try { rmSync(takoTokenFile(DATA_DIR, capability.botId, capability.threadId), { force: true }); } catch (error) { console.warn(`[tako] could not remove an ended turn's token file: ${(error as Error).message}`); }
-}
-
 function revokeInternalCapabilityGeneration(threadId: string, generation: string): void {
   gmailDrafts.endTurn(generation);
   if (standInRoots.delete(generation)) coordinator.endTurn(generation, { ok: true, text: "" });
   if (guestDrivenTurns.get(threadId) === generation) guestDrivenTurns.delete(threadId);
   for (const [token, capability] of internalCapabilities) {
-    if (capability.threadId === threadId && capability.generation === generation) dropInternalCapability(token, capability);
+    if (capability.threadId === threadId && capability.generation === generation) internalCapabilities.delete(token);
   }
   if (activeInternalGenerationByThread.get(threadId) === generation) {
     activeInternalGenerationByThread.delete(threadId);
@@ -1114,7 +1108,7 @@ function revokeEarlierTurnCapabilities(threadId: string): void {
   const generation = activeInternalGenerationByThread.get(threadId);
   if (generation) revokeInternalCapabilityGeneration(threadId, generation);
   for (const [token, capability] of internalCapabilities) {
-    if (capability.threadId === threadId) dropInternalCapability(token, capability);
+    if (capability.threadId === threadId) internalCapabilities.delete(token);
   }
 }
 
@@ -1124,17 +1118,12 @@ function revokeInternalCapabilitiesForThread(threadId: string): void {
   sessionCredentials.delete(threadId);
 }
 
-function takoMounted(threadId: string): boolean {
-  const generation = activeInternalGenerationByThread.get(threadId);
-  return [...internalCapabilities.values()].some((capability) => capability.kind === "cli" && capability.threadId === threadId && capability.generation === generation);
-}
-
-function ownMcpBearer(token: string, kind: OwnMcpKind): { botId: string; threadId: string; tako?: TakoTurn } | null {
+function ownMcpBearer(token: string, kind: OwnMcpKind): { botId: string; threadId: string } | null {
   const wanted = Buffer.from(token);
   const same = (held: string) => { const bytes = Buffer.from(held); return bytes.length === wanted.length && timingSafeEqual(bytes, wanted); };
   for (const [held, capability] of internalCapabilities) {
     if (capability.kind === kind && capability.generation !== EXTERNAL_RUNTIME_GENERATION && same(held)) {
-      return { botId: capability.botId, threadId: capability.threadId, ...(capability.tako ? { tako: capability.tako } : {}) };
+      return { botId: capability.botId, threadId: capability.threadId };
     }
   }
   for (const [threadId, credentials] of sessionCredentials) {
@@ -1149,7 +1138,7 @@ ROUTES.push(createOwnMcpHttpRoutes(ownMcpBearer));
 
 function revokeAllInternalCapabilities(): void {
   computerSelectionTurns.clear();
-  for (const [token, capability] of internalCapabilities) dropInternalCapability(token, capability);
+  internalCapabilities.clear();
   sessionCredentials.clear();
   activeInternalGenerationByThread.clear();
   internalGenerationByProviderTurn.clear();
@@ -1226,20 +1215,19 @@ function agentsIntegration(
   handoffId?: string,
   hostFiles = false,
   engine?: string,
-  takoCli = false,
+  scripts = false,
 ) {
   const bot = store.bot(botId), speaking = botForThread(botId, threadId) ?? bot;
   // Only advertises the tools; the routes behind them refuse regardless.
   const host = { skillAuthoring: skillAuthoringEnabled(cfg),
     voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, x: true, research: researchCredential(cfg.treg?.key) !== null, devices: deviceLink.devices().length > 1, browser: builtInBrowserEnabled(cfg) };
-  return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: speaking ?? { id: botId }, opened: openedThread(threadId), teamComputer: Boolean(bot && inheritedTeamComputer(bot)?.scope !== "workspace" && inheritedTeamComputer(bot)), host, engine, takoCli },
+  return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: speaking ?? { id: botId }, opened: openedThread(threadId), teamComputer: Boolean(bot && inheritedTeamComputer(bot)?.scope !== "workspace" && inheritedTeamComputer(bot)), host, engine, scripts },
     { generation, depth, skillAuthoring, handoffId, ...(hostFiles ? { deliversSavedFiles: true } : {}) },
     (turn) => mintInternalCapability({ botId, threadId, kind: "agents", createdBots: 0, ...turn }), `http://127.0.0.1:${PORT}`) };
 }
 
 const hooksEnabled = () => process.env.TAKO_HOOKS !== "0";
-const shellIntegrations = createEngineShellIntegrations({ port: PORT, dataDir: DATA_DIR, mint: (botId, threadId, generation, kind) => mintInternalCapability({ botId, threadId, generation, depth: 0, kind, skillAuthoring: false, createdBots: 0 }),
-  mintTako: (botId, threadId, generation, tako) => mintInternalCapability({ botId, threadId, generation, depth: 0, kind: "cli", skillAuthoring: false, createdBots: 0, tako }, { perTurn: true }) });
+const shellIntegrations = createEngineShellIntegrations({ port: PORT, dataDir: DATA_DIR, mint: (botId, threadId, generation, kind) => mintInternalCapability({ botId, threadId, generation, depth: 0, kind, skillAuthoring: false, createdBots: 0 }) });
 
 type DirectTurnDispatchClaim = {
   id: string;
@@ -5512,7 +5500,7 @@ bus.subscribe((event: RuntimeEvent) => {
           requiresExplicitApproval: event.requiresExplicitApproval,
           commandAllowed: Boolean(command && commandAllowlist.matches(bot.id, command)),
           toolAllowed: Boolean(toolAllowKey && bot.alwaysAllow?.includes(toolAllowKey)), ownFilesRead: !guestDriven && readsOwnFiles(DATA_DIR, bot.id, event), // never in a guest's turn: the folder holds its owner's memory
-          readOnly: readOnly || (!guestDriven && event.command !== undefined && takoMounted(event.threadId) && takoReadCommand(event.command.command)),
+          readOnly,
         }))
         : null;
       // Claude accepts --permission-mode auto for any model but silently starts in Manual where auto is unavailable (Haiku 4.5, Sonnet 4.5, an org that disabled it).
@@ -7448,15 +7436,15 @@ async function beginTurn(
       }
       // One reachability rule: a bot is never told about a peer that coordinate_bots would refuse.
       const sectionPeers = reachablePeers(botsHere(), bot);
-      const takoCli = takoBotCliOn() && instance.adapter.capabilities.takoCli === true && !guestConfined && !proactive.fence.confines(threadId) && !lockedThread(threadId);
+      const scripts = !guestConfined && !proactive.fence.confines(threadId) && !lockedThread(threadId);
       if (agentsMounted) {
-        integrations.agents = agentsIntegration(bot.id, threadId, commsDepth, skillAuthoring, dispatchClaimId, opts?.coordination?.id, worksInWorkspace, instance.driverKind, takoCli);
+        integrations.agents = agentsIntegration(bot.id, threadId, commsDepth, skillAuthoring, dispatchClaimId, opts?.coordination?.id, worksInWorkspace, instance.driverKind, scripts);
+        if (scripts) internalCapabilities.get(integrations.agents.env.TAKO_COMMS_TOKEN!)!.script = { env: integrations.agents.env, ...(toolScope ? { toolScope } : {}) };
       }
       if (instance.adapter.capabilities.hooks === true && hooksEnabled()) {
         integrations.hooks = shellIntegrations.hooks(bot.id, threadId, dispatchClaimId);
       }
       integrations.secretRun = shellIntegrations.secretRun(bot.id, threadId, dispatchClaimId);
-      if (takoCli && integrations.agents) integrations.takoCli = shellIntegrations.takoCli(bot.id, threadId, dispatchClaimId, { env: integrations.agents.env, ...(toolScope ? { toolScope } : {}) });
       // "@Bob" is the teammate Bob (or the writer themselves), never a bot that shares the name.
       const tagged = integrations.agents
         ? resolveMentions(withoutPersonTags(providerText, [...personTagNames(cfg.profile?.name)],
@@ -7572,7 +7560,6 @@ async function beginTurn(
         { id: "own-files", label: "Details from their own files", text: integrations.agents ? ownFilesException({ guest: guestConfined, member: Boolean(userMessage.sender?.member), personAsked: requestOrigin.kind === "user" }) : "" }, { id: "just-do-it", label: "Just do it", text: liveApprovalMode(bot, threadId, commsDepth > 0) === "full" && !isUnattended(bot.id, threadId) && coordinationNode?.origin?.kind !== "outside" ? JUST_DO_IT_PROMPT : "" },
         { id: "recall", label: "Recall", text: recallPrompt },
         { id: "routine", label: "Routines", text: routinePrompt },
-        { id: "tako", label: "tako command", text: integrations.takoCli ? TAKO_CLI_PROMPT : "" },
         { id: "routine-execution", label: "Routine execution", text: opts?.automationSource === "schedule" || opts?.automationSource === "manual" || opts?.automationSource === "startup" ? (confined ? READ_ONLY_ROUTINE_EXECUTION_PROMPT : ROUTINE_EXECUTION_PROMPT) + (opts?.automationSource === "schedule" && !confined ? NOT_YET_PROMPT + (routineOfRun(threadId, runMaySaveScript) ? SAVE_SCRIPT_PROMPT : "") : "") : "" },
         { id: "profile", label: "Profile changes", text: profilePrompt },
         { id: "learn", label: "Skill authoring", text: learnPrompt },
@@ -10688,7 +10675,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         shown: (id) => !proactive.fence.confines(id) && !lockedThread(id),
         threadBusy, queuedThreadPosition, queuedReason: queuedStatus, jobState: jobLines.stateOf, inReach: (job) => jobInReach(internalCapability.threadId, job), name: nameOfBot,
         questionsChiefMayAnswer: () => personBehind.actsForPerson(internalSender, internalCapability.threadId) ? questionRouting.waitingForPerson(internalSender, store.bots.filter((teammate) => teammate.id !== internalSender.id && !teammate.hidden && canReach(internalSender, teammate)), threadReadable) : [],
-      }), createToolTimingRoute(usageTrace, internalCapability.threadId), createTrackedTaskRoute({ from: internalSender, fromThreadId: internalCapability.threadId, ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), context: trackedTaskContext(internalSender, internalCapability.threadId), members: () => store.bots.filter((bot) => !bot.hidden).map((bot) => ({ id: bot.id, name: bot.name })), readBody: readInternalBody, changed: (botId) => broadcast({ kind: TRACKED_TASKS_FRAME, botId }) }), createAssignmentControlRoute({ from: internalSender, fromThreadId: internalCapability.threadId, ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), readBody: readInternalBody, handle: assignmentControl.handle }), createDeviceToolRoutes({ link: deviceLink, home: () => home?.home() ?? null, ask: askPerson, secretsFor: (command) => vaultPlaceholders.forCommand(internalCapability, command) }), botDirectory.internalRoutes(internalSender), engineListRoutes({ link: deviceLink, engines: deviceEngines, context: selectionContext }), remoteThreads.internalRoutes({ from: internalSender, fromThreadId: internalCapability.threadId, jobId: jobHelpers.jobOf(internalCapability.handoffId), origin: () => turnOrigin(internalCapability), personWords: (select) => personWordsFor(internalCapability, select), ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), startRefusal: () => outsideWorkStaysHere(internalCapability.threadId) ? OUTSIDE_STAYS_HERE : threadDepthHere(internalCapability.threadId) >= MAX_THREAD_DEPTH ? THREAD_DEPTH_REFUSAL : null, ask: askPerson, stopJobs: () => coordinator.stopFromTurn(internalCapability.threadId, internalCapability.generation).map((handOff) => store.bot(handOff.botId)?.name ?? teammateAway(handOff.botId)?.name ?? handOff.botId) })], { req, res, url, path, method, auth, json, readBody })) return;
+      }), createToolTimingRoute(usageTrace, internalCapability.threadId), createTakoScriptRoute({ turn: internalCapability.script, live: () => internalCapabilityIsActive(internalCapability), readBody: readInternalBody }), createTrackedTaskRoute({ from: internalSender, fromThreadId: internalCapability.threadId, ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), context: trackedTaskContext(internalSender, internalCapability.threadId), members: () => store.bots.filter((bot) => !bot.hidden).map((bot) => ({ id: bot.id, name: bot.name })), readBody: readInternalBody, changed: (botId) => broadcast({ kind: TRACKED_TASKS_FRAME, botId }) }), createAssignmentControlRoute({ from: internalSender, fromThreadId: internalCapability.threadId, ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), readBody: readInternalBody, handle: assignmentControl.handle }), createDeviceToolRoutes({ link: deviceLink, home: () => home?.home() ?? null, ask: askPerson, secretsFor: (command) => vaultPlaceholders.forCommand(internalCapability, command) }), botDirectory.internalRoutes(internalSender), engineListRoutes({ link: deviceLink, engines: deviceEngines, context: selectionContext }), remoteThreads.internalRoutes({ from: internalSender, fromThreadId: internalCapability.threadId, jobId: jobHelpers.jobOf(internalCapability.handoffId), origin: () => turnOrigin(internalCapability), personWords: (select) => personWordsFor(internalCapability, select), ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), startRefusal: () => outsideWorkStaysHere(internalCapability.threadId) ? OUTSIDE_STAYS_HERE : threadDepthHere(internalCapability.threadId) >= MAX_THREAD_DEPTH ? THREAD_DEPTH_REFUSAL : null, ask: askPerson, stopJobs: () => coordinator.stopFromTurn(internalCapability.threadId, internalCapability.generation).map((handOff) => store.bot(handOff.botId)?.name ?? teammateAway(handOff.botId)?.name ?? handOff.botId) })], { req, res, url, path, method, auth, json, readBody })) return;
       if (method === "POST" && path === "/api/internal/attach-file") {
         const from = internalSender;
         const threadId = internalCapability.threadId;

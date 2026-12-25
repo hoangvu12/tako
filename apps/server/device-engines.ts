@@ -128,6 +128,6 @@ export function engineListRoutes(deps: { link: Pick<DeviceLink, "name" | "device
     }
     const where = device?.name ?? link.name;
     if (answer.status !== 200) return json(res, answer.status, { error: `On ${where}: ${answer.body.error ?? `it answered ${answer.status}`}` });
-    return json(res, 200, { text: listText(where, answer.body) });
+    return json(res, 200, { text: listText(where, answer.body), data: { device: where, ...answer.body } });
   };
 }

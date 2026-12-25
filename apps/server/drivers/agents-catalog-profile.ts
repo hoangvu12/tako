@@ -1,5 +1,4 @@
 // The TAKO_* switches the harness gives the agents proxy, read into the profile agents-catalog.ts lists tools for.
-import { takoSurfaceFromEnv, type TakoSurface } from "./tako-commands.ts";
 
 /** Which tools a conversation is shown, the same on every one of its turns. Presentation only: the server still
  * authenticates and scopes every call. */
@@ -30,12 +29,11 @@ export interface CatalogProfile {
   devices?: boolean;
   builtInBrowser?: boolean;
   workerThread?: boolean;
-  takoCli?: TakoSurface;
+  scripts?: boolean;
 }
 
 /** Everything is off unless the harness says "1". */
 export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
-  const takoCli = takoSurfaceFromEnv(env);
   return {
     skillAuthoring: env.TAKO_SKILL_AUTHORING_ENABLED === "1",
     voiceNotes: env.TAKO_VOICE_NOTES === "1",
@@ -50,6 +48,6 @@ export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
     nativeWeb: env.TAKO_NATIVE_WEB === "1",
     pageReader: env.TAKO_PAGE_READER === "1",
     ...(env.TAKO_DEVICES === "1" ? { devices: true } : {}), ...(env.TAKO_BUILT_IN_BROWSER === "1" ? { builtInBrowser: true } : {}), ...(env.TAKO_OPENED_THREAD === "1" ? { workerThread: true } : {}),
-    ...(takoCli ? { takoCli } : {}),
+    ...(env.TAKO_SCRIPTS === "1" ? { scripts: true } : {}),
   };
 }
