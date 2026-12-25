@@ -14,9 +14,6 @@ import { TakoMark, type TakoMarkHandle } from "./mascot-view";
 import { hoverGaze } from "./mascot-engine";
 import { avatarCropRadius, botAvatarProfile, clampAvatarFocus, clampAvatarZoom, mascotFaceInk, type BotAvatarCrop, type MascotFaceColor } from "../../../../packages/shared/bot-avatar";
 
-export const EYE_SCALE = 1.12;
-export const MOUTH_WEIGHT = 11;
-
 const MOTION_BEAT: Partial<Record<Exclude<TakoMotion, "none">, "blink" | "spin" | "greet">> = {
   arrive: "spin",
   switch: "greet",
@@ -26,15 +23,11 @@ const MOTION_BEAT: Partial<Record<Exclude<TakoMotion, "none">, "blink" | "spin" 
   surprise: "blink",
 };
 
-const inkFor = (color: TakoColor, gradient?: [string, string, string]): string => gradient?.[1] ?? MASCOT_INK[color] ?? MASCOT_INK.green;
-
-export type TakoAvatarHandle = Pick<TakoMarkHandle, "blink" | "spin" | "setExpression"> & Partial<Pick<TakoMarkHandle, "greet" | "react">>;
+export type TakoAvatarHandle = Pick<TakoMarkHandle, "blink" | "spin"> & Partial<Pick<TakoMarkHandle, "greet" | "react">>;
 
 export type TakoAvatarProps = {
   color: TakoColor;
   state?: TakoState;
-  eyeInk?: string;
-  expression?: number;
   size?: number;
   label?: string;
   motion?: TakoMotion;
@@ -44,7 +37,7 @@ export type TakoAvatarProps = {
   animated?: boolean;
   look?: string | null;
   body?: string | null;
-  gradient?: [string, string, string];
+  ink?: string;
   faceColor?: MascotFaceColor | null;
   botId?: string;
   hovered?: boolean;
@@ -55,8 +48,6 @@ function TakoAvatarComponent(
   {
     color,
     state = "idle",
-    eyeInk,
-    expression,
     size = 44,
     label,
     motion = "none",
@@ -66,7 +57,7 @@ function TakoAvatarComponent(
     animated = true,
     look: lookId,
     body,
-    gradient,
+    ink,
     faceColor,
     botId,
     hovered = false,
@@ -79,7 +70,6 @@ function TakoAvatarComponent(
   useImperativeHandle(ref, () => ({
     blink: () => inner.current?.blink(),
     spin: () => inner.current?.spin(),
-    setExpression: (index: number) => inner.current?.setExpression(index),
     greet: () => inner.current?.greet(),
     react: (kind) => inner.current?.react(kind),
   }));
@@ -113,10 +103,9 @@ function TakoAvatarComponent(
         ref={inner}
         look={lookId}
         body={body}
-        colour={inkFor(color, gradient)}
-        eyes={eyeInk ?? faceInk ?? undefined}
+        colour={ink ?? MASCOT_INK[color]}
+        eyes={faceInk ?? undefined}
         state={state}
-        expression={expression}
         size={size}
         animated={animated}
         gaze={look}
@@ -221,23 +210,17 @@ export function BotAvatar({ bot, size = 44, label, apartFromBot = false, ...masc
 
 export function InitialsAvatar({
   initials,
-  avatarUrl,
   size = 32,
   fallback,
   fontSize,
   className,
 }: {
   initials: string;
-  avatarUrl?: string;
   size?: number;
   className?: string;
   fallback?: ReactNode;
   fontSize?: number;
 }) {
-  const [failed, setFailed] = useState<string | null>(null);
-  if (avatarUrl && failed !== avatarUrl) {
-    return <img src={avatarUrl} alt="" onError={() => setFailed(avatarUrl)} className={cn("shrink-0 rounded-full object-cover", className)} style={{ width: size, height: size }} />;
-  }
   return (
     <div
       className={cn("flex shrink-0 items-center justify-center rounded-full bg-raised text-ink-secondary font-medium", className)}

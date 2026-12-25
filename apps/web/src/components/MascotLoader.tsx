@@ -12,17 +12,17 @@ const TICK_MS = 200;
 const HAPPY_MS = 160;
 const EXIT_MS = 240;
 const HANDOFF_MS = 110;
-export const MAX_HOLD_MS = HAPPY_MS + HANDOFF_MS;
+const MAX_HOLD_MS = HAPPY_MS + HANDOFF_MS;
 const SHORT_STAY_MS = ARRIVE_MS;
 const SAME_WAIT_MS = 1000;
 const EASE_OUT = "cubic-bezier(.22, 1, .36, 1)";
 let mounted = 0;
 let lastGoneAt = Number.NEGATIVE_INFINITY;
-export function loaderRecentlyShown(now = performance.now()): boolean {
-  return mounted > 0 || now - lastGoneAt < SAME_WAIT_MS;
+export function loaderRecentlyShown(): boolean {
+  return mounted > 0 || performance.now() - lastGoneAt < SAME_WAIT_MS;
 }
 
-export function MascotLoader({ leaving = false, onExit, onGone, waking = false, naps = true, resumed = false, size = 80, first, say, className, lineClassName }: {
+export function MascotLoader({ leaving = false, onExit, onGone, waking = false, naps = true, resumed = false, size = 80, say, className, lineClassName }: {
   leaving?: boolean;
   onExit?: () => void;
   onGone?: () => void;
@@ -30,7 +30,6 @@ export function MascotLoader({ leaving = false, onExit, onGone, waking = false, 
   naps?: boolean;
   resumed?: boolean;
   size?: number;
-  first?: string;
   say?: string;
   className?: string;
   lineClassName?: string;
@@ -101,7 +100,7 @@ export function MascotLoader({ leaving = false, onExit, onGone, waking = false, 
     return () => { clearTimeout(hop); clearTimeout(next); clearTimeout(done); };
   }, [leaving]);
 
-  const line = say ?? (first && now.line === "loading.line.loading" ? first : t(now.line));
+  const line = say ?? t(now.line);
   const exiting = phase === "exit" || phase === "fade";
   const state: MarkState = phase === "waiting" ? now.face : "happy";
 
