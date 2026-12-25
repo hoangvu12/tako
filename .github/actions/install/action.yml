@@ -1,4 +1,4 @@
-name: nightly tree
+name: install
 description: In the checkout at src/, install its dependencies with Vite+ (Node 24, pnpm).
 
 inputs:

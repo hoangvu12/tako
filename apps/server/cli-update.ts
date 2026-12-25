@@ -364,7 +364,7 @@ export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say
   try { parsed = new URL(url); } catch (error) { throw new UpdateError("The release names a download that isn't a web address, so nothing was installed.", error); }
   if (parsed.protocol !== "https:" && !(feed.overridden && parsed.protocol === "http:")) throw new UpdateError("The release names a download that isn't https, so nothing was installed.");
   const name = basename(parsed.pathname);
-  if (!/^tako(-\d+\.\d+\.\d+(-nightly\.\d+)?)?\.tgz$/.test(name)) throw new UpdateError("The release names a download that isn't a server package, so nothing was installed.");
+  if (!/^tako(-\d+\.\d+\.\d+)?\.tgz$/.test(name)) throw new UpdateError("The release names a download that isn't a server package, so nothing was installed.");
   const expected = lines.get(name);
   if (!expected) throw new UpdateError(`The server package for ${latest} isn't published, so nothing was installed. See ${SERVER_DOCS}`);
   if (listed?.sha256 && listed.sha256 !== expected) throw new UpdateError("The release names a server package that doesn't match its checksums, so nothing was installed.");

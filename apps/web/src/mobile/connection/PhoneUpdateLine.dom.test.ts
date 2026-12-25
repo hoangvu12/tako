@@ -12,9 +12,9 @@ setLocale("en");
 const stored = new Map<string, string>();
 Object.defineProperty(window, "localStorage", { configurable: true, value: { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value), removeItem: (key: string) => void stored.delete(key), clear: () => stored.clear() } });
 
-const android = { kind: "android", native: true, appVersion: "0.2.48-nightly.202612180204", openExternal: vi.fn(async () => {}) } as unknown as MobilePlatform;
-const newer = "0.2.48-nightly.202612190204";
-const ourApk = `https://github.com/hoangvu12/tako/releases/download/v${newer}/Tako-Nightly-${newer}.apk`;
+const android = { kind: "android", native: true, appVersion: "1.0.0", openExternal: vi.fn(async () => {}) } as unknown as MobilePlatform;
+const newer = "1.0.1";
+const ourApk = `https://github.com/hoangvu12/tako/releases/download/v${newer}/Tako-${newer}.apk`;
 const fetched: string[] = [];
 
 async function show(answers: { old: boolean; apk: boolean }) {
@@ -56,7 +56,7 @@ describe("update cards on the home list", () => {
     act(() => root.unmount());
   });
 
-  it("the newer-APK card names our nightly and downloads it from our releases, never asking tako.example", async () => {
+  it("the newer-APK card names our release and downloads it from our releases, never asking tako.example", async () => {
     const { host, root } = await show({ old: false, apk: true });
     act(() => host.querySelector<HTMLButtonElement>("[data-apk-update] button")!.click());
     expect(android.openExternal).toHaveBeenCalledWith(ourApk);

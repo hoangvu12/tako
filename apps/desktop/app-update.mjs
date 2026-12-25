@@ -41,8 +41,7 @@ const CHECK_EVERY_MS = 30 * 60_000;
 const JITTER_MS = 10 * 60_000;
 export const POLICY_SOURCES = Object.freeze([]);
 const SEMVER = /^\d+\.\d+\.\d+$/;
-const RELEASE_VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-nightly\.(\d+))?$/;
-const AFTER_EVERY_NIGHTLY = Infinity;
+const RELEASE_VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 
 /** `{ serial, floor, blocked, paused, rollout }` from a `{ body, signature }` policy a pinned key signed, or null */
 export function verifiedPolicy(doc, keys = RELEASE_KEYS) {
@@ -127,10 +126,10 @@ export function verifiedRelease(body, keys = RELEASE_KEYS) {
 }
 
 export function newer(a, b) {
-  const parse = (value) => RELEASE_VERSION.exec(String(value))?.slice(1).map((part) => (part === undefined ? AFTER_EVERY_NIGHTLY : Number(part)));
+  const parse = (value) => RELEASE_VERSION.exec(String(value))?.slice(1).map(Number);
   const left = parse(a), right = parse(b);
   if (!left || !right) return false;
-  for (let i = 0; i < 4; i += 1) if (left[i] !== right[i]) return left[i] > right[i];
+  for (let i = 0; i < 3; i += 1) if (left[i] !== right[i]) return left[i] > right[i];
   return false;
 }
 
