@@ -10,7 +10,7 @@ import type { LookupFunction } from "node:net";
 import type { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
-import { isPublicAddress } from "../site-icons.ts";
+import { addressClass } from "../../desktop/egress-addresses.mjs";
 
 export const MAX_HOPS = 5;
 export const HOP_TIMEOUT_MS = 6_000;
@@ -116,7 +116,7 @@ export async function guardedGet(start: URL, options: RequestOptions, deps: Guar
       return { ok: false, reason: "network" };
     }
     // every address the name has: one private answer among public ones is a rebind setup
-    if (!addresses.length || !addresses.every(({ address }) => isPublicAddress(address))) return { ok: false, reason: "blocked" };
+    if (!addresses.length || !addresses.every(({ address }) => addressClass(address) === "public")) return { ok: false, reason: "blocked" };
     let answer: Answer;
     try {
       answer = await request(url, addresses[0]!, { ...options, signal: AbortSignal.any([options.signal, AbortSignal.timeout(HOP_TIMEOUT_MS)]) });
