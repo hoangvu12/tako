@@ -1,6 +1,6 @@
 // ~/.tako/config.json, with env vars overriding its credentials.
 import { dataDirFor } from "../desktop/app-names.mjs";
-import { readFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
+import { readFileSync, mkdirSync, existsSync, lstatSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -603,12 +603,13 @@ export function ensureDirs() {
   for (const dir of [DATA_DIR, EVENTS_DIR, NATIVE_DIR]) mkdirSync(dir, { recursive: true });
   migrateLegacyFeatureFlags(DATA_DIR);
   dropRetiredSettings(DATA_DIR);
+  dropTakosCodexCopies(DATA_DIR);
   moveComputerNameToDevices(DATA_DIR);
 }
 
 const RETIRED_SECTIONS = ["box", "decider", "memory", "live"] as const;
 const RETIRED_FEATURES = ["suggestions", "suggestionsPerDay"] as const;
-const RETIRED_FILES = ["decider-log", "helper-suggestion.json", "offers.json", "suggestion-goals.md", "memory-upkeep.json"] as const;
+const RETIRED_FILES = ["decider-log", "helper-suggestion.json", "offers.json", "suggestion-goals.md", "memory-upkeep.json", "waking-hours.json", "watch.json", "brief.json"] as const;
 
 function withoutRetiredSettings(disk: JsonObject): JsonObject {
   const kept: JsonObject = { ...disk };
@@ -634,6 +635,15 @@ export function dropRetiredSettings(dataDir: string): void {
     writeFileAtomic(p, JSON.stringify(kept, null, 2), { mode: 0o600 });
   } catch (error) {
     console.error(`[config] could not remove the settings of removed features: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+export function dropTakosCodexCopies(dataDir: string): void {
+  const tools = join(dataDir, "tools");
+  try {
+    if (lstatSync(tools, { throwIfNoEntry: false })?.isDirectory()) rmSync(join(tools, "codex"), { recursive: true, force: true });
+  } catch (error) {
+    console.error(`[config] could not remove Tako's old Codex copies: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 

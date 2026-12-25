@@ -1,4 +1,3 @@
-/** A call as the wire carries it: its state and the record a finished call leaves. Types only; `wire.ts` re-exports them. */
 import type { CallTrouble } from "./voice-call.ts";
 import type { VoiceServiceId } from "./voice-services.ts";
 

@@ -134,11 +134,10 @@ describe("QuickModelFallback", () => {
     expect([...restarted.refused("claude")]).toEqual([]);
 
     const catalog: ModelCatalog = { default: "gpt-5.4", options: [{ id: "gpt-5.4", label: "GPT-5.4" }, { id: "gpt-5.4-mini", label: "GPT-5.4 Mini" }] };
-    const bot = { replyStyle: "conversational" as const, modelSelection: { instanceId: "codex", model: "gpt-5.4" } };
+    const own = { instanceId: "codex", model: "gpt-5.4" };
     const codex = { models: catalog, adapter: { capabilities: { effortLevels: ["low", "high"] as const } } };
-    const hi = { text: "hey, how are you?", images: [] };
-    expect(routeDirectTurn(bot, {}, [], hi, codex, false, fallback.refused("other")).quickModel).toBe("GPT-5.4 Mini");
-    expect(routeDirectTurn(bot, {}, [], hi, codex, false, restarted.refused("codex")).quickModel).toBeUndefined();
+    expect(routeDirectTurn(own, codex, true, 0, fallback.refused("other")).quickModel).toBe("GPT-5.4 Mini");
+    expect(routeDirectTurn(own, codex, true, 0, restarted.refused("codex")).quickModel).toBeUndefined();
   });
 
   it("keeps a quick turn that worked, and says which model it ran on as it settles", async () => {

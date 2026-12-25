@@ -91,8 +91,18 @@ interface VoiceTurn {
   text: string;
   at: number;
   sentMs: number;
+  audibleUntil: number;
   over: boolean;
   played: boolean;
+}
+
+function textHeard({ text, sentMs }: VoiceTurn, ms: number): string {
+  const share = sentMs ? Math.min(1, ms / Math.floor(sentMs)) : 1;
+  return share === 1 ? text : text.slice(0, Math.round(text.length * share)).replace(/\s*\S*$/, "");
+}
+
+function textHeardBy(turn: VoiceTurn, at: number): string {
+  return turn.played ? turn.text : textHeard(turn, Math.max(0, turn.sentMs - Math.max(0, turn.audibleUntil - at)));
 }
 
 interface Call {
@@ -114,7 +124,7 @@ interface Call {
   personTurns: Map<string, number>;
   voiceTurns: VoiceTurn[];
   audibleUntil: number;
-  cut: { turns: VoiceTurn[]; timer: Timer } | null;
+  cut: { turns: VoiceTurn[]; at: number; timer: Timer } | null;
   lastDecision: { at: number; copy: string } | null;
   droppedJobs: Set<string>;
   activeJob: string | undefined;
@@ -399,7 +409,7 @@ export class CallController {
         const turn = this.voiceTurn(call, event.turnId);
         const ms = event.pcm.length / 2 / call.service.outputRate * 1000;
         turn.sentMs += ms;
-        call.audibleUntil = Math.max(call.audibleUntil, this.now()) + ms;
+        call.audibleUntil = turn.audibleUntil = Math.max(call.audibleUntil, this.now()) + ms;
         call.page?.sound(event.pcm);
         this.touch(call);
         return;
@@ -468,7 +478,7 @@ export class CallController {
     if (current?.id === id) return current;
     this.settleCut(call);
     if (!this.audible(call)) this.keepVoiceTurns(call);
-    const turn = { id, text: "", at: this.now(), sentMs: 0, over: false, played: false };
+    const turn = { id, text: "", at: this.now(), sentMs: 0, audibleUntil: 0, over: false, played: false };
     call.voiceTurns.push(turn);
     call.page?.tell({ type: "voice", turn: id });
     return turn;
@@ -482,16 +492,16 @@ export class CallController {
     const turns = call.voiceTurns, last = turns.at(-1);
     if (!last || turns.every(({ played }) => played) || (last.over && !this.audible(call))) return;
     call.voiceTurns = [];
-    call.audibleUntil = this.now();
+    const at = call.audibleUntil = this.now();
     call.page?.tell({ type: "stop", turn: last.id });
     const unknown: VoiceTurn[] = [];
     for (const turn of turns) {
-      if (turn.played) this.keepWhole(call, turn);
+      if (turn.played) this.keepVoice(call, turn, turn.text);
       else if (turn === last && heardText !== undefined) this.keepCut(call, turn, heardText);
       else if (call.page && turn.sentMs) unknown.push(turn);
-      else this.keepCut(call, turn, turn.text);
+      else this.keepCut(call, turn, textHeardBy(turn, at));
     }
-    if (unknown.length) call.cut = { turns: unknown, timer: this.later(call, () => this.settleCut(call), HEARD_ANSWER_MS) };
+    if (unknown.length) call.cut = { turns: unknown, at, timer: this.later(call, () => this.settleCut(call), HEARD_ANSWER_MS) };
   }
 
   private onHeard(call: Call, turnId: string, ms: number): void {
@@ -504,9 +514,7 @@ export class CallController {
     call.line?.heard(turnId, ms);
     cut.turns = cut.turns.filter((other) => other !== turn);
     if (!cut.turns.length) this.settleCut(call);
-    const { text, sentMs } = turn;
-    const share = Math.min(1, ms / Math.floor(sentMs));
-    this.keepCut(call, turn, share === 1 ? text : text.slice(0, Math.round(text.length * share)).replace(/\s*\S*$/, ""));
+    this.keepCut(call, turn, textHeard(turn, ms));
   }
 
   private settleCut(call: Call): void {
@@ -514,21 +522,21 @@ export class CallController {
     if (!cut) return;
     this.clear(call, cut.timer);
     call.cut = null;
-    for (const turn of cut.turns) this.keepCut(call, turn, turn.text);
+    for (const turn of cut.turns) this.keepCut(call, turn, textHeardBy(turn, cut.at));
   }
 
   private keepCut(call: Call, turn: VoiceTurn, text: string): void {
     call.page?.tell({ type: "words", id: turn.id, who: "bot", text, final: true });
-    this.keep(call, { id: turn.id, who: "bot", text, at: turn.at });
+    this.keepVoice(call, turn, text);
   }
 
   private keepVoiceTurns(call: Call): void {
-    for (const turn of call.voiceTurns) this.keepWhole(call, turn);
+    for (const turn of call.voiceTurns) this.keepVoice(call, turn, textHeardBy(turn, this.now()));
     call.voiceTurns = [];
   }
 
-  private keepWhole(call: Call, turn: VoiceTurn): void {
-    this.keep(call, { id: turn.id, who: "bot", text: turn.text, at: turn.at });
+  private keepVoice(call: Call, turn: VoiceTurn, text: string): void {
+    this.keep(call, { id: turn.id, who: "bot", text, at: turn.at });
   }
 
   private keep(call: Call, turn: CallTurn): void {

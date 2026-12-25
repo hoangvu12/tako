@@ -11,8 +11,8 @@ const INPUT_RATE = 16_000;
 const OUTPUT_RATE = 24_000;
 const KEEP_ALIVE_MS = 5_000;
 const SAY_AGAIN_MS = 700;
-/** Without a refusal by then, Deepgram took the line. */
-const SAY_TAKEN_MS = 1_500;
+const REFUSAL_WINDOW_MS = 1_500;
+const GENUINE_KEY_WITHOUT_RIGHTS = 403;
 /** Deepgram cuts a prompt, notes included, at 25,000 characters. */
 const PROMPT_CHARS = 24_000;
 const THINK = { provider: { type: "anthropic", model: "claude-haiku-5-5" } } as const;
@@ -259,7 +259,7 @@ class DeepgramLine implements CallLine {
     if (!next) return;
     this.saying = next;
     this.send({ type: "InjectAgentMessage", behavior: next.when === "now" ? "interrupt" : "queue", message: next.text });
-    this.sayLater(() => this.sayTaken(), SAY_TAKEN_MS);
+    this.sayLater(() => this.sayTaken(), REFUSAL_WINDOW_MS);
   }
 
   private sayTaken(): void {
@@ -301,7 +301,7 @@ export function createDeepgram({ agentUrl = AGENT_URL, apiUrl = API_URL, trace }
     speeds: ({ language, voice }) => ({ kind: "range", ...speedsOf(voiceFor(voice, language).languages![0]!) }),
     voices: async () => VOICES,
 
-    checkKey: (key, signal) => askWithKey(`${apiUrl}/auth/token`, { authorization: `Token ${key}` }, signal, (status) => status === 403
+    checkKey: (key, signal) => askWithKey(`${apiUrl}/auth/token`, { authorization: `Token ${key}` }, signal, (status) => status === GENUINE_KEY_WITHOUT_RIGHTS
       ? { ok: true }
       : { ok: false, reason: status === 401 ? "refused" : status === 402 ? "allowance" : "unexpected", status }),
 

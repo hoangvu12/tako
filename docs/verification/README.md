@@ -68,7 +68,7 @@ Use only mapped, tested commands:
 - [What a bot can do on its VPS desktop](vps-computer-tools.md)
 - [Native dictation retention and send-to-stop](dictation.md)
 - [Voice calls with the built-in voice](voice-calls.md)
-- [Proactive routines and the brief](proactive-routines.md)
+- [Proactive routines](proactive-routines.md)
 - [Waits: tell me when, with no AI while waiting](waits.md)
 - [Running commands: what a bot runs, what it prints, and Stop](running-commands.md)
 - [Chat widgets](widgets.md)

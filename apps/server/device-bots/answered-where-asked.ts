@@ -378,7 +378,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "public setups from the internet",
     routes: [
-      "GET /api/team-library/catalog", "POST /api/team-library/github", "POST /api/team-library/grok", "GET /api/team-library/teams/([a-z0-9][a-z0-9-]*)",
+      "POST /api/team-library/github", "POST /api/team-library/grok",
     ],
   },
   {

@@ -1,5 +1,4 @@
 export const VOICE_SERVICE_IDS = ["deepgram", "gemini", "elevenlabs", "openai", "xai"] as const;
-/** A service that can hold a call. */
 export type VoiceServiceId = (typeof VOICE_SERVICE_IDS)[number];
 
 export const DICTATION_SERVICE_IDS = ["deepgram", "elevenlabs", "openai", "groq", "assemblyai", "sarvam", "soniox", "own-server", "local"] as const;
@@ -38,11 +37,9 @@ export interface VoiceSettings {
   /** null while no service has a key and none was picked. */
   callService: VoiceServiceId | "local" | null;
   dictationService: DictationServiceId | null;
-  /** "auto" or a language code. */
   language: string;
   readTypedReplies: boolean;
   idleMinutes: number;
-  /** The person's own speech server, for dictation. */
   ownServerUrl: string;
   ownServerModel: string;
 }

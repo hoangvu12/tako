@@ -267,7 +267,7 @@ export interface ProviderAdapter {
     /** Only a model whose catalog entry lists `effortLevels` takes one, and only those levels. */
     effortByModel?: boolean;
     /** A turn's effort is applied to that turn alone: an unset one is the engine's default again, and a change costs no
-     *  relaunch or prompt cache. Quick questions then run at low effort (turn-route.ts). */
+     *  relaunch or prompt cache. */
     effortPerTurn?: boolean;
     /** The driver validates and applies model-specific variant IDs per session. */
     modelVariants?: boolean;
@@ -599,7 +599,7 @@ export interface ProviderInstance {
   /** Also offer that provider's models released after the newest one `models` lists, for an engine that runs any model id
    * while its own list ships with the app. */
   readonly modelCatalogAdditions?: boolean;
-  /** False while the sign-in can refuse a model its catalog lists (Codex on a ChatGPT account): a short message and background text then stay on the bot's own model. */
+  /** False while the sign-in can refuse a model its catalog lists (Codex on a ChatGPT account): Saver mode and background text then stay on the bot's own model. */
   readonly quickModelsUsable?: () => boolean;
   /** Refresh a live catalog without recreating the provider instance. */
   readonly refreshModels?: () => Promise<void>;
