@@ -1,6 +1,6 @@
 import type { WebSocket } from "ws";
 
-import { answer, bearerIn, MIC_RATE, ON_IT, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type StandIn } from "./call.ts";
+import { answer, bearerIn, LATE_SOUND, MIC_RATE, ON_IT, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type StandIn } from "./call.ts";
 
 /** Speaks the messages of Grok's voice API (https://docs.x.ai/docs/guides/voice, read 2026-12-25). */
 export class XaiStandInCall extends StandInCall {
@@ -24,7 +24,9 @@ export class XaiStandInCall extends StandInCall {
 
   protected personBegan(): void {
     this.tell({ type: "input_audio_buffer.speech_started", item_id: `person_${++this.people}` });
-    if (this.reply) this.replyDone("cancelled");
+    if (!this.reply) return;
+    this.voiceSounds(LATE_SOUND);
+    this.replyDone("cancelled");
   }
 
   protected personSaid(words: string): void {

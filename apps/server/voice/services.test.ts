@@ -88,7 +88,8 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     remote.finishTalking("stop", { say: "All right." });
     await sees(talk).toContain("voice: All right.");
     const cut = events.findIndex(({ type }) => type === "person-started");
-    expect(events.slice(cut).filter((event) => event.type === "sound" && event.turnId === turnId)).toEqual([]);
+    const next = of("voice-words").at(-1)!.turnId;
+    expect(events.slice(cut).filter((event) => event.type === "sound" && event.turnId !== next)).toEqual([]);
     if (service.sound === "relay") expect(of("cut-off")).toEqual([{ type: "cut-off", turnId }]);
     expect(talk()).toContain("person: stop");
   });
@@ -184,6 +185,16 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
 });
 
 describe("what one service does on its own", () => {
+  it("Gemini's end of a turn that was cut is not taken for the person's", async () => {
+    const standIn = await using(startGeminiStandIn());
+    const { remote, events, of, sees } = await call({ standIn, service: serviceAt("gemini", standIn) });
+    remote.say("Once upon a time there was a sea.", 20);
+    await sees(() => of("sound").length).toBeGreaterThan(0);
+    remote.person("stop");
+    await sees(() => of("person-stopped").length).toBe(1);
+    expect(events.filter(({ type }) => type !== "sound" && type !== "voice-words").map(({ type }) => type)).toEqual(["open", "person-started", "cut-off", "person-words", "person-stopped"]);
+  });
+
   it("Grok forgets what the person did not hear, and takes a new voice and speed in the call", async () => {
     const standIn = await using(startXaiStandIn());
     const { line, remote, of, sees } = await call({ standIn, service: serviceAt("xai", standIn) }, { voice: "leo", speed: 1.2 });

@@ -7,6 +7,8 @@ export interface ScriptedTurn { words: string; reaction: Reaction }
 export type Message = Record<string, any>;
 
 export const STAND_IN_KEYS = { good: "stand-in-good-key", empty: "stand-in-empty-key" } as const;
+/** Sound of a cut turn that was already on its way. */
+export const LATE_SOUND = Buffer.alloc(480, 1);
 export const ON_IT = "I'm on it.";
 
 export const MIC_RATE = 16_000;

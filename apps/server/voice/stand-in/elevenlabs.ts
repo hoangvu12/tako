@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 
-import { answer, bodyOf, ON_IT, serveCalls, STAND_IN_KEYS, StandInCall, wireOf, type Message, type StandIn } from "./call.ts";
+import { answer, bodyOf, LATE_SOUND, ON_IT, serveCalls, STAND_IN_KEYS, StandInCall, wireOf, type Message, type StandIn } from "./call.ts";
 
 /** An ElevenLabs account's agents and tools, by id, as its owner sees them. */
 export interface StandInAccount {
@@ -31,7 +31,9 @@ export class ElevenLabsStandInCall extends StandInCall {
 
   protected personBegan(cut: boolean): void {
     this.tell({ type: "vad_score", vad_score_event: { vad_score: 0.95 } });
-    if (cut) this.tell({ type: "interruption", interruption_event: { event_id: this.events } });
+    if (!cut) return;
+    this.tell({ type: "interruption", interruption_event: { event_id: this.events } });
+    this.tell({ type: "audio", audio_event: { audio_base_64: LATE_SOUND.toString("base64"), event_id: this.events } });
   }
 
   protected personSaid(words: string): void {
