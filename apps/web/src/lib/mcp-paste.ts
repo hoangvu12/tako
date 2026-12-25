@@ -184,7 +184,8 @@ function fromClaudeAdd(args: string[]): PastedMcpServer {
     const server = remoteServer(name, target, transport === "sse" ? "sse" : transport === "http" ? "http" : undefined, headers.map(headerSecret));
     return clientId ? { ...server, oauthClientId: clientId } : server;
   }
-  return { transport: "stdio", name: importedMcpServerName(name), command: target, args: rest, env: env.map(envSecret) };
+  const run = dockerRun(target, rest, env.map(envSecret));
+  return { transport: "stdio", name: importedMcpServerName(name), command: target, args: run.args, env: run.env };
 }
 
 /** `claude mcp add-json [options] <name> <json>`: one server's entry. */
@@ -210,7 +211,11 @@ function fromLauncher(words: string[]): PastedMcpServer {
   while (at < words.length && ENV_PAIR.test(words[at]!)) env.push(envSecret(words[at++]!));
   const [command, ...args] = words.slice(at);
   if (!command) throw new PasteError("mcp.paste.notRecognized");
-  if (command === "docker" && args[0] === "run") return dockerServer(args, env);
+  if (isDockerRun(command, args)) {
+    const run = dockerRun(command, args, env);
+    if (!run.image) throw new PasteError("mcp.paste.incomplete");
+    return { transport: "stdio", name: imageName(run.image), command, args: run.args, env: run.env };
+  }
   if (!LAUNCHERS.has(command) && !(DLX.has(command) && args[0] === "dlx")) throw new PasteError("mcp.paste.notRecognized");
   const packageArg = args.find((arg, index) => !arg.startsWith("-") && !(index === 0 && arg === "dlx"));
   if (!packageArg) throw new PasteError("mcp.paste.incomplete");
@@ -219,30 +224,33 @@ function fromLauncher(words: string[]): PastedMcpServer {
 
 const DOCKER_FLAGS = new Set(["-i", "-t", "-it", "-ti", "-d", "--rm", "--init", "--interactive", "--tty", "--detach", "--privileged"]);
 
-/** Security: `-e KEY=value` (also `-eKEY=value` and `--env=KEY=value`) would show the value in the listing's arguments, so it moves to the write-only environment
- * and docker is told `-e KEY` (pass it through). */
-function dockerServer(args: string[], env: PastedSecret[]): PastedMcpServer {
+const isDockerRun = (command: string, args: string[]) => /(?:^|[\\/])docker(?:\.exe)?$/i.test(command) && args[0] === "run";
+const imageName = (image: string) => packageName(image.replace(/:[^/:]*$/, ""));
+
+function dockerRun(command: string, args: string[], given: PastedSecret[]): { args: string[]; env: PastedSecret[]; image?: string } {
+  if (!isDockerRun(command, args)) return { args, env: given };
+  const env = new Map(given.map((entry) => [entry.name, entry]));
   const out: string[] = [args[0]!];
   let image: string | undefined;
   for (let i = 1; i < args.length; i += 1) {
     const arg = args[i]!;
-    const attached = /^(?:--env=|-e=?)([^=].*)$/.exec(arg)?.[1];
+    const attached = /^(?:--env=|-e=?)([^=].*)$/s.exec(arg)?.[1];
     if (image || !arg.startsWith("-")) {
       image ??= arg;
       out.push(arg);
     } else if (attached || ((arg === "-e" || arg === "--env") && i + 1 < args.length)) {
       const pair = attached ?? args[++i]!;
       const name = pair.split("=")[0]!;
-      env.push(pair.includes("=") ? envSecret(pair) : { name, value: "", gap: { kind: "variable", names: [name], before: "", after: "" } });
+      if (pair.includes("=")) env.set(name, envSecret(pair));
+      else if (!env.has(name)) env.set(name, { name, value: "", gap: { kind: "variable", names: [name], before: "", after: "" } });
       out.push(arg.startsWith("--") ? "--env" : "-e", name);
-    } else if (arg.includes("=") || DOCKER_FLAGS.has(arg) || i + 1 >= args.length) {
+    } else if (arg.includes("=") || DOCKER_FLAGS.has(arg) || i + 1 >= args.length || args[i + 1]!.startsWith("-")) {
       out.push(arg);
     } else {
       out.push(arg, args[++i]!);
     }
   }
-  if (!image) throw new PasteError("mcp.paste.incomplete");
-  return { transport: "stdio", name: packageName(image.replace(/:[^/:]*$/, "")), command: "docker", args: out, env };
+  return { args: out, env: [...env.values()], image };
 }
 
 function parseJson(text: string): unknown {
@@ -285,7 +293,9 @@ function entryServer(name: string | undefined, entry: unknown): PastedMcpServer 
   const [command, ...inline] = listed.length ? [entry.command.trim()] : shellCommands(entry.command)[0] ?? [entry.command];
   const env = strings(entry.env).map(([key, value]) => secret(key, value));
   const all = [...inline, ...listed];
-  return { transport: "stdio", name: name ? importedMcpServerName(name) : packageName(all.find((arg) => !arg.startsWith("-")) ?? command ?? ""), command: command!, args: all, env };
+  const run = dockerRun(command!, all, env);
+  const ownName = run.image ? imageName(run.image) : packageName(all.find((arg) => !arg.startsWith("-")) ?? command ?? "");
+  return { transport: "stdio", name: name ? importedMcpServerName(name) : ownName, command: command!, args: run.args, env: run.env };
 }
 
 function remoteServer(name: string | undefined, url: string, type: "http" | "sse" | undefined, headers: PastedSecret[]): PastedRemoteServer {

@@ -150,6 +150,23 @@ describe("pasting anything else", () => {
     expect(server).toMatchObject({ args: ["run", "-i", flag.startsWith("--") ? "--env" : "-e", "GITHUB_TOKEN", "--env-file=.env", "acme/github-mcp-server"] });
   });
 
+  it.each([
+    ["a Claude command", "claude mcp add gh -- docker run -i --read-only -e GITHUB_TOKEN=ghp_secret acme/github-mcp-server", "docker"],
+    ["add-json", `claude mcp add-json gh '{"command":"docker","args":["run","-i","--read-only","-e","GITHUB_TOKEN=ghp_secret","acme/github-mcp-server"]}'`, "docker"],
+    ["JSON", JSON.stringify({ mcpServers: { gh: { command: "/usr/local/bin/docker", args: ["run", "-i", "--read-only", "-e", "GITHUB_TOKEN=ghp_secret", "acme/github-mcp-server"] } } }), "/usr/local/bin/docker"],
+    ["JSON with one command line", JSON.stringify({ mcpServers: { gh: { command: "docker run -i --read-only -e GITHUB_TOKEN=ghp_secret acme/github-mcp-server" } } }), "docker"],
+  ])("moves docker's -e values out of the arguments in %s, and keeps the given name", (_from, text, command) => {
+    expect(one(text)).toEqual({
+      transport: "stdio", name: "gh", command,
+      args: ["run", "-i", "--read-only", "-e", "GITHUB_TOKEN", "acme/github-mcp-server"], env: [{ name: "GITHUB_TOKEN", value: "ghp_secret" }],
+    });
+  });
+
+  it("does not ask for a docker variable whose value the JSON already gives", () => {
+    const entry = { command: "docker", args: ["run", "-e", "GITHUB_TOKEN", "acme/github-mcp-server"], env: { GITHUB_TOKEN: "ghp_secret" } };
+    expect(one(JSON.stringify(entry))).toEqual({ transport: "stdio", name: "github", command: "docker", args: entry.args, env: [{ name: "GITHUB_TOKEN", value: "ghp_secret" }] });
+  });
+
   it("says plainly that garbage isn't a server, and never echoes a value it read", () => {
     for (const garbage of ["hello world", "please connect my server", "rm -rf /", "claude --help", "git clone https://example.com/x.git", "claude mcp list", "npm install", "{}", "[1, 2]", "{\"mcpServers\": {\"a\": 5}}"]) {
       expect(readMcpPaste(garbage), garbage).toEqual({ ok: false, error: "mcp.paste.notRecognized" });
