@@ -9,6 +9,7 @@ export interface Product {
   photo?: string;
   store?: string;
   note?: string;
+  badge?: string;
   price?: Sourced<Money>;
   /** Higher than `price` and in its currency. */
   oldPrice?: Sourced<Money>;
@@ -25,7 +26,7 @@ const MAX_PRODUCTS = 20;
 
 function readProduct(value: unknown, index: number, cardSource: unknown, now: number): Product {
   const at = `products[${index}]`;
-  const fields = readFields(value, ["title", "url", "photo", "store", "note", "price", "old_price", "rating", "source"], at);
+  const fields = readFields(value, ["title", "url", "photo", "store", "note", "badge", "price", "old_price", "rating", "source"], at);
   const source = readSource(fields.source ?? cardSource, `${at}.source`, now);
   const price = readMoney(fields.price, `${at}.price`);
   const oldPrice = readMoney(fields.old_price, `${at}.old_price`);
@@ -39,6 +40,7 @@ function readProduct(value: unknown, index: number, cardSource: unknown, now: nu
     photo: readHttps(fields.photo, `${at}.photo`),
     store: readText(fields.store, `${at}.store`, 80),
     note: readText(fields.note, `${at}.note`, 160),
+    badge: readText(fields.badge, `${at}.badge`, 40),
     price: withSource(price, source, `${at}.price`),
     oldPrice: withSource(oldPrice, source, `${at}.old_price`),
     rating: withSource(readRating(fields.rating, `${at}.rating`), source, `${at}.rating`),
@@ -46,7 +48,7 @@ function readProduct(value: unknown, index: number, cardSource: unknown, now: nu
 }
 
 export const shopping: CardShape<ShoppingCard> = {
-  fieldsHelp: `shopping takes fields {products, verdict?, source?}. products: 1 to ${MAX_PRODUCTS} of {title, url, photo?, store?, note?, price?, old_price?, rating?, source?}. price and old_price: {amount, currency}, like {"amount": 59, "currency": "USD"}. rating: {value, count?}, value out of 5. source: ${SOURCE_FIELDS}, the page the price and rating were read on; on the card it counts for every product without its own; read_at (ISO) only when you read it earlier. url and photo: https, from the page itself.`,
+  fieldsHelp: `shopping takes fields {products, verdict?, source?}. products: 1 to ${MAX_PRODUCTS} of {title, url, photo?, store?, note?, badge?, price?, old_price?, rating?, source?}. price and old_price: {amount, currency}, like {"amount": 59, "currency": "USD"}. rating: {value, count?}, value out of 5. source: ${SOURCE_FIELDS}, the page the price and rating were read on; on the card it counts for every product without its own; read_at (ISO) only when you read it earlier. badge: a few words shown on the photo, like "20% off", 40 characters at most. url and photo: https, from the page itself.`,
   parse(value, now) {
     const fields = readFields(value, ["products", "verdict", "source"], "fields");
     return withoutUndefined({

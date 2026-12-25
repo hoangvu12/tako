@@ -5,12 +5,12 @@ import type { CardOf } from "../../../../../packages/shared/cards";
 export interface CardItem {
   id: string;
   name: string;
-  url: string;
+  url?: string;
 }
 
 export interface CardProps<Kind extends CardKind> {
   card: CardOf<Kind>;
-  openItem(item: CardItem): void;
+  openItem(item: CardItem): boolean;
   sendAsPerson(text: string): void;
 }
 
