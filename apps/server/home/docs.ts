@@ -33,7 +33,6 @@ export type Entries<T> = Array<[string, T]>;
 interface Versions<T> {
   version(record: T): string;
   at?(record: T): number;
-  /** Both sides changed the entry, and this is the version that did not win. */
   lost?(key: string, record: T, winner: T): void;
 }
 

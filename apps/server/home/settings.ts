@@ -21,15 +21,13 @@ const TRY_AGAIN_MS = 60_000;
 const PICTURE = "profile.avatarUrl";
 const FEATURES = ["skillAuthoring", "showToolCalls", "advancedMode", ...ADVANCED_FEATURE_KEYS, "browser", "llmThreadTitles", "quickUpdates", "compactIdleChats", "smartSetupChoices",
   "acpPlanLines", "threadSteps", "agentsToolBridge", "routineWakeAgain"] as const;
-/** The person's settings that are the same on all their devices. What names an engine, a path or a key of one device is not here. */
 export const SHARED_SETTINGS = [
   "language", "talkingStyle", "spokenProgress", "voiceInput", "newBots", "mcp", "context", "loopGuard", "safetyFloor",
   "profile.name", "profile.email", "profile.aboutMe", PICTURE,
   ...FEATURES.map((name) => `features.${name}`),
   "onboarding.hintsSeen", "onboarding.reelSeen",
 ] as const;
-/** What the app remembers by itself: another device's version is not worth offering back. */
-const NOT_CHOSEN = new Set(["onboarding.hintsSeen", "onboarding.reelSeen", "ui.duskbot.sidebarCollapsedSections.v1"]);
+const NEVER_OFFERED_BACK = new Set(["onboarding.hintsSeen", "onboarding.reelSeen", "ui.duskbot.sidebarCollapsedSections.v1"]);
 const APP_ACCOUNT = /^app\.([a-z0-9_-]{1,80})\.account$/u;
 
 const settingSchema = z.object({ value: z.json(), at: z.number(), from: z.string() });
@@ -37,7 +35,6 @@ type Setting = z.infer<typeof settingSchema>;
 const chosenSchema = z.object({ key: z.string(), value: z.json() });
 const sharedSchema = z.object({ settings: z.record(z.string(), settingSchema), kept: z.array(keptSchema(chosenSchema)) });
 type Shared = z.infer<typeof sharedSchema>;
-/** `here`: a digest of what each setting was on this device when it last matched the shared list or was found not to fit. */
 const stateSchema = sharedSchema.extend({ version: z.literal(1), here: z.record(z.string(), z.string()) });
 type State = z.infer<typeof stateSchema>;
 const beforeSharing = z.object({
@@ -50,8 +47,8 @@ export type Applied = { ok: true } | { ok: false; status: number; error: string 
 export const valueAt = (root: unknown, path: string): unknown => path.split(".").reduce<unknown>((node, part) =>
   node && typeof node === "object" && !Array.isArray(node) ? (node as Record<string, unknown>)[part] : undefined, root);
 export const settingDigest = (key: string, value: unknown) => createHash("sha256").update(`omb-setting:${key}:${JSON.stringify(value ?? null)}`).digest("hex");
-/** A one-setting patch; an unset one is "", which a save clears. */
-export const patchFor = (key: string, value: unknown) => key.split(".").reduceRight<unknown>((inner, part) => ({ [part]: inner }), value ?? "") as Record<string, unknown>;
+const CLEARED = "";
+export const patchFor = (key: string, value: unknown) => key.split(".").reduceRight<unknown>((inner, part) => ({ [part]: inner }), value ?? CLEARED) as Record<string, unknown>;
 
 const isSet = (value: unknown) => value !== undefined && value !== null && value !== "";
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -65,13 +62,9 @@ export interface SharedSettingsDeps {
   dataDir: string;
   self(): { name: string };
   config(): AppConfig;
-  /** `missing` and `unreadable` say that what config() answers is not what the person chose. */
   configFile(): "read" | "missing" | "unreadable";
-  /** Saves a settings patch as Settings would, with every check and effect a save has. */
   saveConfig(patch: Record<string, unknown>): Promise<Applied>;
-  /** Which account each app uses by default, when it has more than one; `defaults` throws while that is not known. */
   appAccounts: { defaults(): Record<string, string>; set(slug: string, accountId: string | null): Promise<unknown> };
-  /** Brings the picture's file here; false when no device that has it answers. */
   fetchPicture(url: string): Promise<boolean>;
   heldOnHome(): readonly string[];
   changed(): void;
@@ -107,8 +100,7 @@ export function createSharedSettings(deps: SharedSettingsDeps) {
     ]);
   }
 
-  /** Takes over what was changed on this device since the last look. */
-  function looked(): State {
+  function takeOverLocalChanges(): State {
     const configFile = deps.configFile();
     if (configFile === "unreadable") throw new Error("config.json can't be read.");
     const state = load();
@@ -132,7 +124,6 @@ export function createSharedSettings(deps: SharedSettingsDeps) {
   }
 
   let applying: Promise<void> | null = null, again = false, retry: NodeJS.Timeout | undefined;
-  /** Puts the shared values in use on this device; one that does not fit it now is tried again later. */
   async function applyAll(): Promise<void> {
     let waiting = false;
     for (const key of valuesHere(Object.keys(load().settings)).keys()) {
@@ -165,10 +156,10 @@ export function createSharedSettings(deps: SharedSettingsDeps) {
 
   const doc: SharedDoc = {
     name: "settings",
-    stamp: () => digest(JSON.stringify(shared(looked()))),
-    read: () => shared(looked()),
+    stamp: () => digest(JSON.stringify(shared(takeOverLocalChanges()))),
+    read: () => shared(takeOverLocalChanges()),
     write(value) {
-      const next = sharedSchema.parse(value), state = looked();
+      const next = sharedSchema.parse(value), state = takeOverLocalChanges();
       const prefs = (settings: State["settings"]) => Object.entries(settings).filter(([key]) => key.startsWith("ui.") && !heldAtHome(key));
       const prefsChanged = !same(prefs(state.settings), prefs(next.settings));
       const own = Object.fromEntries(Object.entries(state.settings).filter(([key]) => heldAtHome(key)));
@@ -182,7 +173,7 @@ export function createSharedSettings(deps: SharedSettingsDeps) {
       const merged = mergeEntries(entries(ours), entries(mine), seen, {
         ...versions,
         lost(key, { value, at, from }, winner) {
-          if (isSet(value) && !same(value, winner.value) && !NOT_CHOSEN.has(key)) lost.push(keep(key, { key, value }, from, at));
+          if (isSet(value) && !same(value, winner.value) && !NEVER_OFFERED_BACK.has(key)) lost.push(keep(key, { key, value }, from, at));
         },
       });
       return { settings: Object.fromEntries(merged), kept: mergeKept(ours.kept, mine.kept, seen, lost) };
@@ -200,7 +191,7 @@ export function createSharedSettings(deps: SharedSettingsDeps) {
         .map(({ id, value: { key, value }, from, at }) => ({ id, of: "setting", name: key, entry: key, from, at, value }));
     },
     use(id) {
-      const state = looked(), { key, value } = state.kept.find((one) => one.id === id)!.value;
+      const state = takeOverLocalChanges(), { key, value } = state.kept.find((one) => one.id === id)!.value;
       state.settings[key] = { value, at: now(), from: deps.self().name };
       save({ ...state, kept: forgetKept(state.kept, id) });
       if (key.startsWith("ui.")) deps.prefsChanged();
@@ -216,7 +207,7 @@ export function createSharedSettings(deps: SharedSettingsDeps) {
 
   function touch(): void {
     const before = existsSync(file) ? readFileSync(file, "utf8") : "";
-    looked();
+    takeOverLocalChanges();
     if (readFileSync(file, "utf8") !== before) deps.changed();
   }
 
@@ -225,7 +216,6 @@ export function createSharedSettings(deps: SharedSettingsDeps) {
     kept,
     touch,
 
-    /** Takes over the settings this device had before they were shared, and finishes what a stop interrupted. */
     start(): void {
       try {
         touch();
@@ -235,18 +225,16 @@ export function createSharedSettings(deps: SharedSettingsDeps) {
       apply();
     },
 
-    /** The app's own preferences, for the page: the value and when it changed. */
     ui(): Record<string, { value: string | null; at: number }> {
       const { settings } = load();
       return Object.fromEntries(SYNCED_UI_PREFS.filter((name) => !heldElsewhere(`ui.${name}`))
         .map((name) => [name, { value: (settings[`ui.${name}`]?.value ?? null) as string | null, at: settings[`ui.${name}`]?.at ?? 0 }]));
     },
 
-    /** The page changed one of its preferences at `when` (its clock); an older change than the one kept is refused. */
-    setUi(name: string, value: string | null, when: number): { ok: boolean; at: number } {
+    setUi(name: string, value: string | null, changedAt: number): { ok: boolean; at: number } {
       const state = load(), keptAt = state.settings[`ui.${name}`]?.at ?? 0;
-      if (when < keptAt) return { ok: false, at: keptAt };
-      const at = Math.min(when, now() + 60_000);
+      if (changedAt < keptAt) return { ok: false, at: keptAt };
+      const at = Math.min(changedAt, now() + 60_000);
       state.settings[`ui.${name}`] = { value, at, from: deps.self().name };
       save(state);
       deps.changed();

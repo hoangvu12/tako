@@ -21,22 +21,20 @@ export type AccountChoices = z.infer<typeof choicesSchema>;
 
 const file = (dir: string) => join(dir, "connector-accounts.json");
 
-/** Throws when the saved choices can't be read. */
-export function savedAccountChoices(dir = DATA_DIR): AccountChoices {
+export function accountChoicesOrThrow(dir = DATA_DIR): AccountChoices {
   if (!existsSync(file(dir))) return { defaults: {}, bots: {} };
   return choicesSchema.parse(JSON.parse(readFileSync(file(dir), "utf8")));
 }
 
 export function readAccountChoices(dir = DATA_DIR): AccountChoices {
   try {
-    return savedAccountChoices(dir);
+    return accountChoicesOrThrow(dir);
   } catch {
     return { defaults: {}, bots: {} };
   }
 }
 
 const listeners = new Set<() => void>();
-/** The shared settings (home/settings.ts) hear when an app's default account changes. */
 export function onAccountChoice(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };

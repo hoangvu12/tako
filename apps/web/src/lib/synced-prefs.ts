@@ -6,9 +6,6 @@ import { applySkinChoice, readSkinChoice } from "@/lib/skins";
 import { SYNCED_UI_PREFS, type SyncedUiPref } from "../../../../packages/shared/synced-prefs";
 import { savedHereIfAllowed } from "@/lib/saved";
 
-// The app's own preferences follow the person: this page keeps them in its storage, its place's server keeps them too
-// (apps/server/home/settings.ts), which shares them with the person's other devices. A change here goes to the
-// server within seconds; a newer one from the server is worn here at once.
 const ROUTE = "/api/settings-sync/ui";
 /** What this page and its server last agreed on, per preference: its value and when it changed. */
 const AGREED = "dusk-prefs-synced";

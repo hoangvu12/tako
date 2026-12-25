@@ -24,7 +24,6 @@ const show = (answer: { kept: KeptValue[] }) => {
 };
 const load = () => api<{ kept: KeptValue[] }>(ROUTE, { background: true }).then(show, () => {});
 
-/** Read when the app starts, so a page that shows one opens with it in place. */
 export function startKeptValues(): void {
   void load();
   listenLiveFrames({
@@ -46,7 +45,6 @@ export const useKeptVersions = (of: "contact" | "mailbox", entry: string) => {
 
 export interface KeptChoice { ids: string[]; label: string; from: string; at: number; value?: string }
 
-/** The other devices' choices Settings can show, one for each row and device even where a row keeps two settings. */
 export function useKeptChoices(): KeptChoice[] {
   const all = useKept();
   const words = settingWords(useContext(StoreContext)?.state.instances ?? []);

@@ -8,7 +8,6 @@ export interface Kept<T> { id: string; value: T; from: string; at: number }
 
 export const keptSchema = <T extends z.ZodType>(value: T) => z.object({ id: z.string(), value, from: z.string(), at: z.number() });
 
-/** What a store offers of its kept values; `use` and `remove` get an id it listed. */
 export interface KeptIn {
   list(): KeptValue[];
   use(id: string): void | Promise<void>;

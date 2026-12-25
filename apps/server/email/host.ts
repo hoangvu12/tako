@@ -71,7 +71,6 @@ export function emailAccess(bot: EmailBot, name: string): Verdict {
   return { ok: true, rule: verdict.legacy ? `scope:${EMAIL_SLUG}` : verdict.rule };
 }
 
-/** Which mailboxes a bot allowed to use Email gets: all the person connected, on whichever device (`connectedOn` says which). */
 export const mailboxesFor = (_bot: EmailBot, all: readonly EmailAccount[]): readonly EmailAccount[] => all;
 
 export function createEmailHost(deps: EmailHostDeps) {

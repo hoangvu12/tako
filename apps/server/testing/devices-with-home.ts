@@ -9,7 +9,6 @@ export const regularLooks = (count: number) => new Promise((resolve) => setTimeo
 
 export type Synced<T> = T & { device: LinkedDevice; home: ReturnType<typeof startHome> };
 
-/** Devices in one process that keep `docs` the same through Home, which is the first one. */
 export async function devicesWithHome<T extends { docs: SharedDoc[] }>(names: readonly string[], make: (device: LinkedDevice, name: string, soon: () => void) => T): Promise<{ devices: Synced<T>[]; close(): Promise<void> }> {
   const { devices: linked, close } = await linkDevices(names, savedHome);
   await vi.waitFor(() => { for (const { link } of linked) expect(link.devices().filter((one) => one.online)).toHaveLength(names.length); }, SHOWS);

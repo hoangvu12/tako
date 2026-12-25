@@ -1,8 +1,3 @@
-// the Advanced tab's switches (Settings > Advanced). Each piece is `features.<key>` on the person's settings and follows
-// them to every device (apps/server/home/settings.ts). Unset, a piece follows the top switch, `features.advancedMode`: on with
-// it when it is in the set the top switch turns on, otherwise its normal-mode value. Turning the top switch on or off
-// sets every piece of that set to match, so anyone who had advanced mode on before the tab keeps everything it showed.
-
 export type AdvancedGroup = "see" | "controls" | "developer";
 
 export const ADVANCED_FEATURE_KEYS = [

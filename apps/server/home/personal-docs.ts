@@ -20,8 +20,7 @@ const details = (contact: StoredContact) => JSON.stringify([contact.name, contac
 const plain = (value: string) => value.toLowerCase().replace(/[\s().-]/gu, "");
 const shareOne = (a: readonly string[], b: readonly string[]) => a.some((value) => b.some((other) => plain(value) === plain(other)));
 
-/** One contact out of the same person saved on two devices, or null when they may be two people. */
-function samePerson(home: StoredContact, theirs: StoredContact): StoredContact | null {
+function joinedIfSamePerson(home: StoredContact, theirs: StoredContact): StoredContact | null {
   if (home.owner !== theirs.owner || normName(home.name) !== normName(theirs.name)) return null;
   if (home.relation && theirs.relation && normName(home.relation) !== normName(theirs.relation)) return null;
   if (details(home) !== details(theirs) && !shareOne(home.emails, theirs.emails) && !shareOne(home.phones, theirs.phones)) return null;
@@ -49,8 +48,8 @@ function contactsDoc({ dataDir, self, contacts }: PersonalDocsDeps): SharedDoc {
       const ours = contactsFile.parse(home), mine = contactsFile.parse(theirs), lost: Kept<StoredContact>[] = [];
       const joined = seen ? [] : mine.contacts.filter((contact) => {
         if (ours.contacts.some((one) => one.id === contact.id)) return false;
-        const at = ours.contacts.findIndex((one) => samePerson(one, contact));
-        if (at >= 0) ours.contacts[at] = samePerson(ours.contacts[at]!, contact)!;
+        const at = ours.contacts.findIndex((one) => joinedIfSamePerson(one, contact));
+        if (at >= 0) ours.contacts[at] = joinedIfSamePerson(ours.contacts[at]!, contact)!;
         return at >= 0;
       });
       const merged = mergeEntries(byId(ours.contacts), byId(mine.contacts.filter((contact) => !joined.includes(contact))), seen, {

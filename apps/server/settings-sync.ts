@@ -1,11 +1,3 @@
-// The API keys, and the settings that belong to a key or its address, follow the person between their places: the desktop
-// app's main process reads each place's here, by digest and time, and brings them level (apps/desktop/settings-sync.mjs).
-// The rest of the person's settings are shared through Home (home/settings.ts).
-//
-// Each place keeps, per setting, a digest of its value and when it last changed (settings-sync.json). A value first seen
-// here counts as changed at 0, so a new place never outranks the ones the person has used. Secrets leave this
-// computer's server only over the desktop's private port (login-handoff.ts); a server of the person's own hands them only
-// to its owner's session. Nothing here logs a value.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -22,8 +14,7 @@ const FILE = "settings-sync.json";
 const KEY = /^[\w.:-]{1,160}$/u;
 const MAX_VALUE = 64 * 1024;
 
-/** In order: a voice provider goes before its voice, which a change of provider clears. */
-const FIELDS = [
+const FIELDS_IN_APPLY_ORDER = [
   "anthropic.everyClaudeBot",
   "tts.provider", "tts.voice", "tts.model", "tts.fishModel",
   "live.provider", "live.azureEndpoint", "live.azureDeployment", "live.voice", "live.readTypedReplies", "live.idleMinutes",
@@ -71,7 +62,7 @@ export function createSettingsSync(deps: SettingsSyncDeps) {
   function current(): Map<string, unknown> {
     const cfg = deps.config();
     const out = new Map<string, unknown>();
-    for (const key of [...FIELDS, ...SYNCED_SECRETS]) out.set(key, at(cfg, key));
+    for (const key of [...FIELDS_IN_APPLY_ORDER, ...SYNCED_SECRETS]) out.set(key, at(cfg, key));
     for (const key of ENDPOINTS) if (!local(at(cfg, key))) out.set(key, at(cfg, key));
     return out;
   }
@@ -140,7 +131,7 @@ export function createSettingsSync(deps: SettingsSyncDeps) {
       if (local(at(deps.config(), key))) return refuse(409, "This place reaches its own address.");
       if (local(value)) return refuse(400, "An address only one place reaches stays there.");
       done = await deps.saveConfig(patchFor(key, value));
-    } else if (([...FIELDS, ...SYNCED_SECRETS] as readonly string[]).includes(key)) {
+    } else if (([...FIELDS_IN_APPLY_ORDER, ...SYNCED_SECRETS] as readonly string[]).includes(key)) {
       // unset there: text is cleared here; a switch or a choice that cannot be unset keeps this place's
       const here = at(deps.config(), key);
       if ((value === null || value === undefined) && here !== undefined && typeof here !== "string") done = { ok: true };
@@ -183,15 +174,6 @@ export function answerSettingsHandoff(sync: SettingsSync, what: SettingsHandoffW
   return { ok: true, settings: { values: sync.values(what.keys, true) } };
 }
 
-/**
- * The person's keys and what belongs to them, at this place:
- *   GET  /api/settings-sync                       every setting by digest and when it changed
- *   POST /api/settings-sync/values  {keys}        their values (secrets only to the owner's session on a Cloud or a
- *                                                 server of their own; this computer hands those over its private port)
- *   PUT  /api/settings-sync/values  {key, value, at}   take one as another place has it
- *   POST /api/settings-sync/stamp   {key, at}     mark one this computer's app saved itself
- * Only the person's own session, or this computer's own app. A Team Cloud has none of these.
- */
 export function createSettingsSyncRoutes(deps: {
   sync: SettingsSync;
   /** The person's own place, answering the person: a Cloud home, or a server of one person's own from their session. */

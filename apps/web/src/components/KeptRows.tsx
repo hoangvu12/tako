@@ -44,12 +44,10 @@ function KeptRow({ label, underMark, ...kept }: Kept & { label?: string; underMa
   );
 }
 
-/** What other devices had for the setting a row names, under that row's title. */
 export function KeptChoices({ title, underMark }: { title: string; underMark: boolean }) {
   return useKeptChoices().filter((choice) => choice.label === title).map(({ label: _shownAbove, ...choice }) => <KeptRow key={choice.ids[0]} {...choice} underMark={underMark} />);
 }
 
-/** What other devices had for settings that share one row, each with its name. */
 export function KeptChoicesOf({ titles }: { titles: readonly string[] }) {
   return useKeptChoices().filter((choice) => titles.includes(choice.label)).map((choice) => <KeptRow key={choice.ids[0]} {...choice} underMark />);
 }
