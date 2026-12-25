@@ -315,7 +315,6 @@ const OWN_HTTP_CALL_MS: Record<(typeof OWN_HTTP_SERVERS)[number], number> = {
   agents: AGENTS_TOOL_TIMEOUT_SECONDS * 1_000,
   browser: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
   computer: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
-  data: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
   email: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
   apps: APPS_TOOL_TIMEOUT_SECONDS * 1_000,
 };
@@ -937,7 +936,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           : { ...turn.integrations.browser };
         allowed.push("mcp__browser");
       }
-      if (turn.integrations?.data) { mcpServers.data = { ...turn.integrations.data }; allowed.push("mcp__data"); }
       if (turn.integrations?.email) { mcpServers.email = { ...turn.integrations.email }; allowed.push(...EMAIL_READ_TOOL_NAMES.map((tool) => `mcp__email__${tool}`)); } // Only its reads: a send asks as any tool of a person's own server does.
       if (turn.integrations?.dweb) {
         mcpServers.dweb = {

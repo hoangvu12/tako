@@ -1795,7 +1795,7 @@ describe("a turn with a computer, the built-in browser and the agents server", (
     browser: catalog(syntheticToolNames("agent_browser", 32)),
     agents: catalog(syntheticToolNames("agent", agents)),
     apps: catalog(syntheticToolNames("router", 7)),
-    data: catalog(syntheticToolNames("table", 5)),
+    email: catalog(syntheticToolNames("mail", 5)),
     ...more,
   });
 
@@ -1823,7 +1823,7 @@ describe("a turn with a computer, the built-in browser and the agents server", (
     expect(names).toHaveLength(128);
     expect(names.at(-1)).toBe("ask_user");
     expect(f.recorder.events).toContainEqual(expect.objectContaining({ type: "runtime.notice",
-      message: "Left out some of data this time to fit the model's limit." }));
+      message: "Left out some of email this time to fit the model's limit." }));
     expect(f.recorder.events.some((event) => event.type === "runtime.error")).toBe(false);
   });
 

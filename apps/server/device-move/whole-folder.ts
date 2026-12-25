@@ -175,7 +175,7 @@ async function extras(to: Destination, folder: WholeFolder): Promise<string[]> {
   for (const root of to.folders.values()) {
     for (const entry of await readdir(join(to.dataDir, root), { recursive: true, withFileTypes: true }).catch(() => [])) {
       const path = `${root}/${relative(join(to.dataDir, root), join(entry.parentPath, entry.name)).split(sep).join("/")}`;
-      if (OF_THE_DEVICE.test(path) || (entry.isSymbolicLink() && MADE_BY_THE_APP.test(path))) keep(path);
+      if (entry.isSymbolicLink() && MADE_BY_THE_APP.test(path)) keep(path);
       else found.push({ path, folder: entry.isDirectory() });
     }
   }

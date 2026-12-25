@@ -22,8 +22,8 @@ export const VEGA_CATEGORY_RANGE: readonly string[] = [
 ];
 
 const INK = {
-  dark: { text: "#fcfcfc", muted: "#a3a3a3", hairline: "#333333" },
-  light: { text: "#1a1a18", muted: "#6b6559", hairline: "#c8bda8" },
+  dark: { text: "#fcfcfc", muted: "#a3a3a3", hairline: "#333333", surface: "#111111" },
+  light: { text: "#1a1a18", muted: "#6b6559", hairline: "#c8bda8", surface: "#fbf8f2" },
 } as const;
 
 export function vegaConfig(theme: VegaTheme): Record<string, unknown> {
