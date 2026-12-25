@@ -16,7 +16,7 @@ export function SettingsDevicePicker({ picked, onPick }: { picked: OtherDevice |
   const here = devices.find(({ self }) => self);
   if (!here || devices.length < 2) return null;
   return (
-    <div data-settings-header-actions="">
+    <div data-settings-header-actions="" className="-my-[3px]">
       <SettingsSelect
         aria-label={t("deviceMenu.device")}
         data-settings-select="device"

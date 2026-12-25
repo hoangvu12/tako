@@ -3,6 +3,7 @@ import { BotAvatar } from "@/components/Avatar";
 import { MissingDevicesLine } from "@/components/MissingDevicesLine";
 import { OffWhen } from "@/components/OfflineDevice";
 import { cancelFollowUp as cancel, EVERY_BOT, followUpWhen, useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { systemDialogs } from "@/lib/system-dialog";
 import { friendlyError } from "@/lib/plain-error";
@@ -111,7 +112,7 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
             const owner = state.bots.find((entry) => entry.id === routine.botId);
             return <li key={routine.id} aria-busy={busy.includes(routine.id)}>
               <SwipeRow actions={owner?.deviceOffline ? [] : [{ label: armed === routine.id ? t("mobile.routines.confirmDelete") : t("mobile.routines.delete"), danger: true, onPress: () => void work(routine, "delete") }]}>
-                <div className="flex items-center">
+                <div className={cn("flex items-center", owner?.deviceOffline && "pe-12")}>
                   <button type="button" onClick={() => { setSelectedId(routine.id); setError(null); setArmed(null); }} className="mobile-row flex min-h-[84px] min-w-0 flex-1 items-center gap-3 rounded-2xl px-4 py-3 text-left">
                     {owner && <BotAvatar bot={owner} size={28} animated={false} label="" />}
                     <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-medium leading-[22px] text-ink">{routine.name}</span><span className="block text-[14px] leading-5 text-ink-secondary">{upperFirst(scheduleLabel(routine.schedule))}</span><span className="block text-[14px] leading-5 text-ink-secondary">{routineNextLabel(routine)}</span></span>
