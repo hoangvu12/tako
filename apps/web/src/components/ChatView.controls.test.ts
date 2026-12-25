@@ -6,20 +6,22 @@ import type { Bot, InstanceInfo } from "@/state/store";
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
-  return { menus: [] as { ariaLabel: string; items: { key: string; disabled?: boolean; heading?: string; active?: boolean }[] }[], dispatch: vi.fn(), platform: "other" };
+  return { menus: [] as { ariaLabel: string; items: { key: string; disabled?: boolean; heading?: string; active?: boolean }[] }[], dispatch: vi.fn(), showToolCalls: false, platform: "other" };
 });
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({
-    state: { ...original.initialState, config: null,
+    state: { ...original.initialState, config: fixture.showToolCalls ? { features: { showToolCalls: true } } : null,
       instances: [{ instanceId: "test", driverKind: "codex", displayName: "Test", snapshot: { state: "available" } } as InstanceInfo] },
     dispatch: fixture.dispatch,
   }) };
 });
+// The real useCaptionChrome rides along: it only asks this module for the window chrome.
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: fixture.platform } }, ready: true }),
 }));
+// The trigger still renders, so the markup assertions in this file see the same header.
 vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
   ...await importOriginal<typeof import("./SidebarPopoverMenu")>(),
   SidebarPopoverMenu: (props: { ariaLabel: string; items: never[]; renderTrigger: (state: { open: boolean }) => unknown }) => {
@@ -30,6 +32,7 @@ vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
 vi.mock("./ModelPicker", () => ({ ModelPicker: () => createElement("span", { "data-test-model-control": true }) }));
 
 const { ChatView } = await import("./ChatView");
+const { claudeUpdateTarget } = await import("@/lib/failed-turn");
 afterAll(() => vi.unstubAllGlobals());
 
 const bot: Bot = {
@@ -58,14 +61,16 @@ describe("the header's right side", () => {
 
   it("shows no Stop in the header or the composer while a turn runs: only send and voice", () => {
     vi.stubEnv("VITE_TAKO_VOICE_CALL", "0");
-    const busy = { ...bot, busy: true, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy: true })) };
-    const { markup, controls } = header(busy);
-    expect(controls).not.toContain("Stop this turn");
-    expect(markup).not.toContain("data-composer-stop");
-    expect(markup).not.toContain('aria-label="Stop this turn"');
-    expect(markup).not.toContain('data-call-button="composer"');
-    expect(header({ ...busy, waitingForTeammates: true, busy: false, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy: false, waitingForTeammates: true })) }).markup)
-      .not.toContain("data-composer-stop");
+    {
+      const busy = { ...bot, busy: true, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy: true })) };
+      const { markup, controls } = header(busy);
+      expect(controls).not.toContain("Stop this turn");
+      expect(markup).not.toContain("data-composer-stop");
+      expect(markup).not.toContain('aria-label="Stop this turn"');
+      expect(markup).not.toContain('data-call-button="composer"');
+      expect(header({ ...busy, waitingForTeammates: true, busy: false, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy: false, waitingForTeammates: true })) }).markup)
+        .not.toContain("data-composer-stop");
+    }
     vi.unstubAllEnvs();
   });
 
@@ -74,18 +79,41 @@ describe("the header's right side", () => {
 describe("the Simple header", () => {
   it("is one pill: the avatar and name, with a dot for another busy conversation and no title, role or way back", () => {
     const busyElsewhere: Bot = { ...bot, title: "Research", mainThreadId: "other", tasks: [...bot.tasks!, { threadId: "other", title: "Other", createdAt: 0, busy: true, activity: "working" }] };
-    const simple = renderToStaticMarkup(createElement(ChatView, { bot: busyElsewhere }));
-    const identity = simple.slice(simple.indexOf("data-chathead-identity"), simple.indexOf("data-chathead-controls"));
-    const pill = identity.match(/<button[^>]*data-chathead-pill="true"[^>]*>([\s\S]*?)<\/button>/)!;
-    const crumb = identity.match(/<button[^>]*data-chathead-crumb="true"[^>]*>([\s\S]*?)<\/button>/)!;
-    expect(identity.replace(pill[0], "").replace(crumb[0], "").replace(/<span role="status"[^>]*>[^<]*<\/span>/, "")).not.toMatch(/<(button|a|span)[\s>]/);
-    expect(pill[1]).toContain(">Pepper</span>");
-    expect(crumb[1]).toContain("data-chathead-conversation");
-    expect(simple).not.toContain('data-testid="chat-more"');
+    {
+      const simple = renderToStaticMarkup(createElement(ChatView, { bot: busyElsewhere }));
+      const identity = simple.slice(simple.indexOf("data-chathead-identity"), simple.indexOf("data-chathead-controls"));
+      const pill = identity.match(/<button[^>]*data-chathead-pill="true"[^>]*>([\s\S]*?)<\/button>/)!;
+      // a second conversation splits the pill in one group: the face and name, then a crumb that switches conversations
+      const crumb = identity.match(/<button[^>]*data-chathead-crumb="true"[^>]*>([\s\S]*?)<\/button>/)!;
+      expect(identity.replace(pill[0], "").replace(crumb[0], "").replace(/<span role="status"[^>]*>[^<]*<\/span>/, "")).not.toMatch(/<(button|a|span)[\s>]/);
+      expect(pill[1]).toContain(">Pepper</span>");
+      const group = identity.match(/<div class="([^"]*)" data-chathead-group=""/)!;
+      expect(group[1]!.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "bg-composer", "border-[0.5px]", "border-transparent"]));
+      expect(pill[0].match(/class="([^"]*)"/)![1]!.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "py-[7.5px]"]));
+      expect(crumb[0].match(/class="([^"]*)"/)![1]!.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "py-[7.5px]", "pr-[13.5px]"]));
+      // Away from the bot's main conversation, the crumb names the one on screen.
+      expect(crumb[1]).toContain("data-chathead-conversation");
+      expect(simple).not.toContain('data-testid="chat-more"');
+    }
+  });
+
+  it("opens the bot panel from the pill", () => {
+    fixture.dispatch.mockClear();
+    const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
+    expect(markup).toMatch(/<button[^>]*data-chathead-pill="true"[^>]*aria-label="Open Pepper&#x27;s profile"/);
   });
 });
 
 describe("header name", () => {
+  it("renames only from the bot's settings: no pencil, and the whole pill opens them", () => {
+    const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
+    expect(markup).not.toContain('aria-label="rename Pepper"');
+    const pill = markup.match(/<button[^>]*data-chathead-pill="true"[^>]*>([\s\S]*?)<\/button>/);
+    expect(pill?.[0]).toContain('aria-label="Open Pepper&#x27;s profile"');
+    expect(pill?.[1]).toContain(">Pepper</span>");
+    expect(pill?.[0]).toContain("rounded-full");
+  });
+
   it("draws no working dots in the header pill, keeping one width, while a status still tells a screen reader", () => {
     const render = (shown: Bot) => renderToStaticMarkup(createElement(ChatView, { bot: shown }));
     const busyMarkup = render({ ...bot, busy: true, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy: true })) });
@@ -100,9 +128,38 @@ describe("header name", () => {
     expect(idleMarkup).toMatch(/<span role="status" class="sr-only" data-chathead-status="true"><\/span>/);
     expect(busyMarkup).not.toContain("Stop this turn");
   });
+
+  it("centres the bot in the header's middle column, with the controls in the last", () => {
+    const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
+    const row = markup.match(/data-chathead-row="true" class="([^"]*)"/)?.[1] ?? "";
+    expect(row).toContain("grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]");
+    expect(markup).toMatch(/data-chathead-identity="true" class="[^"]*col-start-2 justify-self-center/);
+    expect(markup).toMatch(/data-chathead-controls="true" class="[^"]*col-start-3/);
+  });
 });
 
 describe("glass header", () => {
+  it("floats the header over the transcript, which starts below it and scrolls on underneath", () => {
+    const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
+    const frame = markup.indexOf("data-glass-frame");
+    const header = markup.indexOf('data-glass-bar="top"');
+    const name = markup.indexOf("data-chathead-row");
+    const scroller = markup.indexOf('class="glass-scroller ');
+    expect(frame).toBeGreaterThan(-1);
+    expect(frame).toBeLessThan(header);
+    expect(header).toBeLessThan(name);
+    expect(name).toBeLessThan(scroller);
+    expect(markup.slice(frame, header)).toContain("[--glass-tint:var(--color-app)]");
+    expect(markup.slice(scroller)).toMatch(/class="glass-scroller-content[^"]*"[^>]*role="log"/);
+  });
+
+  it("fades the transcript into the canvas under the header", () => {
+    const bar = (markup: string) => markup.match(/<div data-glass-bar="top"[^>]*>/)?.[0] ?? "";
+    const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
+    expect(bar(markup)).toContain('data-glass-fade=""');
+    expect(markup).toMatch(/class="glass-scroller [^"]*" style="scroll-padding-bottom:calc\(/);
+  });
+
   it("holds every row's positioned parts inside the transcript, so nothing in it can make the window scroll", () => {
     // An absolutely positioned reply label with no positioned ancestor in the scroller is placed past
     // the window, which then scrolls by script: an app frame's scrollIntoView lifts the whole app off the top.
@@ -137,6 +194,12 @@ describe("thread control placement", () => {
     const markup = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, awaitingThreadSnapshot: true } }));
     expect(markup).toMatch(/<textarea[^>]*disabled=""[^>]*aria-busy="true"/);
   });
+  it("updates only a local Claude Code engine from chat", () => {
+    const claude = { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude" } as InstanceInfo;
+    expect(claudeUpdateTarget(claude)).toBe(claude);
+    expect(claudeUpdateTarget({ ...claude, driverKind: "codex" })).toBeUndefined();
+    expect(claudeUpdateTarget(undefined)).toBeUndefined();
+  });
   it("keeps Retry on the last failed turn after its digest, but never on an older turn", () => {
     const T0 = Date.now();
     const messages: Bot["messages"] = [
@@ -165,7 +228,8 @@ describe("thread control placement", () => {
     messages.push({ id: "next", role: "user", kind: "text", at: T0 + 4, text: "A different request" });
     expect(render()).not.toContain("Try again</button>");
   });
-  it("keeps recovery visible and outside tool folds", () => {
+  it.each([false, true])("keeps recovery visible and outside tool folds when tool calls are %s", (showToolCalls) => {
+    fixture.showToolCalls = showToolCalls;
     const explanation = "automatic recovery: Qwen could not start. Trying Backup · fixture-model once in this thread.";
     const messages: Bot["messages"] = [
       { id: "read", role: "bot", kind: "activity", at: 1, tool: { name: "Read", ok: true } },
@@ -186,7 +250,8 @@ describe("thread control placement", () => {
       fixture.showToolCalls = false;
     }
   });
-  it("shows a model notice as a status row", () => {
+  it.each([false, true])("shows a model notice as a status row when tool calls are %s", (showToolCalls) => {
+    fixture.showToolCalls = showToolCalls;
     const explanation = "OpenCode no longer offers opencode/x-preview-f-free, so this conversation uses opencode/big-pickle.";
     const messages: Bot["messages"] = [
       { id: "read", role: "bot", kind: "activity", at: 1, tool: { name: "Read", ok: true } },
@@ -225,6 +290,13 @@ describe("screen reader announcements", () => {
   it("keeps the transcript log out of live announcements", () => {
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     expect(markup).toMatch(/role="log" tabindex="0" aria-live="off" aria-label="Conversation with Pepper"/);
+  });
+
+  it("does not make the working label a second live region", async () => {
+    const { TurnPresence } = await import("./TurnPresence");
+    const markup = renderToStaticMarkup(createElement(TurnPresence, { avatar: null, visible: true, label: "Running a command", since: 1 }));
+    expect(markup).toContain("Running a command");
+    expect(markup).not.toMatch(/thinking-shimmer[^"]*" aria-live/);
   });
 
   it("renders one visually hidden status line for finished replies", () => {
