@@ -4,7 +4,7 @@ import { takoBotCliOn } from "../drivers/tako-commands.ts";
 import type { TakoTurn } from "../drivers/tako-commands-mcp.ts";
 import { registerPathDir } from "../env-path.ts";
 import { SPAWNED_PROXIES } from "../proxy-paths.ts";
-import { installShellCommand, removeShellCommand, RETIRED_SECRET_RUN_COMMAND, SECRET_RUN_COMMAND, secretRunTokenFile, TAKO_COMMAND, takoTokenFile, writeSecretRunToken } from "../secret-run-command.ts";
+import { installShellCommand, removeShellCommand, SECRET_RUN_COMMAND, secretRunTokenFile, TAKO_COMMAND, takoTokenFile, writeSecretRunToken } from "../secret-run-command.ts";
 
 export type ShellCapabilityKind = "hooks" | "secrets";
 
@@ -19,7 +19,6 @@ export function createEngineShellIntegrations(deps: {
   installShellCommand(commandDir, SECRET_RUN_COMMAND, SPAWNED_PROXIES.secretRun);
   if (takoBotCliOn()) installShellCommand(commandDir, TAKO_COMMAND, SPAWNED_PROXIES.takoCli);
   else removeShellCommand(commandDir, TAKO_COMMAND);
-  removeShellCommand(commandDir, RETIRED_SECRET_RUN_COMMAND);
   registerPathDir(commandDir);
   return {
     commandDir,

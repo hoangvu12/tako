@@ -1656,10 +1656,10 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(await recorder.until((event) => event.type === "turn.completed")).toMatchObject({ ok: true });
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     expect(seen.argv).toContain("features.shell_snapshot=false");
-    expect(seen.calls.find((call: { method: string }) => call.method === "thread/start").params.config["shell_environment_policy.exclude"]).toEqual([
+    expect(seen.calls.find((call: { method: string }) => call.method === "thread/start").params.config["shell_environment_policy.exclude"].toSorted()).toEqual([
       "USER_SECRET_*", "DUSK_REMOTE_MCP_CONFIG_*",
       "DUSK_COMMS_TOKEN", "DUSK_MCP_TOKEN_CONNECTORS", "ELECTRON_RUN_AS_NODE", "GITHUB_PERSONAL_ACCESS_TOKEN", "OVERRIDDEN",
-    ]);
+    ].toSorted());
   });
 
   it("keeps working with a Codex that cannot say whether snapshots are off, connector records still excluded", async () => {

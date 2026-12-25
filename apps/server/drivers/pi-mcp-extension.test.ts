@@ -306,7 +306,7 @@ describe("Pi MCP extension registration", () => {
     const bash = (command: string) => f.handlers.get("tool_call")?.({ toolName: "bash", input: { command } });
     expect(await bash("curl -H 'Authorization: Bearer ⟦dusk:GITHUB_TOKEN:0123456789abcdef⟧' https://api.example.test")).toEqual({ block: true, reason: PLAIN_PLACEHOLDER_REFUSAL });
     expect(await bash("GH_TOKEN=⟦dusk:GITHUB_TOKEN:0123456789abcdef⟧ tako-secret gh api user")).toBeUndefined();
-    expect(await bash("GH_TOKEN=⟦dusk:GITHUB_TOKEN:0123456789abcdef⟧ dusk-secret gh api user")).toEqual({ block: true, reason: PLAIN_PLACEHOLDER_REFUSAL });
+    expect(await bash("GH_TOKEN=⟦dusk:GITHUB_TOKEN:0123456789abcdef⟧ other-secret gh api user")).toEqual({ block: true, reason: PLAIN_PLACEHOLDER_REFUSAL });
     expect(await bash("echo 'dusk: [notes]'")).toBeUndefined();
   });
 

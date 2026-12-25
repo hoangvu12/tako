@@ -39,7 +39,7 @@ const ada = bot("ada", "Ada", [
   task("ada-pictures", "Find pictures", { parent: { botId: "ada", threadId: "ada-work" }, ...running }),
 ]);
 const bo = bot("bo", "Bo", [task("bo-main", "Bo"), task("bo-work", "Changelog", { openedBy: asked(), busy: true, updatedAt: 9 })]);
-const elsewhere = bot("server-a-helper", "dusk bot", [task("server-a-main", "Hello"), task("count", "Count files", { parent: { botId: "helper", threadId: "plan" }, ...running })], { sidebarHidden: true });
+const elsewhere = bot("server-a-helper", "Scout", [task("server-a-main", "Hello"), task("count", "Count files", { parent: { botId: "helper", threadId: "plan" }, ...running })], { sidebarHidden: true });
 
 let host: HTMLDivElement;
 let root: Root;
@@ -69,7 +69,7 @@ describe("child threads", () => {
   it("nests what a conversation started under it, here and on another Device, without the bot's own name, and opens each", () => {
     show(createElement(ConversationsCard, { bot: helper }));
     const nested = host.querySelector('[data-fold-tree="plan"]')!;
-    expect([...nested.querySelectorAll("[data-child-thread]")].map((row) => row.textContent)).toEqual(["Draft the notes", "Count filesdusk bot"]);
+    expect([...nested.querySelectorAll("[data-child-thread]")].map((row) => row.textContent)).toEqual(["Draft the notes", "Count filesScout"]);
     click(nested.querySelector('[data-child-thread="count"]'));
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "openTab", tab: { kind: "helper", botId: "server-a-helper", threadId: "count", name: "Count files" } });
   });

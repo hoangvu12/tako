@@ -112,9 +112,7 @@ export const SAVED_NAMES = {
   "dusk.mobile.pairAttempt.<id>": { own: "the id of one pairing try" },
   "dusk.mobile.push.<id>": { own: "what a place was last told about notifications" },
   "dusk.mobile.secretsAfterFirstUnlock": { own: "which keychain items were rewritten" },
-  "dusk.mobile.legacyMoved": { own: "the move from the app's first name is done" },
   "token.<id>": { own: "the phone's sign-in to a place, written when it is linked" },
-  "omb.<id>": { own: "what the app kept under its first name, moved and removed" },
 
   "duskbot.slowFrames": { own: "slow frames the frame meter recorded" },
   "dusk-dev-tools": { own: "set in the browser's console by a developer" },
