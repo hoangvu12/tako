@@ -7,7 +7,7 @@ import {
   copyTranscriptToClipboard,
   downloadMarkdownTranscript,
   formatTranscriptMarkdown,
-  slugifyTranscriptFilename,
+  transcriptFilename,
 } from "@/lib/export-transcript";
 import { cn } from "@/lib/cn";
 import { COPY_FEEDBACK_MS } from "@/lib/copy-text";
@@ -91,7 +91,7 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
       label: t("chat.export.download"),
       icon: <Download size={16} />,
       disabled: !hasMessages,
-      onSelect: () => downloadMarkdownTranscript(slugifyTranscriptFilename(bot.name), transcript()),
+      onSelect: () => downloadMarkdownTranscript(transcriptFilename(bot.name), transcript()),
     },
     ...(usage ? [{
       key: "usage",

@@ -37,13 +37,6 @@ export interface EmailHeader {
   preview: string;
 }
 
-export interface ThreadMessage {
-  id: string;
-  at: number;
-  /** The sender's lower-case address, or "" when the answer named none. */
-  from: string;
-}
-
 export type ReadTrouble = "signed-out" | "home-offline" | "pick-account" | "failed";
 export type ReadState = "ready" | "not-connected" | "not-allowed" | ReadTrouble;
 
@@ -63,7 +56,6 @@ export class SourceError extends Error {
 const READS = {
   inbox: { app: "gmail", allowedBy: "gmail_search_email" },
   message: { app: "gmail", allowedBy: "gmail_search_email" },
-  thread: { app: "gmail", allowedBy: "gmail_get_thread" },
   profile: { app: "gmail", allowedBy: "gmail_get_profile" },
   calendars: { app: "googlecalendar", allowedBy: "google_calendar_list_calendars" },
   events: { app: "googlecalendar", allowedBy: "google_calendar_list_events" },
@@ -79,7 +71,6 @@ const ADDRESS = /^[\w.+][\w.+-]*@[\w-]+(?:\.[\w-]+)+$/;
 const PRIMARY_CALENDAR = { id: "primary", name: "primary", primary: true, owned: true, read: true } as const;
 const EVENT_FIELDS = "items(id,status,summary,description,location,start,end,originalStartTime,recurringEventId,iCalUID,organizer/email,attendees(email,displayName,self,organizer,resource,responseStatus),hangoutLink,conferenceData/entryPoints(entryPointType,uri))";
 const CALENDAR_FIELDS = "items(id,summary,primary,accessRole,selected,hidden)";
-const THREAD_FIELDS = "messages(id,internalDate,payload/headers)";
 
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
@@ -129,11 +120,6 @@ function oneLine(value: unknown, max: number): string {
 const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'" };
 /** Gmail API v1 escapes HTML characters in a message's snippet. */
 const snippetText = (value: unknown): string => flat(value).replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => ENTITIES[entity]!);
-
-function addressIn(sender: string): string {
-  const candidate = (/<([^<>\s]+)>/.exec(sender)?.[1] ?? sender).trim().toLowerCase();
-  return ADDRESS.test(candidate) ? candidate : "";
-}
 
 function calendarEvent(raw: unknown, calendar: { id: string; owned: boolean }): CalendarEvent | null {
   const item = record(raw);
@@ -222,18 +208,6 @@ export function messageFromData(data: unknown): EmailHeader {
   };
 }
 
-export function threadFromData(data: unknown): ThreadMessage[] {
-  const list = listIn(data, "messages");
-  if (!list) throw new Error("the Gmail thread had no message list");
-  const messages = list.flatMap((raw): ThreadMessage[] => {
-    const item = record(raw);
-    const id = idOf(item);
-    return item && id ? [{ id, at: sentAt(item), from: addressIn(flat(headerValue(item, "from"))) }] : [];
-  });
-  if (list.length > 0 && messages.length === 0) throw new Error("none of the thread's messages could be read");
-  return messages;
-}
-
 export function profileFromData(data: unknown): string {
   const address = record(data)?.emailAddress;
   const normalised = typeof address === "string" ? address.trim().toLowerCase() : "";
@@ -280,14 +254,10 @@ export interface ReadSession {
   apps: Record<ReadApp, ReadState>;
   events(fromMs: number, toMs: number): Promise<CalendarEvent[]>;
   newMail(input: { since: number; seen: ReadonlySet<string>; limit: number }): Promise<NewMail>;
-  /** Null only when Gmail says the message is gone. */
-  message(messageId: string): Promise<EmailHeader | null>;
-  thread(threadId: string): Promise<ThreadMessage[] | null>;
   address(): Promise<string>;
 }
 
 export interface ConnectedReads {
-  anyConnected(): Promise<boolean>;
   open(botId: string): Promise<ReadSession>;
 }
 
@@ -368,8 +338,6 @@ export function createConnectedReads(deps: ConnectedReadDeps): ConnectedReads {
         const emails = (await inParallel(unseen.slice(0, limit), AT_ONCE, message)).filter((email) => email !== null);
         return { emails: emails.sort((a, b) => b.at - a.at), unreadBeyondLimit: Math.max(0, unseen.length - limit), listTruncated };
       },
-      message,
-      thread: (id) => orGone(read(READS.thread, pathTo(["users", "me", "threads", id], [["format", "metadata"], ["metadataHeaders", "From"], ["fields", THREAD_FIELDS]]), threadFromData)),
       async address() {
         const known = from.gmail.account?.identity?.trim().toLowerCase();
         return known && ADDRESS.test(known) ? known : read(READS.profile, pathTo(["users", "me", "profile"]), profileFromData);
@@ -378,7 +346,6 @@ export function createConnectedReads(deps: ConnectedReadDeps): ConnectedReads {
   }
 
   return {
-    anyConnected: async () => (await deps.accounts()).some((account) => (READ_APPS as readonly string[]).includes(account.app)),
     open,
   };
 }
