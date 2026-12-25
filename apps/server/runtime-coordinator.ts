@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import type { BeginTurnRequest, Coordinator, CoordinatorHost, CoordinatorOptions, HandoffOptions, HandoffView, HostTurnResult, JobFromAway, LiveHandoffEdge, ConversationAddress } from "./coordinator.ts";
 import type { StoppedBy } from "../../packages/shared/bot-work.ts";
@@ -683,7 +684,7 @@ export class RuntimeCoordinator implements Coordinator {
     const at = rows.findIndex(o => o.id === a.id);
     return rows.slice(0, Math.max(at, 0))
       .filter(o => o.parentId !== undefined && o.parentId !== a.parentId && !o.redoOf && o.mode === a.mode
-        && o.level === a.level && o.doneWhen === a.doneWhen
+        && o.level === a.level && o.doneWhen === a.doneWhen && isDeepStrictEqual(o.folder, a.folder)
         && o.assignee.botId === a.assignee.botId
         && (o.status === "completed" || (!isTerminal(o) && o.assignee.destination.threadId !== a.assignee.destination.threadId))
         && sameRequest(o.brief, a.brief) && personSaid(o) === personSaid(a))

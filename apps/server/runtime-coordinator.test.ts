@@ -435,6 +435,18 @@ describe("RuntimeCoordinator: one answer to the same request from two teammates"
     expect(w.host.reports.map((report) => report.child.id).sort()).toEqual([first.node.id, second.node.id].sort());
   });
 
+  it("works on both when they are about different project folders", async () => {
+    const w = world(hold);
+    sharing(w);
+    const about = (source: ConversationAddress, generation: string, target: ConversationAddress, cwd: string) => {
+      begun(w, source, generation);
+      return w.coordinator.enqueue(source, generation, undefined, target, ASK, { folder: { cwd } }).id;
+    };
+    const first = about(chief, "gen-1", builder, "/projects/shop"), second = about(lead, "gen-2", builderForLead, "/projects/blog");
+    w.coordinator.tick(); await flush();
+    expect(w.host.runs.filter((run) => run.node.botId === "builder").map((run) => run.node.id)).toEqual([first, second]);
+  });
+
   it("gives the answer at once when it came while the second request waited for its turn", async () => {
     const w = world(hold);
     sharing(w);
