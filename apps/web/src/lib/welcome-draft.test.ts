@@ -38,6 +38,15 @@ describe("the welcome draft", () => {
     }
   });
 
+  it("resumes a run saved on a screen the first run no longer shows on the AI choice, a Tako cloud run included", () => {
+    for (const beat of ["place", "phone", "permissions"]) {
+      local.values.set(WELCOME_DRAFT_KEY, JSON.stringify({ version: WELCOME_VERSION, beat }));
+      expect(readWelcomeDraft(), beat).toEqual({ beat: "ai" });
+    }
+    local.values.set(WELCOME_DRAFT_KEY, JSON.stringify({ version: WELCOME_VERSION, beat: "making", cloud: true }));
+    expect(readWelcomeDraft()).toEqual({ beat: "ai" });
+  });
+
   it("ignores anything it did not write", () => {
     for (const junk of ["{", "null", "[]", JSON.stringify({ version: WELCOME_VERSION, beat: "reel" })]) {
       local.values.set(WELCOME_DRAFT_KEY, junk);

@@ -8,6 +8,7 @@ import {
   firstRunPatch,
   hintSeen,
   hintSeenPatch,
+  knownBeat,
   LOCAL_VIEWER,
   MET_CHIEF_HINT,
   resumeBeat,
@@ -150,6 +151,7 @@ describe("persistence patches", () => {
 
 describe("the first run's screens", () => {
   it("resumes a screen this run no longer shows on the AI choice, never back on the hello", () => {
+    for (const retired of ["account", "checkout", "bring", "making"]) expect(knownBeat(retired), retired).toBe("ai");
     expect(resumeBeat(["welcome", "ai"], "welcome")).toBe("welcome");
     expect(resumeBeat(["welcome"], "ai"), "an AI found already: only the hello").toBe("welcome");
     expect(resumeBeat(["welcome", "ai"], "skills"), "its skills are looked for again").toBe("ai");

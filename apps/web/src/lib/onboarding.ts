@@ -70,8 +70,11 @@ export function hintSeenPatch(
 export const BEAT_ORDER = ["welcome", "ai", "skills"] as const;
 export type BeatId = (typeof BEAT_ORDER)[number];
 
+const RETIRED_BEATS = ["account", "checkout", "bring", "making", "place", "phone", "permissions"] as const;
+
 export function knownBeat(saved: unknown): BeatId | undefined {
-  return BEAT_ORDER.includes(saved as BeatId) ? saved as BeatId : undefined;
+  if (BEAT_ORDER.includes(saved as BeatId)) return saved as BeatId;
+  return RETIRED_BEATS.includes(saved as (typeof RETIRED_BEATS)[number]) ? "ai" : undefined;
 }
 
 export function resumeBeat(beats: readonly BeatId[], saved: BeatId | undefined): BeatId {
