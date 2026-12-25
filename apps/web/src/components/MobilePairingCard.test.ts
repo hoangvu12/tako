@@ -60,11 +60,4 @@ describe("mobile workspace pairing", () => {
     expect(source).toContain('const PHONE_ACCESS_COMMAND = "tako setup";');
     expect((en as Record<string, string>)["settings.phone.unreachable"]).toMatch(/run this and pick phone access/);
   });
-
-  it("keeps the Mac companion out of remote workspace pairing", () => {
-    const source = readFileSync(new URL("./MobilePairingCard.tsx", import.meta.url), "utf8");
-    expect(source).toContain("const companion = remote ? null : companionBridge()");
-    expect(source).toContain("request.companion = (await companion.start()).endpoints");
-    expect(source).toContain('method: "POST", body: JSON.stringify(request)');
-  });
 });

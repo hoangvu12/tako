@@ -135,8 +135,8 @@ it("on another server's page (a place, or this app as a client of one) the app's
   }
 });
 
-it("finds the app's updater on the page main hands it to", async () => {
-  window.duskDesktop = { app: { version: "0.2.26", ownPage: true }, appUpdate: bridge } as unknown as typeof window.duskDesktop;
+it("finds the app's updater on another server's page, which main hands it to", async () => {
+  window.duskDesktop = { app: { version: "0.2.26", ownPage: false }, appUpdate: bridge } as unknown as typeof window.duskDesktop;
   try {
     now = { ready: "0.2.28", mode: "self" };
     await act(async () => { root.render(createElement(AppVersionRow, { fallback: createElement("p", { "data-fallback": "" }) })); });

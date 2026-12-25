@@ -1,9 +1,7 @@
-import { createElement, type ComponentProps } from "react";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot, InstanceInfo } from "@/state/store";
-import type { ApprovalModeSelector } from "./ApprovalModeSelector";
-import type { ModelPicker } from "./ModelPicker";
 
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
@@ -32,14 +30,7 @@ vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
   },
 }));
 vi.mock("@/lib/cloud-guest", () => ({ useReactor: () => "user" }));
-vi.mock("./ModelPicker", () => ({ ModelPicker: (props: ComponentProps<typeof ModelPicker>) => {
-  fixture.model = props;
-  return createElement("span", { "data-test-model-control": true });
-} }));
-vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: (props: ComponentProps<typeof ApprovalModeSelector>) => {
-  fixture.approval = props;
-  return createElement("span", { "data-test-approval-control": true });
-} }));
+vi.mock("./ModelPicker", () => ({ ModelPicker: () => createElement("span", { "data-test-model-control": true }) }));
 
 const { ChatView } = await import("./ChatView");
 const { claudeUpdateTarget } = await import("@/lib/failed-turn");

@@ -166,7 +166,7 @@ describe("no way for a phone to reach this workspace", () => {
   });
 
   it("gives a server of the person's own the setup command, from the desktop app too", async () => {
-    vi.stubGlobal("duskDesktop", {});
+    vi.stubGlobal("duskDesktop", { app: { ownPage: false } });
     await refuseUnreachable();
     await mount({});
     await flush();

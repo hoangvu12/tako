@@ -189,10 +189,10 @@ describe("chat transcript rows", () => {
   it("says why an off Read this aloud is off under its name, until the server has a voice", async () => {
     const speak = async () => (await menusWith(t("chat.speak.read"))).map((item) => `${item.title}${item.disabled ? ` (off: ${item.note})` : item.note}`);
     const withTts = (tts: NonNullable<AppState["config"]>["tts"]) => rowRendersAfter((current) => reducer(current, { type: "configStatus", config: { ...current.config!, tts } }));
-    await withTts({ configured: false, ready: false, provider: "elevenlabs", models: [], voice: "" });
+    await withTts({ configured: false, ready: false, provider: "elevenlabs", voice: "" });
     const off = `${t("chat.speak.needsKey")} (off: ${t("chat.speak.needsKey")})`;
     expect(await speak()).toEqual([off, off]);
-    await withTts({ configured: true, ready: true, provider: "elevenlabs", models: [], voice: "voice-1" });
+    await withTts({ configured: true, ready: true, provider: "elevenlabs", voice: "voice-1" });
     expect(await speak()).toEqual([t("chat.speak.read"), t("chat.speak.read")]);
   });
 });
