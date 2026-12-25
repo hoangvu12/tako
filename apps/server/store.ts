@@ -1077,7 +1077,7 @@ export class Store {
   }
 
   applyModelDefault(id: string, modelSelection: ModelSelection): BotRecord | null {
-    const previous = this.bot(id);
+    const previous = this.ownBot(id);
     if (!previous) return null;
     const next: BotRecord = { ...previous, modelSelection: structuredClone(modelSelection), modelChosen: undefined, tasks: this.withDefaultModel(previous, modelSelection) };
     this.saveBots(this.bots.map((candidate) => candidate.id === id ? next : candidate));
