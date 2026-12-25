@@ -316,9 +316,6 @@ describe("screen reader announcements", () => {
   });
 });
 
-describe("a bot this person can only view", () => {
-});
-
 describe("a subagent's view", () => {
   const subagentView = (status: "running" | "done" | "failed"): Bot => ({
     ...bot, tasks: [{ ...bot.tasks![0]!, parent: { botId: "bot", threadId: "main" }, subagent: { status } }],
