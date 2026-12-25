@@ -52,7 +52,7 @@ describe("keep-warm ping shape", () => {
   });
 
   it("drops the harness's hooks and denies every tool", () => {
-    const settings = keepWarmSettings({ apiKeyHelper: "x", claudeMdExcludes: ["/h"], hooks: { PostToolUse: [] } }, "deny");
+    const settings = keepWarmSettings({ apiKeyHelper: "x", claudeMdExcludes: ["/h"], hooks: { PostToolUse: [] } }, { command: "deny" });
     expect(settings).toEqual({
       apiKeyHelper: "x",
       claudeMdExcludes: ["/h"],
