@@ -220,13 +220,31 @@ const looseRepeat = (node: Node): boolean => {
   return inner.kind === "repeat" && inner.max === undefined;
 };
 
+const MAX_WAYS = 10_000;
+
+function ways(node: Node): number {
+  const inner = unwrap(node);
+  if (inner.kind === "alt") {
+    const each = inner.branches.map(ways);
+    const ambiguous = inner.branches.some((one, index) => inner.branches.slice(index + 1).some((other) => overlap(first(one), first(other))));
+    return ambiguous ? each.reduce((sum, count) => sum + count, 0) : Math.max(...each);
+  }
+  if (inner.kind === "repeat") {
+    const max = inner.max ?? Infinity;
+    return waysRepeated(inner.body, max) * (max - inner.min + 1);
+  }
+  return 1;
+}
+
+function waysRepeated(body: Node, times: number): number {
+  const once = ways(body);
+  return once === 1 ? 1 : once ** times;
+}
+
 function backtracks(node: Node): string | undefined {
   if (node.kind === "repeat" && (node.max === undefined || node.max > 1) && unbounded(node.body)) return "it repeats a part that already repeats without limit";
-  if (node.kind === "repeat" && node.max === undefined) {
-    const body = unwrap(node.body);
-    if (body.kind === "alt" && body.branches.some((one, index) => body.branches.slice(index + 1).some((other) => overlap(first(one), first(other))))) {
-      return "it repeats a choice whose branches can start with the same character";
-    }
+  if (node.kind === "repeat" && (node.max === undefined || node.max > 1) && waysRepeated(node.body, node.max ?? Infinity) > MAX_WAYS) {
+    return "it repeats a choice that can match the same text in too many ways";
   }
   if (node.kind === "seq") {
     for (const [index, item] of node.items.entries()) {
