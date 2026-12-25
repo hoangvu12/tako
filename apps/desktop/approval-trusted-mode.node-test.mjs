@@ -136,20 +136,23 @@ test("a lost grant waits for a newer choice over the same thread: applied, it st
   }
 });
 
-test("a lost grant for every thread is revoked everywhere but on a thread that got a newer choice", async () => {
+test("a lost grant for every thread is revoked everywhere but on a thread that chose the same level since", async () => {
   const proc = fakeProcess();
-  const coordinator = createTrustedApprovalModeCoordinator({ randomId: idSequence(REQUEST_ID, REQUEST_ID_2, REQUEST_ID_3, "123e4567-e89b-42d3-a456-426614174003") });
+  const coordinator = createTrustedApprovalModeCoordinator({ randomId: idSequence(REQUEST_ID, REQUEST_ID_2, REQUEST_ID_3, "123e4567-e89b-42d3-a456-426614174003", "123e4567-e89b-42d3-a456-426614174004") });
   const first = coordinator.request(proc, "bot-1", "full", { allThreads: true });
-  const second = coordinator.request(proc, "bot-1", "edits", { threadId: "thread-1", threadOnly: true });
-  coordinator.receive(proc, applied(REQUEST_ID_2, "full", { "thread-1": "edits", "thread-2": "full" }));
+  const second = coordinator.request(proc, "bot-1", "full", { threadId: "thread-1", threadOnly: true });
+  const granted = applied(REQUEST_ID_2, "full", { "thread-1": "full", "thread-2": "full", "thread-3": "edits" });
+  coordinator.receive(proc, granted);
+  for (const phase of ["confirm", "activate", "finalize"]) coordinator.receive(proc, { type: `approval-trusted-mode-${phase}-result`, requestId: REQUEST_ID_2, ok: true });
+  coordinator.receive(proc, { ...granted, type: "approval-trusted-mode-commit-result" });
   await second;
   coordinator.receive(proc, lost(REQUEST_ID));
-  const revokes = proc.messages.slice(2);
+  const revokes = proc.messages.filter(({ type, mode }) => type === "approval-trusted-mode-set" && mode === "ask");
   assert.deepEqual(revokes.map(({ mode, threadId, allThreads }) => ({ mode, threadId, allThreads })), [
     { mode: "ask", threadId: undefined, allThreads: undefined },
     { mode: "ask", threadId: "thread-2", allThreads: undefined },
   ]);
-  for (const { requestId } of revokes) coordinator.receive(proc, applied(requestId, "ask", { "thread-1": "edits", "thread-2": "ask" }));
+  for (const { requestId } of revokes) coordinator.receive(proc, applied(requestId, "ask", { "thread-1": "full", "thread-2": "ask", "thread-3": "edits" }));
   await assert.rejects(first, /did not match/);
 });
 
