@@ -21,7 +21,7 @@ Assertions cover:
 
 - `POST /tailscale/refresh` recovering a MagicDNS name after a failed probe.
 - Advertising `http://fixture.tail1234.ts.net:8787` on the configured companion
-  port while preserving the separate hosted HTTPS endpoint.
+  port while preserving a separately configured HTTPS endpoint.
 - Not advertising bare CGNAT IPs as phone routes or opening a pairing window.
 - Candidate fallback, clearing stale names, and distinct diagnostics for GUI
   startup, malformed JSON, and a status with no DNS name. Raw output is not logged.
@@ -31,6 +31,6 @@ This proves the discovery/control contract, not a particular customer's
 Tailscale installation, iOS transport behavior, or reachability over cellular.
 For an end-to-end acceptance check, use a disposable Mac/phone pairing, verify
 that Remote access reports the MagicDNS name, then switch the phone from Wi-Fi
-to cellular with Tailscale connected on both devices. Keep public tunnel/DNS
-failures separate: a hosted URL returning a deployment 404 is not repaired by
-successful MagicDNS discovery.
+to cellular with Tailscale connected on both devices. Keep the failures of a
+public address of your own separate: successful MagicDNS discovery does not
+repair them.
