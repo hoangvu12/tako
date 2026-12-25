@@ -3,6 +3,14 @@ import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
 
+import { APP_ACCOUNTS_FILE } from "../app-accounts/store.ts";
+import { APP_TOKENS_FILE, APP_TOKENS_KEY_FILE } from "../app-tokens/store.ts";
+import { SEAL_IDENTITY_FILE } from "../card-seal.ts";
+import { EMAIL_FILE, EMAIL_KEY_FILE } from "../email/store.ts";
+import { KEYS_OF_THIS_DEVICE_FILE, SHARED_KEYS_FILE } from "../home/keys.ts";
+import { CONTACTS_FILE, CONTACTS_KEY_FILE } from "../host/vault-contacts.ts";
+import { LOGINS_FILE, LOGINS_KEY_FILE } from "../login-store.ts";
+import { WEBHOOK_KEY_FILE } from "../webhooks.ts";
 import { codexAccess } from "../testing/codex-access.ts";
 import { namedApprovalParams } from "./codex-read-profile.ts";
 import { claudeDenyRules, claudeRulePath, engineReadScope } from "./engine-read-scope.ts";
@@ -65,6 +73,14 @@ it.skipIf(process.platform !== "linux")("gives a Codex command no link that lead
   const scope = engineReadScope({ dataDir: data, home, cwd: project, botId: "b1", threadId: "t1" });
   expect(askAccess(scope, project, join(home, "shortcut"))).toBe("none");
   expect(askAccess(scope, project, join(home, "work"))).toBe("read");
+});
+
+it("hides every store of passwords and keys before it exists, so an engine already running cannot read one made later", () => {
+  const { data, home, project } = dataDir();
+  const { hidden } = engineReadScope({ dataDir: data, home, cwd: project, botId: "b1", threadId: "t1" });
+  const stores = [EMAIL_FILE, EMAIL_KEY_FILE, LOGINS_FILE, LOGINS_KEY_FILE, CONTACTS_FILE, CONTACTS_KEY_FILE, APP_TOKENS_FILE, APP_TOKENS_KEY_FILE,
+    APP_ACCOUNTS_FILE, SHARED_KEYS_FILE, KEYS_OF_THIS_DEVICE_FILE, WEBHOOK_KEY_FILE, SEAL_IDENTITY_FILE, join("e2b", "box", "id_ed25519")];
+  expect(stores.filter((name) => !covers(hidden, join(data, name)))).toEqual([]);
 });
 
 it("adds nothing for the chat's folder when the chat works in it", () => {

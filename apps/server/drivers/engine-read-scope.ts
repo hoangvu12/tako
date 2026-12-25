@@ -9,7 +9,9 @@ import { AGENT_TOOLS_DIR } from "../tool-output-file.ts";
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 /** Hidden even before they exist, so a warm engine process does not miss one made after it started. */
-const ALWAYS_HIDDEN_DATA = ["config.json", "config.json.last-good", "messages.db", "runtime.db", "bots.json", "engine-homes", "providers", "ssh", "people", "browser"];
+const ALWAYS_HIDDEN_DATA = ["config.json", "config.json.last-good", "messages.db", "runtime.db", "bots.json", "engine-homes", "providers", "ssh", "people", "browser", "e2b",
+  "email.json.enc", "email-key", "logins.json.enc", "logins-key", "contacts.json.enc", "contacts-key", "app-tokens.json.enc", "app-tokens-key",
+  "app-accounts.json.enc", "api-keys.json.enc", "api-keys-of-this-device.json.enc", "browser-engine-key", "webhook-key", "seal-identity.key"];
 const INSTALL_FAMILIES = [["/var/lib", "tako"], ["/etc", "tako"], ["/run", "tako"]] as const;
 
 export interface ReadScopeInput {
