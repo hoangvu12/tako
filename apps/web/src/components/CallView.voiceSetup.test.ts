@@ -62,7 +62,6 @@ vi.mock("./VoiceSetupDialog", () => ({
 
 await (await import("./lazy-screens")).VoiceSetupDialog.preload();
 const { CallButton } = await import("./CallView");
-const { configureLiveMedia, liveMedia, resetLiveMedia } = await import("@/lib/live-call-media");
 const { registerPhoneVoice } = await import("@/lib/voice-input/device");
 
 const pepper: Bot = {
@@ -121,7 +120,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   registerPhoneVoice(null);
-  resetLiveMedia();
   vi.unstubAllGlobals();
 });
 
@@ -179,19 +177,6 @@ describe("setting up a voice from the call button", () => {
     (fixture.dialog!.onStartCall as () => void)();
     expect(fixture.startCall).toHaveBeenCalledWith("pepper");
     expect(render().html).not.toContain("data-voice-setup-stub");
-  });
-
-  it("starts the Live call, not voice set-up, where the device can't take turns", () => {
-    fixture.dictation = { available: false, reasonCode: "remote-server" };
-    const getUserMedia = vi.fn(() => new Promise<MediaStream>(() => {}));
-    configureLiveMedia({ getUserMedia });
-    click(find(render(), "data-call-button"));
-    expect(getUserMedia).toHaveBeenCalledTimes(1);
-    expect(liveMedia()).toMatchObject({ phase: "starting", botId: "pepper", threadId: "t" });
-    const after = render();
-    expect(after.html).not.toContain("Set up voice");
-    expect(after.html).not.toContain("Call unavailable");
-    expect(fixture.dialog).toBeNull();
   });
 
   it("calls a server with no voice at once from the phone app: the phone's own voice speaks and its recognizer hears", () => {

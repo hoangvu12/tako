@@ -25,9 +25,9 @@ export const serviceKey = (cfg: KeyedConfig, id: AnyService): string => (id === 
 export const serviceKeyIsAway = (id: AnyService): boolean => id !== "local" && anyKeyMustComeFromHome(KEYS[id].item);
 export const serviceKeyHint = (cfg: KeyedConfig, id: AnyService): { last4?: string } => keyHint(serviceKey(cfg, id));
 
-/** The service picked for calls; before anyone picked, the first of `available` that has a key. */
+/** The service picked for calls; before anyone picked, the first of `available` that has a key, or whose key waits at home. */
 export function callServiceOf(cfg: KeyedConfig, available: readonly VoiceServiceId[]): VoiceServiceId | "local" | null {
-  return cfg.voice?.callService ?? available.find((id) => serviceKey(cfg, id)) ?? null;
+  return cfg.voice?.callService ?? available.find((id) => serviceKey(cfg, id)) ?? available.find(serviceKeyIsAway) ?? null;
 }
 
 export function voiceSettingsFor(cfg: KeyedConfig, available: readonly VoiceServiceId[]): VoiceSettings {

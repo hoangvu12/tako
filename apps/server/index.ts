@@ -258,7 +258,7 @@ import {
 } from "./store.ts";
 import * as tts from "./tts/index.ts";
 import { createStopLineRoutes } from "./routes/stop-line.ts";
-import { CallController, CallSignedOutError } from "./voice/controller.ts"; import { callHistory, callInstructions, requestNote } from "./voice/opening.ts"; import { isStopCommand } from "./stop-command.ts";
+import { CallController, CallSignedOutError } from "./voice/controller.ts"; import { callHistory, callInstructions, requestNote } from "./voice/opening.ts";
 import { createCallServices } from "./voice/registry.ts"; import { callServiceOf, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor } from "./voice/settings.ts";
 import { createCallWords } from "./voice/call-words.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
 import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts";
@@ -6185,7 +6185,7 @@ function directSendRefusal(botId: string, threadId: string): DirectSendRefused |
 }
 
 async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendReceipt> {
-  const { botId, threadId, text, sendId, replyTo, sender, trigger, via, callId, personPresent, app, followUp, mentions, relayed, refs } = input;
+  const { botId, threadId, text, sendId, replyTo, sender, trigger, via, callId, personPresent, app, followUp, mentions, relayed, refs } = input, fromApp = Boolean(app) && via !== "call";
   const refused = directSendRefusal(botId, threadId);
   if (refused) throw refused;
   let inLine: { done: () => void } | undefined;
@@ -6262,7 +6262,7 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
       };
       let currentAtStart = owner();
 
-      const typedStop = await stopOnTypedCommand({ botId, threadId, text, trigger, personPresent, fromApp: Boolean(app), busy: currentAtStart.busy === true, row: { replyToId: replyTo?.id, sendId, sender, ...lineViaFields(via, callId), ...(relayed ? { relayed: true } : {}) } });
+      const typedStop = await stopOnTypedCommand({ botId, threadId, text, trigger, personPresent, fromApp, busy: currentAtStart.busy === true, row: { replyToId: replyTo?.id, sendId, sender, ...lineViaFields(via, callId), ...(relayed ? { relayed: true } : {}) } });
       if (typedStop) return typedStop;
       const turn = quickReplies.inLine(threadId);
       inLine = turn;
@@ -6270,12 +6270,12 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
       currentAtStart = owner();
       if (!currentAtStart.busy) turn.done();
       if (currentAtStart.busy) {
-        const personsOwn = personPresent && !app && (trigger.kind === "user" || trigger.kind === "owner"), queuedPrompt = (app?.context ?? "") + personPrompt({ sender, via, relayed }, promptWithReply(text, replyTo, userNameFor()));
+        const personsOwn = personPresent && !fromApp && (trigger.kind === "user" || trigger.kind === "owner"), queuedPrompt = (app?.context ?? "") + personPrompt({ sender, via, relayed }, promptWithReply(text, replyTo, userNameFor()));
         const instance = runningTurnInstance(currentAtStart, threadId);
         let steered: SteerOutcome = "refused";
         const steerInput = extractTurnImages(text);
         const carriesImages = steerInput.images.length > 0;
-        if (!app && (trigger.kind === "user" || trigger.kind === "owner") && introTurns.has(threadId) && introAllowed(store.messagesFor(threadId))) { const queued = queueSteeredMessage(currentAtStart.id, threadId, text, { replyToId: replyTo?.id, sendId, mentions, refs, prompt: queuedPrompt, sender, trigger, via, callId, first: true }); await interruptDirectThread(botId, threadId); return { ok: true as const, queued: true as const, queueId: queued.id, threadId }; }
+        if (!fromApp && (trigger.kind === "user" || trigger.kind === "owner") && introTurns.has(threadId) && introAllowed(store.messagesFor(threadId))) { const queued = queueSteeredMessage(currentAtStart.id, threadId, text, { replyToId: replyTo?.id, sendId, mentions, refs, prompt: queuedPrompt, sender, trigger, via, callId, first: true }); await interruptDirectThread(botId, threadId); return { ok: true as const, queued: true as const, queueId: queued.id, threadId }; }
         const noQuickReply = whyNoQuickReply({ text, personsOwn: personsOwn && !relayed && !via, files: /<attached-(?:file|image|zip)\b/.test(text) || Boolean(refs?.length), command: opensWithCommand(text), followUp,
           oneOnOne: oneOnOne(threadId) === botId, waitingOnPerson: watchdog.waiting(threadId) || Boolean(computerSelectionTurns.get(threadId)?.selected) })
           ?? (quickReplies.available(botId, threadId) ? null : "nothing can write one for this engine");
@@ -10031,7 +10031,7 @@ const calls = new CallController({
     if (!callerSignedIn(auth)) throw new CallSignedOutError();
     const receipt = await acceptDirectSend({
       botId, threadId, text,
-      ...(context && !isStopCommand(text, store.bot(botId)?.name) ? { app: { context: requestNote(context) } } : {}),
+      ...(context ? { app: { context: requestNote(context) } } : {}),
       sendId: randomUUID().replaceAll("-", ""),
       sender: messageSender(auth),
       trigger: usageTriggerFor(auth),

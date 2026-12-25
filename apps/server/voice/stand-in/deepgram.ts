@@ -8,6 +8,8 @@ export interface DeepgramStandIn {
   agentUrl: string;
   apiUrl: string;
   calls: StandInCall[];
+  /** Answers the good key with this status from now on, as when a key stops working after it was saved; null accepts it again. */
+  refuseKeys(status: 401 | 402 | null): void;
   nextCall(): Promise<StandInCall>;
   stop(): Promise<void>;
 }
@@ -16,7 +18,7 @@ export interface DeepgramStandIn {
 export type Reaction = { say: string; seconds?: number } | { delegate: string } | "hang-up";
 
 /** The turns of a person who is only heard as loud and quiet: `words` is what this turn is taken for. */
-export interface ScriptedTurn { words: string; then: Reaction }
+export interface ScriptedTurn { words: string; reaction: Reaction }
 
 export const STAND_IN_KEYS = { good: "stand-in-good-key", empty: "stand-in-empty-key" } as const;
 
@@ -203,7 +205,7 @@ export class StandInCall {
       if (this.quietMs < QUIET_MS) return;
       this.loudMs = 0;
       const turn = this.personTalking ? this.script.shift() : undefined;
-      if (turn) this.finishTalking(turn.words, turn.then);
+      if (turn) this.finishTalking(turn.words, turn.reaction);
     }
   }
 
@@ -215,8 +217,9 @@ export class StandInCall {
 export async function startDeepgramStandIn(script: readonly ScriptedTurn[] = []): Promise<DeepgramStandIn> {
   const calls: StandInCall[] = [];
   const waiting: Array<(call: StandInCall) => void> = [];
+  let refusal: number | null = null;
   const statusFor = (authorization: string | undefined) =>
-    authorization === `Token ${STAND_IN_KEYS.good}` ? 200 : authorization === `Token ${STAND_IN_KEYS.empty}` ? 402 : 401;
+    authorization === `Token ${STAND_IN_KEYS.good}` ? refusal ?? 200 : authorization === `Token ${STAND_IN_KEYS.empty}` ? 402 : 401;
   const http = createServer((request, response) => {
     response.writeHead(request.url === "/v1/auth/token" ? statusFor(request.headers.authorization) : 404, { "content-type": "application/json" });
     response.end("{}");
@@ -240,6 +243,7 @@ export async function startDeepgramStandIn(script: readonly ScriptedTurn[] = [])
     agentUrl: `ws://127.0.0.1:${port}/v1/agent/converse`,
     apiUrl: `http://127.0.0.1:${port}/v1`,
     calls,
+    refuseKeys: (status) => { refusal = status; },
     nextCall: () => new Promise((resolve) => waiting.push(resolve)),
     stop: async () => {
       for (const ws of sockets.clients) ws.terminate();

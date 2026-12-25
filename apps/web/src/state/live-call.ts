@@ -1,4 +1,4 @@
-// The live call line as the server reports it (GET /api/live/call and the stream's frames), and the order of the app's
+// The live call line as the server reports it (GET /api/voice/call and the stream's frames), and the order of the app's
 // lookups of it (both re-exported by store.tsx).
 import type { LiveCallState } from "../../../../packages/shared/wire";
 

@@ -20,6 +20,8 @@ export function findChrome(env: NodeJS.ProcessEnv = process.env): string | null 
 }
 
 export interface ChromePage {
+  /** Runs `source` in every document this page opens from now on, before any script of its own. */
+  beforeLoad(source: string): Promise<void>;
   navigate(url: string): Promise<{ errorText?: string }>;
   evaluate<T = unknown>(expression: string, timeoutMs?: number): Promise<T>;
   /** Waits until the page at `url` finished loading. */
@@ -106,6 +108,7 @@ export async function launchPipeChrome(binary: string, args: string[]): Promise<
         return answer.result.value as T;
       };
       return {
+        beforeLoad: async (source) => { await send("Page.addScriptToEvaluateOnNewDocument", { source }, sessionId); },
         navigate: (url) => send("Page.navigate", { url }, sessionId),
         evaluate,
         async loaded(url, timeoutMs = 20_000) {

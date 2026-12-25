@@ -197,8 +197,9 @@ describe("scopes", () => {
       ["GET", "/api/bots/x/library"], ["POST", "/api/bots/x/library/facts"], ["PUT", "/api/section-context"], ["GET", "/api/threads/t/events"],
       ["GET", "/api/mcp/servers"], ["POST", "/api/mcp/servers"], ["GET", "/api/bots/x/mcp-servers"], ["POST", "/api/connectors/apps/slack/sign-in"],
       ["PUT", "/api/config"], ["POST", "/api/auth/pairing"], ["GET", "/api/auth/sessions"], ["DELETE", "/api/auth/sessions/abc"],
-      ["POST", "/api/live/session"], ["POST", "/api/live/call/end"], ["GET", "/api/live/call"], ["PATCH", "/api/live/settings"],
-      ["POST", "/api/live/device-revoked"],
+      ["POST", "/api/voice/call/start"], ["POST", "/api/voice/call/end"], ["GET", "/api/voice/call"], ["GET", "/api/voice/call/c1/sound"], ["GET", "/api/voice/call/c1/words"],
+      ["PATCH", "/api/voice/settings"], ["GET", "/api/voice/services"], ["POST", "/api/voice/services/deepgram/check"], ["GET", "/api/voice/dictation"],
+      ["POST", "/api/voice/device-revoked"],
       ["POST", "/api/auth/pair"],
       ["GET", "/api/something-new"],
       ["POST", "/api/bots/x/sign-in-cards/m/provide"], ["POST", "/api/browser-engine/install"],
@@ -300,9 +301,9 @@ describe("resolveRequestAuth", () => {
       ["POST", "/api/internal/anything"], ["GET", "/api/auth/sessions"],
       ["POST", "/api/not-yet-supported"],
     ]) expect(check(method, path).auth, path).toBeNull();
-    expect(check("POST", "/api/live/device-revoked").auth?.kind).toBe("loopback");
-    for (const overrides of forged) expect(check("POST", "/api/live/device-revoked", overrides).auth).toBeNull();
-    expect(check("GET", "/api/live/device-revoked").auth).toBeNull();
+    expect(check("POST", "/api/voice/device-revoked").auth?.kind).toBe("loopback");
+    for (const overrides of forged) expect(check("POST", "/api/voice/device-revoked", overrides).auth).toBeNull();
+    expect(check("GET", "/api/voice/device-revoked").auth).toBeNull();
   });
 
   function pairedToken(scopes: Array<"admin" | "client"> = ["admin", "client"]): string {

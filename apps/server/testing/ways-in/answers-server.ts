@@ -65,7 +65,7 @@ export const API_ANSWERS = answers(
     String.raw`GET /api/voice/call/([\w-]{1,120})/sound`,
   ]],
   [person({ spot: "message-box" }, "dictation needs the person's voice"), ["GET /api/voice/dictation"]],
-  [person({ place: "voice" }, "a key the person types"), ["POST /api/voice/services/([a-z-]+)/check"]],
+  [person({ place: "voice" }, "a key the person types"), [String.raw`POST /api/voice/services/([\w-]+)/check`]],
   [person({ spot: "call-button" }, "what was said on a call is for people only, never for a bot"), [String.raw`GET /api/voice/call/([\w-]{1,120})/words`]],
   [person({ spot: "computer-live-desktop" }, "live screen control is the person's"), each(String.raw`
     GET /api/desktop-viewer/(?:local/(?:shared|bot-[a-f0-9]{64}|pool-\d+)|vps/[\w-]+)/websockify

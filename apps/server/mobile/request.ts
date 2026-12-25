@@ -7,6 +7,7 @@ const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 // cache-control: phone builds up to 1.0.1 send it on the live stream, and a refused preflight left them "Reconnecting" forever
 const HEADERS = ["Accept", "Authorization", "Cache-Control", "Content-Type", "Last-Event-ID", "X-Tako-Background", "X-Tako-Sha256"];
 const VIEWER_SOCKET = /^\/api\/desktop-viewer\/(?:local\/(?:shared|bot-[a-f0-9]{64}|pool-\d+)|vps\/[\w-]+)\/websockify$/;
+const CALL_SOUND_SOCKET = /^\/api\/voice\/call\/[\w-]+\/sound$/;
 
 export function isMobileOrigin(origin: string | string[] | undefined): origin is string {
   return typeof origin === "string" && APP_ORIGINS.has(origin);
@@ -53,12 +54,13 @@ export function applyMobileCors(req: IncomingMessage, res: ServerResponse, auth:
   res.setHeader("access-control-expose-headers", "Content-Disposition, X-tako-Folder, X-Tako-Cloud-Power");
 }
 
-export function takeViewerAccessToken(req: IncomingMessage, url: URL): string | null | undefined {
+/** Security: a page can set no header on a WebSocket, so only these two take a session from their address. */
+export function takeSocketAccessToken(req: IncomingMessage, url: URL): string | null | undefined {
   const tokens = url.searchParams.getAll("access_token");
   if (!tokens.length) return undefined;
   url.searchParams.delete("access_token");
   req.url = `${url.pathname}${url.search}`;
-  if (req.method !== "GET" || req.headers.upgrade?.toLowerCase() !== "websocket" || !VIEWER_SOCKET.test(url.pathname) ||
+  if (req.method !== "GET" || req.headers.upgrade?.toLowerCase() !== "websocket" || !(VIEWER_SOCKET.test(url.pathname) || CALL_SOUND_SOCKET.test(url.pathname)) ||
       (req.headers.origin !== undefined && !isMobileOrigin(req.headers.origin)) || tokens.length !== 1 || !hasTokenPrefix(tokens[0], "sess")) return null;
   return tokens[0];
 }

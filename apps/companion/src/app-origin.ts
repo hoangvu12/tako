@@ -1,8 +1,12 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { hasTokenPrefix } from "../../desktop/app-names.mjs";
+import { requestTarget } from "./viewer-relay.ts";
+
 // Capacitor 8 WebView page origins: Android serves the app from https://localhost
 // (default androidScheme), iOS from capacitor://localhost (default iosScheme).
 const PHONE_APP_ORIGINS = new Set(["https://localhost", "capacitor://localhost"]);
+const CALL_SOUND_SOCKET = /^\/api\/voice\/call\/[\w-]+\/sound$/;
 const METHODS = new Set(["GET", "HEAD"]);
 // cache-control: phone builds up to 1.0.1 send it on the live stream
 const HEADERS = ["Accept", "Authorization", "Cache-Control", "Last-Event-ID"];
@@ -41,4 +45,14 @@ export function admitPhoneAppRequest(req: IncomingMessage, res: ServerResponse, 
   if (!token || !METHODS.has(req.method ?? "GET")) return false;
   allowOrigin(res, origin);
   return true;
+}
+
+/** Security invariant: of all sockets a page may open here only a call's sound, only from the phone app's own origin and
+ * with its session, which a page can only put in the address. It is taken out of the address before anything is forwarded. */
+export function takeCallSoundToken(req: IncomingMessage): string | null {
+  const target = requestTarget(req.url);
+  if (!isPhoneAppOrigin(req.headers.origin) || !target || !CALL_SOUND_SOCKET.test(target.pathname)) return null;
+  req.url = target.pathname;
+  const token = target.searchParams.get("access_token") ?? undefined;
+  return hasTokenPrefix(token, "sess") ? token : null;
 }

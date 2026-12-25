@@ -38,7 +38,7 @@ export function createCallWords({ dataDir, scrub }: { dataDir: string; scrub(tex
         const turn = JSON.parse(line) as CallTurn;
         turns.set(turn.id, { ...turn, at: turns.get(turn.id)?.at ?? turn.at });
       }
-      return [...turns.values()].filter((turn) => turn.text);
+      return [...turns.values()].filter((turn) => turn.text).sort((a, b) => a.at - b.at);
     },
     forgetChat: (threadId) => rmSync(folderOf(threadId), { recursive: true, force: true }),
   };

@@ -7,7 +7,7 @@ import { isIP } from "node:net";
 import { BOT_PROFILE_PATCH_FIELDS } from "./bot-profile.ts";
 import type { Scope, SessionRecord, SessionRegistry } from "./sessions.ts";
 import { denyReason as companionDenial, isCompanionNotice } from "./device-link/companion-routes.ts";
-import { applyMobileCors, isMobileOrigin, takeViewerAccessToken } from "./mobile/request.ts";
+import { applyMobileCors, isMobileOrigin, takeSocketAccessToken } from "./mobile/request.ts";
 import { hasTokenPrefix } from "../desktop/app-names.mjs";
 export { answerMobilePreflight } from "./mobile/request.ts";
 
@@ -587,7 +587,7 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
   const deny = (status: 401 | 403, error: string): RequestAuthResult => ({ auth: null, status, error });
 
   // A presented session credential wins over the loopback rule.
-  const accessToken = takeViewerAccessToken(req, options.url);
+  const accessToken = takeSocketAccessToken(req, options.url);
   if (accessToken === null) return deny(401, "unauthorized: invalid viewer session");
   const bearer = accessToken ?? bearerToken(req.headers.authorization);
   if (isMobileOrigin(req.headers.origin) && !hasTokenPrefix(bearer, "sess")) return deny(403, "forbidden: cross-origin request");

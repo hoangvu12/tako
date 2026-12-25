@@ -48,7 +48,8 @@ const settingsBody = z.object({
 const checkBody = z.object({ key: z.string().trim().min(1).max(4_096).optional() }).strict();
 
 const DEVICE_ID = /^[\w-]{1,128}$/;
-const SERVICE = /^\/api\/voice\/services\/([a-z-]+)\/(voices|check)$/;
+const VOICES = /^\/api\/voice\/services\/([\w-]+)\/voices$/;
+const CHECK = /^\/api\/voice\/services\/([\w-]+)\/check$/;
 const WORDS = /^\/api\/voice\/call\/([\w-]{1,120})\/words$/;
 
 /** The companion sends its own id for the phone that authenticated, never one the phone chose. */
@@ -124,15 +125,17 @@ export function createVoiceCallRoutes(deps: VoiceCallRouteDeps): RouteHandler {
 
     if (method === "GET" && path === "/api/voice/services") return json(res, 200, { services: deps.serviceStatus(auth.scopes.includes("admin")) });
 
-    const [, serviceId, asked] = SERVICE.exec(path) ?? [];
-    if (!asked) return PASS;
-    const service = deps.services.find((one) => one.id === serviceId);
-    if (asked === "voices" && method === "GET") {
+    const serviceNamed = (name: string) => deps.services.find((one) => one.id === name);
+    const voicesFor = method === "GET" ? VOICES.exec(path)?.[1] : undefined;
+    if (voicesFor) {
+      const service = serviceNamed(voicesFor);
       if (!service) return json(res, 404, { error: "There is no such call service." });
       const key = deps.key(service.id);
       return key ? json(res, 200, await voicesOf(service, key)) : json(res, 409, { error: "No key is saved for this service.", trouble: "nothing-set-up" });
     }
-    if (asked === "check" && method === "POST") {
+    const checked = method === "POST" ? CHECK.exec(path)?.[1] : undefined;
+    if (checked) {
+      const service = serviceNamed(checked);
       if (!service) return json(res, 404, { error: "There is no such call service." });
       const body = z.record(z.string(), z.unknown()).safeParse(await bodyOf(req, readBody));
       const opened = await unsealFields(body.data ?? {}, { auth, sealer: deps.sealer, purpose: "key.test", target: ["voice", service.id], fields: ["key"] });
