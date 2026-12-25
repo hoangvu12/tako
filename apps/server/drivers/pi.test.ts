@@ -12,6 +12,7 @@ import { removeTempDir } from "../testing/cleanup.ts";
 import { overflowsInput } from "../context-overflow.ts";
 import { parsePiCatalog } from "./pi-catalog.ts";
 import { encodeInjectId, localHost } from "./local-inject.ts";
+import { flushNativeLog } from "./native.ts";
 import { buildMcpServers } from "./pi-mcp-servers.ts";
 import {
   applyPiLocalCatalog,
@@ -521,6 +522,7 @@ describe("PiDriver turns (fake CLI)", () => {
     ["refuses to reopen", "switch-refused", true],
     ["cancels reopening", "switch-cancelled", true],
     ["no longer has", "happy", false],
+    ["opens no session at all, not even", "session-error", true],
   ])("carries the conversation into a new session when pi %s the saved one, and says so", async (_label, mode, exists) => {
     const dir = mkdtempSync(join(tmpdir(), "tako-pi-lost-"));
     try {
@@ -533,9 +535,9 @@ describe("PiDriver turns (fake CLI)", () => {
         recoveryText: "User: Remember ALPHA.\nUser: and then?",
       });
       await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
-      const started = recorder.events.find((e) => e.type === "session.started") as { sessionId: string; rebuilt?: boolean };
-      expect(started.rebuilt).toBe(true);
-      expect(started.sessionId).not.toBe(saved);
+      const started = recorder.events.find((e) => e.type === "session.started") as { sessionId: string; rebuilt?: boolean } | undefined;
+      if (mode === "session-error") expect(started).toBeUndefined();
+      else expect(started).toMatchObject({ rebuilt: true, sessionId: expect.not.stringContaining(saved) });
       expect(recorder.events.find((e) => e.type === "runtime.notice")).toMatchObject({ message: expect.stringContaining("Started fresh from the chat") });
       const prompt = readFileSync(dump, "utf8").split("\n").filter(Boolean)
         .map((line) => JSON.parse(line) as { prompt?: { message?: string } }).find((row) => row.prompt)?.prompt?.message;
@@ -1185,6 +1187,10 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(opened.summary).toContain("ana@example.test");
     expect(opened.summary).not.toContain("hunter2");
     await instance.adapter.respondToRequest("t-confirm-detail", opened.requestId, { behavior: "deny" });
+    flushNativeLog("t-confirm-detail");
+    const log = readFileSync(join(NATIVE_DIR, "t-confirm-detail.ndjson"), "utf8");
+    expect(log).toContain("ana@example.test");
+    expect(log).not.toContain("hunter2");
   });
 
   it("holds an approval for as long as the turn says, not for the engine's 15 minutes", async () => {

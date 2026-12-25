@@ -282,9 +282,8 @@ interface PiEvent {
   method?: string;
   options?: unknown[];
   title?: string;
+  confirmDetail?: string;
 }
-
-const confirmDetail = (message: unknown): string | undefined => typeof message === "string" ? toolDetailPreview(message) : undefined;
 
 function piEnvironment(source: Record<string, string | undefined>): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = { ...source, PATH: augmentedPath() };
@@ -613,7 +612,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
               const selectOptions: string[] = isSelect && Array.isArray(evt.options)
                 ? evt.options.filter((option): option is string => typeof option === "string") : [];
               const title = String(evt.title ?? (isQuestion ? "pi has a question" : "pi wants confirmation")).slice(0, isQuestion ? MAX_QUESTION_TEXT : 200);
-              const summary = [title, isQuestion ? undefined : confirmDetail(evt.message)].filter(Boolean).join("\n");
+              const summary = [title, evt.confirmDetail].filter(Boolean).join("\n");
               const question = isSelect
                 ? (parseAskQuestions({
                     questions: [{ question: summary, options: selectOptions }],
@@ -738,7 +737,8 @@ export const PiDriver: ProviderDriver<PiConfig> = {
         const frame = decodePiFrame(line, chunks);
         if (!frame) return;
         try {
-          onEvent(frame as unknown as PiEvent);
+          const { message, ...confirm } = frame;
+          onEvent((frame.method === "confirm" ? { ...confirm, confirmDetail: toolDetailPreview(message) } : frame) as unknown as PiEvent);
         } catch {}
       }));
       const failTurn = (message: string, setup?: boolean) => { rejectWaiters(new Error(message)); emit({ ...base(threadId, turnId), type: "runtime.error", message, setup }); settle(false); };
@@ -788,7 +788,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       }
       if (settled) return { turnId };
       if (session.opened) emit({ ...base(threadId, turnId), type: "session.started", sessionId: session.file, model: confirmedModel, ...(session.rebuilt ? { rebuilt: true } : {}) });
-      if (session.opened && session.rebuilt) emit({ ...base(threadId, turnId), type: "runtime.notice", message: rebuiltSessionNotice() });
+      if (session.rebuilt) emit({ ...base(threadId, turnId), type: "runtime.notice", message: rebuiltSessionNotice() });
 
       // After the model: the supported level set is model-dependent.
       if (turn.effort) {
