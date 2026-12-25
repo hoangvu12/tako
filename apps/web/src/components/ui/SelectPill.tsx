@@ -169,6 +169,7 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? `${id}-list` : undefined}
+        aria-owns={open ? `${id}-list` : undefined}
         tabIndex={system ? -1 : undefined}
         title={title}
         disabled={disabled}

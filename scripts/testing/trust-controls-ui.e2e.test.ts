@@ -8,7 +8,7 @@ import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { runControlTako } from "../control-tako.ts";
 import type { AppActionListing, AppListing, ConnectedAccount } from "../../packages/shared/connected-apps.ts";
 import { agentBrowser, sessionEnv, UI_TOOLS_DIR, type UiHandle } from "./control-tako-ui.ts";
-import { clickByName, openBotSheet, settled, sheetPage } from "./grok-nav.ts";
+import { clickByName, openBotSheet, refWithin, settled, sheetPage } from "./grok-nav.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
@@ -64,7 +64,7 @@ describe("trust controls in the real renderer", () => {
         input.dispatchEvent(new Event('input', { bubbles: true }));
         return true;
       })()`);
-      await ui("type", "--name", name, "--text", text);
+      await ui("type", "--ref", await refWithin(ui, `dialog ${JSON.stringify(name)}`, name, "spinbutton"), "--text", text);
     };
     const page = "document.querySelector('[data-settings-sheet] .settings-wipe-layer:not([data-wipe-out])')";
     const openRow = async (name: string) => {
