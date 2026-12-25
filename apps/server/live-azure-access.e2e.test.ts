@@ -94,9 +94,8 @@ async function boot(env: NodeJS.ProcessEnv, config: Record<string, unknown> = {}
   const sent = () => (existsSync(fetches) ? readFileSync(fetches, "utf8") : "").split("\n").filter(Boolean)
     .map((line) => JSON.parse(line) as { url: string; apiKey: string | null; authorization: string | null }).filter(({ url }) => url.includes("/live/sessions"));
   const liveSessions = () => sent().map(({ url }) => url);
-  const savedLive = () => JSON.parse(readFileSync(join(dataDir, "config.json"), "utf8")).live as Record<string, unknown>;
   const start = (botId: string, headers: Headers = {}) => call("POST", "/api/live/session", { botId, sdp: "v=0\r\n", client: "web" }, headers);
-  return { call, redeem, newBot, liveSessions, sent, savedLive, start };
+  return { call, redeem, newBot, liveSessions, sent, start };
 }
 
 it("on a self-hosted server: the owner and their devices get through; a chat-only device is refused, and from then on a local request is not taken for the owner", async () => {
@@ -152,7 +151,7 @@ it("takes no keyFor from a request, and refuses a key with Azure chosen and no e
   const botId = await s.newBot();
   const { reaches, asksForKey, saveKey } = keyChecks(s, botId);
   expect(await s.call("PUT", "/api/config", { live: { key: "too-soon" } })).toEqual({ status: 400, body: { error: LIVE_KEY_NEEDS_ENDPOINT } });
-  expect(s.savedLive()).not.toHaveProperty("key");
+  expect((await s.call("GET", "/api/config")).body.savedKeys.openaiLiveKey).toEqual({ configured: false });
 
   expect((await s.call("PUT", "/api/config", { live: { azureEndpoint: ENDPOINT } })).status).toBe(200);
   await saveKey("key-for-fixture");
@@ -163,21 +162,7 @@ it("takes no keyFor from a request, and refuses a key with Azure chosen and no e
   await asksForKey(LIVE_NEEDS_AZURE);
   expect((await s.call("PUT", "/api/config", { live: { keyFor: "azure:other.openai.azure.com" } })).status).toBe(200);
   await asksForKey(LIVE_NEEDS_AZURE);
-  expect(s.savedLive().keyFor).toBe("nowhere");
   expect((await s.call("PATCH", "/api/live/settings", { keyFor: "azure:other.openai.azure.com" })).status).toBe(400);
-}, 60_000);
-
-it("the desktop's way of saving, with the key kept outside the file, ties it just the same", async () => {
-  const s = await boot({}, { live: { provider: "azure", azureEndpoint: ENDPOINT } });
-  const botId = await s.newBot();
-  const { reaches, asksForKey } = keyChecks(s, botId);
-  expect((await s.call("PUT", "/api/config?secretStorage=external", { live: { key: "from-the-store" } })).status).toBe(200);
-  expect(s.savedLive()).toMatchObject({ key: "", keyFor: "azure:fixture.openai.azure.com" });
-  await reaches(SESSIONS, "from-the-store");
-  expect((await s.call("PATCH", "/api/live/settings", { azureEndpoint: OTHER })).status).toBe(200);
-  await asksForKey(LIVE_NEEDS_AZURE);
-  expect((await s.call("PATCH", "/api/live/settings", { azureEndpoint: ENDPOINT })).status).toBe(200);
-  await asksForKey(LIVE_NEEDS_AZURE);
 }, 60_000);
 
 it("a server set up in the environment: the key goes to the endpoint set beside it, until an admin changes the endpoint", async () => {
@@ -201,7 +186,6 @@ it.each([
   expect(patched.status).toBe(200);
   expect(patched.body.live).not.toHaveProperty("provider");
   expect((await s.call("GET", "/api/config")).body.live).not.toHaveProperty("provider");
-  expect(s.savedLive().provider).toBe("openai");
 
   expect((await s.call("PATCH", "/api/live/settings", { azureEndpoint: OTHER, provider: "azure" })).body.live).toMatchObject({ provider: "azure", azureEndpoint: OTHER });
 }, 60_000);

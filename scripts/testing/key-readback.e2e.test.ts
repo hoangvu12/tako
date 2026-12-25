@@ -97,28 +97,25 @@ it("saves every kind of credential, reads it back and shows it masked to its las
     "openai", "anthropic", "xai", "openrouter", "mistral", "cerebras", "groq", "greenference", "meta", "deepseek", "opencodeGo", "openaiCompat",
     "liveKey", "elevenlabs", "geminiTts", "fishAudio", "deepgram", "cartesia", "assemblyAi", "treg",
   ]);
-  for (const storage of ["", "?secretStorage=external"]) {
-    for (const entry of saveds) {
-      if (storage && !entry.target?.slot) continue;
-      const key = `${PREFIX[entry.id] ?? "fx-"}${entry.id}-${randomBytes(6).toString("hex")}`;
-      const last4 = key.slice(-4);
-      const patch = (value: string) => entry.target!.patch(value, true);
-      const saved = await call("PUT", `/api/config${storage}`, patch(key));
-      expect(saved.status, `${entry.id}${storage}: ${JSON.stringify(saved.body)}`).toBe(200);
+  for (const entry of saveds) {
+    const key = `${PREFIX[entry.id] ?? "fx-"}${entry.id}-${randomBytes(6).toString("hex")}`;
+    const last4 = key.slice(-4);
+    const patch = (value: string) => entry.target!.patch(value, true);
+    const saved = await call("PUT", "/api/config", patch(key));
+    expect(saved.status, `${entry.id}: ${JSON.stringify(saved.body)}`).toBe(200);
 
-      const config = (await call("GET", "/api/config")).body;
-      expect(savedState(entry, config as never), `${entry.id}${storage}`).toEqual({ configured: true, last4 });
-      expect(JSON.stringify(config), entry.id).not.toContain(key);
-      view.config = config;
-      const html = renderToStaticMarkup(createElement(KeyCatalogRow, { entry }));
-      // a key row shows the key masked; a row set up on its own page (Workers AI, dee732089) says only that it is connected
-      if (entry.target) expect(html, entry.id).toContain(`••••••••${last4}`);
-      expect(html, entry.id).toMatch(/>(Connected|Saved)</);
-      expect(html, entry.id).not.toContain(key);
+    const config = (await call("GET", "/api/config")).body;
+    expect(savedState(entry, config as never), entry.id).toEqual({ configured: true, last4 });
+    expect(JSON.stringify(config), entry.id).not.toContain(key);
+    view.config = config;
+    const html = renderToStaticMarkup(createElement(KeyCatalogRow, { entry }));
+    // a key row shows the key masked; a row set up on its own page (Workers AI, dee732089) says only that it is connected
+    if (entry.target) expect(html, entry.id).toContain(`••••••••${last4}`);
+    expect(html, entry.id).toMatch(/>(Connected|Saved)</);
+    expect(html, entry.id).not.toContain(key);
 
-      expect((await call("PUT", `/api/config${storage}`, patch(""))).status, `${entry.id}${storage} removed`).toBe(200);
-      expect(savedState(entry, (await call("GET", "/api/config")).body as never), `${entry.id}${storage} removed`).toEqual({ configured: false });
-    }
+    expect((await call("PUT", "/api/config", patch(""))).status, `${entry.id} removed`).toBe(200);
+    expect(savedState(entry, (await call("GET", "/api/config")).body as never), `${entry.id} removed`).toEqual({ configured: false });
   }
   expect(stubCalls).toEqual(expect.arrayContaining([
     "GET /eleven/voices", "GET /fish/model",

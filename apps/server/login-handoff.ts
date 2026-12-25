@@ -88,7 +88,7 @@ export function receiveLoginHandoff(raw: unknown, store: HandoffStore, post: (me
   const ask = parse(raw);
   if (!ask) return true;
   const { requestId, what } = ask;
-  if (what.kind === "connector" || what.kind === "settings" || what.kind === "vault") {
+  if (what.kind === "connector" || what.kind === "vault") {
     const refused: ConnectionHandoffAnswer = { ok: false, error: "This connection could not be read on this computer." };
     const answer = connections ? connections(what).catch((): ConnectionHandoffAnswer => refused) : Promise.resolve(refused);
     void answer.then((answered) => post({ type: LOGIN_HANDOFF_RESULT, requestId, ...answered }));

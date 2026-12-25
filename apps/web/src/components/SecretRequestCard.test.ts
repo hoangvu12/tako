@@ -23,7 +23,6 @@ vi.mock("@/lib/card-seal", () => ({ SealTrustError: class SealTrustError extends
 import { SecretRequestCard } from "./SecretRequestCard";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const desktop = (bridge: object) => { window.duskDesktop = bridge as typeof window.duskDesktop; };
 
 /** A self-hosted server refuses an API key or token sent in the clear from the app: the card seals it, as Settings does. */
 const answerByPath = (answers: Record<string, unknown>) => fixture.api.mockImplementation(async (path: string) =>
@@ -190,14 +189,9 @@ describe("SecretRequestCard key analytics", () => {
     expect(resumes).toBe(2);
   });
 
-  // Even with the desktop bridge, the 1Password token goes to this server's Logins (which checks it with 1Password),
-  // never the bridge's settings-file store: on My Cloud no bridge exists, and the Cloud's Logins is where bots read it.
-  it("saves a 1Password token through Logins, never the settings bridge, then resumes the bot", async () => {
-    const setCredential = vi.fn();
-    desktop({ setCredential });
+  it("saves a 1Password token through Logins, then resumes the bot", async () => {
     answerByPath({ "/api/logins/1password": { onePassword: { connected: true } } });
     await submit("onePasswordToken", "ops_ZZtestSECRET0123456789");
-    expect(setCredential).not.toHaveBeenCalled();
     expect(callTo("/api/logins/1password")).toEqual(["/api/logins/1password", { method: "POST", body: JSON.stringify({ sealed: { keyId: "k1", encapsulatedKey: "E", ciphertext: "sealed-onepassword.connect-" } }) }]);
     expect(fixture.api.mock.calls.at(-1)![0]).toBe("/api/bots/bot-1/secret-cards/secret-card/provided");
     expect(JSON.stringify(fixture.api.mock.calls)).not.toContain("ZZtestSECRET");
@@ -218,22 +212,15 @@ describe("SecretRequestCard key analytics", () => {
     expect(fixture.api.mock.calls.at(-1)![0]).toBe("/api/bots/bot-1/secret-cards/secret-card/provided");
   });
 
-  // Settings keeps an AI provider key in the server's settings, not the desktop's store: the card does the same.
-  it("saves an Anthropic key where Settings does, never through the desktop store, keeping Claude sign-ins", async () => {
-    const setCredential = vi.fn();
-    desktop({ setCredential });
+  it("saves an Anthropic key where Settings does, keeping Claude sign-ins", async () => {
     answerByPath({ "/api/config": { anthropic: { configured: true } } });
     await submit("anthropicApiKey", "sk-ant-ZZtestSECRET0123456789");
-    expect(setCredential).not.toHaveBeenCalled();
     expect(callTo("/api/config")).toEqual(["/api/config", { method: "PUT", body: JSON.stringify({ anthropic: { everyClaudeBot: false }, sealed: { keyId: "k1", encapsulatedKey: "E", ciphertext: "sealed-config-anthropic.key" }, sealedPaths: ["anthropic.key"] }) }]);
   });
 
   it("keeps a custom secret behind its card", async () => {
-    const setCredential = vi.fn();
-    desktop({ setCredential });
     fixture.api.mockResolvedValueOnce({ sealKey: { version: 1, keyId: "k1", x: "x", y: "y" } }).mockResolvedValueOnce({ provided: true, resumed: true });
     await submit("customSecret", "sk_live_ZZtestSECRET0123456789", { delivery: "ref", helpUrl: "" });
-    expect(setCredential).not.toHaveBeenCalled();
     expect(fixture.api.mock.calls).toEqual([
       ["/api/bots/bot-1/secret-cards/secret-card/save", { method: "POST", body: JSON.stringify({ threadId: "thread-1", prepare: true }) }],
       ["/api/bots/bot-1/secret-cards/secret-card/save", { method: "POST", body: JSON.stringify({ threadId: "thread-1", sealed: { keyId: "k1", encapsulatedKey: "E", ciphertext: "sealed-save" }, remember: true }) }],

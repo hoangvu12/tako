@@ -91,7 +91,7 @@ describe("API keys kept once, on Home", () => {
     } finally {
       window.close();
     }
-    expect((await config(home)).groq.configured).toBe(false);
+    await expect.poll(async () => (await config(home)).groq.configured, SOON).toBe(false);
   }, 60_000);
 
   it("let a bot on another device answer; while Home is away its message waits, says why, and goes by itself after", async () => {
