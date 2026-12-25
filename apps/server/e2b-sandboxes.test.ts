@@ -180,6 +180,30 @@ describe("E2B sandboxes", () => {
     expect(calls("POST", /\/pause$/)).toBe(0);
   });
 
+  it.each([["before", 0], ["after", 1]])("leaves the sandbox running for an action that comes %s E2B is asked to pause it", async (_when, pausesAsked) => {
+    const e2b = provider();
+    await e2b.wake("bot-a");
+    const [sandbox] = [...fake.sandboxes.values()];
+    clock += 15 * MINUTE;
+    const sweeping = e2b.sweep();
+    while (calls("POST", /\/pause$/) < pausesAsked) await new Promise((resolve) => setImmediate(resolve));
+    await e2b.wake("bot-a");
+    await sweeping;
+    expect(sandbox!.state).toBe("running");
+  });
+
+  it("wakes the sandbox for an action that comes after two pauses were asked for at once", async () => {
+    const e2b = provider();
+    await e2b.wake("bot-a");
+    const [sandbox] = [...fake.sandboxes.values()];
+    const pauses = [e2b.pause("bot-a"), e2b.pause("bot-a")];
+    await Promise.race(pauses);
+    await e2b.wake("bot-a");
+    await Promise.all(pauses);
+    expect(sandbox!.state).toBe("running");
+    expect(calls("POST", /\/pause$/)).toBe(1);
+  });
+
   it("says plainly when E2B refuses a create and does not ask again for every screen action", async () => {
     fake.refuseCreates(403, { code: 403, message: "Team has run out of credits" });
     const e2b = provider();

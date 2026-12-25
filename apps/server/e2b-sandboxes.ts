@@ -48,6 +48,7 @@ export function createE2bSandboxes(options: E2bSandboxesOptions) {
   const recordsPath = join(dir, "sandboxes.json");
   const running = new Map<string, Running>();
   const inFlight = new Map<string, Promise<void>>();
+  const pausing = new Map<string, Promise<void>>();
   let createBlock: { until: number; key: string; message: string } | null = null;
   let sweeper: ReturnType<typeof setInterval> | null = null;
 
@@ -145,11 +146,19 @@ export function createE2bSandboxes(options: E2bSandboxesOptions) {
     running.set(botId, { runningSince: record.runningSince, lastActivity: now() });
   }
 
-  async function pause(botId: string, stillDue = () => true): Promise<void> {
+  function pause(botId: string, stillDue?: () => boolean): Promise<void> {
+    const before = pausing.get(botId) ?? Promise.resolve();
+    const started = before.catch(() => undefined).then(() => pauseUnlessWoken(botId, stillDue))
+      .finally(() => { if (pausing.get(botId) === started) pausing.delete(botId); });
+    pausing.set(botId, started);
+    return started;
+  }
+
+  async function pauseUnlessWoken(botId: string, stillDue = () => true): Promise<void> {
     const record = readRecords()[botId];
     if (!record || record.paused) return;
     const { api: e2b } = await api();
-    if (!stillDue()) return;
+    if (inFlight.has(botId) || !stillDue()) return;
     const outcome = await e2b.pause(record.sandboxId).then(() => "paused" as const, pauseOutcome);
     if (outcome === "retryNextSweep") return;
     setRecord(botId, outcome === "gone" ? null : { ...record, paused: true });
@@ -160,13 +169,14 @@ export function createE2bSandboxes(options: E2bSandboxesOptions) {
   return {
     wake(botId: string): Promise<void> {
       const live = running.get(botId);
-      if (live) {
+      const goingToSleep = pausing.get(botId);
+      if (live && !goingToSleep) {
         live.lastActivity = now();
         return Promise.resolve();
       }
       const pending = inFlight.get(botId);
       if (pending) return pending;
-      const started = wake(botId).finally(() => inFlight.delete(botId));
+      const started = (goingToSleep ?? Promise.resolve()).catch(() => undefined).then(() => wake(botId)).finally(() => inFlight.delete(botId));
       inFlight.set(botId, started);
       return started;
     },
