@@ -1,12 +1,14 @@
 import { request, type ClientRequest, type IncomingMessage, type OutgoingHttpHeaders, type ServerResponse } from "node:http";
-import { pipeline, type Readable } from "node:stream";
+import { addAbortSignal, pipeline, type Readable } from "node:stream";
+import { text } from "node:stream/consumers";
 import { join } from "node:path";
+import { createGunzip } from "node:zlib";
 import { z } from "zod";
 
 import { isoSecond, lastSeen, type DeviceSettings, type DevicesView, type WireDevice } from "../../../packages/shared/device-link.ts";
 import { environmentLabel } from "../environment.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
-import { json, readBody } from "../harness/http.ts";
+import { gzipTunnelReplies, json, readBody } from "../harness/http.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import { DeviceLinkError, deviceIdentity, deviceSettings, linkRoute, webAddresses, type LinkCaller, type LinkRoute, type WebAddresses } from "./route.ts";
 import { linkPort } from "./link-port.ts";
@@ -84,6 +86,15 @@ const loadSaved = (file: string): z.infer<typeof savedSchema> => readSavedStateO
 
 const timedOut = (error: unknown) => error instanceof Error && error.name === "AbortError";
 
+async function answerBody(res: IncomingMessage, bytes: Buffer, signal: AbortSignal): Promise<unknown> {
+  try {
+    return JSON.parse(res.headers["content-encoding"] === "gzip" ? await text(addAbortSignal(signal, createGunzip()).end(bytes)) : bytes.toString("utf8"));
+  } catch (error) {
+    if (timedOut(error)) throw error;
+    return null;
+  }
+}
+
 function errorText(body: unknown): string | null {
   const error = body && typeof body === "object" ? Reflect.get(body, "error") : undefined;
   return typeof error === "string" ? error : null;
@@ -110,7 +121,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   let watchedAt = missingClock();
   const seenNow = (peerId: string) => seenAt.set(peerId, isoSecond(Date.now()));
 
-  const listener = tailnetListener("device link", port, (req, res) => void serve(req, res));
+  const listener = tailnetListener("device link", port, gzipTunnelReplies((req, res) => void serve(req, res)));
   const save = () => writeFileAtomicIfChanged(file, `${JSON.stringify(saved, null, 2)}\n`);
   const selfIdentity = () => ({ id, name: saved.self.name ?? saved.self.tailscaleName ?? environmentLabel(), alwaysOn: saved.self.alwaysOn ?? deps.headless, platform: process.platform });
   const applySelf = (change: DeviceSettings) => {
@@ -168,16 +179,15 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
 
   async function send(to: Recipient, route: string, input: unknown, timeoutMs: number): Promise<{ status: number; body: unknown }> {
     const data = JSON.stringify(input);
-    const req = openRequest(to, route, { signal: AbortSignal.timeout(timeoutMs), headers: { "content-type": "application/json", "content-length": Buffer.byteLength(data) } });
+    const signal = AbortSignal.timeout(timeoutMs);
+    const req = openRequest(to, route, { signal, headers: { "content-type": "application/json", "content-length": Buffer.byteLength(data), "accept-encoding": "gzip" } });
     return new Promise((resolve, reject) => {
       req.on("response", (res) => {
         const chunks: Buffer[] = [];
         res.on("data", (chunk: Buffer) => chunks.push(chunk));
         res.on("error", reject);
         res.on("end", () => {
-          let body: unknown = null;
-          try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { body = null; }
-          resolve({ status: res.statusCode ?? 0, body });
+          answerBody(res, Buffer.concat(chunks), signal).then((body) => resolve({ status: res.statusCode ?? 0, body }), reject);
         });
       });
       req.on("error", reject);
