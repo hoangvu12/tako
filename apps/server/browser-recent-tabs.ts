@@ -1,6 +1,6 @@
 // The tabs a bot's browser had open when it closed (idle close, its bot stopped, or the person closed it), kept in memory for an hour so
 // the Computer tab can say what it worked on: title, address and the last screen of each. Never written to disk; a
-// restart of the server forgets them, as does a browser that opens again.
+// restart of the server forgets them.
 
 export interface ClosingTab {
   title: string;
@@ -86,11 +86,6 @@ export class RecentTabs {
     const chats = this.#byChat.get(session);
     if (!whole || !chats) return whole ?? chats ?? null;
     return { at: Math.max(whole.at, chats.at), tabs: [...whole.tabs, ...chats.tabs].slice(0, RECENT_TABS_LIMIT) };
-  }
-
-  forget(session: string): void {
-    this.#closed.delete(session);
-    this.#byChat.delete(session);
   }
 
   #prune(): void {
