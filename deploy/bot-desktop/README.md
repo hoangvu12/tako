@@ -203,4 +203,4 @@ out in this order:
 The desktop app talking to a VPS over an SSH alias ships no kit, so it can only pull; when the registry refuses, the
 problem says to build on the VPS with `build.sh`.
 
-Measured on a clean server (amd64, 2026-12-25): 297 MB to pull, 0.92 GB unpacked.
+Measured on a clean server (amd64, 2026-12-25): 372 MB to pull, 0.92 GB unpacked.
