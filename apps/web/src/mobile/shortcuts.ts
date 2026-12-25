@@ -119,6 +119,7 @@ export function useShortcuts({ platform, state, dispatch, place, connections, lo
   const latest = useRef({ state, environment, connections, ready });
   latest.current = { state, environment, connections, ready };
 
+  const handingOver = useRef(false);
   const run = useCallback((action: ShortcutAction) => {
     const { state: now, environment: here, connections: linked } = latest.current;
     if (action.kind === "share" && !action.place) {
@@ -136,8 +137,9 @@ export function useShortcuts({ platform, state, dispatch, place, connections, lo
         void systemDialogs()?.alert({ title: message, confirmLabel: t("common.ok"), singleAction: true, tone: "neutral" });
       };
       if (elsewhere) {
-        if (hold(action)) void switchTo(elsewhere.id).catch(() => { readHeld(); handoffFailed(); });
-        else handoffFailed();
+        if (handingOver.current || !hold(action)) { handoffFailed(); return; }
+        handingOver.current = true;
+        void switchTo(elsewhere.id).catch(() => { readHeld(); handoffFailed(); }).finally(() => { handingOver.current = false; });
       }
       return;
     }
