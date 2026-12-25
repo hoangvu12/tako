@@ -236,7 +236,7 @@ async function timedJson(
   }
 }
 
-export function loadedIdsFromPayloads(_host: LocalHost, catalog: unknown, extra: unknown): Set<string> {
+export function loadedIdsFromPayloads(catalog: unknown, extra: unknown): Set<string> {
   const loaded = new Set<string>();
   const catalogIds = new Set(idsFromModelsPayload(catalog));
   const add = (raw: string) => {
@@ -374,7 +374,7 @@ export async function probeLocalInjects(
       if (native) return { host, ids: native.ids, loaded: native.loaded, windows: native.windows };
       const catalogIds = catalog ? idsFromModelsPayload(catalog) : [];
       const extraIds = extra ? idsFromModelsPayload(extra) : [];
-      const loaded = loadedIdsFromPayloads(host, catalog ?? extra, extra);
+      const loaded = loadedIdsFromPayloads(catalog ?? extra, extra);
       const ids = [...new Set([...catalogIds, ...extraIds, ...loaded])];
       const windows = contextWindowsFromPs(extra);
       return { host, ids, loaded, windows };
