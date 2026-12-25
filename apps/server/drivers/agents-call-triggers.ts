@@ -133,7 +133,7 @@ function normalizeScheduleInput(args: Json): NormalizedSchedule {
       return { error: 'An interval schedule needs "every_minutes": a whole number from 5 to 1440.' };
     }
     const rawStart = raw.starts_at ?? raw.anchorAt;
-    if (rawStart !== undefined && (typeof rawStart !== "string" || !rawStart.trim())) {
+    if (rawStart != null && (typeof rawStart !== "string" || !rawStart.trim())) {
       return { error: '"starts_at" must be an RFC3339 date-time with an explicit timezone offset.' };
     }
     if (raw.every_day === true && Array.isArray(raw.weekdays) && raw.weekdays.length > 0) {
@@ -142,7 +142,7 @@ function normalizeScheduleInput(args: Json): NormalizedSchedule {
     let intervalWeekdays: string[] | null | undefined;
     if (raw.every_day === true) {
       intervalWeekdays = null;
-    } else if (raw.weekdays !== undefined) {
+    } else if (raw.weekdays != null) {
       if (!Array.isArray(raw.weekdays) || raw.weekdays.length === 0) {
         return { error: 'Interval "weekdays" must contain at least one full weekday name.' };
       }
@@ -174,12 +174,12 @@ function normalizeScheduleInput(args: Json): NormalizedSchedule {
       window = { start: windowStart.trim(), end: windowEnd.trim() };
     }
     const rawEnd = raw.ends_at ?? raw.endsAt;
-    if (raw.never_ends === true && rawEnd !== undefined) {
+    if (raw.never_ends === true && rawEnd != null) {
       return { error: 'Choose "ends_at" or "never_ends", not both.' };
     }
     let endsAt: string | null | undefined;
     if (raw.never_ends === true) endsAt = null;
-    else if (rawEnd !== undefined) {
+    else if (rawEnd != null) {
       if (typeof rawEnd !== "string" || !rawEnd.trim()) {
         return { error: '"ends_at" must be an RFC3339 date-time with an explicit timezone offset.' };
       }
@@ -260,7 +260,7 @@ function routineFields(args: Json): { fields: Json; error?: string } {
   if (runOnStartup != null && typeof runOnStartup !== "boolean") {
     return { fields, error: "run_on_startup must be true or false." };
   }
-  if (args.overlap !== undefined && args.overlap !== "skip" && args.overlap !== "queue") {
+  if (args.overlap != null && args.overlap !== "skip" && args.overlap !== "queue") {
     return { fields, error: "overlap must be skip or queue." };
   }
   if (args.clear_timeout != null && typeof args.clear_timeout !== "boolean") {
@@ -282,7 +282,7 @@ function routineFields(args: Json): { fields: Json; error?: string } {
   if (args.clear_catch_up === true) fields.catchUpMinutes = null;
   else if (catchUpMinutes != null) fields.catchUpMinutes = catchUpMinutes;
   if (typeof args.continuity === "boolean") fields.continuity = args.continuity;
-  if (args.overlap !== undefined) fields.overlap = args.overlap;
+  if (args.overlap != null) fields.overlap = args.overlap;
   if (typeof runOnStartup === "boolean") fields.runOnStartup = runOnStartup;
   const check = routineCheck(args.check, args.clear_check);
   if (check.error) return { fields, error: check.error };
@@ -491,8 +491,8 @@ export async function callTriggerTool(name: string, args: Json, context: ToolCal
   if (args.suggest === true) return { text: "suggest applies only to action=create.", isError: true };
   if (args.test === true && action !== "run_now") return { text: "test applies only to action=run_now.", isError: true };
   const test = action === "run_now" && args.test === true;
-  if (args.payload !== undefined && action !== "run_now") return { text: "payload applies only to action=run_now on a webhook.", isError: true };
-  const payload = action === "run_now" && args.payload !== undefined ? { payload: args.payload } : {};
+  if (args.payload != null && action !== "run_now") return { text: "payload applies only to action=run_now on a webhook.", isError: true };
+  const payload = action === "run_now" && args.payload != null ? { payload: args.payload } : {};
   const body: Json = { action, triggerId, ...(forBotId ? { forBotId } : {}), ...(test ? { test: true } : {}), ...payload };
   if (action === "update") {
     if (!Object.keys(fields).length) return { text: "The update action needs at least one supported field to change.", isError: true };
@@ -594,18 +594,16 @@ async function createTrigger(args: Json, forBotId: string | undefined, context: 
     return request({ action: "create", kind: "schedule", routine: { ...routine, schedule: timing.schedule }, ...suggest, ...(forBotId ? { forBotId } : {}) }, context,
       `Created the trigger “${String(fields.name)}” for when the limit resets`);
   }
+  if (fields.eventTypes && when !== "webhook") return { text: "webhook_event_types applies only to when=webhook.", isError: true };
   const label = `the ${when === "webhook" ? "webhook" : "schedule"} trigger “${String(fields.name)}”`;
   if (when === "app_event") {
-    const { eventTypes: _unused, ...routine } = fields;
-    return withConcerns(await request({ action: "create", kind: "schedule", routine, ...(forBotId ? { forBotId } : {}) }, context, `Created the trigger “${String(fields.name)}”`), forBotId, context);
+    return withConcerns(await request({ action: "create", kind: "schedule", routine: fields, ...(forBotId ? { forBotId } : {}) }, context, `Created the trigger “${String(fields.name)}”`), forBotId, context);
   }
   if (when === "schedule") {
     // a routine that runs after others still checks once a day, so a report missed while Tako was off is caught
     if (!fields.schedule && jsonRecord(fields.chain) && Array.isArray(fields.chain.after)) fields.schedule = normalizeScheduleInput({ schedule: { type: "interval", every_minutes: 1_440 } }).schedule;
     if (!fields.schedule) return { text: "A schedule trigger needs schedule.", isError: true };
-    if (fields.eventTypes) return { text: "webhook_event_types applies only to when=webhook.", isError: true };
-    const { eventTypes: _unused, ...asked } = fields;
-    const routine = typeof asked.continuity === "boolean" ? asked : { ...asked, continuity: true };
+    const routine = typeof fields.continuity === "boolean" ? fields : { ...fields, continuity: true };
     const made = await request({ action: "create", kind: "schedule", routine, ...suggest, ...(forBotId ? { forBotId } : {}) }, context, `Created ${label}`);
     return args.suggest === true ? made : withConcerns(withRepeatHint(made, fields), forBotId, context);
   }

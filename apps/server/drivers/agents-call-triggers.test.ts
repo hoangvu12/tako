@@ -277,6 +277,34 @@ describe("an automation that is the bot's own idea", () => {
   });
 });
 
+describe("fields an AI sends as null because it does not use them", () => {
+  it("creates an interval automation as if they were left out", async () => {
+    const { calls, context: ctx } = context();
+    const made = await callTool("trigger", { action: "create", when: "schedule", name: "Inbox", instructions: "Check the inbox.", overlap: null, payload: null,
+      schedule: { type: "interval", every_minutes: 30, weekdays: null, starts_at: null, anchorAt: null, ends_at: null, endsAt: null } }, ctx);
+    expect(made.isError, made.text).toBeUndefined();
+    expect(calls[0]!.body).toMatchObject({ routine: { schedule: { type: "interval", everyMinutes: 30 } } });
+    expect(calls[0]!.body).not.toHaveProperty("routine.schedule.weekdays");
+    expect(calls[0]!.body).not.toHaveProperty("routine.overlap");
+  });
+
+  it.each([{ action: "pause" }, { action: "update", name: "Inbox" }, { action: "run_now" }])("runs $action without a sample", async (args) => {
+    const { calls, context: ctx } = context();
+    const done = await callTool("trigger", { ...args, trigger_id: "t-1", payload: null, overlap: null }, ctx);
+    expect(done.isError, done.text).toBeUndefined();
+    expect(calls[0]!.body).toMatchObject({ action: args.action, triggerId: "t-1" });
+    expect(calls[0]!.body).not.toHaveProperty("payload");
+  });
+});
+
+it("refuses webhook event names on an app event instead of dropping them", async () => {
+  const { calls, context: ctx } = context();
+  const refused = await callTool("trigger", { action: "create", when: "app_event", name: "Mail", instructions: "Draft a reply.",
+    event: { app: "gmail", event: "new_email" }, webhook_event_types: ["push"] }, ctx);
+  expect(refused).toMatchObject({ isError: true, text: "webhook_event_types applies only to when=webhook." });
+  expect(calls).toEqual([]);
+});
+
 describe("what looks wrong with a bot's automations", () => {
   const triggers = [
     { id: "t-1", name: "Send invoices", kind: "schedule" },
