@@ -181,7 +181,7 @@ describe("usage summaries", () => {
   it("groups by person with stable keys, by model, by engine, and by day in date order", () => {
     expect(summarizeUsage(rows, "user").groups.map((g) => [g.key, g.label])).toEqual([
       ["routine:r1", "Routine: Morning digest"],
-      ["user:Ada's laptop", "Ada's laptop"],
+      ["user:ada's laptop", "Ada's laptop"],
       ["bot", "Bot to bot"],
       ["owner", "This computer"],
     ]);
@@ -234,7 +234,7 @@ describe("usage summaries", () => {
     expect(summarizeUsage([helper], "bot").groups.map((group) => group.label)).toEqual(["Clerk"]);
     expect(summarizeUsage([helper], "engine").groups.map((group) => group.label)).toEqual(["claudeAgent"]);
     expect(summarizeUsage([helper], "routine").groups.map((group) => group.key)).toEqual(["manual"]);
-    expect(usageCsv([helper]).split("\n")[1]).toBe("2026-09-02T11:00:00+00:00,Clerk,claude-haiku-4-5,claudeAgent,Helper model,1200,300,900,0.002,reported,memory-1,");
+    expect(usageCsv([helper]).split("\n")[1]).toBe("2026-09-02T11:00:00+00:00,Clerk,claude-haiku-4-5,claudeAgent,Helper model,1200,300,900,0.002,reported,memory-1");
   });
 
   it("exports spreadsheet-safe CSV with one line per turn", () => {

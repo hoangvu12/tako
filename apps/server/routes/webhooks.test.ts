@@ -32,8 +32,12 @@ async function serve(file = join(folder(), "webhooks.json"), routines: Routines 
   const routes = [createWebhookRoutes({ webhooks, ingress: () => ({ available: true, baseUrl: "http://127.0.0.1:8800" }) })];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
-    const handled = await dispatchRoutes(routes, { req, res, url, path: url.pathname, method: req.method ?? "GET", auth: { kind: "loopback", scopes: ["admin", "client"] }, json, readBody });
-    if (!handled) json(res, 404, { from: "inline routes" });
+    try {
+      const handled = await dispatchRoutes(routes, { req, res, url, path: url.pathname, method: req.method ?? "GET", auth: { kind: "loopback", scopes: ["admin", "client"] }, json, readBody });
+      if (!handled) json(res, 404, { from: "inline routes" });
+    } catch (error) {
+      json(res, (error as { status?: number }).status ?? 500, { error: error instanceof Error ? error.message : String(error) });
+    }
   });
   servers.push(server);
   await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));

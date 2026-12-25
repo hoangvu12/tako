@@ -1,18 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { launchVerificationServer } from "../../scripts/control-dusk.ts";
+import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 import { openSse } from "./testing/sse.ts";
 
 const CAPABILITY_KEY = "chat-only-device-fixture-capability";
 const elsewhere = { "x-forwarded-for": "198.51.100.18", "x-forwarded-proto": "https" };
 
-let fixture: Awaited<ReturnType<typeof launchVerificationServer>>;
+let server: RestartableServer;
 let full: Record<string, string>;
 let chatOnly: Record<string, string>;
 let zebra: { id: string; threadId: string };
 
 async function api(method: string, path: string, headers: Record<string, string>, body?: unknown): Promise<{ status: number; body: any }> {
-  const response = await fetch(`${fixture.info.url}${path}`, {
+  const response = await fetch(`${server.url}${path}`, {
     method, headers: { "content-type": "application/json", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   return { status: response.status, body: await response.json() };
@@ -27,13 +27,14 @@ async function pair(scopes: string[]): Promise<Record<string, string>> {
 
 describe("a chat-only device", () => {
   beforeAll(async () => {
-    fixture = await launchVerificationServer({ DUSK_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY });
+    server = await launchRestartableServer({ env: { DUSK_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY } });
+    await server.start();
     full = await pair(["admin", "client"]);
     chatOnly = await pair(["client"]);
     zebra = (await api("POST", "/api/bots", full, { name: "Payroll Zebra", section: "People" })).body.bot;
   }, 60_000);
 
-  afterAll(() => fixture?.close());
+  afterAll(() => server?.close());
 
   it("lists the bots, sections, conversations and routines the full-access one lists", async () => {
     const task = await api("POST", `/api/bots/${zebra.id}/tasks`, full, { title: "Pay run", select: false });
@@ -59,7 +60,7 @@ describe("a chat-only device", () => {
   });
 
   it("follows a bot's changes and designs live, and cannot rename or delete a design", async () => {
-    const live = await openSse(`${fixture.info.url}/api/events`, chatOnly);
+    const live = await openSse(`${server.url}/api/events`, chatOnly);
     try {
       expect((await api("PATCH", `/api/bots/${zebra.id}`, full, { color: "purple" })).status).toBe(200);
       expect((await live.until((frame) => frame.kind === "bot" && frame.bot.id === zebra.id && frame.bot.color === "purple")).bot.name).toBe("Payroll Zebra");
@@ -89,9 +90,9 @@ describe("a chat-only device", () => {
     expect((await api("DELETE", `/api/auth/sessions/${id}`, full)).status).toBe(200);
 
     const routes = [["GET", "/api/bots"], ["GET", `/api/threads/${zebra.threadId}/messages`], ["GET", "/api/events"], ["POST", `/api/bots/${zebra.id}/messages`]] as const;
-    for (const [who, headers] of [["never paired", elsewhere], ["unknown token", { ...elsewhere, authorization: "Bearer not-a-session" }], ["removed", removed]] as const) {
+    for (const [who, headers, refusal] of [["never paired", elsewhere, 403], ["unknown token", { ...elsewhere, authorization: "Bearer dusk_sess_unknown" }, 401], ["removed", removed, 401]] as const) {
       for (const [method, path] of routes) {
-        expect((await api(method, path, headers, method === "POST" ? { text: "hello" } : undefined)).status, `${who}: ${method} ${path}`).toBe(401);
+        expect((await api(method, path, headers, method === "POST" ? { text: "hello" } : undefined)).status, `${who}: ${method} ${path}`).toBe(refusal);
       }
     }
   });

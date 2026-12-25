@@ -342,7 +342,7 @@ it("knows every place that holds something of a bot, and brings along what goes 
   designFiles.save(bot.id, image, PNG);
   designFiles.save(bot.id, font, Buffer.from("a font"));
   const db = new DatabaseSync(join(laptopC.dataDir, "messages.db"));
-  const notice = db.prepare("INSERT INTO notification_log (id, at, kind, bot_id, bot_name, thread_id, title, body, for_person, read) VALUES (?, ?, 'done', ?, 'Linnet', ?, 'Linnet', 'The beds are ready.', 'person-1', 1)");
+  const notice = db.prepare("INSERT INTO notification_log (id, at, kind, bot_id, bot_name, thread_id, title, body, read) VALUES (?, ?, 'done', ?, 'Linnet', ?, 'Linnet', 'The beds are ready.', 1)");
   notice.run("notice-read", AT, bot.id, bot.threadId);
   notice.run("notice-of-another-bot", AT, "another-bot", "another-chat");
   db.prepare("INSERT INTO standing_rules (owner, ident, message_id, created_at) VALUES (?, 'never dig on sunday', 'm1', ?)").run(bot.id, AT);

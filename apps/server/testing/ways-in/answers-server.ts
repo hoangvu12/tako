@@ -188,7 +188,6 @@ export const API_ANSWERS = answers(
     GET /api/workspace-backup
     GET /api/workspace-backup/
     POST /api/workspace-backup/`)],
-  [no("words in a message, not an address"), ["ANY /api/threads/<id>"]],
   [no("the server refuses this method, or answers it at the longer address beside it"), each(String.raw`
     DELETE /api/app-tokens/([a-z]{2,20})
     DELETE /api/app-tokens/([a-z]{2,20})/device

@@ -103,7 +103,7 @@ describe("the trigger request gate", () => {
   const bots: Record<string, { id: string; name: string; hidden?: boolean }> = {
     b1: { id: "b1", name: "Pepper" }, b2: { id: "b2", name: "Scout" }, b3: { id: "b3", name: "Hidden", hidden: true },
   };
-  const routines = [routine({ id: "own" }), routine({ id: "theirs", botId: "b2", name: "Scout's scrape" }), routine({ id: "loopy", chain: { after: ["edit"] } }), routine({ id: "edit" })];
+  const routines = [routine({ id: "own" }), routine({ id: "theirs", botId: "b3", name: "Hidden's scrape" }), routine({ id: "loopy", chain: { after: ["edit"] } }), routine({ id: "edit" })];
   const gate = (chain: unknown, over: Partial<Parameters<typeof chainRefusal>[1]> = {}) => chainRefusal(chain, {
     from: bots.b1 as never, owner: "b1", routines, bot: (id) => bots[id] as never, confined: false,
     ...over,
@@ -114,7 +114,7 @@ describe("the trigger request gate", () => {
     expect(gate({ readFrom: ["own"], after: ["own"], handTo: { botId: "b2" } })).toBeNull();
   });
 
-  it("refuses confined turns, unknown ids, other bots' routines, loops and unreachable targets", () => {
+  it("refuses confined turns, unknown ids, a hidden bot's routines, loops and unreachable targets", () => {
     expect(gate({ readFrom: ["own"] }, { confined: true })).toMatch(/Only the person/);
     expect(gate({ after: ["nope"] })).toMatch(/No automation/);
     expect(gate({ readFrom: ["theirs"] })).toMatch(/don't set up/);

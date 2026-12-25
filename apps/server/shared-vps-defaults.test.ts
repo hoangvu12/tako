@@ -10,12 +10,12 @@ afterEach(() => rmSync(path, { force: true }));
 
 describe("workspace computer defaults", () => {
   it("defaults to one shared desktop, automatic start, and staged idle cleanup", () => {
-    expect(sharedVpsDefaults({})).toEqual({ mode: "shared", sharingAllowed: true, workspaceShared: true, autoStart: true, independentScreens: true, maxScreens: 20, idleTimeoutMinutes: 10, lifecycle: { browserIdleMinutes: 10, screenIdleMinutes: 10, computerIdleMinutes: 15 } });
+    expect(sharedVpsDefaults({})).toEqual({ mode: "shared", workspaceShared: true, autoStart: true, independentScreens: true, maxScreens: 20, idleTimeoutMinutes: 10, lifecycle: { browserIdleMinutes: 10, screenIdleMinutes: 10, computerIdleMinutes: 15 } });
     expect(vpsIdleTimeoutMinutes({})).toBe(10);
   });
   it("keeps private mode and explicit manual power preferences", () => {
     expect(sharedVpsDefaults({ vps: { mode: "per-bot", autoStart: false, independentScreens: false, maxScreens: 20, lifecycle: { browserIdleMinutes: 0, screenIdleMinutes: 0, computerIdleMinutes: 0 } } })).toEqual({
-      mode: "per-bot", workspaceShared: false, sharingAllowed: true, autoStart: false, independentScreens: false, maxScreens: 20, idleTimeoutMinutes: 10,
+      mode: "per-bot", workspaceShared: false, autoStart: false, independentScreens: false, maxScreens: 20, idleTimeoutMinutes: 10,
       lifecycle: { browserIdleMinutes: 0, screenIdleMinutes: 0, computerIdleMinutes: 0 },
     });
   });
