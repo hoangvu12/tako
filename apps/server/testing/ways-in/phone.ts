@@ -8,7 +8,6 @@ const each = (at: string, answer: Answer, ...names: string[]): Record<string, An
 
 const LINKING: Answer = { person: { place: "workspaces" }, why: "points the phone's camera at the code that links it" };
 const TALKING: Answer = { person: { spot: "message-to-the-bot" }, why: "the person's own voice" };
-const PICKING: Answer = { person: { spot: "message-to-the-bot" }, why: "the person picks what of their own to send" };
 const PERSONS_MESSAGE: Answer = { person: { spot: "message-to-the-bot" }, why: "the person's own words to a bot" };
 const SHARING: Answer = { person: { spot: "phone-share" }, why: "the person picks the app on their phone that gets it" };
 const CLIPBOARD: Answer = { person: { spot: "phone-bot-desktop" }, why: "the phone's own clipboard, between the person and a screen they control" };
