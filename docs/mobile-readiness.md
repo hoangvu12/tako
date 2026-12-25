@@ -294,7 +294,7 @@ Grok's, and the Grok Bot logo in the import dialog. The skin ids are visible in 
 | Account deletion | **needs owner**: Play also wants a web address where an account can be deleted without the app; the account page serves |
 | Data safety form | **needs owner**: the same answers as the iOS label, plus what Google's ML Kit scanner module collects (the Android scanner is ML Kit; iOS has none) |
 | Push | **needs owner**: `google-services.json` and an FCM service account (docs/phone-push.md) |
-| Release signing, minification | **needs owner**: no signing config; `minifyEnabled false` |
+| Release signing | **needs owner**: no signing config |
 | Build | pass: `./gradlew assembleDebug` succeeds with these changes (debug APK only; nothing was installed or run) |
 
 ## 6. What was proven, and how

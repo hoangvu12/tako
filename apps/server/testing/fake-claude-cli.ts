@@ -10,6 +10,8 @@
 //   FAKE_CLAUDE_RATE_LIMIT  JSON rate_limit_info reported in a `rate_limit_event` after init
 //   FAKE_CLAUDE_LIMITED_FILE  path: while it exists, every turn plays usage-limit with the file's JSON rate_limit_info
 //   FAKE_CLAUDE_API_ERROR_FILE  path: while it exists, every turn plays api-error with the file's text
+//   FAKE_CLAUDE_DOCTOR  JSON array: what `doctor` says of the --settings file, each `<field>: <why>` (2.1.354's lines); "none": it
+//     fails, as a CLI without a readable doctor
 //   FAKE_CLAUDE_MCP_FAILED  comma list of MCP servers init reports as failed (`mcp_servers`)
 //   FAKE_CLAUDE_ANSWER_MODEL  the `model` of its assistant frames, as when the CLI answers with another model than asked
 //   FAKE_CLAUDE_RELEASE  with hang: the turn ends normally once this file exists; a scripted call's `hold` ends then too
@@ -409,6 +411,14 @@ if (probe) {
 if (argv[0] === "--version") {
   // FAKE_CLAUDE_VERSION stands in for an older CLI.
   process.stdout.write(`${process.env.FAKE_CLAUDE_VERSION ?? "2.1.232"} (Claude Code)\n`);
+  process.exit(0);
+}
+
+if (argv.at(-1) === "doctor") {
+  const said = process.env.FAKE_CLAUDE_DOCTOR ?? "[]";
+  if (said === "none") process.exit(1);
+  const file = argv[argv.indexOf("--settings") + 1];
+  process.stdout.write(["Claude Code doctor", "", "Invalid settings", ...(JSON.parse(said) as string[]).map((line) => `- ${file} › ${line}`), ""].join("\n"));
   process.exit(0);
 }
 

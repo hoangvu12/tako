@@ -194,8 +194,6 @@ export interface SendTurnInput {
   ownMcpNames?: readonly string[];
   /** The person's Claude Code servers that `custom` holds under another name: theirs, then the one in `custom`. */
   claudeMcpNames?: ReadonlyArray<readonly [string, string]>;
-  /** The person's own Claude Code folder (`~/.claude`): the turn also follows its CLAUDE.md, and its settings.json's hooks,
-   * attribution, deny and ask rules and env, never what could change its account or model, and what could approve an action only with `ownEngineSetup`. */
   claudeUserSetupDir?: string;
   ownEngineSetup?: boolean;
   ownSkills?: { folders: readonly string[]; linkedIn: string };

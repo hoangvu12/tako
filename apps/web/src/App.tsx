@@ -29,9 +29,7 @@ import { usePhoneViewport } from "@/lib/phone-viewport";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import { startKeptValues } from "@/lib/kept-values";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/connect-apps";
-import {
-  KeyboardShortcutsModal, preloadScreens, SettingsModal,
-} from "@/components/lazy-screens";
+import { KeyboardShortcutsModal, preloadScreens, SettingsModal } from "@/components/desktop-screens";
 import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupSettings";
 import { AppNotices } from "@/components/AppNotices";
 import { FailedAnswerToast } from "@/components/FailedAnswerToast";
