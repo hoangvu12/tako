@@ -67,7 +67,6 @@ import { AppEmptyMain } from "@/components/AppEmptyMain";
 import { BootCover } from "@/components/BootCover";
 import { t } from "@/lib/i18n";
 import { BOOT_COVER_GRACE_MS, loadingLine, useElapsed, useLoadGaveUp, useWakingLine } from "@/lib/app-loading";
-import { useAiSwitchKeeper } from "@/lib/ai-switch";
 import { SESSION_ENDED_REASON, useSessionEnded } from "@/lib/session-ended";
 import { forgetMarkedPictures } from "@/lib/unsent-marks";
 import { PairPage } from "./pair/PairPage";
@@ -82,8 +81,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useEffect(startKeptValues, []);
   useDesktopOutbox();
   useInboxLoader(needsYouVersion(state.bots, state.notifications));
-  // A Switch AI pick lands once its stopped turn's chat is idle, wherever the person is by then.
-  useAiSwitchKeeper({ bots: state.bots, dispatch });
   useWarmChatImages(state.bots);
   const { capabilities } = useDesktopCapabilities();
   const captionChrome = useCaptionChrome();
@@ -270,7 +267,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         }}
       />
       <div data-canvas-stage className="relative flex min-w-0 flex-1">
-        <div className="contents" inert={sideCovers} style={sideOpen ? { "--caption-room": "0px" } as CSSProperties : undefined}>
+        <div className="contents" inert={sideCovers} style={sideOpen ? { "--caption-room": "0px", "--divider-room": "6px" } as CSSProperties : undefined}>
         {noEngines ? (
           <NoEngines />
         ) : bot ? (

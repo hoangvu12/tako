@@ -65,25 +65,6 @@ it("keeps today's row in a browser on that server and in the app on this compute
   expect(await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: true } }, location: { host: "127.0.0.1:8799" } })).toEqual(today);
 });
 
-
-it("sends Update now and the idle update preference to the linked workspace", async () => {
-  const compose = { supported: true, automatic: false, phase: "idle" as const };
-  f.check = { install: "docker", current: "0.2.22", latest: "0.2.23", available: true, compose };
-  const row = await checkedRow({ location: { host: "office.example.test" }, takoDesktop: { app: { ownPage: false }, workspaces: { state: async () => ({ local: false, name: "Office" }) } } });
-  expect(row.label).toBe("Update Office to 0.2.23");
-  f.check = { ...compose, automatic: true };
-  entry!.toggleAutomatic!();
-  await flush();
-  render();
-  expect(api).toHaveBeenCalledWith("/api/updates/automatic", expect.objectContaining({ method: "POST", body: '{"enabled":true}' }));
-  f.check = { ...compose, phase: "updating" };
-  entry!.item.onSelect?.();
-  await flush();
-  render();
-  expect(api).toHaveBeenCalledWith("/api/updates/apply", expect.objectContaining({ method: "POST" }));
-  expect(entry!.pending).toBe(true);
-});
-
 // a mac on 0.2.32 outside 0.2.33's staged rollout: its server sees 0.2.33 on tako.example, its own updater holds it back
 const heldDesktop: ServerUpdateCheck = { current: "0.2.32", install: "desktop", latest: "0.2.33", available: true, releaseUrl: "https://tako.example/download" };
 

@@ -150,6 +150,19 @@ describe("a bot held for a move", () => {
   });
 });
 
+describe("one routine by its id", () => {
+  it("is found as it is saved now, and not once it is deleted", () => {
+    const h = harness();
+    const schedule = { type: "daily" as const, time: "09:00", weekdays: [1] };
+    h.manager.create({ name: "Evening note", prompt: "Say good night.", botId: "otto-2", schedule });
+    const { id } = h.manager.create({ name: "Morning note", prompt: "Say good morning.", botId: "milo-1", schedule });
+    h.manager.update(id, { name: "Early note" });
+    expect(h.manager.routineById(id)).toMatchObject({ id, name: "Early note", botId: "milo-1", schedule });
+    h.manager.remove(id);
+    expect(h.manager.routineById(id)).toBeUndefined();
+  });
+});
+
 describe("bounded scheduled overlap and run health", () => {
   const start = Date.parse("2026-09-13T08:00:00Z");
   const input = () => ({ name: "Health check", prompt: "Check the fixture", botId: "milo-1",

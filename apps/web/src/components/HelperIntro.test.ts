@@ -4,7 +4,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { setWelcomingBot, stageIntro } from "@/lib/default-bot";
+import { stageIntro } from "@/lib/default-bot";
 import { setLocale, t } from "@/lib/i18n";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { HelperFollowupFacts } from "../../../../packages/shared/helper-followup";
@@ -84,7 +84,6 @@ beforeEach(() => {
   f.routines = 0;
   f.state = { connected: true, bots: [milo()], instances: [claude(true)], config: { profile: { name: "" } } };
   stageIntro(null);
-  setWelcomingBot(null);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -226,12 +225,6 @@ describe("in the chat (Simple mode)", () => {
   it("opens the app's own flow for each chip", () => {
     expect(chipAction("apps")).toEqual({ type: "togglePlugins", open: true, surface: "apps" });
     expect(chipAction("phone")).toMatchObject({ type: "toggleAppSettings", section: "companion" });
-  });
-
-  it("says nothing while the Chief step still introduces Tako", async () => {
-    setWelcomingBot("milo");
-    await show();
-    expect(host.querySelector("[data-helper-intro]")).toBeNull();
   });
 });
 

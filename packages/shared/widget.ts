@@ -732,11 +732,6 @@ export function widgetActions(root: WidgetRoot): WidgetActionEntry[] {
   return collectActions(root, false);
 }
 
-/** The action a recorded label stands for, for the model's reading of a press. */
-export function widgetActionByLabel(root: WidgetRoot, label: string): WidgetActionEntry | undefined {
-  return widgetActions(root).find((entry) => !entry.client && entry.label === label);
-}
-
 /** Where a press collects its values: the nearest Form around the pressed
  * node, or the whole widget. */
 export function widgetScope(root: WidgetRoot, ref: string): WidgetNode {

@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { releaseAssets, DOWNLOADS_REPO, SERVER_IMAGE, SOURCE_REPO } from "./release-assets.ts";
+import { releaseAssets, DOWNLOADS_REPO, SOURCE_REPO } from "./release-assets.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const CHANGELOG = join(ROOT, "docs", "releases", "changelog.json");
@@ -126,7 +126,6 @@ export function releaseBody(o: { entry: Entry; drafts: readonly Item[]; g: Gathe
     "| For | File |",
     "|---|---|",
     ...rows,
-    `| Server, Docker | \`docker pull ${SERVER_IMAGE}:v${v}\` |`,
     "",
     "## Updating",
     "",
@@ -134,7 +133,6 @@ export function releaseBody(o: { entry: Entry; drafts: readonly Item[]; g: Gathe
     "- **Android**: install the new Tako.apk over the old one; your pairing stays. **iPhone**: the App Store.",
     "- **Server installed with the app's one line** (systemd): it updates itself within about 15 minutes, once no bot is working. `tako update` shows what's new and starts it now.",
     `- **Server or CLI installed with npm**: \`tako update\`, or \`npm install -g ${dl(`tako-${v}.tgz`)}\`.`,
-    "- **Docker**: `docker compose pull tako && docker compose up -d`.",
     "",
     ...(drafts.length || g.prs.length || g.issues.length ? [
       "<details>",

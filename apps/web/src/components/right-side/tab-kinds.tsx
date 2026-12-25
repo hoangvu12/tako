@@ -69,7 +69,6 @@ const KINDS: { [K in Exclude<TabKind, "bot">]: Kind<TabOf<K>> } & { bot: Omit<Ki
     belongsTo: "bot", expands: () => false, identity: ["botId", "threadId"], named: true,
     icon: () => "face", title: ({ name }) => name,
     Draw: lazyScreen("HelperTab", async () => (await import("./HelperTab")).HelperTab),
-    offers: { under: "chat", Rows: lazyScreen("HelperOffers", async () => (await import("./offers")).HelperOffers) },
   },
   dm: {
     belongsTo: "bot", expands: () => false, identity: ["botId", "withBotId"], named: true,

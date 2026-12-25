@@ -17,7 +17,7 @@ import { ClaudeDriver } from "./claude.ts";
 const GB = 1024 ** 3;
 vi.mock("../box-memory.ts", async (original) => ({
   ...await original<typeof import("../box-memory.ts")>(),
-  boxMemory: () => ({ bytes: GB, cgroupLimit: null }),
+  boxMemory: () => ({ bytes: GB }),
   availableMemory: () => 0.2 * GB,
 }));
 

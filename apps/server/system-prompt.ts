@@ -240,8 +240,6 @@ export const WIDGET_PROMPT =
 const AUTOMATION_COMPLETION_PROMPT =
   " Pause a watch whose goal is met or deadline has passed, or an automation that keeps failing on the same sign-in, and say so in one line with the reason. One that otherwise looks old, broken or doubled: say what you see and ask; never delete one unasked.";
 
-export const TAKO_CLI_PROMPT =
-  "\n\nThe tako command: the Tako app's tools not in your tool list run in your own shell as `tako` (not through run_command or vm_exec), under this turn's own access. A tool these instructions name that is not in your list is `tako` and its name with dashes (list_bots is `tako list-bots`), its fields as flags (`tako read-skill --name automations`). `tako help` lists every command, `tako help <command>` gives its flags, `tako find <words>` finds one, `--json` prints data, and `tako read-skill --name tako` is the guide.";
 export const TRIGGER_PROMPT =
   "\n\nAutomations: anything that should happen later or on its own (\"every morning send me…\", \"remind me…\", \"tell me when…\") gets set up in this turn, without asking first; never promise one (\"I'll remind you\") without setting it up. Coming back to this chat later is wait_until kind=time with follow_up; a live source that pushes or checks more often than every 5 minutes is background_job; anything else (a schedule, an app event, a webhook, a usage-limit reset) is a trigger: read trigger_info, then trigger action=create, or action=update on the one it shows. Watching something over time is yours to set up, never a reason to say you can't monitor. Your own idea for one is only offered: action=create with suggest. Then confirm in plain words when it runs, in their time zone as people say it (\"weekdays at 9:00 AM India time\"), where results appear and when the first run is." + AUTOMATION_COMPLETION_PROMPT;
 export const AUTOMATION_REPLY_PROMPT =
@@ -270,11 +268,4 @@ export const OPENED_THREAD_PROMPT =
 
 export function workspacePrompt(chief: boolean): string {
   return chief ? " As a Chief you also make bots (create_bot, from a ready-made template in list_team_library or written fresh) and delete them (propose_bot_deletion)." : "";
-}
-
-export function mentionPrompt(tagged: ReadonlyArray<{ id: string; name: string }>): string {
-  if (!tagged.length) return "";
-  return ` The user tagged ${tagged
-    .map((t) => `@${t.name} (bot_id ${t.id})`)
-    .join(" and ")} in their message. If they assigned independent work, use coordinate_bots; each bot's answer wakes you. For a quick question, use coordinate_bots with consult: true, and mode "wait" if this turn needs the answer.`;
 }

@@ -291,7 +291,6 @@ describe("the bot panel in Simple mode", () => {
     for (const label of ["Voice chat", "This bot", "Actions"]) expect(rendered.html).toContain(`>${label}<`);
     // an empty library is grok's centred line, with no heading or card over it
     expect(rendered.html).not.toContain(">Library<");
-    expect(rendered.html).not.toContain(">settings for the whole app<");
     expect(rendered.html).not.toContain("advanced-features");
     expect(rendered.html).not.toContain(">Advanced features<");
   });
@@ -627,7 +626,6 @@ describe("the Library", () => {
     expect(rendered.html).toContain('data-panel-empty="library"');
     expect(rendered.html).toContain(">Pages, files, and apps this bot makes in this conversation show up here. For one from an earlier conversation, ask Scout or search with Ctrl+K.<");
     expect(rendered.html).not.toContain("data-empty-picture");
-    expect(rendered.html).not.toContain("Nothing made yet");
     for (const gone of ["memory", "skills", "folder"]) expect(has(rendered, "data-panel-page", gone), gone).toBe(false);
   });
 
@@ -710,7 +708,7 @@ describe("the phone's Computer tab", () => {
     expect(rendered.html.indexOf('data-panel-screen=""')).toBeGreaterThan(-1);
     expect(rendered.html).toContain(">Scout&#x27;s screen<");
     expect(rendered.html, "no server name under the screen").not.toContain("Studio VPS");
-    for (const gone of ['data-panel-card="cloud-desktop"', ">Move to Tako cloud<", ">Keep Scout working<", 'data-panel-card="runs-on"', 'data-panel-select="place"', 'data-panel-advanced="computer"', 'data-panel-action="move-home"', 'data-panel-action="move-vps"']) {
+    for (const gone of ['data-panel-select="place"', 'data-panel-advanced="computer"']) {
       expect(rendered.html, gone).not.toContain(gone);
     }
   });
@@ -773,7 +771,6 @@ describe("the phone's Computer tab", () => {
     expect(rendered.nodes.find((node) => node.type === OwnComputer)?.props.bot).toMatchObject({ id: "scout" });
     expect(rendered.html).toContain('data-computer-waking=""');
     expect(rendered.html).toContain(">Scout&#x27;s screen<");
-    expect(has(rendered, "data-local-browser-first")).toBe(false);
   });
 
   it("on this computer follows an Auto bot's conversation onto the Private desktop and shows its screen", () => {
@@ -898,7 +895,6 @@ describe("the drill-in pages", () => {
     const rendered = body("routines");
     expect(ofType(rendered, BotRoutines)!.props).toMatchObject({ label: false });
     expect(rendered.html).toMatch(/aria-label="Pause Morning brief, every weekday at 9 AM"[^>]*role="switch" aria-checked="true"/);
-    expect(rendered.html).not.toContain("open schedules");
     expect(has(rendered, "data-panel-action", "routine-logs")).toBe(false);
     expect(rendered.html).not.toContain('data-panel-action="new-routine"');
   });

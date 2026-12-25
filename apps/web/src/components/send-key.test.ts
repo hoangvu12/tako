@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import { createElement, type ComponentProps, type ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -26,8 +26,6 @@ vi.mock("@/components/Avatar", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/components/Avatar")>(),
   TakoAvatar: () => null,
 }));
-vi.mock("./onboarding/Spotlight", () => ({ Spotlight: ({ children }: { children: ReactNode }) => createElement("div", null, children) }));
-vi.mock("@/components/onboarding/view-transition", () => ({ withViewTransition: (update: () => void) => { update(); return null; } }));
 
 const { Composer } = await import("./Composer");
 const { ChatView } = await import("./ChatView");

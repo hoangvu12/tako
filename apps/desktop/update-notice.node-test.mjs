@@ -44,7 +44,7 @@ for (const repo of ["tako", "takodachi"]) {
 test("nothing is told for an up-to-date app, another install kind or a link off the fork's releases", async () => {
   for (const answer of [
     { install: "desktop", available: false },
-    { install: "docker", available: true, latest: "0.1.150", releaseUrl: "https://github.com/hoangvu12/tako/releases" },
+    { install: "npm", available: true, latest: "0.1.150", releaseUrl: "https://github.com/hoangvu12/tako/releases" },
     { install: "desktop", available: true, latest: "0.1.150", releaseUrl: "https://evil.example/download" },
     { install: "desktop", available: true, latest: "0.1.150", releaseUrl: "https://github.com/hoangvu12/takoyaki/releases" },
   ]) {

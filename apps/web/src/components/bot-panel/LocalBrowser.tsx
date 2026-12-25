@@ -12,7 +12,7 @@ import {
   blankPage, browserHeadline, closeLocalBrowser, keepView, keptKey, keptView, localBrowserFixture, useLocalBrowser,
 } from "@/lib/local-browser";
 import { usePageVisible } from "@/lib/page-visible";
-import { browserScope, withBrowserScope } from "@/lib/team-browser";
+import { withBrowserScope } from "@/lib/team-browser";
 import { api, useStore, type Bot } from "@/state/store";
 import { BROWSER_HELD_ELSEWHERE } from "../../../../../packages/shared/browser-held";
 import type { ComputerInUse } from "../../../../../packages/shared/computer-use";
@@ -96,7 +96,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   onEnded: () => void;
 }) {
   const { state, dispatch } = useStore();
-  const scopedThread = computerInUse ? bot.threadId : browserScope(state.config?.team, bot.threadId).threadId;
+  const scopedThread = computerInUse && bot.threadId;
   const key = keptKey(bot.id, bot.threadId);
   const fixture = localBrowserFixture();
   const [connected, setConnected] = useState(false);

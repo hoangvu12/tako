@@ -5,6 +5,7 @@ import { GROK_LIGHT_THEME } from "./code-theme-grok";
 const LIGHT_THEME = GROK_LIGHT_THEME.name!;
 const DARK_THEME = "github-dark-default";
 
+// Shiki's package entry registers every grammar and theme (hundreds of chunks), so each one is imported on its own.
 const grammarLoaders = {
   javascript: () => import("shiki/langs/javascript.mjs"),
   jsx: () => import("shiki/langs/jsx.mjs"),
@@ -48,38 +49,10 @@ const grammarLoaders = {
   diff: () => import("shiki/langs/diff.mjs"),
   wasm: () => import("shiki/langs/wasm.mjs"),
 };
-type GrammarFile = keyof typeof grammarLoaders;
-const grammarAlias: Record<string, GrammarFile> = {
-  js: "javascript", node: "javascript",
-  ts: "typescript",
-  sh: "bash", zsh: "bash", shell: "bash",
-  ps1: "powershell",
-  py: "python",
-  htm: "html",
-  yml: "yaml",
-  md: "markdown",
-  svg: "xml",
-  "c++": "cpp", cc: "cpp", cxx: "cpp",
-  cs: "csharp", "c#": "csharp",
-  rs: "rust",
-  golang: "go",
-  rb: "ruby",
-  kt: "kotlin",
-  gql: "graphql",
-  protobuf: "proto",
-  docker: "dockerfile",
-  make: "makefile",
-};
-const PLAIN_LANGS = new Set(["", "text", "txt", "plaintext", "plain"]);
+export type GrammarFile = keyof typeof grammarLoaders;
 
 let highlighterPromise: Promise<HighlighterCore> | undefined;
 const grammarLoading = new Map<string, Promise<void>>();
-
-function grammarFile(lang: string): GrammarFile | undefined {
-  const alias = grammarAlias[lang];
-  if (alias) return alias;
-  return Object.prototype.hasOwnProperty.call(grammarLoaders, lang) ? (lang as GrammarFile) : undefined;
-}
 
 function getHighlighter(): Promise<HighlighterCore> {
   if (highlighterPromise) return highlighterPromise;
@@ -115,21 +88,17 @@ function loadGrammar(highlighter: HighlighterCore, file: GrammarFile): Promise<v
   return next;
 }
 
-export type ShikiWorkerRequest = { id: number; code: string; lang: string };
+export type ShikiWorkerRequest = { id: number; code: string; grammar: GrammarFile | "text" };
 export type ShikiWorkerReply = { id: number; ok: true; html: string } | { id: number; ok: false; error: string };
 
 self.addEventListener("message", (event: MessageEvent<ShikiWorkerRequest>) => {
-  const { id, code, lang } = event.data;
+  const { id, code, grammar } = event.data;
   void (async () => {
     try {
-      const requested = lang.trim().toLowerCase();
-      const plain = PLAIN_LANGS.has(requested);
-      const file = plain ? undefined : grammarFile(requested);
-      if (!plain && !file) throw new Error(`no bundled grammar for ${requested}`);
       const highlighter = await getHighlighter();
-      if (file) await loadGrammar(highlighter, file);
+      if (grammar !== "text") await loadGrammar(highlighter, grammar);
       const html = highlighter.codeToHtml(code, {
-        lang: file ?? "text",
+        lang: grammar,
         themes: { light: LIGHT_THEME, dark: DARK_THEME },
         defaultColor: "light-dark()",
       });

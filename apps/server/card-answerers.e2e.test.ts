@@ -12,7 +12,7 @@ import { workerPort } from "./testing/worker-port.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const FAKE_CLI = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
-const PORT = workerPort(28800, 10_000);
+const PORT = workerPort();
 const BASE = `http://127.0.0.1:${PORT}`;
 const posixOnly = describe.skipIf(process.platform === "win32");
 const BOSS = "boss";
@@ -128,8 +128,6 @@ posixOnly("who may answer a card", () => {
     const task = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Bob's thread" }, BOB);
     expect(task.status).toBe(201);
     const threadId = task.body.task.threadId as string;
-    expect(JSON.stringify(task.body)).not.toContain("startedBy");
-    expect(JSON.stringify((await api("GET", "/api/bots?messages=0", undefined, BOB)).body)).not.toContain("startedBy");
     const requestId = await cardFrom(bot, threadId, ADA);
     const answered = await api("POST", `/api/bots/${bot.id}/respond`, { requestId, behavior: "deny", threadId }, BOB);
     expect(answered.status, JSON.stringify(answered.body)).toBe(200);

@@ -20,7 +20,6 @@ import {
   decodeInjectId,
   encodeInjectId,
   hostApiKey,
-  injectedApiModel,
   LOCAL_HOSTS,
   localHost,
   mergeLocalInject,
@@ -86,7 +85,6 @@ describe("inject id dialect", () => {
 
   it.each([...OFFICIAL_SLUGS])("does not treat official slug %s as an inject", (slug) => {
     expect(decodeInjectId(slug)).toBeNull();
-    expect(injectedApiModel(slug)).toBeNull();
     expect(hermesAcpModelId(slug)).toBeNull();
   });
 

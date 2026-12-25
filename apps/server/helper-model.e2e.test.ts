@@ -32,7 +32,7 @@ interface Row {
  * whatever else the test puts in config.json. */
 async function boot(extraConfig: Record<string, unknown>) {
   for (const name of FAKES) chmodSync(fake(name), 0o755);
-  const port = workerPort(18800, 10_000);
+  const port = workerPort();
   const base = `http://127.0.0.1:${port}`;
   const home = mkdtempSync(join(tmpdir(), "tako-helper-model-"));
   mkdirSync(join(home, ".tako"), { recursive: true });

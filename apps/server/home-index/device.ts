@@ -88,21 +88,22 @@ export function startHomeIndex(deps: {
       });
   };
 
-  async function read(home: string, after: number, waitMs: number): Promise<IndexView | null> {
+  async function read(home: string, after: number, waitMs: number): Promise<boolean> {
     try {
-      const view = await link.call(home, indexRead, { after, waitMs }, { timeoutMs: waitMs + READ_TIMEOUT_MS });
-      if (deps.home() !== home) return null;
+      const answer = await link.call(home, indexRead, { after, waitMs }, { timeoutMs: waitMs + READ_TIMEOUT_MS });
+      const unchanged = "unchanged" in answer;
+      if (deps.home() !== home || (unchanged && rowsFrom !== home)) return false;
       reachedHome = home;
-      take(withRowsNotWrittenThereYet(view, home));
+      if (!unchanged) take(withRowsNotWrittenThereYet(answer, home));
       rowsFrom = home;
-      if (!view.devices.some((device) => device.id === link.id)) {
+      if (!fromHome?.devices.some((device) => device.id === link.id)) {
         written = null;
         writeOwnRowsSoon();
       }
-      return view;
+      return true;
     } catch {
       if (reachedHome === home) reachedHome = null;
-      return null;
+      return false;
     }
   }
 
@@ -122,10 +123,10 @@ export function startHomeIndex(deps: {
     for (;;) {
       const home = deps.home();
       if (home && written?.home !== home) writeOwnRowsSoon();
-      const view = home ? await untilHomeMoves(home, read(home, mirror && reachedHome === home ? mirror.version : 0, WATCH_WAIT_MS)) : null;
+      const answered = home ? await untilHomeMoves(home, read(home, mirror && reachedHome === home ? mirror.version : 0, WATCH_WAIT_MS)) : false;
       if (deps.home() !== home) continue;
       for (const goOn of waitingForRead.splice(0)) goOn();
-      if (view === null) await untilHomeMoves(home, new Promise<void>((resolve) => {
+      if (!answered) await untilHomeMoves(home, new Promise<void>((resolve) => {
         retryNow = resolve;
         setTimeout(resolve, RETRY_MS);
       }));

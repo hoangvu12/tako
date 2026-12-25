@@ -166,8 +166,6 @@ function headerValue(value: string | string[] | undefined): string | undefined {
 
 let publicOriginSource: () => string | null = () => null;
 
-/** The address a front serves this server at (--public-url, --domain, --tunnel, --tailscale or a saved custom domain);
- * the server entry sets it once. */
 export function setPublicOriginSource(read: () => string | null): void {
   publicOriginSource = read;
 }
