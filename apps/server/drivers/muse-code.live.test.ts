@@ -57,13 +57,14 @@ describe.skipIf(!live)("Muse Code (live)", () => {
     const session = first.events.find(event => event.type === "session.started") as { sessionId: string } | undefined;
     expect(session?.sessionId).toBeTruthy();
 
-    const asked: RuntimeEvent[] = [];
     const second = await run(instance, { threadId: "live-1", text: "Run the shell command `echo tako-muse-check` and tell me its output.", cwd, approvalMode: "ask", effort: "low" },
-      (event) => { asked.push(event); void instance.adapter.respondToRequest("live-1", event.requestId!, { behavior: "allow" }); });
+      (event) => { void instance.adapter.respondToRequest("live-1", event.requestId!, { behavior: "allow" }); });
     expect(second.completed).toMatchObject({ ok: true });
-    expect(second.events.some(event => event.type === "item.started" && event.itemType === "tool")).toBe(true);
     expect(text(second.events)).toContain("tako-muse-check");
-    expect(asked.length).toBeGreaterThan(0);
+    const asked = second.events.findIndex(event => event.type === "request.opened" && event.requestType === "permission" && event.command?.command.includes("tako-muse-check"));
+    const ran = second.events.findIndex(event => event.type === "item.completed" && event.itemType === "tool" && event.output?.includes("tako-muse-check"));
+    expect(asked).toBeGreaterThanOrEqual(0);
+    expect(ran).toBeGreaterThan(asked);
 
     await instance.dispose(); // an app restart: the old host is gone
     const restarted = await create();
