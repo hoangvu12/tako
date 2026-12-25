@@ -124,3 +124,8 @@ export function springCurve(stiffness: number, damping: number, velocity = 0): {
   while (envelope(end) > 0.001 && end < 2) end += 0.005;
   return { at, end };
 }
+
+export function addRideFromBelow(el: Element, startBelowPx: number, timing: SpringTiming): Animation | null {
+  if (Math.abs(startBelowPx) < 0.5) return null;
+  return el.animate([{ transform: `translateY(${startBelowPx}px)` }, { transform: "translateY(0)" }], { ...timing, composite: "add" });
+}
