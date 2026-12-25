@@ -64,7 +64,7 @@ async function setup(url: string, model: string, reply: (request: FakeProviderRe
     await instance.adapter.sendTurn({ threadId: `t${Math.random()}`, text: "Read example.com", approvalMode: "full",
       integrations: { custom: { web: { type: "http", url: mcp!.url, headers: {} } } }, ...extra });
     await vi.waitFor(() => expect(events.some((event) => event.type === "turn.completed")).toBe(true), { timeout: 20_000 });
-    (off as unknown as (() => void) | undefined)?.();
+    off();
     return {
       events,
       text: events.filter((event) => event.type === "item.completed" && (event as any).itemType === "assistant_text").map((event) => (event as any).text).join(""),

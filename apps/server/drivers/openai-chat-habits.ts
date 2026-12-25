@@ -34,7 +34,7 @@ export const MAX_RETRY_WAIT_MS = 60_000;
 
 /** an HTTP failure carrying the provider's Retry-After, in ms, for the turn loop's next attempt, and the reset a limit
  * refusal's body names (OpenRouter puts X-RateLimit-Reset in error.metadata.headers) */
-export function withRetryAfter<T extends Error>(error: T, headers: Pick<Headers, "get">, now = Date.now(), body = ""): T {
+export function withRetryAfter<T extends Error>(error: T, headers: Pick<Headers, "get">, now = Date.now(), body = ""): T & { retryAfterMs?: number; limitResetAt?: number } {
   const named = body ? limitResetFromWords(body, now) : undefined;
   if (named !== undefined) Object.assign(error, { limitResetAt: named });
   const raw = headers.get("retry-after-ms") ?? headers.get("retry-after");
@@ -54,7 +54,7 @@ export function retryDelay(error: unknown, verdict: ErrorClassification, attempt
   if ((!verdict.transient && !brief) || attempt >= retryAttempts(verdict.reason) - 1) return null;
   if (hinted !== undefined && hinted > MAX_RETRY_WAIT_MS) return null;
   const backoff = spaced ? jittered(spaced[attempt]!) : computeBackoff(attempt);
-  return Math.max(backoff, brief || hinted !== undefined ? Math.max(0, hinted!) : 0);
+  return Math.max(backoff, hinted !== undefined ? Math.max(0, hinted) : 0);
 }
 
 const SPACED_RETRIES: Partial<Record<string, readonly number[]>> = {
@@ -100,7 +100,6 @@ const NOTES_START = /^\s*(?:we |the user|user |according to|let's |the system|th
  * notes (a reply that opens like notes is held to its end), and everything from a chat-format token on. What is held
  * reaches the person through `flush` once the whole reply is known not to be a leak. */
 export class LeakHoldback {
-  private seen = "";
   private held = "";
   private holding: "start" | "all" | null;
 
@@ -116,9 +115,8 @@ export class LeakHoldback {
     let out = "";
     if (this.holding === "start") {
       this.held += before;
-      this.seen += before;
-      if (this.seen.trimStart().length >= DECIDE_AT) {
-        if (NOTES_START.test(this.seen)) this.holding = "all";
+      if (this.held.trimStart().length >= DECIDE_AT) {
+        if (NOTES_START.test(this.held)) this.holding = "all";
         else { out = this.held; this.held = ""; this.holding = null; }
       }
     } else out = before;

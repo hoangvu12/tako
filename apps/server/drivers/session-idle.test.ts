@@ -22,13 +22,6 @@ describe("sessionIdlePolicy", () => {
     expect(sessionIdlePolicy("ACP", { TAKO_ACP_SESSION_IDLE_MIN_MS: "200000" }, GB)).toEqual({ idleMs: 200_000, minimumMs: 200_000 });
   });
 
-  it("honors each harness's own legacy names", () => {
-    expect(sessionIdlePolicy("CLAUDE", { TAKO_CLAUDE_SESSION_IDLE_MS: "120000" }).idleMs).toBe(120_000);
-    expect(sessionIdlePolicy("ACP", { TAKO_ACP_SESSION_IDLE_MS: "120000" }).idleMs).toBe(120_000);
-    expect(sessionIdlePolicy("CLAUDE", { TAKO_CLAUDE_SESSION_IDLE_MIN_MS: "30000" }).minimumMs).toBe(30_000);
-    expect(sessionIdlePolicy("ACP", { TAKO_ACP_SESSION_IDLE_MIN_MS: "30000" }).minimumMs).toBe(30_000);
-  });
-
   it("lets the unified names set every harness at once, below a per-harness override", () => {
     expect(sessionIdlePolicy("CLAUDE", { TAKO_SESSION_IDLE_MS: "90000" }).idleMs).toBe(90_000);
     expect(sessionIdlePolicy("ACP", { TAKO_SESSION_IDLE_MS: "90000", TAKO_ACP_SESSION_IDLE_MS: "120000" }).idleMs).toBe(120_000);

@@ -96,7 +96,7 @@ export function splitSessionPrompt(
   reAnchorAfterTurns = 0,
 ): { text: string; receipt: PromptSplitReceipt } {
   const fingerprints = promptSplitFingerprints(stable, volatile);
-  const turnsSinceFull = typeof previous?.turnsSinceFull === "number" ? previous.turnsSinceFull : 0;
+  const turnsSinceFull = previous?.turnsSinceFull ?? 0;
   const reAnchor = reAnchorAfterTurns > 0 && previous !== null && turnsSinceFull >= reAnchorAfterTurns;
   if (previous === null || previous.stable !== fingerprints.stable || reAnchor) {
     return { text: fullSystem ? fullSystem + "\n\n" + text : text, receipt: { ...fingerprints, turnsSinceFull: 0 } };

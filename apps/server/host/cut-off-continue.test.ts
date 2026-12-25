@@ -1,7 +1,8 @@
 import { expect, it } from "vite-plus/test";
 import type { RuntimeEvent } from "../contracts.ts";
 import { PersonStops } from "../person-stops.ts";
-import { createCutOffContinue, MAX_CUT_CONTINUES } from "./cut-off-continue.ts";
+import { MAX_CUT_CONTINUES } from "../drivers/openai-chat-final.ts";
+import { createCutOffContinue } from "./cut-off-continue.ts";
 
 function harness(blocked = false) {
   const started: string[] = [];

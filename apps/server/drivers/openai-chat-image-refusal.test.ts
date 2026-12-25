@@ -38,7 +38,7 @@ async function setup(model: string, reply: (request: FakeProviderRequest) => Fak
     await instance.adapter.sendTurn({ threadId: `t${Math.random()}`, text: "What is in this picture?", approvalMode: "full",
       images: [{ path: image, mime: "image/png", bytes: PNG.length }], ...extra });
     await vi.waitFor(() => expect(events.some((event) => event.type === "turn.completed")).toBe(true), { timeout: 20_000 });
-    (off as unknown as (() => void) | undefined)?.();
+    off();
     return {
       text: events.filter((event) => event.type === "item.completed" && (event as any).itemType === "assistant_text").map((event) => (event as any).text).join(""),
       errors: events.filter((event) => event.type === "runtime.error").map((event) => (event as any).message as string),

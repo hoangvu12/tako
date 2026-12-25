@@ -7,7 +7,6 @@ import { progressFile, type TurnProgressActivity, type TurnProgressFields } from
 const CLAUDE_TOOLS: Record<string, TurnProgressActivity> = {
   Write: "write",
   Edit: "edit",
-  MultiEdit: "edit",
   NotebookEdit: "edit",
   Bash: "command",
   PowerShell: "command",
@@ -16,7 +15,6 @@ const CLAUDE_TOOLS: Record<string, TurnProgressActivity> = {
   Read: "read",
   Grep: "search",
   Glob: "search",
-  LS: "search",
 };
 
 interface ClaudeDraft {

@@ -3,7 +3,7 @@ import { isProviderSafetyBlock } from "../../../packages/shared/provider-safety.
 
 export const RETRY_MAX_ATTEMPTS = 3;
 
-export const BACKOFF_BASE_MS = [1_000, 3_000, 8_000] as const;
+export const BACKOFF_BASE_MS = [1_000, 3_000] as const;
 
 export type TransientReason =
   | "rate_limited"
@@ -82,31 +82,22 @@ const messageOf = (err: FailureInput): string => {
   if (!err) return "";
   if (err instanceof Error) return `${err.message}${err.cause ? ` ${String(err.cause)}` : ""}`;
   if ("text" in err) return err.text;
-  return [err.stderr ?? "", ""].join(" ").trim();
+  return (err.stderr ?? "").trim();
 };
 
 export function classifyError(err: FailureInput): ErrorClassification {
   const text = messageOf(err);
   // A surrounding HTTP 5xx/429 must not replay a provider safety block.
   if (isProviderSafetyBlock(text)) return { transient: false, reason: "provider_safety" };
-  if (err && "exitCode" in err) {
-    const { exitCode: code } = err;
-    if (code !== null && code < 0) return { transient: false, reason: "interrupted" };
-    for (const { pattern, reason } of TERMINAL_PATTERNS) {
-      if (pattern.test(text)) return { transient: false, reason };
-    }
-    for (const { pattern, reason } of TRANSIENT_PATTERNS) {
-      if (pattern.test(text)) return { transient: true, reason };
-    }
-    return { transient: false, reason: "terminal_exit" };
-  }
+  const exited = err !== null && "exitCode" in err;
+  if (exited && err.exitCode !== null && err.exitCode < 0) return { transient: false, reason: "interrupted" };
   for (const { pattern, reason } of TERMINAL_PATTERNS) {
     if (pattern.test(text)) return { transient: false, reason };
   }
   for (const { pattern, reason } of TRANSIENT_PATTERNS) {
     if (pattern.test(text)) return { transient: true, reason };
   }
-  return { transient: false, reason: "unknown" };
+  return { transient: false, reason: exited ? "terminal_exit" : "unknown" };
 }
 
 export function computeBackoff(attempt: number, random: () => number = Math.random): number {

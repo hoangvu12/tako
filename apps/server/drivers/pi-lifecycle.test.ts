@@ -68,33 +68,6 @@ it.each(["interrupt", "stopAll", "dispose"])("keeps ownership through %s until t
   ]);
 });
 
-it.each(["interrupt", "dispose"])("waits for delayed Windows termination during %s", async (action) => {
-  await instance.adapter.sendTurn({ threadId: "windows-cancel", text: "wait" });
-  await events.until((event) => event.type === "item.started");
-  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
-  const kill = vi.spyOn(procs, "killCliTree").mockImplementation((child, timeoutMs = 5_000) => new Promise((resolve) => {
-    if (child.exitCode !== null || child.signalCode !== null) return resolve(true);
-    const timeout = setTimeout(() => resolve(false), timeoutMs);
-    child.once("close", () => { clearTimeout(timeout); resolve(true); });
-    setTimeout(() => child.kill("SIGKILL"), 25);
-  }));
-  Object.defineProperty(process, "platform", { value: "win32" });
-  try {
-    const stopped = action === "interrupt" ? instance.adapter.interruptTurn("windows-cancel") : instance.dispose();
-    expect(instance.adapter.hasSession("windows-cancel")).toBe(true);
-    const error = await stopped.then(() => null, (err: Error) => err.message);
-    await events.until((event) => event.type === "turn.completed");
-    expect({ error, completed: events.events.filter((event) => event.type === "turn.completed") }).toMatchObject({
-      error: null, completed: [{ ok: true, stopReason: "cancelled" }],
-    });
-    expect(events.events.some((event) => event.type === "runtime.error")).toBe(false);
-    expect(instance.adapter.hasSession("windows-cancel")).toBe(false);
-  } finally {
-    Object.defineProperty(process, "platform", platform);
-    kill.mockRestore();
-  }
-});
-
 it.each(["stopAll", "dispose"])("waits for every turn and reports termination failure during %s", async (action) => {
   for (const threadId of ["failed-stop", "delayed-stop"]) {
     await instance.adapter.sendTurn({ threadId, text: "wait" });

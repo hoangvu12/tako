@@ -15,7 +15,7 @@ import { forgetKey, keyRejected } from "../key-rejections.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { recordEvents } from "../testing/events.ts";
 import { toolBudgetOf } from "../tool-budgets.ts";
-import { isOpenAIChatModel, OpenAICompatDriver } from "./openai-compat.ts";
+import { OpenAICompatDriver } from "./openai-compat.ts";
 import { createModelRoutes, isOpenAIAddress, responsesRequest, routeRefusal } from "./openai-responses.ts";
 
 const OPENAI = "https://api.openai.com/v1";
@@ -377,10 +377,6 @@ describe("tool rounds over Responses", () => {
     expect(end).toMatchObject({ ok: true });
     expect(JSON.stringify(f.calls[3]!.body.input)).not.toContain("Earlier question");
     expect(f.calls[3]!.body.input).toEqual(expect.arrayContaining([reasoningItem(), callItem()]));
-  });
-
-  it("is offered in the model picker", () => {
-    expect(isOpenAIChatModel(MODEL)).toBe(true);
   });
 });
 

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { RuntimeEvent } from "../contracts.ts";
 import { OpenAICompatDriver } from "./openai-compat.ts";
 import { conversationSession, opencodeSessionHeaders } from "./opencode-session.ts";
 import { sseText, startFakeOpenAIProvider, type FakeOpenAIProvider } from "../testing/fake-openai-provider.ts";
+import { recordEvents } from "../testing/events.ts";
 
 const GO = "https://opencode.ai/inference/go/openai/v1";
 
@@ -36,12 +36,11 @@ describe("OpenCode Go session header", () => {
       environment: { K: "fixture-key" },
     });
     const turn = async (threadId: string) => {
-      const events: RuntimeEvent[] = [];
-      const off = instance.adapter.onEvent((event) => events.push(event));
+      const recorder = recordEvents(instance.adapter);
       await instance.adapter.sendTurn({ threadId, text: "hi", approvalMode: "full" });
-      await vi.waitFor(() => expect(events.some((event) => event.type === "turn.completed")).toBe(true), { timeout: 20_000 });
-      (off as unknown as (() => void) | undefined)?.();
-      return events.filter((event) => event.type === "item.completed" && (event as any).itemType === "assistant_text").map((event) => (event as any).text).join("");
+      await recorder.until((event) => event.type === "turn.completed", 20_000);
+      recorder.stop();
+      return recorder.events.filter((event) => event.type === "item.completed" && (event as any).itemType === "assistant_text").map((event) => (event as any).text).join("");
     };
     expect(await turn("chat-a")).toBe("hello");
     expect(await turn("chat-a")).toBe("hello");

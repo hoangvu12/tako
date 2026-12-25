@@ -13,12 +13,7 @@ export function buildMcpServers(turn: SendTurnInput): Record<string, unknown> | 
   const servers: Record<string, unknown> = {};
   if (turn.integrations?.apps) servers.apps = { ...turn.integrations.apps };
   if (turn.integrations?.localComputer) {
-    const local = turn.integrations.localComputer;
-    servers.computer = {
-      command: local.command,
-      args: local.args,
-      env: local.env,
-    };
+    servers.computer = { ...turn.integrations.localComputer };
   }
   if (turn.integrations?.agents) servers.agents = { ...turn.integrations.agents };
   if (turn.integrations?.dweb) {

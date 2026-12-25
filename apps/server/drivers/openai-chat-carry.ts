@@ -49,8 +49,8 @@ export function carriedSteps(messages: ReadonlyArray<{ role: string; content?: u
   return pairs.slice(first).flat();
 }
 
-export function carriedWorkFile(env: NodeJS.ProcessEnv = process.env): string {
-  return join(dataDirFor(env.TAKO_DATA_DIR, homedir()), "limit-carried-steps.json");
+export function carriedWorkFile(): string {
+  return join(dataDirFor(process.env.TAKO_DATA_DIR, homedir()), "limit-carried-steps.json");
 }
 
 type Kept = { at: number; steps: CarriedMessage[]; next?: true };
@@ -113,6 +113,6 @@ export function sharedCarriedWork(file: string): CarriedWork {
   return work;
 }
 
-export function carryIntoNextTurn(threadId: string, file = carriedWorkFile()): void {
-  sharedCarriedWork(file).forNextTurn(threadId);
+export function carryIntoNextTurn(threadId: string): void {
+  sharedCarriedWork(carriedWorkFile()).forNextTurn(threadId);
 }

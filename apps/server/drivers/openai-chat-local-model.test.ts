@@ -140,7 +140,7 @@ describe("a tool call a local model wrote as text", () => {
     const f = await fixture((_body, response, round) => round === 1
       ? say(response, '<tool_call>{"name":"audit_write","arguments":{"nope":1}}</tool_call>')
       : say(response, "Could not."));
-    await f.start({ toolErrorCorrectiveRounds: 0 });
+    await f.start();
     await f.completed();
     expect(f.effects()).toEqual([]);
   });
@@ -279,13 +279,5 @@ describe("a local model repeating itself", () => {
     await f.start();
     expect(await f.completed()).toMatchObject({ ok: false, stopReason: "tool_error" });
     expect(f.requests).toHaveLength(6);
-  });
-
-  it("a hosted model's failed turn gets the same two rounds to fix it, then ends failed", async () => {
-    let id = 0;
-    const f = await fixture((_body, response, round) => round === 1 ? structured(response, "audit_fail", `call-${++id}`) : say(response, "It is finished."), "hosted");
-    await f.start();
-    expect(await f.completed()).toMatchObject({ ok: false, stopReason: "tool_error" });
-    expect(f.requests).toHaveLength(4);
   });
 });

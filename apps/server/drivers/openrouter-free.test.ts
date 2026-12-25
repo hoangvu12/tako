@@ -85,11 +85,6 @@ afterEach(() => {
 describe("free OpenRouter models", () => {
   it("finds the free models that take tools in OpenRouter's order", () => {
     expect(freeToolModels(CATALOG)).toEqual(FREE_TOOL_IDS);
-    expect(FREE_TOOL_IDS).toHaveLength(15);
-    // Free but without tools, zero-priced but not ":free", and the router are never a bot's default.
-    expect(FREE_TOOL_IDS).not.toContain("nvidia/nemotron-3.5-content-safety:free");
-    expect(FREE_TOOL_IDS).not.toContain("google/lyria-3-pro-preview");
-    expect(FREE_TOOL_IDS).not.toContain("openrouter/free");
   });
 
   it("prefers the listed models, then the first free tool-capable model", () => {

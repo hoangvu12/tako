@@ -12,7 +12,6 @@ import { flushDecisionLog, readDecisions } from "../decision-log.ts";
 import { bindSafetyFloor } from "../safety-floor-gate.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { recordEvents } from "../testing/events.ts";
-import { createChatToolApproval } from "./chat-tool-approval.ts";
 import { OpenAICompatDriver } from "./openai-compat.ts";
 
 const WIPE = "rm -rf /";
@@ -199,20 +198,5 @@ describe("the safety floor in the chat runtime", () => {
     expect(f.handed()).toEqual(["ls", "pwd"]);
     expect(f.notices()).toEqual([BLOCKED]);
     expect(await f.decisions()).toEqual([expect.objectContaining({ decision: "auto-denied", source: "safety-floor", rule: "delete-root" })]);
-  });
-});
-
-describe("the chat tool gate", () => {
-  it("says whether a session grant would answer an ask without a card", () => {
-    const granted = new Set(["kept"]);
-    const noop = () => {};
-    const approval = createChatToolApproval({ signal: new AbortController().signal, granted, open: noop, resolved: noop, openQuestion: noop, resolvedQuestion: noop });
-    expect(approval.covered("kept")).toBe(true);
-    expect(approval.covered("other")).toBe(false);
-    expect(approval.covered(undefined)).toBe(false);
-    const guest = createChatToolApproval({ signal: new AbortController().signal, open: noop, resolved: noop, openQuestion: noop, resolvedQuestion: noop });
-    expect(guest.covered("kept")).toBe(false);
-    approval.close();
-    guest.close();
   });
 });

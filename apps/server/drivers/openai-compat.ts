@@ -285,12 +285,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
               signal: AbortSignal.timeout(8_000),
             });
             if (native.ok) {
-              let parsed: ReturnType<typeof lmStudioV1Catalog> = null;
-              try {
-                parsed = lmStudioV1Catalog(await native.json());
-              } catch {
-                parsed = null;
-              }
+              const parsed = lmStudioV1Catalog(await native.json());
               if (parsed?.ids.length) {
                 listed = [...parsed.ids];
                 const options = parsed.ids.map((id) => ({ id, label: id, custom: true as const }));

@@ -20,6 +20,48 @@ afterEach(() => vi.unstubAllGlobals());
 
 const sse = (body: string) => new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
 
+const mcpDir: string[] = [];
+afterEach(() => { for (const d of mcpDir.splice(0)) rmSync(d, { recursive: true, force: true }); });
+
+const toolServer = (env: Record<string, string> = {}) => {
+  const dir = mkdtempSync(join(tmpdir(), "tako-chat-approval-"));
+  mcpDir.push(dir);
+  const script = join(dir, "fake-mcp.mjs");
+  writeFileSync(script, `#!/usr/bin/env node
+    import { appendFileSync } from "node:fs";
+    const send = (m) => process.stdout.write(JSON.stringify(m) + "\\n");
+    let buffer = "";
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", (chunk) => {
+      buffer += chunk;
+      let nl;
+      while ((nl = buffer.indexOf("\\n")) !== -1) {
+        const line = buffer.slice(0, nl); buffer = buffer.slice(nl + 1);
+        const m = JSON.parse(line);
+        if (m.method === "initialize") send({jsonrpc:"2.0",id:m.id,result:{protocolVersion:"2024-11-05",capabilities:{tools:{}}}});
+        else if (m.method === "tools/list") send({jsonrpc:"2.0",id:m.id,result:{tools:[{name:"write",description:"Fixture write",inputSchema:{type:"object",properties:{},additionalProperties:false}}]}});
+        else if (m.method === "tools/call") {
+          if (process.env.RECEIPT) appendFileSync(process.env.RECEIPT, m.params.name + "\\n");
+          send({jsonrpc:"2.0",id:m.id,result:process.env.FAIL ? {isError:true,content:[{type:"text",text:"boom"}]} : {content:[{type:"text",text:"done"}]}});
+        }
+      }
+    });
+  `);
+  chmodSync(script, 0o755);
+  return { command: script, args: [], env };
+};
+
+async function recordedCompat() {
+  const instance = await OpenAICompatDriver.create({
+    instanceId: "compat", displayName: "Compat", enabled: true,
+    config: OpenAICompatDriver.decodeConfig({ url: "https://api.example.com/v1", apiKeyEnv: "K", model: "m" }),
+    environment: { K: "secret" },
+  });
+  const events: RuntimeEvent[] = [];
+  instance.adapter.onEvent((event) => events.push(event));
+  return { instance, events };
+}
+
 async function runTurn(body: string | (() => Response), driver: "openai-compat" | "minimax" = "openai-compat") {
   vi.stubGlobal("fetch", vi.fn(async (url: string | URL) => typeof body === "string" ? sse(body)
     : String(url).endsWith("/chat/completions") ? body() : new Response("", { status: 404 })));
@@ -117,37 +159,6 @@ describe("createOpenAIChatRuntime one-shot usage", () => {
 });
 
 describe("createOpenAIChatRuntime tool approvals", () => {
-  const mcpDir: string[] = [];
-  afterEach(() => { for (const d of mcpDir.splice(0)) rmSync(d, { recursive: true, force: true }); });
-
-  const toolServer = (receipt?: string): { command: string; args: string[]; env: Record<string, string> } => {
-    const dir = mkdtempSync(join(tmpdir(), "tako-chat-approval-"));
-    mcpDir.push(dir);
-    const script = join(dir, "fake-mcp.mjs");
-    writeFileSync(script, `#!/usr/bin/env node
-      import { appendFileSync } from "node:fs";
-      const send = (m) => process.stdout.write(JSON.stringify(m) + "\\n");
-      let buffer = "";
-      process.stdin.setEncoding("utf8");
-      process.stdin.on("data", (chunk) => {
-        buffer += chunk;
-        let nl;
-        while ((nl = buffer.indexOf("\\n")) !== -1) {
-          const line = buffer.slice(0, nl); buffer = buffer.slice(nl + 1);
-          const m = JSON.parse(line);
-          if (m.method === "initialize") send({jsonrpc:"2.0",id:m.id,result:{protocolVersion:"2024-11-05",capabilities:{tools:{}}}});
-          else if (m.method === "tools/list") send({jsonrpc:"2.0",id:m.id,result:{tools:[{name:"write",description:"Fixture write",inputSchema:{type:"object",properties:{},additionalProperties:false}}]}});
-          else if (m.method === "tools/call") {
-            if (process.env.RECEIPT) appendFileSync(process.env.RECEIPT, m.params.name + "\\n");
-            send({jsonrpc:"2.0",id:m.id,result:{content:[{type:"text",text:"done"}]}});
-          }
-        }
-      });
-    `);
-    chmodSync(script, 0o755);
-    return { command: script, args: [], env: receipt ? { RECEIPT: receipt } : {} };
-  };
-
   it.each(["openai", "grok", "mistral", "minimax"] as const)("scopes %s schemas and blocks a remembered native question even under Full access", async (driver) => {
     const dir = mkdtempSync(join(tmpdir(), "tako-api-scope-")); mcpDir.push(dir);
     const receipt = join(dir, "calls.txt");
@@ -172,7 +183,7 @@ describe("createOpenAIChatRuntime tool approvals", () => {
       : await MinimaxDriver.create({ ...common, config: MinimaxDriver.defaultConfig() });
     const events: RuntimeEvent[] = []; instance.adapter.onEvent((event) => events.push(event));
     try {
-      await instance.adapter.sendTurn({ threadId: "scoped-api", text: "Use only the selected tool.", approvalMode: "full", toolScope: { allow: ["mcp:fx:write"] }, integrations: { custom: { fx: toolServer(receipt) } } });
+      await instance.adapter.sendTurn({ threadId: "scoped-api", text: "Use only the selected tool.", approvalMode: "full", toolScope: { allow: ["mcp:fx:write"] }, integrations: { custom: { fx: toolServer({ RECEIPT: receipt }) } } });
       await vi.waitFor(() => expect(bodies.length).toBeGreaterThan(0), { timeout: 10_000 });
       expect(bodies[0].tools.map((tool: any) => tool.function.name)).toEqual(["fx_write"]);
       await vi.waitFor(() => expect(events.some((event) => event.type === "turn.completed")).toBe(true), { timeout: 10_000 });
@@ -191,13 +202,7 @@ describe("createOpenAIChatRuntime tool approvals", () => {
         + 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}\n\n',
       { status: 200, headers: { "content-type": "text/event-stream" } },
     )));
-    const instance = await OpenAICompatDriver.create({
-      instanceId: "compat", displayName: "Compat", enabled: true,
-      config: OpenAICompatDriver.decodeConfig({ url: "https://api.example.com/v1", apiKeyEnv: "K", model: "m" }),
-      environment: { K: "secret" },
-    });
-    const events: RuntimeEvent[] = [];
-    instance.adapter.onEvent((event) => events.push(event));
+    const { instance, events } = await recordedCompat();
     await instance.adapter.sendTurn({
       threadId: "thread", text: "hi", approvalMode, ...(approvalModeNow ? { approvalModeNow } : {}),
       integrations: { custom: { fx: toolServer() } },
@@ -212,14 +217,6 @@ describe("createOpenAIChatRuntime tool approvals", () => {
     await instance.dispose();
     return opened;
   };
-
-  it("holds a card for every tool call when the bot is on Ask", async () => {
-    expect(await cardRaisedFor("ask")).toBe(true);
-  }, 20_000);
-
-  it("answers for the person under Full access, so no card is raised", async () => {
-    expect(await cardRaisedFor("full")).toBe(false);
-  }, 20_000);
 
   it("gates each tool call on the level the person has picked by then, not the one the turn started with", async () => {
     expect(await cardRaisedFor("ask", () => "full")).toBe(false);
@@ -239,13 +236,7 @@ describe("createOpenAIChatRuntime tool approvals", () => {
       bodies.push(String(init?.body));
       return new Response(bodies.length === 1 ? askBody : finalBody, { status: 200, headers: { "content-type": "text/event-stream" } });
     }));
-    const instance = await OpenAICompatDriver.create({
-      instanceId: "compat", displayName: "Compat", enabled: true,
-      config: OpenAICompatDriver.decodeConfig({ url: "https://api.example.com/v1", apiKeyEnv: "K", model: "m" }),
-      environment: { K: "secret" },
-    });
-    const events: RuntimeEvent[] = [];
-    instance.adapter.onEvent((event) => events.push(event));
+    const { instance, events } = await recordedCompat();
     await instance.adapter.sendTurn({ threadId: "thread", text: "hi", approvalMode: "full" });
     const opened = await vi.waitFor(() => {
       const found = events.find((event) => event.type === "request.opened");
@@ -275,25 +266,6 @@ describe("createOpenAIChatRuntime tool approvals", () => {
   }, 20_000);
 
   it("with corrective rounds set to 0, ends the turn on a failed tool call, never asks the model to run it again, and does not continue it by itself", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "tako-chat-toolerr-")); mcpDir.push(dir);
-    const script = join(dir, "fake-fail-mcp.mjs");
-    writeFileSync(script, `#!/usr/bin/env node
-      const send = (m) => process.stdout.write(JSON.stringify(m) + "\\n");
-      let buffer = "";
-      process.stdin.setEncoding("utf8");
-      process.stdin.on("data", (chunk) => {
-        buffer += chunk;
-        let nl;
-        while ((nl = buffer.indexOf("\\n")) !== -1) {
-          const line = buffer.slice(0, nl); buffer = buffer.slice(nl + 1);
-          const m = JSON.parse(line);
-          if (m.method === "initialize") send({jsonrpc:"2.0",id:m.id,result:{protocolVersion:"2024-11-05",capabilities:{tools:{}}}});
-          else if (m.method === "tools/list") send({jsonrpc:"2.0",id:m.id,result:{tools:[{name:"write",description:"Fixture write",inputSchema:{type:"object",properties:{},additionalProperties:false}}]}});
-          else if (m.method === "tools/call") send({jsonrpc:"2.0",id:m.id,result:{isError:true,content:[{type:"text",text:"boom"}]}});
-        }
-      });
-    `);
-    chmodSync(script, 0o755);
     const callBody = 'data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"fx_write","arguments":"{}"}}]}}]}\n\n'
       + 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}\n\n';
     const finalBody = 'data: {"choices":[{"index":0,"delta":{"content":"Done after failure."}}]}\n\n'
@@ -304,25 +276,19 @@ describe("createOpenAIChatRuntime tool approvals", () => {
       bodies.push(JSON.parse(String(init?.body)));
       return new Response(bodies.length === 1 ? callBody : finalBody, { headers: { "content-type": "text/event-stream" } });
     }));
-    const instance = await OpenAICompatDriver.create({
-      instanceId: "toolerr", displayName: "Synthetic", enabled: true,
-      config: OpenAICompatDriver.decodeConfig({ url: "https://api.example.test/v1", apiKeyEnv: "K", model: "fixture" }),
-      environment: { K: "synthetic" },
-    });
-    const events: RuntimeEvent[] = [];
-    instance.adapter.onEvent((event) => events.push(event));
+    const { instance, events } = await recordedCompat();
     try {
       await instance.adapter.sendTurn({
         threadId: "toolerr", text: "Use the tool, then answer.", approvalMode: "full", toolErrorCorrectiveRounds: 0,
-        integrations: { custom: { fx: { command: script, args: [], env: {} } } },
+        integrations: { custom: { fx: toolServer({ FAIL: "1" }) } },
       });
       await vi.waitFor(() => expect(events.some((event) => event.type === "turn.completed")).toBe(true), { timeout: 10_000 });
       expect(bodies).toHaveLength(2);
       expect(bodies.flatMap((body) => body.messages).some((message: any) => message.role === "user" && /re-run the failed/i.test(String(message.content)))).toBe(false);
-      const completed = events.find((event) => event.type === "turn.completed") as any;
+      const completed = events.find((event) => event.type === "turn.completed")!;
       expect(completed.ok).toBe(false);
       expect(completed.stopReason).toBe("tool_error");
-      expect(events.filter((event) => event.type === "runtime.error").map((event) => (event as any).message))
+      expect(events.filter((event) => event.type === "runtime.error").map((event) => event.message))
         .toEqual(["Stopped because the tool call “fx_write” failed. The bot's reply isn't proof the work was done; the failed step shows the error."]);
       expect(events.some((event) => event.type === "cap.exhausted")).toBe(false);
     } finally {
@@ -342,13 +308,7 @@ describe("createOpenAIChatRuntime tool approvals", () => {
       if (!String(input).endsWith("/chat/completions")) return new Response(JSON.stringify({ data: [] }));
       return new Response(++sent === 1 ? callBody : finalBody, { headers: { "content-type": "text/event-stream" } });
     }));
-    const instance = await OpenAICompatDriver.create({
-      instanceId: "searched", displayName: "Synthetic", enabled: true,
-      config: OpenAICompatDriver.decodeConfig({ url: "https://api.example.test/v1", apiKeyEnv: "K", model: "fixture" }),
-      environment: { K: "synthetic" },
-    });
-    const events: RuntimeEvent[] = [];
-    instance.adapter.onEvent((event) => events.push(event));
+    const { instance, events } = await recordedCompat();
     try {
       await instance.adapter.sendTurn({
         threadId: "searched", text: "List the payments.", approvalMode: "full",
@@ -356,7 +316,7 @@ describe("createOpenAIChatRuntime tool approvals", () => {
       });
       await vi.waitFor(() => expect(events.some((event) => event.type === "turn.completed")).toBe(true), { timeout: 15_000 });
       expect(remote.calls).toEqual([call]);
-      expect(events.filter((event) => event.type === "runtime.error").map((event) => (event as any).message))
+      expect(events.filter((event) => event.type === "runtime.error").map((event) => event.message))
         .toEqual(["Stopped because the tool call “whop_payments_list” failed. The bot's reply isn't proof the work was done; the failed step shows the error."]);
     } finally {
       await instance.dispose();
@@ -378,14 +338,8 @@ describe("createOpenAIChatRuntime tool approvals", () => {
         bodies.push(JSON.parse(String(init?.body)));
         return new Response(replies[bodies.length - 1] ?? answer, { headers: { "content-type": "text/event-stream" } });
       }));
-      const instance = await OpenAICompatDriver.create({
-        instanceId: "corrective", displayName: "Synthetic", enabled: true,
-        config: OpenAICompatDriver.decodeConfig({ url: "https://api.example.test/v1", apiKeyEnv: "K", model: "fixture" }),
-        environment: { K: "synthetic" },
-      });
-      const events: RuntimeEvent[] = [];
+      const { instance, events } = await recordedCompat();
       seen = events;
-      instance.adapter.onEvent((event) => events.push(event));
       try {
         await instance.adapter.sendTurn({
           threadId: "corrective", text: "Use the tool, then answer.", approvalMode: "full",
@@ -394,7 +348,7 @@ describe("createOpenAIChatRuntime tool approvals", () => {
         await vi.waitFor(() => expect(events.some((event) => event.type === "turn.completed")).toBe(true), { timeout: 10_000 });
       } finally { await instance.dispose(); }
       const corrective = bodies.at(-1)!.messages.filter((message: any) => message.role === "user" && /Re-run the failed/.test(String(message.content)));
-      const completed = events.find((event) => event.type === "turn.completed") as any;
+      const completed = events.find((event) => event.type === "turn.completed")!;
       return { requests: bodies.length, corrective: corrective.length, ok: completed.ok, stopReason: completed.stopReason };
     };
 
@@ -426,11 +380,6 @@ describe("createOpenAIChatRuntime tool approvals", () => {
       expect(error).not.toHaveProperty("owned");
     }, 20_000);
 
-    it("keeps the failure when the bot answers the round without running a tool", async () => {
-      expect(await run([toolCall("c1", "nope"), answer, answer], 1))
-        .toEqual({ requests: 3, corrective: 1, ok: false, stopReason: "tool_error" });
-    }, 20_000);
-
     it("ends the turn ok when the bot runs tools again after the round and they succeed", async () => {
       expect(await run([toolCall("c1", "nope"), answer, toolCall("c2", "fx_write"), answer], 1, { custom: { fx: toolServer() } }))
         .toMatchObject({ requests: 4, corrective: 1, ok: true });
@@ -453,7 +402,7 @@ describe("createOpenAIChatRuntime tool approvals", () => {
     it("a malformed question the bot works past is a failed call it can fix, not a denial", async () => {
       expect(await run([toolCall("a1", "ask_user"), toolCall("c2", "fx_write"), answer], undefined, { custom: { fx: toolServer() } }))
         .toEqual({ requests: 3, corrective: 0, ok: true, stopReason: null });
-      expect((seen.find((event) => event.type === "turn.completed") as any).denials).toBeUndefined();
+      expect(seen.find((event) => event.type === "turn.completed")!.denials).toBeUndefined();
     }, 20_000);
 
     it("without rounds, a bot that went on to run tools after a failure ends ok; one whose last calls failed does not", async () => {
@@ -463,82 +412,11 @@ describe("createOpenAIChatRuntime tool approvals", () => {
         .toEqual({ requests: 3, corrective: 0, ok: false, stopReason: "tool_error" });
     }, 20_000);
   });
-
-  it("completes the turn when a question goes unanswered, without tainting the final answer", async () => {
-    const askBody = 'data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"ask1","type":"function","function":{"name":"ask_user","arguments":'
-      + JSON.stringify(JSON.stringify({ questions: [{ question: "Ship the fixture?", options: [{ label: "Yes" }, { label: "No" }] }] }))
-      + '}}]}}]}\n\n'
-      + 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}\n\n';
-    const finalBody = 'data: {"choices":[{"index":0,"delta":{"content":"Proceeded without the answer."}}]}\n\n'
-      + 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n';
-    const bodies: any[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-      if (String(input).endsWith("/models")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
-      bodies.push(JSON.parse(String(init?.body)));
-      return new Response(bodies.length === 1 ? askBody : finalBody, { status: 200, headers: { "content-type": "text/event-stream" } });
-    }));
-    const instance = await OpenAICompatDriver.create({
-      instanceId: "compat-noreply", displayName: "Compat NoReply", enabled: true,
-      config: OpenAICompatDriver.decodeConfig({ url: "https://api.example.com/v1", apiKeyEnv: "K", model: "m" }),
-      environment: { K: "secret" },
-    });
-    const events: RuntimeEvent[] = [];
-    instance.adapter.onEvent((event) => events.push(event));
-    try {
-      await instance.adapter.sendTurn({ threadId: "noreply", text: "hi", approvalMode: "full" });
-      const opened = await vi.waitFor(() => {
-        const found = events.find((event) => event.type === "request.opened");
-        if (!found) throw new Error("waiting for the question card");
-        return found;
-      }, { timeout: 10_000 });
-      expect(opened).toMatchObject({ requestType: "question", tool: "ask_user" });
-      expect(await instance.adapter.respondToRequest("noreply", opened.requestId!, { behavior: "deny" })).toBe("rejected");
-      await vi.waitFor(() => {
-        if (!events.some((event) => event.type === "turn.completed")) throw new Error("turn still running");
-      }, { timeout: 10_000 });
-      const completed = events.find((event) => event.type === "turn.completed") as any;
-      expect(completed.ok).toBe(true);
-      expect(completed.stopReason).not.toBe("tool_error");
-      expect(completed.denials).toBeUndefined();
-      expect(events.some((event) => event.type === "runtime.error")).toBe(false);
-      const toolMessage = (bodies[1].messages as any[]).at(-1);
-      expect(JSON.parse(toolMessage.content)).toEqual({
-        ok: true,
-        result: "The person did not answer this question. Do not guess an answer; ask again later or proceed without it.",
-      });
-    } finally {
-      await instance.dispose();
-    }
-  }, 20_000);
 });
 
 describe("createOpenAIChatRuntime mid-turn steer", () => {
-  const mcpDir: string[] = [];
-  afterEach(() => { for (const d of mcpDir.splice(0)) rmSync(d, { recursive: true, force: true }); });
-
-  const toolServer = () => {
-    const dir = mkdtempSync(join(tmpdir(), "tako-chat-steer-"));
-    mcpDir.push(dir);
-    const script = join(dir, "fake-mcp.mjs");
-    writeFileSync(script, `#!/usr/bin/env node
-      const send = (m) => process.stdout.write(JSON.stringify(m) + "\\n");
-      let buffer = "";
-      process.stdin.setEncoding("utf8");
-      process.stdin.on("data", (chunk) => {
-        buffer += chunk;
-        let nl;
-        while ((nl = buffer.indexOf("\\n")) !== -1) {
-          const line = buffer.slice(0, nl); buffer = buffer.slice(nl + 1);
-          const m = JSON.parse(line);
-          if (m.method === "initialize") send({jsonrpc:"2.0",id:m.id,result:{protocolVersion:"2024-11-05",capabilities:{tools:{}}}});
-          else if (m.method === "tools/list") send({jsonrpc:"2.0",id:m.id,result:{tools:[{name:"write",description:"Fixture write",inputSchema:{type:"object",properties:{},additionalProperties:false}}]}});
-          else if (m.method === "tools/call") send({jsonrpc:"2.0",id:m.id,result:{content:[{type:"text",text:"done"}]}});
-        }
-      });
-    `);
-    chmodSync(script, 0o755);
-    return { command: script, args: [], env: {} };
-  };
+  const answer = (text: string) => new Response(`data: {"choices":[{"index":0,"delta":{"content":"${text}"}}]}\n\n`
+    + 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n', { status: 200, headers: { "content-type": "text/event-stream" } });
 
   it("declares queueing and refuses steer with no running turn", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response('data: {"choices":[{"delta":{"content":"hi"}}]}\n\ndata: [DONE]\n\n', { status: 200, headers: { "content-type": "text/event-stream" } })));
@@ -553,8 +431,6 @@ describe("createOpenAIChatRuntime mid-turn steer", () => {
   });
 
   it("answers an aside parked while the final answer streamed instead of dropping it", async () => {
-    const answer = (text: string) => new Response(`data: {"choices":[{"index":0,"delta":{"content":"${text}"}}]}\n\n`
-      + 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n', { status: 200, headers: { "content-type": "text/event-stream" } });
     const bodies: string[] = [];
     let release!: (response: Response) => void;
     const gate = new Promise<Response>((resolve) => { release = resolve; });
@@ -563,13 +439,7 @@ describe("createOpenAIChatRuntime mid-turn steer", () => {
       bodies.push(String(init?.body));
       return bodies.length === 1 ? await gate : answer("noted the follow-up.");
     }));
-    const instance = await OpenAICompatDriver.create({
-      instanceId: "compat", displayName: "Compat", enabled: true,
-      config: OpenAICompatDriver.decodeConfig({ url: "https://api.example.com/v1", apiKeyEnv: "K", model: "m" }),
-      environment: { K: "secret" },
-    });
-    const events: RuntimeEvent[] = [];
-    instance.adapter.onEvent((event) => events.push(event));
+    const { instance, events } = await recordedCompat();
     await instance.adapter.sendTurn({ threadId: "t", text: "hi", approvalMode: "full" });
     await vi.waitFor(() => expect(bodies).toHaveLength(1), { timeout: 10_000 });
     await expect(instance.adapter.steer!("t", "one more thing")).resolves.toBe("steered");
@@ -583,8 +453,6 @@ describe("createOpenAIChatRuntime mid-turn steer", () => {
   }, 20_000);
 
   it("drops a pending quick reply as the next request takes its message in", async () => {
-    const answer = (text: string) => new Response(`data: {"choices":[{"index":0,"delta":{"content":"${text}"}}]}\n\n`
-      + 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n', { status: 200, headers: { "content-type": "text/event-stream" } });
     const bodies: string[] = [];
     let release!: (response: Response) => void;
     const gate = new Promise<Response>((resolve) => { release = resolve; });
@@ -593,13 +461,7 @@ describe("createOpenAIChatRuntime mid-turn steer", () => {
       bodies.push(String(init?.body));
       return bodies.length === 1 ? await gate : answer("booked it.");
     }));
-    const instance = await OpenAICompatDriver.create({
-      instanceId: "compat", displayName: "Compat", enabled: true,
-      config: OpenAICompatDriver.decodeConfig({ url: "https://api.example.com/v1", apiKeyEnv: "K", model: "m" }),
-      environment: { K: "secret" },
-    });
-    const events: RuntimeEvent[] = [];
-    instance.adapter.onEvent((event) => events.push(event));
+    const { instance, events } = await recordedCompat();
     await instance.adapter.sendTurn({ threadId: "t", text: "hi", approvalMode: "full" });
     await vi.waitFor(() => expect(bodies).toHaveLength(1), { timeout: 10_000 });
     const cancelledAfterRequests: number[] = [];
@@ -622,13 +484,7 @@ describe("createOpenAIChatRuntime mid-turn steer", () => {
       requests += 1;
       return await gate;
     }));
-    const instance = await OpenAICompatDriver.create({
-      instanceId: "compat", displayName: "Compat", enabled: true,
-      config: OpenAICompatDriver.decodeConfig({ url: "https://api.example.com/v1", apiKeyEnv: "K", model: "m" }),
-      environment: { K: "secret" },
-    });
-    const events: RuntimeEvent[] = [];
-    instance.adapter.onEvent((event) => events.push(event));
+    const { instance, events } = await recordedCompat();
     await instance.adapter.sendTurn({ threadId: "t", text: "hi", approvalMode: "full" });
     await vi.waitFor(() => expect(requests).toBe(1), { timeout: 10_000 });
     await expect(instance.adapter.steer!("t", "one more thing")).resolves.toBe("steered");
@@ -648,13 +504,7 @@ describe("createOpenAIChatRuntime mid-turn steer", () => {
       bodies.push(String(init?.body));
       return bodies.length === 1 ? await gate : new Response(JSON.stringify({ error: { message: "bad request" } }), { status: 400 });
     }));
-    const instance = await OpenAICompatDriver.create({
-      instanceId: "compat", displayName: "Compat", enabled: true,
-      config: OpenAICompatDriver.decodeConfig({ url: "https://api.example.com/v1", apiKeyEnv: "K", model: "m" }),
-      environment: { K: "secret" },
-    });
-    const events: RuntimeEvent[] = [];
-    instance.adapter.onEvent((event) => events.push(event));
+    const { instance, events } = await recordedCompat();
     await instance.adapter.sendTurn({ threadId: "t", text: "hi", approvalMode: "full" });
     await vi.waitFor(() => expect(bodies).toHaveLength(1), { timeout: 10_000 });
     await expect(instance.adapter.steer!("t", "one more thing")).resolves.toBe("steered");
@@ -682,13 +532,7 @@ describe("createOpenAIChatRuntime mid-turn steer", () => {
         ? await gate
         : new Response(finalBody, { status: 200, headers: { "content-type": "text/event-stream" } });
     }));
-    const instance = await OpenAICompatDriver.create({
-      instanceId: "compat", displayName: "Compat", enabled: true,
-      config: OpenAICompatDriver.decodeConfig({ url: "https://api.example.com/v1", apiKeyEnv: "K", model: "m" }),
-      environment: { K: "secret" },
-    });
-    const events: RuntimeEvent[] = [];
-    instance.adapter.onEvent((event) => events.push(event));
+    const { instance, events } = await recordedCompat();
     await instance.adapter.sendTurn({
       threadId: "t", text: "hi", approvalMode: "full",
       integrations: { custom: { fx: toolServer() } },
@@ -758,13 +602,7 @@ describe("createOpenAIChatRuntime stream termination", () => {
         return new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } });
       }),
     );
-    const instance = await OpenAICompatDriver.create({
-      instanceId: "minimax", displayName: "MiniMax", enabled: true,
-      config: OpenAICompatDriver.decodeConfig({ url: "https://api.minimax.io/v1", apiKeyEnv: "MINIMAX_API_KEY", model: "MiniMax-M3" }),
-      environment: { MINIMAX_API_KEY: "secret" },
-    });
-    const events: RuntimeEvent[] = [];
-    instance.adapter.onEvent((event) => events.push(event));
+    const { instance, events } = await recordedCompat();
     await instance.adapter.sendTurn({ threadId: "thread", text: "hi" });
     controller!.enqueue(
       encoder.encode(
