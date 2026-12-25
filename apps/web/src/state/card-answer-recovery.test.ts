@@ -24,7 +24,7 @@ const bot: BotAnnouncement = {
   notifications: true, unread: false, color: "green",
   modelSelection: { instanceId: "fake", model: "m" },
   tasks: [{ threadId: "thread", title: "Thread", createdAt: 1 }],
-  messages: [question("ask"), question("again")],
+  messages: [question("ask"), question("again"), question("closed")],
 };
 
 const answers: Record<string, unknown> = {
@@ -75,6 +75,13 @@ afterAll(() => {
 });
 
 describe("answering a waiting card", () => {
+  it("brings a question back when closing it did not reach the bot", async () => {
+    flushSync(() => dispatch({ type: "dismissCard", botId: "bot", threadId: "thread", messageId: "closed" }));
+    expect(botCard("closed")?.dismissed).toBe(true);
+    await settle();
+    expect(botCard("closed")?.dismissed).toBeFalsy();
+  });
+
   it("brings the choices back when the answer could not be sent", async () => {
     expect(botCard("ask")?.answered).toBeUndefined();
     flushSync(() => dispatch({ type: "answerCard", botId: "bot", threadId: "thread", messageId: "ask", answer: "Left" }));

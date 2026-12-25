@@ -594,6 +594,7 @@ export type Action =
   | { type: "answerCard"; botId: string; messageId: string; answer: string; threadId?: string; onError?: AnswerNotSent }
   | { type: "answerCardFailed"; botId: string; messageId: string; answer: string; threadId?: string }
   | { type: "dismissCard"; botId: string; messageId: string; threadId?: string }
+  | { type: "dismissCardFailed"; botId: string; messageId: string }
   | {
       type: "decideRequest";
       threadId: string;
@@ -996,6 +997,8 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     }
     case "dismissCard":
       return patchCard(state, action.botId, action.messageId, { dismissed: true });
+    case "dismissCardFailed":
+      return patchCard(state, action.botId, action.messageId, { dismissed: undefined });
     case "decideRequest":
       return state;
     case "botAdded":
@@ -2270,7 +2273,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             api(`/api/threads/${action.threadId ?? host.threadId}/respond`, {
               method: "POST",
               body: JSON.stringify({ requestId: card.requestId, ...dismissResponse(card) }),
-            }).catch(() => {});
+            }).catch((error) => {
+              rawDispatch({ type: "dismissCardFailed", botId: action.botId, messageId: action.messageId });
+              showError(error);
+            });
           } else {
             persistCard(action.botId, action.messageId, { dismissed: true });
           }
