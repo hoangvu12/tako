@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { request as httpRequest } from "node:http";
+import { request as httpRequest, type ClientRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { join } from "node:path";
 import { connect as tlsConnect } from "node:tls";
@@ -89,7 +89,12 @@ function get(url: string, timeoutMs: number): Promise<{ status: number; body: st
   const target = new URL(url);
   const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Telegram did not answer in time")), timeoutMs);
+    const sent: ClientRequest[] = [];
+    const timer = setTimeout(() => {
+      reject(new Error("Telegram did not answer in time"));
+      for (const request of sent) request.destroy();
+    }, timeoutMs);
+    const send = (request: ClientRequest) => { sent.push(request); request.on("error", failed).end(); };
     const done = (value: { status: number; body: string }) => { clearTimeout(timer); resolve(value); };
     const failed = (error: Error) => { clearTimeout(timer); reject(error); };
     const settle = (res: import("node:http").IncomingMessage) => {
@@ -100,22 +105,20 @@ function get(url: string, timeoutMs: number): Promise<{ status: number; body: st
       res.on("error", failed);
     };
     if (target.protocol === "http:") {
-      httpRequest(target, { method: "GET" }, settle).on("error", failed).end();
+      send(httpRequest(target, { method: "GET" }, settle));
       return;
     }
     if (!proxy) {
-      httpsRequest(target, { method: "GET" }, settle).on("error", failed).end();
+      send(httpsRequest(target, { method: "GET" }, settle));
       return;
     }
     const via = new URL(proxy);
-    httpRequest({ host: via.hostname, port: Number(via.port || 80), method: "CONNECT", path: `${target.hostname}:443` })
+    send(httpRequest({ host: via.hostname, port: Number(via.port || 80), method: "CONNECT", path: `${target.hostname}:443` })
       .on("connect", (res, socket) => {
         if (res.statusCode !== 200) { socket.destroy(); failed(new Error(`the proxy refused Telegram (${res.statusCode})`)); return; }
         const secure = tlsConnect({ socket, servername: target.hostname });
-        httpsRequest(target, { method: "GET", createConnection: () => secure }, settle).on("error", failed).end();
-      })
-      .on("error", failed)
-      .end();
+        send(httpsRequest(target, { method: "GET", createConnection: () => secure }, settle));
+      }));
   });
 }
 
