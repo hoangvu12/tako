@@ -26,30 +26,30 @@ export function rms(frame: Float32Array): number {
 
 export type Heard = "waiting" | "speaking" | "done";
 
-export function createEndpointer(endpointMs: number | undefined, frameMs = FRAME_MS) {
+export function createEndpointer(endpointMs: number | undefined) {
   const cap = endpointMs === undefined ? MANUAL_MAX_MS : CALL_TURN_MAX_MS;
   let loud = 0;
   let quiet = 0;
   let elapsed = 0;
   let spoke = false;
   return (level: number): Heard => {
-    elapsed += frameMs;
+    elapsed += FRAME_MS;
     if (level > SPEECH_RMS) {
       loud += 1;
       quiet = 0;
       if (loud >= SPEECH_FRAMES) spoke = true;
     } else {
       loud = 0;
-      if (spoke) quiet += frameMs;
+      if (spoke) quiet += FRAME_MS;
     }
     if (elapsed >= cap || (endpointMs !== undefined && spoke && quiet >= endpointMs)) return "done";
     return spoke ? "speaking" : "waiting";
   };
 }
 
-export function createClip(frameMs = FRAME_MS) {
-  const lead = Math.ceil(LEAD_MS / frameMs) + SPEECH_FRAMES;
-  const tail = Math.ceil(TAIL_MS / frameMs);
+export function createClip() {
+  const lead = Math.ceil(LEAD_MS / FRAME_MS) + SPEECH_FRAMES;
+  const tail = Math.ceil(TAIL_MS / FRAME_MS);
   let frames: Float32Array[] = [];
   let spoke = false;
   let lastLoud = -1;
@@ -67,7 +67,7 @@ export function createClip(frameMs = FRAME_MS) {
   };
 }
 
-export function encodeWav(frames: Float32Array[], rate = SAMPLE_RATE): Uint8Array<ArrayBuffer> {
+export function encodeWav(frames: Float32Array[]): Uint8Array<ArrayBuffer> {
   const samples = frames.reduce((n, frame) => n + frame.length, 0);
   const out = new DataView(new ArrayBuffer(44 + samples * 2));
   const text = (at: number, value: string) => [...value].forEach((c, i) => out.setUint8(at + i, c.charCodeAt(0)));
@@ -77,8 +77,8 @@ export function encodeWav(frames: Float32Array[], rate = SAMPLE_RATE): Uint8Arra
   out.setUint32(16, 16, true);
   out.setUint16(20, 1, true);
   out.setUint16(22, 1, true);
-  out.setUint32(24, rate, true);
-  out.setUint32(28, rate * 2, true);
+  out.setUint32(24, SAMPLE_RATE, true);
+  out.setUint32(28, SAMPLE_RATE * 2, true);
   out.setUint16(32, 2, true);
   out.setUint16(34, 16, true);
   text(36, "data");

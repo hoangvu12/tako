@@ -9,7 +9,7 @@ import {
   slugifyTranscriptFilename,
 } from "@/lib/export-transcript";
 import { cn } from "@/lib/cn";
-import { COPY_FEEDBACK_MS } from "@/lib/copy-text";
+import { COPY_FEEDBACK_MS, copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { answeringModelName } from "@/lib/simple-model-menu";
 import { answeringModel } from "@/lib/thread-backup";

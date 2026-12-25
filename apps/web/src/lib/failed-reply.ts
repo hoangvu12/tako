@@ -13,8 +13,6 @@ import { failureOf, type UsageReason } from "../../../../packages/shared/usage-s
 import { providerReason } from "../../../../packages/shared/provider-reason";
 import { rawDetailIn } from "../../../../packages/shared/raw-detail";
 
-export type FailedReplyKind = FailureKind;
-
 export function isFailedReply(message: Message): boolean {
   const tool = message.tool;
   return message.kind === "activity" && Boolean(tool) && failedTurnCause(tool!.name) !== null && !tool!.partial && !isCancelledTranscriptRow(message);
@@ -67,7 +65,7 @@ export function restartAlreadyDid(cause: string): string | null {
 
 const FREE_BACKUP_DOWN: ReadonlySet<ErrorKind> = new Set(["out_of_credit", "usage_limit", "busy", "no_reply", "model", "ai_setup", "other"]);
 
-export function failedReplyKind(tool: NonNullable<Message["tool"]>, engine: InstanceInfo | undefined, ownAi = false): FailedReplyKind {
+export function failedReplyKind(tool: NonNullable<Message["tool"]>, engine: InstanceInfo | undefined, ownAi = false): FailureKind {
   let kind = rowFailureKind(tool);
   if (kind === "signed_out" && (engine?.access === "api" || engine?.access === "custom")) kind = "key_rejected";
   if (kind === "signed_out" && engine?.snapshot?.state === "available" && engine.snapshot.authenticated !== false) kind = "other";
@@ -92,19 +90,12 @@ const KINDS_WITHOUT_OWN_CAUSE: ReadonlySet<ErrorKind> = new Set(["other", "model
 
 export type EngineRefusal = { words: string; setting?: "model" | "sign_in" };
 
-export function engineRefusal(kind: FailedReplyKind, cause: string): EngineRefusal | null {
+export function engineRefusal(kind: FailureKind, cause: string): EngineRefusal | null {
   if (!KINDS_WITHOUT_OWN_CAUSE.has(errorKind(kind))) return null;
   const words = providerReason(DRIVER_QUOTED_PROVIDER_WORDS.exec(cause)?.[1] ?? cause);
   if (!words || rawDetailIn(words) || [BARE_FAILED, OPENAI_NO_BODY, JS_ERROR_NAME].some((pattern) => pattern.test(words))) return null;
   const setting = SIGN_IN_WORDS.test(words) ? "sign_in" : MODEL_WORD.test(words) || errorKind(kind) === "model" ? "model" : undefined;
   return setting ? { words, setting } : { words };
-}
-
-const PRIORITY: ErrorKind[] = ["repeating", "no_ai", "signed_out", "account_check", "key_rejected", "ai_setup", "folder", "out_of_credit", "plan", "usage_limit", "refused", "model", "region", "chat_full", "computer",
-  "interrupted", "busy", "no_reply", "other"];
-
-export function mostActionable<T extends { kind: FailedReplyKind }>(items: readonly T[]): T | undefined {
-  return [...items].sort((a, b) => PRIORITY.indexOf(errorKind(a.kind)) - PRIORITY.indexOf(errorKind(b.kind)))[0];
 }
 
 const WORDS: Record<Exclude<ErrorKind, "signed_out" | "computer" | "repeating">, LocaleKey> = {
@@ -126,7 +117,7 @@ const WORDS: Record<Exclude<ErrorKind, "signed_out" | "computer" | "repeating">,
   other: "failedReply.other",
 };
 
-export function failedReplyDetail(kind: FailedReplyKind, engineName: string, onServer: boolean, ownKeys: string | null = null): string {
+export function failedReplyDetail(kind: FailureKind, engineName: string, onServer: boolean, ownKeys: string | null = null): string {
   const named = errorKind(kind);
   if (named === "key_rejected" && ownKeys) return t("failedReply.keyRejectedOwn", { engine: engineName, command: ownKeys });
   if (named === "signed_out") return t(onServer ? "failedReply.signedOutServer" : "failedReply.signedOutHere", { engine: engineName });
@@ -154,15 +145,7 @@ export function blockerDetail(blocker: BrowserBlocker): string {
   return t(blocker.kind === "credentials" ? "chat.blocker.credentials" : blocker.kind === "credit" ? "chat.blocker.credit" : "chat.blocker.blocked", { site: site || t("chat.blocker.theSite") });
 }
 
-export function failedReplyTitle(names: readonly string[], group: boolean): string {
-  const unique = [...new Set(names.filter(Boolean))];
-  if (!group || unique.length === 0) return t("failedReply.title");
-  if (unique.length === 1) return t("failedReply.titleOne", { name: unique[0]! });
-  if (unique.length === 2) return t("failedReply.titleTwo", { first: unique[0]!, second: unique[1]! });
-  return t("failedReply.titleMore", { first: unique[0]!, second: unique[1]!, count: unique.length - 2 });
-}
-
-export function canOfferSignIn(kind: FailedReplyKind, engine: InstanceInfo | undefined): boolean {
+export function canOfferSignIn(kind: FailureKind, engine: InstanceInfo | undefined): boolean {
   return kind === "signed_out" && offersSignIn(engine);
 }
 

@@ -2,7 +2,7 @@ import { createContext, useMemo, useState } from "react";
 import { t } from "@/lib/i18n";
 import { botEngine, claudeUpdateTarget, signedInChatGpt } from "@/lib/failed-turn";
 import { modelSelectionForPick } from "@/lib/model-choices";
-import { blockerDetail, canOfferSignIn, engineRefusal, ownAiInstead, currentFailureWords, failedReplyDetail, failedReplyKind, failedReplyTitle, mostActionable, ownKeyCommand, restartAlreadyDid, trailingRows, type EngineRefusal } from "@/lib/failed-reply";
+import { blockerDetail, canOfferSignIn, engineRefusal, ownAiInstead, currentFailureWords, failedReplyDetail, failedReplyKind, ownKeyCommand, restartAlreadyDid, trailingRows, type EngineRefusal } from "@/lib/failed-reply";
 import { statusActivity } from "@/lib/activity-runs";
 import { resetTime } from "@/lib/limit-resets";
 import { providerName } from "@/lib/simple-model-menu";
@@ -74,10 +74,9 @@ const openKeys = { type: "toggleAppSettings", open: true, section: "connections"
 type CardAction = { label: string; onClick: () => void };
 
 /** grok's failed-reply card: one card just above the composer for every reply the newest turn lost, gone once anything
- * newer lands or it is closed. In a group it names who couldn't reply and says the reason a person can fix. */
-export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId, onRetry, routine }: {
+ * newer lands or it is closed. */
+export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, routine }: {
   rows: TrailingRows | null;
-  group?: boolean;
   /** a direct chat's bot, whose rows carry no sender */
   botId?: string;
   threadId?: string;
@@ -110,7 +109,7 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
     const engine = botEngine(bot, state.instances);
     return { message, bot, engine, kind: failedReplyKind(message.tool!, engine, ownAi) };
   }).filter((item) => item !== null);
-  const lead = mostActionable(items);
+  const lead = items[0];
   const tool = lead?.message.tool;
   const leadBotId = lead?.bot?.id ?? ownBotId;
   const worksOn = useWorksOnInline(lead?.bot?.computer);
@@ -160,7 +159,7 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
     const bot = lead.bot;
     const useIt = () => {
       close();
-      dispatch({ type: "setModel", botId: bot.id, ...(group ? {} : { threadId: threadId ?? bot.threadId, updateBotDefault: true }),
+      dispatch({ type: "setModel", botId: bot.id, threadId: threadId ?? bot.threadId, updateBotDefault: true,
         selection: modelSelectionForPick(bot.modelSelection, instead, instead.models.default) });
       if (onRetry) setTimeout(onRetry, 0);
     };
@@ -205,7 +204,7 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
   const chatGpt = lead.bot && signedInChatGpt(lead.engine, state.instances, lead.bot.modelSelection.model);
   const switchChatGpt = chatGpt && lead.bot ? () => {
     const bot = lead.bot!;
-    dispatch({ type: "setModel", botId: bot.id, ...(group ? {} : { threadId: threadId ?? bot.threadId, updateBotDefault: true }),
+    dispatch({ type: "setModel", botId: bot.id, threadId: threadId ?? bot.threadId, updateBotDefault: true,
       selection: modelSelectionForPick(bot.modelSelection, chatGpt.instance, chatGpt.model) });
     // the retry reads the bot's model from the next render
     if (retry) setTimeout(retry, 0);
@@ -232,7 +231,7 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
       actions.push({ label: t("failedReply.retryAnyway"), onClick: () => { setConfirming(null); retry(); } });
       actions.push({ label: t("failedReply.retryCancel"), onClick: () => setConfirming(null) });
     } else if (retry) actions.push({ label: t("failedReply.tryAgain"), onClick: () => setConfirming(lead.message.id) });
-  } else if (lead.kind === "no_answer" && !group && tool.rescue) {
+  } else if (lead.kind === "no_answer" && tool.rescue) {
     // the first reply never came: what the person can change is the AI, or whose subscription it runs on
     const { rescue } = tool;
     const ai = state.instances.find((instance) => instance.instanceId === rescue.instanceId)?.displayName || rescue.ai;
@@ -257,7 +256,7 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
         : { label: t("failedReply.updateKey"), onClick: () => dispatch(lead.engine?.addedConnection ? openEngines : openKeys) };
       if (action === "open_folder") return leadBotId ? { label: t("botPanel.page.folder"), onClick: () => openBotSettings(dispatch, "access", { botId: leadBotId, page: "folder" }) } : null;
       if (action === "set_up_engine") return { label: t("failedReply.setUp", { engine: engineName }), onClick: () => dispatch(openEngines) };
-      if (action === "new_chat") return !group && leadBotId ? { label: t("failedReply.newChat"), onClick: () => { close(); dispatch({ type: "newTask", botId: leadBotId }); } } : null;
+      if (action === "new_chat") return leadBotId ? { label: t("failedReply.newChat"), onClick: () => { close(); dispatch({ type: "newTask", botId: leadBotId }); } } : null;
       if (action === "switch_ai") return leadBotId ? { label: t(lead.kind === "region_blocked" || refusal?.setting === "model" ? "failedReply.chooseModel" : "chat.rescue.switchAi"), onClick: () => openBotSettings(dispatch, "model", { botId: leadBotId }) } : null;
       return null;
     };
@@ -277,8 +276,8 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
   const limitAi = lead.engine ? providerName(lead.engine) : t("failedReply.limitHold.anAi");
   const title = limited ? (tool.limitResetsAt ? t("failedReply.limitHit", { ai: limitAi, time: resetTime(tool.limitResetsAt) }) : t("failedReply.limitHitUnknown", { ai: limitAi }))
     : lead.kind === "blocker" ? t("chat.blocker.title")
-    : lead.kind === "region_blocked" && !group ? t(onServer ? "failedReply.regionTitleServer" : "failedReply.regionTitle", { model: modelLabel(lead.engine, lead.bot?.modelSelection.model) })
-    : failedReplyTitle(items.map((item) => item.bot?.name ?? item.message.from?.name ?? ""), group);
+    : lead.kind === "region_blocked" ? t(onServer ? "failedReply.regionTitleServer" : "failedReply.regionTitle", { model: modelLabel(lead.engine, lead.bot?.modelSelection.model) })
+    : t("failedReply.title");
   return (
     <div className="mb-2 w-full px-5" data-failed-reply="" {...(limited ? { "data-limit-notice": "" } : {})}>
       <ChatErrorCard

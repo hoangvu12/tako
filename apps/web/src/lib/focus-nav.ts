@@ -7,7 +7,8 @@ export function focusNavKey(key: string): boolean | null {
   return false;
 }
 
-export function watchFocusNav(root: HTMLElement = document.documentElement): () => void {
+export function watchFocusNav(): () => void {
+  const root = document.documentElement;
   const set = (on: boolean) => { if (on) root.setAttribute("data-focus-nav", ""); else root.removeAttribute("data-focus-nav"); };
   const onKey = (event: KeyboardEvent) => { const nav = focusNavKey(event.key); if (nav !== null) set(nav); };
   const onPointer = () => set(false);

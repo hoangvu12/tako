@@ -45,12 +45,12 @@ const ask: Message = { id: "ask", role: "user", kind: "text", at: T0 + 1, text: 
 let seq = 0;
 let root: ReturnType<typeof createRoot> | null = null;
 
-async function show(cause: string, reason: FailedReplyReason | undefined, group: boolean, onRetry?: () => void) {
-  const failed: Message = { id: `failed-${++seq}`, role: "bot", kind: "activity", at: T0 + 2, ...(group ? { from: { botId: "echo", name: "Echo", color: "blue" } } : {}),
+async function show(cause: string, reason: FailedReplyReason | undefined, onRetry?: () => void) {
+  const failed: Message = { id: `failed-${++seq}`, role: "bot", kind: "activity", at: T0 + 2,
     tool: { name: `error: ${cause}`, ok: false, ...(reason ? { reason } : {}) } };
   document.body.innerHTML = "";
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => { root!.render(createElement(FailedReplyCard, { rows: trailingRows([ask, failed]), group, botId: "echo", threadId: "main", onRetry })); });
+  await act(async () => { root!.render(createElement(FailedReplyCard, { rows: trailingRows([ask, failed]), botId: "echo", threadId: "main", onRetry })); });
   const card = document.querySelector("[data-chat-error]");
   return {
     card,
@@ -67,22 +67,20 @@ describe("a failure card, whatever the engine said", () => {
     const problems: string[] = [];
     for (const reason of REASONS) {
       for (const cause of RAW_CAUSES) {
-        for (const group of [false, true]) {
-          for (const onRetry of [undefined, () => {}]) {
-            const { card, title, plain, buttons } = await show(cause, reason, group, onRetry);
-            const at = `${reason ?? "no reason"} / ${group ? "group" : "direct"} / ${onRetry ? "retry" : "no retry"} / ${cause.slice(0, 40)}`;
-            if (!card) { problems.push(`${at}: no card`); continue; }
-            // a usage limit is a calm notice that says until when, never an error
-            const limit = reason === "usage_limit";
-            if (card.getAttribute("role") !== (limit ? "status" : "alert")) problems.push(`${at}: ${limit ? "not a notice" : "not an error card"}`);
-            if (!(limit ? /^Claude hit its limit/ : /failed to respond|couldn't respond/).test(title)) problems.push(`${at}: title "${title}"`);
-            if (!plain || rawDetailIn(plain)) problems.push(`${at}: plain line "${plain}"`);
-            const firstLine = shortenHomePaths(cause).split("\n")[0]!;
-            if ((card.textContent ?? "").includes(firstLine)) problems.push(`${at}: shows the raw cause`);
-            if (buttons === 0) problems.push(`${at}: no button`);
-            if (card.querySelectorAll("p").length !== 1) problems.push(`${at}: more than one line under the title`);
-            if (card.querySelector("[data-error-details-copy]")) problems.push(`${at}: shows Copy details`);
-          }
+        for (const onRetry of [undefined, () => {}]) {
+          const { card, title, plain, buttons } = await show(cause, reason, onRetry);
+          const at = `${reason ?? "no reason"} / ${onRetry ? "retry" : "no retry"} / ${cause.slice(0, 40)}`;
+          if (!card) { problems.push(`${at}: no card`); continue; }
+          // a usage limit is a calm notice that says until when, never an error
+          const limit = reason === "usage_limit";
+          if (card.getAttribute("role") !== (limit ? "status" : "alert")) problems.push(`${at}: ${limit ? "not a notice" : "not an error card"}`);
+          if (!(limit ? /^Claude hit its limit/ : /failed to respond|couldn't respond/).test(title)) problems.push(`${at}: title "${title}"`);
+          if (!plain || rawDetailIn(plain)) problems.push(`${at}: plain line "${plain}"`);
+          const firstLine = shortenHomePaths(cause).split("\n")[0]!;
+          if ((card.textContent ?? "").includes(firstLine)) problems.push(`${at}: shows the raw cause`);
+          if (buttons === 0) problems.push(`${at}: no button`);
+          if (card.querySelectorAll("p").length !== 1) problems.push(`${at}: more than one line under the title`);
+          if (card.querySelector("[data-error-details-copy]")) problems.push(`${at}: shows Copy details`);
         }
       }
     }

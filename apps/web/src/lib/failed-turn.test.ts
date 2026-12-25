@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { Bot, InstanceInfo } from "@/state/store";
 
 vi.hoisted(() => vi.stubGlobal("window", {}));
-const { activityPreview, botEngine, failedTurnCause } = await import("./failed-turn");
+const { activityPreview, botEngine } = await import("./failed-turn");
 
 const engine = (patch: Partial<InstanceInfo> = {}, snapshot: Partial<InstanceInfo["snapshot"]> = {}): InstanceInfo => ({
   instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude",
@@ -15,12 +15,6 @@ const engine = (patch: Partial<InstanceInfo> = {}, snapshot: Partial<InstanceInf
 const loginRow = { name: "error: Not logged in · Please run /login", ok: false, setup: true };
 
 describe("failed turn text", () => {
-  it("reads the engine's words out of the row, and nothing out of any other row", () => {
-    expect(failedTurnCause("error: Not logged in · Please run /login")).toBe("Not logged in · Please run /login");
-    expect(failedTurnCause("Bash")).toBeNull();
-    expect(failedTurnCause("notice: retrying")).toBeNull();
-  });
-
   it("says a signed-out engine is signed out instead of the CLI's /login instruction", () => {
     expect(activityPreview(loginRow, engine())).toBe("Claude isn't signed in on this computer. Sign in to keep going.");
   });

@@ -15,7 +15,7 @@ export { failedTurnCause };
 type ActivityTool = NonNullable<Message["tool"]>;
 
 export function engineSignedOut(engine: InstanceInfo | undefined): boolean {
-  return Boolean(engine?.snapshot) && offersSignIn(engine);
+  return offersSignIn(engine);
 }
 
 export function claudeUpdateTarget(engine: InstanceInfo | undefined): InstanceInfo | undefined {
