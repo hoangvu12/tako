@@ -186,7 +186,6 @@ export class JobSupervisor {
     return this.jobs.filter((job) => job.state === "running").length;
   }
 
-  /** Starts a job; one of this bot's with the same label is replaced once the new one runs. Throws a message for the bot when it can't. */
   async start(spec: JobSpec): Promise<{ job: JobRecord; replaced: boolean }> {
     const earlier = this.jobs.filter((job) => job.botId === spec.botId && sameLabel(job.label, spec.label));
     const others = this.jobs.filter((job) => !earlier.includes(job) && job.state === "running");
@@ -485,20 +484,19 @@ export function redact(text: string, secrets: readonly string[]): string {
   return out;
 }
 
-/** `redact` for output that arrives in pieces: an ending that may be the start of a secret waits for the next piece. */
 function chunkRedactor(secrets: readonly string[]): { next(chunk: Buffer | string): string; rest(): string } {
   const decoder = new StringDecoder("utf8");
-  let waiting = "";
+  let possibleSecretStart = "";
   const startsSecret = (ending: string) => secrets.some((secret) => secret.length > ending.length && secret.startsWith(ending));
   const longest = Math.max(0, ...secrets.map((secret) => secret.length - 1));
   return {
     next(chunk) {
-      const text = redact(waiting + (typeof chunk === "string" ? chunk : decoder.write(chunk)), secrets);
+      const text = redact(possibleSecretStart + (typeof chunk === "string" ? chunk : decoder.write(chunk)), secrets);
       let from = Math.max(0, text.length - longest);
       while (from < text.length && !startsSecret(text.slice(from))) from += 1;
-      waiting = text.slice(from);
+      possibleSecretStart = text.slice(from);
       return text.slice(0, from);
     },
-    rest: () => waiting + decoder.end(),
+    rest: () => possibleSecretStart + decoder.end(),
   };
 }

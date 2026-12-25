@@ -24,7 +24,6 @@ export function setAsideUnreadable(file: string, now = Date.now): string | undef
   }
 }
 
-/** Before anything replaces a file that could not be read: it is copied aside, or nothing may be saved over it. */
 export function setAsideOrRefuse(file: string): void {
   const aside = setAsideUnreadable(file);
   if (!aside) throw new Error(`${basename(file)} could not be read, and no copy of it could be kept, so nothing was saved over it.`);

@@ -33,13 +33,12 @@ export function wakeAsked(output: string): boolean | undefined {
 }
 
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
-/** Under HOME: what a script check may never read, besides Tako's data folder wherever that is. */
-const PRIVATE_READS = [
+const PRIVATE_PATHS_UNDER_HOME = [
   ".ssh", ".gnupg", ".aws", ".config/tako", ".tako", ".netrc", ".npmrc", "Library/Keychains", "Library/Cookies",
   ".claude/.credentials.json", ".codex/auth.json", ".gemini/oauth_creds.json", ".grok/auth.json", ".cursor/auth.json", ".config/cursor/auth.json",
   ".config/muse/auth.json", ".local/share/opencode/auth.json",
 ];
-const privatePaths = (home: string, dataDir: string) => [...new Set([...PRIVATE_READS.map((part) => posix.join(home, part)), dataDir])];
+const privatePaths = (home: string, dataDir: string) => [...new Set([...PRIVATE_PATHS_UNDER_HOME.map((part) => posix.join(home, part)), dataDir])];
 const quoted = (path: string) => JSON.stringify(path);
 
 /** The macOS sandbox profile (sandbox-exec, Seatbelt SBPL): everything allowed but writes outside `scratch` and reads

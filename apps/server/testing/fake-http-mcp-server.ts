@@ -144,7 +144,6 @@ export interface FakeHttpMcp {
   initializes: unknown[];
   /** the uri of every resources/read */
   reads: string[];
-  /** end every open SSE stream, as a restarting server or a proxy does */
   dropStreams(): void;
   close(): Promise<void>;
 }

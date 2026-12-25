@@ -57,8 +57,6 @@ function formBody(value: unknown, prefix = "", out = new URLSearchParams()): URL
 
 const result = (text: string, isError = false) => ({ content: [{ type: "text", text }], ...(isError ? { isError: true } : {}) });
 
-/** What api_request does when the app refuses the sign-in: a fresh credential to retry with once, or null when only
- * a reconnect helps (the account is then marked for one). Throws when the app could not be asked just now. */
 export interface ApiCallHooks {
   label: string;
   refused?(): Promise<ApiAccess | null>;

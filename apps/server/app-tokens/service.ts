@@ -124,8 +124,7 @@ export function createTokenApps(deps: TokenAppsDeps) {
     return next;
   }
 
-  /** A signed-in token's next one, saved, and the vendor server's header with it: when it is about to expire, or when
-   * `force` says the app just refused it. A vendor may take a refresh token only once, so an account renews one at a time. */
+  /** A vendor may take a refresh token only once, so an account renews one at a time. */
   async function fresh(asked: TokenAccount, force = false): Promise<TokenAccount> {
     const account = store.get(asked.id) ?? asked;
     if (account.needsReconnect || !account.fields.refresh) return account;
@@ -137,7 +136,6 @@ export function createTokenApps(deps: TokenAppsDeps) {
     return renewal;
   }
 
-  /** A refresh token the vendor refuses marks the account for a reconnect. */
   async function renew(account: TokenAccount): Promise<TokenAccount> {
     const connector = nativeConnector(account.app);
     const client = clients[account.app];

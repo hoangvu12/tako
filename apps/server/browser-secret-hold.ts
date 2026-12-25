@@ -24,8 +24,6 @@ const PICTURE_LAG_MS = 500;
 /** How long a page the person typed into keeps page scripts away: what they typed may be a password. */
 export const PERSON_TYPED_MS = 10 * 60_000;
 
-/** Per browser session, the pages fills left secrets on. `runClear` runs a clear in the browser's lane and says whether
- * it ran. */
 export class SecretHolds {
   private readonly holds = new Map<string, Hold[]>();
   private readonly typing = new Set<string>();
