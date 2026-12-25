@@ -34,7 +34,7 @@ tako connect https://maus.example.com --code ABCD1234 --out ~/.duskbot-token
 tako doctor --url https://maus.example.com --token-file ~/.duskbot-token
 ```
 
-Get the code in the app under **Settings → Phone → Set up a phone**. On this
+Get the code in the app under **Settings → Computer → Advanced → Use in a browser**. On this
 computer's own server, `connect` makes the code itself (`--client` gives a
 token that can chat but not change settings). The token goes to a file only
 you can read, and is never printed. Pass it with `--token-file FILE` or

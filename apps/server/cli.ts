@@ -160,7 +160,7 @@ async function api(port: number, path: string, init: { method?: string; body?: s
   return { status: res.status, body };
 }
 
-export const SERVICE_TRUST_HELP = "This server does not treat commands on this computer as its owner (DUSK_LOOPBACK_TRUST=service), so it will not pair devices or list sessions for them. Sign in as an admin and use Settings → Phone, or restart the server with DUSK_LOOPBACK_TRUST=owner.";
+export const SERVICE_TRUST_HELP = "This server does not treat commands on this computer as its owner (DUSK_LOOPBACK_TRUST=service), so it will not pair devices or list sessions for them. Sign in as an admin and use Settings → Computer → Advanced → Use in a browser, or restart the server with DUSK_LOOPBACK_TRUST=owner.";
 
 function refusedAsService(status: number, body: any): boolean {
   return status === 403 && typeof body?.error === "string" && /shared server/.test(body.error);

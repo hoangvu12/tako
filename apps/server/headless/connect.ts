@@ -46,7 +46,7 @@ export async function connectVerb(ctx: VerbContext): Promise<VerbOutcome> {
     throw usageError(error instanceof Error ? error.message : String(error));
   }
   let code = flag(ctx.flags, "code")?.replace(/\s+/g, "");
-  if (!code && !isLoopback(origin)) throw usageError("a workspace elsewhere needs a pairing code", "open Settings → Phone → Set up a phone there, then pass --code CODE");
+  if (!code && !isLoopback(origin)) throw usageError("a workspace elsewhere needs a pairing code", "open Settings → Computer → Advanced → Use in a browser there, then pass --code CODE");
   const unreachable = () => new HeadlessError(`no Tako server answers at ${origin}`, EXIT.unreachable, "check the address, and that the server is running");
   const describe = (path: string) => call(origin, path).catch(() => { throw unreachable(); });
   // a server from before the rename answers only under the old path
@@ -58,7 +58,7 @@ export async function connectVerb(ctx: VerbContext): Promise<VerbOutcome> {
     const minted = await call(origin, "/api/auth/pairing", { method: "POST", body: JSON.stringify({ label, ...(ctx.flags.client ? { scopes: ["client"] } : {}) }) });
     if (minted.status !== 200 || typeof minted.body.code !== "string") {
       throw new HeadlessError(`this server will not mint a pairing code for a command on this computer${minted.body.error ? ` (${minted.body.error})` : ""}`,
-        EXIT.unreachable, "pair from Settings → Phone → Set up a phone in the app, then pass --code CODE");
+        EXIT.unreachable, "open Settings → Computer → Advanced → Use in a browser in the app, then pass --code CODE");
     }
     code = minted.body.code;
   }

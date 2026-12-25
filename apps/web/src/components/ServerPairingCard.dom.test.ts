@@ -16,6 +16,7 @@ let container: HTMLDivElement;
 beforeEach(() => {
   setLocale("en");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("location", { origin: "http://127.0.0.1:8799" });
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
 });
@@ -23,14 +24,15 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
-async function show(server: { session?: object; offer?: object; signOut?: () => Response }) {
+async function show(server: { session?: object; offer?: object; publicUrl?: string; signOut?: () => Response }) {
   let sessions = [laptop];
   vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
     if (path === "/api/auth/session") return json(server.session ?? { kind: "loopback" });
     if (path === "/api/auth/sessions") return json({ sessions, current: null });
-    if (path === "/api/auth/pairing") return json(server.offer);
+    if (path === "/api/auth/pairing") return json(init?.method === "POST" ? server.offer : { pairings: [], publicUrl: server.publicUrl ?? null });
     if (path === "/api/auth/sessions/sess-laptop" && init?.method === "DELETE") {
       const answer = server.signOut!();
       if (answer.status < 500) sessions = [];
@@ -68,19 +70,39 @@ it("shows a chat-only session neither a code nor who is signed in", async () => 
   expect(container.textContent).not.toContain("Studio laptop");
 });
 
-it("says when a code has no public address behind it, and what to open on the other computer", async () => {
-  await show({ offer: { id: "p", code: "ABCD-EFGH-JKLM", expiresAt: Date.now() + 60_000, url: null, hint: "no public address" } });
-  await press(t("settings.simple.computer.createCode"));
-  expect(container.textContent).toContain("ABCD-EFGH-JKLM");
-  expect(container.textContent).toContain(t("settings.elsewhere.noAddress"));
-  expect(container.textContent).not.toContain(t("settings.elsewhere.codeLive", { minutes: 1 }));
+const code = "ABCD-EFGH-JKLM";
+const offer = { id: "p", code, expiresAt: Date.now() + 60_000 };
+const copyLink = async () => {
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+  await press("Copy link");
+  return writeText.mock.lastCall?.[0];
+};
+
+it("promises only a browser on this computer when nothing else can open the server", async () => {
+  await show({ offer });
+  expect(container.textContent).toContain("Use your bots in a browser on this computer.");
+  expect(container.textContent).not.toContain("another computer");
+  await press("Create code");
+  expect(container.textContent).toContain(code);
+  expect(container.textContent).toContain("Open the link in a browser on this computer.");
+  expect(container.textContent).not.toContain("other device");
+  expect(await copyLink()).toBe(`http://127.0.0.1:8799/pair#code=${code}`);
 });
 
-it("says only to type the code when it comes with a link", async () => {
-  await show({ offer: { id: "p", code: "ABCD-EFGH-JKLM", expiresAt: Date.now() + 60_000, url: "https://bots.example.com/pair#code=ABCD-EFGH-JKLM", hint: null } });
-  await press(t("settings.simple.computer.createCode"));
-  expect(container.textContent).toContain(t("settings.elsewhere.codeLive", { minutes: 1 }));
-  expect(container.textContent).not.toContain(t("settings.elsewhere.noAddress"));
+it("offers other computers when the server has a public address, also seen from the server itself", async () => {
+  await show({ offer, publicUrl: "https://bots.example.com" });
+  expect(container.textContent).toContain("Use your bots from another computer or a browser.");
+  await press("Create code");
+  expect(container.textContent).toContain("Type it on the other device.");
+  expect(await copyLink()).toBe(`https://bots.example.com/pair#code=${code}`);
+});
+
+it("offers other computers when the page itself was opened from one", async () => {
+  vi.stubGlobal("location", { origin: "https://box.tailnet.example" });
+  await show({ offer });
+  await press("Create code");
+  expect(container.textContent).toContain("Type it on the other device.");
+  expect(await copyLink()).toBe(`https://box.tailnet.example/pair#code=${code}`);
 });
 
 it("drops a device that signed out, also one the server had already forgotten", async () => {
