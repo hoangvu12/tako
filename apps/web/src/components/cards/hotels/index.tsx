@@ -88,7 +88,7 @@ export function Card({ card, openItem, sendAsPerson, layout, unfolded, unfold }:
       {headed && (
         <StayLine card={card} placeHeads={placeHeads} more={folded && (
           <button type="button" onClick={() => { if (!openItem({ id: ALL, name: labelOf(card) })) unfold(); }}
-            className="relative flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full py-1 pe-1 ps-1.5 text-[12px] leading-4 outline-none transition-colors duration-[120ms] hover:text-ink touch:after:absolute touch:after:-inset-2">
+            className="relative flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full py-1 pe-1 ps-1.5 text-[12px] leading-4 outline-none transition-colors duration-[120ms] hover:text-ink touch:after:absolute touch:after:-inset-y-2 touch:after:-start-2 touch:after:end-0">
             {total}<ChevronRight size={12} aria-hidden="true" />
           </button>
         )} />

@@ -25,7 +25,7 @@ const ROW = 560;
 export const GAP = PAIR_GAP;
 export const PHOTO = 126;
 export const HEADER = { height: 24, gap: 4 };
-const BODY = { withPlace: 118, bare: 86 };
+const BODY = { withPlace: 118, bare: 88 };
 export const SHOWN = 4;
 
 export const priceText = ({ perNight, soldOut }: Hotel): string | undefined =>
