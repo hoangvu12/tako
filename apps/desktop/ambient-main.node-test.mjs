@@ -499,3 +499,12 @@ test("on an X11 session the dock opens as a floating toolbar window", async () =
   assert.equal(surface(windows, "island"), undefined);
   ambient.close();
 });
+
+test("a dock turned off with its chat open lets go of that chat, so the bot's news shows on the island again", async () => {
+  const { windows, screen, ambient, appPage, handlers } = fakes();
+  ambient.start(screen);
+  await tick();
+  surface(windows, "dock").webContents.emit("ipc-message", {}, "ambient:viewing", { botId: "nova", limit: 60 });
+  handlers.get("ambient:set")({ sender: appPage }, { dock: false });
+  assert.deepEqual(appPage.sent.filter(([channel]) => channel === "ambient:viewing").map(([, viewing]) => viewing), [{ botId: "nova", limit: 60 }, null]);
+});
