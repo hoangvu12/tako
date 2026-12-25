@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { typedOpenCodeModel, typedOpenCodeModelId } from "../../../../packages/shared/opencode-model-id.ts";
+import { DATA_DIR } from "../../config.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { recordEvents, type EventRecorder } from "../../testing/events.ts";
 import type { ModelCatalog, ProviderInstance } from "../../contracts.ts";
@@ -98,6 +99,18 @@ describe("OpenCode Refresh", () => {
     await instance.refreshModels?.();
     expect(ids(instance.models)).toEqual(expect.arrayContaining(STALE.split("\n")));
     expect(readStartupModelCacheEntry("opencode-refresh-broken")).toMatchObject({ checkedAt: 0 });
+  });
+
+  it("reads the models once the folder it reads them in can be made again", async () => {
+    const { env } = home(STALE, STALE);
+    const sessionOnly = { ...env, FAKE_ACP_MODELS_LIST: "v2" };
+    const parent = join(DATA_DIR, "providers", "opencode"), folder = join(parent, "discovery");
+    mkdirSync(parent, { recursive: true });
+    rmSync(folder, { recursive: true, force: true });
+    writeFileSync(folder, "in the way");
+    expect(ids(await discoverOpenCodeModels(sessionOnly, FAKE_CLI))).toEqual([]);
+    rmSync(folder);
+    expect(ids(await discoverOpenCodeModels(sessionOnly, FAKE_CLI))).toEqual(expect.arrayContaining(STALE.split("\n")));
   });
 
   it("starts a fresh OpenCode for the next turn only when the refresh changed the models", async () => {

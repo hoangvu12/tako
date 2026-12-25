@@ -279,7 +279,10 @@ function discoveryDirectory(): Promise<string> {
       } catch {}
     }
     return directory;
-  })();
+  })().catch((error: unknown) => {
+    discoveryFolder = null;
+    throw error;
+  });
   return discoveryFolder;
 }
 
