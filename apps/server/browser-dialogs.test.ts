@@ -91,19 +91,18 @@ describe("a page question a bot call brought up", () => {
       }, close: () => {} } as unknown as Cdp;
     };
     let closed = () => {};
-    /** Resolves once the page's question is answered. */
-    const asks = (type: string, message: string) => new Promise<void>((resolve) => {
+    const asksAndIsAnswered = (type: string, message: string) => new Promise<void>((resolve) => {
       closed = resolve;
       listeners.event?.({ method: "Page.javascriptDialogOpening", sessionId: "page-1", params: { type, message, defaultPrompt: "" } });
     });
-    return { dialogs: new BotDialogs(() => false, connect), devTools: async () => "ws://127.0.0.1:9222/devtools/browser/x", sent, asks };
+    return { dialogs: new BotDialogs(() => false, connect), devTools: async () => "ws://127.0.0.1:9222/devtools/browser/x", sent, asksAndIsAnswered };
   }
 
   it("is left to agent_browser_dialog when the bot answers with that, its text included", async () => {
-    const { dialogs, devTools, sent, asks } = page();
+    const { dialogs, devTools, sent, asksAndIsAnswered } = page();
     const done = { content: [{ type: "text", text: "ok" }] };
     await dialogs.during("s", { name: "agent_browser_snapshot", arguments: {} }, devTools, async () => done);
-    void asks("prompt", "Your name?");
+    void asksAndIsAnswered("prompt", "Your name?");
     const answer = { name: "agent_browser_dialog", arguments: { accept: true, promptText: "Ada" } };
     await expect(dialogs.during("s", answer, devTools, async () => done)).resolves.toBe(done);
     expect(sent).not.toContain("Page.handleJavaScriptDialog");
@@ -111,9 +110,9 @@ describe("a page question a bot call brought up", () => {
   });
 
   it("is told to the bot for each question one click brought up", async () => {
-    const { dialogs, devTools, asks } = page();
+    const { dialogs, devTools, asksAndIsAnswered } = page();
     const result = await dialogs.during("s", { name: "agent_browser_click", arguments: { selector: "#go" } }, devTools, async () => {
-      for (const message of ["Delete it?", "Really?"]) await asks("confirm", message);
+      for (const message of ["Delete it?", "Really?"]) await asksAndIsAnswered("confirm", message);
       return { content: [{ type: "text", text: "Clicked #go" }] };
     }) as { content: Array<{ text: string }> };
     expect(result.content[1]!.text).toContain('The page asked "Delete it?"');

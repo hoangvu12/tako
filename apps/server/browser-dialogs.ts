@@ -217,7 +217,6 @@ export class BotDialogs {
     this.#connect = connect;
   }
 
-  /** With `callIsOver` it looks at once, for a call that runs, and changes nothing when that call ended during the look. */
   async #watch(session: string, devTools: DevToolsOf, callIsOver?: () => boolean): Promise<Watched | null> {
     const open = () => { const watched = this.#watched.get(session); return watched && !watched.watch.closed ? watched : null; };
     const kept = open();

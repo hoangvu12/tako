@@ -78,7 +78,6 @@ function inPieces(entry: ReplayEntry, room: number): ReplayEntry[] {
   return [entry.text.slice(0, middle), entry.text.slice(middle)].flatMap((text) => inPieces({ ...entry, text }, room));
 }
 
-/** `text` cut so that it takes at most `bytes` once written as JSON, where quotes and line breaks grow. */
 function boundedAsJson(text: string, bytes: number): string {
   let bounded = boundedContextText(text, bytes);
   for (let limit = bytes, size = Buffer.byteLength(JSON.stringify(bounded)); size > bytes; size = Buffer.byteLength(JSON.stringify(bounded))) {
@@ -185,7 +184,6 @@ const IDENTIFIER_PATTERNS: readonly RegExp[] = [
 ];
 const TRAILING = /[.,;:!?)\]}'"]+$/;
 
-/** Each value once, at its latest mention. */
 const newestFirst = (values: readonly string[]) => new Set(values.toReversed());
 
 export function extractIdentifiers(texts: readonly string[], newest = 80): string[] {

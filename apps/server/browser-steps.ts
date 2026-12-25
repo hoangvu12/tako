@@ -83,13 +83,12 @@ const FRESH_IMAGE_MS = 2_000;
 const RELAUNCHED = "The browser had stopped and was started again during this call: pages, refs and form input from before are gone. Take a snapshot before acting on refs.";
 
 const SECRET_FIELD = String.raw`pass|pwd|otp|one.?time|2fa|mfa|security.?code|verif\w*.?code|cvc|cvv|card.?num|cc.?num|pin.?code|ssn|secret|token`;
-/** Told apart from "shipping" and "Pinterest" by its letter case, so it is matched with case. */
-const PIN_FIELD = "(?:^|[^A-Za-z]|[a-z](?=P))(?:pin|Pin|PIN)(?![a-z]|[A-Z]{2})";
+const PIN_BY_LETTER_CASE = "(?:^|[^A-Za-z]|[a-z](?=P))(?:pin|Pin|PIN)(?![a-z]|[A-Z]{2})";
 
 /** Read-only; reports how much the focused element holds, never its value. A cross-origin frame stops the focus walk. */
 export const GEOMETRY_SCRIPT = `(() => {
   const SECRET = /${SECRET_FIELD}/i;
-  const PIN = /${PIN_FIELD}/;
+  const PIN = /${PIN_BY_LETTER_CASE}/;
   const asksSecret = (text) => SECRET.test(text) || PIN.test(text);
   const AUTO = /(?:^|\\s)(?:current-password|new-password|one-time-code|cc-number|cc-csc)(?:\\s|$)/i;
   const tag = (el) => String(el.tagName || "").toLowerCase();
@@ -223,7 +222,7 @@ export class RefIndex {
 }
 
 const SECRET_TARGET = new RegExp(SECRET_FIELD, "iu");
-const PIN_TARGET = new RegExp(PIN_FIELD, "u");
+const PIN_TARGET = new RegExp(PIN_BY_LETTER_CASE, "u");
 const asksSecret = (text: string) => SECRET_TARGET.test(text) || PIN_TARGET.test(text);
 
 /** Typed text is scrubbed of held secrets and masked outright for any field that looks secret. */
