@@ -134,6 +134,19 @@ describe("the compact browser in the Computer tab", () => {
     expect(f.sent.at(-1)).toEqual({ type: "tabNew", url: "https://www.google.com/" });
   });
 
+  it("offers Back and Forward while the page has somewhere to go, and goes there", async () => {
+    await render();
+    await message({ type: "tabs", tabs: TABS });
+    const disabled = () => ["back", "forward"].map((name) => q<HTMLButtonElement>(`[data-local-browser-action=${name}]`)!.disabled);
+    expect(disabled()).toEqual([true, true]);
+    await message({ type: "history", canGoBack: true, canGoForward: false });
+    expect(disabled()).toEqual([false, true]);
+    await click("[data-local-browser-action=back]");
+    expect(f.sent.at(-1)).toEqual({ type: "history", delta: -1 });
+    await message({ type: "history", canGoBack: false, canGoForward: true });
+    expect(disabled()).toEqual([true, false]);
+  });
+
   it("opens a browser the person started on Google once, as its own step: a failure there is never a toast", async () => {
     f.open = false;
     await render();

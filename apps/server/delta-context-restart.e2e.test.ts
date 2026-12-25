@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { createServer } from "node:http";
 import { type AddressInfo } from "node:net";
 import { expect, it } from "vite-plus/test";
@@ -132,13 +133,13 @@ it("tells the requester when a teammate's review a restart cut runs again", () =
   f.plan[f.qa.id] = { reply: "QA_VERIFIED" };
   f.plan[f.lead.id] = { turns: [
     { steps: [{ arguments: { title: "Work", bot_ids: [f.qa.id], request_key: "verify", message: "Verify the export" } }], reply: "Sent to QA" },
-    { reply: "LEAD_REVIEW_RERUN", gateFile: f.gate("lead-review") },
+    { reply: "LEAD_REVIEW_RERUN", readyFile: f.gate("lead-review-ready"), gateFile: f.gate("lead-review") },
   ] };
   f.plan[f.chief.id] = f.delegate("build", [f.lead], "Build the export", { resumeReply: "CHIEF_DONE" });
   await f.send("Please have Engineering build the export.");
   const leadNode = () => f.nodes().find((node: any) => node.botId === f.lead.id);
   await expect.poll(() => f.nodes().find((node: any) => node.botId === f.qa.id)?.status, { timeout: 20_000 }).toBe("completed");
-  await expect.poll(() => f.consumed(f.lead.id), { timeout: 20_000 }).toBe(2);
+  await expect.poll(() => existsSync(f.gate("lead-review-ready")), { timeout: 20_000 }).toBe(true);
   expect(leadNode()?.status).toBe("running");
   await f.restart(() => {}, "SIGKILL");
   f.open(f.gate("lead-review"));
@@ -150,11 +151,11 @@ it("tells the requester when a teammate's review a restart cut runs again", () =
 it("runs a Chief's review a restart cut again once, without notifying again", () => fixture(async (f) => {
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "LEAD_RESULT_FOR_REVIEW" };
-  f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "REVIEW_RERUN_DONE", gateFile: f.gate("review") }] };
+  f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "REVIEW_RERUN_DONE", readyFile: f.gate("review-ready"), gateFile: f.gate("review") }] };
   await f.send("Please have Engineering build the export.");
   await expect.poll(() => f.jobState(f.lead), { timeout: 20_000 }).toBe("replied");
   await expect.poll(() => f.root()?.status, { timeout: 15_000 }).toBe("running");
-  await expect.poll(() => f.consumed(), { timeout: 20_000 }).toBe(3);
+  await expect.poll(() => existsSync(f.gate("review-ready")), { timeout: 20_000 }).toBe(true);
   const chiefTurns = f.turns().length;
   await f.restart(() => {}, "SIGKILL");
   const stream = await openSse(`${f.session.info.url}/api/events`);
@@ -176,10 +177,10 @@ it("runs a Chief's review a restart cut again once, without notifying again", ()
 it("ends a Chief's review a second restart cuts, and says so in its conversation", () => fixture(async (f) => {
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "LEAD_RESULT_FOR_REVIEW" };
-  f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "NEVER_SENT", gateFile: f.gate("review") }] };
+  f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "NEVER_SENT", readyFile: f.gate("review-ready"), gateFile: f.gate("review") }] };
   await f.send("Please have Engineering build the export.");
   await expect.poll(() => f.root()?.status, { timeout: 20_000 }).toBe("running");
-  await expect.poll(() => f.consumed(), { timeout: 20_000 }).toBe(3);
+  await expect.poll(() => existsSync(f.gate("review-ready")), { timeout: 20_000 }).toBe(true);
   await f.restart(() => {}, "SIGKILL");
   await expect.poll(() => f.root(), { timeout: 20_000 }).toMatchObject({ status: "running", restart: "rerun" });
   await expect.poll(() => f.consumed(), { timeout: 20_000 }).toBe(4);
