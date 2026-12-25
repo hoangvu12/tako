@@ -394,6 +394,8 @@ import type { BrowserEngineSummary, BrowserProfile, ConfigStatus } from "./confi
 import { friendlyError } from "@/lib/plain-error"; import { greetingExpected } from "@/lib/greeting-pending";
 export type { BrowserEngineSummary, BrowserProfile, ConfigStatus };
 
+const RECONCILE_RETRY_MS = 5_000;
+
 // A section left out here is wiped from state.config whenever a config frame lands.
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
@@ -1952,14 +1954,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // Keep blocking sends while reconciliation fails or a newer write owns this lane.
         if (taskWrites.get(threadId) === pending) {
           pending.patch = {};
-          void api(`/api/bots?messages=${MESSAGE_PAGE_SIZE}`).then(({ bots }) => {
+          const reconcile = (): Promise<void> => api(`/api/bots?messages=${MESSAGE_PAGE_SIZE}`).then(({ bots }) => {
             if (taskWrites.get(threadId) !== pending) return;
             const bot = bots.find((candidate: Bot) => candidate.id === botId);
             if (bot) {
               rawDispatch({ type: "botPatched", bot: withTaskWrites(bot) });
               taskWrites.delete(threadId);
             }
-          }).catch(() => {});
+          }).catch(() => { if (taskWrites.get(threadId) === pending) setTimeout(() => void reconcile(), RECONCILE_RETRY_MS); });
+          void reconcile();
         }
       });
     };

@@ -118,6 +118,23 @@ describe("thread setting save recovery", () => {
     expect(requests.mock.calls.map(([path]) => path)).toEqual(["/api/bots/bot/tasks/thread", SNAPSHOT]);
   });
 
+  it("lets the chat send again once the server is back, with nothing saved again", async () => {
+    let online = false;
+    const requests = vi.fn<typeof fetch>(async (path) => {
+      if (path === "/api/bots/bot/tasks/thread") return response({ error: "Save failed" }, 500);
+      if (path === SNAPSHOT) return online ? response({ bots: [bot] }) : response({ error: "Offline" }, 503);
+      return response({});
+    });
+    const controls = mount(requests);
+    controls.update();
+    await flush();
+    online = true;
+    await vi.advanceTimersByTimeAsync(60_000);
+    controls.send();
+    await flush();
+    expect(requests).toHaveBeenLastCalledWith("/api/bots/bot/messages", expect.objectContaining({ method: "POST" }));
+  });
+
   it("does not let an old reconciliation clear a newer write", async () => {
     const reconcile = deferred();
     const nextWrite = deferred();
