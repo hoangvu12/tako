@@ -228,23 +228,10 @@ Two runs drive real clients:
 | `ITSAppUsesNonExemptEncryption` | `false` | **fixed**; reasoning in docs/store/ios-listing.md, owner confirms |
 | Background modes | none | pass: alert pushes need none, and the app does no background work |
 | Push entitlement | `aps-environment` | **fixed**; Xcode switches it to production when it exports for the store |
-| Associated domains | `applinks:dusk.bot`, `applinks:dusk.bot` | **fixed** in the app, **needs owner** on the site |
 | App icon | 1024, no alpha, our own art | **fixed** |
 | Launch screen | light and dark, our own art | **fixed** |
 | Private APIs | none | pass: the app's own Swift is `QrScannerPlugin.swift` (AVFoundation) and the two delegates |
 | Web bundle logging | off | pass: `loggingBehavior: "none"` keeps tokens out of device logs |
-
-**Universal links.** The app reads `https://dusk.bot/m/open?bot=...&thread=...` and `https://dusk.bot/m/pair#...` (also
-on `dusk.bot`) as the `duskbot://` link each stands for (`appLinkFromUniversal`, tested). A pairing secret is only
-taken from after the `#`, which a browser never sends to the site. The site needs:
-
-1. `docs/store/apple-app-site-association.json` served as `https://dusk.bot/.well-known/apple-app-site-association` and
-   the same on `dusk.bot`: content type `application/json`, no redirect, no file extension, with `TEAMID` replaced
-   by your Apple team id.
-2. Pages at `/m/open` and `/m/pair` for someone without the app ("Get dusk bot for iPhone"). The `/m/pair` page must
-   never read, log or send the part after the `#`.
-
-Nothing on the desktop makes these links yet; pairing codes and notifications still use `duskbot://`.
 
 ### Legal: copied material
 
