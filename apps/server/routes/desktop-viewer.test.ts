@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 import { SessionRegistry } from "../sessions.ts";
-import { resolveRequestAuth, type RequestAuth } from "../request-auth.ts";
+import { resolveRequestAuth } from "../request-auth.ts";
 import { json, readBody } from "../harness/http.ts";
 import { createDesktopViewer, type DesktopTarget, rfbInput } from "./desktop-viewer.ts";
 import { readFrame, writeFrame } from "./rfb-handshake.ts";

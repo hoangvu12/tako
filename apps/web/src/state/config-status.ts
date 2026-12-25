@@ -155,7 +155,6 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     browserProfiles: frame.browserProfiles,
     references: frame.references,
     offersThisComputer: frame.offersThisComputer,
-    waitingForRoom: frame.waitingForRoom,
     defaultModelSelection: frame.defaultModelSelection,
     ...(frame.configFile ? { configFile: frame.configFile } : {}),
   };
