@@ -2,12 +2,11 @@ import { WebSocketServer, type RawData } from "ws";
 import { z } from "zod";
 
 import type { CallFrame } from "../../../packages/shared/voice-call.ts";
-import { isMobileOrigin, mobileBearer } from "../mobile/request.ts";
+import { CALL_SOUND_SOCKET, isMobileOrigin, mobileBearer } from "../mobile/request.ts";
 import { isSameOrigin, type RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { Upgrades } from "../routes/upgrades.ts";
 
-const SOUND = /^\/api\/voice\/call\/([\w-]{1,120})\/sound$/;
 /** A second of 24 kHz sound; the page sends tens of milliseconds at a time. */
 const LARGEST_FRAME_BYTES = 48_000;
 const PING_MS = 15_000;
@@ -44,9 +43,9 @@ function frameIn(data: RawData): z.output<typeof pageFrame> | null {
 
 export function createSoundSocket({ upgrades, call }: SoundSocketDeps): RouteHandler {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: LARGEST_FRAME_BYTES });
-  upgrades.route((path) => SOUND.test(path));
+  upgrades.route((path) => CALL_SOUND_SOCKET.test(path));
   return async ({ req, res, path, method, auth, json }) => {
-    const callId = SOUND.exec(path)?.[1];
+    const callId = CALL_SOUND_SOCKET.exec(path)?.[1];
     if (method !== "GET" || !callId) return PASS;
     if (!auth.scopes.includes("admin") || (isMobileOrigin(req.headers.origin) ? !mobileBearer(req, auth) : !isSameOrigin(req))) return json(res, 403, { error: "forbidden" });
     const pending = upgrades.pending(req);
