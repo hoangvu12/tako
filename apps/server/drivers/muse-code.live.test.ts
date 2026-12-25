@@ -4,7 +4,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { ProviderInstance, RuntimeEvent } from "../contracts.ts";
 import { MuseCodeDriver } from "./muse-code.ts";
 
@@ -14,8 +14,9 @@ const home = userInfo().homedir;
 const cli = process.env.TAKO_MUSE_CLI ?? join(home, ".local", "bin", "muse");
 
 describe.skipIf(!live)("Muse Code (live)", () => {
-  const cwd = mkdtempSync(join(tmpdir(), "tako-muse-live-"));
+  let cwd = "";
   const instances: ProviderInstance[] = [];
+  beforeAll(() => { cwd = mkdtempSync(join(tmpdir(), "tako-muse-live-")); });
   afterAll(async () => {
     await Promise.all(instances.map(instance => instance.dispose()));
     rmSync(cwd, { recursive: true, force: true });
@@ -62,7 +63,7 @@ describe.skipIf(!live)("Muse Code (live)", () => {
     expect(second.completed).toMatchObject({ ok: true });
     expect(second.events.some(event => event.type === "item.started" && event.itemType === "tool")).toBe(true);
     expect(text(second.events)).toContain("tako-muse-check");
-    console.info(`permission cards: ${asked.length}`);
+    expect(asked.length).toBeGreaterThan(0);
 
     await instance.dispose(); // an app restart: the old host is gone
     const restarted = await create();
