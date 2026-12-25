@@ -69,7 +69,6 @@ export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, polic
   ["POST /api/limit-resets/continue", owner(body("thread", "threadId"), body("bot", "botId"))],
   ["POST /api/limit-resets/after-reset", owner(body("routine", "routineId"))],
   ["POST /api/proactive/stop", owner(body("thread", "threadId"))],
-  ["POST /api/offers/answer", owner(body("thread", "threadId"))],
   ["POST /api/watch/suggestion", owner(body("thread", "threadId"))],
 
   ["POST /api/chat-backup", owner(body("thread", "threadId"), body("bot", "botId"))],

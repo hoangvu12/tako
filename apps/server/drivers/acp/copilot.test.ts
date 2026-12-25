@@ -344,7 +344,7 @@ describe("GitHub Copilot ACP driver", () => {
     expect(existsSync(second.path)).toBe(false);
   });
 
-  it("does not reuse a conversation's native MCP servers for memory upkeep", async () => {
+  it("does not reuse a conversation's native MCP servers for a background text", async () => {
     const { instance, recorder } = await create({ FAKE_ACP_TEXT_REPLY: "memory fixture" });
     const { turnId } = await instance.adapter.sendTurn({
       threadId: "copilot-memory", text: "hello",

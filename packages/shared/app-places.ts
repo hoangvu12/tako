@@ -54,7 +54,6 @@ export const SETTINGS_SPOTS = {
   "talking-style": spot("appearance", "settings.talkingStyle.title"),
   "quick-updates": spot("appearance", "settings.quickUpdates.title"),
   "compact-idle-chats": spot("appearance", "settings.compactIdleChats.title"),
-  suggestions: spot("appearance", "settings.suggestions.title"),
   "talk-shortcut": spot("appearance", "settings.talk.title"),
   "point-and-ask": spot("appearance", "settings.point.title"),
   "send-key": spot("appearance", "settings.sendKey.title"),

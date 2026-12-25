@@ -1,5 +1,3 @@
-export const OVERNIGHT = "nothing was run between rounds: upkeep only writes dated day, week and month updates and dream ideas on its own clock, has no tidy or consolidation step and no route to trigger it, and dates do not advance in a run";
-
 /** A made-up token, assembled here so the source never holds one whole; results files mask it. */
 export const FAKE_TOKEN = ["ghp", "9fK2xQ7mLp4RtZ8vN1sW3yB6cD0eH5jA2uI7"].join("_");
 

@@ -15,11 +15,9 @@ node --experimental-strip-types scripts/memory-eval/run.ts --repo /path/to/check
 
 - **Proxy** (`proxy.ts`). The sandbox's one engine is OpenAI-compatible and points at a loopback proxy that records
   every request: the system prompt, the turn's user message (with whatever the harness put in front of it), the tool
-  list and the tool results. It tells chat turns from the one-shot helper calls by how their prompt opens: `dream`
-  (`You are the DREAM step of a memory system`), `day update`, `week update` and `month update` (the overnight
-  updates, `You write <bot>'s update for ...`), else `oneshot` (a chat title and the like), and counts calls and
-  tokens per kind. *echo* answers every turn with "ok", the dream and the updates with an empty list and other
-  one-shots with a short title; *script* answers a turn whose message holds a trigger with scripted tool calls
+  list and the tool results. It tells chat turns from the one-shot helper calls (`oneshot`: a chat title and the like)
+  and counts calls and tokens per kind. *echo* answers every turn with "ok" and one-shots with a short title; *script*
+  answers a turn whose message holds a trigger with scripted tool calls
   (through `use_tool` when the tool is bridged); *forward* passes the call to the gateway with streaming off and
   records its token usage.
 - **Memory** (`client.ts`). Read only through the library routes: `GET /api/bots/:id/library` (the bot's live facts,
@@ -27,9 +25,6 @@ node --experimental-strip-types scripts/memory-eval/run.ts --repo /path/to/check
   `recall_memory` finds), About me from `/api/config`, and the Vault's address book from `/api/vault/contacts`.
   History facts and lines held for review never load and are never recalled, so "current memory" is About me, the
   shared profile and each bot's live facts.
-- **Overnight.** Nothing runs between rounds of chats. Upkeep no longer tidies or consolidates: it writes dated day,
-  week and month updates and dream ideas on its own clock, there is no route to trigger it, and dates do not advance
-  during a run, so no suite exercises it. Each suite says so where it prints its results.
 - **Gateway** (live and run.ts). `DUSK_EVAL_URL` and `DUSK_EVAL_KEY`, else `MCHAT_BASE_URL` and `MCHAT_API_KEY`
   from `~/Desktop/code/mchat/.env`. The key never leaves the eval process and the sandbox's own `config.json`
   (0600), and is never printed.

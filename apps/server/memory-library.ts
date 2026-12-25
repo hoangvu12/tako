@@ -117,11 +117,6 @@ export function libraryGeneration(scope: Scope): "legacy" | "library" {
   return row?.generation === "library" ? "library" : "legacy";
 }
 
-export function libraryCutover(scope: Scope): number | null {
-  const row = db().prepare("SELECT imported_at FROM library_scopes WHERE scope = ? AND generation = 'library'").get(scope) as { imported_at: number | null } | undefined;
-  return row?.imported_at ?? null;
-}
-
 export function libraryRevision(scope: Scope): number {
   const row = db().prepare("SELECT revision FROM library_scopes WHERE scope = ?").get(scope) as { revision: number } | undefined;
   return row?.revision ?? 0;
@@ -288,10 +283,7 @@ export function deleteScope(scope: Scope): void {
 }
 
 export function forgetLibrary(scope: Scope): void {
-  inLibraryTransaction(() => {
-    deleteScope(scope);
-    db().prepare("DELETE FROM library_digests WHERE scope = ?").run(scope);
-  });
+  inLibraryTransaction(() => deleteScope(scope));
 }
 
 export function moveLibrary(from: Scope, to: Scope): number {

@@ -49,11 +49,11 @@ const idle = (server: LinkedServer, bot: Bot) => expect.poll(async () => (await 
 const capsOn = (server: LinkedServer) => ok(server, "PUT", "/api/usage/caps", { kind: "bot", id: capProbeBots.get(server), usd: null }, OWN_ONLY);
 
 async function kept(server: LinkedServer, bot: Bot) {
-  const { limitMode, readsOtherChats, peers, suggestions } = await recordOn(server, bot);
+  const { limitMode, readsOtherChats, peers } = await recordOn(server, bot);
   const { bots: picks } = await ok(server, "GET", "/api/connectors/account-choices", undefined, OWN_ONLY);
   const tasks = ((await ok(server, "GET", "/api/tracked-tasks", undefined, OWN_ONLY)).tasks as any[]).filter((task) => task.botId === bot.id);
   return {
-    record: { limitMode, readsOtherChats, peers, suggestions },
+    record: { limitMode, readsOtherChats, peers },
     accounts: picks[bot.id],
     cap: (await capsOn(server)).bots[bot.id],
     waits: (await waitsOn(server, bot)).filter((wait) => wait.label !== "the export"),
@@ -80,7 +80,7 @@ afterAll(async () => {
 describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", () => {
   it("names what stays before anything changes, then carries the rest there and back", async () => {
     const [bot, friend] = [await made("Kestrel"), await made("Finch")];
-    await ok(laptopC, "PATCH", `/api/bots/${bot.id}`, { limitMode: "ask", readsOtherChats: false, suggestions: false, peers: [friend.id], acknowledgePeerScope: true });
+    await ok(laptopC, "PATCH", `/api/bots/${bot.id}`, { limitMode: "ask", readsOtherChats: false, peers: [friend.id], acknowledgePeerScope: true });
     await ok(laptopC, "PUT", "/api/connectors/gmail/account-choice", { accountId: "ca_work", botId: bot.id });
     await ok(laptopC, "PUT", "/api/usage/caps", { kind: "bot", id: bot.id, usd: 7 });
     await says(laptopC, bot, "Set things up.", [
@@ -92,7 +92,7 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     await idle(laptopC, bot);
     const { webhook } = await ok(laptopC, "POST", "/api/webhooks", { name: "Sales form", prompt: "Read it.", botId: bot.id });
     const before = await kept(laptopC, bot);
-    expect(before).toMatchObject({ record: { limitMode: "ask", readsOtherChats: false, suggestions: false, peers: [friend.id] }, accounts: { gmail: "ca_work" }, cap: 7, waits: [{ label: "lunch" }], tasks: [{ title: "Order seeds" }] });
+    expect(before).toMatchObject({ record: { limitMode: "ask", readsOtherChats: false, peers: [friend.id] }, accounts: { gmail: "ca_work" }, cap: 7, waits: [{ label: "lunch" }], tasks: [{ title: "Order seeds" }] });
 
     const asked = await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id });
     expect(asked).toMatchObject({ status: 409, body: { staysBehind: [{ kind: "webhook", names: ["Sales form"] }, { kind: "wait", names: ["the export"] }] } });

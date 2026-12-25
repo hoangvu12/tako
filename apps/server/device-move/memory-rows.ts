@@ -4,7 +4,7 @@ import { botScope } from "../memory-library.ts";
 import { memoryStoreDb, transaction } from "../message-db.ts";
 
 type Value = string | number | null;
-const OWNED_BY = { memory_facts: "owner", standing_rules: "owner", library_scopes: "scope", library_files: "scope", library_ledger: "scope", library_digests: "scope" } as const;
+const OWNED_BY = { memory_facts: "owner", standing_rules: "owner", library_scopes: "scope", library_files: "scope", library_ledger: "scope" } as const;
 type Table = keyof typeof OWNED_BY | "library_facts";
 const TABLES = [...Object.keys(OWNED_BY), "library_facts"] as Table[];
 const NUMBERED_OR_WORKED_OUT_HERE: ReadonlySet<string> = new Set(["seq", "embedding", "embed_model"]);
