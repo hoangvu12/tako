@@ -46,6 +46,21 @@ it("lists what a bot set for later beside its routines on the phone, and cancels
   expect(document.body.textContent).not.toContain("Send the summary");
 });
 
+it("stops loading when the app's own read of the routines lands first", async () => {
+  setLocale("en");
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (path) => String(path).startsWith("/api/routines")
+    ? new Promise<Response>(() => {}) : new Response(JSON.stringify({ waits: [] }))));
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  const show = (routinesLoadState: "loading" | "ready") => act(async () => root!.render(createElement(BotEditorStore, {
+    value: { state: { ...initialState, connected: true, bots: [bot("scout", "Scout")], routinesLoadState }, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} },
+    children: createElement(RoutinesSheet, { sheet: { kind: "routines" }, open: true, onClose() {}, onOpenChat() {}, onOpenSheet() {} } as unknown as Parameters<typeof RoutinesSheet>[0]) })));
+  await show("loading");
+  expect(document.querySelector("[role='status']")).not.toBeNull();
+  await show("ready");
+  await settle();
+  expect(document.querySelector("[role='status']")).toBeNull();
+});
+
 it("lists every bot's from the page for all bots", async () => {
   await open();
   expect(document.body.textContent).toContain("Send the summary");
