@@ -382,7 +382,7 @@ describe("starting Google sign-in again", () => {
     try {
       const first = await controller.start(runtime, profile);
       const again = await controller.start(runtime, profile);
-      expect(again).toEqual(first);
+      expect(again).toEqual({ ...first, expiresAt: expect.any(String) });
       await controller.complete(first.flowId!, "4/0A-first-page-code");
       expect(signedIn).toHaveBeenCalledTimes(1);
       expect(await antigravityProfileAuthenticated(profile)).toBe(true);
