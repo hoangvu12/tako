@@ -113,7 +113,7 @@ export function nextTurnActivity(state: TurnActivityState, event: TurnActivityEv
 }
 
 const PAIRED_ASTERISKS = /(?<![\p{L}\p{N}*])\*(?=\S)([^*]*[^*\s])\*(?![\p{L}\p{N}*])/gu;
-const PAIRED_UNDERSCORES = /(?<![\p{L}\p{N}_/.])(__?)(?=[^\s_])(.*?[^\s_])\1(?![\p{L}\p{N}_])/gu;
+const PAIRED_UNDERSCORES = /(?<![\p{L}\p{N}_/.])(__?)(?=[^\s_])((?:(?!\1[./-][\p{L}\p{N}]).)*?[^\s_])\1(?![./-]?[\p{L}\p{N}_])/gu;
 const withoutPairedMarks = (text: string): string => text.split(/(`[^`]+`)/).map((part, at) => (at % 2 ? part.slice(1, -1) : part
   .replace(/\*\*|~~|`/g, "")
   .replace(PAIRED_ASTERISKS, "$1")
