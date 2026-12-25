@@ -34,8 +34,9 @@ apps/web/src/lib/call/                 apps/server/voice/
   (`packages/shared/voice-call.ts`). A service whose sound goes directly to the page
   gets the page's connection offer through the same start route. The page then tells
   who is talking from the loudness of both sides, and takes the words from the
-  service's data channel. A lost direct connection cannot be joined again: Try again
-  starts a new call.
+  service's data channel. It holds the call's socket open as well, which is how the
+  server knows it is there: any call ends 60 seconds after its page is gone. A lost
+  direct connection cannot be joined again: Try again starts a new call.
 - **The voice on the home computer** (`callService: "local"`) holds no call on the
   server: start answers "turns", and the page hears a turn, sends it to the chat and
   reads the answer out. It knows English only.
@@ -56,7 +57,7 @@ apps/web/src/lib/call/                 apps/server/voice/
 - **The chosen language** goes to each service as that service writes it.
   `apps/server/voice/languages.ts` holds every service's published list; a language
   that is not on it is left for the service to detect. A call in a language the
-  service has no voice for (Deepgram: Arabic, Chinese, Thai), or the picked
+  service has no voice for (Deepgram: Arabic and Thai), or the picked
   ElevenLabs agent is not set up for, is refused before anything is opened, and the
   start route names that `language` (`CallStartRefusal`). Grok and OpenAI name
   no language their voices cannot speak, and refuse none.

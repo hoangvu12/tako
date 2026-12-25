@@ -60,10 +60,13 @@ describe("Tako's own ElevenLabs agent", () => {
   it.each([
     ["a language", (made: Message) => { delete made.conversation_config.language_presets.ca; }],
     ["leave to pick the model", (made: Message) => { delete made.platform_settings.overrides.conversation_config_override.tts.model_id; }],
-  ])("is made again when the one from before lacks %s", async (_what, lose) => {
-    const { agent } = await agents.use({ whose: "tako" });
+  ])("says it is outdated when it lacks %s, and is made again when asked for", async (_what, lose) => {
+    const { agent, ...first } = await agents.use({ whose: "tako" });
+    expect(first).not.toHaveProperty("outdated");
     lose(standIn.account.agents.get(agent!.id)!);
+    expect(await agents.state()).toMatchObject({ agent: { id: agent!.id }, check: { ok: true }, outdated: true });
     const again = await agents.use({ whose: "tako" });
+    expect(again).not.toHaveProperty("outdated");
     expect(again.agent!.id).not.toBe(agent!.id);
     expect([...standIn.account.agents.keys()]).toEqual([again.agent!.id]);
   });

@@ -86,6 +86,8 @@ export interface ElevenLabsAgentState {
   agent: (ElevenLabsAgent & { whose: "tako" | "own" }) | null;
   /** Whether that agent can take a call now. */
   check?: ElevenLabsAgentCheck;
+  /** Tako made the agent in use before it knew every language or voice model of today; choosing it again makes it anew. */
+  outdated?: true;
   /** Whether Tako made an agent in the account, used or not: it can be removed. */
   takoAgent: boolean;
   /** Why the change just asked for did not happen. */

@@ -140,12 +140,25 @@ describe("a call's start and end", () => {
     expect(t.line().given.offer).toBe("offer-sdp");
   });
 
-  it("keeps a call whose sound goes straight to the service, though its page never joins here", async () => {
+  it("ends a call whose sound goes straight to the service a minute after its page is gone, and not while it is here", async () => {
     const t = setup({}, { sound: "direct" });
     await t.start({ offer: "offer-sdp" });
+    const page = t.join();
     await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS + 1_000);
+    page.call.gone(false);
+    await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS - 1_000);
     expect(t.controller.current()).toMatchObject({ status: "live" });
-    t.line().tell({ type: "closed", why: "done" });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(t.states.at(-1)).toMatchObject({ status: "ended", endReason: "connection-lost", trouble: "network" });
+    expect(t.line().closed).toBe(true);
+    await expect(t.start({ offer: "offer-sdp" })).resolves.toMatchObject({ call: { status: "live" } });
+  });
+
+  it("ends a call whose sound goes straight to the service when its page never came", async () => {
+    const t = setup({}, { sound: "direct" });
+    await t.start({ offer: "offer-sdp" });
+    await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS);
+    expect(t.line().closed).toBe(true);
     expect(t.controller.current()).toBeNull();
   });
 

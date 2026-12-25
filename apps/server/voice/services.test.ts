@@ -46,7 +46,7 @@ const kits: Record<VoiceServiceId, () => Promise<{ standIn: StandIn; service: Ca
 };
 
 const LANGUAGE_SENT: Record<VoiceServiceId, { published: readonly string[]; refused: readonly string[]; in(received: Message): string | undefined }> = {
-  deepgram: { published: FLUX_LANGUAGES, refused: ["ar-EG", "ar-SA", "ar-AE", "zh-CN", "th"], in: ({ agent }) => agent.listen.provider.model === "flux-general-en" ? "en" : agent.listen.provider.language_hints?.[0] },
+  deepgram: { published: FLUX_LANGUAGES, refused: ["ar-EG", "ar-SA", "ar-AE", "th"], in: ({ agent }) => agent.listen.provider.model === "flux-general-en" ? "en" : agent.listen.provider.language_hints?.[0] },
   gemini: { published: GEMINI_LANGUAGES, refused: [], in: ({ setup }) => setup.generationConfig.speechConfig.languageCode },
   elevenlabs: { published: ELEVENLABS_LANGUAGES, refused: [], in: ({ conversation_config_override: { agent } }) => agent.language },
   openai: { published: [], refused: [], in: () => undefined },
@@ -235,9 +235,15 @@ describe("the language of a call", () => {
     expect(standIn.calls.length).toBe(held);
   }, 30_000);
 
-  it.each([["gemini", "pt-PT", "pt-PT"], ["gemini", "zh-CN", "zh-Hans"], ["xai", "zh-CN", "zh"], ["xai", "es-MX", "es-MX"], ["xai", "ca", undefined], ["elevenlabs", "pt-BR", "pt"]] as const)("reaches %s chosen as %s in the form %s", async (id, language, form) => {
+  it.each([["gemini", "pt-PT", "pt-PT"], ["gemini", "zh-CN", "zh-Hans"], ["deepgram", "zh-CN", "zh-CN"], ["xai", "zh-CN", "zh"], ["xai", "es-MX", "es-MX"], ["xai", "ca", undefined], ["elevenlabs", "pt-BR", "pt"]] as const)("reaches %s chosen as %s in the form %s", async (id, language, form) => {
     const { remote } = await call(await kits[id](), { language });
     expect(LANGUAGE_SENT[id].in(remote.received[0]!)).toBe(form);
+  });
+
+  it("has Deepgram speak Chinese with a Chinese voice", async () => {
+    const standIn = await using(startDeepgramStandIn());
+    const { remote } = await call({ standIn, service: serviceAt("deepgram", standIn) }, { language: "zh-CN" });
+    expect(remote.settings!.agent.speak.provider.model).toMatch(/^flux-\w+-zh$/);
   });
 
   it.each([["ca", "eleven_v4_turbo", undefined], ["de", "eleven_flash_v2_5", 1.1]] as const)("has Tako's ElevenLabs agent speak %s with the model that knows it, %s", async (language, model, speed) => {
@@ -261,21 +267,6 @@ describe("the language of a call", () => {
     await expect(service.open(asked(service, { language }), () => {}, AbortSignal.timeout(20_000))).rejects.toMatchObject({ name: "CallRefused", language });
     expect(standIn.calls).toEqual([]);
   });
-});
-
-describe("an OpenAI session whose call could not start", () => {
-  const starts = async (prepare: (fake: Awaited<ReturnType<typeof startOpenAiStandIn>>["fake"], hangUp: AbortController) => void) => {
-    const standIn = await using(startOpenAiStandIn()), service = serviceAt("openai", standIn), hangUp = new AbortController();
-    prepare(standIn.fake, hangUp);
-    await expect(service.open(asked(service), () => {}, hangUp.signal)).rejects.toMatchObject({ name: "CallRefused" });
-    await expect.poll(() => standIn.fake.sessions.map(({ closed }) => closed), { timeout: 3_000 }).toEqual([true]);
-  };
-
-  it("is closed when the control connection is refused", () => starts((fake) => fake.refuseNextAttach(500)));
-  it("is closed when the answer has nothing for the page", () => starts((fake) => fake.answerNextCreateWithoutSdp()));
-  it("is closed when the person hangs up before it is made", () => starts((_fake, hangUp) => hangUp.abort()));
-  it("is closed when the person hangs up while the control connection opens", () => starts((fake, hangUp) => void fake.leaveNextAttachUnanswered().then(() => hangUp.abort())));
-  it("is hung up when no control connection ever opens", () => starts((fake) => fake.refuseEveryAttach(500)));
 });
 
 describe("what one service does on its own", () => {

@@ -21,7 +21,7 @@ export interface FakeOpenAiLive {
   failNextCreate(status: number, body?: unknown): void;
   refuseNextAttach(status: number): void;
   leaveNextAttachUnanswered(): Promise<void>;
-  answerNextCreateWithoutSdp(): void;
+  answerNextCreate(change: { text?(body: string): string; sendAfter?: Promise<unknown>; breakConnectionAfter?: boolean }): void;
   refuseEveryAttach(status: number): void;
   emit(sessionId: string, event: Record<string, unknown>): void;
   waitForAttach(sessionId: string, timeoutMs?: number): Promise<void>;
@@ -145,7 +145,7 @@ export async function startFakeOpenAiLive(options: FakeOpenAiLiveOptions = {}): 
   let nextCreateFailure: { status: number; body: unknown } | null = null;
   let nextAttachRefusal: number | null = null;
   let onUnansweredAttach: (() => void) | null = null;
-  let nextCreateLacksSdp = false;
+  let nextAnswer: Parameters<FakeOpenAiLive["answerNextCreate"]>[0] = {};
   let everyAttachRefusal: number | null = null;
   let counter = 0;
   let eventCounter = 0;
@@ -181,11 +181,17 @@ export async function startFakeOpenAiLive(options: FakeOpenAiLiveOptions = {}): 
       const session: FakeLiveSession = { id: `sess_fake_${++counter}`, key: bearer(req), body, commands: [], attached: false, closed: false };
       sessions.push(session);
       wake();
-      res.writeHead(201, { "content-type": "application/json" }).end(JSON.stringify({
+      const { text: reshape = (whole: string) => whole, sendAfter, breakConnectionAfter } = nextAnswer;
+      nextAnswer = {};
+      const answer = reshape(JSON.stringify({
         session: { id: session.id, object: "live.session" },
-        ...(nextCreateLacksSdp ? {} : { transport: { type: "webrtc", sdp: fakeAnswerSdp(String((body.transport as { sdp?: unknown } | undefined)?.sdp ?? "")) } }),
+        transport: { type: "webrtc", sdp: fakeAnswerSdp(String((body.transport as { sdp?: unknown } | undefined)?.sdp ?? "")) },
       }));
-      nextCreateLacksSdp = false;
+      void Promise.resolve(sendAfter).then(() => {
+        res.writeHead(201, { "content-type": "application/json", ...(breakConnectionAfter ? { "content-length": Buffer.byteLength(answer) + 1 } : {}) });
+        if (breakConnectionAfter) res.write(answer, () => res.destroy());
+        else res.end(answer);
+      });
     });
   });
 
@@ -252,7 +258,7 @@ export async function startFakeOpenAiLive(options: FakeOpenAiLiveOptions = {}): 
     failNextCreate(status, body) { nextCreateFailure = { status, body }; },
     refuseNextAttach(status) { nextAttachRefusal = status; },
     leaveNextAttachUnanswered: () => new Promise((resolve) => { onUnansweredAttach = resolve; }),
-    answerNextCreateWithoutSdp() { nextCreateLacksSdp = true; },
+    answerNextCreate(change) { nextAnswer = change; },
     refuseEveryAttach(status) { everyAttachRefusal = status; },
     emit(sessionId, event) {
       const socket = sockets.get(sessionId);

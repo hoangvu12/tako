@@ -222,7 +222,7 @@ export class CallController {
     call.unsubscribe = this.deps.store.onChange((change) => this.onStoreChange(call, change));
     call.idleTimer = setInterval(() => this.countingErrors(call, () => this.checkIdle(call)), IDLE_CHECK_MS);
     call.idleTimer.unref();
-    if (service.sound === "relay") this.hold(call);
+    this.hold(call);
     this.deps.log(`[call] started bot=${input.botId} service=${service.id} client=${input.client}`);
     this.emit(call);
     return {

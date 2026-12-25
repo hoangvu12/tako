@@ -196,10 +196,11 @@ export function createElevenLabsAgents({ apiUrl, key, saved, save }: ElevenLabsA
     }
   };
 
+  const isUpToDate = ({ callLanguages, setsModel }: AgentFacts): boolean => setsModel && ELEVENLABS_LANGUAGES.every((code) => callLanguages.includes(code));
   const takoIsFine = async (agentId: string): Promise<boolean> => {
     try {
-      const { needs, callLanguages, setsModel } = await facts(agentId);
-      return !needs.length && setsModel && ELEVENLABS_LANGUAGES.every((code) => callLanguages.includes(code));
+      const found = await facts(agentId);
+      return !found.needs.length && isUpToDate(found);
     }
     catch (error) {
       if (error instanceof AgentTrouble && error.why === "gone") return false;
@@ -214,7 +215,7 @@ export function createElevenLabsAgents({ apiUrl, key, saved, save }: ElevenLabsA
     const known = whose === "tako" ? AGENT_NAME : now.elevenLabsOwn!.name;
     try {
       const found = await facts(id);
-      return { agent: { whose, id, name: found.name || known }, check: found.needs.length ? notReady(found.needs) : { ok: true }, takoAgent };
+      return { agent: { whose, id, name: found.name || known }, check: found.needs.length ? notReady(found.needs) : { ok: true }, ...(whose === "tako" && !isUpToDate(found) ? { outdated: true } : {}), takoAgent };
     } catch (error) {
       return { agent: { whose, id, name: known }, check: refusalIn(error), takoAgent };
     }

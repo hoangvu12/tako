@@ -12,6 +12,7 @@ const MODEL = "gpt-live-1.2";
 const NEW_TURN_AFTER_MS = 1_500;
 const ECHO_LAG_MS = 300;
 const SESSION_CLOSED_WAIT_MS = 2_000;
+const LATE_ANSWER_MS = 120_000;
 
 /** Security: the page's data channel is untrusted. It may only hang up; every append goes over the server's own socket. */
 const DATA_CHANNEL = {
@@ -41,6 +42,8 @@ const said = ({ who, text }: OpenCall["history"][number]) => who === "person"
   ? { type: "message", role: "user", content: [{ type: "input_text", text }] }
   : { type: "message", role: "assistant", content: [{ type: "output_text", text }] };
 
+const SESSION_ID = /"session"\s*:\s*\{[^{}]*?"id"\s*:\s*"([^"]+)"/;
+
 async function createSession(apiUrl: string, input: OpenCall): Promise<{ id: string; answer?: string }> {
   let response: Response;
   try {
@@ -59,7 +62,7 @@ async function createSession(apiUrl: string, input: OpenCall): Promise<{ id: str
         transport: { type: "webrtc", sdp: input.offer },
       }),
       redirect: "error",
-      signal: AbortSignal.timeout(OPEN_TIMEOUT_MS),
+      signal: AbortSignal.timeout(LATE_ANSWER_MS),
     });
   } catch {
     throw new CallRefused("network", "no session");
@@ -68,10 +71,29 @@ async function createSession(apiUrl: string, input: OpenCall): Promise<{ id: str
     await response.body?.cancel();
     throw new CallRefused(refusedBy(response.status), `HTTP ${response.status}`);
   }
-  const { session, transport } = await response.json().catch(() => ({})) as { session?: { id?: string }; transport?: { sdp?: string } };
-  if (!session?.id) throw new CallRefused("service", "no session in the answer");
-  return { id: session.id, answer: transport?.sdp };
+  const text = await textSoFar(response), id = SESSION_ID.exec(text)?.[1];
+  if (!id) throw new CallRefused("service", "no session in the answer");
+  return { id, answer: answerIn(text) };
 }
+
+async function textSoFar({ body }: Response): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = "";
+  try { for await (const chunk of body ?? []) text += decoder.decode(chunk, { stream: true }); }
+  catch { return text; }
+  return text;
+}
+
+function answerIn(text: string): string | undefined {
+  try { return (JSON.parse(text) as { transport?: { sdp?: string } }).transport?.sdp; }
+  catch { return undefined; }
+}
+
+const unlessStopped = <T>(work: Promise<T>, signal: AbortSignal): Promise<T> => Promise.race([work, new Promise<never>((_resolve, reject) => {
+  const stop = () => reject(new CallRefused("network", "no session in time"));
+  if (signal.aborted) stop();
+  else signal.addEventListener("abort", stop, { once: true });
+})]);
 
 const sidebandOf = (apiUrl: string, id: string) => `${apiUrl.replace(/^http/, "ws")}/v1/live/sessions/${encodeURIComponent(id)}/attach`;
 
@@ -254,10 +276,10 @@ export function createOpenAi({ apiUrl = API_URL, trace }: OpenAiOptions = {}): C
     },
     open: async (input, on, signal) => {
       const log = traceSince(trace);
-      const { id, answer } = await createSession(apiUrl, input);
+      const creating = createSession(apiUrl, input);
       try {
+        const { id, answer } = await unlessStopped(creating, AbortSignal.any([signal, AbortSignal.timeout(OPEN_TIMEOUT_MS)]));
         if (!answer) throw new CallRefused("service", "no answer to the page's offer");
-        if (signal.aborted) throw new CallRefused("network", "cancelled");
         return await openSocket<CallLine>({
           url: sidebandOf(apiUrl, id),
           headers: { authorization: `Bearer ${input.key}` },
@@ -270,7 +292,7 @@ export function createOpenAi({ apiUrl = API_URL, trace }: OpenAiOptions = {}): C
           } },
         });
       } catch (error) {
-        void closeSession(apiUrl, input.key, id).catch(() => log("could not close the session"));
+        void creating.then(({ id }) => closeSession(apiUrl, input.key, id)).catch(() => log("no session was closed"));
         throw error;
       }
     },

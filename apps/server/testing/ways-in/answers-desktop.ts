@@ -252,7 +252,7 @@ export const LIVE_ANSWERS = answers(
     RTCPeerConnection opened in apps/web/src/components/device-screen/screen-stream.ts`)],
   [person({ spot: "call-button" }, "a call and dictation need the person's microphone"), each(`
     RTCPeerConnection opened in apps/web/src/lib/call/direct.ts
-    WebSocket opened in apps/web/src/lib/call/relay.ts
+    WebSocket opened in apps/web/src/lib/call/call-socket.ts
     WebSocket taken in apps/server/voice/page-socket.ts`)],
   [person({ spot: "message-box" }, "dictation needs the person's voice"), ["WebSocket opened in apps/desktop/voice-input-main.mjs"]],
   [no("a shorter road for the browser and desktop pictures above, not a way in of its own"), each(`
