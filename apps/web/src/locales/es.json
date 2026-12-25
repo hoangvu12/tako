@@ -6280,6 +6280,8 @@
   "messageReview.attachments.one": "1 adjunto",
   "messageReview.send": "Enviar",
   "messageReview.post": "Publicar",
+  "cards.links.label": "Enlaces",
+  "cards.links.more": "{count} enlaces más",
   "cards.shopping.label": "Productos",
   "cards.shopping.oldPrice": "Antes {price}",
   "cards.shopping.buy": "Comprar ahora",
