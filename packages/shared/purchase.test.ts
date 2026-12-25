@@ -31,6 +31,8 @@ describe("a purchase's last step on a page", () => {
     ["Realizar pedido", "https://tienda.example/checkout"],
     ["Jetzt kaufen", "https://laden.example/kasse"],
     ["注文を確定する", "https://shop.example.jp/checkout"],
+    ["Save card and pay $45", "https://shop.example/checkout"],
+    ["Apply and place order", "https://shop.example/checkout"],
   ])("%s on %s", (name, page) => {
     expect(finishesPurchase(name, page)).toBe(true);
   });
