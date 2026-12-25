@@ -409,7 +409,8 @@ it.skipIf(process.platform === "win32")("keeps independent bot screens parallel,
     expect(new Set(ensured.map(args => args[args.indexOf("ensure") + 2])).size).toBe(5);
     await h.stop(bots[0].id, sameTask);
     for (const bot of [bots[1], bots[3], sixth]) await h.stop(bot.id, bot.threadId);
-    expect((await h.api("PATCH", "/api/config", { vps: { independentScreens: false } })).status).toBe(200);
+    const switched = await h.api("PATCH", "/api/config", { vps: { independentScreens: false } });
+    expect(switched.status, JSON.stringify(switched.body)).toBe(200);
   } finally { viewer?.terminate(); await h.close(); }
 }, 90_000);
 

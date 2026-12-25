@@ -4,7 +4,7 @@ The bots' virtual computer: a small dark Linux desktop in a hardened container, 
 on their own computer. Bots drive its windows with agent-desktop and its Chromium with agent-browser; people see it
 through noVNC when they take control.
 
-Image: `ghcr.io/hoangvu12/tako-desktop:v7` (`BOT_DESKTOP_IMAGE` in `packages/shared/bot-desktop.ts`). linux/arm64 and
+Image: `ghcr.io/hoangvu12/tako-desktop:v8` (`BOT_DESKTOP_IMAGE` in `packages/shared/bot-desktop.ts`). linux/arm64 and
 linux/amd64, pushed with `deploy/bot-desktop/build.sh --push` and pulled anonymously, so the package is public.
 
 ## What is inside
@@ -81,7 +81,7 @@ makes `sudo` inert. Read-only root filesystem; same network rules plus the host'
 The placeholders below use `apps/desktop/app-names.mjs`: `<name>` uses `DOCKER_NAMES.vpsPrefix`,
 `<desktop-network>` is `DOCKER_NAMES.desktopNetwork`, and each `<...-label>` is `DOCKER_NAMES.label("...")`.
 
-1. `docker pull ghcr.io/hoangvu12/tako-desktop:v7` unless present. If the pull fails (not published, private
+1. `docker pull ghcr.io/hoangvu12/tako-desktop:v8` unless present. If the pull fails (not published, private
    package, registry down) it builds the image on the docker host from this folder as shipped with the server
    (`deploy/bot-desktop/` beside `dist-server/`, or `TAKO_BOT_DESKTOP_KIT`), only when its Dockerfile's
    `ARG BOT_DESKTOP_VERSION` equals `BOT_DESKTOP_VERSION`; the turn's chat says the build is running. When neither
@@ -98,7 +98,7 @@ The placeholders below use `apps/desktop/app-names.mjs`: `<name>` uses `DOCKER_N
 ```sh
 docker run -d --name <name> --hostname bot \
   --label <vps-label>=1 --label <container-label>=<name> --label <environment-label>=<id> \
-  --label <vps-viewer-label>=1 --label <bot-desktop-label>=7 \
+  --label <vps-viewer-label>=1 --label <bot-desktop-label>=8 \
   --label <bot-desktop-mode-label>=free \
   [--runtime runsc] --network <desktop-network> --dns 1.1.1.1 --dns 9.9.9.9 \
   --tmpfs /tmp:rw,nosuid,nodev,size=1g --tmpfs /run:rw,nosuid,nodev,size=64m,uid=1000,gid=1000,mode=0755 \
@@ -138,10 +138,13 @@ apt-get update && apt-get install -y runsc
 
 Register it in `/etc/docker/daemon.json` (merge with what is there) and restart Docker. `--overlay2=none` makes
 writes land in Docker's own container layer, so what a bot installs survives a restart (gVisor's default overlay
-keeps the root filesystem in sandbox memory and drops it when the box stops):
+keeps the root filesystem in sandbox memory and drops it when the box stops). `--allow-suid` makes `sudo` work inside
+the box: with gVisor release-20261225.0 it fails without it (`effective uid is not 0`). gVisor leaves it off by
+default, and it applies to every container started with this runtime: a program in one can then become root inside its
+own sandbox through a set-uid file such as `sudo`, unless the container runs with `no-new-privileges`:
 
 ```json
-{ "runtimes": { "runsc": { "path": "/usr/bin/runsc", "runtimeArgs": ["--overlay2=none"] } } }
+{ "runtimes": { "runsc": { "path": "/usr/bin/runsc", "runtimeArgs": ["--overlay2=none", "--allow-suid"] } } }
 ```
 
 `docker info --format '{{json .Runtimes}}'` must then list `runsc`.
@@ -203,4 +206,4 @@ out in this order:
 The desktop app talking to a VPS over an SSH alias ships no kit, so it can only pull; when the registry refuses, the
 problem says to build on the VPS with `build.sh`.
 
-Measured on a GitHub runner (amd64, 2026-12-24): image 1.25 GB unpacked.
+Measured on a clean server (amd64, 2026-12-25): 372 MB to pull, 0.92 GB unpacked.

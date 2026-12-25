@@ -28,7 +28,13 @@ export function winSigningArgs(env) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const cli = join(dirname(createRequire(import.meta.url).resolve("electron-builder/package.json")), "cli.js");
-  const args = [cli, "--config", "build/electron-builder.yml", "--win", "--publish", "never", ...winSigningArgs(process.env), ...process.argv.slice(2)];
-  const result = spawnSync(process.execPath, args, { cwd: root, stdio: "inherit" });
-  process.exit(result.status ?? 1);
+  const build = (target, env = {}) => {
+    const args = [cli, "--config", "build/electron-builder.yml", "--win", ...target, "--publish", "never", ...winSigningArgs(process.env), ...process.argv.slice(2)];
+    const { status } = spawnSync(process.execPath, args, { cwd: root, stdio: "inherit", env: { ...process.env, ...env } });
+    if (status !== 0) process.exit(status ?? 1);
+  };
+  // BCJ: the filter the installer's unpacker is known to read (https://github.com/electron-userland/electron-builder/issues/9983)
+  const smallestSetup = { ELECTRON_BUILDER_COMPRESSION_LEVEL: "9", ELECTRON_BUILDER_7Z_FILTER: "BCJ" };
+  build(["zip"]);
+  build(["nsis", "--prepackaged", "release/win-unpacked"], smallestSetup);
 }

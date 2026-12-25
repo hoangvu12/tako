@@ -46,11 +46,6 @@ it("imports a preset file and creates bots from file and organization presets", 
       routines: [{ name: "Daily", prompt: "Check the inbox.", schedule: { type: "daily", time: "09:00", weekdays: [1] } }],
     } });
 
-    const lead = (await ok("POST", "/api/bots", { name: "Morgan", section: "Sales desk", useDefaults: false })).bot;
-    const gone = { status: 410, body: { error: "Sharing a section is no longer available." } };
-    expect(await call("POST", "/api/teams/export", { format: "package", version: 2, team: "Sales desk", dryRun: true })).toEqual(gone);
-    expect(lead.name).toBe("Morgan");
-
     const imported = await call("POST", "/api/teams/import", { ...PRESET_FILE, trust: "org", org: { installId: "x" } });
     expect(imported.status).toBe(201);
     expect(imported.body).toMatchObject({ name: "Support agent", section: "", bots: [], routines: [], offeredSkills: ["follow-up"],

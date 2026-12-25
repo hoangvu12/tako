@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 
 import { PINNED_RELEASE_KEYS, signRelease } from "./release-signing.ts";
 import { releaseManifest, sha256sums } from "../../scripts/release-manifest.ts";
-import { createChangelogReader, createUpdateChecker, DESKTOP_DOWNLOAD_URL, DESKTOP_MANIFEST_URL, DESKTOP_RELEASE_KEYS, installKind, LATEST_RELEASE_URL, newerVersion,
+import { createChangelogReader, createUpdateChecker, DESKTOP_DOWNLOAD_URL, DESKTOP_MANIFEST_URL, DESKTOP_RELEASE_KEYS, installKind, newerVersion,
   resetDesktopUpdateCacheForTests, verifiedDesktopVersion, type InstallKind } from "./update-check.ts";
 
 afterEach(() => { vi.unstubAllGlobals(); resetDesktopUpdateCacheForTests(); });
@@ -23,8 +23,6 @@ describe("server update check", () => {
     const none = () => false;
     const root = ["", "srv", "Tako", "server"].join(sep);
     expect(installKind({ desktopManaged: true, serverRoot: root, exists: () => true })).toBe("desktop");
-    expect(installKind({ desktopManaged: false, serverRoot: root, exists: (path) => path === "/.dockerenv" })).toBe("docker");
-    expect(installKind({ desktopManaged: false, serverRoot: root, exists: (path) => path === "/run/.containerenv" })).toBe("podman");
     expect(installKind({
       desktopManaged: false, exists: none,
       serverRoot: ["", "usr", "lib", "node_modules", "tako", "dist-server"].join(sep),
@@ -33,57 +31,18 @@ describe("server update check", () => {
     expect(installKind({ desktopManaged: false, serverRoot: root, exists: none })).toBe("unknown");
   });
 
-  it("identifies only this fork as its release repository", () => {
-    expect(LATEST_RELEASE_URL).toBe("https://api.github.com/repos/hoangvu12/tako/releases/latest");
-  });
-
-  it("never checks public feeds or suggests upstream install commands for installs without an official Compose image", async () => {
+  it("never checks public feeds or suggests upstream install commands for a git checkout or an install it can't name", async () => {
     const fetchRelease = vi.fn(async () => new Response(JSON.stringify({
       tag_name: "v999.0.0", html_url: "https://github.com/hoangvu12/tako/releases/tag/v999.0.0",
     })));
     vi.stubGlobal("fetch", fetchRelease);
-    const installs: InstallKind[] = ["docker", "podman", "git", "unknown"];
+    const installs: InstallKind[] = ["git", "unknown"];
     for (const install of installs) {
       const check = createUpdateChecker({ current: "0.1.141", install });
       expect(await check()).toEqual({ current: "0.1.141", install, available: false });
       expect(await check()).not.toHaveProperty("command");
     }
     expect(fetchRelease).not.toHaveBeenCalled();
-  });
-
-  const composeImage = "ghcr.io/hoangvu12/tako:latest";
-  const release = { tag_name: "v0.2.23", prerelease: false, draft: false };
-  it("checks the official stable tag, caches concurrent checks and constructs the release link", async () => {
-    const fetch = vi.fn(async () => Response.json({ ...release, html_url: "https://elsewhere.invalid" }));
-    const check = createUpdateChecker({ current: "0.2.22", install: "docker", composeImage, fetch });
-    const [result] = await Promise.all([check(), check()]);
-    expect(result).toMatchObject({ available: true, latest: "0.2.23", releaseUrl: "https://github.com/hoangvu12/tako/releases/tag/v0.2.23" });
-    expect(fetch).toHaveBeenCalledExactlyOnceWith(LATEST_RELEASE_URL, expect.objectContaining({ redirect: "error" }));
-    for (const current of ["0.2.23", "0.2.24"]) {
-      expect(await createUpdateChecker({ current, install: "docker", composeImage, fetch })()).toMatchObject({ available: false, latest: "0.2.23" });
-    }
-  });
-
-  it.each([{ ...release, draft: true }, { ...release, prerelease: true }, { ...release, tag_name: "link-v1.2.3" }, {}])(
-    "refuses non-stable or malformed release metadata and retries after errors", async invalid => {
-      const fetch = vi.fn().mockResolvedValueOnce(Response.json(invalid)).mockResolvedValueOnce(new Response(null, { status: 403 })).mockResolvedValueOnce(Response.json(release));
-      const check = createUpdateChecker({ current: "0.2.22", install: "docker", composeImage, fetch });
-      await expect(check()).rejects.toThrow(/stable/);
-      await expect(check()).rejects.toThrow(/403/);
-      expect(await check()).toMatchObject({ available: true });
-    });
-
-  it("respects image pins and custom images", async () => {
-    const fetch = vi.fn(async () => Response.json(release));
-    const pinned = "ghcr.io/hoangvu12/tako@sha256:" + "a".repeat(64);
-    const result = await createUpdateChecker({ current: "0.2.22", install: "docker", composeImage: pinned, fetch })();
-    expect(result).toMatchObject({ pinned, available: true });
-    expect(result).not.toHaveProperty("command");
-    expect(await createUpdateChecker({ current: "0.2.22", install: "docker", releaseImage: "ghcr.io/hoangvu12/tako", fetch })())
-      .toEqual({ current: "0.2.22", install: "docker", latest: "0.2.23", available: true, releaseUrl: "https://github.com/hoangvu12/tako/releases/tag/v0.2.23" });
-    expect(await createUpdateChecker({ current: "0.2.22", install: "docker", composeImage: "custom/server:latest", fetch })())
-      .toEqual({ current: "0.2.22", install: "docker", available: false });
-    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });
 

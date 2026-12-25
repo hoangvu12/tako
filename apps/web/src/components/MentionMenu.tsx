@@ -4,8 +4,8 @@ import type { Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { RefChoice, RefSection } from "@/lib/mention-refs";
-import { BotAvatar } from "./Avatar";
 import { ComposerMenuRow } from "./ComposerMenuRow";
+import { LazyMenuAvatar } from "./LazyMenuAvatar";
 import type { MenuMotion } from "./MenuMotion";
 
 export type MentionChoice = { id: string; name: string; bot?: Bot; ref?: RefChoice };
@@ -92,7 +92,9 @@ export function MentionMenu({ listRef, motion, choices, highlight, onPick, onHig
             }}
             selected={i === highlight}
             icon={choice.bot ? (
-              <BotAvatar
+              <LazyMenuAvatar
+                row={i}
+                selected={i === highlight}
                 bot={choice.bot}
                 size={24}
                 animated={i === highlight}

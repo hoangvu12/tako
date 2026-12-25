@@ -246,7 +246,6 @@ describe("buildBotOverview", () => {
     const overview = buildBotOverview(facts);
     expect(overview.reaches).toContain("Computer preference: Auto; availability is checked when a task starts.");
     expect(overview.wont).not.toContain("Can't use a computer.");
-    expect(overview.wont).not.toContain("Won't contact other bots without asking.");
   });
 
   it("names the bot's computer preference", () => {

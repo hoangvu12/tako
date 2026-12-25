@@ -1,10 +1,8 @@
 // Security: Shiki's output is generator-escaped; nothing else reaches the DOM as HTML.
 import { useEffect, useMemo, useState } from "react";
-import type { HighlighterCore } from "shiki/core";
 import { Check, X } from "../icons";
-import type { ShikiWorkerReply, ShikiWorkerRequest } from "./shiki-worker";
+import type { GrammarFile, ShikiWorkerReply, ShikiWorkerRequest } from "./shiki-worker";
 
-import { GROK_LIGHT_THEME } from "./code-theme-grok";
 import { Icon } from "./Icon";
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
@@ -37,53 +35,6 @@ export const codeHash = (s: string) => {
   return (h >>> 0).toString(36);
 };
 
-// Shiki's package entry registers every grammar and theme (hundreds of chunks), so each one is imported on its own.
-const LIGHT_THEME = GROK_LIGHT_THEME.name!;
-const DARK_THEME = "github-dark-default";
-const grammarLoaders = {
-  javascript: () => import("shiki/langs/javascript.mjs"),
-  jsx: () => import("shiki/langs/jsx.mjs"),
-  typescript: () => import("shiki/langs/typescript.mjs"),
-  tsx: () => import("shiki/langs/tsx.mjs"),
-  json: () => import("shiki/langs/json.mjs"),
-  jsonc: () => import("shiki/langs/jsonc.mjs"),
-  json5: () => import("shiki/langs/json5.mjs"),
-  bash: () => import("shiki/langs/bash.mjs"),
-  powershell: () => import("shiki/langs/powershell.mjs"),
-  fish: () => import("shiki/langs/fish.mjs"),
-  python: () => import("shiki/langs/python.mjs"),
-  html: () => import("shiki/langs/html.mjs"),
-  css: () => import("shiki/langs/css.mjs"),
-  scss: () => import("shiki/langs/scss.mjs"),
-  sass: () => import("shiki/langs/sass.mjs"),
-  less: () => import("shiki/langs/less.mjs"),
-  markdown: () => import("shiki/langs/markdown.mjs"),
-  mdx: () => import("shiki/langs/mdx.mjs"),
-  yaml: () => import("shiki/langs/yaml.mjs"),
-  toml: () => import("shiki/langs/toml.mjs"),
-  xml: () => import("shiki/langs/xml.mjs"),
-  c: () => import("shiki/langs/c.mjs"),
-  cpp: () => import("shiki/langs/cpp.mjs"),
-  csharp: () => import("shiki/langs/csharp.mjs"),
-  rust: () => import("shiki/langs/rust.mjs"),
-  go: () => import("shiki/langs/go.mjs"),
-  ruby: () => import("shiki/langs/ruby.mjs"),
-  php: () => import("shiki/langs/php.mjs"),
-  java: () => import("shiki/langs/java.mjs"),
-  kotlin: () => import("shiki/langs/kotlin.mjs"),
-  swift: () => import("shiki/langs/swift.mjs"),
-  dart: () => import("shiki/langs/dart.mjs"),
-  r: () => import("shiki/langs/r.mjs"),
-  lua: () => import("shiki/langs/lua.mjs"),
-  sql: () => import("shiki/langs/sql.mjs"),
-  graphql: () => import("shiki/langs/graphql.mjs"),
-  proto: () => import("shiki/langs/proto.mjs"),
-  dockerfile: () => import("shiki/langs/dockerfile.mjs"),
-  makefile: () => import("shiki/langs/makefile.mjs"),
-  diff: () => import("shiki/langs/diff.mjs"),
-  wasm: () => import("shiki/langs/wasm.mjs"),
-};
-type GrammarFile = keyof typeof grammarLoaders;
 const grammarAlias: Record<string, GrammarFile> = {
   js: "javascript", node: "javascript",
   ts: "typescript",
@@ -106,64 +57,15 @@ const grammarAlias: Record<string, GrammarFile> = {
   make: "makefile",
 };
 const PLAIN_LANGS = new Set(["", "text", "txt", "plaintext", "plain"]);
-let highlighterPromise: Promise<HighlighterCore> | undefined;
-const grammarLoading = new Map<string, Promise<void>>();
 
 function grammarFile(lang: string): GrammarFile | undefined {
   const alias = grammarAlias[lang];
   if (alias) return alias;
-  return Object.prototype.hasOwnProperty.call(grammarLoaders, lang) ? lang as GrammarFile : undefined;
-}
-
-function getHighlighter(): Promise<HighlighterCore> {
-  if (highlighterPromise) return highlighterPromise;
-  const created = (async () => {
-    const { createHighlighterCore } = await import("shiki/core");
-    const { createJavaScriptRegexEngine } = await import("shiki/engine/javascript");
-    return createHighlighterCore({
-      themes: [
-        GROK_LIGHT_THEME,
-        import("shiki/themes/github-dark-default.mjs").then((mod) => mod.default),
-      ],
-      langs: [],
-      engine: createJavaScriptRegexEngine(),
-    });
-  })().catch((error: unknown) => {
-    highlighterPromise = undefined;
-    throw error;
-  });
-  highlighterPromise = created;
-  return created;
-}
-
-function loadGrammar(highlighter: HighlighterCore, file: GrammarFile): Promise<void> {
-  const pending = grammarLoading.get(file);
-  if (pending) return pending;
-  const next = grammarLoaders[file]().then((mod) => highlighter.loadLanguage(mod.default)).catch((error: unknown) => {
-    grammarLoading.delete(file);
-    throw error;
-  });
-  grammarLoading.set(file, next);
-  return next;
-}
-
-async function highlightFenceInThread(code: string, lang: string): Promise<string> {
-  const highlighter = await getHighlighter();
-  const requested = lang.trim().toLowerCase();
-  const plain = PLAIN_LANGS.has(requested);
-  const file = plain ? undefined : grammarFile(requested);
-  if (!plain && !file) throw new Error(`no bundled grammar for ${requested}`);
-  if (file) await loadGrammar(highlighter, file);
-  return highlighter.codeToHtml(code, {
-    lang: file ?? "text",
-    themes: { light: LIGHT_THEME, dark: DARK_THEME },
-    defaultColor: "light-dark()",
-  });
+  return Object.prototype.hasOwnProperty.call(LANGUAGE_NAMES, lang) ? lang as GrammarFile : undefined;
 }
 
 type WorkerPending = { resolve: (html: string) => void; reject: (error: Error) => void };
 let shikiWorker: Worker | null = null;
-let shikiWorkerFailed = false;
 let shikiWorkerIdle: ReturnType<typeof setTimeout> | null = null;
 let shikiRequestId = 1;
 const shikiPending = new Map<number, WorkerPending>();
@@ -188,41 +90,32 @@ function armShikiWorkerIdle(): void {
   }, SHIKI_WORKER_IDLE_MS);
 }
 
-function getShikiWorker(): Worker | null {
-  if (shikiWorkerFailed || typeof Worker === "undefined") return null;
+function getShikiWorker(): Worker {
   if (shikiWorker) return shikiWorker;
-  try {
-    const worker = new Worker(new URL("./shiki-worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = (event: MessageEvent<ShikiWorkerReply>) => {
-      const reply = event.data;
-      const waiter = shikiPending.get(reply.id);
-      if (!waiter) return;
-      shikiPending.delete(reply.id);
-      if (reply.ok) waiter.resolve(reply.html);
-      else waiter.reject(new Error(reply.error));
-      if (shikiPending.size === 0) armShikiWorkerIdle();
-    };
-    worker.onerror = () => {
-      shikiWorkerFailed = true;
-      stopShikiWorker();
-      for (const waiter of shikiPending.values()) waiter.reject(new Error("shiki worker failed"));
-      shikiPending.clear();
-    };
-    shikiWorker = worker;
-    return worker;
-  } catch {
-    shikiWorkerFailed = true;
-    return null;
-  }
+  const worker = new Worker(new URL("./shiki-worker.ts", import.meta.url), { type: "module" });
+  worker.onmessage = (event: MessageEvent<ShikiWorkerReply>) => {
+    const reply = event.data;
+    const waiter = shikiPending.get(reply.id);
+    if (!waiter) return;
+    shikiPending.delete(reply.id);
+    if (reply.ok) waiter.resolve(reply.html);
+    else waiter.reject(new Error(reply.error));
+    if (shikiPending.size === 0) armShikiWorkerIdle();
+  };
+  worker.onerror = () => {
+    stopShikiWorker();
+    for (const waiter of shikiPending.values()) waiter.reject(new Error("shiki worker failed"));
+    shikiPending.clear();
+  };
+  shikiWorker = worker;
+  return worker;
 }
 
-function highlightFence(code: string, lang: string): Promise<string> {
+async function highlightFence(code: string, lang: string): Promise<string> {
   const requested = lang.trim().toLowerCase();
-  const plain = PLAIN_LANGS.has(requested);
-  const file = plain ? undefined : grammarFile(requested);
-  if (!plain && !file) return Promise.reject(new Error(`no bundled grammar for ${requested}`));
+  const grammar = PLAIN_LANGS.has(requested) ? "text" : grammarFile(requested);
+  if (!grammar) throw new Error(`no bundled grammar for ${requested}`);
   const worker = getShikiWorker();
-  if (!worker) return highlightFenceInThread(code, lang);
   if (shikiWorkerIdle) {
     clearTimeout(shikiWorkerIdle);
     shikiWorkerIdle = null;
@@ -230,11 +123,10 @@ function highlightFence(code: string, lang: string): Promise<string> {
   const id = shikiRequestId++;
   return new Promise<string>((resolve, reject) => {
     shikiPending.set(id, { resolve, reject });
-    worker.postMessage({ id, code, lang } satisfies ShikiWorkerRequest);
-  }).catch(() => highlightFenceInThread(code, lang));
+    worker.postMessage({ id, code, grammar } satisfies ShikiWorkerRequest);
+  });
 }
 const highlightKey = (lang: string, code: string) => `${lang}:${codeHash(code)}`;
-// Shiki tokenizes on the renderer's main thread: 100 KB of TypeScript took 1.1 s, 1 MB took 12 s.
 export const HIGHLIGHT_MAX_CHARS = 100_000;
 
 export interface CodeBlockProps {
@@ -312,9 +204,9 @@ export function codeLanguageLabel(lang: string): string {
   const requested = lang.trim().toLowerCase();
   if (PLAIN_LANGS.has(requested)) return "";
   const file = grammarFile(requested);
-  return (file && LANGUAGE_NAMES[file]) || requested;
+  return file ? LANGUAGE_NAMES[file] : requested;
 }
-const LANGUAGE_NAMES: Partial<Record<GrammarFile, string>> = {
+const LANGUAGE_NAMES: Record<GrammarFile, string> = {
   javascript: "JavaScript", jsx: "JSX", typescript: "TypeScript", tsx: "TSX", json: "JSON", jsonc: "JSON", json5: "JSON5",
   bash: "Bash", powershell: "PowerShell", fish: "Fish", python: "Python", html: "HTML", css: "CSS", scss: "SCSS", sass: "Sass",
   less: "Less", markdown: "Markdown", mdx: "MDX", yaml: "YAML", toml: "TOML", xml: "XML", c: "C", cpp: "C++", csharp: "C#",

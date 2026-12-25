@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { botUsage, cachedInput, cachedUsageNote, headlineTokens, tokensColumnLabel, costCaption, formatTaskTokens, formatTokens, formatUsd, uncachedInput, lastTurnDetail, sumUsage, usageChip, usageDetail } from "./usage";
+import { cachedInput, headlineTokens, costCaption, formatTaskTokens, formatTokens, formatUsd, uncachedInput, lastTurnDetail, usageChip, usageDetail } from "./usage";
 
 describe("usage formatting", () => {
   it("keeps output independent of the input headline, including a fully cached turn", () => {
@@ -18,12 +18,6 @@ describe("usage formatting", () => {
       .toBe("Last message: 100 uncached input · 0 cached input · 8 output");
   });
 
-  it("sums complete cache reports without losing an explicit zero", () => {
-    const usage = { input: 100, output: 8, costUsd: null, turns: 1, cachedInput: 0 };
-    expect(sumUsage([usage, { ...usage, cachedInput: 50 }]).cachedInput).toBe(50);
-    expect(sumUsage([usage, { ...usage, input: 0, cachedInput: undefined }]).cachedInput).toBe(0);
-    expect(sumUsage([usage, { ...usage, cachedInput: Number.NaN }]).cachedInput).toBeUndefined();
-  });
   it("formats token counts compactly", () => {
     expect(formatTokens(950)).toBe("950");
     expect(formatTokens(12_400)).toBe("12.4k");
@@ -64,42 +58,15 @@ describe("usage formatting", () => {
     expect(formatTokens(Number.POSITIVE_INFINITY)).toBe("0");
     expect(usageChip({ input: 100, output: 20, costUsd: Number.NaN, turns: 1 })).toBe("100 input");
     expect(usageChip({ input: 100, output: 20, costUsd: Number.POSITIVE_INFINITY, turns: 1 })).toBe("100 input");
-    expect(
-      sumUsage([
-        { input: 1, output: 1, costUsd: Number.NaN, turns: 1 },
-        { input: 2, output: 2, costUsd: 0.01, turns: 1 },
-      ]),
-    ).toEqual({ input: 3, output: 3, costUsd: 0.01, turns: 2 });
   });
 
   it("does not invent a cache split when some input has no cache report", () => {
-    expect(sumUsage([{ input: 100, output: 10, costUsd: null, turns: 1 }, { input: 200, output: 20, cachedInput: 150, costUsd: null, turns: 1 }]))
-      .toEqual({ input: 300, output: 30, costUsd: null, turns: 2 });
-    expect(sumUsage([{ input: 100, output: 10, costUsd: null, turns: 1 }])).toEqual({ input: 100, output: 10, costUsd: null, turns: 1 });
     expect(usageDetail({ input: 88_200, output: 1_200, cachedInput: 79_000, costUsd: null, turns: 5 })).toBe("9.2k uncached input · 79k cached input · 1.2k output");
     expect(usageDetail({ input: 900, output: 50, costUsd: null, turns: 1 })).toBe("900 input (cached + uncached) · 50 output");
     expect(usageDetail({ input: 900, output: 50, cachedInput: 0, costUsd: null, turns: 1 })).toBe("900 uncached input · 0 cached input · 50 output");
     expect(cachedInput({ input: 100, output: 0, cachedInput: 250, costUsd: null, turns: 1 })).toBe(100);
     expect(cachedInput({ input: 100, output: 0, cachedInput: -3, costUsd: null, turns: 1 })).toBe(0);
     expect(cachedInput({ input: 100, output: 0, cachedInput: Number.NaN, costUsd: null, turns: 1 })).toBe(0);
-  });
-
-  it("sums across tasks and leaves cost null until one reports it", () => {
-    expect(sumUsage([{ input: 1, output: 1, costUsd: null, turns: 1 }, undefined, { input: 2, output: 2, costUsd: null, turns: 1 }])).toEqual({
-      input: 3,
-      output: 3,
-      costUsd: null,
-      turns: 2,
-    });
-    expect(
-      botUsage({
-        tasks: [
-          { threadId: "a", title: "", createdAt: 0, usage: { input: 5, output: 5, costUsd: 0.01, turns: 1 } },
-          { threadId: "b", title: "", createdAt: 0 },
-          { threadId: "c", title: "", createdAt: 0, usage: { input: 5, output: 5, costUsd: null, turns: 2 } },
-        ],
-      }),
-    ).toEqual({ input: 10, output: 10, costUsd: 0.01, turns: 3 });
   });
 
   it("captions cost by billing", () => {
@@ -112,23 +79,6 @@ describe("usage formatting", () => {
     const longThread = { input: 1_900_000, output: 12_000, cachedInput: 1_862_000, costUsd: null, turns: 12 };
     expect(headlineTokens(longThread)).toBe(50_000);
     expect(headlineTokens({ input: 1_900_000, output: 12_000, costUsd: null, turns: 12 })).toBe(1_912_000);
-  });
-
-  it("labels a fresh-token total as new tokens and states the whole amount beside it", () => {
-    const total = sumUsage([
-      { turns: 900, input: 300_000_000, cachedInput: 299_100_000, output: 400_000, costUsd: null },
-      { turns: 700, input: 199_000_000, cachedInput: 198_400_000, output: 200_000, costUsd: null },
-    ]);
-    expect(formatTokens(headlineTokens(total))).toBe("2.1M");
-    expect(tokensColumnLabel(total)).toBe("New tokens");
-    const note = cachedUsageNote(total)!;
-    expect(note).toContain("498M");
-    expect(note).toContain("500M went through the model");
-    expect(note).not.toMatch(/count everything/i);
-
-    const uncached = { input: 1_900_000, output: 12_000, costUsd: null, turns: 12 };
-    expect(tokensColumnLabel(uncached)).toBe("Tokens");
-    expect(cachedUsageNote(uncached)).toBeNull();
   });
 
   it("headlines cost, otherwise input without mixing in output", () => {

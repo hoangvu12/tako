@@ -83,10 +83,12 @@ describe("engines on a Device, asked live", () => {
     const asked = await api(serverA, "GET", `/api/engines?onDevice=${laptopB.id}`);
     expect(asked.status).toBe(200);
     expect(asked.body.engines.map((engine: Engine) => engine.name)).toContain(ONLY_ON_B);
-    const holding = filesUnder(dirname(serverA.dataDir)).filter((file) => {
-      const text = readFileSync(file, "latin1");
-      return text.includes(ONLY_ON_B) || text.includes(WORK);
-    });
+    const holding = await vi.waitFor(function scanWhileNoFileVanishes() {
+      return filesUnder(dirname(serverA.dataDir)).filter((file) => {
+        const text = readFileSync(file, "latin1");
+        return text.includes(ONLY_ON_B) || text.includes(WORK);
+      });
+    }, { timeout: 20_000 });
     expect(holding).toEqual([]);
   }, 60_000);
 

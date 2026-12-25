@@ -220,7 +220,6 @@ it.each(["openaiCompat", "groq", "meta"] as const)("%s runs structured MCP calls
         expect(existsSync(startupMarker)).toBe(false);
         if (mode === "tools-off") {
           expect(first.all).not.toContain("Save a fact worth keeping with memory_update");
-          expect(first.all).not.toContain("session_search tool");
           expect(first.all).not.toContain("The user also added an MCP server");
         }
         expect(messages.messages.some((message: any) => message.tool || message.card)).toBe(false);

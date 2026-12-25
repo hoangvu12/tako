@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { licenseFiles } from "../../scripts/license-files.ts";
 import { formulaFonts } from "../../scripts/formula-fonts.ts";
 import { manualChunks, treeshake } from "../../scripts/manual-chunks.ts";
+import { localesWithoutKeys } from "../../scripts/locales-without-keys.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -25,7 +26,7 @@ const designsAsPictures: Plugin = {
 
 export default defineConfig({
   root,
-  plugins: [react(), tailwindcss(), formulaFonts, licenseFiles(repoRoot), designsAsPictures],
+  plugins: [react(), tailwindcss(), formulaFonts, licenseFiles(repoRoot), localesWithoutKeys(), designsAsPictures],
   worker: { format: "es" },
   resolve: { alias: { "@": fileURLToPath(new URL("../web/src", import.meta.url)) } },
   define: { __APP_VERSION__: JSON.stringify(version) },

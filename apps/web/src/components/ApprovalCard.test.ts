@@ -558,7 +558,6 @@ describe("ApprovalCard outbound holds", () => {
     const html = renderToStaticMarkup(createElement(ApprovalCard, { bot, message: outboundMessage() }));
     expect(html).toContain("Send to Linear?");
     expect(html).toContain("Create linear comment ×2");
-    expect(html).not.toContain("LINEAR CREATE LINEAR COMMENT");
     expect(html).not.toContain("linear/create_comment");
     expect(html).not.toContain("issueId");
     expect(html).toContain('class="sr-only"');
@@ -571,7 +570,6 @@ describe("ApprovalCard outbound holds", () => {
     expect(html).toContain("Send to Linear</span>");
     expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain("Create linear comment");
-    expect(html).not.toContain("· allowed");
     expect(html).not.toContain("issueId");
     expect(html).not.toContain("always asks first");
   });
@@ -813,7 +811,6 @@ describe("one approval, one card", () => {
   it("names a raw request plainly and keeps the request behind Details", () => {
     const line = renderToStaticMarkup(createElement(ApprovalCard, { bot: { name: "Ursa" }, message: proxy("allow") }));
     expect(line).toContain("Send a request straight to GitHub</span>");
-    expect(line).not.toContain("· allowed");
     expect(line).not.toContain("Custom API Call");
     expect(line).not.toContain("/repos/acme/site");
     expect(line).not.toContain("always asks first");

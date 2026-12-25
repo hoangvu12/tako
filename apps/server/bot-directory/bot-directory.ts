@@ -144,7 +144,7 @@ export function createBotDirectory(deps: BotDirectoryDeps) {
     if (!others.length) return { members: local };
     const home = deps.home();
     const view = home ? await link.call(home, indexRead, { after: 0, waitMs: 0 }, { timeoutMs: LIST_DEADLINE_MS }).catch(() => null) : null;
-    if (!view) {
+    if (!view || "unchanged" in view) {
       const answers = await Promise.all(others.filter((one) => one.online).map(async (device) => ({ device, read: await askNow(device) })));
       const members = answers.flatMap(({ device, read }) => (typeof read === "string" ? [] : read.map((one) => fromNow(device.id, device.name, one))));
       return { members: [...local, ...members], incomplete: "Home unreachable, bots on offline Devices not shown" };

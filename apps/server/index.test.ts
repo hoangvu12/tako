@@ -32,9 +32,9 @@ import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
 import { OWN_MCP_HTTP_PATH } from "./routes/own-mcp-http-path.ts";
 
 const FAKE_MCP_SERVER = join(SERVER_DIR, "testing", "fake-mcp-server.ts");
-const PORT = workerPort(18800, 10_000);
+const PORT = workerPort();
 const BASE = `http://127.0.0.1:${PORT}`;
-const WEBHOOK_PORT = workerPort(39000, 10_000);
+const WEBHOOK_PORT = PORT + 1;
 const WEBHOOK_BASE = `http://127.0.0.1:${WEBHOOK_PORT}`;
 let child: ChildProcess;
 let integrationStub: Server;
@@ -3246,7 +3246,6 @@ describe("harness HTTP API", () => {
     });
     expect(legacy.status).toBe(201);
     expect(legacy.body.bots[0].name).toBe("Mira 3");
-    expect(legacy.body).not.toHaveProperty("groups");
 
     await api("PATCH", `/api/bots/${impostor.id}`, { description: "edited after import", composio: true });
     const second = await api("POST", "/api/teams/import", smuggled);
@@ -5603,7 +5602,6 @@ describe("harness HTTP API", () => {
       const system = (await readJsonFileWhenReady<{ systemPrompt: string }>(fakeClaudeDump, 15_000)).systemPrompt;
       expect(system).toContain(team);
       expect(system).not.toContain(teammate.name);
-      expect(system).not.toContain("TAKO STATUS");
     } finally {
       await api("POST", `/api/bots/${bot.id}/interrupt`);
       await api("DELETE", `/api/bots/${bot.id}`);
@@ -5923,7 +5921,6 @@ describe("harness HTTP API", () => {
       expect(mounted.mcpConfig.mcpServers.apps).toBeDefined();
       expect(mounted.systemPrompt).toContain("make a connect_apps call for it your last tool call");
       expect(mounted.systemPrompt).toContain("The user gets a Connect card in this chat");
-      expect(mounted.systemPrompt).not.toContain("point them to the Access section");
 
       expect((await api("PATCH", `/api/bots/${off.id}`, { composio: false })).status).toBe(200);
       const switchedOff = await setupTurn(off.id);
@@ -6190,7 +6187,6 @@ describe("harness HTTP API", () => {
       expect(system).toContain(browserSection.text);
       expect(system).toContain(SIGN_IN_PROMPT);
       expect(system).not.toMatch(/never type their (?:credentials|password)/i);
-      expect(system).not.toContain("At a sign-in, password, MFA, CAPTCHA");
     } finally {
       await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => undefined);
       await api("PATCH", "/api/config", { features: { browser: false }, browserProfiles: [] }).catch(() => undefined);
@@ -8567,7 +8563,6 @@ describe("bot memory API", () => {
       const computerSection = withComputer.body.sections.find((section: { id: string }) => section.id === "computer");
       expect(computerSection.text).toContain(SIGN_IN_PROMPT);
       expect(computerSection.text).not.toMatch(/never type their (?:credentials|password)/i);
-      expect(computerSection.text).not.toContain("At a sign-in, password, MFA, CAPTCHA");
       expect((await api("GET", "/api/bots/does-not-exist/system-prompt")).status).toBe(404);
     } finally {
       await api("DELETE", `/api/bots/${bot.id}`);

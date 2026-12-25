@@ -47,7 +47,7 @@ export function DesignsTab({ bot }: { bot: Bot }) {
           {shows === "failed" && (
             <Card>
               <NoteRow tone="danger">{t("design.list.failed")}</NoteRow>
-              {why && <NoteRow>{why}</NoteRow>}
+              {why && <NoteRow data-selectable="">{why}</NoteRow>}
               <button type="button" onClick={() => readDesigns(bot.id)} className={cn(buttonCls, "mx-2 mb-1 self-start")}>{t("common.tryAgain")}</button>
             </Card>
           )}

@@ -46,12 +46,6 @@ To reproduce a failing CI test job, follow [Vitest shards](ci.md#vitest-shards).
 Use the job's checkout revision, OS, file filters, shard fraction, and
 `TAKO_VITEST_E2E` value; the same shard number alone does not select the same files.
 
-`pnpm dev:desktop` downloads and verifies the pinned Cloudflare Tunnel connector for the current
-platform and architecture before Electron starts. Later launches re-verify and reuse the staged
-binary. Packaging continues to use `pnpm build:cloudflared`, which stages every architecture the
-host's desktop package build requires. To stage only the current development target without
-launching Electron, run `node scripts/prepare-cloudflared.mjs --current`.
-
 For Ubuntu installation and real desktop checks, see [`docs/linux-desktop.md`](linux-desktop.md).
 
 ## Ubuntu release checklist

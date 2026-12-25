@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
-import { checkNativeMachine, dataChannelPlatformPackage, installedPackage, pinnedDataChannelVersion, pinnedDuckdbVersion, pinnedOnePasswordVersion, pinnedResvgVersion, platformPackage, resvgPlatformPackage, stageDuckdb, stageOnnxRuntime, targetsFor, verifyDuckdbTree } from "./prepare-duckdb.mjs";
+import { checkNativeMachine, dataChannelPlatformPackage, installedPackage, pinnedDataChannelVersion, pinnedDuckdbVersion, pinnedOnePasswordVersion, pinnedResvgVersion, platformPackage, resvgPlatformPackage, stageDuckdb, targetsFor, verifyDuckdbTree } from "./prepare-duckdb.mjs";
 
 const PIN = "9.9.9-r.9";
 const RESVG_PIN = "8.8.8";
@@ -130,11 +130,6 @@ describe("the pin", () => {
     expect(targetsFor("darwin", {})).toEqual([{ platform: "darwin", arch: "arm64" }, { platform: "darwin", arch: "x64" }]);
     expect(targetsFor("darwin", { TAKO_MAC_ARCHES: "arm64", TAKO_MAC_ARCHES_PARTIAL: "1" })).toEqual([{ platform: "darwin", arch: "arm64" }]);
     expect(targetsFor("linux", {})).toEqual([{ platform: "linux", arch: "x64" }]);
-    // The Docker build stages the image's CPU, which need not be the build host's (linux/arm64 under buildx).
-    expect(targetsFor("linux", { TAKO_DUCKDB_ARCH: "arm64" })).toEqual([{ platform: "linux", arch: "arm64" }]);
-    expect(targetsFor("linux", { TAKO_DUCKDB_ARCH: "x64" })).toEqual([{ platform: "linux", arch: "x64" }]);
-    expect(() => targetsFor("linux", { TAKO_DUCKDB_ARCH: "amd64" })).toThrow(/TAKO_DUCKDB_ARCH/);
-    expect(targetsFor("win32", { TAKO_DUCKDB_ARCH: "arm64" })).toEqual([{ platform: "win32", arch: "x64" }]);
     expect(targetsFor("win32", {})).toEqual([{ platform: "win32", arch: "x64" }]);
   });
 });
@@ -164,6 +159,17 @@ describe("staging from an install", () => {
     await verifyDuckdbTree(tree, "linux", "x64", PIN, RESVG_PIN, OP_PIN, DC_PIN);
     fs.rmSync(path.join(resvg, "resvg-js-linux-x64-gnu"), { recursive: true });
     await expect(verifyDuckdbTree(tree, "linux", "x64", PIN, RESVG_PIN)).rejects.toThrow(/resvg-js-linux-x64-gnu/);
+  });
+
+  it("leaves typings, source maps, C++ sources and readmes out, and keeps every license text", async () => {
+    const { root, nodeModules } = flatInstall();
+    writePackage(path.join(nodeModules, "node-datachannel"), "node-datachannel", DC_PIN, {
+      "LICENSE.md": "MPL", "README.md": "", "src/cpp/main.cpp": "", "src/cpp/main.h": "", "src/index.ts": "", "dist/types/index.d.cts": "", "dist/cjs/lib/index.cjs.map": "",
+    }, "");
+    const [tree] = await stageDuckdb({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null });
+    const files = fs.readdirSync(path.join(tree, "node_modules", "node-datachannel"), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile()).map((entry) => entry.name).sort();
+    expect(files).toEqual(["LICENSE.md", "index.cjs", "package.json"]);
   });
 
   it("finds the 1Password core beside the SDK in pnpm's store, and refuses a tree without the core it needs", async () => {
@@ -427,43 +433,5 @@ describe.skipIf(!canBuildMachO)("macOS slices", () => {
     const only = fs.readFileSync(binaries.x86_64);
     const { root } = flatInstall({ platform: "darwin", arch: "arm64", nativeFiles: { "duckdb.node": only, "libduckdb.dylib": only }, resvgBinary: only });
     await expect(stageDuckdb({ root, targets: [{ platform: "darwin", arch: "arm64" }], sign: false, log: null })).rejects.toThrow(/no arm64 slice/);
-  });
-});
-
-describe("the built-in voice's runtime", () => {
-  it("keeps one platform's ONNX Runtime binaries, without GPU-only DLLs or the mac library's second copy", () => {
-    const base = fs.mkdtempSync(path.join(os.tmpdir(), "ort-stage-"));
-    try {
-      const pkg = path.join(base, "node_modules", "onnxruntime-node");
-      const files = {
-        "darwin/arm64": ["libonnxruntime.1.31.1.dylib", "libonnxruntime.1.dylib", "onnxruntime_binding.node"],
-        "linux/x64": ["libonnxruntime.so.1", "onnxruntime_binding.node"],
-        "win32/x64": ["DirectML.dll", "dxcompiler.dll", "onnxruntime.dll", "onnxruntime_binding.node"],
-      };
-      for (const [dir, names] of Object.entries(files)) {
-        fs.mkdirSync(path.join(pkg, "bin", "napi-v6", dir), { recursive: true });
-        for (const name of names) fs.writeFileSync(path.join(pkg, "bin", "napi-v6", dir, name), "x");
-      }
-      fs.writeFileSync(path.join(pkg, "package.json"), "{}");
-      fs.mkdirSync(path.join(base, "node_modules", "onnxruntime-common"));
-      fs.writeFileSync(path.join(base, "node_modules", "onnxruntime-common", "package.json"), "{}");
-      const staged = (platform, arch) => {
-        const out = path.join(base, `out-${platform}-${arch}`);
-        const kept = stageOnnxRuntime(path.join(base, "node_modules"), out, platform, arch);
-        if (!kept) return null;
-        const bins = path.join(out, "onnxruntime-node", "bin", "napi-v6");
-        return {
-          files: fs.readdirSync(kept).sort(),
-          platforms: fs.readdirSync(bins).flatMap((name) => fs.readdirSync(path.join(bins, name)).map((cpu) => `${name}/${cpu}`)),
-          common: fs.existsSync(path.join(out, "onnxruntime-common")),
-        };
-      };
-      expect(staged("darwin", "arm64")).toEqual({ files: ["libonnxruntime.1.dylib", "onnxruntime_binding.node"], platforms: ["darwin/arm64"], common: true });
-      expect(staged("win32", "x64")).toEqual({ files: ["onnxruntime.dll", "onnxruntime_binding.node"], platforms: ["win32/x64"], common: true });
-      expect(staged("darwin", "x64")).toBeNull();
-      expect(stageOnnxRuntime(path.join(base, "missing"), path.join(base, "none"), "linux", "x64")).toBeNull();
-    } finally {
-      fs.rmSync(base, { recursive: true, force: true });
-    }
   });
 });

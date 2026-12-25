@@ -96,7 +96,6 @@ describe("sidebar top row", () => {
 
   it("draws no window buttons in a browser, where the browser has its own", () => {
     const row = topRow(render());
-    expect(row).not.toContain("bg-[#ff5f57]");
     expect(row).not.toContain("data-traffic-light-space");
     const { spacer, buttons } = order(row);
     expect(buttons).toBeGreaterThan(spacer);

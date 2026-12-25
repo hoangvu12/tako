@@ -11,7 +11,7 @@ export async function callTakoTool(name: string, args: Json, context: ToolCallCo
   const { ok, body } = name === "list_unread_notifications"
     ? await context.client.apiResponse("/api/internal/notifications")
     : await context.client.apiResponse("/api/internal/notifications/read", { method: "POST", body: JSON.stringify({ ids: args.ids }) });
-  return ok ? { text: String(body.text ?? "") } : { text: String(body.error ?? "That could not be done."), isError: true };
+  return ok ? { text: String(body.text ?? ""), structured: body.data as Json | undefined } : { text: String(body.error ?? "That could not be done."), isError: true };
 }
 
 export const TAKO_TOOL_DEFINITIONS = [

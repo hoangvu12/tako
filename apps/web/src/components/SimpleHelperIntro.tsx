@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { phoneAppPrompted } from "@/lib/feature-flags";
-import { DEFAULT_BOT_NAME, introAsks, introAsksOffered, introChips, introStaged, stageIntro, useWelcomingBot, type IntroAsk } from "@/lib/default-bot";
+import { DEFAULT_BOT_NAME, introAsks, introAsksOffered, introChips, introStaged, stageIntro, type IntroAsk } from "@/lib/default-bot";
 import { activeLocale, t } from "@/lib/i18n";
 import { detectSetupWithin, localSetupImport, setupImportApi } from "@/lib/setup-import";
 import { useStore, type Bot, type InstanceInfo, type Message } from "@/state/store";
@@ -133,8 +133,6 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   botId: string; threadId: string; message: Message; answered: boolean; followup?: Message;
 }) {
   const { state, dispatch } = useStore();
-  const welcoming = useWelcomingBot();
-  const hidden = welcoming === botId;
   const bot = state.bots.find((candidate) => candidate.id === botId);
   const person = greetingName(state.config?.profile?.name) || undefined;
   const line = introLine({ name: bot?.name ?? DEFAULT_BOT_NAME, chief: Boolean(bot?.chiefOfStaff), person });
@@ -142,14 +140,13 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   const ai = thinksWith(bot, state.instances);
 
   const [first, setFirst] = useState(false);
-  const due = !hidden && introStaged(botId);
+  const due = introStaged(botId);
   useEffect(() => {
     if (!due) return;
     stageIntro(null);
     setFirst(true);
   }, [due]);
   const { shown, staged } = useArrival(first || due, look.settled);
-  if (hidden) return null;
 
   const saved = followup?.helperFollowup;
   // with no AI to think with there is no card yet: the message says what is missing
