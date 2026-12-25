@@ -120,7 +120,7 @@ it.skipIf(process.platform === "win32")("a bot asked to sign in reads the emaile
     expect((await api("POST", "/api/mcp/servers/import", { json: JSON.stringify({ mcpServers: { mailbox } }) })).status).toBe(201);
     expect((await api("PATCH", "/api/mcp/servers/mailbox", { enabled: true })).status).toBe(200);
     const bot = (await api("POST", "/api/bots", { name: "Errands" })).body.bot;
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browserProfile: "guest", mcpServers: ["mailbox"] })).status).toBe(200);
+    expect((await api("PATCH", `/api/bots/${bot.id}`, { browserProfile: "guest", mcpServers: ["mailbox"] })).status).toBe(200);
     writeFileSync(world.planPath, JSON.stringify({ [bot.id]: { turns: [{
       expectSystemIncludes: ["type the code into that site yourself", "A code goes only into the site it was sent for"],
       steps: [

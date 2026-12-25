@@ -11,12 +11,12 @@ const option = (surface: ComputerOption["surface"], state: "ready" | "asleep" | 
 });
 
 describe("which computer select_computer picks", () => {
-  const offered = (cloud: "asleep" | "missing") => [option("cloud", cloud), option("vm", "off"), option("browser", "ready")];
+  const offeredBeforeFirstCall = (cloud: "asleep" | "missing") => [option("cloud", cloud), option("vm", "off"), option("browser", "ready")];
 
   it("keeps the cloud computer this turn starts on its first call: asking for it or for Auto never moves the request", () => {
     for (const cloud of ["asleep", "missing"] as const) {
       for (const requested of ["cloud", "auto"] as const) {
-        const picked = pickComputer(offered(cloud), requested, "cloud", true);
+        const picked = pickComputer(offeredBeforeFirstCall(cloud), requested, "cloud", true);
         expect(picked.option?.surface).toBe("cloud");
         expect(picked.current).toBe(true);
       }
@@ -24,10 +24,11 @@ describe("which computer select_computer picks", () => {
   });
 
   it("switches away from a current computer that is not up and not this turn's to start", () => {
-    const auto = pickComputer(offered("asleep"), "auto", "cloud", false);
+    // A failed start, or a desktop only leased once it is up.
+    const auto = pickComputer(offeredBeforeFirstCall("asleep"), "auto", "cloud", false);
     expect(auto.option?.surface).toBe("browser");
     expect(auto.current).toBe(false);
-    const cloud = pickComputer(offered("asleep"), "cloud", "cloud", false);
+    const cloud = pickComputer(offeredBeforeFirstCall("asleep"), "cloud", "cloud", false);
     expect(cloud.option?.surface).toBe("cloud");
     expect(cloud.current).toBe(false);
   });

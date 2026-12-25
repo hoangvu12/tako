@@ -3,13 +3,13 @@ import type { InboxRow } from "../../../../../packages/shared/inbox";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
+import { allowLabel } from "../ApprovalCard";
 import { InboxSender } from "../InboxLine";
 import { threadUpdatedLabel } from "../SidebarThreadRow";
 import { choicesLine, headlineOf, snippetOf } from "./inbox-answer";
 import { placeOf, quickActions, senderLabel, subjectOf, type QuickAction } from "./inbox-view";
 
-const ACTION_LOOK: Record<QuickAction, { Icon: GlyphIcon; label: LocaleKey }> = {
-  allow: { Icon: Check, label: "approval.action.allowOnce" },
+const ACTION_LOOK: Record<Exclude<QuickAction, "allow">, { Icon: GlyphIcon; label: LocaleKey }> = {
   deny: { Icon: X, label: "approval.action.deny" },
   reply: { Icon: CornerUpLeft, label: "chat.reply" },
   close: { Icon: Check, label: "common.done" },
@@ -73,7 +73,7 @@ export function InboxRowItem({ row, now, onOpen, onAction, inCard = false }: {
       </button>
       <span className={cn("absolute right-1.5 hidden items-center gap-0.5 rounded-md bg-raised group-focus-within:flex group-hover:flex", inCard ? "top-1/2 -translate-y-1/2" : "top-1.5")}>
         {actions.map((action) => {
-          const { Icon, label } = ACTION_LOOK[action];
+          const { Icon, label } = action === "allow" ? { Icon: Check, label: allowLabel(row.card) } : ACTION_LOOK[action];
           return (
             <button key={action} type="button" data-inbox-action={action} aria-label={t(label)} title={t(label)} onClick={() => onAction(row, action)} className={ROW_ACTION}>
               <Icon size={14} aria-hidden="true" />

@@ -31,7 +31,7 @@ async function harness(slow = false) {
   const configured = await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot", idleTimeoutMinutes: 0 } });
   expect(configured.status).toBe(200);
   const bot = (await api("POST", "/api/bots", { name: "Idle fixture" })).body.bot;
-  expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud", browser: false, approvalMode: "full" })).status).toBe(200);
+  expect((await api("PATCH", `/api/bots/${bot.id}`, { browser: false, approvalMode: "full" })).status).toBe(200);
   const name = vpsContainerName(bot.id);
   const row = (): { Id: string; Name: string; State: { Running: boolean } } | null => {
     const entries = readdirSync(vps.records).filter((file) => file.endsWith(".json"))

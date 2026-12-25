@@ -207,7 +207,7 @@ describe("bot patch queue", () => {
       onError: vi.fn(),
     });
 
-    queue.enqueue("bot-1", { computer: "cloud", cloudBackend: "vps" }, bot());
+    queue.enqueue("bot-1", { computer: "off", cloudBackend: "vps" }, bot());
     const flushed = queue.flush("bot-1");
     let settled = false;
     void flushed.then(() => { settled = true; });
@@ -216,8 +216,8 @@ describe("bot patch queue", () => {
     expect(send).toHaveBeenCalledOnce();
     expect(settled).toBe(false);
 
-    request.resolve(bot({ computer: "cloud", cloudBackend: "vps" }));
-    await expect(flushed).resolves.toMatchObject({ computer: "cloud", cloudBackend: "vps" });
+    request.resolve(bot({ computer: "off", cloudBackend: "vps" }));
+    await expect(flushed).resolves.toMatchObject({ computer: "off", cloudBackend: "vps" });
   });
 
   it("coalesces upload then remove so an older avatar can never resurrect", async () => {
@@ -427,29 +427,6 @@ describe("bot patch queue", () => {
     expect(sent).toEqual([{ mainThreadChoice: "thread-2" }]);
   });
 
-  it("carries acknowledgeLocalAuto to the wire but never into a state overlay", async () => {
-    const sent: BotUpdatePatch[] = [];
-    const overlays: BotUpdatePatch[] = [];
-    const queue = createBotPatchQueue({
-      send: async (_botId, patch) => {
-        sent.push(patch);
-        return bot();
-      },
-      reconcile: async () => bot(),
-      onAuthoritative: (_bot, overlay) => overlays.push(overlay),
-      onError: vi.fn(),
-    });
-
-    queue.enqueue("bot-1", { computer: "local", acknowledgeLocalAuto: true }, bot());
-    queue.enqueue("bot-1", { title: "Ops" }, bot());
-    expect(queue.overlayFor("bot-1")).toEqual({ computer: "local", title: "Ops" });
-    await vi.advanceTimersByTimeAsync(400);
-    await queue.flush("bot-1");
-
-    expect(sent).toEqual([{ computer: "local", acknowledgeLocalAuto: true, title: "Ops" }]);
-    for (const overlay of overlays) expect(overlay).not.toHaveProperty("acknowledgeLocalAuto");
-  });
-
   it("keeps the all-threads scope out of optimistic bot state", async () => {
     const sent: BotUpdatePatch[] = [];
     const overlays: BotUpdatePatch[] = [];
@@ -502,7 +479,7 @@ describe("bot patch queue", () => {
     expect(sent).toEqual([{ title: "Ops" }, { approvalMode: "ask" }]);
   });
 
-  it("sends null to select Auto but normalizes it to an absent state field", async () => {
+  it("sends null to allow all computers but normalizes it to an absent state field", async () => {
     const sent: BotUpdatePatch[] = [];
     const overlays: BotUpdatePatch[] = [];
     const queue = createBotPatchQueue({
@@ -515,7 +492,7 @@ describe("bot patch queue", () => {
       onError: vi.fn(),
     });
 
-    queue.enqueue("bot-1", { computer: null }, bot({ computer: "cloud" }));
+    queue.enqueue("bot-1", { computer: null }, bot({ computer: "off" }));
     expect(queue.overlayFor("bot-1")).toEqual({ computer: undefined });
     await vi.advanceTimersByTimeAsync(400);
     await queue.flush("bot-1");

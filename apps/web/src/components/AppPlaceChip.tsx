@@ -15,7 +15,7 @@ export function AppPlaceChip({ place, otherBotId, threadId }: { place: AppPlace;
   const words = pathInWords(place, phoneApp() ? place.phonePath ?? place.path : place.path, t, name);
   if (phoneApp() || !store || (place.target.kind === "bot" && !owner)) return <span className="font-medium">{words}</span>;
   return (
-    <button type="button" data-place={place.id} className="mention-highlight mention-chip place-chip" onClick={() => store.dispatch(openPlace(place, owner ?? ""))}>
+    <button type="button" data-place={place.id} className="mention-highlight mention-chip place-chip" onClick={() => openPlace(place, owner ?? "", store.dispatch)}>
       <Icon name={place.icon} size={16} />
       <span>{words}</span>
     </button>

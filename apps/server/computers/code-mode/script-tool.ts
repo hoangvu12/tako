@@ -27,7 +27,7 @@ export const SCRIPT_INPUT_SCHEMA = {
 export const RUN_SCRIPT_DEFINITION = {
   name: RUN_SCRIPT_TOOL,
   description:
-    `Run JavaScript that works on this computer in many steps with one call: loops, conditions, reading many rows, waiting until something appears. ` +
+    `Run JavaScript that uses the computer and its browser in many steps with one call: loops, conditions, reading many rows, waiting until something appears. ` +
     `\`await desktop(command, args)\` runs one command of ${OBSERVE} or ${ACT}, \`await browser(command, args)\` one agent_browser_ tool (browser("click", …) is agent_browser_click), each with that command's own arguments. ` +
     `Both return the answer's data and throw when it fails. Also there: \`await sleep(ms)\` and console.log; no files, network or shell. \`return\` what you want to see. ` +
     `Screenshots taken in the script come back with its result, the last ${SCRIPT_LIMITS.pictures} of them.`,

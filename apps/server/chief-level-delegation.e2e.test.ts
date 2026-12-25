@@ -44,7 +44,8 @@ it("starts a thread a Chief opens with a teammate at the Chief's level, and a Ch
     const bea = (await cli("new-bot", "--name", "Bea", "--section", "Operations")).bot;
     for (const teammate of [ada, bea]) await api("PATCH", `/api/bots/${teammate.id}`, { approvalMode: "ask" });
 
-    await api("PATCH", `/api/bots/${chief.id}/tasks/${chief.activeTaskId}`, { approvalMode: "auto", acknowledgeLocalAuto: true });
+    // The person put this Chief conversation on Decide for me.
+    await api("PATCH", `/api/bots/${chief.id}/tasks/${chief.activeTaskId}`, { approvalMode: "auto" });
     const adaTurn = await bringIn(chief, chief.activeTaskId, ada, "check-auto");
     expect(adaTurn.permissionMode).toBe("auto");
     expect(persistedTask(ada.id, adaTurn.threadId)?.approvalMode ?? "ask").toBe("ask");

@@ -177,15 +177,6 @@ describe("an Auto bot's own VPS computer on a handoff turn", () => {
     expect(asked()).toEqual([]);
   }, 60_000);
 
-  it("stays asleep on a handoff when the person set it to work on its VPS computer", async () => {
-    await api("PATCH", `/api/bots/${helper.id}`, { computer: "cloud" });
-    try {
-      const sent = await handOff([]);
-      expect(sent.systemPrompt).toContain(WAKES_ON_CALL_VPS_NOTE.trim());
-      expect(readVpsState().actions ?? []).toEqual([]);
-    } finally { await api("PATCH", `/api/bots/${helper.id}`, { computer: null }); }
-  }, 60_000);
-
   it("wakes at the handoff turn's first computer call, which runs in that turn", async () => {
     await handOff([{ name: "desktop_observe", server: "computer", input: { command: "screenshot" } }]);
     expect(readVpsState().actions).toEqual([{ action: "start", ownerId: helper.id }]);

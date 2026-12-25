@@ -13,7 +13,6 @@ describe("parseBotProfilePatch (strict: the paired boundary)", () => {
       "cwd",
       "composio",
       "chiefOfStaff",
-      "acknowledgeLocalAuto",
       "acknowledgeFullAccess",
     ]) {
       const result = parseBotProfilePatch({ name: "Mira", [field]: true } as never, true);

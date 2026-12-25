@@ -373,9 +373,9 @@ it("T6 continues a person's step-capped turn in place on the same root", async (
 const failedLines = async (f: any, threadId: string) => (await f.messages(threadId))
   .filter((message: any) => message.kind === "activity" && String(message.tool?.name ?? "").startsWith("error:"));
 
-const browserPlace = async (f: any) => {
-  expect((await f.api("PATCH", "/api/config", { features: { browser: true } })).status).toBe(200);
-  expect((await f.api("PATCH", `/api/bots/${f.clive.id}`, { computer: "browser" })).status).toBe(200);
+const placeToSignInOn = async (f: any) => {
+  const { devices } = (await f.api("GET", "/api/devices")).body;
+  expect((await f.api("PATCH", `/api/bots/${f.clive.id}`, { computer: devices.find((device: { self?: boolean }) => device.self).id })).status).toBe(200);
 };
 
 it("T8 Stop while parked on a credential card cancels the root and stops the card; a key provided afterwards is saved but starts nothing", () => scenario(async (f) => {
@@ -443,7 +443,7 @@ it("T8 Stop while parked on connector cards cancels the root and stops the cards
 }, hostTimeout(90_000));
 
 it("T8 Stop while parked on a sign-in card cancels the root and stops the card; Cancel afterwards is saved but starts nothing", () => scenario(async (f) => {
-  await browserPlace(f);
+  await placeToSignInOn(f);
   f.script(f.clive.id, { key: "C0", match: ["T8S-JOB"], steps: [{ tool: "request_sign_in", arguments: { site: "https://example.com/dashboard", reason: "The dashboard is behind a login." } }], reply: "T8S-ASKED: sign in to example.com." });
   const job = f.clive.activeTaskId;
   await f.say(f.clive.id, job, "T8S-JOB: check my example.com dashboard.");
@@ -470,7 +470,7 @@ it("T8 Stop while parked on a sign-in card cancels the root and stops the card; 
 }), hostTimeout(60_000));
 
 it("T9 parks the root on a sign-in card and runs it again with the signed-in line on Done", () => scenario(async (f) => {
-  await browserPlace(f);
+  await placeToSignInOn(f);
   f.script(f.clive.id,
     { key: "C1", match: [SIGNED_IN, "example.com"], reply: "T9-DONE: the dashboard is open." },
     { key: "C0", match: ["T9-JOB"], steps: [{ tool: "request_sign_in", arguments: { site: "https://example.com/dashboard", reason: "The dashboard is behind a login." } }], reply: "T9-ASKED: sign in to example.com." });
@@ -658,7 +658,7 @@ it("T12 a turn the watchdog stops after it posted connector cards fails as stall
 }, hostTimeout(90_000));
 
 it("T12 a turn the watchdog stops after it posted a sign-in card fails as stalled and stops the card", () => scenario(async (f) => {
-  await browserPlace(f);
+  await placeToSignInOn(f);
   f.script(f.clive.id, { key: "C0", match: ["T12S-JOB"], steps: [{ tool: "request_sign_in", arguments: { site: "https://example.com/dashboard", reason: "The dashboard is behind a login." } }],
     gateFile: f.gate("c0"), reply: "T12S-LATE: never shown." });
   const job = f.clive.activeTaskId;

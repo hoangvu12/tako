@@ -54,7 +54,8 @@ describe.skipIf(process.platform === "win32")("taking control never waits for th
   });
 
   it("a bot's cloud computer: take control and its desktop link go through; changing the computer still waits", async () => {
-    const bot = await newBot("Pip", { computer: "cloud" });
+    const bot = await newBot("Pip", {});
+    await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" });
     const status = await apiOk("POST", `/api/bots/${bot.id}/computer/provision`, {});
     expect(status.container_name).toBe(vpsContainerName(bot.id));
     hold();

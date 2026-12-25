@@ -2,6 +2,7 @@ import * as vps from "../vps-computer.ts";
 import { vpsAliasesInPlay, vpsSshAliasForBot } from "../vps-hosts.ts";
 import type { ComputerControl } from "../computer-control.ts";
 import type { MapComputer, MapComputersPayload } from "../../../packages/shared/map-computer.ts";
+import { onlyComputer } from "../../../packages/shared/computers.ts";
 import { createComputerFrames, mapComputerState, type ComputerFrames, type FrameMachine } from "../computer-frames.ts";
 import { vpsSshAlias, type AppConfig } from "../config.ts";
 import { latestTurnFrame } from "../screen-frame-source.ts";
@@ -23,7 +24,7 @@ export interface ComputerFramesRouteDeps {
 
 type MapBot = Pick<BotRecord, "id" | "name" | "section" | "computer" | "cloudBackend" | "hidden" | "vpsAlias">;
 
-/** Auto bots of a team use its computer; a bot set to its own cloud computer, or one that already has one, gets its own. */
+/** Auto bots of a team use its computer; a bot limited to a connected computer, or one that already has a cloud computer, gets its own. */
 export function mapComputers(input: {
   bots: readonly MapBot[];
   teamComputers: readonly Pick<TeamComputerRecord, "id" | "name" | "section">[];
@@ -35,7 +36,7 @@ export function mapComputers(input: {
   const sharedBy = (computer: (typeof teams)[number]) => bots.filter((bot) =>
     bot.computer === undefined && sectionKey(bot.section) === computer.section);
   const usesTeam = new Set(teams.flatMap((computer) => sharedBy(computer).map((bot) => bot.id)));
-  const own = bots.filter((bot) => bot.computer === "cloud" || (!usesTeam.has(bot.id) && input.machine(bot.id) !== undefined));
+  const own = bots.filter((bot) => onlyComputer(bot.computer)?.place === "cloud" || (!usesTeam.has(bot.id) && input.machine(bot.id) !== undefined));
   return [
     ...own.map((bot) => ({
       id: bot.id, kind: "bot" as const, name: bot.name, botIds: [bot.id],

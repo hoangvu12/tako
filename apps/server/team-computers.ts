@@ -89,13 +89,8 @@ export class TeamComputers {
   joinsWorkspaceComputer(bot: BotPlacement): boolean { return this.placement(bot) === "workspace"; }
   hasWorkspaceComputer(): boolean { return this.list().some(entry => entry.scope === "workspace"); }
   private placement(bot: BotPlacement): TeamComputerRecord | "workspace" | undefined {
-    if (bot.computer !== undefined && bot.computer !== "cloud") return undefined;
-    if (bot.computer === undefined) {
-      const assigned = this.forSection(bot.section);
-      if (assigned) return assigned;
-    }
-    if (bot.vpsAlias) return undefined;
-    return "workspace";
+    if (bot.computer !== undefined) return undefined;
+    return this.forSection(bot.section) ?? (bot.vpsAlias ? undefined : "workspace");
   }
   create(name: string, id: string = randomUUID()): TeamComputerRecord {
     const entries = this.list();

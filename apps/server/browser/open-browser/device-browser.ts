@@ -1,22 +1,23 @@
 import { createHash } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { resolve } from "node:path";
+import { z } from "zod";
 
 import { agentBrowserIntegration, browserEngineEncryptionKey, closeBrowserSession, inRunningBrowser, prepareBrowserSessionState } from "../../browser-engine.ts";
 import { BrowserLive } from "../../browser-live.ts";
 import { relayCommand, relayDevTools, relayFrame, relayInput, relayPorts, relayTarget } from "../../browser-relay.ts";
 import { BROWSER_UPLOAD_TOOL } from "../../browser-relayed-tools.ts";
 import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../browser-runtime.ts";
-import { connectCdp, type Cdp, type CdpEvent } from "../../browser-sites.ts";
+import { BrowserGone, BrowserRefusal, connectCdp, type Cdp, type CdpEvent } from "../../browser-sites.ts";
 import { uploadableFiles } from "../../browser-upload.ts";
 import type { DeviceBrowser } from "../../computers/device-control/device-control.ts";
 import { inWords, type DesktopAnswer } from "../../computers/device-control/desktop-session.ts";
-import type { WebAddresses } from "../../device-link/route.ts";
+import { DeviceLinkError, type WebAddresses } from "../../device-link/route.ts";
 import { augmentedPath } from "../../env-path.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
 import type { FillLoginDeps } from "../../login-fill.ts";
 import { isPointNameScript } from "../../purchase-gate.ts";
-import { BATCH_TOOL, RESTART_TOOL } from "../tools.ts";
+import { BATCH_TOOL, closesItsTabs } from "../tools.ts";
 import { agentBrowserArguments } from "../agent-browser-args.ts";
 import { agentBrowserProgram } from "../agent-browser-program.ts";
 import { REFUSAL_TEXT } from "../egress/policy.ts";
@@ -25,11 +26,12 @@ import { botAddress, type OpenBrowser } from "./address.ts";
 import { DEVICE_LOGIN_TOOL, fillUnlessStopped, loginToFill } from "./device-login.ts";
 import type { TabAction, TabView } from "./device-tab-view.ts";
 import { uploadsOf } from "./device-uploads.ts";
+import { TAB_ADDRESSES_TOOL, tabAddresses } from "./tab-addresses.ts";
 
 const CONNECT_MS = 5_000;
 const CLOSE_MS = 5_000;
 const NEW_ADDRESSES_MS = 1_000;
-const CLOSE_TOOL = "agent_browser_close";
+const LIVE_PICTURE_LIMIT = { AGENT_BROWSER_STREAM_MAX_WIDTH: "1600", AGENT_BROWSER_STREAM_MAX_HEIGHT: "900" };
 const SCRIPT_TOOL = "agent_browser_eval";
 const LAST_LINE_OF_BOTS_SCRIPT = "//tako: a bot's script";
 const OPENS_A_TAB = new Set(["agent_browser_open", "agent_browser_tab_new", BATCH_TOOL]);
@@ -38,7 +40,12 @@ const EDGE_ASKS = 'When Edge starts, it may ask the person to turn off developer
 const SETUP_CUT_OFF = "Adding Tako's extension to the person's browser was cut off, so nothing ran.";
 const NO_TAB = "You have no tab open in the person's browser, so nothing ran. Tabs from earlier close some minutes after you stop using them. Open the page you need with agent_browser_open.";
 const CLOSED = "Your tabs in the person's browser are closed.";
-const NOT_THERE = "The bot isn't working in this browser now.";
+export const NOT_THERE = "The bot isn't working in this browser now.";
+export const GONE = 410;
+const UNREAD = "The address of the page in your browser couldn't be read, so nothing ran. Try again.";
+const TURNED_OFF_IN_BROWSER = -32011;
+
+const isAway = (error: unknown) => error instanceof BrowserGone || error instanceof BrowserRefusal && error.code === TURNED_OFF_IN_BROWSER;
 
 class NothingRan extends Error {}
 const nothingRan = (error: Error): never => { throw error instanceof NothingRan ? error : new NothingRan(`${error.message} Nothing ran.`); };
@@ -146,10 +153,11 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
     const program = await agentBrowserProgram();
     if (program.kind !== "ready") throw new NothingRan(`Nothing ran: ${program.reason}`);
     const address = botAddress(browser, { id: work.chat, name: botName });
-    const spec = agentBrowserIntegration({
+    const integration = agentBrowserIntegration({
       binaryPath: program.binaryPath, session: work.session, encryptionKey: browserEngineEncryptionKey(),
       env: { ...process.env, PATH: augmentedPath() }, attach: { cdpUrl: address },
     });
+    const spec = { ...integration, env: { ...integration.env, ...LIVE_PICTURE_LIMIT } };
     await prepareBrowserSessionState(program.binaryPath, work.session, { env: spec.env, persistent: false });
     const tabs = await connectCdp(address, CONNECT_MS, {
       event: (event) => {
@@ -227,7 +235,24 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
     return { content: [{ type: "text", text: outcome.text }], isError: !outcome.ok, structuredContent: outcome };
   }
 
+  /** Asked without attaching to the tabs: Chrome's debugging bar would move the pages in every window of the person. */
+  async function addressesOf(chat: string, botName: string): Promise<string[]> {
+    const browser = browserOf.get(chat);
+    if (!browser) return [];
+    try {
+      const relay = await connectCdp(botAddress(browser, { id: chat, name: botName }), CONNECT_MS);
+      const { targetInfos } = await relay.send("Target.getTargets").finally(relay.close);
+      return z.array(tabAddresses).parse(targetInfos).flatMap(({ addresses }) => addresses);
+    } catch (error) {
+      if (isAway(error)) return [];
+      throw new NothingRan(UNREAD);
+    }
+  }
+
   async function run(chat: string, botName: string, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer> {
+    if (tool === TAB_ADDRESSES_TOOL) {
+      return { content: [], isError: false, structuredContent: { addresses: await addressesOf(chat, botName) } satisfies z.infer<typeof tabAddresses> };
+    }
     if (tool === BROWSER_UPLOAD_TOOL) {
       const files = uploadableFiles(args.files, [uploadsOf(dataDir, chat)]);
       if ("error" in files) return inWords(files.error);
@@ -235,7 +260,7 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
     const work = workOf(chat, botName);
     const engine = await work.engine.catch(nothingRan);
     if (!work.began && !OPENS_A_TAB.has(tool) && !(await tabsOf(engine)).length) throw new NothingRan(NO_TAB);
-    if (tool === CLOSE_TOOL || tool === RESTART_TOOL) {
+    if (closesItsTabs(tool)) {
       await closeChat(chat);
       return { content: [{ type: "text", text: CLOSED }], isError: false };
     }
@@ -312,11 +337,7 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
       const session = sessionOf(chat);
       const work = works.get(session);
       const spec = work && (await work.engine).spec;
-      if (!spec || await relayPorts.attachedPort(relayTarget(spec, session)) === null) {
-        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
-        res.end(`event: error\ndata: ${JSON.stringify({ retryable: false, message: NOT_THERE })}\n\n`);
-        return;
-      }
+      if (!spec || await relayPorts.attachedPort(relayTarget(spec, session)) === null) throw new DeviceLinkError(GONE, NOT_THERE);
       await live.open({ ...view, botId: chat, session, spec, res, isCurrent: () => works.get(session) === work });
     },
     act: (chat: string, action: Omit<TabAction, "chat">) => live.action({ ...action, botId: chat }),

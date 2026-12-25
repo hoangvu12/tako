@@ -1,4 +1,5 @@
 // fill_login for one turn: filled by the server as one browser action, answered with a status in words, never a value.
+import { hasOwnBrowser } from "../../../packages/shared/computers.ts";
 import type { Surface } from "../../../packages/shared/wire.ts";
 import type { BotLogins } from "../bot-logins.ts";
 import { BROWSER_CONTROL_REFUSAL } from "../browser-runtime.ts";
@@ -64,7 +65,7 @@ export function createFillLoginTurn<T extends Turn = Turn>(deps: FillLoginTurnDe
     const signIn = where ? `Call request_sign_in so the person signs in on ${where}.` : "Call request_sign_in instead.";
     const noLogin = `${NO_LOGIN_NEXT}${where ? ` They can also sign in themselves on ${where} with request_sign_in.` : ""}`;
     if (!deps.browserSelectable(current)) {
-      const why = current.browser === false || current.computer === "off" || !deps.builtInBrowserOn()
+      const why = !hasOwnBrowser(current) || !deps.builtInBrowserOn()
         ? "the built-in browser is off for you here"
         : "your browser is not available here: it is not installed yet, or this AI model cannot use browser tools";
       return { ok: false, text: where ? `${ONLY_IN_BROWSER}${notHere}, and ${why}. ${signIn}` : `fill_login works in the built-in browser, and this conversation has none. ${signIn}` };
@@ -163,7 +164,7 @@ export function createFillLoginTurn<T extends Turn = Turn>(deps: FillLoginTurnDe
     }
     if (place !== "browser") return elsewhere(bot, capability, place);
     const current = deps.current(bot, threadId);
-    if (current.browser === false || current.computer === "off" || !deps.builtInBrowserOn()) {
+    if (!hasOwnBrowser(current) || !deps.builtInBrowserOn()) {
       return { ok: false, text: "The built-in browser is off for you here, so fill_login has nothing to fill. Call request_sign_in instead." };
     }
     const browser = await deps.target(current, threadId);

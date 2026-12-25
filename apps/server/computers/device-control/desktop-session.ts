@@ -28,7 +28,7 @@ function wholeFrame(line: string): Frame | null {
 
 interface Refusal { message: string; details?: { kind?: string }; disposition?: { delivery: string } }
 
-function outcome<T>({ content }: DesktopAnswer): { data?: T; error?: Refusal } {
+export function outcome<T>({ content }: DesktopAnswer): { data?: T; error?: Refusal } {
   const answer = content.find((part) => part.type === "text");
   try { return JSON.parse(answer!.text) as { data?: T; error?: Refusal }; } catch { return {}; }
 }
