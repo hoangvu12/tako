@@ -18,7 +18,6 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
   const state = {
     bots: (seed.bots ?? []).map((bot) => ({ busy: false, title: "", description: "", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, ...bot })) as Rec[],
     sections: seed.sections ?? [],
-    briefs: {} as Record<string, string>,
     skills: {} as Record<string, Record<string, { text: string; enabled: boolean }>>,
     config: seed.config ?? { anthropic: { configured: false, everyClaudeBot: true } },
   };
@@ -39,11 +38,6 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
     if (url.pathname === "/api/sidebar-sections") {
       if (method === "POST") state.sections.push(body.name);
       return { sections: state.sections };
-    }
-    if (url.pathname === "/api/section-context") {
-      const section = url.searchParams.get("section")!;
-      if (method === "PUT") state.briefs[section] = body.text;
-      return { text: state.briefs[section] ?? "" };
     }
     if (url.pathname === "/api/bots" && method === "GET") return { bots: state.bots };
     if (url.pathname === "/api/bots" && method === "POST") {
@@ -91,7 +85,7 @@ const priya: DesiredBot = { name: "Priya", team: "Launch Room", manages: [], tit
   browser: { enabled: true, profile: "guest" }, tools: { deny: ["mcp:mail:*"] }, skills: [] };
 const file = (patch: Partial<TeamFile> = {}): TeamFile => ({
   path: "/files/launch-room.yaml", engines: [], warnings: [],
-  teams: [{ name: "Launch Room", brief: "We rehearse a launch.", prune: true }],
+  teams: [{ name: "Launch Room", prune: true }],
   bots: [lead, priya],
   ...patch,
 });
@@ -351,7 +345,6 @@ describe("team export", () => {
       const back = loadTeamFile(out);
       expect(back.bots.find((bot) => bot.name === "Room Lead")).not.toHaveProperty("soul");
       expect(back.bots.find((bot) => bot.name === "Room Lead")!.skills).toEqual([]);
-      expect(back.teams[0]).not.toHaveProperty("brief");
       expect(back.warnings).toEqual(expect.arrayContaining(['bot "Room Lead": its soul has a secret taken out («redacted …»), so it is left as it is']));
       writes.length = 0;
       expect(await reconcile(client, back, options())).toMatchObject({ created: 0, changed: 0, deleted: 0, writes: 0 });

@@ -372,7 +372,6 @@ export async function teamExportVerb(ctx: VerbContext): Promise<VerbOutcome> {
     names.add(key(bot.name));
   }
   const dir = dirname(resolve(out));
-  // A team file travels: a key written into a soul, a brief or a skill is taken out.
   const redacted: string[] = [];
   const clean = (text: string, where: string): string => {
     const cleaned = redactSecretsInText(text);
