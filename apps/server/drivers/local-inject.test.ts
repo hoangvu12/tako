@@ -931,6 +931,13 @@ describe("ensureQwenInjectModel", () => {
     expect(() => ensureQwenInjectModel("omlx::GLM-5.2-fp8", { HOME: home })).toThrow(file);
     expect(readFileSync(file, "utf8")).toBe(theirs);
   });
+
+  it("does not blame the JSON when settings.json cannot be read at all", () => {
+    const home = mkdtempSync(join(tmpdir(), "tako-qwen-unreadable-"));
+    scratchDirs.push(home);
+    mkdirSync(join(home, ".qwen", "settings.json"), { recursive: true });
+    expect(() => ensureQwenInjectModel("omlx::GLM-5.2-fp8", { HOME: home })).toThrow(/EISDIR/);
+  });
 });
 
 describe("live Custom lists on every local CLI harness", () => {
