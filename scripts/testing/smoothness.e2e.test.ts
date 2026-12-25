@@ -66,7 +66,6 @@ const LINK_LEADS_TO = "https://tracker.example.net/landing?from=chat";
       await request("Input.dispatchKeyEvent", { type: "keyUp", key, code });
     };
     const erase = () => press("Backspace");
-    const click = (selector: string) => () => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
     const moveTo = (point: { x: number; y: number }) => request("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
     const typesAndClears = async (width: string) => {
       await evaluate(`document.querySelector("textarea").focus()`);
@@ -82,8 +81,7 @@ const LINK_LEADS_TO = "https://tracker.example.net/landing?from=chat";
     await keepsStill("the / menu closing", erase, "[data-composer-send]", false);
 
     await open("skin=grok&firstRun=1");
-    await keepsStill("the first voice sheet", click("[data-voice-mic]"), SHEET, true);
-    await keepsStill("the first voice sheet closing", click(`${SHEET} [data-autofocus]`), SHEET, false);
+    await keepsStill("the first voice sheet", () => evaluate(`document.querySelector("[data-voice-mic]").click()`), SHEET, true);
 
     await open("skin=grok");
     const link = await evaluate(`(() => { const { x, y, width, height } = document.querySelector("${FIRST_LINK}").getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`);

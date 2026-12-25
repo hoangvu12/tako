@@ -9,7 +9,7 @@ import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { runControlTako } from "../control-tako.ts";
 import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
-import { openAdvancedSettings } from "./grok-nav.ts";
+import { openAdvancedSettings, settled } from "./grok-nav.ts";
 import { openTemplatesWhenFree } from "./grok-templates.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -42,6 +42,8 @@ describe("full backup Settings in the real renderer", () => {
     const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
     const click = (name: string) => ui("click", "--name", name);
     const type = async (name: string, text: string) => {
+      await expect.poll(snapshot).toContain(`textbox "${name}"`);
+      await settled(ui);
       await click(name);
       // Select the focused native input. `ui type` appends and its focus
       // step collapses a selection, so clear via a real key first.

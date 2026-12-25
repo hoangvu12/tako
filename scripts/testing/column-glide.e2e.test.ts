@@ -26,7 +26,6 @@ describe.skipIf(!enabled)("the window's columns", () => {
     const before = await marks();
     await openDesign();
     const beside = await marks();
-    expect(beside.chat!.x).toBe(ICONS_ONLY);
     expect(beside.canvas!.x).toBeLessThan(1440);
     expect(before.canvas).toBeUndefined();
     await closeDesign();

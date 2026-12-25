@@ -51,7 +51,7 @@ type Message = { role: string; kind: string; text?: string };
     await request("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
     await request("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
     await expect.poll(async () => (await shown()).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(before + 2);
-    expect(await stopIsOffered()).toBe(true);
+    await expect.poll(stopIsOffered).toBe(true);
 
     await evaluate(`document.querySelector("${STOP}").click()`);
     await expect.poll(stopIsOffered).toBe(false);

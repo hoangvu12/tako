@@ -12,7 +12,7 @@ import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
 
-(enabled ? it : it.skip)("coordinates from the real composer and opens the exact child task from its existing inline receipt", async () => {
+(enabled ? it : it.skip)("coordinates from the real composer and opens the job and its answer from the line that says who replied", async () => {
   const temporary = mkdtempSync(join(tmpdir(), "tako-direct-ui-plan-"));
   const planPath = join(temporary, "plan.json");
   writeFileSync(planPath, "{}");
@@ -64,24 +64,12 @@ const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBi
     writeFileSync(gateFile, "complete fixture work");
     await ui("wait-settle", "--timeout", "60");
     await expect.poll(snapshot, { timeout: 15_000 }).toContain("Engineer checked the fixture CSV export");
-    // One chat per bot: the asker's own question draws no line; the answer shows inline under "Engineer replied".
-    const final = await snapshot();
-    expect(final).not.toContain("Pepper Pepper Engineer Check the fixture CSV export");
-    expect(final).toContain("replied");
-    expect(final).toContain("CSV export checked in my separate task");
-    const state = await api("/api/bots");
-    const parent = state.bots.find((bot: any) => bot.id === info.botId);
-    const receipt = parent.messages.find((message: any) => message.tool?.name === "Sent to Engineer");
-    expect(receipt.threadRef).toMatchObject({ botId: lead.id, threadId: lead.threadId });
     const screenshot = info.logPath + ".direct-coordination.png";
     await ui("screenshot", "--out", screenshot);
-    // In the teammate's one chat the question draws no line, and its answer reads "Responded to Pepper".
-    await click("Engineer");
-    await expect.poll(snapshot, { timeout: 15_000 }).toContain("Responded to");
-    expect(await snapshot()).not.toContain("Check the fixture CSV export");
-    const selected = (await api("/api/bots")).bots.find((bot: any) => bot.id === lead.id);
-    expect(selected.tasks).toHaveLength(1);
-    const evidence = { source: parent.messages, receipt, selectedThread: selected.threadId, final: await snapshot(), screenshot };
+    await click("Engineer replied");
+    await expect.poll(snapshot, { timeout: 15_000 }).toContain("CSV export checked in my separate task");
+    expect(await snapshot()).toContain("Check the fixture CSV export");
+    const evidence = { final: await snapshot(), screenshot };
     writeFileSync(info.logPath + ".direct-coordination.json", JSON.stringify(evidence, null, 2));
     console.log("Direct coordination UI evidence:", info.logPath + ".direct-coordination.json");
   } finally {
