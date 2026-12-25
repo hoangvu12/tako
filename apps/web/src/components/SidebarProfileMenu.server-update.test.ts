@@ -19,7 +19,7 @@ const npmServer: ServerUpdateCheck = {
 let entry: ReturnType<typeof useServerUpdateItem>;
 function render() {
   f.index = 0; f.effects = [];
-  renderToStaticMarkup(createElement(() => { entry = useServerUpdateItem(true); return null; }));
+  renderToStaticMarkup(createElement(() => { entry = useServerUpdateItem(); return null; }));
 }
 const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
 async function checkedRow(page: object) {
@@ -29,10 +29,10 @@ async function checkedRow(page: object) {
   for (const effect of f.effects) effect();
   await flush();
   render();
-  entry!.item.onSelect?.();
+  entry.item.onSelect?.();
   await flush();
   render();
-  return { label: entry!.item.label, subtitle: entry!.item.subtitle, attention: entry!.item.attention };
+  return { label: entry.item.label, subtitle: entry.item.subtitle, attention: entry.item.attention };
 }
 
 beforeEach(() => { f.check = npmServer; });

@@ -4,17 +4,12 @@ import { Sparkles, X } from "../icons";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import type { LocaleKey } from "@/locales";
 import { api, useStore, type Bot, type Message } from "@/state/store";
-import { ASK_CARD_LIFT, ASK_CARD_RING, ASK_CHOICE, ChoiceLetter, moveChoiceFocus, returnFocusToComposer } from "./AskCard";
+import { ASK_CARD_LIFT, ASK_CARD_RING, ASK_CHOICE, ChoiceLetter, choiceLetter, moveChoiceFocus, returnFocusToComposer } from "./AskCard";
 import { ELEVATED_FLOAT } from "./elevated";
 import { friendlyError } from "@/lib/plain-error";
 
 const blank = (bot: Pick<Bot, "soul" | "description">): boolean => !bot.soul?.trim() && !bot.description?.trim();
-const LETTERS = "ABCDEFGH";
-const FALLBACK_CHOICES: LocaleKey[] = [
-  "chat.setupCard.research", "chat.setupCard.watch", "chat.setupCard.inbox", "chat.setupCard.errands", "chat.setupCard.data",
-];
 const PENDING_GRACE_MS = 8_000;
 const STALE_WAIT_MS = 20_000;
 const PLACEHOLDER_WIDTHS = ["62%", "48%", "56%", "44%", "58%", "30%"];
@@ -58,7 +53,7 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
   const updating = rewriting && !settled;
   if (pending || updating) waitedOnce.current = true;
   if (shown.current?.id !== message.id || (showedWait.current && !pending && !updating)) {
-    shown.current = { id: message.id, choices: message.setupChoices?.length ? message.setupChoices : FALLBACK_CHOICES.map((key) => t(key)) };
+    shown.current = { id: message.id, choices: message.setupChoices ?? [] };
   }
   showedWait.current = pending || updating;
   const quiet = settled || updating;
@@ -88,8 +83,8 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
   };
   const options = [...choices.map((choice) => ({ label: choice, pick: () => ask(choice) })), { label: t("chat.setupCard.other"), pick: () => ask() }];
   const byLetter = (event: KeyboardEvent<HTMLElement>) => {
-    const index = LETTERS.indexOf(event.key.toUpperCase());
-    if (event.key.length !== 1 || index < 0 || index >= options.length || event.metaKey || event.ctrlKey || event.altKey) {
+    const index = options.findIndex((_, at) => choiceLetter(at) === event.key.toUpperCase());
+    if (index < 0 || event.metaKey || event.ctrlKey || event.altKey) {
       moveChoiceFocus(event);
       return;
     }
@@ -120,7 +115,7 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
         {options.map((option, index) => (
           <button key={option.label} type="button" data-ask-choice="" disabled={quiet || busy} onClick={option.pick}
             className={cn(ASK_CHOICE, quiet ? "text-ink-secondary disabled:opacity-100" : "enabled:hover:bg-ink/[0.06]")}>
-            <ChoiceLetter letter={LETTERS[index] ?? null} quiet={quiet} />
+            <ChoiceLetter letter={choiceLetter(index)} quiet={quiet} />
             <span dir="auto" className="min-w-0 flex-1 break-words [unicode-bidi:plaintext]">{option.label}</span>
           </button>
         ))}

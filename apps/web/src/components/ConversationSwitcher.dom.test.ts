@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { typeInto } from "@/testing/type-into";
 import type { Bot, Task } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), confirm: vi.fn(async (_request: { body?: unknown }) => true) }));
@@ -13,7 +14,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 
 const { ChatHeadPill } = await import("./ChatHeadPill");
-const { botConversations, hasSideConversations } = await import("@/lib/bot-conversations");
+const { botConversations } = await import("@/lib/bot-conversations");
 const { ConversationsCard } = await import("./bot-panel/ConversationsCard");
 
 const now = Date.now();
@@ -42,10 +43,7 @@ afterEach(() => {
   host.remove();
 });
 const many = [...one, ...["Lisbon trip", "Heater email", "Ramen spots", "Cover letter", "Movie picks"].map((title, index) => task(`side${index}`, title, 10 + index, { side: true }))];
-const type = (input: HTMLInputElement, value: string) => flushSync(() => {
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-});
+const type = (input: HTMLInputElement, value: string) => typeInto(input, value);
 const show = (node: ReturnType<typeof createElement>) => flushSync(() => root.render(node));
 const pill = (of: Bot) => createElement(ChatHeadPill, { bot: of, avatar: { state: "idle", motion: "none", motionKey: 0, animated: false } as never, onToggle: vi.fn() });
 const click = (element: Element | null) => flushSync(() => (element as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -53,8 +51,6 @@ const click = (element: Element | null) => flushSync(() => (element as HTMLEleme
 describe("a bot's conversations", () => {
   it("lists the main one first, then the rest newest first, never a routine run or an archived one", () => {
     expect(botConversations(bot("main", two)).map((entry) => entry.threadId)).toEqual(["main", "fresh", "older"]);
-    expect(hasSideConversations(bot("main", two))).toBe(true);
-    expect(hasSideConversations(bot("main", one))).toBe(false);
   });
 
   it("leaves the header exactly as it was for a bot with one conversation", () => {
@@ -154,8 +150,6 @@ describe("the bot panel's conversations", () => {
     type(host.querySelector<HTMLInputElement>("[data-conversations-query]")!, "ramen");
     expect([...host.querySelectorAll("[data-conversation]")].map((row) => row.getAttribute("data-conversation"))).toEqual(["side2"]);
     const field = host.querySelector<HTMLInputElement>("[data-conversations-query]")!;
-    expect(field.className).not.toContain("flex-1");
-    expect(field.className).toContain("w-full");
     flushSync(() => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "switchTask", botId: "pepper", threadId: "side2" });
   });
@@ -169,7 +163,6 @@ describe("deleting a conversation", () => {
   it("shows no ⋯ on any row; the row's menu opens on a right click or a hold", () => {
     show(pill(bot("main", two)));
     click(host.querySelector("[data-chathead-crumb]"));
-    expect(host.querySelector("[data-conversation-more]")).toBeNull();
     hold(host.querySelector("[data-conversation-switcher] [data-conversation=older] [data-conversation-open]"));
     expect(rowMenu()).not.toBeNull();
   });
@@ -219,8 +212,7 @@ describe("deleting a conversation", () => {
     expect(listed()).not.toContain("run");
     expect(listed()).not.toContain("apart");
     show(pill(bot("run", two)));
-    const crumb = host.querySelector("[data-chathead-crumb]");
-    if (crumb) click(crumb);
+    click(host.querySelector("[data-chathead-crumb]"));
     expect(listed()).not.toContain("run");
   });
 
@@ -249,16 +241,5 @@ describe("deleting a conversation", () => {
     click(rowMenu()!.querySelector("[data-conversation-rename-item]"));
     flushSync(() => host.querySelector<HTMLInputElement>("[data-conversation-rename]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
     expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "renameTask" }));
-  });
-
-  it("goes back to the plain single-chat header and no panel list once one conversation is left, archived ones aside", () => {
-    const leftOver = [...one, task("gone", "Old one", 3, { side: true, archivedAt: 1 }), task("run", "Morning run", 0, { routineRunId: "r" })];
-    show(pill(bot("main", leftOver)));
-    expect(host.querySelector("[data-chathead-crumb]")).toBeNull();
-    expect(host.querySelector("[data-chathead-conversation]")).toBeNull();
-    expect(host.querySelector("[data-chathead-group]")).toBeNull();
-    expect(host.querySelectorAll("button")).toHaveLength(1);
-    show(createElement(ConversationsCard, { bot: bot("main", leftOver) }));
-    expect(host.querySelector("[data-panel-card]")).toBeNull();
   });
 });

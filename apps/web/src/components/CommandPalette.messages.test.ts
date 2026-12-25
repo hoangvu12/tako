@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { typeInto } from "@/testing/type-into";
 import type { Bot } from "@/state/store";
 import type { SearchHit } from "@/lib/search-hit";
 import "@/testing/quiet-canceled-animations";
@@ -38,10 +39,7 @@ afterEach(() => {
 
 function search(words: string) {
   const input = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
-  flushSync(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, words);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  typeInto(input, words);
 }
 
 it("finds a bot by one of its thread titles and by a project folder, as the bot list's search does", () => {

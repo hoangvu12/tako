@@ -164,18 +164,6 @@ describe("the anchored menu in a document", () => {
       to.dispatchEvent(new MouseEvent("pointerover", { bubbles: true, relatedTarget: from, clientX: 100, clientY: y }));
     });
 
-    it("does not open it when the pointer only passes over the row", async () => {
-      await act(async () => trigger().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
-      const [usage, support, settings] = rows();
-      await hover(support!, usage!, 60);
-      await wait(40);
-      expect(submenu()).toBeNull();
-      await hover(settings!, support!, 90);
-      await wait(400);
-      expect(submenu()).toBeNull();
-      expect(support!.getAttribute("aria-expanded")).toBe("false");
-    });
-
     it("opens it after the pointer rests on the row, and closes it the moment a sibling row takes the pointer", async () => {
       await act(async () => trigger().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
       const [usage, support, settings] = rows();

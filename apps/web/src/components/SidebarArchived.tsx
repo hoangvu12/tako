@@ -25,7 +25,7 @@ export const ARCHIVED_OPEN_KEY = "tako.sidebarArchivedOpen";
 
 function loadOpen(): boolean {
   try {
-    return savedHere()?.getItem(ARCHIVED_OPEN_KEY) === "1";
+    return savedHere().getItem(ARCHIVED_OPEN_KEY) === "1";
   } catch {
     return false;
   }
@@ -33,7 +33,7 @@ function loadOpen(): boolean {
 
 function saveOpen(open: boolean) {
   try {
-    savedHere()?.setItem(ARCHIVED_OPEN_KEY, open ? "1" : "0");
+    savedHere().setItem(ARCHIVED_OPEN_KEY, open ? "1" : "0");
   } catch {
   }
 }

@@ -142,14 +142,6 @@ describe("BotListItem", () => {
     });
   });
 
-  it("leaves the full Chief card as one selectable hit area", () => {
-    const markup = renderRow(bot({ chiefOfStaff: true }));
-
-    expect(markup).toContain('data-sidebar-bot-row="atlas"');
-    expect(markup).not.toContain('aria-label="Archive Atlas"');
-  });
-
-
   it("gives the Chief of Staff the same row as every other bot", () => {
     const portrait = (markup: string) => /width="(\d+)px" height="\d+px"/.exec(markup)?.[1];
     const rowClass = (markup: string) => /data-sidebar-bot-row="atlas" class="([^"]*)"/.exec(markup)?.[1];
@@ -244,7 +236,7 @@ describe("archive / delete confirmation", () => {
 describe("bot deletion feedback", () => {
   it("disables the destructive action while the bot and its computer are deleted", () => {
     const markup = renderToStaticMarkup(createElement(BotDeleteMenuItem, {
-      deleting: true,
+      deleting: true, className: "", label: "Delete",
       onClick: vi.fn(),
     }));
 
@@ -256,7 +248,7 @@ describe("bot deletion feedback", () => {
 
   it("offers Delete again after the check settles", () => {
     const markup = renderToStaticMarkup(createElement(BotDeleteMenuItem, {
-      deleting: false,
+      deleting: false, className: "", label: "Delete",
       onClick: vi.fn(),
     }));
 

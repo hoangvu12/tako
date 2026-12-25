@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { api, openBot, useStore, visibleMessages, type Action, type AppSettingsSection, type Bot } from "@/state/store";
+import { api, openBot, useStore, visibleMessages, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import type { SearchHit } from "@/lib/search-hit";
 import { landOnSearchHit } from "@/lib/focus-message";
@@ -15,18 +15,11 @@ import { Icon, type IconName } from "./Icon";
 import { LazyMenuAvatar } from "./LazyMenuAvatar";
 import { botMatches, botPreview } from "./sidebar-preview";
 import { openBotSettingsPage } from "./bot-panel/panel-link";
-import { openServerMenu } from "./DesktopWorkspaceSwitcher";
 import { friendlyError } from "@/lib/plain-error";
-import { desktopMotion } from "@/lib/desktop-motion";
 import { usePaletteExits } from "./palette-exits";
-import { pacedMs } from "@/lib/motion-speed";
 import { openSettings } from "@/lib/open-settings";
 import { localizedTaskTitle } from "@/lib/task-title";
 import { botPageCommands, settingsCommands } from "./palette-commands";
-
-const FORMER_PLACE_WORD = "workspace";
-
-const ROW_STEP = 51;
 
 const DRAWN_PREVIEW_LETTERS = 500;
 
@@ -162,27 +155,26 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   }, [cursor, messageHits]);
 
   if (!open) return null;
-  const { glideMs, rowsMs } = desktopMotion().palette;
 
-  const settings = (section: AppSettingsSection): Action => ({ type: "toggleAppSettings", open: true, section });
   const currentBot = state.bots.find((entry) => entry.id === state.selectedId);
   const places = window.takoDesktop?.workspaces;
   const appearance = t("palette.inSettings", { pane: t("settings.section.appearance") });
   const commands: Command[] = [
     { id: "new-bot", name: t("sidebar.grok.newBot"), icon: "plus", run: () => openCreateBot() },
-    ...(places ? [{ id: "switch-place", name: t("palette.switchPlace"), detail: t("palette.switchPlace.detail"), also: `${t("palette.also.switchPlace")} ${FORMER_PLACE_WORD}`, icon: "chevrons-up-down" as const, run: () => void openServerMenu(places).catch(() => {}) }] : []),
+    ...(places ? [{ id: "switch-place", name: t("palette.switchPlace"), detail: t("palette.switchPlace.detail"), also: t("palette.also.switchPlace"), icon: "chevrons-up-down" as const, run: () => void places.menu().catch(() => {}) }] : []),
     { id: "shortcuts", name: t("sidebar.menu.shortcuts"), detail: t("settings.w6.group.help"), also: t("palette.also.shortcuts"), icon: "keyboard", run: () => dispatch({ type: "toggleShortcuts", open: true }) },
     ...settingsCommands().map(({ target, ...command }): Command => ({ ...command, run: () => dispatch(openSettings(target)) })),
     ...(currentBot ? [{ id: "bot-settings", name: t("sidebar.grok.botSettings"), detail: currentBot.name, icon: "settings-gear" as const, run: () => openBotSettingsPage(dispatch, currentBot.id) }] : []),
-    { id: "connect-apps", name: t("sidebar.connectApps"), detail: t("settings.hint.appsPage"), also: t("palette.also.connectApps"), icon: "storefront", run: () => dispatch(settings("apps")) },
+    { id: "connect-apps", name: t("sidebar.connectApps"), detail: t("settings.hint.appsPage"), also: t("palette.also.connectApps"), icon: "storefront", run: () => dispatch(openSettings("apps")) },
     { id: "theme-system", name: t("palette.theme", { theme: t("settings.language.system") }), detail: appearance, also: t("palette.also.theme"), icon: "display", run: () => applySkinChoice("system") },
     { id: "theme-dark", name: t("palette.theme", { theme: t("settings.theme.dark") }), detail: appearance, also: t("palette.also.theme"), icon: "moon", run: () => applySkinChoice(THEME_SKINS.dark) },
     { id: "theme-light", name: t("palette.theme", { theme: t("settings.theme.light") }), detail: appearance, also: t("palette.also.theme"), icon: "sun", run: () => applySkinChoice(THEME_SKINS.light) },
     ...(currentBot ? botPageCommands(currentBot.name).map(({ page, ...command }): Command => ({ ...command, run: () => openBotSettingsPage(dispatch, currentBot.id, page) })) : []),
   ];
   const shownCommands = q ? ranked(commands, (command) => (command.also ? `${command.name} ${command.also}` : command.name), q) : commands.filter((command) => IDLE_COMMANDS.has(command.id));
-  const liveBots = shortcutBots(state.bots.filter((b) => !b.hidden), shownBotIds(document.querySelector("[data-sidebar-root]")));
-  const slot = new Map(shortcutTargets(liveBots, shownBotIds(document.querySelector("[data-sidebar-root]")))
+  const shownIds = shownBotIds(document.querySelector("[data-sidebar-root]"));
+  const liveBots = shortcutBots(state.bots.filter((b) => !b.hidden), shownIds);
+  const slot = new Map(shortcutTargets(liveBots, shownIds)
     .map((bot, index) => [bot.id, index + 1]));
   const named = ranked(liveBots, (bot) => bot.name, q);
   const bots = q ? [...named, ...liveBots.filter((bot) => !named.includes(bot) && botMatches(bot, visibleMessages(bot), state.instances, q))] : liveBots;
@@ -254,7 +246,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
       onMouseMove={() => setCursor(index)}
       className={cn(
         "m-0 flex h-[49px] w-full shrink-0 cursor-pointer appearance-none items-center gap-2.5 rounded-[10px] border-0 py-1.5 pl-2 pr-2.5 text-left text-[13px] leading-[18px] tracking-[0.195px] text-ink outline-none",
-        index === selected && !glideMs ? "bg-ink/8" : "bg-transparent",
+        index === selected ? "bg-ink/8" : "bg-transparent",
       )}
       data-palette-row={key}
     >
@@ -314,7 +306,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
             aria-label={t("palette.results")}
             className="scroll-fade-list min-h-0 flex-1 overflow-y-auto"
           >
-            <div ref={exits.list} className={cn("flex flex-col gap-0.5 p-2", (glideMs > 0 || rowsMs > 0) && "relative isolate")}>
+            <div ref={exits.list} className="flex flex-col gap-0.5 p-2">
               {entries.map((entry, index) => {
                 if (entry.kind === "bot") {
                   const { bot } = entry;
@@ -345,8 +337,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
                 const { command } = entry;
                 return row(`cmd:${command.id}`, index, entry, tile(command.icon), command.name, command.detail, t("palette.kind.action"));
               })}
-              {glideMs > 0 && <span aria-hidden data-palette-glide="" className="pointer-events-none absolute inset-x-2 top-2 -z-10 h-[49px] rounded-[10px] bg-ink/8"
-                style={{ transform: `translateY(${selected * ROW_STEP}px)`, transition: `transform ${pacedMs(glideMs)}ms var(--motion-ease-out, ease-out)` }} />}
             </div>
           </div>
         )}

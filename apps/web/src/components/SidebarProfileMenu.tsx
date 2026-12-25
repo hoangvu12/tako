@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import {
-  Archive,
   Check,
   FileText,
   Cloud,
@@ -30,14 +29,13 @@ import type { WorkspacePlace } from "./DesktopWorkspaceSwitcher";
 import { useAutomationNeedingYou, type AutomationNeedingYou } from "./SidebarFooterNav";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { ShortcutHint } from "./ShortcutHint";
-import { useSidebarPhoneStatus } from "./SidebarPhoneButton";
+import { useSidebarPhoneConnected } from "./SidebarPhoneButton";
 import { api, useStore } from "@/state/store";
 import { serverCheckPhase, serverUpdateRow, type ServerUpdateCheck, type ServerUpdatePhase } from "@/lib/server-update";
 import type { SyncedAccountFace } from "../../../../packages/shared/user-avatar";
 import { cloudColor } from "@/lib/cloud-look";
 import { cn } from "@/lib/cn";
-import { shownShare, useUsageDisplay, type UsageDisplay } from "@/lib/usage-display";
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { appVersion, openExternalLink } from "@/lib/app-links";
 import { useOtherServerName } from "@/lib/other-server";
 import { showsOtherServer } from "./AppVersionRow";
@@ -106,34 +104,21 @@ export function profileLabel(profile?: { name?: string; email?: string }): strin
   return profile?.name?.trim() || profile?.email?.trim() || t("sidebar.profile.you");
 }
 
-type UpdatePhase = ServerUpdatePhase;
-
-function UpdateIcon({ phase, size = 18 }: { phase: UpdatePhase; size?: number }) {
-  if (phase === "checking") return <Loader2 size={size} className="animate-spin" />;
-  if (phase === "up-to-date") return <Check size={size} />;
-  return <RefreshCw size={size} />;
+function UpdateIcon({ phase }: { phase: ServerUpdatePhase }) {
+  if (phase === "checking") return <Loader2 size={18} className="animate-spin" />;
+  if (phase === "up-to-date") return <Check size={18} />;
+  return <RefreshCw size={18} />;
 }
 
-export function updateNoteworthy(phase: UpdatePhase): boolean {
+export function updateNoteworthy(phase: ServerUpdatePhase): boolean {
   return phase !== "idle" && phase !== "up-to-date" && phase !== "checking";
 }
 
 interface UpdateEntry {
   item: SidebarMenuItem;
-  phase: UpdatePhase;
+  phase: ServerUpdatePhase;
   label: string;
-  source?: "server";
   check?: ServerUpdateCheck | null;
-}
-
-/** The update a Simple account menu raises to its top row: one waiting to be installed, or one that failed. */
-export function simpleUpdateTop(entry: Pick<UpdateEntry, "phase" | "source"> | null): { label: string; action: string } | null {
-  const ready = () => t("sidebar.update.readyShort");
-  if (entry?.source === "server") {
-    if (entry.phase === "available") return { label: ready(), action: t("sidebar.update.installAction") };
-    if (entry.phase === "reload") return { label: ready(), action: t("sidebar.update.restartAction") };
-  }
-  return null;
 }
 
 async function ownAppUpdater(): Promise<AppUpdateBridge | null> {
@@ -143,10 +128,10 @@ async function ownAppUpdater(): Promise<AppUpdateBridge | null> {
   return state?.mode === "self" ? bridge : null;
 }
 
-export function useServerUpdateItem(enabled: boolean): UpdateEntry | null {
+export function useServerUpdateItem(): UpdateEntry {
   const [phase, setPhase] = useState<ServerUpdatePhase>("idle");
   const [check, setCheck] = useState<ServerUpdateCheck | null>(null);
-  const otherServer = useOtherServerName(enabled);
+  const otherServer = useOtherServerName();
 
   const [error, setError] = useState("");
   useEffect(() => {
@@ -155,14 +140,13 @@ export function useServerUpdateItem(enabled: boolean): UpdateEntry | null {
     return () => clearTimeout(timer);
   }, [phase]);
 
-  if (!enabled) return null;
   const fail = (cause: unknown) => {
     setError(friendlyError(cause));
     setPhase("error");
   };
   const row = serverUpdateRow(phase, check, appVersion(), otherServer);
   return {
-    phase, check, label: row.label, source: "server",
+    phase, check, label: row.label,
     item: {
       key: "update", label: row.label,
       subtitle: error || row.subtitle,
@@ -230,12 +214,8 @@ export function phoneMenuItems({
   } satisfies SidebarMenuItem];
 }
 
-export function toolMenuItems({ archived }: { archived?: ArchivedBots }): SidebarMenuItem[] {
-  return archived?.count ? [{ key: "archived", label: t("sidebar.archived.title"), icon: <Archive size={16} />, value: String(archived.count), onSelect: archived.open }] : [];
-}
-
-export function accountLabel(name: string, { automationsNeedYou, update }: { automationsNeedYou: boolean; update: string | null }): string {
-  return [name, automationsNeedYou ? t("sidebar.account.automationsNeedYou") : "", update ?? ""].filter(Boolean).join(" · ");
+export function accountLabel(name: string, { automationsNeedYou }: { automationsNeedYou: boolean }): string {
+  return automationsNeedYou ? `${name} · ${t("sidebar.account.automationsNeedYou")}` : name;
 }
 
 export type AccountDot = "danger" | "accent";
@@ -255,77 +235,16 @@ export function placeMenuItems(place: Pick<WorkspacePlace, "current" | "openMenu
   return current ? [{ key: "place", label: current.name, icon, trailing: here, onSelect: place.openMenu }] : [];
 }
 
-export function simplePhoneItems({ connected, onGetApp }: { connected: boolean; onGetApp: () => void }): SidebarMenuItem[] {
-  return [{
-    key: "phone-app",
-    label: t("sidebar.menu.connectPhone"),
-    icon: <Smartphone size={18} />,
-    trailing: connected ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" /> : undefined,
-    onSelect: onGetApp,
-  }];
-}
-
-type PlanWindowUse = { available: boolean; usedPercent: number | null; resetsAt: string | null };
-export type PlanUsageWindows = { providers: Array<{ ok: boolean; plan: string | null; weekly: PlanWindowUse; fiveHour: PlanWindowUse; extra?: Array<{ label: string; usedPercent: number }> }> };
-
-export interface UsageSummary {
-  value: string;
-  weekly?: boolean;
-  resets?: string;
-}
-
-export function resetsIn(at: number | null, now: number): string | undefined {
-  if (at === null || !Number.isFinite(at) || at <= now) return undefined;
-  const hours = (at - now) / 3_600_000;
-  const format = new Intl.RelativeTimeFormat(activeLocale(), { numeric: "auto" });
-  return t("sidebar.menu.resets", { when: hours < 24 ? format.format(Math.max(1, Math.round(hours)), "hour") : format.format(Math.round(hours / 24), "day") });
-}
-
-const usageValue = (usedPercent: number, display: UsageDisplay) =>
-  t(display === "left" ? "sidebar.menu.usageLeft" : "sidebar.menu.usageUsed", { percent: shownShare(usedPercent, display) });
-
-export function planUsageSummary(report: PlanUsageWindows | null, now = Date.now(), display: UsageDisplay = "used"): UsageSummary | null {
-  const signedIn = report?.providers.filter((provider) => provider.ok) ?? [];
-  for (const window of ["weekly", "fiveHour"] as const) {
-    const known = signedIn.map((provider) => provider[window]).filter((entry) => entry.available && entry.usedPercent !== null);
-    if (known.length === 0) continue;
-    const tightest = known.reduce((most, entry) => (entry.usedPercent! > most.usedPercent! ? entry : most));
-    const resets = resetsIn(tightest.resetsAt ? Date.parse(tightest.resetsAt) : null, now);
-    return { value: usageValue(tightest.usedPercent!, display), weekly: window === "weekly", ...(resets ? { resets } : {}) };
-  }
-  const budgets = signedIn.flatMap((provider) => provider.extra?.filter((extra) => extra.label === "Monthly spend" || extra.label === "Monthly") ?? []);
-  return budgets.length ? { value: usageValue(Math.max(...budgets.map((budget) => budget.usedPercent)), display) } : null;
-}
-
-function usePlanUsageSummary(enabled: boolean, display: UsageDisplay): UsageSummary | null {
-  const [report, setReport] = useState<PlanUsageWindows | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    let alive = true;
-    void api<PlanUsageWindows>("/api/plan-usage", { background: true })
-      .then((next) => { if (alive) setReport(next); })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [enabled]);
-  return planUsageSummary(report, Date.now(), display);
-}
-
 export function profileMenuItems({
   phone,
-  usageSummary = null,
   update,
-  updateTop = null,
-  simple,
   onUsage,
   onSettings,
   onShortcuts,
   onAbout,
 }: {
   phone: SidebarMenuItem[];
-  usageSummary?: UsageSummary | null;
-  update: SidebarMenuItem | null;
-  updateTop?: { label: string; action: string } | null;
-  simple?: { tools: SidebarMenuItem[]; places: SidebarMenuItem[] };
+  update: SidebarMenuItem;
   onUsage: () => void;
   onSettings: () => void;
   onShortcuts: () => void;
@@ -337,7 +256,7 @@ export function profileMenuItems({
       key: "shortcuts",
       label: t("sidebar.menu.shortcuts"),
       icon: <Keyboard size={18} />,
-      ...(simple ? {} : { trailing: <ShortcutHint id="shortcuts-cheat-sheet" /> }),
+      trailing: <ShortcutHint id="shortcuts-cheat-sheet" />,
       onSelect: onShortcuts,
     },
     { key: "about", label: t("sidebar.menu.about"), icon: <Info size={18} />, onSelect: onAbout },
@@ -345,30 +264,12 @@ export function profileMenuItems({
   ];
   const usageItem: SidebarMenuItem = {
     key: "usage",
-    label: usageSummary?.weekly ? t("sidebar.menu.weeklyUsage") : t("settings.section.usage"),
-    ...(usageSummary ? { value: usageSummary.value } : {}),
-    ...(usageSummary?.resets ? { subtitle: usageSummary.resets } : {}),
-    ...(simple ? { chevron: true } : {}),
+    label: t("settings.section.usage"),
     icon: <Gauge size={18} />,
     onSelect: onUsage,
   };
   const settings: SidebarMenuItem = { key: "settings", label: t("sidebar.menu.settings"), icon: <SettingsIcon size={18} />, onSelect: onSettings };
-  const present = (...items: Array<SidebarMenuItem | null | false>) => items.filter((item): item is SidebarMenuItem => Boolean(item));
-  if (!simple) return [usageItem, ...phone, ...local, settings, ...present(update)];
-  const raised: SidebarMenuItem | null = update && updateTop ? {
-    ...update,
-    label: updateTop.label,
-    subtitle: undefined,
-    attention: false,
-    trailing: <span className="flex h-6 shrink-0 items-center rounded-full bg-ink px-2.5 text-[12px] font-medium text-app">{updateTop.action}</span>,
-  } : null;
-  const groups = [
-    present(raised),
-    [usageItem, ...phone, ...local, settings, ...(raised ? [] : present(update))],
-    simple.tools,
-    simple.places,
-  ].filter((group) => group.length > 0);
-  return groups.flatMap((group, at) => group.map((item, index) => (at > 0 && index === 0 ? { ...item, separatorBefore: true } : item)));
+  return [usageItem, ...phone, ...local, settings, update];
 }
 
 function devItems(icon: ReactNode): SidebarMenuItem[] {
@@ -415,18 +316,15 @@ export function useSimpleAccount(place: WorkspacePlace, archived?: ArchivedBots)
   return { place, automationsNeedYou: needsYou !== null, needsYou, archived };
 }
 
-export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = false, simple: account, named = false, nameHidden = false }: {
-  iconOnly?: boolean; rail?: boolean; circle?: boolean; simple?: SimpleAccount; named?: boolean;
+export function SidebarProfileMenu({ simple: account, named = false, nameHidden = false }: {
+  iconOnly?: boolean; circle?: boolean; simple?: SimpleAccount; named?: boolean;
   nameHidden?: boolean;
 } = {}) {
   const { state, dispatch } = useStore();
   const simple = account !== undefined;
-  const [menuOpen, setMenuOpen] = useState(false);
-  const usageDisplay = useUsageDisplay();
-  const engineUsage = usePlanUsageSummary(simple && menuOpen, usageDisplay);
-  const phone = useSidebarPhoneStatus();
+  const phoneConnected = useSidebarPhoneConnected();
   const connectPhone = useConnectPhoneEntry();
-  const update = useServerUpdateItem(true);
+  const update = useServerUpdateItem();
   const [aboutOpen, setAboutOpen] = useState(false);
   const [phoneAppOpen, setPhoneAppOpen] = useState(false);
   const [session, setSession] = useState<SessionState | null>(null);
@@ -450,49 +348,34 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
     if (connectPhone) setPhoneAppOpen(true);
     else dispatch(phonePairingSettingsAction());
   };
-  const grokItems = simple ? grokProfileMenuItems({
-    onGetApp: phoneApp ? getApp : undefined,
+  const shared = {
     onShortcuts: () => {
       triggerRef.current?.closest("button")?.focus();
       dispatch({ type: "toggleShortcuts", open: true });
     },
     onAbout: () => setAboutOpen(true),
+  };
+  const items = account ? grokProfileMenuItems({
+    ...shared,
+    onGetApp: phoneApp ? getApp : undefined,
     onSettings: () => dispatch({ type: "toggleAppSettings", open: true, section: "general" }),
-    onNeedsYou: account?.needsYou ? () => {
+    onNeedsYou: account.needsYou ? () => {
       const { id, botId } = account.needsYou!;
       dispatch({ type: "openRoutine", routineId: id, botId });
     } : undefined,
     places: placeMenuItems(account.place),
-  }) : null;
-  const items = grokItems ?? profileMenuItems({
-    phone: !phoneApp ? []
-      : simple
-      ? simplePhoneItems({ connected: phone.kind === "connected", onGetApp: getApp })
-      : phoneMenuItems({
-        entry: connectPhone,
-        connected: phone.kind === "connected",
-        onConnect: getApp,
-      }),
-    usageSummary: engineUsage,
-    update: update?.item ?? null,
-    updateTop: simple ? simpleUpdateTop(update) : null,
-    ...(account ? { simple: {
-      tools: toolMenuItems({ archived: account.archived }),
-      places: placeMenuItems(account.place),
-    } } : {}),
+  }) : profileMenuItems({
+    ...shared,
+    phone: phoneApp ? phoneMenuItems({ entry: connectPhone, connected: phoneConnected, onConnect: getApp }) : [],
+    update: update.item,
     onUsage: () => dispatch({ type: "toggleAppSettings", open: true, section: "usage" }),
     onSettings: () => dispatch({ type: "toggleAppSettings" }),
-    onShortcuts: () => {
-      triggerRef.current?.closest("button")?.focus();
-      dispatch({ type: "toggleShortcuts", open: true });
-    },
-    onAbout: () => setAboutOpen(true),
   });
-  const noteworthy = update && updateNoteworthy(update.phase);
+  const noteworthy = updateNoteworthy(update.phase);
   const needsYou = account?.automationsNeedYou === true;
   const initials = computer ? computer[0]!.toUpperCase() : profileInitials(profile);
   const nameless = simple && initials === "?" ? <UserRound size={18} strokeWidth={1.75} aria-hidden /> : undefined;
-  const label = accountLabel(name, { automationsNeedYou: needsYou, update: simple && noteworthy && update ? update.label : null });
+  const label = accountLabel(name, { automationsNeedYou: needsYou });
   const dot = accountDot({ automationsNeedYou: needsYou, update: noteworthy ? (update.phase === "error" ? "failed" : "news") : null });
 
   return (
@@ -501,9 +384,8 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
         items={items}
         grok={simple}
         ariaLabel={name}
-        onOpenChange={simple ? setMenuOpen : undefined}
-        triggerClassName={simple && named ? cn("group/account flex max-w-full items-center rounded-full pe-1 text-[13px] leading-[18px] tracking-[0.015em] text-ink transition-[background-color,color,width,padding] duration-300 ease-[cubic-bezier(.2,0,0,1)] hover:text-ink-secondary aria-expanded:text-ink-secondary", nameHidden && "pe-0", GROK_FOCUS) : iconOnly || simple ? cn("group/acct flex shrink-0", circle || simple ? "rounded-full" : "rounded-xl") : "w-full"}
-        triggerTitle={iconOnly || (simple && !named) ? label : undefined}
+        triggerClassName={simple && named ? cn("group/account flex max-w-full items-center rounded-full pe-1 text-[13px] leading-[18px] tracking-[0.015em] text-ink transition-[background-color,color,width,padding] duration-300 ease-[cubic-bezier(.2,0,0,1)] hover:text-ink-secondary aria-expanded:text-ink-secondary", nameHidden && "pe-0", GROK_FOCUS) : "group/acct flex shrink-0 rounded-full"}
+        triggerTitle={named ? undefined : label}
         triggerLabel={label}
         triggerTour={account?.place.switchable ? "server-switcher" : undefined}
         renderTrigger={({ open }) => simple ? (<>
@@ -517,48 +399,22 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
           </span>
           {named && <span aria-hidden="true" data-sidebar-account-name="" className={cn("min-w-0 truncate text-[14px] font-medium leading-5 tracking-[0.01em] transition-[opacity,margin,max-width] ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none",
             nameHidden ? "ms-0 max-w-0 opacity-0 [transition-duration:150ms,300ms,300ms]" : "ms-2 max-w-[200px] opacity-100 [transition-delay:120ms,0ms,0ms] [transition-duration:150ms,300ms,300ms]")}>{name}</span>}
-        </>) : iconOnly ? (
+        </>) : (
           <span
             ref={triggerRef}
             className={cn(
-              "relative flex items-center justify-center rounded-xl transition-colors",
-              rail ? "size-10" : "size-[46px]",
-              circle && "size-10 rounded-full border border-hairline bg-card",
+              "relative flex size-10 items-center justify-center rounded-full border border-hairline bg-card transition-colors",
               open ? "bg-raised" : "hover:bg-raised/50",
             )}
           >
-            <ProfileFace face={face} initials={initials} size={rail ? 30 : circle ? 26 : 28} />
+            <ProfileFace face={face} initials={initials} size={26} />
             {dot && <span aria-hidden data-account-dot={dot} className={cn("absolute end-1 top-1 size-2.5 rounded-full ring-2 ring-app", DOT_COLOR[dot])} />}
-          </span>
-        ) : (
-          <span
-            ref={triggerRef}
-            className={cn(
-              "flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors",
-              open ? "bg-raised" : "hover:bg-raised/50",
-            )}
-          >
-            <ProfileFace face={face} initials={profileInitials(profile)} size={28} />
-            <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-5 text-ink">{name}</span>
-            {noteworthy && (
-              <span
-                title={update.label}
-                aria-label={update.label}
-                className={cn(
-                  "flex size-6 shrink-0 items-center justify-center rounded-full",
-                  update.phase === "error" ? "bg-danger/15 text-danger" : "bg-accent/15 text-accent",
-                )}
-              >
-                <UpdateIcon phase={update.phase} size={14} />
-              </span>
-            )}
           </span>
         )}
       />
       <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
       <AnimatePresence>{phoneAppOpen && <PhoneAppDialog
         key="phone"
-        open
         onClose={() => setPhoneAppOpen(false)}
       />}</AnimatePresence>
     </>

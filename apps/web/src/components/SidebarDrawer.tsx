@@ -16,7 +16,6 @@ export function usePhoneDrawer({ phone, open, onClose, ref }: {
   onClose: () => void;
   ref: RefObject<HTMLElement | null>;
 }) {
-  // react's own hooks only, and a plain motion value: the sidebar's tests call it as a function with those hooks stubbed
   const x = useRef(motionValue(0)).current;
   const scrim = useRef(motionValue(0)).current;
   const dragged = useRef(false);

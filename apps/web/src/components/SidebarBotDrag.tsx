@@ -27,8 +27,6 @@ type Naming = { kind: "new"; botIds: string[]; name: string } | { kind: "rename"
 
 type Arranged = { enabled: boolean; lists: BotLists; bots: Bot[]; taken: string[]; ranks: ReadonlyMap<string, number> | null };
 
-const failure = (cause: unknown) => (friendlyError(cause));
-
 export function botRowDropClass(dragging: boolean | undefined): string {
   return cn(dragging && "relative z-20 rounded-[12px] bg-composer shadow-(--shadow-popover)");
 }
@@ -56,7 +54,6 @@ function scrollerOf(element: HTMLElement): HTMLElement | null {
 type Session = {
   botId: string;
   wrapper: HTMLElement;
-  pointerId: number;
   scroller: HTMLElement;
   view: { top: number; bottom: number; left: number; width: number };
   snapshot: ReorderSnapshot;
@@ -251,7 +248,7 @@ export function useSidebarBotDrag({ dispatch, announce, onNamed, onRenamed, onEr
       body.style.userSelect = before.select;
     };
     const s: Session = {
-      botId: press.botId, wrapper: press.wrapper, pointerId: press.pointerId, scroller,
+      botId: press.botId, wrapper: press.wrapper, scroller,
       view: { top: box.top, bottom: box.bottom, left: box.left, width: box.width },
       snapshot: { rows, zones, gap }, rowEls, zoneEls, originTop: dragged.top, height: dragged.height,
       grab: toContent(press.clientY) - dragged.top, clientY: press.clientY, target: null, shifts: reorderShifts({ rows, zones, gap }, press.botId, null), line, frame: 0, held: true, restore,
@@ -316,13 +313,13 @@ export function useSidebarBotDrag({ dispatch, announce, onNamed, onRenamed, onEr
       return;
     }
     const to = nextRename(current.section, draft);
-    if (to) renameDepartment(dispatch, current.section, to).then(() => onRenamed(current.section, to), (cause) => onError(failure(cause)));
+    if (to) renameDepartment(dispatch, current.section, to).then(() => onRenamed(current.section, to), (cause) => onError(friendlyError(cause)));
   };
 
   return {
     pending: naming?.kind === "new" ? [NEW_DEPARTMENT] : [],
     preview: <T extends Bot>(bots: T[]): T[] => naming?.kind === "new" ? bots.map((bot) => (naming.botIds.includes(bot.id) ? { ...bot, section: NEW_DEPARTMENT } : bot)) : bots,
-    startNew: (botIds: string[]) => startNew(botIds),
+    startNew,
     startRename: (section: string) => setNaming({ kind: "rename", section }),
     arrange({ enabled, main, sectioned, departments, bots, taken, ranks = null }: {
       enabled: boolean; main: Bot[]; sectioned: Bot[]; departments: string[]; bots: Bot[]; taken: string[]; ranks?: ReadonlyMap<string, number> | null;
