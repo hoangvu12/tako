@@ -21,21 +21,33 @@ name, size, or digest is absent or inconsistent.
 
 ## What every release carries
 
-[`scripts/release-assets.ts`](../scripts/release-assets.ts) holds the one list: the Mac, Windows and Linux installers
-(stable and versioned names), the Mac update zips and browser parts, **Tako.apk** (the newest phone app; a release
-that built none carries the last one forward), the **server and CLI package** `tako-<version>.tgz` plus its stable
-copy `tako.tgz` (the npm package `scripts/build-npm-package.mjs` assembles; `npm install -g <url>` works with Node
-24+ on any OS), a block map `<file>.blocks` beside each file the apps update from, `SHA256SUMS` and the signed
-`latest.json`. Upstream's release workflow, `publish-downloads.sh` and `release-all.ts` all refuse a release that
-lacks one. For a release assembled by hand:
+`release.yml` uploads these files:
+
+| File | For |
+|---|---|
+| `Tako-<version>-arm64.dmg`, `Tako-<version>-arm64.zip` | Mac, Apple silicon: the installer, and the zip the app updates from. They join when the Mac build ends |
+| `Tako-<version>-setup.exe`, `Tako-<version>-win-x64.zip` | Windows: the installer and the portable app |
+| `Tako-<version>-amd64.deb`, `Tako-<version>-x86_64.AppImage` | Linux x64 |
+| `Tako-<version>.apk`, `Tako-<version>.apk.sha256` | Android phone |
+| `tako-<version>.tgz` | the server and CLI package (Node 24+, any OS) |
+| `tako.tgz` | the same package under a name without a version, so the guides' install command always gets the newest |
+| `SHA256SUMS`, `latest.json`, `LICENSE` | checksums, the signed update manifest, the license |
+
+Only the server package has a copy without a version. For every other file, a guide links the
+[latest release](https://github.com/hoangvu12/tako/releases/latest) and names the file. The run stops before it
+publishes when the README, a guide, the server package's readme or the release notes link a file that is not in
+this list (`scripts/guide-links.mjs`); a run with *publish* off checks the same.
+
+For a release assembled by hand:
 
 ```sh
 node scripts/release-assets.ts 0.2.32 --dir release/gh --pack-cli
 gh release upload v0.2.32 release/gh/* --repo hoangvu12/tako --clobber
 ```
 
-It writes `SHA256SUMS` and `latest.json` (signed with
-`TAKO_RELEASE_SIGNING_KEY`, else marked unsigned) and prints every file as ok or MISSING.
+It writes `SHA256SUMS` and `latest.json` (signed with `TAKO_RELEASE_SIGNING_KEY`, else marked unsigned) and prints
+every file as ok or MISSING. Its own list is longer than the one above: it also expects Intel Mac files, a copy of each
+installer without a version, and block maps, which `release.yml` does not upload.
 
 ### What latest.json says
 
