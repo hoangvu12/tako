@@ -57,7 +57,7 @@ const HEARING_FILES: readonly ModelFile[] = [
 ];
 
 const SPEAKING_FILES: readonly ModelFile[] = [
-  { path: "kokoro/model_q8f16.onnx", url: `${KOKORO}/onnx/model_q8f16.onnx`, bytes: 86033585, sha256: "04c658aec1b6008857c2ad10f8c589d4180d0ec427e7e6118ceb487e215c3cd0" },
+  { path: "kokoro/model_quantized.onnx", url: `${KOKORO}/onnx/model_quantized.onnx`, bytes: 92361116, sha256: "fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478" },
   { path: "kokoro/tokenizer.json", url: `${KOKORO}/tokenizer.json`, bytes: 3497, sha256: "77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34" },
   voice("af_heart", "d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b"),
   voice("af_bella", "f69d836209b78eb8c66e75e3cda491e26ea838a3674257e9d4e5703cbaf55c8b"),

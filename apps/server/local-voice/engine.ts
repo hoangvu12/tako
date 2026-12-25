@@ -114,8 +114,7 @@ export class LocalVoiceEngine {
     const ort = this.ort();
     const json = async (file: string) => JSON.parse(await readFile(this.models.file(file), "utf8"));
     const [session, tokenizer, gold, silver, extra] = await Promise.all([
-      // The levels above "extended" crash on this model: https://github.com/microsoft/onnxruntime/issues/28392
-      ort.open(this.models.file("kokoro/model_q8f16.onnx"), { intraOpNumThreads: THREADS, graphOptimizationLevel: "extended" }),
+      ort.open(this.models.file("kokoro/model_quantized.onnx"), { intraOpNumThreads: THREADS }),
       json("kokoro/tokenizer.json"),
       json("lexicon/us_gold.json") as Promise<LexiconTable>,
       json("lexicon/us_silver.json") as Promise<LexiconTable>,
