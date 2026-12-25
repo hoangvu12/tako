@@ -267,10 +267,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (typeof body.xResearch !== "boolean") return json(res, 400, { error: "xResearch must be true or false" });
         patch.xResearch = body.xResearch;
       }
-      if (body.suggestions !== undefined) {
-        if (typeof body.suggestions !== "boolean") return json(res, 400, { error: "suggestions must be true or false" });
-        patch.suggestions = body.suggestions;
-      }
       if (body.memoryEnabled !== undefined) {
         if (typeof body.memoryEnabled !== "boolean") return json(res, 400, { error: "memoryEnabled must be true or false" });
         if (existingBot && existingBot.busy &&
@@ -321,10 +317,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (refused) return json(res, 400, { error: refused });
         requestedMcpServersOff = listed.length ? listed as string[] : undefined;
         patch.mcpServersOff = requestedMcpServersOff;
-      }
-      if (body.memoryUpkeep !== undefined) {
-        if (typeof body.memoryUpkeep !== "boolean") return json(res, 400, { error: "memoryUpkeep must be true or false" });
-        patch.memoryUpkeep = body.memoryUpkeep;
       }
       if (body.cacheKeepWarm !== undefined) {
         if (body.cacheKeepWarm !== null && typeof body.cacheKeepWarm !== "boolean") return json(res, 400, { error: "cacheKeepWarm must be true, false or null" });

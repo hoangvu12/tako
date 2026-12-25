@@ -101,7 +101,6 @@ describe("Regenerate title", { timeout: 60_000 }, () => {
     })).body.bot;
     botId = bot.id;
     // background memory capture is a one-shot too; keep it off this dump
-    expect((await api("PATCH", `/api/bots/${botId}`, { memoryUpkeep: false })).status).toBe(200);
     rmSync(titleFile, { force: true });
     const sent = await api("POST", `/api/bots/${botId}/messages`, { text: "every login hangs after the session expires" });
     expect(sent.status).toBe(202);

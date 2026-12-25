@@ -87,5 +87,4 @@ export const KEYS: readonly Action[] = [
   action("allowance.dismiss", "POST /api/usage/allowance/dismiss", "Dismiss the allowance warning", {}, { risk: "everyday" }),
   action("allowance.notice-seen", "POST /api/usage/allowance/notice/seen", "Mark the allowance notice seen", {}, { risk: "everyday" }),
   action("routine.set-enabled", "PATCH /api/routines/:id", "Pause or resume an automation", { enabled: z.boolean() }, { risk: "everyday" }),
-  action("offer.answer", "POST /api/offers/answer", "Answer a suggestion", { threadId: z.string(), messageId: z.string(), offerId: z.string(), answer: z.string() }, { risk: "everyday" }),
 ];
