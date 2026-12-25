@@ -1,30 +1,12 @@
-import type { Routine, RoutineRun, RoutineStripEntry } from "./routines";
-import { appsInCode, runStrip } from "../../../../packages/shared/routines";
+import type { Routine, RoutineRun } from "./routines";
+import { appsInCode } from "../../../../packages/shared/routines";
 import { appLabel } from "./app-tools";
 import en from "@/locales/en.json";
 import { activeLocale, t } from "./i18n";
 import { deviceHourCycle } from "@/lib/format-time";
 
-export function routineRunTime(run: RoutineRun): number {
-  return run.createdAt || run.startedAt || run.scheduledFor;
-}
-
 export function partlyDone(run: RoutineRun): boolean {
   return run.status === "failed" && run.partial === true && !run.goalStatus;
-}
-
-export function routineRunLabel(run: RoutineRun): string {
-  if (run.goalStatus) return t(`routines.goal.${run.goalStatus}`);
-  const status = t(partlyDone(run) ? "routines.status.partial" : `routines.status.${run.status}`);
-  return run.retried && run.status !== "queued" ? t(`routines.retried.${run.retried}`, { status }) : status;
-}
-
-export function routineRunTone(run: RoutineRun): string {
-  if (run.status === "waiting" || partlyDone(run) || ["needs-input", "limit-reached", "paused"].includes(run.goalStatus ?? "")) return "text-warning";
-  if (["failed", "missed"].includes(run.status) || ["failed", "blocked"].includes(run.goalStatus ?? "")) return "text-danger";
-  if (run.status === "running") return "text-accent";
-  if (run.status === "completed" && (!run.goalStatus || run.goalStatus === "completed")) return "text-success";
-  return "text-ink-secondary";
 }
 
 export function routineDateTime(at: number): string {
@@ -35,13 +17,8 @@ export function routineFinished(routine: Routine): boolean {
   return routine.schedule.type === "once" && routine.nextRunAt == null && routine.schedule.at <= Date.now();
 }
 
-export function routineScheduleState(routine: Routine): string {
-  if (routineFinished(routine)) return t("routines.finishedSchedule");
-  return routine.enabled ? t("routines.activeSchedule") : t("routines.pausedSchedule");
-}
-
 export function routineNextLabel(routine: Routine): string {
-  if (!routine.enabled) return routineScheduleState(routine);
+  if (!routine.enabled) return t(routineFinished(routine) ? "routines.finishedSchedule" : "routines.pausedSchedule");
   return routine.nextRunAt == null ? t("routines.noNextRun") : t("routines.nextRun", { time: routineDateTime(routine.nextRunAt) });
 }
 
@@ -73,19 +50,6 @@ export function probeLine(probe: NonNullable<Routine["probe"]>): string {
   let place = probe.url;
   try { const url = new URL(probe.url); place = url.hostname + (url.pathname.length > 1 ? url.pathname : ""); } catch { /* as given */ }
   return t(`routines.probe.${probe.kind as "feed" | "page" | "price"}`, { place });
-}
-
-/** The strip from the runs the app holds, so it moves the moment a run ends; the server's own says which were free
- * re-runs after an update problem and which the weekly limit skipped. */
-export function liveStrip(routine: Routine, runs: readonly RoutineRun[]): RoutineStripEntry[] {
-  const server = routine.strip ?? [];
-  const reruns = new Set(server.filter((entry) => entry.rerun).map((entry) => entry.at));
-  const skipped = new Set(server.filter((entry) => entry.outcome === "skipped").map((entry) => entry.at));
-  return runStrip(runs, routine).map((entry) => ({
-    ...entry,
-    ...(reruns.has(entry.at) ? { rerun: true as const } : {}),
-    ...(entry.outcome === "missed" && skipped.has(entry.at) ? { outcome: "skipped" as const } : {}),
-  }));
 }
 
 const templatePattern = (template: string) =>

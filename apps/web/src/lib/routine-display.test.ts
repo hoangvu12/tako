@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { RoutineRun } from "./routines";
 import { automationStatus, runLine } from "./automations";
-import { isLimitSkip, routineRunLabel, routineRunTone, routineRunsOn } from "./routine-display";
+import { isLimitSkip, routineRunsOn } from "./routine-display";
 
 describe("where a routine runs", () => {
   it("on a desktop, a routine starts while Tako is open there", () => {
@@ -13,22 +13,6 @@ describe("where a routine runs", () => {
       label: "Cloud desktop", hint: "Runs the whole job on the bot's cloud desktop while Tako is open.",
     });
     expect(routineRunsOn({ computer: "vm" }).label).toBe("The bot's private desktop");
-  });
-});
-
-describe("a run's status", () => {
-  const run = (patch: Partial<RoutineRun>) => ({ id: "r", routineId: "x", routineName: "Brief", botId: "b", status: "failed", manual: false, scheduledFor: 0, createdAt: 0, ...patch }) as RoutineRun;
-
-  it("reads partly done, in the waiting colour, when only a step failed after the reply came back", () => {
-    expect(routineRunLabel(run({ partial: true }))).toBe("Partly done");
-    expect(routineRunTone(run({ partial: true }))).toBe("text-warning");
-    expect(routineRunLabel(run({ partial: true, retried: "failed" }))).toBe("Retried after a failure · Partly done");
-  });
-
-  it("still reads failed, in red, for any other failure", () => {
-    expect(routineRunLabel(run({}))).toBe("Failed");
-    expect(routineRunTone(run({}))).toBe("text-danger");
-    expect(routineRunLabel(run({ status: "completed", partial: true }))).toBe("Completed");
   });
 });
 

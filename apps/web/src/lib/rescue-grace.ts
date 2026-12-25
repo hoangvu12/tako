@@ -8,7 +8,7 @@ export function mayTakeOver(bot: Pick<Bot, "fallback" | "modelSelection">, insta
   return Boolean(bot.fallback?.length) || instances.some((instance) => instance.snapshot.state === "available" && instance.instanceId !== bot.modelSelection?.instanceId);
 }
 
-export function useRescueGrace(busy: boolean, canTakeOver: boolean, key: string, graceMs = RESCUE_GRACE_MS): boolean {
+export function useRescueGrace(busy: boolean, canTakeOver: boolean, key: string): boolean {
   const [seen, setSeen] = useState({ busy, key, idleAt: null as number | null });
   const [, rerender] = useState(0);
   let current = seen;

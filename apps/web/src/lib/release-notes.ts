@@ -10,8 +10,8 @@ export type { LatestFeed, Release, ReleaseArea, ReleaseIcon, ReleaseItem, Releas
 export const DESKTOP_AREAS: readonly ReleaseArea[] = ["desktop", "server", "cli"];
 export const PHONE_AREAS: readonly ReleaseArea[] = ["phone", "server"];
 
-const readDirect = async (fetchImpl: typeof fetch, url: string) => {
-  const response = await fetchImpl(url, { cache: "no-store", headers: { accept: "application/json" } });
+const readDirect = async (url: string) => {
+  const response = await fetch(url, { cache: "no-store", headers: { accept: "application/json" } });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
   return response.json();
@@ -19,10 +19,9 @@ const readDirect = async (fetchImpl: typeof fetch, url: string) => {
 
 let releasesRead: Promise<Release[]> | null = null;
 
-export function loadReleases(options: { native?: boolean; fetch?: typeof fetch } = {}): Promise<Release[]> {
-  const fetchImpl = options.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
+export function loadReleases(options: { native?: boolean } = {}): Promise<Release[]> {
   const viaServer = () => api<{ releases?: unknown }>("/api/updates/changelog", { background: true, timeoutMs: 15_000 }).then(parseChangelog);
-  const direct = () => readDirect(fetchImpl, GITHUB_RELEASES_URL).then(parseGitHubReleases);
+  const direct = () => readDirect(GITHUB_RELEASES_URL).then(parseGitHubReleases);
   releasesRead ??= (options.native ? direct().catch(viaServer) : viaServer())
     .catch(() => [] as Release[])
     .then((list) => { if (!list.length) releasesRead = null; return list; });
@@ -41,9 +40,9 @@ export function useReleases(areas: readonly ReleaseArea[]): Release[] | null {
   return releases ? releasesFor(releases, areas) : null;
 }
 
-export async function loadLatestFeed(fetchImpl: typeof fetch = (...args) => fetch(...args)): Promise<LatestFeed | null> {
+export async function loadLatestFeed(): Promise<LatestFeed | null> {
   try {
-    const body = await readDirect(fetchImpl, LATEST_URL);
+    const body = await readDirect(LATEST_URL);
     return body ? parseLatestFeed(body) : null;
   } catch {
     return null;
@@ -103,10 +102,7 @@ export interface PendingUpdate { from: string | null; to: string }
 const pendingKey = (surface: string) => `tako-whats-new:pending:${surface}` as const;
 const toldKey = (surface: string) => `tako-whats-new:told:${surface}` as const;
 const digestKey = (surface: string) => `tako-whats-new:digest:${surface}` as const;
-const shownKey = (surface: string) => `tako-whats-new:shown:${surface}` as const;
 
-/** a release told with no notes shown, whose notes are owed once to a surface that never showed any */
-export const OWED_WITHOUT_NOTES = "0.2.37";
 const isVersion = (value: unknown): value is string => typeof value === "string" && /^\d+\.\d+\.\d+$/.test(value);
 
 interface Digest { from: string | null; last: string | null }
@@ -134,7 +130,6 @@ export function updateToTell(surface: string, updated: string | null, before: st
     }
     const pending = JSON.parse(store.getItem(pendingKey(surface)) ?? "null") as { from?: unknown; to?: unknown } | null;
     if (pending && isVersion(pending.to) && pending.to !== told) return { from: isVersion(pending.from) ? pending.from : null, to: pending.to };
-    if (told === OWED_WITHOUT_NOTES && !store.getItem(shownKey(surface))) return { from: null, to: OWED_WITHOUT_NOTES };
     return null;
   } catch {
     return null;
@@ -144,7 +139,6 @@ export function updateToTell(surface: string, updated: string | null, before: st
 export function updateTold(surface: string, version: string, store: SavedStorage | null | undefined = savedHereIfAllowed()): void {
   try {
     store?.setItem(toldKey(surface), version);
-    store?.setItem(shownKey(surface), version);
     store?.removeItem(pendingKey(surface));
     store?.setItem(digestKey(surface), JSON.stringify({ from: null, last: version }));
   } catch { /* asks again next launch */ }

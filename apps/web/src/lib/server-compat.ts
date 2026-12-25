@@ -1,32 +1,28 @@
 import { useEffect, useState } from "react";
 
 import { levelHas, SERVER_API_LEVEL, serverApiLevel, type ServerFeature } from "../../../../packages/shared/server-api";
-import { ApiError } from "@/state/api";
 
 export interface ServerCompat {
-  /** `capabilities.api`, or null for a server from before levels (or one that did not say). */
+  /** `capabilities.api`, or null for a server that did not say. */
   level: number | null;
   version: string | null;
-  /** Parts this page found the server without, by asking. */
-  missing: ServerFeature[];
 }
 
 const DESCRIPTOR = "/.well-known/tako/environment";
 
 let reading: Promise<ServerCompat> | null = null;
-let described: Omit<ServerCompat, "missing"> | null = null;
-const missing = new Set<ServerFeature>();
+let described: ServerCompat | null = null;
 const listeners = new Set<() => void>();
 const changed = () => { for (const listener of listeners) listener(); };
 
-async function describe(fetchImpl: typeof fetch): Promise<Omit<ServerCompat, "missing">> {
+async function describe(fetchImpl: typeof fetch): Promise<ServerCompat> {
   const answer = await fetchImpl(DESCRIPTOR, { cache: "no-store" }).then((res) => (res.ok ? res.json() : null), () => null).catch(() => null);
   if (answer && typeof answer === "object") return { level: serverApiLevel(answer), version: typeof answer.version === "string" ? answer.version : null };
   return { level: null, version: null };
 }
 
 export function currentServerCompat(): ServerCompat {
-  return { level: described?.level ?? null, version: described?.version ?? null, missing: [...missing] };
+  return described ?? { level: null, version: null };
 }
 
 export function readServerCompat(fetchImpl: typeof fetch = fetch): Promise<ServerCompat> {
@@ -36,29 +32,16 @@ export function readServerCompat(fetchImpl: typeof fetch = fetch): Promise<Serve
 
 export async function serverHas(feature: ServerFeature, fetchImpl: typeof fetch = fetch): Promise<boolean> {
   const { level } = await readServerCompat(fetchImpl);
-  return !missing.has(feature) && levelHas(level, feature) !== false;
+  return levelHas(level, feature) !== false;
 }
 
-/** A server's answer for a path it has no route for (apps/server/index.ts "no route: METHOD path"), not a refusal of a known one. */
-export function isMissingRoute(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 404 && /^no route\b/.test(error.message);
-}
-
-/** `read`, when the server can answer it: null when it cannot, and the part stays hidden for this page. */
+/** `read`, when the server can answer it: null when it cannot. */
 export async function whenServerHas<T>(feature: ServerFeature, read: () => Promise<T>): Promise<T | null> {
-  if (!(await serverHas(feature))) return null;
-  try {
-    return await read();
-  } catch (error) {
-    if (!isMissingRoute(error)) throw error;
-    missing.add(feature);
-    changed();
-    return null;
-  }
+  return (await serverHas(feature)) ? read() : null;
 }
 
 export function serverBehind(compat: ServerCompat): boolean {
-  return compat.missing.length > 0 || (compat.level !== null && compat.level < SERVER_API_LEVEL);
+  return compat.level !== null && compat.level < SERVER_API_LEVEL;
 }
 
 export function useServerCompat(): ServerCompat {
@@ -72,18 +55,8 @@ export function useServerCompat(): ServerCompat {
   return compat;
 }
 
-/** null until known. */
-export function useServerHas(feature: ServerFeature): boolean | null {
-  const compat = useServerCompat();
-  const [known, setKnown] = useState(described !== null);
-  useEffect(() => { void readServerCompat().then(() => setKnown(true), () => setKnown(true)); }, []);
-  if (!known) return null;
-  return !compat.missing.includes(feature) && levelHas(compat.level, feature) !== false;
-}
-
 /** Tests only. */
 export function resetServerCompat(): void {
   reading = null;
   described = null;
-  missing.clear();
 }

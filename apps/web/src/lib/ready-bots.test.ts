@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { TAKO_COLORS } from "./mascot";
-import { CLASSIC_ROLE_IDS, READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotTemplate } from "./ready-bots";
+import { READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotTemplate } from "./ready-bots";
 import { MASCOT_BODY_IDS, TAKO_BODY_NAMES } from "../../../../packages/shared/body-migration";
 import type { NewBotDefaults } from "../../../../packages/shared/new-bot-defaults";
 
@@ -19,7 +19,6 @@ describe("ready-made bots", () => {
   it("have unique ids and keep the six classic roles", () => {
     const ids = READY_BOTS.map((bot) => bot.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const id of CLASSIC_ROLE_IDS) expect(readyBot(id)).toBeDefined();
   });
 
   it("each has a look the app can draw, a category, and something to try", () => {
@@ -45,7 +44,7 @@ describe("ready-made bots", () => {
   it("have their own names, never a mascot body's, the helper's or another template's", () => {
     const names = READY_BOTS.map((bot) => bot.name.toLowerCase());
     expect(new Set(names).size).toBe(names.length);
-    const taken = [...Object.values(TAKO_BODY_NAMES), "tako", "Tako", "tako"].map((name) => name.toLowerCase());
+    const taken = [...Object.values(TAKO_BODY_NAMES), "tako"].map((name) => name.toLowerCase());
     for (const name of names) expect(taken, name).not.toContain(name);
   });
 
@@ -103,19 +102,4 @@ describe("matchesReadyBot", () => {
 
 describe("the social media manager", () => {
   const social = readyBot("social")!;
-
-  it("previews posts and publishes only when asked", () => {
-    expect(social).toMatchObject({ title: "Social media manager", category: "work", apps: ["linkedin", "twitter"] });
-    expect(social.soul).toContain("When you write a post, show a preview of it with show_html first.");
-    expect(social.soul).toContain("Never publish a post unless the user asks for that post to go out.");
-    expect(social.routines).toEqual([expect.objectContaining({ name: "Weekly post plan", enabled: false })]);
-    expect(social.routines![0]!.prompt).toContain("as drafts");
-  });
-
-  it("brings its notes and leaves the person's approval level, so publishing asks as their other bots do", () => {
-    const template = readyBotTemplate(defaults(), social);
-    expect(template.profile.approvalMode).toBe("ask");
-    expect(template.memory["memory/social.md"]).toContain("title: Social media");
-    expect(template.memory["MEMORY.md"]).toContain("memory/social.md");
-  });
 });

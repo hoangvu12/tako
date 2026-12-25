@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { heldPresence, PRESENCE_HOLD_MS, presenceKind, TYPING_MARK, workingMark, type PresenceKind } from "./presence-mark";
+import { heldPresence, PRESENCE_HOLD_MS, presenceKind, workingMark, type PresenceKind } from "./presence-mark";
 
 
 describe("what a running turn's mark shows", () => {

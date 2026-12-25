@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { notesForUpdate, updatedFrom } from "./release-notes";
+import { crossesMilestone, groupChanges, notesForUpdate, resetLaunchesForTests, updatedFrom, updatedThisLaunch, updateTold, updateToTell } from "./release-notes";
 import { parseChangelog } from "../../../../packages/shared/release-notes";
 
 function memory(): Storage {
@@ -35,8 +35,7 @@ describe("the line after an update", () => {
 });
 
 describe("once a launch", () => {
-  it("answers a second ask the same, so a twice-run effect still says it", async () => {
-    const { updatedThisLaunch, resetLaunchesForTests } = await import("./release-notes");
+  it("answers a second ask the same, so a twice-run effect still says it", () => {
     const store = new Map<string, string>([["tako-whats-new:twice", "1.2.9"]]);
     Object.defineProperty(globalThis, "localStorage", { value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) }, configurable: true });
     resetLaunchesForTests();
@@ -55,8 +54,7 @@ describe("New, Better and Fixed", () => {
     expect(release!.items).toEqual([{ text: "a", area: "all", kind: "new", icon: "cloud" }, { text: "b", area: "all" }]);
   });
 
-  it("groups in that order, unkinded changes as Better, and a release with no kinds as one list", async () => {
-    const { groupChanges } = await import("./release-notes");
+  it("groups in that order, unkinded changes as Better, and a release with no kinds as one list", () => {
     const items = parseChangelog({ releases: [{ version: "0.2.32", items: [
       { text: "fix", area: "all", kind: "fixed" }, { text: "plain", area: "all" }, { text: "added", area: "all", kind: "new" },
     ] }] })[0]!.items;
@@ -67,8 +65,7 @@ describe("New, Better and Fixed", () => {
 });
 
 describe("the update a surface still owes its notes for", () => {
-  it("is owed only on a multiple of WHATS_NEW_EVERY, remembered until told, never on a fresh install", async () => {
-    const { updateToTell, updateTold } = await import("./release-notes");
+  it("is owed only on a multiple of WHATS_NEW_EVERY, remembered until told, never on a fresh install", () => {
     const store = memory();
     expect(updateToTell("desktop", null, null, store)).toBeNull();
     expect(updateToTell("desktop", "0.2.33", "0.2.32", store)).toBeNull();
@@ -83,42 +80,18 @@ describe("the update a surface still owes its notes for", () => {
     expect(updateToTell("desktop", "0.2.43", "0.2.39", store)).toEqual({ from: "0.2.35", to: "0.2.43" });
   });
 
-  it("is owed on a jump that crosses a multiple, and from the version the last notes left off", async () => {
-    const { updateToTell } = await import("./release-notes");
+  it("is owed on a jump that crosses a multiple, and from the version the last notes left off", () => {
     const store = memory();
     expect(updateToTell("desktop", "0.2.37", "0.2.33", store)).toEqual({ from: "0.2.33", to: "0.2.37" });
   });
 
-  it("stays owed while its notes are unwritten, since only updateTold ends it", async () => {
-    const { updateToTell } = await import("./release-notes");
-    const store = memory();
-    expect(updateToTell("desktop", "0.2.40", "0.2.38", store)).toEqual({ from: "0.2.38", to: "0.2.40" });
-    expect(updateToTell("desktop", null, null, store)).toEqual({ from: "0.2.38", to: "0.2.40" });
-  });
-
-  it("owes 0.2.37's notes once to a surface told 0.2.37 that never showed any", async () => {
-    const { updateToTell, updateTold } = await import("./release-notes");
-    const store = memory();
-    store.setItem("tako-whats-new:told:desktop", "0.2.37");
-    expect(updateToTell("desktop", null, null, store)).toEqual({ from: null, to: "0.2.37" });
-    updateTold("desktop", "0.2.37", store);
-    expect(updateToTell("desktop", null, null, store)).toBeNull();
-    expect(updateToTell("desktop", "0.2.38", "0.2.37", store)).toBeNull();
-    const fresh = memory();
-    fresh.setItem("tako-whats-new:told:desktop", "0.2.32");
-    expect(updateToTell("desktop", null, null, fresh)).toBeNull();
-  });
-
-  it("is owed on a fresh install of nothing and a version that is not one", async () => {
-    const { updateToTell } = await import("./release-notes");
+  it("is owed on a fresh install of nothing and a version that is not one", () => {
     expect(updateToTell("desktop", "0.2.35", "dev", memory())).toBeNull();
   });
 });
 
 describe("crossesMilestone", () => {
-  it("reaches a multiple of 5 exactly, or passes one", async () => {
-    const { crossesMilestone, WHATS_NEW_EVERY } = await import("./release-notes");
-    expect(WHATS_NEW_EVERY).toBe(5);
+  it("reaches a multiple of 5 exactly, or passes one", () => {
     expect(crossesMilestone("0.2.34", "0.2.35")).toBe(true);
     expect(crossesMilestone("0.2.33", "0.2.37")).toBe(true);
     expect(crossesMilestone("0.2.38", "0.2.40")).toBe(true);

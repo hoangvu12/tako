@@ -4,9 +4,7 @@ import { WindowDragStrip } from "./components/DesktopCapabilities";
 import { StrictMode, useLayoutEffect } from "react";
 import { HOLD_ID } from "./lib/switch-hold-key";
 import { createRoot } from "react-dom/client";
-import {
-  BROWSER_SIGN_IN_FAILED, previewBrowserSignIn, readSessionState, SERVICE_TRUST_REASON, takeBrowserSignInFromLocation, takePairingCodeFromLocation,
-} from "./lib/session";
+import { readSessionState, SERVICE_TRUST_REASON, takePairingCodeFromLocation } from "./lib/session";
 import { productName } from "./lib/brand";
 import { PAGES_WITHOUT_THE_APP } from "./lib/pages-without-the-app";
 import { loadPageLanguage } from "./lib/language-preference";
@@ -19,7 +17,6 @@ import { startSyncedPrefs } from "./lib/synced-prefs";
 import { watchKeysForElsewhere } from "./lib/keys-elsewhere";
 import { watchFocusNav } from "./lib/focus-nav";
 import { watchComposerFocus } from "./lib/composer-focus";
-import { BrowserSignInPage } from "./pair/BrowserSignInPage";
 import { PairPage } from "./pair/PairPage";
 import { DesktopRefused } from "./pair/DesktopRefused";
 import { recoverDesktopOwner } from "./lib/desktop-owner";
@@ -54,14 +51,7 @@ const appPage = PAGES_WITHOUT_THE_APP.has(location.pathname) ? null : loadApp();
 async function chooseRoot(): Promise<React.ReactNode> {
   const reconnect = window.takoDesktop?.reconnect;
   if (location.pathname === "/reconnect" && reconnect) return <ReconnectScreen bridge={reconnect} />;
-  if (location.pathname === "/pair") {
-    const signIn = takeBrowserSignInFromLocation();
-    if (signIn) {
-      const preview = await previewBrowserSignIn(signIn);
-      return preview ? <BrowserSignInPage credential={signIn} owner={preview.owner} /> : <PairPage initialCode={null} reason={BROWSER_SIGN_IN_FAILED} />;
-    }
-    return <PairPage initialCode={takePairingCodeFromLocation()} />;
-  }
+  if (location.pathname === "/pair") return <PairPage initialCode={takePairingCodeFromLocation()} />;
   let session = await readSessionState();
   if (session.kind === "unauthenticated" && window.takoDesktop?.ownerResync) {
     const recovered = await recoverDesktopOwner(window.takoDesktop);

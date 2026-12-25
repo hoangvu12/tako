@@ -18,15 +18,13 @@ export async function openDirectScreen(url: string, options: {
   signal: AbortSignal;
   fetch?: typeof fetch;
   RTCPeerConnection?: typeof RTCPeerConnection;
-  now?: () => number;
   connectMs?: number;
   /** STUN for both sides (tests pass none). */
   iceServers?: readonly string[];
 }): Promise<DirectScreen> {
-  const now = options.now ?? Date.now;
   const Peer = options.RTCPeerConnection ?? (typeof RTCPeerConnection === "function" ? RTCPeerConnection : undefined);
   if (!Peer) return { fallback: "unsupported" };
-  if (blocked && now() < blocked.until) return { fallback: "recent-failure" };
+  if (blocked && Date.now() < blocked.until) return { fallback: "recent-failure" };
   let pc: RTCPeerConnection;
   const stun = options.iceServers ?? SCREEN_DIRECT_ICE_SERVERS;
   options.signal.throwIfAborted();
@@ -34,7 +32,7 @@ export async function openDirectScreen(url: string, options: {
   catch { return { fallback: "unsupported" }; }
   const remember = (fallback: ScreenFallbackReason): DirectScreen => {
     pc.close();
-    if (fallback !== "signal-failed") blocked = { until: now() + SCREEN_DIRECT_RETRY_MS };
+    if (fallback !== "signal-failed") blocked = { until: Date.now() + SCREEN_DIRECT_RETRY_MS };
     return { fallback };
   };
   const abort = () => pc.close();
@@ -67,7 +65,7 @@ export async function openDirectScreen(url: string, options: {
     if (outcome !== "open") return remember(outcome);
     const dropped = () => {
       if (pc.connectionState !== "failed" && pc.connectionState !== "closed") return;
-      blocked = { until: now() + SCREEN_DIRECT_RETRY_MS };
+      blocked = { until: Date.now() + SCREEN_DIRECT_RETRY_MS };
       channel.close();
     };
     pc.addEventListener("connectionstatechange", dropped);

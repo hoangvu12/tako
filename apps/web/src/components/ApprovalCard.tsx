@@ -8,7 +8,8 @@ import { SkillFiles, SkillRequestPreview } from "@/components/SkillRequestPrevie
 import { outboundSummary } from "@/lib/approval-summary";
 import { appToolWords } from "@/lib/app-tools";
 import { ReviewRecord, showsReviewRecord } from "./ReviewCards";
-import { cadenceWhen, niceDate, niceTime, scheduleLabel } from "@/lib/schedule-label";
+import { formatTime } from "@/lib/format-time";
+import { cadenceWhen, niceDate, scheduleLabel } from "@/lib/schedule-label";
 import { cronCadence, cronScheduleLabel } from "../../../../packages/shared/cron-label";
 import { spellOutHiddenCharacters } from "../../../../packages/shared/hidden-characters";
 import { routineSetsScript, type RoutineRequestSchedule } from "../../../../packages/shared/routine-request";
@@ -108,8 +109,8 @@ export function toolLabel(tool?: string): string {
 export function plainWhen(schedule: RoutineRequestSchedule): string {
   if (schedule.type === "once") {
     return new Date(schedule.at).toDateString() === new Date().toDateString()
-      ? t("approval.applied.today", { time: niceTime(schedule.at) })
-      : `${niceDate(schedule.at)}, ${niceTime(schedule.at)}`;
+      ? t("approval.applied.today", { time: formatTime(schedule.at) })
+      : `${niceDate(schedule.at)}, ${formatTime(schedule.at)}`;
   }
   if (schedule.type === "cron") {
     const cadence = cronCadence(schedule.expression);

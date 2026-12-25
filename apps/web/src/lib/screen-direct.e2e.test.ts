@@ -9,8 +9,7 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import { openDirectScreen, resetDirectScreen } from "./screen-direct";
 
 const root = fileURLToPath(new URL("../../../..", import.meta.url));
-// TAKO_SCREEN_BENCH_RATE (bytes per second) measures a heavier screen; 25 Mbit/s is about 3276800
-const RATE = Number(process.env.TAKO_SCREEN_BENCH_RATE) || 320 * 1024;
+const RATE = 320 * 1024;
 const MEASURE_MS = 2_000;
 const Peer = NodePeer as unknown as typeof RTCPeerConnection;
 const base = "/api/desktop-viewer/vps/test-bot";
@@ -101,7 +100,6 @@ it("carries the screen and the person's input peer to peer", async () => {
   channel.send(Buffer.from("key-a"));
   await expect.poll(() => Buffer.concat(messages).includes(Buffer.from([0xfe, ...Buffer.from("key-a")])), { timeout: 5_000 }).toBe(true);
   const direct = await rate(() => received);
-  console.log(`direct screen: ${direct} B/s (desktop sends ${RATE} B/s)`);
   expect(direct).toBeGreaterThan(RATE * 0.8);
   result.close();
 }, 30_000);
@@ -137,7 +135,6 @@ it("falls back to the relay without an error when ICE cannot connect, and counts
   socket.write(maskedFrame(Buffer.from("key-b")));
   await expect.poll(() => Buffer.concat(payloads).includes(Buffer.from([0xfe, ...Buffer.from("key-b")])), { timeout: 5_000 }).toBe(true);
   const relay = await rate(() => received);
-  console.log(`relay screen: ${relay} B/s (desktop sends ${RATE} B/s)`);
   expect(relay).toBeGreaterThan(RATE * 0.8);
   socket.destroy();
 
@@ -151,7 +148,6 @@ it("falls back to the relay without an error when ICE cannot connect, and counts
   expect(stats.paths).toEqual({ direct: 1, "cloudflare-turn": 0, "our-relay": 1 });
   await expect.poll(async () => (await linkFetch()("/api/desktop-viewer/transport").then((response) => response.json()) as typeof stats).relay.bytesSent).toBeGreaterThan(0);
   const after = await linkFetch()("/api/desktop-viewer/transport").then((response) => response.json()) as typeof stats;
-  console.log(`wire bytes: direct ${after.direct.bytesSent}, relay ${after.relay.bytesSent}`);
   expect(JSON.stringify(after)).not.toMatch(/127\.0\.0\.1|test-bot|Mac/);
   expect(JSON.stringify(after)).not.toContain(token);
 }, 60_000);
