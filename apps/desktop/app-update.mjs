@@ -452,9 +452,7 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
     const byHand = async () => installerUrl(version, installerIn(sums, version, platform, { appImage }), fetchImpl);
     if (where === "readonly") { stuck = null; manual = { version, url: platform === "darwin" ? DOWNLOAD_PAGE : await byHand() }; report(version, "read_only"); return null; }
     if (where === "portable") { stuck = null; manual = { version, url: await byHand() }; report(version, "portable"); return null; }
-    const askedAgain = again;
-    again = false;
-    if (installer.failed?.(version) && !askedAgain) { stuck = null; manual = { version, url: await byHand() }; report(version, "did_not_install"); return null; }
+    if (installer.failed?.(version) && !again) { stuck = null; manual = { version, url: await byHand() }; report(version, "did_not_install"); return null; }
     stuck = manual = null;
     await refreshPolicy();
     const hold = holds(version);
@@ -511,7 +509,7 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
       try { onFailed(message, { stage: error instanceof UpdateError ? error.stage : null, reason: failReason(error) }); } catch {}
       await fallback.check();
       return null;
-    }).finally(() => { checking = null; tell(); });
+    }).finally(() => { checking = null; again = false; tell(); });
     tell();
     return checking;
   }

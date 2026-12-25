@@ -678,14 +678,33 @@ test("waking during an update check leaves one look every half hour, not two", a
 });
 
 test("a version that did not install is tried once more when the person asks, and offered by hand at the checks after", async () => {
-  let refused = true, tries = 0;
-  const w = world({ options: { installer: { failed: () => refused, prepare: async () => { tries += 1; throw new Error("signature refused"); }, install() {} } } });
+  let tries = 0;
+  const w = world({ options: { installer: { failed: () => true, prepare: async () => { tries += 1; throw new Error("signature refused"); }, install() {} } } });
   await w.updater.check();
   assert.equal(tries, 0);
   await w.updater.check({ again: true });
   assert.equal(tries, 1);
   await w.updater.check();
   assert.equal(tries, 1);
+  assert.equal(w.updater.state().manual?.version, "1.1.0");
+  done(w);
+});
+
+test("asking again while the release cannot be read, or where the app cannot be replaced, does not make a later check install by itself", async () => {
+  let place = null, tries = 0;
+  const w = world({ options: { blocked: async () => place, installer: { failed: () => true, prepare: async () => { tries += 1; }, install() {} } } });
+  const manifestText = w.routes.get(DESKTOP_MANIFEST_URL);
+  w.routes.delete(DESKTOP_MANIFEST_URL);
+  await w.updater.check({ again: true });
+  w.routes.set(DESKTOP_MANIFEST_URL, manifestText);
+  await w.updater.check();
+  assert.equal(tries, 0);
+
+  place = "readonly";
+  await w.updater.check({ again: true });
+  place = null;
+  await w.updater.check();
+  assert.equal(tries, 0);
   assert.equal(w.updater.state().manual?.version, "1.1.0");
   done(w);
 });
