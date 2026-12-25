@@ -57,7 +57,7 @@ function backgroundEngine(instanceId: string, driverKind: string) {
 
 const bot = (id: string, instanceId: string): SideJobBot => ({ id, name: `Bot ${id}`, threadId: `main-${id}`, modelSelection: { instanceId } });
 
-function setup(options: { helper?: { instanceId: string; model?: string } | null; modelAllowed?: SideJobsDeps["modelAllowed"]; smallModels?: SideJobsDeps["smallModels"] } = {}) {
+function setup(options: { helper?: { instanceId: string; model?: string } | null; smallModels?: SideJobsDeps["smallModels"] } = {}) {
   const claude = textEngine("claude", "claudeAgent");
   const openrouter = textEngine("openrouter", "openai-compat");
   const acp = backgroundEngine("grok", "grokAgent");
@@ -80,7 +80,6 @@ function setup(options: { helper?: { instanceId: string; model?: string } | null
     bot: (id) => state.bots.get(id),
     instance: (id) => state.instances.get(id) ?? null,
     helper: () => state.helper,
-    ...(options.modelAllowed ? { modelAllowed: options.modelAllowed } : {}),
     smallModels: options.smallModels ?? { refused: () => new Set(), remember: () => {} },
     book: (row, tokensReported) => state.booked.push({ row, tokensReported }),
     log: (line) => state.logs.push(line),
@@ -146,7 +145,7 @@ describe("the helper setting", () => {
 
 describe("the setup card's answers", () => {
   const catalog: SideJobInstance["models"] = { default: "x-large", options: [{ id: "x-large", label: "X large" }, { id: "x-mini", label: "X mini" }] };
-  function card(options: { quickModelsUsable?: boolean; modelAllowed?: SideJobsDeps["modelAllowed"]; reply?: () => string } = {}) {
+  function card(options: { quickModelsUsable?: boolean; reply?: () => string } = {}) {
     const remembered: string[] = [];
     const booked: Booked[] = [];
     const api = textEngine("api", "openai-compat", options.reply, catalog);
@@ -157,7 +156,6 @@ describe("the setup card's answers", () => {
       bot: (id) => ({ ...bot(id, id), modelSelection: { instanceId: id, model: id === "api" ? "x-large" : undefined } }),
       instance: (id) => instances.get(id) ?? null,
       helper: () => ({ instanceId: "claude" }),
-      ...(options.modelAllowed ? { modelAllowed: options.modelAllowed } : {}),
       smallModels: { refused: () => new Set(), remember: (_instance, model) => remembered.push(model) },
       book: (row, tokensReported) => booked.push({ row, tokensReported }),
     });
@@ -172,12 +170,10 @@ describe("the setup card's answers", () => {
     expect(claude.calls[0]!.options?.model).toBeUndefined();
   });
 
-  it("name no model where the sign-in refuses small ones or the workspace has not assigned it", async () => {
-    for (const options of [{ quickModelsUsable: false }, { modelAllowed: () => false }]) {
-      const { jobs, api } = card(options);
-      await jobs.text("setup-suggestions", "api")!.generateText("p");
-      expect(api.calls[0]!.options?.model, JSON.stringify(options)).toBeUndefined();
-    }
+  it("name no model where the sign-in refuses small ones", async () => {
+    const { jobs, api } = card({ quickModelsUsable: false });
+    await jobs.text("setup-suggestions", "api")!.generateText("p");
+    expect(api.calls[0]!.options?.model).toBeUndefined();
   });
 
   it("remember a refused fast model, so the next card skips it", async () => {
@@ -393,14 +389,6 @@ describe("when the helper is not used", () => {
     }
   });
 
-  it("is never a model a hosted workspace has not been assigned", () => {
-    const assigned = (selection: { instanceId: string; model: string }) => selection.instanceId === "claude" && selection.model === "company-haiku";
-    expect(setup({ helper: { instanceId: "claude", model: "claude-opus-5-5" }, modelAllowed: assigned }).jobs.text("memory", "pi")).toBeNull();
-    expect(setup({ helper: { instanceId: "claude", model: "company-haiku" }, modelAllowed: assigned }).jobs.text("memory", "pi")?.via).toBe("helper");
-    // with no model named the instance uses its own default, which a hosted workspace already limits
-    expect(setup({ helper: { instanceId: "claude" }, modelAllowed: assigned }).jobs.text("memory", "pi")?.via).toBe("helper");
-  });
-
   it("is skipped when the instance is not connected, switched off, or has no one-off text call of its own", () => {
     const missing = setup({ helper: { instanceId: "gone" } });
     expect(missing.jobs.text("memory", "pi")).toBeNull();
@@ -438,7 +426,6 @@ describe("when the helper is not used", () => {
     const lookups = {
       "the setting": broken({ helper: () => { throw new Error("config.json could not be read"); } }),
       "the instance": broken({ instance: (id) => { if (id === "claude") throw new Error("the registry is reloading"); return turnsOnly("pi", "piAgent"); } }),
-      "the hosted list": broken({ helper: () => ({ instanceId: "claude", model: "m" }), modelAllowed: () => { throw new Error("no catalog"); } }),
     };
     for (const [what, { jobs, logs, claude }] of Object.entries(lookups)) {
       for (let i = 0; i < 3; i += 1) {
@@ -568,7 +555,7 @@ describe("memory upkeep through the resolver", () => {
 });
 
 describe("the quick reply while a bot works", () => {
-  function quickSetup(options: { helper?: { instanceId: string } | null; modelAllowed?: SideJobsDeps["modelAllowed"] } = {}) {
+  function quickSetup(options: { helper?: { instanceId: string } | null } = {}) {
     const fast = textEngine("api", "openai-compat", () => "api wrote this", { default: "big-model", options: [{ id: "big-model", label: "Big" }, { id: "big-model-mini", label: "Big mini" }] });
     const codex = backgroundEngine("codex", "codex");
     const helper = textEngine("claude", "claudeAgent", undefined, { default: "claude-main", options: [{ id: "claude-main", label: "Main" }] });
@@ -579,7 +566,6 @@ describe("the quick reply while a bot works", () => {
       bot: (id) => bots.get(id), instance: (id) => instances.get(id) ?? null,
       helper: () => options.helper ?? null, smallModels: { refused: () => new Set(), remember: () => {} },
       book: (row, tokensReported) => booked.push({ row, tokensReported }),
-      ...(options.modelAllowed ? { modelAllowed: options.modelAllowed } : {}),
     });
     return { jobs, fast, codex, helper, booked, bots };
   }
@@ -608,10 +594,9 @@ describe("the quick reply while a bot works", () => {
     expect(codex.calls[0]?.options?.model).toBe("codex-main");
   });
 
-  it("never goes to the helper or another engine: without the bot's own call or model, nothing writes it", () => {
+  it("never goes to the helper or another engine: without the bot's own call, nothing writes it", () => {
     const { jobs, helper } = quickSetup({ helper: { instanceId: "claude" } });
     expect(jobs.text("side-reply", "pi")).toBeNull();
-    expect(quickSetup({ modelAllowed: () => false }).jobs.text("side-reply", "api")).toBeNull();
     expect(helper.calls).toHaveLength(0);
   });
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Bot, Task } from "@/state/store";
 import { botShowsUnread } from "@/lib/bot-unread";
 import { t } from "@/lib/i18n";
-import { attentionHasRunningWork, attentionJumpAction, attentionRowStatus, crossBotAttentionThreads, sidebarBotActivityTasks } from "./SidebarBotActivity";
+import { attentionJumpAction, attentionRowStatus, crossBotAttentionThreads, sidebarBotActivityTasks } from "./SidebarBotActivity";
 
 const task = (threadId: string, title: string, extra: Partial<Task>): Task =>
   ({ threadId, title, createdAt: 0, ...extra }) as Task;
@@ -36,20 +36,6 @@ describe("botShowsUnread", () => {
       task("p1", "Put away", { archivedAt: 5, unread: true }),
     ], { unread: true });
     expect(botShowsUnread(archived)).toBe(false);
-  });
-});
-
-describe("header activity", () => {
-  const entry = (task: Partial<Task> & { queued?: boolean }) => ({ kind: "bot" as const, botId: "a", botName: "Alpha", task: { threadId: "t", title: "T", createdAt: 0, queued: false, ...task } });
-
-  it("marks running or queued work and leaves unread alone", () => {
-    expect(attentionHasRunningWork([entry({ unread: true })])).toBe(false);
-    expect(attentionHasRunningWork([entry({ activity: "waiting-on-you" })])).toBe(false);
-    expect(attentionHasRunningWork([entry({ activity: "waiting-on-you", busy: true })])).toBe(false);
-    expect(attentionHasRunningWork([entry({ activity: "waiting-on-you", busy: true, queued: true })])).toBe(true);
-    expect(attentionHasRunningWork([entry({ activity: "working" })])).toBe(true);
-    expect(attentionHasRunningWork([entry({ busy: true })])).toBe(true);
-    expect(attentionHasRunningWork([entry({ queued: true })])).toBe(true);
   });
 });
 

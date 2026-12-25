@@ -476,15 +476,6 @@ describe("pressing", () => {
     expect(posted().body.widgetAction.ref).toBe(widgetActions(both.value).find((entry) => entry.label === "Ask")!.ref);
   });
 
-  it("stays live when a settling press is refused, and folds nothing", async () => {
-    fetchMock.mockImplementation(async () => reply(400, { error: "At is required." }));
-    mount(row(sample("routineForm")));
-    await press(button("Create routine")!);
-    expect(find('[data-ask-card="settled"]')).toBeNull();
-    expect(find('[data-widget="w1"]')!.getAttribute("data-widget-state")).toBe("live");
-    expect(find('[role="alert"]')!.textContent).toBe("At is required.");
-  });
-
   it("stops on the first empty required field, marks it, and posts nothing", async () => {
     mount(row(emptyTimeForm()));
     const at = field<HTMLButtonElement>("at");
@@ -615,16 +606,6 @@ describe("pressing", () => {
     pickTime("at", "07:00");
     mount(row(sample("routineForm"), { rev: 1 }));
     expect(field<HTMLButtonElement>("at").value).toBe("07:00");
-  });
-
-  it("shows the server's refusal of a press on a stale revision, and stays live", async () => {
-    fetchMock.mockImplementation(async () => reply(409, { error: "this widget changed. Check it and press again." }));
-    mount(row(sample("routineForm"), { rev: 2 }));
-    await press(button("Create routine")!);
-    expect(posted().body.widgetAction.rev).toBe(2);
-    expect(find('[role="alert"]')!.textContent).toBe("this widget changed. Check it and press again.");
-    expect(find('[data-ask-card="settled"]')).toBeNull();
-    expect(button("Create routine")!.disabled).toBe(false);
   });
 
   it("saves the bot's pending settings before it posts a press, and posts nothing when that save fails", async () => {

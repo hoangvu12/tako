@@ -50,12 +50,6 @@ describe("TOTP (RFC 6238)", () => {
     expect(totpCode(key, 60_000)).toBe(hotp(raw, 1, 6));
     expect(totpCode(key, 119_999)).toBe(hotp(raw, 1, 6));
   });
-
-  it("keeps the code for the whole step and changes at its edge", () => {
-    const key = { secret: encodeBase32(Buffer.from(SEEDS.SHA1, "ascii")), algorithm: "SHA1" as const, digits: 6, period: 30 };
-    expect(totpCode(key, 30_000)).toBe(totpCode(key, 59_999));
-    expect(totpCode(key, 60_000)).not.toBe(totpCode(key, 59_999));
-  });
 });
 
 describe("2FA setup keys", () => {

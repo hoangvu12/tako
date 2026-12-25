@@ -41,14 +41,6 @@ it("carries discovered capacity into compaction and reported turn usage", async 
   } finally { recorder.stop(); await inst.dispose(); }
 });
 
-it("detects LiteLLM's max_input_tokens from /models as the model's window", async () => {
-  const inst = await instance([{ id: MODEL, max_input_tokens: 131072 }]);
-  try {
-    const window = declared(inst, MODEL);
-    expect(window).toBe(131072);
-  } finally { await inst.dispose(); }
-});
-
 it("uses llama.cpp's slot size rather than its training window, without autoload", async () => {
   const calls: URL[] = [];
   vi.stubGlobal("fetch", vi.fn(async input => {

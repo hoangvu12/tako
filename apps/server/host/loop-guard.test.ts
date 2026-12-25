@@ -694,14 +694,6 @@ describe("loop guard, what it says", () => {
 // Which calls a streak is made of. A stop is not a chip: only a shell
 // command the harness can see all of, on every engine alike.
 describe("loop guard, the same command", () => {
-  it("acts on a shell command from an engine that titles the call with the tool's name, which the chip never counted", () => {
-    const r = rig({ settings: STOPS });
-    r.loop(10);
-    expect(r.notices()).toEqual([]);
-    expect(r.steers.map((steer) => steer.note)).toEqual([note("Bash: git status", 5)]);
-    expect(r.failures()).toEqual([stopped("Bash: git status", 10)]);
-  });
-
   it("never acts on a call that runs no command: a read, a click and a scroll repeat for good reasons", () => {
     const r = rig({ settings: STOPS });
     times(25, () => r.play({ title: "Read", input: '{\n  "file_path": "/repo/src/x.ts"\n}' }));

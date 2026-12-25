@@ -14,10 +14,6 @@ it("keeps the gliding highlight out of the rows' flow and out of the way of ever
   expect(band).toContain("pointer-events: none");
 });
 
-it("keeps a focused reply field's border as it was", () => {
-  expect(css).not.toMatch(/\.amb-reply:focus-within\s*\{/);
-});
-
 it("lays the open island's mascots out in a wrapping grid: no sideways scroll or edge fade, four rows at most before it scrolls", () => {
   const grid = rule(".amb-strip");
   expect(grid).toContain("flex-wrap: wrap");

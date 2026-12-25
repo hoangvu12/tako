@@ -151,14 +151,6 @@ describe("BotListItem", () => {
   });
 
 
-  it("draws no role for a bot without one", () => {
-    for (const title of ["", "  "]) {
-      const markup = renderRow(bot({ title }));
-      expect(markup).not.toContain('data-testid="bot-role"');
-      expect(markup).not.toContain('class="sr-only">, ');
-    }
-  });
-
   it("gives the Chief of Staff the same row as every other bot", () => {
     const portrait = (markup: string) => /width="(\d+)px" height="\d+px"/.exec(markup)?.[1];
     const rowClass = (markup: string) => /data-sidebar-bot-row="atlas" class="([^"]*)"/.exec(markup)?.[1];

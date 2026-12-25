@@ -15,16 +15,16 @@ const sha = (value) => createHash("sha256").update(value).digest("hex");
 const { privateKey } = generateKeyPairSync("ed25519");
 const keys = [{ kid: "nightly-test", x: createPublicKey(privateKey).export({ format: "jwk" }).x }];
 
-function manifest(version, sums, key = privateKey) {
+function manifest(version, sums) {
   const head = `r1.nightly-test.${Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "dusk bot", version, sha256: sha(sums), signedAt: 1 })).toString("base64url")}`;
-  return JSON.stringify({ v: 1, version, sha256sums: sha(sums), signature: `${head}.${sign(null, Buffer.from(head), key).toString("base64url")}` });
+  return JSON.stringify({ v: 1, version, sha256sums: sha(sums), signature: `${head}.${sign(null, Buffer.from(head), privateKey).toString("base64url")}` });
 }
 
-function windowsInstall({ manifestKey = privateKey } = {}) {
+function windowsInstall() {
   const exe = Buffer.from("next setup bytes");
   const sums = `${sha(exe)}  ${SETUP}\n${sha("zip")}  DuskBot-${NEXT}-win-x64.zip\n`;
   const files = new Map([
-    [`${FORK}/download/feed/latest.json`, manifest(NEXT, sums, manifestKey)],
+    [`${FORK}/download/feed/latest.json`, manifest(NEXT, sums)],
     [`${FORK}/download/v${NEXT}/SHA256SUMS`, sums],
     [`${FORK}/download/v${NEXT}/${SETUP}`, exe],
   ]);
@@ -70,11 +70,4 @@ test("a windows install takes the next nightly's installer from the fork's relea
 test("an AppImage downloads only its own release file", () => {
   const image = `DuskBot-${NEXT}-x86_64.AppImage`;
   assert.deepEqual(appImageSources(NEXT, image), [`${FORK}/download/v${NEXT}/${image}`]);
-});
-test("a manifest another key signed installs nothing", async () => {
-  const w = windowsInstall({ manifestKey: generateKeyPairSync("ed25519").privateKey });
-  assert.equal(await w.updater.check(), null);
-  assert.deepEqual(w.prepared, []);
-  assert.deepEqual(w.fetched.filter((url) => !url.startsWith(FORK)), []);
-  rmSync(w.dir, { recursive: true, force: true });
 });

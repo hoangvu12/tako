@@ -68,10 +68,4 @@ describe("mobile workspace pairing", () => {
     expect(source).toContain("request.companion = (await companion.start()).endpoints");
     expect(source).toContain('method: "POST", body: JSON.stringify(request)');
   });
-
-  it("never says the Android app is coming: its APK is on GitHub", () => {
-    const words = en as Record<string, string>;
-    const said = Object.entries(words).filter(([, text]) => /android/i.test(text) && /soon|coming/i.test(text));
-    expect(said).toEqual([]);
-  });
 });

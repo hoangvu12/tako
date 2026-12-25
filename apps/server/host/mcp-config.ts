@@ -20,8 +20,6 @@ export interface McpConfigDeps {
   appCatalog?: Pick<ChatAppsMcp, "probeOptions" | "serverChanged" | "forgetServer"> & Partial<Pick<ChatAppsMcp, "hasApps">>;
   /** Whether each command server starts for each bot: checked again when one is added, changed, turned on or restarted. */
   health?: { changed(name: string): void };
-  /** A server was added or removed on purpose: a Cloud home's routines wait while every connection is gone. */
-  connectionsChanged?(change: "added" | "removed"): void;
   /** How bots' turns reach a URL server here: through the broker where turns are boxed (null: directly). */
   botsPath?(): BrokerPath | null;
   /** How Test starts a command server when no bot asks: as the turns of its bot, or of any bot (apps/server/mcp-probe.ts `asBot`). */
@@ -119,7 +117,6 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
       persistMcpServers({ ...current, [name]: server });
       appCatalog?.serverChanged(name);
       health?.changed(name);
-      deps.connectionsChanged?.("added");
       return saved(201);
     }),
     addMany: (read) => held(async () => {
@@ -136,7 +133,6 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
         return { status: 400, error: `You can add at most ${MAX_MCP_SERVERS} MCP servers.` };
       }
       persistMcpServers({ ...current, ...servers });
-      deps.connectionsChanged?.("added");
       return announced({ status: 201, body: { ...mcpServerResponse(), added: names } });
     }),
     replace: (name, server) => write(() => {
@@ -186,7 +182,6 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
       persistMcpServers(next);
       mcpOAuth.forget(name);
       appCatalog?.forgetServer(name);
-      deps.connectionsChanged?.("removed");
       return saved(200);
     }),
     test: async (name, { signal, asBot }) => {

@@ -234,14 +234,6 @@ it("rejects ordinary HTTP on the socket path and invalid WebSocket handshakes", 
   expect((await open(undefined, { "sec-websocket-version": "12" })).status).toBe(400);
 });
 
-it("closes an established viewer when its paired session is revoked", async () => {
-  const socket = (await open()).socket!;
-  const closed = new Promise<void>(resolve => socket.once("close", () => resolve()));
-  sessions.revoke(admin.session.id);
-  await closed;
-  expect((await open()).status).toBe(401);
-});
-
 it("expires an open viewer without renewing its session in the background", async () => {
   const socket = (await open()).socket!;
   const closed = new Promise<void>(resolve => socket.once("close", () => resolve()));

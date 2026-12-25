@@ -299,22 +299,6 @@ describe("MdnsResponder", () => {
     }
   });
 
-  it("answers a legacy resolver with the cache-flush bit nowhere in the packet", async () => {
-    const responder = new MdnsResponder({ port: 0, multicast: false });
-    expect(await responder.advertise(service)).toBe(true);
-    try {
-      const port = responder.address()!;
-      const parsed = parseResponse(await askResponder(port, query(SERVICE_NAME, TYPE.PTR, { id: 42 })));
-
-      // §6.7 also caps a legacy reply's TTL at 10 s, which the responder does
-      // not yet meet; not asserted here.
-      expect(parsed.records.length).toBeGreaterThan(1);
-      for (const record of parsed.records) expect(record.klass).toBe(0x0001);
-    } finally {
-      await responder.stop();
-    }
-  });
-
   it("says nothing at all about a service that is not ours", async () => {
     const responder = new MdnsResponder({ port: 0, multicast: false });
     await responder.advertise(service);

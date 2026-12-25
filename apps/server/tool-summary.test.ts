@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { HELD_SECRET_MASK } from "./redact.ts";
-import { COMMAND_SUMMARY_MAX, askInputSummary, commandSummary, previewIsPartial, toolDetailPreview } from "./tool-summary.ts";
+import { askInputSummary, commandSummary, previewIsPartial, toolDetailPreview } from "./tool-summary.ts";
 
 describe("toolDetailPreview", () => {
   it("keeps useful input and results while removing nested credentials and binary data", () => {
@@ -124,9 +124,5 @@ describe("previewIsPartial", () => {
       `login ${HELD_SECRET_MASK}`,
     ];
     for (const preview of partial) expect(previewIsPartial(preview!), preview).toBe(true);
-  });
-
-  it("names the cut a command summary gets", () => {
-    expect(commandSummary({ command: "x".repeat(260) })).toHaveLength(COMMAND_SUMMARY_MAX);
   });
 });

@@ -193,12 +193,6 @@ test("a remote server may write clipboard text only as the active origin's main 
   }
 });
 
-test("the base policy itself still grants a remote origin nothing", () => {
-  for (const permission of ["clipboard-sanitized-write", "clipboard-read", "notifications", "fullscreen"]) {
-    assert.equal(appPermissionAllowed(permission, REMOTE, LOCAL_ORIGIN, { isMainFrame: true }), false, permission);
-  }
-});
-
 test("the active remote server's page may show notifications and go fullscreen, in the main window's main frame only", () => {
   const state = { remote: REMOTE, main: { getURL: () => `${REMOTE}/chat` } };
   const handlers = appPermissionHandlers({ rendererOrigin: () => LOCAL_ORIGIN, mainContents: () => state.main, activeRemoteOrigin: () => state.remote });

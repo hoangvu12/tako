@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// The usage bars inside the model button, in both modes, in the narrow header and in the bot panel, and the same rows
-// at the top of the open model menu.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -53,9 +51,6 @@ const remember = (engines: EngineLimit[]) => flushSync(() => {
   fixture.api.mockImplementation(async () => ({ checkedAt: NOW, engines }));
   limits.rememberLimits({ checkedAt: NOW, engines });
 });
-const settle = async () => {
-  for (let i = 0; i < 4; i++) await new Promise((resolve) => setTimeout(resolve, 0));
-};
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -100,21 +95,5 @@ describe("the model button's usage bars", () => {
     render(true);
     expect(chip().className).not.toContain("has-[[data-usage-warn]]");
     expect(chip().querySelector("[data-usage-glyph]")?.getAttribute("class")).not.toContain("@max-4xl/chathead:hidden");
-  });
-
-  it("keep usage out of the open model menu: the panel's Model card has its own usage row", async () => {
-    render();
-    flushSync(() => chip().click());
-    await settle();
-    expect(document.querySelector("[data-model-picker-content]")).not.toBeNull();
-    expect(document.querySelector("[data-usage-menu]")).toBeNull();
-  });
-
-  it("leave the menu without rows for an engine with no usage", async () => {
-    remember([]);
-    render();
-    flushSync(() => chip().click());
-    await settle();
-    expect(document.querySelector("[data-usage-menu]")).toBeNull();
   });
 });

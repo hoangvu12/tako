@@ -80,12 +80,6 @@ describe("writeTurnHandoff", () => {
     for (const path of written.slice(0, 2)) expect(existsSync(path)).toBe(false);
     for (const path of written.slice(2)) expect(existsSync(path)).toBe(true);
   });
-
-  it("returns null when the handoff cannot be written", () => {
-    process.env.DUSK_DATA_DIR = join(tmpdir(), "dusk-handoff-", "does-not-exist", "nested");
-    expect(writeTurnHandoff({ threadId: "t", turnId: "u", toolCalls: 0, messages: [] })).not.toBeNull();
-    rmSync(join(tmpdir(), "dusk-handoff-"), { recursive: true, force: true });
-  });
 });
 
 describe("classifyContinuable", () => {

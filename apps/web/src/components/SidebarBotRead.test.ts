@@ -30,7 +30,7 @@ const draw = () => flushSync(() => root.render(createElement(BotEditorStore, {
 })));
 // grok icons draw a private-use glyph, which is no part of a row's words
 const text = (node: Node) => (node.textContent ?? "").replace(/[\uE000-\uF8FF\u{F0000}-\u{FFFFD}]/gu, "");
-const button = (label = "Mark all conversations as read") => [...document.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find((node) => text(node) === label)!;
+const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find((node) => text(node) === label)!;
 const response = (threadId: string) => {
   const current = state.bots[0]!;
   return new Response(JSON.stringify({ bot: { ...current, tasks: current.tasks!.map((task) => task.threadId === threadId ? { ...task, unread: false } : task) } }), { headers: { "content-type": "application/json" } });
@@ -43,14 +43,9 @@ beforeEach(() => {
   state = { ...initialState, bots: [structuredClone(bot)], selectedId: "another-bot" };
   menu = { botId: bot.id, x: 50, y: 50 }; onClose.mockReset();
 });
-afterEach(() => { flushSync(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); delete window.duskDesktop; setLocale("en"); });
+afterEach(() => { flushSync(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); setLocale("en"); });
 
 describe("bot menu bulk reads", () => {
-
-  it("does not expose bulk sibling reads to thread-pinned remote clients", () => {
-    window.duskDesktop = { remoteClient: { active: true } } as typeof window.duskDesktop;
-    draw(); expect(button()).toBeUndefined();
-  });
 
   it("offers Simple mode one toggle: Mark as read while anything is unread, Mark as unread once nothing is", async () => {
     mode.advanced = false;

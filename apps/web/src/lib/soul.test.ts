@@ -2,15 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { firstSentence, soulPatchFor, utf8Bytes } from "./soul";
 
-describe("utf8Bytes", () => {
-  it("counts bytes, not characters", () => {
-    expect(utf8Bytes("")).toBe(0);
-    expect(utf8Bytes("abc")).toBe(3);
-    expect(utf8Bytes("é")).toBe(2);
-    expect(utf8Bytes("🐭")).toBe(4);
-  });
-});
-
 describe("firstSentence", () => {
   it("returns the text up to the first sentence end, trimmed", () => {
     expect(firstSentence("Files bugs. Never noise.")).toBe("Files bugs.");

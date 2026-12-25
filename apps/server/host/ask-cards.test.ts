@@ -337,26 +337,10 @@ describe("a typed line answers a question card", () => {
     expect(fixed.answers).toEqual([]);
   });
 
-  it("answers the card a bot's turn waits on in the person's own chat with it, as the composer says it will", async () => {
-    const w = world({ live: ["req-1"] });
-    const asked = question(w, "chat");
-    const result = await w.cards.typed(AUTH, "chat", "Take the second one", undefined, { sendId: "send-3" });
-    expect(w.answers).toEqual([{ threadId: "chat", requestId: "req-1", message: "Take the second one", engineMessage: `Take the second one ${TYPED_WHILE_ASKED_NOTE}` }]);
-    expect(result).toMatchObject({ status: 202, message: { role: "user", text: "Take the second one", replyToId: asked.id, sendId: "send-3" } });
-  });
-
   it("leaves a line with an attachment to the usual send, even while a question waits", async () => {
     const w = world({ live: ["req-1"] });
     question(w, "chat");
     expect(await w.cards.typed(AUTH, "chat", 'see this\n\n<attached-image path="/a/b.png" name="b.png" />', undefined, {})).toBeNull();
-    expect(w.answers).toEqual([]);
-  });
-
-  it("leaves a line in the person's own chat to the usual send once no turn waits on its question", async () => {
-    const w = world();
-    const asked = question(w, "chat");
-    expect(await w.cards.typed(AUTH, "chat", "Take the second one", undefined, {})).toBeNull();
-    expect(await w.cards.typed(AUTH, "chat", "Take the second one", asked, {})).toBeNull();
     expect(w.answers).toEqual([]);
   });
 

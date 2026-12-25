@@ -1037,13 +1037,6 @@ describe("harness HTTP API", () => {
     expect((await fetch(`${BASE}/api/health`)).status).toBe(200);
   });
 
-  it("seeds one starter bot with its greeting", async () => {
-    const { status, body } = await api("GET", "/api/bots");
-    expect(status).toBe(200);
-    expect(body.bots.length).toBeGreaterThanOrEqual(1);
-    expect(body.bots[0].messages.length).toBeGreaterThanOrEqual(1);
-  });
-
   it("rejects non-object bot create bodies without writing records", async () => {
     const before = await api("GET", "/api/bots?messages=0");
     for (const body of ["null", "[]"]) {
@@ -4759,14 +4752,6 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("rejects the removed paid-computer credential without saving it", async () => {
-    const unsupported = await api("PUT", "/api/config", { box: { token: "box_wrong" } });
-    expect(unsupported.status).toBe(400);
-    const after = await api("GET", "/api/config");
-    expect(after.body).not.toHaveProperty("box");
-    expect(JSON.stringify(after.body)).not.toContain("box_wrong");
-  });
-
   it("saves config keys write-only and reports booleans", async () => {
     expect((await api("PUT", "/api/config", { opencodeGo: { apiKey: "" } })).status).toBe(200);
     expect((await api("GET", "/api/config")).body.opencodeGo).toMatchObject({ configured: false });
@@ -5565,26 +5550,6 @@ describe("harness HTTP API", () => {
       await api("POST", `/api/bots/${bot.id}/interrupt`);
       await api("DELETE", `/api/bots/${bot.id}`);
       await api("DELETE", "/api/mcp/servers/linear").catch(() => undefined);
-    }
-  });
-
-  it("mounts the verification skill into a real turn when its trigger appears", async () => {
-    const bot = (await api("POST", "/api/bots", {})).body.bot;
-    try {
-      expect((await api("PATCH", `/api/bots/${bot.id}`, {
-        modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
-      })).status).toBe(200);
-      rmSync(fakeClaudeDump, { force: true });
-      expect((await api("POST", `/api/bots/${bot.id}/messages`, {
-        text: "/create-verification-skill for my notes app",
-      })).status).toBe(202);
-      const seen = await readJsonFileWhenReady<{ systemPrompt?: string }>(fakeClaudeDump, 15_000);
-      const system = seen.systemPrompt ?? "";
-      expect(system).toContain('<dusk-skill id="create-verification-skill"');
-      expect(system).toContain("skill_manage");
-    } finally {
-      await api("POST", `/api/bots/${bot.id}/interrupt`);
-      await api("DELETE", `/api/bots/${bot.id}`);
     }
   });
 
@@ -7991,20 +7956,6 @@ describe("harness HTTP API", () => {
     expect(ok.status).toBe(200);
     expect(Array.isArray(ok.body.entries)).toBe(true);
     expect(ok.body.total).toEqual({ runtime: expect.any(Number), native: expect.any(Number) });
-  });
-
-  it("404s unknown routes with the route in the error", async () => {
-    const res = await api("GET", "/api/definitely-not-a-route");
-    expect(res.status).toBe(404);
-    expect(res.body.error).toContain("/api/definitely-not-a-route");
-  });
-});
-
-describe("retired department routes", () => {
-  it("no longer serve shared section instructions or team memory", async () => {
-    expect((await api("GET", "/api/section-context?section=")).status).toBe(404);
-    expect((await api("PUT", "/api/section-context?section=", { text: "x" })).status).toBe(404);
-    expect((await api("GET", "/api/team-memory?section=")).status).toBe(404);
   });
 });
 

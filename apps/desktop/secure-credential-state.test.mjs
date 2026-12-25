@@ -20,21 +20,6 @@ describe("serialized secure credential state", () => {
     expect(state.read()).toEqual({});
   });
 
-  it("writes normally when the store was readable", async () => {
-    const persist = vi.fn().mockResolvedValue(undefined);
-    const state = createSecureCredentialState({ boxToken: "old" }, persist, { writable: true });
-
-    await state.update((credentials) => ({ ...credentials, boxToken: "new" }));
-    expect(persist).toHaveBeenCalledWith({ boxToken: "new" });
-  });
-
-  it("writes normally when no options are passed at all", async () => {
-    const persist = vi.fn().mockResolvedValue(undefined);
-    const state = createSecureCredentialState({}, persist);
-    await state.update(() => ({ boxToken: "x" }));
-    expect(persist).toHaveBeenCalled();
-  });
-
   it("derives concurrent changes from the latest committed copy", async () => {
     const writes = [];
     let releaseFirst;

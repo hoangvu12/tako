@@ -194,17 +194,6 @@ describe("LiveCallController lifecycle", () => {
     expect(t.deps.createSession).toHaveBeenCalledOnce();
   });
 
-  it("starts a phone's call with no plan at all once a key exists, through the companion or by the phone's own client", async () => {
-    for (const input of [{ client: "ios", device: "phone-1" }, { client: "android", device: "phone-2" }, { client: "ios" }, { client: "android" }] as const) {
-      const t = setup();
-      const { call } = await t.controller.start({ auth: owner, ...BOT, ...input, sdp: "offer-sdp" });
-      expect(call, JSON.stringify(input)).toMatchObject({ client: input.client, status: "connecting" });
-      expect(t.deps.createSession).toHaveBeenCalledWith(expect.objectContaining({ key: "sk-test" }));
-      t.socket().open();
-      expect(t.controller.current()).toMatchObject({ callId: call.callId, status: "live" });
-    }
-  });
-
   it("frees the slot when OpenAI refuses the session", async () => {
     const t = setup({ createSession: vi.fn().mockRejectedValueOnce(new LiveSessionError("nope", 502)).mockResolvedValue({ sessionId: "sess_2", sdp: "x" }) });
     await expect(t.controller.start({ auth: owner, ...BOT, client: "desktop", sdp: "a" })).rejects.toBeInstanceOf(LiveSessionError);
