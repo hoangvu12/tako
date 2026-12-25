@@ -180,6 +180,7 @@ interface Slot {
   client: Promise<AppClient>;
   opened?: AppClient;
   used: number;
+  running: number;
   idle?: ReturnType<typeof setTimeout>;
   tools?: { at: number; list: Promise<Json[]> };
 }
@@ -223,7 +224,7 @@ export class AppConnections {
     let slot = this.slots.get(key);
     if (!slot) {
       while (this.slots.size >= this.max) {
-        const oldest = [...this.slots.entries()].sort((a, b) => a[1].used - b[1].used)[0];
+        const oldest = [...this.slots.entries()].filter(([, open]) => open.running === 0).sort((a, b) => a[1].used - b[1].used)[0];
         if (!oldest) break;
         this.drop(oldest[0]);
       }
@@ -235,7 +236,7 @@ export class AppConnections {
           }
         },
       }, extension, AbortSignal.timeout(REMOTE_MCP_STARTUP_MS));
-      const created: Slot = { name, server, client: opening, used: this.now() };
+      const created: Slot = { name, server, client: opening, used: this.now(), running: 0 };
       slot = created;
       this.slots.set(key, created);
       void opening.then((client) => { created.opened = client; }, () => { if (this.slots.get(key) === created) this.slots.delete(key); });
@@ -261,13 +262,18 @@ export class AppConnections {
   async request(name: string, server: McpServerSpec, method: string, params: unknown, signal: AbortSignal, extension = true): Promise<unknown> {
     const key = this.key(name, server);
     const slot = this.slot(name, server, extension);
+    slot.running++;
     try {
       const client = await slot.client;
       if (client.closed) throw new McpHttpError("network", "the server stopped");
       return await client.request(method, params, signal);
     } catch (error) {
-      if (connectionLost(error) && this.slots.get(key) === slot) this.drop(key);
+      const onlyThisFailed = signal.aborted || (error instanceof McpHttpError && (error.status ?? 0) >= 500);
+      const othersRun = onlyThisFailed && slot.running > 1;
+      if (connectionLost(error) && !othersRun && this.slots.get(key) === slot) this.drop(key);
       throw error;
+    } finally {
+      slot.running--;
     }
   }
 
