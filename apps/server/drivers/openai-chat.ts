@@ -429,7 +429,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     const messages = messagesFor(turn);
     const priorSteps = carried.take(turn.threadId, turn.text);
     messages.splice(-1, 0, ...priorSteps);
-    const request = messages.at(-1)!;
+    let request = messages.at(-1)!;
     const retainImages = chatImageBudget();
     for (const message of messages) retainImages(message.content);
     let model = turn.model || options.models().default;
@@ -613,7 +613,9 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
               // note in place of each picture, and this model gets none for the rest of this run.
               if (!streamed && !abort.signal.aborted && engineRefusedImage(error.message) && carriesImages(messages)) {
                 imagesRefused.set(turn, (imagesRefused.get(turn) ?? new Set<string>()).add(carrier?.model ?? model));
+                const requestAt = messages.indexOf(request);
                 retainImages.release(dropImages(messages, request));
+                request = messages[requestAt]!;
                 console.warn(`${options.driverKind}: ${carrier?.model ?? model} takes no images; resending in words`);
                 continue;
               }
