@@ -127,6 +127,36 @@ describe("the chat's file card in the phone app", () => {
     release();
   });
 
+  it.each([
+    ["a file that is gone", () => new ApiError("No such document. list_documents shows the ones this bot keeps.", 404), "Couldn't open this file."],
+    ["a server it can't reach", () => new TypeError("Tako can't be reached right now."), "Tako can't be reached right now."],
+  ])("names %s, not the phone, when the file never arrived on a phone without a share sheet", async (_cause, failure, says) => {
+    answer = () => { throw failure(); };
+    const release = setPhoneBridge({ haptic: vi.fn(), openLink: vi.fn(), view: vi.fn() });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const host = card();
+    act(() => host.querySelector<HTMLButtonElement>("button[data-document-download]")!.click());
+    await flush();
+    expect(host.querySelector("[role=alert]")!.textContent).toBe(says);
+    warn.mockRestore();
+    release();
+  });
+
+  it.each([
+    ["its own words", "There is no space left on this phone.", "There is no space left on this phone."],
+    ["plain words for a technical one", "undefined is not a function", "Couldn't save. Try again."],
+  ])("gives a failed save %s, not the line about opening", async (_words, raw, says) => {
+    answer = () => ({ ...sheetCard, content: "Name,Email", versions: [] });
+    const release = setPhoneBridge({ haptic: vi.fn(), openLink: vi.fn(), view: vi.fn(), shareFile: async () => { throw new Error(raw); } });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const host = card();
+    act(() => host.querySelector<HTMLButtonElement>("button[data-document-download]")!.click());
+    await flush();
+    expect(host.querySelector("[role=alert]")!.textContent).toBe(says);
+    warn.mockRestore();
+    release();
+  });
+
   it("says the phone can't save it when there is no share sheet", async () => {
     answer = () => ({ ...sheetCard, content: "Name,Email", versions: [] });
     const release = setPhoneBridge({ haptic: vi.fn(), openLink: vi.fn(), view: vi.fn() });

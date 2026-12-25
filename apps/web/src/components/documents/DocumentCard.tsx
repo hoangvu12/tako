@@ -3,12 +3,14 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { phoneBridge } from "@/lib/phone-bridge";
 import { t } from "@/lib/i18n";
+import { friendlyError } from "@/lib/plain-error";
+import { ApiError } from "@/state/api";
 import { useStore, type Message } from "@/state/store";
 import { Download, LoaderCircle, RotateCcw } from "../../icons";
 import { FileKindIcon } from "../bot-panel/FileKindIcon";
 import { MentionCardButton } from "../MentionCardButton";
 import { DocumentPage } from "./DocumentPage";
-import { documentApi, documentShapeLine, downloadDocument, glyphName, type ChatDocumentCard } from "./document-data";
+import { documentApi, documentShapeLine, downloadDocument, glyphName, type ChatDocumentCard, type DocumentWithContent } from "./document-data";
 
 /** The card's peek at the file: the top of the page, fading out where the card ends. Spans only, inside the button. */
 function Peek({ card }: { card: ChatDocumentCard }) {
@@ -41,13 +43,22 @@ function DownloadButton({ card }: { card: ChatDocumentCard }) {
   const [state, setState] = useState<"idle" | "saving" | { failed: string }>("idle");
   const download = async () => {
     setState("saving");
+    const fail = (error: unknown, words: string) => {
+      console.warn("document download failed", error);
+      setState({ failed: words });
+    };
+    let file: DocumentWithContent;
     try {
-      await downloadDocument(await documentApi.get(card.botId, card.id));
+      file = await documentApi.get(card.botId, card.id);
+    } catch (error) {
+      const gone = error instanceof ApiError && error.status === 404;
+      return fail(error, gone ? t("documents.error.load") : friendlyError(error, t("documents.error.load")));
+    }
+    try {
+      await downloadDocument(file);
       setState("idle");
     } catch (error) {
-      console.warn("document download failed", error);
-      const phone = phoneBridge();
-      setState({ failed: t(phone && !phone.shareFile ? "mobile.file.cannotSave" : "documents.error.load") });
+      fail(error, friendlyError(error, t("documents.error.save")));
     }
   };
   const failed = typeof state === "object" ? state.failed : null;
