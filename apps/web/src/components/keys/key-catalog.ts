@@ -1,7 +1,6 @@
-import { AudioLines, LockKeyhole, Phone, Search, Server, type GlyphIcon } from "../../icons";
+import { AudioLines, LockKeyhole, Search, Server, type GlyphIcon } from "../../icons";
 import type { AppSettingsSection, ConfigStatus, InstanceInfo } from "@/state/store";
 import type { SavedKey } from "@/state/config-status";
-import { liveCallEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { providerOfInstance } from "../../../../../packages/shared/model-providers";
@@ -38,7 +37,7 @@ export interface KeyTarget {
 
 export type KeyId =
   | "openai" | "anthropic" | "xai" | "openrouter" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "opencodeGo" | "opencodeProviders"
-  | "lmStudio" | "openaiCompat" | "liveCalls" | "liveKey" | "elevenlabs" | "fishAudio" | "geminiTts" | "deepgram" | "cartesia" | "assemblyAi" | "openaiVoice" | "groqWhisper" | "onePassword" | "treg";
+  | "lmStudio" | "openaiCompat" | "elevenlabs" | "fishAudio" | "geminiTts" | "deepgram" | "cartesia" | "assemblyAi" | "openaiVoice" | "groqWhisper" | "onePassword" | "treg";
 
 export type KeyMark = { driverKind: string; preset?: ProviderIconPreset } | { icon: GlyphIcon };
 
@@ -73,8 +72,8 @@ const OPENAI_SHAPE = /^sk-(proj|svcacct|admin)-/;
 const provider = (driverKind: string, preset?: ProviderIconPreset): KeyMark => ({ driverKind, ...(preset ? { preset } : {}) });
 
 export const KEY_CATALOG: readonly KeyEntry[] = [
-  { id: "openai", section: "ai", labelKey: "keys.openai.label", purposeKey: "keys.purpose.openai", name: "OpenAI", env: ["TAKO_OPENAI_API_KEY"],
-    words: ["openai", "chatgpt", "gpt", "live calls"], mark: provider("openai-compat", "openai"), kind: "key",
+  { id: "openai", section: "ai", labelKey: "keys.openai.label", purposeKey: "keys.purpose.openaiModels", name: "OpenAI", env: ["TAKO_OPENAI_API_KEY"],
+    words: ["openai", "chatgpt", "gpt"], mark: provider("openai-compat", "openai"), kind: "key",
     target: providerKey("openai", { placeholder: "sk-…", href: "https://platform.openai.com/api-keys", creditHref: "https://platform.openai.com/settings/organization/billing", test: "openai", shape: OPENAI_SHAPE, noteKey: "keys.openai.note" }) },
   { id: "anthropic", section: "ai", labelKey: "keys.anthropic.label", purposeKey: "keys.purpose.anthropic", name: "Anthropic", env: ["TAKO_ANTHROPIC_API_KEY"],
     words: ["anthropic", "claude"], mark: provider("claudeAgent", "anthropic"), kind: "key",
@@ -117,13 +116,6 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
     words: ["openai-compatible", "openai compatible", "ollama", "together", "gemini", "google ai studio", "base url", "server", "endpoint"], mark: { icon: Server }, kind: "key",
     target: { patch: (value) => ({ openaiCompat: { key: value } }), saved: (config) => flag(config.openaiCompat), placeholder: "…", placeholderKey: "keys.openaiCompat.placeholder",
       href: "https://platform.openai.com/docs/api-reference", test: "openaiCompat" } },
-  { id: "liveCalls", section: "voice", labelKey: "call.live.key", purposeKey: "keys.purpose.liveCalls", name: "OpenAI", env: [],
-    words: ["openai", "live calls", "calls", "voice", "talk", "gpt-live"], mark: { icon: Phone }, kind: "uses", uses: "openai" },
-  { id: "liveKey", section: "voice", labelKey: "keys.label.liveKey", purposeKey: "keys.purpose.liveKey", name: "OpenAI", env: ["TAKO_OPENAI_LIVE_KEY"],
-    words: ["openai", "live calls", "calls", "voice", "gpt-live", "azure", "foundry"], mark: { icon: Phone }, kind: "key",
-    target: { patch: (value) => ({ live: { key: value } }),
-      saved: (config) => flag(config.savedKeys?.openaiLiveKey ?? { configured: config.live?.keySource === "live" }),
-      placeholder: "sk-…", href: "https://platform.openai.com/api-keys", shape: OPENAI_SHAPE } },
   { id: "elevenlabs", section: "voice", labelKey: "keys.label.elevenlabs", purposeKey: "keys.purpose.elevenlabs", name: "ElevenLabs", env: ["TAKO_TTS_KEY"],
     words: ["elevenlabs", "eleven labs", "voice", "voices", "speech", "tts"], mark: { icon: AudioLines }, kind: "key",
     target: { patch: (value) => ({ tts: { key: value } }), verifiedOnSave: true,
@@ -171,15 +163,6 @@ export function keyEntry(id: KeyId): KeyEntry {
   const entry = KEY_CATALOG.find((candidate) => candidate.id === id);
   if (!entry) throw new Error(`no key ${id}`);
   return entry;
-}
-
-/** With Live calls off the OpenAI key promises none. With Azure OpenAI chosen for Live calls, the row for their key is about the Azure resource: required, and no OpenAI key. */
-export function shownKeyEntry(id: KeyId, config: ConfigStatus | null | undefined): KeyEntry {
-  const entry = keyEntry(id);
-  if (id === "openai" && !liveCallEnabled()) return { ...entry, purposeKey: "keys.purpose.openaiNoLive" };
-  if (id !== "liveKey" || config?.live?.provider !== "azure" || !entry.target) return entry;
-  const { shape: _openAiShape, ...target } = entry.target;
-  return { ...entry, name: "Azure OpenAI", labelKey: "call.live.azureKeyField", purposeKey: "keys.purpose.liveKeyAzure", target: { ...target, placeholder: "…", href: "https://portal.azure.com" } };
 }
 
 export function keySection(entry: KeyEntry) {

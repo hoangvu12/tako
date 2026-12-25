@@ -71,9 +71,9 @@ describe("a saved key", () => {
   });
 
   it("reads the keys kept inside other settings back from savedKeys", () => {
-    fixture.config = { savedKeys: { ttsKey: { configured: true, last4: "11aa" }, openaiLiveKey: { configured: true, last4: "22bb" } } };
+    fixture.config = { savedKeys: { ttsKey: { configured: true, last4: "11aa" }, deepgramKey: { configured: true, last4: "22bb" } } };
     expect(render({ id: "elevenlabs" })).toContain("••••••••11aa");
-    expect(render({ id: "liveKey" })).toContain("••••••••22bb");
+    expect(render({ id: "deepgram" })).toContain("••••••••22bb");
     expect(render({ id: "fishAudio" })).toContain("<input");
   });
 
@@ -127,11 +127,11 @@ describe("a saved key", () => {
 describe("a row that uses another row's key", () => {
   it("shows the OpenAI key under its own name in Voice and calls, without a second Remove", () => {
     fixture.config = { openai: { configured: true, last4: "a1b2" } };
-    const html = render({ id: "openai", row: "liveCalls" });
-    expect(html).toContain('data-key-row="liveCalls"');
+    const html = render({ id: "openai", row: "openaiVoice" });
+    expect(html).toContain('data-key-row="openaiVoice"');
     expect(html).not.toContain("data-api-key-row");
-    expect(html).toContain("OpenAI key");
-    expect(html).toContain("Live calls use the same key as OpenAI&#x27;s models");
+    expect(html).toContain("OpenAI voice");
+    expect(html).toContain("Listens and speaks with the key under OpenAI");
     expect(html).toContain("••••••••a1b2");
     expect(html).toContain("data-key-replace");
     expect(html).not.toContain("data-key-remove");

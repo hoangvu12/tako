@@ -61,6 +61,7 @@ function applyStress(ps: string, stress: number | null): string {
   return ps;
 }
 
+/** A stress mark belongs right before the vowel it stresses. */
 function restress(ps: string): string {
   const chars = [...ps];
   const out: string[] = [];
@@ -105,6 +106,7 @@ const SOUNDS: Array<[RegExp, string]> = [
   [/^([bdfhklmnpstvwz])\1/, "$1"], [/^([bdfhklmnpstvwz])/, "$1"],
 ];
 
+/** Spelling rules for a word no dictionary has: rough, but it says the word instead of its letters. */
 export function soundedOut(word: string): string {
   let rest = word.toLowerCase().replace(/[^a-z]/g, "");
   let out = "";

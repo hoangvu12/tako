@@ -19,6 +19,7 @@ export interface VoiceProcess {
   warm(halves: { hear: boolean; speak: boolean }): Promise<void>;
   speak(text: string, voice: string, speed: number): Promise<Float32Array>;
   transcribe(samples: Float32Array, model?: HearModel): Promise<string>;
+  /** Loads one hearing model, so its first turn does not pay for it. */
   warmHear(model: HearModel): Promise<void>;
   unload(model: HearModel): Promise<void>;
   stop(): void;

@@ -4,7 +4,6 @@ import type { json, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { mcpOAuthProxyRoutes } from "../mcp-oauth-proxy.ts";
 import { linkPreviewRoutes } from "./link-preview.ts";
-import { siteIconRoutes } from "./site-icon.ts";
 import { webPanelRoutes } from "./web-panels.ts";
 
 export const PASS: unique symbol = Symbol("route.pass");
@@ -24,7 +23,7 @@ export interface RouteContext {
 export type RouteHandler = (ctx: RouteContext) => Promise<typeof PASS | void>;
 
 /** Modules with no wiring from index.ts are listed here; index.ts pushes the rest. */
-export const ROUTES: RouteHandler[] = [mcpOAuthProxyRoutes, webPanelRoutes, siteIconRoutes, linkPreviewRoutes];
+export const ROUTES: RouteHandler[] = [mcpOAuthProxyRoutes, webPanelRoutes, linkPreviewRoutes];
 
 /** True means stop routing. A handler that wrote a response but returned PASS still counts as answered. */
 export async function dispatchRoutes(routes: readonly RouteHandler[], ctx: RouteContext): Promise<boolean> {

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
+// The fixture can only append to one fixed file in the launcher's disposable home: provider arguments cannot select a path.
 const MCP_FIXTURE = `
 import { createInterface } from 'node:readline';
 import { appendFileSync } from 'node:fs';
@@ -35,11 +36,14 @@ it("applies a level picked while the bot is working to its next tool call, and l
       res.end(JSON.stringify({ data: [{ id: "fixture-model" }] }));
       return;
     }
+    // Only chat completions carry a body; anything else the server asks the endpoint (its context window, say) is not
+    // this fixture's to answer.
     if (req.method !== "POST") { res.statusCode = 404; res.end(); return; }
     let text = "";
     for await (const chunk of req) text += chunk;
     const body = JSON.parse(text) as { messages: Array<{ role: string }>; tools?: Array<{ function: { name: string; description?: string } }> };
     const name = body.tools?.find((tool) => tool.function.description?.includes("level fixture artifact"))?.function.name;
+    // a side call without the fixture's tool (a quick ack, a title) is answered at once and never held
     const first = Boolean(name) && !body.messages.some((message) => message.role === "tool");
     if (first) await new Promise<void>((resolve) => { release = resolve; held = true; });
     const reply = (delta: unknown, finish: string) => {

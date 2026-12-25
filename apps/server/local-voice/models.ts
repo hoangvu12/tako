@@ -3,7 +3,7 @@
 // CC-BY-4.0 (NVIDIA), ONNX export by istupakov (onnx-asr). ONNX Runtime MIT (Microsoft).
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -73,6 +73,8 @@ const SPEAKING_FILES: readonly ModelFile[] = [
 ];
 
 export const MODEL_FILES: readonly ModelFile[] = [...RUNTIME_FILES, ...HEARING_FILES, ...SPEAKING_FILES];
+
+export const TOTAL_BYTES = MODEL_FILES.reduce((sum, file) => sum + file.bytes, 0);
 
 export const PARAKEET_FILES: readonly ModelFile[] = [
   ...RUNTIME_FILES,
@@ -161,6 +163,7 @@ export class ModelStore {
     return path.join(this.dir, relative);
   }
 
+  /** Whether every file one half of the voice needs is here. */
   ready(group: ModelGroup): boolean {
     return this.files.filter((file) => groupOf(file) === group || groupOf(file) === "runtime").every((file) => this.present(file));
   }
@@ -283,5 +286,9 @@ export class ModelStore {
 
   downloading(): boolean {
     return this.running !== null;
+  }
+
+  has(relative: string): boolean {
+    return existsSync(this.file(relative));
   }
 }

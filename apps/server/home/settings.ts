@@ -26,7 +26,7 @@ export const SHARED_SETTINGS = [
   "profile.name", "profile.email", "profile.aboutMe", PICTURE,
   ...FEATURES.map((name) => `features.${name}`),
   "onboarding.hintsSeen", "onboarding.reelSeen",
-  "anthropic.everyClaudeBot", "tts.provider", "tts.voice", "tts.model", "tts.fishModel", "live.voice", "live.readTypedReplies", "live.idleMinutes",
+  "anthropic.everyClaudeBot", "tts.provider", "tts.voice", "tts.model", "tts.fishModel", "voice.callService", "voice.dictationService", "voice.language", "voice.readTypedReplies", "voice.idleMinutes",
 ] as const;
 const NEVER_OFFERED_BACK = new Set(["onboarding.hintsSeen", "onboarding.reelSeen", "ui.tako.sidebarCollapsedSections.v1"]);
 const APP_ACCOUNT = /^app\.([a-z0-9_-]{1,80})\.account$/u;

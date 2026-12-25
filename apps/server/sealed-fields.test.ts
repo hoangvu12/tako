@@ -76,7 +76,7 @@ describe("API keys in a settings patch", () => {
 
   it("refuses a plain key from a forwarded request, but not a removal or a setting that is no secret", async () => {
     const sealer = createCardSealer();
-    for (const patch of [{ openai: { key: KEY } }, { opencodeGo: { providerKeys: { GROQ_API_KEY: KEY } } }, { live: { key: KEY } }]) {
+    for (const patch of [{ openai: { key: KEY } }, { opencodeGo: { providerKeys: { GROQ_API_KEY: KEY } } }, { tts: { deepgramKey: KEY } }]) {
       const refused = await unsealConfig(patch, { auth: forwarded, sealer });
       expect(refused).toMatchObject({ ok: false, body: { code: "seal_required" } });
       expect(JSON.stringify(refused)).not.toContain(KEY);

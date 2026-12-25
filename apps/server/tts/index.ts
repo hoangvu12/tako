@@ -73,6 +73,8 @@ function configuredFor(cfg: AppConfig, provider: VoiceProvider): boolean {
   return Boolean(elevenLabs(cfg));
 }
 
+/** A provider picked in Settings whose key or server address is not there yet cannot speak: the computer's own voice
+ * speaks instead, where this host has one, so a call never waits on setup. */
 export function systemStandsIn(cfg: AppConfig, platform: string = process.platform): boolean {
   const provider = voiceProvider(cfg, platform);
   return provider !== "system" && systemVoices.systemVoicesAvailable(platform) && !configuredFor(cfg, provider);
@@ -166,6 +168,7 @@ export async function addSharedVoice(cfg: AppConfig, publicOwnerId: string, voic
 }
 
 export function speak(cfg: AppConfig, text: string, voiceId?: string, run?: systemVoices.Runner) {
+  // the voice ids are the picked provider's, never the computer's
   if (systemStandsIn(cfg)) return speakSystem(cfg, text, undefined, run);
   const provider = voiceProvider(cfg);
   if (!configuredFor(cfg, provider) && anyKeyMustComeFromHome(KEY_ID_WHERE_VOICE_NAME_DIFFERS[provider] ?? provider)) throw new NoVoiceConfigured("key", KEY_IS_AWAY);

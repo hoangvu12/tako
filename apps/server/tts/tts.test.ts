@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-p
 import type { AppConfig } from "../config.ts";
 import * as elevenlabs from "./elevenlabs.ts";
 
+// a provider's own missing-key cases run as on a host with no voice of its own: on a Mac the computer's voice stands in
 const host = vi.hoisted(() => ({ voice: true }));
 vi.mock("./system-voices.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./system-voices.ts")>();
@@ -12,6 +13,14 @@ vi.mock("./system-voices.ts", async (importOriginal) => {
 afterEach(() => {
   host.voice = true;
 });
+
+// apps/server/tsconfig.json targets ES2023: Promise.withResolvers is ES2024.
+function withResolvers<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail; });
+  return { promise, resolve, reject };
+}
 
 let server: Server;
 const seen: Array<{ method: string; url: string; headers: Record<string, string>; body: string }> = [];
@@ -27,6 +36,8 @@ let modelsFail = false;
 let modelsDrop = false;
 let audioVoicesFail = false;
 let stubBase = "";
+// The streamed-response case: the first chunk goes out at once, the rest only when the test releases them.
+let speakStreamed: { first: Buffer; rest: Buffer; release: Promise<void> } | null = null;
 
 beforeAll(async () => {
   server = createServer((req, res) => {
@@ -71,6 +82,14 @@ beforeAll(async () => {
       }
       if (path.startsWith("/v1/voices/add/")) return send(200, { voice_id: path.split("/").at(-1) });
       if (/^\/v1\/text-to-speech\/[^/]+\/stream$/.test(path)) {
+        if (speakStreamed) {
+          const { first, rest, release } = speakStreamed;
+          speakStreamed = null;
+          res.writeHead(200, { "content-type": "audio/mpeg" });
+          res.write(first);
+          void release.then(() => res.end(rest));
+          return;
+        }
         res.writeHead(200, { "content-type": "audio/mpeg" });
         return res.end(MP3);
       }
@@ -294,6 +313,27 @@ describe("ElevenLabs", () => {
     expect(seen.at(-1)!.url).toContain("/v1/text-to-speech/v-other/stream");
   });
 
+  it("returns first audio before the clip completes", async () => {
+    const release = withResolvers<void>();
+    speakStreamed = { first: MP3.subarray(0, 4), rest: MP3.subarray(4), release: release.promise };
+    const clip = elevenlabs.synthesize("hello there", "v-1", "el-key", `${stubBase}/v1`);
+
+    const first = await clip.firstAudio;
+    expect(first.mime).toBe("audio/mpeg");
+    expect(Buffer.from(first.bytes)).toEqual(MP3.subarray(0, 4));
+    // The stub still holds the final chunk, so completion cannot have happened yet.
+    let settled = false;
+    void clip.audio.then(() => (settled = true));
+    const flushed = withResolvers<void>();
+    setImmediate(flushed.resolve);
+    await flushed.promise;
+    expect(settled).toBe(false);
+
+    release.resolve();
+    const whole = await clip.audio;
+    expect(Buffer.from(whole.bytes)).toEqual(MP3);
+  });
+
   it("surfaces the service's own refusal rather than a bare status", async () => {
     refuse = { status: 429, body: { detail: "You have exceeded your quota." } };
     const { speak } = await voice();
@@ -346,6 +386,7 @@ describe("Fish Audio", () => {
       { id: "fish-1", label: "Narrator", description: "Warm and measured" },
       { id: "fish-2", label: "Studio Voice", description: undefined },
     ]);
+    // The public page and the owned-page walk run concurrently, so only the owned walk's own order is asserted.
     const urls = seen.slice(-3).map((call) => call.url);
     expect([...urls].sort()).toEqual([
       "/model?page_size=100&self=true&sort_by=created_at&page_number=1",
@@ -476,6 +517,12 @@ describe("default voice provider", () => {
     const { voiceProvider } = await voice();
     expect(voiceProvider(cfg({ key: "saved" }), "darwin")).toBe("elevenlabs");
   });
+
+  it("reports the built-in voice as ready for a fresh bot on a Mac", async () => {
+    if (process.platform !== "darwin") return;
+    const { describeVoice } = await voice();
+    expect(describeVoice({})).toMatchObject({ provider: "system", configured: true, ready: true });
+  });
 });
 
 describe("built-in macOS voices", () => {
@@ -566,10 +613,12 @@ describe("built-in macOS voices", () => {
     expect(systemStandsIn(cfg({ provider: "elevenlabs" }), "darwin")).toBe(true);
     expect(systemStandsIn(cfg({ provider: "fish", voice: "fish-voice" }), "darwin")).toBe(true);
     expect(systemStandsIn(cfg({ provider: "chatterbox" }), "darwin")).toBe(true);
+    // a provider that can speak keeps speaking
     expect(systemStandsIn(cfg({ provider: "elevenlabs", key: "k" }), "darwin")).toBe(false);
     expect(systemStandsIn(cfg({ provider: "fish", fishKey: "f" }), "darwin")).toBe(false);
     expect(systemStandsIn(cfg({ provider: "system" }), "darwin")).toBe(false);
     expect(systemStandsIn({}, "darwin")).toBe(false);
+    // no computer voice to stand in with
     expect(systemStandsIn(cfg({ provider: "elevenlabs" }), "linux")).toBe(false);
     expect(systemStandsIn(cfg({ provider: "elevenlabs" }), "win32")).toBe(false);
   });
@@ -613,6 +662,7 @@ describe("the computer's best voice", () => {
     expect(preferredSystemVoice(voices, "en-US")).toBe("Ava (Premium)");
     expect(preferredSystemVoice(voices, "en-GB")).toBe("Serena (Premium)");
     expect(preferredSystemVoice(voices, "de")).toBe("Anna (Enhanced)");
+    // only a plain voice in that language: the default, which is the voice the person chose in System Settings
     expect(preferredSystemVoice(voices, "hi")).toBeUndefined();
     expect(preferredSystemVoice(voices, "ja-JP")).toBeUndefined();
   });

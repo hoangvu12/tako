@@ -32,6 +32,7 @@ export function isBuiltInVoice(value: unknown): value is BuiltInVoice {
   return BUILT_IN_VOICES.some((voice) => voice.id === value);
 }
 
+/** Inference runs one job at a time: two models at once would fight for the same cores. */
 class Serial {
   private tail: Promise<unknown> = Promise.resolve();
   run<T>(job: () => Promise<T>): Promise<T> {
@@ -157,6 +158,7 @@ export class LocalVoiceEngine {
     else await this.moonshineReady();
   }
 
+  /** Frees a hearing model's memory before its files are deleted. */
   async unload(model: HearModel): Promise<void> {
     if (model !== "parakeet-v3" || !this.parakeet) return;
     const loaded = this.parakeet;

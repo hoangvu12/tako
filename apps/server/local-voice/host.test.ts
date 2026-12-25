@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { json, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { dispatchRoutes } from "../routes/table.ts";
-import { hearStateOf, localVoiceRoutes, MOONSHINE_BYTES } from "./host.ts";
-import { ModelStore, PARAKEET_LANGUAGES, RUNTIME_FILES, type ModelFile } from "./models.ts";
+import { hearStateOf, localVoiceRoutes, MOONSHINE_BYTES, PARAKEET_BYTES } from "./host.ts";
+import { ModelStore, PARAKEET_FILES, PARAKEET_LANGUAGES, RUNTIME_FILES, type ModelFile } from "./models.ts";
 import type { VoiceProcess } from "./voice-process.ts";
 import { encodeWav } from "./wav.ts";
 
@@ -86,6 +86,7 @@ describe("the built-in voice's hearing models", () => {
   });
 
   it("reports each model's real download size", () => {
+    expect(PARAKEET_BYTES).toBe(PARAKEET_FILES.reduce((sum, file) => sum + file.bytes, 0));
     expect(MOONSHINE_BYTES - RUNTIME_FILES.reduce((sum, file) => sum + file.bytes, 0)).toBe(20513063 + 42498870 + 3761754);
   });
 

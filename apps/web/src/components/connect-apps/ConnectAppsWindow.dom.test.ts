@@ -38,7 +38,7 @@ import { noteConnectedAccounts, preloadConnectedApps } from "@/lib/connected-app
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const listing = (id: string, label: string, category: string, patch: Partial<AppListing> = {}): AppListing =>
-  ({ id, label, about: `${label} things`, categories: [category], ways: [{ kind: "sign-in", fields: [] }], actions: 2, ...patch });
+  ({ id, label, about: `${label} things`, categories: [category], logo: `https://logos.example/${id}.png`, ways: [{ kind: "sign-in", fields: [] }], actions: 2, ...patch });
 const APPS: AppListing[] = [
   listing("slack", "Slack", "communication"), listing("outlook", "Outlook", "communication"), listing("asana", "Asana", "productivity"),
   listing("linear", "Linear", "developer tools"), listing("figma", "Figma", "design"), listing("stripe", "Stripe", "finance"),

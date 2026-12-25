@@ -1,3 +1,6 @@
+// A harness holding the built-in voice's models must still stop cleanly: ONNX Runtime 1.23 aborted the process at exit
+// ("mutex lock failed") with sessions loaded. Runs where the models are downloaded:
+// TAKO_VOICE_MODELS_DIR=... pnpm exec vp test run apps/server/local-voice/shutdown.e2e.test.ts
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../../scripts/control-tako.ts";
@@ -19,6 +22,7 @@ describe.skipIf(!ready)("a harness with the built-in voice loaded", () => {
       const { code, signal } = await exited;
       await speaking;
       expect(signal === "SIGTERM" || code === 0 || code === 143, `exit code ${code} signal ${signal}`).toBe(true);
+      expect(signal).not.toBe("SIGABRT");
       const log = readFileSync(fixture.info.logPath, "utf8");
       expect(log).not.toMatch(/libc\+\+abi|mutex lock failed|terminating due to uncaught/);
     } finally {

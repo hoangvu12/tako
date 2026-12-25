@@ -2096,46 +2096,30 @@ describe("customMcpServers with url entries", () => {
   });
 });
 
-describe("live settings", () => {
+describe("voice settings", () => {
   it("accepts idle minutes from 1 to 60 only", () => {
-    expect(() => parseConfigPatch({ live: { idleMinutes: 0 } })).toThrow();
-    expect(() => parseConfigPatch({ live: { idleMinutes: 61 } })).toThrow();
-    expect(() => parseConfigPatch({ live: { idleMinutes: 2.5 } })).toThrow();
-    expect(parseConfigPatch({ live: { idleMinutes: 60, readTypedReplies: false } })).toMatchObject({ live: { idleMinutes: 60, readTypedReplies: false } });
+    for (const idleMinutes of [0, 61, 2.5]) expect(() => parseConfigPatch({ voice: { idleMinutes } })).toThrow();
+    expect(parseConfigPatch({ voice: { idleMinutes: 60, readTypedReplies: false } })).toMatchObject({ voice: { idleMinutes: 60, readTypedReplies: false } });
   });
-  it("does not reload providers for live changes", () => {
-    expect(reloaded({ live: { idleMinutes: 3 } })).toEqual([]);
+  it("accepts only services Tako has, and a speech server at a web address", () => {
+    for (const voice of [{ callService: "nobody" }, { dictationService: "nobody" }, { ownServerUrl: "file:///etc/passwd" }]) expect(() => parseConfigPatch({ voice } as never)).toThrow();
+    expect(parseConfigPatch({ voice: { callService: "local", dictationService: "groq", ownServerUrl: "" } })).toMatchObject({ voice: { callService: "local", dictationService: "groq" } });
+  });
+  it("does not reload providers when calls change", () => {
+    expect(reloaded({ voice: { callService: "deepgram" } })).toEqual([]);
   });
 
-  describe("saving settings from PATCH /api/live/settings", () => {
+  it("keeps a service's key when only the choice of service changes", () => {
     const path = join(DATA_DIR, "config.json");
-    let envKey: string | undefined;
-    beforeEach(() => {
-      envKey = process.env.TAKO_OPENAI_LIVE_KEY;
-      delete process.env.TAKO_OPENAI_LIVE_KEY;
-      mkdirSync(DATA_DIR, { recursive: true });
+    mkdirSync(DATA_DIR, { recursive: true });
+    rmSync(path, { force: true });
+    try {
+      saveConfig({ voice: { sonioxKey: "a-key" } });
+      saveConfig({ voice: { dictationService: "soniox" } });
+      expect(loadConfig().voice).toMatchObject({ sonioxKey: "a-key", dictationService: "soniox" });
+    } finally {
       rmSync(path, { force: true });
-    });
-    afterEach(() => {
-      if (envKey === undefined) delete process.env.TAKO_OPENAI_LIVE_KEY;
-      else process.env.TAKO_OPENAI_LIVE_KEY = envKey;
-      rmSync(path, { force: true });
-    });
-
-    it("keeps the Live key when only settings change", () => {
-      saveConfig({ live: { key: "sk-keep" } });
-      saveConfig({ live: { idleMinutes: 9 } });
-      expect(loadConfig().live).toMatchObject({ key: "sk-keep", idleMinutes: 9 });
-    });
-
-    it("keeps a key from the desktop credential store, which reaches the harness as env", () => {
-      // the desktop leaves an empty tombstone in the file and hands the key over as env
-      saveConfig({ live: { key: "" } });
-      process.env.TAKO_OPENAI_LIVE_KEY = "sk-from-keychain";
-      saveConfig({ live: { readTypedReplies: false, voice: "cedar" } });
-      expect(loadConfig().live).toEqual({ key: "sk-from-keychain", readTypedReplies: false, voice: "cedar" });
-      expect(JSON.parse(readFileSync(path, "utf8")).live).toEqual({ key: "", readTypedReplies: false, voice: "cedar" });
-    });
+    }
   });
 });
 

@@ -34,7 +34,10 @@ export function helperSelection(cfg: HelperConfig, env: Record<string, string | 
   return HELPER_MODEL_ID.test(model) ? { instanceId, model } : null;
 }
 
-export type SideJob = "compaction" | "setup-suggestions" | "status-reply" | "turn-beat" | "side-reply" | "new-chat-greeting" | "thread-title" | "import-schedule";
+/** "turn-beat": the short ack and progress lines sent while a turn works (turn-beats.ts), on the engine's quick model. */
+/** "new-chat-greeting": the bot's first line in a chat the person opened (new-chat-greeting.ts), on the engine's quick model. */
+/** "thread-title": a conversation's title from its first message, on the engine's quick model. */
+export type SideJob = "compaction" | "setup-suggestions" | "status-reply" | "turn-beat" | "side-reply" | "new-chat-greeting" | "thread-title" | "import-schedule" | "call-gist";
 
 export type SideJobInstance = Pick<ProviderInstance, "instanceId" | "driverKind" | "enabled" | "generateText" | "generateMemoryText" | "models" | "quickModelsUsable">;
 
@@ -55,18 +58,20 @@ export interface SideJobsDeps {
   bot: (botId: string) => SideJobBot | null | undefined;
   instance: (instanceId: string) => SideJobInstance | null | undefined;
   helper: () => { instanceId: string; model?: string } | null;
+  /** Small models each engine instance refused, kept across restarts. */
   smallModels: { refused(instanceId: string): ReadonlySet<string>; remember(instanceId: string, model: string): void };
   book: (row: Omit<UsageRow, "at" | "costSource">, tokensReported: boolean) => void;
   log?: (line: string) => void;
 }
 
 export interface SideJobs {
+  /** Null when nobody can write it and the job keeps its fallback. `at.instance`: the conversation's engine, for the summary. */
   text(job: SideJob, botId: string, at?: { instance?: SideJobInstance; conversationModel?: string }): SideJobText | null;
 }
 
 type TextCall = (prompt: string, options?: TextGenerationOptions) => Promise<string>;
 
-const WAITED_ON_JOBS: ReadonlySet<SideJob> = new Set(["compaction", "setup-suggestions", "status-reply", "new-chat-greeting", "thread-title", "import-schedule"]);
+const WAITED_ON_JOBS: ReadonlySet<SideJob> = new Set(["compaction", "setup-suggestions", "status-reply", "new-chat-greeting", "thread-title", "import-schedule", "call-gist"]);
 
 function ownCall(job: SideJob, instance: SideJobInstance): TextCall | undefined {
   const call = WAITED_ON_JOBS.has(job) ? instance.generateText : instance.generateText ?? instance.generateMemoryText;
@@ -74,6 +79,7 @@ function ownCall(job: SideJob, instance: SideJobInstance): TextCall | undefined 
 }
 
 export function createSideJobs(deps: SideJobsDeps): SideJobs {
+  // Logged once per change, not once per call.
   let said: string | null = null;
   const say = (line: string | null) => {
     if (line && line !== said) deps.log?.(`helper model: ${line}`);
@@ -89,6 +95,8 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
     },
   });
 
+  /** The engine's fastest model by the quick-turn rule. Not for Claude: its one-off call already runs its own small model,
+   * without thinking. */
   const quickModel = (bot: SideJobBot, own: SideJobInstance): { model?: string } => {
     if (own.driverKind === "claudeAgent" || own.quickModelsUsable?.() === false) return {};
     const current = bot.modelSelection.instanceId === own.instanceId && bot.modelSelection.model ? bot.modelSelection.model : own.models.default;
@@ -96,6 +104,7 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
     return model ? { model } : {};
   };
 
+  /** A refused quick model is remembered, so the next card skips it; there is no time left to retry this one. */
   const rememberRefusal = (write: SideJobText["generateText"], own: SideJobInstance, model: string): SideJobText["generateText"] =>
     async (prompt, options) => {
       try {
@@ -172,7 +181,7 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
       }
       if (call) {
         if (job === "compaction") return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({})) };
-        if (job === "setup-suggestions" || job === "turn-beat" || job === "new-chat-greeting" || job === "thread-title" || job === "import-schedule") {
+        if (job === "setup-suggestions" || job === "turn-beat" || job === "new-chat-greeting" || job === "thread-title" || job === "import-schedule" || job === "call-gist") {
           const quick = quickModel(bot, own);
           const write = booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ fallback: ownFallback(bot, own), ...quick }));
           return { via: "engine", generateText: quick.model ? rememberRefusal(write, own, quick.model) : write };

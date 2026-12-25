@@ -110,6 +110,15 @@ it("strips viewer tokens and preserves the other parameters", () => {
   expect(result.auth?.kind).toBe("session");
 });
 
+it.each(["/api/voice/call/call-1/sound", "/api/voice/dictation"])("signs the phone app's page in to %s from its address, and no other website", (path) => {
+  const open = (origin: string) => request({ origin, upgrade: "websocket" }, "GET", `${path}?access_token=${phone.token}`);
+  const app = open(origins[0]);
+  expect(resolveRequestAuth(app.req, app.options).auth).toMatchObject({ kind: "session", via: "bearer" });
+  expect(app.req.url).toBe(path);
+  const website = open("https://elsewhere.example");
+  expect(resolveRequestAuth(website.req, website.options)).toMatchObject({ auth: null, status: 401 });
+});
+
 it("does not accept query tokens on ordinary HTTP routes or use cookies after a bad token", () => {
   for (const [path, upgrade] of [[viewer, ""], ["/api/bots", "websocket"], [viewer, "websocket"]]) {
     const { req, url, options } = request({ origin: origins[0], upgrade, cookie: `${cookieName}=${phone.token}` }, "GET",
