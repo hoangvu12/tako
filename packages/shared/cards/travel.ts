@@ -13,10 +13,8 @@ function readShaped(value: unknown, at: string, shape: RegExp, example: string):
   return text;
 }
 
-/** A calendar day at the place, like "2027-01-10". */
 export const readDay = (value: unknown, at: string): string | undefined => readShaped(value, at, DAY, "2027-01-10");
 
-/** A day and clock time as the place's own clocks show it, without a zone, like "2027-01-10T10:00". */
 export const readPlaceTime = (value: unknown, at: string): string | undefined => readShaped(value, at, CLOCK, "2027-01-10T10:00");
 
 export function inOrder(first: string | undefined, second: string | undefined, at: string): void {
@@ -30,5 +28,12 @@ export function readOneOf<Choice extends string>(value: unknown, at: string, cho
   return text as Choice;
 }
 
-/** Midnight UTC of the day, or the clock time read as UTC: for showing with `timeZone: "UTC"`, never for comparing with now. */
-export const asShownTime = (dayOrPlaceTime: string): number => Date.parse(`${dayOrPlaceTime}${dayOrPlaceTime.includes("T") ? "" : "T00:00"}Z`);
+const onOneClock = (dayOrPlaceTime: string): number => Date.parse(`${dayOrPlaceTime}${dayOrPlaceTime.includes("T") ? "" : "T00:00"}Z`);
+
+export const minutesBetween = (from: string, to: string): number => Math.round((onOneClock(to) - onOneClock(from)) / 60_000);
+export const daysBetween = (from: string, to: string): number => Math.round((onOneClock(to.slice(0, 10)) - onOneClock(from.slice(0, 10))) / 86_400_000);
+
+export function writtenAsGiven(locale: string, options: Intl.DateTimeFormatOptions, from: string, to?: string): string {
+  const format = new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
+  return to === undefined ? format.format(onOneClock(from)) : format.formatRange(onOneClock(from), onOneClock(to));
+}

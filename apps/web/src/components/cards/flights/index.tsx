@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { stopsOf, type FlightOffer, type FlightsCard } from "../../../../../../packages/shared/cards/flights";
 import { moneyText } from "../../../../../../packages/shared/cards/read";
+import { daysBetween } from "../../../../../../packages/shared/cards/travel";
 import { Box, CardRoot } from "../frame/Shell";
 import { SourceLine } from "../frame/SourceLine";
 import { BookButton } from "../travel/BookButton";
@@ -12,7 +13,7 @@ import { arePricesOld } from "../travel/prices";
 import { RefreshPrices } from "../travel/RefreshPrices";
 import { clockTime, weekDay } from "../travel/when";
 import type { CardProps, DetailProps } from "../view";
-import { AirlineMark, daysLater, durationText, Journey, stopsText } from "./Journey";
+import { AirlineMark, durationText, Journey, stopsText } from "./Journey";
 import { FIRST_SHOWN, FOOTER, hasFareRow, HEADER, MORE, MORE_ADDS, NO_TABS, offersOf, ROW, SINGLE, TABS, totalText, type FlightsLayout } from "./size";
 
 const ONE_LINE = "flex min-w-0 [&>button]:min-w-0 [&>button]:max-w-full [&>button]:self-center [&>button]:truncate touch:[&>button]:py-1";
@@ -50,7 +51,7 @@ function PriceChanged({ card }: { card: FlightsCard }) {
 }
 
 function Times({ offer, close = false, className }: { offer: FlightOffer; close?: boolean; className?: string }) {
-  const later = daysLater(firstOf(offer).depart, lastOf(offer).arrive);
+  const later = daysBetween(firstOf(offer).depart, lastOf(offer).arrive);
   return (
     <span className={cn("flex min-w-0 items-center font-medium tabular-nums", className)}>
       <span className={cn("shrink-0", close ? "pe-1.5" : "min-w-20")}>{clockTime(firstOf(offer).depart)}</span>

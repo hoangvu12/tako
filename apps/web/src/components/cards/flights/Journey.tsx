@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import { siteIconUrl } from "@/lib/site-icon";
 import { useState } from "react";
 import type { Airport, FlightOffer, Segment } from "../../../../../../packages/shared/cards/flights";
-import { asShownTime } from "../../../../../../packages/shared/cards/travel";
+import { minutesBetween } from "../../../../../../packages/shared/cards/travel";
 import { siteOf } from "../frame/SiteLine";
 import { clockTime, weekDay } from "../travel/when";
 
@@ -17,7 +17,6 @@ export function durationText(minutes: number): string {
 
 export const stopsText = (stops: number): string => stops === 0 ? t("cards.flights.nonstop") : stops === 1 ? t("cards.flights.stops.one") : t("cards.flights.stops", { count: stops });
 
-export const daysLater = (from: string, to: string): number => Math.round((asShownTime(to.slice(0, 10)) - asShownTime(from.slice(0, 10))) / 86_400_000);
 
 export function AirlineMark({ offer, size, className }: { offer: FlightOffer; size: 32 | 40; className?: string }) {
   const [failed, setFailed] = useState(false);
@@ -54,7 +53,6 @@ function Flight({ segment }: { segment: Segment }) {
   );
 }
 
-const waitMinutes = (before: Segment, after: Segment): number => Math.round((asShownTime(after.depart) - asShownTime(before.arrive)) / 60_000);
 
 export function Journey({ offer, heading }: { offer: FlightOffer; heading: string }) {
   const { segments, bags, changes, refunds } = offer;
@@ -72,7 +70,7 @@ export function Journey({ offer, heading }: { offer: FlightOffer; heading: strin
           {segments.map((segment, index) => (
             <div key={segment.depart} className="contents">
               {index > 0 && segments[index - 1]!.to.code === segment.from.code && (
-                <p className="text-[13px] leading-[18px] text-ink-secondary">{t("cards.flights.layover", { time: durationText(waitMinutes(segments[index - 1]!, segment)), airport: segment.from.code })}</p>
+                <p className="text-[13px] leading-[18px] text-ink-secondary">{t("cards.flights.layover", { time: durationText(minutesBetween(segments[index - 1]!.arrive, segment.depart)), airport: segment.from.code })}</p>
               )}
               <Flight segment={segment} />
             </div>

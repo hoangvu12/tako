@@ -27,7 +27,7 @@ export interface FlightOffer {
   url: string;
   fare?: string;
   total: Sourced<Money>;
-  /** Door to door, stops included. */
+  /** The whole trip, stops included. */
   minutes?: number;
   segments: Segment[];
   bags?: string;

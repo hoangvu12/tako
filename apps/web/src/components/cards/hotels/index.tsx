@@ -3,7 +3,7 @@ import { Building2, ChevronRight } from "@/icons";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import type { Hotel, HotelsCard } from "../../../../../../packages/shared/cards/hotels";
-import { asShownTime } from "../../../../../../packages/shared/cards/travel";
+import { daysBetween } from "../../../../../../packages/shared/cards/travel";
 import { Photo } from "../frame/Photo";
 import { reviewsText, Score } from "../frame/Score";
 import { CardRoot } from "../frame/Shell";
@@ -21,7 +21,6 @@ import type { CardItem, CardProps, DetailProps } from "../view";
 import { GAP, hasStay, HEADER, PHOTO, placeUnder, priceText, SHOWN, type HotelsLayout } from "./size";
 
 const ALL = "all";
-const DAY_MS = 86_400_000;
 
 const itemOf = ({ id, name, url }: Hotel): CardItem => ({ id, name, url });
 const labelOf = ({ place }: HotelsCard): string => place ? t("cards.hotels.labelNear", { place }) : t("cards.hotels.label");
@@ -34,7 +33,7 @@ function guestsText({ adults, children, rooms }: HotelsCard): string | undefined
 }
 
 const nightsText = ({ checkIn, checkOut }: HotelsCard): string | undefined =>
-  checkIn && checkOut ? counted(Math.round((asShownTime(checkOut) - asShownTime(checkIn)) / DAY_MS), "cards.hotels.nights.one", "cards.hotels.nights") : undefined;
+  checkIn && checkOut ? counted(daysBetween(checkIn, checkOut), "cards.hotels.nights.one", "cards.hotels.nights") : undefined;
 
 function PriceAndScore({ hotel }: { hotel: Hotel }) {
   const price = priceText(hotel);
