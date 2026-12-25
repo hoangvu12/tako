@@ -16,6 +16,7 @@ export function BrowserPartLine({ part }: { part: BrowserPart }) {
     return (
       <div data-browser-part="failed" className="flex flex-col items-start gap-1">
         <p role="status" className="m-0 text-[13px] leading-[18px] text-ink-secondary">{t("chat.browserPart.failed")}</p>
+        <p className="m-0 text-[13px] leading-[18px] text-ink-secondary">{t("chat.browserPart.help")}</p>
         <button type="button" className={`${QUIET} -ml-3`} disabled={asked} onClick={() => {
           setAsked(true);
           setRetryFailed(null);

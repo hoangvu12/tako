@@ -5,7 +5,6 @@ import {
   verifyCloudflaredExecutable,
 } from "./prepare-cloudflared.mjs";
 import { fileURLToPath } from "node:url";
-import { verifyBrowserBundle } from "./prepare-browser.mjs";
 import { parsePartsManifest } from "../apps/server/app-parts.ts";
 import { pinnedDuckdbVersion, pinnedOnePasswordVersion, pinnedResvgVersion, verifyDuckdbTree } from "./prepare-duckdb.mjs";
 import { trimWindowsPackage } from "./windows-package-trim.mjs";
@@ -28,11 +27,11 @@ async function requireRegularFile(file, mode) {
   if (mode !== undefined) await chmod(file, mode);
 }
 
-/** A Mac app without the browser must pin the downloadable one for its own architecture. */
+/** A Mac app must pin the downloadable browser for its own architecture. */
 export async function validateBrowserPart(resources, target, required) {
   const text = await readFile(path.join(resources, "parts.json"), "utf8").catch((error) => {
     if (error?.code === "ENOENT" && !required) return null;
-    throw new Error(`The Mac app ships neither the browser nor parts.json: ${error?.message ?? error}`);
+    throw new Error(`The Mac app ships no parts.json: ${error?.message ?? error}`);
   });
   if (text === null) return;
   const browser = parsePartsManifest(JSON.parse(text)).parts.find((part) => part.name === "browser");
@@ -107,20 +106,9 @@ export default async function afterPack(context) {
   );
   if (context.electronPlatformName === "win32") await trimWindowsPackage(resources, Boolean(context.packager));
   else await validateCloudflared(resources, context.electronPlatformName, Boolean(context.packager));
-  const browserRoot = path.join(resources, "browser-engine");
-  const hasBrowser = await lstat(browserRoot).then(() => true, (error) => {
-    if (error?.code === "ENOENT") return false;
-    throw error;
-  });
   const arch = { 1: "x64", 3: "arm64" }[context.arch];
-  // electron-builder warns and skips missing extraResources. A real package
-  // must fail here, before signing, rather than silently ship without Chrome.
-  if (!hasBrowser && context.electronPlatformName === "darwin") {
-    await validateBrowserPart(resources, `darwin-${arch}`, Boolean(context.packager));
-  } else if (hasBrowser || (context.packager && context.electronPlatformName !== "win32")) {
-    if (!arch) throw new Error(`Unsupported desktop browser package architecture: ${context.arch}`);
-    await verifyBrowserBundle(browserRoot, `${context.electronPlatformName}-${arch}`);
-  }
+  // electron-builder only warns about a missing extraResources file.
+  if (context.electronPlatformName === "darwin") await validateBrowserPart(resources, `darwin-${arch}`, Boolean(context.packager));
   await validateDuckdb(resources, context.electronPlatformName, arch, Boolean(context.packager));
 
   if (context.electronPlatformName !== "linux") return;

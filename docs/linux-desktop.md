@@ -21,7 +21,7 @@ ARM64 are not available; follow the progress in [issue #29](https://github.com/h
 
 Choose one Ubuntu 24.04 x86_64 package from the latest release:
 
-- [Debian package (`Tako-amd64.deb`)](https://github.com/hoangvu12/tako/releases/latest/download/Tako-amd64.deb) — recommended; APT installs its desktop dependencies and configures the bundled bot browser's sandbox.
+- [Debian package (`Tako-amd64.deb`)](https://github.com/hoangvu12/tako/releases/latest/download/Tako-amd64.deb) — recommended; APT installs its desktop dependencies.
 - [Portable AppImage (`Tako.AppImage`)](https://github.com/hoangvu12/tako/releases/latest/download/Tako.AppImage) — does not install system files.
 - [SHA-256 checksums](https://github.com/hoangvu12/tako/releases/latest/download/SHA256SUMS-ubuntu-x64.txt)
 
@@ -89,18 +89,16 @@ A full desktop install (for example EndeavourOS with KDE or GNOME) usually has a
 `--needed` skips the ones that are present. This was checked with the v0.1.138 AppImage on a current Arch
 Linux image (fuse3 3.18, gtk3 3.24, mesa 26.2): the app opens to the welcome screen.
 
-### Bundled bot browser on Ubuntu 24.04
+### The bots' browser
 
-The desktop packages include the browser engine and browser runtime; no separate browser download is needed.
-Use the **`.deb` package** for browser-ready installation on Ubuntu 24.04. Its installer secures the browser's
-package-owned files and loads an AppArmor rule for that exact executable. The browser sandbox stays enabled,
-and the machine-wide user-namespace restriction is unchanged. Upgrades refresh the same rule; uninstalling
-the package removes it. Enabling a bot's browser and approving its actions remain explicit choices.
+Bots use the browser on your computer, with profiles of their own: Google Chrome first, then Microsoft Edge,
+Chromium or Brave. Chromium from the Snap store does not work, because a Snap cannot open the bots' profiles.
+On its first start Tako fetches a small helper that drives the browser (about 25 MB).
 
-An AppImage is portable and cannot install privileged system policy. On hosts restricting unprivileged
-user namespaces, its bundled browser can still report `No usable sandbox`. Install the `.deb` instead;
-do not add `--no-sandbox`, disable AppArmor globally, or allowlist arbitrary executables under your home
-directory. See [Chromium's explanation of the Ubuntu restriction](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md).
+With none of these installed, the **`.deb`** fetches a Chrome for Testing for the bots (about 200 MB). The **AppImage**
+does the same, except on systems that restrict unprivileged user namespaces, such as Ubuntu 24.04: a downloaded
+browser cannot open its sandbox there, so Tako asks you to install Google Chrome. Do not add `--no-sandbox` or disable
+AppArmor globally. See [Chromium's explanation of the Ubuntu restriction](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md).
 
 Application data remains local in `~/.tako`. Electron browser data and window state use the normal XDG
 configuration directory (`~/.config/tako` unless the environment overrides it).

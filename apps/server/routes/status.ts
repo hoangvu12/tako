@@ -13,6 +13,7 @@ import { checkTregKey } from "../research.ts";
 import type { Store } from "../store.ts";
 import { readThreadEvents } from "../thread-events.ts";
 import type { ConfigStatus } from "./config.ts";
+import type { DownloadProgress } from "../browser/chrome/install.ts";
 import type { CardSealer } from "../card-seal.ts";
 import { unsealFields } from "../sealed-fields.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -28,21 +29,22 @@ export interface StatusRouteDeps {
   browserEngineInstallError: { set(error: string | null): void };
   /** The packaged app's downloaded browser (apps/server/app-parts.ts): while it is on its way, an install request tries it again. */
   browserPart?: { pending(): boolean; retry(): void };
+  browserEngineProgress(progress: DownloadProgress): void;
   /** Opens a key sent to POST /api/keys/test sealed for this server; without it only this computer's own app may send one. */
   sealer?: CardSealer;
 }
 
-type InstallDeps = Pick<StatusRouteDeps, "browserEngineInstall" | "browserEngineInstallError" | "broadcast" | "configStatus" | "browserPart">;
+type InstallDeps = Pick<StatusRouteDeps, "browserEngineInstall" | "browserEngineInstallError" | "broadcast" | "configStatus" | "browserPart" | "browserEngineProgress">;
 
 /** Installs agent-browser and its Chrome for this data directory; one install at a time. */
-export function startBrowserEngineInstall({ browserEngineInstall, browserEngineInstallError, broadcast, configStatus, browserPart }: InstallDeps): void {
+export function startBrowserEngineInstall({ browserEngineInstall, browserEngineInstallError, broadcast, configStatus, browserPart, browserEngineProgress }: InstallDeps): void {
   // security: a packaged app runs only the browser its signed parts manifest pins, never one fetched another way
   if (browserPart?.pending()) { browserPart.retry(); return; }
   if (browserEngineInstall.get()) return;
   browserEngineInstallError.set(null);
   browserEngineInstall.set((async () => {
-    const binary = resolveAgentBrowserBinary() ?? await installAgentBrowserBinary({ log: (line) => console.log(line) });
-    await ensureChrome(binary, { log: (line) => console.log(line) });
+    const binary = resolveAgentBrowserBinary() ?? await installAgentBrowserBinary({ log: (line) => console.log(line), onProgress: browserEngineProgress });
+    await ensureChrome(binary, { log: (line) => console.log(line), onProgress: browserEngineProgress });
   })().then(
     () => { browserEngineInstallError.set(null); },
     (error: unknown) => { browserEngineInstallError.set(error instanceof Error ? error.message : String(error)); },
@@ -53,13 +55,13 @@ export function startBrowserEngineInstall({ browserEngineInstall, browserEngineI
   broadcast({ kind: "config", ...configStatus() });
 }
 
-/** A workspace without the built-in browser's engine gets it by itself, as the packaged app ships it: a source checkout, a
+/** A workspace without the built-in browser's engine gets it by itself: a desktop app, a source checkout, a
  * fresh workspace after Start fresh, or a self-hosted server. Not again within minutes of a failed try, nor in sealed test servers. */
 export function browserNeedsAutoInstall(input: {
-  enabled: boolean; status: { kind: string; installable?: boolean };
+  enabled: boolean; status: { kind: string; installable?: boolean }; noBrowser: boolean;
   installing: boolean; failed: boolean; sealedTest: boolean; optedOut: boolean;
 }): boolean {
-  return input.enabled && input.status.kind === "unavailable" && input.status.installable === true
+  return input.enabled && (input.noBrowser || (input.status.kind === "unavailable" && input.status.installable === true))
     && !input.installing && !input.failed && !input.sealedTest && !input.optedOut;
 }
 

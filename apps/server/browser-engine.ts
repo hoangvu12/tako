@@ -15,8 +15,9 @@ import { browserRuntimeEnv, ownsBrowserViewport } from "./browser-runtime.ts";
 import { spawnBotWork } from "./oom-score.ts";
 import { SIGN_IN_PROMPT } from "./system-prompt.ts";
 import { gateChromeSettings } from "./browser/egress/gate.ts";
-import { missingLibraries } from "./browser/chrome/host-setup.ts";
-import { installChromeForTesting } from "./browser/chrome/install.ts";
+import { missingLibraries, sandboxBlocked } from "./browser/chrome/host-setup.ts";
+import { needsNoSandbox } from "./browser/chrome/identity.ts";
+import { installChromeForTesting, type DownloadProgress } from "./browser/chrome/install.ts";
 import { commandOnPath, hostLibraryInstall, installChromeLibraries, type LibraryInstallDeps } from "./browser/chrome/linux-libraries.ts";
 import { anyChrome, chromeHost, legacyBrowserFound, resolveChromePlan, type ChromeHost } from "./browser/chrome/resolve.ts";
 import {
@@ -386,12 +387,20 @@ function packagedBrowser(options: BrowserLookupOptions) {
   }
 }
 
-/** The packaged app's browser is still on its way: a turn waits for it, nothing falls back to another engine. */
+const hosts = new WeakMap<NodeJS.ProcessEnv, ChromeHost>();
+
+function browserAlreadyHere(env: NodeJS.ProcessEnv): boolean {
+  const host = hosts.get(env) ?? chromeHost({ dataDir: DATA_DIR, env });
+  hosts.set(env, host);
+  return resolveChromePlan(host, { managed: true }).kind === "chrome";
+}
+
+/** The packaged app needs its downloaded browser, and it is still on its way: a turn waits for it. */
 export function browserPartPending(env: NodeJS.ProcessEnv = process.env): boolean {
   if (!env.TAKO_RESOURCES_PATH || env.TAKO_AGENT_BROWSER_PATH?.trim()) return false;
   if (existsSync(join(resolve(env.TAKO_RESOURCES_PATH), "browser-engine"))) return false;
   const part = declaredPart("browser", env);
-  return Boolean(part && !part.installed);
+  return Boolean(part && !part.installed) && !browserAlreadyHere(env);
 }
 
 function completePackage(bundle: NonNullable<ReturnType<typeof packagedBrowser>>, exists: (p: string) => boolean) {
@@ -429,6 +438,7 @@ export async function installAgentBrowserBinary(options: {
   asset?: AgentBrowserReleaseAsset;
   fetchImpl?: typeof fetch;
   log?: (line: string) => void;
+  onProgress?: (progress: DownloadProgress) => void;
 } = {}): Promise<string> {
   const platform = options.platform ?? process.platform;
   const asset = options.asset ?? resolveAgentBrowserReleaseAsset(platform, options.arch ?? process.arch, options.musl ?? isMusl(platform));
@@ -456,6 +466,7 @@ export async function installAgentBrowserBinary(options: {
           chunks.push(chunk);
           received += chunk.byteLength;
           if (received > asset.bytes) { controller.abort(); break; }
+          options.onProgress?.({ received, total: asset.bytes });
         }
       } catch (error) {
         if (received <= asset.bytes) throw error;
@@ -490,24 +501,47 @@ type EnsureChromeOptions = {
   libraries?: LibraryInstallDeps; download?: typeof installChromeForTesting; missing?: typeof missingLibraries;
   /** Tests: the computer's browsers as the plan sees them, so one with Chrome installed can stand in for one without. */
   host?: ChromeHost;
+  onProgress?: (progress: DownloadProgress) => void;
 };
 
-/** `agent-browser install` fetches Chrome for Testing when no Chrome, Chromium or Brave is found; `--with-deps` adds Linux
- * libraries and needs a package manager and privileges. */
+export const NO_SANDBOX_FOR_DOWNLOADS = "This computer only lets an installed browser run safely. Install Google Chrome, and your bots use it right away.";
+
+/** `agent-browser install` 0.45.1 prints "120/199 MB (60%)" lines while it downloads. */
+export function installProgress(output: string): DownloadProgress | null {
+  const last = [...output.matchAll(/(\d+)\/(\d+) MB/gu)].at(-1);
+  return last ? { received: Number(last[1]) * 1_048_576, total: Number(last[2]) * 1_048_576 } : null;
+}
+
+/** `agent-browser install` 0.45.1 downloads Chrome for Testing even beside an installed Chrome, so it runs only when no
+ * browser here can be used; `--with-deps` adds Linux libraries and needs a package manager and privileges. */
 export function ensureChrome(binaryPath: string, options: EnsureChromeOptions = {}): Promise<void> {
   const bundle = packagedBrowser(options);
   if (!options.withDeps && bundle && resolve(binaryPath) === bundle.engine && completePackage(bundle, existsSync)) {
     options.log?.("agent-browser: the bundled browser is ready; no download needed");
     return Promise.resolve();
   }
-  if ((options.platform ?? process.platform) === "linux" && (options.arch ?? process.arch) === "arm64") return ensureLinuxArmChrome(binaryPath, options);
+  const platform = options.platform ?? process.platform;
+  const env = options.env ?? process.env;
+  if (platform === "linux" && (options.arch ?? process.arch) === "arm64") return ensureLinuxArmChrome(binaryPath, options);
+  if (!options.withDeps) {
+    const dataDir = options.dataDir ?? DATA_DIR;
+    const host = options.host ?? chromeHost({ dataDir, env, platform, arch: options.arch });
+    const plan = resolveChromePlan(host, { managed: resolve(binaryPath) === pinnedBinaryPath(dataDir, platform) });
+    if (plan.kind === "chrome") {
+      options.log?.(`agent-browser: it starts the browser already on this computer, ${plan.chrome.path}`);
+      return Promise.resolve();
+    }
+    if (env.TAKO_RESOURCES_PATH && !env.CHROME_DEVEL_SANDBOX && !needsNoSandbox(env) && sandboxBlocked({ platform })) return Promise.reject(new Error(NO_SANDBOX_FOR_DOWNLOADS));
+  }
   const args = ["install", ...(options.withDeps ? ["--with-deps"] : [])];
   return new Promise((done, fail) => {
-    const child = spawnBotWork(() => spawn(binaryPath, args, { env: options.env ?? process.env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true }));
+    const child = spawnBotWork(() => spawn(binaryPath, args, { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true }));
     let output = "";
     const record = (chunk: Buffer) => {
       output += String(chunk);
       if (output.length > 262_144) output = output.slice(-262_144);
+      const progress = installProgress(output);
+      if (progress) options.onProgress?.(progress);
     };
     child.stdout?.on("data", record);
     child.stderr?.on("data", record);
@@ -751,8 +785,8 @@ const BROWSER_UNAVAILABLE_PROMPT =
   " Your built-in browser is not available here this turn: read pages with web search and page fetching, and for a step that needs a site itself, say so in one plain line and do the rest.";
 
 /** Null when the engine is there and only the profile's browser could not be offered. */
-export function browserMissingWhy(status: { kind: string }, install: { pending: boolean; installing: boolean }): BrowserMissing | null {
-  if (status.kind !== "unavailable") return null;
+export function browserMissingWhy(status: { kind: string }, install: { pending: boolean; installing: boolean; noBrowser: boolean }): BrowserMissing | null {
+  if (status.kind !== "unavailable" && !install.noBrowser) return null;
   return install.pending || install.installing ? "setting-up" : "unavailable";
 }
 

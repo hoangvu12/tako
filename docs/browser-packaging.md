@@ -1,29 +1,26 @@
-# Browser-ready desktop packages
+# The bots' browser in the desktop packages
 
-Desktop installers include the pinned `agent-browser` engine and Chromium
-Headless Shell. A fresh installation needs no separate browser download.
-This is an automation browser, not a headed Google Chrome application.
+No desktop package carries a browser. Bots use a browser that is installed on
+the computer, driven by the pinned `agent-browser` engine.
 Browser access is on by default, both for the workspace (Settings) and for
-each bot (its computer panel); switching either off withholds the browser,
-and bundling executables never overrides that switch.
+each bot (its computer panel); switching either off withholds the browser.
 
-## Package layout and lookup
+## What is fetched, and when
 
-`pnpm package:prepare` runs `pnpm build:browser`. It downloads verified vendor
-archives and stages `dist-native/browser/PLATFORM-ARCH`, copied as
-`Resources/browser-engine` on macOS or `resources/browser-engine` elsewhere.
-Each package includes only its target architecture: macOS ARM64/x64,
-Windows x64, or Linux x64.
+| | In the package | On the first start | Only when no usable browser is installed |
+|---|---|---|---|
+| Linux, Windows | nothing | `agent-browser`, about 25 MB | Chrome for Testing through `agent-browser install`, about 200 MB |
+| macOS | `parts.json`, which pins the part | `agent-browser`, about 22 MB | the pinned part with a headless shell, then Chrome for Testing |
+
+Both downloads show their progress in the chat of a bot that is waiting for
+them. A download that fails is tried again after ten minutes, and at once from
+the chat's **Try again**.
 
 The server receives `TAKO_RESOURCES_PATH` from Electron. It resolves an explicit
-`TAKO_AGENT_BROWSER_PATH` override first, then the complete bundled engine and
-browser, then a separately installed engine or PATH. An incomplete bundle
-fails closed with a reinstall/update message. An explicit
+`TAKO_AGENT_BROWSER_PATH` override first, then the Mac's downloaded part, then
+the engine in the data directory or on PATH. An explicit
 `AGENT_BROWSER_EXECUTABLE_PATH` still overrides the browser executable.
 Profiles, cookies and downloads are user data, never packaged resources.
-
-The npm/self-hosted distribution stays small and retains its explicit browser
-installation flow. Desktop packaging does not silently enlarge the npm tarball.
 
 ## Which Chrome the bots' browser runs
 
@@ -36,15 +33,20 @@ real Chrome whenever this machine has one, chosen once per machine
    `HKLM\SOFTWARE\Policies\Google\Chrome` key, or a JSON file in
    `/etc/opt/chrome/policies/managed`). Bots get their own profiles; the
    person's Chrome profile is never touched.
-2. Otherwise **Chrome for Testing** 153.0.8010.47, downloaded once into
+2. A Chrome for Testing that is already here, from `agent-browser install` or
+   an earlier download, so a bot's profile stays with the browser that wrote it.
+3. Another installed browser: **Microsoft Edge**, **Chromium**, then **Brave**.
+   Brave is last because its Shields change pages. An organization's managed
+   browser is passed over here too. Chromium's Snap is not used: it cannot open
+   a profile under `~/.tako`.
+4. Otherwise **Chrome for Testing** 153.0.8010.47, downloaded once into
    `tools/chrome/` in the data directory at first launch, checked against its
    pinned size and SHA-256 before it is unpacked, and moved into place in one
    rename. Only platforms with a pin download (Apple silicon Macs today;
    `scripts/pin-chrome-for-testing.ts` measures more). A browser call made
    during the download waits up to 45 seconds, then says how far it got.
-3. A Linux desktop without Google Chrome, and a platform without a pin, keep
-   the bundled headless shell. That stays the machine's choice; it never
-   changes while the server runs.
+5. A platform without a pin uses the Chrome for Testing that
+   `agent-browser install` fetches.
 
 Servers and the Docker image name their browser with
 `AGENT_BROWSER_EXECUTABLE_PATH` (the image's Chrome for Testing), or use the
@@ -239,34 +241,32 @@ There is no recording control in Tako's browser panel.
 
 ## Linux sandbox
 
-Use the `.deb` on Ubuntu 24.04. Its package hooks install a narrowly scoped
-AppArmor policy for the root-owned browser executable under `/opt/tako`.
-They do not disable the browser sandbox or change the global user-namespace
-restriction. See [Linux desktop](linux-desktop.md).
+Ubuntu 23.10 and newer let only programs with an AppArmor rule open a browser
+sandbox. Ubuntu ships that rule for the packaged Google Chrome, Edge and Brave,
+so they work with both the `.deb` and the AppImage.
 
-The AppImage contains the same binaries, but cannot install a privileged
-sandbox policy. Restricted hosts may need the `.deb` rather than the AppImage.
+A downloaded Chrome for Testing has no rule. The `.deb` installs Electron's own
+sandbox helper setuid root, and the app names it to the browser through
+`CHROME_DEVEL_SANDBOX`. An AppImage has no such helper: there the app downloads
+nothing and asks the person to install Google Chrome. See
+[Linux desktop](linux-desktop.md).
 
 ## Release verification and updates
 
 Versions, URLs, sizes and SHA-256 digests live in
 `apps/server/browser-bundle-release.ts`; engine pins are shared with
 `apps/server/browser-engine-release.ts`. Every cached download is rechecked.
-Preparation inventories the entire vendor tree, including licenses. The
-`afterPack` gate rejects missing resources, changed bytes or wrong executable
-architectures before signing. macOS signing changes native bytes, so signed
-packages are subsequently checked using code signatures and runtime tests,
-not the original upstream executable hashes.
+Preparation (`pnpm build:browser`, for the Mac part only) inventories the
+entire vendor tree, including licenses. The Mac's `afterPack` gate rejects an
+app that carries the browser or has no valid `parts.json`.
 
-Run the real browser check against an unpacked app:
+Run the real browser check against a folder that holds a `browser-engine`:
 
 ```sh
-node scripts/smoke-browser-bundle.mjs --resources /absolute/app/resources
+node scripts/smoke-browser-bundle.mjs --resources /absolute/resources
 ```
 
-On macOS, use `/absolute/Tako.app/Contents/Resources`. On Linux, run as
-an unprivileged user against the installed `.deb` at
-`/opt/tako/resources`. This check creates its own empty home and local
+This check creates its own empty home and local
 web page, checks automatic discovery, navigation, typing/clicking, the
 loopback command relay the server reads, pictures and types through
 (`apps/server/browser-relay.ts`), screenshot delivery and two-bot cookie/storage
@@ -274,13 +274,10 @@ isolation, then removes only its fixture.
 No model account or user browser profile is used. Cross-target `--check-only`
 checks layout only and is not evidence of successful browser execution.
 
-The release workflows run this check on native macOS, Windows and Linux
-runners before publishing. macOS also verifies the browser binaries are signed
-with the app's team identity. The browser is updated through a reviewed app
-release: review the new vendor target/license contents, update all platform
-pins, run preparation/tests and the native package gates, and ship promptly
-when browser security updates are needed. There is no independent automatic
-browser updater in the desktop bundle.
+The Mac's part is updated through a reviewed app release: review the new vendor
+target and license contents, update the pins, run preparation and tests, and
+ship promptly when browser security updates are needed. An installed browser
+updates itself.
 
 Complete upstream notices and provenance are in
 [`third_party/browser`](../third_party/browser/README.md). The full Google

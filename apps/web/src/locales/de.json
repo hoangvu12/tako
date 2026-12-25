@@ -1442,6 +1442,7 @@
   "chat.provisioning": "Der Desktop dieses Bots wird eingerichtet…",
   "chat.browserPart.getting": "Browser wird vorbereitet…",
   "chat.browserPart.failed": "Der Browser konnte nicht vorbereitet werden. Es wird automatisch erneut versucht.",
+  "chat.browserPart.help": "Bis dahin können deine Bots nicht im Web surfen. Prüfe die Internetverbindung dieses Computers oder installiere Google Chrome, falls kein Browser installiert ist.",
   "chat.browserPart.retry": "Erneut versuchen",
   "chat.computerStarting": "Der Cloud-Desktop von {name} startet. Der erste Start dauert etwa eine Minute.",
   "chat.computerWaking": "Der Cloud-Desktop von {name} wird geweckt…",

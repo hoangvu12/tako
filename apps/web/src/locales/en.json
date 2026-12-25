@@ -1554,6 +1554,7 @@
   "chat.provisioning": "Setting up this bot's desktop…",
   "chat.browserPart.getting": "Getting the browser ready…",
   "chat.browserPart.failed": "Couldn't get the browser ready. It will try again by itself.",
+  "chat.browserPart.help": "Your bots can't browse until then. Check this computer's internet connection, or install Google Chrome if no browser is installed.",
   "chat.browserPart.retry": "Try again",
   "chat.browserPart.retryFailed": "The download didn't start. Try again in a moment.",
   "chat.computerStarting": "Starting {name}'s cloud desktop. The first start takes about a minute.",

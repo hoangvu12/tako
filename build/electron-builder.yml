@@ -216,12 +216,8 @@ linux:
   extraResources:
     - from: dist-native/cloudflared/linux-x64/cloudflared
       to: cloudflared/cloudflared
-    - from: dist-native/browser/linux-x64
-      to: browser-engine
     - from: dist-native/duckdb/linux-x64/node_modules
       to: duckdb/node_modules
-    - from: build/linux-tako-browser.apparmor
-      to: tako-browser.apparmor
     # the icon an AppImage copies into the person's app menu (apps/desktop/appimage-menu-entry.mjs)
     - from: build/icon.svg
       to: icon.svg
@@ -236,9 +232,6 @@ linux:
 deb:
   packageCategory: utils
   priority: optional
-  # Add the narrow browser policy's parser without replacing Electron's
-  # default shared-library dependencies.
-  fpm: ["--depends", "apparmor"]
   # dpkg can preserve legacy directory modes during an upgrade.
   afterInstall: build/linux-after-install.sh
   afterRemove: build/linux-after-remove.sh

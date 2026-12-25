@@ -36,6 +36,32 @@ export function checkBrowserPart(part: Pick<PartSpec, "target">, directory: stri
   if (manifest.target !== target) throw new Error("the browser part's manifest names another machine");
 }
 
+type Shown = Pick<BrowserPartFrame, "phase"> & Partial<Pick<BrowserPartFrame, "received" | "total">>;
+
+/** The progress line in the chats of the bots that needed the browser since it is not here. */
+export function createBrowserLine(broadcast: (frame: BrowserPartFrame) => void, throttleMs = 500) {
+  const needed = new Set<string>();
+  let last: Shown | null = null;
+  let sentAt = 0;
+  const send = (force: boolean) => {
+    if (!last || (needed.size === 0 && last.phase !== "ready")) return;
+    const now = Date.now();
+    if (!force && now - sentAt < throttleMs) return;
+    sentAt = now;
+    const total = last.total ?? 0;
+    broadcast({ kind: "browser-part", phase: last.phase, received: last.received ?? total, total, botIds: [...needed] });
+  };
+  return {
+    neededBy(botId: string) { needed.add(botId); send(true); },
+    show(next: Shown) {
+      const changed = next.phase !== last?.phase;
+      last = next;
+      send(changed);
+      if (next.phase === "ready") needed.clear();
+    },
+  };
+}
+
 const NONE: BrowserPartHost = {
   pending: () => false, downloading: () => false, start() {}, retry() {}, waitFor: async () => true, stop() {},
 };
@@ -56,24 +82,8 @@ export function createBrowserPartHost(deps: {
   const root = partsRoot(env);
   if (!manifest || !root || !manifest.parts.some((part) => part.name === "browser")) return NONE;
 
-  const needed = new Set<string>();
-  let last: PartState = { phase: "waiting" };
-  let sentAt = 0;
-  const throttle = deps.throttleMs ?? 500;
-  const frame = (): BrowserPartFrame | null => {
-    if (last.phase === "waiting") return null;
-    const total = "total" in last ? last.total : 0;
-    const received = "received" in last ? last.received : total;
-    return { kind: "browser-part", phase: last.phase, received, total, botIds: [...needed] };
-  };
-  const send = (force: boolean) => {
-    const next = frame();
-    if (!next || (needed.size === 0 && next.phase !== "ready")) return;
-    const now = Date.now();
-    if (!force && now - sentAt < throttle) return;
-    sentAt = now;
-    deps.broadcast(next);
-  };
+  const line = createBrowserLine(deps.broadcast, deps.throttleMs);
+  let phase: PartState["phase"] = "waiting";
 
   const downloader = (deps.downloader ?? createPartsDownloader)({
     manifest,
@@ -82,26 +92,22 @@ export function createBrowserPartHost(deps: {
     log: deps.log,
     onChange: (name, state) => {
       if (name !== "browser") return;
-      const changed = state.phase !== last.phase;
-      last = state;
-      if (state.phase === "ready") {
-        send(true);
-        needed.clear();
-        deps.onReady();
-      } else send(changed);
+      phase = state.phase;
+      if (state.phase === "waiting") return;
+      line.show(state);
+      if (state.phase === "ready") deps.onReady();
     },
   });
 
   return {
     pending: () => browserPartPending(env),
-    downloading: () => last.phase === "download" || last.phase === "setup",
+    downloading: () => phase === "download" || phase === "setup",
     start: () => downloader.start(),
     retry: () => downloader.retry("browser"),
     async waitFor(botId) {
       if (!browserPartPending(env)) return true;
-      needed.add(botId);
       const ready = downloader.ready("browser");
-      send(true);
+      line.neededBy(botId);
       return ready;
     },
     stop: () => downloader.stop(),

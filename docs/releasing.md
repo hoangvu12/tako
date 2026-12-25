@@ -118,8 +118,7 @@ and uses it only after the size, SHA-256 and every Mach-O's signature check out.
 The `mac-desktop` job reuses the published zip when `browser-parts` already has one with that id
 (`pack-browser-part.mjs --reuse`), and packs a new one otherwise. `publish` uploads a new part before it creates the
 release (`.github/release/browser-parts.sh`), and stops when the release already holds different bytes under
-that name, since shipped apps pin its SHA-256. Windows and Linux still bundle the browser (Linux's AppArmor profile is
-bound to its install path).
+that name, since shipped apps pin its SHA-256. Windows and Linux carry no browser.
 
 ### How the Mac app updates itself
 
@@ -179,15 +178,6 @@ check stayed green, helper paths resolving outside the app after bundling,
 stapling silently invalidating every published hash, and a finished release
 sitting invisible as a draft. Don't remove a gate without reading the comment
 above it.
-
-## Bundled browser gates
-
-Desktop builds also stage a pinned engine and Chromium Headless Shell before
-packaging. Pre-signing checks validate complete resources and upstream hashes;
-native browser smoke tests and macOS signature checks run on the packaged
-output. See [browser packaging](browser-packaging.md) for update ownership,
-license provenance and Linux sandbox constraints. Missing browser resources
-must fail the build, not ship an installer that downloads them on first use.
 
 ## One-time setup: release secrets
 
