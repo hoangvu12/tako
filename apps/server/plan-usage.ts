@@ -624,17 +624,19 @@ async function fetchAntigravity(account: PlanAccount, now: number, deps: PlanUsa
 
   const reader = deps.antigravityUsage ?? (defaultAntigravityUsage ??= createAntigravityUsageReader());
   const read = await reader(account);
-  let row: PlanProviderRow | null;
+  let row: PlanProviderRow | null, holdMs = RATE_LIMIT_DEFAULT_MS;
   if (read.kind === "ok") {
     const windows = parseAntigravityCliUsage(read.body);
     if (windows) {
       row = okRow(account, windows);
+      holdMs = ANTIGRAVITY_USAGE_CACHE_MS;
       rateLimitCooldowns.delete(loginKey);
       lastGoodRows.set(loginKey, row);
     } else {
       row = cachedRowOr(errorRow(account, unexpectedUsage("antigravity")));
     }
   } else if (read.kind === "signed-out" || read.kind === "unsupported") {
+    holdMs = ANTIGRAVITY_USAGE_CACHE_MS;
     rateLimitCooldowns.delete(loginKey);
     lastGoodRows.delete(loginKey);
     row = read.kind === "signed-out" ? errorRow(account, signInAgain("antigravity")) : null;
@@ -644,8 +646,7 @@ async function fetchAntigravity(account: PlanAccount, now: number, deps: PlanUsa
   } else {
     row = cachedRowOr(errorRow(account, couldNotReach("antigravity")));
   }
-  const answered = read.kind !== "failed" && read.kind !== "rate-limited";
-  antigravityReadings.set(loginKey, { until: now + (answered ? ANTIGRAVITY_USAGE_CACHE_MS : RATE_LIMIT_DEFAULT_MS), row });
+  antigravityReadings.set(loginKey, { until: now + holdMs, row });
   return row;
 }
 

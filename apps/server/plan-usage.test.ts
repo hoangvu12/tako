@@ -914,8 +914,8 @@ describe("plan usage fetcher", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it("asks Antigravity again five minutes after a failed read, and at once when its program path changes", async () => {
-    let next: AntigravityUsageRead = { kind: "failed" };
+  it.each<[string, AntigravityUsageRead]>([["a failed read", { kind: "failed" }], ["an answer with no usage in it", { kind: "ok", body: {} }]])("asks Antigravity again five minutes after %s, and at once when its program path changes", async (_what, first) => {
+    let next = first;
     const antigravityUsage = vi.fn<AntigravityUsageReader>(async () => next);
     const read = (now: number, extras: Partial<PlanAccount> = {}) => loadPlanUsage({ accounts: [account("antigravity", extras)], now,
       fetch: async () => jsonResponse({}, 404), credentials: { read: () => ({ token: SECRET, accountId: null, expired: false }) }, antigravityUsage });
