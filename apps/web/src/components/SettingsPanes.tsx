@@ -247,19 +247,14 @@ function ServerUpdatesRow() {
   const entry = useServerUpdateItem(true);
   if (!entry) return null;
   const status = entry.phase === "idle" ? undefined : [entry.label, entry.item.subtitle].filter(Boolean).join(" ");
-  const action = entry.pending ? t("settings.updates.updatingServer")
-    : entry.phase === "available" ? t(entry.check?.compose?.supported ? "settings.updates.updateNow" : "settings.simple.updates.seeRelease")
+  const action = entry.phase === "available" ? t("settings.simple.updates.seeRelease")
     : entry.phase === "reload" ? t("settings.simple.updates.reload")
       : entry.phase === "checking" ? t("common.checking") : t("settings.updates.check");
   // beside this app's own row (another server's page) it is named as the server, so the two never read alike
   const other = showsOtherServer();
-  const title = entry.check && (other || entry.check.install === "docker") ? t("settings.updates.serverVersion", { version: entry.check.current })
+  const title = entry.check && other ? t("settings.updates.serverVersion", { version: entry.check.current })
     : other ? t("settings.updates.server") : versionTitle();
-  return <>
-    <UpdateRow data-settings-open="server-update" title={title} hint={status} action={action} disabled={entry.item.disabled} onClick={entry.item.onSelect} />
-    {entry.toggleAutomatic && <SwitchRow title={t("settings.updates.automaticServer")} checked={entry.check?.compose?.automatic === true}
-      disabled={entry.item.disabled} onChange={entry.toggleAutomatic} />}
-  </>;
+  return <UpdateRow data-settings-open="server-update" title={title} hint={status} action={action} disabled={entry.item.disabled} onClick={entry.item.onSelect} />;
 }
 
 export function WhatsNewRow() {

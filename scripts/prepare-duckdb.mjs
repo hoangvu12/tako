@@ -192,14 +192,10 @@ export async function packedPackage(name, version, cache, scope = SCOPE) {
 }
 
 /** The trees to stage on this host: both mac arches on macOS (each app is
- *  single-arch), x64 elsewhere, matching electron-builder.yml. On Linux the
- *  Docker build names the image's CPU in TAKO_DUCKDB_ARCH: it stages on the
- *  build host's CPU for either image. */
+ *  single-arch), x64 elsewhere, matching electron-builder.yml. */
 export function targetsFor(platform = process.platform, env = process.env) {
   if (platform === "darwin") return resolveMacArches(env).map((arch) => ({ platform, arch }));
-  const arch = (platform === "linux" && env.TAKO_DUCKDB_ARCH) || "x64";
-  if (arch !== "x64" && arch !== "arm64") throw new Error(`TAKO_DUCKDB_ARCH must be x64 or arm64; found ${arch}`);
-  return [{ platform, arch }];
+  return [{ platform, arch: "x64" }];
 }
 
 function requireRegularFile(file) {
