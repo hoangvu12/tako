@@ -133,10 +133,8 @@ export function useStatusLabel(phrases: readonly string[] | null, phase: string,
   return active && next ? { key: next.key, text: next.text, phase: next.phase } : null;
 }
 
-/** Grok's shimmer: the words in 40% ink with a full-ink band swept across them by background-position, 2.2s in 60
- * steps. */
 function StatusShimmer({ text }: { text: string }) {
-  return <span className="status-shimmer">{text}</span>;
+  return <span className="status-shimmer">{text}<span className="status-sheen" aria-hidden="true"><span data-words={text} /></span></span>;
 }
 
 type StepWords = { key: string; text: string };

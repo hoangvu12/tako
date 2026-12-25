@@ -133,6 +133,7 @@ export function rideFromBelow(el: Element, startBelowPx: number, timing: SpringT
   if (Math.abs(startBelowPx) < 0.5) return null;
   riding?.cancel();
   const ride = el.animate([{ translate: `0 ${startBelowPx + stillBelowPx}px` }, { translate: "0 0" }], timing);
+  ride.startTime = document.timeline.currentTime;
   rides.set(el, ride);
   return ride;
 }
