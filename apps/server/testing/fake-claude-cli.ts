@@ -553,7 +553,7 @@ if (["text", "json"].includes(argAfter("--output-format") ?? "")) {
     process.exit(1);
   }
   // Background one-shots never overwrite the shared turn dump; FAKE_CLAUDE_TEXT_DUMP records them.
-  const backgroundCall = /You are the (?:CAPTURE|TIDY|ORGANIZE) step of a memory system|^You check a finished piece of work before it reaches the person|^Name the (?:conversation|voice call)/.test(prompt);
+  const backgroundCall = /^Name the (?:conversation|voice call)|^You are .+ The person you help just opened a fresh chat with you\./.test(prompt);
   const oneShotDump = process.env.FAKE_CLAUDE_TEXT_DUMP ?? (backgroundCall ? undefined : process.env.FAKE_CLAUDE_DUMP);
   if (oneShotDump) {
     writeDumpAtomic(
