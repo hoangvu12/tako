@@ -10,7 +10,7 @@ import { archivableChief } from "./bot-archive";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { cn } from "@/lib/cn";
 import { rowCls, RowText } from "./ListRows";
-import { SIMPLE_BUTTONS, SIMPLE_CARD, SettingsGroup } from "./SettingsPrimitives";
+import { PageIntro, SIMPLE_BUTTONS, SIMPLE_CARD, SettingsGroup } from "./SettingsPrimitives";
 import { SteadyLabel } from "./ui/SteadyLabel";
 import { useSteadyRows } from "@/lib/use-steady-rows";
 import { compactBackdropStyle, compactSheetStyle } from "./compact-settings-sheet";
@@ -270,7 +270,7 @@ export function ArchivedBotsPanel({
           </header>
           <div className="settings-scroll">
             <div className={cn("settings-pane", SIMPLE_BUTTONS)} style={{ gap: 20, paddingBottom: 20 }}>
-              <p className="m-0 px-3.5 max-sm:px-4 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary text-pretty">{t("sidebar.archived.subtitle")}</p>
+              <PageIntro>{t("sidebar.archived.subtitle")}</PageIntro>
               <SettingsGroup label={t("sidebar.archived.count", { count: bots.length })}>
                 <div data-settings-rows="" className={SIMPLE_CARD}>
                   {rows.map((bot) => (

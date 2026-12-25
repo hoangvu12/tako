@@ -3615,6 +3615,7 @@
   "settings.elsewhere.codeLive": "Digite-o no outro dispositivo. Expira em {minutes} min.",
   "settings.elsewhere.codeHintHere": "Crie um código e abra o link dele em um navegador neste computador.",
   "settings.elsewhere.codeLiveHere": "Abra o link em um navegador neste computador. Expira em {minutes} min.",
+  "settings.elsewhere.accessHint": "O que um novo código permite.",
   "settings.hint.appsPage": "Apps conectados e servidores MCP",
   "settings.vault.nothing": "Nada salvo ainda. Adicione um login ou salve um segredo quando um bot pedir.",
   "settings.vault.noneHere": "Nada aqui ainda.",

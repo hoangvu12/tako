@@ -3990,6 +3990,7 @@
   "settings.elsewhere.codeLive": "다른 기기에 입력하세요. {minutes}분 후 만료돼요.",
   "settings.elsewhere.codeHintHere": "코드를 만든 다음 이 컴퓨터의 브라우저에서 링크를 여세요.",
   "settings.elsewhere.codeLiveHere": "이 컴퓨터의 브라우저에서 링크를 여세요. {minutes}분 후 만료돼요.",
+  "settings.elsewhere.accessHint": "새 코드로 할 수 있는 일이에요.",
   "settings.hint.appsPage": "연결된 앱과 MCP 서버",
   "settings.vault.nothing": "아직 저장된 항목이 없습니다. 로그인 정보를 추가하거나, 봇이 요청할 때 시크릿을 저장하세요.",
   "settings.vault.noneHere": "아직 아무것도 없어요.",

@@ -410,7 +410,7 @@ export function MobilePairingCard({ direct, thisComputer }: {
           <PhoneCard key={phone.linked?.id ?? phone.pairedHere?.id} phone={phone} thisComputer={thisComputer} removing={removing} onRemove={() => void remove(phone)} />
         ))}
       </div>
-      {view === "home" && error && <p role="alert" className="m-0 px-3 text-[13px] leading-[18px] text-danger">{error}</p>}
+      {view === "home" && error && <p role="alert" className="m-0 px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-danger">{error}</p>}
     </SettingsGroup>
   ) : null;
 
