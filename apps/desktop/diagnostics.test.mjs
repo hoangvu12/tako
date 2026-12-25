@@ -166,6 +166,13 @@ describe("buildDiagnosticsReport", () => {
     expect(report).toContain("token=«redacted");
   });
 
+  it("strips a phone pairing link's parameters in both log sections", () => {
+    const line = `opened tako://pair?m=${"d".repeat(64)}&c=ABCD1234 on the phone`;
+    const report = buildDiagnosticsReport({ appInfo, configSummary: {}, desktopLogTail: line, logTail: line });
+    expect(report.split("opened tako://pair?«redacted URL parameters» on the phone")).toHaveLength(3);
+    expect(report).not.toContain("ABCD1234");
+  });
+
   it("drops strings, non-scalars and credential-shaped summary values", () => {
     const report = buildDiagnosticsReport({
       appInfo,

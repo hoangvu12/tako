@@ -82,10 +82,10 @@ const VALUE_PART = String.raw`("[^"]*"|'[^']*'|[^\s"',;)\]}]+)`;
 export function redactSecretsInLine(line) {
   let out = String(line ?? "");
   // signed redirect urls keep host and path, never userinfo, query or fragment.
-  out = out.replace(/\bhttps?:\/\/[^\s"'<>]+/gi, (url) => {
+  out = out.replace(/\b(?:https?|tako):\/\/[^\s"'<>]+/gi, (url) => {
     const query = url.search(/[?#]/);
     const address = query < 0 ? url : url.slice(0, query);
-    return address.replace(/^(https?:\/\/)[^/]*@/i, "$1«redacted credentials»@")
+    return address.replace(/^([a-z]+:\/\/)[^/]*@/i, "$1«redacted credentials»@")
       + (query < 0 ? "" : "?«redacted URL parameters»");
   });
   const alreadyMasked = (value) => String(value).includes("«redacted");
