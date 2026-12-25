@@ -141,7 +141,6 @@ export function closePath(botId: string, threadId: string | undefined): string {
   return `/api/bots/${encodeURIComponent(botId)}/browser/close${query}`;
 }
 
-/** Closes the bot's browser on this computer; its tabs stay listed for an hour. */
 export async function closeLocalBrowser(botId: string, threadId: string | undefined): Promise<boolean> {
   const answer = await api(closePath(botId, threadId), { method: "POST", body: "{}" }) as { closed?: unknown } | null;
   return answer?.closed === true;

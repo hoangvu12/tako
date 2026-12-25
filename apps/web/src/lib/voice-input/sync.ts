@@ -4,7 +4,6 @@ import { adoptSyncedVoicePrefs, DEFAULT_VOICE_PREFS, sameVoiceChoices, subscribe
 
 const PUSH_MS = 400;
 
-/** undefined: not known yet, or an older server that keeps none. */
 let server: SyncedVoiceInput | null | undefined;
 let worn: SyncedVoiceInput | null = null;
 let listening = false;

@@ -3,8 +3,7 @@ export const COLUMN_MAX_CHARS = 12;
 export const CHAR_PX = 7.5;
 const SAMPLE_ROWS = 100;
 
-/** How narrow each column may get before its words break: its longest word, kept within bounds, in px. The browser
- * gives every column at least this and shares the rest of the row by how much each column has to say. */
+/** The browser gives every column at least this and shares the rest of the row by how much each column has to say. */
 export function columnMinimums(header: readonly string[], rows: readonly (readonly string[])[]): number[] {
   return header.map((title, index) => {
     let longest = 0;

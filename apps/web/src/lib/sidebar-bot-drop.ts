@@ -10,7 +10,6 @@ export type BotDrop =
 
 export type BotMove =
   | { kind: "move"; section: string; order: string[] }
-  /** The first bot stays where the second was dropped on it; both start a department. */
   | { kind: "group"; botIds: [string, string] };
 
 export function botListOf(lists: BotLists, botId: string): string | undefined {

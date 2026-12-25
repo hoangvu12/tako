@@ -22,7 +22,6 @@ export const CALL_SPEEDS = [
 ] as const;
 
 export interface CallPrefs {
-  /** Per bot, so each bot keeps its own voice. */
   voices: Record<string, CallVoiceId>;
   speed: number;
   transcript: boolean;

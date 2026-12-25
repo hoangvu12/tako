@@ -1,4 +1,3 @@
-// What a call uses until the built-in voice's models are on this computer: the computer's own voice and recognizer.
 // Neither goes through the page's echo canceller, so while they are in use the call takes turns.
 import { bestSystemVoice, deviceSpeaker, deviceVoiceAvailable, speakableChunks } from "../device-voice";
 import { speechBridge } from "../speech";

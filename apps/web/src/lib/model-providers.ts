@@ -1,5 +1,4 @@
-// The renderer's side of /api/model-providers: what the server the window is connected to can connect, a search over
-// every model, and connecting a provider there. A key is always sealed for that server before it leaves the app.
+// A key is always sealed for that server before it leaves the app.
 import { useEffect, useState } from "react";
 
 import type { ModelProviderDef, Place, ProviderFieldId } from "../../../../packages/shared/model-providers";

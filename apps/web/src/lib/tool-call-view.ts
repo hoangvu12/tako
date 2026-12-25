@@ -470,7 +470,6 @@ export function tallyCalls(messages: readonly Message[], live: ReadonlySet<strin
 export const stepCount = (count: number) => plural("steps", count);
 export const failedCount = (count: number) => plural("failed", count);
 
-/** Milliseconds as a step's duration: "840ms", "4.2s", "1m 05s". */
 export function formatDuration(ms: number | undefined): string | undefined {
   if (ms === undefined || !Number.isFinite(ms) || ms < 0) return undefined;
   if (ms < 1_000) return `${Math.round(ms)}ms`;
@@ -479,7 +478,6 @@ export function formatDuration(ms: number | undefined): string | undefined {
   return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
 }
 
-/** Tokens as the context line says them: "840", "84K", "1.2M". */
 export function formatTokens(count: number): string {
   if (count < 1_000) return String(Math.round(count));
   if (count < 1_000_000) return `${Math.round(count / 1_000)}K`;

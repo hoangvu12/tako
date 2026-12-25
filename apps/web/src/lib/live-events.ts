@@ -54,7 +54,6 @@ export interface LiveEventsPlatform {
   isOnline: () => boolean;
   now: () => number;
   random?: () => number;
-  /** A background read that never wakes a sleeping Cloud: true when it answers, so it was woken elsewhere. */
   cloudAnswers?: () => Promise<boolean>;
 }
 
@@ -105,8 +104,6 @@ export function onLiveEventsOpen(listener: () => void): () => void {
   return () => { openListeners.delete(listener); };
 }
 
-/** The person asked to try again: every open stream that is not connected tries now, from the shortest wait.
- * `redial`: the way to the place changed, so a stream still open on the old one dials again too. */
 export function retryLiveEventsNow(options: { redial?: boolean } = {}): void {
   for (const retry of retryListeners) retry(options.redial === true);
 }

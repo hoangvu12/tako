@@ -62,7 +62,6 @@ const soundsAlike = (a: string, b: string) => a === b || SOUNDS.some((group) => 
 interface Word {
   start: number;
   end: number;
-  /** The word without a possessive "'s", which stays in place. */
   stem: string;
 }
 
@@ -97,7 +96,6 @@ export function mendTranscript(text: string, terms: readonly VocabTerm[], known?
         if (target.parts > size + 1 || size > target.parts + 1) continue;
         if (key === target.key) {
           if (heard === target.term.text) break;
-          // a lone everyday word only changes case for the person's own names: "ember" stays fire for everyone else
           const lone = size === 1 && target.parts === 1;
           if (lone && !target.term.own && knownWord(heard) === true) continue;
           hit = { size, text: target.term.text };

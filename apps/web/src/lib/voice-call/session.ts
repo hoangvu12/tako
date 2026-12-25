@@ -23,11 +23,9 @@ export interface CallSnapshot {
   caption: string;
   error: { kind: CallErrorKind; message?: string } | null;
   startedAt: number | null;
-  /** The last answered turn's timings. */
   lastTurn: TurnTiming | null;
 }
 
-/** One spoken turn's timings in ms, from the moment the person stopped talking. */
 export interface TurnTiming {
   endpoint: number;
   transcribed: number;
@@ -137,8 +135,6 @@ export class VoiceCallSession {
   private readonly builtInSpeaks: boolean;
   private readonly accountVoice: boolean;
   private readonly accountService: boolean;
-  /** A voice service that stood in while the built-in voice downloaded keeps the call, so the voice never changes
-   * mid-call. */
   private accountKept = false;
   private voiceKnown = false;
   private readonly vocabulary: readonly VocabTerm[];
@@ -149,7 +145,6 @@ export class VoiceCallSession {
     opts: { voice: string; speed: number; accountVoiceId?: string; io?: Partial<CallIo>;
       language?: string;
       serverHears?: boolean;
-      /** This computer's own recognizer can turn speech into text. */
       systemHears?: boolean;
       accountVoice?: boolean;
       accountService?: boolean;
@@ -253,7 +248,6 @@ export class VoiceCallSession {
     this.hold([this.heardPrefix, text].filter(Boolean).join(" ").trim(), { stoppedAt, endpointAt: now, transcribedAt: now });
   }
 
-  /** Keeps what was heard until the person has been quiet for a real pause; words they add before then join it. */
   private hold(said: string, at: { stoppedAt: number; endpointAt: number; transcribedAt: number }): void {
     this.heardPrefix = said;
     this.heldAt = at;
@@ -279,7 +273,6 @@ export class VoiceCallSession {
     }, Math.max(0, lastWord + quiet - this.io.now()));
   }
 
-  /** Resolves once the named half has arrived. */
   private whenReady(half: "hear" | "speak"): Promise<void> {
     if (this.halves[half] || this.closed) return Promise.resolve();
     return new Promise((resolve) => {

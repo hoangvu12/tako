@@ -82,7 +82,6 @@ export function voicePrefs(): VoicePrefs {
   return cached.prefs;
 }
 
-/** Where this device keeps the choices beyond the page's own storage. */
 export interface VoicePrefsStore {
   read(): Promise<string | null>;
   write(raw: string): Promise<void>;

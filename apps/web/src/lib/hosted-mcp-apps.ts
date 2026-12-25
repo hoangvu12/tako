@@ -7,9 +7,7 @@ import type { LocaleKey } from "@/locales";
 export interface HostedMcpApp {
   readonly id: string;
   readonly label: string;
-  /** Its official hosted MCP endpoint, which signs in with browser OAuth instead of a pasted key. A server is this app only at exactly this address, over streamable HTTP. */
   readonly url: string;
-  /** Its licensed logo, or a neutral glyph from our icon set when the service publishes none we may ship. */
   readonly icon: { readonly image: string } | { readonly glyph: GlyphIcon };
   readonly description: LocaleKey;
   readonly notice: LocaleKey;

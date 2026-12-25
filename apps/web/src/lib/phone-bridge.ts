@@ -22,7 +22,6 @@ export interface PhoneBridge {
   haptic(kind: PhoneHaptic): void;
   openLink(url: string): void;
   share?(data: { title?: string; text?: string; url?: string }): Promise<void>;
-  /** the system share sheet with a file, which offers Save Image and Save to Files; absent where the web view can't */
   shareFile?(file: File): Promise<void>;
   view(view: PhoneView, onClose?: () => void): void;
   dismiss?(onClose: () => void): void;

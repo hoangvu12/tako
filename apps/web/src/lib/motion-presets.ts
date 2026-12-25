@@ -42,7 +42,6 @@ export const GROK_DURATION = {
   drawer: 0.5,
 } as const;
 
-/** a centred dialog leaving: a 120ms fade on the out curve, the exit half of overlays.css's one dialog motion */
 export const SHEET_EXIT = { duration: pacedSeconds(0.12), ease: MOTION.easeOut } as const;
 
 export const WIPE = { duration: 0.2, ease: EASE.out, pushFrom: "100%", popFrom: "-30%" } as const;

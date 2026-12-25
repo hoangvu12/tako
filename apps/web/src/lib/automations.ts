@@ -194,8 +194,6 @@ function thirdPerson(verb: string): string {
   return `${lower}s`;
 }
 
-/** "SMS the team", "CRM: …", "HubSpot deals…": a capital after a word's first letter makes it a name, never a verb, and
- * it keeps its case ("e2E-…" and "smses the team" otherwise). */
 const keepsCase = (word: string) => /\p{Lu}/u.test(word.slice(1));
 
 const TECHNICAL_TAIL = /\s+(?:in|from|of|inside)\s+(?:the\s+)?(?:(?:incoming|webhook|trigger|app)\s+)?(?:event(?:'s)?(?:\s+(?:data|payload|body))?|payload|webhook(?:\s+(?:data|body|payload|call))?|trigger(?:\s+(?:data|payload))?)$/i;

@@ -71,7 +71,6 @@ export function useReferenceFiles(threadId: string, query: string | null): Refer
     }, FILES_DELAY_MS);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [key]);
-  // the last answer stays while the next is on its way, so the rows do not blink out between keys
   return query === null || !answer.key.startsWith(`${threadId}\n`) ? [] : answer.files;
 }
 
@@ -89,7 +88,6 @@ export function useMentionRequest(threadId: string): Request | null {
   return current?.threadId === threadId ? current : null;
 }
 
-/** The composer's half of @ for things: the picks of one draft, and the rows the open @ list adds for `query`. */
 export function useRefMentions({ draftId, threadId, query, messages, names, threads }: {
   draftId: string;
   threadId: string;

@@ -19,7 +19,6 @@ interface Deps {
 
 const POLL_MS = 1_500;
 
-// Same rule as the server's isAllowedAuthUrl: a sign-in page on this machine may be plain http.
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 /** Only an https page, or an http page on a loopback host, may be opened as a sign-in link. */

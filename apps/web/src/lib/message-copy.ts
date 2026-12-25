@@ -49,7 +49,6 @@ function plainText(node: Node): string {
   return BLOCKS.has(tag) ? `\n\n${text}\n\n` : text;
 }
 
-/** The markup a mail or document editor keeps: the app's classes go, and task boxes become the marks they show. */
 function cleanHtml(rendered: Element): string {
   const marks = [...rendered.querySelectorAll("input")].map(taskMark);
   const copy = rendered.cloneNode(true) as Element;

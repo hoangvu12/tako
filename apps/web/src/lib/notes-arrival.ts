@@ -3,7 +3,6 @@ import { useSyncExternalStore } from "react";
 export type NotesVia = "downloads" | "drop" | "paste";
 
 export const ARRIVAL_SHOWN_MS = 3_000;
-/** A failure stays a little longer, so it can be read. */
 export const ARRIVAL_FAILED_MS = 8_000;
 
 export interface NotesArrival {

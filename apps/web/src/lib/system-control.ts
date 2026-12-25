@@ -338,9 +338,7 @@ function followRoom(
   };
 }
 
-/** Draws the system's own control in the room `ref` leaves for it, and hears its changes. False where the device has
- * none, or cannot keep it in step with the page there: the caller draws its own control then. The room's place is read
- * again a few times a second, since nothing tells a page that something above the room grew. */
+/** Nothing tells a page that something above the room grew, so its place is read again a few times a second. */
 export function useSystemControl(ref: RefObject<HTMLElement | null>, control: SystemControl | null, onChange: (value: number | boolean | string) => void): boolean {
   const device = control ? installed : null;
   const id = useId();
