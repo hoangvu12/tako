@@ -8,6 +8,7 @@ import { userHome } from "../env-path.ts";
 import { translatedLine, type AppLine } from "../host/app-line.ts";
 import { conversationLanguage } from "../server-lines.ts";
 import { topLevelJsonMember } from "../setup-import.ts";
+import { OFFICIAL_CLAUDE_ID } from "./claude-model-extras.ts";
 
 /** The account config of a very long project history: too large to scan on the server's thread for this list. */
 const ACCOUNT_FILE_MAX_BYTES = 32 * 1024 * 1024;
@@ -94,14 +95,12 @@ export function createOrgModelBlocks(
   };
 }
 
-const OFFICIAL_MODEL = /^claude-[a-z0-9.-]+$/;
-
 /** Both ids name Anthropic's own models and they differ. An alias, a local model, a cloud provider's id or the CLI's
  * `<synthetic>` frames promise nothing to compare. */
 export function otherModelAnswered(picked: string | null | undefined, answered: unknown): answered is string {
   if (!picked || typeof answered !== "string") return false;
   const [asked, got] = [claudeModelKey(picked), claudeModelKey(answered)];
-  return OFFICIAL_MODEL.test(asked) && OFFICIAL_MODEL.test(got) && asked !== got;
+  return OFFICIAL_CLAUDE_ID.test(asked) && OFFICIAL_CLAUDE_ID.test(got) && asked !== got;
 }
 
 const told = new WeakMap<object, Set<string>>();

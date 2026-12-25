@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DATA_DIR } from "../config.ts";
 import { writeFileAtomic } from "../atomic.ts";
+import { count } from "./claude-billing.ts";
 
 const COST_HISTORY_FILE = join(DATA_DIR, "claude-cost-history.json");
 const COST_HISTORY_SESSIONS = 100;
@@ -53,7 +54,6 @@ export interface ClaudeCostSnapshot {
 
 export function claudeCostSnapshot(total: unknown, modelUsage: unknown): ClaudeCostSnapshot | null {
   if (typeof total !== "number" || !Number.isFinite(total)) return null;
-  const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
   const models: ClaudeCostSnapshot["models"] = {};
   if (modelUsage && typeof modelUsage === "object" && !Array.isArray(modelUsage)) {
     for (const [model, raw] of Object.entries(modelUsage as Record<string, unknown>)) {

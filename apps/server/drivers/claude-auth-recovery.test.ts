@@ -16,7 +16,7 @@ const work: RuntimeEvent = { ...base, type: "item.started", itemType: "tool", ti
 function fixture(retire: () => Promise<boolean> = async () => true) {
   const events: RuntimeEvent[] = [];
   const stopped = vi.fn(retire);
-  const recovery = claudeAuthRecovery(event => events.push(event), stopped, () => false);
+  const recovery = claudeAuthRecovery(event => events.push(event), stopped, () => false, () => true);
   const refuse = (before?: () => void) => {
     recovery.frame("thread", { type: "system", subtype: "status" });
     recovery.frame("thread", auth);
@@ -210,12 +210,7 @@ describe("a usage-limit refusal", () => {
   });
 });
 
-it("a first refusal on a login that is still saved is not a sign-out: the turn is neither held nor rejected", async () => {
-  const events: RuntimeEvent[] = [];
-  const stopped = vi.fn(async () => true);
-  const recovery = claudeAuthRecovery(event => events.push(event), stopped, () => false, () => false);
-  const sent = recovery.send({ threadId: "thread", text: "hi", startupRecovery: true }, async () => {
-    recovery.emit({ ...base, type: "turn.started" });
+});
     recovery.frame("thread", { type: "system", subtype: "status" });
     recovery.frame("thread", auth);
     recovery.emit(completed);

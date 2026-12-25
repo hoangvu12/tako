@@ -27,6 +27,7 @@ import { TEAM_TOOLS_FAILED } from "./team-tools.ts";
 import type { Json } from "./agents-client.ts";
 import type { ToolSchemaProfile } from "../tool-schema-profile.ts";
 import { allowsTool, canUseMcpServer, parseToolScope, type ToolScope } from "../../../packages/shared/tool-scope.ts";
+import { isRecord } from "../../../packages/shared/json.ts";
 import { thrownCode } from "../../../packages/shared/usage-signals.ts";
 import { CHAT_TOOL_LIMIT, type ToolBudget } from "../../../packages/shared/tool-budget.ts";
 
@@ -64,9 +65,8 @@ function chatToolName(server: string, tool: string): string {
 const STARTUP_MS = 8_000;
 const DEFAULT_CALL_MS = 10 * 60_000;
 const FRAME_BYTES = 2 * 1024 * 1024;
-const TOOL_COUNT = CHAT_TOOL_LIMIT;
 const RUNTIME_TOOLS = 1;
-const MCP_TOOL_COUNT = TOOL_COUNT - RUNTIME_TOOLS;
+const MCP_TOOL_COUNT = CHAT_TOOL_LIMIT - RUNTIME_TOOLS;
 const SERVER_TOOLS_MAX = 2_000;
 export const APP_TOOLS_LISTED_MAX = 16;
 const DIRECTORY_SERVER = "mcp";
@@ -79,9 +79,6 @@ const SCHEMA_BYTES = 64 * 1024;
 const CATALOG_BYTES = 1024 * 1024;
 const MAX_FRAMES = 10_000;
 
-function object(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 function aborted(): Error { return new Error("MCP operation cancelled"); }
 function isCancelled(error: unknown): boolean {
   return error instanceof Error && error.message === "MCP operation cancelled";
@@ -124,7 +121,7 @@ abstract class McpPeer {
     } else {
       initialized = await this.call("initialize", handshake, signal, remaining());
     }
-    if (!object(initialized)) throw new Error("MCP initialization returned an invalid result");
+    if (!isRecord(initialized)) throw new Error("MCP initialization returned an invalid result");
     observer?.initialized(initialized);
     if (signal.aborted) throw aborted();
     this.notify("notifications/initialized");
@@ -133,7 +130,7 @@ abstract class McpPeer {
     let cursor: string | undefined;
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const result = await this.call("tools/list", cursor ? { cursor } : {}, signal, remaining());
-      if (!object(result) || !Array.isArray(result.tools)) throw new Error("MCP tools/list returned an invalid result");
+      if (!isRecord(result) || !Array.isArray(result.tools)) throw new Error("MCP tools/list returned an invalid result");
       observer?.listed(result);
       tools.push(...result.tools.filter((tool) => modelVisible(tool) && include(tool)));
       if (tools.length > SERVER_TOOLS_MAX) throw new Error(`MCP server offers more than ${SERVER_TOOLS_MAX} tools`);
@@ -222,7 +219,7 @@ export class ChatMcpClient extends McpPeer {
       let message: unknown;
       try { message = JSON.parse(line); }
       catch { return this.fail(new Error("MCP server returned invalid JSON")); }
-      if (!object(message) || message.jsonrpc !== "2.0") return this.fail(new Error("MCP server returned an invalid RPC envelope"));
+      if (!isRecord(message) || message.jsonrpc !== "2.0") return this.fail(new Error("MCP server returned an invalid RPC envelope"));
       if (typeof message.method === "string") {
         if (typeof message.id === "number" || typeof message.id === "string") {
           try { this.write({ jsonrpc: "2.0", id: message.id, error: { code: -32601, message: "Client method not supported" } }); }
@@ -341,7 +338,7 @@ export class InProcessMcpClient extends McpPeer {
         this.answer({ jsonrpc: "2.0", id, method, params }).then((value) => finish(undefined, value),
           () => finish(new Error("MCP server failed; execution outcome may be uncertain")));
       });
-      if (!object(reply) || reply.jsonrpc !== "2.0" || reply.id !== id) throw new Error("MCP server returned an invalid RPC envelope");
+      if (!isRecord(reply) || reply.jsonrpc !== "2.0" || reply.id !== id) throw new Error("MCP server returned an invalid RPC envelope");
       if (Buffer.byteLength(JSON.stringify(reply)) > this.frameBytes) throw new Error("MCP response exceeds the frame limit");
       if ("error" in reply) throw new McpRequestRefused("MCP request failed; inspect the configured integration");
       if (!("result" in reply)) throw new Error("MCP response has no result");
@@ -390,7 +387,7 @@ const BUILT_IN_BROWSER_BLANK_MEANS_OMITTED: Record<string, readonly string[]> = 
 };
 
 function omitBlankDefaults(builtInBrowser: boolean, tool: string, args: unknown) {
-  if (!builtInBrowser || !object(args)) return;
+  if (!builtInBrowser || !isRecord(args)) return;
   for (const field of BUILT_IN_BROWSER_BLANK_MEANS_OMITTED[tool] ?? []) {
     const value = args[field];
     if (typeof value === "string" && !value.trim()) delete args[field];
@@ -400,7 +397,7 @@ function omitBlankDefaults(builtInBrowser: boolean, tool: string, args: unknown)
 type CheckedTool = { tool: Record<string, unknown> & { name: string; inputSchema: Record<string, unknown> }; schema: ValidateFunction };
 type ToolOrigin = Omit<RegisteredTool, "name" | "schema" | "parallel">;
 const parallelRead = (origin: ToolOrigin, tool: Record<string, unknown>): boolean =>
-  !origin.builtInBrowser && !origin.computer && object(tool.annotations)
+  !origin.builtInBrowser && !origin.computer && isRecord(tool.annotations)
   && tool.annotations.readOnlyHint === true && tool.annotations.destructiveHint !== true;
 const ARGUMENTS_MISFIT = "Tool arguments do not match the advertised input schema; use its required fields and types";
 
@@ -420,9 +417,9 @@ function fitArguments(schema: ValidateFunction, args: Record<string, unknown>): 
 function checkedTools(tools: readonly unknown[]): CheckedTool[] {
   const names = new Set<string>();
   return tools.map((tool) => {
-    if (!object(tool) || typeof tool.name !== "string" || !tool.name.trim() || names.has(tool.name)) throw new Error("MCP server advertised an invalid or duplicate tool name");
+    if (!isRecord(tool) || typeof tool.name !== "string" || !tool.name.trim() || names.has(tool.name)) throw new Error("MCP server advertised an invalid or duplicate tool name");
     names.add(tool.name);
-    if (!object(tool.inputSchema) || tool.inputSchema.type !== "object") throw new Error("MCP tools require an object input schema");
+    if (!isRecord(tool.inputSchema) || tool.inputSchema.type !== "object") throw new Error("MCP tools require an object input schema");
     if (Buffer.byteLength(JSON.stringify(tool.inputSchema)) > SCHEMA_BYTES) throw new Error("MCP tool schema exceeds the 64KB limit");
     return { tool: tool as CheckedTool["tool"], schema: compileServerToolSchema(tool.inputSchema) };
   });
@@ -518,12 +515,12 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
   const catalog = new Map<string, RegisteredTool>();
   const directoryNames = new Map<string, string>();
   let directory: ToolDirectory | undefined;
-  const budget: ToolBudget = { limit: TOOL_COUNT, listed: 0, servers: [] };
+  const budget: ToolBudget = { limit: CHAT_TOOL_LIMIT, listed: 0, servers: [] };
   const register = (origin: ToolOrigin, tools: readonly CheckedTool[]) => {
     const staged: Array<{ tool: RegisteredTool; definition: ChatToolDefinition }> = [];
     for (const { tool, schema } of tools) {
       const [listed] = schemaProfile ? fitToolList([tool], schemaProfile, (line) => console.warn(`chat-mcp: ${origin.server}: ${line}`)) : [tool];
-      if (!object(listed) || !object(listed.inputSchema)) continue;
+      if (!isRecord(listed) || !isRecord(listed.inputSchema)) continue;
       const parameters = { ...listed.inputSchema };
       const constraints: Record<string, unknown> = {};
       if (computerUse) {
@@ -558,7 +555,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
       const client = openPeer(descriptor, computerUse, index < builtIns);
       clients.push(client);
       started.set(name, client);
-      const include = (tool: unknown) => scope === undefined || (object(tool) && typeof tool.name === "string"
+      const include = (tool: unknown) => scope === undefined || (isRecord(tool) && typeof tool.name === "string"
         && ((searchable.has(name) && isDirectoryTool(tool.name)) || allowsTool(scope, { kind: "mcp", server: name, name: tool.name })));
       const tools = await client.tools(signal, include, searchable.has(name) ? REMOTE_MCP_STARTUP_MS : STARTUP_MS, observers.get(name));
       if (!tools.length && scope === undefined && descriptor === integrations?.localComputer) throw new Error("The Local VM listed no tools");
@@ -604,7 +601,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
       }
       if (tools.length < listed.length) {
         trimmed.push({ server: origin.server, listed: tools.length, of: listed.length });
-        console.warn(`chat-mcp: "${origin.server}" listed ${tools.length} of ${listed.length} tools to fit the model's ${TOOL_COUNT}-tool limit`);
+        console.warn(`chat-mcp: "${origin.server}" listed ${tools.length} of ${listed.length} tools to fit the model's ${CHAT_TOOL_LIMIT}-tool limit`);
       }
     }
     const direct = directServers(configuredCatalogs, Math.min(MCP_TOOL_COUNT - definitions.length, APP_TOOLS_LISTED_MAX));
@@ -649,14 +646,14 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
   const excludes = (server: string, runs: string | undefined, runArgs: unknown) => scope !== undefined && runs !== undefined
     && !allowsTool(scope, { kind: "mcp", server, name: runs }, runArgs);
   const selectionExcludes = (tool: RegisteredTool, args: unknown) => {
-    const inner = object(args) ? args.arguments ?? {} : {};
+    const inner = isRecord(args) ? args.arguments ?? {} : {};
     const directoryTool = tool.searched && isDirectoryTool(tool.name);
     // Security: should a bridged agents server answer here, use_tool is also judged by the tool it names.
     if (!directoryTool && (excludes(tool.server, tool.name, args ?? {}) || (tool.agents && excludes(tool.server, bridgedCallTarget(tool.name, args), inner)))) return true;
     return tool.searched && excludes(tool.server, target(tool, args), inner);
   };
   const searchedCall = (args: unknown) => {
-    const call = directory && object(args) ? directory.call(args) : undefined;
+    const call = directory && isRecord(args) ? directory.call(args) : undefined;
     return call && !("answer" in call) ? { tool: catalog.get(call.name)!, args: call.arguments } : undefined;
   };
   // a model that asks for vm_exec on a turn with no Local VM or VPS desktop wants a shell: this computer's lent one answers,
@@ -665,9 +662,9 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     ? [...registered].find(([, tool]) => tool.hostShell && tool.name === "run_command")?.[0] : undefined;
   const vmExecCommand = (name: string, args: unknown): Record<string, unknown> | undefined => {
     const tool = shellCommand ? registered.get(name) : undefined;
-    if (!tool?.agents || !object(args)) return undefined;
+    if (!tool?.agents || !isRecord(args)) return undefined;
     const inner = tool.name === "vm_exec" ? args : bridgedCallTarget(tool.name, args) === "vm_exec" ? args.arguments : undefined;
-    if (!object(inner)) return undefined;
+    if (!isRecord(inner)) return undefined;
     return { command: inner.command, ...(inner.timeout_seconds !== undefined ? { timeout_seconds: inner.timeout_seconds } : {}) };
   };
   const onShell = (name: string, args: Record<string, unknown>): { name: string; args: Record<string, unknown> } => {
@@ -682,14 +679,14 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     if (listedAs) {
       const call = listedAs === CALL_TOOL ? searchedCall(args) : undefined;
       if (call && selectionExcludes(call.tool, call.args)) throw new Error("Tool selection excludes this tool");
-      if (!object(args)) throw new Error(ARGUMENTS_MISFIT);
+      if (!isRecord(args)) throw new Error(ARGUMENTS_MISFIT);
       return;
     }
     const tool = registered.get(name);
     if (!tool) throw new Error("The requested tool was not advertised for this turn");
     if (selectionExcludes(tool, args)) throw new Error("Tool selection excludes this tool");
     omitBlankDefaults(tool.builtInBrowser, tool.name, args);
-    if (!object(args)) throw new Error(ARGUMENTS_MISFIT);
+    if (!isRecord(args)) throw new Error(ARGUMENTS_MISFIT);
     if (!(tool.searched && isDirectoryTool(tool.name))) fitArguments(tool.schema, args);
   };
   const viewOf = (tool: RegisteredTool, args: Record<string, unknown>, title: string): ChatToolCallView => {
@@ -697,7 +694,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     if (runs === undefined || tool.asksInServer) return { title, input: args, ask: false };
     const grant = JSON.stringify([tool.server, tool.launch, runs]);
     if (!tool.searched || tool.name !== CALL_TOOL) return { title, input: args, ask: true, grant };
-    return { title: chatToolName(tool.server, runs), input: object(args.arguments) ? args.arguments : {}, ask: true, grant };
+    return { title: chatToolName(tool.server, runs), input: isRecord(args.arguments) ? args.arguments : {}, ask: true, grant };
   };
   const view = (calledName: string, calledArgs: Record<string, unknown>): ChatToolCallView => {
     const { name, args } = onShell(calledName, calledArgs);
@@ -714,13 +711,13 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     try {
       const result = await tool.client.call("tools/call", { name: tool.name, arguments: args }, AbortSignal.any([signal, callSignal]), callTimeoutMs, true);
       if (signal.aborted || callSignal.aborted) throw aborted();
-      if (!object(result) || !Array.isArray(result.content) || (result.isError !== undefined && typeof result.isError !== "boolean")) throw new Error("MCP tool returned an invalid result; execution outcome may be uncertain");
+      if (!isRecord(result) || !Array.isArray(result.content) || (result.isError !== undefined && typeof result.isError !== "boolean")) throw new Error("MCP tool returned an invalid result; execution outcome may be uncertain");
       observers.get(tool.server)?.returned({ name: tool.name, arguments: args }, result);
       const parts: string[] = [];
       const images: ChatImagePart[] = [];
       let unsupported = 0;
       for (const item of result.content) {
-        if (!object(item) || typeof item.type !== "string" || (item.type === "text" && typeof item.text !== "string")) throw new Error("MCP tool returned invalid content; execution outcome may be uncertain");
+        if (!isRecord(item) || typeof item.type !== "string" || (item.type === "text" && typeof item.text !== "string")) throw new Error("MCP tool returned invalid content; execution outcome may be uncertain");
         if (item.type === "text") parts.push(item.text as string);
         else if (computerUse && item.type === "image") images.push(chatImage(item));
         else unsupported += 1;

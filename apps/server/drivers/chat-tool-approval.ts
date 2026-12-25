@@ -75,7 +75,7 @@ export function createChatToolApproval(options: {
             if (!pending.delete(ask.id)) return;
             options.signal.removeEventListener("abort", abort);
             // A timeout or abort resolves null: no system note may occupy the slot the model reads as the person's words.
-            const reply = typeof decision?.message === "string" && decision.message.length > 0 ? decision.message : null;
+            const reply = decision?.message || null;
             options.resolvedQuestion(ask, reply !== null, source);
             resolve(reply);
           },

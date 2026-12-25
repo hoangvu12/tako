@@ -137,7 +137,7 @@ export class TextCallHoldback {
   feed(delta: string): string {
     this.seen += delta;
     const start = this.seen.trimStart();
-    if (!start || start.startsWith("{") || "```".startsWith(start.slice(0, 3)) || start.startsWith("```")) return "";
+    if (!start || start.startsWith("{") || "```".startsWith(start.slice(0, 3))) return "";
     const at = firstCallAt(this.seen);
     const end = at !== -1 ? at : this.seen.length - partialMarkerLength(this.seen);
     if (end <= this.shown) return "";

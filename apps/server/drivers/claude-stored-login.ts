@@ -88,10 +88,9 @@ export async function killClaudeTree(
   child: Parameters<typeof killCliTree>[0],
   env: NodeJS.ProcessEnv,
   timeoutMs?: number,
-  kill: typeof killCliTree = killCliTree,
 ): Promise<boolean> {
   await settleClaudeRenewal(claudeCredentialsFile(env), { gone: () => child.exitCode !== null || child.signalCode !== null });
-  return kill(child, timeoutMs);
+  return killCliTree(child, timeoutMs);
 }
 
 /** The renewal of the login `env` signs Claude in with, null when it has none in a file (a Mac keeps it in the Keychain,

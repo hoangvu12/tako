@@ -1,22 +1,21 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { isRecord } from "../../../packages/shared/json.ts";
 import { execCli } from "../procs.ts";
 
 type Settings = Record<string, unknown>;
 
 const MAX_BYTES = 1024 * 1024;
 
-const isObject = (value: unknown): value is Settings => typeof value === "object" && value !== null && !Array.isArray(value);
-
 function entriesOf(value: unknown, keep: (entry: unknown, name: string) => unknown): Settings | undefined {
-  if (!isObject(value)) return undefined;
+  if (!isRecord(value)) return undefined;
   const entries = Object.entries(value).map(([name, entry]) => [name, keep(entry, name)] as const).filter(([, entry]) => entry !== undefined);
   return entries.length ? Object.fromEntries(entries) : undefined;
 }
 
-const isMatcher = (entry: unknown) => isObject(entry) && (entry.matcher === undefined || typeof entry.matcher === "string") &&
-  Array.isArray(entry.hooks) && entry.hooks.every((hook) => isObject(hook) && typeof hook.type === "string");
+const isMatcher = (entry: unknown) => isRecord(entry) && (entry.matcher === undefined || typeof entry.matcher === "string") &&
+  Array.isArray(entry.hooks) && entry.hooks.every((hook) => isRecord(hook) && typeof hook.type === "string");
 
 const nonEmpty = <T>(list: T[]): T[] | undefined => list.length ? list : undefined;
 
@@ -48,7 +47,7 @@ function readBotSettings(file: string, cwd: string): unknown {
  * has keeps Tako's value. */
 export function botSettingsFor(file: string | undefined, cwd: string, processEnv: Record<string, string | undefined>): Settings {
   const parsed = file ? readBotSettings(file, cwd) : null;
-  return isObject(parsed) ? carried(parsed, processEnv) : {};
+  return isRecord(parsed) ? carried(parsed, processEnv) : {};
 }
 
 const definedOnly = (settings: Settings): Settings => Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== undefined));
@@ -59,7 +58,7 @@ const compaction = (parsed: Settings): Settings => definedOnly({
   autoCompactWindow: compactWindow(parsed.autoCompactWindow),
   autoCompactEnabled: typeof parsed.autoCompactEnabled === "boolean" ? parsed.autoCompactEnabled : undefined,
   modelSettings: entriesOf(parsed.modelSettings, (model) => {
-    const autoCompactWindow = isObject(model) ? compactWindow(model.autoCompactWindow) : undefined;
+    const autoCompactWindow = isRecord(model) ? compactWindow(model.autoCompactWindow) : undefined;
     return autoCompactWindow === undefined ? undefined : { autoCompactWindow };
   }),
 });
@@ -69,7 +68,7 @@ const compaction = (parsed: Settings): Settings => definedOnly({
 export function compactionSettingsFor(dir: string): Settings {
   try {
     const parsed: unknown = JSON.parse(readFileSync(join(dir, "settings.json"), "utf8"));
-    return isObject(parsed) ? compaction(parsed) : {};
+    return isRecord(parsed) ? compaction(parsed) : {};
   } catch {
     return {};
   }
@@ -87,7 +86,7 @@ function carried(parsed: Settings, processEnv: Record<string, string | undefined
     hooks: entriesOf(parsed.hooks, (matchers) => Array.isArray(matchers) ? nonEmpty(matchers.filter(isMatcher)) : undefined),
     enabledPlugins: entriesOf(parsed.enabledPlugins, (on) =>
       typeof on === "boolean" || (Array.isArray(on) && on.every((item) => typeof item === "string")) ? on : undefined),
-    extraKnownMarketplaces: entriesOf(parsed.extraKnownMarketplaces, (marketplace) => isObject(marketplace) ? marketplace : undefined),
+    extraKnownMarketplaces: entriesOf(parsed.extraKnownMarketplaces, (marketplace) => isRecord(marketplace) ? marketplace : undefined),
     permissions: entriesOf(parsed.permissions, (rules, key) => ["allow", "ask", "deny", "additionalDirectories"].includes(key) && Array.isArray(rules)
       ? nonEmpty(rules.filter((rule) => typeof rule === "string")) : undefined),
     env: entriesOf(envTakoLeavesUnset(parsed.env, processEnv), (value) => typeof value === "string" ? value : undefined),
@@ -136,7 +135,7 @@ export async function userSettingsFor(dir: string, cli: string, processEnv: Node
   } catch {
     return {};
   }
-  if (!isObject(parsed)) return {};
+  if (!isRecord(parsed)) return {};
   const refused = await refusedFields(cli, file, text, processEnv);
   const settings = refused ? Object.fromEntries(Object.entries(parsed).filter(([name]) => !refused.has(name))) : carried(parsed, processEnv);
   const underBothNames = (rule: string) => [...new Set([rule, renamedServers.reduce((said, [theirs, name]) => {
@@ -146,7 +145,7 @@ export async function userSettingsFor(dir: string, cli: string, processEnv: Node
   return definedOnly({
     ...settings,
     hooks: entriesOf(settings.hooks, (matchers) => Array.isArray(matchers) ? matchers.map((entry) =>
-      isObject(entry) && typeof entry.matcher === "string" ? { ...entry, matcher: underBothNames(entry.matcher).join("|") } : entry) : undefined),
+      isRecord(entry) && typeof entry.matcher === "string" ? { ...entry, matcher: underBothNames(entry.matcher).join("|") } : entry) : undefined),
     permissions: entriesOf(settings.permissions, (rules) => Array.isArray(rules)
       ? rules.flatMap((rule) => typeof rule === "string" ? underBothNames(rule) : []) : rules),
   });
@@ -170,7 +169,7 @@ export function withBotSettings(bot: Settings, own: Settings): Settings {
 
 function merged(base: unknown, over: unknown): unknown {
   if (Array.isArray(base) && Array.isArray(over)) return [...base, ...over.filter((item) => !base.includes(item))];
-  if (!isObject(base) || !isObject(over)) return over;
+  if (!isRecord(base) || !isRecord(over)) return over;
   return Object.fromEntries([...new Set([...Object.keys(base), ...Object.keys(over)])].map((key) => [key,
     !Object.hasOwn(over, key) ? base[key] : Object.hasOwn(base, key) ? merged(base[key], over[key]) : over[key]]));
 }

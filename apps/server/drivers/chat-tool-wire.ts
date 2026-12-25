@@ -1,11 +1,10 @@
+import { isRecord } from "../../../packages/shared/json.ts";
 import type { ChatToolDefinition } from "./chat-mcp-tools.ts";
 import type { OpenAIChatMessage } from "./openai-chat.ts";
 import { UnsupportedChatToolsError } from "./openai-chat-refusals.ts";
 import { classifyError } from "./retry.ts";
 
 type Json = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Json => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 function hostOf(url: string): string {
   try { return new URL(url).hostname.toLowerCase(); } catch { return ""; }
@@ -35,7 +34,7 @@ function pointer(root: Json, ref: string): unknown {
   let current: unknown = root;
   for (const raw of ref.slice(2).split("/")) {
     const part = raw.replaceAll("~1", "/").replaceAll("~0", "~");
-    if (!isObject(current) || !Object.hasOwn(current, part)) return undefined;
+    if (!isRecord(current) || !Object.hasOwn(current, part)) return undefined;
     current = current[part];
   }
   return current;
@@ -47,10 +46,10 @@ const valueType = (value: unknown): string =>
 /** One subschema in Gemini's dialect: local refs inlined (a cycle or a ref too deep becomes a free string), `const` an
  * enum, a type list one type plus `nullable`, `oneOf`/`allOf` read as `anyOf`, exclusive bounds as inclusive ones. */
 function strict(node: unknown, root: Json, depth: number, refs: ReadonlySet<string>): Json {
-  if (!isObject(node) || depth > MAX_DEPTH) return { type: "string" };
+  if (!isRecord(node) || depth > MAX_DEPTH) return { type: "string" };
   if (typeof node.$ref === "string") {
     const target = refs.has(node.$ref) ? undefined : pointer(root, node.$ref);
-    if (!isObject(target)) return { type: "string", ...(typeof node.description === "string" ? { description: node.description } : {}) };
+    if (!isRecord(target)) return { type: "string", ...(typeof node.description === "string" ? { description: node.description } : {}) };
     const { $ref: _ref, ...siblings } = node;
     return strict({ ...target, ...siblings }, root, depth, new Set([...refs, node.$ref]));
   }
@@ -61,7 +60,7 @@ function strict(node: unknown, root: Json, depth: number, refs: ReadonlySet<stri
   const alternatives = [source.anyOf, source.oneOf].flatMap((list) => (Array.isArray(list) ? list : []));
   const merged = Array.isArray(source.allOf) ? source.allOf.filter(isObject) : [];
   for (const part of merged) {
-    if (isObject(part.properties)) source.properties = { ...part.properties, ...(isObject(source.properties) ? source.properties : {}) };
+    if (isRecord(part.properties)) source.properties = { ...part.properties, ...(isRecord(source.properties) ? source.properties : {}) };
     if (Array.isArray(part.required)) source.required = [...new Set([...(Array.isArray(source.required) ? source.required : []), ...part.required])];
     if (source.type === undefined && part.type !== undefined) source.type = part.type;
   }
@@ -72,12 +71,12 @@ function strict(node: unknown, root: Json, depth: number, refs: ReadonlySet<stri
   let type: string | undefined = real[0];
   if (listed.includes("null")) out.nullable = true;
   if (!type && !alternatives.length) {
-    type = isObject(source.properties) ? "object" : "items" in source ? "array"
+    type = isRecord(source.properties) ? "object" : "items" in source ? "array"
       : Array.isArray(source.enum) && source.enum.length ? valueType(source.enum.find((value) => value !== null)) : undefined;
     if (type && !TYPES.has(type)) type = undefined;
   }
 
-  const nonNull = alternatives.filter((branch) => !(isObject(branch) && branch.type === "null"));
+  const nonNull = alternatives.filter((branch) => !(isRecord(branch) && branch.type === "null"));
   if (nonNull.length < alternatives.length) out.nullable = true;
   if (nonNull.length === 1 && !type) return { ...strict({ ...source, anyOf: undefined, oneOf: undefined, ...(nonNull[0] as Json) }, root, depth, refs), ...(out.nullable ? { nullable: true } : {}) };
   if (nonNull.length > 0 && !type) out.anyOf = nonNull.map((branch) => strict(branch, root, depth + 1, refs));
@@ -99,8 +98,8 @@ function strict(node: unknown, root: Json, depth: number, refs: ReadonlySet<stri
       delete out.minimum; delete out.maximum; delete out.format;
     }
   }
-  if (out.type === "object" || (!out.type && isObject(source.properties))) {
-    const properties = isObject(source.properties) ? source.properties : {};
+  if (out.type === "object" || (!out.type && isRecord(source.properties))) {
+    const properties = isRecord(source.properties) ? source.properties : {};
     const kept: Json = {};
     for (const [key, child] of Object.entries(properties)) kept[key] = strict(child, root, depth + 1, refs);
     if (Object.keys(kept).length) {
@@ -112,14 +111,14 @@ function strict(node: unknown, root: Json, depth: number, refs: ReadonlySet<stri
       out.description = `${typeof out.description === "string" ? `${out.description} ` : ""}(an object with any fields)`.trim();
     }
   }
-  if (out.type === "array") out.items = isObject(source.items) ? strict(source.items, root, depth + 1, refs) : Array.isArray(source.prefixItems) && isObject(source.prefixItems[0]) ? strict(source.prefixItems[0], root, depth + 1, refs) : { type: "string" };
+  if (out.type === "array") out.items = isRecord(source.items) ? strict(source.items, root, depth + 1, refs) : Array.isArray(source.prefixItems) && isRecord(source.prefixItems[0]) ? strict(source.prefixItems[0], root, depth + 1, refs) : { type: "string" };
   return out;
 }
 
 export function strictToolParameters(parameters: unknown): Json {
-  const root = isObject(parameters) ? parameters : {};
+  const root = isRecord(parameters) ? parameters : {};
   const fitted = strict({ ...root, type: "object" }, root, 0, new Set());
-  return { ...fitted, type: "object", properties: isObject(fitted.properties) ? fitted.properties : {} };
+  return { ...fitted, type: "object", properties: isRecord(fitted.properties) ? fitted.properties : {} };
 }
 
 const strictCache = new WeakMap<ChatToolDefinition, ChatToolDefinition>();

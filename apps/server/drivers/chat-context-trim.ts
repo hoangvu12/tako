@@ -1,8 +1,8 @@
 import type { ChatContentPart } from "./chat-images.ts";
 import type { OpenAIChatMessage } from "./openai-chat.ts";
 
-export const KEEP_SCREENSHOTS = 2;
-export const KEEP_PAGE_TEXTS = 2;
+const KEEP_SCREENSHOTS = 2;
+const KEEP_PAGE_TEXTS = 2;
 /** A short action result ("clicked e12; the page is now …") stays; a page's tree or text is what piles up. */
 export const PAGE_TEXT_MIN_CHARS = 2_000;
 
@@ -17,10 +17,10 @@ const isScreenshotMessage = (message: OpenAIChatMessage): message is OpenAIChatM
   && message.content.some((part) => part.type === "image_url");
 
 /** Trims `messages` in place; answers the base64 characters of the screenshots it dropped. */
-export function trimBrowserContext(messages: OpenAIChatMessage[], keep = { screenshots: KEEP_SCREENSHOTS, pageTexts: KEEP_PAGE_TEXTS }): number {
+export function trimBrowserContext(messages: OpenAIChatMessage[]): number {
   let freed = 0;
   const shots = messages.flatMap((message, index) => (isScreenshotMessage(message) ? [index] : []));
-  for (const index of shots.slice(0, Math.max(0, shots.length - keep.screenshots))) {
+  for (const index of shots.slice(0, Math.max(0, shots.length - KEEP_SCREENSHOTS))) {
     const message = messages[index] as OpenAIChatMessage & { content: ChatContentPart[] };
     messages[index] = { ...message, content: message.content.map((part) => {
       if (part.type !== "image_url") return part;
@@ -34,7 +34,7 @@ export function trimBrowserContext(messages: OpenAIChatMessage[], keep = { scree
   const pages = messages.flatMap((message, index) =>
     message.role === "tool" && typeof message.content === "string" && message.content.length >= PAGE_TEXT_MIN_CHARS
       && PAGE_TOOL.test(toolNames.get(message.tool_call_id ?? "") ?? "") ? [index] : []);
-  for (const index of pages.slice(0, Math.max(0, pages.length - keep.pageTexts))) {
+  for (const index of pages.slice(0, Math.max(0, pages.length - KEEP_PAGE_TEXTS))) {
     const message = messages[index]!;
     let ok = true;
     try { ok = (JSON.parse(message.content as string) as { ok?: unknown }).ok !== false; } catch {}

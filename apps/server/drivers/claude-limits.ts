@@ -50,17 +50,12 @@ const CLAUDE_LIMIT_NAMES: Record<string, string> = {
 /** A weekly window for one model family (seven_day_opus, seven_day_sonnet…), not the overage windows. */
 const modelWindow = (window: string | null | undefined): boolean => /^seven_day_(?!overage)[a-z]+$/.test(window ?? "");
 
-export function claudeEngineReset(limit: ClaudeLimit | null | undefined): { limitResetsAt: number } | undefined {
-  if (!limit?.resetsAt || limit.credits || modelWindow(limit.window)) return undefined;
-  return { limitResetsAt: limit.resetsAt * 1000 };
-}
-
 /** The runtime error's facts for a usage limit: what it refuses, and when that resets when Claude said. A model's own
  * window resets that model alone; extra usage credits name only the billing period's end, which is no countdown. */
 export function claudeLimitFacts(limit: ClaudeLimit | null | undefined): { limit: "engine" | "model" | "credits"; limitResetsAt?: number } {
   if (limit?.credits) return { limit: "credits" };
   if (modelWindow(limit?.window)) return { limit: "model", ...(limit?.resetsAt ? { limitResetsAt: limit.resetsAt * 1000 } : {}) };
-  return { limit: "engine", ...claudeEngineReset(limit) };
+  return { limit: "engine", ...(limit?.resetsAt ? { limitResetsAt: limit.resetsAt * 1000 } : {}) };
 }
 
 export function claudeLimitMessage(limit: ClaudeLimit | null, said?: string, now = Date.now(), timeZone = hostTimeZone()): string {
