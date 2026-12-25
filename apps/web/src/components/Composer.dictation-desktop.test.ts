@@ -126,13 +126,15 @@ describe("dictation in a computer's message box", () => {
     expect(input().value).toBe("");
   });
 
-  it("keeps the words it has when the last ones do not come within the wait", () => {
+  it("shows every word settled once it stops listening, and keeps them when the last ones do not come within the wait", () => {
     vi.useFakeTimers();
     mount();
     listen();
     hear("these came", "these too");
     vi.advanceTimersByTime(1_000);
     click(t("dictation.stop"));
+    expect(faint()).toBeNull();
+    expect(input().value).toBe("these came these too");
     flushSync(() => vi.advanceTimersByTime(8_000));
     expect(take().lastAsked()).toBe("cancel");
     expect(input().value).toBe("these came these too");

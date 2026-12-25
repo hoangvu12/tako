@@ -172,5 +172,5 @@ export function useDictation({ draftId, text, service, blocked, selection, onTex
     return () => { heard.delete(hear); };
   }, [heard]);
 
-  return { phase, startedAt, loose, problem, levels, toggle, finish, cancel, stop, dismissProblem: useCallback(() => setProblem(null), []) };
+  return { phase, startedAt, loose: phase === "listening" ? loose : null, problem, levels, toggle, finish, cancel, stop, dismissProblem: useCallback(() => setProblem(null), []) };
 }

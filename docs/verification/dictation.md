@@ -5,7 +5,7 @@ stand-in for the service (`apps/web/src/lib/dictation/stand-in.ts`): no micropho
 
 ```sh
 pnpm exec vp test run apps/web/src/lib/dictation apps/web/src/components/Composer.dictation-desktop.test.ts apps/web/src/components/Composer.dictation.test.ts --maxWorkers=1
-TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/dictation.e2e.test.ts scripts/testing/smoothness.e2e.test.ts --maxWorkers=1
+TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/dictation.e2e.test.ts scripts/testing/dictation-trouble.e2e.test.ts scripts/testing/smoothness.e2e.test.ts --maxWorkers=1
 ```
 
 By hand, launch the isolated fake-engine browser fixture:
@@ -29,8 +29,9 @@ window.dictation.take().failed("network");                        // or "refused
 
 The textarea holds the words as they arrive and nothing is sent by itself. Enter or Send while listening asks the take
 to finish and sends once `done` arrives; Esc puts back exactly what the box held before. A failure leaves what was
-typed and shows one line inside the box. Fetch `messages` with the fixture's printed URL and bot ID to see what was
-sent. Stop only the fixture launcher with Ctrl-C to remove its temporary data.
+typed and shows one line inside the box; `scripts/testing/dictation-trouble.e2e.test.ts` presses that line's button
+with the mouse and with Enter, in the whole app, and sees Settings open at Voice. Fetch `messages` with the fixture's
+printed URL and bot ID to see what was sent. Stop only the fixture launcher with Ctrl-C to remove its temporary data.
 
 The phone app keeps its own recognizer (`apps/web/src/lib/use-composer-dictation.ts`);
 `apps/web/src/components/Composer.dictation.test.ts` covers it. The rest of this page is about the Mac's speech helper, which calls still use.
