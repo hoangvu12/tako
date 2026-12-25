@@ -176,10 +176,10 @@ describe("a navigation to a site that never answers", () => {
     };
     const page = { content: [{ type: "text", text: "Example" }] };
     await expect(dialogs.during("s", { name: "agent_browser_open", arguments: {} }, devTools, () => looking.then(() => page), 10)).resolves.toBe(page);
+    dialogs.forget("s");
     reached("ws://127.0.0.1:9222/devtools/browser/x");
-    await vi.waitFor(() => expect(sent).toContain("Target.setAutoAttach"));
     await new Promise((resolve) => setImmediate(resolve));
-    expect(sent).not.toContain("Page.stopLoading");
+    expect(sent).toEqual([]);
   });
 
   it("leaves a site that answers in time, and calls that do not navigate, alone", async () => {

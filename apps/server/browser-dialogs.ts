@@ -217,13 +217,19 @@ export class BotDialogs {
     this.#connect = connect;
   }
 
-  async #watch(session: string, devTools: DevToolsOf, now = false): Promise<Watched | null> {
-    const kept = this.#watched.get(session);
-    if (kept && !kept.watch.closed) return kept;
-    if (!now && (this.#tried.get(session) ?? 0) > Date.now() - RETRY_MS) return null;
-    this.#tried.set(session, Date.now());
+  /** With `callIsOver` it looks at once, for a call that runs, and changes nothing when that call ended during the look. */
+  async #watch(session: string, devTools: DevToolsOf, callIsOver?: () => boolean): Promise<Watched | null> {
+    const open = () => { const watched = this.#watched.get(session); return watched && !watched.watch.closed ? watched : null; };
+    const kept = open();
+    if (kept) return kept;
+    if (!callIsOver) {
+      if ((this.#tried.get(session) ?? 0) > Date.now() - RETRY_MS) return null;
+      this.#tried.set(session, Date.now());
+    }
     const url = localDevToolsUrl(await devTools().catch(() => null));
-    if (!url) return null;
+    if (!url || callIsOver?.()) return null;
+    const meanwhile = open();
+    if (meanwhile) return meanwhile;
     this.#tried.delete(session);
     const entry: Watched = { watch: new PageWatch((dialog) => {
       const call = entry.call;
@@ -231,7 +237,6 @@ export class BotDialogs {
       call.asked.push(dialog);
       void entry.watch.answer(call.accept, call.promptText);
     }, { closesAlerts: process.platform === "win32" }), call: null };
-    kept?.watch.close();
     this.#watched.set(session, entry);
     await entry.watch.start(url, this.#connect).catch(() => entry.watch.close());
     return entry.watch.closed ? null : entry;
@@ -251,7 +256,7 @@ export class BotDialogs {
     let over = false;
     // the first open is what starts the browser, so its DevTools address is looked up only once it runs
     const stop = async (waitedMs: number) => {
-      const watching = watched ?? (devTools && await this.#watch(session, devTools, true));
+      const watching = watched ?? (devTools && await this.#watch(session, devTools, () => over));
       if (over || !watching || this.#personHolds(session)) return;
       stoppedAfter = waitedMs;
       await watching.watch.stopLoading();
