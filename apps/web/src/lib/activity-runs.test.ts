@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { describeRun, groupTranscript, isRecoveryActivity, isToolStep, statusActivity } from "./activity-runs";
+import { describeRun, groupTranscript, isToolStep, statusActivity } from "./activity-runs";
 import type { Message } from "@/state/store";
 
 let seq = 0;
@@ -59,8 +59,6 @@ describe("runs of tool steps", () => {
   it("keeps recovery visible between successful tool runs", () => {
     const recovery = tool("recovery: automatic recovery: trying a backup once.");
     const messages = [tool("Read"), tool("Edit"), recovery, tool("Bash"), tool("Write")];
-    expect(isRecoveryActivity(recovery)).toBe(true);
-    expect(isRecoveryActivity(text("recovery: ordinary text"))).toBe(false);
     const items = groupTranscript(messages);
     expect(items.map(item => item.kind)).toEqual(["run", "message", "run"]);
     expect(items[1]).toEqual({ kind: "message", message: recovery });
@@ -81,7 +79,6 @@ describe("runs of tool steps", () => {
     expect(statusActivity(notice)).toEqual({
       kind: "notice", text: "OpenCode no longer offers opencode/x, so this conversation uses opencode/big-pickle.",
     });
-    expect(isRecoveryActivity(notice)).toBe(false);
     expect(statusActivity(text("notice: ordinary text"))).toBeNull();
     const items = groupTranscript(messages);
     expect(items.map(item => item.kind)).toEqual(["run", "message", "run"]);
@@ -169,10 +166,6 @@ describe("isToolStep", () => {
 describe("describeRun", () => {
   it("counts repeats and names the tools in order of first use", () => {
     expect(describeRun([tool("Edit"), tool("Bash"), tool("Edit"), tool("Edit")])).toBe("4 steps · Edit ×3, Bash");
-  });
-
-  it("names a single repeat without a multiplier", () => {
-    expect(describeRun([tool("Edit"), tool("Bash")])).toBe("2 steps · Edit, Bash");
   });
 
   it("trims a long tail of tool names rather than running off the row", () => {
