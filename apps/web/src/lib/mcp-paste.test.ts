@@ -144,6 +144,12 @@ describe("pasting anything else", () => {
     });
   });
 
+  it.each(["--env=GITHUB_TOKEN=ghp_secret", "-eGITHUB_TOKEN=ghp_secret", "-e=GITHUB_TOKEN=ghp_secret"])("moves docker's attached %s out of the arguments", (flag) => {
+    const server = one(`docker run -i ${flag} --env-file=.env acme/github-mcp-server`);
+    expect(server).toMatchObject({ env: [{ name: "GITHUB_TOKEN", value: "ghp_secret" }] });
+    expect(server).toMatchObject({ args: ["run", "-i", flag.startsWith("--") ? "--env" : "-e", "GITHUB_TOKEN", "--env-file=.env", "acme/github-mcp-server"] });
+  });
+
   it("says plainly that garbage isn't a server, and never echoes a value it read", () => {
     for (const garbage of ["hello world", "please connect my server", "rm -rf /", "claude --help", "git clone https://example.com/x.git", "claude mcp list", "npm install", "{}", "[1, 2]", "{\"mcpServers\": {\"a\": 5}}"]) {
       expect(readMcpPaste(garbage), garbage).toEqual({ ok: false, error: "mcp.paste.notRecognized" });

@@ -219,21 +219,22 @@ function fromLauncher(words: string[]): PastedMcpServer {
 
 const DOCKER_FLAGS = new Set(["-i", "-t", "-it", "-ti", "-d", "--rm", "--init", "--interactive", "--tty", "--detach", "--privileged"]);
 
-/** Security: `-e KEY=value` would show the value in the listing's arguments, so it moves to the write-only environment
+/** Security: `-e KEY=value` (also `-eKEY=value` and `--env=KEY=value`) would show the value in the listing's arguments, so it moves to the write-only environment
  * and docker is told `-e KEY` (pass it through). */
 function dockerServer(args: string[], env: PastedSecret[]): PastedMcpServer {
   const out: string[] = [args[0]!];
   let image: string | undefined;
   for (let i = 1; i < args.length; i += 1) {
     const arg = args[i]!;
+    const attached = /^(?:--env=|-e=?)([^=].*)$/.exec(arg)?.[1];
     if (image || !arg.startsWith("-")) {
       image ??= arg;
       out.push(arg);
-    } else if ((arg === "-e" || arg === "--env") && i + 1 < args.length) {
-      const pair = args[++i]!;
+    } else if (attached || ((arg === "-e" || arg === "--env") && i + 1 < args.length)) {
+      const pair = attached ?? args[++i]!;
       const name = pair.split("=")[0]!;
       env.push(pair.includes("=") ? envSecret(pair) : { name, value: "", gap: { kind: "variable", names: [name], before: "", after: "" } });
-      out.push(arg, name);
+      out.push(arg.startsWith("--") ? "--env" : "-e", name);
     } else if (arg.includes("=") || DOCKER_FLAGS.has(arg) || i + 1 >= args.length) {
       out.push(arg);
     } else {
