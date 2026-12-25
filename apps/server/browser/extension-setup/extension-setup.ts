@@ -71,10 +71,9 @@ export class ExtensionSetup {
     const undo: Undo = {};
     const done = this.#lastIsOver.then(() => this.#setUp(signal, desktop, undo));
     this.#lastIsOver = done.then(() => {}, async () => {
-      try {
-        await undo.window?.();
-        await undo.registration?.();
-      } catch (error) { console.warn(`[extension-setup] not everything was taken back: ${String(error)}`); }
+      for (const takeBack of [undo.window, undo.registration]) {
+        await takeBack?.().catch((error: unknown) => console.warn(`[extension-setup] not everything was taken back: ${String(error)}`));
+      }
     });
     const stopped = new Promise<never>((_resolve, reject) => { signal.addEventListener("abort", () => reject(signal.reason), { once: true }); });
     return Promise.race([done, stopped]);
