@@ -109,7 +109,7 @@ function table(version: string, check: Check, sizes: Map<string, number>, log: (
     const size = sizes.get(a.name);
     log(`  ${ok ? "ok     " : "MISSING"} ${a.name.padEnd(42)} ${a.kind.padEnd(9)} ${size ? `${(size / 1048576).toFixed(1).padStart(7)} MB` : "".padStart(10)}  ${a.label}`);
   }
-  log(`  ${"docker".padEnd(7)} ${`${SERVER_IMAGE}:v${version}`.padEnd(42)} ${"server".padEnd(9)} ${"".padStart(10)}  Server image (nightly.yml on publish)`);
+  log(`  ${"docker".padEnd(7)} ${`${SERVER_IMAGE}:v${version}`.padEnd(42)} ${"server".padEnd(9)} ${"".padStart(10)}  Server image (release.yml on publish)`);
   for (const name of check.extra) log(`  extra   ${name}`);
 }
 

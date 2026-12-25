@@ -48,7 +48,7 @@ export function buildWeights(samples, exists) {
 export const RUNNER_PLATFORMS = { "ubuntu-latest": "linux", "windows-latest": "win32", "macos-latest": "darwin" };
 const VITEST_JOB = /^vitest \(shard \d+\/\d+\)$/;
 
-function nightlyLinuxSample(id) {
+function releaseRunLinuxSample(id) {
   const gh = (...args) => execFileSync("gh", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   const shards = JSON.parse(gh("run", "view", id, "--json", "jobs")).jobs.filter((job) => VITEST_JOB.test(job.name));
   if (shards.length === 0) throw new Error(`run ${id} has no vitest jobs`);
@@ -68,14 +68,14 @@ export function mergePlatformWeights(existing, samplesByPlatform, exists) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const usage = () => {
-    console.error("usage: update-shard-weights.mjs --run <nightly run id> ... | [--platform linux|win32|darwin] <vitest log or json report> ...");
+    console.error("usage: update-shard-weights.mjs --run <release run id> ... | [--platform linux|win32|darwin] <vitest log or json report> ...");
     process.exit(2);
   };
   const args = process.argv.slice(2);
   const samples = { linux: [], win32: [], darwin: [] };
   let platform = Object.hasOwn(samples, process.platform) ? process.platform : "linux";
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--run") samples.linux.push(nightlyLinuxSample(args[++i]));
+    if (args[i] === "--run") samples.linux.push(releaseRunLinuxSample(args[++i]));
     else if (args[i] === "--platform") platform = Object.hasOwn(samples, args[++i]) ? args[i] : usage();
     else samples[platform].push((args[i].endsWith(".json") ? parseVitestJson : parseVitestLog)(readFileSync(args[i], "utf8")));
   }

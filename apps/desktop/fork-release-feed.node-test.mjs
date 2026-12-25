@@ -9,14 +9,14 @@ import { createAppUpdater, newer, setupIn, setupSources } from "./app-update.mjs
 import { appImageSources } from "./app-update-linux.mjs";
 
 const FORK = "https://github.com/hoangvu12/tako/releases";
-const RUNNING = "0.2.47-nightly.202612150300", NEXT = "0.2.47-nightly.202612160300";
+const RUNNING = "1.0.0", NEXT = "1.0.1";
 const SETUP = `Tako-${NEXT}-setup.exe`;
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 const { privateKey } = generateKeyPairSync("ed25519");
-const keys = [{ kid: "nightly-test", x: createPublicKey(privateKey).export({ format: "jwk" }).x }];
+const keys = [{ kid: "release-test", x: createPublicKey(privateKey).export({ format: "jwk" }).x }];
 
 function manifest(version, sums) {
-  const head = `r1.nightly-test.${Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "Tako", version, sha256: sha(sums), signedAt: 1 })).toString("base64url")}`;
+  const head = `r1.release-test.${Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "Tako", version, sha256: sha(sums), signedAt: 1 })).toString("base64url")}`;
   return JSON.stringify({ v: 1, version, sha256sums: sha(sums), signature: `${head}.${sign(null, Buffer.from(head), privateKey).toString("base64url")}` });
 }
 
@@ -43,22 +43,15 @@ function windowsInstall() {
   return w;
 }
 
-test("a nightly is newer than the one before it and older than the release it leads up to", () => {
+test("a release is newer than the one before it, and a version with a suffix is no release", () => {
   assert.equal(newer(NEXT, RUNNING), true);
   assert.equal(newer(RUNNING, NEXT), false);
-  assert.equal(newer("0.2.47", NEXT), true);
-  assert.equal(newer("0.2.48-nightly.202612010000", "0.2.47"), true);
-  assert.equal(newer("0.2.47-beta.1", "0.2.46"), false);
-});
-
-test("a release is newer than every nightly before it and older than the release after it", () => {
-  assert.equal(newer("1.0.0", "0.2.49-nightly.202612240219"), true);
-  assert.equal(newer("0.2.49-nightly.202612240219", "1.0.0"), false);
-  assert.equal(newer("1.0.1", "1.0.0"), true);
+  assert.equal(newer("1.0.1-beta.1", "1.0.0"), false);
+  assert.equal(newer("1.1.0", "1.0.9"), true);
   assert.equal(newer("1.0.0", "1.0.0"), false);
 });
 
-test("a windows install takes the next nightly's installer from the fork's releases and asks nothing else", async () => {
+test("a windows install takes the next release's installer from the fork's releases and asks nothing else", async () => {
   const w = windowsInstall();
   assert.equal(await w.updater.check(), NEXT);
   assert.deepEqual(w.prepared, [{ version: NEXT, bytes: "next setup bytes" }]);
