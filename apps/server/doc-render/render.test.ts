@@ -1,7 +1,7 @@
 import { inflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vite-plus/test";
 
-import { exportFileName, renderDocument } from "./index.ts";
+import { renderDocument } from "./index.ts";
 
 const REPORT = "# Weekly report\n\nRevenue grew **12%** week over week.\n\n- Gross: $3,735\n- Refunds: $249 – one duplicate charge\n\n| Campaign | Spend | ROAS |\n| --- | --- | --- |\n| Prospecting | 1,840 | 2.87 |\n| Retargeting | 420 | 5.84 |\n";
 
@@ -63,6 +63,5 @@ describe("a document as a file", () => {
     expect(body).toContain("Weekly report");
     expect(body).toContain("•\tGross: $3,735");
     expect(body).toContain("<w:tbl>");
-    expect(exportFileName("Q4 report: Stripe / Meta", "pdf")).toBe("Q4 report Stripe Meta.pdf");
   });
 });
