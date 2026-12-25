@@ -2,7 +2,6 @@ import { createLocalVoiceRoutes, type HearModelInfo, type HearState } from "../r
 import type { RouteHandler } from "../routes/table.ts";
 import { isBuiltInVoice, ortInstalled, DEFAULT_VOICE } from "./engine.ts";
 import { groupOf, MODEL_FILES, ModelStore, PARAKEET_FILES, PARAKEET_LANGUAGES, type DownloadState, type ModelFile } from "./models.ts";
-import { onBattery, startPrefetch } from "./prefetch.ts";
 import { createVoiceProcess, type VoiceProcess } from "./voice-process.ts";
 
 const bytesOf = (files: readonly ModelFile[]) => files.reduce((sum, file) => sum + file.bytes, 0);
@@ -18,20 +17,14 @@ export function hearStateOf(status: DownloadState, ready: boolean, total: number
   return { phase: "missing" };
 }
 
-export function localVoiceRoutes({ busy, prefetch, models = new ModelStore(), parakeet = new ModelStore({ dir: models.dir, files: PARAKEET_FILES }), engine = createVoiceProcess({ modelDir: models.dir, log: (line) => console.warn(line) }), installed = ortInstalled() }: {
-  busy: () => boolean;
-  /** Fetch the models in the background while nothing is going on (the desktop app's own harness, a Cloud). */
-  prefetch: boolean;
+export function localVoiceRoutes({ models = new ModelStore(), parakeet = new ModelStore({ dir: models.dir, files: PARAKEET_FILES }), engine = createVoiceProcess({ modelDir: models.dir, log: (line) => console.warn(line) }), installed = ortInstalled() }: {
   models?: ModelStore;
   /** The multilingual hearing model, fetched only when someone picks it. */
   parakeet?: ModelStore;
   engine?: VoiceProcess;
   installed?: boolean;
-}): RouteHandler {
+} = {}): RouteHandler {
   const halves = () => ({ hear: models.ready("hear"), speak: models.ready("speak") });
-  if (installed && engine.usable() && prefetch && process.env.TAKO_VOICE_PREFETCH !== "0" && !process.env.VITEST) {
-    startPrefetch({ models, busy, onBattery: () => onBattery(), warm: () => engine.warm(halves()) });
-  }
   const hearModels = (): HearModelInfo[] => [
     { id: "moonshine-base", bytes: MOONSHINE_BYTES, languages: "en", state: hearStateOf(models.status(), models.ready("hear"), MOONSHINE_BYTES) },
     { id: "parakeet-v3", bytes: PARAKEET_BYTES, languages: PARAKEET_LANGUAGES, state: hearStateOf(parakeet.status(), parakeet.ready("hear"), PARAKEET_BYTES) },
