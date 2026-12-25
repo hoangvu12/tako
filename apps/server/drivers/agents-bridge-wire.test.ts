@@ -27,21 +27,21 @@ const FULL = "skills+voice+x+team";
  * either: lock a saving in by lowering the number. A Chief's list is longer
  * than another bot's only by the Chief-only names in find_tool's description. */
 const BUDGET_BASELINE: Record<string, number> = {
-  "default": 11059,
-  "voice": 11815,
-  "skills": 11086,
-  "skills+voice": 11842,
-  "non-chief": 10986,
-  "voice+non-chief": 11742,
-  "skills+non-chief": 11013,
-  "skills+voice+non-chief": 11769,
-  "skills+voice+x": 11920,
-  "skills+voice+x+team": 11920,
-  "default+legacy-switches": 11059,
-  "default+tako": 11111,
-  "skills+voice+tako": 11894,
-  "default+no-computer-pick": 11042,
-  "default+opened": 10904,
+  "default": 11056,
+  "voice": 11812,
+  "skills": 11083,
+  "skills+voice": 11839,
+  "non-chief": 10983,
+  "voice+non-chief": 11739,
+  "skills+non-chief": 11010,
+  "skills+voice+non-chief": 11766,
+  "skills+voice+x": 11917,
+  "skills+voice+x+team": 11917,
+  "default+legacy-switches": 11056,
+  "default+tako": 11108,
+  "skills+voice+tako": 11891,
+  "default+no-computer-pick": 11039,
+  "default+opened": 10901,
 };
 
 type RpcAnswer = { id: number; result?: { tools?: unknown[]; content?: Array<{ text: string }>; isError?: boolean }; error?: { code: number; message: string } };
