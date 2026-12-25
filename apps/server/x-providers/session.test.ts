@@ -113,6 +113,23 @@ describe("X sign-in route", () => {
     expect(await answering("SearchTimeline", { search_by_raw_query: { search_timeline: { timeline: { instructions: [] } } } }).search!(search, call)).toMatchObject({ posts: [] });
   });
 
+  it("fails, never answers empty, when a known timeline holds rows it cannot read, and still reads one with no posts", async () => {
+    const answering = (instructions: unknown[]) => setup({ use: "on", page: (url) => ({ url, responses: ["SearchTimeline", "UserTweets"].map((name) => ({ name, status: 200, body: JSON.stringify({ data: { timeline: { instructions } } }) })) }) }).provider;
+    const search = { query: "a", sort: "latest" as const, limit: 5, sinceId: "1" }, posts = { handle: "milo", includeReplies: false, limit: 5 };
+    const cursors = { type: "TimelineAddEntries", entries: [{ entryId: "cursor-top-1", content: { cursorType: "Top" } }, { entryId: "cursor-bottom-1", content: { cursorType: "Bottom" } }] };
+    for (const changed of [
+      [{ type: "TimelineAddEntries", entries: [{ entryId: "tweet-7", content: { post_v2: { id: "7" } } }] }],
+      [{ type: "TimelineAddRows", rows: [{ id: "7" }] }],
+      [cursors, { type: "TimelineAddRows", rows: [{ id: "7" }] }],
+    ]) {
+      await expect(answering(changed).search!(search, call)).rejects.toMatchObject({ code: "unavailable" });
+      await expect(answering(changed).userPosts!(posts, call)).rejects.toMatchObject({ code: "unavailable" });
+    }
+    const empty = [{ type: "TimelineClearCache" }, cursors, { type: "TimelineTerminateTimeline", direction: "Top" }];
+    expect(await answering(empty).search!(search, call)).toMatchObject({ posts: [] });
+    expect(await answering(empty).userPosts!(posts, call)).toMatchObject({ posts: [] });
+  });
+
   it("skips (and says once) when the person is signed out of x.com", async () => {
     const { provider } = setup({ use: "on", page: () => ({ url: "https://x.com/i/flow/login?redirect_after_login=%2Fsearch", responses: [] }) });
     await expect(provider.search!({ query: "a", sort: "latest", limit: 5 }, call)).rejects.toMatchObject({ reason: "signed_out", tell: X_ACCOUNT_TELL.signedOut });

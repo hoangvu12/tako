@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import { writeFileAtomic } from "../atomic.ts";
 import { at, isRow, postList, withReplies, X_MESSAGES, XResearchError, type XPostList, type XPostWithReplies, type XProfile } from "../x-research.ts";
-import { findTimeline, timelinePosts, toProfile } from "./graphql.ts";
+import { findTimeline, postsOrChangedShape, timelinePosts, toProfile } from "./graphql.ts";
 import { XSkip, type PostInput, type SearchInput, type UserPostsInput, type XCall, type XProvider } from "./types.ts";
 
 export const X_ACCOUNT_FILE = "x-account.json";
@@ -200,12 +200,6 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
     return data;
   }
 
-  function requireTimeline(data: unknown): unknown {
-    const timeline = findTimeline(data);
-    if (timeline === undefined) throw new XResearchError("unavailable", X_MESSAGES.unavailable);
-    return timeline;
-  }
-
   /** A watch (an ask with sinceId) reads at most once per 15 minutes; asked sooner, nothing is read. */
   function watchDue(where: XSessionTarget, kind: string, sinceId: string | undefined): void {
     if (sinceId === undefined) return;
@@ -260,9 +254,8 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
       watchDue(where, watch, input.sinceId);
       const query = input.sinceId === undefined ? input.query : `${input.query} since_id:${input.sinceId}`;
       const data = await paced(where, () => read(where, `${origin}/search?q=${encodeURIComponent(query)}&src=typed_query&f=${input.sort === "top" ? "top" : "live"}`, "SearchTimeline"));
-      const timeline = requireTimeline(data);
+      const posts = postsOrChangedShape(findTimeline(data));
       watchRead(where, watch, input.sinceId);
-      const posts = timelinePosts(timeline);
       if (input.sort === "latest") posts.sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1));
       return postList(posts, { limit: input.limit, sinceId: input.sinceId, more: posts.length >= input.limit });
     },
@@ -272,9 +265,9 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
       watchDue(where, watch, input.sinceId);
       const op = input.includeReplies ? "UserTweetsAndReplies" : "UserTweets";
       const data = await paced(where, () => read(where, `${origin}/${input.handle}${input.includeReplies ? "/with_replies" : ""}`, op));
-      const timeline = requireTimeline(data);
+      const listed = postsOrChangedShape(findTimeline(data), input.handle);
       watchRead(where, watch, input.sinceId);
-      const posts = timelinePosts(timeline, input.handle)
+      const posts = listed
         .filter((post) => input.includeReplies || post.isReply !== true)
         .sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1));
       const reached = input.sinceId !== undefined && posts.some((post) => BigInt(post.id) <= BigInt(input.sinceId!));
