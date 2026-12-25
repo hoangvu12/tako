@@ -105,15 +105,8 @@ exception or rejected promise after creation is reported without leaving a
 retryable creation dialog open.
 
 In the renderer fixture, open **App settings → General → Defaults for new bots → Edit**.
-A ready-made bot's review (Templates → Add) retains upstream's **Who can see
-it** selection for browser admins; **New bot** makes a bot everyone sees,
-changed later in its settings. `scripts/testing/bot-draft-visibility-ui.e2e.test.ts`
-selects **Admins only** in that review, creates the bot, and verifies its
-stored audience. The initial
-POST carries that audience; it is not widened temporarily during later setup.
-The fixture injects the native select's change event for cross-platform
-headless reliability; it does not verify the operating system's select popup.
-Desktop, companion, and default-template editors do not expose that control.
+`scripts/testing/add-ready-made-bot-ui.e2e.test.ts` adds a ready-made bot from
+Templates in one press and checks that exactly one bot is made.
 
 In the defaults editor:
 Open **Identity → View full**. Three successive Escape presses must close only

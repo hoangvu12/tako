@@ -9,7 +9,6 @@ import { appendDecision } from "../decision-log.ts";
 import { json } from "../harness/http.ts";
 import { mcpOAuthRedirectUri, type McpOAuthManager } from "../mcp-oauth.ts";
 import { listMcpServers } from "../mcp-registry.ts";
-import type { RequestAuth } from "../request-auth.ts";
 import { applyMcpChange, askMcpServerForThread, showMcpActivity, type InternalMcpDeps } from "../routes/internal-mcp.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { addThreadMcpServer, withThreadMcp } from "../thread-picks.ts";
@@ -38,7 +37,6 @@ export interface McpChatDeps {
   liveTurnByThread: ReadonlyMap<string, string>;
   broadcast(payload: Record<string, unknown>): void;
   publicOrigins(): ReadonlyArray<string | null | undefined>;
-  threadVisible(auth: RequestAuth, threadId: string): boolean;
   engineKind(bot: BotRecord): string;
 }
 
@@ -63,7 +61,6 @@ export function createMcpChat(deps: McpChatDeps) {
     language: threadLanguage,
     answer: answerCardNode,
     followCard: deps.followCard,
-    threadVisible: deps.threadVisible,
     changed: () => broadcast({ kind: "mcp.changed" }),
   });
 

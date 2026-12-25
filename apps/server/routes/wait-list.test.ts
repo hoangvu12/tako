@@ -17,16 +17,16 @@ function call(routes: ReturnType<typeof createWaitListRoutes>, method: string, p
 }
 
 describe("the waits a bot set itself", () => {
-  const waits = [wait("w1", "mine"), wait("w2", "hidden"), wait("w3", "mine", { ending: { status: "fired", text: "done" } })];
+  const waits = [wait("w1", "mine"), wait("w3", "mine", { ending: { status: "fired", text: "done" } })];
   const cancel = vi.fn();
-  const routes = createWaitListRoutes({ waits: { all: () => waits, cancel }, sees: () => (botId) => botId === "mine" });
+  const routes = createWaitListRoutes({ waits: { all: () => waits, cancel } });
 
-  it("lists only open waits of bots the caller sees, as the app reads them", async () => {
+  it("lists only open waits, as the app reads them", async () => {
     const { sent } = await call(routes, "GET", "/api/waits");
     expect(sent).toEqual([{ status: 200, body: { waits: [{ id: "w1", botId: "mine", threadId: "t", label: "Wait w1", waitsFor: { kind: "time", at: 5_000 }, until: 9_000 }] } }]);
   });
 
-  it("cancels a visible open wait, and says no such wait for a hidden or ended one", async () => {
+  it("cancels an open wait, and says no such wait for an unknown or ended one", async () => {
     expect((await call(routes, "POST", "/api/waits/w2/cancel")).sent).toEqual([{ status: 404, body: { error: "no such wait" } }]);
     expect((await call(routes, "POST", "/api/waits/w3/cancel")).sent).toEqual([{ status: 404, body: { error: "no such wait" } }]);
     expect(cancel).not.toHaveBeenCalled();

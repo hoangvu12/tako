@@ -62,7 +62,7 @@ const telegram = { platform: "telegram" };
 const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<Input>)>> = {
   "bot.set-model": ({ model }) => ({ modelSelection: model }), "thread.set-model": ({ model }) => ({ modelSelection: model }),
   "bot.set-cloud-backend": { cloudBackend: "vps" }, "bot.set-helper-model": { helperModel: true }, "bot.set-reply-style": { replyStyle: "default" },
-  "bot.set-connector-tools": { connectorTools: {} }, "bot.set-always-allow": { alwaysAllow: [] }, "bot.set-visibility": { visibility: "everyone" },
+  "bot.set-connector-tools": { connectorTools: {} }, "bot.set-always-allow": { alwaysAllow: [] },
   "config.set-vps": { vps: {} }, "config.set-profile": { profile: { name: "Sam" } },
   "bot.set-cwd": () => ({ cwd: server.dataDir }),
   "bot.set-approval-mode": { approvalMode: "ask" },

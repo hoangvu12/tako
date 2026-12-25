@@ -6,7 +6,7 @@ import { writeFileAtomicIfChanged } from "./atomic.ts";
 
 export const lastGoodPath = (file: string) => `${file}.last-good`;
 
-/** These copies hold the whole list (a team member's private bots) or the raw config (keys): no backup carries them. */
+/** These copies hold the whole list or the raw config (keys): no backup carries them. */
 export const isSafetyCopy = (name: string) =>
   /^(?:bots|groups)\.json\.(?:last-good|unreadable-\d+)$/.test(name) || /^config\.json\.(?:last-good|unreadable-\d+)$/.test(name);
 

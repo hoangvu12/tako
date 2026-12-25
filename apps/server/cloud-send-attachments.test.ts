@@ -3,18 +3,16 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 process.env.DUSK_ATTACHMENTS_MAX_BYTES = String(8 * 1024);
-const { ATTACHMENTS_DIR, TEAM_ATTACHMENTS_MAX_BYTES, DEFAULT_ATTACHMENTS_MAX_BYTES, attachmentsMaxBytes, saveNamedAttachment } = await import("./attachments.ts");
+const { ATTACHMENTS_DIR, DEFAULT_ATTACHMENTS_MAX_BYTES, attachmentsMaxBytes, saveNamedAttachment } = await import("./attachments.ts");
 delete process.env.DUSK_ATTACHMENTS_MAX_BYTES;
 
 const partials = () => existsSync(ATTACHMENTS_DIR) ? readdirSync(ATTACHMENTS_DIR).filter((name) => name.endsWith(".partial")) : [];
 async function* chunks(...parts: Buffer[]) { for (const part of parts) yield part; }
 
 describe("the attachment store a move fills", () => {
-  it("is larger on a Team Cloud, unless the server says otherwise", () => {
+  it("takes as much as the server says", () => {
     expect(attachmentsMaxBytes({})).toBe(DEFAULT_ATTACHMENTS_MAX_BYTES);
-    expect(attachmentsMaxBytes({ DUSK_CLOUD_ROLE: "team" })).toBe(TEAM_ATTACHMENTS_MAX_BYTES);
-    expect(TEAM_ATTACHMENTS_MAX_BYTES).toBeGreaterThan(DEFAULT_ATTACHMENTS_MAX_BYTES);
-    expect(attachmentsMaxBytes({ DUSK_CLOUD_ROLE: "team", DUSK_ATTACHMENTS_MAX_BYTES: "1000" })).toBe(1000);
+    expect(attachmentsMaxBytes({ DUSK_ATTACHMENTS_MAX_BYTES: "1000" })).toBe(1000);
   });
 
   it("keeps an arriving attachment under its own name, once, counted against the store's limit, never leaving a partial file", async () => {

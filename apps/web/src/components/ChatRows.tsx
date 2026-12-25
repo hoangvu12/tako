@@ -41,7 +41,7 @@ import { ComputerCardSlot, ComputerQuestionSlot } from "./ComputerCard"; import 
 import { BackupFileCard } from "./BackupFileCard";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { SignInRequestCard } from "./SignInRequestCard";
-import { RoutineRunRow } from "./RoutineRunCard"; import { InboxAnswers, InboxCaption, RelayLabel } from "./InboxLine"; import { InboxCardSlot } from "./inbox/InboxCard";
+import { RoutineRunRow } from "./RoutineRunCard"; import { InboxCaption } from "./InboxLine";
 import { CallRecordRow } from "./CallRecordRow";
 import { AttachmentGallery, collectMessageFiles, replyAttachmentGroup, splitMessageAttachments } from "./AttachmentGallery";
 import { ScreenFrame } from "./ScreenFrame";
@@ -65,7 +65,7 @@ import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { unreadMessageIds } from "@/lib/unread-divider";
 import { type TranscriptLookups } from "@/lib/transcript-derivations"; import { DaySeparator } from "./DaySeparator";
 import { splitReplyBlocks, type ReplyBlock } from "@/lib/formatted-reply"; import { usePullRequestCards } from "@/lib/pull-requests"; import { PullRequestBlock } from "./PullRequestCard";
-import { otherSpeaker } from "@/lib/own-profile";
+import { messengerSpeaker } from "@/lib/messenger-speaker";
 import { SettledChangeEvent, showsSettledChange } from "./ApprovalCard";
 import { emojiOnly, EMOJI_ONLY_TEXT, joinedCorners, needsStamp, quietRow, simpleRowLayout, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX, SIMPLE_BUBBLE_TEXT, SIMPLE_STACKED, SIMPLE_USER_BUBBLE, type BubbleJoin } from "./chat-bubble";
 
@@ -77,7 +77,6 @@ export interface ChatRows {
   tts: ConfigStatus["tts"]; localVoice: boolean;
   hasMore: boolean; bots: readonly Bot[];
   mentionPeers: readonly MentionPeer[]; mentionPerson: { profileName?: string };
-  viewerPersonKey?: string | null;
   focus: AppState["focusMessage"];
   showToolCalls: boolean;
   locale: string;
@@ -134,11 +133,11 @@ const Bubble = memo(function Bubble({
   replyTarget?: Message;
   onReply: (message: Message) => void;
 }) {
-  const { botId, threadId, botName, voiceId, tts, localVoice, bots, mentionPeers, mentionPerson, focus, dispatch, bubbleStyle, conversational, canReact, openedAt, viewerPersonKey } = useChatRows(), busy = onRegenerate || versions ? use(ChatBusyContext) : false;
+  const { botId, threadId, botName, voiceId, tts, localVoice, bots, mentionPeers, mentionPerson, focus, dispatch, bubbleStyle, conversational, canReact, openedAt } = useChatRows(), busy = onRegenerate || versions ? use(ChatBusyContext) : false;
   const offline = useOtherDevice()?.offline, quoted = useQuotedMessage(threadId, message.replyToId, loadedReplyTarget), replyTarget = message.allowedRequest ? undefined : quoted;
   const peer = peerLine(message) ?? peerRequest(message, botId);
   const user = message.role === "user" && !peer;
-  const speaker = user ? otherSpeaker(message, viewerPersonKey ?? null) : null;
+  const speaker = messengerSpeaker(message);
   const ownBubbleStyle = speaker ? undefined : bubbleStyle;
   const [expanded, setExpanded] = useState(false);
   const focusedSearch = focus?.messageId === message.id && Boolean(focus.matchText);
@@ -241,7 +240,7 @@ const Bubble = memo(function Bubble({
 
   return (
     <div {...{ [MESSAGE_ROW]: "", ...(entrance ? { [OWN_ENTRANCE]: "" } : {}) }} data-sent-at={message.at || undefined} data-arrival={fresh ? (user ? "end" : "start") : undefined} className={cn("group relative flex w-full flex-col", (reactionsOnBubble || (mediaReactions && !group)) && "pt-[26px]", user ? "items-end" : "items-start", join?.above && SIMPLE_STACKED)}>
-      {message.relay ? <RelayLabel message={message} /> : peer && !underItsLine && <PeerLabel peer={peer} />}
+      {peer && !underItsLine && <PeerLabel peer={peer} />}
       {speaker && <div className="mb-0.5 px-1 text-[12px] font-medium text-ink-secondary">{speaker}</div>}
       {imagesAbove && <AttachmentGallery media={message.media} images={imagesAbove.images} files={imagesAbove.files} message={{ threadId, messageId: message.id }} eager={eagerAttachments} align="end" className="mb-1" />}
       <div data-own-row={user ? "" : undefined} className={cn("flex w-full items-center gap-1.5", user ? "justify-end" : "justify-start")}>
@@ -594,7 +593,7 @@ export const MessagesList = memo(function MessagesList({
               return m.connector ? <ConnectorCard botId={botId} color={botColor} threadId={threadId} message={m} /> : null;
             case "options":
               if (m.card && settledCardGoes(m)) return showsSettledChange(m.card) ? <SettledChangeEvent message={m} threadId={threadId} /> : null;
-              return optionsCardRow({ message: m, transcript, botId, botName, botColor: bots.find((one) => one.id === m.inbox?.from.botId)?.color ?? botColor, threadId, asker: bots.find((one) => one.id === (m.inbox?.from.botId ?? botId)) });
+              return optionsCardRow({ message: m, transcript, botId, botName, botColor, threadId, asker: bots.find((one) => one.id === botId) });
             case "widget":
             case "app":
             case "ui":
@@ -640,7 +639,7 @@ export const MessagesList = memo(function MessagesList({
             {dividerRow}
             {stamp}
             {m.inbox && <InboxCaption message={m} />}
-            {m.card?.computer ? <ComputerQuestionSlot cardStands={cardStands && cardInPlaceOf === m.id} answered={Boolean(m.card.answered || m.card.expired || m.card.stopped)}><OffWhileOffline>{row}</OffWhileOffline></ComputerQuestionSlot> : asksPerson(m) ? <OffWhileOffline>{row}</OffWhileOffline> : row}{card}{(shows.model || shows.usage || shows.timing) && details.has(m.id) && <ReplyDetails digest={details.get(m.id)!} model={shows.model} usage={shows.usage} timing={shows.timing} modelLabel={shows.modelLabel} />}{m.inbox?.answers && <InboxAnswers message={m} />}{m.inbox && <InboxCardSlot threadId={threadId} messageId={m.id} />}{m.setupOffer && <OffWhileOffline><SetupOffer botId={botId} threadId={threadId} message={m} transcript={transcript} /></OffWhileOffline>}
+            {m.card?.computer ? <ComputerQuestionSlot cardStands={cardStands && cardInPlaceOf === m.id} answered={Boolean(m.card.answered || m.card.expired || m.card.stopped)}><OffWhileOffline>{row}</OffWhileOffline></ComputerQuestionSlot> : asksPerson(m) ? <OffWhileOffline>{row}</OffWhileOffline> : row}{card}{(shows.model || shows.usage || shows.timing) && details.has(m.id) && <ReplyDetails digest={details.get(m.id)!} model={shows.model} usage={shows.usage} timing={shows.timing} modelLabel={shows.modelLabel} />}{m.setupOffer && <OffWhileOffline><SetupOffer botId={botId} threadId={threadId} message={m} transcript={transcript} /></OffWhileOffline>}
           </div>
         );
       })}

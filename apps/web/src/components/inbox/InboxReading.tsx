@@ -1,5 +1,5 @@
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ExternalLink, MoreHorizontal, UserRound, X } from "../../icons";
-import type { InboxRow, InboxView } from "../../../../../packages/shared/inbox";
+import type { InboxRow } from "../../../../../packages/shared/inbox";
 import { t } from "@/lib/i18n";
 import { readInboxLine } from "@/state/inbox";
 import { ChatMarkdown } from "../ChatMarkdown";
@@ -34,15 +34,14 @@ function ownWords(row: InboxRow): string | null {
   return question ? question.question : row.card?.questionRequest ? null : row.card?.subtitle || row.text;
 }
 
-export function InboxReading({ view, row, now, position, onStep }: {
-  view: InboxView;
+export function InboxReading({ row, now, position, onStep }: {
   row: InboxRow;
   now: number;
   /** Where the line is in the list the person came from; null when it has left it. */
   position: { index: number; count: number } | null;
   onStep(by: -1 | 1): void;
 }) {
-  const { answer, openInChat, run, askerOf } = useInboxActions(view);
+  const { answer, openInChat, run, askerOf } = useInboxActions();
   const asker = askerOf(row);
   const context = useAskContext(row);
   const kind = answerKindOf(row);
@@ -50,11 +49,11 @@ export function InboxReading({ view, row, now, position, onStep }: {
   const words = ownWords(row);
   const said = context.filter((message) => message.text?.trim() !== words?.trim());
   const menu: SidebarMenuItem[] = [
-    ...(row.origin || view.threadId ? [{ key: "open", label: t("inbox.action.openInChat"), icon: <ExternalLink size={16} />, onSelect: () => openInChat(row) }] : []),
+    { key: "open", label: t("inbox.action.openInChat"), icon: <ExternalLink size={16} />, onSelect: () => openInChat(row) },
     ...(row.tab === "info" ? [{ key: "done", label: t("common.done"), icon: <Check size={16} />, onSelect: () => run(row, "done") }] : []),
     ...(askOf(row) === "question" ? [{ key: "close", label: t("inbox.action.closeQuestion"), icon: <X size={16} />, onSelect: () => answer(row, closeResponse(row)) }] : []),
   ];
-  const place = row.origin?.title || senderLabel(row);
+  const place = row.origin.title || senderLabel(row);
   return (
     <article data-inbox-reading={row.id} aria-label={`${senderLabel(row)} · ${headline}`} className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center gap-1 px-2 py-1.5">
@@ -89,25 +88,18 @@ export function InboxReading({ view, row, now, position, onStep }: {
               <span className="min-w-0 truncate text-[13px] font-semibold text-ink">{senderLabel(row)}</span>
               <span className="shrink-0 text-[11px] tabular-nums text-ink-tertiary">{threadUpdatedLabel(row.at, now)}</span>
             </div>
-            {row.via && <div className="truncate text-[12px] text-ink-tertiary">{t("inbox.via", { name: row.via.name })}</div>}
             <div data-inbox-words className="mt-1 space-y-2 text-[14px] leading-6 text-ink">
               {said.map((message) => <ChatMarkdown key={message.id} text={message.text!} />)}
               {words && <ChatMarkdown text={words} />}
             </div>
           </div>
         </section>
-        {row.answers?.map((given) => (
-          <p key={given.at} className="rounded-xl bg-ink/[0.045] px-3 py-2 text-[13px] text-ink-secondary">
-            <span className="block text-[11px] font-medium text-ink-tertiary">{t(given.by === "assistant" ? "inbox.assistantAnswered" : "inbox.youReplied")}</span>
-            <span className="whitespace-pre-wrap break-words">{given.text}</span>
-          </p>
-        ))}
         <section data-inbox-you aria-label={t("inbox.you")} className="flex gap-2.5">
           <span aria-hidden="true" className="mt-0.5 flex size-[22px] shrink-0 items-center justify-center rounded-full bg-ink/[0.08] text-ink-secondary"><UserRound size={13} /></span>
           <div className="min-w-0 flex-1 space-y-2">
             <div className="text-[13px] font-semibold text-ink">{t("inbox.you")}</div>
             {row.tab === "done" && <p className="flex items-center gap-1.5 text-[13px] text-ink-secondary"><Check size={14} aria-hidden="true" />{settledLabel(row)}</p>}
-            <InboxAnswer key={row.id} kind={kind} view={view} row={row} asker={asker} />
+            <InboxAnswer key={row.id} kind={kind} row={row} asker={asker} />
           </div>
         </section>
       </div>

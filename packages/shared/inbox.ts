@@ -1,62 +1,34 @@
 import type { ConnectorCardData } from "./connector-card.ts";
 import type { OptionCardData, SecretRequestCardData, SignInRequestCardData } from "./wire.ts";
 
-/** On a Team Cloud, a line in a person's inbox: their own conversation with their own Chief of Staff (their own Dusk
- * when they crowned none), where everything addressed to them arrives. It says who it is from and where it came from,
- * so clients can label it and open that conversation. Replying to the line answers it: the answer goes back where it
- * came from. */
+/** Marks a line a bot sent the person's inbox (message_person). Replying to it answers the bot. */
 export interface InboxItem {
-  /** "message": a teammate's or a bot's message, or an @mention; "ask": a question or approval card, copied here
-   * and answered here as there; "result": a routine's report; "notice": a failure or a sign-in it needs. */
-  kind: "message" | "ask" | "result" | "notice";
-  /** Who it is from: a teammate (their address) or a bot (its id). */
-  from: { name: string; email?: string; botId?: string };
-  /** The bot that passed a teammate's message on. */
-  via?: { botId: string; name: string };
-  /** The conversation it came from, when the person may open it. */
-  origin?: { botId: string; threadId: string; title: string; messageId?: string };
+  kind: "message";
+  from: { name: string; botId: string };
   /** It waits on the person's answer. */
-  replies?: true;
-  /** The sender's assistant wrote it for them, from what they share with the team. */
-  assistant?: true;
-  /** How it was answered: the person's own words, or their assistant's, which answers facts only. */
-  answers?: Array<{ by: "person" | "assistant"; text: string; at: number }>;
-}
-
-/** A task's fields on a team's server when it is a person's inbox, sent to that person alone. */
-export interface InboxTask {
-  /** This person's inbox, the conversation with their Chief where everything for them arrives. */
-  inbox?: true;
-  /** The asks waiting on them there (questions, approvals, work handed on), each open where it was asked; absent when
-   * none. */
-  openAsks?: number;
-  /** When what the inbox lists last changed; a client that shows the list reads it again when this moves. */
-  inboxChangedAt?: number;
+  replies: true;
 }
 
 /** Where a line of the inbox is listed: "needs-you" while it waits on the person (an ask whose card is open where it was
  * asked), "info" for news until they answer it or mark it done, "done" once it is settled or marked done. */
 export type InboxTab = "needs-you" | "info" | "done";
 
-/** One line of a person's inbox as their inbox lists it, newest first. `kind` names its source; a new source adds a kind
- * of its own with what its row needs. */
+/** One line of the person's inbox, newest first. `kind` names its source: "message" is a bot's message, "ask" a question
+ * or approval card, "result" a routine's report, "notice" a failure or a sign-in it needs. */
 export interface InboxRow {
   /** The line's id in the inbox conversation. */
   id: string;
-  kind: InboxItem["kind"];
+  kind: "message" | "ask" | "result" | "notice";
   tab: InboxTab;
   from: InboxItem["from"];
-  via?: InboxItem["via"];
   /** The bot that handed this work to the bot it is from. */
   workingFor?: { botId: string; name: string };
-  /** On someone's Cloud: a guest's conversation asks this, not its owner's; `name` is empty when it isn't known. */
-  askedBy?: { name: string };
-  origin?: InboxItem["origin"];
+  /** The conversation it came from. */
+  origin: { botId: string; threadId: string; title: string; messageId: string };
   text: string;
   at: number;
   unread: boolean;
   replies?: true;
-  answers?: InboxItem["answers"];
   /** An ask's card as the inbox holds it: answering it answers the card where it was asked. */
   card?: OptionCardData;
   /** A password the bot asked for, answered with the chat's own card for it. */
@@ -67,12 +39,7 @@ export interface InboxRow {
   connector?: ConnectorCardData;
 }
 
-/** A person's inbox: where its lines live (none yet before the first arrives), and the line the inbox's card in that
- * conversation sits under (the newest that needed them, else the newest). Off a team `botId` and `threadId` are null: its
- * lines stay in the conversations they came from, each answered through its `origin`. */
+/** The person's inbox. Its lines stay in the conversations they came from, each answered through its `origin`. */
 export interface InboxView {
-  botId: string | null;
-  threadId: string | null;
   rows: InboxRow[];
-  anchor: string | null;
 }

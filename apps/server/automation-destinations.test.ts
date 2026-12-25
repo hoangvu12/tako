@@ -27,10 +27,10 @@ describe("where a bot's routine works and reports", () => {
     expect(home(chats).routine(made, true)).toEqual({ threadId: "last-written", main: true });
   });
 
-  it("on a workspace several people use, keeps the chat a routine was given", () => {
+  it("with a chat-only device signed in, keeps the chat a routine was given", () => {
     const byThread = new Map(chats.map((task) => [task.threadId, task]));
     const store = { bot: () => ({ id: "bot" }), taskByThread: (_botId: string, threadId: string) => byThread.get(threadId) } as unknown as AutomationDestinationDeps["store"];
-    const shared = createAutomationDestinations({ store, mainThread: () => "last-written", onePerson: () => false });
+    const shared = createAutomationDestinations({ store, mainThread: () => "last-written", onlyFullAccess: () => false });
     expect(shared.routine({ ...made, resultsThreadId: "last-written" }, false)).toEqual({ threadId: "last-written" });
     expect(shared.routine(made, false)).toEqual({ threadId: "last-written", main: true });
   });
@@ -38,9 +38,9 @@ describe("where a bot's routine works and reports", () => {
 
 describe("where a bot's run works", () => {
   const run = { target: "bot", botId: "bot", routineId: "r", triggerSource: "schedule" } as const;
-  const owned = (onePerson: boolean) => {
+  const owned = (onlyFullAccess: boolean) => {
     const store = { bot: () => ({ id: "bot" }), taskByThread: () => undefined } as unknown as AutomationDestinationDeps["store"];
-    return createAutomationDestinations({ store, mainThread: () => "starred", onePerson: () => onePerson });
+    return createAutomationDestinations({ store, mainThread: () => "starred", onlyFullAccess: () => onlyFullAccess });
   };
 
   it("works in the starred chat for the owner's routine, a Run now, a wait's follow-up and a routine handing on", () => {
@@ -50,7 +50,7 @@ describe("where a bot's run works", () => {
     expect(owned(true).runChat({ ...run, triggerSource: "webhook", eventSource: "routine" })).toBe("starred");
   });
 
-  it("works apart for words from outside, read-and-draft, the brief, a goal and a shared workspace", () => {
+  it("works apart for words from outside, read-and-draft, the brief, a goal and a chat-only device signed in", () => {
     expect(owned(true).runChat({ ...run, triggerSource: "webhook" })).toBeUndefined();
     expect(owned(true).runChat({ ...run, triggerSource: "webhook", eventSource: "app" })).toBeUndefined();
     expect(owned(true).runChat({ ...run, access: "read-and-draft" })).toBeUndefined();
@@ -63,10 +63,10 @@ describe("where a bot's run works", () => {
     const chats = new Map<string, { threadId: string; archivedAt?: number; background?: true }>([["set-here", { threadId: "set-here" }],
       ["archived", { threadId: "archived", archivedAt: 5 }], ["apart", { threadId: "apart", background: true }]]);
     const store = { bot: () => ({ id: "bot" }), taskByThread: (_botId: string, threadId: string) => chats.get(threadId) } as unknown as AutomationDestinationDeps["store"];
-    const mine = (onePerson: boolean) => createAutomationDestinations({ store, mainThread: () => "starred", onePerson: () => onePerson });
+    const mine = (onlyFullAccess: boolean) => createAutomationDestinations({ store, mainThread: () => "starred", onlyFullAccess: () => onlyFullAccess });
     expect(mine(true).runChat({ ...run, sourceThreadId: "set-here" })).toBe("starred");
     expect(mine(true).runChat({ ...run, triggerSource: "manual", sourceThreadId: "set-here" })).toBe("starred");
-    const unstarred = createAutomationDestinations({ store, mainThread: () => undefined, onePerson: () => true });
+    const unstarred = createAutomationDestinations({ store, mainThread: () => undefined, onlyFullAccess: () => true });
     expect(unstarred.runChat({ ...run, sourceThreadId: "set-here" })).toBe("set-here");
     for (const gone of ["archived", "apart", "deleted"]) expect(mine(true).runChat({ ...run, sourceThreadId: gone })).toBe("starred");
     expect(mine(true).runChat({ ...run, triggerSource: "webhook", sourceThreadId: "set-here" })).toBeUndefined();

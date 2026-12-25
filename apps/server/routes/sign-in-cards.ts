@@ -14,12 +14,8 @@ export interface SignInCardRouteDeps {
   settle(botId: string, threadId: string, messageId: string, outcome: SignInOutcome): Answer;
   saveLogin(botId: string, threadId: string, messageId: string, body: Record<string, unknown>, auth: RequestAuth): Promise<Answer>;
   saveTarget(botId: string, threadId: string, messageId: string): Promise<Answer>;
-  /** A member reaches a card only in a thread shown to them. */
-  threadVisible(auth: RequestAuth, threadId: string): boolean;
   sealer: CardSealer;
 }
-
-const HIDDEN: Answer = { status: 404, body: { error: "no such sign-in request" } };
 
 const CARD = /^\/api\/bots\/([\w-]+)\/sign-in-cards\/([\w-]+)\/(done|cancel|save-login)$/u;
 
@@ -29,7 +25,7 @@ export function createSignInCardRoutes(deps: SignInCardRouteDeps): RouteHandler 
     if (!m) return PASS;
     if (m[3] === "save-login" && method === "GET") {
       const threadId = url.searchParams.get("threadId") ?? "";
-      const result = deps.threadVisible(auth, threadId) ? await deps.saveTarget(m[1]!, threadId, m[2]!) : HIDDEN;
+      const result = await deps.saveTarget(m[1]!, threadId, m[2]!);
       return json(res, result.status, result.body);
     }
     if (method !== "POST") return PASS;
@@ -40,7 +36,6 @@ export function createSignInCardRoutes(deps: SignInCardRouteDeps): RouteHandler 
       const body = await readBody(req, 16_384);
       const raw = body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : {};
       const threadId = String(raw.threadId ?? "");
-      if (!deps.threadVisible(auth, threadId)) return json(res, HIDDEN.status, HIDDEN.body);
       const opened = await unsealFields(raw, { auth, sealer: deps.sealer, purpose: "login.card", target: [m[1]!, threadId, m[2]!], fields: ["password", "totp"] });
       if (!opened.ok) return json(res, opened.status, opened.body);
       const result = await deps.saveLogin(m[1]!, threadId, m[2]!, opened.body, auth);
@@ -48,7 +43,7 @@ export function createSignInCardRoutes(deps: SignInCardRouteDeps): RouteHandler 
     }
     const body = await readBody(req);
     const threadId = String(body.threadId ?? "");
-    const result = deps.threadVisible(auth, threadId) ? deps.settle(m[1]!, threadId, m[2]!, m[3] === "done" ? "done" : "cancelled") : HIDDEN;
+    const result = deps.settle(m[1]!, threadId, m[2]!, m[3] === "done" ? "done" : "cancelled");
     return json(res, result.status, result.body);
   };
 }

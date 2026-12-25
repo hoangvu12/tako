@@ -1,7 +1,6 @@
 import { rmSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { SEES_EVERYTHING, VisibleSet } from "../bot-visibility.ts";
 import { DATA_DIR } from "../config.ts";
 import { closeMessageDb } from "../message-db.ts";
 import { requiredScope, type RequestAuth } from "../request-auth.ts";
@@ -22,7 +21,6 @@ function setup() {
   store.appendMessage(bot.threadId, { role: "bot", kind: "options", at: NOW - 60_000, card: { title: "Which list?", subtitle: "", options: ["A", "B"], requestType: "question", requestId: "q1" } });
   store.appendMessage(bot.threadId, { role: "bot", kind: "activity", at: NOW - 30_000, tool: { name: "error: Invalid API key · Please run /login", ok: false, setup: true } });
   const route = createTodayRoutes({
-    visibleFor: () => new VisibleSet(store.bots, SEES_EVERYTHING),
     sources: () => ({ bots: store.bots, routines: null, engines: [], parked: [] }),
     now: () => NOW,
   });

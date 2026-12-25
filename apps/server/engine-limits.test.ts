@@ -1,15 +1,11 @@
-import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { memberAudience, TEAM_AUDIENCE } from "./audience.ts";
 import type { InstanceConfigMap, ProviderSnapshot } from "./contracts.ts";
-import { audienceHomeKey, engineHomesRoot } from "./engine-homes/layout.ts";
-import { accountReadableFrom, engineLimitsFor, type EngineLimitInstance } from "./engine-limits.ts";
+import { engineLimitsFor, type EngineLimitInstance } from "./engine-limits.ts";
 import type { PlanProviderRow, PlanUsageReport } from "./plan-usage.ts";
 import { createEngineLimitsRoutes, ENGINE_LIMITS_GUEST } from "./routes/engine-limits.ts";
 import { PASS } from "./routes/table.ts";
 
-const DATA = "/data";
 const AT = "2026-11-02T10:00:00.000Z";
 const closed = { available: false, remainingPercent: null, usedPercent: null, resetsAt: null };
 const open = (used: number, resetsAt: string | null = "2026-11-02T12:00:00.000Z") => ({ available: true, usedPercent: used, remainingPercent: 100 - used, resetsAt });
@@ -20,7 +16,7 @@ const instance = (instanceId: string, driverKind = "claudeAgent", displayName: s
 const ready: ProviderSnapshot = { state: "available", authenticated: true, billing: "subscription" };
 const report = (...providers: PlanProviderRow[]): PlanUsageReport => ({ fetchedAt: AT, providers });
 const read = (input: Partial<Parameters<typeof engineLimitsFor>[0]> & { instances: EngineLimitInstance[] }) => engineLimitsFor({
-  configs: {}, status: () => ready, report: report(), turn: TEAM_AUDIENCE, dataDir: DATA, ...input,
+  status: () => ready, report: report(), ...input,
 });
 
 describe("usage limits a bot reads", () => {
@@ -94,51 +90,21 @@ describe("usage limits a bot reads", () => {
     expect(accounts).toEqual([]);
   });
 
-  it("carries no credential, account id, sign-in folder or address", () => {
-    const secret = "sk-ant-oat01-secret";
+  it("carries no account id, organization or address", () => {
     const text = JSON.stringify(read({
       instances: [instance("claude-5f1c9a", "claudeAgent", "ada@example.com"), instance("second", "claudeAgent", "ada@example.com")],
-      configs: { "claude-5f1c9a": { driver: "claudeAgent", environment: { ANTHROPIC_API_KEY: secret }, config: { configDir: "/home/ada/.claude-work" } } },
       status: () => ({ ...ready, account: { email: "ada@example.com", organization: "Acme" } }),
       report: report(row("claude-5f1c9a"), row("second")),
     }));
-    for (const leak of [secret, "claude-5f1c9a", ".claude-work", "@", "Acme"]) expect(text).not.toContain(leak);
+    for (const leak of ["claude-5f1c9a", "@", "Acme"]) expect(text).not.toContain(leak);
     expect(JSON.parse(text).map((account: { account: string }) => account.account)).toEqual(["claudeAgent", "claudeAgent 2"]);
-  });
-});
-
-describe("a Team Cloud's audience rule", () => {
-  const ada = memberAudience("ada"), bob = memberAudience("bob");
-  const adaHome = join(engineHomesRoot(DATA), audienceHomeKey(ada));
-  const inHome: InstanceConfigMap[string] = { driver: "claudeAgent", config: { configDir: join(adaHome, ".claude") } };
-  const inEnv: InstanceConfigMap[string] = { driver: "codex", environment: { CODEX_HOME: join(adaHome, ".codex") } };
-  const inPeople: InstanceConfigMap[string] = { driver: "claudeAgent", config: { configDir: join(DATA, "people", "ada", "claude") } };
-
-  it("a member's turn reads their own account and the team's, never another member's", () => {
-    for (const entry of [inHome, inEnv, inPeople]) {
-      expect(accountReadableFrom(entry, ada, DATA)).toBe(true);
-      expect(accountReadableFrom(entry, bob, DATA)).toBe(false);
-      expect(accountReadableFrom(entry, TEAM_AUDIENCE, DATA)).toBe(false);
-    }
-    const team: InstanceConfigMap[string] = { driver: "claudeAgent", config: { configDir: join(engineHomesRoot(DATA), audienceHomeKey(TEAM_AUDIENCE), ".claude") } };
-    expect(accountReadableFrom(team, bob, DATA)).toBe(true);
-    expect(accountReadableFrom({ driver: "claudeAgent" }, bob, DATA)).toBe(true);
-    expect(accountReadableFrom(undefined, bob, DATA)).toBe(true);
-  });
-
-  it("leaves another member's account out of what a bot reads", () => {
-    const instances = [instance("ada", "claudeAgent", "Ada's Claude"), instance("team", "claudeAgent", "Team Claude")];
-    const configs = { ada: inHome, team: { driver: "claudeAgent" } } as InstanceConfigMap;
-    const input = { instances, configs, report: report(row("ada"), row("team")) };
-    expect(read({ ...input, turn: bob }).map((account) => account.account)).toEqual(["Team Claude"]);
-    expect(read({ ...input, turn: ada }).map((account) => account.account)).toEqual(["Ada's Claude", "Team Claude"]);
   });
 });
 
 describe("the internal route", () => {
   const route = (over: Partial<Parameters<typeof createEngineLimitsRoutes>[0]> = {}) => {
     const load = vi.fn(async () => report(row("claude")));
-    const deps = { instances: () => [instance("claude")], configs: () => ({ claude: { driver: "claudeAgent" } }) as InstanceConfigMap, status: () => ready, load, audienceOf: () => TEAM_AUDIENCE, guestDriven: () => false, dataDir: DATA, ...over };
+    const deps = { instances: () => [instance("claude")], configs: () => ({ claude: { driver: "claudeAgent" } }) as InstanceConfigMap, status: () => ready, load, guestDriven: () => false, ...over };
     return { load, run: createEngineLimitsRoutes(deps) };
   };
   const call = async (run: ReturnType<typeof route>["run"], method = "GET", path = "/api/internal/engine-limits") => {

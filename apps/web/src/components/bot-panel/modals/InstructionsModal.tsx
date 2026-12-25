@@ -23,12 +23,11 @@ export function InstructionsModal({ bot, derived }: {
 }) {
   const limit = BOT_PROFILE_LIMITS.soul;
   const saved = bot.soul ?? "";
-  const editable = bot.yourAccess !== "view";
-  const [draft, setDraftState] = useState(() => (editable ? drafts.get(bot.id) : undefined) ?? saved);
+  const [draft, setDraftState] = useState(() => drafts.get(bot.id) ?? saved);
   const [justSaved, setJustSaved] = useState(false);
   const bytes = utf8Bytes(draft);
   const over = bytes > limit;
-  const canSave = editable && !over && draft !== saved;
+  const canSave = !over && draft !== saved;
   const prompt = t("botPanel.ui.botSettingsSimpleInstructionsPlaceholder", { name: bot.name });
 
   const setDraft = (value: string) => {
@@ -51,7 +50,6 @@ export function InstructionsModal({ bot, derived }: {
       <InstructionsCard
         label={prompt}
         value={draft}
-        disabled={!editable}
         invalid={over}
         placeholder={t("botPanel.instructionsHint", { name: bot.name })}
         onChange={setDraft}
@@ -60,8 +58,7 @@ export function InstructionsModal({ bot, derived }: {
         saved={justSaved && !canSave}
         note={over
           ? <span data-instructions-count aria-live="polite" className="text-danger">{t("botPanel.instructions.tooLong", { count: bytes.toLocaleString(), limit: limit.toLocaleString() })}</span>
-          : !editable ? `Only people who can edit ${bot.name} can change this.` : null}
-        showSave={editable}
+          : null}
       />
     </SheetPane>
   );

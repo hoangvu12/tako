@@ -2,7 +2,7 @@ import { createElement, type KeyboardEvent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { askPrimary, AskCard, AskChoices, AskDetail, AskHeader, AskReply, AskSettledLine, ASK_SECONDARY_BUTTON, ASK_QUIET_ANSWER, CARD_BUTTON_MD, CARD_FIELD, CardSettledRow, cardPrimary, cardSecondary, cardTertiary, moveChoiceFocus, settledAnswer } from "./AskCard";
+import { askPrimary, AskCard, AskChoices, AskDetail, AskReply, AskSettledLine, ASK_SECONDARY_BUTTON, ASK_QUIET_ANSWER, CARD_BUTTON_MD, CARD_FIELD, CardSettledRow, cardPrimary, cardSecondary, cardTertiary, moveChoiceFocus, settledAnswer } from "./AskCard";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -20,12 +20,9 @@ describe("AskCard", () => {
     expect(card).toContain("shadow-[0_2px_8px_var(--card-lift)]");
   });
 
-  it("puts the question in clear ink at reading size, under a header line in secondary ink that names the bot that asks", () => {
-    const header = createElement(AskHeader, { asker: { name: "Ledger", color: "teal" }, line: "Ledger asks" });
-    const html = renderToStaticMarkup(createElement(AskCard, { ariaLabel: "Q", header, title: "Should I apply the fix?" }));
+  it("puts the question in clear ink at reading size", () => {
+    const html = renderToStaticMarkup(createElement(AskCard, { ariaLabel: "Q", title: "Should I apply the fix?" }));
     expect(html).toMatch(/text-\[15px\] font-semibold leading-\[22px\] text-ink"><bdi dir="auto">Should I apply the fix\?</);
-    expect(html).toMatch(/data-ask-header="" class="[^"]*text-\[13px\][^"]*text-ink-secondary[^"]*"/);
-    expect(html.indexOf("Ledger asks")).toBeLessThan(html.indexOf("Should I apply the fix?"));
   });
 
   it("offers a dismiss button only with a name for it", () => {

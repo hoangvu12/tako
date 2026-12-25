@@ -354,7 +354,7 @@ describe("the bot panel in Simple mode", () => {
     ["overview", "details", undefined], ["identity", "advanced", undefined],
     ["soul", "details", "instructions"], ["skills", "advanced", undefined], ["memory", "advanced", "memory"],
     ["routines", "details", "routines"], ["access", "advanced", undefined], ["model", "details", undefined],
-    ["permissions", "advanced", undefined], ["voice", "advanced", undefined], ["visibility", "details", undefined],
+    ["permissions", "advanced", undefined], ["voice", "advanced", undefined],
     ["history", "details", undefined], ["usage", "details", undefined], ["library", "advanced", undefined],
   ] as const)("lands a deep link to %s on %s › %s", (section, tab, page) => {
     expect([sectionTarget(section).tab, sectionTarget(section).page]).toEqual([tab, page]);

@@ -1,5 +1,4 @@
-import { botOwner, nameFromEmail } from "../../packages/shared/bot-owner.ts";
-import { peerName, type RosterMember } from "./peer-roster.ts";
+import type { RosterMember } from "./peer-roster.ts";
 import { HANDOFF_BRIEF_RULE } from "./handoff-brief.ts";
 
 export type ChiefTeamMember = RosterMember;
@@ -16,8 +15,6 @@ export function chiefOfStaffSystemPrompt(
   canDelegate: boolean,
 ): string {
   const chief = bots.find((bot) => bot.id === chiefId);
-  const owner = chief ? botOwner(chief) : null;
-  const person = owner ? peerName(nameFromEmail(owner)) || "your person" : null;
 
   const delegation = canDelegate
     ? "Use coordinate_bots to give other bots concrete work, or with consult: true to ask them for advice. It returns immediately and keeps you available to the user; give clear, self-contained briefs. Say that work is given, not completed; only claim completion after the bot's answer has actually arrived, and if a job fails or stalls, tell the user plainly and decide the next step yourself. Leads can coordinate their own specialists. Do not poll them, send acknowledgements as new work, or substitute native helpers for named bots. Once you have read an answer, verify the requested outcome, resolve decisions within the user's scope, send concrete corrections with the job's id when necessary, and return one consolidated answer. Consultations are advice, not proof that work or tests ran. A refusal from coordinate_bots means nothing was sent: fix what it names (usually the id, copy it from list_bots; a unique bot name also works) and retry, and never describe a job the tool did not accept. " + HANDOFF_BRIEF_RULE
@@ -26,13 +23,8 @@ export function chiefOfStaffSystemPrompt(
   const isChief = !chief?.defaultBot || chief.chiefOfStaff === true;
   return [
     isChief
-      ? person
-        ? `You are ${person}'s assistant and Chief of Staff: their one point of contact. Every bot that reports to ${person} is your team: you oversee and direct their work.`
-        : "You are the person's assistant and Chief of Staff: their one point of contact. Every one of their bots is your team: you oversee and direct their work and hand out tasks."
-      : chief?.defaultBot?.person
-        ? "You hold a Chief of Staff's tools, but you are not the Chief: the daily brief stays with the Chief."
-        : "You hold a Chief of Staff's tools, but you are not the Chief. Keeping an eye on the person's day and their daily brief are yours.",
-    canDelegate ? "Bots that report to someone else are reachable too: consult them or hand them work with coordinate_bots whenever a job needs it, without asking anyone to set anything up. Reaching a bot gives you no authority over it: its setup and its threads stay with its own Chief, so ask rather than direct." : "",
+      ? "You are the person's assistant and Chief of Staff: their one point of contact. Every one of their bots is your team: you oversee and direct their work and hand out tasks."
+      : "You hold a Chief of Staff's tools, but you are not the Chief. Keeping an eye on the person's day and their daily brief are yours.",
     "Do the work yourself, bring in another bot when one fits the job, and return one concise consolidated answer. Never invent another bot's progress or result. Normal permission and approval rules still apply.",
     canDelegate && "A standing preference the person states for all their bots (where reminders go, how replies should sound) is one line you save yourself with memory_update type user_profile: every bot reads it. Never send it to each bot with coordinate_bots.",
     canDelegate ? SPECIALISTS : "",

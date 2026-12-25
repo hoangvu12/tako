@@ -10,13 +10,11 @@ import { useSystemControl } from "@/lib/system-control";
 import { McpResultBudgetField, withResultBudget, type McpMessage } from "./McpResultBudgetField";
 import { McpSecretRows } from "./McpSecretRows";
 import { Select } from "./Select";
-import { draftBody, draftFor, draftFromPaste, emptyDraft, isRemoteMcpListing, soleKey, type McpDraft, type McpServerListing } from "./mcp-draft";
+import { draftBody, draftFor, draftFromPaste, emptyDraft, isRemoteMcpListing, type McpDraft, type McpServerListing } from "./mcp-draft";
 
 export interface McpServerSubmission {
   name: string;
   body: Record<string, unknown>;
-  /** On a Team Cloud, "Only for me": the key kept as this person's own. */
-  ownKey?: string;
 }
 
 const FIELD = cn(textFieldCls, "mt-1");
@@ -71,11 +69,10 @@ function where(draft: McpDraft): string {
 
 /** Add: one box for a link, a setup command or a config block, and the form only for what it couldn't fill. Edit: the
  * form, or with `fixKeys` only the header values, typed again. */
-export function McpServerEditor({ server, fixKeys = false, taken, team, botChoices, busy, onCancel, onSubmit }: {
+export function McpServerEditor({ server, fixKeys = false, taken, botChoices, busy, onCancel, onSubmit }: {
   server?: McpServerListing;
   fixKeys?: boolean;
   taken: readonly string[];
-  team: boolean;
   botChoices: ReadonlyArray<{ id: string; name: string }>;
   busy: boolean;
   onCancel: () => void;
@@ -87,7 +84,6 @@ export function McpServerEditor({ server, fixKeys = false, taken, team, botChoic
   const [pasteError, setPasteError] = useState<McpPasteError | null>(null);
   const keysOnly = fixKeys && server !== undefined && isRemoteMcpListing(server);
   const [details, setDetails] = useState(!adding && !keysOnly);
-  const [onlyMe, setOnlyMe] = useState(false);
   const [onlyBot, setOnlyBot] = useState(server?.bot ?? "");
   const choices = onlyBot && !botChoices.some((bot) => bot.id === onlyBot) ? [...botChoices, { id: onlyBot, name: onlyBot }] : botChoices;
   const [error, setError] = useState<McpMessage | null>(null);
@@ -95,7 +91,6 @@ export function McpServerEditor({ server, fixKeys = false, taken, team, botChoic
   const setDraft = (update: (current: McpDraft) => McpDraft) => setDrafts((current) => current.length === 1 ? [update(current[0]!)] : current);
   const savedOAuth = server && isRemoteMcpListing(server) ? server.oauth : undefined;
   const secretKept = Boolean(savedOAuth?.clientSecretConfigured && !draft?.oauthForgetSecret);
-  const canKeepOwn = team && adding && draft !== null && soleKey(draft) !== null;
 
   const paste = (value: string) => {
     setText(value);
@@ -110,9 +105,8 @@ export function McpServerEditor({ server, fixKeys = false, taken, team, botChoic
     for (const each of drafts) {
       const prepared = withResultBudget(each.resultBudget, () => draftBody(each, server));
       if (!prepared.ok) { setError(prepared.error); return; }
-      const ownKey = canKeepOwn && onlyMe ? soleKey(each) : null;
       const changedBot = onlyBot === (server?.bot ?? "") ? {} : { bot: onlyBot || null };
-      items.push({ name: each.name.trim(), body: { ...prepared.body, ...changedBot }, ...(ownKey ? { ownKey } : {}) });
+      items.push({ name: each.name.trim(), body: { ...prepared.body, ...changedBot } });
     }
     setError(null);
     onSubmit(items);
@@ -260,16 +254,6 @@ export function McpServerEditor({ server, fixKeys = false, taken, team, botChoic
             {choices.map((bot) => <option key={bot.id} value={bot.id}>{t("mcp.bots.only", { bot: bot.name })}</option>)}
           </Select>
         </label>
-      )}
-      {team && adding && drafts.length > 0 && (
-        <div data-mcp-team-scope className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-raised/50 px-3 py-2 text-[12px]">
-          <span className="text-ink-secondary">{t(canKeepOwn && onlyMe ? "mcp.team.onlyMeOn" : "mcp.team.everyone")}</span>
-          {canKeepOwn && (
-            <label className="flex items-center gap-1.5 text-ink">
-              <input type="checkbox" checked={onlyMe} onChange={(event) => setOnlyMe(event.target.checked)} /> {t("mcp.team.onlyMe")}
-            </label>
-          )}
-        </div>
       )}
       {error && <p role="alert" className="m-0 mt-3 px-2.5 text-[12px] leading-4 text-danger">{t(error.key, error.params)}</p>}
       <div className="mt-4 flex justify-end gap-2 px-2.5">

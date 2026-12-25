@@ -31,8 +31,6 @@ export interface ReferenceSources {
   threadId: string;
   /** Bots whose documents this conversation may point at. */
   documentOwners: readonly string[];
-  /** Whether the sender may read that conversation. */
-  readsThread(threadId: string): boolean;
   threadTitle(threadId: string): string | null;
   threadMessages(threadId: string): readonly Message[];
   /** The bot of a one-to-one chat, whose messages carry no name of their own. */
@@ -55,7 +53,7 @@ export async function checkRefs(value: unknown, sources: ReferenceSources): Prom
   const refs: MessageRef[] = [];
   for (const ref of parsed.data) {
     if (ref.kind === "thread") {
-      const title = ref.threadId === sources.threadId || !sources.readsThread(ref.threadId) ? null : sources.threadTitle(ref.threadId);
+      const title = ref.threadId === sources.threadId ? null : sources.threadTitle(ref.threadId);
       if (title === null) return { ok: false, status: 404, error: "That chat is not one you can point at." };
       refs.push({ kind: "thread", threadId: ref.threadId, label: title });
     } else if (ref.kind === "document") {
@@ -168,7 +166,7 @@ export function refsOfTurn(lines: ReadonlyArray<Pick<Message, "refs"> | undefine
 }
 
 /** Security invariant: every word read from a chat, document or file reaches the model only inside a records block. */
-export async function referenceContext(refs: readonly MessageRef[], sources: Omit<ReferenceSources, "readsThread">): Promise<string> {
+export async function referenceContext(refs: readonly MessageRef[], sources: ReferenceSources): Promise<string> {
   if (!refs.length) return "";
   let room = ATTACHED_TEXT_MAX_CHARS;
   const blocks: string[] = [];
@@ -267,7 +265,6 @@ export function createReferences(deps: {
   /** The folders a bot's message in that conversation may link files from. */
   messageFileRoots(botId: string, threadId: string): string[];
   attachmentsDir: string;
-  readsThread(auth: RequestAuth, threadId: string): boolean;
   /** Security invariant: only the server's owner or an admin reaches the bot's folders through @, as with its shell. */
   filesAllowed(auth: RequestAuth): boolean;
 }) {
@@ -276,8 +273,8 @@ export function createReferences(deps: {
   const fileRoots = (threadId: string, botIds: readonly string[]): string[] =>
     [...new Set(botIds.flatMap((botId) => deps.messageFileRoots(botId, threadId)))].filter((root) => root !== deps.attachmentsDir);
   /** `files`: the sender is the server's owner or an admin. Security invariant: nobody else reaches the bot's folders. */
-  const sources = (threadId: string, documentOwners: readonly string[], readsThread: (threadId: string) => boolean, files: boolean): ReferenceSources => ({
-    threadId, documentOwners, readsThread,
+  const sources = (threadId: string, documentOwners: readonly string[], files: boolean): ReferenceSources => ({
+    threadId, documentOwners,
     threadTitle: (id) => {
       const bot = store.botByThread(id);
       return bot ? store.taskByThread(bot.id, id)?.title || bot.name : null;
@@ -290,11 +287,11 @@ export function createReferences(deps: {
   return {
     sources,
     /** What the person sending as `auth` may point at. */
-    forSend: (auth: RequestAuth, threadId: string, owners: readonly string[]) => sources(threadId, owners, (id) => deps.readsThread(auth, id), deps.filesAllowed(auth)),
+    forSend: (auth: RequestAuth, threadId: string, owners: readonly string[]) => sources(threadId, owners, deps.filesAllowed(auth)),
     /** The block for the refs `lines` carry, checked again now; files only when `sender` is no member. */
     turnContext: (threadId: string, owners: readonly string[], lines: ReadonlyArray<Pick<Message, "refs"> | undefined>, sender?: { member?: true }): Promise<string> => {
       const refs = refsOfTurn(lines);
-      return refs.length ? referenceContext(refs, sources(threadId, owners, () => false, !sender?.member)) : Promise.resolve("");
+      return refs.length ? referenceContext(refs, sources(threadId, owners, !sender?.member)) : Promise.resolve("");
     },
     /** The picker's folders, or null when `auth` may not see the bot's files. */
     listRoots: (auth: RequestAuth, threadId: string, botIds: readonly string[]) => deps.filesAllowed(auth) ? fileRoots(threadId, botIds) : null,

@@ -11,14 +11,10 @@ import { createSetupRequestRoutes } from "./setup-request.ts";
 import { PASS } from "./table.ts";
 
 const person: RequestAuth = { kind: "loopback", scopes: ["admin", "client"] };
-const member = { kind: "session", scopes: ["client"], via: "bearer", session: { id: "s1" } } as unknown as RequestAuth;
-const admin = { kind: "session", scopes: ["admin", "client"], via: "bearer", session: { id: "s2" } } as unknown as RequestAuth;
 
 function setup(options: { canSetUp?: boolean; sendFails?: boolean; hold?: Promise<void> } = {}) {
   const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }), undefined, undefined, "en");
   const bot = store.createBot({ name: "Ava" });
-  let presser: string | undefined;
-  let auth = person;
   const sent: string[] = [];
   // As the messages route does: the person's line is stored, then its turn reads it as setup or as typed.
   const send = async (_auth: RequestAuth, botId: string, threadId: string, text: string) => {
@@ -28,16 +24,15 @@ function setup(options: { canSetUp?: boolean; sendFails?: boolean; hold?: Promis
     const line = store.appendMessage(threadId, { role: "user", kind: "text", text });
     return { ok: true as const, message: takeSetupRequest(store, { botId, threadId, line, person: true, mounted: true }) ?? line };
   };
-  const route = createSetupRequestRoutes({ store, language: () => "es", presser: () => presser,
+  const route = createSetupRequestRoutes({ store, language: () => "es", 
     canSetUp: () => options.canSetUp ?? true, send });
-  const as = (who: string | undefined, caller: RequestAuth = member) => { presser = who; auth = caller; };
   const call = async (method: string, body: unknown, botId = bot.id, path = `/api/bots/${botId}/setup-request`) => {
     let answer: { status: number; body: any } | undefined;
-    const handled = await route({ req: {} as never, res: {} as never, url: new URL(`http://x${path}`), path, method, auth,
+    const handled = await route({ req: {} as never, res: {} as never, url: new URL(`http://x${path}`), path, method, auth: person,
       json: (_res: unknown, status: number, value: unknown) => { answer = { status, body: value }; }, readBody: async () => body } as never);
     return handled === PASS ? "pass" : answer!;
   };
-  return { store, bot, call, as, sent, waiting: () => store.taskByThread(bot.id, bot.threadId)?.setupRequest };
+  return { store, bot, call, sent, waiting: () => store.taskByThread(bot.id, bot.threadId)?.setupRequest };
 }
 
 beforeEach(() => {
@@ -108,31 +103,6 @@ describe("the Set me up route", () => {
     expect(await s.call("DELETE", { threadId: "other-thread" })).toMatchObject({ status: 404 });
     s.store.patchBot(s.bot.id, { soul: "Only water the garden." });
     expect(await s.call("POST", { threadId: s.bot.threadId })).toMatchObject({ status: 409 });
-  });
-
-  it("records who pressed it where people share the place, and only they may close its chip", async () => {
-    const s = setup();
-    s.as("member-a");
-    expect(await s.call("POST", { threadId: s.bot.threadId })).toMatchObject({ status: 200 });
-    expect(s.waiting()).toMatchObject({ by: "member-a" });
-    s.as("member-b");
-    expect(await s.call("DELETE", { threadId: s.bot.threadId })).toEqual({
-      status: 403, body: { error: "Only the person who pressed Set me up, or an owner or admin, can stop it." },
-    });
-    expect(s.waiting()).toBeDefined();
-    s.as("member-a");
-    expect(await s.call("DELETE", { threadId: s.bot.threadId })).toMatchObject({ status: 200 });
-    expect(s.waiting()).toBeUndefined();
-  });
-
-  it("refuses another person's press while one waits, and lets an owner or admin clear it", async () => {
-    const s = setup();
-    s.as("member-a");
-    expect(await s.call("POST", { threadId: s.bot.threadId })).toMatchObject({ status: 200 });
-    s.as("owner", admin);
-    expect(await s.call("POST", { threadId: s.bot.threadId })).toEqual({ status: 409, body: { error: "Someone else is setting this bot up." } });
-    expect(await s.call("DELETE", { threadId: s.bot.threadId })).toEqual({ status: 200, body: { ok: true } });
-    expect(s.waiting()).toBeUndefined();
   });
 
   it("refuses the press, in plain words, when the bot's AI cannot set it up", async () => {

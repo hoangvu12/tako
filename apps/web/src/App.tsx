@@ -37,9 +37,8 @@ import { AppNotices } from "@/components/AppNotices";
 import { FailedAnswerToast } from "@/components/FailedAnswerToast";
 import { EgressFallbackNotice } from "@/components/EgressFallbackNotice";
 import { ConfigFileStrip } from "@/components/ConfigFileStrip";
-import { useTeamChats } from "@/state/team-chats";
-import { needsYouVersion, useTeamPeopleLoader } from "@/state/team-people";
-import { inboxVersion, useInboxLoader } from "@/state/inbox";
+import { useInboxLoader } from "@/state/inbox";
+import { needsYouVersion } from "@/lib/needs-you-version";
 import { DesktopCapabilitiesProvider, roomForWindowButtons, useCaptionChrome, useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { WindowCaptionButtons } from "@/components/WindowCaptionButtons";
 import { NoEngines } from "@/components/NoEngines";
@@ -61,8 +60,8 @@ import { frontTab } from "@/state/right-side";
 import { TitleTooltips } from "@/components/TitleTooltips";
 import { botCycleStep, shouldOpenKeyboardShortcuts } from "@/lib/keyboard-shortcuts";
 import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
-import { botUnreadCount, showBrowserUnread } from "@/lib/bot-unread";
-import { phonePairingSettingsAction, takePhonePairingRequest } from "@/lib/phone-pairing"; import { phoneAppEnabled } from "@/lib/feature-flags"; import { takeConnectRequest } from "@/lib/connect-link";
+import { botShowsUnread, showBrowserUnread } from "@/lib/bot-unread";
+import { phonePairingSettingsAction, takePhonePairingRequest } from "@/lib/phone-pairing"; import { phoneAppEnabled } from "@/lib/feature-flags";
 import { useDesktopNotificationOpens, useExternalChatLinks } from "@/hooks/use-external-chat-links"; import { useNotesFromDownloads, useNotesReminder } from "@/components/NotesWaiting";import { useReadShownChatOnFocus } from "@/hooks/use-read-shown-chat";
 import { usePresence } from "@/hooks/use-presence";
 import { startDesktopPresence } from "@/lib/desktop-presence";
@@ -84,16 +83,13 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useEffect(() => forgetMarkedPictures, []);
   useEffect(startKeptValues, []);
   useDesktopOutbox();
-  useTeamChats(state.config);
-  const needsYou = needsYouVersion(state.bots, state.notifications);
-  useTeamPeopleLoader(state.config, needsYou);
-  useInboxLoader(`${inboxVersion(state.bots) ?? ""}|${needsYou}`);
+  useInboxLoader(needsYouVersion(state.bots, state.notifications));
   // A Switch AI pick lands once its stopped turn's chat is idle, wherever the person is by then.
   useAiSwitchKeeper({ bots: state.bots, dispatch });
   useWarmChatImages(state.bots);
   const { capabilities } = useDesktopCapabilities();
   const captionChrome = useCaptionChrome();
-  const unreadCount = state.bots.filter((bot) => !bot.hidden).reduce((sum, bot) => sum + botUnreadCount(bot), 0);
+  const unreadCount = state.bots.filter((bot) => !bot.hidden && botShowsUnread(bot)).length;
   useEffect(() => {
     if (!window.duskDesktop?.environments) return;
     const open = () => dispatch({ type: "toggleAppSettings", open: true, section: "desktopWorkspaces" });
@@ -115,12 +111,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     if (rest === null) return;
     window.history.replaceState(null, "", rest);
     if (phoneAppEnabled()) dispatch(phonePairingSettingsAction());
-  }, [dispatch]);
-  useEffect(() => { // A bot's link to a connection that needs the person on My Cloud opens the page that connects it.
-    const request = takeConnectRequest(window.location.href);
-    if (!request) return;
-    window.history.replaceState(null, "", request.rest);
-    dispatch("section" in request ? { type: "toggleAppSettings", open: true, section: request.section } : { type: "togglePlugins", open: true, surface: request.surface });
   }, [dispatch]);
   useEffect(() => { // every way into the old Plugins screen opens Connect Apps
     if (!state.pluginsOpen) return;

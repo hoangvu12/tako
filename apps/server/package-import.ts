@@ -13,10 +13,10 @@ import { appSkills, keepOnlyAppSkills } from "./app-skills/list.ts";
 import type { AppSkillsHost } from "./host/app-skills.ts";
 import type { BotRecord, InstalledPackageMetadata, Store } from "./store.ts";
 import { importedMemberProfile, type ParsedTeamManifest, type TeamManifestMember } from "./team-manifest.ts";
-import { chiefTaken } from "../../packages/shared/bot-owner.ts";
+import { chiefTaken } from "../../packages/shared/one-chief.ts";
 import { takeImportName } from "../../packages/shared/import-name.ts";
 import { decodeBase64, type PackageAgent, type PackageDocument, type PackageTrust } from "../../packages/shared/package-format.ts";
-import type { BotVisibility, ModelSelection } from "../../packages/shared/wire.ts";
+import type { ModelSelection } from "../../packages/shared/wire.ts";
 
 export const NO_BOTS_MESSAGE = "This package has no bots. Add it from your organization's shelf, or update Tako.";
 export const NO_PRESETS_MESSAGE = "This file has no bots or preset bots to add. Its skills can be added from your organization's shelf.";
@@ -77,7 +77,6 @@ export interface PackageImportOptions {
   mode: "add" | "project";
   cwd?: string | null;
   /** Who may see the new bots: the admin's choice, never the file's. */
-  visibility?: BotVisibility;
   org?: OrgImportContext;
 }
 
@@ -287,7 +286,6 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
           ...importedMemberProfile(member, takenNames),
           modelSelection: selection,
           section,
-          ...(options.visibility ? { visibility: options.visibility } : {}),
         },
         { seedMessages: false },
       );
@@ -410,7 +408,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
 
     // the leader leads as Chief only where nobody is Chief yet: one per workspace, and an import never demotes the person's
     const leader = pkg?.team?.leader ? store.bot(botIds.get(pkg.team.leader)!) : undefined;
-    if (leader && !chiefTaken(store.bots, leader)) store.setChiefOfStaff(leader.id);
+    if (leader && !chiefTaken(store.bots, leader.id)) store.setChiefOfStaff(leader.id);
     if (org && pkg?.team) {
       orgIndex.section = section;
       orgIndex.team.parts = pairs(TEAM_PARTS, {

@@ -44,7 +44,6 @@ interface QueueEntry {
     /** What the line points at with @; the turn that drains it reads them, checked again. */
     refs?: Message["refs"];
     reaction?: string;
-    relay?: Message["relay"];
     relayed?: boolean;
     /** The person's row already in the transcript, steered into a turn that was stopped before it read it: it runs as
      * it is, never as a second copy. */
@@ -120,7 +119,7 @@ export function queueSteeredMessage(
   botId: string,
   threadId: string,
   text: string,
-  options: { prompt?: string; replyToId?: string; sendId?: string; dataContext?: Message["dataContext"]; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; runsAlone?: true; passedOn?: Message["passedOn"]; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: LineVia; reaction?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"]; refs?: Message["refs"]; relay?: Message["relay"]; relayed?: boolean; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[] } = {},
+  options: { prompt?: string; replyToId?: string; sendId?: string; dataContext?: Message["dataContext"]; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; runsAlone?: true; passedOn?: Message["passedOn"]; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: LineVia; reaction?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"]; refs?: Message["refs"]; relayed?: boolean; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[] } = {},
 ): QueuedSteer {
   const id = newId();
   const entry = queues.get(threadId) ?? { botId, items: [] };
@@ -146,7 +145,6 @@ export function queueSteeredMessage(
     ...(options.pointed ? { pointed: options.pointed } : {}),
     ...(options.refs?.length ? { refs: options.refs } : {}),
     ...(options.reaction ? { reaction: options.reaction } : {}),
-    ...(options.relay ? { relay: options.relay } : {}),
     ...(options.relayed ? { relayed: true } : {}),
     ...(options.rowId ? { rowId: options.rowId } : {}),
     ...(options.mentions?.length ? { mentions: options.mentions } : {}),
@@ -176,10 +174,10 @@ export function hasQueuedSteeredMessages(botId: string, threadId: string): boole
   return entry?.botId === botId && entry.items.length > 0;
 }
 
-/** A message the person typed waits to run next, not a teammate's ask, an incident report, a relay or unattended work. */
+/** A message the person typed waits to run next, not a teammate's ask, an incident report or unattended work. */
 export function hasQueuedPersonMessage(botId: string, threadId: string): boolean {
   const entry = queues.get(threadId);
-  return entry?.botId === botId && entry.items.some((item) => !item.peerAsk && !item.unattended && !item.relay && !item.fromApp);
+  return entry?.botId === botId && entry.items.some((item) => !item.peerAsk && !item.unattended && !item.fromApp);
 }
 
 export function isSteeredMessageQueued(botId: string, threadId: string, queueId: string): boolean {
@@ -242,7 +240,6 @@ export function drainSteeredMessages(
           ...(item.fromApp ? { fromApp: item.fromApp } : {}),
           ...(item.pointed ? { pointed: item.pointed } : {}),
           ...(item.refs?.length ? { refs: item.refs } : {}),
-          ...(item.relay ? { relay: item.relay } : {}),
           ...(item.relayed ? { relayed: true } : {}),
           ...(item.reaction ? { reaction: item.reaction } : {}),
         }),

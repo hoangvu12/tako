@@ -224,7 +224,6 @@ describe("scopes", () => {
     expect(clientBotPatchViolation({ recordBrowserSteps: true })).toBe("recordBrowserSteps");
     expect(clientBotPatchViolation([])).toBe("body");
     expect(clientBotPatchViolation({ look: "crown" })).toBeNull();
-    expect(clientBotPatchViolation({ color: "blue", name: "Mine" }, true)).toBeNull();
   });
 
   it("refuses a session without the admin scope a bot's move into or out of a department", () => {
@@ -237,7 +236,7 @@ describe("scopes", () => {
     const profile = { name: "Scout", title: "Trips", soul: "Plans trips.", color: "teal", avatarCrop: "square", voice: "alloy", modelSelection: { instanceId: "claude", model: "m" } };
     expect(adminOnlyBotSetting(profile)).toBeNull();
     for (const field of ["approvalMode", "autoApprove", "alwaysAllow", "chiefOfStaff", "managedSections", "computer", "cwd", "peers", "approvePeerComms",
-      "mcpServers", "browserProfile", "toolScope", "composio", "browser", "section", "visibility", "reportsTo", "preset", "defaultBot", "installedPackage"]) {
+      "mcpServers", "browserProfile", "toolScope", "composio", "browser", "section", "preset", "defaultBot", "installedPackage"]) {
       expect(adminOnlyBotSetting({ ...profile, [field]: true }), field).toBe(field);
     }
   });
@@ -325,17 +324,15 @@ describe("resolveRequestAuth", () => {
     expect(foreignOrigin.error).toBe("forbidden: cross-origin request");
   });
 
-  it("rejects revoked email cookies, bearers and tickets without falling back to loopback ownership", () => {
-    let allowed: Array<"admin" | "client"> = ["admin", "client"];
-    sessions = new SessionRegistry({ file: join(dir, "sessions.json"), emailScopes: () => allowed });
+  it("rejects revoked cookies, bearers and tickets without falling back to loopback ownership", () => {
     const paired = pairedToken();
-    const email = sessions.issue({ label: "browser", email: "person@example.test", scopes: ["admin", "client"] });
-    const { ticket } = sessions.issueStreamTicket(email.session.id);
-    expect(resolve({ host: "localhost", cookie: `${cookieName}=${email.token}` }).auth?.kind).toBe("session");
-    allowed = ["client"];
+    const revoked = sessions.issue({ label: "browser", scopes: ["admin", "client"] });
+    const { ticket } = sessions.issueStreamTicket(revoked.session.id);
+    expect(resolve({ host: "localhost", cookie: `${cookieName}=${revoked.token}` }).auth?.kind).toBe("session");
+    sessions.revoke(revoked.session.id);
     for (const host of ["bots.example.com", "localhost"]) {
-      expect(resolve({ host, cookie: `${cookieName}=${email.token}` })).toMatchObject({ auth: null, status: 401 });
-      expect(resolve({ host, authorization: `Bearer ${email.token}` })).toMatchObject({ auth: null, status: 401 });
+      expect(resolve({ host, cookie: `${cookieName}=${revoked.token}` })).toMatchObject({ auth: null, status: 401 });
+      expect(resolve({ host, authorization: `Bearer ${revoked.token}` })).toMatchObject({ auth: null, status: 401 });
       expect(resolve({ host }, `/api/events?ticket=${ticket}`)).toMatchObject({ auth: null, status: 401 });
     }
     expect(resolve({ host: "localhost", authorization: `Bearer ${paired}` }).auth?.kind).toBe("session");

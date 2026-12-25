@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Check, ExternalLink } from "../../icons";
-import type { InboxRow, InboxView } from "../../../../../packages/shared/inbox";
+import type { InboxRow } from "../../../../../packages/shared/inbox";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { AnswersInInbox, useAnswerFailed } from "@/lib/use-answer-failed";
@@ -14,27 +14,25 @@ import { SecretRequestCard } from "../SecretRequestCard";
 import { SignInRequestCard } from "../SignInRequestCard";
 import { asMessage, singleQuestion, type InboxAnswerKind } from "./inbox-answer";
 import { InboxQuestionAnswer } from "./InboxQuestionAnswer";
-import { answerThread } from "./inbox-view";
 import { useInboxActions } from "./use-inbox-actions";
 
-interface AnswerProps { view: InboxView; row: InboxRow; threadId: string | null; asker?: Bot }
+interface AnswerProps { row: InboxRow; threadId: string; asker?: Bot }
 
-function QuestionAnswer({ view, row, threadId, asker }: AnswerProps) {
-  const { answer } = useInboxActions(view);
+function QuestionAnswer({ row, threadId, asker }: AnswerProps) {
+  const { answer } = useInboxActions();
   const question = singleQuestion(row);
-  if (!threadId) return null;
   if (!question) return <QuestionCard threadId={threadId} asker={asker} message={asMessage(row)} />;
   return <InboxQuestionAnswer row={row} question={question} asker={asker}
     onAnswer={(response, note) => answer(row, response, { note })} />;
 }
 
 function ApprovalAnswer({ row, threadId, asker }: AnswerProps) {
-  return threadId ? <OpenApproval message={asMessage(row)} threadId={threadId} bot={asker} name={asker?.name ?? row.from.name} tag="inbox" /> : null;
+  return <OpenApproval message={asMessage(row)} threadId={threadId} bot={asker} name={asker?.name ?? row.from.name} tag="inbox" />;
 }
 
 function ReviewAnswer(props: AnswerProps) {
-  const { view, row } = props;
-  const { openInChat } = useInboxActions(view);
+  const { row } = props;
+  const { openInChat } = useInboxActions();
   if (row.card?.waits) return <ApprovalAnswer {...props} />;
   return (
     <div className="space-y-2">
@@ -45,27 +43,27 @@ function ReviewAnswer(props: AnswerProps) {
 }
 
 function PasswordAnswer({ row, threadId, asker }: AnswerProps) {
-  return asker && threadId ? <SecretRequestCard botId={asker.id} color={asker.color} threadId={threadId} message={asMessage(row)} /> : null;
+  return asker ? <SecretRequestCard botId={asker.id} color={asker.color} threadId={threadId} message={asMessage(row)} /> : null;
 }
 
 function ConnectAnswer({ row, threadId, asker }: AnswerProps) {
   const botId = row.from.botId;
-  return botId && threadId ? <ConnectorCard botId={botId} color={asker?.color} threadId={threadId} message={asMessage(row)} /> : null;
+  return botId ? <ConnectorCard botId={botId} color={asker?.color} threadId={threadId} message={asMessage(row)} /> : null;
 }
 
 function SignInAnswer({ row, threadId, asker }: AnswerProps) {
   const botId = row.from.botId;
-  return botId && threadId ? <SignInRequestCard botId={botId} botName={asker?.name ?? row.from.name} color={asker?.color} threadId={threadId} message={asMessage(row)} /> : null;
+  return botId ? <SignInRequestCard botId={botId} botName={asker?.name ?? row.from.name} color={asker?.color} threadId={threadId} message={asMessage(row)} /> : null;
 }
 
-function DoneButton({ view, row }: AnswerProps) {
-  const { run } = useInboxActions(view);
+function DoneButton({ row }: AnswerProps) {
+  const { run } = useInboxActions();
   if (row.tab !== "info") return null;
   return <button type="button" data-inbox-action="done" onClick={() => run(row, "done")} className={ASK_QUIET_ANSWER}><Check size={15} aria-hidden="true" />{t("common.done")}</button>;
 }
 
 function ReplyAnswer(props: AnswerProps) {
-  const { view, row, threadId, asker } = props;
+  const { row, threadId, asker } = props;
   const answerFailed = useAnswerFailed();
   const [reply, setReply] = useAnswerWords(row.id);
   const [sending, setSending] = useState(false);
@@ -76,7 +74,7 @@ function ReplyAnswer(props: AnswerProps) {
     setFailed(false);
     keepUnsentWords(row.id, "");
     try {
-      await replyToInboxRow(view, row, text);
+      await replyToInboxRow(row, text);
       setReply("");
     } catch {
       keepUnsentWords(row.id, text);
@@ -106,9 +104,9 @@ const ANSWERS: Record<InboxAnswerKind, (props: AnswerProps) => ReactNode> = {
   none: DoneButton,
 };
 
-export function InboxAnswer({ kind, view, row, asker }: { kind: InboxAnswerKind; view: InboxView; row: InboxRow; asker?: Bot }) {
+export function InboxAnswer({ kind, row, asker }: { kind: InboxAnswerKind; row: InboxRow; asker?: Bot }) {
   const Answer = ANSWERS[kind];
-  const content = <Answer view={view} row={row} threadId={answerThread(view, row)} asker={asker} />;
+  const content = <Answer row={row} threadId={row.origin.threadId} asker={asker} />;
   return (
     <AnswersInInbox value>
       <div data-inbox-answer-kind={kind}>{asker ? <OnBotDevice of={asker}>{content}</OnBotDevice> : content}</div>

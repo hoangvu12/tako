@@ -69,7 +69,6 @@ function ConversationBackupRow({ bot }: { bot: Bot }) {
         bot={bot}
         main={own.follows === false ? own.selection : undefined}
         value={task.fallback}
-        disabled={bot.yourAccess === "view"}
         onChange={(fallback) => dispatch({ type: "updateTask", botId: bot.id, threadId: bot.threadId, patch: { fallback: fallback ?? null } })}
         className="-my-[3px] -me-[5px]"
       />

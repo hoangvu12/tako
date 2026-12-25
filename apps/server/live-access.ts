@@ -5,8 +5,8 @@ import type { RequestAuth } from "./request-auth.ts";
 export const LIVE_AZURE_REFUSAL = "Live calls here go through Azure OpenAI, so only an admin or the owner of this server can start one. Ask an admin if you need a call.";
 
 export interface LiveCallPlace {
-  /** A local request may not be the owner, because other people use this server and every bot's shell is a local caller
-   * too: a shared workspace, a sign-in list that lets others in, or a chat-only device. False in the desktop
+  /** A local request may not be the owner, because every bot's shell is a local caller too and a
+   * chat-only device uses this server. False in the desktop
    * app, where a local change needs the app's private token, and on a server one person uses. */
   othersOnLoopback: boolean;
 }

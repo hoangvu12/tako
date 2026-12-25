@@ -9,24 +9,19 @@ export function readThreadNotifications(threadId: string, broadcast: (payload: R
   if (ids.length) broadcast({ kind: "notifications.read", threadId, ids });
 }
 
-/** `shown`: on a Team Cloud another person's private chat's notifications are theirs alone, an admin's list included.
- * `broadcast`: a read on one device clears the badge on the person's others, one frame per conversation so each is
- * filtered like the conversation itself. */
+/** `broadcast`: a read on one device clears the badge on the person's others, one frame per conversation. */
 export function createNotificationRoutes(deps = {
   recent: recentNotificationLog,
   markRead: markNotificationLogRead,
-}, shown: (auth: RequestAuth) => (threadId: string) => boolean = () => () => true,
-  reaches: (auth: RequestAuth, entry: NotificationLogEntry) => boolean = () => true,
-  broadcast: (payload: Record<string, unknown>) => void = () => {}): RouteHandler {
+}, broadcast: (payload: Record<string, unknown>) => void = () => {}): RouteHandler {
   const announce = (entries: readonly NotificationLogEntry[]) => {
     const byThread = new Map<string, string[]>();
     for (const entry of entries) byThread.set(entry.threadId, [...(byThread.get(entry.threadId) ?? []), entry.id]);
     for (const [threadId, ids] of byThread) broadcast({ kind: "notifications.read", threadId, ids });
   };
   const visible = (auth: RequestAuth) => {
-    const seen = shown(auth);
     const admin = ownerOrAdmin(auth);
-    return deps.recent().filter((entry) => (entry.kind !== "spend" || admin) && (!entry.threadId || seen(entry.threadId)) && reaches(auth, entry));
+    return deps.recent().filter((entry) => entry.kind !== "spend" || admin);
   };
   return async ({ res, path, method, auth, json }) => {
     if (method === "GET" && path === "/api/notifications") {

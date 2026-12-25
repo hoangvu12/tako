@@ -5,10 +5,9 @@ import type { api } from "@/state/api";
 import type { Bot } from "@/state/store";
 import { onDevice } from "./on-device";
 
-export type RestrictedSource = Pick<Bot, "visibility" | "toolScope" | "helperModel">;
+export type RestrictedSource = Pick<Bot, "toolScope" | "helperModel">;
 
 export interface RestrictedCopyRequest {
-  visibility?: Bot["visibility"];
   settings?: { toolScope?: Bot["toolScope"]; helperModel?: false };
 }
 
@@ -17,10 +16,7 @@ export function restrictedCopyRequest(source: RestrictedSource): RestrictedCopyR
     ...(Object.hasOwn(source, "toolScope") ? { toolScope: source.toolScope } : {}),
     ...(helperModelAllowed(source) ? {} : { helperModel: false as const }),
   };
-  return {
-    ...(source.visibility && source.visibility !== "everyone" ? { visibility: source.visibility } : {}),
-    ...(Object.keys(settings).length ? { settings } : {}),
-  };
+  return Object.keys(settings).length ? { settings } : {};
 }
 
 /** The request that creates a copy: its restrictions, and its name and look, so its greeting says who it is. */

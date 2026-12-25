@@ -2,9 +2,8 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "../icons";
 import { BotCreationDraft } from "@/lib/bot-creation-draft";
 import { createConfiguredBot } from "@/lib/create-configured-bot";
-import { announceNewBot, reportsToFor, startingTemplate } from "@/lib/new-bot";
+import { announceNewBot, startingTemplate } from "@/lib/new-bot";
 import { prefetchBotDefaults, readBotDefaults } from "@/lib/bot-defaults-prefetch";
-import { useTeamPeople } from "@/state/team-people";
 import { MausAvatar } from "./Avatar";
 import { LocalComputerAutoWarning } from "./LocalComputerAutoWarning";
 import { READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotTemplate, type ReadyBotCategory } from "@/lib/ready-bots";
@@ -30,7 +29,6 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [making, setMaking] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ id: string; reason: string } | null>(null);
-  const team = useTeamPeople();
   useEffect(() => prefetchBotDefaults(), []);
   const fail = (id: string, reason: string) => { setFailure({ id, reason }); dispatch({ type: "error", message: reason }); };
   const ask = (id: string | null) => { setConfirming(id); onDialog(id !== null); };
@@ -49,8 +47,7 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
         if (!allowLocalAuto) { ask(id); return; }
         draft.consent.acknowledgeLocalAuto = true;
       }
-      const { bot, warnings } = await createConfiguredBot(draft, undefined, undefined, undefined,
-        team ? reportsToFor(null, draft.bot.section, state.bots, team) ?? undefined : undefined);
+      const { bot, warnings } = await createConfiguredBot(draft);
       announceNewBot(dispatch, bot, warnings, { template: ready.id });
       onAdded(bot);
     } catch (cause) {

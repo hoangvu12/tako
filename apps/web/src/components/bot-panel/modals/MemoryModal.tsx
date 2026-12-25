@@ -15,7 +15,7 @@ export function MemoryModal({ bot, derived }: { bot: Bot; derived: ReturnType<ty
           title={t("botPanel.ui.memoryEnable")}
           hint={memoryOn ? t("botPanel.sheet.memoryOn") : t("botPanel.sheet.off")}
           checked={memoryOn}
-          disabled={Boolean(bot.busy) || bot.yourAccess === "view"}
+          disabled={Boolean(bot.busy)}
           onChange={() => derived.patch({ memoryEnabled: !memoryOn })}
         />
       </Card>

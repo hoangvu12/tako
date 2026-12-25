@@ -9,7 +9,6 @@ export async function createConfiguredBot(
   request: typeof api = api,
   update: typeof persistBotUpdate = persistBotUpdate,
   approvals = desktopApprovalBridge(),
-  reportsTo?: string,
   look?: TakoLookId,
   takoBody?: TakoBodyId,
 ): Promise<{ bot: Bot; warnings: string[] }> {
@@ -23,7 +22,7 @@ export async function createConfiguredBot(
     method: "POST", body: JSON.stringify({ name: profile.name, title: profile.title,
       description: profile.description, ...chosenAi, section: profile.section,
       // A new bot's chat starts empty, as Grok Bot's does: no greeting and no setup card.
-      useDefaults: false, greeting: false, ...(reportsTo ? { reportsTo } : {}), ...(look ? { look } : {}), ...(takoBody ? { takoBody } : {}),
+      useDefaults: false, greeting: false, ...(look ? { look } : {}), ...(takoBody ? { takoBody } : {}),
       ...(Object.hasOwn(template.profile, "toolScope") ? { settings: { toolScope } } : {}),
       ...(preset ? { preset: preset.id } : {}) }),
   });

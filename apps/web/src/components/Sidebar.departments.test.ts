@@ -202,7 +202,7 @@ describe("the order bots show in", () => {
 });
 
 describe("who may drag a bot: whoever the bot menu offers Move to department", () => {
-  it("gives a Team Cloud member without the admin scope no row to drag and no Alt+Up/Down, and starts no drag", () => {
+  it("gives a chat-only device no row to drag and no Alt+Up/Down, and starts no drag", () => {
     const drawnEarlier = row("atlas").botDrag!;
     fixture.admin = false;
     expect(listed()).toEqual(["dodo", "echo", "atlas", "bea", "cleo"]);
@@ -215,7 +215,7 @@ describe("who may drag a bot: whoever the bot menu offers Move to department", (
     expect(fixture.requests).toEqual([]);
   });
 
-  it("lets an admin drag", () => {
+  it("lets a full-access device drag", () => {
     fixture.admin = true;
     for (const props of rows()) expect(typeof props.botDrag!.row(props.bot.id).onPointerDown).toBe("function");
     row("atlas").botDrag!.step("atlas", 1);

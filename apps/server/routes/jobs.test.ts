@@ -3,7 +3,6 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import type { VisibleSet } from "../bot-visibility.ts";
 import { DATA_DIR } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { json, readBody } from "../harness/http.ts";
@@ -22,7 +21,7 @@ afterEach(async () => {
 });
 
 interface Fixture {
-  store: Store; rows: Assignment[]; rowsOf?: (threadId: string) => Assignment[]; reads: number; hidden: Set<string>; subscribers: () => number; failing?: boolean;
+  store: Store; rows: Assignment[]; rowsOf?: (threadId: string) => Assignment[]; reads: number; subscribers: () => number; failing?: boolean;
   session?: { live: boolean };
 }
 
@@ -45,8 +44,6 @@ async function serve(f: Fixture, recheckMs = 60_000): Promise<string> {
       const rows = f.rowsOf ? f.rowsOf(threadId) : f.rows;
       return { scopes: rows.filter((row) => !row.parentId).map((row) => row.id), rows };
     } },
-    viewerFor: () => ({ kind: "all" }),
-    visibleTo: () => ({ thread: (threadId: string) => !f.hidden.has(threadId) }) as VisibleSet,
     sessions: { isLive: (id: string) => id === "phone" && f.session?.live === true },
     now: () => 5_000,
     recheckMs,
@@ -78,7 +75,7 @@ function fixture(): Fixture & { botId: string; threadId: string; root: (patch?: 
     mode: "work", reply: "resume", brief: "Rehearse", status: "running", level: "full", levelSource: "own",
     executions: 1, restarts: 0, createdAt: 1_000, lastActivityAt: 1_000, result: "", version: 1, ...patch,
   });
-  return { store, rows: [], reads: 0, hidden: new Set(), subscribers: () => 0, botId: bot.id, threadId: bot.threadId, root };
+  return { store, rows: [], reads: 0, subscribers: () => 0, botId: bot.id, threadId: bot.threadId, root };
 }
 
 const get = async (base: string, path: string) => {
@@ -101,9 +98,6 @@ describe("GET /api/threads/:id/job", () => {
       conversation: { busy: false, queued: 0 } });
     expect((await get(base, `/api/threads/${f.threadId}/job`)).body.since).toBe(5_000);
     expect((await get(base, "/api/threads/nobody/job")).status).toBe(404);
-    f.hidden.add(f.threadId);
-    expect((await get(base, `/api/threads/${f.threadId}/job`)).status).toBe(404);
-    f.hidden.clear();
     expect((await get(base, `/api/threads/${f.threadId}/job?scope=all`)).status).toBe(400);
     expect((await get(base, `/api/threads/${f.threadId}/job?wait=999999`)).status).toBe(400);
     expect((await get(base, `/api/threads/${f.threadId}/job?since=-1`)).status).toBe(400);
@@ -169,17 +163,6 @@ describe("GET /api/threads/:id/job", () => {
     f.rows = [f.root({ status: "completed" })];
     f.store.setTaskActivity(f.botId, f.threadId, "idle");
     expect(await signedOut).toEqual({ status: 401, body: { error: "unauthorized: this session has expired or was revoked" } });
-
-    f.session.live = true;
-    f.rows = [f.root()];
-    f.store.setTaskActivity(f.botId, f.threadId, "working");
-    const again = (await get(base, `/api/threads/${f.threadId}/job?since=0`)).body;
-    const hidden = get(base, `/api/threads/${f.threadId}/job?since=0&wait=20000&version=${again.version}`);
-    await expect.poll(() => f.subscribers()).toBe(1);
-    f.hidden.add(f.threadId);
-    f.rows = [f.root({ status: "completed" })];
-    f.store.setTaskActivity(f.botId, f.threadId, "idle");
-    expect(await hidden).toEqual({ status: 404, body: { error: "no such conversation" } });
   });
 
   it("lets go of a held read whose client went away", async () => {

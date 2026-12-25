@@ -1,18 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-
-const fixture = vi.hoisted(() => ({ openBot: vi.fn() }));
-vi.mock("@/state/thread-navigation", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/state/thread-navigation")>(), openBot: fixture.openBot,
-}));
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Action, Bot } from "@/state/store";
-import { setTeamChats } from "@/state/team-chats";
-import { setTeamPeople, type TeamPeople } from "@/state/team-people";
 import { makeNewBot, type BotDefaultsAnswer } from "./new-bot";
-
-const ME = { email: "ada@acme.test", name: "Ada", role: "member", you: true as const };
-const BOB = { email: "bob@acme.test", name: "Bob", role: "admin" };
-const team: TeamPeople = { people: [ME, BOB], me: ME, admin: true, needsYou: [] };
 
 function server(answer: Partial<BotDefaultsAnswer> = {}, fail?: { on: "POST" | "PATCH"; error: string }) {
   const calls: Array<{ method: string; path: string; body: Record<string, unknown> }> = [];
@@ -42,23 +31,14 @@ async function newBot(request: never, action: Partial<Extract<Action, { type: "n
   return dispatch.mock.calls.map(([sent]) => sent);
 }
 
-beforeEach(() => { fixture.openBot.mockReset(); });
-afterEach(() => { vi.unstubAllGlobals(); setTeamPeople(null); setTeamChats(null); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("new bot", () => {
-  it("makes nothing for a User on a team, however it was asked for", async () => {
-    setTeamPeople({ ...team, admin: false });
-    const { calls, request } = server();
-    expect(await newBot(request)).toEqual([]);
-    expect(calls).toEqual([]);
-  });
-
   it("makes a bot at once from the New bot defaults, opens its chat and has it greet the person", async () => {
     const { calls, request, created } = server();
     const sent = await newBot(request);
     expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(["GET /api/bot-defaults", "POST /api/bots", "PATCH /api/bots/created", "POST /api/bots/created/intro"]);
     expect(created()).toMatchObject({ name: "Pixel", modelSelection: { instanceId: "claude", model: "sonnet" }, requireAvailableModel: true, useDefaults: false });
-    expect(created()).not.toHaveProperty("reportsTo");
     expect(sent).toEqual([{ type: "botAdded", bot: expect.objectContaining({ id: "created", name: "Pixel" }), preserveSelection: false }]);
   });
 
@@ -98,27 +78,11 @@ describe("new bot", () => {
     expect(sent.map((action) => action.type)).toEqual(["botAdded"]);
   });
 
-  it("on a team, makes it in this place, reporting to the department's person or else to its creator, in their own chat", async () => {
-    setTeamPeople(team);
-    setTeamChats({ teamId: "acme", member: true, opened: [] });
-    const sales = [{ id: "closer", name: "Closer", section: "Sales", reportsTo: BOB.email }] as Bot[];
-    const inSales = server();
-    const sent = await newBot(inSales.request, { section: "Sales" }, sales);
-    expect(inSales.created()).toMatchObject({ section: "Sales", reportsTo: BOB.email });
-    expect(sent[0]).toMatchObject({ type: "botAdded", preserveSelection: false });
-    expect(fixture.openBot).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ id: "created" }));
-    const general = server();
-    await newBot(general.request, {}, sales);
-    expect(general.created()).toMatchObject({ reportsTo: ME.email });
-  });
-
   it("keeps a department dialog where it is", async () => {
-    setTeamChats({ teamId: "acme", member: true, opened: [] });
     const onCreated = vi.fn();
     const kept = server();
     const sent = await newBot(kept.request, { section: "Sales", preserveSelection: true, onCreated });
     expect(sent).toEqual([expect.objectContaining({ type: "botAdded", preserveSelection: true })]);
-    expect(fixture.openBot).not.toHaveBeenCalled();
     // nobody is looking at its chat, so it does not say hello into it
     expect(kept.calls.some((call) => call.path.endsWith("/intro"))).toBe(false);
     expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: "created" }));

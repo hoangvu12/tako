@@ -17,7 +17,7 @@ export function InboxPanel() {
   const unsupported = useInboxSupport() === "no";
   const { dispatch } = useStore();
   const line = useInboxLine();
-  const { run } = useInboxActions(view);
+  const { run } = useInboxActions();
   const [now, setNow] = useState(() => Date.now());
   const [query, setQuery] = useState("");
   useEffect(() => {
@@ -57,7 +57,7 @@ export function InboxPanel() {
   const body = (
     <>
         {reading && view ? (
-          <InboxReading view={view} row={reading} now={now} position={at >= 0 ? { index: at, count: rows.length } : null} onStep={step} />
+          <InboxReading row={reading} now={now} position={at >= 0 ? { index: at, count: rows.length } : null} onStep={step} />
         ) : (
           <>
             <div className="scroll-fade-list min-h-0 flex-1 overflow-y-auto">

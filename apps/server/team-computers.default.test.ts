@@ -24,7 +24,7 @@ describe("one implicit personal workspace computer", () => {
     registry.assign(named.id, "Research");
     expect(registry.joinsWorkspaceComputer({})).toBe(true);
     expect(registry.joinsWorkspaceComputer({ computer: "cloud", section: "Research" })).toBe(true);
-    for (const bot of [{ section: "Research" }, { computer: "local" }, { vpsAlias: "private-host" }, { createdBy: "owner@example.test" }]) {
+    for (const bot of [{ section: "Research" }, { computer: "local" }, { vpsAlias: "private-host" }]) {
       expect(registry.joinsWorkspaceComputer(bot), JSON.stringify(bot)).toBe(false);
     }
     expect(registry.hasWorkspaceComputer()).toBe(false);
@@ -58,13 +58,6 @@ describe("one implicit personal workspace computer", () => {
     for (const computer of ["off", "local", "vm", "browser"]) expect(registry.forBot({ computer }, enabled)).toBeUndefined();
     expect(registry.forBot({ vpsAlias: "private-host" }, enabled)).toBeUndefined();
     expect(registry.forBot({ computer: "cloud", vpsAlias: "private-host" }, enabled)).toBeUndefined();
-  });
-  it.each([
-    { createdBy: "owner@example.test" }, { reportsTo: "owner@example.test" }, { defaultBot: { person: "owner@example.test" } },
-  ])("refuses to implicitly combine a person-owned bot with the workspace: %o", (owner) => {
-    const { registry, file } = fixture();
-    expect(registry.forBot(owner, enabled)).toBeUndefined();
-    expect(existsSync(file)).toBe(false);
   });
   it("preserves acknowledged named-team assignment priority for Auto only", () => {
     const { registry } = fixture();

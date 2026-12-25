@@ -17,7 +17,6 @@ import { cleanUp, clearPreparation, removeTree } from "./workspace-backup-cleanu
 import { WORKSPACE_BACKUP_CLIENT_KEYS } from "../../packages/shared/workspace-backup-client.ts";
 import { INSTRUCTION_FILE, restorePaths, validRelative } from "./workspace-backup-paths.ts";
 import { ephemeralWorkspaceTokenPath, excludedWorkspaceAuthPath, liveDataEnginePath, managedTaskSkillLink, portableWorkspaceConfig, redownloadedModelPath, redownloadedOrgLibraryPath, restoredWorkspaceConfig } from "./workspace-backup-policy.ts";
-import { omittedAsTeamPrivate, stripTeamPrivate, TEAM_PRIVATE_NOTE, teamPrivateAttachments, teamPrivateThreads, withoutTeamPrivate } from "./workspace-backup-team-private.ts";
 import type { WorkspaceBackupClientState, WorkspaceBackupPrivateMetadata, WorkspaceBackupSummary, WorkspaceLeftBehind } from "../../packages/shared/workspace-backup.ts";
 import { isSafetyCopy } from "./registry-file.ts";
 import { NOTHING_DELIVERED } from "./thread-result-log.ts";
@@ -41,9 +40,6 @@ const EXCLUDED = new Set([
   "cloud-owner.json",
   "sync",
   "set-aside-bots",
-  // A Team Cloud's engine homes (engine-homes/layout.ts): CLI login homes, each audience's own transcripts and the held
-  // folder, which no admin reads.
-  "engine-homes",
   WAITS_FILE,
 ]);
 const EXCLUSION_NOTES = [
@@ -103,7 +99,7 @@ function preserved(name: string): boolean {
 const SNAPSHOT_DATABASES: Record<string, string> = { "messages.db": "messages-snapshot.db", "runtime.db": "runtime-snapshot.db" };
 const LIVE_DATABASE_SIDECARS = new Set(Object.keys(SNAPSHOT_DATABASES).flatMap((name) => [`${name}-wal`, `${name}-shm`]));
 function keptInPlace(name: string): boolean {
-  return preserved(name) || name.toLowerCase() === "sessions.json.open" || redownloadedModelPath(name);
+  return preserved(name) || redownloadedModelPath(name);
 }
 function folder(path: string): void {
   mkdirSync(path, { recursive: true, mode: 0o700 });
@@ -330,18 +326,11 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
       const snapshotDb = new DatabaseSync(join(snapshot, snapshotName));
       try { snapshotDb.exec("PRAGMA journal_mode = DELETE"); } finally { snapshotDb.close(); }
     }
-    const teamPrivate = teamPrivateThreads({ starters: join(root, "thread-starters.json"), bots: join(root, "bots.json") });
-    const privacy = teamPrivate && { ...teamPrivate, attachments: teamPrivateAttachments(root, join(snapshot, SNAPSHOT_DATABASES["messages.db"]!), teamPrivate) };
-    if (privacy) {
-      stripTeamPrivate({ messages: join(snapshot, SNAPSHOT_DATABASES["messages.db"]!), runtime: join(snapshot, SNAPSHOT_DATABASES["runtime.db"]!) }, privacy);
-      warnings.push(TEAM_PRIVATE_NOTE);
-    }
     const walk = (directory: string, prefix = "", chain: string[] = [root]) => {
       for (const name of readdirSync(directory).sort()) {
         if (!prefix && excluded(name)) continue;
         const path = prefix ? `${prefix}/${name}` : name;
         if (excludedWorkspaceAuthPath(path) || ephemeralWorkspaceTokenPath(path) || redownloadedOrgLibraryPath(path) || redownloadedModelPath(path) || liveDataEnginePath(path)) continue;
-        if (privacy && omittedAsTeamPrivate(path, privacy)) continue;
         // Reject noncanonical spellings: a case-sensitive host must not export auth paths active on Windows/Mac.
         if (forbiddenArchivePath(path)) throw new Error("A workspace filename conflicts with a protected authentication or runtime path.");
         if (!validRelative(path)) throw new Error(`Cannot back up a name that cannot be restored on every supported platform, such as one with ":" or "\\", a trailing dot or space, or a Windows device name like CON or AUX; rename it first: ${path}`);
@@ -388,10 +377,9 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
           walk(source, path, [...chain, source]);
         } else if (stat.isFile()) {
           let copied: { size: number; mode: number; sha256: string };
-          if (path === "config.json" || path === "webhooks.json" || (privacy && path === "bots.json")) {
+          if (path === "config.json" || path === "webhooks.json") {
             const value = privateJson(source);
             if (path === "config.json") writeJson(destination, portableWorkspaceConfig(value));
-            else if (path === "bots.json") writeJson(destination, withoutTeamPrivate(value, privacy!));
             else {
               if (!record(value)) throw new Error("Invalid webhook definitions in workspace backup.");
               if (Array.isArray(value.webhooks)) for (const webhook of value.webhooks) if (record(webhook)) { delete webhook.secretHash; delete webhook.sealedSecret; }
@@ -664,7 +652,7 @@ export function readPendingWorkspaceRestoreMetadata(dataDir: string): (Workspace
 const CASE_INSENSITIVE_FS = process.platform === "darwin" || process.platform === "win32";
 function validApplyingJournalNames(value: unknown, foldCase: boolean): value is string[] {
   return Array.isArray(value)
-    && value.every((name) => typeof name === "string" && validRelative(name) && !name.includes("/") && !preserved(name) && name.toLowerCase() !== "sessions.json.open")
+    && value.every((name) => typeof name === "string" && validRelative(name) && !name.includes("/") && !preserved(name))
     && new Set(foldCase ? value.map((name) => name.toLowerCase()) : value).size === value.length;
 }
 function readJournal(path: string): RestoreJournal {

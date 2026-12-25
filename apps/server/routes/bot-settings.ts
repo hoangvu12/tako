@@ -38,7 +38,7 @@ export interface BotSettingsRouteDeps {
   canManageCommandAllowlist(auth: RequestAuth): boolean;
   commandAllowlistResponse(bot: BotRecord): CommandAllowlistResponse;
   cardAnswerRefusal(auth: RequestAuth, threadId: string, requestId: string, behavior: string): string | null;
-  /** A person opened this conversation (a Team Cloud's Needs you lines for them there are done). */
+  /** A person opened this conversation (its Needs you lines are done). */
   threadRead?(auth: RequestAuth, threadId: string): void;
 }
 

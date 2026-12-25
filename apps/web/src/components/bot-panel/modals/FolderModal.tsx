@@ -16,7 +16,6 @@ export function FolderModal({ bot }: { bot: Bot; onClose: () => void }) {
   const home = capabilities.host?.homeDir;
   const { error, saving, canPick, save, pick } = useWorkingFolder(bot);
   const [typing, setTyping] = useState(false);
-  const editable = bot.yourAccess !== "view";
 
   return (
     <SheetPane data-panel-modal="folder" title={t("botPanel.page.folder")}>
@@ -28,7 +27,7 @@ export function FolderModal({ bot }: { bot: Bot; onClose: () => void }) {
             title={t("botPanel.folder.own")}
             hint={t("botPanel.folder.ownHint")}
             checked={!bot.cwd}
-            disabled={saving || !editable}
+            disabled={saving}
             onClick={() => { if (bot.cwd) void save(null); }}
           />
           <CheckRow
@@ -37,7 +36,7 @@ export function FolderModal({ bot }: { bot: Bot; onClose: () => void }) {
             title={t("botPanel.folder.pick")}
             hint={bot.cwd ? <span data-folder-path title={bot.cwd}>{shortPath(bot.cwd, home)}</span> : t("botPanel.folder.pickHint")}
             checked={Boolean(bot.cwd)}
-            disabled={saving || !editable}
+            disabled={saving}
             onClick={() => (canPick ? void pick() : setTyping(true))}
           />
         </div>

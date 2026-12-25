@@ -263,7 +263,7 @@ export function phoneMenuItems({
   return [{
     key: "connect-phone",
     label: t("sidebar.menu.connectPhone"),
-    subtitle: entry.team ? t("sidebar.menu.connectPhone.team", { team: entry.team }) : t(entry.subtitleKey),
+    subtitle: t(entry.subtitleKey),
     icon: <Smartphone size={18} />,
     trailing: entry.target === "computer" && connected ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" /> : undefined,
     onSelect: onConnect,
@@ -495,7 +495,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
 
   // a team's place pairs from Settings, where its policy is said; anywhere else the dialog shows the code at once
   const getApp = () => {
-    if (connectPhone && !connectPhone.team) setPhoneAppOpen(true);
+    if (connectPhone) setPhoneAppOpen(true);
     else dispatch(phonePairingSettingsAction());
   };
   const grokItems = simple ? grokProfileMenuItems({

@@ -4,12 +4,12 @@ type OptionalField = { [Key in keyof Bot]-?: undefined extends Bot[Key] ? Key : 
 type ClearedBy = "any row" | "full record" | "own record" | "never";
 
 const CLEARED_BY: Record<OptionalField, ClearedBy> = {
-  section: "any row", movedTo: "any row", hidden: "any row", pinned: "any row", visibility: "any row", mainThreadId: "any row",
+  section: "any row", movedTo: "any row", hidden: "any row", pinned: "any row", mainThreadId: "any row",
   skillsOn: "any row", skillsOff: "any row", look: "any row", takoBody: "any row", mascotFaceColor: "any row",
   mascotExpression: "any row", mascotBody: "any row", avatarUrl: "any row", avatarCrop: "any row", avatarZoom: "any row",
   avatarFocusX: "any row", avatarFocusY: "any row",
 
-  soul: "full record", soulDrift: "full record", projects: "full record", onlyPeopleAdded: "full record", createdBy: "full record", reportsTo: "full record",
+  soul: "full record", soulDrift: "full record", projects: "full record",
   toolScope: "full record", computer: "full record", cloudBackend: "full record", autoStartVps: "full record", vpsAlias: "full record", cwd: "full record",
   autoApprove: "full record", approvalMode: "full record", alwaysAllow: "full record", approvePeerComms: "full record", peers: "full record",
   speakReplies: "full record", replyStyle: "full record", voice: "full record", voiceSpeed: "full record", voiceLanguage: "full record", voiceNotes: "full record",
@@ -21,7 +21,7 @@ const CLEARED_BY: Record<OptionalField, ClearedBy> = {
 
   defaultBot: "own record", sidebarHidden: "own record", chiefOfStaff: "own record", welcomed: "own record",
 
-  access: "never", yourAccess: "never", device: "never", deviceOffline: "never", tasks: "never",
+  device: "never", deviceOffline: "never", tasks: "never",
   busy: "never", activity: "never", turnStartedAt: "never", waitingForTeammates: "never", waitingOnStarted: "never",
   hasMore: "never", awaitingThreadSnapshot: "never", transcriptLoaded: "never", transcriptStale: "never",
   previewMessages: "never", switchingTo: "never", activeLeafId: "never",

@@ -7,7 +7,6 @@ import { activeLocale, t } from "@/lib/i18n";
 import { detectSetupWithin, localSetupImport, setupImportApi } from "@/lib/setup-import";
 import { useStore, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import type { LocaleKey } from "@/locales";
-import { useTeamPeople, type TeamPeople } from "@/state/team-people";
 import { freeFallback } from "../../../../packages/shared/ai-ranking";
 import { greetingName } from "../../../../packages/shared/greeting-name";
 import { followupText, type HelperFollowupFacts } from "../../../../packages/shared/helper-followup";
@@ -36,31 +35,25 @@ const ASK_LABEL: Record<IntroAsk, LocaleKey> = {
 };
 
 /** Dusk's one opening message: who it is and that it wants one real job. A Dusk that is not the Chief keeps its helper's
- * hello and what it does; a Team Cloud member's says what it does on the team. */
-export function introLine(input: { name: string; chief: boolean; person?: string; team?: string }): string {
-  if (input.chief && !input.team) return t("helperIntro.single", { name: input.name });
+ * hello and what it does. */
+export function introLine(input: { name: string; chief: boolean; person?: string }): string {
+  if (input.chief) return t("helperIntro.single", { name: input.name });
   const [hello, lead] = introLines(input);
   return `${hello} ${lead}`;
 }
 
 /** Dusk's three lines: who it is, what it does here, and that it is looking around. A Dusk that is not the Chief
- * keeps its helper's lines; a Team Cloud member's leaves their day to the team's Chief. */
-export function introLines(input: { name: string; chief: boolean; person?: string; team?: string }): string[] {
-  const team = input.team ? t("helperIntro.team", { team: input.team }) : "";
-  const lead = input.chief ? t("helperIntro.lead.chiefOfStaff") : input.team ? t("helperIntro.lead.member") : t("helperIntro.lead.helper");
+ * keeps its helper's lines. */
+export function introLines(input: { name: string; chief: boolean; person?: string }): string[] {
+  const lead = input.chief ? t("helperIntro.lead.chiefOfStaff") : t("helperIntro.lead.helper");
   const hello = input.chief ? t("helperIntro.hello", { name: input.name })
     : input.person ? t("helperIntro.hi.helperNamed", { name: input.name, person: input.person }) : t("helperIntro.hi.helper", { name: input.name });
-  return [hello, [lead, team].filter(Boolean).join(" "), t("helperIntro.lookingAround")];
+  return [hello, lead, t("helperIntro.lookingAround")];
 }
 
 /** The follow-up in the viewer's language. */
 export function followupLine(facts: HelperFollowupFacts): string {
   return followupText(facts, (key, params) => t(key, params), (items) => new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).format(items));
-}
-
-/** Who a User reads connects the AI, once the team's people are known; nothing for someone who can connect one themselves. */
-export function whoConnectsAi(team: Pick<TeamPeople, "people" | "admin"> | null): string | undefined {
-  return team && !team.admin ? team.people.find((person) => person.role === "owner")?.name ?? "" : undefined;
 }
 
 function thinksWith(bot: Bot | undefined, instances: readonly InstanceInfo[]): HelperFollowupFacts["ai"] {
@@ -143,12 +136,10 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   const welcoming = useWelcomingBot();
   const hidden = welcoming === botId;
   const bot = state.bots.find((candidate) => candidate.id === botId);
-  const team = bot?.defaultBot?.person ? state.config?.team?.name : undefined;
   const person = greetingName(state.config?.profile?.name) || undefined;
-  const line = introLine({ name: bot?.name ?? DEFAULT_BOT_NAME, chief: Boolean(bot?.chiefOfStaff), person, team });
+  const line = introLine({ name: bot?.name ?? DEFAULT_BOT_NAME, chief: Boolean(bot?.chiefOfStaff), person });
   const look = useLookAround(!answered);
   const ai = thinksWith(bot, state.instances);
-  const connects = whoConnectsAi(useTeamPeople());
 
   const [first, setFirst] = useState(false);
   const due = !hidden && introStaged(botId);
@@ -162,7 +153,7 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
 
   const saved = followup?.helperFollowup;
   // with no AI to think with there is no card yet: the message says what is missing
-  const after = saved ? { connects, ...saved } : ai === "none" && look.settled ? { ai, apps: [], bots: 0, routines: 0, ...(connects === undefined ? {} : { connects }) } : null;
+  const after = saved ? saved : ai === "none" && look.settled ? { ai, apps: [], bots: 0, routines: 0 } : null;
   const bubbles = shown >= 1 ? [line, ...(after ? [followupLine(after)] : [])] : [];
   // the card and chips belong under the message: none while the app connects, reconnects or the transcript is still loading
   const onScreen = state.connected && bot?.transcriptLoaded !== false && bubbles.length > 0;
@@ -170,7 +161,6 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   const chips = !open ? [] : introChips({
     aiReady: ai === "own",
     ownBots: state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length,
-    team: Boolean(state.config?.team),
     appsConnected: Boolean(look.apps?.length),
     phoneApp: phoneAppPrompted(),
     importFound: look.importFound,

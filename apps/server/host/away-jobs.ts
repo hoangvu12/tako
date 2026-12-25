@@ -28,7 +28,7 @@ const jobOpen = linkRoute("bot-job-open", z.object({
   id: z.string().min(1), botId: z.string().min(1), outside: z.boolean(), text: z.string().min(1), title: z.string().optional(), redoOf: z.string().optional(),
   mode: z.enum(["work", "consult", "notify"]), reply: z.enum(["resume", "poll", "none"]), origin: originSchema, person: z.string().optional(),
   files: jobFilesSchema.optional(), passedOn: passedOnSchema.optional(), doneWhen: z.string().optional(), expecting: z.boolean().optional(), outputSchema: z.record(z.string(), z.unknown()).optional(),
-  from: z.object({ botId: z.string().min(1), name: z.string(), threadId: z.string().min(1), level: z.enum(APPROVAL_MODES), peers: z.array(z.string()).optional(), visibility: z.unknown().optional() }),
+  from: z.object({ botId: z.string().min(1), name: z.string(), threadId: z.string().min(1), level: z.enum(APPROVAL_MODES), peers: z.array(z.string()).optional() }),
 }), jobState);
 const jobStateOf = linkRoute("bot-job-state", z.object({ id: z.string().min(1) }), jobState);
 const jobChange = linkRoute("bot-job-change", z.object({ id: z.string().min(1), change }), jobState.extend({ taken: z.boolean() }));
@@ -70,7 +70,7 @@ export function createAwayJobs(deps: AwayJobsDeps) {
     return link.call(job.assignee.device!, jobOpen, {
       id: job.id, botId: job.assignee.botId, outside: deps.outside(job.requester.threadId!), text: job.brief, title: job.title, redoOf: job.redoOf,
       mode: job.mode, reply: job.reply, origin: job.origin, person: deps.person(job.id), files: job.files, passedOn: job.passedOn, doneWhen: job.doneWhen, expecting: job.expecting, outputSchema: job.outputSchema,
-      from: { botId: asker.id, name: asker.name, threadId: job.requester.threadId!, level: coordinator.node(job.parentId!)!.level, peers: asker.peers, visibility: asker.visibility },
+      from: { botId: asker.id, name: asker.name, threadId: job.requester.threadId!, level: coordinator.node(job.parentId!)!.level, peers: asker.peers },
     }, { timeoutMs: timeout(job.files) });
   }
 
@@ -130,10 +130,10 @@ export function createAwayJobs(deps: AwayJobsDeps) {
     return { job: coordinator.awayState(id)!, ...(card ? { needs: card } : {}), ...(lastStep ? { lastStep } : {}) };
   };
 
-  link.handle(jobOpen, async ({ id, botId, outside, person, from: { name, peers, visibility, ...from }, outputSchema, ...job }, caller) => {
+  link.handle(jobOpen, async ({ id, botId, outside, person, from: { name, peers, ...from }, outputSchema, ...job }, caller) => {
     const target = store.ownBot(botId);
     if (!target || target.hidden) throw new DeviceLinkError(404, `That bot is no longer on ${link.name}.`);
-    const refused = reachRefusal({ id: from.botId, name, peers, visibility }, target);
+    const refused = reachRefusal({ id: from.botId, name, peers }, target);
     if (refused) throw new DeviceLinkError(403, refused);
     await files.bringAll(caller.id, job.files);
     if (person) deps.actsFor(id, person);

@@ -23,10 +23,9 @@ export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, 
   }, [own, dispatch]);
 
   const known = state.config !== null && state.config !== undefined;
-  const shared = Boolean(state.config?.team);
   useEffect(() => {
-    if (known) own.setEnabled(!shared);
-  }, [own, known, shared]);
+    if (known) own.setEnabled(true);
+  }, [own, known]);
   useEffect(() => {
     // a phone app sent to the background may never run again: what it holds is saved on the way out
     const away = () => { if (document.visibilityState === "hidden") void own.flush(); };
@@ -68,7 +67,7 @@ export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, 
     return () => { alive = false; };
   }, [own, unread, dispatch]);
 
-  const usable = (source === "saved" || (state.hydrated && known)) && !shared && shelfRead;
+  const usable = (source === "saved" || (state.hydrated && known)) && shelfRead;
   const missing = usable
     ? state.bots.filter((bot) => bot.transcriptLoaded === false && own.get(bot.threadId)).map((bot) => bot.threadId).join("\n")
     : "";

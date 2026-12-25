@@ -36,7 +36,6 @@ const message = (fields: Partial<Message>): Message => ({ id: Math.random().toSt
 const threads: Record<string, Message[]> = {
   here: [message({ text: "Made it." })],
   supplier: [message({ role: "user", text: "Okafor can ship in 5 weeks" }), message({ text: "Noted the lead time." })],
-  private: [message({ role: "user", text: "not yours" })],
 };
 const documents: Record<string, Record<string, { title: string; content: string }>> = {
   [BOT]: { [DOC]: { title: "Q3 launch plan", content: "Budget: 42,000 for ads." } },
@@ -45,7 +44,6 @@ const documents: Record<string, Record<string, { title: string; content: string 
 const sources: ReferenceSources = {
   threadId: "here",
   documentOwners: [BOT],
-  readsThread: (id) => id !== "private",
   threadTitle: (id) => (id in threads ? `Chat ${id}` : null),
   threadMessages: (id) => threads[id] ?? [],
   document: (botId, id) => documents[botId]?.[id] ?? null,
@@ -78,8 +76,8 @@ describe("checkRefs", () => {
     expect(await checkRefs([{ kind: "document", id: OTHER_DOC, botId: OTHER }], sources)).toMatchObject({ ok: false, status: 404 });
   });
 
-  it("refuses a chat the sender cannot read, and the chat itself", async () => {
-    expect(await checkRefs([{ kind: "thread", threadId: "private" }], sources)).toMatchObject({ ok: false, status: 404 });
+  it("refuses a chat that is not there, and the chat itself", async () => {
+    expect(await checkRefs([{ kind: "thread", threadId: "gone" }], sources)).toMatchObject({ ok: false, status: 404 });
     expect(await checkRefs([{ kind: "thread", threadId: "here" }], sources)).toMatchObject({ ok: false, status: 404 });
   });
 
@@ -160,7 +158,7 @@ describe("who may point at files", () => {
   const guest = { kind: "session", scopes: ["guest"], session: {} } as unknown as RequestAuth;
   const references = createReferences({
     store, documentsDir: join(base, "docs"), messageFileRoots: () => [root], attachmentsDir: join(base, "attachments"),
-    readsThread: () => true, filesAllowed: (auth) => auth === owner,
+    filesAllowed: (auth) => auth === owner,
   });
   const file = { kind: "file", path: join(root, "notes", "supplier-quote.txt") };
 

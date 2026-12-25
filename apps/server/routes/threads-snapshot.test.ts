@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { DATA_DIR } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
-import { VisibleSet } from "../bot-visibility.ts";
 import { pageMessage, messagePages, pageSize } from "../host/message-pages.ts";
 import { json, readBody } from "../harness/http.ts";
 import * as mdb from "../message-db.ts";
@@ -26,10 +25,10 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
 });
 
-async function serve(store: Store, viewer: { kind: "all" | "member"; email?: string }): Promise<string> {
+async function serve(store: Store): Promise<string> {
   const pages = messagePages(store);
   const deps = {
-    store, viewerFor: () => viewer, visibleTo: () => new VisibleSet(store.bots, viewer),
+    store,
     defaultPage: DEFAULT_PAGE, pageSize, ...pages,
     publicBotQueuedMessages: () => ({}), wireBots: (bots: BotRecord[]) => bots.map((bot) => ({ ...bot })),
     botComputerControlSnapshot: () => ({ held: false, helpReason: null }),
@@ -71,38 +70,31 @@ function chat(store: Store, threadId: string, lines: number) {
 describe("GET /api/bots with a selected conversation", () => {
   it("answers every other conversation exactly as one-row page plus preview did, in fewer queries", async () => {
     const seed = new Store(() => sonnet);
-    const bots = ["Selected", "Long", "Empty", "One", "Loaded", "Hidden", "Member"].map((name) => seed.createBot({ name }, { seedMessages: false }));
-    const [selected, long, empty, one, loaded, hidden, member] = bots as [BotRecord, BotRecord, BotRecord, BotRecord, BotRecord, BotRecord, BotRecord];
+    const bots = ["Selected", "Long", "Empty", "One", "Loaded"].map((name) => seed.createBot({ name }, { seedMessages: false }));
+    const [selected, long, empty, one, loaded] = bots as [BotRecord, BotRecord, BotRecord, BotRecord, BotRecord];
     chat(seed, selected.threadId, 6);
     chat(seed, long.threadId, 40);
     chat(seed, one.threadId, 1);
     chat(seed, loaded.threadId, 5);
-    chat(seed, hidden.threadId, 4);
-    chat(seed, member.threadId, 4);
     flushDeferredSaves();
 
     // A restart: appended conversations stay loaded in the store that wrote them, and the snapshot is meant for ones that are not.
     const restart = () => {
       const store = new Store(() => sonnet);
-      store.bot(hidden.id)!.visibility = "admins";
       store.messagesFor(loaded.threadId);
       return store;
     };
-    const store = restart();
-    const viewer = { kind: "member", email: "pat@example.com" } as const;
-    expect(new VisibleSet(store.bots, viewer).bot(hidden.id)).toBe(false);
-    const base = await serve(store, viewer);
+    const base = await serve(restart());
 
     const actual = await countQueries(async () => (await fetch(`${base}/api/bots?messages=${DEFAULT_PAGE}&selected=${selected.id}`)).text());
 
     const before = restart();
     const reference = await countQueries(async () => {
       messagePages(before).messagePage(selected.threadId, DEFAULT_PAGE);
-      const others = [long, empty, one, loaded, member].map((bot) => [bot.id, oldPreview(before, bot.threadId, DEFAULT_PAGE)] as const);
+      const others = [long, empty, one, loaded].map((bot) => [bot.id, oldPreview(before, bot.threadId, DEFAULT_PAGE)] as const);
       return new Map(others);
     });
     const body = JSON.parse(actual.result) as { bots: Array<Record<string, unknown> & { id: string }>; loadedThreads: string[] };
-    expect(body.bots.map((bot) => bot.id)).not.toContain(hidden.id);
     expect(body.loadedThreads).toEqual([selected.threadId]);
     for (const [id, expected] of reference.result) {
       const shown = body.bots.find((bot) => bot.id === id)!;

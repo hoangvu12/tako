@@ -99,7 +99,7 @@ finding without justifying a wholesale asynchronous writer/logger rewrite.
 ## Verification commands
 
 ```sh
-pnpm exec vp test run apps/server/message-search-worker.test.ts apps/server/message-db.test.ts apps/server/message-search.e2e.test.ts apps/server/bot-visibility.e2e.test.ts apps/server/workspace-backup.test.ts
+pnpm exec vp test run apps/server/message-search-worker.test.ts apps/server/message-db.test.ts apps/server/message-search.e2e.test.ts apps/server/workspace-backup.test.ts
 pnpm exec vp test run apps/server/index.test.ts -t 'searches transcripts and exports'
 pnpm test:packaged-server
 ```

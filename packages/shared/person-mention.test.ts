@@ -1,27 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { mentionablePeople, personNameClash, personTagNames, withoutPersonTags } from "./person-mention.ts";
+import { personNameClash, personTagNames, withoutPersonTags } from "./person-mention.ts";
 
 it("keeps @everyone and @all from becoming a person's own tag", () => {
   expect(personTagNames("everyone")).toEqual(["you"]);
   expect(personTagNames("You")).toEqual(["you"]);
 });
 
-describe("a teammate's tag on a Team Cloud", () => {
-  const people = mentionablePeople([
-    { key: "ada", name: "Ada Lovelace" }, { key: "bob", name: "Bob" }, { key: "bo", name: "Bo Diddley" },
-    { key: "sam1", name: "Sam Hill" }, { key: "sam2", name: "Sam Wise" }, { key: "you", name: "You" },
-  ]);
-
-  it("takes a whole name, and a first name nobody else shares", () => {
-    expect(people.find((person) => person.key === "ada")!.names).toEqual(["Ada Lovelace", "Ada"]);
-    expect(people.find((person) => person.key === "sam1")!.names).toEqual(["Sam Hill"]);
-    expect(people.some((person) => person.key === "you")).toBe(false);
-  });
-});
-
 describe("which tags are left for bots", () => {
-  const people = mentionablePeople([{ key: "bob", name: "Bob" }, { key: "ada", name: "Ada Lovelace" }]).flatMap((person) => person.names);
+  const people = ["Bob", "Ada Lovelace", "Ada"];
 
   it("blanks each tag a person takes, a tie with a bot's name included, and keeps the offsets", () => {
     const text = "@Bob and @Ada, please loop in @Scout and @Bob Builder";

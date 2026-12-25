@@ -1,10 +1,9 @@
 import { newId, type ModelSelection } from "./contracts.ts";
 import { botBodyId } from "../../packages/shared/bot-body.ts";
 import { takoBodyId, takoLookId } from "../../packages/shared/tako-looks.ts";
-import { chiefTaken } from "../../packages/shared/bot-owner.ts";
+import { chiefTaken } from "../../packages/shared/one-chief.ts";
 import { takeImportName } from "../../packages/shared/import-name.ts";
 import { parseTeamBackup, type BackupTask, type TeamBackup } from "../../packages/shared/team-backup.ts";
-import type { BotVisibility } from "../../packages/shared/wire.ts";
 import type { BotRecord, Message, Store, TaskRecord } from "./store.ts";
 import type { Routine, RoutineManager } from "./routines.ts";
 import { adoptLibrary } from "./cloud-send-memory.ts";
@@ -21,7 +20,7 @@ function restoreMemory(botId: string, memory: NonNullable<TeamBackup["bots"][num
 }
 
 /** Always additive: rollback owns only the fresh records and cannot touch an existing bot or chat. */
-export function importTeamBackup(store: Store, routines: RoutineManager, input: unknown, selection: ModelSelection, options: { visibility?: BotVisibility } = {}) {
+export function importTeamBackup(store: Store, routines: RoutineManager, input: unknown, selection: ModelSelection) {
   const backup = parseTeamBackup(input);
   const bots: BotRecord[] = [];
   const createdRoutines: Routine[] = [];
@@ -63,14 +62,12 @@ export function importTeamBackup(store: Store, routines: RoutineManager, input: 
         ...(source.takoBody ? { takoBody: takoBodyId(source.takoBody) } : {}),
         mascotFaceColor: source.mascotFaceColor,
         modelSelection: selection, section: sectionFor(source.section),
-        // who may see the imported team is the importing admin's choice
-        ...(options.visibility ? { visibility: options.visibility } : {}),
       }, { seedMessages: false });
       bots.push(bot);
       botIds.set(source.key, bot.id);
       store.patchBot(bot.id, { composio: false, computer: "off", browser: false, autoApprove: false,
-        // a Chief comes in as Chief only where its scope has none yet, so the import never demotes one already here
-        connectorTools: {}, toolScope: source.toolScope, hidden: source.hidden, chiefOfStaff: source.chiefOfStaff && !chiefTaken(store.bots, bot), playbooks: source.playbooks,
+        // a Chief comes in as Chief only where there is none yet, so the import never demotes one already here
+        connectorTools: {}, toolScope: source.toolScope, hidden: source.hidden, chiefOfStaff: source.chiefOfStaff && !chiefTaken(store.bots, bot.id), playbooks: source.playbooks,
         ...(source.helperModel === false ? { helperModel: false } : {}) });
       if (source.memory) restoreMemory(bot.id, source.memory);
     }

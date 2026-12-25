@@ -16,7 +16,7 @@ export type TalkUpdate =
   | { kind: "needs-you" }
   | { kind: "done"; ok: boolean; text: string };
 export interface TalkBot { id: string; defaultBot?: { person?: string }; chiefOfStaff?: boolean; hidden?: boolean }
-/** This computer's own Dusk (not a Team Cloud member's), else the Chief of Staff. */
+/** This computer's own Dusk, else the Chief of Staff. */
 export declare function findDusk<T extends TalkBot>(bots: readonly T[]): T | null;
 /** Server-sent events whose data is JSON; `signal` cancels the stream. */
 export declare function readFrames(body: ReadableStream<Uint8Array>, onFrame: (frame: object) => void, signal?: AbortSignal): Promise<void>;

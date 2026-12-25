@@ -21,7 +21,7 @@ export type NotifyKind =
    * sits silent until the resume's first token. A teammate's own step in a
    * longer chain sends none: nothing there waits on the person. */
   | "delegation-settled"
-  /** On a Team Cloud, a teammate tagged by name, or a message a bot passed on to them, with `forPerson`. */
+  /** A message a bot sent the person (message_person). */
   | "mention"
   /** The workspace crossed its monthly spend warning or reached its cap.
    * Sent to admins only, at most once per month for each. */
@@ -48,9 +48,6 @@ export interface Notification {
   /** An approval's or question's ask (`POST /api/threads/:threadId/respond` takes it), so a phone notification's
    * Approve, Deny and Answer act on that one ask. */
   requestId?: string;
-  /** On a Team Cloud, the one person this is for (their person key): a teammate tagged by name, or the person a bot
-   * passed a message to. It reaches nobody else, an admin included. */
-  forPerson?: string;
 }
 
 /** A `Notification` as the feed stores it: the live `notify` frame and `GET /api/notifications` carry the same entry. */

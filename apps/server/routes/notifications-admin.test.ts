@@ -16,8 +16,7 @@ const session: SessionRecord = { id: "fixture", tokenHash: "0".repeat(64), label
   createdAt: 1, lastSeenAt: 1, expiresAt: Number.MAX_SAFE_INTEGER };
 const client: RequestAuth = { kind: "session", session, via: "bearer", scopes: ["client"] };
 const callers: Array<{ label: string; auth: RequestAuth; admin: boolean }> = [
-  { label: "invited member", auth: { ...client, session: { ...session, email: "bob@notifications.test" } }, admin: false },
-  { label: "guest", auth: { ...client, via: "cookie" }, admin: false },
+  { label: "browser client", auth: { ...client, via: "cookie" }, admin: false },
   { label: "paired client", auth: client, admin: false },
   { label: "service loopback", auth: { kind: "loopback", trust: "service", scopes: ["client"] }, admin: false },
   { label: "owner loopback", auth: { kind: "loopback", scopes: ["admin", "client"] }, admin: true },
@@ -62,7 +61,7 @@ describe.each(callers)("$label notification feed", ({ auth, admin }) => {
       .toEqual([{ kind: "notifications.read", threadId: "shared", ids: admin ? ["done", "spend"] : ["done"] }]);
   });
 
-  it("lists spend alerts only for admins, including alerts in visible shared conversations", async () => {
+  it("lists spend alerts only for admins, including alerts in conversations", async () => {
     const url = await serve(auth);
     const res = await fetch(url);
     expect(res.status).toBe(200);

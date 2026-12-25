@@ -180,13 +180,6 @@ describe("independent bot threads", () => {
     expect(pinBotThreadAction(pinned, [bot])).toBe(pinned);
   });
 
-  it("a frame without onlyPeopleAdded clears it: the bot is back to everyone", () => {
-    const limited = reducer(start(), { type: "botPatched", bot: { ...bot, onlyPeopleAdded: true } });
-    expect(limited.bots[0]?.onlyPeopleAdded).toBe(true);
-    const open = reducer(limited, { type: "botPatched", bot: { ...bot, onlyPeopleAdded: undefined } });
-    expect(open.bots[0]?.onlyPeopleAdded).toBeUndefined();
-  });
-
   it("a frame without a setting puts it back on its default in an open window", () => {
     const set = reducer(start(), { type: "botPatched", bot: { ...bot, limitMode: "ask", replyStyle: "short", fallback: [{ instanceId: "codex", model: "m" }], voiceSpeed: "1.5" } as never });
     expect(set.bots[0]).toMatchObject({ limitMode: "ask", voiceSpeed: "1.5" });
@@ -2322,7 +2315,7 @@ describe("live config frames", () => {
     expect(configStatusFromFrame({ ...baseFrame, automaticRecovery: { enabled: false } }).automaticRecovery).toEqual({ enabled: false });
   });
 
-  it("keeps a Team Cloud's team through live config refreshes, so its people stay in the @ list", () => {
+  it("keeps a Team Cloud's team through live config refreshes", () => {
     const team = { id: "team-acme", name: "Acme", cloudPage: "https://cloud.example.test/cloud" };
     expect(configStatusFromFrame({ ...baseFrame, team }).team).toEqual(team);
     expect(configStatusFromFrame(baseFrame)).not.toHaveProperty("team");

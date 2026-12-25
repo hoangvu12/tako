@@ -1,66 +1,24 @@
 import { useSyncExternalStore } from "react";
 
-import { api } from "@/state/api";
-import { chiefScope, type OwnedBot } from "../../../../packages/shared/bot-owner";
-import { defaultBotPerson, viewersDefaultBot, type DefaultBotFields } from "../../../../packages/shared/default-bot";
+import type { DefaultBotFields } from "../../../../packages/shared/default-bot";
 
 export { DEFAULT_BOT_NAME } from "../../../../packages/shared/default-bot";
 
-let email: string | null | undefined;
-const listeners = new Set<() => void>();
-let asked = false;
-
-function ask(): void {
-  if (asked) return;
-  asked = true;
-  void api<{ email?: unknown }>("/api/auth/session", { timeoutMs: 10_000, background: true })
-    .then((session) => { email = typeof session.email === "string" ? session.email.trim().toLowerCase() : null; })
-    .catch(() => { email = null; })
-    .finally(() => { for (const listener of listeners) listener(); });
+export function myDefaultBot<T extends DefaultBotFields>(bots: readonly T[]): T | undefined {
+  return bots.find((bot) => bot.defaultBot);
 }
 
-/** The signed-in person's email on a shared server, null on this computer or when it has none, undefined until known. */
-export function useViewerEmail(): string | null | undefined {
-  return useSyncExternalStore((listener) => {
-    listeners.add(listener);
-    ask();
-    return () => listeners.delete(listener);
-  }, () => email, () => undefined);
+type ChiefCandidate = DefaultBotFields & { id: string; chiefOfStaff?: boolean; hidden?: boolean };
+
+export function chiefFor<T extends ChiefCandidate>(bots: readonly T[]): T | undefined {
+  return bots.find((bot) => bot.chiefOfStaff && !bot.hidden);
 }
 
-/** Someone else's Dusk on a Team Cloud: an Admin may open it, but it is never in their sidebar. */
-export function someoneElsesDefaultBot(bot: DefaultBotFields, viewer: string | null | undefined): boolean {
-  const person = defaultBotPerson(bot);
-  return Boolean(bot.defaultBot && person && person !== (viewer ?? ""));
-}
-
-export function hiddenFromSidebar(bot: DefaultBotFields, viewer: string | null | undefined): boolean {
-  return Boolean(bot.sidebarHidden) || someoneElsesDefaultBot(bot, viewer);
-}
-
-export function myDefaultBot<T extends DefaultBotFields>(bots: readonly T[], viewer: string | null | undefined): T | undefined {
-  return viewer === undefined ? undefined : viewersDefaultBot(bots, viewer);
-}
-
-type ChiefCandidate = DefaultBotFields & OwnedBot & { id: string; hidden?: boolean };
-
-/** The Chief of Staff in Dusk's scope (the workspace, or its person on a Team Cloud), if one is there to see. */
-export function chiefFor<T extends ChiefCandidate>(bots: readonly T[], maus: T | undefined): T | undefined {
-  const scope = chiefScope(maus ?? {});
-  return bots.find((bot) => bot.chiefOfStaff && !bot.hidden && chiefScope(bot) === scope);
-}
-
-/** The bots a person may make their Chief instead of Dusk: their own, in Dusk's scope, in their sidebar. */
-export function chiefChoices<T extends ChiefCandidate>(bots: readonly T[], maus: T | undefined, viewer: string | null | undefined): T[] {
-  const scope = chiefScope(maus ?? {});
-  return bots.filter((bot) => !bot.defaultBot && !bot.hidden && !hiddenFromSidebar(bot, viewer) && chiefScope(bot) === scope);
-}
-
-/** The first run shows its Chief step only for a Dusk not yet introduced, where no other bot is the Chief in its
- * scope; otherwise the first run ends in the chat. */
+/** The first run shows its Chief step only for a Dusk not yet introduced, where no other bot is the Chief;
+ * otherwise the first run ends in the chat. */
 export function chiefStepFits<T extends ChiefCandidate>(bots: readonly T[], maus: (T & { welcomed?: boolean }) | undefined): boolean {
   if (!maus || maus.welcomed || maus.hidden) return false;
-  const chief = chiefFor(bots, maus);
+  const chief = chiefFor(bots);
   return !chief || chief.id === maus.id;
 }
 
@@ -85,7 +43,6 @@ export type IntroChip = "ai" | "apps" | "import" | "phone";
 export interface IntroFacts {
   aiReady: boolean;
   ownBots: number;
-  team: boolean;
   /** Known to have a connected app or a paired phone; unknown counts as not yet. */
   appsConnected?: boolean;
   /** The phone app is offered (phoneAppEnabled); without it there is no phone chip. */
@@ -100,7 +57,6 @@ export const INTRO_CHIPS = 3;
 /** The chips under Dusk's look around (Simple mode), in order, before the cap: what is still missing, and on a place
  * with bots of the person's own only an AI. Adding a bot lives on the sidebar's +. */
 export function introChips(input: IntroFacts): IntroChip[] {
-  if (input.team) return [];
   const fresh = input.ownBots === 0;
   return [
     ...(input.aiReady ? [] : ["ai" as const]),

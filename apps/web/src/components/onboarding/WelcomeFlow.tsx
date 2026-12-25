@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { setEmailGateDone } from "@/lib/email-gate";
 import { cn } from "@/lib/cn";
-import { chiefFor, chiefStepFits, createChiefPatch, myDefaultBot, stageIntro, useViewerEmail } from "@/lib/default-bot";
+import { chiefFor, chiefStepFits, createChiefPatch, myDefaultBot, stageIntro } from "@/lib/default-bot";
 import { completionPatch, firstRunPatch, markWelcomeFinished, resumeBeat, showWelcome, type BeatId } from "@/lib/onboarding";
 import { clearWelcomeDraft, readWelcomeDraft, saveWelcomeDraft } from "@/lib/welcome-draft";
 import { looksLikeNotes } from "@/lib/assistant-notes";
@@ -27,7 +27,7 @@ type Config = ReturnType<typeof useStore>["state"]["config"];
 
 async function nameFromComputer(config: Config, done: (config: NonNullable<Config>) => void): Promise<void> {
   const bridge = window.duskDesktop;
-  if (!config || config.onboarding?.completedAt || config.profile?.name?.trim() || config.team) return;
+  if (!config || config.onboarding?.completedAt || config.profile?.name?.trim()) return;
   if (!localDesktopPage()) return;
   const name = await bridge?.desktopProfile?.systemName().catch(() => null);
   if (!name) return;
@@ -49,7 +49,7 @@ export function WelcomeFlow({
   embedded?: boolean;
 }) {
   const { state, dispatch, refreshInstances } = useStore();
-  const maus = myDefaultBot(state.bots, useViewerEmail());
+  const maus = myDefaultBot(state.bots);
   const keepsDraft = !replay && !embedded;
   const root = useRef<HTMLDivElement>(null);
   const finishing = useRef(false);
@@ -121,7 +121,7 @@ export function WelcomeFlow({
   const toChat = useCallback(() => {
     if (finishing.current) return;
     const chief = Boolean(maus && chiefStepFits(state.bots, maus));
-    if (chief && maus) dispatch({ type: "updateBot", botId: maus.id, patch: createChiefPatch(maus, chiefFor(state.bots, maus)) });
+    if (chief && maus) dispatch({ type: "updateBot", botId: maus.id, patch: createChiefPatch(maus, chiefFor(state.bots)) });
     // Dusk's first chat runs on the AI found here, where it would otherwise start on the free model
     const own = tested && tested.state !== "failed" ? tested.instance : null;
     const onFree = !maus?.modelSelection.instanceId || state.instances.some((instance) => instance.instanceId === maus.modelSelection.instanceId && freeFallback(instance));
@@ -180,7 +180,7 @@ export function WelcomeFlow({
       body = <AiStep tested={tested} onNext={() => void next()} />;
       break;
     case "skills":
-      body = <SkillsStep skills={skills} botId={(chiefFor(state.bots, maus) ?? maus ?? state.bots.find((bot) => !bot.hidden))?.id} onNext={() => void next()} />;
+      body = <SkillsStep skills={skills} botId={(chiefFor(state.bots) ?? maus ?? state.bots.find((bot) => !bot.hidden))?.id} onNext={() => void next()} />;
       break;
   }
 

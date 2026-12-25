@@ -127,7 +127,7 @@ workspace's own private team backup keeps them in the file, and restores the bot
 
 **A Chief's new bots start with the Chief's apps.** A bot a Chief of Staff creates (`create_bot`, or a team setup) starts with a
 copy of the Chief's own connected apps, actions, read or write levels and MCP servers at that moment, never more, and the
-workspace's default access level. It has the Chief's owner and exactly the Chief's audience. A bot a person creates has no limits.
+workspace's default access level. A bot a person creates has no limits.
 
 **A phone** shows a bot's limits and doesn't change its exact list. Connecting an app that needs a key is done on the computer.
 

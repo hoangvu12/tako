@@ -36,7 +36,7 @@ import type { DirectSendInput, DirectSendReceipt } from "../direct-send.ts";
 import { cancelSteeredMessage, holdSteeredQueue, queuedSteeredMessage, restoreHeldSteeredQueue, settleHeldSteeredQueue } from "../steer-queue.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 import { extractSteerImages } from "../turn-images.ts";
-import { followupFacts, helperFollowup, helperFollowupBody, mayFollowUp } from "../helper-followup.ts";
+import { followupFacts, helperFollowup, helperFollowupBody } from "../helper-followup.ts";
 import { importNoteSchema } from "../../../packages/shared/import-note.ts";
 import { importNoteText } from "../import-note.ts";
 import { conversationLanguage } from "../server-lines.ts";
@@ -402,7 +402,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     if (m && method === "POST") {
       const bot = store.bot(m[1]!);
       if (!bot?.defaultBot || bot.hidden) return json(res, 404, { error: "no such Dusk" });
-      if (!mayFollowUp(bot, auth)) return json(res, 403, { error: "only the helper's own person can do this" });
+      if (!auth.scopes.includes("admin")) return json(res, 403, { error: "Only a device with full access can do this." });
       const parsed = helperFollowupBody.safeParse(await readBody(req));
       if (!parsed.success) return json(res, 400, { error: "body must be { ai, apps?, threadId? }" });
       const threadId = parsed.data.threadId ?? bot.threadId;
@@ -419,7 +419,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     if (m && method === "POST") {
       const bot = store.bot(m[1]!);
       if (!bot || bot.hidden) return json(res, 404, { error: "no such bot" });
-      if (bot.defaultBot && !mayFollowUp(bot, auth)) return json(res, 403, { error: "only the bot's own person can do this" });
+      if (bot.defaultBot && !auth.scopes.includes("admin")) return json(res, 403, { error: "Only a device with full access can do this." });
       const parsed = importNoteSchema.safeParse(await readBody(req));
       const text = parsed.success ? importNoteText(parsed.data, conversationLanguage(bot.threadId)) : null;
       if (!text) return json(res, 400, { error: "nothing came in" });

@@ -7,12 +7,11 @@ import type { Notification } from "../../../packages/shared/notification.ts";
 import type { PersonWait } from "../../../packages/shared/person-wait.ts";
 import type { OptionCardData } from "../../../packages/shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
-import { createPlaceInbox, PLACE_MESSAGES_HOURLY, placeInboxViewer, type InboxViewer, type OpenCardRow, type PlaceInboxDeps } from "./place-inbox.ts";
+import { createPlaceInbox, PLACE_MESSAGES_HOURLY, type OpenCardRow, type PlaceInboxDeps } from "./place-inbox.ts";
 
-const OWNER = { kind: "owner-session" } as unknown as RequestAuth;
-const GUEST = { kind: "guest-session" } as unknown as RequestAuth;
-const SHELL = { kind: "shell" } as unknown as RequestAuth;
-const viewers = new Map<RequestAuth, InboxViewer>([[OWNER, { kind: "owner" }], [GUEST, { kind: "guest", key: "p_guest" }], [SHELL, { kind: "nobody" }]]);
+const OWNER: RequestAuth = { kind: "loopback", scopes: ["admin", "client"] };
+const PAIRED = { kind: "session", via: "cookie", scopes: ["client"], session: { id: "s" } } as unknown as RequestAuth;
+const SHELL: RequestAuth = { kind: "loopback", scopes: ["client"], trust: "service" };
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -27,15 +26,14 @@ function setup(over: Partial<PlaceInboxDeps> = {}, dataDir = mkdtempSync(join(tm
   const cards: OpenCardRow[] = [];
   const sent: Notification[] = [];
   const handed = new Map<string, string>();
-  const guests = new Map<string, string>();
   const bots: Record<string, { id: string; name: string; threadId: string; color: string; notifications?: boolean }> = {
     eli: { id: "eli", name: "Eli", threadId: "eli-main", color: "blue" }, mira: { id: "mira", name: "Mira", threadId: "mira-main", color: "red" },
   };
-  const titles: Record<string, string> = { "eli-main": "Eli", "eli-pricing": "Pricing work", "eli-launch": "Launch work", "guest-chat": "Guest chat" };
+  const titles: Record<string, string> = { "eli-main": "Eli", "eli-pricing": "Pricing work", "eli-launch": "Launch work" };
   const listeners: Array<(change: { type: string; threadId: string }) => void> = [];
   const store = {
     bot: (id: string) => bots[id],
-    botByThread: (threadId: string) => (threadId.startsWith("eli") || threadId === "guest-chat" ? bots.eli : threadId.startsWith("mira") ? bots.mira : undefined),
+    botByThread: (threadId: string) => (threadId.startsWith("eli") ? bots.eli : threadId.startsWith("mira") ? bots.mira : undefined),
     taskByThread: (_botId: string, threadId: string) => (titles[threadId] ? { threadId, title: titles[threadId] } : undefined),
     appendMessage: (threadId: string, line: Omit<Said, "id" | "at">) => {
       const posted = { ...line, id: `m${++serial}`, at: clock };
@@ -48,10 +46,7 @@ function setup(over: Partial<PlaceInboxDeps> = {}, dataDir = mkdtempSync(join(tm
   };
   const inbox = createPlaceInbox({
     dataDir, store: store as unknown as PlaceInboxDeps["store"], openCards: () => cards,
-    viewer: (auth) => viewers.get(auth)!,
-    sees: () => true,
-    mayAnswer: (auth) => auth === OWNER,
-    guestOf: (threadId) => guests.get(threadId) ?? null, guestName: () => "Sam",
+    mayAnswer: (auth) => auth !== SHELL,
     handedBy: (threadId) => handed.get(threadId) ?? null,
     send: (one) => sent.push(one), now: () => clock, ...over,
   });
@@ -60,28 +55,15 @@ function setup(over: Partial<PlaceInboxDeps> = {}, dataDir = mkdtempSync(join(tm
     cards.push(row);
     return row;
   };
-  return { inbox, store, said, cards, sent, handed, guests, bots, listeners, ask, dataDir, tick: (ms: number) => { clock += ms; } };
+  return { inbox, store, said, cards, sent, handed, bots, listeners, ask, dataDir, tick: (ms: number) => { clock += ms; } };
 }
 
-describe("who is asking for the inbox", () => {
-  const session = { kind: "session", session: { id: "s" } } as unknown as RequestAuth;
-  const ownerShell = { kind: "loopback", trust: "owner" } as unknown as RequestAuth;
-  const service = { kind: "loopback", trust: "service" } as unknown as RequestAuth;
-
-  it("the desktop's page and a paired device are the person's, and a local service nobody's", () => {
-    expect(placeInboxViewer(ownerShell)).toEqual({ kind: "owner" });
-    expect(placeInboxViewer(session)).toEqual({ kind: "owner" });
-    expect(placeInboxViewer(service)).toEqual({ kind: "nobody" });
-  });
-});
-
-describe("the inbox of a place that is no team's", () => {
+describe("the inbox", () => {
   it("lists what was already waiting, whenever it was asked, with no copy and no notification of its own", () => {
     const f = setup();
     f.ask("eli-main", "old", { tool: "Bash", requestType: "permission" }, 1);
     f.ask("mira-main", "new");
-    const { rows, threadId, botId } = f.inbox.view(OWNER);
-    expect({ threadId, botId }).toEqual({ threadId: null, botId: null });
+    const { rows } = f.inbox.view(OWNER);
     expect(rows.map((row) => [row.id, row.kind, row.tab, row.from.name, row.origin?.threadId, row.card?.requestId])).toEqual([
       ["card-new", "ask", "needs-you", "Mira", "mira-main", "new"],
       ["card-old", "ask", "needs-you", "Eli", "eli-main", "old"],
@@ -119,13 +101,10 @@ describe("the inbox of a place that is no team's", () => {
       { id: "si", at: 11, role: "bot", kind: "signin", signIn } as never,
       { id: "co", at: 12, role: "bot", kind: "connector", connector } as never,
     ]);
-    f.said.set("guest-chat", [{ id: "gpw", at: 13, role: "bot", kind: "secret", secret } as never]);
-    f.guests.set("guest-chat", "p_guest");
     waits.push(
       { kind: "password", messageId: "pw", at: 10, label: "Stripe key", threadId: "eli-pricing" },
       { kind: "sign-in", messageId: "si", at: 11, label: "shop.test", threadId: "eli-pricing" },
       { kind: "connect", messageId: "co", at: 12, label: "Gmail", threadId: "eli-pricing" },
-      { kind: "password", messageId: "gpw", at: 13, label: "Stripe key", threadId: "guest-chat" },
     );
     const rows = f.inbox.view(OWNER).rows;
     expect(rows.map((row) => row.id)).toEqual(["co", "si", "pw"]);
@@ -133,7 +112,6 @@ describe("the inbox of a place that is no team's", () => {
     expect(rows.find((row) => row.id === "si")).toMatchObject({ signIn });
     expect(rows.find((row) => row.id === "co")).toMatchObject({ connector });
     expect(f.inbox.count(OWNER)).toBe(3);
-    expect(f.inbox.view(GUEST).rows.map((row) => row.id), "a guest's own password is theirs alone").toEqual(["gpw"]);
     expect(f.inbox.view(SHELL).rows).toEqual([]);
     expect(f.inbox.markRead(OWNER, "pw")).toBe(true);
     expect(f.inbox.view(OWNER).rows.find((row) => row.id === "pw")!.unread).toBe(false);
@@ -242,43 +220,15 @@ describe("the inbox of a place that is no team's", () => {
     expect(again.inbox.view(OWNER).rows.map((row) => [row.kind, row.unread])).toEqual(expect.arrayContaining([["ask", false], ["message", true]]));
   });
 
-  describe("on a Cloud with a guest", () => {
-    function shared() {
-      const f = setup();
-      f.guests.set("guest-chat", "p_guest");
-      f.ask("guest-chat", "theirs");
-      f.ask("eli-main", "mine");
-      f.inbox.message("eli", "guest-chat", "For the guest");
-      f.inbox.message("eli", "eli-main", "For the owner");
-      return f;
-    }
-
-    it("shows the owner a guest's ask labelled with who asked, since only they can answer it, and never the guest's news", () => {
-      const f = shared();
-      const rows = f.inbox.view(OWNER).rows;
-      expect(rows.find((row) => row.id === "card-theirs")).toMatchObject({ askedBy: { name: "Sam" } });
-      expect(rows.find((row) => row.id === "card-mine")!.askedBy).toBeUndefined();
-      expect(rows.filter((row) => row.kind === "message").map((row) => row.text)).toEqual(["For the owner"]);
-    });
-
-    it("never notifies the owner about a guest's news", () => {
-      const f = shared();
-      expect(f.sent.map((one) => one.body)).toEqual(["For the owner"]);
-    });
-
-    it("shows a guest only their own news, none of the owner's, and no ask they can't answer", () => {
-      const f = shared();
-      expect(f.inbox.view(GUEST).rows.map((row) => row.text)).toEqual(["For the guest"]);
-      expect(f.inbox.count(GUEST)).toBe(1);
-      const ownerLine = f.inbox.view(OWNER).rows.find((row) => row.kind === "message")!.id;
-      expect(f.inbox.markRead(GUEST, ownerLine), "not theirs to mark").toBe(false);
-      expect(f.inbox.markDone(GUEST, ownerLine)).toBe("unknown");
-    });
-
-    it("gives nothing to a bot's shell on the Cloud", () => {
-      const f = shared();
-      expect(f.inbox.view(SHELL).rows).toEqual([]);
-      expect(f.inbox.count(SHELL)).toBe(0);
-    });
+  it("is the same on every device the person signed in with, and empty for a bot's shell on a server", () => {
+    const f = setup();
+    f.ask("eli-main", "q");
+    f.inbox.message("eli", "eli-main", "News");
+    expect(f.inbox.view(PAIRED)).toEqual(f.inbox.view(OWNER));
+    expect(f.inbox.view(SHELL).rows).toEqual([]);
+    expect(f.inbox.count(SHELL)).toBe(0);
+    const news = f.inbox.view(OWNER).rows.find((row) => row.kind === "message")!.id;
+    expect(f.inbox.markRead(SHELL, news)).toBe(false);
+    expect(f.inbox.markDone(SHELL, news)).toBe("unknown");
   });
 });

@@ -489,8 +489,8 @@ describe("mobile link", () => {
 describe("a notification seen on one device", () => {
   afterEach(() => { vi.useRealTimers(); });
   const note = (id: string, threadId = "t1", kind: "mention" | "approval" = "mention") => ({ id, at: 1, read: false, kind, botId: "b1", botName: "Nova", threadId, title: "Nova", body: "x", ...(kind === "approval" ? { requestId: "req-1" } : {}) });
-  async function phone(mobile: ReturnType<typeof link>, attempt: string, push: Record<string, unknown> | null = { service: "apns", token: `${attempt}-0123456789`, environment: "sandbox" }) {
-    const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
+  async function phone(mobile: ReturnType<typeof link>, attempt: string, push: Record<string, unknown> | null = { service: "apns", token: `${attempt}-0123456789`, environment: "sandbox" }, pairing?: { scopes: string[] }) {
+    const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing", pairing)).body as MobilePairingResponse;
     const redeemed = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: attempt, device: { name: "p", platform: "ios" } })).body as MobileRedeemResponse;
     const auth: RequestAuth = { kind: "session", session: sessions.authenticate(redeemed.token)!, via: "bearer", scopes: redeemed.scopes };
     if (push) await call(mobile, auth, "PUT", "/api/mobile/push", push);
@@ -501,12 +501,6 @@ describe("a notification seen on one device", () => {
   const read = new Set<string>();
   beforeEach(() => { read.clear(); });
   const withReads = (extra: Partial<Parameters<typeof link>[0]> = {}) => link({ isRead: (id) => read.has(id), ...extra });
-  /** the registry, with some sessions signed in by email: other people on one workspace */
-  const withEmails = (emails: Map<string, string>) => ({
-    openPairing: sessions.openPairing.bind(sessions), exchange: sessions.exchange.bind(sessions), isLive: sessions.isLive.bind(sessions),
-    revoke: sessions.revoke.bind(sessions), onSessionRevoked: sessions.onSessionRevoked.bind(sessions), holdForPairedDevice: sessions.holdForPairedDevice.bind(sessions),
-    list: () => sessions.list().map((one) => (emails.has(one.id) ? { ...one, email: emails.get(one.id) } : one)),
-  });
 
   it("holds the phone's push while the person is at the desktop that showed it, and sends it once they leave with it unread", async () => {
     vi.useFakeTimers();
@@ -595,7 +589,6 @@ describe("a notification seen on one device", () => {
     const token = (await desk(mobile, true)).body.person!;
     expect(phoneFrame({ threadId: "t1" })).toEqual({ phones: { [token]: "open" } });
     expect(phoneFrame({ threadId: "t9" })).toEqual({ phones: { [token]: "viewing" } });
-    expect(phoneFrame({ threadId: "t9", forPerson: "someone" })).toEqual({});
     await mobile.notify(note("n1"));
     await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS + 100);
     await desk(mobile, true, ["n1"]);
@@ -620,29 +613,22 @@ describe("a notification seen on one device", () => {
     expect(sent.map((one) => one.message.id)).toEqual(["n1"]);
   });
 
-  it("two people on one workspace: one's desktop never holds the other's phone, and one's phone never quiets the other's desktop", async () => {
+  it("never lets the owner's desktop hold a chat-only phone's push, nor that phone quiet the owner's desktop", async () => {
     vi.useFakeTimers();
-    const emails = new Map<string, string>();
-    const mobile = withReads({ sessions: withEmails(emails) as never });
-    const mine = await phone(mobile, "attempt-0213");
-    const theirs = await phone(mobile, "attempt-0214");
-    if (theirs.kind === "session") emails.set(theirs.session.id, "bea@team.test");
-    const beaDesktop: RequestAuth = { kind: "session", session: { ...(theirs.kind === "session" ? theirs.session : ({} as never)), id: "bea-desktop", email: "bea@team.test" }, via: "cookie", scopes: ["client"] };
+    const mobile = withReads();
+    const full = await phone(mobile, "attempt-0213");
+    const chatOnly = await phone(mobile, "attempt-0214", undefined, { scopes: ["client"] });
     const ownerToken = (await desk(mobile, true)).body.person!;
-    const beaToken = (await desk(mobile, true, [], "bea-desk-0001", beaDesktop)).body.person!;
-    expect(beaToken).not.toBe(ownerToken);
-    await call(mobile, theirs, "PUT", "/api/mobile/presence", { away: false, threadId: "t1" });
-    expect(phoneFrame({ threadId: "t1" })).toEqual({ phones: { [beaToken]: "viewing" } });
-    await call(mobile, theirs, "PUT", "/api/mobile/presence", { away: true });
+    await call(mobile, chatOnly, "PUT", "/api/mobile/presence", { away: false, threadId: "t1" });
+    const quieted = Object.keys(phoneFrame({ threadId: "t1" }).phones ?? {});
+    expect(quieted).toHaveLength(1);
+    expect(quieted).not.toContain(ownerToken);
+    await call(mobile, chatOnly, "PUT", "/api/mobile/presence", { away: true });
     await mobile.notify(note("n1"));
     await desk(mobile, true, ["n1"]);
     await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
     expect(sent.map((one) => one.target.token)).toEqual(["attempt-0214-0123456789"]);
-    await mobile.notify(note("n2", "t2"));
-    await desk(mobile, true, ["n2"], "bea-desk-0001", beaDesktop);
-    await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
-    expect(sent.map((one) => one.target.token)).toEqual(["attempt-0214-0123456789", "attempt-0213-0123456789"]);
-    expect((await call(mobile, mine, "PUT", "/api/mobile/desktop", { client: "desk-client-1", here: true })).status).toBe(403);
+    expect((await call(mobile, full, "PUT", "/api/mobile/desktop", { client: "desk-client-1", here: true })).status).toBe(403);
   });
 
   it("only a person's desktop may say where they are", async () => {

@@ -13,7 +13,7 @@ const line = (id: string): Message => ({ id, role: "bot", kind: "text", text: id
 const bot: Bot = { id: "one", threadId: "one-thread", name: "one", title: "", description: "", color: "green", notifications: true, unread: false,
   modelSelection: { instanceId: "fake", model: "fake" }, messages: [], transcriptLoaded: false };
 
-it("fills a fresh snapshot's chats from the shelf only once the workspace is known to be the person's own", async () => {
+it("fills a fresh snapshot's chats from the shelf only once the server has said how it is set up", async () => {
   const entry = cacheEntry("one-thread", [line("a")], false, "a", 1);
   const cache = createTranscriptCache({ read: async () => [entry], readList: async () => undefined, readOne: async () => undefined, write: async () => {} });
   const dispatch = vi.fn<(action: Action) => void>();
@@ -24,8 +24,6 @@ it("fills a fresh snapshot's chats from the shelf only once the workspace is kno
 
   await act(async () => root.render(createElement(Probe, { state: fresh })));
   await act(async () => { await cache.loaded; });
-  expect(filled()).toBe(false);
-  await act(async () => root.render(createElement(Probe, { state: { ...fresh, config: { team: { id: "t", name: "Team" } } as ConfigStatus } })));
   expect(filled()).toBe(false);
   await act(async () => root.render(createElement(Probe, { state: { ...fresh, config: {} as ConfigStatus } })));
   expect(filled()).toBe(true);

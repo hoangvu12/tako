@@ -1,50 +1,31 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { chiefChoices, chiefFor, chiefStepFits, createChiefPatch, hiddenFromSidebar, INTRO_CHIPS, introAsks, introAsksOffered, introChips, myDefaultBot, someoneElsesDefaultBot } from "./default-bot";
+import { chiefFor, chiefStepFits, createChiefPatch, INTRO_CHIPS, introAsks, introAsksOffered, introChips, myDefaultBot } from "./default-bot";
 import { partitionSidebarBots } from "./sidebar-layout";
 import type { DefaultBotFields } from "../../../../packages/shared/default-bot";
 
 const bot = (id: string, fields: DefaultBotFields = {}): DefaultBotFields & { id: string } => ({ id, ...fields });
 
 describe("Dusk in the sidebar", () => {
-  it("leaves out a Dusk whose Show switch is off, and on a Team Cloud other people's, but keeps the viewer's own", () => {
-    const bots = [
-      bot("maus", { defaultBot: {} }),
-      bot("ada-maus", { defaultBot: { person: "ada@example.com" } }),
-      bot("bea-maus", { defaultBot: { person: "bea@example.com" } }),
-      bot("writer"),
-    ];
-    const shown = (viewerEmail: string | null) => partitionSidebarBots(bots, { viewerEmail }).unsectionedBots.map((entry) => entry.id);
-    expect(shown("ada@example.com")).toEqual(["maus", "ada-maus", "writer"]);
-    expect(shown(null)).toEqual(["maus", "writer"]);
-    bots[0] = bot("maus", { defaultBot: {}, sidebarHidden: true });
-    expect(shown(null)).toEqual(["writer"]);
-    expect(hiddenFromSidebar(bots[0]!, null)).toBe(true);
-    expect(someoneElsesDefaultBot(bots[2]!, "ADA@example.com".toLowerCase())).toBe(true);
-  });
-
-  it("finds the viewer's own Dusk: their own on a team, the place's otherwise, none until the viewer is known", () => {
-    const team = [bot("ada-maus", { defaultBot: { person: "ada@example.com" } }), bot("writer")];
-    expect(myDefaultBot(team, undefined)).toBeUndefined();
-    expect(myDefaultBot(team, "ada@example.com")?.id).toBe("ada-maus");
-    expect(myDefaultBot(team, "bea@example.com")).toBeUndefined();
-    const place = [bot("writer"), bot("maus", { defaultBot: {} })];
-    expect(myDefaultBot(place, null)?.id).toBe("maus");
-    expect(myDefaultBot(place, "owner@example.com")?.id).toBe("maus");
+  it("is found by its mark, and left out of the list while its Show switch is off", () => {
+    const bots = [bot("writer"), bot("maus", { defaultBot: {} })];
+    expect(myDefaultBot(bots)?.id).toBe("maus");
+    expect(myDefaultBot([bot("writer")])).toBeUndefined();
+    expect(partitionSidebarBots([bots[0]!, bot("maus", { defaultBot: {}, sidebarHidden: true })], {}).unsectionedBots.map((entry) => entry.id)).toEqual(["writer"]);
   });
 });
 
 describe("Dusk's identity is its mark, never its name", () => {
   it("keeps finding a renamed Dusk for the Settings switch and the sidebar, and keeps it out of the list while its welcome is open", () => {
     const bots = [bot("writer"), { ...bot("maus", { defaultBot: {} }), name: "Jarvis" }];
-    expect(myDefaultBot(bots, null)?.id).toBe("maus");
-    expect(partitionSidebarBots(bots, { viewerEmail: null }).unsectionedBots.map((entry) => entry.id)).toEqual(["writer", "maus"]);
-    expect(partitionSidebarBots(bots, { viewerEmail: null, welcoming: "maus" }).unsectionedBots.map((entry) => entry.id)).toEqual(["writer"]);
+    expect(myDefaultBot(bots)?.id).toBe("maus");
+    expect(partitionSidebarBots(bots, {}).unsectionedBots.map((entry) => entry.id)).toEqual(["writer", "maus"]);
+    expect(partitionSidebarBots(bots, { welcoming: "maus" }).unsectionedBots.map((entry) => entry.id)).toEqual(["writer"]);
   });
 });
 
 describe("what Dusk offers to set up", () => {
-  const fresh = { aiReady: false, ownBots: 0, team: false, phoneApp: true };
+  const fresh = { aiReady: false, ownBots: 0, phoneApp: true };
 
   it("never offers the phone while the phone app is hidden", () => {
     expect(introChips({ ...fresh, phoneApp: false })).toEqual(["ai", "apps"]);
@@ -70,11 +51,10 @@ describe("what Dusk offers to set up", () => {
     expect(introAsksOffered("none")).toBe(false);
   });
 
-  it("never offers a bot (the sidebar's + adds one), nor nags a person who is set up or a Team Cloud member", () => {
+  it("never offers a bot (the sidebar's + adds one), nor nags a person who is set up", () => {
     expect(introChips(fresh)).not.toContain("bots");
     expect(introChips({ ...fresh, aiReady: true, ownBots: 3, importFound: true })).toEqual([]);
     expect(introChips({ ...fresh, ownBots: 3 })).toEqual(["ai"]);
-    expect(introChips({ ...fresh, team: true })).toEqual([]);
   });
 });
 
@@ -100,21 +80,15 @@ describe("the first run's Chief step", () => {
 });
 
 describe("who becomes the Chief of Staff on the first run", () => {
-  type Candidate = { id: string; defaultBot?: { person?: string }; chiefOfStaff?: boolean; section?: string; hidden?: boolean };
+  type Candidate = { id: string; defaultBot?: Record<string, never>; chiefOfStaff?: boolean; section?: string; hidden?: boolean };
   const maus: Candidate = { id: "maus", defaultBot: {}, chiefOfStaff: true };
   const research: Candidate = { id: "research" };
 
   it("finds the workspace's one Chief in any sidebar section, never a hidden one", () => {
-    expect(chiefFor([maus, research], maus)?.id).toBe("maus");
-    expect(chiefFor([{ ...maus, chiefOfStaff: false }, { ...research, chiefOfStaff: true }], maus)?.id).toBe("research");
-    expect(chiefFor([{ ...maus, chiefOfStaff: false }, { id: "sales", section: "Sales", chiefOfStaff: true }], maus)?.id).toBe("sales");
-    expect(chiefFor([{ ...maus, chiefOfStaff: false }, { id: "old", chiefOfStaff: true, hidden: true }], maus)).toBeUndefined();
-  });
-
-  it("offers the person's own bots there to choose from, never Dusk, a hidden bot or someone else's", () => {
-    const bots: Candidate[] = [maus, research, { id: "sales", section: "Sales" }, { id: "gone", hidden: true }, { id: "ada-maus", defaultBot: { person: "ada@example.com" } }];
-    expect(chiefChoices(bots, maus, null).map((bot) => bot.id)).toEqual(["research", "sales"]);
-    expect(chiefChoices([maus], maus, null)).toEqual([]);
+    expect(chiefFor([maus, research])?.id).toBe("maus");
+    expect(chiefFor([{ ...maus, chiefOfStaff: false }, { ...research, chiefOfStaff: true }])?.id).toBe("research");
+    expect(chiefFor([{ ...maus, chiefOfStaff: false }, { id: "sales", section: "Sales", chiefOfStaff: true }])?.id).toBe("sales");
+    expect(chiefFor([{ ...maus, chiefOfStaff: false }, { id: "old", chiefOfStaff: true, hidden: true }])).toBeUndefined();
   });
 
   it("Create makes Dusk the Chief only where there is none, and never takes the role from a Chief someone has", () => {

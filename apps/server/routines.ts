@@ -821,8 +821,8 @@ export class RoutineManager {
     return cloneRun(run);
   }
 
-  markAllSeen(visible: (run: RoutineRun) => boolean = () => true): RoutineRun[] {
-    const due = (run: RoutineRun) => !run.seenAt && isRoutineProblemRun(run) && visible(run);
+  markAllSeen(): RoutineRun[] {
+    const due = (run: RoutineRun) => !run.seenAt && isRoutineProblemRun(run);
     if (!this.runs.some(due)) return [];
     const stampAt = this.now();
     const updated: RoutineRun[] = [];

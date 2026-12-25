@@ -16,10 +16,9 @@ vi.mock("../../state/api", () => ({
 
 import { initialState, StoreContext, type AppState, type Bot } from "@/state/store";
 import { BOT_BUTTON } from "@/lib/bot-button";
-import { inboxVersion, readInboxLine, setInboxView, useInboxLoader } from "@/state/inbox";
+import { readInboxLine, setInboxView, useInboxLoader } from "@/state/inbox";
 import { approvalRow, inboxView, messageRow, questionRow, reportRow, settledRow } from "@/testing/inbox-fixture";
 import type { InboxView } from "../../../../../packages/shared/inbox";
-import { InboxCardSlot } from "./InboxCard";
 import { InboxPanel } from "./InboxPanel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -65,47 +64,15 @@ describe("the inbox panel", () => {
     expect(listed()).toEqual([approvalRow.id, questionRow.id, messageRow.id, reportRow.id]);
   });
 
-  it("answers an ask from its row through the copy's own card, as the chat's buttons do, and marks news done", async () => {
+  it("answers an ask from its row as the chat's own buttons do, and marks news done", async () => {
     await mount(createElement(InboxPanel));
     await click(`[data-inbox-row="${approvalRow.id}"] [data-inbox-action="allow"]`);
-    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "inbox", requestId: "req-approval", behavior: "allow" }));
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "rep-main", requestId: "req-approval", behavior: "allow" }));
     await click(`[data-inbox-row="${questionRow.id}"] [data-inbox-action="close"]`);
-    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "inbox", requestId: "req-question", behavior: "answer" }));
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "scout-main", requestId: "req-question", behavior: "answer" }));
     await click(`[data-inbox-row="${reportRow.id}"] [data-inbox-action="done"]`);
     expect(server.calls).toContainEqual({ path: `/api/inbox/${reportRow.id}/done`, method: "POST" });
     expect(document.querySelector(`[data-inbox-row="${reportRow.id}"]`), "it leaves the list at once").toBeNull();
-  });
-});
-
-describe("the inbox's card in the chat", () => {
-  const lines = (ids: string[]) => createElement("div", null, ...ids.map((id) => createElement(InboxCardSlot, { key: id, threadId: "inbox", messageId: id })));
-
-  it("sits once, under the newest line that needed the person, and opens the inbox", async () => {
-    await mount(lines([settledRow.id, reportRow.id, messageRow.id, questionRow.id, approvalRow.id]));
-    expect(document.querySelectorAll("[data-inbox-card]")).toHaveLength(1);
-    expect(document.querySelector('[data-inbox-card="open"]')!.getAttribute("aria-label")).toBe("2 need you · 2 for your info");
-    expect([...document.querySelectorAll("[data-inbox-card] [data-inbox-row]")].map((row) => (row as HTMLElement).dataset.inboxRow)).toEqual([approvalRow.id, questionRow.id]);
-    expect([...document.querySelectorAll('[data-inbox-card] [data-inbox-action="allow"]')].filter((button) => !button.closest("[data-inbox-row]")),
-      "the line the card sits under answers on its own card").toEqual([]);
-    await click('[data-inbox-card] [data-inbox-choice="Pricing"]');
-    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "inbox", requestId: "req-question", behavior: "answer", message: "Pricing" }));
-    await click('[data-inbox-card] header button');
-    expect(dispatch).toHaveBeenCalledWith({ type: "openTab", tab: { kind: "inbox" } });
-    await mount(createElement(InboxCardSlot, { threadId: "elsewhere", messageId: approvalRow.id }));
-    expect(document.querySelector("[data-inbox-card]"), "never in another conversation").toBeNull();
-  });
-
-  it("shrinks to one line when nothing waits, and moves under a new ask once it lands", async () => {
-    const caughtUp = inboxView([messageRow, reportRow, { ...settledRow }]);
-    shown({ ...caughtUp, anchor: settledRow.id });
-    await mount(lines([settledRow.id, reportRow.id, messageRow.id]));
-    expect(document.querySelector('[data-inbox-card="caught-up"]')?.textContent).toContain("All caught up · 2 for your info");
-    const later = { ...approvalRow, id: "line-later" };
-    await act(async () => { shown({ ...inboxView([later, messageRow, reportRow, settledRow]), anchor: later.id }); });
-    await mount(lines([settledRow.id, reportRow.id, messageRow.id, later.id]));
-    const cards = document.querySelectorAll("[data-inbox-card]");
-    expect(cards).toHaveLength(1);
-    expect(cards[0]!.getAttribute("data-inbox-card")).toBe("open");
   });
 });
 
@@ -120,25 +87,18 @@ describe("answer buttons on an ask", () => {
     expect(button.style.getPropertyValue("--bot-button")).toBe("");
   };
 
-  it("paints Allow on the chat's card and in the panel in ink like grok, even for a bot this app knows", async () => {
-    shown({ ...inboxView(), anchor: questionRow.id });
-    await mount(createElement(InboxCardSlot, { threadId: "inbox", messageId: questionRow.id }), [reporter]);
-    ink('[data-inbox-card] [data-inbox-action="allow"]');
-    expect(answer('[data-inbox-card] [data-inbox-action="deny"]').className.split(" ")).not.toContain(BOT_BUTTON);
+  it("paints Allow in ink like grok, even for a bot this app knows", async () => {
     await act(async () => { readInboxLine(approvalRow.id); });
     await mount(createElement(InboxPanel), [reporter]);
     ink('[data-inbox-reading] [data-inbox-action="allow"]');
   });
 
-  it("keeps the plain primary for a teammate's line and for a bot this app does not know", async () => {
+  it("keeps the plain primary for a reply", async () => {
     await act(async () => { readInboxLine(messageRow.id); });
     await mount(createElement(InboxPanel), [reporter]);
     const send = document.querySelector<HTMLElement>('[data-inbox-reading] button[type="submit"]')!;
     expect(send.className.split(" ")).not.toContain(BOT_BUTTON);
     expect(send.className.split(" ")).toContain("bg-accent");
-    shown({ ...inboxView(), anchor: questionRow.id });
-    await mount(createElement(InboxCardSlot, { threadId: "inbox", messageId: questionRow.id }));
-    expect(answer('[data-inbox-card] [data-inbox-action="allow"]').className.split(" ")).not.toContain(BOT_BUTTON);
   });
 });
 
@@ -149,19 +109,14 @@ describe("keeping the list live", () => {
   }
 
   it("reads the list again whenever what it depends on changes", async () => {
-    const task = (inboxChangedAt?: number, openAsks?: number) => [{ id: "bens-chief", tasks: [{ threadId: "inbox", inbox: true as const, ...(inboxChangedAt ? { inboxChangedAt } : {}), ...(openAsks ? { openAsks } : {}) }] }];
-    expect(inboxVersion([{ id: "solo", tasks: [{ threadId: "t1" }] }]), "nothing is anyone's inbox off a team").toBeNull();
-    const first = inboxVersion(task(5, 2));
-    expect(inboxVersion(task(6, 2))).not.toBe(first);
-    expect(inboxVersion(task(5, 1))).not.toBe(first);
-    await mount(createElement(Loader, { version: first! }));
+    await mount(createElement(Loader, { version: "one" }));
     await settle();
     const reads = () => server.calls.filter((call) => call.path === "/api/inbox").length;
     expect(reads()).toBe(1);
-    await mount(createElement(Loader, { version: first! }));
+    await mount(createElement(Loader, { version: "one" }));
     await settle();
     expect(reads(), "the same version reads nothing").toBe(1);
-    await mount(createElement(Loader, { version: inboxVersion(task(6, 1))! }));
+    await mount(createElement(Loader, { version: "two" }));
     await settle();
     expect(reads()).toBe(2);
   });

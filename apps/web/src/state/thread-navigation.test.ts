@@ -1,5 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { setTeamChats } from "./team-chats";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { markedThread, openBotRow } from "./thread-navigation";
 
 type Task = { threadId: string; activity?: string; unread?: boolean; busy?: boolean; routineRunId?: string; background?: true; archivedAt?: number; createdAt?: number; updatedAt?: number; openedBy?: { botId: string } };
@@ -9,8 +8,6 @@ const opened = (bot: ReturnType<typeof chief>, onScreen = false) => {
   openBotRow(dispatch, bot, onScreen);
   return dispatch.mock.calls.map(([action]) => action);
 };
-
-afterEach(() => setTeamChats(null));
 
 describe("what a bot's row or tile is marked for", () => {
 
@@ -70,11 +67,5 @@ describe("a click on a bot's row or tile", () => {
   it("opens the bot as ever when nothing is marked, or when the main chat itself is what is marked", () => {
     expect(opened(chief([{ threadId: "quiet" }]))).toEqual([{ type: "select", id: "cos" }]);
     expect(opened({ ...chief([work]), tasks: [{ threadId: "main", unread: true, createdAt: 1 }, { threadId: "work" }] })).toEqual([{ type: "select", id: "cos" }]);
-  });
-
-  it("leaves a team's Cloud alone: there a bot's row is the person's own conversation", () => {
-    setTeamChats({ teamId: "acme", member: true });
-    const bot = { ...chief([work]), tasks: [{ threadId: "mine", private: true, createdAt: 3 }, work] };
-    expect(opened(bot as ReturnType<typeof chief>)).toEqual([{ type: "switchTask", botId: "cos", threadId: "mine" }]);
   });
 });

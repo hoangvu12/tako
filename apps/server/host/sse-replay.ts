@@ -5,8 +5,6 @@ export interface ReplayFrame {
   clientFrame: string | null;
   payload: Record<string, unknown> | null;
   changedThreadsFrame?: string;
-  /** Only this person's streams get it. */
-  person?: string;
 }
 
 export const REPLAY_MAX_FRAMES = 500;
