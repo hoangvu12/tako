@@ -75,7 +75,7 @@ export function RoutineBody({ bot, shown, draft, actions, onMoved, onOpenRun }: 
     const name = draft.name.trim() || automation.name, prompt = draft.prompt.trim();
     if (!prompt) return saves.fail("words", t("routines.inline.error.what"));
     const words = { name, prompt };
-    if (await (routine ? saves.routine("words", routine.id, words) : saves.webhook("words", automation.id, words))) draft.drop();
+    await draft.save(() => (routine ? saves.routine("words", routine.id, words) : saves.webhook("words", automation.id, words)));
   };
   const slower = routine && value?.warnings.some((warning) => warning === "frequent" || warning === "spike") ? lessOften(routine.schedule) : null;
   return (

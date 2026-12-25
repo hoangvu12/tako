@@ -259,4 +259,24 @@ describe("a routine's tab", () => {
     await click(document.querySelector<HTMLElement>("[data-routine-action=address]")!);
     expect(alerts()).toEqual(["Kopieren fehlgeschlagen"]);
   });
+
+  it.each([
+    ["longer", "Summarize my inbox and calendar. Skip newsletters."],
+    ["back to what they were", "Summarize my inbox."],
+  ])("keeps the words typed while a save is on its way, %s", async (_how, typed) => {
+    await open();
+    let answer: (saved: unknown) => void = () => {};
+    answers["PATCH /api/routines/r1"] = () => new Promise((resolve) => { answer = resolve; });
+    await type("What to do", "Summarize my inbox and calendar.");
+    await press("Save");
+    await type("What to do", typed);
+    await act(async () => answer({ routine: { ...routine, prompt: "Summarize my inbox and calendar.", updatedAt: 2 } }));
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(state.routines[0]!.prompt).toBe("Summarize my inbox and calendar.");
+    });
+    expect(named("What to do").value).toBe(typed);
+    await press("Save");
+    expect(writes.at(-1)).toEqual(["PATCH /api/routines/r1", expect.objectContaining({ prompt: typed })]);
+  });
 });
