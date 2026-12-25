@@ -83,6 +83,27 @@ describe("startDueTimer", () => {
     timer.stop();
   });
 
+  it("runs work on time though its timer woke before the wall clock got there, then waits retryMs if that run is refused", async () => {
+    const runs: number[] = [];
+    const start = Date.now(), due = start + 5_000;
+    let clockBehind = 0;
+    const timer = startDueTimer({
+      run: async () => { runs.push(Date.now() - start); await new Promise((resolve) => setTimeout(resolve, 2)); },
+      next: () => due,
+      now: () => Date.now() - clockBehind,
+      retryMs: 10_000,
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    clockBehind = 1;
+    await vi.advanceTimersByTimeAsync(4_100);
+    expect(runs).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(runs).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(runs).toHaveLength(4);
+    timer.stop();
+  });
+
   it("runs again straight after a run that a change interrupted with work due now", async () => {
     let release!: () => void;
     const calls: number[] = [];
