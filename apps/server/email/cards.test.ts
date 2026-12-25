@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -275,6 +275,20 @@ describe("an email that waits on its card", () => {
     await at.settled();
     expect(at.sent).toEqual([]);
     expect(at.card()).toMatchObject({ answered: "unavailable" });
+  });
+
+  it.each<MailOutcome>([{ outcome: "sent" }, { outcome: "failed", reason: "Mailbox full." }])("is forgotten when its chat is deleted while it goes out ($outcome)", async (outcome) => {
+    const at = place(), cards = at.start();
+    at.ask(cards);
+    let answer: (outcome: MailOutcome) => void = () => {};
+    at.state.outcome = new Promise((resolve) => { answer = resolve; });
+    at.tap(cards, "allow");
+    await at.settled();
+    at.change({ type: "thread.deleted", threadId: "t1" });
+    answer(outcome);
+    await at.settled();
+    expect(JSON.parse(readFileSync(join(dir, "email-cards.json"), "utf8"))).toEqual([]);
+    expect(at.turns).toEqual([]);
   });
 
   it("shows the whole text of an email it can't read field by field", () => {
