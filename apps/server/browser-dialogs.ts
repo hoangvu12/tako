@@ -11,13 +11,12 @@ export interface PageDialog {
   defaultValue: string;
 }
 
-/** Whether the browser has a page to go back or forward to from the one a tab shows. */
 export interface PageHistory { canGoBack: boolean; canGoForward: boolean }
 
-/** The blank page a tab starts on is no page to go back to. */
 function pageHistory(answer: Record<string, unknown>): PageHistory {
   const { currentIndex, entries } = answer as { currentIndex: number; entries: Array<{ url: string }> };
-  return { canGoBack: currentIndex > (entries[0]!.url === "about:blank" ? 1 : 0), canGoForward: currentIndex < entries.length - 1 };
+  const firstRealPage = entries[0]!.url === "about:blank" ? 1 : 0;
+  return { canGoBack: currentIndex > firstRealPage, canGoForward: currentIndex < entries.length - 1 };
 }
 
 /** Only what the engine drives through this machine is ever addressed. */
@@ -88,7 +87,6 @@ export class DialogWatch {
     this.#onChange(open?.dialog ?? null);
   }
 
-  /** Undefined until the browser has answered for that tab. */
   historyOf(targetId: string): PageHistory | undefined {
     return [...this.#pages.values()].find((page) => page.targetId === targetId)?.history;
   }

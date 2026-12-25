@@ -26,7 +26,6 @@ const enabled = forced || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_
 if (!enabled) {
   console.log(`skipping browser fill e2e: no agent-browser binary resolves (looked in ${UI_TOOLS_DIR}, DUSK_AGENT_BROWSER_PATH and PATH); set DUSK_UI_E2E=1 to install the pinned release`);
 }
-/** Two pages, each a person tells apart by its title. */
 const LINKED = (name: string) => `<!doctype html><title>${name}</title><body style="margin:0"><h1>${name}</h1><a id="next" href="/b" style="position:absolute;left:0;top:100px;width:300px;height:100px;background:#ddd">Next</a>`;
 const run = enabled ? it : it.skip;
 const posix = process.platform !== "win32";

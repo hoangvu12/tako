@@ -29,7 +29,6 @@ export function threadOfTabLabel(label: unknown): string | null {
   return THREAD_ID.test(threadId) ? threadId : null;
 }
 
-/** The DevTools target of the tab in front, from the live stream's tabs. */
 export function frontTarget(tabs: unknown): string | undefined {
   const front = Array.isArray(tabs) ? tabs.find((tab) => tab?.active === true) as { targetId?: unknown } | undefined : undefined;
   return typeof front?.targetId === "string" ? front.targetId : undefined;
