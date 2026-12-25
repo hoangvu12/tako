@@ -26,15 +26,6 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   }
 }
 
-export interface NotificationBotIdentity {
-  id: string;
-  avatarUrl?: string | null;
-}
-
-function buildNotificationOptions(bot: NotificationBotIdentity): NotificationOptions {
-  return { tag: `tako:${bot.id}`, icon: bot.avatarUrl ?? undefined };
-}
-
 export function bannerTiming(frame: Pick<NotifyFrame, "kind">, phone: unknown): "skip" | "hold" | "now" {
   if (phone === "viewing") return frame.kind === "spend" ? "hold" : "skip";
   return phone === "open" ? "hold" : "now";
@@ -97,8 +88,8 @@ function presentNotification(
 
   const options: NotificationOptions = {
     body: frame.body,
-    ...buildNotificationOptions({ id: frame.botId, avatarUrl }),
-    ...(spend ? { tag: "tako:spend", icon: undefined } : {}),
+    tag: spend ? "tako:spend" : `tako:${frame.botId}`,
+    icon: spend ? undefined : avatarUrl ?? undefined,
     silent: true,
   };
   const shownByPage = () => {

@@ -6,7 +6,6 @@ import {
   SHORTCUT_GROUPS,
   shortcutGroupsFor,
   shouldOpenKeyboardShortcuts,
-  shortcutKeysForPlatform,
 } from "./keyboard-shortcuts";
 
 describe("keyboard-shortcuts", () => {

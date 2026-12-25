@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-import en from "@/locales/en.json";
 import type { Bot, InstanceInfo } from "@/state/store";
 import {
   instanceSupportsLocalComputer,

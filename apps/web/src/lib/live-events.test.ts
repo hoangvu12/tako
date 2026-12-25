@@ -10,7 +10,6 @@ import {
   liveEventsUrl,
   openLiveEvents,
   retryLiveEventsNow,
-  shouldReconnectLiveEvents,
   type LiveEventSourceLike,
   type LiveEventsPlatform,
 } from "./live-events";

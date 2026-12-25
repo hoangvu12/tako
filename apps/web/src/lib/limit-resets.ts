@@ -41,8 +41,9 @@ function displayName(engine: string, name: string | undefined): string {
   return KNOWN[engine] && (!name || name === engine) ? KNOWN[engine] : name || engine;
 }
 
-export function rememberLimits(report: EngineLimitsReport, deviceId = THIS_DEVICE): void {
+export function rememberLimits(next: Partial<EngineLimitsReport> | null | undefined, deviceId = THIS_DEVICE): void {
   const limits = limitsOf(deviceId);
+  const report = { checkedAt: next?.checkedAt ?? 0, engines: Array.isArray(next?.engines) ? next.engines : [] };
   limits.report = report;
   for (const limit of report.engines) { limit.name = displayName(limit.engine, limit.name); names.set(limit.engine, limit.name); }
   for (const listener of limits.listeners) listener(report);
