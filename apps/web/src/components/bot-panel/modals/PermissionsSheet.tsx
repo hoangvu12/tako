@@ -196,23 +196,6 @@ function DailyCapDialog({ cap, onSave, onClose }: { cap: number; onSave: (cap: n
       canSave={valid && parsed !== cap}
       onSave={() => onSave(parsed)}
       onClose={onClose}
-      nativeForm={{
-        fields: [{
-          id: "cap",
-          label: t("botPanel.sheet.perDay"),
-          value: String(cap),
-          kind: "number",
-          integer: true,
-          min: 1,
-          max: 1000,
-          required: true,
-          autoFocus: true,
-        }],
-        onSaved: (values) => {
-          const next = Number((values.cap ?? "").trim());
-          if (Number.isInteger(next) && next >= 1 && next <= 1000 && next !== cap) onSave(next);
-        },
-      }}
     >
       <FormField label={t("botPanel.sheet.perDay")}>
         <input

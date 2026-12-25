@@ -11,7 +11,6 @@ import { OfflineLine, OffWhen, OffWhileOffline } from "../OfflineDevice";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { TabBoundary } from "./TabBoundary";
 import { panelTabs, phoneApp, screenViewAllowed } from "@/lib/store-app";
-import { wakeSystemControls } from "@/lib/system-control";
 import { feel, phoneTabFade, phoneTabSlide } from "@/mobile/motion";
 import { closesOnBack } from "@/mobile/Sheet";
 import { SheetPush } from "@/mobile/SheetPush";
@@ -80,13 +79,11 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   // only a tab picked from the tabs swaps in; coming back from a page, the list is simply there under the wipe
   const [tabSwapped, setTabSwapped] = useState(false);
   const openTab = (next: PanelTab) => {
-    wakeSystemControls();
     go({ tab: next });
     setTabSwapped(true);
   };
   const openPage = (next: SimplePageId) => {
     if (next === "settings") return go({ tab: "advanced" });
-    wakeSystemControls();
     setStack((current) => [...current, next]);
     setEditorOpen(false);
     setEditingInstructions(false);
@@ -94,14 +91,12 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   };
   const closeEditor = useCallback(() => {
     setEditorOpen(false);
-    wakeSystemControls();
     // The card held focus: hand it back to the avatar that opened it, before the card goes, not to the page body.
     editorRef.current?.querySelector<HTMLElement>("[data-panel-avatar]")?.focus();
   }, []);
   const phone = phoneApp();
   useEffect(() => (phone && editorOpen ? closesOnBack(closeEditor) : undefined), [phone, editorOpen, closeEditor]);
   const back = () => {
-    wakeSystemControls();
     setTabSwapped(false);
     setStack((current) => current.slice(0, -1));
     scrollTop();
@@ -189,7 +184,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
               bot={bot}
               patch={derived.patch}
               editorOpen={editorOpen}
-              onToggleEditor={() => { wakeSystemControls(); setEditorOpen((open) => !open); }}
+              onToggleEditor={() => setEditorOpen((open) => !open)}
             />
           </OffWhileOffline>
           <OfflineLine name={bot.name} />
@@ -201,7 +196,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
               </>
             )
           ) : (
-            <AnimatePresence onExitComplete={wakeSystemControls}>
+            <AnimatePresence>
               {editorOpen && (
                 <motion.div
                   key="avatar-scrim"
@@ -326,7 +321,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   );
 
   const popTo = useCallback((depth: number) => {
-    wakeSystemControls();
     setTabSwapped(false);
     setStack((current) => current.slice(0, depth));
   }, []);

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/cn";
@@ -7,8 +7,6 @@ import { cssCurve, desktopMotion } from "@/lib/desktop-motion";
 import { motionReduced, playGhostExit } from "@/lib/ghost-exit";
 import { pacedMs } from "@/lib/motion-speed";
 import { feel } from "@/mobile/motion";
-import { isGlassDark, safeBottomPx, useGlassPill } from "@/mobile/native-glass-overlays";
-import { PlatformContext } from "@/mobile/platform";
 import { Icon } from "../Icon";
 import { rowButtonCls } from "./GrokDialog";
 
@@ -29,14 +27,10 @@ export function Toast({ text, tone = "done", action, onDone, timeoutMs, classNam
   className?: string;
   "data-notice-toast"?: string;
 }) {
-  const glass = useContext(PlatformContext)?.glass;
-  const uid = useId();
   const error = tone === "error";
   const ms = timeoutMs ?? (action ? UNDO_TOAST_MS : TOAST_MS);
   const done = useRef(onDone);
   done.current = onDone;
-  const actionRef = useRef(action);
-  actionRef.current = action;
   const [held, setHeld] = useState(false);
   const left = useRef(ms);
   // the clock restarts only when the words change, not on every render of a caller's inline onDone
@@ -51,26 +45,9 @@ export function Toast({ text, tone = "done", action, onDone, timeoutMs, classNam
     };
   }, [ms, text, held]);
   const node = useRef<HTMLDivElement>(null);
-  const [measuredText, setMeasuredText] = useState("");
-  const [offset, setOffset] = useState(96);
-  useLayoutEffect(() => {
-    if (!glass?.pill) return;
-    if (typeof text !== "string") {
-      setMeasuredText(node.current?.querySelector("[data-toast-text]")?.textContent?.trim() ?? "");
-    }
-    const composer = document.querySelector<HTMLElement>('.tako-mobile [data-tour="composer"]');
-    const sheetOpen = Boolean(document.querySelector(".mobile-sheet-layer"));
-    const rect = !sheetOpen && composer ? composer.getBoundingClientRect() : null;
-    if (rect && rect.height > 0 && rect.top < window.innerHeight) {
-      setOffset(Math.max(28, Math.round(window.innerHeight - rect.top + 12)));
-    } else {
-      setOffset(Math.round(safeBottomPx() + 28));
-    }
-  }, [glass, text]);
   // on a desktop the toast sits over the chat column, so a sidebar beside it in a narrow window never runs under it
   const [column, setColumn] = useState<{ center: number; width: number } | null>(null);
   useLayoutEffect(() => {
-    if (glass?.pill) return;
     const place = () => {
       const main = document.querySelector("main")?.getBoundingClientRect();
       setColumn(main && main.width > 0 && main.width < window.innerWidth - 1 ? { center: Math.round(main.left + main.width / 2), width: Math.round(main.width) } : null);
@@ -78,41 +55,19 @@ export function Toast({ text, tone = "done", action, onDone, timeoutMs, classNam
     place();
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
-  }, [glass]);
-  const pillText = typeof text === "string" ? text : measuredText;
-  const nativePill = useGlassPill(
-    glass,
-    "bottom",
-    pillText
-      ? {
-          id: `toast:${uid}`,
-          text: pillText,
-          tone: error ? "error" : "success",
-          symbol: error ? "exclamationmark.circle.fill" : "checkmark",
-          offset,
-          dark: isGlassDark(),
-          actionLabel: action?.label,
-          actionDisabled: action?.disabled,
-          dismissible: true,
-        }
-      : null,
-    {
-      onAction: () => actionRef.current?.onClick(),
-      onDismiss: () => done.current(),
-    },
-  );
-  useToastLeave(node, nativePill);
+  }, []);
+  useToastLeave(node);
   const release = (event: FocusEvent<HTMLDivElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHeld(false);
   };
   const toast = (
-    <div ref={node} {...rest} role={error ? "alert" : "status"} aria-live={error ? "assertive" : "polite"} data-kind={tone} className={cn("ui-toast", nativePill && "pointer-events-none opacity-0", className)}
+    <div ref={node} {...rest} role={error ? "alert" : "status"} aria-live={error ? "assertive" : "polite"} data-kind={tone} className={cn("ui-toast", className)}
       style={column ? { insetInlineStart: column.center, width: `min(440px, ${column.width - 32}px)` } : undefined}
       onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={release}>
       <span aria-hidden="true" className={cn("inline-flex shrink-0", error ? "text-danger" : "text-ink-secondary")}>
         <Icon name={error ? "exclamation-circle" : "check"} size={13} />
       </span>
-      <span data-toast-text="" className="min-w-0 flex-1 break-words">{text}</span>
+      <span className="min-w-0 flex-1 break-words">{text}</span>
       {action && <button type="button" disabled={action.disabled} onClick={action.onClick} className={rowButtonCls}>{action.label}</button>}
       <button type="button" aria-label={t("chat.error.dismiss")} onClick={onDone} className="ui-toast-close">
         <Icon name="close" size={12} />
@@ -124,13 +79,11 @@ export function Toast({ text, tone = "done", action, onDone, timeoutMs, classNam
 
 /** The toast leaves the way it came, from wherever it is, as it unmounts: on the desktop at a pick with a toast motion,
  * on the phone as its feel has toasts leave. */
-function useToastLeave(node: RefObject<HTMLDivElement | null>, skip = false) {
+function useToastLeave(node: RefObject<HTMLDivElement | null>) {
   const held = useRef<HTMLDivElement | null>(null);
-  const skipRef = useRef(skip);
-  skipRef.current = skip;
   useLayoutEffect(() => { held.current = node.current; });
   useLayoutEffect(() => () => {
-    if (skipRef.current || motionReduced()) return;
+    if (motionReduced()) return;
     const exit = toastExit();
     if (!exit) return;
     playGhostExit(held.current, document.body, (ghost) => [ghost.animate(

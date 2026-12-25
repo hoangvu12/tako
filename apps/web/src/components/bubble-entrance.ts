@@ -1,8 +1,6 @@
-import { FOLLOW, PHONE_SEND_FLOW, SEND_FLIGHT_MS, SEND_LANDED_MS, SEND_MOTION, glideOffset, sendEase, sendEaseAcross, sendFlow, sendRowsEase, springTiming } from "@/hooks/use-arrival-flow";
+import { PHONE_SEND_FLOW, SEND_FLIGHT_MS, SEND_LANDED_MS, glideOffset, sendEase, sendEaseAcross, sendFlow, sendRowsEase, springTiming } from "@/hooks/use-arrival-flow";
 import { morphFrames, type Box } from "./send-morph";
-import { composerWords, onFlightLanded, sendFlyer, type FlightGlide, type SendFlyer } from "@/lib/composer-words";
-import { distanceToEnd, noteRestingBubble } from "./flight-plan";
-import { bezierOf, cssBezier, pacedSpring } from "@/lib/motion-speed";
+import { cssBezier, pacedSpring } from "@/lib/motion-speed";
 import { PHONE_CHAT_MOTION } from "@/lib/phone-chat-motion";
 import { phoneApp } from "@/lib/store-app";
 import { holdUpdatesFor } from "@/state/send-hold";
@@ -32,38 +30,25 @@ export const SEND_HOLD_MS = SEND_LANDED_MS + HOLD_PAST_MS;
 type Field = { text: Box; fontSize: number; ink: string; bottom: number };
 let launch: { sendId: string; at: number; field: Field | null } | null = null;
 
-/** Read as the send goes, before anything in the page has changed. The page's field sits where the phone's native field
- * draws its words, so its box is theirs. */
+/** Read as the send goes, before anything in the page has changed. */
 function sentFrom(): Field | null {
   const composer = globalThis.document?.querySelector<HTMLElement>("[data-tour=composer]");
   const field = composer?.querySelector<HTMLTextAreaElement>("textarea");
   const shell = composer?.getBoundingClientRect();
   if (!composer || !field || !shell || shell.height === 0) return null;
   const style = getComputedStyle(field);
-  const ink = inkOf(getComputedStyle(composer).color);
-  // a native field draws the words itself, over the page's hidden one, and says where
-  const native = html()?.dataset.nativeGlassComposer !== undefined ? composerWords() : null;
-  if (native) return { text: native, fontSize: native.size, ink, bottom: shell.bottom };
+  const ink = getComputedStyle(composer).color;
   const box = field.getBoundingClientRect();
   const pad = (side: string) => parseFloat(style.getPropertyValue(`padding-${side}`)) || 0;
   const text = { x: box.left + pad("left"), y: box.top + pad("top"), w: box.width - pad("left") - pad("right"), h: box.height - pad("top") - pad("bottom") };
   return { text, fontSize: parseFloat(style.fontSize) || 16, ink, bottom: shell.bottom };
 }
 
-const html = () => globalThis.document?.documentElement;
-
-/** The words' ink in the field: a field drawn natively over a hidden one leaves the page's colour clear, so the page's
- * own ink stands in for it. */
-function inkOf(color: string): string {
-  const alpha = /rgba\([^)]*,\s*([\d.]+)\)/.exec(color);
-  return alpha && Number(alpha[1]) < 0.5 ? getComputedStyle(document.body).color : color;
-}
-
 /** A send from this window's composer, noted as it goes, so only its own bubble plays the entrance. */
 export function noteSendLaunch(sendId: string): void {
   launch = { sendId, at: Date.now(), field: phoneApp() ? sentFrom() : null };
-  // the phone's page-drawn field: its words are lifted above the composer before it empties
-  if (phoneApp() && html()?.dataset.nativeGlassComposer === undefined) {
+  // the words are lifted above the composer before its field empties
+  if (phoneApp()) {
     const field = document.querySelector<HTMLTextAreaElement>("[data-tour=composer] textarea");
     if (field) launchWebFlight(field);
   }
@@ -80,28 +65,7 @@ export function hasSendLaunch(sendId: string | undefined): boolean {
 export function dropSendLaunch(sendId: string | undefined): null {
   if (!hasSendLaunch(sendId)) return null;
   launch = null;
-  if (html()?.dataset.nativeGlassComposer !== undefined) sendFlyer()?.drop();
   return null;
-}
-
-/** The glide the column runs now, the newest one when several add up; FOLLOW's own when none runs. */
-function currentGlide(column: HTMLElement | null): FlightGlide {
-  const anims = column && typeof column.getAnimations === "function" ? column.getAnimations() : [];
-  const glide = anims[anims.length - 1];
-  const timing = glide?.effect?.getTiming();
-  const curve = bezierOf(String(timing?.easing ?? FOLLOW.easing));
-  const elapsed = typeof glide?.currentTime === "number" ? glide.currentTime : 0;
-  return { duration: Number(timing?.duration) || FOLLOW.duration, curve: curve?.length === 4 ? curve : [0.25, 0.46, 0.45, 0.94], at: Date.now() - elapsed };
-}
-
-/** Resolves once the column's glides have run out, or after `cap` ms if new ones keep it moving. */
-function glidesDone(column: HTMLElement | null, cap: number): Promise<void> {
-  const anims = column && typeof column.getAnimations === "function" ? column.getAnimations() : [];
-  if (!anims.length) return Promise.resolve();
-  return Promise.race([
-    Promise.all(anims.map((anim) => anim.finished.catch(() => undefined))).then(() => undefined),
-    new Promise<void>((done) => setTimeout(done, cap)),
-  ]);
 }
 
 const canAnimate = (el: Element) => typeof (el as HTMLElement).animate === "function";
@@ -119,8 +83,6 @@ export function enterFromComposer(bubble: HTMLElement, sendId: string | undefine
   const field = launch?.field ?? null;
   launch = null;
   if (!phoneApp()) { riseFromComposer(bubble, reduced); return; }
-  const flyer = html()?.dataset.nativeGlassComposer !== undefined ? sendFlyer() : null;
-  if (flyer) { flyFromNativeField(bubble, flyer, reduced); return; }
   if (flyWebFlight(bubble, reduced)) {
     // the words fly from the frame this commit draws, which a slow phone reaches well after the press: what waits on
     // the send waits on that clock, or the working line lands under a bubble still in flight
@@ -177,61 +139,6 @@ function morphOut(bubble: HTMLElement, field: Field): void {
   const restore = () => { for (const [el, origin] of origins) el.style.transformOrigin = origin; };
   played.addEventListener("finish", restore);
   played.addEventListener("cancel", restore);
-}
-
-/** The native composer carries the words over its glass to where this bubble rests, so the bubble waits unseen until
- * they land, shows, and a committed frame later the native copy goes. */
-function flyFromNativeField(bubble: HTMLElement, flyer: SendFlyer, reduced: boolean): void {
-  if (reduced) bubble.animate([{ opacity: 0 }, { opacity: 1 }], SEND_ENTER);
-  else bubble.style.opacity = "0";
-  let shown = reduced;
-  const show = () => { if (!shown) { shown = true; bubble.style.opacity = ""; } };
-  const safety = setTimeout(show, SEND_FLIGHT_MS + 700);
-  const column = bubble.closest<HTMLElement>("[role=log]");
-  let scrolledUp = false;
-  const rest = () => {
-    const box = bubble.getBoundingClientRect();
-    // a list scrolled up goes to its end with the send: the bubble rests where that leaves it
-    const ahead = column && scrolledUp ? distanceToEnd(column) : 0;
-    return { x: box.left, y: box.top - (column ? glideOffset(column) : 0) - ahead, box };
-  };
-  queueMicrotask(() => {
-    if (!bubble.isConnected) { clearTimeout(safety); return; }
-    scrolledUp = column !== null && distanceToEnd(column) > 2;
-    const start = rest();
-    const rect = start.box;
-    const glide = rect.top - start.y;
-    const style = getComputedStyle(bubble);
-    const n = (name: string) => parseFloat(style.getPropertyValue(name)) || 0;
-    const bubbleBox = { x: rect.left, y: rect.top - glide, w: rect.width, h: rect.height };
-    const text = { x: bubbleBox.x + n("padding-left"), y: bubbleBox.y + n("padding-top"), w: rect.width - n("padding-left") - n("padding-right"), h: rect.height - n("padding-top") - n("padding-bottom") };
-    noteRestingBubble(bubbleBox);
-    void flyer.fly({
-      bubble: bubbleBox, text,
-      radii: [n("border-top-left-radius"), n("border-top-right-radius"), n("border-bottom-right-radius"), n("border-bottom-left-radius")],
-      ground: style.backgroundColor, ink: style.color,
-      fontSize: parseFloat(style.fontSize) || 17, lineHeight: parseFloat(style.lineHeight) || 24,
-      duration: SEND_FLIGHT_MS, spring: SEND_MOTION.rise, across: SEND_MOTION.across, reduced,
-    }).then((id) => {
-      if (id === null) { clearTimeout(safety); show(); return; }
-      // a row arriving under the bubble mid-flight (the bot's working line) moves where it rests: the words follow
-      let sent = { x: 0, y: 0 };
-      const follow = () => {
-        if (shown || !bubble.isConnected) return;
-        const now = rest();
-        const moved = { x: now.x - start.x, y: now.y - start.y };
-        if (Math.abs(moved.x - sent.x) > 0.5 || Math.abs(moved.y - sent.y) > 0.5) { sent = moved; flyer.shift(id, moved.x, moved.y, currentGlide(column)); }
-        requestAnimationFrame(follow);
-      };
-      follow();
-      // the words may come home before the list has risen under them: the bubble shows once both rest
-      onFlightLanded(id, () => void glidesDone(column, FOLLOW.duration).then(() => {
-        clearTimeout(safety);
-        show();
-        requestAnimationFrame(() => requestAnimationFrame(() => flyer.end(id)));
-      }));
-    });
-  });
 }
 
 /** A bubble too tall to morph starts wholly under the composer and rises into its place with the column. */

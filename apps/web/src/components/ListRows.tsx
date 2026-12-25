@@ -1,20 +1,15 @@
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEventHandler, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEventHandler, type ReactNode, type Ref } from "react";
 import { Check, ChevronRight, Copy, type GlyphIcon } from "../icons";
 
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
-import { plainDialogText, systemDialogs, type SystemFormOptions } from "@/lib/system-dialog";
-import { BAR_RANK, useChrome, useNativeBar, useSheetPushDepth } from "@/mobile/chrome";
-import { useNativeTrail } from "@/mobile/native-push";
-import type { MobileChrome } from "@/mobile/platform";
 import { Icon } from "./Icon";
 import { SteadyLabel } from "./ui/SteadyLabel";
 import { DialogPane, fieldLabelCls, GrokDialog, mdPrimaryCls, mdSecondaryCls, rowButtonCls, rowPrimaryCls } from "./ui/GrokDialog";
 import { SelectPill, type SelectPillOption } from "./ui/SelectPill";
 import { Toggle } from "./ui/Toggle";
 import { EmptyNote, type TakoPictureProps } from "./ui/TakoPicture";
-import { useOffReason } from "./OfflineDevice";
 import { useSpot } from "./settings-spot";
 
 /* The one row list the side panel, Settings and the settings sheets all draw: a small grey label over a white 12px card,
@@ -527,68 +522,6 @@ export function SheetPane({ title, footer, children, ...rest }: { title: string;
 }
 
 function OwnSheetPane({ title, footer, children, ...rest }: { title: string; footer?: ReactNode; children: ReactNode; "data-panel-modal"?: string }) {
-  const chrome = useChrome();
-  if (chrome?.beginPush && chrome.commitPush && chrome.popPage) {
-    return <NativeOwnSheetPane chrome={chrome} title={title} footer={footer} {...rest}>{children}</NativeOwnSheetPane>;
-  }
-  return <WebOwnSheetPane title={title} footer={footer} {...rest}>{children}</WebOwnSheetPane>;
-}
-
-function NativeOwnSheetPane({ chrome, title, footer, children, ...rest }: {
-  chrome: MobileChrome;
-  title: string;
-  footer?: ReactNode;
-  children: ReactNode;
-  "data-panel-modal"?: string;
-}) {
-  const pushDepth = useSheetPushDepth();
-  const [committed, setCommitted] = useState<SubPage[]>([]);
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const titleId = useId();
-  const trail = useNativeTrail<SubPage>(chrome, (_removed, remaining) => setCommitted(remaining));
-
-  const open = useCallback((id: string, pageTitle: string) => {
-    trail.push(() => ({ id, title: pageTitle }), (page, pushedTrail) => {
-      setCommitted(pushedTrail ?? ((current) => [...current, page]));
-      scrollerRef.current?.scrollTo({ top: 0 });
-    });
-  }, [trail]);
-
-  const back = useCallback(() => {
-    if (!trail.back()) setCommitted((current) => current.slice(0, -1));
-  }, [trail]);
-
-  const top = committed.at(-1);
-  const rank = BAR_RANK.sheetPushed + (pushDepth + committed.length) * 0.01;
-  useNativeBar(rank, top ? {
-    title: top.title,
-    leading: [{ id: "back", symbol: "chevron.backward", label: t("mobile.sheet.back") }],
-    trailing: [],
-  } : null, { back });
-
-  const nav = useMemo<SubPageNav>(() => ({
-    at: top?.id,
-    open,
-    back,
-    stack: committed,
-  }), [top?.id, open, back, committed]);
-
-  return (
-    <section {...rest} aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
-      <PaneHeader title={top?.title ?? title} headingId={titleId} />
-      <div ref={scrollerRef} data-wipe-scroll="" className="settings-scroll">
-        <div className="settings-pane">
-          <SubPageContext.Provider value={nav}>
-            <PanelSections>{children}</PanelSections>
-          </SubPageContext.Provider>
-          {footer && !top && <div className="flex shrink-0 items-center justify-end gap-2">{footer}</div>}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function WebOwnSheetPane({ title, footer, children, ...rest }: { title: string; footer?: ReactNode; children: ReactNode; "data-panel-modal"?: string }) {
   const [stack, setStack] = useState<SubPage[]>([]);
   const titleId = useId();
   const at = JSON.stringify(stack);
@@ -623,7 +556,7 @@ function WebOwnSheetPane({ title, footer, children, ...rest }: { title: string; 
 
 /** Grok's compact form dialog for typing something in (a name, a key, a login): fields, then a quiet Cancel and an ink
  * Save on the right. Always its own sheet, even when opened from inside a railed sheet's pane. */
-export function FormDialog({ title, description, saveLabel = t("common.save"), busyLabel = saveLabel, cancelLabel, canSave = true, busy = false, error, width = 400, onSave, onClose, nativeForm, children, ...rest }: {
+export function FormDialog({ title, description, saveLabel = t("common.save"), busyLabel = saveLabel, cancelLabel, canSave = true, busy = false, error, width = 400, onSave, onClose, children, ...rest }: {
   title: ReactNode;
   description?: ReactNode;
   saveLabel?: string;
@@ -636,37 +569,15 @@ export function FormDialog({ title, description, saveLabel = t("common.save"), b
   /** without it the dialog has only a Done that closes it, for fields that save as they change */
   onSave?: () => void | Promise<unknown>;
   onClose: () => void;
-  /** When supplied on iOS, presents a native SwiftUI modal Form sheet instead of a web dialog. */
-  nativeForm?: Omit<SystemFormOptions, "title" | "description" | "saveLabel" | "cancelLabel"> & {
-    onSaved?: (values: Record<string, string>) => void;
-  };
   children: ReactNode;
   "data-panel-modal"?: string;
 }) {
   const formId = useId();
-  const dialogs = systemDialogs();
-  const nativeTitle = dialogs && nativeForm ? plainDialogText(title)?.trim() : null;
-  if (dialogs && nativeForm && nativeTitle) {
-    const nativeDesc = description ? plainDialogText(description)?.trim() || undefined : undefined;
-    return (
-      <NativeFormDialog
-        title={nativeTitle}
-        description={nativeDesc}
-        saveLabel={saveLabel}
-        cancelLabel={cancelLabel}
-        nativeForm={nativeForm}
-        onClose={onClose}
-      />
-    );
-  }
-  const runSave = () => {
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
     if (!onSave) { onClose(); return; }
     if (!canSave || busy) return;
     void onSave();
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    runSave();
   };
   return (
     <DialogPane.Provider value={false}>
@@ -676,12 +587,6 @@ export function FormDialog({ title, description, saveLabel = t("common.save"), b
         description={description}
         width={width}
         onClose={onClose}
-        nativeAction={{
-          label: onSave ? busy ? busyLabel : saveLabel : t("common.done"),
-          role: onSave ? "confirm" : "done",
-          disabled: Boolean(onSave) && (!canSave || busy),
-          onPress: runSave,
-        }}
         alwaysOnFooter={onSave
           ? <button type="button" className={mdSecondaryCls} onClick={onClose}>{cancelLabel ?? t("common.cancel")}</button>
           : <button type="submit" form={formId} className={mdPrimaryCls}>{t("common.done")}</button>}
@@ -696,47 +601,6 @@ export function FormDialog({ title, description, saveLabel = t("common.save"), b
       </GrokDialog>
     </DialogPane.Provider>
   );
-}
-
-function NativeFormDialog({ title, description, saveLabel, cancelLabel, nativeForm, onClose }: {
-  title: string;
-  description?: string;
-  saveLabel?: string;
-  cancelLabel?: string;
-  nativeForm: Omit<SystemFormOptions, "title" | "description" | "saveLabel" | "cancelLabel"> & {
-    onSaved?: (values: Record<string, string>) => void;
-  };
-  onClose: () => void;
-}) {
-  const offReason = useOffReason();
-  const latest = useRef({ nativeForm, onClose, offReason });
-  latest.current = { nativeForm, onClose, offReason };
-
-  useEffect(() => {
-    const dialogs = systemDialogs();
-    if (!dialogs) return;
-    let alive = true;
-    const { fields, requireChange } = latest.current.nativeForm;
-    void dialogs.form({
-      title,
-      description,
-      saveLabel,
-      cancelLabel,
-      fields,
-      requireChange,
-      onSubmit: (values) => latest.current.offReason ?? latest.current.nativeForm.onSubmit?.(values),
-    }).then((result) => {
-      if (!alive) return;
-      if (result.saved) latest.current.nativeForm.onSaved?.(result.values);
-      latest.current.onClose();
-    });
-    return () => {
-      alive = false;
-      dialogs.dismissForm?.();
-    };
-  }, [title, description, saveLabel, cancelLabel]);
-
-  return null;
 }
 
 /** A labelled field inside a FormDialog. */

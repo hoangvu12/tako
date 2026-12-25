@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { useStore, type Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { openBotSettings } from "@/lib/open-settings";
-import { wakeSystemControls } from "@/lib/system-control";
 import { VoiceChatCard } from "./DetailsTab";
 import { LibrarySection } from "./LibraryTab";
 import { FilesSection, useFiles } from "../documents/FilesSection";
@@ -34,11 +33,7 @@ export function AdvancedTab({ bot, derived, onOpen }: {
   const [phonePage, setPhonePage] = useState<SheetPage | null>(null);
   const lastPhonePage = useRef<SheetPage | null>(null);
   if (phonePage) lastPhonePage.current = phonePage;
-  const openOnPhone = (page: SheetPage) => {
-    wakeSystemControls();
-    setPhonePage(page);
-  };
-  const openPage = (page: SheetPage) => phoneApp() ? openOnPhone(page) : dispatch(openBotSettings({ id: bot.id, row: page }));
+  const openPage = (page: SheetPage) => phoneApp() ? setPhonePage(page) : dispatch(openBotSettings({ id: bot.id, row: page }));
 
   useEffect(() => {
     if (!request) return;
@@ -46,7 +41,7 @@ export function AdvancedTab({ bot, derived, onOpen }: {
     const linkNonce = link?.nonce ?? 0;
     if (linkNonce !== 0 && linkNonce === openedForLink) return;
     openedForLink = linkNonce;
-    if (phoneApp()) openOnPhone(request.page);
+    if (phoneApp()) setPhonePage(request.page);
     else dispatch(openBotSettings({ id: bot.id, row: request.page }));
   }, [request, link, bot.id, dispatch]);
 

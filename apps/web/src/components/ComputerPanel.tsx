@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveDesktop } from "./live-desktop-module";
 import { lastScreen, rememberScreen, SteadyImage } from "./bot-panel/last-screen";
 import { phoneApp } from "@/lib/store-app";
-import { confirmWithSystem } from "@/lib/system-dialog";
 import { z } from "zod";
 import { waitForLocalVmReady } from "@/lib/local-vm-readiness";
 import { api, ApiError, currentTaskBot, useStore, type Bot } from "@/state/store";
@@ -750,7 +749,7 @@ export function ComputerPanel({
   // a new computer from the current version: the old one goes, then provision makes it again on the bot's home volume
   const replaceComputer = async (keepsFiles: boolean) => {
     if (computerAction.current) return;
-    if (!keepsFiles && !(await confirmWithSystem(t("computer.problem.replaceLoses", { name: bot.name }), t("common.ok"), { cancelLabel: t("common.cancel") }))) return;
+    if (!keepsFiles && !window.confirm(t("computer.problem.replaceLoses", { name: bot.name }))) return;
     const controller = new AbortController();
     computerAction.current = controller;
     setPending("replace");

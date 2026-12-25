@@ -80,7 +80,7 @@ export function ComputerFullscreen({
   trackpadMode?: boolean;
   onToggleTrackpad?: () => void;
   onRecenterPointer?: () => void;
-  onPasteFromPhone?: (text?: string) => void;
+  onPasteFromPhone?: () => void;
   onCopyToPhone?: () => void;
   embedded?: boolean;
   expanded?: boolean;

@@ -88,7 +88,7 @@ function anchorShift(el: HTMLElement, anchor: ScrollAnchor, lift: number): numbe
 /** WebKit on iOS drops a scrollTop written while a finger or a fling is moving the list (the fling carries on from where
  * it was), so there the content is drawn shifted until the list comes to rest. */
 const scrollWritesLostMidFling = () =>
-  globalThis.document?.documentElement?.dataset?.mobileApp === "ios" || /iP(hone|ad|od)/.test(globalThis.navigator?.userAgent ?? "");
+  /iP(hone|ad|od)/.test(globalThis.navigator?.userAgent ?? "");
 const FLING_REST_MS = 120;
 
 const JUMP_MS = 250;

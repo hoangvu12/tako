@@ -347,17 +347,6 @@ export function restoreComposerDraft(id: string, draft: DraftRestore): void {
   for (const listener of restoreListeners.get(id) ?? []) listener(draft);
 }
 
-export function appendComposerDraft(id: string, text: string): void {
-  const store = savedHereIfAllowed();
-  const current = getDraft(store, id);
-  markDraftEdited(id);
-  restoreComposerDraft(id, {
-    text: current ? `${current}\n\n${text}` : text,
-    attachments: getDraftAttachments(store, id),
-    channelMode: getDraftChannelMode(store, id),
-  });
-}
-
 export function prependComposerDraft(id: string, text: string): void {
   const store = savedHereIfAllowed();
   const current = getDraft(store, id);

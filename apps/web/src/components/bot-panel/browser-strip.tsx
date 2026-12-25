@@ -5,7 +5,6 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { blankPage, pageTitle, siteOf, tabLetter } from "@/lib/local-browser";
 import { siteIconUrl } from "@/lib/site-icon";
-import { systemDialogs } from "@/lib/system-dialog";
 import { popoverClosesOnKey, popoverClosesOnPointer } from "@/hooks/use-popover-dismiss";
 import type { Bot } from "@/state/store";
 import { BotAvatar } from "../Avatar";
@@ -244,23 +243,10 @@ function CloseBrowser({ bot, closing, onClose }: { bot: Bot; closing: boolean; o
     window.addEventListener("pointerdown", onDown);
     return () => { window.removeEventListener("keydown", onKey, true); window.removeEventListener("pointerdown", onDown); };
   }, [asking]);
-  const askClose = () => {
-    const dialogs = systemDialogs();
-    if (dialogs) {
-      void dialogs.alert({
-        title: t("localBrowser.closeAsk"),
-        message: t("localBrowser.closeBody", { name: bot.name }),
-        confirmLabel: t("localBrowser.closeConfirm"),
-        cancelLabel: t("localBrowser.cancel"),
-      }).then((outcome) => { if (outcome === "confirm") onClose(); });
-      return;
-    }
-    setAsking((on) => !on);
-  };
   return (
     <div ref={root} className="relative">
       <button ref={trigger} type="button" data-local-browser-action="close" aria-haspopup="dialog" aria-expanded={asking} aria-label={t("localBrowser.close")} title={t("localBrowser.close")}
-        disabled={closing} onClick={askClose} className={ICON_BUTTON}>
+        disabled={closing} onClick={() => setAsking((on) => !on)} className={ICON_BUTTON}>
         {closing ? <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" /> : <X size={16} aria-hidden="true" />}
       </button>
       {asking && (

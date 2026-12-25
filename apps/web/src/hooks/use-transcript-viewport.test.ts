@@ -560,7 +560,8 @@ describe("transcript viewport", () => {
   describe("on an iPhone, where WebKit drops a scroll written mid-fling", () => {
     beforeEach(() => {
       vi.useFakeTimers();
-      vi.stubGlobal("document", { documentElement: { dataset: { mobileApp: "ios" } } });
+      onPhone();
+      vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)" });
       return () => vi.useRealTimers();
     });
 

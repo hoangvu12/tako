@@ -32,7 +32,6 @@ vi.mock("./CallView", () => ({ CallButton: (props: Record<string, unknown>) => {
 } }));
 
 import { Composer } from "./Composer";
-import { composerButtons } from "@/mobile/native-glass";
 
 const bot: Bot = {
   id: "atlas", threadId: "atlas-thread", name: "Atlas", title: "", description: "",
@@ -81,13 +80,12 @@ afterEach(() => {
 vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
 
 describe("the phone composer", () => {
-  it("while the bot works there is no Stop: the mic keeps its place and every control has its native glass twin", () => {
+  it("while the bot works there is no Stop: the mic keeps its place", () => {
     vi.stubEnv("VITE_TAKO_LIVE_CALL", "");
     try {
       render({ bot: { ...bot, busy: true } });
       expect(container.querySelector("[data-composer-stop]")).toBeNull();
       expect(container.querySelector('[data-voice-mic="start"]')).not.toBeNull();
-      expect(composerButtons(container.querySelector("[data-composer-actions]"))?.buttons.map((b) => b.kind)).not.toContain("stop");
     } finally {
       vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
     }
@@ -127,7 +125,7 @@ describe("the phone composer", () => {
       expect(send.getAttribute("aria-label")).toBeTruthy();
       expect(container.querySelector("[data-composer-follow-up]")).toBeNull();
       expect(container.querySelector("[data-composer-stop]")).toBeNull();
-      expect(composerButtons(container.querySelector("[data-composer-actions]"))?.buttons.map((b) => b.kind)).toEqual(["mic", "send"]);
+      expect(container.querySelector('[data-voice-mic="start"]')).not.toBeNull();
     } finally {
       delete document.documentElement.dataset.mobileApp;
     }

@@ -226,10 +226,10 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     }
   }, [platform]);
 
-  const handlePasteFromPhone = useCallback(async (provided?: string) => {
+  const handlePasteFromPhone = useCallback(async () => {
     const client = rfb.current;
     if (!client || viewOnly) return;
-    const clip = provided !== undefined ? provided : await platform?.readClipboard?.().catch(() => null);
+    const clip = await platform?.readClipboard?.().catch(() => null);
     if (!clip) {
       showToast(t("desktopViewer.clipboardEmpty"));
       return;
@@ -312,7 +312,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
         trackpadMode={trackpadMode}
         onToggleTrackpad={phoneTrackpad ? () => setTrackpadMode((on) => !on) : undefined}
         onRecenterPointer={phoneTrackpad ? () => setRecenterNonce((n) => n + 1) : undefined}
-        onPasteFromPhone={phoneTrackpad ? (text) => void handlePasteFromPhone(text) : undefined}
+        onPasteFromPhone={phoneTrackpad ? () => void handlePasteFromPhone() : undefined}
         onCopyToPhone={phoneTrackpad ? handleCopyToPhone : undefined}
         frame={desktopFrame}
         note={null}

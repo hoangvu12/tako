@@ -4,14 +4,10 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
-import { flushSystemControls, wakeSystemControls } from "@/lib/system-control";
-import { plainDialogText } from "@/lib/system-dialog";
-import { sheetsUp, useChrome } from "@/mobile/chrome";
-import { closesOnBack, Sheet } from "@/mobile/Sheet";
-import { SheetPush } from "@/mobile/SheetPush";
+import { closesOnBack } from "@/mobile/Sheet";
 import { Icon, type IconName } from "../Icon";
-import { OffReason, StaysOff, useOff } from "../OfflineDevice";
-import { useIsPresent, usePresence } from "motion/react";
+import { OffReason, StaysOff } from "../OfflineDevice";
+import { useIsPresent } from "motion/react";
 import { dialogMotion, phoneDialogMotion } from "@/lib/motion-presets";
 import { ScrimMotion, SheetMotion, useMotionReduced } from "./SheetMotion";
 import "../../styles/settings.css";
@@ -108,9 +104,7 @@ function focusedElement(): HTMLElement | null {
 /** On its own, Grok's form dialog (New login), easing in as bencho's modal does; inside a railed sheet, that sheet's pane. */
 export function GrokDialog(props: DialogProps) {
   const inPane = useContext(DialogPane);
-  const chrome = useChrome();
   if (inPane) return <PaneView {...props} />;
-  if (phoneApp() && chrome) return <NativeSheetView {...props} />;
   return <SheetView {...props} />;
 }
 
@@ -124,8 +118,6 @@ interface DialogProps {
   alwaysOnFooter?: ReactNode;
   footer?: ReactNode;
   childrenHandleOffline?: boolean;
-  /** Native iOS navigation bar primary action (Save / Done) when presented as a pushed iOS sheet page. */
-  nativeAction?: { label: string; role?: "done" | "confirm"; disabled?: boolean; onPress: () => void };
   children: ReactNode;
   "data-panel-modal"?: string;
   /** Eases in, and out when the parent keeps it in an AnimatePresence; false opens and closes it raw. Sheet only. */
@@ -155,67 +147,6 @@ function PaneView({ title, description: _description, art: _art, alwaysOnFooter,
   );
 }
 
-function NativeSheetView({ title, description, art, onClose, alwaysOnFooter, footer, childrenHandleOffline = false, nativeAction, children, ...rest }: DialogProps) {
-  const [isPresent, safeToRemove] = usePresence();
-  const off = useOff();
-  const nativeOff = nativeAction?.disabled || (off && nativeAction?.role !== "done");
-  const inSystemSheet = useRef(sheetsUp.system);
-  const plainTitle = plainDialogText(title)?.trim() || undefined;
-  const pageId = rest["data-panel-modal"] ?? "dialog";
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
-  useEffect(() => {
-    if (isPresent) return;
-    const timer = window.setTimeout(() => safeToRemove?.(), 420);
-    return () => window.clearTimeout(timer);
-  }, [isPresent, safeToRemove]);
-
-  const body = (
-    <div {...rest} className="flex flex-col gap-3 px-4 pb-8 pt-2">
-      {art && <div className="flex justify-center pt-2">{art}</div>}
-      {!plainTitle && <h2 className="m-0 text-[18px] font-semibold leading-6 text-ink">{title}</h2>}
-      {description && <p className="m-0 text-[15px] leading-5 text-ink-secondary text-pretty">{description}</p>}
-      <OffReason />
-      <div className="flex flex-col gap-3">{childrenHandleOffline ? children : <StaysOff>{children}</StaysOff>}</div>
-      {(alwaysOnFooter || footer) && !nativeAction && <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{alwaysOnFooter}<StaysOff>{footer}</StaysOff></div>}
-    </div>
-  );
-
-  if (inSystemSheet.current) {
-    return (
-      <SheetPush
-        open={isPresent}
-        onClose={() => closeRef.current()}
-        title={plainTitle}
-        pageId={pageId}
-        primaryAction={nativeAction && { ...nativeAction, disabled: nativeOff }}
-        childrenHandleOffline
-      >
-        {body}
-      </SheetPush>
-    );
-  }
-  return (
-    <Sheet
-      open={isPresent}
-      onClose={() => closeRef.current()}
-      title={plainTitle ?? title}
-      actions={nativeAction ? [{
-        key: "primary",
-        label: nativeAction.label,
-        title: nativeAction.label,
-        role: nativeAction.role ?? "confirm",
-        disabled: nativeOff,
-        onPress: nativeAction.onPress,
-      }] : undefined}
-      full
-    >
-      {body}
-    </Sheet>
-  );
-}
-
 function SheetView({ title, description, art, width = 440, onClose, alwaysOnFooter, footer, childrenHandleOffline = false, children, animated = true, notice = false, ...rest }: DialogProps) {
   const sheet = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -229,15 +160,6 @@ function SheetView({ title, description, art, width = 440, onClose, alwaysOnFoot
   // on its way out (inside its parent's AnimatePresence) it takes no more presses or focus
   const leaving = !useIsPresent();
   useEffect(() => (phone && !leaving ? closesOnBack(() => close.current()) : undefined), [phone, leaving, close]);
-  useEffect(() => {
-    if (!phone) return;
-    wakeSystemControls();
-    return () => { void flushSystemControls(); };
-  }, [phone]);
-  useEffect(() => {
-    if (phone && leaving) wakeSystemControls();
-  }, [phone, leaving]);
-
   const portalRoot = phone ? (document.querySelector(".tako-mobile") ?? document.body) : document.body;
 
   return createPortal(

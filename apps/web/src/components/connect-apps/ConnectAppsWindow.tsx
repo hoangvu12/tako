@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { useStore, type Action } from "@/state/store";
 import { closeExternalPage } from "@/lib/app-links";
 import { clearSettledSignIn } from "@/lib/app-sign-in";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
@@ -26,7 +25,7 @@ import { HOME, MCP_SERVERS_ID, type AppListPage, type ConnectAppsPage } from "./
 import { GmailPassword, TokenCard } from "./TokenCard";
 import { useApps } from "./use-apps";
 import { useConnectAppsNav } from "./use-nav";
-import { useConnectAppsPhoneBar } from "./use-phone-bar";
+import { useConnectAppsPhoneBack } from "./use-phone-back";
 import { AppsRail, EmptyList, formatCount, Group, ScrollThumb, SearchField } from "./window-parts";
 import { WindowedRows } from "./WindowedRows";
 import "./connect-apps.css";
@@ -80,7 +79,6 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const { entries, byId, ready, connections, remote } = apps;
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState<Toast | null>(null);
-  const [scrolled, setScrolled] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const scrim = useDialogExit<HTMLDivElement>(".ca-dialog");
@@ -101,7 +99,6 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   useEffect(() => {
     const at = scrollOf.current.get(page) ?? 0;
     scroller.current?.scrollTo({ top: at });
-    setScrolled(at > 0);
     if (dialog.current && !dialog.current.contains(document.activeElement)) dialog.current.focus({ preventScroll: true });
   }, [page]);
   useEffect(() => { scroller.current?.scrollTo({ top: 0 }); }, [trimmed]);
@@ -148,8 +145,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const pick = (next: AppListPage) => { setQuery(""); go(next); };
   const leaveFor = (action: Action) => { onClose(); dispatch(action); };
   const title = searching ? t("connectApps.search.title") : compact && !device && listPage.kind === "home" ? t("connectApps.section.apps") : listTitle(listPage, device);
-  const pageTitle = page.kind === "detail" && compact ? (isServersPage(page) ? t("connectApps.mcp") : detail?.label ?? t("connectApps.title")) : title;
-  const { phone, nativeBar, handleBack } = useConnectAppsPhoneBar(pageTitle, trail.length, back, onClose);
+  const { phone, handleBack } = useConnectAppsPhoneBack(trail.length, back, onClose);
 
   const listed = useMemo(() => entries.filter(isListed), [entries]);
   const categories = useMemo(() => categoryCounts(listed), [listed]);
@@ -302,7 +298,6 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
       ref={scrim}
       className="ca-scrim"
       data-connect-apps=""
-      data-native-bar={nativeBar ? "" : undefined}
       data-handoff={returning ? "" : undefined}
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
@@ -310,9 +305,6 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
         data-compact={compact ? "" : undefined} data-wipe-in={slidesOnArrival ? "pop" : undefined} onKeyDown={onDialogKey}
         onAnimationEnd={(event) => { if ((event.target as Element).parentElement?.parentElement === event.currentTarget) setSlidesOnArrival(false); }}>
         <div className="ca-layout">
-          {nativeBar && (
-            <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+10px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />
-          )}
           <button type="button" data-tour="apps-close" className="ca-close" aria-label={t("connectApps.close")} onClick={onClose}>
             <Icon name="close" size={16} />
           </button>
@@ -331,10 +323,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
             <div key={pageKey} className="ca-pane" data-nav={nav ?? undefined} onKeyDown={onListKey}>
               {page.kind !== "detail" && <SearchField query={query} total={listed.length} onQuery={setQuery} onKeyDown={onSearchKey} />}
               <div className="ca-body">
-                <div ref={scroller} className="ca-scroll" onScroll={(event) => {
-                  scrollOf.current.set(page, event.currentTarget.scrollTop);
-                  setScrolled(event.currentTarget.scrollTop > 0);
-                }}>
+                <div ref={scroller} className="ca-scroll" onScroll={(event) => { scrollOf.current.set(page, event.currentTarget.scrollTop); }}>
                   <div className="ca-content">{page.kind === "detail" ? detailPage() : searching ? results() : lists()}</div>
                   {!hostedShown && <div hidden>{hostedCards}</div>}
                 </div>
