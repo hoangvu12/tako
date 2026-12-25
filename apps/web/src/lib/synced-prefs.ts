@@ -48,10 +48,18 @@ export const keepsNone = (error: unknown): boolean => {
   return status === 403 || status === 404 || (status === 409 && body?.code === "moved");
 };
 let busy = false;
+let pullWaiting: readonly string[] | undefined;
+function settled(): void {
+  busy = false;
+  const only = pullWaiting;
+  pullWaiting = undefined;
+  if (only) void pullSyncedPrefs(only);
+}
 
 /** The server's newer preferences, worn here; `only` limits it to some (a phone keeps its own look and language). */
 export async function pullSyncedPrefs(only: readonly string[] = SYNCED_UI_PREFS): Promise<void> {
-  if (off || busy) return;
+  if (off) return;
+  if (busy) { pullWaiting = only; return; }
   busy = true;
   try {
     const { prefs } = await api<{ prefs: Prefs }>(ROUTE, { background: true });
@@ -69,7 +77,7 @@ export async function pullSyncedPrefs(only: readonly string[] = SYNCED_UI_PREFS)
   } catch (error) {
     if (keepsNone(error)) off = true;
   } finally {
-    busy = false;
+    settled();
   }
 }
 
@@ -94,7 +102,7 @@ async function pushSyncedPrefs(only: readonly string[] = SYNCED_UI_PREFS, chosen
   } catch (error) {
     if (keepsNone(error)) off = true;
   } finally {
-    busy = false;
+    settled();
   }
   if (stale) await pullSyncedPrefs(only);
 }
