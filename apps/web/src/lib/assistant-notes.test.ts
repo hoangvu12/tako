@@ -106,6 +106,11 @@ describe("facts the moved bots knew about the person", () => {
     expect(about.split("\n\n"), "the person's own words, then one list").toHaveLength(2);
     expect(about.match(/learned by Grok Bot/g)).toHaveLength(4);
   });
+
+  it("are handed back to the bot when About me is full", async () => {
+    const save = aboutMeSaver({ aboutMe: "x".repeat(23_990), dispatch: vi.fn() });
+    expect(await save(["Name: Priya Lennox"], "Grok Bot")).toBe(false);
+  });
 });
 
 describe("bringing notes in", () => {
@@ -213,6 +218,15 @@ describe("bringing notes in", () => {
     expect(notesOutcomeLine(outcome)).toBe("Brought in from Claude: 80 things about you, 12 more things about you, kept in memory, and 1 memory.");
     const note = JSON.parse(f.api.mock.calls.findLast(([path]) => path === "/api/bots/tako/import-note")![1].body);
     expect(note).toMatchObject({ facts: 80, aboutInMemory: 12 });
+  });
+
+  it("keeps a fact a full About me has no room for in the first bot's memory, and leaves About me as it was", async () => {
+    const library = notesLibrary();
+    f.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => library.answer(path, init) ?? { ok: true });
+    const outcome = await importNotes(notes({ instructions: "", bots: [] }), { bots: [], aboutMe: "x".repeat(23_990), firstBotId: "tako", dispatch: vi.fn() });
+    expect(library.kept.get("tako:memory/about-you-from-claude.md")).toEqual(["- Name is Sam."]);
+    expect(f.api.mock.calls.filter(([path]) => path === "/api/config")).toEqual([]);
+    expect(outcome).toMatchObject({ facts: 0, aboutInMemory: 1 });
   });
 
   it("makes the person's own routines real, paused routines and their skills switched-off skills of the first bot, once", async () => {
