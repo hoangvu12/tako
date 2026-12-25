@@ -141,7 +141,7 @@ export function redactEvent(event) {
 
 // ---- the export scrubber: a second, stricter pass over what leaves the computer ----
 
-const KNOWN_HOSTS = /(?:^|\.)(?:dusk\.bot|trycloudflare\.com|cloudflare\.com|github\.com|localhost)$/i;
+const KNOWN_HOSTS = /(?:^|\.)(?:trycloudflare\.com|cloudflare\.com|github\.com|localhost)$/i;
 const FILE_EXT = /\.(?:m?[jt]sx?|cjs|json|jsonl|log|txt|md|png|jpe?g|gif|svg|webp|html?|css|sh|py|zip|pdf|csv|ya?ml|toml|lock|node|dylib|so|dll|exe|app|plist|db|sqlite)$/i;
 const HOSTNAME = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}\b/gi;
 const IPV4 = /\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b/g;
