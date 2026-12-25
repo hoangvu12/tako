@@ -223,8 +223,6 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   if (parentEnv.TAKO_TEST_STALL_CLOCK === "1") childEnv.TAKO_TEST_STALL_CLOCK = "1";
   // Date.now() jumps when a marker file says so, as it does when a suspended machine wakes; timers don't.
   if (parentEnv.TAKO_TEST_RESUME_CLOCK === "1") childEnv.TAKO_TEST_RESUME_CLOCK = "1";
-  // The memory gate runs here too, on the memory a fixture file says this machine has.
-  if (parentEnv.TAKO_TEST_MEMORY_GATE === "1") childEnv.TAKO_TEST_MEMORY_GATE = "1";
   if (parentEnv.TAKO_TEST_VPS_IDLE_CLOCK === "1") childEnv.TAKO_TEST_VPS_IDLE_CLOCK = "1";
   if (/^[1-9][0-9]?$/.test(parentEnv.TAKO_VPS_MAX_DESKTOPS ?? "")) childEnv.TAKO_VPS_MAX_DESKTOPS = parentEnv.TAKO_VPS_MAX_DESKTOPS;
   if (parentEnv.TAKO_TEST_LOCAL_BROWSER_GUARD === "1") childEnv.TAKO_TEST_LOCAL_BROWSER_GUARD = "1";
@@ -258,7 +256,6 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
     ...(childEnv.TAKO_TEST_RESUME_CLOCK === "1" ? hook("resume-clock-hooks.mjs") : []),
     ...(childEnv.TAKO_TEST_LINK_CLOCK === "1" ? hook("link-clock-hooks.mjs") : []),
     ...(childEnv.TAKO_TEST_TAILNET_IN_PROCESS === "1" ? hook("tailnet-in-process-hooks.mjs") : []),
-    ...(childEnv.TAKO_TEST_MEMORY_GATE === "1" ? hook("memory-gate-hooks.mjs") : []),
     ...(childEnv.TAKO_TEST_VPS_IDLE_CLOCK === "1" ? hook("vps-idle-clock-hooks.mjs") : []),
     ...(childEnv.TAKO_TEST_LOCAL_BROWSER_GUARD === "1" ? hook("local-browser-guard.mjs") : []),
     ...(childEnv.TAKO_E2B_API_URL ? hook("e2b-endpoint-hooks.mjs") : []),

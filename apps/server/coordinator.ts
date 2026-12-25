@@ -215,8 +215,6 @@ export interface Coordinator {
   /** How soon the next tick() matters (Runtime.pace). */
   pace(): "busy" | "parked" | "idle";
   close(): void;
-  /** What the turn this thread is running waits for, for the record. */
-  held(threadId: string, why: string): void;
   awaitingAnswer(threadId: string): boolean;
 }
 

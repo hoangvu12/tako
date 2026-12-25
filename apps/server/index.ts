@@ -69,7 +69,7 @@ import {
 import { fitsOnOneLine, parseBotProfilePatch } from "./bot-profile.ts";
 import { routeDirectTurn } from "./turn-route.ts"; import { QuickModelFallback } from "./quick-model-fallback.ts";
 import { settleChatFolder } from "./own-folders.ts";
-import { createPersonStop } from "./host/person-stop.ts"; import { createTurnOrder } from "./host/turn-order.ts"; import { createWaitWords } from "./host/wait-words.ts"; import { settleParkedFiles, type ParkedTurnAttachment } from "./host/turn-attachments.ts"; import type { DirectSendInput, DirectSendReceipt } from "./direct-send.ts";
+import { createPersonStop } from "./host/person-stop.ts"; import { queuedWords } from "./host/wait-words.ts"; import { settleParkedFiles, type ParkedTurnAttachment } from "./host/turn-attachments.ts"; import type { DirectSendInput, DirectSendReceipt } from "./direct-send.ts";
 import { RUN_APPROVAL_WAIT_MS } from "./routine-waits.ts"; import { createRunApprovals } from "./host/run-approvals.ts"; import { createAwayGuard } from "./host/away-guard.ts"; import { crossReadRefusal, crossReadTarget, isOwnScheduledRun, type CrossReadTurn } from "./cross-bot-read.ts"; import { createStreamedReply, runsNotice } from "./host/streamed-reply.ts"; import { createTurnSends } from "./host/turn-sends.ts"; import { sentEvent } from "./harness/status-calls.ts"; import { cleanBotVoice } from "./bot-voice.ts"; import { pickComputer } from "./computer-selection.ts";
 import { keyStatus, nestedKeyStatus, withoutKeyHints } from "./key-hint.ts";
 import { createAppAccounts } from "./app-accounts/service.ts"; import { createAppActions } from "./app-actions/service.ts"; import { APP_TOKENS_MCP_PREFIX, createTokenApps } from "./app-tokens/service.ts"; import { groupPrompt } from "./messengers/channel-prompt.ts"; import { appActionCard, McpToolHints, toolCallFactsFromSummary } from "./mcp-tool-hints.ts"; import { tokenApp } from "../../packages/shared/app-tokens.ts"; import { remoteMcpAppFor } from "./remote-mcp-label.ts"; import { createEmailRoutes } from "./routes/email.ts"; import { createEmailHost, EMAIL_INTERNAL_MCP_PATH } from "./email/host.ts"; import { createEmailService } from "./email/service.ts"; import { createMessengerHost } from "./messengers/host.ts"; import { lastWroteFrom } from "./messengers/bridge.ts"; import { createMessengerChats } from "./host/messenger-chats.ts"; import { readMessengerAttachment, saveMessengerAttachment } from "./messengers/attachments.ts";
@@ -221,7 +221,7 @@ import {
   SendSequencer,
 } from "./send-idempotency.ts";
 import { EventBus } from "./harness/bus.ts";
-import { ENGINE_LIST_REUSE_MS, engineMemory, enginesByUse, ProviderRegistry } from "./harness/registry.ts"; import { afterFirstEngineRead, FIRST_START_ENGINE_WAIT_MS, holdUntilFirstEngineRead, settledBefore } from "./first-engine-read.ts";
+import { ENGINE_LIST_REUSE_MS, enginesByUse, ProviderRegistry } from "./harness/registry.ts"; import { afterFirstEngineRead, FIRST_START_ENGINE_WAIT_MS, holdUntilFirstEngineRead, settledBefore } from "./first-engine-read.ts";
 import { mainThread, wasOldestThread } from "./main-thread.ts"; import { createAppLines } from "./host/app-lines.ts";
 import { createUpdateHost } from "./host/update-host.ts"; import type { UpdateState } from "./update-state.ts"; import { createUpdateRoutes } from "./routes/updates.ts"; import { createBotNameClash } from "./host/bot-name-clash.ts"; import { createUploadOwners, uploadsFor } from "./host/member-uploads.ts";
 import { CLOUD_NOBODY_KEY, CLOUD_OUTSIDE_KEY } from "./cloud-sharing.ts";
@@ -1415,7 +1415,7 @@ function settleDirectFollowup(generation: string | undefined, outcome: DirectTur
 const directTurnBots = new Map<string, BotRecord>();
 const turnPromptBytes = new Map<string, { stable: number; volatile: number }>();
 let providerFleetReloading = false;
-const turnResources = new TurnResources(); engineMemory.useTurnOrder(createTurnOrder({ turn: (threadId) => directRequestOwners.get(threadId), unattended: (threadId) => isUnattended(store.botByThread(threadId)?.id, threadId), running: (threadId) => coordinator.active().filter((node) => node.threadId === threadId && node.status === "running") })); const waitWords = createWaitWords({ language: (threadId) => threadLanguage(threadId), held: (threadId, why) => coordinator.held(threadId, why), changed: () => broadcast({ kind: "config", ...configStatus() }) }); engineMemory.useWaits(waitWords);
+const turnResources = new TurnResources();
 const turnResourceOwners = new Map<string, TurnOwner>();
 const turnComputerResources = new Map<string, { owner: TurnOwner; resource: string }>();
 const teamComputerTurns = new Map<string, { owner: TurnOwner; computerId: string; botId: string }>();
@@ -1776,7 +1776,7 @@ const {
 } = createBrowserHost({ cfg, rememberSecret: (value, kind) => heldSecrets.remember(value, kind), store: () => store, webAddresses: () => deviceLink.webAddresses(), boxChrome: botBoxChrome, onVirtualComputer, turnResources, activeInternalGenerationByThread, mintInternalCapability: capability => mintInternalCapability({ ...capability,
   ...(teamComputerTurns.get(capability.threadId) ? { teamComputerId: teamComputerTurns.get(capability.threadId)!.computerId } : {}),
   ...(turnVpsTargets.get(capability.threadId)?.screenLease ? { screenGeneration: turnVpsTargets.get(capability.threadId)!.screenLease!.target.generation } : {}),
-}), DESKTOP_MANAGED, PORT, engineMemory, signingIn: (botId) => computerControl.snapshot(botId).help?.place === "browser",
+}), DESKTOP_MANAGED, PORT, signingIn: (botId) => computerControl.snapshot(botId).help?.place === "browser",
   onDevice: (turn) => deviceComputers.target(turn) !== null });
 
 const emailIntegration = (bot: BotRecord, turn: { threadId: string; generation: string }) => emailHost.integration(bot, () => mintInternalCapability({ botId: bot.id, ...turn, kind: "email", depth: 0, skillAuthoring: false, createdBots: 0 }), `http://127.0.0.1:${PORT}`);
@@ -2943,7 +2943,7 @@ const publicBot = (bot: NonNullable<ReturnType<typeof store.bot>>) => {
   const wired = wireBot(bot), tasks = store.tasks(bot.id);
   return { ...wired, ...messagePage(bot.threadId, DEFAULT_PAGE), tasks: tasks === bot.tasks && wired.tasks ? wired.tasks : tasks.map((task) => wireTask(task, bot.modelSelection)) };
 };
-const publicBotQueuedMessages = () => queuedSteerSnapshot((botId, threadId) => Boolean(store.taskByThread(botId, threadId)), waitWords.queued);
+const publicBotQueuedMessages = () => queuedSteerSnapshot((botId, threadId) => Boolean(store.taskByThread(botId, threadId)), (threadId, reason) => queuedWords(threadLanguage(threadId), reason));
 
 const goalTurns = createGoalTurns({ retireProviderTurn });
 const goalCards = createGoalCards({ store, routines: () => routines, notify, routineSourceOwner, routineSourceThread });
@@ -3690,10 +3690,10 @@ const watchdog = new TurnWatchdog({
     const bot = botForThread(turn.botId, turn.threadId);
     const routineRun = activeRoutineRunForThread(turn.threadId);
     void runningTurnInstance(bot, turn.threadId)?.adapter.interruptTurn(turn.threadId).catch(() => {});
-    const minutes = Math.round(silentMs / 60_000), cause = reason === "stopped" ? "stopped by the person; its engine never confirmed the stop" : engineMemory.stallCause(turn.threadId, `no activity for ${minutes} minutes: the turn was stopped`);
+    const minutes = Math.round(silentMs / 60_000), cause = reason === "stopped" ? "stopped by the person; its engine never confirmed the stop" : `no activity for ${minutes} minutes: the turn was stopped`;
     const stalledTurnId = liveTurnByThread.get(turn.threadId), stalled = stoppedTurnText(turn.threadId, stalledTurnId, cause);
     if (routineRun?.target === "bot") {
-      routines?.failThread(turn.threadId, engineMemory.stallCause(turn.threadId, `No activity for ${minutes} minutes: the routine was stopped`), { cause: "stalled" });
+      routines?.failThread(turn.threadId, `No activity for ${minutes} minutes: the routine was stopped`, { cause: "stalled" });
     }
     if (reason === "stopped") { runningTurnInstance(bot, turn.threadId)?.adapter.forceStop?.(turn.threadId); console.warn(`[turn] ${turn.threadId.slice(0, 8)}: ${cause}; its engine was killed and the bot is freed`); const row = stoppedTurnRow(store.messagesFor(turn.threadId), stalledTurnId, turn.stopByPerson !== false); if (row) store.appendMessage(turn.threadId, row); } else {
     store.appendMessage(turn.threadId, { role: "bot", kind: "activity", tool: failedTurnRow(cause) });
@@ -5835,7 +5835,6 @@ const { reportIncident, retryThread } = createFailureNotices({
   store, notify, threadBusy, startTurn, quietThread: (_botId, threadId) => proactive.fence.confines(threadId) || lockedThread(threadId), threadLanguage,
   worksForBot: (threadId) => coordinator.worksForBot(threadId),
   threadSettling: (threadId) => settlingTurns.has(threadId), threadQueued: (botId, threadId) => queuedThreadPosition(botId, threadId) !== null,
-  continueRequest: (botId, threadId, text) => startTurn(botId, text, { threadId, unattended: true, cardContinuation: true, requestMessageId: directRequestOwners.get(threadId)?.messageId }),
 });
 
 function turnAnswers(threadId: string, opts?: {
@@ -6150,7 +6149,7 @@ async function startOrQueueDirectMessage(botId: string, threadId: string, text: 
       callId,
       reaction: replyTo?.reactedWith,
     });
-    return { ok: true as const, queued: true as const, queueId: queued.id, threadId, reason: decision.reason, why: waitWords.queued(threadId, decision.reason) };
+    return { ok: true as const, queued: true as const, queueId: queued.id, threadId, reason: decision.reason, why: queuedWords(threadLanguage(threadId), decision.reason) };
   }
   const message = await startTurn(botId, text, { threadId, replyTo, sendId, sender, trigger, via, callId, app, mentions, refs, ...(relayed ? { relayed: true } : {}), ...(recorded ? { userMessage: recorded } : {}) });
   return { ok: true as const, threadId, message };
@@ -6205,7 +6204,7 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
           if (queued.text !== text || queued.replyToId !== replyTo?.id) {
             throw Object.assign(new Error("sendId already belongs to another message"), { status: 409 });
           }
-          return { ok: true as const, queued: true as const, queueId: queued.id, threadId, reason: queued.reason, why: waitWords.queued(threadId, queued.reason) };
+          return { ok: true as const, queued: true as const, queueId: queued.id, threadId, reason: queued.reason, why: queuedWords(threadLanguage(threadId), queued.reason) };
         }
       }
 
@@ -6751,7 +6750,7 @@ async function beginTurn(
   }
   if (!opts?.personaRead) remoteThreads.personas.assertOwnerOnline(threadId);
   if (threadBusy(botId, threadId)) throw Object.assign(new Error("this thread is already working: interrupt it first"), { status: 409, code: "thread_busy" }); routineHost.assertMayStart(threadId, Boolean(opts?.coordination || opts?.peerAsk || opts?.commsDepth || opts?.cardContinuation || opts?.computerSelectionContinuation || opts?.automationSource !== undefined || opts?.unattended || answer.incident));
-  if (waitsForHomesKeys(botId, threadId)) throw Object.assign(new Error(waitWords.queued(threadId, "home-offline")), { status: 409, code: "home_offline" });
+  if (waitsForHomesKeys(botId, threadId)) throw Object.assign(new Error(queuedWords(threadLanguage(threadId), "home-offline")), { status: 409, code: "home_offline" });
   if (botAtThreadCapacity(botId, threadId)) {
     throw Object.assign(new Error(botThreadLimitText(cfg)), { status: 409, code: "thread_limit" });
   }
@@ -9297,7 +9296,7 @@ function configStatus() {
   const eventLogMaxBytes = cfg.threads?.eventLogMaxBytes;
   const eventLogRetentionDays = threadEventLogRetentionDays(cfg);
   return {
-    configFile: configFileProblem(), waitingForRoom: engineMemory.waiting(), xai: keyStatus(cfg.xai?.key),
+    configFile: configFileProblem(), xai: keyStatus(cfg.xai?.key),
     mistral: keyStatus(cfg.mistral?.key),
     cerebras: keyStatus(cfg.cerebras?.key),
     groq: keyStatus(cfg.groq?.key), greenference: keyStatus(cfg.greenference?.key),

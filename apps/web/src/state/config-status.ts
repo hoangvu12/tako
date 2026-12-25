@@ -53,8 +53,6 @@ export interface ConfigStatus {
   newBots?: { effort?: EffortLevel };
   /** The model new bots start on, when one was chosen. The provider it names can't be removed while it is. */
   defaultModelSelection?: ModelSelection;
-  /** A task on this Cloud is waiting for memory right now. */
-  waitingForRoom?: boolean;
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number };
   automaticRecovery?: { enabled: boolean; backup?: ModelSelection };
   localVm: { mode: "shared" | "per-bot" | "pool"; maxInstances: number; idleTimeoutMinutes?: number };

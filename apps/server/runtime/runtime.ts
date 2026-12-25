@@ -471,7 +471,7 @@ export class Runtime {
   }
 
   /** Why this assignment is not moving now, recorded each time the reason changes. */
-  held(id: string, why: string): void {
+  private held(id: string, why: string): void {
     const n = this.store.get(id);
     if (!n || isTerminal(n) || this.heldFor.get(id) === why) return;
     this.heldFor.set(id, why);

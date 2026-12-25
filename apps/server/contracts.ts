@@ -139,10 +139,6 @@ export interface SendTurnInput {
   compact?: { focus: string };
   /** Hold the startup ACK until prompt dispatch (Claude: first model activity); a retired transient setup failure or sign-in refusal may reject with TurnNotStartedError. */
   startupRecovery?: boolean;
-  /** Given to a driver with `capabilities.engineAdmission`: awaited right before it starts an engine process ("process") or
-   * adds this thread's session to the running one whose pid is `joining` ("session"); rejects with TurnNotStartedError when
-   * the turn is stopped first. */
-  engineAdmission?: (start: "process" | "session", joining?: number) => Promise<void>;
   /** The turn with the conversation replayed inline, sent once on a fresh session when the provider refuses resumeCursor before reading the prompt. */
   recoveryText?: string;
   /** Prior turns for transcript-replay providers (API-backed drivers). */
@@ -288,8 +284,6 @@ export interface ProviderAdapter {
     guestTurns?: "confined";
     /** false: the engine may stream no reasoning before its first tool call, so a turn's silence is not a sign it is idle. */
     thinkingSignal?: false;
-    /** sendTurn calls `engineAdmission` itself before it starts an engine process or joins one. */
-    engineAdmission?: boolean;
     /** The tool the model asks the person with: its question and choices become a card they answer with a tap. */
     askTool?: ToolIdentity;
     /** The person can cancel one in-flight tool of the live turn; the turn keeps running and the model sees the cancel. */

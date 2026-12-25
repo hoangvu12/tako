@@ -122,14 +122,6 @@
       "expires": "2027-03-01"
     },
     {
-      "file": "apps/server/memory-order.e2e.test.ts",
-      "test": "starts the person's own line ahead of a hand-off that was already waiting for memory, and the hand-off right after",
-      "owner": "Yabuku-xD",
-      "reason": "Failed in CI of PR #479 (run 46740020170, ubuntu shard 5/8) on Dec 1; that PR changes only apps/web/src/lib/live-events.ts. Passes locally.",
-      "since": "2026-12-01",
-      "expires": "2027-03-01"
-    },
-    {
       "file": "apps/server/vps-routing.test.ts",
       "test": "VPS turn routing e2e (fake ACP fleet + fake docker over SSH) > keeps each bot on its own SSH alias: per-bot routing, a merged inventory, and the move guards",
       "owner": "hoangvu12",

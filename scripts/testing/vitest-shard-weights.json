@@ -409,7 +409,6 @@
     "apps/server/mcp-selection.e2e.test.ts": 8,
     "apps/server/mcp-sign-in-card.e2e.test.ts": 8,
     "apps/server/mcp-strict-handshake.test.ts": 9,
-    "apps/server/memory-order.e2e.test.ts": 9,
     "apps/server/message-search-query.test.ts": 7,
     "apps/server/message-search.e2e.test.ts": 16,
     "apps/server/messenger-chats.e2e.test.ts": 41,
