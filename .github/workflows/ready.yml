@@ -10,9 +10,9 @@ on:
         description: Commit the change starts from
         type: string
         required: true
-      shards:
-        description: The test parts, as a JSON list
-        type: string
+      every-test:
+        description: Run every test file, not the ones around the change
+        type: boolean
         required: true
 
 permissions:
@@ -73,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(inputs.shards || github.event_name == 'workflow_dispatch' && '[1, 2, 3, 4, 5, 6, 7, 8]' || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]') }}
+        shard: ${{ fromJSON((inputs.every-test || github.event_name == 'workflow_dispatch') && '[1, 2, 3, 4, 5, 6, 7, 8]' || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -83,18 +83,19 @@ jobs:
           fetch-depth: 0
           filter: blob:none
       - uses: ./src/.github/actions/install
-      - name: ${{ github.event_name == 'workflow_dispatch' && 'every test' || 'the tests around the change' }}
+      - name: ${{ (inputs.every-test || github.event_name == 'workflow_dispatch') && 'every test' || 'the tests around the change' }}
         id: tests
         working-directory: src
         env:
           BASE: ${{ inputs.base || 'origin/main' }}
           TAKO_VITEST_E2E: all
           TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
-          TAKO_VITEST_SUBSET: ${{ github.event_name != 'workflow_dispatch' && 'changed' || '' }}
+          EVERY_TEST: ${{ inputs.every-test || github.event_name == 'workflow_dispatch' }}
+          TAKO_VITEST_SUBSET: ${{ !inputs.every-test && github.event_name != 'workflow_dispatch' && 'changed' || '' }}
           TAKO_VITEST_WORKERS: "4"
         run: |
           reporters=(--reporter=default --reporter=github-actions)
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+          if [ "$EVERY_TEST" = true ]; then
             vp test run --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${reporters[@]}"
             exit
           fi

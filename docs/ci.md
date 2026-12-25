@@ -3,10 +3,10 @@
 - `ready.yml` runs on a push to `ready/<name>`: guards, languages, lint, types, the rule tests and the tests that import
   what the branch changed. A test that starts the whole server as its own program imports nothing, so for each changed
   server file the five end-to-end tests that most often changed together with it run too
-  (`scripts/testing/changed-together.mjs`). Only a full run covers the rest: `gh workflow run ready.yml --ref main` runs
-  every check and every test in eight parts, without a build.
-- `main.yml` runs the same checks on every push to `main`, on what changed since the last green commit of `main`. Pushes
-  that arrive during a run wait, and only the newest of them is checked next.
+  (`scripts/testing/changed-together.mjs`). `main.yml` covers the rest. To run every check and every test on another
+  branch, without a build: `gh workflow run ready.yml --ref <branch>`.
+- `main.yml` runs the same checks and every test, in eight parts, on every push to `main`. Pushes that arrive during a
+  run wait, and only the newest of them is checked next.
 - `check.yml` runs one command on one branch or commit, started by hand.
 - `release.yml` runs every check, builds every package and, when asked to, publishes the release.
   It also runs a few linked-device suites on the server as people install it (`TAKO_TEST_SERVER_ENTRY` names the file to
