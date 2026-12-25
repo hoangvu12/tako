@@ -888,7 +888,6 @@ describe("default fleet", () => {
     expect(map.groqProxy.environment).toEqual({});
     expect(map.groqOwn.environment).toEqual({ GROQ_API_KEY: "groq-own" });
     expect(cfg.instances).not.toHaveProperty("groq");
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("groq");
   });
 
   it("preserves an existing compatible account named Groq when adding the built-in provider", () => {
@@ -918,7 +917,6 @@ describe("default fleet", () => {
     expect(map.metaProxy.environment).toEqual({});
     expect(map.metaOwn.environment).toEqual({ META_API_KEY: "meta-own" });
     expect(cfg.instances).not.toHaveProperty("meta");
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("meta");
   });
 
   it("adds DeepSeek Harness to product fleets and hands its key only to that engine", () => {
@@ -933,7 +931,6 @@ describe("default fleet", () => {
     expect(map.kimi.environment).toEqual({});
     expect(map.deepseekOwn.environment).toEqual({ DEEPSEEK_API_KEY: "ds-own" });
     expect(cfg.instances).not.toHaveProperty("deepseek");
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("deepseek");
   });
 
   it("accepts clearing a DeepSeek key and removes it from child environments", () => {
@@ -963,13 +960,11 @@ describe("default fleet", () => {
     const cfg: AppConfig = { instances: { codex: { driver: "codex", config: { cli: "/fixture/codex" }, environment: { CODEX_HOME: "/other-account", OPENAI_API_KEY: "not-for-plan" } } } };
     expect(instanceConfigs(cfg).chatgpt).toMatchObject({ driver: "codex", displayName: "ChatGPT plan", config: { cli: "/fixture/codex", authMode: "chatgpt-plan" }, environment: {} });
     expect(cfg.instances).not.toHaveProperty("chatgpt");
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("chatgpt");
   });
   it("adds Mistral to product fleets and scopes its saved credential to Mistral", () => {
     const map = instanceConfigs({ mistral: { key: "mistral-fixture" }, instances: { codex: { driver: "codex" } } });
     expect(map.mistral).toEqual({ driver: "mistral", environment: { MISTRAL_API_KEY: "mistral-fixture" } });
     expect(map.codex.environment).toEqual({});
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("mistral");
     expect(parseConfigPatch({ mistral: { key: "" } })).toEqual({ mistral: { key: "" } });
     const env = { MISTRAL_API_KEY: "mistral-fixture", KEEP: "yes" };
     stripWorkspaceCredentialEnv(env);
@@ -1175,9 +1170,13 @@ describe("default fleet", () => {
     expect(map[id]).toMatchObject(entry);
   });
 
-  it("does not expand a one-off shadow fleet", () => {
-    const map = instanceConfigs({ instances: { ghost: { driver: "not-a-real-driver" } } });
-    expect(Object.keys(map)).toEqual(["ghost"]);
+  it("replaces only the built-in AI that config.json changes, beside an added one", () => {
+    const builtIn = instanceConfigs({});
+    const claude = { driver: "claudeAgent", config: { cli: "/opt/claude/bin/claude" } };
+    const map = instanceConfigs({ instances: { "my-agent": { driver: "customAcp", config: { cli: "my-agent acp" } }, claude } });
+    expect(Object.keys(map).sort()).toEqual([...Object.keys(builtIn), "my-agent"].sort());
+    expect(map.claude).toMatchObject(claude);
+    expect(map.codex).toEqual(builtIn.codex);
   });
 });
 
@@ -1753,9 +1752,9 @@ describe("credential env preference", () => {
     delete instances.retained.config;
 
     saveConfig({ instances }, { replaceInstances: true });
-    expect(JSON.parse(readFileSync(path, "utf8")).instances).toEqual({
-      retained: { driver: "fixture-future-driver", futureSetting: { keep: true } },
-    });
+    const saved = JSON.parse(readFileSync(path, "utf8")).instances;
+    expect(saved.retained).toEqual({ driver: "fixture-future-driver", futureSetting: { keep: true } });
+    expect(saved).not.toHaveProperty("removed");
 
     saveConfig({ instances: {} }, { replaceInstances: true });
     expect(JSON.parse(readFileSync(path, "utf8")).instances).toEqual({});
@@ -2078,7 +2077,7 @@ describe("changedInstanceIds", () => {
     const own = instanceConfigs({ instances: { own: { driver: "mistral", config: { url: "http://127.0.0.1:9/v1" } } }, mistral: { key: "m1" } });
     expect(own.own!.environment?.MISTRAL_API_KEY).toBeUndefined();
     expect(changedInstanceIds(engineLaunches(own, { MISTRAL_API_KEY: "m1" }), engineLaunches(own, { MISTRAL_API_KEY: "m1" }))).toEqual([]);
-    expect(changedInstanceIds(engineLaunches(own, { MISTRAL_API_KEY: "m1" }), engineLaunches(own, { MISTRAL_API_KEY: "m2" }))).toEqual(["own"]);
+    expect(changedInstanceIds(engineLaunches(own, { MISTRAL_API_KEY: "m1" }), engineLaunches(own, { MISTRAL_API_KEY: "m2" }))).toEqual(["own", "mistral"]);
     const fleet = instanceConfigs({});
     const compat = (env: Record<string, string>) => changedInstanceIds(engineLaunches(fleet, {}), engineLaunches(fleet, env));
     expect(compat({ OPENAI_COMPAT_URL: "https://compat.example/v1" })).toEqual(["openaiCompat"]);
