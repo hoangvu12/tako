@@ -111,7 +111,7 @@ describe("ModelStore", () => {
     writeFileSync(path.join(dir, "release", "readme"), "not kept");
     execFileSync("tar", ["-czf", path.join(dir, "release.tgz"), "-C", dir, "release"]);
     const archive = readFileSync(path.join(dir, "release.tgz"));
-    const packed: ModelFile = { path: "runtime/lib.so.1", url: "https://models.example/release.tgz", bytes: archive.length, sha256: createHash("sha256").update(archive).digest("hex"), packed: { member: "release/lib/lib.so.1.31.1", bytes: library.length } };
+    const packed: ModelFile = { path: "runtime/lib.so.1", url: "https://models.example/release.tgz", bytes: archive.length, sha256: createHash("sha256").update(archive).digest("hex"), tarGz: { keep: "release/lib/lib.so.1.31.1", keptBytes: library.length } };
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => { release = resolve; });
     const store = new ModelStore({ dir, files: [packed, file], fetchImpl: async (url) => {
@@ -131,7 +131,7 @@ describe("ModelStore", () => {
 
   it("says when there is no connection, and gives up one that goes quiet", async () => {
     const unplugged = new ModelStore({ dir: scratch(), files: [file], fetchImpl: async () => { throw new TypeError("fetch failed"); } });
-    const quiet = new ModelStore({ dir: scratch(), files: [file], quietMs: 50, fetchImpl: async () => new Response(new ReadableStream({ start: (stream) => stream.enqueue(body.subarray(0, 100)) }), { status: 200 }) });
+    const quiet = new ModelStore({ dir: scratch(), files: [file], abortAfterSilentMs: 50, fetchImpl: async () => new Response(new ReadableStream({ start: (stream) => stream.enqueue(body.subarray(0, 100)) }), { status: 200 }) });
     await Promise.all([unplugged, quiet].map((store) => expect(store.ensure()).rejects.toThrow(/no connection/)));
     for (const store of [unplugged, quiet]) expect(store.status()).toMatchObject({ phase: "failed", offline: true });
   }, 20_000);
@@ -144,9 +144,11 @@ describe("ModelStore", () => {
     const other = new ModelStore({ dir, fetchImpl, files: [shared, { ...file, path: "parakeet/b.bin" }] });
     await Promise.all([one.ensure(), other.ensure()]);
     expect(calls).toHaveLength(3);
-    other.remove();
+    other.removeModelsKeepingRuntime();
     expect(other.ready("hear")).toBe(false);
     expect(one.ready("hear")).toBe(true);
+    rmSync(path.join(dir, shared.path));
+    expect(one.status()).toMatchObject({ phase: "missing", hear: false });
   });
 
   it("removes a store's files, part files included, but not while it downloads", async () => {
@@ -157,14 +159,14 @@ describe("ModelStore", () => {
     await store.ensure();
     expect(store.ready("hear")).toBe(true);
     writeFileSync(path.join(dir, `${hearing.path}.part`), "x");
-    store.remove();
+    store.removeModelsKeepingRuntime();
     expect(store.ready("hear")).toBe(false);
     expect(store.has(`${hearing.path}.part`)).toBe(false);
     expect(store.status()).toEqual({ phase: "missing", hear: false, speak: true });
     let release: (value: Response) => void = () => {};
     const slow = new ModelStore({ dir, files: [hearing], fetchImpl: () => new Promise<Response>((resolve) => { release = resolve; }) });
     const running = slow.ensure();
-    expect(() => slow.remove()).toThrow(/still running/);
+    expect(() => slow.removeModelsKeepingRuntime()).toThrow(/still running/);
     release(new Response(body, { status: 200 }));
     await running;
   });

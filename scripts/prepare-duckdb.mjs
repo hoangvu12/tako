@@ -111,8 +111,6 @@ function copyRuntimeFiles(from, to) {
   cpSync(from, to, { recursive: true, dereference: true, filter: wanted });
 }
 
-/** The exact `x.y.z-r.n` package.json pins; a range would let the binding
- *  and the pre-baked extensions drift apart. */
 export function pinnedDuckdbVersion(root) {
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   const pin = manifest.dependencies?.[`${SCOPE}/node-api`];

@@ -40,7 +40,7 @@ async function fixture() {
   const fetchImpl = async (url: string) => { fetched.push(url); return new Response(weights, { status: 200 }); };
   const models = new ModelStore({ dir, files: [], fetchImpl });
   const parakeet = new ModelStore({ dir, files: [fakeFile("encoder.onnx"), fakeFile("vocab.txt")], fetchImpl });
-  const routes = [localVoiceRoutes({ models, parakeet, engine, runs: true })];
+  const routes = [localVoiceRoutes({ models, parakeet, engine, runtimeAvailable: true })];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const handled = await dispatchRoutes(routes, { req, res, url, path: url.pathname, method: req.method ?? "GET", auth: { kind: "loopback", scopes: ["admin"] } as RequestAuth, json, readBody });
