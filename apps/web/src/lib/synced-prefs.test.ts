@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { ApiError } from "@/state/api";
 import { keepsNone } from "./synced-prefs";
 
-const ORDER = "tako.sidebarSectionOrder.v1", SKIN = "tako-skin";
+const ORDER = "tako.sidebarSectionOrder.v1", SEND_KEY = "tako-send-key";
 
 function serverAnsweringOnRequest() {
   const prefs: Record<string, { value: string | null; at: number }> = {};
@@ -80,33 +80,33 @@ describe("a change on this page and on another screen at the same time", () => {
     expect(there.prefs[ORDER]?.value).toBe("new order");
   });
 
-  it("wears a look changed on another screen while this page was saving", async () => {
+  it("takes a setting changed on another screen while this page was saving", async () => {
     const there = serverAnsweringOnRequest();
     choose("mine");
     await vi.advanceTimersByTimeAsync(250);
     const saving = await there.next("PUT");
-    elsewhere(there, SKIN, "paper");
+    elsewhere(there, SEND_KEY, "mod-enter");
     void prefs.pullSyncedPrefs();
     saving.answer();
     (await there.next("GET")).answer();
     await settle();
-    expect(localStorage.getItem(SKIN)).toBe("paper");
+    expect(localStorage.getItem(SEND_KEY)).toBe("mod-enter");
   });
 
-  it("reads everything asked for while busy, and is done only once it is worn", async () => {
+  it("reads everything asked for while busy, and is done only once it is taken", async () => {
     const there = serverAnsweringOnRequest();
     const first = prefs.pullSyncedPrefs([]);
     const all = prefs.pullSyncedPrefs();
-    let worn: string | null | undefined;
-    void all.then(() => { worn = localStorage.getItem(SKIN); });
+    let taken: string | null | undefined;
+    void all.then(() => { taken = localStorage.getItem(SEND_KEY); });
     const orderOnly = prefs.pullSyncedPrefs([ORDER]);
     (await there.next("GET")).answer();
     await first;
-    elsewhere(there, SKIN, "paper");
+    elsewhere(there, SEND_KEY, "mod-enter");
     elsewhere(there, ORDER, "theirs");
     (await there.next("GET")).answer();
     await Promise.all([all, orderOnly]);
-    expect(worn).toBe("paper");
+    expect(taken).toBe("mod-enter");
     expect(localStorage.getItem(ORDER)).toBe("theirs");
   });
 });

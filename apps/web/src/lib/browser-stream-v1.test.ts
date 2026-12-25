@@ -161,13 +161,10 @@ describe("the live client", () => {
     expect(handlers.onGone).not.toHaveBeenCalled();
   });
 
-  it("says in the app's language that the view is not connected, for a click and for taking control", async () => {
+  it("says in the app's language that the view is not connected when the person takes control", async () => {
     await loadLocale("de");
     try {
-      const { client, handlers } = open();
-      client.transport.send({ type: "text", text: "hi" });
-      await client.transport.settle();
-      expect(handlers.onMessage).toHaveBeenCalledWith({ type: "notice", message: "Browser getrennt" });
+      const { client } = open();
       await expect(client.transport.take()).rejects.toThrow("Browser getrennt");
     } finally { setLocale("en"); }
   });

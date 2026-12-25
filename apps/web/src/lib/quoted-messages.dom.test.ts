@@ -14,7 +14,7 @@ let asked: number;
 beforeEach(() => {
   vi.useFakeTimers();
   asked = 0;
-  vi.stubGlobal("fetch", async () => { asked += 1; return (answers.length > 1 ? answers.shift()! : answers[0]!)(); });
+  vi.stubGlobal("fetch", async (path: string) => { if (!path.includes("/messages")) return new Response("{}"); asked += 1; return (answers.length > 1 ? answers.shift()! : answers[0]!)(); });
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
 const src = join(dirname(fileURLToPath(import.meta.url)), "..");
-const css = ["styles.css", "styles/connect.css"].map((file) => readFileSync(join(src, file), "utf8")).join("\n");
+const css = ["styles.css", "styles/connect.css"].map((file) => readFileSync(join(src, file), "utf8")).join("\n").replace("@theme {", ":root {");
 
 function computedInChrome(body: string, readInPage: string, ...flags: string[]): Record<string, Record<string, string>> {
   const folder = mkdtempSync(join(tmpdir(), "tako-styles-"));
