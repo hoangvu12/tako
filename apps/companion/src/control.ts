@@ -431,7 +431,6 @@ function render(s) {
   }
 }
 
-render(await api("/state"));
 // Two cadences, keyed to what the page is actually waiting for.
 //
 // While a code is on screen it has to count down, and the same tick is what
@@ -448,11 +447,11 @@ const poll = async () => {
     const s = await api("/state");
     render(s);
     if (!s.pairing) wait = 10000;
-  } finally {
-    setTimeout(poll, wait);
+  } catch {
   }
+  setTimeout(poll, wait);
 };
-setTimeout(poll, 1000);
+poll();
 </script>
 `;
 }
