@@ -68,7 +68,7 @@ function Body({ doc, draft, onDraft }: { doc: DocumentWithContent; draft: Draft 
     );
   }
   return (
-    <article data-document-view="markdown" className="mx-auto w-full max-w-[72ch] px-1 pb-6 text-[15px] leading-[1.65] text-ink">
+    <article data-selectable="" data-document-view="markdown" className="mx-auto w-full max-w-[72ch] px-1 pb-6 text-[15px] leading-[1.65] text-ink">
       <Suspense fallback={<Loading />}><ChatMarkdown text={doc.content} /></Suspense>
     </article>
   );
@@ -195,7 +195,7 @@ export function DocumentPage({ bot, id, keepEditsFor, onTitle }: { bot: Bot; id:
               className="h-8 w-full rounded-lg bg-ink/[0.05] px-2 text-[17px] font-semibold leading-6 text-ink outline-none focus-visible:ring-2 focus-visible:ring-focus"
             />
           ) : (
-            <h2 dir="auto" className="text-pretty break-words text-[17px] font-semibold leading-6 text-ink">{doc.title}</h2>
+            <h2 data-selectable="" dir="auto" className="text-pretty break-words text-[17px] font-semibold leading-6 text-ink">{doc.title}</h2>
           )}
           <p className="mt-0.5 truncate text-[12px] leading-[18px] text-ink-tertiary">
             {documentShapeLine(doc)} · {author} · {shortAge(doc.updatedAt, Date.now())}

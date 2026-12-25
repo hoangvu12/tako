@@ -2257,6 +2257,8 @@ body {
   color: var(--color-ink);
 }
 
+.side-panel :is(input, textarea, [contenteditable="true"], [role="alert"], [data-selectable]) { user-select: text; }
+
 /* Scrollbars: a slim pill in each skin's own --color-scrollbar, never a
    full-height slab. At rest it is a 2px line, enough to say "this scrolls";
    with the pointer on it (anywhere across the 8px gutter, since the
