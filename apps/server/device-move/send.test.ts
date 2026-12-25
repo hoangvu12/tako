@@ -53,7 +53,7 @@ async function sender(answer: (route: unknown, input: any) => unknown, files = (
   } as unknown as SendDeps);
   const ask = async (method: string) => {
     let said: any;
-    await routes({ method, path: "/api/device-moves/ember", url: new URL("http://tako/api/device-moves/ember"), req: {}, res: {},
+    await routes({ method, path: "/api/device-moves/ember", url: new URL("http://tako/api/device-moves/ember"), req: {}, res: {}, auth: { kind: "loopback", scopes: [], fromPerson: true },
       readBody: async () => ({ deviceId: "desk" }), json: (_res: unknown, status: number, body: unknown) => { said = { status, body }; } } as never);
     return said;
   };
