@@ -15,6 +15,7 @@ const PARTS = [
   "Pressed into moulds, salted and turned each day, it rests in a cool cave for months while the rind grows and the flavour deepens slowly.",
   "By winter the wheel is ready, sharp and nutty, and it was worth every one of those long patient days.",
 ];
+const oneSpace = (text: string) => text.replace(/\s+/g, " ").trim();
 const STOP = "[data-composer-stop]";
 const SHOWN = `[...document.querySelectorAll("[data-message-row].items-start")].map((row) => row.textContent)`;
 
@@ -27,7 +28,7 @@ type Message = { role: string; kind: string; text?: string };
   try {
     const tools = await ensureUiBrowser();
     if (!tools.chrome) throw new Error("needs the pinned Chrome for Testing");
-    fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_REPLIES: JSON.stringify([PARTS]), FAKE_CLAUDE_STREAM_CADENCE: "3:30" });
+    fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_REPLIES: JSON.stringify([PARTS, PARTS.toReversed()]), FAKE_CLAUDE_STREAM_CADENCE: "3:30" });
     const api = fixtureApi(fixture.info.url);
     await api("PATCH", "/api/config", { language: "en", features: { advancedMode: true } });
     const visible = async () => (await api("GET", "/api/bots?messages=200")).bots.find((bot: { hidden?: boolean }) => !bot.hidden);
@@ -45,27 +46,34 @@ type Message = { role: string; kind: string; text?: string };
 
     await request("Page.navigate", { url: preview.previewUrl });
     await expect.poll(() => evaluate(`Boolean(document.querySelector("textarea"))`), { timeout: 60_000 }).toBe(true);
-    await evaluate(`document.querySelector("textarea").focus()`);
-    await request("Input.insertText", { text: "Tell me how cheese is made" });
-    await request("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
-    await request("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
-    await expect.poll(async () => (await shown()).at(-1), { timeout: 30_000 }).toContain(PARTS[1]!.slice(0, 20));
-    expect(await stopIsOffered()).toBe(true);
+    const written = async () => ((await visible()).messages as Message[]).filter((message) => message.role === "bot" && message.kind === "text" && message.text?.trim()).map((message) => oneSpace(message.text!));
+    const stopDuringThePart = async (part: string) => {
+      await evaluate(`document.querySelector("textarea").focus()`);
+      await request("Input.insertText", { text: "Tell me how cheese is made" });
+      await request("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+      await request("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+      await expect.poll(async () => (await shown()).at(-1), { timeout: 30_000 }).toContain(part.slice(0, 20));
+      expect(await stopIsOffered()).toBe(true);
+      await evaluate(`window.__stopIsHeld = false; document.querySelector("${STOP}").click()`);
+      await expect.poll(stopIsOffered).toBe(false);
+      await expect.poll(() => evaluate("window.__stopIsHeld")).toBe(true);
+      await expect.poll(() => evaluate(`Boolean(document.querySelector(".turn-presence > div"))`)).toBe(false);
+      return shown();
+    };
+    const letStopGo = async () => {
+      await evaluate("window.__letStopGo()");
+      await expect.poll(async () => (await visible()).busy).toBe(false);
+    };
 
-    await evaluate(`document.querySelector("${STOP}").click()`);
-    await expect.poll(stopIsOffered).toBe(false);
-    await expect.poll(() => evaluate("window.__stopIsHeld")).toBe(true);
-    await expect.poll(() => evaluate(`Boolean(document.querySelector(".turn-presence > div"))`)).toBe(false);
-    const atStop = await shown();
-    expect((await visible()).busy).toBe(true);
+    const atLateStop = await stopDuringThePart(PARTS[1]!);
+    await expect.poll(async () => (await written()).at(-1), { timeout: 30_000 }).toBe(PARTS[2]);
+    await letStopGo();
+    expect(await shown()).toEqual(atLateStop);
 
-    await evaluate("window.__letStopGo()");
-    await expect.poll(async () => (await visible()).busy).toBe(false);
-    const kept = ((await visible()).messages as Message[]).filter((message) => message.role === "bot" && message.kind === "text" && message.text?.trim());
+    const atStop = await stopDuringThePart(PARTS[2]!);
+    await letStopGo();
     expect(await shown()).toEqual(atStop);
-    expect(kept).toHaveLength(atStop.length);
-    const oneSpace = (text: string) => text.replace(/\s+/g, " ").trim();
-    expect(oneSpace(atStop.at(-1)!)).toContain(oneSpace(kept.at(-1)!.text!));
+    expect(oneSpace(atStop.at(-1)!)).toContain((await written()).at(-1));
     expect(errors).toEqual([]);
   } finally {
     await tab?.close();
