@@ -3,8 +3,7 @@ import { randomUuid } from "@/lib/random-uuid";
 import type { MobilePlatform } from "../platform";
 import { raceRoutes, routeHeadStart, routeOrder, type RouteOutcome } from "./route-order";
 
-export type TypedPairing = MobilePairingPayload;
-type PairErrorCode = "expired" | "unknown" | "store-qr" | "used" | "limited" | "unreachable" | "mismatch" | "refused" | "invalid" | "newer-app" | "unsupported";
+type PairErrorCode = "expired" | "store-qr" | "used" | "limited" | "unreachable" | "mismatch" | "refused" | "invalid" | "newer-app" | "unsupported";
 
 // the desktop's clock stamps a grant's end; a phone a little ahead of it still tries, and the desktop decides
 const CLOCK_SKEW_MS = 10 * 60_000;
@@ -48,7 +47,7 @@ export function isStoreLink(input: string): boolean {
   return /^https:\/\/(apps\.apple\.com|play\.google\.com)\//i.test(input.trim());
 }
 
-export type Scanned = { kind: "store" } | { kind: "pair"; payload: TypedPairing };
+export type Scanned = { kind: "store" } | { kind: "pair"; payload: MobilePairingPayload };
 export function readScanned(input: string): Scanned | null {
   if (isStoreLink(input)) return { kind: "store" };
   const parsed = parseTypedPairing(input);
@@ -97,7 +96,7 @@ export async function installId(platform: MobilePlatform): Promise<string> {
   return id;
 }
 
-async function attemptId(payload: TypedPairing, platform: MobilePlatform, origin: string): Promise<string> {
+async function attemptId(payload: MobilePairingPayload, platform: MobilePlatform, origin: string): Promise<string> {
   const subtle = globalThis.crypto?.subtle;
   if (!subtle) throw new PairError("unsupported");
   const digest = await subtle.digest("SHA-256", new TextEncoder().encode(payload.credential || `${origin}\0${payload.code}`));
@@ -179,7 +178,6 @@ async function redeemLegacyPairing(payload: MobilePairingPayload, platform: Mobi
       id, environmentId: typeof identity.environmentId === "string" ? identity.environmentId : origin.origin,
       label: payload.name || (typeof paired.serverName === "string" && paired.serverName) || origin.host,
       transport: payload.transport, origin: origin.origin, sessionRef: `token.${id}`,
-      ...(typeof identity.id === "string" ? { sessionId: identity.id } : typeof paired.device?.id === "string" ? { sessionId: paired.device.id } : {}),
       capabilities: {
         chat: true, uploads: true, computerView: true,
         computerControl: capability("computerControl"), routines: capability("routines"), notifications: capability("notifications"),
@@ -202,7 +200,7 @@ export function pairError(error: unknown): PairError {
   return new PairError(missingApi(error) ? "unsupported" : "unreachable");
 }
 
-async function redeemPairingResult(payload: MobilePairingPayload, platform: MobilePlatform, signal?: AbortSignal): Promise<{ record: MobileConnectionRecord; token: string }> {
+export async function redeemPairing(payload: MobilePairingPayload, platform: MobilePlatform, signal?: AbortSignal): Promise<{ record: MobileConnectionRecord; token: string }> {
   if (!payload.via) return redeemLegacyPairing(payload, platform, signal);
   if (!payload.grantId || !payload.credential || !payload.via.length) throw new PairError("invalid");
   if (await grantLapsed(payload, platform)) throw new PairError("expired");
@@ -259,6 +257,3 @@ async function redeemPairingResult(payload: MobilePairingPayload, platform: Mobi
     throw errors[telling >= 0 ? telling : errors.length - 1] ?? new PairError("unreachable");
   } catch (error) { throw pairError(error); }
 }
-
-export const redeemPairing = (payload: MobilePairingPayload, platform: MobilePlatform, signal?: AbortSignal) =>
-  linkDeadline(redeemPairingResult(payload, platform, signal), LINK_DEADLINE_MS, signal);

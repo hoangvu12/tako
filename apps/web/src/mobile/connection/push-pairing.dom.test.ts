@@ -33,8 +33,8 @@ function place({ adopts = true, paired = false, delivering = true }: { adopts?: 
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
     calls.push(`${method} ${url}`);
-    if (url === "/api/mobile/device" && method === "GET") return device ? Response.json({ device: { id: "dev-1", push: null } }) : adopts ? Response.json({ error: "this session is not a paired phone", code: "not_paired" }, { status: 404 }) : Response.json({ error: "this session is not a paired phone" }, { status: 404 });
-    if (url === "/api/mobile/device" && method === "POST") { if (!adopts) return new Response("not found", { status: 404 }); device = true; return Response.json({ device: { id: "dev-1", push: null } }); }
+    if (url === "/api/mobile/device" && method === "GET") return device ? Response.json({ device: { id: "dev-1", push: null } }) : Response.json({ error: "this session is not a paired phone", code: "not_paired" }, { status: 404 });
+    if (url === "/api/mobile/device" && method === "POST") { if (!adopts) return new Response("refused", { status: 403 }); device = true; return Response.json({ device: { id: "dev-1", push: null } }); }
     if (url === "/api/mobile/push" && method === "PUT") return device ? Response.json({ ok: true, delivering }) : Response.json({ code: "not_paired" }, { status: 403 });
     if (url === "/api/mobile/push/test") return Response.json({ results: [{ id: "dev-1", name: "Ram's iPhone", platform: "ios", service: "apns", outcome: "sent" }] });
     return new Response("{}", { status: 404 });
@@ -55,12 +55,12 @@ describe("push on a phone that only signed in", () => {
     expect(await sendTestPush(platform)).toBe("sent");
   });
 
-  it("never asks the system for notifications on a place too old to push to it", async () => {
+  it("never asks the system for notifications on a place that refuses to pair the phone", async () => {
     const { platform, registerPush } = phone();
     const calls = place({ adopts: false });
     await registerPushForConnection(platform, { prompt: true });
     expect(registerPush).not.toHaveBeenCalled();
-    expect(calls).toEqual(["GET /api/mobile/device"]);
+    expect(calls).toEqual(["GET /api/mobile/device", "POST /api/mobile/device"]);
     expect(await ensurePairedPhone(platform)).toBeNull();
   });
 
@@ -74,7 +74,6 @@ describe("push on a phone that only signed in", () => {
     await act(async () => { root.render(createElement(PlatformContext.Provider, { value: platform }, createElement(NotificationSettings))); });
     const card = host.querySelector("[data-push-not-paired]");
     expect(card?.textContent).toContain("Notifications can't reach this phone");
-    expect(card?.textContent).toContain("too old");
     expect(host.textContent).not.toContain("Allow notifications");
     place();
     await act(async () => { card!.querySelector("button")!.click(); });
@@ -134,13 +133,13 @@ describe("push on a phone that only signed in", () => {
 describe("Tell me when a bot finishes", () => {
   afterEach(() => { setFinishedNotifications(true); });
 
-  function pushPlace({ knows = true } = {}) {
+  function pushPlace() {
     const asked: Array<{ url: string; finished: unknown }> = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
       if (init.method !== "PUT") return Response.json({ device: { id: "dev-1", push: "apns" }, delivering: true });
       const { finished = true } = JSON.parse(String(init.body)) as { finished?: boolean };
       asked.push({ url, finished });
-      return Response.json({ ok: true, delivering: true, ...(knows ? { finished } : {}) });
+      return Response.json({ ok: true, delivering: true, finished });
     }));
     return asked;
   }
@@ -157,13 +156,6 @@ describe("Tell me when a bot finishes", () => {
       { url: "/api/mobile/push", finished: false }, { url: "https://other.example/api/mobile/push", finished: false },
     ]));
     expect(finishedNotificationsEnabled()).toBe(false);
-  });
-
-  it("stays on when the server is too old to leave finished bots out", async () => {
-    const { platform } = phone({ deviceId: "dev-1" });
-    pushPlace({ knows: false });
-    expect(await chooseFinishedPushes(platform, false)).toBe(false);
-    expect(finishedNotificationsEnabled()).toBe(true);
   });
 });
 

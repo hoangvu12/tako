@@ -4,14 +4,14 @@ import { MascotLoader } from "@/components/MascotLoader";
 import { readSessionState } from "@/lib/session";
 import { resetSessionEnded, useSessionEnded } from "@/lib/session-ended";
 import { THEME_SKINS } from "@/lib/skins";
-import { parseMobilePairingLink, type MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
+import { parseMobilePairingLink, type MobileConnectionRecord, type MobilePairingPayload } from "../../../../../packages/shared/mobile-link";
 import { SecretsLocked, usePlatform, waitForFront } from "../platform";
 import { installTransport, type PhoneTransport } from "../transport/transport";
 import { connectToWorkspace, createConnectionStore, openLastRoute } from "./connections";
-import { LINK_DEADLINE_MS, linkDeadline, PairError, parseTypedPairing, type TypedPairing } from "./pair";
+import { LINK_DEADLINE_MS, linkDeadline, PairError } from "./pair";
 import { ActiveConnection } from "./active";
 import { TranscriptShelfScope } from "@/state/transcript-scope";
-import { dropSavedStart, forgetTranscriptShelf, preloadSavedStart, settledOrLate } from "@/state/transcript-cache";
+import { dropSavedStart, preloadSavedStart, settledOrLate } from "@/state/transcript-cache";
 import { dropBootReads } from "@/state/boot-reads";
 import { savedSelection, type SavedChatList } from "@/state/saved-chat-list";
 import { readLastConversation } from "@/lib/last-conversation";
@@ -20,7 +20,6 @@ import { contentComing } from "../first-content";
 import { reportPresence, reportTimeZone } from "./presence";
 import { registerPushForConnection } from "./push";
 import { Unreachable } from "./Unreachable";
-import { markCloudAsleep, noteCloudPageActivity } from "@/lib/cloud-power";
 import { liveEventsHeardAt, retryLiveEventsNow } from "@/lib/live-events";
 import { phoneOffline } from "../network";
 import { workspaceAnsweredAt } from "./reachability";
@@ -34,15 +33,15 @@ const Onboarding = lazy(() => {
   return import("../onboarding/Onboarding").then((module) => ({ default: module.Onboarding }));
 });
 
-type GateState = { kind: "loading" } | { kind: "pair"; reason?: "revoked" } | { kind: "ready"; id: string }
-  | { kind: "offline"; record: MobileConnectionRecord; others: MobileConnectionRecord[]; attempts: number; trying: boolean; refused?: true };
+type GateState = { kind: "loading" } | { kind: "pair" } | { kind: "ready"; id: string }
+  | { kind: "offline"; record: MobileConnectionRecord; others: MobileConnectionRecord[]; attempts: number; trying: boolean; refused?: boolean };
 
 export function pairedButUnreachable(error: unknown): boolean {
   return !(error instanceof PairError && error.code === "refused");
 }
 
 export function fallbackPlace(others: readonly MobileConnectionRecord[], refused: ReadonlySet<string>): MobileConnectionRecord | null {
-  return [...others].filter((record) => !refused.has(record.id)).sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0))[0] ?? null;
+  return others.filter((record) => !refused.has(record.id)).sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0))[0] ?? null;
 }
 
 const SAVED_START_WAIT_MS = 200;
@@ -52,17 +51,15 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
   const platform = usePlatform();
   const store = useMemo(() => createConnectionStore(platform), [platform]);
   const [state, setState] = useState<GateState>({ kind: "loading" });
-  const [incoming, setIncoming] = useState<{ payload: TypedPairing; sequence: number } | null>(null);
+  const [incoming, setIncoming] = useState<{ payload: MobilePairingPayload; sequence: number } | null>(null);
   const [celebrate, setCelebrate] = useState<{ name: string; sequence: number } | null>(null);
   const [entered, setEntered] = useState(false);
   const [adding, setAdding] = useState(0);
+  const addPlace = useCallback(() => setAdding((n) => n + 1), []);
   useEffect(() => {
-    const addPlace = () => setAdding((n) => n + 1);
     window.addEventListener("tako:add-place", addPlace);
     return () => window.removeEventListener("tako:add-place", addPlace);
-  }, []);
-  // the app never reads the shelf shared by every workspace again; it may still hold an unlinked one's chats
-  useEffect(() => { if (platform.native) void forgetTranscriptShelf(null); }, [platform]);
+  }, [addPlace]);
   const sequence = useRef(0);
   const uninstall = useRef<(() => void) | null>(null);
   const route = useRef<PhoneTransport | null>(null);
@@ -111,7 +108,6 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
             route.current = transport;
             if (early) retryLiveEventsNow({ redial: true });
           }
-          if (transport.asleep) markCloudAsleep();
           ready();
           void store.touch(active.record.id).catch(() => {});
           void learnRoutes(active.record, transport, store.setRoutes);
@@ -119,16 +115,14 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
           if (stopped) return;
           dropSavedStart(active.record.id);
           if (early) { uninstall.current?.(); uninstall.current = null; route.current = null; }
-          if (error instanceof PairError && error.code === "refused") {
+          const others = (await store.list().catch(() => [])).filter((record) => record.id !== active.record.id);
+          const turnedAway = !pairedButUnreachable(error);
+          if (turnedAway) {
             refused.current.add(active.record.id);
-            const others = (await store.list().catch(() => [])).filter((record) => record.id !== active.record.id);
             const next = fallbackPlace(others, refused.current);
             if (next && await store.setActive(next.id).then(() => true, () => false)) { if (!stopped) retry(); return; }
-            if (!stopped) setState((s) => ({ kind: "offline", record: active.record, others, attempts: s.kind === "offline" ? s.attempts + 1 : 1, trying: false, refused: true }));
-          } else {
-            const others = (await store.list().catch(() => [])).filter((record) => record.id !== active.record.id);
-            if (!stopped) setState((s) => ({ kind: "offline", record: active.record, others, attempts: s.kind === "offline" ? s.attempts + 1 : 1, trying: false }));
           }
+          if (!stopped) setState((s) => ({ kind: "offline", record: active.record, others, attempts: s.kind === "offline" ? s.attempts + 1 : 1, trying: false, refused: turnedAway }));
         }
         return;
       }
@@ -162,7 +156,7 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
         if (!active || active.record.id !== readyId || (active.record.via?.length ?? 0) < 2 || route.current?.kind !== "bearer" || controller.signal.aborted) return;
         const found = await connectToWorkspace(active.record, active.token, platform, controller.signal);
         const current = route.current;
-        if (controller.signal.aborted || found.asleep || !current || sameRoute(found, current)) return;
+        if (controller.signal.aborted || !current || sameRoute(found, current)) return;
         uninstall.current?.();
         uninstall.current = installTransport(found);
         route.current = found;
@@ -186,24 +180,13 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
 
   useEffect(() => (state.kind === "ready" && platform.native ? reportPresence(platform) : undefined), [state, platform]);
   useEffect(() => (state.kind === "ready" ? reportTimeZone(platform) : undefined), [state, platform]);
-  // the app coming back is the person using it, also when the web view misses its visibilitychange
-  useEffect(() => platform.onResume?.(() => noteCloudPageActivity()), [platform]);
-
   useEffect(() => {
     const receive = (url: string) => {
       const payload = parseMobilePairingLink(url);
       if (payload) setIncoming({ payload, sequence: ++sequence.current });
       return Boolean(payload);
     };
-    const customLink = (event: Event) => {
-      const detail: unknown = (event as CustomEvent).detail;
-      if (typeof detail !== "string") return;
-      const parsed = parseTypedPairing(detail);
-      if (parsed) setIncoming({ payload: parsed, sequence: ++sequence.current });
-    };
-    const stop = platform.onAppUrl?.(receive);
-    window.addEventListener("tako:pair-link", customLink);
-    return () => { stop?.(); window.removeEventListener("tako:pair-link", customLink); };
+    return platform.onAppUrl?.(receive);
   }, [platform]);
 
   const linked = useCallback(async (record: MobileConnectionRecord, token: string, name: string) => {
@@ -224,7 +207,6 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
     uninstall.current?.();
     uninstall.current = installTransport(transport);
     route.current = transport;
-    if (transport.asleep) markCloudAsleep();
     void learnRoutes(record, transport, store.setRoutes);
     resetSessionEnded();
     if (platform.native) void registerPushForConnection(platform, { prompt: true });
@@ -247,24 +229,23 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
       </AnimatePresence>
     </Suspense>
   );
+  const addOnboarding = <Onboarding key={incoming ? `in-${incoming.sequence}` : `add-${adding}`} initial={incoming?.payload} startAtLink onLinked={linked} onCancel={() => { cancel(); setAdding(0); }} />;
   const onboarding = state.kind !== "ready" || (forcePair && !entered);
   if (state.kind === "loading" && !incoming && !forcePair) return <div className="tako-mobile flex size-full items-center justify-center bg-app"><MascotLoader naps={false} /></div>;
   if (state.kind === "offline" && !forcePair) {
-    const addPlace = () => setAdding((n) => n + 1);
     if (!incoming && adding === 0) return <>{success}<Unreachable record={state.record} others={state.others} attempts={state.attempts} trying={state.trying} refused={state.refused === true} onRetry={retry} onSwitch={switchTo} onRemove={() => removePlace(state.record.id, state.others[0]?.id)}
       onLinkAgain={addPlace} onAddPlace={addPlace} /></>;
-    return <>{success}<Suspense fallback={null}><Onboarding key={incoming ? `in-${incoming.sequence}` : `add-${adding}`} initial={incoming?.payload} startAtLink onLinked={linked} onCancel={() => { cancel(); setAdding(0); }} /></Suspense></>;
+    return <>{success}<Suspense fallback={null}>{addOnboarding}</Suspense></>;
   }
   if (onboarding) {
-    return <>{success}<Suspense fallback={null}><Onboarding key={incoming?.sequence ?? 0} initial={incoming?.payload} reason={state.kind === "pair" ? state.reason : null} onLinked={linked} onCancel={cancel} /></Suspense></>;
+    return <>{success}<Suspense fallback={null}><Onboarding key={incoming?.sequence ?? 0} initial={incoming?.payload} onLinked={linked} onCancel={cancel} /></Suspense></>;
   }
   return (
     <>
       <ActiveConnection value={state.id}><TranscriptShelfScope value={state.id === "same-origin" ? null : state.id}><Fragment key={state.id}>{children}</Fragment></TranscriptShelfScope></ActiveConnection>
       {(incoming || adding > 0) && (
         <Suspense fallback={null}><div className="fixed inset-0 z-50">
-          <Onboarding key={incoming ? `in-${incoming.sequence}` : `add-${adding}`} initial={incoming?.payload} startAtLink
-            onLinked={linked} onCancel={() => { cancel(); setAdding(0); }} />
+          {addOnboarding}
         </div></Suspense>
       )}
       {success}

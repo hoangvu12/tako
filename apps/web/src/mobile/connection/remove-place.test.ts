@@ -37,7 +37,7 @@ beforeEach(() => {
 describe("removing this computer", () => {
   it("ends the pairing there and here, and opens what is left", async () => {
     save([box, mac], "box");
-    expect(await removePlace(platform, "box", fetcher)).toBe("workspace");
+    await removePlace(platform, "box", fetcher);
     expect(fetcher).toHaveBeenCalledWith("https://box.example.org/api/mobile/devices/device-box", expect.objectContaining({ method: "DELETE" }));
     expect(saved()).toEqual(["mac"]);
     expect(prefs.get(ACTIVE)).toBe("mac");
@@ -47,15 +47,17 @@ describe("removing this computer", () => {
   it("removes it here even when it can't be reached to revoke it", async () => {
     save([box], "box");
     fetcher.mockRejectedValue(new TypeError("offline"));
-    expect(await removePlace(platform, "box", fetcher)).toBe("first-screen");
+    await removePlace(platform, "box", fetcher);
     expect(saved()).toEqual([]);
+    expect(prefs.has(ACTIVE)).toBe(false);
     expect(secrets.has("token.box")).toBe(false);
   });
 
   it("the last one leaves the phone on its first screen", async () => {
     save([mac], "mac");
-    expect(await removePlace(platform, "mac", fetcher)).toBe("first-screen");
+    await removePlace(platform, "mac", fetcher);
     expect(fetcher, "a computer reached only over plain http is never sent its token").not.toHaveBeenCalled();
     expect(saved()).toEqual([]);
+    expect(prefs.has(ACTIVE)).toBe(false);
   });
 });

@@ -1,11 +1,9 @@
-import { asleepAnswer, wakingAnswer } from "@/lib/cloud-power";
-
 type Listener = (at: number) => void;
 const listeners = new Set<Listener>();
 let answeredAt: number | null = null;
 
-export function placeAnswered(response: Pick<Response, "status" | "headers">): boolean {
-  return response.status > 0 && response.status < 500 && !asleepAnswer(response) && !wakingAnswer(response);
+export function placeAnswered(response: Pick<Response, "status">): boolean {
+  return response.status > 0 && response.status < 500;
 }
 
 const STEP_MS = 1_000;

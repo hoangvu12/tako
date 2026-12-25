@@ -3,7 +3,6 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { RotateCcw } from "../../icons";
 import { useStore } from "@/state/store";
 import { WorkingDots } from "@/components/WorkingIndicator";
-import { cloudAsleep, cloudWaking, markCloudAwake, onCloudPower, onCloudWaking } from "@/lib/cloud-power";
 import { retryLiveEventsNow } from "@/lib/live-events";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -18,9 +17,9 @@ import { ActiveConnection } from "./active";
 import { useConnections } from "./connections";
 import { useQuietResume } from "./quiet-resume";
 import { onWorkspaceAnswer, workspaceAnsweredAt } from "./reachability";
+import { useConnectionNotice, type ConnectionNotice } from "./connection-notice";
 
 export const ANSWER_RETRY_GAP_MS = 5_000;
-import { useConnectionNotice, type ConnectionNotice } from "./connection-notice";
 
 export type LivePlace = { name: string };
 
@@ -29,11 +28,9 @@ export function useLiveConnection(): { notice: ConnectionNotice; place: LivePlac
   const platform = usePlatform();
   const resuming = useQuietResume(platform);
   const offline = useOffline();
-  const waking = useSyncExternalStore(onCloudWaking, cloudWaking, () => false);
-  const asleep = useSyncExternalStore(onCloudPower, cloudAsleep, () => false);
   const answeredAt = useSyncExternalStore(onWorkspaceAnswer, workspaceAnsweredAt, () => null);
-  const connected = state.connected === true;
-  const { notice, restart } = useConnectionNotice({ hydrated: state.hydrated === true, connected, offline, waking, resuming, asleep, answeredAt });
+  const connected = state.connected;
+  const { notice, restart } = useConnectionNotice({ hydrated: state.hydrated === true, connected, offline, resuming, answeredAt });
   const kicked = useRef(-Infinity);
   useEffect(() => {
     if (connected || answeredAt === null || answeredAt - kicked.current < ANSWER_RETRY_GAP_MS) return;
@@ -48,20 +45,15 @@ export function useLiveConnection(): { notice: ConnectionNotice; place: LivePlac
   const retry = useCallback(() => {
     restart();
     setTrying(true);
-    markCloudAwake("click");
     retryLiveEventsNow();
     void refreshSnapshot(state, dispatch).catch(() => {}).finally(() => setTrying(false));
   }, [restart, state, dispatch]);
   return { notice, place, retry, trying };
 }
 
-const PROBLEM: ReadonlySet<ConnectionNotice> = new Set(["stuck", "wake-slow"]);
-export const isConnectionProblem = (notice: ConnectionNotice) => PROBLEM.has(notice);
+export const isConnectionProblem = (notice: ConnectionNotice) => notice === "stuck";
 
-const sentence = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
-
-export function problemCopy(notice: ConnectionNotice, place: LivePlace): { title: string; body: string } {
-  if (notice === "wake-slow") return { title: sentence(t("mobile.connection.wakeSlowTitle", { name: place.name })), body: t("mobile.connection.wakeSlowBody") };
+export function problemCopy(place: LivePlace): { title: string; body: string } {
   return {
     title: t("mobile.unreachable.title", { name: place.name }),
     body: t("mobile.connection.stuckComputer"),
@@ -70,7 +62,7 @@ export function problemCopy(notice: ConnectionNotice, place: LivePlace): { title
 
 export function connectionNoticeLabel(notice: NonNullable<ConnectionNotice>, trying: boolean): string {
   if (isConnectionProblem(notice)) return t(trying ? "mobile.connection.trying" : "mobile.connection.notConnected");
-  return notice === "offline" ? t("mobile.home.offline") : t(notice === "waking" ? "cloudAsleep.waking" : "mobile.home.reconnecting");
+  return notice === "offline" ? t("mobile.home.offline") : t("mobile.home.reconnecting");
 }
 
 export function ConnectionPill({ notice, trying, onRetry, testId, className = "h-11 px-4" }: { notice: ConnectionNotice; trying: boolean; onRetry(): void; testId: string; className?: string }) {
@@ -94,12 +86,12 @@ export function ConnectionPill({ notice, trying, onRetry, testId, className = "h
       if (!raf) raf = requestAnimationFrame(sync);
     };
     sync();
-    const observer = typeof MutationObserver === "function" ? new MutationObserver(schedule) : null;
-    observer?.observe(document.body, { childList: true, subtree: true });
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true });
     window.addEventListener("resize", schedule);
     return () => {
       if (raf) cancelAnimationFrame(raf);
-      observer?.disconnect();
+      observer.disconnect();
       window.removeEventListener("resize", schedule);
     };
   }, [glass, notice]);
@@ -148,7 +140,7 @@ export function ConnectionPill({ notice, trying, onRetry, testId, className = "h
 export function ConnectionProblemCard({ notice, place, trying, onRetry }: { notice: ConnectionNotice; place: LivePlace; trying: boolean; onRetry(): void }) {
   const reduced = useReducedMotion();
   const show = isConnectionProblem(notice);
-  const copy = show ? problemCopy(notice, place) : null;
+  const copy = show ? problemCopy(place) : null;
   return (
     <AnimatePresence initial={false}>
       {copy && (

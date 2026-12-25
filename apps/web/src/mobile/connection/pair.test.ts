@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { mobileLinkUrl, pairingFromPayload, type MobileLinkPayload, type MobilePairingPayload, type MobileRedeemResponse } from "../../../../../packages/shared/mobile-link";
 import type { MobilePlatform } from "../platform";
 import { connectToWorkspace, createConnectionStore } from "./connections";
-import { LINK_DEADLINE_MS, linkDeadline, PairError, pairError, pairingLinkIsNewer, parseTypedPairing, readScanned, redeemPairing } from "./pair";
+import { linkDeadline, PairError, pairError, pairingLinkIsNewer, parseTypedPairing, readScanned, redeemPairing } from "./pair";
 import { MOBILE_LINK_VERSION, pairingQrLink } from "../../../../../packages/shared/mobile-link";
 import { installAbortSignalAny } from "../abort-any";
 import { registerPushForConnection } from "./push";
@@ -73,7 +73,7 @@ describe("pairing exchange", () => {
     expect(first).toMatchObject({ credential, deviceName: "Test phone" });
     expect([...preferences.keys()]).toEqual([expect.stringMatching(/^tako\.mobile\.pairAttempt\.[a-f0-9]{12}$/)]);
     expect([...preferences.values()]).not.toContain(credential);
-    expect(result.record).toMatchObject({ label: "Studio", environmentId: "studio", sessionId: "session-1", capabilities: { computerControl: true, routines: true, notifications: true, settingsWrite: true, openOnDesktop: false } });
+    expect(result.record).toMatchObject({ label: "Studio", environmentId: "studio", capabilities: { computerControl: true, routines: true, notifications: true, settingsWrite: true, openOnDesktop: false } });
     expect(result.record.sessionRef).toBe(`token.${result.record.id}`);
     expect(secrets.size).toBe(0);
     expect(fetcher.mock.calls[2]).toEqual(["https://workspace.test/api/auth/session", expect.objectContaining({ headers: { Authorization: "Bearer test-token" }, credentials: "omit", redirect: "error" })]);
@@ -182,17 +182,6 @@ describe("v2 pairing", () => {
     for (const code of ["abcd-efgh-2345", "ABCD EFGH 2345", "abcdefgh2345"]) expect(parseTypedPairing(code)).toBeNull();
   });
 
-  it("drops a relay route from a link and pairs over its https address", async () => {
-    const withRelay = { ...v2Payload(), via: [{ kind: "relay", base: "https://relay.example", channel: "abcdefghij", token: "t", key: "k".repeat(43) }, ...v2Payload().via] } as unknown as MobileLinkPayload;
-    const pairing = parseTypedPairing(mobileLinkUrl(withRelay)) as MobilePairingPayload;
-    expect(pairing.via).toEqual([{ kind: "https", url: "https://workspace.test" }]);
-    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => response(v2Answer()));
-    vi.stubGlobal("fetch", fetcher);
-    const { record } = await redeemPairing(pairing, fakePlatform().platform);
-    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["https://workspace.test/api/mobile/redeem"]);
-    expect(record).toMatchObject({ transport: "https", origin: "https://workspace.test" });
-  });
-
   it("persists an attempt before sending, then reuses it after a lost reply", async () => {
     const { platform, preferences, secrets } = fakePlatform();
     const source = pairingFromPayload(v2Payload());
@@ -284,15 +273,6 @@ describe("workspace reconnect", () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
-  it("walks past a relay route an older pairing saved", async () => {
-    const { record, token, platform } = await saved();
-    record.via = [{ kind: "relay", base: "https://relay.example", channel: "abcdefghij", token: "t", key: "k".repeat(43) } as unknown as NonNullable<typeof record.via>[number], { kind: "https", url: "https://workspace.test" }];
-    const fetcher = vi.fn().mockImplementation(async () => response({}));
-    vi.stubGlobal("fetch", fetcher);
-    expect(await connectToWorkspace(record, token, platform, new AbortController().signal)).toEqual({ kind: "bearer", origin: "https://workspace.test", token });
-    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["https://workspace.test/api/auth/session"]);
-  });
-
   it.each([403, 404])("accepts HTTP %s from a companion after pairing has validated the token", async (status) => {
     const { record, token, platform } = await saved();
     record.via = [{ kind: "companion", url: "http://mac.test:8810", net: "lan", priority: 1 }];
@@ -318,13 +298,9 @@ describe("workspace reconnect", () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
-  it("opens a Tako cloud whose edge says it sleeps instead of calling it unreachable: no read could ever wake it", async () => {
+  it("calls an outage unreachable", async () => {
     const { record, token, platform } = await saved();
     record.via = [{ kind: "https", url: "https://workspace.test" }];
-    const asleep = () => new Response("asleep", { status: 503, headers: { "x-tako-cloud-power": "asleep", "retry-after": "5" } });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(asleep()));
-    expect(await connectToWorkspace(record, token, platform, new AbortController().signal)).toEqual({ kind: "bearer", origin: "https://workspace.test", token, asleep: true });
-    // a plain outage is still unreachable
     vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => response({}, 503)));
     await expect(connectToWorkspace(record, token, platform, new AbortController().signal)).rejects.toMatchObject({ code: "unreachable" });
   });
@@ -483,18 +459,13 @@ describe("the app's own scanner reads every qr the desktop, the site or an older
   });
 
   it("pairs from this computer's qr and the bare tako:// link alike", () => {
-    for (const text of [pairingQrLink(v2), `${v2}&c=QWERTYPLKMNB`, v2, ` ${v2} `]) {
+    for (const text of [pairingQrLink(v2), v2, ` ${v2} `]) {
       expect(readScanned(text), text).toMatchObject({ kind: "pair", payload: { v: 2, credential: "s3cret", grantId: "g1" } });
     }
   });
 
   it("pairs from an older server or companion qr", () => {
     expect(readScanned(`tako://pair?address=https%3A%2F%2Fworkspace.test&token=${credential}`)).toMatchObject({ kind: "pair", payload: { origin: "https://workspace.test" } });
-  });
-
-  it("takes no typed code, of 8 letters or 12", () => {
-    expect(readScanned("abcd-efgh")).toBeNull();
-    expect(readScanned("ABCD-EFGH-JKLM")).toBeNull();
   });
 
   it("knows the store qr and refuses anything else", () => {
@@ -504,17 +475,6 @@ describe("the app's own scanner reads every qr the desktop, the site or an older
 });
 
 describe("a link attempt never spins forever", () => {
-  it("one the computer never answers ends at the deadline with can't reach, for Try again", async () => {
-    vi.useFakeTimers();
-    try {
-      vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
-      const attempt = redeemPairing(payload, fakePlatform().platform);
-      const outcome = expect(attempt).rejects.toMatchObject({ name: "PairError", code: "unreachable" });
-      await vi.advanceTimersByTimeAsync(LINK_DEADLINE_MS + 1);
-      await outcome;
-    } finally { vi.useRealTimers(); }
-  });
-
   it("the guard passes a result or a failure that comes in time through as it is", async () => {
     await expect(linkDeadline(Promise.resolve("ok"), 50)).resolves.toBe("ok");
     await expect(linkDeadline(Promise.reject(new PairError("used")), 50)).rejects.toMatchObject({ code: "used" });

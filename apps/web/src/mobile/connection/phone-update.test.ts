@@ -13,22 +13,9 @@ describe("phone and server versions", () => {
     for (const said of [null, {}, { capabilities: {} }, { capabilities: { minMobile: "9" } }, { capabilities: { minMobile: 1.5 } }]) expect(phoneTooOld(said)).toBe(false);
   });
 
-  it("sends each phone to its own store, and to the releases page until the iPhone app has a store id", () => {
+  it("sends an iPhone to its store and every other phone to the releases page", () => {
     expect(storeUrl("android")).toBe("https://github.com/hoangvu12/tako/releases");
-    expect(storeUrl("ios", "1234567890")).toBe("https://apps.apple.com/app/id1234567890");
-    expect(storeUrl("ios", null)).toBe("https://github.com/hoangvu12/tako/releases");
     expect(storeUrl("ios"), "the listed iPhone app").toBe("https://apps.apple.com/app/id6834725640");
     expect(storeUrl("web")).toBe("https://github.com/hoangvu12/tako/releases");
-  });
-});
-
-describe("how this phone and its place fit", () => {
-  it("is the phone that is old when the place serves only newer phones, the place when it speaks an older API, and fine when it says nothing", async () => {
-    const { placeCompat } = await import("./phone-update");
-    const { MIN_SERVER_API_LEVEL } = await import("../../../../../packages/shared/server-api");
-    expect(placeCompat({ capabilities: { api: MIN_SERVER_API_LEVEL, minMobile: MOBILE_APP_LEVEL + 1 } })).toBe("phone_old");
-    expect(placeCompat({ capabilities: { api: MIN_SERVER_API_LEVEL - 1, minMobile: 1 } })).toBe("place_old");
-    expect(placeCompat({ capabilities: { api: MIN_SERVER_API_LEVEL, minMobile: 1 } })).toBe("ok");
-    for (const said of [null, {}, { capabilities: {} }]) expect(placeCompat(said)).toBe("ok");
   });
 });

@@ -4,8 +4,6 @@ import { askPlace } from "./ask-place";
 import { createConnectionStore } from "./connections";
 import { rememberOpenChat } from "../open-chat-restore";
 
-export type Landing = "first-screen" | "workspace";
-
 type Store = ReturnType<typeof createConnectionStore>;
 
 async function revokeDevice(platform: MobilePlatform, record: MobileConnectionRecord, request: typeof fetch): Promise<void> {
@@ -14,16 +12,15 @@ async function revokeDevice(platform: MobilePlatform, record: MobileConnectionRe
   await answer?.body?.cancel().catch(() => {});
 }
 
-async function landAfterRemoval(store: Store): Promise<Landing> {
-  if (await store.active()) return "workspace";
+async function landAfterRemoval(store: Store): Promise<void> {
+  if (await store.active()) return;
   const left = [...await store.list()].sort((a, b) => b.lastUsedAt - a.lastUsedAt);
   for (const record of left) {
-    try { await store.setActive(record.id); return "workspace"; } catch {}
+    try { await store.setActive(record.id); return; } catch {}
   }
-  return "first-screen";
 }
 
-export async function removePlace(platform: MobilePlatform, id: string, request: typeof fetch = globalThis.fetch): Promise<Landing> {
+export async function removePlace(platform: MobilePlatform, id: string, request: typeof fetch = globalThis.fetch): Promise<void> {
   const store = createConnectionStore(platform);
   const wasActive = (await store.active())?.record.id === id;
   const record = (await store.list()).find((entry) => entry.id === id);
@@ -32,5 +29,5 @@ export async function removePlace(platform: MobilePlatform, id: string, request:
     await store.remove(record.id);
   }
   if (wasActive) rememberOpenChat(null);
-  return landAfterRemoval(store);
+  await landAfterRemoval(store);
 }

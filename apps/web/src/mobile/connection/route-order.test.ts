@@ -52,17 +52,12 @@ describe("racing routes", () => {
     expect(tried).toEqual(["refused", "wi-fi"]);
   });
 
-  it("a final answer settles at once; a late winner is discarded", async () => {
-    const discarded: string[] = [];
-    let late: (outcome: RouteOutcome<string>) => void = () => {};
+  it("a final answer settles at once", async () => {
     const result = await raceRoutes<string, string>(["slow", "revoked"], {
-      headStart: () => 1, signal: new AbortController().signal, discard: (value) => discarded.push(value),
-      attempt: (route) => route === "slow" ? new Promise<RouteOutcome<string>>((resolve) => { late = resolve; }) : Promise.resolve({ kind: "final" }),
+      headStart: () => 1, signal: new AbortController().signal,
+      attempt: (route) => route === "slow" ? new Promise<RouteOutcome<string>>(() => {}) : Promise.resolve({ kind: "final" }),
     });
     expect(result).toEqual({ outcomes: [undefined, { kind: "final" }] });
-    late({ kind: "ok", value: "slow" });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(discarded).toEqual(["slow"]);
   });
 
   it("gives a companion a short lead and an https address a longer one", () => {

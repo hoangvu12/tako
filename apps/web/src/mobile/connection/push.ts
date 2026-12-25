@@ -8,7 +8,7 @@ import { installId } from "./pair";
 
 const pending = new WeakMap<MobilePlatform, { work: Promise<void>; prompt: boolean }>();
 
-export type PushPairing = "paired" | "not-paired" | "old-server" | null;
+export type PushPairing = "paired" | "not-paired" | null;
 
 let pairing: PushPairing = null;
 let pairingFor: string | null = null;
@@ -39,26 +39,25 @@ export function usePushPairing(platform: MobilePlatform): PushPairing {
 
 const bodyOf = async (response: Response) => await response.json().catch(() => null) as { code?: unknown; device?: { id?: unknown; push?: unknown } } | null;
 
-export async function ensurePairedPhone(platform: MobilePlatform, { adopt = true, again = false }: { adopt?: boolean; again?: boolean } = {}): Promise<string | null> {
+export async function ensurePairedPhone(platform: MobilePlatform, { again = false }: { again?: boolean } = {}): Promise<string | null> {
   const store = createConnectionStore(platform);
   const active = await store.active();
   if (!active) { setPairing(null, null); return null; }
   const id = active.record.id;
   if (active.record.deviceId) { setPairing("paired", id); return active.record.deviceId; }
-  if (!again && pairingFor === id && (pairing === "not-paired" || pairing === "old-server")) return null;
+  if (!again && pairingFor === id && pairing === "not-paired") return null;
   try {
     const asked = await fetch("/api/mobile/device", { signal: AbortSignal.timeout(15_000) });
     const known = await bodyOf(asked);
     let deviceId = asked.ok && typeof known?.device?.id === "string" ? known.device.id : null;
-    if (!deviceId && !(asked.status === 404 && known?.code === NOT_PAIRED)) { setPairing(asked.status === 404 ? "old-server" : null, id); return null; }
-    if (!deviceId && adopt) {
+    if (!deviceId && !(asked.status === 404 && known?.code === NOT_PAIRED)) { setPairing(null, id); return null; }
+    if (!deviceId) {
       const request: MobileDeviceAdoptRequest = { name: platform.deviceName(), platform: platform.kind === "web" ? "other" : platform.kind, app: platform.appVersion, install: await installId(platform) };
       const made = await fetch("/api/mobile/device", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), signal: AbortSignal.timeout(15_000) });
       const answer = await bodyOf(made);
       if (made.ok && typeof answer?.device?.id === "string") deviceId = answer.device.id;
-      else { setPairing(made.status === 404 || made.status === 405 ? "old-server" : "not-paired", id); return null; }
+      else { setPairing("not-paired", id); return null; }
     }
-    if (!deviceId) { setPairing("not-paired", id); return null; }
     if ((await store.active())?.record.id === id) await store.setDevice(id, deviceId);
     setPairing("paired", id);
     return deviceId;
@@ -86,8 +85,6 @@ async function stillRegistered(sent: MobilePushRegistration): Promise<boolean> {
 
 const pushKey = (recordId: string) => `tako.mobile.push.${recordId}` as const;
 
-const keptFinished = (body: MobilePushRegistration, answer: { finished?: unknown } | null) => body.finished !== false || answer?.finished === false;
-
 export function registerPushForConnection(platform: MobilePlatform, { prompt = false, again = false }: { prompt?: boolean; again?: boolean } = {}): Promise<void> {
   const existing = pending.get(platform);
   if (existing) return existing.prompt || !prompt ? existing.work : existing.work.then(() => registerPushForConnection(platform, { prompt }));
@@ -111,10 +108,10 @@ export function registerPushForConnection(platform: MobilePlatform, { prompt = f
     if (!again && await platform.prefs.get(key) === value && await stillRegistered(body)) return;
     if ((await createConnectionStore(platform).active())?.record.id !== active.record.id) return;
     const response = await fetch("/api/mobile/push", { method: "PUT", headers: { "Content-Type": "application/json" }, body: value, signal: AbortSignal.timeout(15_000) });
-    const answer = await response.json().catch(() => null) as { delivering?: unknown; finished?: unknown } | null;
+    const answer = await response.json().catch(() => null) as { delivering?: unknown } | null;
     if (response.ok) {
       setDelivering(typeof answer?.delivering === "boolean" ? answer.delivering : null);
-      if (keptFinished(body, answer)) await platform.prefs.set(key, value);
+      await platform.prefs.set(key, value);
     }
   })().catch(() => {}).finally(() => pending.delete(platform));
   pending.set(platform, { work, prompt });
@@ -140,8 +137,8 @@ export async function chooseFinishedPushes(platform: MobilePlatform, on: boolean
 
 async function tellPlace(platform: MobilePlatform, record: MobileConnectionRecord, registration: string) {
   const response = await askPlace(platform, record, "/api/mobile/push", { method: "PUT", body: registration });
-  const answer = await response?.json().catch(() => null) as { finished?: unknown } | null | undefined;
-  if (response?.ok && keptFinished(JSON.parse(registration), answer ?? null)) await platform.prefs.set(pushKey(record.id), registration);
+  await response?.body?.cancel().catch(() => {});
+  if (response?.ok) await platform.prefs.set(pushKey(record.id), registration);
 }
 
 export type PushTestResult = "sent" | "not-registered" | "not-paired" | "undeliverable" | "failed";

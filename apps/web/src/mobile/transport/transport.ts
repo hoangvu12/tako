@@ -1,11 +1,10 @@
 import { noteRefusedRequest } from "@/lib/session-ended";
-import { asleepAnswer, BACKGROUND_HEADERS, markCloudAsleep } from "@/lib/cloud-power";
 import { forgetLocalVoiceCall } from "@/lib/voice-call/availability";
 import { limitSendAttempts } from "@/state/optimistic-send";
 import { forgetWorkspaceAnswers, noteWorkspaceAnswer, placeAnswered } from "../connection/reachability";
 import { noteRouteChanged } from "@/lib/route-change";
 
-export type PhoneTransport = { kind: "same-origin" | "bearer"; origin: string; token?: string };
+export type PhoneTransport = { kind: "same-origin"; origin: string } | { kind: "bearer"; origin: string; token: string };
 
 type SseEvent = { data: string; lastEventId: string; type: string };
 
@@ -67,8 +66,7 @@ export function rewriteApiUrl(input: string, pageOrigin: string, workspaceOrigin
   }
 }
 
-type StreamContext = { fetch: typeof fetch; token: string; url: string; failed?: () => void };
-let installed: { transport: PhoneTransport; streamFetch: typeof fetch } | null = null;
+type StreamContext = { fetch: typeof fetch; token: string; url: string };
 
 export class BearerEventSource extends EventTarget {
   static readonly CONNECTING = 0;
@@ -85,13 +83,10 @@ export class BearerEventSource extends EventTarget {
   onerror: ((event: Event) => void) | null = null;
   private readonly controller = new AbortController();
 
-  constructor(url: string | URL, _init?: EventSourceInit, context?: StreamContext) {
+  constructor(stream: StreamContext) {
     super();
-    const rewritten = installed && rewriteApiUrl(String(url), window.location.origin, installed.transport.origin);
-    const stream = context ?? (installed && rewritten ? { fetch: installed.streamFetch, token: installed.transport.token ?? "", url: rewritten } : null);
-    this.url = stream?.url ?? String(url);
-    if (stream) void this.open(stream);
-    else queueMicrotask(() => this.fail());
+    this.url = stream.url;
+    void this.open(stream);
   }
 
   close(): void {
@@ -117,8 +112,6 @@ export class BearerEventSource extends EventTarget {
       });
       if (this.controller.signal.aborted) return;
       if (response.status === 401) noteRefusedRequest();
-      if (asleepAnswer(response)) markCloudAsleep();
-      else if (!response.ok) context.failed?.();
       if (!response.ok || !response.body) { this.fail(); return; }
       reader = response.body.getReader();
       this.readyState = this.OPEN;
@@ -137,7 +130,6 @@ export class BearerEventSource extends EventTarget {
         parser.push(chunk.value);
       }
     } catch {
-      if (!this.controller.signal.aborted && this.readyState === this.CONNECTING) context.failed?.();
       this.fail();
     } finally {
       await reader?.cancel().catch(() => {});
@@ -230,7 +222,6 @@ function installMedia(): () => void {
     let marks = processed.get(element);
     if (!marks) { marks = new Map(); processed.set(element, marks); }
     marks.set(attribute, next);
-    element.setAttribute("data-tako-media", "1");
     element.setAttribute(attribute, next);
     if (element instanceof HTMLMediaElement) element.load();
     else if (element.tagName.toLowerCase() === "source" && element.parentElement instanceof HTMLMediaElement) element.parentElement.load();
@@ -266,22 +257,8 @@ function installMedia(): () => void {
   };
 }
 
-export const ASLEEP_PROBE_GAP_MS = 10_000;
 /** how long one send to a place over the network waits for its answer before asking again on a new request */
 export const PHONE_SEND_ATTEMPT_MS = 20_000;
-
-/** The live stream goes through the WebView's own fetch, and a sleeping Cloud's edge answer carries no CORS headers, so
- * a failed stream cannot tell asleep from unreachable; one background read through native http can. */
-export function asleepProbe(send: typeof fetch, origin: string, token: string, now = Date.now): () => void {
-  let last = -Infinity;
-  return () => {
-    if (now() - last < ASLEEP_PROBE_GAP_MS) return;
-    last = now();
-    void send(`${origin}/api/health`, { headers: { Authorization: `Bearer ${token}`, ...BACKGROUND_HEADERS }, credentials: "omit", redirect: "error", signal: AbortSignal.timeout(10_000) })
-      .then((response) => { if (asleepAnswer(response)) markCloudAsleep(); void response.body?.cancel().catch(() => {}); })
-      .catch(() => {});
-  };
-}
 
 /** CapacitorHttp 8 (`convertBody` in native-bridge.js) sends a Uint8Array or stream body through `TextDecoder`, which turns
  * every byte above 0x7F into U+FFFD, and a plain Blob as JSON; only a `File` crosses to native http byte for byte, as base64. */
@@ -302,12 +279,11 @@ export function answersWithBytes(method: string, pathname: string): boolean {
 
 export function installTransport(transport: PhoneTransport): () => void {
   if (transport.kind === "same-origin") return () => {};
-  const origin = transport.origin;
+  const { origin, token } = transport;
   const workspace = workspaceUrl(origin);
   const originalFetch = window.fetch;
   const OriginalEventSource = window.EventSource;
   const OriginalWebSocket = window.WebSocket;
-  const previous = installed;
   const streamFetch = (window as Window & { CapacitorWebFetch?: typeof fetch }).CapacitorWebFetch ?? originalFetch;
   const sendWorkspace = originalFetch.bind(window);
   const noteAnswer = (response: Response) => {
@@ -318,15 +294,12 @@ export function installTransport(transport: PhoneTransport): () => void {
   const sendBytes = streamFetch.bind(window);
   const fetchBytes: typeof fetch = (input, init) => sendBytes(input, init).then(noteAnswer);
   forgetWorkspaceAnswers();
-  const context = { transport, streamFetch: sendBytes };
-  const probeAsleep = transport.kind === "bearer" ? asleepProbe(fetchWorkspace, origin, transport.token ?? "") : undefined;
-  installed = context;
   const patchedFetch: typeof fetch = async (input, init) => {
     const url = rewriteApiUrl(input instanceof Request ? input.url : String(input), window.location.origin, origin);
     if (!url) return originalFetch.call(window, input, init);
     const request = input instanceof Request ? new Request(input, init) : null;
     const headers = new Headers(request?.headers ?? init?.headers);
-    if (!headers.has("Authorization")) headers.set("Authorization", `Bearer ${transport.token ?? ""}`);
+    if (!headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
     const body = await nativeBody(request ? request.body && await request.clone().arrayBuffer() : init?.body, headers.get("Content-Type"));
     // redirects must not carry the workspace credential to a different origin, including through native http.
     const options: RequestInit = { ...(request ? {} : init), headers, credentials: "omit", mode: "cors", redirect: "error", ...(body != null && !request ? { body } : {}) };
@@ -340,7 +313,7 @@ export function installTransport(transport: PhoneTransport): () => void {
       const url = rewriteApiUrl(String(args[0]), window.location.origin, origin);
       if (!url || !new URL(url).pathname.startsWith("/api/")) return new Target(...args);
       for (const source of sources) if (source.readyState === source.CLOSED) sources.delete(source);
-      const source = new BearerEventSource(args[0], args[1], { url, token: transport.token ?? "", fetch: context.streamFetch, failed: probeAsleep });
+      const source = new BearerEventSource({ url, token, fetch: sendBytes });
       sources.add(source);
       source.addEventListener("error", () => sources.delete(source), { once: true });
       return source;
@@ -356,7 +329,7 @@ export function installTransport(transport: PhoneTransport): () => void {
         if (url.host === window.location.host && ["ws:", "wss:", window.location.protocol].includes(url.protocol) && url.pathname.startsWith("/api/") && !url.username && !url.password) {
           target = new URL(`${url.pathname}${url.search}`, workspace);
           target.protocol = workspace.protocol === "https:" ? "wss:" : "ws:";
-          if (workspace.protocol === "https:" && transport.token) target.searchParams.set("access_token", transport.token);
+          if (workspace.protocol === "https:") target.searchParams.set("access_token", token);
         }
       } catch {}
       const socket = new Target(target?.href ?? args[0], args[1]);
@@ -382,6 +355,5 @@ export function installTransport(transport: PhoneTransport): () => void {
     if (window.fetch === patchedFetch) window.fetch = originalFetch;
     if (window.EventSource === PatchedEventSource) window.EventSource = OriginalEventSource;
     if (window.WebSocket === PatchedWebSocket) window.WebSocket = OriginalWebSocket;
-    if (installed === context) installed = previous;
   };
 }

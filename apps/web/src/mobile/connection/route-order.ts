@@ -26,7 +26,6 @@ export type RouteOutcome<T> = { kind: "ok"; value: T } | { kind: "failed" } | { 
 export function raceRoutes<R, T>(routes: readonly R[], options: {
   headStart: (route: R) => number;
   attempt: (route: R, signal: AbortSignal) => Promise<RouteOutcome<T>>;
-  discard?: (value: T) => void;
   signal: AbortSignal;
 }): Promise<{ won: T } | { outcomes: Array<RouteOutcome<T>> }> {
   const outcomes: Array<RouteOutcome<T>> = [];
@@ -51,7 +50,7 @@ export function raceRoutes<R, T>(routes: readonly R[], options: {
       void options.attempt(route, signal).catch((): RouteOutcome<T> => ({ kind: "failed" })).then((outcome) => {
         outcomes[index] = outcome;
         settled += 1;
-        if (done) { if (outcome.kind === "ok") options.discard?.(outcome.value); return; }
+        if (done) return;
         if (outcome.kind === "ok") { finish(); resolve({ won: outcome.value }); return; }
         if (outcome.kind === "final" || settled === routes.length) { finish(); resolve({ outcomes }); return; }
         if (index === started - 1) startNext();

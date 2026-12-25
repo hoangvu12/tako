@@ -28,7 +28,7 @@ export function useNewerApk(enabled: boolean): { version: string; url: string } 
   return newer;
 }
 
-export function ApkUpdateLine({ hidden = false }: { hidden?: boolean }) {
+export function ApkUpdateLine({ hidden }: { hidden: boolean }) {
   const platform = usePlatform();
   const newer = useNewerApk(!hidden);
   const [closed, setClosed] = useState(false);

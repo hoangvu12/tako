@@ -14,12 +14,7 @@ export function honorAbort(send: typeof fetch): typeof fetch {
   };
 }
 
-const wrapped = new WeakSet<object>();
-
 /** Once per page, on the native app only: the browser's own fetch already honours its signal. */
-export function installNativeAbort(target: { fetch: typeof fetch } = window): void {
-  if (wrapped.has(target.fetch)) return;
-  const next = honorAbort(target.fetch.bind(target));
-  wrapped.add(next);
-  target.fetch = next;
+export function installNativeAbort(): void {
+  window.fetch = honorAbort(window.fetch.bind(window));
 }

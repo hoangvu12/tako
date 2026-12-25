@@ -1,11 +1,10 @@
 import type { MobilePlatform } from "../platform";
-import { BACKGROUND_HEADERS } from "@/lib/cloud-power";
 
 /** under the host's 60 s lease, so a phone with the app open never counts as away between two of these */
 export const PRESENCE_BEAT_MS = 25_000;
 
 function say(away: boolean, threadId: string | null) {
-  void fetch("/api/mobile/presence", { method: "PUT", headers: { "Content-Type": "application/json", ...BACKGROUND_HEADERS }, body: JSON.stringify({ away, threadId }), keepalive: true, signal: AbortSignal.timeout(10_000) })
+  void fetch("/api/mobile/presence", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ away, threadId }), keepalive: true, signal: AbortSignal.timeout(10_000) })
     .then((response) => response.body?.cancel())
     .catch(() => {});
 }
@@ -47,7 +46,7 @@ export function reportTimeZone(platform: Pick<MobilePlatform, "onResume">, doc: 
   const open = () => {
     if (doc.visibilityState === "hidden") return;
     const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
-    void fetch("/api/time-zone", { method: "PUT", headers: { "Content-Type": "application/json", ...BACKGROUND_HEADERS }, body: JSON.stringify({ timeZone }), signal: AbortSignal.timeout(10_000) })
+    void fetch("/api/time-zone", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ timeZone }), signal: AbortSignal.timeout(10_000) })
       .then((response) => response.body?.cancel())
       .catch(() => {});
   };
