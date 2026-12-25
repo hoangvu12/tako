@@ -737,5 +737,7 @@ export async function logoutAntigravity(
     await client.closeAndWait();
   }
   // Antigravity CLI 1.5+ logout clears only antigravity-oauth-token, leaving any 1.4 acp_token.json and our copy behind.
-  await forgetAntigravitySignIn(profile).catch(() => {});
+  await forgetAntigravitySignIn(profile).catch((error: unknown) => {
+    throw new Error("Antigravity's sign-in file on this computer could not be deleted, so you may still be signed in. Close other Antigravity windows and sign out again.", { cause: error });
+  });
 }

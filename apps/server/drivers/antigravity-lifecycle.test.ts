@@ -415,6 +415,19 @@ describe("Antigravity sign-in and logout", () => {
     turn.close();
   });
 
+  it("does not report a sign-out while a copy of the sign-in could not be deleted", async () => {
+    fakeChild();
+    const directory = join(DATA_DIR, "antigravity-stuck-sign-out");
+    const tokenPath = join(directory, "antigravity-oauth-token");
+    mkdirSync(`${tokenPath}.keep`, { recursive: true });
+    try {
+      await expect(logoutAntigravity(runtime, { directory, tokenPath, legacyTokenPath: join(directory, "acp_token.json"), environment: {} }))
+        .rejects.toThrow("could not be deleted");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it("times out logout after 90 seconds if the runtime hangs", async () => {
     const child = fakeChild(null, { exitsOnEof: false });
     vi.mocked(killCliTree).mockImplementation(async (stopped) => { stopped.emit("close", 0); return true; });
