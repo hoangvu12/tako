@@ -37,7 +37,6 @@ const run = (command, args, { relaunches = false } = {}) => {
     if (again) run(command, again, { relaunches });
     else end(code);
   });
-  return child;
 };
 process.once("SIGINT", () => end(0));
 process.once("SIGTERM", () => end(0));

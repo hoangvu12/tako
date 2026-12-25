@@ -12,8 +12,8 @@ import { agentsToolList } from "../apps/server/drivers/agents-mcp.ts";
 import { SPAWNED_PROXIES } from "../apps/server/proxy-paths.ts";
 import type { ChatToolCall } from "../apps/server/drivers/openai-chat-protocol.ts";
 
-const RUNS = Number(process.env.BENCH_RUNS ?? 10);
-const READ_MS = Number(process.env.BENCH_READ_MS ?? 300);
+const RUNS = 10;
+const READ_MS = 300;
 
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
 const p90 = (values: number[]) => [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * 0.9))]!;

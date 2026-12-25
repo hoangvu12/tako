@@ -7,9 +7,9 @@ export const ACCENT = "#ff3b30";
 export const ARRANGEMENTS = ["auto", "row", "stack"];
 
 /** The width GitHub gives a picture in a pull request's description, in CSS pixels. */
-export const COLUMN_POINTS = 900;
+const COLUMN_POINTS = 900;
 /** The least a picture may be scaled down in that column before the app's 13-point text stops being readable. */
-export const READABLE_SCALE = 0.66;
+const READABLE_SCALE = 0.66;
 
 const POINTS = {
   radius: 12,

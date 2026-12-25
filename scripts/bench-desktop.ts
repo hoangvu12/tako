@@ -215,14 +215,11 @@ interface ChunkInfo { fileName: string; isEntry: boolean; isDynamicEntry: boolea
 const HEAVY: Record<string, RegExp> = {
   vega: /node_modules\/(vega|vega-[\w-]+)\//,
   codemirror: /node_modules\/(@codemirror\/|codemirror\/|@lezer\/)/,
-  three: /node_modules\/three\//,
   mermaid: /node_modules\/(mermaid|@mermaid-js|cytoscape|dagre|d3-|d3\/|khroma|elkjs)/,
   katex: /node_modules\/(katex|rehype-katex|remark-math)\//,
   shiki: /node_modules\/(shiki|@shikijs)\//,
-  "highlight.js/prism": /node_modules\/(highlight\.js|lowlight|prismjs|refractor)\//,
   markdown: /node_modules\/(react-markdown|remark-|rehype-|micromark|mdast-|hast-|unified|unist-)/,
   novnc: /node_modules\/@novnc\//,
-  analytics: /node_modules\/(posthog-js|@posthog)\//,
   locales: /\/src\/locales\//,
   mascot: /\/src\/(lib\/mascot|components\/(Avatar|mascot)|pixel\/)/i,
 };

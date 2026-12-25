@@ -22,7 +22,6 @@ export interface Recorded {
   toolResults: string[];
   usage?: { prompt?: number; completion?: number };
   reply?: string;
-  toolCall?: { name: string; args: unknown };
   /** forward mode: the tools the real model called in this reply, a bridged call as use_tool:<name> */
   toolCalls?: string[];
 }

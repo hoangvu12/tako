@@ -20,7 +20,7 @@ const log = (...parts: unknown[]) => console.log(new Date().toISOString().slice(
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Api = ReturnType<typeof client>;
-interface Context { api: Api; proxy: Proxy; botId: string; threadId: string; model: string }
+interface Context { api: Api; proxy: Proxy; botId: string; threadId: string }
 interface Outcome { shown: string; checks: Array<[string, boolean]> }
 interface Scenario { id: string; feature: string; pass: string; run(ctx: Context): Promise<Outcome> }
 

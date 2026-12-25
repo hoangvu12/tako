@@ -106,7 +106,6 @@ interface EngineSpec {
 
 const gateway = gatewayFromEnv("unused");
 const median = (values: number[]) => { const sorted = values.filter(Number.isFinite).sort((a, b) => a - b); return sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)]! : NaN; };
-const round = (value: number) => Math.round(value);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 interface ModelCall { at: number; firstByte: number; end: number; path: string; bytes: number; model: string; cacheRead: number; input: number; status: number }
@@ -237,8 +236,7 @@ async function startFixture(specs: EngineSpec[], proxyUrl: string): Promise<Fixt
   const env: NodeJS.ProcessEnv = {
     PATH: [...new Set(pathDirs)].join(":"), HOME: home, TMPDIR: join(dataDir, "tmp"), LANG: process.env.LANG ?? "en_US.UTF-8", TZ: process.env.TZ,
     XDG_CONFIG_HOME: join(home, ".config"), XDG_CACHE_HOME: join(home, ".cache"), XDG_DATA_HOME: join(home, ".local", "share"),
-    TAKO_DATA_DIR: dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_NO_TEST_BOTS: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1", TAKO_ALLOW_REAL_ENGINES: "1", TAKO_TEST_SEALED_PATH: "1",
-    TAKO_MODEL_DIR: join(tmpdir(), "tako-bench-models"),
+    TAKO_DATA_DIR: dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_DEV_TRUST_LOCAL_BROWSER: "1", TAKO_ALLOW_REAL_ENGINES: "1", TAKO_TEST_SEALED_PATH: "1",
     ...(opts["idle-ms"] ? { TAKO_SESSION_IDLE_MS: opts["idle-ms"], TAKO_SESSION_IDLE_MIN_MS: "1" } : {}),
   };
   for (const pair of opts.env ?? []) { const cut = pair.indexOf("="); env[pair.slice(0, cut)] = pair.slice(cut + 1); }
@@ -423,9 +421,9 @@ try {
       const set = samples.filter((sample) => sample.engine === engine && sample.mode === mode && sample.ok);
       if (!set.length) continue;
       const row: Record<string, number> = { n: set.length };
-      for (const hop of HOPS) row[hop] = round(median(set.map((sample) => sample.marks[hop] ?? NaN)));
-      row.firstVisibleP90 = round(p90(set.map((sample) => sample.marks.firstVisible ?? NaN)));
-      row.doneP90 = round(p90(set.map((sample) => sample.marks.done ?? NaN)));
+      for (const hop of HOPS) row[hop] = Math.round(median(set.map((sample) => sample.marks[hop] ?? NaN)));
+      row.firstVisibleP90 = Math.round(p90(set.map((sample) => sample.marks.firstVisible ?? NaN)));
+      row.doneP90 = Math.round(p90(set.map((sample) => sample.marks.done ?? NaN)));
       row.promptKB = Math.round(median(set.map((sample) => sample.promptBytes)) / 1024);
       row.cacheRead = median(set.map((sample) => sample.cacheRead));
       row.input = median(set.map((sample) => sample.inputTokens));
