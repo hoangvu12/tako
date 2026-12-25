@@ -2,6 +2,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { vi } from "vite-plus/test";
 
 import { startDeviceLink, type DeviceLink } from "../device-link/link.ts";
 import { removeTempDir } from "./cleanup.ts";
@@ -27,18 +28,31 @@ export async function linkDevices(names: readonly string[], home: (dataDir: stri
   for (const { host } of nodes) mkdirSync(join(root, `${host}-cli`), { recursive: true });
   writeTailnet();
   const port = await freePortBlock([0]);
-  process.env.TAKO_LINK_PORT = String(port);
-  const devices = nodes.map((node): LinkedDevice => {
+  for (const node of nodes) {
     const cliDir = join(root, `${node.host}-cli`);
     copyFileSync(FAKE, join(cliDir, "fake-tailscale.ts"));
-    const cli = join(cliDir, "tailscale.mjs");
-    writeFileSync(cli, `process.env.TAKO_DATA_DIR = ${JSON.stringify(node.dataDirRoot)};\nawait (await import("./fake-tailscale.ts")).runCli();\n`);
-    process.env.TAKO_TAILSCALE_CLI = cli;
-    const dataDir = node.dataDirRoot!;
-    mkdirSync(dataDir, { recursive: true });
-    const link = startDeviceLink({ dataDir, id: `device-${node.host}`, headless: true, home: () => home(dataDir), webAddresses: () => ({ ports: [], hosts: [] }), onTailnetAddress: () => {} });
+    writeFileSync(join(cliDir, "tailscale.mjs"), `process.env.TAKO_DATA_DIR = ${JSON.stringify(node.dataDirRoot)};\nawait (await import("./fake-tailscale.ts")).runCli();\n`);
+    mkdirSync(node.dataDirRoot!, { recursive: true });
+  }
+  const startLink = ({ host, dataDirRoot }: FakeNode, onTailnetAddress = () => {}): DeviceLink => {
+    process.env.TAKO_LINK_PORT = String(port);
+    process.env.TAKO_TAILSCALE_CLI = join(root, `${host}-cli`, "tailscale.mjs");
+    const link = startDeviceLink({ dataDir: dataDirRoot!, id: `device-${host}`, headless: true, home: () => home(dataDirRoot!), webAddresses: () => ({ ports: [], hosts: [] }), onTailnetAddress });
+    delete process.env.TAKO_TAILSCALE_CLI;
+    delete process.env.TAKO_LINK_PORT;
+    return link;
+  };
+  const listening = await Promise.all(nodes.slice(0, -1).map((node) => new Promise<DeviceLink>((resolve) => { const link = startLink(node, () => resolve(link)); })));
+  const links: DeviceLink[] = [];
+  for (const node of nodes.toReversed()) {
+    await listening[nodes.indexOf(node)]?.stop();
+    const link = startLink(node);
+    await vi.waitUntil(() => link.devices().filter(({ online }) => online).length === nodes.length, { timeout: 20_000, interval: 10 });
+    links.unshift(link);
+  }
+  const devices = nodes.map((node, index): LinkedDevice => {
     return {
-      dataDir, link, cli, address: { host: node.ip, port },
+      dataDir: node.dataDirRoot!, link: links[index]!, cli: join(root, `${node.host}-cli`, "tailscale.mjs"), address: { host: node.ip, port },
       tailscale(change) {
         Object.assign(node, change);
         writeTailnet();
@@ -49,8 +63,6 @@ export async function linkDevices(names: readonly string[], home: (dataDir: stri
       },
     };
   });
-  delete process.env.TAKO_TAILSCALE_CLI;
-  delete process.env.TAKO_LINK_PORT;
   return {
     devices,
     async close() {
