@@ -395,6 +395,7 @@ import { friendlyError } from "@/lib/plain-error"; import { greetingExpected } f
 export type { BrowserEngineSummary, BrowserProfile, ConfigStatus };
 
 const RECONCILE_RETRY_MS = 5_000;
+const RECONCILE_RETRY_MAX_MS = 5 * 60_000;
 
 // A section left out here is wiped from state.config whenever a config frame lands.
 export type ConfigStatusFrame = Pick<
@@ -1954,14 +1955,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // Keep blocking sends while reconciliation fails or a newer write owns this lane.
         if (taskWrites.get(threadId) === pending) {
           pending.patch = {};
-          const reconcile = (): Promise<void> => api(`/api/bots?messages=${MESSAGE_PAGE_SIZE}`).then(({ bots }) => {
+          const reconcile = (retryMs = RECONCILE_RETRY_MS): Promise<void> => api<{ bots: BotAnnouncement[] }>(`/api/bots?messages=${MESSAGE_PAGE_SIZE}`).then((answer) => {
+            const { bots } = snapshotArrays(answer, "bots");
             if (taskWrites.get(threadId) !== pending) return;
-            const bot = bots.find((candidate: Bot) => candidate.id === botId);
-            if (bot) {
-              rawDispatch({ type: "botPatched", bot: withTaskWrites(bot) });
-              taskWrites.delete(threadId);
-            }
-          }).catch(() => { if (taskWrites.get(threadId) === pending) setTimeout(() => void reconcile(), RECONCILE_RETRY_MS); });
+            const bot = bots.find((candidate) => candidate.id === botId);
+            if (bot) rawDispatch({ type: "botPatched", bot: withTaskWrites(bot) });
+            taskWrites.delete(threadId);
+          }).catch((error) => {
+            const outage = error instanceof ApiError ? error.status >= 500 : error instanceof TypeError;
+            if (!outage || taskWrites.get(threadId) !== pending) return;
+            setTimeout(() => void reconcile(Math.min(retryMs * 2, RECONCILE_RETRY_MAX_MS)), retryMs);
+          });
           void reconcile();
         }
       });
