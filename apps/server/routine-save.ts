@@ -10,6 +10,7 @@ import { workspaceRelative } from "./routine-quiet.ts";
 
 /** An appended file keeps its newest bytes up to this. */
 export const SAVED_MAX_BYTES = 1024 * 1024;
+const OUTSIDE = "its folder leads outside the bot's own folder";
 
 /** What a script printed, without a last {"wakeAgent": …} line. */
 export function savedText(output: string): string {
@@ -29,10 +30,11 @@ export function saveScriptOutput(workspace: string, relative: string, output: st
     const target = join(root, path);
     let existing = dirname(target);
     while (!existsSync(existing)) existing = dirname(existing);
-    const reached = realpathSync(existing);
-    if (reached !== root && !reached.startsWith(root + sep)) return "its folder leads outside the bot's own folder";
+    const leadsOutside = (reached: string) => reached !== root && !reached.startsWith(root + sep);
+    if (leadsOutside(realpathSync(existing))) return OUTSIDE;
     mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
     const folder = realpathSync(dirname(target));
+    if (leadsOutside(folder)) return OUTSIDE;
     let before = "";
     try {
       const stat = lstatSync(target);
