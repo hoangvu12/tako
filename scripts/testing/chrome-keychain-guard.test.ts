@@ -17,8 +17,6 @@ const HELPERS = /credentialStoreFlags\(|gateChromeFlags\(|gateChromeSettings\(|c
 
 /** files that match LAUNCH but never start a browser on a Mac, with the reason */
 const EXEMPT: Record<string, string> = {
-  "apps/server/bot-box/box.test.ts": "asserts how a command is wrapped, starts nothing",
-  "apps/server/bot-box/bridge.test.ts": "asserts how a command is wrapped, starts nothing",
   "apps/server/browser-processes.ts": "matches running processes by their switches",
   "apps/server/browser-tool-shape.test.ts": "a switch inside sample text",
   "apps/server/browser/cdp/transport.ts": "names the pipe protocol, starts nothing",

@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readdirSync, rmdirSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +8,6 @@ import type { ProviderInstance } from "./contracts.ts";
 
 export const SCRATCH_IDLE_MS = 7 * 24 * 60 * 60_000;
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
-const turnScratch = new AsyncLocalStorage<string>();
 
 export function scratchRoot(dataDir: string = DATA_DIR, temp: string = tmpdir()): string {
   return join(temp, "takodachi-scratch", createHash("sha256").update(resolve(dataDir)).digest("hex").slice(0, 8));
@@ -42,17 +40,13 @@ export function touchScratchFolder(botId: string, threadId: string, root: string
   }
 }
 
-export function turnScratchFolder(): string | undefined {
-  return turnScratch.getStore();
-}
-
 export function withScratchFolders(instance: ProviderInstance, root: string = scratchRoot()): ProviderInstance {
   const adapter = instance.adapter;
   (instance as { adapter: ProviderInstance["adapter"] }).adapter = {
     ...adapter,
     sendTurn: (input) => {
-      const dir = input.botId ? touchScratchFolder(input.botId, input.threadId, root) : null;
-      return dir ? turnScratch.run(dir, () => adapter.sendTurn(input)) : adapter.sendTurn(input);
+      if (input.botId) touchScratchFolder(input.botId, input.threadId, root);
+      return adapter.sendTurn(input);
     },
   };
   return instance;

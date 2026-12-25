@@ -69,8 +69,7 @@ start, never written in the command or the job list.
 
 | Host | How |
 |---|---|
-| dusk cloud (and any host with the bot box on) | A bot box of its own (`botBox.wrap`, docs/bot-box.md): the same mounts, egress gate, harness gate, seccomp filter and environment allow-list as a turn, with `HOME` at `workspaces/<bot>/.jobs/home` instead of the engines' home, so the engines' sign-ins are not in it. The box outlives the turn's box and dies with the server (`--die-with-parent`). |
-| Desktop app (Mac) and own VPS without the box | A plain process group on that computer, with a fresh environment (the shell's names, the job's own, its secrets): never the server's keys. The job stops while the computer sleeps or the app is closed, and starts again with the server. |
+| Mac and Linux | A plain process group on that computer, with a fresh environment (the shell's names, the job's own, its secrets): never the server's keys. The job stops while the computer sleeps or the app is closed, and starts again with the server. |
 | Windows | Not supported: the start says so. |
 
 ## Sleep and cost
@@ -84,20 +83,15 @@ anyway (the owner pauses it, the cost ceiling), its jobs start again when it wak
 
 ## Security
 
-- A job runs the bot's own code with what a turn of that bot already has; boxed, it reaches only the internet through
-  the egress gate and this server only at `/api/internal/` (the notify route checks the job's own bearer, which is new
-  for every start and dies with it).
+- A job runs the bot's own code with what a turn of that bot already has. The notify route checks the job's own bearer,
+  which is new for every start and dies with it.
 - What a job sends is treated as outside data: the run it starts is an outside-event run (fenced like an app event's)
   and cannot start or replace jobs, so a message in a watched chat cannot make the bot run new code.
-- A Vault secret a job uses stays in its process environment for as long as it runs. Boxed, nothing outside the box
-  sees it; unboxed on a Mac, the person's own programs could.
-- Known gap: the box's `broker.unbrokered` report lists a job's `*_TOKEN`, `*_KEY` and `*_SECRET` names, since they are
-  raw in that box by design.
+- A Vault secret a job uses stays in its process environment for as long as it runs, where the person's own programs
+  could see it.
 
 ## Checking a change
 
 ```sh
 pnpm exec vp test run apps/server/jobs/ apps/server/jobs.e2e.test.ts
 ```
-
-`apps/server/jobs/jobs.linux.test.ts` runs only where an unprivileged bubblewrap works (Linux): run it there.

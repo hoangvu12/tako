@@ -1,8 +1,7 @@
 // The upstream handshake is dusk bot's own, never the engine's: an engine's client adds capability fields a strict server
 // refuses. stdout carries only protocol frames.
 import { createInterface } from "node:readline";
-import { homedir } from "node:os";
-import { RemoteMcpMetadataCache, REMOTE_MCP_CACHE_ENV, REMOTE_MCP_CACHE_ID_ENV, remoteMcpCacheDirectory } from "./mcp-remote-proxy-cache.ts";
+import { RemoteMcpMetadataCache, REMOTE_MCP_CACHE_ENV } from "./mcp-remote-proxy-cache.ts";
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
 import { allowsTool, parseToolScope, type ToolScope } from "../../packages/shared/tool-scope.ts";
 
@@ -66,7 +65,7 @@ class Refusal extends Error {
   }
 }
 
-const SETTINGS = ["DUSK_REMOTE_MCP_SERVER", "DUSK_REMOTE_MCP_DIRECTORY", REMOTE_MCP_APPS_ENV, REMOTE_MCP_CACHE_ENV, REMOTE_MCP_CACHE_ID_ENV];
+const SETTINGS = ["DUSK_REMOTE_MCP_SERVER", "DUSK_REMOTE_MCP_DIRECTORY", REMOTE_MCP_APPS_ENV, REMOTE_MCP_CACHE_ENV];
 /** Codex hands every MCP child one shared environment, so a mount names its own record; settings leave this env once read. */
 function privateSettings(): Record<string, string | undefined> {
   if (process.argv.length === 2) {
@@ -177,7 +176,7 @@ const client = new RemoteMcpClient(spec, {
   },
 });
 const metadata = new RemoteMcpMetadataCache({
-  directory: remoteMcpCacheDirectory(settings[REMOTE_MCP_CACHE_ENV], homedir()), identity: settings[REMOTE_MCP_CACHE_ID_ENV], spec, handshake: HANDSHAKE, closed: closed.signal,
+  directory: settings[REMOTE_MCP_CACHE_ENV], spec, handshake: HANDSHAKE, closed: closed.signal,
   initialize: (signal) => client.initialize("Tako tool proxy", signal, HANDSHAKE),
   request: (method, params, signal) => client.request(method, params, signal),
   changed: () => { generation += 1; catalog = undefined; loading = undefined; },

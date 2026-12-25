@@ -39,8 +39,7 @@ The driver supplies the same scoped servers through
 `--additional-mcp-config @FILE` instead. Each thread has a private temporary
 file, credentials stay out of argv, changed tools or credentials restart the
 process, and disposal removes the files without changing the person's Copilot
-configuration. On Linux bot boxes, the `@FILE` path is mounted read-only into
-the box so the launcher can load it without exposing other temporary files.
+configuration.
 ACP permissions still go through dusk bot's approval broker.
 The fake Copilot rejects client-supplied stdio servers too: the driver tests
 require the real agents proxy's routine tools and a synthetic browser's tools

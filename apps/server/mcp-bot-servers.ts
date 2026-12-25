@@ -1,7 +1,3 @@
-// Where bots are boxed (a Cloud), a bot's turn sees only its own folders, so a command MCP server whose program or files
-// are in one bot's folder is that bot's own: no other bot can reach those files, and it starts only for that bot. Files in
-// one of a bot's conversation folders (task-workspaces/<bot>/<thread>) go when that conversation does, boxed or not, so a
-// server the bot adds from there is copied into the bot's own folder first, under tools/.
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync } from "node:fs";
 import { basename, delimiter, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -127,57 +123,25 @@ export type BotKept =
   | { ok: true; server: StoredStdioMcpServer; moved: Array<{ from: string; to: string }> }
   | { ok: false; status: number; error: string };
 
-/** A command server a bot adds or changes, with files from one of its conversation folders kept in its own folder.
- * `boxed`: no bot reaches another's folders, so a server using this bot's files becomes its own, and one using another
- * bot's files is refused; unboxed, every bot reaches them and the server stays every bot's. */
-export function keepForBot(server: StoredStdioMcpServer, botId: string, dataDir: string, boxed: boolean): BotKept {
+export function keepForBot(server: StoredStdioMcpServer, botId: string, dataDir: string): BotKept {
   const use = botFolderUse(server, dataDir);
-  const theirs = use !== null && (use === "several" || use.botId !== botId);
-  if (theirs && boxed) {
-    return { ok: false, status: 400, error: "That command uses files in another bot's folder, which only that bot can reach. Use files in your own folder." };
-  }
-  if (!use || theirs) return { ok: true, server, moved: [] };
+  if (!use || use === "several" || use.botId !== botId) return { ok: true, server, moved: [] };
   const kept = keepInBotFolder(server, use, dataDir);
   if (!kept.ok) return { ok: false, status: 400, error: `This server could not be kept: ${kept.error}` };
-  return { ok: true, server: boxed ? { ...kept.server, bot: botId } : kept.server, moved: kept.moved };
+  return { ok: true, server: kept.server, moved: kept.moved };
 }
 
 export const MCP_AUDIENCES = ["me", "every_bot"] as const;
 export type McpAudience = (typeof MCP_AUDIENCES)[number];
 
-export function addBotMcpServer(current: Record<string, unknown>, body: unknown, botId: string, dataDir: string, boxed: boolean, audience: McpAudience): BotMcpServerAdd {
+export function addBotMcpServer(current: Record<string, unknown>, body: unknown, botId: string, dataDir: string, audience: McpAudience): BotMcpServerAdd {
   const added = addDisabledMcpServer(current, body);
   if (!added.ok) return added;
-  const kept = isRemoteMcpServer(added.server) ? { ok: true as const, server: added.server, moved: [] } : keepForBot(added.server, botId, dataDir, boxed);
+  const kept = isRemoteMcpServer(added.server) ? { ok: true as const, server: added.server, moved: [] } : keepForBot(added.server, botId, dataDir);
   if (!kept.ok) return kept;
   const server = audience === "me" ? { ...kept.server, bot: botId } : kept.server;
   if (server === added.server) return added;
   return { ...added, server, next: { ...current, [added.name]: server }, moved: kept.moved };
-}
-
-export interface ClaimedMcpServers {
-  next: Record<string, unknown>;
-  /** By bot: the servers that became its own. */
-  claimed: Record<string, string[]>;
-}
-
-/** Existing installs where bots are boxed: every server no bot owns yet whose files are in the folders of one bot that
- * exists becomes that bot's own, its conversation-folder files kept in its own folder. Null when nothing changes. */
-export function claimBotMcpServers(raw: Record<string, unknown> | undefined, dataDir: string, isBot: (botId: string) => boolean): ClaimedMcpServers | null {
-  const next: Record<string, unknown> = { ...raw };
-  const claimed: Record<string, string[]> = {};
-  for (const [name, value] of Object.entries(raw ?? {})) {
-    const parsed = parseStoredMcpServer(name, value);
-    if (!parsed.ok || isRemoteMcpServer(parsed.server) || parsed.server.bot || parsed.server.runsOn) continue;
-    const use = botFolderUse(parsed.server, dataDir);
-    if (!use || use === "several" || !isBot(use.botId)) continue;
-    let kept: KeptServer;
-    try { kept = keepInBotFolder(parsed.server, use, dataDir); } catch (error) { kept = { ok: false, error: String(error) }; }
-    if (!kept.ok) console.warn(`[mcp] ${name}: kept in place for its bot: ${kept.error}`);
-    next[name] = { ...(kept.ok ? kept.server : parsed.server), bot: use.botId };
-    (claimed[use.botId] ??= []).push(name);
-  }
-  return Object.keys(claimed).length ? { next, claimed } : null;
 }
 
 const isOwnServer = (name: string, raw: unknown, botId: string): boolean => {

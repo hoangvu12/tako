@@ -16,7 +16,7 @@ import { homedir } from "node:os";
 import { codexConfigChoices, codexConfigMcp, mountedMcpServerName } from "./codex-mcp-names.ts";
 
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "../config.ts";
-import { botBox } from "../bot-box/box.ts"; import { secretRunEnv, shellCommandFolders, takoCliEnv } from "../secret-run-command.ts";
+import { secretRunEnv, takoCliEnv } from "../secret-run-command.ts";
 import { engineReadScope } from "./engine-read-scope.ts";
 import { assertProfileApplied, namedApprovalParams, type CodexApprovalParams } from "./codex-read-profile.ts";
 import { laterStartup, openStartupModelCatalog, unconfirmedModelCatalog, writeStartupModelCache } from "../startup-model-catalog.ts";
@@ -51,7 +51,6 @@ import { codexLocalProviderArgs } from "./local-inject.ts";
 import { codexBackgroundRoute, runCodexBackgroundRoute, runCodexOneShot } from "./codex-background-text.ts";
 import { codexSideForks, mcpCatalog, type McpCatalog } from "./codex-side-fork.ts";
 import { augmentedPath } from "../env-path.ts";
-import { turnScratchFolder } from "../scratch-folders.ts";
 import { classifyError, computeBackoff, interruptibleDelay, RETRY_MAX_ATTEMPTS } from "./retry.ts";
 import { appendNative } from "./native.ts";
 import { answersAlone, permissionLaunchCwd, shellRequest } from "./permission-command.ts";
@@ -610,7 +609,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const commandCwd = permissionLaunchCwd(turn.cwd ?? homedir());
         // A guest's turn never shares a process with another turn.
         const warm = codexWarmEnabled() && !turn.guestConfined;
-        const spawnKey = codexSpawnKey({ cli: config.cli, args: appServerArgs, env, cwd: turn.cwd ?? homedir(), login: launchedLogin, boxedScratch: botBox.enabled() ? turnScratchFolder() ?? null : null });
+        const spawnKey = codexSpawnKey({ cli: config.cli, args: appServerArgs, env, cwd: turn.cwd ?? homedir(), login: launchedLogin });
         const reused = warm && !cold ? appServers.take(spawnKey, typeof turn.resumeCursor === "string" ? turn.resumeCursor : null) : null;
         if (typeof turn.resumeCursor === "string") await appServers.released(turn.resumeCursor);
         const releaseSlot = reused ? () => {} : tryCodexLaunchSlot() ?? await waitForLaunchSlot(attempt);
@@ -619,7 +618,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         let server: NonNullable<typeof reused>;
         try {
           server = reused ?? appServers.adopt(spawnKey, spawnHoldingSlot(releaseSlot, () => spawnCli(...codexLaunch(config.cli, appServerArgs), {
-            cwd: turn.cwd ?? homedir(), env, stdio: ["pipe", "pipe", "pipe"], box: { ro: shellCommandFolders(turn.integrations?.secretRun, turn.integrations?.takoCli) },
+            cwd: turn.cwd ?? homedir(), env, stdio: ["pipe", "pipe", "pipe"],
           }, "bot")));
         } catch (error) { renewal?.release(); throw error; }
         if (!reused) shellCommands.watch(server);
@@ -1434,9 +1433,9 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           approvalParams = customApprovalParams(effectiveConfig);
         } else {
           const cwd = turn.cwd ?? homedir();
-          approvalParams = namedApprovalParams(approvalMode, approvalMode === "full" || botBox.enabled() ? undefined : engineReadScope({
-            dataDir: DATA_DIR, home: homedir(), cwd, botId: turn.botId, threadId, boxed: false, extraReadable: [...botBox.readOnlyFor(cwd), ...botBox.lentFor(cwd)],
-          }), effectiveConfig, botBox.enabled());
+          approvalParams = namedApprovalParams(approvalMode, approvalMode === "full" ? undefined : engineReadScope({
+            dataDir: DATA_DIR, home: homedir(), cwd, botId: turn.botId, threadId,
+          }), effectiveConfig);
         }
         const skillsOff = codexSkillsOff(env, turn);
         const threadConfig = () => ({ config: { ...selectionConfig.config, ...skillsOff, ...approvalParams.config } });

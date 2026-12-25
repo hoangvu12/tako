@@ -42,6 +42,3 @@ export function secretRunEnv(run: { url: string; tokenFile: string } | undefined
 export function takoCliEnv(run: { url: string; tokenFile: string } | undefined): Record<string, string> {
   return run ? { DUSK_TAKO_URL: run.url, DUSK_TAKO_FILE: run.tokenFile } : {};
 }
-
-export const shellCommandFolders = (...runs: Array<{ tokenFile: string; commandDir: string } | undefined>): string[] =>
-  [...new Set(runs.flatMap((run) => (run ? [dirname(run.tokenFile), run.commandDir] : [])))];

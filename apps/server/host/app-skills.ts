@@ -10,7 +10,6 @@ import { takeInFolderSkills } from "../app-skills/folder-skills.ts";
 import { personalSkills, projectSkills, type ProjectSkill, type SkillEngine } from "../app-skills/project-skills.ts";
 import { editableBy } from "../app-skills/written.ts";
 import { announcedByEngine } from "../app-skills/engine-lists.ts";
-import { skillPlugin, takesPluginCopies } from "../app-skills/plugin-copies.ts";
 import { bm25Ranker } from "../mcp-directory.ts";
 import { thisMachine } from "../setup-import.ts";
 import { typedByPerson } from "../memory-trust.ts";
@@ -270,9 +269,6 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
     readBotSkillFile,
     setBotSkillEnabled,
     addForBot,
-
-    readOnlySkillFolders: (bot: BotRecord, threadId: string, driverKind: string): string[] =>
-      [...(takesPluginCopies(driverKind) ? [skillPlugin(threadId)] : []), ...new Set([...inUse(bot).map(skillFolder), ...(conversations.get(threadId)?.atStart ?? []).map((skill) => skill.folder)])],
 
     projectSkills(bot: BotRecord, threadId: string, instance: TurnInstance, ownEngineSetup = false): { name: string; file: string; on: boolean }[] {
       const kept = new Set(threadSkills(bot.id, threadId));
