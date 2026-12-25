@@ -26,11 +26,12 @@ on Linux in sixteen shards.
 (`DUSK_VITEST_WORKERS`), one for each of the runner's vCPUs.
 Most of a shard's time is waiting on real servers and fake engines: one file at
 a time it took 16 minutes with the machine 70% idle, and four at a time 5.
-Windows and macOS shards, and every local run, still run one file at a time. So
+Without `DUSK_VITEST_WORKERS`, a run on Linux takes up to four files at a time, by
+its core count; Windows and macOS shards still run one file at a time. So
 that files side by side never share a port, each worker picks from its own
 (`apps/server/testing/worker-port.ts`); a test that picks a port some other way can
-meet another file's. Four files share the runner's CPU, so test and hook
-timeouts double there, as on Windows (`apps/server/testing/host-timeout.ts`).
+meet another file's. Files side by side share the CPU, so test and hook
+timeouts double then, as on Windows (`apps/server/testing/host-timeout.ts`).
 
 **Which files run where.** Linux runs every file. Most e2e files drive
 dusk bot's own logic through a real server and fake engines, which is the same on
