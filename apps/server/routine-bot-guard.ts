@@ -19,7 +19,7 @@ const HAPPENS_ONCE = new RegExp([
   String.raw`\b(?:back )?in stock\b`, String.raw`\barrives?\b`, String.raw`\b(?:re)?opens?\b`, String.raw`\b(?:replies|responds|answers|writes back|gets back)\b`,
   String.raw`\bfinish(?:es|ed)?\b`, String.raw`\bappears?\b`, String.raw`\bbecomes? available\b`, String.raw`\bresults? (?:are|is) (?:out|up|posted)\b`,
 ].join("|"), "i");
-const ONGOING = /\b(?:every ?time|each time|whenever|any ?time|every new|each new|all new|any new|keep (?:watching|checking|an eye|me (?:posted|updated))|ongoing|always|until i say|until (?:i|you) stop)\b/i;
+const ONGOING = /\b(?:every ?time|each time|whenever|any ?time|every new|each new|all new|any new|keep (?:watching|checking|an eye|me (?:posted|updated))|ongoing|always|until i say|until (?:i|you) stop|(?:when|once|if) (?:an?|any|some(?:one|body)?|any(?:one|body)))\b/i;
 
 /** Instructions that watch for something that happens once ("tell me when the new iPad ships"), not one that repeats. */
 export function looksOneOff(text: string): boolean {

@@ -36,6 +36,16 @@ describe("bot routine defaults", () => {
     expect(looksOneOff("Summarize the news")).toBe(false);
   });
 
+  it.each([
+    "Every morning go through my inbox and alert me if a client replies.",
+    "Tell me when an order is ready.",
+    "Ping me if anyone answers the survey.",
+  ])("keeps a routine going after its first report when it can happen again: %s", (prompt) => {
+    const routine = { name: "Inbox", prompt, createdAt: NOW, sourceThreadId: "t1", schedule: { type: "daily" } };
+    expect(endsOnReport(routine)).toBe(false);
+    expect(watchExpired(routine, NOW + 60 * DAY)).toBe(false);
+  });
+
   it("ends a one-off watch made from a chat once it reports, and after 30 days", () => {
     const routine = { name: "iPad", prompt: "Tell me when the new iPad ships", createdAt: NOW, sourceThreadId: "t1", schedule: { type: "interval" } };
     expect(endsOnReport(routine)).toBe(true);
