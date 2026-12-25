@@ -1,3 +1,5 @@
+import { LanguageRefused } from "./contract.ts";
+
 const codes = (list: string): readonly string[] => list.split(" ");
 
 /** ISO 639-1: what OpenAI's `gpt-live-transcribe` and Whisper take (developers.openai.com/api/docs/guides/realtime-transcription, console.groq.com/docs/speech-to-text, read 2026-12-25). */
@@ -41,4 +43,10 @@ export function publishedCode(published: readonly string[], language: string): s
   const listed = (code: string | undefined) => published.find((one) => one.toLowerCase() === code);
   const anyRegion = published.find((one) => baseLanguage(one) === plain);
   return listed(wanted) ?? listed(LATIN_AMERICAN[wanted]) ?? listed(plain) ?? anyRegion;
+}
+
+export function codeForCall(spoken: readonly string[], language: string): string | undefined {
+  const code = publishedCode(spoken, language);
+  if (!code && language !== "auto") throw new LanguageRefused(language);
+  return code;
 }

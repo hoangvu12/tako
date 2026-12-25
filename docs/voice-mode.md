@@ -55,10 +55,11 @@ apps/web/src/lib/call/                 apps/server/voice/
   `apps/server/routes/elevenlabs-agent.ts`.
 - **The chosen language** goes to each service as that service writes it.
   `apps/server/voice/languages.ts` holds every service's published list; a language
-  that is not on it is left for the service to detect. An ElevenLabs agent holds a
-  call only in a language it is set up for: Tako's own has all that Tako offers, and
-  for one a picked agent lacks, the start route answers with that `language` before
-  anything is opened (`CallStartRefusal`).
+  that is not on it is left for the service to detect. A call in a language the
+  service has no voice for (Deepgram: Arabic, Chinese, Thai), or the picked
+  ElevenLabs agent is not set up for, is refused before anything is opened, and the
+  start route names that `language` (`CallStartRefusal`). Grok and OpenAI name
+  no language their voices cannot speak, and refuse none.
 - **Handing over a job.** When the person asks for something the bot must do, the
   service calls `delegate`. The words go into the chat as the person's own, marked
   `via: "call"`, and the voice goes on talking. The bot's answer is told at a pause,

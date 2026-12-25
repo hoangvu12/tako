@@ -3,7 +3,7 @@ import { WebSocket, type RawData } from "ws";
 import { CallRefused, type CallLine, type CallService, type CloseReason, type OpenCall, type ServiceEvent, type Speed, type Voice } from "./contract.ts";
 import { DEEPGRAM_VOICES } from "./deepgram-voices.ts";
 import { DELEGATE, END_CALL, ENDING, HOW_TO_DELEGATE, RECEIPT, requestIn } from "./job-tools.ts";
-import { baseLanguage, publishedCode } from "./languages.ts";
+import { baseLanguage, codeForCall, publishedCode } from "./languages.ts";
 import { askWithKey, closeSocket, jsonIn, openSocket, traceSince } from "./service-socket.ts";
 
 const AGENT_URL = "wss://agent.deepgram.com/v1/agent/converse";
@@ -34,7 +34,7 @@ type ServerMessage = {
   functions?: Array<{ id?: string; name?: string; arguments?: string; client_side?: boolean }>;
 };
 
-const spoken = (language: string): string => publishedCode(Object.keys(DEEPGRAM_VOICES), language) ?? "en";
+const SPOKEN = Object.keys(DEEPGRAM_VOICES);
 
 const VOICES: readonly Voice[] = Object.entries(DEEPGRAM_VOICES).flatMap(([language, list]) => list.split(";").map((entry) => {
   const [name, line] = entry.split("|") as [string, string];
@@ -43,7 +43,7 @@ const VOICES: readonly Voice[] = Object.entries(DEEPGRAM_VOICES).flatMap(([langu
 
 function voiceFor(voice: string, language: string): Voice {
   const chosen = VOICES.find((one) => one.id === voice);
-  const wanted = language === "auto" ? chosen?.languages![0] ?? "en" : spoken(language);
+  const wanted = language === "auto" ? chosen?.languages![0] ?? "en" : publishedCode(SPOKEN, language) ?? "en";
   return chosen && chosen.languages![0] === wanted ? chosen : VOICES.find((one) => one.languages![0] === wanted)!;
 }
 
@@ -57,8 +57,7 @@ function speakWith(voice: Voice, speed: Speed) {
   return { provider: { type: "deepgram", version: "v2", model: voice.id, speed: Math.round(rate * 20) / 20 } };
 }
 
-function settingsFor(input: OpenCall, voice: Voice) {
-  const language = input.language === "auto" ? null : spoken(input.language);
+function settingsFor(input: OpenCall, language: string | undefined, voice: Voice) {
   return {
     type: "Settings",
     mip_opt_out: true,
@@ -297,7 +296,7 @@ export function createDeepgram({ agentUrl = AGENT_URL, apiUrl = API_URL, trace }
     sound: "relay",
     saysResults: "exact",
     outputRate: OUTPUT_RATE,
-    languages: () => Object.keys(DEEPGRAM_VOICES),
+    languages: () => SPOKEN,
     speeds: ({ language, voice }) => ({ kind: "range", ...speedsOf(voiceFor(voice, language).languages![0]!) }),
     voices: async () => VOICES,
 
@@ -305,9 +304,9 @@ export function createDeepgram({ agentUrl = AGENT_URL, apiUrl = API_URL, trace }
       ? { ok: true }
       : { ok: false, reason: status === 401 ? "refused" : status === 402 ? "allowance" : "unexpected", status }),
 
-    open(input, on, signal) {
+    async open(input, on, signal) {
       const log = traceSince(trace);
-      const voice = voiceFor(input.voice, input.language);
+      const language = codeForCall(SPOKEN, input.language), voice = voiceFor(input.voice, language ?? "auto");
       return openSocket<CallLine>({
         url: agentUrl,
         headers: { authorization: `Token ${input.key}` },
@@ -321,7 +320,7 @@ export function createDeepgram({ agentUrl = AGENT_URL, apiUrl = API_URL, trace }
             log(`in ${message.type}${message.code ? ` ${message.code}` : ""}`);
             if (message.type === "Welcome") {
               log("out Settings");
-              ws.send(JSON.stringify(settingsFor(input, voice)));
+              ws.send(JSON.stringify(settingsFor(input, language, voice)));
             }
             if (message.type === "Error") throw new CallRefused(closedBy(message.code), String(message.code));
             return message.type === "SettingsApplied" ? () => {

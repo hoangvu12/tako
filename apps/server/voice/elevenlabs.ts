@@ -1,10 +1,10 @@
 import type { RawData, WebSocket } from "ws";
 
 import { listVoices } from "../tts/elevenlabs.ts";
-import { CallRefused, LanguageRefused, type CallService, type CloseReason, type KeyVerdict, type OpenCall, type SayUpdate, type Voice } from "./contract.ts";
+import { CallRefused, type CallService, type CloseReason, type KeyVerdict, type OpenCall, type SayUpdate, type Voice } from "./contract.ts";
 import { AgentTrouble, factsOf, MODEL_WITH_SPEED, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
 import { briefOf, END_CALL, ENDING, isReport, RECEIPT, reportOf, requestIn } from "./job-tools.ts";
-import { publishedCode, ELEVENLABS_FLASH_LANGUAGES, ELEVENLABS_LANGUAGES } from "./languages.ts";
+import { codeForCall, publishedCode, ELEVENLABS_FLASH_LANGUAGES, ELEVENLABS_LANGUAGES } from "./languages.ts";
 import { RelayLine, type LineEars } from "./relay-line.ts";
 import { createResampler } from "./resample.ts";
 import { askWithKey, jsonIn, openSocket, traceSince } from "./service-socket.ts";
@@ -52,8 +52,7 @@ const flashSpeaks = (language: string): boolean => language === "auto" || publis
 
 /** An agent refuses a call that sets what its owner did not open to calls. */
 const firstMessage = (input: OpenCall, whose: AgentInUse["whose"], { setsSpeed, setsModel, setsLanguage, callLanguages }: AgentFacts) => {
-  const spoken = publishedCode(callLanguages, input.language);
-  if (!spoken && input.language !== "auto") throw new LanguageRefused(input.language);
+  const spoken = codeForCall(callLanguages, input.language);
   const usesFlash = whose === "tako" && setsModel && flashSpeaks(input.language);
   const tts = {
     ...(input.voice ? { voice_id: input.voice } : {}),

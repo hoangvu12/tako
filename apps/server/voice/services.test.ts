@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
-import type { VoiceServiceId } from "../../../packages/shared/voice-services.ts";
+import { VOICE_SERVICE_IDS, type VoiceServiceId } from "../../../packages/shared/voice-services.ts";
 import type { CallService, OpenCall, ServiceEvent } from "./contract.ts";
 import { createElevenLabsAgents, type AgentInUse } from "./elevenlabs-agents.ts";
 import { baseLanguage, ELEVENLABS_LANGUAGES, FLUX_LANGUAGES, GEMINI_LANGUAGES, XAI_LANGUAGES } from "./languages.ts";
@@ -45,13 +45,13 @@ const kits: Record<VoiceServiceId, () => Promise<{ standIn: StandIn; service: Ca
   xai: async () => { const standIn = await using(startXaiStandIn()); return { standIn, service: serviceAt("xai", standIn) }; },
 };
 
-const LANGUAGE_SENT: Record<Exclude<VoiceServiceId, "openai">, { published: readonly string[]; in(received: Message): string | undefined }> = {
-  deepgram: { published: FLUX_LANGUAGES, in: ({ agent }) => agent.listen.provider.model === "flux-general-en" ? "en" : agent.listen.provider.language_hints?.[0] },
-  gemini: { published: GEMINI_LANGUAGES, in: ({ setup }) => setup.generationConfig.speechConfig.languageCode },
-  elevenlabs: { published: ELEVENLABS_LANGUAGES, in: ({ conversation_config_override: { agent } }) => agent.language },
-  xai: { published: XAI_LANGUAGES, in: ({ session }) => session.audio.input.transcription.language_hint },
+const LANGUAGE_SENT: Record<VoiceServiceId, { published: readonly string[]; refused: readonly string[]; in(received: Message): string | undefined }> = {
+  deepgram: { published: FLUX_LANGUAGES, refused: ["ar-EG", "ar-SA", "ar-AE", "zh-CN", "th"], in: ({ agent }) => agent.listen.provider.model === "flux-general-en" ? "en" : agent.listen.provider.language_hints?.[0] },
+  gemini: { published: GEMINI_LANGUAGES, refused: [], in: ({ setup }) => setup.generationConfig.speechConfig.languageCode },
+  elevenlabs: { published: ELEVENLABS_LANGUAGES, refused: [], in: ({ conversation_config_override: { agent } }) => agent.language },
+  openai: { published: [], refused: [], in: () => undefined },
+  xai: { published: XAI_LANGUAGES, refused: [], in: ({ session }) => session.audio.input.transcription.language_hint },
 };
-const DEEPGRAM_HAS_NO_VOICE_FOR = ["ar", "zh", "th"];
 
 const CHATTER: Record<VoiceServiceId, Message> = {
   deepgram: { type: "LatencyReport" },
@@ -219,18 +219,20 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
 });
 
 describe("the language of a call", () => {
-  it.each(Object.entries(LANGUAGE_SENT) as Array<[keyof typeof LANGUAGE_SENT, (typeof LANGUAGE_SENT)[keyof typeof LANGUAGE_SENT]]>)("goes to %s as its own list writes it, for every language Tako offers", async (id, { published, in: sentIn }) => {
-    const { standIn, service } = await kits[id]();
+  it.each(VOICE_SERVICE_IDS)("goes to %s as its own list writes it, or is refused where it has no voice, for every language Tako offers", async (id) => {
+    const { standIn, service } = await kits[id](), { published, refused, in: sentIn } = LANGUAGE_SENT[id];
     const wrong: string[] = [];
-    for (const language of VOICE_LANGUAGE_CODES) {
+    for (const language of VOICE_LANGUAGE_CODES.filter((one) => !refused.includes(one))) {
       const { remote, line } = await call({ standIn, service }, { language });
       const sent = sentIn(remote.received[0]!), base = baseLanguage(language);
-      const expected = id === "deepgram" && DEEPGRAM_HAS_NO_VOICE_FOR.includes(base) ? "en" : base;
-      const listed = published.some((code) => baseLanguage(code) === expected);
-      if (language === "auto" || !listed ? sent !== undefined : !sent || !published.includes(sent) || baseLanguage(sent) !== expected) wrong.push(`${language} went as ${sent}`);
+      const listed = published.some((code) => baseLanguage(code) === base);
+      if (language === "auto" || !listed ? sent !== undefined : !sent || !published.includes(sent) || baseLanguage(sent) !== base) wrong.push(`${language} went as ${sent}`);
       line.close();
     }
     expect(wrong).toEqual([]);
+    const held = standIn.calls.length;
+    for (const language of refused) await expect(service.open(asked(service, { language }), () => {}, AbortSignal.timeout(5_000))).rejects.toMatchObject({ name: "CallRefused", language });
+    expect(standIn.calls.length).toBe(held);
   }, 30_000);
 
   it.each([["gemini", "pt-PT", "pt-PT"], ["gemini", "zh-CN", "zh-Hans"], ["xai", "zh-CN", "zh"], ["xai", "es-MX", "es-MX"], ["xai", "ca", undefined], ["elevenlabs", "pt-BR", "pt"]] as const)("reaches %s chosen as %s in the form %s", async (id, language, form) => {

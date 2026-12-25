@@ -3,7 +3,7 @@ import type { RawData, WebSocket } from "ws";
 import { listVoices } from "../tts/gemini.ts";
 import type { CallService, CloseReason, OpenCall, SayUpdate } from "./contract.ts";
 import { briefOf, DELEGATE, END_CALL, ENDING, noteOf, RECEIPT, reportOf, requestIn } from "./job-tools.ts";
-import { publishedCode, GEMINI_LANGUAGES } from "./languages.ts";
+import { codeForCall, GEMINI_LANGUAGES } from "./languages.ts";
 import { RelayLine, type LineEars } from "./relay-line.ts";
 import { askWithKey, jsonIn, openSocket, traceSince } from "./service-socket.ts";
 
@@ -37,7 +37,7 @@ type ServerMessage = {
 };
 
 function setupFor(input: OpenCall) {
-  const spoken = publishedCode(GEMINI_LANGUAGES, input.language);
+  const spoken = codeForCall(GEMINI_LANGUAGES, input.language);
   return { setup: {
     model: MODEL,
     generationConfig: {
@@ -177,8 +177,8 @@ export function createGemini({ liveUrl = LIVE_URL, apiUrl = API_URL, trace }: Ge
       reason: status === 401 || (status === 400 && /api.?key/i.test(body)) ? "refused" : status === 403 || status === 404 ? "no-access" : status === 429 ? "allowance" : "unexpected",
       status,
     })),
-    open: (input, on, signal) => {
-      const log = traceSince(trace);
+    open: async (input, on, signal) => {
+      const log = traceSince(trace), first = JSON.stringify(setupFor(input));
       return openSocket({
         // Security: the key is part of the address, so the address never reaches a log or an error.
         url: `${liveUrl}?key=${encodeURIComponent(input.key)}`,
@@ -186,7 +186,7 @@ export function createGemini({ liveUrl = LIVE_URL, apiUrl = API_URL, trace }: Ge
         log,
         closedBy,
         line: {
-          greet: (ws) => ws.send(JSON.stringify(setupFor(input))),
+          greet: (ws) => ws.send(first),
           onMessage: (data, _binary, ws) => jsonIn<ServerMessage>(data)?.setupComplete ? () => {
             const line = new GeminiLine(ws, { on, log });
             on({ type: "open" });
