@@ -951,6 +951,15 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     }
   });
 
+  it("ends an open side question when Claude Code dies under it", async () => {
+    await create("hang", { FAKE_CLAUDE_SIDE_QUESTION: "hang" });
+    await instance.adapter.sendTurn({ threadId: "t-side-crash", text: "go" });
+    await recorder.until((e) => e.type === "session.started");
+    const asked = instance.adapter.sideQuestion!("t-side-crash", "what time is the call?", [], new AbortController().signal);
+    process.kill(instance.adapter.enginePid!("t-side-crash")!, "SIGKILL");
+    await expect(asked).rejects.toThrow("session closed");
+  });
+
   it("draws a multiSelect ask_user as a checkbox question card", async () => {
     // In Full access the CLI has no permission prompt tool, so ask_user is the only way to ask.
     await create("hang");
