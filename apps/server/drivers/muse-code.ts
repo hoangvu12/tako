@@ -703,7 +703,6 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
         computerMcp: true,
         appsMcp: true,
         browserMcp: true,
-        dataMcp: true,
         emailMcp: true,
         images: true,
         nativeImageInput: true,

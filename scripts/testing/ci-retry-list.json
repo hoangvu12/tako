@@ -171,7 +171,7 @@
     },
     {
       "file": "apps/server/bot-move-everything.e2e.test.ts",
-      "test": "knows every place that holds something of a bot, and brings along what goes along: saved data, documents and pages open after the move, there and back",
+      "test": "knows every place that holds something of a bot, and brings along what goes along: documents and pages open after the move, there and back",
       "owner": "hoangvu12",
       "reason": "409 instead of 202 in release runs 51148129758 (Dec 22) and 51548840287 (Dec 24), green on a rerun of the same commit and 12 of 12 alone; cause not known.",
       "since": "2026-12-24",

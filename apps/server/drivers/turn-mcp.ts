@@ -33,7 +33,6 @@ export function turnStdioMcpServers(turn: SendTurnInput, options: { schemaProfil
   add("agents", turn.integrations?.agents);
   add("apps", turn.integrations?.apps);
   add("browser", turn.integrations?.browser);
-  add("data", turn.integrations?.data);
   add("email", turn.integrations?.email);
   add("computer", turn.integrations?.localComputer);
   const remoteDirectory = Boolean(toolSchemaProfile(schemaProfile)?.directoryLimits);
@@ -89,7 +88,7 @@ export function turnStdioMcpServers(turn: SendTurnInput, options: { schemaProfil
 /** Tako's proxies and gates that cap their list at TAKO_TOOL_LIMIT. */
 const LIMITING_PROXY = /(?:^|[\\/])(?:agents-proxy|harness-mcp-proxy|mcp-gate|mcp-remote-proxy)\.[jt]s$/;
 
-const CORE_INTEGRATIONS = { browser: "browser", data: "data", email: "email", computer: "localComputer" } as const;
+const CORE_INTEGRATIONS = { browser: "browser", email: "email", computer: "localComputer" } as const;
 
 function isCoreServer(name: string, turn: SendTurnInput): boolean {
   const key = CORE_INTEGRATIONS[name as keyof typeof CORE_INTEGRATIONS];

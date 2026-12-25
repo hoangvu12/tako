@@ -2,7 +2,6 @@
  * here is one the server emits in every response and SSE frame that carries
  * the shape. */
 import type { SkillSwitches } from "./app-skills.ts";
-import type { DataBroadcast } from "./data-surface.ts";
 import type { ApprovalMode } from "./approval-mode.ts";
 import type { ToolScope } from "./tool-scope.ts"; import type { ComputerAnswer, ComputerInUse, ComputerQuestion } from "./computer-use.ts";
 import type { CommandAllowlistCandidate } from "./command-allowlist.ts";
@@ -642,10 +641,6 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   /** Only the model reads this row; no client draws it. */
   forModel?: true;
   /** A document the bot made or changed (create_document, update_document): its file card. */ document?: import("./documents.ts").ChatDocumentCard;
-  /** A published Data result, linked to its bot's main viewer. */
-  dataResult?: { botId: string; cardId: string; title: string; kind: "table" | "chart" | "text"; sql?: string };
-  /** user messages: the Data result the person was viewing when they sent this. `text` stays exactly what they typed. */
-  dataContext?: { cardId: string; draftSql?: string };
   /** user messages waiting in the steer-queue while the bot is mid-turn. */
   queued?: boolean;
   /** steer-queue entry this drained user line came from. */
@@ -924,8 +919,6 @@ export type ServerFrame =
   | { kind: "browser-part"; phase: "download" | "setup" | "failed" | "ready"; received: number; total: number; botIds: string[] }
   /** Where a bot just acted on its computer, in the desktop's own pixels. */
   | { kind: "computer-pointer"; botId: string; threadId: string; x: number; y: number; phase: "move" | "click" }
-  /** A bot's data sheet changed. Whole sheet each time. */
-  | DataBroadcast
   | { kind: "bot.deleted"; botId: string } | import("./design/live.ts").DesignFrame
   /** The whole fleet in its new order (PUT /api/bots/order); a member is sent only the bots they see. */
   | { kind: "bots.order"; botIds: string[] }

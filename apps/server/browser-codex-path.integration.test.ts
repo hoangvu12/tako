@@ -118,14 +118,15 @@ describe.skipIf(process.platform === "win32")("Codex browser turns with a minima
     // Codex starts every MCP server from one shared environment and passes
     // each only the names in its env_vars. A token name two servers share
     // holds the last mount's value, and the browser was refused.
-    const envVars = (server: string) => JSON.parse(dump.argv.find((arg: string) => arg.startsWith(`mcp_servers.${server}.env_vars=`))?.split("=").slice(1).join("=") ?? "[]") as string[];
-    const browserToken = envVars("tako_browser").filter((name) => name.startsWith("TAKO_MCP_TOKEN"));
-    const dataToken = envVars("data").filter((name) => name.startsWith("TAKO_MCP_TOKEN"));
+    const tokenNames = (servers: RegExp) => dump.argv.filter((arg: string) => servers.test(arg))
+      .flatMap((arg: string) => JSON.parse(arg.slice(arg.indexOf("=") + 1)) as string[]).filter((name: string) => name.startsWith("TAKO_MCP_TOKEN"));
+    const browserToken = tokenNames(/^mcp_servers\.tako_browser\.env_vars=/);
+    const otherTokens = tokenNames(/^mcp_servers\.(?!tako_browser\.)[^.]+\.env_vars=/);
     expect(browserToken).toHaveLength(1);
-    expect(dataToken).toHaveLength(1);
-    expect(browserToken[0]).not.toBe(dataToken[0]);
+    expect(otherTokens.length).toBeGreaterThan(0);
+    expect(otherTokens).not.toContain(browserToken[0]);
     expect(dump.env[browserToken[0]]).toBeTruthy();
-    expect(dump.env[browserToken[0]]).not.toBe(dump.env[dataToken[0]]);
+    expect(otherTokens.map((name: string) => dump.env[name])).not.toContain(dump.env[browserToken[0]]);
     expect(dump.env.AGENT_BROWSER_SESSION).toBeUndefined();
     expect(dump.env.AGENT_BROWSER_ENCRYPTION_KEY).toBeUndefined();
     expect(dump.calls.some((call: any) => call.method === "turn/start")).toBe(true);

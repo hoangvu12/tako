@@ -3567,8 +3567,6 @@
   "botAccess.cloud.serverSave": "保存",
   "screenLoad.failed": "此屏幕无法加载。请重新加载窗口以打开它。",
   "screenLoad.reload": "重新加载",
-  "data.card.sql": "SQL",
-  "data.chart.loading": "正在绘制图表…",
   "data.chart.failed": "无法绘制图表：{reason}",
   "computer.files.homeFolder": "主目录",
   "computer.files.changeDefaultFolder": "更改默认目录",

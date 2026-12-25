@@ -944,7 +944,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           appsMcp: true,
           customMcp: true,
           browserMcp: true,
-          dataMcp: true, emailMcp: true,
+          emailMcp: true,
           localComputerMcp: true,
           images: true,
           nativeImageInput: true,

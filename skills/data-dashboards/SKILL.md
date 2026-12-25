@@ -17,9 +17,9 @@ skill with `read_skill`.
 
 | The person wants | Build |
 |---|---|
-| A quick answer or one chart | No page. Use the Data tools (`data_sql`, `data_show`) or a markdown table. |
+| A quick answer | No page. Use a markdown table. |
 | A small summary to look at here | A chat page (`show_html`) with pre-aggregated rows embedded as CSV. |
-| To explore bigger data | Query with the Data tools, export the slice with `data_export` (`format: "parquet"`) into a folder beside `index.html`, and show the folder in the chat with `show_html` `path`. |
+| To explore bigger data | Save the slice as Parquet or CSV in a folder beside `index.html`, and show the folder in the chat with `show_html` `path`. |
 | "Keep it up to date" | The folder page, plus a schedule (`trigger`, `action=create`, `when=schedule`) whose instructions re-run the export, set `CONFIG.updated`, and show the same folder again with the page's `app_id`. |
 
 ## Start from the template
@@ -41,7 +41,7 @@ Cut cards rather than adding a fifth chart.
 
 ## Data
 
-- **Aggregate first.** Ship the smallest table that answers the questions: one row per day and dimension, not raw events. Do the heavy work with the Data tools, then export.
+- **Aggregate first.** Ship the smallest table that answers the questions: one row per day and dimension, not raw events.
 - **Size.** Keep data at or under about 5 MB (a folder page holds 5 MB in all). A chat page is at most 256 KB including the template (about 28 KB), so embed at most about 200 KB of CSV.
 - **A page sent as `html` reads embedded CSV only.** A folder page (`show_html` `path`) loads the files beside its
   index.html, Parquet included.
