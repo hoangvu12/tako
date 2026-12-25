@@ -93,3 +93,9 @@ describe("MCP server form", () => {
     expect(t(result.error.key, result.error.params)).toBe("“TOKEN WITH SPACE” is not a valid environment variable.");
   });
 });
+
+it("refuses the same header twice in different capitals, since a server reads them as one", () => {
+  expect(rowsBody([secretRow({ name: "Authorization", value: "a" }), secretRow({ name: "authorization", value: "b" })], "header"))
+    .toEqual({ ok: false, error: { key: "mcp.headers.duplicate", params: { key: "authorization" } } });
+  expect(rowsBody([secretRow({ name: "PATH_A", value: "a" }), secretRow({ name: "path_a", value: "b" })], "env").ok).toBe(true);
+});

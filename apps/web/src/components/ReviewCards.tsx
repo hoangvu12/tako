@@ -227,6 +227,7 @@ export function ReviewRecord({ card }: { card: OptionCardData }) {
 export const showsReviewRecord = (card: OptionCardData | undefined): boolean =>
   Boolean(card && (card.purchase || card.email || card.messageReview || card.waits) && (card.answered || card.expired || card.dismissed));
 
+/** Products a bot found, side by side: photo, name, price, shop and a link. Photos load once the person asks. */
 export function ProductsMessage({ message }: { message: Message }) {
   const card: ProductsCard | undefined = message.products;
   const [photos, setPhotos] = useState(false);

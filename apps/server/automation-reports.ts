@@ -95,8 +95,6 @@ export interface AutomationReportDeps {
   wrote(bot: BotRecord, threadId: string): void;
   notify(kind: "done" | "question", bot: BotRecord, threadId: string, detail: string): void;
   ask(botId: string, threadId: string, turnId: string): void;
-  /** A run that delivers to the brief completed: its answer is the brief's to read. */
-  brief?(run: RoutineRun, turnId?: string): void;
   /** The language a line in this conversation is written in (apps/server/server-lines.ts); absent, English. */
   threadLanguage?(threadId: string): string | undefined;
   /** The bot's starred chat, where a thread it works in apart reports (apps/server/background-threads.ts). */
@@ -188,7 +186,7 @@ export function createAutomationReports(deps: AutomationReportDeps) {
   const runAnsweringItsThread = (threadId: string, message: Message): RoutineRun | null => {
     if (message.automation || message.role !== "bot" || message.kind !== "text" || !message.turnTerminal) return null;
     const run = deps.routines()?.runForThread(threadId);
-    if (!run || run.status !== "completed" || run.target !== "bot" || run.deliver === "brief" || store.taskByThread(run.botId, threadId)?.routineRunId !== run.id) return null;
+    if (!run || run.status !== "completed" || run.target !== "bot" || store.taskByThread(run.botId, threadId)?.routineRunId !== run.id) return null;
     const asked = store.activePath(threadId).findLast((line) => line.role === "user" && !line.steered);
     return asked?.peerAsk?.botId === run.botId ? run : null;
   };
@@ -287,7 +285,6 @@ export function createAutomationReports(deps: AutomationReportDeps) {
     /** A run's turn ended: once the run is complete, its reply becomes one line in the chat it reports to, or nothing. */
     runSettled(run: RoutineRun, turnId?: string): void {
       if (run.target !== "bot" || run.status !== "completed" || !run.threadId) return;
-      if (run.deliver === "brief") return deps.brief?.(run, turnId);
       const said = turnId ? store.activePath(run.threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.turnId === turnId) : replyOf(run);
       const reply = read(said);
       const bot = store.bot(run.botId);
@@ -297,7 +294,7 @@ export function createAutomationReports(deps: AutomationReportDeps) {
       else if (bot) deps.notify("done", bot, run.threadId, reply.text);
     },
     quietInItsChat(run: RoutineRun, turnId?: string): boolean {
-      if (run.target !== "bot" || run.status !== "completed" || !run.threadId || run.deliver === "brief") return false;
+      if (run.target !== "bot" || run.status !== "completed" || !run.threadId) return false;
       const said = turnId ? store.activePath(run.threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.turnId === turnId) : replyOf(run);
       const reply = read(said);
       if (!reply.quiet) {
@@ -313,26 +310,23 @@ export function createAutomationReports(deps: AutomationReportDeps) {
     },
     /** A run failed in a way the person is told about: one line says so where its reports go. */
     runFailed(run: RoutineRun, detail: string): void {
-      if (run.target !== "bot" || run.status !== "failed" || run.deliver === "brief" || !run.threadId) return;
+      if (run.target !== "bot" || run.status !== "failed" || !run.threadId) return;
       if (destination(run)) hold(run.id, { kind: "failure", run, detail });
       else if (ownChat(run)) hold(run.id, { kind: "failure", run, detail, inOwnChat: true });
     },
-    /** This run's result, questions and failure come to its bot's chat as lines of their own, or through the brief.
-     * A missed run, or one that failed before it had a conversation, has no line to say so, and keeps its card,
-     * unless it delivers to the brief, which lists it as missed. */
     speaksFor(run: RoutineRun): boolean {
       return run.target === "bot" && destination(run) !== null
-        && (run.deliver === "brief" || (run.status !== "missed" && (run.status !== "failed" || Boolean(run.threadId))));
+        && run.status !== "missed" && (run.status !== "failed" || Boolean(run.threadId));
     },
     /** A bot's run works in this chat now, and its replies are its report. */
     answersHere(threadId: string): boolean {
       const run = deps.routines()?.runForThread(threadId);
-      return run?.target === "bot" && run.deliver !== "brief" && run.threadId === threadId && run.resultsThreadId === threadId;
+      return run?.target === "bot" && run.threadId === threadId && run.resultsThreadId === threadId;
     },
     /** This conversation is a run's own, and only its last reply reaches the chat the run reports to. */
     reportsElsewhere(threadId: string): boolean {
       const run = deps.routines()?.runForThread(threadId);
-      return run?.target === "bot" && run.deliver !== "brief" && destination(run) !== null;
+      return run?.target === "bot" && destination(run) !== null;
     },
     /** Where an answer to this card goes: a copy of a run's card answers it in the run's own conversation. */
     answeredIn(threadId: string, requestId: string): string {

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import {
   PhoneSetupFlowView,
@@ -42,6 +42,13 @@ export function CompanionSection() {
   const pairingFlow = useRef<HTMLDivElement>(null);
   const sub = useSubPage();
   const advancedPage = sub.at === PHONE_ADVANCED_PAGE;
+  const [pairPresses, setPairPresses] = useState(0);
+  const pair = (start: () => void) => { start(); setPairPresses((count) => count + 1); };
+  useEffect(() => {
+    if (!advancedPage || !(c.localFallback || c.tailscaleFallback)) return;
+    pairingFlow.current?.scrollIntoView({ block: "start" });
+    pairingFlow.current?.focus({ preventScroll: true });
+  }, [advancedPage, c.localFallback, c.tailscaleFallback, pairPresses]);
   const phones = (
     <div hidden={advancedPage} className={advancedPage ? undefined : "contents"}><MobilePairingCard thisComputer={c} /></div>
   );
@@ -93,13 +100,7 @@ export function CompanionSection() {
               <button
                 type="button"
                 disabled={c.busy}
-                onClick={() => {
-                  c.useTailscale();
-                  window.requestAnimationFrame(() => {
-                    pairingFlow.current?.scrollIntoView({ block: "start" });
-                    pairingFlow.current?.focus({ preventScroll: true });
-                  });
-                }}
+                onClick={() => pair(c.useTailscale)}
                 className="ui-button"
               >
                 {t("settings.w6.phone.pair")}
@@ -116,7 +117,7 @@ export function CompanionSection() {
             )}
           </SettingRow>
           <SettingRow title={t("settings.w6.phone.wifi")}>
-            <button type="button" disabled={c.busy} onClick={c.useLocal} className="ui-button">{t("settings.w6.phone.pair")}</button>
+            <button type="button" disabled={c.busy} onClick={() => pair(c.useLocal)} className="ui-button">{t("settings.w6.phone.pair")}</button>
           </SettingRow>
           {localRoutes.map((route) => <ConnectionDetail key={`${route.label}:${route.value}`} {...route} />)}
           {problem && <NoteRow tone="danger">{problem}</NoteRow>}

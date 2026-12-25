@@ -104,3 +104,16 @@ describe("a picker that opens before its engine has listed its models", () => {
   });
 
 });
+
+it("says to stop the bot first when it started working while the switch was being confirmed", async () => {
+  const idle = { ...busyBot, busy: false, approvalMode: "custom" } as unknown as Bot;
+  act(() => root.render(createElement(ModelPicker, { bot: idle, threadId: "thread-1" })));
+  act(() => trigger().click());
+  const row = [...document.querySelectorAll<HTMLElement>("[data-model-picker-content] [data-model-row] button")].find((button) => button.textContent?.includes("GPT-5.6"))!;
+  await act(async () => row.click());
+  act(() => root.render(createElement(ModelPicker, { bot: { ...idle, busy: true }, threadId: "thread-1" })));
+  const confirm = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Switch with ask")!;
+  await act(async () => confirm.click());
+  expect(document.querySelector("[data-notice-toast=model]")?.textContent).toContain("Stop the reply first to switch to GPT-5.6");
+  expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "setModel" }));
+});

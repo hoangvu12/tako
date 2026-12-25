@@ -17,11 +17,12 @@ export function reconnectText(view: ReconnectView | null, now = Date.now()): { t
 export function ReconnectScreen({ bridge }: { bridge: ReconnectBridge }) {
   const [view, setView] = useState<ReconnectView | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const show = (next: ReconnectView | null) => { setView(next); setNow(Date.now()); };
   useEffect(() => {
     let alive = true;
-    const stop = bridge.onState((next) => setView(next));
-    const again = () => { void bridge.retry().then((next) => { if (alive) setView(next); }).catch(() => {}); };
-    void bridge.state().then((next) => { if (alive) setView(next); }).catch(() => {});
+    const stop = bridge.onState(show);
+    const again = () => { void bridge.retry().then((next) => { if (alive) show(next); }).catch(() => {}); };
+    void bridge.state().then((next) => { if (alive) show(next); }).catch(() => {});
     window.addEventListener("online", again);
     window.addEventListener("focus", again);
     return () => { alive = false; stop(); window.removeEventListener("online", again); window.removeEventListener("focus", again); };
@@ -45,7 +46,7 @@ export function ReconnectScreen({ bridge }: { bridge: ReconnectBridge }) {
         {text.next && <p data-reconnect-next className="text-[13px] tabular-nums text-ink-secondary">{text.next}</p>}
         {view && <div className="mt-1 flex flex-wrap gap-2">
           <button type="button" data-reconnect-retry className="ui-button" disabled={view.checking}
-            onClick={() => { void bridge.retry().then(setView).catch(() => {}); }}>{t("reconnect.retry")}</button>
+            onClick={() => { void bridge.retry().then(show).catch(() => {}); }}>{t("reconnect.retry")}</button>
           {view.neverConnected && <button type="button" data-reconnect-remove className="ui-button"
             onClick={() => { void bridge.remove().catch(() => {}); }}>{t("reconnect.remove")}</button>}
         </div>}

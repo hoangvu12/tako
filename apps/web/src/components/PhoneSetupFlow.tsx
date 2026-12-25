@@ -360,7 +360,7 @@ export function usePhoneSetupController(): PhoneSetupController {
   const pairNow = useCallback((route: CompanionPairingRouteMode) => {
     const baseline = phoneSetupBaseline(state?.devices ?? null);
     if (!baseline) return;
-    if (!flow.active) {
+    if (!flow.active || flow.pairedDeviceName) {
       dispatchFlow({ type: "start", deviceIds: baseline });
     }
     const generation = ++setupGeneration.current;

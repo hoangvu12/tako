@@ -16,9 +16,10 @@ import { friendlyError } from "@/lib/plain-error";
 
 export function useLimitResetContinue(botId: string | undefined, threadId: string | undefined, resetsAt: number | undefined) {
   const { dispatch } = useStore();
-  const [state, setState] = useState<"idle" | "working" | "set">("idle");
+  const [state, setState] = useState<"idle" | "working">("idle");
+  const [continuedReset, setContinuedReset] = useState<number>();
   const offline = useOtherDevice()?.offline;
-  if (offline || !botId || !threadId || !resetsAt || resetsAt <= Date.now() || state === "set") return undefined;
+  if (offline || !botId || !threadId || !resetsAt || resetsAt <= Date.now() || continuedReset === resetsAt) return undefined;
   return {
     label: t("chat.limit.continueAt", { time: resetTime(resetsAt) }),
     onClick: () => {
@@ -27,7 +28,8 @@ export function useLimitResetContinue(botId: string | undefined, threadId: strin
       void api<{ routine?: Routine }>("/api/limit-resets/continue", { method: "POST", body: JSON.stringify({ botId, threadId }) })
         .then((response) => {
           if (response.routine) dispatch({ type: "routinePatched", routine: response.routine });
-          setState("set");
+          setState("idle");
+          setContinuedReset(resetsAt);
         })
         .catch((cause) => {
           setState("idle");

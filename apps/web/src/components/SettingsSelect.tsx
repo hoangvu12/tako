@@ -186,14 +186,16 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
         data-settings-select={rest["data-settings-select"] ?? ""}
         data-system-popup={system ? "" : undefined}
         onPointerDown={(event) => {
-          if (event.pointerType !== "mouse" || event.button !== 0) return;
-          pressed.current = true;
+          pressed.current = event.pointerType === "mouse" && event.button === 0;
+          if (!pressed.current) return;
           if (open) close(); else show();
         }}
         // the press must not pull focus back onto the pill after the menu took it, or Escape would close Settings
         onMouseDown={(event) => { if (event.button === 0) event.preventDefault(); }}
-        onClick={() => {
-          if (pressed.current) { pressed.current = false; return; }
+        onClick={(event) => {
+          const openedByPress = pressed.current && event.detail > 0;
+          pressed.current = false;
+          if (openedByPress) return;
           if (open) close(); else show();
         }}
         onKeyDown={(event) => {

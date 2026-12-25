@@ -705,7 +705,11 @@ export function ModelPicker({
             setPendingSwitch(null);
             return;
           }
-          if (!pendingSwitch || bot.busy || pendingSwitch.botId !== bot.id || pendingSwitch.threadId !== (threadId ?? bot.threadId)) {
+          if (!pendingSwitch || pendingSwitch.botId !== bot.id || pendingSwitch.threadId !== (threadId ?? bot.threadId)) {
+            setPendingSwitch(null); return;
+          }
+          if (working) {
+            setToast({ text: t("model.picker.stopFirst", { model: pendingSwitch.name }), tone: "error" });
             setPendingSwitch(null); return;
           }
           if (pendingSwitch.toast) setToast({ text: pendingSwitch.toast, tone: "done" });
