@@ -705,16 +705,19 @@ export function channelLinks(machine: SetupMachine, ref: string): ChannelLink[] 
   if (!match || !isAbsolute(match[2]!) || !machine.fs.lstat(match[2]!)?.isDirectory()) return [];
   const dir = match[2]!;
   const links: ChannelLink[] = [];
-  const add = (platform: ChannelLink["platform"], token: string, allowed: string[]) => { if (token && !links.some((one) => one.platform === platform)) links.push({ platform, token, allowed: [...new Set(allowed)].slice(0, 200) }); };
+  const add = (platform: ChannelLink["platform"], section: Record<string, unknown>, token: string, allowed: string[]) => { if (section.enabled !== false && token && !links.some((one) => one.platform === platform)) links.push({ platform, token, allowed: [...new Set(allowed)].slice(0, 200) }); };
   if (match[1] === "hermes") {
     const keys = envKeys(machine, join(dir, ".env"));
     const info = machine.fs.lstat(join(dir, "config.yaml"));
     const raw = info?.isFile() && info.size <= CONFIG_MAX ? utf8(machine.fs.read(join(dir, "config.yaml"), CONFIG_MAX, false)) : null;
     const config = raw ? loose(() => parseYaml(raw, { maxAliasCount: 50 })) : null;
     const places = isRecord(config) ? [config, config.platforms, isRecord(config.gateway) ? config.gateway.platforms : undefined].filter(isRecord) : [];
-    const entry = (name: string) => places.map((place) => place[name]).find(isRecord) ?? {};
-    add("telegram", keys.get("TELEGRAM_BOT_TOKEN") || tokenOf(entry("telegram").token), ids(keys.get("TELEGRAM_ALLOWED_USERS") ?? entry("telegram").allowed_users));
-    add("discord", keys.get("DISCORD_BOT_TOKEN") || tokenOf(entry("discord").token), ids(keys.get("DISCORD_ALLOWED_USERS") ?? entry("discord").allowed_users));
+    const entry = (name: string) => {
+      const sections = places.map((place) => place[name]).filter(isRecord);
+      return sections.find((section) => section.enabled !== false) ?? sections[0] ?? {};
+    };
+    add("telegram", entry("telegram"), keys.get("TELEGRAM_BOT_TOKEN") || tokenOf(entry("telegram").token), ids(keys.get("TELEGRAM_ALLOWED_USERS") ?? entry("telegram").allowed_users));
+    add("discord", entry("discord"), keys.get("DISCORD_BOT_TOKEN") || tokenOf(entry("discord").token), ids(keys.get("DISCORD_ALLOWED_USERS") ?? entry("discord").allowed_users));
     return links;
   }
   const configFile = OPENCLAW_CONFIGS.map((name) => join(dir, name)).find((path) => machine.fs.lstat(path)?.isFile());
@@ -724,10 +727,10 @@ export function channelLinks(machine: SetupMachine, ref: string): ChannelLink[] 
   const env = envKeys(machine, join(dir, ".env"));
   const channels = isRecord(config) ? (isRecord(config.channels) ? config.channels : config) : {};
   const telegram = isRecord(channels.telegram) ? channels.telegram : {};
-  const firstAccount = (section: Record<string, unknown>) => (isRecord(section.accounts) ? Object.values(section.accounts).find(isRecord) : undefined) ?? {};
+  const firstAccount = (section: Record<string, unknown>) => (isRecord(section.accounts) ? Object.values(section.accounts).filter(isRecord).find((account) => account.enabled !== false) : undefined) ?? {};
   const discord = isRecord(channels.discord) ? channels.discord : {};
-  add("telegram", tokenOf(telegram.botToken) || tokenOf(firstAccount(telegram).botToken) || env.get("TELEGRAM_BOT_TOKEN") || "", ids(telegram.allowFrom ?? firstAccount(telegram).allowFrom));
-  add("discord", tokenOf(discord.token) || tokenOf(firstAccount(discord).token) || env.get("DISCORD_BOT_TOKEN") || "",
+  add("telegram", telegram, tokenOf(telegram.botToken) || tokenOf(firstAccount(telegram).botToken) || env.get("TELEGRAM_BOT_TOKEN") || "", ids(telegram.allowFrom ?? firstAccount(telegram).allowFrom));
+  add("discord", discord, tokenOf(discord.token) || tokenOf(firstAccount(discord).token) || env.get("DISCORD_BOT_TOKEN") || "",
     ids(discord.allowFrom ?? (isRecord(discord.dm) ? discord.dm.allowFrom : undefined) ?? firstAccount(discord).allowFrom));
   return links;
 }

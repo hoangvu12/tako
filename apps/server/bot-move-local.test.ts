@@ -261,6 +261,15 @@ describe("chat apps that move along", () => {
     expect(channelLinks(machineAt(home), `hermes:${join(home, ".hermes")}`)).toEqual([{ platform: "telegram", token: TG, allowed: ["501", "502"] }]);
   });
 
+  it("leaves out a chat app that was switched off there", () => {
+    const home = newHome();
+    const put = putter(home);
+    put(".openclaw/openclaw.json", JSON.stringify({ channels: { telegram: { botToken: TG }, discord: { enabled: false, token: DC } } }));
+    put(".hermes/.env", `DISCORD_BOT_TOKEN=${DC}\n`);
+    put(".hermes/config.yaml", `telegram:\n  token: "${TG}"\ndiscord:\n  enabled: false\n`);
+    for (const ref of [`openclaw:${join(home, ".openclaw")}`, `hermes:${join(home, ".hermes")}`]) expect(channelLinks(machineAt(home), ref).map((link) => link.platform), ref).toEqual(["telegram"]);
+  });
+
   it("marks the bot without reading a token, and only the carry reads its Telegram and Discord bots", () => {
     const home = newHome();
     const put = putter(home);
