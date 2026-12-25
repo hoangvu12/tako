@@ -37,6 +37,13 @@ describe("the Tako cloud page's \"Use in your browser\" link", () => {
     vi.unstubAllGlobals();
   });
 
+  it("reads a damaged pairing link as the wrong code it is", () => {
+    vi.stubGlobal("history", { replaceState: vi.fn() });
+    vi.stubGlobal("location", { pathname: "/pair", search: "", hash: "#code=ABCD%E0%A4%A" });
+    expect(takePairingCodeFromLocation()).toBe("ABCD%E0%A4%A");
+    vi.unstubAllGlobals();
+  });
+
   it("shows whose Cloud it is first, asking only to look, and treats anything else as spent", async () => {
     const requests: Array<{ path: string; body: unknown }> = [];
     const server = (status: number, body: unknown) => (async (path: string, init?: RequestInit) => {
