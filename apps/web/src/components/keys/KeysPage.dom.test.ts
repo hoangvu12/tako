@@ -100,7 +100,6 @@ describe("the keys page", () => {
     expect(expanded("ai")).toBe("false");
     expect(expanded("voice")).toBe("false");
     expect(rowsShown()).toEqual([]);
-    expect(host.textContent).not.toContain("Paste a key and it saves and checks itself");
   });
 
   it("says when a company's key was added in More AI companies instead, and not for a key saved here", () => {

@@ -560,7 +560,6 @@ export function quickUpdatesEnabled(cfg: Pick<AppConfig, "features">): boolean {
 /** chat is chat only: tool steps, "Worked for" folds and run receipts show only in advanced mode, whatever showToolCalls says */
 export const showToolCallsEnabled = (cfg: Pick<AppConfig, "features">): boolean => advancedFeatureOn(cfg.features, "advancedSteps");
 export const advancedModeEnabled = (cfg: Pick<AppConfig, "features">): boolean => cfg.features?.advancedMode === true;
-export const advancedStopInComposerEnabled = (cfg: Pick<AppConfig, "features">): boolean => cfg.features?.advancedStopInComposer ?? advancedModeEnabled(cfg);
 
 export function builtInBrowserOffered(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(env.TAKO_AGENT_BROWSER_PATH?.trim());

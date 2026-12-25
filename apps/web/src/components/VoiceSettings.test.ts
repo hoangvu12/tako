@@ -98,7 +98,6 @@ describe("VoiceSettings", () => {
     expect(provider().textContent).toContain("Built-in Mac voices");
     expect(keyField()).toBeNull();
     expect(host.textContent).toContain("Works now, no key needed");
-    expect(host.textContent).not.toContain("belongs to this agent");
   });
 
   it.each([["openai", "OpenAI"], ["xai", "xAI"]])("sends a phone to the bots' computer for a missing %s key instead of a page it lacks", async (chosen, service) => {

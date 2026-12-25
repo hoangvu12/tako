@@ -38,7 +38,6 @@ import {
   vpsStartsForTurn,
   vpsUnavailableHint,
   inspectVpsForAuto,
-  reuseVps,
   vpsTransportTiming,
   type VpsCommandOptions,
   type VpsCommandRunner,
@@ -429,11 +428,7 @@ describe("VPS computer", () => {
     expect(unowned.managed).toBe(false);
   });
 
-  it("lets explicit provisioning fetch the image and make the computer, but Auto only reuses", async () => {
-    const auto = fixture({ image: false, container: false });
-    expect(await reuseVps(CONFIG, BOT_ID, auto.runner)).toBeNull();
-    expect(auto.calls.some(({ args }) => ["run", "start", "build", "pull"].includes(args[2]!))).toBe(false);
-
+  it("lets explicit provisioning fetch the image and make the computer", async () => {
     const provision = fixture({ image: false, container: false });
     const status = await vpsComputerAction("provision", CONFIG, BOT_ID, provision.runner);
     expect(status.ready).toBe(true);

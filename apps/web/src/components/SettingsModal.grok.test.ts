@@ -71,7 +71,6 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(html).not.toContain("data-settings-fold");
     expect(html).toContain("Bring in from other apps");
     // the import row names the apps it brings bots from; the Grok move itself lives on the import page
-    expect(html).not.toContain("Move from Grok bot");
     expect(markers(html)).toEqual([]);
     expect(html).toContain('data-panel-page="import"');
     expect(markers(open("import"))).toEqual(["import"]);

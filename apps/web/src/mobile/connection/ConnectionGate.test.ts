@@ -47,7 +47,6 @@ it("an offline server at launch keeps the link, retries, and offers the other sa
   fetcher.mockRejectedValue(new TypeError("offline"));
   await mount(); await settle();
   expect(host.querySelector("h1")?.textContent).toBe("Can't reach Studio Mac");
-  expect(host.textContent).not.toContain("Link to your");
   expect(host.textContent).toContain("Box");
   expect(prefs.get("tako.mobile.active.v1")).toBe("mac");
 

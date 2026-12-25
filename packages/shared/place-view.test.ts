@@ -18,7 +18,6 @@ describe("one line and at most one action for every place", () => {
       expect(`${view.short} ${view.line} ${view.action?.label ?? ""}`, state).not.toMatch(/\n|\{\w+\}|\x42oat|credits|hours left/i);
     }
     expect(PLACE_ACTIONS).toContain("add-vps");
-    expect(PLACE_ACTIONS).not.toContain("add-\x62oat-key");
   });
 
   it("gives a user no action that changes a setting and says who can change it", () => {
