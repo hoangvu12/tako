@@ -244,8 +244,6 @@ export const ACTION_LABELS = {
   "events.set-instant": ["settings.instant.title"],
   "bot.create-on-device": { noControl: "the app does it when a bot is duplicated to another device" },
   "session.revoke": [["remote.serverPairing.signedInDevices", "remote.serverPairing.signOut"]],
-  "updates.apply": ["settings.updates.updateNow"],
-  "updates.set-automatic": ["settings.updates.automaticServer"],
   "updates.digest-seen": { noControl: "the app does it when the updated line has been shown" },
   "config.set-profile": ["settings.profile.nameLabel", "settings.profile.forBots", "settings.profile.avatar.choose"],
   "ui.set": { choices: UI_SET },

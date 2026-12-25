@@ -6,6 +6,7 @@ import { HeldSecrets, LoginStore } from "../login-store.ts";
 import { addHeldSecretScrubber } from "../redact.ts";
 import { chatAppRig, until } from "../testing/chat-app-rig.ts";
 import { startFakeTelegram } from "../testing/fake-telegram.ts";
+import { applyPendingWorkspaceRestore, commitPendingWorkspaceRestore, createWorkspaceBackup, stageWorkspaceBackup } from "../workspace-backup.ts";
 import { createTelegramApi, readTelegramUpdate, type TelegramApi } from "./telegram.ts";
 import { readDiscordReaction, readDiscordMessage } from "./discord.ts";
 import { GroupContext, GROUP_CONTEXT_LINES, withGroupContext } from "./group-context.ts";
@@ -96,6 +97,44 @@ describe("connecting a Telegram bot", () => {
     expect(connectedAgain.body.text).toContain("https://t.me/nova_test_bot?start=");
     expect(connectedAgain.body.text).not.toContain(TOKEN);
     expect(f.host.scrub(`token ${TOKEN}`)).not.toContain(TOKEN);
+  });
+
+  it("asks to connect again after a restore on a new computer, and a different Telegram bot answers there too", async () => {
+    const f = await claimed();
+    for (const text of ["one", "two", "three"]) f.fake.message({ from: OWNER, text });
+    await until(() => f.accepted[2]);
+    f.fake.added({ from: STRANGER, chat: TEAM });
+    await until(() => f.status("telegram").waiting[0]);
+    const newComputer = mkdtempSync(join(tmpdir(), "tako-restored-chat-apps-"));
+    cleanups.push(() => rmSync(newComputer, { recursive: true, force: true }));
+    const password = "correct horse battery staple";
+    const exported = await createWorkspaceBackup(f.dataDir, { password });
+    const { id } = await stageWorkspaceBackup(newComputer, exported.path, { password });
+    commitPendingWorkspaceRestore(newComputer, id);
+    applyPendingWorkspaceRestore(newComputer);
+
+    const otherToken = "7000002:AAH" + "y".repeat(32);
+    const other = await startFakeTelegram({ token: otherToken, bot: { id: 7000002, username: "other_test_bot", first_name: "Other" } });
+    cleanups.push(() => other.close());
+    f.env.TAKO_TELEGRAM_API_URL = other.origin;
+    await f.restart(newComputer);
+    expect(f.host.status(f.bot.id).platforms).toEqual([
+      { platform: "telegram", state: "not_connected", groups: [], waiting: [] },
+      { platform: "discord", state: "not_connected", groups: [], waiting: [] },
+    ]);
+
+    const { pairCode } = await f.host.connect(f.bot.id, "telegram", otherToken);
+    other.message({ from: OWNER, text: `/start ${pairCode}` });
+    await until(() => other.sent().find((call) => String(call.params.text).startsWith("Connected.")));
+    expect(f.status("telegram")).toMatchObject({ state: "online", handle: "@other_test_bot", owner: { id: "501" }, waiting: [] });
+  });
+
+  it("connects a Telegram bot whose Tako bot a restore took away to another one", async () => {
+    let restoredAway = "";
+    const f = await claimed({ bot: (id) => (id === restoredAway ? null : { id, name: "Nova" }) });
+    restoredAway = f.bot.id;
+    expect(await f.host.connect("other-bot", "telegram", TOKEN)).toMatchObject({ handle: "@nova_test_bot", pairCode: expect.any(String) });
+    expect(f.host.connected(restoredAway)).toEqual([]);
   });
 
   it("needs no pairing for a bot moved in with one person let in where it came from", async () => {

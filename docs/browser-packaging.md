@@ -46,8 +46,8 @@ real Chrome whenever this machine has one, chosen once per machine
    the bundled headless shell. That stays the machine's choice; it never
    changes while the server runs.
 
-Servers and the Docker image name their browser with
-`AGENT_BROWSER_EXECUTABLE_PATH` (the image's Chrome for Testing), or use the
+Servers name their browser with
+`AGENT_BROWSER_EXECUTABLE_PATH`, or use the
 Chrome for Testing `agent-browser install` put in place. `TAKO_CHROME_PATH`
 names one explicitly. A `TAKO_AGENT_BROWSER_PATH` engine keeps its own choice
 unless a Chrome is named too.
@@ -212,17 +212,15 @@ same rules hold on the desktop, a server and Cloud:
   environments, so there a Chrome whose daemon was killed is not found.
 
 **Containers.** Chrome's helper processes need something to collect them
-once their parent exits, and Chrome needs shared memory. Both Docker compose
-files and the Podman one set `init: true` and `shm_size: 512m`, as
-Tako's desktop containers do (`--shm-size 512m`); a plain
-`docker run` wants `--init --shm-size=512m`. agent-browser 0.45.1 itself
+once their parent exits, and Chrome needs shared memory. Tako's
+desktop containers give it both; a server you run in a container of your own
+wants `--init --shm-size=512m`. agent-browser 0.45.1 itself
 adds `--no-sandbox` and `--disable-dev-shm-usage` when it sees
 `/.dockerenv` or `/run/.containerenv`, runs as root or under CI, or finds
 docker, kubepods or lxc in `/proc/1/cgroup`. A runtime that shows none of
 these (a Kubernetes pod on cgroup v2, for one) needs `/dev/shm` room of its
-own (on Kubernetes, an `emptyDir` with `medium: Memory`). The image does
-not set `AGENT_BROWSER_ARGS`: Tako hands its browsers a curated
-environment that would not carry it. On Fly Machines (the Cloud home) Fly's
+own (on Kubernetes, an `emptyDir` with `medium: Memory`). Tako hands its
+browsers a curated environment that does not carry `AGENT_BROWSER_ARGS`. On Fly Machines (the Cloud home) Fly's
 own init runs as PID 1.
 
 ## Video recording
