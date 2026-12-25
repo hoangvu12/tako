@@ -40,9 +40,9 @@ describe.skipIf(process.platform === "win32")("a push from a worktree without pa
     git("remote", "add", "server", join(dir, "server.git"));
     commit({
       "package.json": '{"version":"1.0.0"}',
-      [`${LOCALES}/en.json`]: '{"server.hi":"Hello"}',
+      [`${LOCALES}/en.json`]: '{"server.hi":"Hello","menu.old":"Hello"}',
       [`${LOCALES}/de.json`]: '{"server.hi":"Hallo"}',
-      [`${LOCALES}/source-hashes.json`]: '{"version":1,"locales":{"de":{}}}',
+      [`${LOCALES}/source-hashes.json`]: `{"version":1,"locales":{"de":{"menu.old":"${HASH_OF_HELLO}"}}}`,
     });
     git("push", "-q", "server", "HEAD:refs/heads/main");
     git("fetch", "-q", "server");
@@ -65,6 +65,11 @@ describe.skipIf(process.platform === "win32")("a push from a worktree without pa
     const pushed = push(files);
     expect(pushed.status).toBe(1);
     expect(pushed.stderr).toContain(reason);
+  });
+
+  it("may move a hash along when its text gets another key", () => {
+    const pushed = push({ [`${LOCALES}/en.json`]: '{"server.hi":"Hello","menu.new":"Hello"}', [`${LOCALES}/source-hashes.json`]: `{"version":1,"locales":{"de":{"menu.new":"${HASH_OF_HELLO}"}}}` });
+    expect(pushed.status, pushed.stderr).toBe(0);
   });
 
   it("may record hashes together with a new version", () => {
