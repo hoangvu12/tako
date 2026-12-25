@@ -126,6 +126,10 @@ describe("browser viewer protocol boundary", () => {
     // 2,768,256 characters: a 1280x2560 frame of a page of noise from agent-browser 0.37.0.
     expect(normalizeBrowserLiveMessage({ ...frame, data: "/9j/" + "A".repeat(2_768_252), metadata: { ...frame.metadata, deviceWidth: 1280, deviceHeight: 2560 } })).toMatchObject({ type: "frame" });
   });
+  it("passes the frames of a page whose size is no whole number, as in a window on a screen at 150%", () => {
+    const metadata = { ...frame.metadata, deviceWidth: 1706.6666259765625, deviceHeight: 639.3333740234375 };
+    expect(normalizeBrowserLiveMessage({ ...frame, metadata })).toMatchObject({ type: "frame", metadata: { deviceWidth: 1706.6666259765625, deviceHeight: 639.3333740234375 } });
+  });
   it("requires a valid integer port from successful stream status, not a caller URL", () => {
     expect(browserStreamPort(ready)).toBe(43210);
     for (const value of [null, {}, { enabled: false, port: 42 }, { enabled: true, port: "42" }, { enabled: true, port: 0 }, { enabled: true, port: 65536 }, { enabled: true, port: 2.2 }]) expect(() => browserStreamPort(value)).toThrow();
