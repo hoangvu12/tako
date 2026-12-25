@@ -139,7 +139,7 @@ export function ambientBot(bot: Bot, instances: InstanceInfo[], turnLive: (threa
     line: lastLine(bot, visible, instances),
     at: Math.max(newest?.at ?? 0, bot.turnStartedAt ?? 0),
     unread: botShowsUnread(bot),
-    asks,
+    asks: approvals.length,
     approval: inPlace ? { requestId: inPlace.requestId, threadId: bot.threadId, title: inPlace.detail || toolLabel(inPlace.tool) } : null,
     waits,
     question: answerable

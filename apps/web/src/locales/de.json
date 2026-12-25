@@ -6142,7 +6142,6 @@
   "botPanel.ui.sidebarBotArchiveBlockedLast": "Mindestens ein aktiver Bot muss bleiben",
   "botPanel.ui.botIdentityRemoveAvatar": "Eigenes Avatarbild entfernen",
   "botPanel.ui.placeViewOffShort": "Kein Bildschirm",
-  "botPanel.ui.botSettingsVisibilityTitle": "Wer es sehen kann",
   "settings.bots.panel.botPanelBackupsCount": "{count} eingerichtet",
   "botPanel.ui.botSettingsSectionsIdentity": "Name und Rolle",
   "botPanel.ui.botSettingsSimpleInstructions": "Anweisungen",

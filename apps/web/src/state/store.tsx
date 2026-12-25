@@ -421,7 +421,6 @@ export type BotSettingsSection =
   | "model"
   | "permissions"
   | "voice"
-  | "visibility"
   | "history"
   | "usage"
   | "computer";

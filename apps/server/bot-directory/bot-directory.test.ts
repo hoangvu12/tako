@@ -16,6 +16,6 @@ it("still names the bots of a device that just went off, when the device that is
   });
 
   expect((await directory.members()).members).toMatchObject([{ id: "cedar", name: "Cedar", device: "studio" }]);
-  const resolve = await directory.resolver({ id: "ada", name: "Ada" }, () => null);
+  const resolve = await directory.resolver({ id: "ada", name: "Ada" });
   expect(resolve("Cedar")).toMatchObject({ id: "cedar" });
 });

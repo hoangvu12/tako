@@ -23,12 +23,12 @@ type BotMayDiffer =
   | "id" | "threadId" | "tasks" | "movedTo"
   | "cwd" | "browserProfile" | "computer" | "vpsAlias"
   | "resumeCursors" | "approvalGrant" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "busy" | "activity" | "soulHash" | "soulDrift"
-  | "waitingForTeammates" | "mainThreadId" | "yourAccess"
+  | "waitingForTeammates" | "mainThreadId"
   | "defaultBot";
 type ChatMayDiffer =
   | "resumeCursors" | "lastInstanceId" | "handedMessages" | "appliedCompactionId" | "contextFloor" | "lastContextModel" | "cacheExpiresAt" | "cacheKeepWarm"
   | "busy" | "activity" | "turnStartedAt" | "commands" | "hostedOn"
-  | "waitingForTeammates" | "botJobs" | "sharedChat" | "openAsks" | "inboxChangedAt";
+  | "waitingForTeammates" | "botJobs";
 const BOT_MAY_DIFFER = new Set<string>(["avatarUrl", "cwd", "browserProfile", "resumeCursors", "movedTo", "soulHash", "soulDrift", "tasks"]);
 const CHAT_MAY_DIFFER = new Set<string>(["resumeCursors", "lastInstanceId", "handedMessages", "appliedCompactionId", "contextFloor", "lastContextModel", "cacheExpiresAt"]);
 
@@ -131,10 +131,10 @@ it("carries a bot with something in every field of its record, its chats and its
     threadId: "chat-everything", title: "Everything", titleFromFirstMessage: true, createdAt: AT, updatedAt: AT + 7, lastThreadOrderAt: AT + 7, askedAt: AT + 6,
     openedBy: { botId: friend.id, name: "Finch", delegationId: "work-1", kind: "work", at: AT }, closedBy: { botId: friend.id, name: "Finch", at: AT + 9 }, archivedAt: AT + 10,
     pinned: true, pinnedMessageId: "m1", snoozedUntil: AT + 40 * 86_400_000, projectId: "garden", unread: true, lastReadMessageId: "m2", rewound: true, link: "https://example.com/beds", linkAuto: true,
-    parent: { botId: friend.id, threadId: friend.threadId }, subagent: { status: "done" }, side: true, background: true, routineRunId: "run-1", outside: true, chatGroup: { app: "telegram", chatId: "-100200" }, private: true, inbox: true,
+    parent: { botId: friend.id, threadId: friend.threadId }, subagent: { status: "done" }, side: true, background: true, routineRunId: "run-1", outside: true, chatGroup: { app: "telegram", chatId: "-100200" },
     modelSelection: { ...bot.modelSelection, model: "chat-model" }, modelChosen: true, fallback: [{ instanceId: "claude", model: "backup-model" }], approvalMode: "ask", autoApprove: false, alwaysAllow: ["read_file"],
     surface: "cloud", surfaceSource: "user", cwd: join(laptopC.dataDir, "workspaces", bot.id, "inside"), usage: { input: 10, output: 4, cachedInput: 2, costUsd: 0.5, turns: 3, lastTurn: { input: 3, output: 1, costUsd: 0.1 } },
-    compactIdle: false, setupRequest: { at: AT, by: "person-1" },
+    compactIdle: false, setupRequest: { at: AT },
   };
   const { skills: [digging] } = await ok(laptopC, "POST", "app-skills", { text: "---\nname: digging\ndescription: How to dig.\n---\n\n# Digging\n\nDig.\n" });
   const record: EveryBotField = {
@@ -143,7 +143,6 @@ it("carries a bot with something in every field of its record, its chats and its
     unread: true, rewound: true, pinnedMessageId: "m1", modelSelection: bot.modelSelection, modelChosen: true, fallback: [{ instanceId: "claude", model: "backup-model" }], limitMode: "ask", helperModel: false, cacheKeepWarm: false,
     cloudBackend: "vps", autoStartVps: false, autoApprove: false, approvalMode: "ask", alwaysAllow: ["read_file"], approvePeerComms: true, peers: [friend.id], speakReplies: true, replyStyle: "conversational", voice: "voice-1", voiceSpeed: "1.25", voiceLanguage: "de", voiceNotes: false,
     xResearch: true, memoryEnabled: true, parkDirectMessages: true, pinned: true, hidden: false, sidebarHidden: true, section: "Birds", chiefOfStaff: false,
-    createdBy: "sam@example.com", reportsTo: "alex@example.com", visibility: "admins", access: { everyone: "view", people: {} } as unknown as NonNullable<BotRecord["access"]>, onlyPeopleAdded: true,
     composio: true, connectorTools: { gmail: { tools: ["GMAIL_FETCH"] } }, connectorScopes: { apps: { gmail: "read" } }, outbound: { policy: "ask", dailyCap: 7 }, emailReview: false, browser: false, recordBrowserSteps: true, readsOtherChats: false,
     mcpServers: ["garden"], mcpServersOff: ["greenhouse"], toolScope: { deny: ["native:shell"] } as BotRecord["toolScope"] & object, playbooks: [{ key: "beds", name: "Beds", summary: "How to dig", triggers: ["dig"], instructions: "Dig." }],
     installedPackage: { id: "garden", name: "Garden", release: "1.0.0", requiredApps: [], source: "file", installId: "install-1", agentKey: "kestrel" }, packageBase: { name: { r: "a", w: "b" } }, skillsOn: [digging.id], skillsOff: ["garden-rules"], threadsUse: "bot",

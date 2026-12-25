@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 const f = vi.hoisted(() => ({ state: {} as Record<string, unknown>, api: vi.fn(), copy: vi.fn() }));
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: f.state, dispatch: vi.fn() }), api: f.api }));
 vi.mock("@/lib/copy-text", () => ({ copyText: f.copy }));
-vi.mock("@/lib/default-bot", async (original) => ({ ...(await original<typeof import("@/lib/default-bot")>()), useViewerEmail: () => null }));
 
 import { setLocale } from "@/lib/i18n";
 import { copyNotesPrompt, dismissNotesOffer, notesOffer, stopWaiting, takeNotesFromDownloads } from "@/lib/assistant-notes";
@@ -65,7 +64,7 @@ describe("the notes card above the message box", () => {
       if (path.endsWith("/library/notes")) return { added: 1 };
       return { ok: true };
     });
-    await takeNotesFromDownloads({ bots: [maus as never], aboutMe: "", team: false, firstBotId: "maus", dispatch: vi.fn() });
+    await takeNotesFromDownloads({ bots: [maus as never], aboutMe: "", firstBotId: "maus", dispatch: vi.fn() });
     await show();
     const offer = host.querySelector<HTMLElement>("[data-notes-offer]");
     expect(offer?.textContent).toBe("Found dusk-bot-notes.md from Tuesday. Bring it in?Bring it in");

@@ -180,13 +180,6 @@ describe("independent bot threads", () => {
     expect(pinBotThreadAction(pinned, [bot])).toBe(pinned);
   });
 
-  it("a frame without onlyPeopleAdded clears it: the bot is back to everyone", () => {
-    const limited = reducer(start(), { type: "botPatched", bot: { ...bot, onlyPeopleAdded: true } });
-    expect(limited.bots[0]?.onlyPeopleAdded).toBe(true);
-    const open = reducer(limited, { type: "botPatched", bot: { ...bot, onlyPeopleAdded: undefined } });
-    expect(open.bots[0]?.onlyPeopleAdded).toBeUndefined();
-  });
-
   it("a frame without a setting puts it back on its default in an open window", () => {
     const set = reducer(start(), { type: "botPatched", bot: { ...bot, limitMode: "ask", replyStyle: "short", fallback: [{ instanceId: "codex", model: "m" }], voiceSpeed: "1.5" } as never });
     expect(set.bots[0]).toMatchObject({ limitMode: "ask", voiceSpeed: "1.5" });

@@ -53,13 +53,9 @@ function fixture() {
     requestedTaskBot: () => null,
     activeVpsThreads,
     wireBot: (record: BotRecord) => record as unknown as WireBot,
-    broadcast: () => {},
-    audienceChanged: () => {},
     assertTeamComputerChangeIdle: () => {},
     activeGroupTurnForBot: () => null,
     routines: () => null,
-    // A member's session may chat with this bot: the level that still can't move it or change what it may do.
-    levelOf: () => "chat",
     mainThreadTasks: (botId: string) => store.tasks(botId).filter((task) => !privateThreads.has(task.threadId)),
   } as unknown as BotPatchRouteDeps;
   const handler = createBotPatchRoutes(deps);
@@ -259,7 +255,7 @@ describe("PATCH /api/bots/:id connectorScopes", () => {
   it("refuses a client session and a paired device", async () => {
     const { store, bot, patch } = fixture();
 
-    const client = await patch(bot.id, { connectorScopes: { apps: { gmail: "write" } } }, { auth: { kind: "session", via: "bearer", scopes: ["client"], session: { id: "s-member", email: "member@example.com", label: "Front desk" } } as unknown as RequestAuth });
+    const client = await patch(bot.id, { connectorScopes: { apps: { gmail: "write" } } }, { auth: { kind: "session", via: "bearer", scopes: ["client"], session: { id: "s-phone", label: "Phone" } } as unknown as RequestAuth });
     const paired = await patch(bot.id, { connectorScopes: { apps: { gmail: "write" } } }, { headers: { "x-dusk-companion": "1" } });
 
     expect(client.status).toBe(403);
@@ -309,27 +305,11 @@ describe("PATCH /api/bots/:id mainThreadChoice", () => {
 
   it("refuses a client session and a paired device", async () => {
     const { store, bot, patch } = fixture();
-    const client = await patch(bot.id, { mainThreadChoice: bot.threadId }, { auth: { kind: "session", via: "bearer", scopes: ["client"], session: { id: "s-member", email: "member@example.com", label: "Front desk" } } as unknown as RequestAuth });
+    const client = await patch(bot.id, { mainThreadChoice: bot.threadId }, { auth: { kind: "session", via: "bearer", scopes: ["client"], session: { id: "s-phone", label: "Phone" } } as unknown as RequestAuth });
     const paired = await patch(bot.id, { mainThreadChoice: bot.threadId }, { headers: { "x-dusk-companion": "1" } });
     expect(client.status).toBe(403);
     expect(paired.status).toBe(403);
     expect(store.bot(bot.id)?.mainThreadChoice).toBeUndefined();
-  });
-});
-
-describe("PATCH /api/bots/:id visibility", () => {
-  it("refuses to show a bot to more people, and still lets it be narrowed", async () => {
-    const { store, bot, patch } = fixture();
-    store.patchBot(bot.id, { visibility: "admins" });
-
-    const opened = await patch(bot.id, { visibility: "everyone" });
-    expect(opened.status).toBe(403);
-    expect(opened.body.code).toBe("audience_only_narrows");
-    expect((await patch(bot.id, { visibility: { people: ["bob@acme.test"] } })).status).toBe(403);
-    expect(store.bot(bot.id)!.visibility).toBe("admins");
-
-    store.patchBot(bot.id, { visibility: "everyone" });
-    expect((await patch(bot.id, { visibility: "admins" })).status).toBe(200);
   });
 });
 

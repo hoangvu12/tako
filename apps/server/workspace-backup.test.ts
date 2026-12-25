@@ -9,7 +9,6 @@ import { Header } from "tar";
 import { browserProfilesRoot } from "./browser-engine.ts";
 import { openRuntimeStore } from "./runtime/store.ts";
 import type { Assignment } from "./runtime/types.ts";
-import { SessionRegistry } from "./sessions.ts";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   applyPendingWorkspaceRestore, commitPendingWorkspaceRestore, createWorkspaceBackup,
@@ -113,13 +112,12 @@ function caseSensitiveTempFolder(): boolean {
 afterEach(() => { for (const root of scratch.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
 describe("encrypted full workspace backups", () => {
-  it("leaves safety copies out: the bot list's hold a team member's private bots, config's hold keys", () => {
+  it("leaves safety copies out: config's hold keys", () => {
     expect(omittedFromWorkspaceBackup("bots.json.last-good")).toBe(true);
     expect(omittedFromWorkspaceBackup("bots.json.unreadable-1799999999999")).toBe(true);
     expect(omittedFromWorkspaceBackup("config.json.unreadable-1799999999999")).toBe(true);
     expect(omittedFromWorkspaceBackup("models")).toBe(true);
     expect(omittedFromWorkspaceBackup("models/embed.gguf.part")).toBe(true);
-    expect(omittedFromWorkspaceBackup("Sessions.json.open")).toBe(true);
     expect(omittedFromWorkspaceBackup("bots.json")).toBe(false);
   });
 
@@ -461,23 +459,6 @@ describe("encrypted full workspace backups", () => {
     }
   });
 
-  it("leaves the destination's session open-marker in place, so a crash before a restore still ends account sign-ins", async () => {
-    const source = directory(), target = directory();
-    json(join(source, "bots.json"), [{ id: "bot" }]);
-    writeFileSync(join(source, "sessions.json.open"), "Session registry is open.\n");
-    const exported = await createWorkspaceBackup(source, { password: PASSWORD });
-    const sessions = new SessionRegistry({ file: join(target, "sessions.json") });
-    sessions.issue({ label: "Member", scopes: ["client"], userId: "user-1" });
-    expect(existsSync(join(target, "sessions.json.open"))).toBe(true);
-    const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
-    expect(readJson(join(target, ".backups", staged.id, "staged", "manifest.json")).entries.map((entry: { path: string }) => entry.path)).not.toContain("sessions.json.open");
-    commitPendingWorkspaceRestore(target, staged.id);
-    expect(applyPendingWorkspaceRestore(target)).toMatchObject({ restored: true });
-    expect(existsSync(join(target, "sessions.json.open"))).toBe(true);
-    expect(existsSync(join(target, ".backups", `safety-${staged.id}`, "data", "sessions.json.open"))).toBe(false);
-    expect(new SessionRegistry({ file: join(target, "sessions.json") }).list()).toEqual([]);
-  });
-
   it("never lets tar decompress a payload: zstd is refused like gzip", async () => {
     const root = directory();
     const archive = encryptedPayload(root, Buffer.concat([Buffer.from([0x28, 0xb5, 0x2f, 0xfd]), Buffer.alloc(1020)]));
@@ -784,7 +765,7 @@ describe("encrypted full workspace backups", () => {
     expect(applyPendingWorkspaceRestore(target)).toEqual({ restored: false });
   });
 
-  it("omits models during export while restoring older archives with models or mixed-case session locks cleanly", async () => {
+  it("omits models during export while restoring older archives with models cleanly", async () => {
     const source = directory();
     mkdirSync(join(source, "models"));
     writeFileSync(join(source, "models", "embed.gguf"), "model-bytes");
@@ -799,21 +780,19 @@ describe("encrypted full workspace backups", () => {
     const file = (path: string, content: string) => ({ path, type: "file", size: Buffer.byteLength(content), mode: 0o600, sha256: createHash("sha256").update(content).digest("hex") });
     const botsJson = JSON.stringify([{ id: "from-old" }]);
     const modelBytes = "old-archive-model";
-    const lockText = "stale-lock\n";
     const manifest = {
       ...base,
       entries: [
         file("bots.json", botsJson),
         { path: "models", type: "directory", size: 0, mode: 0o700 },
         file("models/embed.gguf", modelBytes),
-        file("Sessions.json.open", lockText),
       ],
       summary: {
         ...base.summary,
         directories: 1,
-        files: 3,
+        files: 2,
         bots: 1,
-        bytes: Buffer.byteLength(botsJson) + Buffer.byteLength(modelBytes) + Buffer.byteLength(lockText),
+        bytes: Buffer.byteLength(botsJson) + Buffer.byteLength(modelBytes),
       },
     };
     const oldArchive = encryptedPayload(source, Buffer.concat([
@@ -822,14 +801,12 @@ describe("encrypted full workspace backups", () => {
       tarEntry("data/bots.json", "File", botsJson),
       tarEntry("data/models", "Directory"),
       tarEntry("data/models/embed.gguf", "File", modelBytes),
-      tarEntry("data/Sessions.json.open", "File", lockText),
       Buffer.alloc(1024),
     ]));
 
     const target = directory();
     mkdirSync(join(target, "models"));
     writeFileSync(join(target, "models", "keep.gguf"), "destination-model");
-    writeFileSync(join(target, "sessions.json.open"), "open\n");
     const staged = await stageWorkspaceBackup(target, oldArchive, { password: PASSWORD });
     commitPendingWorkspaceRestore(target, staged.id);
     expect(applyPendingWorkspaceRestore(target)).toMatchObject({ restored: true, id: staged.id });
@@ -837,7 +814,6 @@ describe("encrypted full workspace backups", () => {
     expect(readFileSync(join(target, "models", "keep.gguf"), "utf8")).toBe("destination-model");
     expect(existsSync(join(target, "models", "embed.gguf"))).toBe(false);
     expect(existsSync(join(target, ".backups", `safety-${staged.id}`, "data", "models"))).toBe(false);
-    expect(readFileSync(join(target, "sessions.json.open"), "utf8")).toBe("open\n");
   });
 
   it("allows settled committed and rolled-back journals regardless of legacy paths and later restores", async () => {
@@ -983,7 +959,6 @@ describe("encrypted full workspace backups", () => {
     for (const bad of [
       { existing: "not-an-array", incoming: ["bots.json"] },
       { existing: ["../escape"], incoming: ["bots.json"] },
-      { existing: ["Sessions.json.open"], incoming: ["bots.json"] },
       { existing: ["Providers"], incoming: ["bots.json"] },
       { existing: ["bots.json"], incoming: ["bots.json", "Bots.json"] },
     ]) {

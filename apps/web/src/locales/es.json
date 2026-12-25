@@ -6024,7 +6024,6 @@
   "botPanel.ui.sidebarBotArchiveBlockedLast": "Mantén al menos un bot activo",
   "botPanel.ui.botIdentityRemoveAvatar": "Quitar la imagen de avatar personalizada",
   "botPanel.ui.placeViewOffShort": "Sin pantalla",
-  "botPanel.ui.botSettingsVisibilityTitle": "Quién puede verlo",
   "settings.bots.panel.botPanelBackupsCount": "{count} configuradas",
   "botPanel.ui.botSettingsSectionsIdentity": "Nombre y rol",
   "botPanel.ui.botSettingsSimpleInstructions": "Instrucciones",

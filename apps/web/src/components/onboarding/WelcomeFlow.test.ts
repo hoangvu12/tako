@@ -22,7 +22,6 @@ vi.mock("@/components/EngineSetup", async (original) => {
   return { ...(await original<typeof import("@/components/EngineSetup")>()),
     EngineSetup: ({ instance }: { instance: InstanceInfo }) => h("div", { "data-engine-setup": instance.instanceId }) };
 });
-vi.mock("@/lib/default-bot", async (original) => ({ ...(await original<typeof import("@/lib/default-bot")>()), useViewerEmail: () => null }));
 const { WelcomeFlow } = await import("./WelcomeFlow");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

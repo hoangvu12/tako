@@ -144,12 +144,12 @@ describe("trace service", () => {
       messages: (threadId) => threadId === "chief" ? [{ id: "m1", role: "user", kind: "text", text: "Tidy the  CRM\nplease", at: T0 - 100 }] : [],
     });
     const range = { from: new Date(Date.UTC(2026, 9, 22)), to: new Date(now) };
-    const page = await service.list(range, { offset: 0, limit: 50 }, () => true);
+    const page = await service.list(range, { offset: 0, limit: 50 });
     expect(page.roots).toHaveLength(50);
     expect(page.next).toBe(50);
     expect(page.totals.tools).toBe(250);
     const begin = performance.now();
-    const detail = await service.detail("worker~w1", T0, () => true);
+    const detail = await service.detail("worker~w1", T0);
     const ms = performance.now() - begin;
     console.log(`trace service: 500-span trace built from disk in ${ms.toFixed(1)} ms`);
     expect(ms).toBeLessThan(100);
@@ -157,8 +157,5 @@ describe("trace service", () => {
     const worker = detail!.turns[0]!.children.find((node): node is TraceTurn => node.kind === "turn")!;
     expect(worker.children.map((node) => node.kind)).toEqual(["step", "group"]);
     expect(worker.children[1]).toMatchObject({ icon: "computer", count: 250 });
-    expect(await service.detail("worker~w1", T0, (threadId) => threadId !== "chief")).toBeNull();
-    const hidden = await service.detail("chief~c1", T0, (threadId) => threadId === "chief");
-    expect(hidden!.turns[0]!.children.some((node) => node.kind === "turn")).toBe(false);
   });
 });

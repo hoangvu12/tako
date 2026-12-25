@@ -42,8 +42,7 @@ vi.mock("@/lib/setup-import", () => ({
   detectSetupWithin: () => { f.detect(); return { found: Promise.resolve(f.found), cancel: () => {} }; },
 }));
 const { HelperIntro } = await import("./HelperIntro");
-const { followupLine, INTRO_TIMING, introLine, introLines, whoConnectsAi } = await import("./SimpleHelperIntro");
-const { setTeamPeople } = await import("@/state/team-people");
+const { followupLine, INTRO_TIMING, introLine, introLines } = await import("./SimpleHelperIntro");
 const { chipAction } = await import("./HelperSetup");
 const { SIMPLE_BOT_BUBBLE } = await import("./chat-bubble");
 
@@ -103,9 +102,8 @@ describe("what Dusk says first", () => {
     expect(introLine({ name: "Dusk", chief: true, person: "Ada" })).toBe("Hi! I'm Dusk. Hand me one real job and I'll get it done.");
   });
 
-  it("keeps a helper's hello and what it does for a Dusk that is not the Chief, or a Team Cloud member's", () => {
+  it("keeps a helper's hello and what it does for a Dusk that is not the Chief", () => {
     expect(introLine({ name: "Dusk", chief: false })).toBe(`${introLines({ name: "Dusk", chief: false })[0]} ${introLines({ name: "Dusk", chief: false })[1]}`);
-    expect(introLine({ name: "Dusk", chief: false, team: "Acme" })).toContain("On Acme, I'm here for you and look after your own bots.");
   });
 
   it("a follow-up an older intro wrote never names the AI it thinks with", () => {
@@ -113,7 +111,6 @@ describe("what Dusk says first", () => {
     expect(followupLine({ ai: "own", apps: ["Gmail", "GitHub"], bots: 0, routines: 0 })).toContain("I can already use Gmail and GitHub.");
     expect(followupLine({ ai: "none", ...none })).toBe(t("helperIntro.followup.noAi"));
     expect(followupLine({ ai: "backup", ...none })).toContain("free backup model");
-    expect(whoConnectsAi(null), "off a team").toBeUndefined();
   });
 });
 
@@ -156,19 +153,12 @@ describe("in the chat (Simple mode)", () => {
     expect(chips()).toEqual(["apps"]);
   });
 
-  it("with no AI says what is missing, with no card yet, and a User hears the team's owner connects it", async () => {
+  it("with no AI says what is missing, with no card yet", async () => {
     f.state = { ...f.state, instances: [claude(false)] };
     await show();
     expect(lines()[1]).toBe(t("helperIntro.followup.noAi"));
     expect(host.querySelector("[data-helper-start]")).toBeNull();
     expect(chips()).toEqual(["ai", "apps", "phone"]);
-    const dana = { email: "dana@acme.test", name: "Dana", role: "member", you: true as const };
-    const olive = { email: "olive@acme.test", name: "Olive", role: "owner" };
-    f.state = { ...f.state, instances: [] };
-    setTeamPeople({ people: [dana, olive], me: dana, admin: false, needsYou: [] });
-    await show();
-    expect(lines()[1]).toBe(t("helperIntro.followup.noAiOwner", { name: "Olive" }));
-    setTeamPeople(null);
   });
 
   it("a tapped chip stays to be tapped again", async () => {

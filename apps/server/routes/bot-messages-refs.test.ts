@@ -51,7 +51,7 @@ async function fixture() {
   store.appendMessage(other.threadId, { role: "user", kind: "text", text: "Okafor ships in 5 weeks" });
   const references = createReferences({
     store, documentsDir, messageFileRoots: () => [root], attachmentsDir: join(base, "attachments"),
-    readsThread: () => true, filesAllowed: (auth) => auth === AUTH.owner,
+    filesAllowed: (auth) => auth === AUTH.owner,
   });
   const accepted: AcceptInput[] = [];
   const turns: Array<{ text: string; refs?: Message["refs"] }> = [];

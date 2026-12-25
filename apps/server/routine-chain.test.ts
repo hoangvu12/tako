@@ -100,8 +100,8 @@ describe("running after other routines", () => {
 });
 
 describe("the trigger request gate", () => {
-  const bots: Record<string, { id: string; name: string; hidden?: boolean; createdBy?: string }> = {
-    b1: { id: "b1", name: "Pepper" }, b2: { id: "b2", name: "Scout", createdBy: "someone-else" }, b3: { id: "b3", name: "Hidden", hidden: true },
+  const bots: Record<string, { id: string; name: string; hidden?: boolean }> = {
+    b1: { id: "b1", name: "Pepper" }, b2: { id: "b2", name: "Scout" }, b3: { id: "b3", name: "Hidden", hidden: true },
   };
   const routines = [routine({ id: "own" }), routine({ id: "theirs", botId: "b2", name: "Scout's scrape" }), routine({ id: "loopy", chain: { after: ["edit"] } }), routine({ id: "edit" })];
   const gate = (chain: unknown, over: Partial<Parameters<typeof chainRefusal>[1]> = {}) => chainRefusal(chain, {

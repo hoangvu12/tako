@@ -5,23 +5,22 @@ import { DATA_DIR, loadConfig, mergeVpsConfig, normalizeVpsConfig, parseConfigPa
 import type { JsonValue } from "./schema.ts";
 import { initialVpsMode, sharedVpsDefaults, vpsIdleTimeoutMinutes } from "./shared-vps-defaults.ts";
 
-const personal = { sharedMembership: false };
 const path = join(DATA_DIR, "config.json");
 afterEach(() => rmSync(path, { force: true }));
 
-describe("personal workspace computer defaults", () => {
+describe("workspace computer defaults", () => {
   it("defaults to one shared desktop, automatic start, and staged idle cleanup", () => {
-    expect(sharedVpsDefaults({}, personal)).toEqual({ mode: "shared", sharingAllowed: true, workspaceShared: true, autoStart: true, independentScreens: true, maxScreens: 20, idleTimeoutMinutes: 10, lifecycle: { browserIdleMinutes: 10, screenIdleMinutes: 10, computerIdleMinutes: 15 } });
+    expect(sharedVpsDefaults({})).toEqual({ mode: "shared", sharingAllowed: true, workspaceShared: true, autoStart: true, independentScreens: true, maxScreens: 20, idleTimeoutMinutes: 10, lifecycle: { browserIdleMinutes: 10, screenIdleMinutes: 10, computerIdleMinutes: 15 } });
     expect(vpsIdleTimeoutMinutes({})).toBe(10);
   });
   it("keeps private mode and explicit manual power preferences", () => {
-    expect(sharedVpsDefaults({ vps: { mode: "per-bot", autoStart: false, independentScreens: false, maxScreens: 20, lifecycle: { browserIdleMinutes: 0, screenIdleMinutes: 0, computerIdleMinutes: 0 } } }, personal)).toEqual({
+    expect(sharedVpsDefaults({ vps: { mode: "per-bot", autoStart: false, independentScreens: false, maxScreens: 20, lifecycle: { browserIdleMinutes: 0, screenIdleMinutes: 0, computerIdleMinutes: 0 } } })).toEqual({
       mode: "per-bot", workspaceShared: false, sharingAllowed: true, autoStart: false, independentScreens: false, maxScreens: 20, idleTimeoutMinutes: 10,
       lifecycle: { browserIdleMinutes: 0, screenIdleMinutes: 0, computerIdleMinutes: 0 },
     });
   });
   it("still sleeps a desktop whose config carries the legacy 0 an older setup wrote", () => {
-    expect(sharedVpsDefaults({ vps: { mode: "per-bot", idleTimeoutMinutes: 0 } }, personal)).toMatchObject({
+    expect(sharedVpsDefaults({ vps: { mode: "per-bot", idleTimeoutMinutes: 0 } })).toMatchObject({
       idleTimeoutMinutes: 10, lifecycle: { browserIdleMinutes: 10, screenIdleMinutes: 10, computerIdleMinutes: 15 },
     });
   });
@@ -57,7 +56,7 @@ describe("VPS preferences and existing host configuration", () => {
   });
   it.each([1, 7, 15, 20])("accepts a configured active screen capacity of %i", maxScreens => {
     expect(parseConfigPatch({ vps: { maxScreens } })).toEqual({ vps: { maxScreens } });
-    expect(sharedVpsDefaults({ vps: { maxScreens } }, personal).maxScreens).toBe(maxScreens);
+    expect(sharedVpsDefaults({ vps: { maxScreens } }).maxScreens).toBe(maxScreens);
   });
   it.each([0, 21, -1, 1.5, "20"])("rejects invalid active screen capacity %j", maxScreens => {
     expect(() => parseConfigPatch({ vps: { maxScreens } } as unknown as JsonValue)).toThrow();
@@ -67,9 +66,8 @@ describe("VPS preferences and existing host configuration", () => {
     saveConfig({ vps: { independentScreens: false, maxScreens: 15 } });
     saveConfig({ vps: { idleTimeoutMinutes: 5 } });
     const loaded = loadConfig();
-    expect(sharedVpsDefaults(loaded, personal)).toMatchObject({ independentScreens: false, maxScreens: 15, idleTimeoutMinutes: 5 });
+    expect(sharedVpsDefaults(loaded)).toMatchObject({ independentScreens: false, maxScreens: 15, idleTimeoutMinutes: 5 });
   });
-
 });
 
 describe("the first mode this version saves", () => {

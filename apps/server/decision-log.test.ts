@@ -120,7 +120,7 @@ describe("appendDecision / readDecisions", () => {
   });
 
   it("names who answered on a person's decision, and only there", async () => {
-    await withDecisionActor({ kind: "session", sessionId: "s1", label: "Laptop", email: "ada@example.test" }, async () => {
+    await withDecisionActor({ kind: "session", sessionId: "s1", label: "Laptop" }, async () => {
       await Promise.resolve();
       appendDecision(dir, row({ requestId: "answered", decision: "user-approved", source: "user" }));
       appendDecision(dir, row({ requestId: "rule", decision: "auto-approved", source: "full-access" }));
@@ -128,7 +128,7 @@ describe("appendDecision / readDecisions", () => {
     appendDecision(dir, row({ requestId: "outside", decision: "user-denied", source: "user" }));
     await flushDecisionLog(dir);
     const rows = readDecisions(dir, 10);
-    expect(rows.find((r) => r.requestId === "answered")?.actor).toEqual({ kind: "session", sessionId: "s1", label: "Laptop", email: "ada@example.test" });
+    expect(rows.find((r) => r.requestId === "answered")?.actor).toEqual({ kind: "session", sessionId: "s1", label: "Laptop" });
     expect(rows.find((r) => r.requestId === "rule")?.actor).toBeUndefined();
     expect(rows.find((r) => r.requestId === "outside")?.actor).toBeUndefined();
   });

@@ -15,10 +15,8 @@ vi.mock("../../state/api", () => ({
 
 import { initialState, StoreContext, type AppState, type Bot } from "@/state/store";
 import { readInboxLine, setInboxView } from "@/state/inbox";
-import { setTeamPeople } from "@/state/team-people";
 import type { InboxRow, InboxView } from "../../../../../packages/shared/inbox";
 import { InboxPanel } from "./InboxPanel";
-import { senderLabel } from "./inbox-view";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -37,7 +35,7 @@ const news: InboxRow = {
   id: "line-n", kind: "message", tab: "info", unread: true, replies: true, at: AT - 2, from: { name: "Noa", botId: "noa" },
   origin: { botId: "noa", threadId: "noa-main", title: "Noa", messageId: "line-n" }, text: "The report is ready.",
 };
-const placeView = (rows: InboxRow[]): InboxView => ({ botId: null, threadId: null, rows, anchor: null });
+const placeView = (rows: InboxRow[]): InboxView => ({ rows });
 
 let root: Root;
 const dispatch = vi.fn();
@@ -54,13 +52,11 @@ beforeEach(() => {
   server.refusal = null;
   server.answer = placeView([]);
   dispatch.mockClear();
-  setTeamPeople(null);
 });
 afterEach(() => {
   act(() => root.unmount());
   readInboxLine(null);
   setInboxView(null);
-  setTeamPeople(null);
   document.body.innerHTML = "";
   vi.useRealTimers();
 });
@@ -80,8 +76,6 @@ describe("a place's inbox in the panel", () => {
     expect(line("card-a").querySelector("[data-inbox-place]")!.textContent).toContain("in Pricing work");
     expect(line("card-q").querySelector("[data-inbox-from]")!.textContent).toBe("Eli");
     expect(line("card-q").querySelector("[data-inbox-place]")!.textContent).toContain("in Launch work");
-    expect(senderLabel({ from: { name: "Eli" }, askedBy: { name: "Sam" } })).toBe("Eli, asked by Sam");
-    expect(senderLabel({ from: { name: "Eli" }, askedBy: { name: "" } })).toBe("Eli, asked by someone else");
   });
 
   it("answers an ask from its row where it was asked, since there is no copy", async () => {
@@ -129,7 +123,7 @@ describe("a place's inbox in the panel", () => {
     const asking = { threadId: "eli-pricing", title: "Pricing work", createdAt: 2, activity: "waiting-on-you" as const };
     const told = { threadId: "noa-main", title: "told already", createdAt: 3, unread: true };
     const toldAndWorking = { threadId: "line-thread", title: "told and still working", createdAt: 4, unread: true, busy: true };
-    const lineThere = { ...news, id: "line-t", origin: { botId: "eli", threadId: "line-thread", title: "told and still working" } };
+    const lineThere = { ...news, id: "line-t", origin: { botId: "eli", threadId: "line-thread", title: "told and still working", messageId: "line-t" } };
     await panel([approval, news, lineThere], [bot({ tasks: [working, asking, told, toldAndWorking] as Bot["tasks"] })]);
     const section = document.querySelector<HTMLElement>("[data-inbox-active]")!;
     const rows = [...section.querySelectorAll<HTMLElement>("button[aria-label]")];

@@ -22,7 +22,7 @@ const names: Record<string, string> = { lead: "Room Lead", priya: "Priya", marcu
 
 const view = (rows: Assignment[], patch: Partial<JobInput> = {}) => jobView({
   threadId: "lead-chat", scope: "job", since: 500, now: 9_000, scopes: rows.filter((row) => !row.parentId).map((row) => row.id), rows,
-  conversation: idle, activityOf: () => undefined, nameOf: (botId) => names[botId], titleOf: () => undefined, visible: () => true,
+  conversation: idle, activityOf: () => undefined, nameOf: (botId) => names[botId], titleOf: () => undefined,
   ...patch,
 });
 
@@ -105,12 +105,10 @@ describe("the job of a conversation", () => {
     expect(view(rows, { conversation: { ...idle, queued: 1 } }).version).not.toBe(before);
   });
 
-  it("counts what the reader may not see without listing it, and clips results unless asked for them whole", () => {
+  it("clips results unless asked for them whole", () => {
     const long = "x".repeat(2_000);
-    const rows = [root({ status: "completed", result: long }), child("a1", "priya", { status: "completed", result: "secret room" })];
-    const job = view(rows, { visible: (threadId) => threadId !== "priya-work" });
-    expect(job).toMatchObject({ state: "completed", hidden: 1 });
-    expect(job.nodes.map((node) => node.id)).toEqual(["root"]);
+    const rows = [root({ status: "completed", result: long }), child("a1", "priya", { status: "completed", result: "Found it" })];
+    const job = view(rows);
     expect(job.nodes[0]!.result).toHaveLength(281);
     expect(view(rows, { full: true }).nodes[0]!.result).toBe(long);
     expect(view([root({ result: "half" })]).nodes[0]).not.toHaveProperty("result");
@@ -127,14 +125,4 @@ describe("the job of a conversation", () => {
     expect(job.counts.completed).toBe(602);
   });
 
-  it("never names or quotes, in its reason, work in a conversation the reader may not open", () => {
-    const hidden = { visible: (threadId: string) => threadId !== "priya-work" };
-    const parked = view([root({ status: "waiting" }), child("a1", "priya", { status: "needs_input", question: "Use the card ending 4242?" })], hidden);
-    expect(parked).toMatchObject({ state: "needs-input", reason: "A teammate needs an answer in a conversation you cannot open", needsInput: [] });
-    expect(JSON.stringify(parked)).not.toMatch(/Priya|4242/);
-    const waiting = view([root({ status: "waiting" }), child("a1", "priya", { status: "running" }), child("a2", "marcus", { status: "running" })], hidden);
-    expect(waiting.reason).toBe("Waiting on 2 teammate tasks: a teammate, Marcus");
-    const failed = view([root({ status: "completed" }), child("a1", "priya", { status: "failed" })], hidden);
-    expect(failed.reason).toBe("Room Lead finished; 1 teammate task did not complete (a teammate)");
-  });
 });

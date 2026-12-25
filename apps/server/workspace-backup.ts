@@ -100,7 +100,7 @@ function preserved(name: string): boolean {
 const SNAPSHOT_DATABASES: Record<string, string> = { "messages.db": "messages-snapshot.db", "runtime.db": "runtime-snapshot.db" };
 const LIVE_DATABASE_SIDECARS = new Set(Object.keys(SNAPSHOT_DATABASES).flatMap((name) => [`${name}-wal`, `${name}-shm`]));
 function keptInPlace(name: string): boolean {
-  return preserved(name) || name.toLowerCase() === "sessions.json.open" || redownloadedModelPath(name);
+  return preserved(name) || redownloadedModelPath(name);
 }
 function folder(path: string): void {
   mkdirSync(path, { recursive: true, mode: 0o700 });
@@ -653,7 +653,7 @@ export function readPendingWorkspaceRestoreMetadata(dataDir: string): (Workspace
 const CASE_INSENSITIVE_FS = process.platform === "darwin" || process.platform === "win32";
 function validApplyingJournalNames(value: unknown, foldCase: boolean): value is string[] {
   return Array.isArray(value)
-    && value.every((name) => typeof name === "string" && validRelative(name) && !name.includes("/") && !preserved(name) && name.toLowerCase() !== "sessions.json.open")
+    && value.every((name) => typeof name === "string" && validRelative(name) && !name.includes("/") && !preserved(name))
     && new Set(foldCase ? value.map((name) => name.toLowerCase()) : value).size === value.length;
 }
 function readJournal(path: string): RestoreJournal {

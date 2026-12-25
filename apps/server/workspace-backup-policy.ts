@@ -61,7 +61,7 @@ export function redownloadedModelPath(path: string): boolean {
 }
 
 export function ephemeralWorkspaceTokenPath(path: string): boolean {
-  return /^(?:(?:hook|placeholder)-tokens(?:\/|$)|sessions\.json\.open$)/i.test(path);
+  return /^(?:hook|placeholder)-tokens(?:\/|$)/i.test(path);
 }
 
 /** Not a consistent snapshot while the engine holds it open (unflushed WAL), and reloadable from its sources. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { mentionChoicesForQuery, mentionClassName, mentionRanges } from "./mentions";
+import { mentionChoicesForQuery, mentionRanges } from "./mentions";
 
 const peers = [{ name: "Atlas" }, { name: "New Bot" }, { name: "New Bot 2" }, { name: "調査担当" }, { name: "Hidden", hidden: true }];
 const matches = (text: string) => mentionRanges(text, peers).map(({ start, end }) => text.slice(start, end));
@@ -48,25 +48,6 @@ describe("the person's tag in display ranges", () => {
     expect(ranges("@you @Sam", [{ name: "You" }, { name: "Sam" }])).toEqual([["@you", true], ["@Sam", true]]);
     expect(ranges("@you", [{ name: "You", hidden: true }])).toEqual([["@you", true]]);
     expect(ranges("@Sam Bot", [{ name: "Sam Bot" }])).toEqual([["@Sam Bot", false]]);
-  });
-});
-
-describe("a teammate's tag in display ranges", () => {
-  const roster = [...peers, { name: "Bob Stone", person: true as const }, { name: "Bob", person: true as const }];
-  it("marks a teammate as a person, never in a bot's colour, and the viewer's own name stays theirs", () => {
-    const text = "@Atlas and @Bob Stone, then @Bob, then @Sam";
-    expect(mentionRanges(text, roster, { profileName: "Sam" }).map(({ start, end, person, you }) => [text.slice(start, end), person ?? false, you ?? false]))
-      .toEqual([["@Atlas", false, false], ["@Bob Stone", true, false], ["@Bob", true, false], ["@Sam", false, true]]);
-    expect(mentionClassName({ person: true })).toBe("mention-highlight mention-person");
-  });
-  it("gives a teammate a tie with a bot of the same name, whichever comes first in the list", () => {
-    const text = "@Bob, please";
-    for (const list of [[{ name: "Bob" }, { name: "Bob", person: true as const }], [{ name: "Bob", person: true as const }, { name: "Bob" }]]) {
-      expect(mentionRanges(text, list).map(({ person }) => person ?? false)).toEqual([true]);
-    }
-  });
-  it("does not let a teammate's name take the viewer's own tag away", () => {
-    expect(mentionRanges("@Sam", [{ name: "Sam", person: true }], { profileName: "Sam" })).toEqual([{ start: 0, end: 4, you: true }]);
   });
 });
 

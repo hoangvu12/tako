@@ -1,4 +1,3 @@
-// A member reads only conversations shown to them: bot visibility answers an unseen one with "not found" before this runs.
 import { createReadStream } from "node:fs";
 
 import type { BrowserEvidence } from "../browser-evidence.ts";

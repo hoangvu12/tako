@@ -408,7 +408,7 @@ describe("a key a bot asks for in chat", () => {
       const message = { id, role: "bot", kind: "signin", at: 1, text: "", signIn } as unknown as Message;
       await show(place === "chat"
         ? createElement(OnBotDevice, { key: id, of: bot, children: createElement(SignInRequestCard, { botId: bot.id, botName: bot.name, threadId: bot.threadId, message }) })
-        : createElement(InboxAnswer, { key: id, kind: "sign-in", view: { botId: null, threadId: null, rows: [row], anchor: null }, row, asker: bot }));
+        : createElement(InboxAnswer, { key: id, kind: "sign-in", row, asker: bot }));
       await press("Save a login");
       await type(document.querySelector<HTMLInputElement>("input[name=password]")!, "fake-password");
       const before = logins.length;
@@ -423,7 +423,7 @@ describe("a key a bot asks for in chat", () => {
     withDesktop();
     const secret = { target: "ttsKey", ...CREDENTIAL_TARGETS.ttsKey, requestKey: "k" };
     const row = { id: "ask-inbox", kind: "ask", tab: "needs-you", unread: true, at: 1, text: "", secret, from: { name: juniper.name, botId: juniper.id }, origin: { botId: juniper.id, threadId: juniper.threadId, title: "", messageId: "ask-inbox" } } as unknown as InboxRow;
-    await show(createElement(InboxAnswer, { kind: "password", view: { botId: null, threadId: null, rows: [row], anchor: null }, row, asker: juniper }));
+    await show(createElement(InboxAnswer, { kind: "password", row, asker: juniper }));
     await type(document.querySelector<HTMLInputElement>("input[type=password]")!, "fake-ttsKey");
     await press("Save securely");
     await vi.waitFor(async () => { await settle(); expect(provided).toHaveLength(1); });

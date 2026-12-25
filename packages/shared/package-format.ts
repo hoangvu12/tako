@@ -2,7 +2,7 @@
 // returns v2. The single validation gate for the server, the renderer and the
 // Admin upload, so it imports only zod, yaml, croner and pure shared modules
 // (no Buffer, no node:*). The schema has no field for chat history, secrets,
-// model choices, computers, visibility or personal settings, and unknown
+// model choices, computers or personal settings, and unknown
 // fields are stripped.
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";

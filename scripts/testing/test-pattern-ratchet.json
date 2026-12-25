@@ -168,7 +168,6 @@
   "apps/web/src/components/ChatView.settled-cards.test.ts": {"markup": 1, "fake": 4},
   "apps/web/src/components/ChatView.setup-offer.test.ts": {"fake": 4},
   "apps/web/src/components/ChatView.stopped.test.ts": {"fake": 4},
-  "apps/web/src/components/ChatView.team.test.ts": {"markup": 2, "fake": 4},
   "apps/web/src/components/ChatView.tool-stop-modes.test.ts": {"fake": 4},
   "apps/web/src/components/ChatView.two-bots.test.ts": {"fake": 7},
   "apps/web/src/components/ChatView.ui-cards.test.ts": {"fake": 5},
@@ -271,7 +270,6 @@
   "apps/web/src/components/PlacePicture.test.ts": {"fake": 1},
   "apps/web/src/components/PlaceSetup.dom.test.ts": {"markup": 4, "fake": 3},
   "apps/web/src/components/QuestionCard.test.ts": {"markup": 1, "fake": 1},
-  "apps/web/src/components/Reactions.shared.test.ts": {"fake": 1},
   "apps/web/src/components/Reactions.test.ts": {"markup": 1, "fake": 1},
   "apps/web/src/components/ReadyBotGallery.test.ts": {"fake": 4},
   "apps/web/src/components/ReplyQuote.dom.test.ts": {"fake": 1},
@@ -323,8 +321,6 @@
   "apps/web/src/components/TalkingStyleRow.test.ts": {"fake": 2},
   "apps/web/src/components/TeamLibraryPanel.dom.test.ts": {"fake": 4},
   "apps/web/src/components/TeamLibraryPanel.test.ts": {"markup": 1, "source": 1},
-  "apps/web/src/components/TeamOwner.test.ts": {"markup": 3, "fake": 1},
-  "apps/web/src/components/TeamPrivateChatsLine.test.ts": {"markup": 2},
   "apps/web/src/components/TextFilePreview.test.ts": {"markup": 2},
   "apps/web/src/components/ThreadChip.test.ts": {"markup": 1, "fake": 1},
   "apps/web/src/components/ThreadModelsLine.behavior.test.ts": {"fake": 1},
@@ -501,7 +497,5 @@
   "apps/web/src/pair/PairPage.dom.test.ts": {"fake": 2},
   "apps/web/src/pair/PairPage.test.ts": {"markup": 1, "fake": 3},
   "apps/web/src/state/live-frames.test.ts": {"spy": 3},
-  "apps/web/src/state/older-routine-runs.test.ts": {"fake": 1},
-  "apps/web/src/state/team-chats.session.test.ts": {"fake": 2},
-  "apps/web/src/state/team-chats.test.ts": {"fake": 1}
+  "apps/web/src/state/older-routine-runs.test.ts": {"fake": 1}
 }

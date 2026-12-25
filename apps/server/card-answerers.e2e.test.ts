@@ -1,4 +1,4 @@
-// The fake ACP CLI in "permission" mode (every turn asks to run `echo hi`), and one admin and two chat-only sessions issued
+// The fake ACP CLI in "permission" mode (every turn asks to run `echo hi`), and one full-access and two chat-only sessions issued
 // before boot.
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -125,7 +125,7 @@ posixOnly("who may answer a card", () => {
     await removeTempDir(home);
   });
 
-  it("lets a member answer any card on a thread they started", async () => {
+  it("lets a chat-only device answer a card another device's message brought up", async () => {
     const bot = await makeBot("Started");
     const task = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Bob's thread" }, BOB);
     expect(task.status).toBe(201);
@@ -138,7 +138,7 @@ posixOnly("who may answer a card", () => {
     expect((await decision(requestId, "user-denied"))?.actor).toMatchObject({ kind: "session", label: laptop(BOB) });
   }, 90_000);
 
-  it("lets any member answer a card that names nobody, as before", async () => {
+  it("lets a chat-only device answer a card the full-access one brought up", async () => {
     const bot = await makeBot("Unnamed");
     const requestId = await cardFrom(bot, bot.threadId);
     const answered = await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "allow" }, BOB);
@@ -146,7 +146,7 @@ posixOnly("who may answer a card", () => {
     expect((await decision(requestId, "user-approved"))?.actor).toMatchObject({ kind: "session", label: laptop(BOB) });
   }, 90_000);
 
-  it("lets an admin and the owner on this machine answer anyone's card", async () => {
+  it("names the device that answered, and nobody for this machine itself", async () => {
     const bot = await makeBot("Anyone");
     const first = await cardFrom(bot, bot.threadId, ADA);
     expect((await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId: first, behavior: "allow" }, BOSS)).status).toBe(200);

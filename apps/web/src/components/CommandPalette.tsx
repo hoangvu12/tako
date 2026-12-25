@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import type { SearchHit } from "@/lib/search-hit";
 import { landOnSearchHit } from "@/lib/focus-message";
 import { imeComposing } from "@/lib/send-key";
-import { botUnreadCount } from "@/lib/bot-unread";
+import { botShowsUnread } from "@/lib/bot-unread";
 import { shortcutBots, shortcutTargets, shownBotIds } from "@/lib/sidebar-shortcut-order";
 import { applySkinChoice, THEME_SKINS } from "@/lib/skins";
 import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
@@ -328,7 +328,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
               {entries.map((entry, index) => {
                 if (entry.kind === "bot") {
                   const { bot } = entry;
-                  const unread = botUnreadCount(bot) > 0;
+                  const unread = botShowsUnread(bot);
                   const key = slot.get(bot.id);
                   return row(`bot:${bot.id}`, index, entry, <BotAvatar bot={bot} size={24} animated={false} trackPointer={false} />,
                     <Marked text={bot.name} query={q} />, botPreview(bot, visibleMessages(bot), state.instances), t("botPanel.section.bot"),

@@ -15,7 +15,7 @@ function withQuery(path: string, query: URLSearchParams, names: readonly string[
   return search ? `${path}?${search}` : path;
 }
 
-/** `path` read through the whole request handler as this request's own GET, so it passes the same sign-in, visibility
+/** `path` read through the whole request handler as this request's own GET, so it passes the same sign-in
  * and refusals as when the client asks for it alone. Its response ends as a real one does ("finish", then "close"), so
  * what the handler holds open until then (the Cloud home's in-flight count) is let go. */
 async function readPart(req: IncomingMessage, path: string, handle: RequestHandler): Promise<unknown> {

@@ -45,7 +45,6 @@ const documents: Record<string, Record<string, { title: string; content: string 
 const sources: ReferenceSources = {
   threadId: "here",
   documentOwners: [BOT],
-  readsThread: (id) => id !== "private",
   threadTitle: (id) => (id in threads ? `Chat ${id}` : null),
   threadMessages: (id) => threads[id] ?? [],
   document: (botId, id) => documents[botId]?.[id] ?? null,
@@ -160,7 +159,7 @@ describe("who may point at files", () => {
   const guest = { kind: "session", scopes: ["guest"], session: {} } as unknown as RequestAuth;
   const references = createReferences({
     store, documentsDir: join(base, "docs"), messageFileRoots: () => [root], attachmentsDir: join(base, "attachments"),
-    readsThread: () => true, filesAllowed: (auth) => auth === owner,
+    filesAllowed: (auth) => auth === owner,
   });
   const file = { kind: "file", path: join(root, "notes", "supplier-quote.txt") };
 

@@ -328,7 +328,7 @@ describe("the sidecar in front of an unmodified harness", () => {
       ["toolScope", { allow: ["native:*"] }], ["composio", true], ["browser", true],
     ];
     const fields: Array<[string, unknown]> = [
-      ["section", "Ops"], ["preset", "chief-of-staff"], ["visibility", { audience: "members" }], ["reportsTo", "someone@example.test"], ["unexpected", true],
+      ["section", "Ops"], ["preset", "chief-of-staff"], ["unexpected", true],
     ];
     for (const [field, body] of [
       ...settings.map(([field, value]) => [field, { name: "From the phone", settings: { [field]: value } }] as const),

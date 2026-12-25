@@ -30,7 +30,7 @@ describe("durable accepted follow-ups", () => {
     const first = queueSteeredMessage("bot", "thread", text, {
       prompt: `Reply context\n${text}`, replyToId: "reply", sendId: "first", reason: "capacity", unattended: true,
       dataContext: { cardId: "c_1", draftSql: "select 1" },
-      sender: { name: "ada@example.test" }, trigger: { kind: "user", email: "ada@example.test", label: "Ada's laptop" },
+      sender: { name: "ada@example.test" }, trigger: { kind: "user", label: "Ada's laptop" },
     });
     const second = queueSteeredMessage("bot", "thread", "then summarize", { sendId: "second" });
     const cancelled = queueSteeredMessage("bot", "thread", "never run", { sendId: "cancelled" });
@@ -55,7 +55,7 @@ describe("durable accepted follow-ups", () => {
     expect(run.mock.calls[0]).toEqual([
       "bot", "thread", `Reply context\n${text}`, store.messages[0],
       ["message-0"], true,
-      { trigger: { kind: "user", email: "ada@example.test", label: "Ada's laptop" }, sender: { name: "ada@example.test" }, peerAsk: undefined },
+      { trigger: { kind: "user", label: "Ada's laptop" }, sender: { name: "ada@example.test" }, peerAsk: undefined },
     ]);
     expect(store.messages).toEqual([
       expect.objectContaining({ text, replyToId: "reply", sendId: "first", queueId: first.id, dataContext: { cardId: "c_1", draftSql: "select 1" } }),

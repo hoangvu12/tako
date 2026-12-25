@@ -25,7 +25,6 @@ const UNTITLED = "New thread";
 // grok's pill: a half-pixel ink/8 edge; under the pointer or keyboard a 3.5% ink tint, at once
 const CHAT_HEAD_PILL = "chat-head-pill group relative isolate flex min-w-0 max-w-full items-center gap-2 rounded-full border-[0.5px] border-transparent bg-composer py-[7.5px] pl-[7.5px] pr-[13.5px] text-ink shadow-(--shadow-float) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-ink/[0.035] before:opacity-0 before:content-[''] hover:before:opacity-100 focus-visible:before:opacity-100";
 
-
 interface ChatHeadPillProps {
   bot?: Bot;
   avatar?: Pick<ComponentProps<typeof BotAvatar>, "state" | "motion" | "motionKey" | "animated">;
@@ -85,11 +84,9 @@ const levelName = (level: ThreadAncestor) => {
   return main || level.title ? conversationLabel({ main, title: level.title ?? "" }) : t("threads.elsewhere");
 };
 
-function ChatHeadPathPill({ bot, avatar, privacy, privacyLabel, open, label, crumb, ancestors, onToggle }: {
+function ChatHeadPathPill({ bot, avatar, open, label, crumb, ancestors, onToggle }: {
   bot: Bot;
   avatar: ChatHeadPillProps["avatar"];
-  privacy: ChatHeadPrivacy;
-  privacyLabel: string | null;
   open: boolean;
   label: string;
   crumb: string;
@@ -101,7 +98,6 @@ function ChatHeadPathPill({ bot, avatar, privacy, privacyLabel, open, label, cru
   const anchor = useRef<HTMLDivElement>(null);
   const fold = useRef<HTMLDivElement>(null);
   const crumbButton = useRef<HTMLButtonElement>(null);
-  const PrivacyIcon = privacy ? PRIVACY_ICONS[privacy.kind] : Users;
   const closeSwitcher = useCallback((restoreFocus: boolean) => {
     setMenu(null);
     if (restoreFocus) crumbButton.current?.focus();
@@ -182,12 +178,6 @@ function ChatHeadPathPill({ bot, avatar, privacy, privacyLabel, open, label, cru
             </>
           )}
           <span data-chathead-conversation dir="auto" className={cn("min-w-0 max-w-[240px] truncate text-[14px] font-medium leading-5", ancestors.length > 0 ? "text-ink" : "text-ink-secondary")}>{crumb}</span>
-          {privacyLabel && (
-            <span data-chathead-privacy={privacy?.kind} title={privacyLabel} className="flex shrink-0 text-ink-tertiary">
-              <PrivacyIcon size={13} aria-hidden="true" />
-              <span className="sr-only">{privacyLabel}</span>
-            </span>
-          )}
         </button>
       </div>
       <ConversationSwitcher bot={bot} open={menu === "switcher"} onClose={closeSwitcher} anchor={anchor} />

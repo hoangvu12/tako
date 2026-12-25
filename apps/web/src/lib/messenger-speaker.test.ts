@@ -1,22 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
-import { otherSpeaker } from "./own-profile";
+import { messengerSpeaker } from "./messenger-speaker";
 
-describe("whose line a person sees", () => {
-  const ada = { role: "user", sender: { name: "Ada Lovelace", id: "p_ada" } };
-  it("names another person's line on a team, and never the viewer's own", () => {
-    expect(otherSpeaker(ada, "p_bob")).toBe("Ada Lovelace");
-    expect(otherSpeaker(ada, "p_ada")).toBeNull();
+describe("who wrote a line that came in from a chat app", () => {
+  it("names the sender of a chat app's line", () => {
+    expect(messengerSpeaker({ role: "user", via: "telegram", sender: { name: "Robin" } })).toBe("Robin");
   });
-  it("names nothing where one person uses the server, nor a bot's or an unsigned line", () => {
-    expect(otherSpeaker(ada, null)).toBeNull();
-    expect(otherSpeaker({ role: "bot", sender: ada.sender }, "p_bob")).toBeNull();
-    expect(otherSpeaker({ role: "user" }, "p_bob")).toBeNull();
-    expect(otherSpeaker({ role: "user", sender: { name: "Someone" } }, "p_bob")).toBeNull();
-  });
-  it("names whoever wrote in a chat app's group, where one person uses the server too", () => {
-    const robin = { role: "user", via: "telegram", sender: { name: "Robin" } };
-    expect(otherSpeaker(robin, null)).toBe("Robin");
-    expect(otherSpeaker(robin, "p_bob")).toBe("Robin");
-    expect(otherSpeaker({ role: "user", via: "telegram" }, null)).toBeNull();
+  it("names nobody for a line written here, a bot's line or an unsigned one", () => {
+    expect(messengerSpeaker({ role: "user", sender: { name: "Robin" } })).toBeNull();
+    expect(messengerSpeaker({ role: "bot", via: "telegram", sender: { name: "Robin" } })).toBeNull();
+    expect(messengerSpeaker({ role: "user", via: "telegram" })).toBeNull();
   });
 });

@@ -29,7 +29,6 @@ vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
     return props.renderTrigger({ open: false });
   },
 }));
-vi.mock("@/lib/cloud-guest", () => ({ useReactor: () => "user" }));
 vi.mock("./ModelPicker", () => ({ ModelPicker: () => createElement("span", { "data-test-model-control": true }) }));
 
 const { ChatView } = await import("./ChatView");
@@ -318,14 +317,6 @@ describe("screen reader announcements", () => {
 });
 
 describe("a bot this person can only view", () => {
-  it("takes the composer's place only where the person may not write", () => {
-    const refused = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, yourAccess: "view" } }));
-    expect(refused).toContain('data-testid="view-only-composer"');
-    expect(refused).not.toContain("<textarea");
-    const allowed = renderToStaticMarkup(createElement(ChatView, { bot }));
-    expect(allowed).not.toContain('data-testid="view-only-composer"');
-    expect(allowed).toContain("<textarea");
-  });
 });
 
 describe("a subagent's view", () => {

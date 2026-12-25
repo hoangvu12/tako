@@ -13,7 +13,7 @@ afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: tru
 function setup() {
   const dir = mkdtempSync(join(tmpdir(), "dusk-host-routine-"));
   dirs.push(dir);
-  const bots: Record<string, any> = { scout: { id: "scout", name: "Scout", color: "#000", createdBy: "a@example.com" }, other: { id: "other", name: "Other", color: "#000", createdBy: "b@example.com" } };
+  const bots: Record<string, any> = { scout: { id: "scout", name: "Scout", color: "#000" }, other: { id: "other", name: "Other", color: "#000" } };
   const poller = { id: "r1", botId: "scout", name: "Price watch", prompt: "Check the price.", enabled: true, schedule: { type: "interval", everyMinutes: 15, anchorAt: 0 }, nextRunAt: null };
   const routines = { listRoutines: () => [poller], listRuns: () => [] } as unknown as RoutineManager;
   const webhooks = new WebhookManager({ file: join(dir, "webhooks.json"), botState: () => "ready", enqueue: () => ({ id: "run" }), routinePrompt: (id) => (id === "r1" ? poller : null) });
