@@ -166,8 +166,6 @@ describe("the inbox of a place that is no team's", () => {
     f.tick(10);
     f.store.appendMessage("eli-pricing", { role: "user", relayed: true });
     expect(f.inbox.view(OWNER).rows[0]!.tab, "a line relayed from another app isn't the person's answer").toBe("info");
-    f.store.appendMessage("eli-pricing", { role: "user", via: "api" });
-    expect(f.inbox.view(OWNER).rows[0]!.tab, "nor one through the API").toBe("info");
     f.store.appendMessage("eli-pricing", { role: "user", text: "Thanks" });
     expect(f.inbox.view(OWNER).rows[0]!.tab).toBe("done");
     expect(f.inbox.count(OWNER)).toBe(0);

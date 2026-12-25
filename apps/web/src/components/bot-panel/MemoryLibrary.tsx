@@ -16,7 +16,7 @@ import { RowIconButton, rowButtonCls, textAreaCls, textFieldCls } from "../ui/Gr
 import { SearchField } from "../ui/SearchField";
 import { DELETE_UNDO_MS } from "../ui/Toast";
 import { EmptyNote } from "../ui/TakoPicture";
-import { UndoToast } from "../bot-access/ShareBotButton";
+import { UndoToast } from "../ui/UndoToast";
 import { MemoryReadError } from "./rows";
 import { useLibrarySearch, type MemoryLibraryState } from "./use-memory-library";
 

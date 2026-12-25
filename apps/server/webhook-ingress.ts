@@ -18,17 +18,13 @@ export interface WebhookIngress {
   tailnet: TailnetListener;
 }
 
-export function json(res: ServerResponse, status: number, body: JsonValue): void {
+function json(res: ServerResponse, status: number, body: JsonValue): void {
   res.writeHead(status, {
     "content-type": "application/json",
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
   });
   res.end(JSON.stringify(body));
-}
-
-export async function readRawBody(req: IncomingMessage): Promise<string> {
-  return (await readRawBytes(req)).toString("utf8");
 }
 
 /** The body as sent: a signature covers these exact bytes. */
@@ -67,12 +63,12 @@ function parsePayload(raw: string, contentType: string): JsonValue {
   return raw;
 }
 
-export function header(req: IncomingMessage, name: string): string | undefined {
+function header(req: IncomingMessage, name: string): string | undefined {
   const value = req.headers[name];
   return Array.isArray(value) ? value[0] : value;
 }
 
-export function bearerSecret(req: IncomingMessage): string {
+function bearerSecret(req: IncomingMessage): string {
   const authorization = header(req, "authorization") ?? "";
   const match = authorization.match(/^Bearer\s+(.+)$/i);
   return match?.[1]?.trim() || header(req, "x-dusk-secret")?.trim() || "";
@@ -108,10 +104,7 @@ function payloadEventName(payload: JsonValue): string | undefined {
   return undefined;
 }
 
-/** Another public door on this receiver (a bot's API): true when it answered the request. */
-export type IngressDoor = (req: IncomingMessage, res: ServerResponse, url: URL) => Promise<boolean>;
-
-export function createWebhookIngressHandler(manager: WebhookManager, claimRequest?: () => () => void, door?: IngressDoor) {
+export function createWebhookIngressHandler(manager: WebhookManager, claimRequest?: () => () => void) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     let url: URL;
     try {
@@ -122,7 +115,6 @@ export function createWebhookIngressHandler(manager: WebhookManager, claimReques
     if (req.method === "GET" && url.pathname === "/health") {
       return json(res, 200, { app: "duskbot-webhooks", ready: true });
     }
-    if (door && await door(req, res, url)) return;
     const match = url.pathname.match(/^\/hooks\/(wh_[A-Za-z0-9_-]+)(?:\/([^/]+))?$/);
     if (!match) return json(res, 404, { error: "Unknown webhook endpoint" });
     if (req.method !== "POST") return json(res, 405, { error: "Webhooks accept POST requests" });
@@ -196,11 +188,11 @@ export function advertisedWebhookBase(raw: string): string {
 
 export async function listenWebhookIngress(
   manager: WebhookManager,
-  options: { port: number; publicBaseUrl?: string; claimRequest?: () => () => void; door?: IngressDoor },
+  options: { port: number; publicBaseUrl?: string; claimRequest?: () => () => void },
 ): Promise<WebhookIngress> {
   const host = "127.0.0.1";
   const advertised = options.publicBaseUrl === undefined ? undefined : advertisedWebhookBase(options.publicBaseUrl);
-  const handle = createWebhookIngressHandler(manager, options.claimRequest, options.door);
+  const handle = createWebhookIngressHandler(manager, options.claimRequest);
   const serve: RequestListener = (req, res) => {
     handle(req, res).catch((error: unknown) => {
       console.error("webhooks: receiver failed", error);

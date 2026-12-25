@@ -4,7 +4,6 @@ import { automaticBackupList } from "@/lib/automatic-backups";
 import { t } from "@/lib/i18n";
 import { shortPath } from "@/lib/short-path";
 import { useStore, type Bot } from "@/state/store";
-import { BotApiCard } from "../bot-settings/BotApiCard";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { useDeleteAllThreads } from "../BotMenuDelete";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
@@ -146,8 +145,4 @@ export function BackupsPage({ bot, derived }: { bot: Bot; derived: Derived }) {
 
 export function ThreadsPage({ bot }: { bot: Bot }) {
   return <BotConversations bot={bot} />;
-}
-
-export function ApiPage({ bot }: { bot: Bot }) {
-  return <BotApiCard bot={bot} webhooksLink />;
 }

@@ -21,7 +21,6 @@ describe("a line its owner wrote on the computer it came from", () => {
       line({ peerAsk: { botId: "chief", name: "Chief" } }),
       line({ aside: true }),
       line({ relayed: true }),
-      line({ via: "api" as never }),
       line({ role: "bot" }),
       line({ role: "bot", webhookPost: true }),
       line({ text: routine }), line({ text: byHand }), line({ text: hook }), line({ text: event }),

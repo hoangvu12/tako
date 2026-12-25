@@ -14,7 +14,7 @@ import type { ReplyStyle } from "./reply-style.ts";
 import type { SharedListGap } from "./home.ts";
 import type { CredentialTargetId, CUSTOM_SECRET_TARGET, SecretDelivery } from "./credential-request.ts";
 import type { TeamSetupRequest } from "./team-setup.ts"; import type { DefaultBotFields, HelperIntroField } from "./default-bot.ts";
-import type { SetupCardFields } from "./setup-card.ts"; import type { AccessRequestCardField, BotAccessFields } from "./bot-access.ts";
+import type { SetupCardFields } from "./setup-card.ts"; import type { BotAccessFields } from "./bot-access.ts";
 import type { RoutineRequestCardData } from "./routine-request.ts";
 import type { WebhookRequestCardData } from "./webhook-request.ts"; import type { WaitCardField, WaitLineField } from "./wait-request.ts"; import type { PurchaseCardField } from "./purchase.ts"; import type { EmailCardField } from "./email-review.ts"; import type { MessageCardField } from "./message-review.ts"; import type { ProductsField } from "./products.ts";
 import type { ProfileRequestCardData } from "./profile-request.ts";
@@ -150,8 +150,7 @@ export interface WireTask extends InboxTask, TaskCompactionFields {
   botJobs?: WireOpenBotJob[];
   /** Detached routine execution, reachable through its visible results card. */ routineRunId?: string; /** The bot works here apart from the person's chats and no list shows it: what it ends with, and a card it waits on, lands in its starred chat (apps/server/background-threads.ts). Only the person makes a visible chat. */ background?: true;
   /** Work from outside (a webhook, an app's event) reached this conversation: what it starts or runs stays confined, for good. */ outside?: true;
-  /** An outside caller opened this thread through the bot's API, so only it may continue it; such a thread is outside too. */ botApi?: true;
-  /** This is a chat-app group's conversation with the bot: locked like the Bot API's, and outside too. */ chatGroup?: { app: import("./messengers.ts").MessengerPlatform; chatId: string };
+  /** This is a chat-app group's conversation with the bot: locked, and outside too. */ chatGroup?: { app: import("./messengers.ts").MessengerPlatform; chatId: string };
   openedBy?: TaskOpenedBy; parent?: RemoteOrEngineParent;
   /** The view of a subagent the bot's engine ran in `parent` (Claude's Task/Agent, Codex's spawn_agent): read-only, nobody
    * writes here, and its own words never reach the engine. `status`: running until the subagent reports back. */
@@ -589,9 +588,8 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
    * shown under the message. It is no row of the conversation: the model
    * never reads it as a bot turn. */
   quickReply?: string;
-  /** A user-role message that arrived through the server's HTTP API ("api"), a person's line from outside the app
-   * (LineVia), or a bot's line that went out to a chat app. */
-  via?: "api" | LineVia;
+  /** A person's line from outside the app (LineVia), or a bot's line that went out to a chat app. */
+  via?: LineVia;
   /** A bot's line that chat app didn't take: it stays here only. */
   notSent?: import("./messengers.ts").MessengerPlatform;
   /** The Live call a "call" line was spoken on (LiveCallState.callId). Set
@@ -721,7 +719,7 @@ export function nextOpenThread<T extends OpenThreadCandidate>(tasks: readonly T[
   return [listed, open, own].map((candidates) => orderedThreadList(candidates)[0]).find((task) => task !== undefined);
 }
 
-export interface OptionCardData extends WaitCardField, AccessRequestCardField, OutsideWriteCardField, PurchaseCardField, EmailCardField, MessageCardField {
+export interface OptionCardData extends WaitCardField, OutsideWriteCardField, PurchaseCardField, EmailCardField, MessageCardField {
   /** calls: one per outbound call the card covers, in subtitle order. purchase: it buys, books, subscribes or moves money. */
   outboundRequest?: { tool: string; app: string | null; calls?: Array<{ app: string | null; label: string }>; purchase?: true }; /** A card asking to send: `key` hashes exactly what would go out (packages/shared/declined-sends.ts), never the content; `declined`: the person said no, so the same send is refused in this chat until they ask again. */ send?: { key: string; declined?: true };
   /** @deprecated team memory is retired; only older messages carry this. */

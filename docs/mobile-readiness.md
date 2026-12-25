@@ -187,7 +187,6 @@ Two runs drive real clients:
 |---|---|---|
 | Prices, upgrade buttons | pass | every plan, price and upgrade card in the shared code renders only with the desktop bridge (`window.duskDesktop.cloudAccount`), which the phone does not have. Checked by walking the phone's import graph for the components that carry plan or price strings |
 | External purchase links | **fixed** | the dashboard link is off in the store apps (`accountRows` in `SettingsSheet.tsx`, tested) |
-| Wording | pass | the phone says "Bot API comes with a higher plan" and similar status lines with no link or price. Acceptable as status text; reword if a reviewer objects |
 | Account deletion page | **needs owner** | "Delete account" opens `dusk.bot/account#delete` in the in-app Safari view. That page's sidebar links to "Plans & billing". Ask the dashboard branch for a page with the delete section alone, or a delete call the app's own token may make (today `POST /v1/account/delete` needs a website session) |
 
 ### 4.8 Sign in with Apple, 5.1.1 accounts

@@ -31,7 +31,6 @@ export function levelNeeded(method: string, path: string): Exclude<BotAccessLeve
   const verb = method.toUpperCase();
   if (verb === "GET" || verb === "HEAD") return "view";
   if (/^\/api\/bots\/[\w-]+$/.test(path)) return null;
-  if (/^\/api\/bots\/[\w-]+\/bot-api(?:\/new-key)?$/.test(path)) return "edit";
   if (/^\/api\/routines\/[\w-]+$/.test(path)) return null;
   if (/^\/api\/bots\/[\w-]+\/read$/.test(path)) return "view";
   if (/^\/api\/bots\/[\w-]+\/designs\/\w+\/exports(?:\/[\w-]+)?$/.test(path)) return "view";
@@ -40,7 +39,7 @@ export function levelNeeded(method: string, path: string): Exclude<BotAccessLeve
   return "chat";
 }
 
-export function refusalFor(name: string, needed: BotAccessLevel): string {
+function refusalFor(name: string, needed: BotAccessLevel): string {
   return needed === "edit" ? `Only people who can edit ${name} can change this.` : `You can view ${name}, not chat with it.`;
 }
 

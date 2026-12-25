@@ -101,7 +101,7 @@ import { useReadOnArrival } from "./use-read-on-arrival";
 export type { MausColor } from "@/lib/mascot";
 export type { RoutineRunCardData } from "../../../../packages/shared/routine-run";
 
-export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "webhookRequest" | "computer" | "waitRequest" | "stopped" | "accessRequest" | "mcpRequest" | "appAction" | "send" | "email" | "waits" | "revision" | "emailProblem" | "sendResult" | "messageReview" | "purchase" | "allowTask" | "skillsChange" | "settingsChange"> {
+export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "webhookRequest" | "computer" | "waitRequest" | "stopped" | "mcpRequest" | "appAction" | "send" | "email" | "waits" | "revision" | "emailProblem" | "sendResult" | "messageReview" | "purchase" | "allowTask" | "skillsChange" | "settingsChange"> {
   title: string;
   subtitle: string;
   options: string[];

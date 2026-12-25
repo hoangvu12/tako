@@ -147,35 +147,27 @@ describe("a bot that moved to another Device leaves no copy behind", () => {
     }
   }, 300_000);
 
-  it("answers none of the bot's old keys and addresses on the Device it left, also while a thread of it runs there, and after it is deleted", async () => {
+  it("answers the bot's old webhook address no more on the Device it left, also while a thread of it runs there, and after it is deleted", async () => {
     const heron = await newBot(deviceA, "Heron");
-    const { key } = (await api(deviceA, "POST", `/api/bots/${heron.id}/bot-api`, { enabled: true })).body;
-    const ask = async () => (await fetch(`${deviceA.hooksUrl}/hooks/api/bots/${heron.id}/messages`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${key}` }, body: JSON.stringify({ message: "Hello?", wait: 0 }) })).status;
-    expect(await ask()).toBe(202);
+    const { webhook, credential } = (await api(deviceA, "POST", "/api/webhooks", { name: "Parcel feed", prompt: "Note the parcel.", botId: heron.id })).body;
+    const post = async () => (await fetch(credential.url, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status;
+    expect(await post()).toBe(202);
     await runControlDusk(["wait", "--bot", heron.id, "--timeout", "60", "--url", deviceA.url]);
-    const { webhook } = (await api(deviceA, "POST", "/api/webhooks", { name: "Parcel feed", prompt: "Note the parcel.", botId: heron.id })).body;
-    const keys = join(deviceA.dataDir, "bot-api.json");
-    const keysBeforeMove = readFileSync(keys, "utf8");
     await move(heron, deviceA, deviceB);
-    expect(await ask()).toBe(403);
+    expect(await post()).toBe(409);
 
     expect((await api(deviceB, "PATCH", `/api/bots/${heron.id}`, { approvalMode: "full", applyToAllThreads: true })).status).toBe(200);
     const [started] = await says(deviceB, heron, "Open a thread on device-a 7b3c", [{ tool: "start_thread", arguments: { title: "Shelf count", message: "Count the shelves.", device: "device-a" } }]);
     expect(started).toMatchObject({ error: false });
-    expect(await ask()).toBe(403);
-    expect((await api(deviceA, "POST", `/api/bots/${heron.id}/bot-api`, { enabled: true }, OWN_ONLY)).status).toBe(409);
+    expect(await post()).toBe(409);
     expect((await api(deviceA, "PATCH", `/api/webhooks/${webhook.id}`, { enabled: true }, OWN_ONLY)).status).toBe(400);
 
     await deviceA.stop();
-    writeFileSync(keys, keysBeforeMove, { mode: 0o600 });
-    await deviceA.start();
-    expect(await ask(), "a key an earlier version left behind").toBe(403);
-    await deviceA.stop();
     expect((await api(deviceB, "DELETE", `/api/bots/${heron.id}`)).status).toBe(200);
     await deviceA.start();
-    await vi.waitFor(() => { if (readFileSync(keys, "utf8").includes(heron.id)) throw new Error("device-a still holds the key"); }, POLL);
+    await vi.waitFor(async () => expect(await post()).toBe(401), POLL);
     expect((await api(deviceA, "POST", "/api/bots", { name: "Heron", id: heron.id }, OWN_ONLY)).status).toBe(201);
-    expect(await ask()).toBe(403);
+    expect(await post()).toBe(401);
   }, 240_000);
 
   it("turns a copy an earlier version left behind into a moved-out entry when the server starts", async () => {

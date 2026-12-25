@@ -4,9 +4,9 @@ import type { PlaceRow } from "./place-view.ts";
 import type { OutcomeCategory, OutcomeCounts } from "./today-outcomes.ts";
 import type { RoutineRunTrigger } from "./routines.ts";
 
-/** Who opened a piece of work: a schedule, a webhook, another bot, a call
- * through the API, a message relayed from another app, or the person. */
-export type TodayStarter = RoutineRunTrigger | "bot" | "api" | "relay" | "person";
+/** Who opened a piece of work: a schedule, a webhook, another bot, a message
+ * relayed from another app, or the person. */
+export type TodayStarter = RoutineRunTrigger | "bot" | "relay" | "person";
 
 export interface TodayLine {
   /** Stable within a report: a digest message id or a routine run id. */

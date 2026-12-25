@@ -174,7 +174,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     requireActive(internalCapability);
     if (name === "agent_browser_screenshot" || name === BATCH_TOOL) browserChat.screenshot(internalCapability.threadId, internalCapability.generation, result);
     const site = body.method === "tools/call" ? landingSite(name, args) : null;
-    // Security: notes are read for the capability's own bot only, and never into a guest's or the Bot API's turn.
+    // Security: notes are read for the capability's own bot only, and never into a guest's or a chat-app group's turn.
     const notes = site && bot.memoryEnabled !== false && !cloudGuestDriven(internalCapability.threadId) && !lockedThread(internalCapability.threadId)
       ? siteNotes({ memoryIds: (id) => [id], lines: factLines }, internalCapability.botId, site) : null;
     const landed = withSiteNotes(result, notes);

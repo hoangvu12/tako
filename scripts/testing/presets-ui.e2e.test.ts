@@ -22,12 +22,12 @@ describe("Preset bots in the real renderer", () => {
   let child: ChildProcess | undefined;
   afterAll(async () => { await waitForExit(child, { signal: "SIGINT", graceMs: 30_000 }); });
 
-  (enabled ? it : it.skip)("imports a preset file made from New bot defaults, with its skills and notes and none of its approvals or apps", async () => {
+  (enabled ? it : it.skip)("imports a preset file with its skills and notes", async () => {
     let stdout = "";
     let stderr = "";
     let info: { ui: string; url: string; botId: string; dataDir: string; logPath: string };
     child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts/control-dusk.ts"), "ui", "launch"], {
-      cwd: ROOT, env: { ...process.env, DUSK_BOT_SHARING: "on" }, stdio: ["ignore", "pipe", "pipe"],
+      cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"],
     });
     child.stdout!.on("data", (chunk: Buffer) => { stdout += String(chunk); });
     child.stderr!.on("data", (chunk: Buffer) => { stderr += String(chunk); });
@@ -42,24 +42,15 @@ describe("Preset bots in the real renderer", () => {
     const snapshot = async () => (await ui("snapshot")).snapshot as string;
     const api = (path: string, method = "GET", body?: unknown) => request(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, info.url);
 
-    // My New bot defaults: a name, words, a colour, a skill that is on, notes,
-    // and things a preset must never carry (approval, connected apps).
-    await api("/api/config", "PATCH", { newBotDefaults: {
-      profile: { name: "Sky", title: "Support", soul: "Be kind and precise.\n", color: "blue", approvalMode: "auto", composio: true },
-      memory: { "MEMORY.md": "- Customers first.\n" },
-      skills: [{ name: "follow-up", description: "Write a short follow-up.", source: "fixture", enabled: true, warnings: [],
-        text: "---\nname: follow-up\ndescription: Write a short follow-up.\n---\n\n# Follow-up\n" }],
-      routines: [],
-    } });
-    // Sharing a preset from the app left with the Bots pane on purpose (faa8efdbb), and making a bot from a preset left
-    // with the ready-made bot's review (89d92585f). The file is made by the server's own export, the call the share
-    // dialog made, and the app still imports it from Templates.
-    const exported = await api("/api/teams/export", "POST", { format: "package", version: 2, kind: "library", name: "Sky", presetName: "Sky", includeMemory: true }) as { filename: string; document: Record<string, any> };
-    const saved = exported.document;
-    expect(exported.filename).toBe("sky-1.0.0.dusk.json");
-    expect(saved.package).toMatchObject({ id: "sky", agents: [], presets: [{ key: "new-bot-defaults", name: "Sky", skills: ["follow-up"], seed: { memory: { "MEMORY.md": "- Customers first.\n" } } }] });
-    expect(JSON.stringify(saved)).not.toMatch(/"approvalMode"|"composio"|"modelSelection"|"enabled"/);
-    const presetText = `${JSON.stringify(saved, null, 2)}\n`;
+    const presetText = JSON.stringify({ format: "openmaus.package", version: 2, package: {
+      id: "sky", release: "1.0.0", name: "Sky", tagline: "A support bot.", summary: "Adds a preset bot to New bot.",
+      category: "Community", author: { name: "Mira" }, license: "Unspecified", outcomes: ["Start new bots from a preset."], setupMinutes: 2,
+      requirements: { apps: [], capabilities: [] }, agents: [],
+      presets: [{ key: "support", name: "Sky", bot: { name: "Sky", title: "Support", soul: "Be kind and precise.\n", appearance: { color: "blue" } },
+        skills: ["follow-up"], seed: { memory: { "MEMORY.md": "- Customers first.\n" } } }],
+      skills: { version: 1, entries: [{ name: "follow-up", description: "Write a short follow-up.",
+        instructions: "---\nname: follow-up\ndescription: Write a short follow-up.\n---\n\n# Follow-up\n" }] },
+    } }, null, 2);
 
     await expect.poll(snapshot, { timeout: 10_000 }).toContain('button "You"');
     await openTemplatesWhenFree(ui);

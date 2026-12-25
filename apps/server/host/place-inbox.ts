@@ -111,7 +111,7 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
     const said = store.messagesFor(line.threadId);
     for (let index = said.length - 1; index >= 0 && said[index]!.at >= line.at; index--) {
       const one = said[index]!;
-      if (one.role === "user" && !one.peerAsk && !one.relayed && one.via !== "api") return true;
+      if (one.role === "user" && !one.peerAsk && !one.relayed) return true;
     }
     return false;
   }

@@ -97,10 +97,10 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     const asked = await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id });
     expect(asked).toMatchObject({ status: 409, body: { staysBehind: [{ kind: "webhook", names: ["Sales form"] }, { kind: "wait", names: ["the export"] }] } });
     expect(await ok(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`)).toEqual({ staysBehind: asked.body.staysBehind, confirm: asked.body.confirm });
-    await ok(laptopC, "POST", `/api/bots/${bot.id}/bot-api`, { enabled: true });
+    await ok(laptopC, "POST", `/api/bots/${bot.id}/command-allowlist`, { command: "make deploy", cwd: scratch, providerInstanceId: "claude" });
     const again = await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id, confirm: asked.body.confirm });
     expect(again.status).toBe(409);
-    expect((again.body as DeviceMovePlan).staysBehind).toEqual([...asked.body.staysBehind, { kind: "botApi", names: [] }]);
+    expect((again.body as DeviceMovePlan).staysBehind).toEqual([...asked.body.staysBehind, { kind: "command", names: ["make deploy"] }]);
     expect(await moveOf(laptopC, bot)).toBeNull();
     expect((await waitsOn(laptopC, bot)).map((wait) => wait.label).sort()).toEqual(["lunch", "the export"]);
     expect(await recordOn(desktopF, bot)).toBeUndefined();
@@ -195,9 +195,6 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     await expect.poll(async () => JSON.stringify((await ok(laptopC, "GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages), POLL).toContain("Done.");
     await idle(laptopC, bot);
     expect(engines()).not.toEqual([]);
-    const { key } = await ok(laptopC, "POST", `/api/bots/${bot.id}/bot-api`, { enabled: true });
-    const callApi = async () => (await fetch(`${laptopC.hooksUrl}/hooks/api/bots/${bot.id}/messages?thread=none`, { headers: { authorization: `Bearer ${key}` } })).status;
-    expect(await callApi()).toBe(404);
     await ok(laptopC, "POST", "/api/mcp/servers", { name: "herons", command: process.execPath, args: ["--experimental-strip-types", "--no-warnings", FAKE_MCP], bot: bot.id });
     await ok(laptopC, "PATCH", "/api/mcp/servers/herons", { enabled: true });
     const toolServerOn = async () => ((await ok(laptopC, "GET", "/api/mcp/servers")).servers as any[]).find((server) => server.name === "herons")?.enabled;
@@ -207,15 +204,12 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     expect(await commands()).toEqual(["make deploy"]);
 
     const plan = await ok(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`);
-    expect(plan.staysBehind).toEqual([{ kind: "toolServer", names: ["herons"] }, { kind: "botApi", names: [] }, { kind: "command", names: ["make deploy"] }]);
+    expect(plan.staysBehind).toEqual([{ kind: "toolServer", names: ["herons"] }, { kind: "command", names: ["make deploy"] }]);
     await moved(bot, laptopC, desktopF, plan.confirm);
-    expect(await callApi()).toBe(403);
     expect(await toolServerOn()).toBe(false);
     await expect.poll(engines, { timeout: 10_000, interval: 250 }).toEqual([]);
 
     await moved(bot, desktopF, laptopC);
-    expect(await callApi()).toBe(403);
-    expect(await ok(laptopC, "GET", `/api/bots/${bot.id}/bot-api`)).toMatchObject({ enabled: false });
     expect(await toolServerOn()).toBe(false);
     expect(await commands()).toEqual([]);
   }, 240_000);

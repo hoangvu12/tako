@@ -72,7 +72,7 @@ function markdownOf(title: string, messages: readonly Rec[], botName: string): s
   const lines: string[] = [`# ${title}`, ""];
   for (const message of messages) {
     const who = message.role === "user"
-      ? `${message.sender?.name ?? "User"}${message.via === "api" ? " (via the local API)" : ""}`
+      ? message.sender?.name ?? "User"
       : message.from?.name ?? botName;
     if (message.kind === "text" && message.text) lines.push(`**${who}:**`, "", String(message.text), "");
     else if (message.kind === "activity" && message.tool) lines.push(`> ${message.tool.name}`, "");

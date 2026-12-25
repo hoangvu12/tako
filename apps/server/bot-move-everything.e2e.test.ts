@@ -112,7 +112,7 @@ function messagesWithEverything(picture: string, file: string, friend: string): 
     { role: "bot", kind: "text", text: "Basil.", turnId: "turn-1", requestMessageId: "m0", turnSucceeded: true, turnTerminal: true, turnCompletedAt: AT + 1, quickReply: "Looking", media: { [basename(picture)]: { w: 1, h: 1 } }, reactions: [{ emoji: "👍", by: "user", at: AT + 2 }],
       attachments: [{ kind: "image", path: picture, mime: "image/png", name: "leaf.png" }, { kind: "file", path: file, mime: "text/plain", name: "beds.txt", bytes: 4 }] },
     { role: "bot", kind: "options", card: { title: "Water it?", subtitle: "Every morning", options: ["Yes", "No"], requestType: "question", requestId: "ask-1", answered: "Yes", answeredText: "Yes, but not on Sundays" } },
-    { role: "user", kind: "text", text: "👍", reaction: "👍", replyToId: "m1", via: "api", relayed: true },
+    { role: "user", kind: "text", text: "👍", reaction: "👍", replyToId: "m1", via: "telegram", relayed: true },
     { role: "bot", kind: "activity", text: "", tool: { name: "read_file", ok: true, input: "{}", output: "tulips", ms: 12, itemId: "item-1", label: "Read a file", summary: "tulips" } },
     { role: "bot", kind: "activity", tool: { name: "Messaged @Finch", ok: true } },
     { role: "user", kind: "text", text: "Never mind", requestCancelled: true, steered: true, sender: { name: "Alex", id: "person-2", member: true } },
@@ -131,7 +131,7 @@ it("carries a bot with something in every field of its record, its chats and its
     threadId: "chat-everything", title: "Everything", titleFromFirstMessage: true, createdAt: AT, updatedAt: AT + 7, lastThreadOrderAt: AT + 7, askedAt: AT + 6,
     openedBy: { botId: friend.id, name: "Finch", delegationId: "work-1", kind: "work", at: AT }, closedBy: { botId: friend.id, name: "Finch", at: AT + 9 }, archivedAt: AT + 10,
     pinned: true, pinnedMessageId: "m1", snoozedUntil: AT + 40 * 86_400_000, projectId: "garden", unread: true, lastReadMessageId: "m2", rewound: true, link: "https://example.com/beds", linkAuto: true,
-    parent: { botId: friend.id, threadId: friend.threadId }, subagent: { status: "done" }, side: true, background: true, routineRunId: "run-1", outside: true, botApi: true, chatGroup: { app: "telegram", chatId: "-100200" }, private: true, inbox: true,
+    parent: { botId: friend.id, threadId: friend.threadId }, subagent: { status: "done" }, side: true, background: true, routineRunId: "run-1", outside: true, chatGroup: { app: "telegram", chatId: "-100200" }, private: true, inbox: true,
     modelSelection: { ...bot.modelSelection, model: "chat-model" }, modelChosen: true, fallback: [{ instanceId: "claude", model: "backup-model" }], approvalMode: "ask", autoApprove: false, alwaysAllow: ["read_file"],
     surface: "cloud", surfaceSource: "user", cwd: join(laptopC.dataDir, "workspaces", bot.id, "inside"), usage: { input: 10, output: 4, cachedInput: 2, costUsd: 0.5, turns: 3, lastTurn: { input: 3, output: 1, costUsd: 0.1 } },
     compactIdle: false, setupRequest: { at: AT, by: "person-1" },
@@ -303,7 +303,6 @@ it("knows every place that holds something of a bot, and brings along what goes 
   await ok(laptopC, "PUT", "usage/caps", { kind: "routine", id: routine.id, usd: 1 });
   await ok(laptopC, "PUT", "connectors/gmail/account-choice", { accountId: "ca_work", botId: bot.id });
   await ok(laptopC, "POST", "webhooks", { name: "Sales form", prompt: "Read it.", botId: bot.id });
-  await ok(laptopC, "POST", `bots/${bot.id}/bot-api`, { enabled: true });
   await ok(laptopC, "POST", `bots/${bot.id}/library/facts`, { type: "world", fact: "Sam drinks green tea.", meta: { kind: "person", name: "Sam" } });
   write(laptopC, bot.id, "sales.csv", "region,amount\nnorth,1\nsouth,2\n");
   writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { reply: "Done.", steps: [
@@ -379,7 +378,7 @@ it("knows every place that holds something of a bot, and brings along what goes 
   const goingAlong = places.filter((place) => BOT_PLACES[place]!.startsWith("goes along"));
   expect(goingAlong).toEqual(expect.arrayContaining(["workspaces/<bot>", "bots/<bot>", "bot-documents/<bot>", "designs/<bot>", "box-uploads/<bot>", "messages.db messages", "waits.json", "spend-caps.json", "connector-accounts.json", "messages.db tracked_tasks", "routines.json", "messages.db library_files"]));
   const { staysBehind } = await ok(laptopC, "GET", `device-moves/${bot.id}/plan?deviceId=${desktopF.id}`);
-  expect(staysBehind.map((one: { kind: string }) => one.kind)).toEqual(["webhook", "botApi", "browserSteps", "command"]);
+  expect(staysBehind.map((one: { kind: string }) => one.kind)).toEqual(["webhook", "browserSteps", "command"]);
 
   const left = broughtAlong(laptopC, bot.id, chats);
   expect(Object.keys(left).filter((place) => !Object.keys(left[place] as object).length)).toEqual(["messages.db tracked_task_links"]);

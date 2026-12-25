@@ -36,7 +36,6 @@ const KEY_SHAPES: Array<[RegExp, string]> = [
   [/\bnpm_[A-Za-z0-9]{20,}/g, "NPM_TOKEN"],
   [/\bwhsec_[A-Za-z0-9_-]{20,}/g, "WEBHOOK_SECRET"],
   [/\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "SENDGRID_API_KEY"],
-  [/\bbak_[A-Za-z0-9_-]{20,}/g, "DUSK_BOT_API_KEY"],
   [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "ACCESS_TOKEN"],
   [/\bdusk_sess_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "DUSK_SESSION"],
   [/\bdusk_tick_[A-Za-z0-9_-]{32}(?![A-Za-z0-9_-])/g, "DUSK_TICKET"],
