@@ -100,6 +100,16 @@ describe("a Claude login due for renewal", () => {
   });
 });
 
+it("reads the Windows user folder's login, whatever HOME a Unix-style shell left behind", () => {
+  const platform = process.platform;
+  Object.defineProperty(process, "platform", { value: "win32" });
+  try {
+    expect(claudeCredentialsFile({ HOME: "/from-git-bash", USERPROFILE: "/users/me" })).toBe(join("/users/me", ".claude", ".credentials.json"));
+  } finally {
+    Object.defineProperty(process, "platform", { value: platform });
+  }
+});
+
 describe("stopping a Claude process", () => {
   it("returns at once when no renewal is due", async () => {
     const dir = home();

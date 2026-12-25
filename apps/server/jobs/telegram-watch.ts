@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { request as httpRequest } from "node:http";
+import { request as httpRequest, type ClientRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { join } from "node:path";
 import { connect as tlsConnect } from "node:tls";
@@ -89,7 +89,12 @@ function get(url: string, timeoutMs: number): Promise<{ status: number; body: st
   const target = new URL(url);
   const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Telegram did not answer in time")), timeoutMs);
+    const sent: ClientRequest[] = [];
+    const timer = setTimeout(() => {
+      reject(new Error("Telegram did not answer in time"));
+      for (const request of sent) request.destroy();
+    }, timeoutMs);
+    const send = (request: ClientRequest) => { sent.push(request); request.on("error", failed).end(); };
     const done = (value: { status: number; body: string }) => { clearTimeout(timer); resolve(value); };
     const failed = (error: Error) => { clearTimeout(timer); reject(error); };
     const settle = (res: import("node:http").IncomingMessage) => {
@@ -100,22 +105,20 @@ function get(url: string, timeoutMs: number): Promise<{ status: number; body: st
       res.on("error", failed);
     };
     if (target.protocol === "http:") {
-      httpRequest(target, { method: "GET" }, settle).on("error", failed).end();
+      send(httpRequest(target, { method: "GET" }, settle));
       return;
     }
     if (!proxy) {
-      httpsRequest(target, { method: "GET" }, settle).on("error", failed).end();
+      send(httpsRequest(target, { method: "GET" }, settle));
       return;
     }
     const via = new URL(proxy);
-    httpRequest({ host: via.hostname, port: Number(via.port || 80), method: "CONNECT", path: `${target.hostname}:443` })
+    send(httpRequest({ host: via.hostname, port: Number(via.port || 80), method: "CONNECT", path: `${target.hostname}:443` })
       .on("connect", (res, socket) => {
         if (res.statusCode !== 200) { socket.destroy(); failed(new Error(`the proxy refused Telegram (${res.statusCode})`)); return; }
         const secure = tlsConnect({ socket, servername: target.hostname });
-        httpsRequest(target, { method: "GET", createConnection: () => secure }, settle).on("error", failed).end();
-      })
-      .on("error", failed)
-      .end();
+        send(httpsRequest(target, { method: "GET", createConnection: () => secure }, settle));
+      }));
   });
 }
 
@@ -131,7 +134,13 @@ async function call<T>(token: string, method: string, query: Record<string, stri
   try { return JSON.parse(answer.body); } catch { return { ok: false, error_code: answer.status, description: `Telegram answered ${answer.status}` }; }
 }
 
-const list = (value: string | undefined) => (value ?? "").split(",").map((part) => part.trim()).filter(Boolean);
+function listFromJsonOrCommas(value = ""): string[] {
+  try {
+    const names: unknown = JSON.parse(value);
+    if (Array.isArray(names)) return names.map(String);
+  } catch {}
+  return value.split(",").map((part) => part.trim()).filter(Boolean);
+}
 
 /** A token Telegram refuses never starts working by itself: say so once and end, so the job is not restarted. */
 async function refused(): Promise<void> {
@@ -144,7 +153,7 @@ interface State { offset?: number; toldPrivacy?: boolean; toldConflict?: boolean
 async function main(): Promise<void> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) throw new Error("TELEGRAM_BOT_TOKEN is not set: start the job with the token's Vault label in secret.");
-  const chats = list(process.env.TELEGRAM_WATCH_CHATS), keywords = list(process.env.TELEGRAM_WATCH_KEYWORDS);
+  const chats = listFromJsonOrCommas(process.env.TELEGRAM_WATCH_CHATS), keywords = listFromJsonOrCommas(process.env.TELEGRAM_WATCH_KEYWORDS);
   const dir = process.env.TAKO_JOB_DIR ?? ".";
   mkdirSync(dir, { recursive: true });
   const file = join(dir, "telegram-watch.json");

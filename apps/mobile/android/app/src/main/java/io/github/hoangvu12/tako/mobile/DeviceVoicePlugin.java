@@ -48,6 +48,9 @@ public class DeviceVoicePlugin extends Plugin {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build());
                 tts.setOnUtteranceProgressListener(new Progress());
+            } else {
+                tts.shutdown();
+                tts = null;
             }
             List<Runnable> queued = new ArrayList<>(waiting);
             waiting.clear();

@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 
+import { panelTabs } from "@/lib/store-app";
 import { Card } from "./rows";
 import { PanelAdvancedTab, PanelComputerTab, PanelDetailsTab } from "./PanelShell";
-import { PANEL_TABS } from "./page-registry";
 import { SIDE_PANEL_CLS } from "./side-panel";
 
 const bar = "block rounded-md bg-ink/[0.06] motion-safe:animate-pulse";
@@ -24,7 +24,7 @@ export function PanelPlaceholder() {
             <div className="mt-4 flex h-[26px] items-center"><span className={`${bar} h-4 w-24`} /></div>
           </div>
           <div className="flex justify-center gap-2 pb-2.5 pt-1">
-            {PANEL_TABS.map((id) => <span key={id} className={`${bar} my-1 h-[18px] w-14 rounded-full`} />)}
+            {panelTabs().map((id) => <span key={id} className={`${bar} my-1 h-[18px] w-14 rounded-full`} />)}
           </div>
           <div className="flex flex-col gap-3 pt-2.5">
             {[3, 2, 4].map((rows, card) => (

@@ -47,6 +47,17 @@ than 200 ms after the server said stop, a voice is stopped after its end, or the
 milliseconds the page says were heard are more than 100 off what left its speaker.
 `--ui DIR` takes a page already built with `VITE_TAKO_LIVE_CALL=1`.
 
+```sh
+node --experimental-strip-types scripts/voice-sound-check.ts
+```
+
+Holds one short call per situation, all at once, in under a minute: relayed sound that is
+muted and loses its permission; direct sound against the far end of a real WebRTC
+connection in the page (`scripts/testing/direct-service-stand-in.ts`), which measures what
+reaches it; a refused microphone; one that is unplugged and plugged in again (needs
+`pulseaudio`, so Linux only); and the voice on this computer, before and, with
+`--models DIR`, after its download. Words after the options pick situations by name.
+
 ## One call through the real Deepgram
 
 ```sh

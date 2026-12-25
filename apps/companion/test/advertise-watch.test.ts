@@ -13,6 +13,7 @@ function rig(initial: string[], overrides: Partial<AddressWatchOptions> = {}) {
       calls.push(`advertise ${[...addresses].sort().join(",")}`);
       return true;
     },
+    responderStillUp: () => true,
     withdraw: async () => {
       calls.push("withdraw");
     },
@@ -47,6 +48,24 @@ describe("address watcher", () => {
     await watcher.check();
     await watcher.check();
     expect(calls).toEqual(["advertise 192.168.1.42"]);
+  });
+
+  it("advertises again on the same addresses after a socket error closed the responder", async () => {
+    let up = false;
+    let tries = 0;
+    const { watcher } = rig(["192.168.1.42"], {
+      advertise: async () => {
+        tries += 1;
+        up = true;
+        return true;
+      },
+      responderStillUp: () => up,
+    });
+    await watcher.check();
+    up = false;
+    await watcher.check();
+    await watcher.check();
+    expect(tries).toBe(2);
   });
 
   it("re-advertises when DHCP moves the machine", async () => {
