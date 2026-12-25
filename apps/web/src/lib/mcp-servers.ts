@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 
+import { useRereadOn } from "@/lib/list-changes";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import type { api } from "@/state/api";
@@ -58,6 +59,7 @@ export function useMcpServers(): Inventory & { refresh: () => Promise<McpServerS
   const read = () => inventoryOf(device);
   const current = useSyncExternalStore(subscribe, read, read);
   useEffect(() => { void loadMcpServers(request, device); }, [request, device]);
+  useRereadOn(["mcp.changed"], () => void loadMcpServers(request, device));
   return { ...current, refresh: () => loadMcpServers(request, device) };
 }
 

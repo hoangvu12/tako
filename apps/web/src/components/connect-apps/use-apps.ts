@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { useRereadOn } from "@/lib/list-changes";
 import { useStore } from "@/state/store";
 import { connectorDescription } from "@/lib/app-catalog";
 import { loadAppListings } from "@/lib/app-listings";
@@ -110,6 +111,8 @@ export function useApps({ forBot, open, openServers }: { forBot: boolean; open: 
     listLogins(request).then((answer) => { if (alive) setOnePassword(answer.onePassword ?? { connected: false }); }).catch(() => { if (alive) setOnePassword(null); });
     return () => { alive = false; };
   }, [request]);
+
+  useRereadOn(["logins"], () => { listLogins(request).then((answer) => setOnePassword(answer.onePassword ?? { connected: false }), () => {}); });
 
   const listings = useMemo(() => new Map((connections.listings ?? []).map((listing) => [listing.id, listing])), [connections.listings]);
   const ready = (connections.ready && remote.settled && mcpServers !== null) || waited;

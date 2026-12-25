@@ -3,19 +3,24 @@ import { join } from "node:path";
 import { beforeEach, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "../config.ts";
-import { botsWithSkills, skillInApp } from "../testing/app-skills.ts";
+import { botsWithSkills, skillInApp, switchedOn } from "../testing/app-skills.ts";
+import { ensureTaskWorkspace } from "../workspace.ts";
 import { APP_SKILLS_DIR, skillFolder } from "./files.ts";
 import { appSkill } from "./list.ts";
-import { taskFolderWithSkills } from "./links.ts";
+import { linkTurnSkills } from "./links.ts";
 
-const FAMILIES = [".claude/skills", ".agents/skills", ".grok/skills"];
+const FAMILIES = [".claude/skills", ".agents/skills"];
 
 beforeEach(() => rmSync(APP_SKILLS_DIR, { recursive: true, force: true }));
 
 function thread(on: string[]) {
   for (const name of on) if (!appSkill(name)) skillInApp(name, { files: { "scripts/run.py": "print(1)\n" } });
   const { store, skills, newBot } = botsWithSkills(), bot = newBot({}, on);
-  const folder = () => taskFolderWithSkills(bot.id, "task", skills.turnSkills(store.bot(bot.id)!));
+  const folder = () => {
+    const at = ensureTaskWorkspace(bot.id, "task");
+    linkTurnSkills(at, switchedOn(skills, store.bot(bot.id)!));
+    return at;
+  };
   return { skills, bot, folder };
 }
 

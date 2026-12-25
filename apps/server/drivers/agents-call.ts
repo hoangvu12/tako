@@ -50,7 +50,7 @@ import { callStatusTool } from "./agents-status-tool.ts";
 import { callSendMessageTool, SEND_MESSAGE_TOOL } from "./agents-send-message-tool.ts";
 import { recallLink } from "./recall-link.ts"; import { callEngineList } from "./agents-thread-tools.ts";
 import { callTrackedTaskTool, TRACKED_TASK_TOOL_NAMES } from "./agents-tracked-tasks.ts";
-import { callRemoteThread, remoteThreadLines, threadState } from "./agents-remote-threads.ts"; import { callMessageThread, callWorkerThread, MESSAGE_THREAD_TOOL, READ_THREAD_TOOL, STOP_THREAD_TOOL } from "./agents-thread-messages.ts";
+import { callRemoteThread, remoteThreadLines, threadExists, threadState } from "./agents-remote-threads.ts"; import { callMessageThread, callWorkerThread, MESSAGE_THREAD_TOOL, READ_THREAD_TOOL, STOP_THREAD_TOOL } from "./agents-thread-messages.ts";
 
 /** What a turn with no computer still does: most "use your computer" asks are reads a page fetch answers. */
 export const NO_COMPUTER_NOTE = "\nNo computer is available here, but reading pages and searching the web need none: do every part of the task you can with those and your other tools, and say in one line only what setup would let you do the rest.";
@@ -418,14 +418,14 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
       body.modelSelection = { instanceId: fields.instanceId.trim(), model: fields.model.trim() };
     }
     const remote = typeof args.device === "string" && args.device.trim()
-      ? await callRemoteThread({ device: args.device, title, message, plain: args.plain === true, modelSelection: body.modelSelection }, context) : null;
+      ? await callRemoteThread({ ...body, device: args.device, plain: args.plain === true }, context) : null;
     if (remote && !("here" in remote)) return remote;
     const r = await api("/api/internal/threads", { method: "POST", body: JSON.stringify(body) });
     if (r.error && r.state !== "failed") return { text: `Couldn't open that thread: ${String(r.error)}`, isError: true };
     const threadTitle = String(r.title), threadId = String(r.threadId);
     const opened = `Opened thread #${threadTitle} on yourself${remote ? ` here on ${remote.here}, this device` : ""} [thread id: ${threadId}].`;
     const tracked = typeof r.taskId === "string" ? ` Task ${r.taskId}.` : "";
-    if (r.existing === true) return { text: `Task ${String(r.taskId)} already has thread #${threadTitle} [thread id: ${threadId}] (${String(r.state)}), so nothing new started. Send more to it with message_thread.` };
+    if (r.existing === true) return { text: threadExists(r) };
     const servers = Array.isArray(r.mcp) ? ` Its MCP servers: ${r.mcp.join(" ")}` : "";
     const back = `Its result comes back here and resumes you: end your turn, and do not wait for it or check on it in this turn.${tracked}${servers}`;
     if (r.state === "running") return { text: `${opened} It is running now. ${back}` };

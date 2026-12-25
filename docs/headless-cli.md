@@ -181,8 +181,9 @@ tako events --job 3f2a… --until-settled > events.jsonl
 
 One JSON line per event: messages as they are written and changed, threads
 and bots. `--kind` names the kinds to print instead of those
-(`--kind message,runtime` is messages and token-level events); `--screens`
-adds live screen frames. `--thread ID` (repeatable) keeps one conversation's
+(`--kind message,runtime` is messages and token-level events; `runtime` says that
+a bot is thinking and which tools run, without the thinking text or tool details);
+`--screens` adds live screen frames. `--thread ID` (repeatable) keeps one conversation's
 events; `--job ID` follows every conversation of that job as it grows, and
 `--until-settled` ends when the job does, with its exit code. After a dropped
 connection it resumes from where it was; the server's first line says whether

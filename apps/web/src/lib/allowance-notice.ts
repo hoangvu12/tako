@@ -1,6 +1,7 @@
 // The weekly allowance outside Usage & Billing: one quiet app notice at 80% and one at 100% (never a chat line), and
 // the small line above the message box while the week's limit is reached. Owners only: anyone else gets nothing.
 import { useEffect, useState } from "react";
+import { useRereadOn } from "@/lib/list-changes";
 import { api } from "@/state/store";
 import { whenServerHas } from "./server-compat";
 import type { AllowanceReport } from "./spend";
@@ -18,6 +19,7 @@ function usePolled<T>(load: () => Promise<T>): [T | null, (next: T | null) => vo
     window.addEventListener("focus", read);
     return () => { active = false; clearInterval(timer); window.removeEventListener("focus", read); };
   }, [load]);
+  useRereadOn(["usage"], () => void load().then(setValue, () => setValue(null)));
   return [value, setValue];
 }
 

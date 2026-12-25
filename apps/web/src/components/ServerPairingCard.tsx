@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useRereadOn } from "@/lib/list-changes";
 import { requireUserPresence } from "@/lib/user-presence";
 import { Globe, Shield } from "../icons";
 
@@ -65,6 +66,8 @@ export function ServerPairingCard({ connect }: { connect: ReactNode }) {
       if (canPairDevices(state)) void loadDevices();
     });
   }, []);
+
+  useRereadOn(["sign-ins"], () => { if (canPairDevices(session)) void loadDevices(); });
 
   useEffect(() => {
     if (!offer) return;

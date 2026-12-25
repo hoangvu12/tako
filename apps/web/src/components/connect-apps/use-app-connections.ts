@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { useRereadOn } from "@/lib/list-changes";
 import { appListingsNow, loadAppListings } from "@/lib/app-listings";
 import { cancelAppSignIn, startAppSignIn, useAppSignIn, type AppSignInFlow, type AppSignInRequest } from "@/lib/app-sign-in";
 import { THIS_DEVICE } from "@/lib/device-facts";
@@ -72,6 +73,7 @@ export function useAppConnections(): AppConnections {
   }, [reloads, device]);
 
   const reload = () => setReloads((count) => count + 1);
+  useRereadOn(["connected-apps"], reload);
   useEffect(() => {
     const back = () => { if (document.visibilityState === "visible") reload(); };
     window.addEventListener("focus", back);

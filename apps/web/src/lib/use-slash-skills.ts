@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "@/state/store";
+import { SKILLS_FRAME } from "../../../../packages/shared/app-skills";
 import type { SlashSkill } from "./composer-commands";
+import { useRereadOn } from "./list-changes";
 
 interface SkillsResponse {
   skills?: Array<{ name?: unknown; description?: unknown; enabled?: unknown; project?: unknown }>;
@@ -16,6 +18,8 @@ export function enabledSlashSkills(body: SkillsResponse | null | undefined): Sla
 }
 
 export function useSlashSkills(botId: string | undefined, threadId: string, active: boolean): SlashSkill[] {
+  const [reads, setReads] = useState(0);
+  useRereadOn([SKILLS_FRAME], () => setReads((count) => count + 1));
   const [skills, setSkills] = useState<{ botId: string; list: SlashSkill[] } | null>(null);
   useEffect(() => {
     if (!botId || !active) return;
@@ -25,8 +29,8 @@ export function useSlashSkills(botId: string | undefined, threadId: string, acti
       .catch(() => { if (!cancelled) setSkills({ botId, list: [] }); });
     return () => {
       cancelled = true;
-      setSkills(null);
     };
-  }, [botId, threadId, active]);
+  }, [botId, threadId, active, reads]);
+  useEffect(() => () => setSkills(null), [botId, threadId, active]);
   return active && skills && skills.botId === botId ? skills.list : [];
 }
