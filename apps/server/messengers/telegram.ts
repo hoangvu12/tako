@@ -247,6 +247,7 @@ export function createTelegramPoller(deps: TelegramPollerDeps) {
         await Promise.race([stopped, sleep(error instanceof TelegramError && error.retryAfterMs ? error.retryAfterMs : Math.min(60_000, 2_000 * 2 ** Math.min(failures, 5)))]);
         continue;
       }
+      if (signal.aborted) return;
       failures = 0;
       deps.onState("online");
       let failed = false;
