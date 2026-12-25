@@ -9,7 +9,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parse as parseYaml } from "yaml";
 
-import type { BotLook, BotMoveSource, FoundApp } from "../../packages/shared/bot-move.ts";
+import type { BotLook, FoundApp } from "../../packages/shared/bot-move.ts";
 import type { GrokApp, GrokBot, GrokRoutine, GrokSkill } from "../../packages/shared/grok-import.ts";
 import type { PackageRoutineSchedule } from "../../packages/shared/package-format.ts";
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
@@ -619,57 +619,6 @@ function hermesJobs(reader: Reader, dir: string, now: number): GrokRoutine[] {
   });
 }
 
-// dusk bot's own earlier builds: ~/.openmausbot and ~/.opengrokbot, the same layout as dusk bot's folder (bots.json,
-// workspaces/<id>/ with MEMORY.md, memory/ and skills/, routines.json). A first start moves an old folder in; one is
-// left behind only when the new folder already had bots.
-const OWN_OLD_HOMES = [{ dir: ".openmausbot", app: "your earlier dusk bot" }, { dir: ".opengrokbot", app: "your earlier dusk bot" }] as const;
-
-function readOwnOld(machine: SetupMachine, dataDir: string | undefined): FoundApp[] {
-  const current = dataDir ? machine.fs.realpath(dataDir) ?? dataDir : null;
-  return OWN_OLD_HOMES.flatMap(({ dir, app }) => {
-    const root = join(machine.home, dir);
-    const info = machine.fs.lstat(root);
-    if (!info?.isDirectory() || (current && (machine.fs.realpath(root) ?? root) === current)) return [];
-    const reader = new Reader(machine, root);
-    const registry = reader.machine.fs.lstat(join(root, "bots.json")) ? reader.read(join(root, "bots.json"), 16 * 1024 * 1024) : null;
-    const records = registry === null ? [] : loose(() => JSON.parse(registry));
-    if (registry !== null && !Array.isArray(records)) reader.note(join(root, "bots.json"));
-    const routineDoc = machine.fs.lstat(join(root, "routines.json")) ? reader.readObject(join(root, "routines.json"), "json", 8 * 1024 * 1024) : null;
-    const routines = Array.isArray(routineDoc?.routines) ? routineDoc.routines.filter(isRecord) : [];
-    const bots = (Array.isArray(records) ? records : []).filter(isRecord)
-      .filter((record) => !record.hidden && !record.defaultBot && text(record.name) && typeof record.id === "string" && /^[\w-]{1,128}$/.test(record.id))
-      .slice(0, MAX_BOTS)
-      .map((record) => ownOldBot(reader, root, record, routines));
-    return bots.length ? [{ source: "openmausbot" as BotMoveSource, app, where: tilde(machine, root), bots, channels: [], unreadable: reader.unreadable }] : [];
-  });
-}
-
-function ownOldBot(reader: Reader, root: string, record: Record<string, unknown>, routines: Array<Record<string, unknown>>): GrokBot {
-  const id = record.id as string;
-  const bot = blankBot(text(record.name).slice(0, 100));
-  bot.title = text(record.title);
-  bot.description = text(record.description);
-  bot.instructions = redactSecretsInText(text(record.soul));
-  if (typeof record.color === "string") bot.color = record.color;
-  const workspace = join(root, "workspaces", id);
-  const files: Record<string, string> = {};
-  const memory = reader.read(join(workspace, "MEMORY.md"));
-  if (memory && memory.split(/\r?\n/).some((line) => /^\s*(?:[-*]|\d+\.)\s+\S/.test(line))) files["MEMORY.md"] = memory;
-  const topics = join(workspace, "memory");
-  for (const name of reader.isDir(topics) ? reader.files(topics).filter((file) => /\.md$/i.test(file)) : []) {
-    const body = reader.read(join(topics, name));
-    if (body && hasContent(body)) files[`memory/${name}`] = body;
-  }
-  bot.memoryFiles = files;
-  bot.skills = readSkills(reader, join(workspace, "skills"));
-  bot.routines = routines.filter((one) => one.botId === id).flatMap((one) => {
-    const prompt = text(one.prompt);
-    const schedule = isRecord(one.schedule) ? one.schedule as PackageRoutineSchedule : undefined;
-    return prompt ? [routine({ name: text(one.name) || "Routine", instruction: prompt, paused: one.enabled === false, ...(schedule ? { schedule } : {}) })] : [];
-  });
-  return bot;
-}
-
 // Claude Code's subagents (~/.claude/agents/*.md) and Gemini CLI's (~/.gemini/agents/*.md): Markdown with YAML
 // frontmatter (name, description, and for Claude Code a colour; tools, model and MCP servers), the body its system
 // prompt. Each becomes a bot of its own.
@@ -722,10 +671,10 @@ function agentFileBot(raw: string, file: string, app: string): GrokBot[] {
 }
 
 /** Every other agent app's bots on this computer. One app that can't be read costs the others nothing. */
-export function lookForBots(machine: SetupMachine, options: { dataDir?: string; now?: number } = {}): BotLook {
+export function lookForBots(machine: SetupMachine, options: { now?: number } = {}): BotLook {
   const now = options.now ?? Date.now();
   const tries: Array<() => FoundApp[]> = [
-    () => readOpenClaw(machine, now), () => readHermes(machine, now), () => readAgentFolders(machine), () => readOwnOld(machine, options.dataDir),
+    () => readOpenClaw(machine, now), () => readHermes(machine, now), () => readAgentFolders(machine),
   ];
   return { apps: tries.flatMap((look) => loose(look) as FoundApp[] | undefined ?? []) };
 }

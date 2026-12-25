@@ -1,11 +1,11 @@
-import { chmodSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { channelLinks, lookForBots } from "./bot-move-local.ts";
 import { thisMachine, type SetupFs, type SetupMachine } from "./setup-import.ts";
-import { linkOldName, plantAgentTools, plantHermes, plantOpenClawEntries, plantOpenClawList, plantOpenClawStock, plantOpenMausBot, PNG, putter, SENTINEL } from "./testing/agent-app-fixtures.ts";
+import { linkOldName, plantAgentTools, plantHermes, plantOpenClawEntries, plantOpenClawList, plantOpenClawStock, PNG, putter, SENTINEL } from "./testing/agent-app-fixtures.ts";
 
 const homes: string[] = [];
 afterEach(() => {
@@ -245,37 +245,8 @@ describe("Claude Code's and Gemini CLI's own agents", () => {
   });
 });
 
-describe("dusk bot's older builds", () => {
-  it("reads the bots of a left-behind ~/.openmausbot, not its helper, hidden bots or chats", () => {
-    const home = newHome();
-    const secrets = plantOpenMausBot(home);
-    const machine = machineAt(home);
-    const app = lookForBots(machine, { dataDir: join(home, ".duskbot") }).apps[0]!;
-    expect(app).toMatchObject({ source: "openmausbot", app: "your earlier dusk bot", where: "~/.openmausbot" });
-    expect(app.bots).toHaveLength(1);
-    expect(app.bots[0]).toMatchObject({ name: "Ledger", title: "Bookkeeper", color: "teal", instructions: "You track every expense and flag anything odd." });
-    expect(Object.keys(app.bots[0]!.memoryFiles!)).toEqual(["MEMORY.md", "memory/vendors.md"]);
-    expect(app.bots[0]!.routines[0]).toMatchObject({ name: "Month end", schedule: { type: "daily", time: "09:00", weekdays: [1] } });
-    for (const secret of secrets) expect(machine.opened).not.toContain(secret);
-  });
-
-  it("is not offered when it is the folder in use, or a link left by the move", () => {
-    const home = newHome();
-    plantOpenMausBot(home);
-    expect(lookForBots(machineAt(home), { dataDir: join(home, ".openmausbot") }).apps).toEqual([]);
-    const moved = newHome();
-    plantOpenMausBot(moved);
-    linkOldName(moved, ".opengrokbot", ".openmausbot");
-    expect(lookForBots(machineAt(moved), { dataDir: join(moved, ".openmausbot") }).apps).toEqual([]);
-  });
-
-  it("answers nothing on a computer with none of these apps, and survives a corrupt registry", () => {
-    expect(lookForBots(machineAt(newHome())).apps).toEqual([]);
-    const home = newHome();
-    putter(home)(".openmausbot/bots.json", "[{");
-    writeFileSync(join(home, ".openmausbot", "routines.json"), "{");
-    expect(lookForBots(machineAt(home), { dataDir: join(home, ".duskbot") }).apps).toEqual([]);
-  });
+it("answers nothing on a computer with none of these apps", () => {
+  expect(lookForBots(machineAt(newHome())).apps).toEqual([]);
 });
 
 describe("chat apps that move along", () => {

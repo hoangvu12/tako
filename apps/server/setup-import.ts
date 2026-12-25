@@ -156,7 +156,6 @@ export function setupPaths(machine: SetupMachine) {
       pi: [join(piDir, "skills")],
       openclaw: [join(home, ".openclaw"), join(home, ".openclaw", "workspace"), join(home, ".openclaw", "agents")],
       hermes: [join(home, ".hermes", "state.db"), join(home, ".hermes", "sessions"), join(home, ".hermes", "memories")],
-      openmausbot: [join(home, ".openmausbot"), join(home, ".opengrokbot")],
     } satisfies Partial<Record<ActivitySource, string[]>>,
     /** Where each app keeps its conversations: listed by name and dated by change time, never opened. */
     usage: {

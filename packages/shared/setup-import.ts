@@ -14,7 +14,7 @@ export type InstructionsSource = Extract<SetupSource, "claudeCode" | "codex" | "
 export interface MemoryTopics { preferences: boolean; aboutYou: boolean; workStyle: boolean; projects: number }
 
 /** A tool or agent app whose last use is told by when its files last changed. */
-export type ActivitySource = SetupSource | "openclaw" | "hermes" | "openmausbot";
+export type ActivitySource = SetupSource | "openclaw" | "hermes";
 
 /** Names only, never a file's contents or an env or header value. Everything listed is new here. */
 export interface SetupDetection {

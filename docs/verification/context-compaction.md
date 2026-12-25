@@ -112,9 +112,6 @@ A later checkpoint carries the earlier one's quotes, identifiers and archive
 lines forward. The replay labels it reference only and points the model at
 `session_search` for exact details.
 
-`scripts/compaction-eval/` measures recall of early facts and task
-continuation across two folds of a 42-turn chat on a live model.
-
 ## ACP agents' own readings
 
 An ACP agent reports how full its context is (`usage_update`).

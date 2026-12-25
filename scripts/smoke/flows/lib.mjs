@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,16 +7,6 @@ import { APP_SIZE, typedWords, walkthrough } from "./recorder.mjs";
 export { typedWords };
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-
-export function envValue(name, file = process.env.DUSK_ENV_FILE || join(homedir(), ".config", "duskbot", "dusk.env")) {
-  if (process.env[name]) return process.env[name];
-  if (!existsSync(file)) return null;
-  for (const line of readFileSync(file, "utf8").split("\n")) {
-    const match = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
-    if (match && match[1] === name) return match[2].replace(/^["']|["']$/g, "");
-  }
-  return null;
-}
 
 const js = (value) => JSON.stringify(value);
 

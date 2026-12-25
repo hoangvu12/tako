@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { reducedMotion } from "@/lib/onboarding";
-import { cssBezier, pacedInOut, pacedMs, pacedOut } from "@/lib/motion-speed";
+import { cssBezier, MOTION, pacedMs } from "@/lib/motion-speed";
 
 /** How a card above the composer comes and goes, so the composer and the chat never jump. It comes in with a fade and a
  * short rise, the slot's height following; it leaves by fading where it is while the slot's height collapses under it,
@@ -10,8 +10,8 @@ export const NOTICE_MOTION = {
   fadeOutMs: pacedMs(140),
   collapseMs: pacedMs(200),
   rise: 6,
-  ease: cssBezier(pacedOut([0.22, 1, 0.36, 1])),
-  collapseEase: cssBezier(pacedInOut([0.645, 0.045, 0.355, 1])),
+  ease: cssBezier(MOTION.easeOut),
+  collapseEase: cssBezier(MOTION.easeInOut),
 } as const;
 
 const canAnimate = (node: Element) => typeof (node as HTMLElement).animate === "function";

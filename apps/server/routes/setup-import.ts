@@ -59,7 +59,7 @@ export function createSetupImportRoutes(deps: SetupImportRouteDeps): RouteHandle
       if (!parsed.success || !deps.connectChannel || !deps.botExists?.(parsed.data.botId)) return json(res, 400, { error: "send { ref, botId } for a bot that moved in" });
       const { ref, botId } = parsed.data;
       const here = machine();
-      const found = lookForBots(here, { dataDir: deps.dataDir ?? DATA_DIR }).apps.some((app) => app.bots.some((bot) => bot.channelRef === ref));
+      const found = lookForBots(here).apps.some((app) => app.bots.some((bot) => bot.channelRef === ref));
       if (!found) return json(res, 404, { error: "That app's chat apps are no longer there." });
       const results = [];
       for (const link of channelLinks(here, ref)) {
@@ -77,7 +77,7 @@ export function createSetupImportRoutes(deps: SetupImportRouteDeps): RouteHandle
       if (!deps.local || auth.kind !== "loopback" || auth.trust === "service") return json(res, 403, { error: LOCAL_ONLY });
       res.setHeader("Cache-Control", "no-store");
       const downloads = new URL(req.url ?? "", "http://local").searchParams.get("downloads") !== "0";
-      return json(res, 200, path === GROK_LOOK_PATH ? lookForGrokBot(machine(), { downloads }) : lookForBots(machine(), { dataDir: deps.dataDir ?? DATA_DIR }));
+      return json(res, 200, path === GROK_LOOK_PATH ? lookForGrokBot(machine(), { downloads }) : lookForBots(machine()));
     }
     if (path !== SETUP_IMPORT_PATH) return PASS;
     if (method !== "GET" && method !== "POST") return json(res, 405, { error: "method not allowed" });
