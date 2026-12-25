@@ -1,27 +1,28 @@
 import { savedHereIfAllowed } from "./saved.ts";
 
-/** Where the identity of the server this app paired with is kept. */
-export interface SealPin {
+export interface ServerIdentityPin {
   read(): Promise<string | null>;
   save(identity: string): Promise<void>;
 }
 
 const PAGE_KEY = "tako.seal.identity";
 
-const pagePin: SealPin = {
+const pagePin: ServerIdentityPin = {
   read: async () => savedHereIfAllowed()?.getItem(PAGE_KEY) ?? null,
   save: async (identity) => { savedHereIfAllowed()?.setItem(PAGE_KEY, identity); },
 };
 
-let placePin: SealPin | null = null;
+let placePin: ServerIdentityPin | null = null;
 
-/** Null on this computer's own server, which no device pairs with. */
-export function currentSealPin(): SealPin | null {
-  const page = (globalThis as { location?: { protocol: string } }).location;
-  return placePin ?? (page?.protocol === "https:" ? pagePin : null);
+function pageIsOnAPairedServer(): boolean {
+  return (globalThis as { location?: { protocol: string } }).location?.protocol === "https:";
 }
 
-export function pinSealsTo(pin: SealPin | null): void {
+export function currentSealPin(): ServerIdentityPin | null {
+  return placePin ?? (pageIsOnAPairedServer() ? pagePin : null);
+}
+
+export function pinSealsTo(pin: ServerIdentityPin | null): void {
   placePin = pin;
 }
 

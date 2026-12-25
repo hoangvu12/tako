@@ -122,7 +122,7 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
     throw new Error("invalid trusted approval-mode request timeout");
   }
   const pending = new Map();
-  const recovering = new Set();
+  const possibleGrants = new Set();
   const usedRequestIds = new Set();
 
   function nextMessage(botId, mode, acknowledgeLocalAuto = false, threadId, modelSelection, updateBotDefault, threadOnly = false, allThreads = false, refreshPermissions = false) {
@@ -139,7 +139,7 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
   const overlaps = (older, newer) => older.allThreads || newer.allThreads || changedThread(older) === changedThread(newer);
 
   function recordNewer(newer) {
-    for (const older of [...pending.values(), ...recovering]) {
+    for (const older of [...pending.values(), ...possibleGrants]) {
       if (older === newer || older.proc !== newer.proc || older.botId !== newer.botId) continue;
       if (overlaps(older, newer)) older.newer.push(newer);
     }
@@ -152,7 +152,7 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
     clearTimeout(request.timer);
     request.settled = true;
     action(request);
-    for (const older of recovering) recover(older);
+    for (const older of possibleGrants) revokePossibleGrantThenReject(older);
   }
 
   function succeed(requestId, bot) {
@@ -225,11 +225,11 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
     return [...(chosenSince.has(undefined) ? [] : [{}]), ...threads.map((task) => ({ threadId: task.threadId, threadOnly: true }))];
   }
 
-  /** A Full/Custom request may be durable though its reply was lost: revoke it on the same port before failing,
-   * once every newer choice it overlaps has an answer, and leave the ones that were applied. */
-  function recover(failed) {
-    if (failed.newer.some((choice) => !choice.settled)) return;
-    recovering.delete(failed);
+  const awaitsNewerChoice = (failed) => failed.newer.some((choice) => !choice.settled);
+
+  function revokePossibleGrantThenReject(failed) {
+    if (awaitsNewerChoice(failed)) return;
+    possibleGrants.delete(failed);
     const { error } = failed;
     Promise.all(scopesToRevoke(failed).map((scope) => request(failed.proc, failed.botId, "ask", scope))).then(
       () => failed.reject(error),
@@ -249,7 +249,7 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
         return;
       }
       waiting.error = error;
-      recovering.add(waiting);
+      possibleGrants.add(waiting);
     });
   }
 
@@ -394,9 +394,9 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000 } =
 
   function rejectProcess(proc, reason = "The embedded bot server stopped") {
     const error = reason instanceof Error ? reason : new Error(String(reason));
-    for (const failed of recovering) {
+    for (const failed of possibleGrants) {
       if (failed.proc !== proc) continue;
-      recovering.delete(failed);
+      possibleGrants.delete(failed);
       failed.reject(error);
     }
     for (const [requestId, request] of pending) {

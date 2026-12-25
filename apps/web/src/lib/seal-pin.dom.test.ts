@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import type { CardSealKey } from "../../../../packages/shared/saved-secrets";
 import { setLocale } from "@/lib/i18n";
-import { keepSealIdentity, sendSealed } from "@/lib/sealed-send";
+import { saveServerIdentityIfMissing, sendSealed } from "@/lib/sealed-send";
 import { onDevice } from "@/lib/on-device";
 import { pairWithCode } from "@/lib/session";
 import { api } from "@/state/api";
@@ -24,7 +24,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("a page signed in before keeps its server from its next visit, refuses another one, and takes it once paired again", async () => {
   sealKey = createCardSealer().publicKey();
-  await keepSealIdentity();
+  await saveServerIdentityIfMissing();
 
   sealKey = createCardSealer().publicKey();
   await expect(save()).rejects.toThrow("link it again");
@@ -35,7 +35,7 @@ it("a page signed in before keeps its server from its next visit, refuses anothe
 
 it("another of the person's devices keeps its own identity", async () => {
   sealKey = createCardSealer().publicKey();
-  await keepSealIdentity();
+  await saveServerIdentityIfMissing();
   sealKey = createCardSealer().publicKey();
   expect(await save(onDevice(api, "laptop"))).toBe(sealKey.keyId);
 });

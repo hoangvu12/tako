@@ -80,7 +80,7 @@ async function chooseRoot(): Promise<React.ReactNode> {
     return <DesktopViewer />;
   }
   startSyncedPrefs();
-  void import("./lib/sealed-send").then(({ keepSealIdentity }) => keepSealIdentity()).catch(() => {});
+  void import("./lib/sealed-send").then(({ saveServerIdentityIfMissing }) => saveServerIdentityIfMissing()).catch(() => {});
   const { default: App } = await (appPage ?? loadApp());
   return <App />;
 }

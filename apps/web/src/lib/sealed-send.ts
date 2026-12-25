@@ -3,7 +3,7 @@ import type { ConfigStatus } from "@/state/config-status";
 import { api, ApiError } from "@/state/api";
 import { t } from "@/lib/i18n";
 import { sealValues, SealTrustError, trustSealKey } from "@/lib/card-seal";
-import { currentSealPin, pinSealsTo, type SealPin } from "@/lib/seal-pin";
+import { currentSealPin, pinSealsTo, type ServerIdentityPin } from "@/lib/seal-pin";
 
 const sealKeys = new Map<typeof api, Promise<CardSealKey>>();
 
@@ -14,21 +14,24 @@ function sealKey(request: typeof api): Promise<CardSealKey> {
   return key;
 }
 
-/** Every seal from here on is for the place `pin` belongs to; null is the page's own server. */
-export function sealForPlace(pin: SealPin | null): void {
+function sealFor(pin: ServerIdentityPin | null): void {
   pinSealsTo(pin);
   sealKeys.delete(api);
 }
 
-/** Saves the identity of the server this device is connected to, unless one is saved. */
-export async function keepSealIdentity(): Promise<void> {
+export const sealForPlace = (pin: ServerIdentityPin): void => sealFor(pin);
+export const sealForPageServer = (): void => sealFor(null);
+
+export async function saveServerIdentityIfMissing(): Promise<void> {
   const pin = currentSealPin();
   if (!pin || await pin.read() !== null) return;
   const { sealKey: key } = await api<{ sealKey: CardSealKey }>("/api/seal-key");
   if (pin === currentSealPin()) await trustSealKey(key, pin);
 }
 
-export const sealPinOf = (request: typeof api): SealPin | null => request === api ? currentSealPin() : null;
+const goesToPairedServer = (request: typeof api): boolean => request === api;
+
+export const sealPinOf = (request: typeof api): ServerIdentityPin | null => goesToPairedServer(request) ? currentSealPin() : null;
 
 const offeredKey = (error: unknown): CardSealKey | undefined => {
   const offered = error instanceof ApiError ? error.body?.sealKey : undefined;
