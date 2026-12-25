@@ -29,6 +29,7 @@ import { EnginesSettings } from "./EnginesSettings";
 import { ImportSettings } from "./ImportSettings";
 import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
 import { KeepAwakeGroup } from "./KeepAwakeGroup";
+import { KeptChoicesOf } from "./KeptRows";
 import { PHONE_ADVANCED_PAGE, PLACE_SERVER_PAGE } from "./settings-page-ids";
 import { AddOwnServerPage } from "./AddPlaceSettings";
 import { WorkspacesGroup } from "./WorkspacesSettings";
@@ -89,6 +90,7 @@ export function AccountRows() {
         <span data-panel-value="" className="shrink-0 text-[13px] leading-[18px] text-ink-secondary">{t(name ? "settings.simple.account.edit" : "settings.simple.account.add")}</span>
         <ChevronRight size={14} aria-hidden="true" className="-mr-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
       </button>
+      <KeptChoicesOf titles={[t("settings.profile.nameLabel"), t("phone.signIn.email"), t("settings.profile.forBots"), t("settings.profile.avatar.choose")]} />
       <AnimatePresence>{editing && <ProfileDialog key="profile" onClose={() => setEditing(false)} />}</AnimatePresence>
     </>
   );

@@ -7963,5 +7963,11 @@
   "chatApps.sentTo": "Sent to {app}",
   "chatApps.notSentTo": "Not sent to {app}",
   "settings.bots.hint.chatApps": "Talk to it from Telegram or Discord",
-  "appSkills.instructions": "Instructions"
+  "appSkills.instructions": "Instructions",
+  "kept.value": "From {device}, {date}: {value}",
+  "kept.value.undated": "From {device}: {value}",
+  "kept.version": "Another version from {device}, saved {date}",
+  "kept.version.undated": "Another version from {device}",
+  "kept.use": "Use this",
+  "kept.remove": "Remove"
 }

@@ -4,6 +4,7 @@ import { useOptimisticSwitch } from "./ui/optimistic-switch";
 import { SYSTEM_SWITCH_ROOM, useSystemControl } from "@/lib/system-control";
 import { ChevronRight } from "../icons";
 import { Icon, type IconName } from "./Icon";
+import { KeptChoices } from "./KeptRows";
 import { rowCls, rowEndCls, RowMark, RowText } from "./ListRows";
 import { useSpot } from "./settings-spot";
 
@@ -97,12 +98,15 @@ export function SettingRow({ title, subtitle, icon, children, message }: {
 }) {
   const titleId = useId();
   return (
-    <div role="group" aria-labelledby={titleId} data-setting-row="" className={cn(rowCls, "flex-wrap")}>
-      {icon && <RowMark>{typeof icon === "string" ? <Icon name={icon} size={15} className="text-ink-secondary" /> : icon}</RowMark>}
-      <RowText title={title} hint={subtitle} titleId={titleId} />
-      <div className={cn(rowEndCls, "sm:max-w-[60%]")}>{children}</div>
-      {message && <div className="basis-full text-[12px]">{message}</div>}
-    </div>
+    <>
+      <div role="group" aria-labelledby={titleId} data-setting-row="" className={cn(rowCls, "flex-wrap")}>
+        {icon && <RowMark>{typeof icon === "string" ? <Icon name={icon} size={15} className="text-ink-secondary" /> : icon}</RowMark>}
+        <RowText title={title} hint={subtitle} titleId={titleId} />
+        <div className={cn(rowEndCls, "sm:max-w-[60%]")}>{children}</div>
+        {message && <div className="basis-full text-[12px]">{message}</div>}
+      </div>
+      <KeptChoices title={title} underMark={icon !== undefined} />
+    </>
   );
 }
 

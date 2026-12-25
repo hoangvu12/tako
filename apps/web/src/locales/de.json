@@ -6903,5 +6903,11 @@
   "chatApps.sentTo": "An {app} gesendet",
   "chatApps.notSentTo": "Nicht an {app} gesendet",
   "settings.bots.hint.chatApps": "Schreib ihm über Telegram oder Discord",
-  "appSkills.instructions": "Anweisungen"
+  "appSkills.instructions": "Anweisungen",
+  "kept.value": "Von {device}, {date}: {value}",
+  "kept.value.undated": "Von {device}: {value}",
+  "kept.version": "Andere Version von {device}, gespeichert {date}",
+  "kept.version.undated": "Andere Version von {device}",
+  "kept.use": "Diese verwenden",
+  "kept.remove": "Entfernen"
 }

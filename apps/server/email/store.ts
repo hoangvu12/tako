@@ -2,12 +2,12 @@
 // rest encrypted on a desktop and on a Cloud home alike. No route, card,
 // bot or log ever gets a password back; the box hides the data folder, so no bot's shell can open these files.
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
 import { listChanged } from "../list-changes.ts";
-import { EMAIL_ACCOUNTS_MAX } from "../../../packages/shared/email.ts";
+import { forgetKept, keptSchema, type KeptIn } from "../home/kept-values.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
 
@@ -23,23 +23,24 @@ const accountSchema = z.object({
   smtp: serverSchema.optional(),
   connectedAt: z.number(),
   problem: z.string().max(400).optional(),
+  connectedOn: z.object({ id: z.string(), name: z.string() }).optional(),
 });
-const fileSchema = z.object({ version: z.literal(1), accounts: z.array(accountSchema).max(EMAIL_ACCOUNTS_MAX) });
+export const mailboxesFile = z.object({ version: z.literal(1), accounts: z.array(accountSchema), kept: z.array(keptSchema(accountSchema)).default([]) });
 
 export type EmailServer = z.infer<typeof serverSchema>;
 /** One mailbox with its password. Server-only. */
 export type EmailAccount = z.infer<typeof accountSchema>;
-type StoreFile = z.infer<typeof fileSchema>;
+export type MailboxesFile = z.infer<typeof mailboxesFile>;
 
-const EMPTY: StoreFile = { version: 1, accounts: [] };
+const EMPTY: MailboxesFile = { version: 1, accounts: [], kept: [] };
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 export class EmailStore {
   private readonly file: string;
   private readonly keyFile: string;
-  private cache: StoreFile | null = null;
-  private unreadableWarned = false;
+  private cache: MailboxesFile | null = null;
+  private unreadable = false;
 
   constructor(dataDir: string) {
     this.file = join(dataDir, EMAIL_FILE);
@@ -58,32 +59,55 @@ export class EmailStore {
     return key;
   }
 
-  private read(): StoreFile {
+  private read(): MailboxesFile {
     if (this.cache) return this.cache;
-    let data = EMPTY;
-    if (existsSync(this.file)) {
+    if (!existsSync(this.file)) return (this.cache = EMPTY);
+    try {
       const key = this.key(false);
-      try {
-        if (!key) throw new Error("missing key");
-        data = fileSchema.parse(JSON.parse(decryptBrowserState(readFileSync(this.file), key)));
-      } catch {
-        // Never log an unreadable file's contents.
-        if (!this.unreadableWarned) console.warn("Email: the saved mailboxes could not be opened; connect them again");
-        this.unreadableWarned = true;
-      }
+      if (!key) throw new Error("missing key");
+      this.cache = mailboxesFile.parse(JSON.parse(decryptBrowserState(readFileSync(this.file), key)));
+      this.unreadable = false;
+      return this.cache;
+    } catch {
+      // Never log an unreadable file's contents.
+      if (!this.unreadable) console.warn("Email: the saved mailboxes could not be opened; connect them again");
+      this.unreadable = true;
+      return EMPTY;
     }
-    this.cache = data;
-    return data;
   }
 
-  private write(accounts: EmailAccount[]): void {
-    const parsed = fileSchema.parse({ version: 1, accounts });
-    const key = this.key(true)!;
-    mkdirSync(join(this.file, ".."), { recursive: true });
-    writeFileAtomic(this.file, encryptBrowserState(JSON.stringify(parsed), key), { mode: 0o600 });
+  private write(value: unknown): void {
+    const parsed = mailboxesFile.parse(value);
+    if (this.unreadable) renameSync(this.file, `${this.file}.unreadable-${Date.now()}`);
+    this.unreadable = false;
     this.cache = parsed;
+    if (parsed.accounts.length || parsed.kept.length) {
+      const key = this.key(true)!;
+      mkdirSync(join(this.file, ".."), { recursive: true });
+      writeFileAtomic(this.file, encryptBrowserState(JSON.stringify(parsed), key), { mode: 0o600 });
+    } else rmSync(this.file, { force: true });
     listChanged("mailboxes");
   }
+
+  exportAll(): MailboxesFile {
+    const all = this.read();
+    if (this.unreadable) throw new Error("The saved mailboxes could not be opened.");
+    return all;
+  }
+
+  importAll(value: unknown): void {
+    this.write(value);
+  }
+
+  readonly kept: KeptIn = {
+    list: () => this.read().kept.map(({ id, value, from, at }) => ({ id, of: "mailbox", name: value.address, entry: value.address, from, at })),
+    use: (id) => {
+      const { connectedOn: _elsewhere, ...account } = this.read().kept.find((one) => one.id === id)!.value;
+      const others = this.list().filter((other) => !same(other.address, account.address));
+      this.write({ version: 1, accounts: [...others, { ...account, connectedAt: Date.now() }], kept: forgetKept(this.read().kept, id) });
+    },
+    remove: (id) => this.write({ ...this.read(), kept: forgetKept(this.read().kept, id) }),
+  };
 
   list(): readonly EmailAccount[] {
     return this.read().accounts;
@@ -95,14 +119,13 @@ export class EmailStore {
 
   /** Adds a mailbox, or replaces the one at that address. */
   put(account: EmailAccount): void {
-    this.write([...this.list().filter((other) => !same(other.address, account.address)), account]);
+    this.write({ ...this.read(), accounts: [...this.list().filter((other) => !same(other.address, account.address)), account] });
   }
 
   remove(address: string): boolean {
     const kept = this.list().filter((account) => !same(account.address, address));
     if (kept.length === this.list().length) return false;
-    if (kept.length) this.write(kept);
-    else { this.cache = EMPTY; rmSync(this.file, { force: true }); }
+    this.write({ version: 1, accounts: kept, kept: this.read().kept.filter(({ value }) => !same(value.address, address)) });
     return true;
   }
 
@@ -116,6 +139,6 @@ export class EmailStore {
 
   /** The passwords, for secret redaction. */
   secretValues(): string[] {
-    return this.list().map((account) => account.password);
+    return [...this.list(), ...this.read().kept.map(({ value }) => value)].map((account) => account.password);
   }
 }

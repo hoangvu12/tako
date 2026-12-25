@@ -11,6 +11,7 @@ import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./te
 
 const ORDER_PREF = "duskbot.sidebarSectionOrder.v1";
 const ORDER = JSON.stringify(["section:Research-7f3a", "builtin:bots", "order-marker-51c2"]);
+const SHOWS = { timeout: 20_000 };
 const EMPTY_SECTION = "Research-7f3a";
 
 let linked: LinkedServers;
@@ -93,7 +94,7 @@ describe("a default account chosen on another device reaches Laptop C", () => {
   const choices = () => api<AccountChoices>(laptopC, "/api/connectors/account-choices").then((answer) => answer.body);
   const writersPick = async (slug: string) => (await choices()).bots[writerId]?.[slug];
   const takeDefault = async (slug: string, accountId: string) =>
-    expect((await api(laptopC, "/api/settings-sync/values", { method: "PUT", body: { key: `app.${slug}.account`, value: accountId, at: Date.now() + 1_000 } })).body).toEqual({ ok: true });
+    expect((await api(serverA, `/api/connectors/${slug}/account-choice`, { method: "PUT", body: { accountId } })).status).toBe(200);
 
   it("where a bot keeps the connected account it followed, until any device disconnects that account", async () => {
     const connect = async (label: string) => {
@@ -105,7 +106,7 @@ describe("a default account chosen on another device reaches Laptop C", () => {
     await expect.poll(async () => (await choices()).defaults.gmail, { timeout: 20_000 }).toBe(studio);
     const shop = await connect("Shop");
     await takeDefault("gmail", shop);
-    expect((await choices()).defaults.gmail).toBe(shop);
+    await expect.poll(async () => (await choices()).defaults.gmail, SHOWS).toBe(shop);
     expect(await writersPick("gmail")).toBe(studio);
 
     expect((await api(serverA, `/api/connectors/accounts/${studio}`, { method: "DELETE" })).status).toBe(200);
@@ -118,11 +119,45 @@ describe("a default account chosen on another device reaches Laptop C", () => {
       expect((await api(laptopC, "/api/mcp/servers", { method: "POST", body: { name, type: "http", url: "https://mcp.deepwiki.com/mcp" } })).status).toBe(201);
       expect((await api(laptopC, `/api/mcp/servers/${name}`, { method: "PATCH", body: { enabled: true } })).status).toBe(200);
     }
+    const switchedOn = async (server: LinkedServer) => (await api<{ servers: Array<{ name: string; enabled: boolean }> }>(server, "/api/mcp/servers")).body.servers.filter(({ enabled }) => enabled).map(({ name }) => name);
+    await expect.poll(() => switchedOn(serverA), SHOWS).toEqual(["deepwiki", "deepwiki-2"]);
+    expect(await switchedOn(laptopC)).toEqual(["deepwiki", "deepwiki-2"]);
     await takeDefault("mcp-deepwiki", "deepwiki-2");
-    expect(await writersPick("mcp-deepwiki")).toBe("deepwiki");
+    await expect.poll(() => writersPick("mcp-deepwiki"), SHOWS).toBe("deepwiki");
     expect((await api(laptopC, "/api/mcp/servers/deepwiki", { method: "DELETE" })).status).toBe(200);
     expect(await writersPick("mcp-deepwiki")).toBeUndefined();
   }, 30_000);
+});
+
+describe("the person's own things are the same on every device", () => {
+  it("a language, a look, a contact and the profile picture chosen on Laptop C show on Server A at once", async () => {
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const uploaded = await fetch(`${laptopC.url}/api/attachments`, { method: "POST", headers: { "content-type": "image/png" }, body: Buffer.from(png, "base64") });
+    const picture = `/api/attachments/${(await uploaded.json() as { path: string }).path.split(/[\\/]/).pop()}`;
+    expect((await api(laptopC, "/api/config", { method: "PATCH", body: { language: "de", profile: { name: "Alex", avatarUrl: picture } } })).status).toBe(200);
+    expect((await setPref(laptopC, "dusk-skin", "midnight")).body).toMatchObject({ ok: true });
+    expect((await api(laptopC, "/api/vault/contacts", { method: "POST", body: { name: "Mira", emails: ["mira@a.example"] } })).status).toBe(201);
+    await expect.poll(async () => {
+      const [{ body: config }, { body: vault }, ui] = await Promise.all([api(serverA, "/api/config"), api(serverA, "/api/vault/contacts"), prefs(serverA)]);
+      return [config.language, config.profile.name, config.profile.avatarUrl, ui["dusk-skin"]?.value, vault.contacts.map(({ name }: { name: string }) => name)];
+    }, SHOWS).toEqual(["de", "Alex", picture, "midnight", ["Mira"]]);
+    expect(Buffer.from(await (await fetch(`${serverA.url}${picture}`)).arrayBuffer()).toString("base64")).toBe(png);
+  }, 60_000);
+
+  it("what is changed on two devices while Home is away is offered on both afterwards, and either choice settles it everywhere", async () => {
+    await desktopD.stop();
+    try {
+      expect((await setPref(laptopC, "dusk-skin", "linen")).body).toMatchObject({ ok: true });
+      expect((await setPref(serverA, "dusk-skin", "meadow")).body).toMatchObject({ ok: true });
+    } finally {
+      await desktopD.start();
+    }
+    const kept = (server: LinkedServer) => api<{ kept: Array<{ id: string; name: string; value: unknown; from: string }> }>(server, "/api/kept-values").then((answer) => answer.body.kept);
+    await expect.poll(() => kept(serverA), SHOWS).toEqual([expect.objectContaining({ name: "ui.dusk-skin", value: "linen" })]);
+    await expect.poll(async () => (await prefs(laptopC))["dusk-skin"]?.value, SHOWS).toBe("meadow");
+    expect((await api(serverA, `/api/kept-values/${(await kept(serverA))[0]!.id}/use`, { method: "POST" })).body).toEqual({ kept: [] });
+    await expect.poll(async () => [(await prefs(laptopC))["dusk-skin"]?.value, await kept(laptopC)], SHOWS).toEqual(["linen", []]);
+  }, 90_000);
 });
 
 it("keeps Home's section list and section order only in Home's data folder", async () => {

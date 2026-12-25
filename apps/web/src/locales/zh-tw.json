@@ -4482,5 +4482,11 @@
   "chatApps.sentTo": "已傳送到 {app}",
   "chatApps.notSentTo": "未傳送到 {app}",
   "settings.bots.hint.chatApps": "從 Telegram 或 Discord 和它聊天",
-  "appSkills.instructions": "指令"
+  "appSkills.instructions": "指令",
+  "kept.value": "來自 {device}，{date}：{value}",
+  "kept.value.undated": "來自 {device}：{value}",
+  "kept.version": "{device} 上的另一個版本，儲存於 {date}",
+  "kept.version.undated": "{device} 上的另一個版本",
+  "kept.use": "使用這個",
+  "kept.remove": "移除"
 }

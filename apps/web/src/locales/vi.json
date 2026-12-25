@@ -3913,5 +3913,11 @@
   "chatApps.sentTo": "Đã gửi tới {app}",
   "chatApps.notSentTo": "Chưa gửi tới {app}",
   "settings.bots.hint.chatApps": "Trò chuyện từ Telegram hoặc Discord",
-  "appSkills.instructions": "Hướng dẫn"
+  "appSkills.instructions": "Hướng dẫn",
+  "kept.value": "Từ {device}, {date}: {value}",
+  "kept.value.undated": "Từ {device}: {value}",
+  "kept.version": "Phiên bản khác từ {device}, lưu {date}",
+  "kept.version.undated": "Phiên bản khác từ {device}",
+  "kept.use": "Dùng cái này",
+  "kept.remove": "Xóa"
 }

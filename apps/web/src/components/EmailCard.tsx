@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { sendSealed } from "@/lib/sealed-send";
-import { useDeviceApi } from "@/lib/other-device";
 import { EMAIL_ACCOUNTS_MAX, emailSealTarget, type EmailConnectAnswer, type EmailServerFields, type EmailStatus } from "../../../../packages/shared/email";
+import { KeptVersions } from "./KeptRows";
 import { Pill } from "./connect-apps/AppRow";
 import { AccountRow, AddRow, FormField, Note, SubmitRow } from "./connect-apps/detail-kit";
 import { gmailBoxes, type Mailboxes } from "./connect-apps/use-mailboxes";
@@ -30,8 +30,7 @@ export function EmailServerInputs({ value, onChange, className }: { value: Email
 }
 
 export function EmailCard({ mailboxes, say, gmailOnly = false }: { mailboxes: Mailboxes; say: (result: string | null) => void; gmailOnly?: boolean }) {
-  const { status, failed, reload, show } = mailboxes;
-  const request = useDeviceApi();
+  const { status, failed, request, reload, show } = mailboxes;
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [address, setAddress] = useState("");
@@ -86,9 +85,12 @@ export function EmailCard({ mailboxes, say, gmailOnly = false }: { mailboxes: Ma
       {accounts.length > 0 && (
         <Group title={t("connectApps.email.mailboxes")}>
           {accounts.map((account) => (
-            <AccountRow key={account.address} name={account.address} hint={account.problem ?? t(account.smtpHost ? "connectApps.email.readsAndSends" : "connectApps.email.readsOnly")}
-              tone={account.problem || !account.smtpHost ? "warn" : undefined} leaving={t("connectApps.email.leaving")} disconnectLabel={t("email.disconnect", { address: account.address })}
-              onDisconnect={async () => { say(null); show(await request<EmailStatus>(`/api/email/accounts/${encodeURIComponent(account.address)}`, { method: "DELETE" })); }} />
+            <Fragment key={account.address}>
+              <AccountRow name={account.address} hint={account.problem ?? t(account.smtpHost ? "connectApps.email.readsAndSends" : "connectApps.email.readsOnly")}
+                tone={account.problem || !account.smtpHost ? "warn" : undefined} leaving={t("connectApps.email.leaving")} disconnectLabel={t("email.disconnect", { address: account.address })}
+                onDisconnect={async () => { say(null); show(await request<EmailStatus>(`/api/email/accounts/${encodeURIComponent(account.address)}`, { method: "DELETE" })); }} />
+              <KeptVersions of="mailbox" entry={account.address} />
+            </Fragment>
           ))}
           {!adding && <AddRow name={t("email.addAnother")} hint={t("connectApps.email.count", { count: status.accounts.length, max: EMAIL_ACCOUNTS_MAX })} busy={full} onAdd={() => { setAdding(true); setError(null); say(null); }} />}
         </Group>
