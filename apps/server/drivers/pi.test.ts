@@ -442,7 +442,7 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(recorder.events.every((e) => e.turnId === turnId && e.provider === "piAgent")).toBe(true);
 
     const session = recorder.events.find((e) => e.type === "session.started")!;
-    expect((session as { sessionId: string }).sessionId).toMatch(/\/fake\/pi-session-\d+\.json/);
+    expect((session as { sessionId: string }).sessionId).toMatch(/pi-session-\d+\.json$/);
 
     const text = recorder.events.find(
       (e) => e.type === "item.completed" && (e as { itemType: string }).itemType === "assistant_text",
@@ -503,7 +503,7 @@ describe("PiDriver turns (fake CLI)", () => {
     const firstSession = recorder.events.find((e) => e.type === "session.started" && e.turnId === first.turnId) as
       | { sessionId: string }
       | undefined;
-    expect(firstSession?.sessionId).toMatch(/\/fake\/pi-session-\d+\.json/);
+    expect(firstSession?.sessionId).toMatch(/pi-session-\d+\.json$/);
 
     const second = await instance.adapter.sendTurn({
       threadId: "t-resume",
@@ -515,6 +515,43 @@ describe("PiDriver turns (fake CLI)", () => {
       | { sessionId: string }
       | undefined;
     expect(secondSession?.sessionId).toBe(firstSession?.sessionId);
+  });
+
+  it.each([
+    ["refuses to reopen", "switch-refused", true],
+    ["cancels reopening", "switch-cancelled", true],
+    ["no longer has", "happy", false],
+  ])("carries the conversation into a new session when pi %s the saved one, and says so", async (_label, mode, exists) => {
+    const dir = mkdtempSync(join(tmpdir(), "tako-pi-lost-"));
+    try {
+      const dump = join(dir, "dump.jsonl");
+      const saved = join(dir, "saved.json");
+      if (exists) writeFileSync(saved, "");
+      await create(mode, { FAKE_PI_DUMP: dump });
+      const { turnId } = await instance.adapter.sendTurn({
+        threadId: "t-pi-lost-" + randomUUID(), text: "and then?", system: "Standing rules.", resumeCursor: saved,
+        recoveryText: "User: Remember ALPHA.\nUser: and then?",
+      });
+      await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
+      const started = recorder.events.find((e) => e.type === "session.started") as { sessionId: string; rebuilt?: boolean };
+      expect(started.rebuilt).toBe(true);
+      expect(started.sessionId).not.toBe(saved);
+      expect(recorder.events.find((e) => e.type === "runtime.notice")).toMatchObject({ message: expect.stringContaining("Started fresh from the chat") });
+      const prompt = readFileSync(dump, "utf8").split("\n").filter(Boolean)
+        .map((line) => JSON.parse(line) as { prompt?: { message?: string } }).find((row) => row.prompt)?.prompt?.message;
+      expect(prompt).toBe("Standing rules.\n\nUser: Remember ALPHA.\nUser: and then?");
+    } finally {
+      removeTempDir(dir);
+    }
+  });
+
+  it("fails a compaction of a session pi no longer has, and leaves the chat's session alone", async () => {
+    await create();
+    const { turnId } = await instance.adapter.sendTurn({
+      threadId: "t-pi-lost-compact", text: "", resumeCursor: join(tmpdir(), randomUUID() + ".json"), compact: { focus: "" },
+    });
+    expect(await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId)).toMatchObject({ ok: false });
+    expect(recorder.events.some((e) => e.type === "session.started")).toBe(false);
   });
 
   it("delivers the full prompt once per session and rides volatile changes as notes", async () => {
@@ -685,6 +722,7 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(recorder.events.find((e) => e.type === "runtime.error")).toMatchObject({
       message: "pi prompt failed",
     });
+    const { sessionId } = recorder.events.find((e) => e.type === "session.started") as { sessionId: string };
     recorder.stop();
     await instance.dispose();
     await create(undefined, { FAKE_PI_DUMP: dump });
@@ -694,7 +732,7 @@ describe("PiDriver turns (fake CLI)", () => {
       system: "Standing rules.\n\nMemory: likes quiet hours.",
       systemStable: "Standing rules.",
       systemVolatile: "Memory: likes quiet hours.",
-      resumeCursor: "/fake/pi-session-1.json",
+      resumeCursor: sessionId,
     });
     await recorder.until((e) => e.type === "turn.completed" && e.turnId === second.turnId);
     const row = readFileSync(dump, "utf8").split("\n").filter(Boolean)
