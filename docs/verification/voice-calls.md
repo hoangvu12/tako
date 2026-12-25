@@ -4,7 +4,7 @@ A call from a chat's composer with no key or account: the page's microphone
 (echo-cancelled by Chromium, so the person can talk over the bot), a turn
 detector in the page, Moonshine base hearing on the harness, the bot's normal
 turn (marked `via: "call"` with the call's id, and told its reply is spoken),
-and Kokoro-82M saying the reply once it is in the chat. The models (about 160 MB)
+and Kokoro-82M saying the reply once it is in the chat. The models (about 170 MB)
 are fetched by the desktop app's harness (and a Cloud's) while it is quiet: 90 s
 after start, making way for turns and batteries, resuming, retrying 10 minutes
 after a failure (`apps/server/local-voice/prefetch.ts`). They come from each model's
