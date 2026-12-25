@@ -72,7 +72,6 @@
     "package:win": "pnpm package:prepare && node scripts/build-screen-control.mjs && node scripts/build-point-helper.mjs && node scripts/build-stop-guard.mjs && node scripts/prepare-agent-desktop.mjs && node scripts/package-win.mjs",
     "package:win:cross": "pnpm package:prepare && node scripts/stage-win-cross.mjs && electron-builder --config build/electron-builder.yml --win --x64 --publish never && echo \"This build can't control its screen from another device or let bots use this computer: only a Windows machine builds those helpers.\"",
     "package:linux": "pnpm package:prepare && node scripts/prepare-agent-browser.mjs && XZ_DEFAULTS=-T0 electron-builder --config build/electron-builder.yml --linux --x64 --publish never -c.productName=tako",
-    "smoke:deb-command": "node scripts/smoke-deb-command.mjs",
     "smoke:linux-package": "node scripts/run-linux-package-smoke.mjs",
     "package:linux:dir": "pnpm package:prepare && node scripts/prepare-agent-browser.mjs && electron-builder --config build/electron-builder.yml --linux dir --x64 --publish never -c.productName=tako",
     "package": "pnpm package:mac",
