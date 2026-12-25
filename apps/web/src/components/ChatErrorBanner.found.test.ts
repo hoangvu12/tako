@@ -1,53 +1,72 @@
 // @vitest-environment happy-dom
-import { createElement } from "react";
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
-import { describe, expect, it, vi } from "vite-plus/test";
-import type { InstanceInfo } from "@/state/store";
+import { act, createElement, useReducer } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { BotEditorStore, initialState, reducer, type AppState, type InstanceInfo } from "@/state/store";
+import { ChatNotice } from "./ChatErrorBanner";
 
-const fixture = vi.hoisted(() => ({ calls: [] as Array<{ path: string; body?: unknown }>, instances: [] as InstanceInfo[], dispatch: vi.fn(), refresh: vi.fn(async () => {}) }));
-vi.mock("@/state/store", async (original) => ({
-  ...await original<typeof import("@/state/store")>(),
-  useStore: () => ({ state: { instances: fixture.instances }, dispatch: fixture.dispatch, refreshInstances: fixture.refresh }),
-  api: async (path: string, init?: RequestInit) => { fixture.calls.push({ path, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) }); return {}; },
-}));
-const { ChatNotice } = await import("./ChatErrorBanner");
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const claude = { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", snapshot: { state: "available", authenticated: true }, models: { default: "m", options: [] } } as unknown as InstanceInfo;
+let connected: InstanceInfo[];
+let turnedOn: unknown[];
+let host: HTMLDivElement;
+let root: Root;
+
+function Chat({ notice }: { notice: AppState["notice"] }) {
+  const [state, dispatch] = useReducer(reducer, { ...initialState, notice });
+  const value = { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  return createElement(BotEditorStore, { value, children: createElement(ChatNotice, { notice: state.notice }) });
+}
+const open = (notice: AppState["notice"]) => act(async () => root.render(createElement(Chat, { notice })));
+const press = (button: string) => act(async () => document.querySelector<HTMLButtonElement>(button)!.click());
+const see = (check: () => void) => vi.waitFor(async () => { await act(async () => {}); check(); });
+
+beforeEach(() => {
+  connected = [];
+  turnedOn = [];
+  vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") turnedOn.push({ path, body: JSON.parse(String(init.body)) });
+    return new Response(JSON.stringify(String(path).startsWith("/api/instances") ? { instances: connected } : {}), { headers: { "content-type": "application/json" } });
+  });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+});
 
 describe("the note a send with no AI gets", () => {
-  it("offers the AI found on this computer, turns it on, and clears itself", async () => {
-    const host = document.createElement("div");
-    document.body.append(host);
-    const root = createRoot(host);
-    flushSync(() => root.render(createElement(ChatNotice, { notice: { kind: "note", botName: null, text: "Claude is on this computer.", found: { instanceId: "claude", name: "Claude" } } })));
+  it("offers the AI found on this computer, turns it on, and goes away", async () => {
+    await open({ kind: "note", botName: null, text: "Claude is on this computer.", found: { instanceId: "claude", name: "Claude" } });
     expect(host.textContent).toContain("Claude is on this computer.");
-    flushSync(() => host.querySelector<HTMLButtonElement>('[data-use-found-ai="claude"]')!.click());
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(fixture.calls).toEqual([{ path: "/api/instances/claude", body: { chosen: true } }]);
-    expect(fixture.refresh).toHaveBeenCalled();
-    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "notice", notice: null });
-    flushSync(() => root.render(createElement(ChatNotice, { notice: { kind: "note", botName: null, text: "Connect an AI first, so bots can answer." } })));
-    expect(host.querySelector("[data-use-found-ai]")).toBeNull();
-    flushSync(() => root.unmount());
+    await press('[data-use-found-ai="claude"]');
+    await see(() => expect(host.textContent).toBe(""));
+    expect(turnedOn).toEqual([{ path: "/api/instances/claude", body: { chosen: true } }]);
   });
 
-  it("keeps Connect an AI until one is connected, however often its window is closed", async () => {
-    const host = document.createElement("div");
-    document.body.append(host);
-    const root = createRoot(host);
-    const show = () => flushSync(() => root.render(createElement(ChatNotice, { notice: { kind: "note", botName: null, text: "Connect an AI first.", connect: true } })));
+  it("has no button to turn one on when none was found", async () => {
+    await open({ kind: "note", botName: null, text: "Connect an AI first, so bots can answer." });
+    expect(host.textContent).toBe("Connect an AI first, so bots can answer.");
+    expect(host.querySelector("button")).toBeNull();
+  });
+
+  it("stays, with its button, until an AI is connected, however often its window is closed", async () => {
     const closeWindow = async () => {
-      flushSync(() => host.querySelector<HTMLButtonElement>("[data-connect-ai-note]")!.click());
-      flushSync(() => document.querySelector<HTMLButtonElement>('[data-connect-ai] button[aria-label="Close"]')!.click());
-      await vi.waitFor(() => expect(document.querySelector("[data-connect-ai]")).toBeNull());
+      await press('[data-connect-ai] button[aria-label="Close"]');
+      await see(() => expect(document.querySelector("[data-connect-ai]")).toBeNull());
     };
-    fixture.dispatch.mockClear();
-    show();
+    await open({ kind: "note", botName: null, text: "Connect an AI first.", connect: true });
+    await press("[data-connect-ai-note]");
     await closeWindow();
-    expect(fixture.dispatch).not.toHaveBeenCalledWith({ type: "notice", notice: null });
-    fixture.instances = [{ instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", snapshot: { state: "available", authenticated: true }, models: { default: "m", options: [] } } as unknown as InstanceInfo];
-    show();
+    expect(host.textContent).toContain("Connect an AI first.");
+    connected = [claude];
+    await press("[data-connect-ai-note]");
+    await see(() => expect(document.querySelector('[data-connect-ai] [data-connected][aria-label*="Claude"]')).not.toBeNull());
     await closeWindow();
-    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "notice", notice: null });
-    flushSync(() => root.unmount());
+    await see(() => expect(host.textContent).toBe(""));
   });
 });
