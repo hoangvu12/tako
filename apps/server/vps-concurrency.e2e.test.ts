@@ -409,7 +409,11 @@ it.skipIf(process.platform === "win32")("keeps independent bot screens parallel,
     expect(new Set(ensured.map(args => args[args.indexOf("ensure") + 2])).size).toBe(5);
     await h.stop(bots[0].id, sameTask);
     for (const bot of [bots[1], bots[3], sixth]) await h.stop(bot.id, bot.threadId);
-    const switched = await h.api("PATCH", "/api/config", { vps: { independentScreens: false } });
+    let switched!: Awaited<ReturnType<typeof h.api>>;
+    await expect.poll(async () => {
+      switched = await h.api("PATCH", "/api/config", { vps: { independentScreens: false } });
+      return switched.body.error;
+    }, { timeout: 10_000, interval: 50 }).not.toBe("wait for VPS computer actions to finish before changing the connection");
     expect(switched.status, JSON.stringify(switched.body)).toBe(200);
   } finally { viewer?.terminate(); await h.close(); }
 }, 90_000);

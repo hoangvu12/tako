@@ -10,7 +10,7 @@ const status = z.enum(["queued", "started", "review", "done", "canceled"]);
 const ledgerSchema = z.object({
   counter: z.object({ prefix: z.string().regex(/^[A-Z]{1,8}$/u), next: z.number().int().positive() }).strict().nullable(),
   tasks: z.array(z.object({
-    key: id, seq: z.number().int().positive(), title: text, body: text, owner: id, status, version: z.number().int().positive(), editor: id,
+    key: id, seq: z.number().int().positive(), title: text, body: text, owner: z.string().max(200), status, version: z.number().int().positive(), editor: id,
     origin_thread: id, created_at: time, updated_at: time, pending: z.enum(["created", "returned"]).nullable(), prior_status: status.nullable(),
     worker_thread: id.nullable(), worker_attempt: z.number().int().nonnegative(), archived_at: time.nullable(),
   }).strict()).max(20_000),

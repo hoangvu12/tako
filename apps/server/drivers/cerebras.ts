@@ -45,7 +45,8 @@ export const CerebrasDriver: ProviderDriver<CerebrasConfig> = {
   defaultConfig: () => decodeConfig({}),
   async create(input) {
     const { config } = input;
-    const apiKey = (input.environment.CEREBRAS_API_KEY ?? process.env.CEREBRAS_API_KEY ?? "").trim();
+    const apiKey = (input.environment.CEREBRAS_API_KEY ??
+      (config.url === DEFAULT_URL ? process.env.CEREBRAS_API_KEY : undefined) ?? "").trim();
     const known = new Map(DEFAULT_MODELS.options.map((option) => [option.id, option]));
     const withConfiguredModel = (options: ModelCatalog["options"]): ModelCatalog => {
       const preferred = config.model ?? DEFAULT_MODELS.default;
