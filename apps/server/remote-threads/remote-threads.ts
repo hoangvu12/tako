@@ -205,7 +205,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const save = () => {
     const withTask = <T extends { threadId: string; bot: HostedBot }>(row: T) => {
       const task = taskOf(row.bot.botId, row.threadId);
-      return task ? { ...row, task: savedTask(task) } : row;
+      return task ? { ...row, task: savedTask({ ...task, modelSelection: task.modelSelection ?? asBots.get(row.bot.botId)!.modelSelection }) } : row;
     };
     writeFileAtomicIfChanged(file, `${JSON.stringify({ started: saved.started, hosted: saved.hosted.map(withTask), kept: saved.kept.map(withTask) }, null, 2)}\n`);
   };

@@ -510,6 +510,11 @@ export class Store {
     this.hosted?.save();
   }
 
+  /** saveBots wrote a bot of another device before its threads changed. */
+  private saveHostedChange(bot: BotRecord) {
+    if (!this.bots.includes(bot)) this.hosted?.save();
+  }
+
   private sectionList: SectionList = FILE_SECTIONS;
   keepSectionsIn(list: SectionList): void { this.sectionList = list; }
   get sections(): string[] { return this.sectionList.read(); }
@@ -1670,6 +1675,7 @@ export class Store {
     this.saveBots(this.bots.map((candidate) => candidate === bot ? { ...bot, ...botPatch, tasks: nextTasks } : candidate));
     bot.tasks!.forEach((candidate, index) => Object.assign(candidate, nextTasks[index]));
     Object.assign(bot, botPatch);
+    this.saveHostedChange(bot);
     this.emit({ type: "bot", botId });
     return task;
   }
@@ -1692,6 +1698,7 @@ export class Store {
     bot.tasks.forEach((task, index) => { if (patches[index]) Object.assign(task, patches[index]); });
     const active = bot.tasks.find((task) => task.threadId === bot.threadId);
     if (active) this.mirrorActiveTask(bot, active);
+    this.saveHostedChange(bot);
     this.emit({ type: "bot", botId });
     return moved;
   }
@@ -1705,6 +1712,7 @@ export class Store {
     this.saveBots(this.bots.map(candidate => candidate === bot ? next : candidate));
     bot.tasks?.forEach((task, index) => Object.assign(task, tasks[index]));
     Object.assign(bot, patch, { approvalGrant: undefined });
+    this.saveHostedChange(bot);
     this.emit({ type: "bot", botId });
     return bot;
   }
