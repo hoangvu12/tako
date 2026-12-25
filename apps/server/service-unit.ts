@@ -144,16 +144,16 @@ export type SentinelServiceSpec = Pick<ServiceSpec, "node" | "script" | "dataDir
   electronRunAsNode?: boolean;
 };
 
-/** The app's executable run as Node (ELECTRON_RUN_AS_NODE) survives app updates and Node upgrades. */
+/** The app's executable run as Node (ELECTRON_RUN_AS_NODE) survives app updates and Node upgrades; null for an app predating Sentinel. */
 export function shippedSentinelCli(
-  platform: NodeJS.Platform, home: string, exists: (path: string) => boolean,
+  platform: NodeJS.Platform, home: string, exists: (path: string) => boolean, hasSentinel: (script: string) => boolean = () => true,
 ): { node: string; script: string } | null {
   const candidates = platform === "darwin"
     ? ["/Applications", join(home, "Applications")].map((folder) => ({
       node: join(folder, "Tako.app", "Contents", "MacOS", "Tako"), script: join(folder, "Tako.app", "Contents", "Resources", "server", "tako.js"),
     }))
     : platform === "linux" ? [{ node: "/opt/tako/tako", script: "/opt/tako/resources/server/tako.js" }] : [];
-  return candidates.find((cli) => exists(cli.node) && exists(cli.script)) ?? null;
+  return candidates.find((cli) => exists(cli.node) && exists(cli.script) && hasSentinel(cli.script)) ?? null;
 }
 
 export function sentinelCommand(spec: Pick<SentinelServiceSpec, "node" | "script" | "dataDir" | "out">): string[] {

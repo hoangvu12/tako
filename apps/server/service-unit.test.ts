@@ -113,8 +113,9 @@ describe("service units", () => {
     const user = "/Users/milo/Applications/Tako.app/Contents";
     expect(shippedSentinelCli("darwin", "/Users/milo", (path) => path.startsWith(user))?.script).toBe(`${user}/Resources/server/tako.js`);
     expect(shippedSentinelCli("linux", "/home/milo", (path) => path.startsWith("/opt/tako/"))).toEqual({ node: "/opt/tako/tako", script: "/opt/tako/resources/server/tako.js" });
-    // an app with its script missing is no CLI for it
+    // an app with its script missing, or one released before Sentinel, is no CLI for it
     expect(shippedSentinelCli("darwin", "/Users/milo", (path) => path.endsWith("MacOS/Tako"))).toBeNull();
+    expect(shippedSentinelCli("darwin", "/Users/milo", (path) => present.has(path), () => false)).toBeNull();
     expect(shippedSentinelCli("win32", "C:\\Users\\milo", () => true)).toBeNull();
 
     const spec = { node: `${app}/MacOS/Tako`, script: `${app}/Resources/server/tako.js`, dataDir: "/Users/milo/.tako", home: "/Users/milo", out: "/tmp/s", electronRunAsNode: true };
