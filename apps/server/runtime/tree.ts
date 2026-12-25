@@ -9,12 +9,13 @@ const INTERRUPTED_OUTWARD_UNDER_ANY_NAME = /^Interrupted by a (?:Tako|Takodachi)
 
 const OUTWARD_SHOWN = 4;
 const OUTWARD_LABEL_MAX = 48;
+const PAYMENT = /pay(?!load)|charge|refund|^(?!.*(?:file|repo|owner)).*transfer/i;
 
 function describeOutward(label: string): string {
   // Tool slugs join words with underscores (word characters), so these match without \b.
   if (/\bgit\s+push\b/i.test(label)) return `pushed (${label})`;
   if (/\bgit\s+commit\b/i.test(label)) return `committed (${label})`;
-  if (/pay|charge|refund|transfer/i.test(label)) return `made a payment (${label})`;
+  if (PAYMENT.test(label)) return `made a payment (${label})`;
   if (/mail/i.test(label)) return `sent an email (${label})`;
   if (/send|message|reply/i.test(label)) return `sent a message (${label})`;
   if (/post|publish|tweet/i.test(label)) return `posted (${label})`;
