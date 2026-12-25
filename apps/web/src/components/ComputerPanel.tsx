@@ -395,7 +395,6 @@ export function ComputerPanel({
 
   useEffect(() => listenLiveFrames({
     onFrame: (frame) => {
-      if (frame.kind === "computer" && frame.botId === profileBot.id) setRetry(value => value + 1);
       if (frame.kind === "computer-state" && frame.botId === profileBot.id) {
         setRetry(value => value + 1);
         if (vpsStatus?.resourceKey && frame.resourceKey !== vpsStatus.resourceKey) return;
