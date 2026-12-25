@@ -105,6 +105,8 @@ exception or rejected promise after creation is reported without leaving a
 retryable creation dialog open.
 
 In the renderer fixture, open **App settings → General → Defaults for new bots → Edit**.
+`scripts/testing/add-ready-made-bot-ui.e2e.test.ts` adds a ready-made bot from
+Templates in one press and checks that exactly one bot is made.
 
 In the defaults editor:
 Open **Identity → View full**. Three successive Escape presses must close only
