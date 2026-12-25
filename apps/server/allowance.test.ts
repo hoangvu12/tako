@@ -108,6 +108,22 @@ describe("the weekly allowance", () => {
     expect(h.allowance.report()).toMatchObject({ limitUsd: 6, extraUsd: 0 });
   });
 
+  it("counts only new spending against money added after the limit, not the overrun or Saver mode's", () => {
+    const h = harness();
+    h.allowance.setWeekly(6);
+    h.spend(6.5);
+    h.allowance.setSaver(true);
+    h.spend(3);
+    h.allowance.addForWeek(2);
+    expect(h.allowance.over()).toBe(false);
+    expect(h.allowance.report()).toMatchObject({ limitUsd: 8, spentUsd: 6, overrunUsd: 0.5, saverUsd: 3 });
+    h.spend(2.25);
+    expect(h.allowance.over()).toBe(true);
+    expect(h.allowance.report()).toMatchObject({ spentUsd: 8, overrunUsd: 0.75 });
+    h.allowance.setWeekly(10);
+    expect(h.allowance.report()).toMatchObject({ limitUsd: 12, spentUsd: 8, overrunUsd: 0.75 });
+  });
+
   it("auto top-up is off by default, needs a ceiling, and never goes past it in a month", () => {
     const h = harness();
     expect(h.allowance.report().autoTopUp.on).toBe(false);
