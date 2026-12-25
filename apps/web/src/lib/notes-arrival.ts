@@ -8,7 +8,6 @@ export const ARRIVAL_FAILED_MS = 8_000;
 export interface NotesArrival {
   via: NotesVia;
   botId: string | null;
-  at: number;
   failed?: string;
 }
 
@@ -28,14 +27,14 @@ function hideAfter(ms: number) {
   }, ms);
 }
 
-export function noteArrival(via: NotesVia, botId: string | null, now = Date.now()): void {
-  arrival = { via, botId, at: now };
+export function noteArrival(via: NotesVia, botId: string | null): void {
+  arrival = { via, botId };
   hideAfter(ARRIVAL_SHOWN_MS);
   changed();
 }
 
-export function arrivalFailed(line: string, now = Date.now()): void {
-  arrival = { via: arrival?.via ?? "paste", botId: arrival?.botId ?? null, at: now, failed: line };
+export function arrivalFailed(line: string): void {
+  arrival = { via: arrival?.via ?? "paste", botId: arrival?.botId ?? null, failed: line };
   hideAfter(ARRIVAL_FAILED_MS);
   changed();
 }
