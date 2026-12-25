@@ -34,6 +34,13 @@ describe("callView", () => {
     expect(callView({ name: "Write", ok: true, input: json({ file_path: "/r/b.ts", content: "a\nb" }) })).toMatchObject({ verb: "Wrote", added: 2, removed: 0, numbered: true });
   });
 
+  it("keeps changed lines that start with dashes or pluses, and leaves out a diff's file names", () => {
+    const patch = "*** Begin Patch\n*** Update File: a.sql\n@@\n--- old note\n+++ counter\n+select 1;\n*** End Patch";
+    expect(callView({ name: "apply_patch", ok: true, input: patch })).toMatchObject({ added: 2, removed: 1 });
+    const unified = "--- a/a.sql\n+++ b/a.sql\n@@ -1 +1 @@\n--- old note\n+select 1;";
+    expect(callView({ name: "apply_patch", ok: true, input: unified })).toMatchObject({ added: 1, removed: 1 });
+  });
+
   it("reads an apply_patch's files and counts", () => {
     const patch = "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-old\n+new\n+more\n*** End Patch";
     expect(callView({ name: "apply_patch", ok: true, input: patch })).toMatchObject({ kind: "edit", target: "a.ts", added: 2, removed: 1 });

@@ -348,8 +348,11 @@ function editDiff(fields: Record<string, unknown> | null, text: string | undefin
 
 function patchDiff(patch: string): DiffLine[] {
   const lines: DiffLine[] = [];
-  for (const line of patch.split("\n")) {
-    if (/^(?:\*\*\* (?:Begin|End) Patch|\*\*\* (?:Update|Add|Delete) File:|--- |\+\+\+ |diff --git|index )/.test(line)) continue;
+  const source = patch.split("\n");
+  const namesFiles = (at: number) => Boolean(source[at]?.startsWith("--- ") && source[at + 1]?.startsWith("+++ ") && (!source[at + 2] || source[at + 2]!.startsWith("@@")));
+  for (const [at, line] of source.entries()) {
+    if (namesFiles(at) || namesFiles(at - 1)) continue;
+    if (/^(?:\*\*\* (?:Begin|End) Patch|\*\*\* (?:Update|Add|Delete) File:|diff --git|index )/.test(line)) continue;
     if (line.startsWith("@@")) { lines.push({ type: "fold", text: "", count: 0 }); continue; }
     if (line.startsWith("+")) lines.push({ type: "add", text: line.slice(1) });
     else if (line.startsWith("-")) lines.push({ type: "del", text: line.slice(1) });
