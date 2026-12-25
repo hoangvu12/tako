@@ -835,7 +835,7 @@ function revalidateOperation(operation: RoutineRequestOperation, manager: Routin
 
 function routineSnapshot(routine: Routine): RoutineRequestSnapshot | undefined {
   if (routine.attachments?.length) return undefined;
-  if (redactSecretsInText(routine.name) !== routine.name || redactSecretsInText(routine.prompt) !== routine.prompt) return undefined;
+  if (redactSecretsInText(routine.name) !== routine.name || redactSecretsInText(routine.prompt) !== routine.prompt || redactSecretsInText(routine.notes ?? "") !== (routine.notes ?? "")) return undefined;
   const snapshot: RoutineRequestSnapshot = {
     name: routine.name,
     instructions: routine.prompt,
@@ -849,6 +849,13 @@ function routineSnapshot(routine: Routine): RoutineRequestSnapshot | undefined {
     enabled: routine.enabled,
     ...(routine.target === "room-goal" ? { target: "room-goal" as const } : {}),
     ...(routine.resultsThreadId ? { resultsThreadId: routine.resultsThreadId } : {}),
+    ...(routine.checks ? { checks: routine.checks } : {}),
+    ...(routine.access ? { access: routine.access } : {}),
+    ...(routine.timing ? { timing: routine.timing } : {}),
+    ...(routine.modelSelection ? { modelSelection: routine.modelSelection } : {}),
+    ...(routine.fallback ? { fallback: routine.fallback } : {}),
+    ...(routine.notes ? { notes: routine.notes } : {}),
+    ...(routine.changedFromOutside ? { changedFromOutside: true as const } : {}),
   };
   return storedSnapshotSchema.safeParse(snapshot).success ? snapshot : undefined;
 }
@@ -1105,7 +1112,9 @@ export class RoutineRequestService {
             ...(before.overlap === "queue" ? { overlap: "queue" as const } : {}),
             ...(before.runOnStartup ? { runOnStartup: true } : {}), ...(before.probe ? { probe: before.probe } : {}), ...(before.chain ? { chain: before.chain } : {}),
             ...(before.resultsThreadId ? { resultsThreadId: before.resultsThreadId } : {}),
-          }).id;
+            checks: before.checks, access: before.access, timing: before.timing, modelSelection: before.modelSelection, fallback: before.fallback,
+          }, undefined, { fromOutside: before.changedFromOutside === true }).id;
+          if (before.notes) this.routines.setNotes(restoredId, before.notes);
           break;
         }
         default:

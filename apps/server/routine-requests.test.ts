@@ -2087,6 +2087,26 @@ describe("a bot's own routine changes", () => {
     expect(routines.listRoutines()).toEqual([expect.objectContaining({ name: "Mugs", probe, checks: ["probe"] })]);
   });
 
+  it("brings a deleted routine back with its access limit, checks, timing, AI, notes and outside mark", async () => {
+    const { service, routines } = own();
+    const daily = { type: "daily" as const, time: "09:00", weekdays: [1] };
+    const kept = {
+      drafts: { access: "read-and-draft" as const, checks: ["mail" as const], modelSelection: { instanceId: "codex", model: "gpt-5" }, fallback: [{ instanceId: "claude", model: "sonnet" }] },
+      flexible: { timing: "around" as const, fallback: [] },
+    };
+    const made = Object.entries(kept).map(([name, fields]) =>
+      routines.create({ botId: "bot-a", name, prompt: `Do ${name}.`, schedule: daily, ...fields }, undefined, { fromOutside: name === "drafts" }));
+    routines.setNotes(made[0]!.id, "Rosa already has an answer.");
+    for (const { id } of made) {
+      const deleted = await service.submit({ botId: "bot-a", threadId: "ask-thread", proposal: { action: "delete", routineId: id } });
+      expect(undo(service, deleted.requestId)).toMatchObject({ state: "undone" });
+    }
+    const restored = (name: string) => routines.listRoutines().find((routine) => routine.name === name);
+    expect(restored("drafts")).toMatchObject({ ...kept.drafts, notes: "Rosa already has an answer.", changedFromOutside: true });
+    expect(restored("flexible")).toMatchObject(kept.flexible);
+    expect(restored("flexible")).not.toHaveProperty("changedFromOutside");
+  });
+
   it("undoes each kind of change once, and refuses a run or a stale change", async () => {
     const { service, routines, store, clock } = own();
     const submit = (proposal: RoutineProposalInput) => service.submit({ botId: "bot-a", threadId: "ask-thread", proposal });
