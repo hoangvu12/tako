@@ -49,18 +49,27 @@ export const keepsNone = (error: unknown): boolean => {
 };
 let busy = false;
 const choicesNotYetSent = new Set<string>();
-let pullWaiting: readonly string[] | undefined;
+let pullWaiting: { only: Set<string>; done: Promise<void>; start: () => void } | undefined;
+function pullOnceFree(only: readonly string[]): Promise<void> {
+  if (!pullWaiting) {
+    const names = new Set<string>();
+    let start!: () => void;
+    const done = new Promise<void>((resolve) => { start = resolve; }).then(() => pullSyncedPrefs([...names]));
+    pullWaiting = { only: names, done, start };
+  }
+  for (const name of only) pullWaiting.only.add(name);
+  return pullWaiting.done;
+}
 function settled(): void {
   busy = false;
-  const only = pullWaiting;
+  pullWaiting?.start();
   pullWaiting = undefined;
-  if (only) void pullSyncedPrefs(only);
 }
 
 /** The server's newer preferences, worn here; `only` limits it to some (a phone keeps its own look and language). */
 export async function pullSyncedPrefs(only: readonly string[] = SYNCED_UI_PREFS): Promise<void> {
   if (off) return;
-  if (busy) { pullWaiting = only; return; }
+  if (busy) return pullOnceFree(only);
   busy = true;
   try {
     const { prefs } = await api<{ prefs: Prefs }>(ROUTE, { background: true });

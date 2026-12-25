@@ -81,6 +81,35 @@ describe("a change on this page and on another screen at the same time", () => {
     expect(there.prefs[ORDER]?.value).toBe("new order");
   });
 
+  it("wears a look changed on another screen while this page was saving", async () => {
+    const there = server();
+    choose("mine");
+    await vi.advanceTimersByTimeAsync(250);
+    const saving = await there.next("PUT");
+    elsewhere(there, SKIN, "paper");
+    void prefs.pullSyncedPrefs();
+    saving.answer();
+    (await there.next("GET")).answer();
+    await settle();
+    expect(localStorage.getItem(SKIN)).toBe("paper");
+  });
+
+  it("reads everything asked for while busy, and is done only once it is worn", async () => {
+    const there = server();
+    const first = prefs.pullSyncedPrefs([]);
+    const all = prefs.pullSyncedPrefs();
+    let worn: string | null | undefined;
+    void all.then(() => { worn = localStorage.getItem(SKIN); });
+    const orderOnly = prefs.pullSyncedPrefs([ORDER]);
+    (await there.next("GET")).answer();
+    await first;
+    elsewhere(there, SKIN, "paper");
+    elsewhere(there, ORDER, "theirs");
+    (await there.next("GET")).answer();
+    await Promise.all([all, orderOnly]);
+    expect(worn).toBe("paper");
+    expect(localStorage.getItem(ORDER)).toBe("theirs");
+  });
 });
 
 describe("synced preferences", () => {
