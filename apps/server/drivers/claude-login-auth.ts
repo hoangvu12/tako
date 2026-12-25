@@ -11,7 +11,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type { ProviderAuthenticationStart, ProviderAuthenticationStatus } from "../contracts.ts";
 import { killCliTree, spawnCli } from "../procs.ts";
-import { claudeCredentialsFile, claudeRenewalDue, readClaudeStoredLogin } from "./claude-stored-login.ts";
+import { claudeCredentialsFile, claudeLoginRenewed, claudeRenewalDue, claudeStoredLoginRefused, readClaudeStoredLogin } from "./claude-stored-login.ts";
 import { canonicalPath } from "./device-auth.ts";
 import { browserRecorder, checkLoopbackCallback, forwardLoopbackCallback, isLoopbackCallback, loopbackOf, type Loopback } from "./loopback-callback.ts";
 
@@ -141,7 +141,7 @@ export class ClaudeLoginController {
       this.flow = flow;
       void this.signedIn(env).then((already) => {
         if (flow.status.phase !== "waiting") return;
-        if (already) {
+        if (already && !claudeStoredLoginRefused(env)) {
           this.finish(flow, "succeeded");
           return;
         }
@@ -393,7 +393,9 @@ export class ClaudeLoginController {
       flow.output = "";
       void this.signedIn(flow.env).then((signedIn) => {
         if (flow.status.phase !== "waiting") return;
-        if (signedIn) {
+        const stillTheRefusedLogin = code !== 0 && claudeStoredLoginRefused(flow.env);
+        if (signedIn && !stillTheRefusedLogin) {
+          claudeLoginRenewed(flow.env);
           this.finish(flow, "succeeded");
           return;
         }

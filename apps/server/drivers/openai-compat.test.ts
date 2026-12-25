@@ -31,6 +31,7 @@ describe("OpenAICompatDriver", () => {
     expect(compatSeesImages("llava:13b", true)).toBe(true);
     expect(compatSeesImages("qwen2.5vl:7b", true)).toBe(true);
     expect(compatSeesImages("gemma3:12b", true)).toBe(true);
+    expect(compatSeesImages("gemma4:12b", true)).toBe(true);
     expect(compatSeesImages("minicpm-v", true)).toBe(true);
     expect(compatSeesImages("openai/gpt-4o", false)).toBe(true);
     expect(compatSeesImages("deepseek/deepseek-chat", false)).toBe(false);
@@ -218,6 +219,19 @@ describe("OpenAICompatDriver", () => {
       environment: {},
     });
     await vi.waitFor(() => expect(inst.models.options.map((option) => option.id)).toEqual(["models/gemini-2.5-pro", "text-embedding-3-small"]));
+    await inst.dispose();
+  });
+
+  it.each([
+    ["OpenRouter", "https://openrouter.ai/api/v1", ["meta-llama/llama-3.3-70b-instruct"]],
+    ["Groq", "https://api.groq.com/openai/v1", ["llama-3.3-70b-versatile"]],
+  ])("offers %s's own name for the first model before its list arrives", async (_server, url, expected) => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
+    const inst = await OpenAICompatDriver.create({
+      instanceId: "test-seed", displayName: "Server", enabled: true,
+      config: { url, apiKeyEnv: "TEST_KEY" }, environment: { TEST_KEY: "key" },
+    });
+    expect(inst.models.options.map((model) => model.id)).toEqual(expected);
     await inst.dispose();
   });
 

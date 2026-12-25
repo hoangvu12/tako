@@ -5,23 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
+import { runInNewContext } from "node:vm";
+import { desktopLogDir } from "./dev-log-dir.mjs";
 
-import { collisionFreeDownloadPath, defaultSaveName, htmlCopyName, openHtmlCopy, openLogsFolder, revealDownloadWhenDone, revealInFolder, withSavableFile } from "./save-file.mjs";
-
-const resolveSavablePath = (raw, options) => withSavableFile(raw, options, ({ filePath }) => filePath);
-
-// Creating a symlink on Windows needs elevation or developer mode.
-const canSymlink = (() => {
-  const probe = fs.mkdtempSync(path.join(os.tmpdir(), "tako-symlink-probe-"));
-  try {
-    fs.symlinkSync(probe, path.join(probe, "link"));
-    return true;
-  } catch {
-    return false;
-  } finally {
-    fs.rmSync(probe, { recursive: true, force: true });
-  }
-})();
+import { collisionFreeDownloadPath, htmlCopyName, openHtmlCopy, openLogsFolder, revealDownloadWhenDone, revealInFolder } from "./save-file.mjs";
 
 let home;
 let botHome;
@@ -29,75 +16,12 @@ let botHome;
 before(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), "tako-save-file-"));
   botHome = path.join(home, ".tako");
-  fs.mkdirSync(path.join(botHome, "workspaces", "bot"), { recursive: true });
-  fs.writeFileSync(path.join(botHome, "workspaces", "bot", "report.docx"), "docx");
+  fs.mkdirSync(botHome);
   fs.writeFileSync(path.join(home, "secret.txt"), "private");
 });
 
 after(() => {
   fs.rmSync(home, { recursive: true, force: true });
-});
-
-describe("save-file path validation", () => {
-  it("accepts a file inside the bot home, as a path or a file:// URL", async () => {
-    const file = path.join(botHome, "workspaces", "bot", "report.docx");
-    // fs.promises.realpath, as the module uses: on Windows the callback API leaves 8.3 short names that the promises API expands.
-    const expected = await fs.promises.realpath(file);
-    assert.equal(await resolveSavablePath(file, { home }), expected);
-    assert.equal(await resolveSavablePath(pathToFileURL(file).href, { home }), expected);
-  });
-
-  it("accepts a file under a symlinked bot home", { skip: !canSymlink }, async () => {
-    const realHome = fs.mkdtempSync(path.join(os.tmpdir(), "tako-real-home-"));
-    const linkedHome = fs.mkdtempSync(path.join(os.tmpdir(), "tako-linked-home-"));
-    const realBotHome = path.join(realHome, "bot-data");
-    fs.mkdirSync(realBotHome, { recursive: true });
-    fs.writeFileSync(path.join(realBotHome, "report.docx"), "docx");
-    fs.symlinkSync(realBotHome, path.join(linkedHome, ".tako"));
-
-    const viaLink = path.join(linkedHome, ".tako", "report.docx");
-    assert.equal(await resolveSavablePath(viaLink, { home: linkedHome }), await fs.promises.realpath(viaLink));
-
-    fs.rmSync(realHome, { recursive: true, force: true });
-    fs.rmSync(linkedHome, { recursive: true, force: true });
-  });
-
-  it("rejects paths outside the bot home, including via traversal", async () => {
-    const rejected = "Only files created by your bots can be saved";
-    await assert.rejects(resolveSavablePath(path.join(home, "secret.txt"), { home }), { message: rejected });
-    await assert.rejects(resolveSavablePath(path.join(botHome, "..", "secret.txt"), { home }), { message: rejected });
-  });
-
-  it("rejects a symlink inside the bot home pointing outside it", { skip: !canSymlink }, async () => {
-    const escape = path.join(botHome, "escape.txt");
-    fs.symlinkSync(path.join(home, "secret.txt"), escape);
-    await assert.rejects(resolveSavablePath(escape, { home }), {
-      message: "Only files created by your bots can be saved",
-    });
-    fs.rmSync(escape);
-  });
-
-  it("rejects empty, relative, and non-file targets", async () => {
-    await assert.rejects(resolveSavablePath("", { home }), { message: "A file path is required" });
-    await assert.rejects(resolveSavablePath("workspaces/bot/report.docx", { home }), { message: "That file path is invalid" });
-    await assert.rejects(resolveSavablePath(path.join(botHome, "nope.docx"), { home }), { message: "That file no longer exists" });
-    await assert.rejects(resolveSavablePath(path.join(botHome, "workspaces"), { home }), { message: "That path is not a file" });
-  });
-});
-
-describe("save-file dialog default name", () => {
-  it("suggests a name that does not overwrite an existing file", async () => {
-    const downloads = fs.mkdtempSync(path.join(os.tmpdir(), "tako-downloads-"));
-    const source = path.join(botHome, "workspaces", "bot", "report.docx");
-
-    assert.equal(await defaultSaveName(downloads, source), path.join(downloads, "report.docx"));
-    fs.writeFileSync(path.join(downloads, "report.docx"), "");
-    assert.equal(await defaultSaveName(downloads, source), path.join(downloads, "report (2).docx"));
-    fs.writeFileSync(path.join(downloads, "report (2).docx"), "");
-    assert.equal(await defaultSaveName(downloads, source), path.join(downloads, "report (3).docx"));
-
-    fs.rmSync(downloads, { recursive: true, force: true });
-  });
 });
 
 describe("attachment download destination", () => {
@@ -135,6 +59,15 @@ describe("attachment download destination", () => {
     }
   });
 
+  it("is installed on the default session before the primary window is created", () => {
+    const main = fs.readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
+    const handler = main.indexOf('session.defaultSession.on("will-download"');
+    assert.notEqual(handler, -1);
+    assert.match(main.slice(handler), /item\.setSavePath\(collisionFreeDownloadPath\(/);
+    assert.match(main.slice(handler), /revealDownloadWhenDone\(item, /);
+    assert.ok(handler < main.indexOf("if (!hiddenStart) createWindow();"));
+  });
+
   it("reveals only a completed download at its actual save path", () => {
     const revealed = [];
     for (const state of ["completed", "cancelled", "interrupted"]) {
@@ -144,66 +77,6 @@ describe("attachment download destination", () => {
       item.emit("done", {}, state);
     }
     assert.deepEqual(revealed, ["/downloads/report-completed.txt"]);
-  });
-});
-
-describe("save-file source handles", () => {
-  it("copies from the validated open handle", async () => {
-    const source = path.join(botHome, "workspaces", "bot", "report.docx");
-    const destination = path.join(home, "copied-report.docx");
-    await withSavableFile(source, { home }, ({ copyTo }) => copyTo(destination));
-    assert.equal(fs.readFileSync(destination, "utf8"), "docx");
-    fs.rmSync(destination);
-  });
-
-  it("does not follow a symlink swap after the source is opened", { skip: !canSymlink || process.platform === "win32" }, async () => {
-    const source = path.join(botHome, "workspaces", "bot", "report.docx");
-    const moved = `${source}.moved`;
-    const destination = path.join(home, "swapped-report.docx");
-    await withSavableFile(source, { home }, async ({ copyTo }) => {
-      fs.renameSync(source, moved);
-      fs.symlinkSync(path.join(home, "secret.txt"), source);
-      await copyTo(destination);
-      assert.equal(fs.readFileSync(destination, "utf8"), "docx");
-    }).finally(() => {
-      if (fs.existsSync(source)) fs.rmSync(source);
-      if (fs.existsSync(moved)) fs.renameSync(moved, source);
-      if (fs.existsSync(destination)) fs.rmSync(destination);
-    });
-  });
-
-  it("rejects a validation-to-open identity swap on Windows", async () => {
-    const source = path.join(botHome, "workspaces", "bot", "report.docx");
-    // Distinct BigInts that collapse to the same Number.
-    const expected = { dev: 1n, ino: 9007199254740992n, isFile: () => true };
-    const opened = { dev: 1n, ino: 9007199254740993n, isFile: () => true };
-    let closed = false;
-    let statOptions;
-    let handleStatOptions;
-    const fsp = {
-      realpath: async (target) => target,
-      stat: async (_target, options) => {
-        statOptions = options;
-        return expected;
-      },
-      open: async () => ({
-        stat: async (options) => {
-          handleStatOptions = options;
-          return opened;
-        },
-        close: async () => {
-          closed = true;
-        },
-      }),
-    };
-
-    await assert.rejects(
-      withSavableFile(source, { home, fsp, platform: "win32" }, async () => {}),
-      { message: "That file changed while it was being opened" },
-    );
-    assert.equal(closed, true);
-    assert.deepEqual(statOptions, { bigint: true });
-    assert.deepEqual(handleStatOptions, { bigint: true });
   });
 });
 
@@ -266,6 +139,21 @@ describe("openLogsFolder", () => {
     }
   });
 
+  // The folder comes from main (app.getPath("logs")); the page asks with no path at all.
+  it("is wired in main to its own logs folder, for this computer's page only", () => {
+    const main = fs.readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
+    assert.match(main, /ipcMain\.handle\("desktop:open-logs", localOnly\("desktop:open-logs", \(\) => openLogsFolder\(LOG_DIR, \{ open: \(folder\) => shell\.openPath\(folder\) \}\)\)\);/);
+    const declaration = main.match(/^const LOG_DIR = .+;$/m)?.[0];
+    assert.ok(declaration);
+    // a dev run never writes the installed app's logs folder (dev-log-dir.mjs)
+    for (const [isPackaged, override, expected] of [[true, undefined, "/app/logs"], [true, "/dev/logs", "/app/logs"], [false, undefined, path.join("/app", "logs-dev")], [false, "/dev/logs", "/dev/logs"]]) {
+      const env = { TAKO_LOG_DIR: override, HOME: "/home/person" };
+      assert.equal(runInNewContext(`${declaration} LOG_DIR`, {
+        app: { isPackaged, getPath: () => "/app/logs", commandLine: { getSwitchValue: () => "" } }, process: { env },
+        os: { userInfo: () => ({ homedir: "/home/person" }) }, desktopLogDir: (input) => desktopLogDir({ ...input, env }),
+      }), expected);
+    }
+  });
 });
 
 describe("openHtmlCopy (#4406)", () => {
@@ -317,4 +205,8 @@ describe("openHtmlCopy (#4406)", () => {
     assert.deepEqual(["CON.html", "nul", "com1.report.htm", "Lpt9.HTML", "console.html"].map(htmlCopyName), ["_CON.html", "_nul.html", "_com1.report.htm", "_Lpt9.html", "console.html"]);
   });
 
+  it("is wired in main for this computer's page only, with main's own temp folder", () => {
+    const main = fs.readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
+    assert.match(main, /ipcMain\.handle\("desktop:open-html", localOnly\("desktop:open-html", \(_event, source, name\) =>\s*openHtmlCopy\(source, name, \{ dir: path\.join\(app\.getPath\("userData"\), "open-html"\)/);
+  });
 });

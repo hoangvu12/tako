@@ -47,6 +47,19 @@ describe("a routine that starts on an app's event", () => {
     expect(asked).not.toContain("Broken cup");
   });
 
+  it("drops an event whose run the person stopped, and starts for the next one", async () => {
+    await world.save(NEW_NOTE);
+    world.addNote("Broken cup");
+    expect(await world.afterMinutes(1, { stopped: true })).toContain("Broken cup");
+    expect(await world.afterMinutes(6)).toBeNull();
+    world.restart();
+    expect(await world.afterMinutes(2)).toBeNull();
+    world.addNote("Late order");
+    const asked = await world.afterMinutes(1);
+    expect(asked).toContain("Late order");
+    expect(asked).not.toContain("Broken cup");
+  });
+
   it("starts only for events with the words it filters by", async () => {
     await world.save({ ...NEW_NOTE, filter: "rosa" });
     world.addNote("From Ben");

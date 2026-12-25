@@ -191,3 +191,16 @@ it("outlines nothing after a dragged box until the pointer moves", async () => {
   picking.pointerAt(BUTTON);
   await seen(() => picking.hover());
 });
+
+it("keeps to one look at a time when it is stopped and started during a look", async () => {
+  const looks = [];
+  picking = pickingWith({ look: () => new Promise((resolve) => looks.push(resolve)) });
+  picking.pointerAt(BUTTON);
+  picking.stop();
+  picking.pointerAt(PRIVATE);
+  expect(looks).toHaveLength(2);
+  looks[0]({ found: "nothing" });
+  await new Promise((resolve) => setImmediate(resolve));
+  picking.pointerAt(PAINTED);
+  expect(looks).toHaveLength(2);
+});

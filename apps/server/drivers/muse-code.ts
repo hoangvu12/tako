@@ -1,3 +1,9 @@
+// Muse Code, Meta's coding agent, driven over its own Muse Session Protocol
+// (MSP) through Meta's SDK, the way t3code does (MIT, pingdotgg/t3code
+// packages/provider-muse). Muse Code speaks no ACP: `muse serve` hosts MSP
+// sessions over stdio. The person signs in once with `muse login` (or gives
+// the instance a META_API_KEY), and the models come from Muse itself, so a
+// new Muse model reaches the picker without an app release.
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
@@ -55,6 +61,7 @@ const configSchema = z.object({
 });
 type MuseConfig = z.output<typeof configSchema>;
 
+/** "muse-spark-1.3-contributor" → "Muse Spark 1.3 Contributor". */
 export function museModelLabel(id: string, displayLabel?: string): string {
   if (displayLabel && displayLabel !== id) return displayLabel;
   if (!/^muse-/i.test(id)) return id;
@@ -84,6 +91,7 @@ export function museCatalog(result: unknown, preferred?: string): ModelCatalog |
   return { default: preferred ?? listedDefault ?? options[0].id, options };
 }
 
+/** Full runs without asking or Muse's sandbox; every other level lets Muse's own policy ask. */
 export function museApprovalMode(mode: ApprovalMode | undefined): "allowAll" | "promptUnmatched" {
   return mode === "full" ? "allowAll" : "promptUnmatched";
 }
@@ -103,6 +111,9 @@ interface MuseApproval {
   subject?: { kind?: string; command?: string; path?: string; host?: string; target?: string; toolName?: string; workspaceRoot?: string };
 }
 
+/** The native choice for an answer: the narrowest allow (once before session),
+ * a session-wide allow for "Always allow this session", and Muse's own deny,
+ * or its Reject (abort) where a shell ask offers no deny. */
 export function museChoice(choices: readonly MuseChoice[], behavior: "allow" | "deny", always = false): MuseChoice | undefined {
   if (behavior === "allow") {
     const once = choices.find(choice => choice.decision === "approved");
@@ -178,6 +189,7 @@ interface Pending {
   kind: "approval" | "question";
   sessionId: string;
   approval?: MuseApproval;
+  userInputId?: string;
   questions?: ProtocolAskQuestion[];
 }
 
@@ -188,6 +200,7 @@ interface ActiveTurn {
   items: Map<string, MuseItem>;
   streamed: Map<string, string>;
   finished: boolean;
+  /** Set once Stop sends turn/interrupt: resolves when the turn has ended, so a later Stop and dispose wait for the same shutdown. */
   stopping?: Promise<void>;
   onFinished?: () => void;
   receipt?: { key: string; receipt: PromptSplitReceipt };
@@ -199,7 +212,9 @@ interface Host {
   exited: Promise<unknown>;
   grantedMcp: boolean;
   mcpNames?: ReadonlyMap<string, string>;
+  /** A turn needing another posture or other MCP servers gets a fresh host resuming the same session. */
   key: string;
+  closed: boolean;
 }
 
 interface ThreadState {
@@ -321,9 +336,9 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
         await connection.flush();
         const granted = initialized.grantedCapabilities;
         const host: Host = {
-          connection, exited, key,
+          connection, exited, key, closed: false,
           grantedMcp: Array.isArray(granted) && granted.includes("sessionMcp"),
-          close: () => connection.close(),
+          close: () => { host.closed = true; return connection.close(); },
         };
         // Approval and question requests are receipts only: notifications open the cards, answers go as commands.
         connection.onServerRequest(async (request) => {
@@ -507,8 +522,13 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
         case "userInput/requested": {
           if (!active || typeof params.userInputId !== "string") return;
           const questions = museQuestions(params.questions);
-          if (!questions) return;
-          state.pending.set(params.userInputId, { kind: "question", sessionId: String(params.sessionId), questions });
+          if (!questions) {
+            void host.connection.command("userInput/cancel", { sessionId: String(params.sessionId), userInputId: params.userInputId,
+              reason: "Nobody was shown this question: each one needs its own id and question text. Ask again, or continue without it." })
+              .catch((error: unknown) => failTurn(state, active, error instanceof Error ? error.message : String(error)));
+            return;
+          }
+          state.pending.set(params.userInputId, { kind: "question", sessionId: String(params.sessionId), userInputId: params.userInputId, questions });
           emit({ type: "request.opened", threadId, turnId: active.turnId, requestId: params.userInputId, requestType: "question",
             tool: String(params.toolName ?? "ask_user"), summary: questions[0].question.question, questions: questions.map(entry => entry.question) });
           return;
@@ -536,7 +556,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
       void host.exited.then(() => {
         if (state.host !== host) return;
         state.host = undefined;
-        if (state.active) failTurn(state, state.active, "Muse Code stopped unexpectedly. Send the message again to continue.");
+        if (!host.closed && state.active) failTurn(state, state.active, "Muse Code stopped unexpectedly. Send the message again to continue.");
       });
     };
 
@@ -563,7 +583,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
         state.sessionId = undefined;
       }
       const cursor = !turn.sessionReset && typeof turn.resumeCursor === "string" ? turn.resumeCursor : undefined;
-      if (state.host && state.host.key === key && state.sessionId && (!cursor || cursor === state.sessionId)) {
+      if (state.host && !state.host.closed && state.host.key === key && state.sessionId && (!cursor || cursor === state.sessionId)) {
         if (state.approvalMode !== approvalMode) {
           await state.host.connection.command("session/setApprovalMode", { sessionId: state.sessionId, mode: approvalMode });
           state.approvalMode = approvalMode;
@@ -579,7 +599,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
       state.host = host;
       attach(state, host);
       const requireActiveHost = () => {
-        if (state.active?.turnId !== turnId || state.host !== host) {
+        if (state.active?.turnId !== turnId || state.host !== host || host.closed) {
           throw new Error("Muse Code was stopped while it was starting.");
         }
       };

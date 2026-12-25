@@ -9,10 +9,10 @@ import authModule from "./desktop-server-auth.cjs";
 const { DESKTOP_MUTATION_HEADER } = authModule;
 
 function loopbackHost(hostname) {
-  const bare = hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const bare = hostname.replace(/^\[|\]$|\.$/g, "").toLowerCase();
   if (bare === "localhost" || bare.endsWith(".localhost") || bare === "0.0.0.0" || bare === "::") return true;
   if (isIP(bare) === 4) return bare.startsWith("127.");
-  return isIP(bare) === 6 && (bare === "::1" || /^::ffff:7f[0-9a-f]{2}:/.test(bare));
+  return isIP(bare) === 6 && (bare === "::1" || bare === "::ffff:0:0" || /^::ffff:7f[0-9a-f]{2}:/.test(bare));
 }
 
 /** Whether `url` names this machine's server port, in any spelling that reaches it. */

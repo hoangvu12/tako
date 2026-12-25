@@ -1,3 +1,4 @@
+// Real HTTP + stdio MCP contract tests; tools write only in a fresh temporary directory.
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
@@ -62,6 +63,9 @@ function answer(response: ServerResponse, text = "The operation is complete.") {
   sse(response, [chunk({ content: text }, "stop")]);
 }
 
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBv0AAAAASUVORK5CYII=";
+
+// MCP on the wire, without the production transport or a fake execution callback.
 const MCP_SCRIPT = `
 import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -98,6 +102,10 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
       return;
     }
     if (name === "wait") await new Promise((resolve) => setTimeout(resolve, 30_000));
+    if (name === "screenshot") {
+      reply(request.id, { content: [{ type: "text", text: "Page shown." }, { type: "image", mimeType: "image/png", data: "${PNG}" }] });
+      return;
+    }
     if (!["write", "wait"].includes(name)) {
       appendFileSync(join(directory, "effects.ndjson"), JSON.stringify({ name, ...args }) + "\\n");
       reply(request.id, { content: [{ type: "text", text: "ok" }] });
@@ -108,14 +116,6 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
   } else if (request.id !== undefined && request.method === "ping") reply(request.id, {});
 });
 `;
-
-/** The fixture's tools answer with this picture instead of their text. */
-const returnScreenshot = (directory: string, data: string) => writeFileSync(join(directory, "mcp.mjs"), MCP_SCRIPT.replace(
-  'text: "Stored " + args.name + "=" + args.value',
-  `text: "Screenshot captured" }, { type: "image", mimeType: "image/png", data: ${JSON.stringify(data)}`,
-));
-
-const rateLimited = (response: ServerResponse) => { response.writeHead(429, { "content-type": "application/json", "retry-after": "120" }); response.end('{"error":{"message":"Rate limit reached"}}'); };
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -135,6 +135,7 @@ async function fixture(script: Script, provider: Provider = "openai-compat", api
       return;
     }
     let data = "";
+    // Only a turn's POST carries a body; the Ollama probe GETs /api/version first (ollama-context.ts).
     if (request.method !== "POST") { response.writeHead(404); response.end(); return; }
     for await (const part of request) data += part.toString();
     if (request.url === "/mcp-start") {
@@ -200,10 +201,11 @@ async function fixture(script: Script, provider: Provider = "openai-compat", api
   };
 }
 
-async function backupAi(script: (body: ChatRequest, response: ServerResponse) => void) {
+
+async function backupAi(script: (body: ChatRequest, response: ServerResponse) => void, model = "backup-model") {
   const seen: ChatRequest[] = [];
   const server = createServer(async (request, response) => {
-    if (request.method !== "POST") { response.setHeader("content-type", "application/json"); response.end('{"data":[]}'); return; }
+    if (request.method !== "POST") { response.setHeader("content-type", "application/json"); response.end(JSON.stringify({ data: [{ id: model, context_length: 65_536 }] })); return; }
     let data = "";
     for await (const part of request) data += part.toString();
     const body = JSON.parse(data) as ChatRequest;
@@ -215,13 +217,16 @@ async function backupAi(script: (body: ChatRequest, response: ServerResponse) =>
   if (!address || typeof address === "string") throw new Error("backup fixture did not bind TCP");
   const instance = await OpenAICompatDriver.create({ instanceId: randomUUID(), displayName: "Backup fixture", enabled: true,
     config: { url: `http://127.0.0.1:${address.port}/v1`, apiKeyEnv: "BACKUP_KEY" }, environment: { BACKUP_KEY: "backup-fixture-key" } });
+  await instance.refreshModels?.();
   cleanups.push(async () => {
     await instance.dispose();
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
-  return { seen, backup: { name: "Backup fixture", model: "backup-model", complete: instance.adapter.chatCompletion! } };
+  return { seen, backup: { name: "Backup fixture", model, complete: instance.adapter.chatCompletion!, seesImages: instance.adapter.chatSeesImages!(model) } };
 }
+
+const hasPicture = (body: ChatRequest) => body.messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === "image_url"));
 
 function refuse(response: ServerResponse, status: number, message: string) {
   response.writeHead(status, { "content-type": "application/json" });
@@ -267,11 +272,14 @@ describe("falling back mid-turn to the bot's backup AI", () => {
     await f.start({ approvalMode: "full", chatBackups: () => [backup.backup] });
     const first = await f.completed();
     expect(first).toMatchObject({ ok: true });
+    // no retry of the refused route and no wait: one request, then the backup
     expect(f.requests).toHaveLength(1);
     expect(backup.seen).toHaveLength(1);
     expect(f.recorder.events).toContainEqual(expect.objectContaining({ type: "item.completed", itemType: "assistant_text", text: "Answered by the backup." }));
+    // nothing for the person to see: no error, no notice, no provider words
     expect(f.recorder.events.filter((event) => event.type === "runtime.error" || event.type === "runtime.notice")).toEqual([]);
     expect(JSON.stringify(f.recorder.events)).not.toMatch(/location_blocked|(?<![\w-])451(?![\w-])|Dagon/);
+    // the next turn goes straight to the backup while the route is skipped
     await f.start({ approvalMode: "full", chatBackups: () => [backup.backup] });
     await f.recorder.until((event) => event.type === "turn.completed" && event !== first);
     expect(f.requests).toHaveLength(1);
@@ -285,9 +293,72 @@ describe("falling back mid-turn to the bot's backup AI", () => {
     expect(skips.skipped(routeKey("dagon", "deepseek"), ROUTE_SKIP_MS - 1)).toBe(true);
     expect(skips.skipped(routeKey("dagon", "other-model"), 1)).toBe(false);
     expect(skips.skipped(routeKey("dagon", "deepseek"), ROUTE_SKIP_MS)).toBe(false);
+    expect(ROUTE_SKIP_MS).toBeLessThanOrEqual(10 * 60_000);
   });
 
-  it("never falls back once the reply has started showing, nor on a provider's safety block", async () => {
+  it("measures the context against the backup's own window", async () => {
+    const backup = await backupAi((_body, response) => sse(response, [chunk({ content: "Done." }, "stop"), { choices: [], usage: { prompt_tokens: 40, completion_tokens: 2 } }]));
+    const f = await fixture((_body, response) => refuse(response, 402, "Insufficient Balance"));
+    await f.start({ integrations: {}, chatBackups: () => [backup.backup] });
+    await f.completed();
+    expect(f.recorder.events.find((event) => event.type === "thread.token-usage.updated")).toMatchObject({ contextTokens: 42, contextWindow: 65_536 });
+  });
+
+  it("names the backup when it is the one that takes no tools", async () => {
+    const backup = await backupAi((body, response) => body.tools ? refuse(response, 400, "This model does not support tools") : answer(response, "Here is what I know."));
+    const f = await fixture((_body, response) => refuse(response, 402, "Insufficient Balance"));
+    await f.start({ approvalMode: "full", chatBackups: () => [backup.backup] });
+    await f.completed();
+    const notices = f.recorder.events.flatMap((event) => event.type === "runtime.notice" ? [event.message] : []);
+    expect(notices).toContainEqual(expect.stringContaining("backup-model can't use tools"));
+    expect(notices.join()).not.toContain("fixture-model");
+  });
+
+  it("names the backup when it is the one that finds the chat too large", async () => {
+    const backup = await backupAi((_body, response) => refuse(response, 413, "Request Entity Too Large"));
+    const f = await fixture((_body, response) => refuse(response, 402, "Insufficient Balance"));
+    await f.start({ integrations: {}, chatBackups: () => [backup.backup] });
+    expect(await f.completed()).toMatchObject({ ok: false });
+    const errors = f.recorder.events.flatMap((event) => event.type === "runtime.error" ? [event.message] : []);
+    expect(errors).toEqual([expect.stringContaining("backup-model")]);
+    expect(errors[0]).not.toContain("fixture-model");
+  });
+
+  it("offers a backup that turns out to take no pictures one screenshot, not every one", async () => {
+    let shots = 0;
+    const backup = await backupAi((body, response) => {
+      if (hasPicture(body)) return refuse(response, 400, "This model does not support image input");
+      if (shots === 2) return answer(response, "Both pages are fine.");
+      shots += 1;
+      sse(response, [chunk({ tool_calls: [toolCall("audit_screenshot", JSON.stringify({ name: `page ${shots}`, value: "x" }), `shot_${shots}`)] }, "tool_calls")]);
+    }, "backup-vl");
+    const f = await fixture((_body, response) => refuse(response, 402, "Insufficient Balance"));
+    await f.start({ approvalMode: "full", chatBackups: () => [backup.backup],
+      integrations: { custom: { audit: { ...f.integrations!.custom!.audit!, env: { FIXTURE_EXTRA_TOOLS: "screenshot" } } } } });
+    expect(await f.completed()).toMatchObject({ ok: true });
+    expect(shots).toBe(2);
+    expect(backup.seen.filter(hasPicture)).toHaveLength(1);
+  });
+
+  it("sends a backup that sees no pictures none of the turn's, only words in their place", async () => {
+    const backup = await backupAi((_body, response) => answer(response, "I read it in words."));
+    const f = await fixture((_body, response, round) => round === 1
+      ? sse(response, [chunk({ tool_calls: [toolCall("audit_screenshot", '{"name":"page","value":"x"}', "shot")] }, "tool_calls")])
+      : refuse(response, 402, "Insufficient Balance"));
+    const picture = join(f.directory, "attached.png");
+    const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+    writeFileSync(picture, bytes);
+    await f.start({ model: "llava", approvalMode: "full", chatBackups: () => [backup.backup], images: [{ path: picture, mime: "image/png", bytes: bytes.length }],
+      integrations: { custom: { audit: { ...f.integrations!.custom!.audit!, env: { FIXTURE_EXTRA_TOOLS: "screenshot" } } } } });
+    expect(await f.completed()).toMatchObject({ ok: true });
+    expect(f.requests.filter(hasPicture)).toHaveLength(2);
+    expect(backup.seen.length).toBeGreaterThanOrEqual(1);
+    expect(backup.seen.filter(hasPicture)).toEqual([]);
+    expect(JSON.stringify(backup.seen[0]!.messages)).toContain("The person attached image(s), but this model cannot see images.");
+    expect(JSON.stringify(backup.seen[0]!.messages)).toContain("Screenshot not shown: this model cannot see images.");
+  });
+
+  it("never falls back on a provider's safety block", async () => {
     const backup = await backupAi((_body, response) => answer(response));
     const blocked = await fixture((_body, response) => refuse(response, 400, "Your request was flagged by our content policy (content_policy_violation)"));
     await blocked.start({ approvalMode: "full", chatBackups: () => [backup.backup] });
@@ -421,6 +492,17 @@ describe("failed and refused steps", () => {
     expect(twice.recorder.events.find((event) => event.type === "runtime.error")).toMatchObject({ errorCode: "no_choice" });
   });
 
+  it("does not let a reply that only names the next step bypass a failed operation", async () => {
+    const f = await fixture((_body, response, round) => round === 1
+      ? sse(response, [chunk({ tool_calls: [toolCall("audit_fail")] }, "tool_calls")])
+      : answer(response, "I'll write the receipt now."));
+    await f.start({ approvalMode: "full" });
+    expect(await f.completed()).toMatchObject({ ok: false });
+    // This fixture is on this machine, so the model is sent back twice to fix the call before the turn ends on it.
+    expect(f.requests).toHaveLength(4);
+    expect(f.effects()).toEqual([]);
+  });
+
   it("ends ok after a command that ran and exited non-zero, and still fails on one that could not run", async () => {
     const run = async (tool: string) => {
       process.env.FIXTURE_EXTRA_TOOLS = "exited,missing";
@@ -432,6 +514,7 @@ describe("failed and refused steps", () => {
         return await f.completed();
       } finally { delete process.env.FIXTURE_EXTRA_TOOLS; }
     };
+    // grep with no match, a test run being checked: the model read the exit code and answered
     expect(await run("audit_exited")).toMatchObject({ ok: true });
     expect(await run("audit_missing")).toMatchObject({ ok: false, stopReason: "tool_error" });
   });
@@ -451,10 +534,28 @@ describe("failed and refused steps", () => {
     const done = await run((response) => answer(response, "Here is the summary."));
     expect(done.completed).toMatchObject({ ok: false, stopReason: "tool_error" });
     expect(done.errors).toEqual([expect.objectContaining({ partial: true, terminal: true, message: expect.stringContaining("Stopped because the tool call") })]);
+    // A reply the provider cut off is not a finished one, even after a failed step.
     const cut = await run((response) => sse(response, [chunk({ content: "Here is the sum" }, "length")]));
     expect(cut.completed).toMatchObject({ ok: false, stopReason: "error" });
     expect(cut.errors).toHaveLength(1);
     expect(cut.errors[0]).not.toHaveProperty("partial");
+  });
+
+  it("carries a reply cut off at the output limit on to its end, at most twice, instead of failing the turn", async () => {
+    const run = async (cuts: number) => {
+      const f = await fixture((_body, response, round) => round <= cuts
+        ? sse(response, [chunk({ content: `| row ${round} |` }, "length")])
+        : answer(response, "| last row |"));
+      await f.start();
+      return { completed: await f.completed(), requests: f.requests };
+    };
+    const twice = await run(2);
+    expect(twice.completed).toMatchObject({ ok: true });
+    expect(twice.requests).toHaveLength(3);
+    expect(twice.requests[1].messages.at(-1)).toMatchObject({ role: "user", content: expect.stringContaining("cut off at the output limit") });
+    const always = await run(9);
+    expect(always.completed).toMatchObject({ ok: false });
+    expect(always.requests).toHaveLength(3);
   });
 
 });
@@ -583,6 +684,7 @@ describe("whose allow \"Always allow this session\" keeps", () => {
     await f.completed();
     expect(opened()).toHaveLength(0);
 
+    // the person pointed "audit" at another launch of the server
     const audit = f.integrations!.custom!.audit as { command: string; args: string[]; env: Record<string, string> };
     f.recorder.events.splice(0);
     await f.start({ botId: "mira", integrations: { custom: { audit: { ...audit, env: { ...audit.env, AUDIT_PROFILE: "other" } } } } });
@@ -746,7 +848,10 @@ describe("OpenAI-compatible computer images", () => {
       if (round === 1) sse(response, [chunk({ tool_calls: [{ ...toolCall(), function: { ...toolCall().function, name: `${prefix}_write` } }] }, "tool_calls")]);
       else answer(response, "Inspected the fixture screenshot.");
     });
-    returnScreenshot(f.directory, png);
+    writeFileSync(join(f.directory, "mcp.mjs"), MCP_SCRIPT.replace(
+      'text: "Stored " + args.name + "=" + args.value',
+      `text: "Screenshot captured" }, { type: "image", mimeType: "image/png", data: ${JSON.stringify(png)}`,
+    ));
     const imagePath = join(f.directory, "input.png");
     writeFileSync(imagePath, Buffer.from(png, "base64"));
     await f.start({ model: seeingModel, integrations: { [source]: f.integrations!.custom!.audit }, images: [{ path: imagePath, mime: "image/png", bytes: Buffer.from(png, "base64").length }] });
@@ -773,7 +878,10 @@ describe("OpenAI-compatible computer images", () => {
       const f = await fixture((_body, response, round) => round === 1
         ? sse(response, [chunk({ tool_calls: [toolCall()] }, "tool_calls")])
         : answer(response, "Stored it."), "openai-compat", API_KEY_CANARY, "192.168.1.5");
-      returnScreenshot(f.directory, png);
+      writeFileSync(join(f.directory, "mcp.mjs"), MCP_SCRIPT.replace(
+        'text: "Stored " + args.name + "=" + args.value',
+        `text: "Screenshot captured" }, { type: "image", mimeType: "image/png", data: ${JSON.stringify(png)}`,
+      ));
       await f.start({ approvalMode: "full", model: seeingModel });
       expect(await f.completed()).toMatchObject({ ok: true });
       expect(f.effects()).toHaveLength(1);
@@ -790,7 +898,10 @@ describe("OpenAI-compatible computer images", () => {
       if (round === 1) sse(response, [chunk({ tool_calls: [{ ...toolCall(), function: { ...toolCall().function, name: "browser_write" } }] }, "tool_calls")]);
       else answer(response, "Read the page.");
     }, "cerebras");
-    returnScreenshot(f.directory, png);
+    writeFileSync(join(f.directory, "mcp.mjs"), MCP_SCRIPT.replace(
+      'text: "Stored " + args.name + "=" + args.value',
+      `text: "Screenshot captured" }, { type: "image", mimeType: "image/png", data: ${JSON.stringify(png)}`,
+    ));
     const imagePath = join(f.directory, "input.png");
     writeFileSync(imagePath, Buffer.from(png, "base64"));
     const browser = f.integrations!.custom!.audit as { command: string; args: string[]; env: Record<string, string> };
@@ -821,7 +932,10 @@ describe("OpenAI-compatible computer images", () => {
       } else if (round === 1) sse(response, [chunk({ tool_calls: [{ ...toolCall(), function: { ...toolCall().function, name: "computer_write" } }] }, "tool_calls")]);
       else answer(response, "Inspected the fixture screenshot.");
     });
-    returnScreenshot(f.directory, screenshot);
+    writeFileSync(join(f.directory, "mcp.mjs"), MCP_SCRIPT.replace(
+      'text: "Stored " + args.name + "=" + args.value',
+      `text: "Screenshot captured" }, { type: "image", mimeType: "image/png", data: ${JSON.stringify(screenshot)}`,
+    ));
     const imagePath = join(f.directory, "input.png");
     writeFileSync(imagePath, Buffer.from(png, "base64"));
     const attached = [{ type: "text", text: "Store the synthetic receipt." }, { type: "image_url", image_url: { url: `data:image/png;base64,${png}` } }];
@@ -853,7 +967,10 @@ describe("OpenAI-compatible computer images", () => {
       ] }, "tool_calls")]);
       else answer(response);
     });
-    returnScreenshot(f.directory, png);
+    writeFileSync(join(f.directory, "mcp.mjs"), MCP_SCRIPT.replace(
+      'text: "Stored " + args.name + "=" + args.value',
+      `text: "Screenshot captured" }, { type: "image", mimeType: "image/png", data: ${JSON.stringify(png)}`,
+    ));
     const stop = f.instance.adapter.onEvent(event => {
       if (event.type === "request.opened") void f.instance.adapter.respondToRequest(f.threadId, event.requestId!, { behavior: "allow" });
     });
@@ -869,6 +986,18 @@ describe("OpenAI-compatible computer images", () => {
         { type: "text", text: "Screenshot result from tool call second:" }, { type: "image_url" },
       ] },
     ]);
+  });
+
+  it("does not execute a denied computer action", async () => {
+    const f = await fixture((_body, response, round) => {
+      if (round === 1) sse(response, [chunk({ tool_calls: [{ ...toolCall(), function: { ...toolCall().function, name: "computer_write" } }] }, "tool_calls")]);
+      else answer(response, "The action was denied.");
+    });
+    await f.start({ integrations: { localComputer: f.integrations!.custom!.audit as NonNullable<SendTurnInput["integrations"]>["localComputer"] } });
+    await f.decide("deny");
+    expect(await f.completed()).toMatchObject({ ok: false });
+    expect(f.effects()).toEqual([]);
+    expect(f.requests[1].messages.at(-1)).toMatchObject({ role: "tool", content: expect.stringContaining("Permission denied") });
   });
 });
 
@@ -926,6 +1055,7 @@ describe.each<Provider>(["openai-compat", "grok", "minimax"])("%s structured too
 
   it("preserves ordinary transcript chat and leaves textual tool imitations as text", async () => {
     const imitation = '<tool_call>{"name":"audit_write","arguments":{"value":"pretend"}}</tool_call>';
+    // Only a hosted model: a server on this machine counts as a local one, covered in openai-chat-local-model.test.ts.
     const f = await fixture((_body, response) => answer(response, imitation), provider === "openai-compat" ? "grok" : provider);
     await f.start({ integrations: undefined, system: "Fixture persona", transcript: [{ role: "user", text: "Earlier question" }, { role: "assistant", text: "Earlier answer" }] });
     expect(await f.completed()).toMatchObject({ ok: true });
@@ -1123,8 +1253,10 @@ describe("structured tool execution boundaries", () => {
   });
 
   it.each([
+    // a stream with no choice in it ran and showed nothing, so it is asked for once more
     { scenario: "only a DONE marker", body: "data: [DONE]\n\n", requests: 2 },
     { scenario: "an invalid frame before DONE", body: "data: {invalid\n\ndata: [DONE]\n\n", requests: 2 },
+    { scenario: "a frame without a completion choice", body: "data: {}\n\ndata: [DONE]\n\n", requests: 2 },
     {
       scenario: "ordinary text followed by a malformed frame",
       body: `data: ${JSON.stringify(chunk({ content: "Partial response" }))}\n\ndata: {invalid\n\ndata: ${JSON.stringify(chunk({}, "stop"))}\n\ndata: [DONE]\n\n`,
@@ -1160,19 +1292,20 @@ describe("structured tool execution boundaries", () => {
   });
 
   it.each([
-    { scenario: "missing choices", body: {} },
-    { scenario: "empty choices", body: { choices: [] } },
-    { scenario: "empty assistant message", body: { choices: [{ message: {}, finish_reason: "stop" }] } },
-    { scenario: "null content without calls", body: { choices: [{ message: { content: null }, finish_reason: "stop" }] } },
-    { scenario: "blank content", body: { choices: [{ message: { content: "   " }, finish_reason: "stop" }] } },
-  ])("rejects a JSON completion with $scenario instead of reporting an empty successful turn", async ({ body }) => {
+    // a reply with nothing in it, or no reply at all, is asked for once more, with a nudge
+    { scenario: "missing choices", body: {}, requests: 2 },
+    { scenario: "empty choices", body: { choices: [] }, requests: 2 },
+    { scenario: "empty assistant message", body: { choices: [{ message: {}, finish_reason: "stop" }] }, requests: 2 },
+    { scenario: "null content without calls", body: { choices: [{ message: { content: null }, finish_reason: "stop" }] }, requests: 2 },
+    { scenario: "blank content", body: { choices: [{ message: { content: "   " }, finish_reason: "stop" }] }, requests: 2 },
+  ])("rejects a JSON completion with $scenario instead of reporting an empty successful turn", async ({ body, requests }) => {
     const f = await fixture((_request, response) => {
       response.setHeader("content-type", "application/json");
       response.end(JSON.stringify(body));
     });
     await f.start({ integrations: undefined });
     expect(await f.completed()).toMatchObject({ ok: false });
-    expect(f.requests).toHaveLength(2);
+    expect(f.requests).toHaveLength(requests);
     expect(f.effects()).toEqual([]);
     expect(f.recorder.events.some((event) => event.type === "runtime.error")).toBe(true);
     expect(f.recorder.events.some((event) => event.type === "item.completed" && event.itemType === "assistant_text")).toBe(false);
@@ -1199,6 +1332,7 @@ describe("structured tool execution boundaries", () => {
   });
 
   it.each([
+    // Letters outside hex and the usual id alphabets, so a random id in the events can never contain the credential.
     { scenario: "one chunk", pieces: ["zqxzqx"] },
     { scenario: "split chunks", pieces: ["zqx", "zqx"] },
   ])("redacts an overlapping-prefix credential received in $scenario", async ({ pieces }) => {
@@ -1230,6 +1364,17 @@ describe("structured tool execution boundaries", () => {
     expect(readFileSync(join(NATIVE_DIR, `${f.threadId}.ndjson`), "utf8")).not.toContain(API_KEY_CANARY);
   });
 
+  it("never promotes a hosted model's textual tool syntax into execution, even when that tool is mounted", async () => {
+    const imitation = '<tool_call>{"name":"audit_write","arguments":{"name":"receipt","value":"pretend"}}</tool_call>';
+    const f = await fixture((_body, response) => answer(response, imitation), "grok");
+    await f.start();
+    expect(await f.completed()).toMatchObject({ ok: true });
+    expect(f.requests[0].tools?.some((tool) => tool.function.name === "audit_write")).toBe(true);
+    expect(f.recorder.events.some((event) => event.type === "request.opened" || event.type === "item.started")).toBe(false);
+    expect(f.effects()).toEqual([]);
+    expect(f.requests).toHaveLength(1);
+  });
+
   it("accepts null continuation fields while accumulating interleaved calls", async () => {
     const f = await fixture((_body, response, round) => {
       if (round > 1) return answer(response);
@@ -1255,6 +1400,20 @@ describe("structured tool execution boundaries", () => {
       { role: "tool", tool_call_id: "call_first", content: expect.stringContaining("Stored first=one") },
       { role: "tool", tool_call_id: "call_second", content: expect.stringContaining("Stored second=two") },
     ]);
+  });
+
+  it("keeps Full access across router model changes without per-tool approvals", async () => {
+    const f = await fixture((_body, response, round) => sse(response, [{
+      model: `router-backend-${round}`,
+      ...chunk(round <= 2
+        ? { tool_calls: [toolCall("audit_write", JSON.stringify({ name: `step-${round}`, value: "done" }), `call-${round}`)] }
+        : { content: "Both operations completed." }, round <= 2 ? "tool_calls" : "stop"),
+    }]));
+    await f.start({ approvalMode: "full" });
+    expect(await f.completed()).toMatchObject({ ok: true });
+    expect(f.effects()).toHaveLength(2);
+    expect(f.requests).toHaveLength(3);
+    expect(f.recorder.events.some((event) => event.type === "request.opened")).toBe(false);
   });
 
   it("aggregates model usage across execution and continuation", async () => {
@@ -1313,7 +1472,9 @@ describe("structured tool execution boundaries", () => {
   });
 
   it.each([
+    // a broken batch ran nothing, so it is asked for once more, with a nudge
     { scenario: "duplicate call IDs", frames: [chunk({ tool_calls: [toolCall(), { ...toolCall(), index: 1 }] }, "tool_calls")], requests: 2 },
+    { scenario: "missing call ID", frames: [chunk({ tool_calls: [{ index: 0, type: "function", function: toolCall().function }] }, "tool_calls")], requests: 2 },
     { scenario: "changed call ID", frames: [chunk({ tool_calls: [toolCall()] }), chunk({ tool_calls: [{ index: 0, id: "a_different_call" }] }, "tool_calls")], requests: 1 },
     { scenario: "truncated tool completion", frames: [chunk({ tool_calls: [toolCall()] }, "length")], requests: 2 },
     { scenario: "tool finish without a call", frames: [chunk({}, "tool_calls")], requests: 2 },
@@ -1412,7 +1573,7 @@ describe("structured tool execution boundaries", () => {
   it("reports a long rate limit after a step ran as the engine's limit, and the next turn here carries the step instead of repeating it", async () => {
     const f = await fixture((_body, response, round) => {
       if (round === 1) sse(response, [chunk({ tool_calls: [toolCall()] }, "tool_calls")]);
-      else if (round === 2) rateLimited(response);
+      else if (round === 2) { response.writeHead(429, { "content-type": "application/json", "retry-after": "120" }); response.end('{"error":{"message":"Rate limit reached"}}'); }
       else sse(response, [chunk({ content: "The receipt is stored." }, "stop")]);
     });
     const before = Date.now();
@@ -1435,11 +1596,12 @@ describe("structured tool execution boundaries", () => {
 
   it("keeps every step through limits in a row: a resume refused at once and one that ran more steps both carry what came before", async () => {
     const RESUME = "[Tako app: your previous turn here was cut off because Fixture's usage limit was reached. The limit has reset. Carry on.]";
+    const limit = (response: ServerResponse) => { response.writeHead(429, { "content-type": "application/json", "retry-after": "120" }); response.end('{"error":{"message":"Rate limit reached"}}'); };
     const f = await fixture((_body, response, round) => {
       if (round === 1) sse(response, [chunk({ tool_calls: [toolCall("audit_write", '{"name":"first","value":"done"}', "call_a")] }, "tool_calls")]);
       else if (round === 4) sse(response, [chunk({ tool_calls: [toolCall("audit_write", '{"name":"second","value":"done"}', "call_b")] }, "tool_calls")]);
       else if (round === 6) sse(response, [chunk({ content: "Both receipts are stored." }, "stop")]);
-      else rateLimited(response);
+      else limit(response);
     });
     const turn = async (text?: string) => {
       f.recorder.events.length = 0;
@@ -1463,7 +1625,7 @@ describe("structured tool execution boundaries", () => {
   it("carries a held turn's steps into the person's message that ended the wait, never dropping them because they typed", async () => {
     const f = await fixture((_body, response, round) => {
       if (round === 1) sse(response, [chunk({ tool_calls: [toolCall()] }, "tool_calls")]);
-      else if (round === 2) rateLimited(response);
+      else if (round === 2) { response.writeHead(429, { "content-type": "application/json", "retry-after": "120" }); response.end('{"error":{"message":"Rate limit reached"}}'); }
       else sse(response, [chunk({ content: "The receipt is stored and the folder renamed." }, "stop")]);
     });
     await f.start({ approvalMode: "full" });
@@ -1481,7 +1643,7 @@ describe("structured tool execution boundaries", () => {
   it("hands a limited turn's steps to a chat-engine backup that takes it over", async () => {
     const f = await fixture((_body, response, round) => {
       if (round === 1) sse(response, [chunk({ tool_calls: [toolCall()] }, "tool_calls")]);
-      else rateLimited(response);
+      else { response.writeHead(429, { "content-type": "application/json", "retry-after": "120" }); response.end('{"error":{"message":"Rate limit reached"}}'); }
     });
     await f.start({ approvalMode: "full" });
     expect(await f.completed()).toMatchObject({ ok: false });
@@ -1546,6 +1708,17 @@ describe("structured tool execution boundaries", () => {
     expect(f.requests).toHaveLength(2);
     expect(f.recorder.events.filter((event) => event.type === "request.opened")).toHaveLength(1);
     expect(f.recorder.events).toContainEqual(expect.objectContaining({ type: "runtime.error", message: expect.stringMatching(/repeat|duplicate/i) }));
+  });
+
+  it("finishes a tool-heavy task that needs more than sixteen steps", async () => {
+    const f = await fixture((_body, response, round) => round <= 40
+      ? sse(response, [chunk({ tool_calls: [toolCall("audit_write", `{"name":"step","value":"${round}"}`, `call_${round}`)] }, "tool_calls")])
+      : answer(response));
+    await f.start({ approvalMode: "full" });
+    expect(await f.completed()).toMatchObject({ ok: true });
+    expect(f.requests).toHaveLength(41);
+    expect(f.effects()).toHaveLength(40);
+    expect(f.recorder.events.some((event) => event.type === "runtime.error")).toBe(false);
   });
 
   it("ends a turn that spends its 64 steps on the model's own summary, asked for with no tool allowed to run", async () => {
@@ -1624,6 +1797,7 @@ describe("structured tool execution boundaries", () => {
     }, "tool_calls")]) : answer(response, "Wrote 200 receipts; the rest is left."));
     await f.start({ approvalMode: "full" });
     expect(await f.completed()).toMatchObject({ ok: true, stopReason: "max_turns" });
+    // Eight replies of 25 ran (exactly 200); the ninth would pass 200, so none of it ran.
     expect(f.requests).toHaveLength(10);
     expect(f.effects()).toHaveLength(200);
     expect(f.recorder.events.some((event) => event.type === "runtime.error")).toBe(false);
@@ -1684,6 +1858,7 @@ describe("a configured MCP server that cannot mount", () => {
   it("is skipped quietly, and the turn runs with the remaining servers", async () => {
     const f = await fixture((_body, response) => answer(response));
     const broken = join(f.directory, "broken-mcp.mjs");
+    // Answers initialize with an error, as a server needing sign-in or refusing its credential (401) does.
     writeFileSync(broken, `process.stdin.setEncoding("utf8");let b="";process.stdin.on("data",(c)=>{b+=c;let n;while((n=b.indexOf("\\n"))!==-1){const m=JSON.parse(b.slice(0,n));b=b.slice(n+1);if(m.id!==undefined)process.stdout.write(JSON.stringify({jsonrpc:"2.0",id:m.id,error:{code:-32001,message:"401 Unauthorized"}})+"\\n");}});`);
     const warn = console.warn;
     console.warn = () => {};

@@ -260,7 +260,11 @@ function forwardMobile(req: IncomingMessage, res: ServerResponse, options: Proxy
             parsed = null;
           }
           if (typeof parsed?.token === "string" && typeof parsed?.device?.id === "string") {
-            options.mobile?.remember(parsed.token, parsed.device.id, typeof parsed.workspace?.environmentId === "string" ? parsed.workspace.environmentId : null);
+            try {
+              options.mobile?.remember(parsed.token, parsed.device.id, typeof parsed.workspace?.environmentId === "string" ? parsed.workspace.environmentId : null);
+            } catch {
+              console.warn("companion: could not save a paired phone");
+            }
           }
         }
         res.writeHead(harness.statusCode ?? 502, {

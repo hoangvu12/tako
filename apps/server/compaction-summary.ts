@@ -71,13 +71,31 @@ export function checkpointPrompt(history: readonly ReplayEntry[], { today, focus
   ].join("\n\n");
 }
 
+function inPieces(entry: ReplayEntry, room: number): ReplayEntry[] {
+  if (entrySize(entry) <= room) return [entry];
+  let middle = Math.floor(entry.text.length / 2);
+  if (/[\ud800-\udbff]/.test(entry.text[middle - 1]!)) middle--;
+  return [entry.text.slice(0, middle), entry.text.slice(middle)].flatMap((text) => inPieces({ ...entry, text }, room));
+}
+
+function boundedAsJson(text: string, bytes: number): string {
+  let bounded = boundedContextText(text, bytes);
+  for (let limit = bytes, size = Buffer.byteLength(JSON.stringify(bounded)); size > bytes; size = Buffer.byteLength(JSON.stringify(bounded))) {
+    limit = Math.floor(limit * bytes / size);
+    bounded = boundedContextText(text, limit);
+  }
+  return bounded;
+}
+
+const entrySize = ({ role, text }: ReplayEntry) => Buffer.byteLength(JSON.stringify({ role, text })) + 1;
+
 export function checkpointChunks(history: readonly ReplayEntry[], inputBytes = CALL_INPUT_BYTES): ReplayEntry[][] {
-  const room = inputBytes - 2_000;
+  const room = inputBytes - 2_000 - MODEL_BYTES;
   const chunks: ReplayEntry[][] = [];
   let current: ReplayEntry[] = [];
   let bytes = 0;
-  for (const entry of history) {
-    const size = Buffer.byteLength(JSON.stringify({ role: entry.role, text: entry.text })) + 1;
+  for (const entry of history.flatMap((whole) => inPieces(whole, room))) {
+    const size = entrySize(entry);
     if (current.length && bytes + size > room) {
       chunks.push(current);
       current = [];
@@ -166,8 +184,9 @@ const IDENTIFIER_PATTERNS: readonly RegExp[] = [
 ];
 const TRAILING = /[.,;:!?)\]}'"]+$/;
 
-/** Exact strings later work tends to need (links, paths, ids, amounts, dates), in order of first mention. */
-export function extractIdentifiers(texts: readonly string[], limit = 80): string[] {
+const newestFirst = (values: readonly string[]) => new Set(values.toReversed());
+
+export function extractIdentifiers(texts: readonly string[], newest = 80): string[] {
   const found: Array<{ at: number; order: number; value: string }> = [];
   texts.forEach((text, order) => {
     const taken: Array<[number, number]> = [];
@@ -182,28 +201,19 @@ export function extractIdentifiers(texts: readonly string[], limit = 80): string
     }
   });
   found.sort((a, b) => a.order - b.order || a.at - b.at);
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const { value } of found) {
-    const clean = redactSecretsInText(value);
-    if (seen.has(clean)) continue;
-    seen.add(clean);
-    out.push(clean);
-    if (out.length >= limit) break;
-  }
-  return out;
+  return [...newestFirst(found.map(({ value }) => redactSecretsInText(value)))].slice(0, newest).reverse();
 }
 
 function identifierSection(history: readonly ReplayEntry[], previous: string | undefined, previousId: string | undefined): string {
   const carried = sectionLines(previous, IDENTIFIERS_HEADING).map(line => line.replace(/^- /, ""));
   const fresh = extractIdentifiers(history.filter(entry => entry.id !== previousId).map(entry => entry.text));
-  const all = [...new Set([...carried, ...fresh])];
-  if (!all.length) return "";
+  const all = newestFirst([...carried, ...fresh]);
+  if (!all.size) return "";
   // newest mentions are likelier to matter next, so the oldest give way first
   const lines: string[] = [];
   let available = IDENTIFIER_BYTES - Buffer.byteLength(IDENTIFIERS_HEADING) - 8;
-  for (let i = all.length - 1; i >= 0; i--) {
-    const line = `- ${all[i]}`;
+  for (const value of all) {
+    const line = `- ${value}`;
     if (Buffer.byteLength(line) + 1 > available) break;
     lines.unshift(line);
     available -= Buffer.byteLength(line) + 1;
@@ -284,7 +294,7 @@ export async function draftSummary(history: readonly ReplayEntry[], options: {
   options.signal.throwIfAborted();
   let model = "";
   for (const chunk of checkpointChunks(history)) {
-    const part: ReplayEntry[] = model ? [{ id: "", role: "assistant", text: `${CHECKPOINT_SO_FAR}\n${model}` }, ...chunk] : chunk;
+    const part: ReplayEntry[] = model ? [{ id: "", role: "assistant", text: `${CHECKPOINT_SO_FAR}\n${boundedAsJson(model, MODEL_BYTES)}` }, ...chunk] : chunk;
     const written = await helperCall(options.generateText, checkpointPrompt(part, { today: options.today, focus: options.focus }), options.signal, options.timeoutMs ?? CALL_TIMEOUT_MS);
     options.signal.throwIfAborted();
     if (!written) return null;

@@ -7,6 +7,7 @@ export interface AddressWatchOptions {
   /** Resolves false when the responder could not start (port 5353 busy,
    * multicast off): a condition, never an error. */
   advertise: () => Promise<boolean>;
+  responderStillUp: () => boolean;
   /** Withdraw the record and close the responder, so caches forget us rather
    * than pointing phones at addresses we no longer hold. */
   withdraw: () => Promise<void>;
@@ -25,21 +26,24 @@ export function createAddressWatcher(options: AddressWatchOptions): AddressWatch
   let known: string | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   let inflight = false;
+  let advertised = false;
 
   const check = async (): Promise<void> => {
     if (inflight) return;
     const current = [...options.addresses()].sort();
     const key = `${options.name?.() ?? ""}\n${current.join(",")}`;
-    if (key === known) return;
+    const dropped = advertised && !options.responderStillUp();
+    if (key === known && !dropped) return;
     inflight = true;
     try {
       if (current.length === 0) {
         options.log?.("no LAN addresses: advertising paused until a network appears");
         await options.withdraw();
+        advertised = false;
       } else {
-        const ok = await options.advertise();
+        advertised = await options.advertise();
         options.log?.(
-          ok
+          advertised
             ? `advertising on ${current.join(", ")}`
             : "could not advertise: pairing by typed address still works",
         );

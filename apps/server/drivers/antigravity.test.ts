@@ -1244,6 +1244,40 @@ describe("Antigravity driver over shared ACP", () => {
     });
   });
 
+  describe("a failed sign-in check in background work", () => {
+    const failing = async (instanceId: string, message: string) => {
+      ensureDirs();
+      setAntigravityAuthenticateRetryDelays([5, 5, 5]);
+      const fake = fakeRuntime();
+      const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
+      mkdirSync(tokenDirectory, { recursive: true });
+      writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok", refresh_token: "r" } }), { mode: 0o600 });
+      const failure = join(fake.directory, "auth-failure.json");
+      const failures = join(fake.directory, "auth-count");
+      writeFileSync(failure, JSON.stringify({ code: -32603, message }));
+      instance = await AntigravityDriver.create({
+        instanceId, displayName: "Antigravity", enabled: true, config: { cli: fake.executable, fullAuto: false },
+        environment: {
+          FAKE_ACP_AUTH_METHOD: "oauth-personal", FAKE_ACP_MODES: "default", FAKE_ACP_TEXT_REPLY: "ok",
+          FAKE_ACP_AUTH_FAILURE_FILE: failure, FAKE_ACP_AUTH_FAIL_UNTIL_FILE: failures, FAKE_ACP_AUTH_FAIL_COUNT: "1000",
+        },
+      });
+      return { instance, failTimes: (times: number) => writeFileSync(failures, String(1000 - times)) };
+    };
+    afterEach(() => setAntigravityAuthenticateRetryDelays([2_000, 6_000, 15_000]));
+
+    it.each(["Internal error: dial tcp: i/o timeout", "No browser is available here"])("is tried again after: %s", async (message) => {
+      const { instance, failTimes } = await failing("antigravity-background-retry", message);
+      failTimes(2);
+      await expect(instance.generateMemoryText!("prompt")).resolves.toBe("ok");
+    });
+
+    it("says Google could not be reached, not that the person must sign in", async () => {
+      const { instance } = await failing("antigravity-background-down", "Internal error: connection reset");
+      await expect(instance.generateMemoryText!("prompt")).rejects.toThrow(ANTIGRAVITY_MOMENTARY_AUTH);
+    });
+  });
+
   describe("an internal error before anything reached the person", () => {
     const runTurn = async (instanceId: string, environment: (directory: string) => Record<string, string>) => {
       ensureDirs();

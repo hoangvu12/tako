@@ -4,7 +4,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { ProviderInstance, RuntimeEvent } from "../contracts.ts";
 import { MuseCodeDriver } from "./muse-code.ts";
 
@@ -14,8 +14,9 @@ const home = userInfo().homedir;
 const cli = process.env.TAKO_MUSE_CLI ?? join(home, ".local", "bin", "muse");
 
 describe.skipIf(!live)("Muse Code (live)", () => {
-  const cwd = mkdtempSync(join(tmpdir(), "tako-muse-live-"));
+  let cwd = "";
   const instances: ProviderInstance[] = [];
+  beforeAll(() => { cwd = mkdtempSync(join(tmpdir(), "tako-muse-live-")); });
   afterAll(async () => {
     await Promise.all(instances.map(instance => instance.dispose()));
     rmSync(cwd, { recursive: true, force: true });
@@ -59,8 +60,11 @@ describe.skipIf(!live)("Muse Code (live)", () => {
     const second = await run(instance, { threadId: "live-1", text: "Run the shell command `echo tako-muse-check` and tell me its output.", cwd, approvalMode: "ask", effort: "low" },
       (event) => { void instance.adapter.respondToRequest("live-1", event.requestId!, { behavior: "allow" }); });
     expect(second.completed).toMatchObject({ ok: true });
-    expect(second.events.some(event => event.type === "item.started" && event.itemType === "tool")).toBe(true);
     expect(text(second.events)).toContain("tako-muse-check");
+    const asked = second.events.findIndex(event => event.type === "request.opened" && event.requestType === "permission" && event.command?.command.includes("tako-muse-check"));
+    const ran = second.events.findIndex(event => event.type === "item.completed" && event.itemType === "tool" && event.output?.includes("tako-muse-check"));
+    expect(asked).toBeGreaterThanOrEqual(0);
+    expect(ran).toBeGreaterThan(asked);
 
     await instance.dispose(); // an app restart: the old host is gone
     const restarted = await create();

@@ -1134,6 +1134,31 @@ describe("ACP turns (fake CLI)", () => {
     ]);
   });
 
+  it.each([
+    ["names one", { sessionDefaultSettings: { model: "custom:Qwen" } }, "custom:Qwen"],
+    ["names none", {}, "claude-opus-5"],
+  ])("droid offers the model a turn without one runs when settings.json %s", async (_label, settings, expected) => {
+    const home = join(scratch, `droid-${expected.replace(":", "-")}`);
+    mkdirSync(join(home, ".factory"), { recursive: true });
+    writeFileSync(join(home, ".factory", "settings.json"), JSON.stringify({ customModels: [{ id: "custom:Azure" }, { id: "custom:Qwen" }], ...settings }));
+    const dump = join(home, "dump.json");
+    process.env.FAKE_ACP_DUMP = dump;
+    instance = await DroidAgentDriver.create({
+      instanceId: "droid-default",
+      displayName: "Droid Default",
+      environment: { HOME: home, USERPROFILE: home },
+      enabled: true,
+      config: { cli: FAKE_CLI, fullAuto: false },
+    });
+    recorder = recordEvents(instance.adapter);
+    await instance.adapter.sendTurn({ threadId: "t-droid-default", text: "go" });
+    await recorder.until((e) => e.type === "turn.completed");
+
+    const applied: Array<{ method: string; params: { modelId?: string } }> = JSON.parse(readFileSync(`${dump}.config.json`, "utf8"));
+    expect(applied.find((call) => call.method === "session/set_model")?.params.modelId).toBe(expected);
+    expect(instance.models.default).toBe(expected);
+  });
+
   it("droid names the rejected setting when the agent predates session config", async () => {
     await create(DroidAgentDriver, "no-session-config");
 
@@ -1329,6 +1354,25 @@ describe("ACP turns (fake CLI)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it.each([
+    { asked: "permission request", toolCall: { kind: "execute", rawInput: { command: "echo hi" } }, outcome: "it was turned down" },
+    { asked: "question", toolCall: { toolCallId: "interaction_color", title: "Which color?" }, outcome: "it was closed and the turn stopped" },
+  ])("tells the person what became of a $asked nobody answered", async ({ asked, toolCall, outcome }) => {
+    process.env.FAKE_ACP_PERMISSION_TOOL_CALL = JSON.stringify(toolCall);
+    await create(GrokAgentDriver, "permission");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await instance.adapter.sendTurn({ threadId: "t-unanswered", text: "go", cwd: scratch, approvalMode: "ask" });
+      await recorder.until((e) => e.type === "request.opened");
+      await vi.advanceTimersByTimeAsync(15 * 60_000);
+      await recorder.until((e) => e.type === "request.resolved");
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(recorder.events.filter((e) => e.type === "runtime.error").map((e) => (e as { message: string }).message))
+      .toEqual([`Nobody answered this ${asked} in time, so ${outcome}.`]);
   });
 
   it("surfaces a permission ask as request.opened and completes once allowed", async () => {

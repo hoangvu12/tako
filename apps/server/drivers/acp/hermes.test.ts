@@ -1,15 +1,51 @@
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
+import { parse as parseYaml } from "yaml";
 
 import { removeTempDir } from "../../testing/cleanup.ts";
 import {
+  HERMES_ACP_MODELS_TIMEOUT_ENV,
+  HERMES_ACP_MODELS_DEFAULT_TIMEOUT_MS,
   HERMES_CONFIG_MODEL_ID,
+  HERMES_TAKO_SCREENSHOT_COMPAT,
+  HERMES_TAKO_SCREENSHOT_COMPAT_MODEL,
+  bindHermesScreenshotCompat,
+  ensureHermesInjectProvider,
   fetchHermesAcpModels,
   hermesAcpModelId,
   hermesConfiguredModel,
 } from "./hermes.ts";
+
+describe("Hermes Tako screenshot compatibility binding", () => {
+  it("binds the exact leaf model for an injected local picker model", () => {
+    const env = {
+      [HERMES_TAKO_SCREENSHOT_COMPAT]: undefined,
+      [HERMES_TAKO_SCREENSHOT_COMPAT_MODEL]: undefined,
+    };
+
+    bindHermesScreenshotCompat(env, "omlx::gemma-4-31b-it-bf16");
+
+    expect(env[HERMES_TAKO_SCREENSHOT_COMPAT]).toBe("1");
+    expect(env[HERMES_TAKO_SCREENSHOT_COMPAT_MODEL]).toBe("gemma-4-31b-it-bf16");
+  });
+
+  it.each([undefined, "", "anthropic/claude-opus-4.6", "unknown::model"])(
+    "clears inherited compatibility for an unbound model %s",
+    (model) => {
+      const env = {
+        [HERMES_TAKO_SCREENSHOT_COMPAT]: "1",
+        [HERMES_TAKO_SCREENSHOT_COMPAT_MODEL]: "stale/model",
+      };
+
+      bindHermesScreenshotCompat(env, model);
+
+      expect(env[HERMES_TAKO_SCREENSHOT_COMPAT]).toBeUndefined();
+      expect(env[HERMES_TAKO_SCREENSHOT_COMPAT_MODEL]).toBeUndefined();
+    },
+  );
+});
 
 describe("hermesConfiguredModel", () => {
   const dirs: string[] = [];
@@ -55,6 +91,15 @@ describe("hermesConfiguredModel", () => {
     expect(hermesConfiguredModel(env)).toBeNull();
   });
 
+  it("treats a commented-out key with config.yaml as configured (Nous Portal)", () => {
+    const env = home("# OPENROUTER_API_KEY=\n", "model:\n  default: z-ai/glm-5.2\n");
+    expect(hermesConfiguredModel(env)).toEqual({
+      id: HERMES_CONFIG_MODEL_ID,
+      label: "z-ai/glm-5.2 (Hermes config)",
+      custom: true,
+    });
+  });
+
   it.each([
     "OPENROUTER_API_KEY=\n",
     'OPENROUTER_API_KEY=""\n',
@@ -82,6 +127,29 @@ describe("hermesConfiguredModel", () => {
       label: "z-ai/glm-5.2 (Hermes config)",
       custom: true,
     });
+  });
+
+  it.each([
+    ["an empty list", "providers: {}\n", ["ollama"]],
+    ["a comment on the line", "providers: # my own\n  work:\n    base_url: https://llm.example.test/v1\n", ["ollama", "work"]],
+  ])("adds a picked local model to the providers already there: %s", (_case, providers, expected) => {
+    const env = home("", `model:\n  default: z-ai/glm-5.2\n${providers}`);
+    ensureHermesInjectProvider("ollama::qwen3", env);
+    const config = parseYaml(readFileSync(join(env.HERMES_HOME, "config.yaml"), "utf8")) as { model: unknown; providers: object };
+    expect(Object.keys(config.providers).sort()).toEqual(expected);
+    expect(config.model).toEqual({ default: "z-ai/glm-5.2" });
+  });
+
+  it.each([
+    ["a section elsewhere has the same name", "providers: {}\nauxiliary:\n  ollama:\n    timeout: 30 # theirs\n", { auxiliary: { ollama: { timeout: 30 } } }, ["ollama"]],
+    ["the providers are written on one line", "providers: { work: { base_url: https://llm.example.test/v1 } }\nagent:\n  max_turns: 5\n", { agent: { max_turns: 5 } }, ["ollama", "work"]],
+  ])("adds a picked local model and keeps the rest of the file when %s", (_case, text, rest, expected) => {
+    const env = home("", text);
+    ensureHermesInjectProvider("ollama::qwen3", env);
+    const { providers, ...others } = parseYaml(readFileSync(join(env.HERMES_HOME, "config.yaml"), "utf8")) as { providers: Record<string, unknown> };
+    expect(Object.keys(providers).sort()).toEqual(expected);
+    expect(providers.ollama).toMatchObject({ base_url: "http://127.0.0.1:11434/v1" });
+    expect(others).toEqual(rest);
   });
 
   it("does not treat an inject-only config.yaml as hosted configuration", () => {
@@ -214,12 +282,12 @@ process.stdin.on("data", (chunk) => {
   }
 
   it("returns the advertised catalog when session/new answers inside the deadline", async () => {
-    const { cli, env } = fakeCli({ FAKE_SESSION_DELAY_MS: "150" });
-    await expect(fetchHermesAcpModels(cli, env, 2_000)).resolves.toEqual(CATALOG);
+    const { cli, env } = fakeCli({ FAKE_SESSION_DELAY_MS: "150", [HERMES_ACP_MODELS_TIMEOUT_ENV]: "2000" });
+    await expect(fetchHermesAcpModels(cli, env)).resolves.toEqual(CATALOG);
   });
 
   it("finds the catalog CLI on the supplied PATH, including a Windows npm shim", async () => {
-    const { cli, env } = fakeCli({});
+    const { cli, env } = fakeCli({ [HERMES_ACP_MODELS_TIMEOUT_ENV]: "2000" });
     const root = dirname(cli);
     const command = "tako-hermes-probe";
     if (process.platform === "win32") {
@@ -232,15 +300,22 @@ process.stdin.on("data", (chunk) => {
       ...env,
       PATH: [root, dirname(process.execPath)].join(delimiter),
       PATHEXT: ".CMD;.EXE",
-    }, 2_000)).resolves.toEqual(CATALOG);
+    })).resolves.toEqual(CATALOG);
   });
 
   it("returns [] when session/new outlives the deadline, without waiting for it", async () => {
-    const { cli, env } = fakeCli({ FAKE_SESSION_DELAY_MS: "2000" });
+    const { cli, env } = fakeCli({ FAKE_SESSION_DELAY_MS: "2000", [HERMES_ACP_MODELS_TIMEOUT_ENV]: "150" });
     const started = Date.now();
-    await expect(fetchHermesAcpModels(cli, env, 150)).resolves.toEqual([]);
+    await expect(fetchHermesAcpModels(cli, env)).resolves.toEqual([]);
     expect(Date.now() - started).toBeGreaterThanOrEqual(125);
     expect(Date.now() - started).toBeLessThan(1500);
+  });
+
+  it.each(["not-a-number", "0", "-1", "0.5", "Infinity", "2147483648"])("ignores invalid timeout %s and falls back to the 15s default", async (timeout) => {
+    expect(HERMES_ACP_MODELS_DEFAULT_TIMEOUT_MS).toBe(15_000);
+    const { cli, env } = fakeCli({ FAKE_SESSION_DELAY_MS: "150", [HERMES_ACP_MODELS_TIMEOUT_ENV]: timeout });
+    // Resolving at all before a realistic default proves the override was rejected.
+    await expect(fetchHermesAcpModels(cli, env)).resolves.toEqual(CATALOG);
   });
 
   // Answers initialize, closes its stdin, and stays alive: a child that exits makes Node destroy the
@@ -268,8 +343,8 @@ process.stdin.on("data", (chunk) => {
 `;
 
   it("resolves [] instead of crashing when the CLI closes its stdin mid-handshake", async () => {
-    const { cli, env } = fakeCli({}, CLOSES_STDIN_AND_LIVES, "fake-hermes.mjs");
-    await expect(fetchHermesAcpModels(cli, env, 2_000)).resolves.toEqual([]);
+    const { cli, env } = fakeCli({ [HERMES_ACP_MODELS_TIMEOUT_ENV]: "2000" }, CLOSES_STDIN_AND_LIVES, "fake-hermes.mjs");
+    await expect(fetchHermesAcpModels(cli, env)).resolves.toEqual([]);
     // An EPIPE emitted a tick after settling is still an uncaught exception: wait until it would fire.
     await new Promise((resolve) => setTimeout(resolve, 200));
   });

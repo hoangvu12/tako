@@ -64,7 +64,8 @@ export function acpModelCatalog(input: {
     },
     reset() {
       generation += 1;
-      models = input.fixed;
+      models = { ...input.fixed };
+      unconfirmedModelCatalog(models);
       readFromEngine = false;
       accountModels = null;
       clearStartupModelCache(instanceId);

@@ -93,19 +93,19 @@ describe("parseOpenCodeLogLine", () => {
 
 describe("describeQuiet", () => {
   it("says it in plain words", () => {
-    expect(describeQuiet({ kind: "retrying", status: 429, delayMs: 20_000, attempt: 1 }, 90_000, 900_000))
+    expect(describeQuiet({ kind: "retrying", status: 429, delayMs: 20_000, attempt: 1 }, 90_000))
       .toBe("Hit a rate limit, trying again in 20 s. Still working.");
-    expect(describeQuiet({ kind: "waiting-model", nearFullContext: false }, 125_000, 900_000)).toContain("no reply for 2 min");
-    expect(describeQuiet({ kind: "no-signs" }, 180_000, 900_000)).toContain("stops by itself after 15 min");
-    expect(describeQuiet({ kind: "between-requests" }, 25_000, 900_000))
+    expect(describeQuiet({ kind: "waiting-model", nearFullContext: false }, 125_000)).toContain("no reply for 2 min");
+    expect(describeQuiet({ kind: "no-signs" }, 180_000)).toContain("stops by itself after 5 min");
+    expect(describeQuiet({ kind: "between-requests" }, 25_000))
       .toBe("Nothing new for 25 s, maybe waiting to try again. Press Stop to end it.");
-    expect(describeQuiet({ kind: "provider-error", message: "Rate limit exceeded. Please try again later." }, 75_000, 900_000))
+    expect(describeQuiet({ kind: "provider-error", message: "Rate limit exceeded. Please try again later." }, 75_000))
       .toBe('The model hit an error and may try again: "Rate limit exceeded. Please try again later."');
   });
 
   it("never quotes OpenCode's free limit words, only what helps", () => {
     const raw = "Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go";
-    const line = describeQuiet({ kind: "provider-error", message: raw }, 20_000, 900_000);
+    const line = describeQuiet({ kind: "provider-error", message: raw }, 20_000);
     expect(line).toBe("The free model is busy right now. Connect your own AI to keep going.");
     expect(line).not.toMatch(/opencode/i);
   });

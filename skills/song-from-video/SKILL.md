@@ -29,6 +29,8 @@ It prints one JSON line:
   creator made or an unreleased one: say that, and offer what the post itself names (`platform.platform_label`, or the
   audio label shown on the post page) as a lead, not as the answer.
 - `ok: false` with `stage: "setup"`: follow its `hint`, then run it again.
+- `ok: false` with `stage: "match"`: the song service did not answer, so nothing is known about the song. Say that, wait a
+  few minutes and run it again.
 - `ok: false` with `stage: "download"`: the site wants a browser. Open the link in your browser, then either save the
   video from the page (or its media request) into your workspace and pass the file, or export the browser's cookies for
   that site to a Netscape `cookies.txt` and run again with `--cookies cookies.txt`. Instagram and TikTok usually work

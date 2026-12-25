@@ -10,6 +10,7 @@ import type { ProviderInstance } from "../contracts.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { serveSessionRoutes } from "../testing/session-routes.ts";
+import { nodeHook } from "./claude-bot-settings.ts";
 import { ClaudeDriver } from "./claude.ts";
 import {
   KEEP_WARM_DENY_HOOK,
@@ -52,7 +53,7 @@ describe("keep-warm ping shape", () => {
   });
 
   it("drops the harness's hooks and denies every tool", () => {
-    const settings = keepWarmSettings({ apiKeyHelper: "x", claudeMdExcludes: ["/h"], hooks: { PostToolUse: [] } }, "deny");
+    const settings = keepWarmSettings({ apiKeyHelper: "x", claudeMdExcludes: ["/h"], hooks: { PostToolUse: [] } }, { command: "deny" });
     expect(settings).toEqual({
       apiKeyHelper: "x",
       claudeMdExcludes: ["/h"],
@@ -60,6 +61,13 @@ describe("keep-warm ping shape", () => {
     });
     const said = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", KEEP_WARM_DENY_HOOK], { encoding: "utf8" }));
     expect(said.hookSpecificOutput).toMatchObject({ hookEventName: "PreToolUse", permissionDecision: "deny" });
+  });
+
+  it("hands Claude on Windows the tool block as a program and its script, which needs no shell", () => {
+    const settings = keepWarmSettings(null, nodeHook("/k/deny-tools.mjs", "win32"));
+    expect(settings.hooks).toEqual({
+      PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command: process.execPath, args: ["/k/deny-tools.mjs"], timeout: 10 }] }],
+    });
   });
 
   it("reads usage, API errors and the usage limit from the json result", () => {

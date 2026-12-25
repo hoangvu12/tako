@@ -32,9 +32,10 @@ const callNothing = (response: ServerResponse, id: string) => {
   response.end(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: null, tool_calls: [call] }, finish_reason: "tool_calls" }] })}\n\ndata: [DONE]\n\n`);
 };
 
-async function runTurn(replies: Array<(response: ServerResponse) => void>) {
+async function runTurn(replies: Array<(response: ServerResponse) => void>, writtenDuringFirstSend?: string) {
   const requests: ChatRequest[] = [];
   const posted: unknown[] = [];
+  const threadId = randomUUID();
   const server = createServer(async (request, response) => {
     if (request.url === "/v1/models") {
       response.setHeader("content-type", "application/json");
@@ -46,6 +47,7 @@ async function runTurn(replies: Array<(response: ServerResponse) => void>) {
     for await (const part of request) data += part.toString();
     if (request.url === SEND_MESSAGE_PATH) {
       posted.push(JSON.parse(data));
+      if (writtenDuringFirstSend && posted.length === 1) await instance.adapter.steer!(threadId, writtenDuringFirstSend);
       response.setHeader("content-type", "application/json");
       response.end(JSON.stringify({ text: "Sent." }));
       return;
@@ -83,12 +85,24 @@ async function runTurn(replies: Array<(response: ServerResponse) => void>) {
     env: { TAKO_HARNESS_URL: origin, TAKO_BOT_ID: "bot-chat", TAKO_THREAD_ID: "thread-chat", TAKO_COMMS_TOKEN: "fixture-token" },
   };
 
-  await instance.adapter.sendTurn({ threadId: randomUUID(), text: "How big is the backup?", model: "fixture-model", integrations: { agents } });
+  await instance.adapter.sendTurn({ threadId, text: "How big is the backup?", model: "fixture-model", integrations: { agents } });
   const completed = await recorder.until((event) => event.type === "turn.completed", 20_000);
 
   const errors = recorder.events.flatMap((event) => event.type === "runtime.error" ? [event.message] : []);
   return { completed, requests, posted, errors };
 }
+
+it("answers a message the person writes while the bot sends what was to be its last one", async () => {
+  const { completed, requests, posted } = await runTurn([
+    (response) => send(response, "call_1", "It's 4.2 GB.", true),
+    (response) => send(response, "call_2", "Yesterday's was 4.1 GB.", true),
+  ], "And yesterday's?");
+
+  expect(completed).toMatchObject({ ok: true });
+  expect(requests).toHaveLength(2);
+  expect(requests[1]!.messages.at(-1)).toEqual({ role: "user", content: "And yesterday's?" });
+  expect(posted).toEqual([{ text: "It's 4.2 GB.", end_turn: true }, { text: "Yesterday's was 4.1 GB.", end_turn: true }]);
+});
 
 it.each([["with text", "It's 4.2 GB."], ["without text", undefined]])("ends an API turn on a send %s and end_turn: true, asking the provider nothing more", async (_label, lastText) => {
   const { completed, requests, posted } = await runTurn([

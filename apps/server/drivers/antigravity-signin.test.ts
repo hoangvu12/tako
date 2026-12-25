@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { antigravityProfileAuthenticated, prepareAntigravityProfile } from "./antigravity-acp.ts";
 import {
@@ -12,8 +13,10 @@ import {
   withAntigravitySignInGate,
 } from "./antigravity-signin.ts";
 
+vi.mock("node:fs/promises", { spy: true });
+
 const scratch: string[] = [];
-afterEach(() => { for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => { vi.mocked(stat).mockReset(); for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 const temp = () => { const dir = mkdtempSync(join(tmpdir(), "tako-agy-signin-")); scratch.push(dir); return dir; };
 const token = (refresh: string | null, access = "a") => JSON.stringify({ token: { access_token: access, ...(refresh ? { refresh_token: refresh } : {}), expiry: "2099-01-01T00:00:00Z" }, id_token_email: "x@example.test" });
 const paths = (dir: string) => { mkdirSync(dir, { recursive: true }); return { tokenPath: join(dir, "antigravity-oauth-token"), legacyTokenPath: join(dir, "acp_token.json") }; };
@@ -55,6 +58,24 @@ describe("the Google sign-in survives what happens to its file", () => {
     rmSync(p.tokenPath);
     await ensureAntigravitySignIn(p);
     expect(readFileSync(p.tokenPath, "utf8")).toBe(token("r2", "renewed"));
+  });
+
+  it("leaves a file another program has open right now alone, and stays signed in", async () => {
+    const p = paths(temp());
+    writeFileSync(antigravityKeepPath(p.tokenPath), token("older"));
+    writeFileSync(p.tokenPath, token("newer"));
+    vi.mocked(stat).mockRejectedValue(Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" }));
+    expect(await antigravityProfileAuthenticated(p)).toBe(true);
+    expect(readFileSync(p.tokenPath, "utf8")).toBe(token("newer"));
+  });
+
+  it.skipIf(process.platform === "win32")("is signed out when the file can never be read, until the copy replaces it", async () => {
+    const p = paths(temp());
+    symlinkSync(p.tokenPath, p.tokenPath);
+    expect(await antigravityProfileAuthenticated(p)).toBe(false);
+    writeFileSync(antigravityKeepPath(p.tokenPath), token("r1"));
+    expect(await antigravityProfileAuthenticated(p)).toBe(true);
+    expect(readFileSync(p.tokenPath, "utf8")).toBe(token("r1"));
   });
 
   it("a new account replaces the copy, and a sign-out is never undone", async () => {

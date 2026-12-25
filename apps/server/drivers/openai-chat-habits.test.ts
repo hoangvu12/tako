@@ -36,6 +36,8 @@ describe("effectfulCall", () => {
     expect(effectfulCall("agents_memory_update", "{}")).toBe(true);
     expect(effectfulCall("agents_use_tool", JSON.stringify({ name: "trigger", arguments: {} }))).toBe(true);
     expect(effectfulCall("agents_use_tool", JSON.stringify({ name: "trigger_info" }))).toBe(false);
+    expect(effectfulCall("gmail_mark_as_read", "{}")).toBe(true);
+    expect(effectfulCall("send_read_receipt", "{}")).toBe(true);
     expect(effectfulCall("agents_set_status", "{}")).toBe(false);
     expect(effectfulCall("agents_find_tool", "{}")).toBe(false);
     expect(effectfulCall("agents_list_bots", "{}")).toBe(false);

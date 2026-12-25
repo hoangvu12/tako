@@ -5,7 +5,7 @@ import { claudeAuthStatus } from "./claude-auth-status.ts";
 import { claudeAuthFailure } from "./claude-auth-recovery.ts";
 import { claudeVersionTooOld } from "./claude-limits.ts";
 import { claudeResultError } from "./claude.ts";
-import { claudeApiErrorMessage, claudeLimitFacts, claudeLimitMessage, claudeLimitRefusal, claudeUsageLimit } from "./claude-limits.ts";
+import { claudeApiErrorMessage, claudeEngineReset, claudeLimitFacts, claudeLimitMessage, claudeLimitRefusal, claudeUsageLimit } from "./claude-limits.ts";
 import { classifyError } from "./retry.ts";
 
 describe("claudeAuthStatus", () => {
@@ -18,6 +18,14 @@ describe("claudeAuthStatus", () => {
     }) satisfies typeof import("../procs.ts").execCli;
 
     expect(await claudeAuthStatus("claude-custom", { PATH: "/custom/bin" }, run)).toEqual({ authenticated: true });
+  });
+
+  it("uses loggedIn:false even though the real CLI exits with code 1", async () => {
+    const run = ((_cli, _args, _options, callback) => {
+      callback(new Error("exit code 1"), '{"loggedIn":false,"authMethod":"none"}');
+    }) satisfies typeof import("../procs.ts").execCli;
+
+    expect(await claudeAuthStatus("claude", {}, run)).toEqual({ authenticated: false });
   });
 
   it("leaves sign-in unknown, not signed out, when the command gives no readable status", async () => {
@@ -47,6 +55,7 @@ describe("claudeAuthFailure", () => {
 
   it("leaves a model's own words alone", () => {
     expect(claudeAuthFailure({}, LOGIN_TEXT)).toBe(false);
+    expect(claudeAuthFailure({}, "You are not logged in to npm; run npm login.")).toBe(false);
   });
 
   it("leaves other api errors to the retry classifier", () => {
@@ -88,17 +97,23 @@ describe("Claude usage limits", () => {
   // Captured from a refused Fable call while the 5-hour window was allowed at 18%: the model ran on extra usage.
   const OUT_OF_CREDITS = { status: "rejected", resetsAt: 1793491200, overageDisabledReason: "out_of_credits", isUsingOverage: false, errorCode: "credits_required" };
 
-  it("tells used-up extra-usage credits apart from a plan window", () => {
+  it("tells used-up extra-usage credits apart from a plan window, and holds the engine only for a window every model shares", () => {
     const credits = claudeLimitRefusal(OUT_OF_CREDITS);
     expect(credits).toEqual({ window: null, resetsAt: 1793491200, credits: true });
     expect(claudeLimitRefusal({ status: "rejected", overageDisabledReason: "out_of_credits" })?.credits).toBe(true);
+    expect(claudeEngineReset(credits)).toBeUndefined();
+    expect(claudeEngineReset(claudeLimitRefusal({ ...WEEKLY, rateLimitType: "seven_day_opus" }))).toBeUndefined();
+    expect(claudeEngineReset(claudeLimitRefusal({ ...WEEKLY, rateLimitType: "seven_day_fable" }))).toBeUndefined();
+    expect(claudeEngineReset(claudeLimitRefusal({ ...WEEKLY, rateLimitType: "seven_day_overage_included" }))).toBeUndefined();
+    expect(claudeEngineReset(claudeLimitRefusal({ ...WEEKLY, rateLimitType: "seven_day_overage_other" }))).toEqual({ limitResetsAt: 1791795600_000 });
+    expect(claudeEngineReset(claudeLimitRefusal(WEEKLY))).toEqual({ limitResetsAt: 1791795600_000 });
+    expect(claudeEngineReset(null)).toBeUndefined();
   });
 
   it("names what a limit refuses for the runtime error: the model's credits, its own window with that reset, or the account", () => {
     expect(claudeLimitFacts(claudeLimitRefusal(OUT_OF_CREDITS)), "no countdown to the billing period's end").toEqual({ limit: "credits" });
     expect(claudeLimitFacts(claudeLimitRefusal({ ...WEEKLY, rateLimitType: "seven_day_opus" }))).toEqual({ limit: "model", limitResetsAt: 1791795600_000 });
     expect(claudeLimitFacts(claudeLimitRefusal(WEEKLY))).toEqual({ limit: "engine", limitResetsAt: 1791795600_000 });
-    expect(claudeLimitFacts(claudeLimitRefusal({ ...WEEKLY, rateLimitType: "seven_day_overage_included" }))).toEqual({ limit: "engine", limitResetsAt: 1791795600_000 });
     expect(claudeLimitFacts(claudeLimitRefusal({ status: "rejected" }))).toEqual({ limit: "engine" });
     expect(claudeLimitFacts(null)).toEqual({ limit: "engine" });
   });
@@ -109,6 +124,8 @@ describe("Claude usage limits", () => {
     expect(message).toContain("switch this bot to a model your plan includes");
     expect(message).not.toMatch(/reached its|resets|Oct 31/);
     expect(claudeLimitMessage(claudeLimitRefusal({ ...WEEKLY, rateLimitType: "seven_day_fable" }), undefined, BEFORE_RESET, "UTC")).toContain("choose another model for this bot");
+    expect(claudeLimitMessage(claudeLimitRefusal({ ...WEEKLY, rateLimitType: "seven_day_overage_included" }), undefined, BEFORE_RESET, "UTC"))
+      .toBe("This Claude account has reached its weekly Fable limit, which resets Oct 12, 9:00 AM (UTC). Until then, choose another model for this bot.");
   });
 
   it("knows the refused call by its code, its words or a refused account", () => {

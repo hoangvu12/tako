@@ -48,9 +48,10 @@
 .connect-label-in { animation: tako-fade-in 200ms var(--tako-ease-out) 140ms both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .connect-reveal, .connect-reveal[data-leaving] { grid-template-rows: 1fr; transition-property: opacity; }
+  .connect-reveal, .connect-reveal[data-leaving] { grid-template-rows: 1fr; transition: opacity 200ms var(--tako-ease-out) !important; }
   .connect-stage-box, .connect-bar { transition: none; }
-  .connect-stage-in, .connect-check-in { animation-name: tako-fade-in; }
+  .connect-stage-in, .connect-check-in, .connect-label-in { animation: tako-fade-in 200ms var(--tako-ease-out) both !important; }
+  .connect-stage-out { animation: tako-fade-out 140ms var(--tako-ease-out) forwards !important; }
 }
 :root[data-reduced-motion="true"] :is(.connect-reveal, .connect-reveal[data-leaving]) { grid-template-rows: 1fr; transition-property: opacity; }
 :root[data-reduced-motion="true"] :is(.connect-stage-box, .connect-bar) { transition: none; }

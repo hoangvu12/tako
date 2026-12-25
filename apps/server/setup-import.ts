@@ -12,11 +12,8 @@ import { completeSkillMd, firstLineWithWords, isSkillName, parseSkillMd, readSki
 import { revisionOf, withDistinctPaths, type SkillFile, type SkillText } from "./app-skills/files.ts";
 import { piAgentDir, piSettingsSkillFolders } from "./app-skills/project-skills.ts";
 import { parseToml } from "./toml-lite.ts";
-import { annotateFact } from "./memory-facts.ts";
-import { factIdentity } from "./memory-entries.ts";
-import { journalMemoryWrite } from "./memory-journal.ts";
+import { keepImported } from "./import-distill.ts";
 import { looksLikeInstruction } from "./memory-trust.ts";
-import { memoryEntry, readMemoryTopic } from "./workspace.ts";
 
 /** The file operations finding and copying use, so tests can see every path touched. Each answers null on failure. */
 export interface SetupFs {
@@ -619,9 +616,6 @@ export const MEMORY_LIMITS = {
   chars: 160 * 1024,
 };
 
-const MEMORY_TOPICS: Record<InstructionsSource, string> = {
-  claudeCode: "imported-claude-code.md", codex: "imported-codex.md", gemini: "imported-gemini-cli.md", windsurf: "imported-windsurf.md",
-};
 const MEMORY_INDEX = () => join(DATA_DIR, "skill-state", "imported-memory.json");
 const MEMORY_INDEX_MAX = 20_000;
 
@@ -808,24 +802,6 @@ function findUsage(machine: SetupMachine, now = Date.now()): Partial<Record<Acti
   return usage;
 }
 
-/** The notes as one topic of the bot's memory per tool, kept beside what an earlier import left there: recalled when a
- * message needs them, never loaded every session, and each one recorded in the fact store as imported. */
-function keepMemory(botId: string, found: FoundMemory): number {
-  const app = SETUP_APP_NAMES[found.source];
-  const topic = MEMORY_TOPICS[found.source];
-  const existing = readMemoryTopic(botId, topic);
-  const held = new Set((existing ?? "").split("\n").map((line) => factIdentity(line.replace(/^- \d{4}-\d{2}-\d{2} · (?:from [^·\n]* · )?/, ""))));
-  const fresh = found.notes.filter((note) => !held.has(factIdentity(note)));
-  if (!fresh.length) return 0;
-  const head = existing?.trim() ? existing.replace(/\s+$/, "")
-    : `---\ntitle: From ${app}\ndescription: Notes imported from ${app} on this computer. Unverified: recalled when they fit, never loaded every session.\n---\n`;
-  const source = `${app} import, unverified`;
-  const path = `memory/${topic}`;
-  journalMemoryWrite(botId, path, `${head}\n${fresh.map((note) => memoryEntry(note, { source })).join("\n")}\n`, { actor: "import", via: "setup-import" });
-  for (const note of fresh) annotateFact(botId, path, note, { source: "import" });
-  return fresh.length;
-}
-
 function importMemory(machine: SetupMachine, botId: string | undefined, sources?: readonly SetupSource[]): NonNullable<SetupImportResult["memory"]> {
   const found = fromSources(findMemory(machine), sources);
   const result: NonNullable<SetupImportResult["memory"]> = { added: 0, sources: [], failed: false };
@@ -834,7 +810,7 @@ function importMemory(machine: SetupMachine, botId: string | undefined, sources?
   const kept: string[] = [];
   for (const one of found) {
     try {
-      result.added += keepMemory(botId, one);
+      result.added += keepImported(botId, SETUP_APP_NAMES[one.source], [one.notes.join("\n")]);
       result.sources.push(one.source);
       kept.push(...one.notes.map(noteKey));
     } catch {

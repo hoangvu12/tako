@@ -230,11 +230,31 @@ describe("durable staged computer lifecycle", () => {
   it("never performs cleanup until the activity epoch has been durably saved", async () => {
     let failing = true;
     const save = vi.fn<VpsLifecycleDeps["save"]>(async () => { if (failing) throw new Error("disk unavailable"); });
-    const f = fixture({ save }); await f.manager.ready;
+    const f = fixture({ save, retryMs: [minute] }); await f.manager.ready;
     f.manager.activity(resource, descriptor); await vi.advanceTimersByTimeAsync(minute);
     expect(f.perform).not.toHaveBeenCalled();
-    failing = false; await f.manager.flush(); await tick();
+    failing = false; await vi.advanceTimersByTimeAsync(1_000);
     expect(f.perform).toHaveBeenCalledOnce();
+    await f.manager.close();
+  });
+  it("stops trying to save on a disk that stays full, and saves and sleeps again after the next activity", async () => {
+    let full = true, tries = 0;
+    const saved: VpsLifecycleState[] = [];
+    const slept: string[] = [];
+    const f = fixture({
+      save: async state => { tries += 1; if (full) throw new Error("disk full"); saved.push(structuredClone(state)); },
+      perform: async stage => { slept.push(stage); return "done"; },
+    });
+    await f.manager.ready;
+    f.manager.activity(resource, descriptor); await vi.advanceTimersByTimeAsync(minute);
+    const triesByThen = tries;
+    await vi.advanceTimersByTimeAsync(60 * minute);
+    expect(tries).toBe(triesByThen);
+    expect(slept).toEqual([]);
+    full = false;
+    f.manager.activity(resource, descriptor); await vi.advanceTimersByTimeAsync(minute);
+    expect(saved.at(-1)?.entries.map(entry => entry.target.botId ?? "computer").sort()).toEqual(["bot-a", "computer"]);
+    expect(slept).toEqual(["browser"]);
     await f.manager.close();
   });
   it("deeply snapshots pending observations and coalesces repeated actual input saves", async () => {

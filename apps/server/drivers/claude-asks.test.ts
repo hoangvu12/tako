@@ -53,6 +53,13 @@ describe("a Claude session's permission requests", () => {
       .toEqual({ behavior: "allow", updatedInput: { ...input, answers: { "Which framework?": pasted, "Which features?": "Auth, Search" } } });
   });
 
+  it("files the answer under the question exactly as the CLI wrote it", async () => {
+    const input = { questions: [{ question: "\nWhich framework? ", options: [] }] };
+    const { ask } = person({ behavior: "answer", source: "user", message: "Q: Which framework?\nA: Vue" });
+    expect(await canUseToolResponse("req-1", { tool_name: "AskUserQuestion", input }, ask))
+      .toEqual({ behavior: "allow", updatedInput: { ...input, answers: { "\nWhich framework? ": "Vue" } } });
+  });
+
   it("files a timeout's or the system's note as unanswered, not as the person's choice", async () => {
     for (const source of ["timeout", "system"]) {
       const { ask } = person({ behavior: "answer", source, message: "Tako: nobody answered in time. Use your best judgment and continue." });

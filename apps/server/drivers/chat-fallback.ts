@@ -22,6 +22,7 @@ export interface ChatBackup {
   name: string;
   model: string;
   complete: ChatCompletion;
+  seesImages: boolean;
 }
 
 const MOVES: ReadonlySet<string> = new Set(["rate_limited", "quota", "overloaded", "server_error", "connection_reset", "timeout", "auth",

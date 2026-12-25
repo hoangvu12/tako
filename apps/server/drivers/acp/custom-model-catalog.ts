@@ -89,10 +89,15 @@ export async function discoverAcpModels(
   const decoder = new StringDecoder("utf8");
   let catalog: ModelCatalog | undefined;
   let thrown: unknown;
+  let listed = false;
+  let outOfTime = false;
+  const rejectPending = (error: Error) => {
+    for (const entry of pending.values()) { clearTimeout(entry.timer); entry.reject(error); }
+    pending.clear();
+  };
   const fail = (message: string) => {
     failure ??= new Error(message);
-    for (const entry of pending.values()) { clearTimeout(entry.timer); entry.reject(failure); }
-    pending.clear();
+    rejectPending(failure);
   };
   const count = (chunk: Buffer) => {
     outputBytes += chunk.length;
@@ -160,7 +165,12 @@ export async function discoverAcpModels(
       if (Buffer.byteLength(buffer) > MAX_LINE_BYTES) fail("ACP model discovery exceeded its line limit.");
     });
     child.stderr.on("data", (chunk: Buffer) => { count(chunk); });
-    globalTimer = setTimeout(() => fail("ACP model discovery timed out."), DISCOVERY_TIMEOUT_MS);
+    globalTimer = setTimeout(() => {
+      const message = "ACP model discovery timed out.";
+      if (!listed) return fail(message);
+      outOfTime = true;
+      rejectPending(new Error(message));
+    }, DISCOVERY_TIMEOUT_MS);
     await request("initialize", {
       protocolVersion: 1,
       clientInfo: { name: DISCOVERY_CLIENT_NAME, version: "1" },
@@ -177,6 +187,7 @@ export async function discoverAcpModels(
     const modelOption = acpModelOption(initial);
     if (!modelOption?.options.length) throw new Error("The ACP agent did not advertise any models. The previous catalog was kept.");
     if (modelOption.options.length > MAX_MODELS) throw new Error("The ACP model catalog exceeded the discovery limit.");
+    listed = true;
     const mark = discovery.custom ? { custom: true } : {};
     const { passthrough } = discovery;
     const options: ModelCatalog["options"] = passthrough ? [{ ...passthrough, ...mark }] : [];
@@ -186,7 +197,7 @@ export async function discoverAcpModels(
       let confirmed: unknown;
       if (model.id === modelOption.currentValue) {
         confirmed = initial;
-      } else if (discovery.variants !== false) {
+      } else if (discovery.variants !== false && !outOfTime) {
         const previousUpdate = updateSequence;
         try {
           const response = modelOption.configId

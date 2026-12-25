@@ -43,7 +43,7 @@ afterEach(() => {
 describe("whether a call with the built-in voice can run on this place", () => {
   it("treats no answer (offline, a Cloud asleep) as unknown and asks again, instead of calling calls off for the session", async () => {
     answers.push(() => Promise.resolve(new Response("{}", { status: 503 })));
-    answers.push(() => Promise.resolve(Response.json({ available: true })));
+    answers.push(() => Promise.resolve(Response.json({ available: true, model: { phase: "ready" } })));
     const { availability } = await mountButton();
     await settle();
     expect(availability.localVoiceCallKnown()).toBeNull();
@@ -52,9 +52,19 @@ describe("whether a call with the built-in voice can run on this place", () => {
     expect(availability.localVoiceCallKnown()).toBe(true);
   });
 
+  it("is off until the voice was downloaded, and comes on by itself once it is there", async () => {
+    answers.push(() => Promise.resolve(Response.json({ available: true, model: { phase: "missing" } })));
+    answers.push(() => Promise.resolve(Response.json({ available: true, model: { phase: "ready" } })));
+    const { availability } = await mountButton();
+    await settle();
+    expect(availability.localVoiceCallKnown()).toBe(false);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(availability.localVoiceCallKnown()).toBe(true);
+  });
+
   it("asks the new place afresh when the phone switches to another computer or cloud", async () => {
-    answers.push(() => Promise.resolve(Response.json({ available: false })));
-    answers.push(() => Promise.resolve(Response.json({ available: true })));
+    answers.push(() => Promise.resolve(Response.json({ available: false, model: { phase: "missing" } })));
+    answers.push(() => Promise.resolve(Response.json({ available: true, model: { phase: "ready" } })));
     const { availability, seen } = await mountButton();
     await settle();
     expect(availability.localVoiceCallKnown()).toBe(false);
@@ -67,11 +77,11 @@ describe("whether a call with the built-in voice can run on this place", () => {
   it("drops an answer from the place it left", async () => {
     let answerOld: (res: Response) => void = () => {};
     answers.push(() => new Promise((resolve) => { answerOld = resolve; }));
-    answers.push(() => Promise.resolve(Response.json({ available: true })));
+    answers.push(() => Promise.resolve(Response.json({ available: true, model: { phase: "ready" } })));
     const { availability } = await mountButton();
     availability.forgetLocalVoiceCall();
     await settle();
-    answerOld(Response.json({ available: false }));
+    answerOld(Response.json({ available: false, model: { phase: "missing" } }));
     await settle();
     expect(availability.localVoiceCallKnown()).toBe(true);
   });

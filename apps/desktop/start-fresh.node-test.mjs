@@ -94,3 +94,20 @@ test("the next start deletes this computer's data and Tako's own files, keeping 
     assert.equal(applyPendingDesktopStartFresh({ userData, dataDir }), false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test("a file another program still holds for a moment is deleted too", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "tako-start-fresh-held-"));
+  try {
+    const userData = path.join(root, "app"), dataDir = path.join(root, "data"), held = path.join(dataDir, "bots.json");
+    for (const dir of [userData, dataDir]) fs.mkdirSync(dir);
+    fs.writeFileSync(held, "[]");
+    markDesktopStartFresh(userData);
+    // Node retries EBUSY itself, but only when maxRetries is set
+    const busyOnce = { ...fs, rmSync: (target, options) => {
+      if (target === held && !options.maxRetries) throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
+      fs.rmSync(target, options);
+    } };
+    applyPendingDesktopStartFresh({ userData, dataDir, fs: busyOnce });
+    assert.equal(fs.existsSync(held), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

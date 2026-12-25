@@ -3,9 +3,9 @@ import { CheckCircle2, CircleAlert, Clock3, Loader2, Square, type GlyphIcon } fr
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { BENCHO, DURATION, SPRING_SETTLE } from "@/lib/motion-presets";
-import { MOTION, pacedSeconds, pacedSpring } from "@/lib/motion-speed";
+import { cssBezier, MOTION, pacedMs, pacedSeconds, pacedSpring } from "@/lib/motion-speed";
 import type { StartedState } from "@/lib/started-work";
-import { MotionDiv, useMotionReduced } from "./ui/SheetMotion";
+import { useMotionReduced } from "./ui/SheetMotion";
 
 export const ICON = 14;
 export const ICON_SLOT = "flex size-4 shrink-0 items-center justify-center";
@@ -55,7 +55,8 @@ export function useStripMotion() {
     const leave = { duration: pacedSeconds(DURATION.fast), ease };
     return {
       travel: (distance: number) => reduced ? 0 : distance,
-      fold: reduced ? { duration: 0, opacity: fade } : { duration: pacedSeconds(BENCHO.dur.base), ease, opacity: fade },
+      fade,
+      slide: reduced ? null : { duration: pacedMs(BENCHO.dur.base * 1000), easing: cssBezier(ease) },
       row: reduced ? fade : { duration: pacedSeconds(BENCHO.dur.base), ease },
       glide: reduced ? null : pacedSpring(SPRING_SETTLE),
       leave,
@@ -64,12 +65,10 @@ export function useStripMotion() {
 }
 
 export function StripRows({ children }: { children: ReactNode }) {
-  const played = useStripMotion();
-  const [listRef, listHeight] = useSize<HTMLDivElement>("offsetHeight");
   return (
-    <MotionDiv initial={false} animate={{ height: listHeight ?? "auto" }} transition={played.fold} className="scroll-fade-list max-h-[min(20rem,40dvh)] overflow-y-auto overscroll-contain">
-      <div ref={listRef} className="relative flex flex-col">{children}</div>
-    </MotionDiv>
+    <div className="scroll-fade-list max-h-[min(20rem,40dvh)] overflow-y-auto overscroll-contain">
+      <div className="relative flex flex-col">{children}</div>
+    </div>
   );
 }
 

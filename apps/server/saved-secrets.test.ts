@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -24,6 +24,22 @@ function homes() {
 }
 
 describe("saved secrets at rest", () => {
+  const unreadable: Array<[string, (file: string) => void]> = [["a folder is in its place", (file) => mkdirSync(file)]];
+  if (process.platform !== "win32") unreadable.push(["its link loops", (file) => symlinkSync(file, file)]);
+  it.each(unreadable)("keeps what was saved when the disk refuses to read it once: %s", (_name, refuse) => {
+    const { dataDir, keyFile } = homes();
+    const key = fileSavedSecretsKey(dataDir, keyFile);
+    new SavedSecretStore({ dataDir, key }).save({ label: "Shop key", botId: "heron", value: CANARY });
+    const file = join(dataDir, SAVED_SECRETS_FILE);
+    const store = new SavedSecretStore({ dataDir, key });
+    renameSync(file, `${file}.kept`);
+    refuse(file);
+    expect(() => store.save({ label: "Second key", botId: "heron", value: CANARY })).toThrow();
+    rmSync(file, { recursive: true });
+    renameSync(`${file}.kept`, file);
+    expect(store.list().map((secret) => secret.label)).toEqual(["Shop key"]);
+  });
+
   it("drops the Composio key an earlier version kept, and does not take it from an older device", () => {
     const { dataDir, keyFile } = homes();
     const key = fileSavedSecretsKey(dataDir, keyFile);

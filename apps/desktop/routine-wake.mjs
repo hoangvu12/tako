@@ -129,9 +129,12 @@ export function createRoutineWakeHold(deps) {
 export function watchWake(deps) {
   let watching = false;
   let waking = null;
+  let newest = null;
   const pause = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); t.unref?.(); });
 
   const tell = async (event) => {
+    const telling = {};
+    newest = telling;
     let last = null;
     for (let attempt = 1; attempt <= NOTIFY_ATTEMPTS; attempt++) {
       try {
@@ -140,6 +143,7 @@ export function watchWake(deps) {
       } catch (error) {
         last = error;
         if (attempt < NOTIFY_ATTEMPTS) await pause(deps.retryMs ?? 1_000);
+        if (telling !== newest) return false;
       }
     }
     const cause = last instanceof Error ? `${last.message}${typeof last.cause?.code === "string" ? `: ${last.cause.code}` : ""}` : String(last);

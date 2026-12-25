@@ -19,6 +19,7 @@ describe("the hosted drivers' key transport", () => {
   it("takes the key only over https, or plain http to this machine", () => {
     for (const { name, decode } of drivers) {
       expect(() => decode({ url: "http://gateway.example.test/v1" }), name).toThrow("requires HTTPS");
+      expect(() => decode({ url: "http://127.example.test/v1" }), name).toThrow("requires HTTPS");
       expect(decode({ url: "https://gateway.example.test/v1" }).url, name).toBe("https://gateway.example.test/v1");
       expect(decode({ url: "http://127.0.0.1:11434/v1" }).url, name).toBe("http://127.0.0.1:11434/v1");
       expect(decode({ url: "http://localhost:8080/v1" }).url, name).toBe("http://localhost:8080/v1");

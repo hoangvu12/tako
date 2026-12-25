@@ -17,16 +17,12 @@ import {
   codexLocalProviderArgs,
   contextWindowsFromPs,
   loadedIdsFromPayloads,
+  LOCAL_HOSTS,
   mergeLocalInject,
   resolveInjectId,
 } from "./local-inject.ts";
 
 const scratchDirs: string[] = [];
-const scratchHome = (prefix: string) => {
-  const home = mkdtempSync(join(tmpdir(), prefix));
-  scratchDirs.push(home);
-  return home;
-};
 
 afterEach(() => {
   for (const dir of scratchDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -88,8 +84,54 @@ describe("resolveInjectId", () => {
 });
 
 describe("loadedIdsFromPayloads", () => {
+  const omlx = LOCAL_HOSTS.find((host) => host.id === "omlx")!;
+  const ollama = LOCAL_HOSTS.find((host) => host.id === "ollama")!;
+  const lmstudio = LOCAL_HOSTS.find((host) => host.id === "lmstudio")!;
+
+  it("uses oMLX /health default_model when no per-model loaded flags exist", () => {
+    const loaded = loadedIdsFromPayloads(
+      omlx,
+      { data: [{ id: "gemma-4-31b-it-bf16" }, { id: "GLM-5.2-fp8" }] },
+      { default_model: "gemma-4-31b-it-bf16", engine_pool: { loaded_count: 1 } },
+    );
+    expect([...loaded]).toEqual(["gemma-4-31b-it-bf16"]);
+  });
+
+  it("pins every oMLX /v1/models/status loaded row, not the default_model", () => {
+    const loaded = loadedIdsFromPayloads(
+      omlx,
+      {
+        data: [
+          { id: "Qwen3.8-27B-Abliterated-MLX-BF16" },
+          { id: "gemma-4-31b-it-bf16" },
+          { id: "GLM-5.2-fp8" },
+        ],
+      },
+      {
+        default_model: "Qwen3.8-27B-Abliterated-MLX-BF16",
+        loaded_count: 2,
+        models: [
+          { id: "Qwen3.8-27B-Abliterated-MLX-BF16", loaded: false },
+          { id: "gemma-4-31b-it-bf16", loaded: true },
+          { id: "GLM-5.2-fp8", loaded: true },
+        ],
+      },
+    );
+    expect([...loaded].sort()).toEqual(["GLM-5.2-fp8", "gemma-4-31b-it-bf16"]);
+  });
+
+  it("uses Ollama /api/ps running models", () => {
+    const loaded = loadedIdsFromPayloads(
+      ollama,
+      { data: [{ id: "llama3.2:latest" }, { id: "mistral:latest" }] },
+      { models: [{ name: "llama3.2:latest", size: 1 }] },
+    );
+    expect([...loaded]).toEqual(["llama3.2:latest"]);
+  });
+
   it("pins the catalog id when /api/ps reports a tagged name", () => {
     const loaded = loadedIdsFromPayloads(
+      ollama,
       { data: [{ id: "llama3.2" }, { id: "mistral" }] },
       { models: [{ name: "llama3.2:latest", size: 1 }] },
     );
@@ -97,8 +139,18 @@ describe("loadedIdsFromPayloads", () => {
     expect(loaded.has("llama3.2:latest")).toBe(true);
   });
 
+  it("uses LM Studio state=loaded and skips not-loaded", () => {
+    const loaded = loadedIdsFromPayloads(
+      lmstudio,
+      { data: [{ id: "qwen" }, { id: "other" }] },
+      { data: [{ id: "qwen", state: "loaded" }, { id: "other", state: "not-loaded" }] },
+    );
+    expect([...loaded]).toEqual(["qwen"]);
+  });
+
   it("does not pin a default_model that is not in the catalog", () => {
     const loaded = loadedIdsFromPayloads(
+      omlx,
       { data: [{ id: "gemma-4-31b-it-bf16" }] },
       { default_model: "someone-elses-model" },
     );
@@ -107,6 +159,22 @@ describe("loadedIdsFromPayloads", () => {
 });
 
 describe("mergeLocalInject", () => {
+  it("appends live host models as custom without touching official rows", async () => {
+    const catalog = await mergeLocalInject(
+      { default: "claude-sonnet-5", options: [{ id: "claude-sonnet-5", label: "Claude Sonnet 5" }] },
+      { VITEST: "true", TAKO_PROBE_LOCAL_INJECT: "1" },
+      async (url) => {
+        if (String(url).includes(":8080")) {
+          return new Response(JSON.stringify({ data: [{ id: "GLM-5.2-fp8" }, { id: "nomic-embed" }] }), { status: 200 });
+        }
+        return new Response("nope", { status: 500 });
+      },
+    );
+    expect(catalog.options[0]).toEqual({ id: "claude-sonnet-5", label: "Claude Sonnet 5" });
+    expect(catalog.options.some((option) => option.id === "omlx::GLM-5.2-fp8" && option.custom)).toBe(true);
+    expect(catalog.options.some((option) => option.id.includes("nomic"))).toBe(false);
+  });
+
   it("drops a leftover custom API id that a live inject already covers", async () => {
     const catalog = await mergeLocalInject(
       {
@@ -198,7 +266,8 @@ describe("codexLocalProviderArgs", () => {
 
 describe("ensureGrokInjectSlug", () => {
   it("writes a config block the first time and reuses it after", () => {
-    const home = scratchHome("tako-grok-inject-");
+    const home = mkdtempSync(join(tmpdir(), "tako-grok-inject-"));
+    scratchDirs.push(home);
     mkdirSync(join(home, ".grok"), { recursive: true });
     writeFileSync(join(home, ".grok", "config.toml"), "[cli]\nchannel = \"alpha\"\n");
     const first = ensureGrokInjectSlug("omlx::GLM-5.2-fp8", { HOME: home });
@@ -210,7 +279,8 @@ describe("ensureGrokInjectSlug", () => {
   });
 
   it("writes the resolved Unsloth credential instead of a placeholder", () => {
-    const home = scratchHome("tako-grok-unsloth-");
+    const home = mkdtempSync(join(tmpdir(), "tako-grok-unsloth-"));
+    scratchDirs.push(home);
     mkdirSync(join(home, ".grok"), { recursive: true });
     ensureGrokInjectSlug("unsloth::local-model", {
       HOME: home,
@@ -220,8 +290,25 @@ describe("ensureGrokInjectSlug", () => {
     expect(text).toContain(`api_key = "unsloth-secret"`);
   });
 
+  it.skipIf(process.platform === "win32").each([
+    ["it makes", false],
+    ["already there", true],
+  ])("keeps a settings file %s to the person's own account", (_which, exists) => {
+    const home = mkdtempSync(join(tmpdir(), "tako-grok-modes-"));
+    scratchDirs.push(home);
+    const file = join(home, ".grok", "config.toml");
+    if (exists) {
+      mkdirSync(join(home, ".grok"));
+      writeFileSync(file, "", { mode: 0o644 });
+    }
+    ensureGrokInjectSlug("unsloth::local-model", { HOME: home, UNSLOTH_STUDIO_AUTH_TOKEN: "unsloth-secret" });
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    if (!exists) expect(statSync(join(home, ".grok")).mode & 0o777).toBe(0o700);
+  });
+
   it("puts the resolved oMLX slug after agent on the Grok child argv", async () => {
-    const home = scratchHome("tako-grok-argv-");
+    const home = mkdtempSync(join(tmpdir(), "tako-grok-argv-"));
+    scratchDirs.push(home);
     mkdirSync(join(home, ".grok"), { recursive: true });
     const dump = join(home, "dump.json");
     const instance = await GrokAgentDriver.create({
@@ -263,7 +350,8 @@ describe("ensureGrokInjectSlug", () => {
 
 describe("ensureKimiInjectAlias", () => {
   it("writes an openai_legacy provider and model alias without touching hooks", () => {
-    const home = scratchHome("tako-kimi-inject-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-inject-"));
+    scratchDirs.push(home);
     const root = join(home, ".kimi-code");
     mkdirSync(root, { recursive: true });
     writeFileSync(join(root, "config.toml"), "# keep me\n[[hooks]]\nevent = \"Stop\"\n");
@@ -281,7 +369,8 @@ describe("ensureKimiInjectAlias", () => {
   });
 
   it("amends an existing alias with protocol and context size and leaves user keys", () => {
-    const home = scratchHome("tako-kimi-patch-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-patch-"));
+    scratchDirs.push(home);
     const root = join(home, ".kimi-code");
     mkdirSync(root, { recursive: true });
     writeFileSync(
@@ -314,7 +403,8 @@ describe("ensureKimiInjectAlias", () => {
   });
 
   it("does not overwrite a user's protocol or context size", () => {
-    const home = scratchHome("tako-kimi-keep-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-keep-"));
+    scratchDirs.push(home);
     const root = join(home, ".kimi-code");
     mkdirSync(root, { recursive: true });
     writeFileSync(
@@ -337,7 +427,8 @@ describe("ensureKimiInjectAlias", () => {
   });
 
   it("treats a quoted protocol key as already set and does not duplicate it", () => {
-    const home = scratchHome("tako-kimi-quoted-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-quoted-"));
+    scratchDirs.push(home);
     const root = join(home, ".kimi-code");
     mkdirSync(root, { recursive: true });
     writeFileSync(
@@ -357,7 +448,8 @@ describe("ensureKimiInjectAlias", () => {
   });
 
   it("finds a heading with a trailing comment and does not append a second table", () => {
-    const home = scratchHome("tako-kimi-heading-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-heading-"));
+    scratchDirs.push(home);
     const root = join(home, ".kimi-code");
     mkdirSync(root, { recursive: true });
     writeFileSync(
@@ -372,7 +464,8 @@ describe("ensureKimiInjectAlias", () => {
   });
 
   it("does not hide a model table behind an apostrophe in a preceding comment", () => {
-    const home = scratchHome("tako-kimi-apos-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-apos-"));
+    scratchDirs.push(home);
     const root = join(home, ".kimi-code");
     mkdirSync(root, { recursive: true });
     writeFileSync(
@@ -394,7 +487,8 @@ describe("ensureKimiInjectAlias", () => {
   });
 
   it("stops a model table before a following array-of-tables heading", () => {
-    const home = scratchHome("tako-kimi-aot-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-aot-"));
+    scratchDirs.push(home);
     const root = join(home, ".kimi-code");
     mkdirSync(root, { recursive: true });
     writeFileSync(
@@ -417,7 +511,8 @@ describe("ensureKimiInjectAlias", () => {
   });
 
   it("treats a unicode-escaped model key as the same table as the literal alias", () => {
-    const home = scratchHome("tako-kimi-unicode-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-unicode-"));
+    scratchDirs.push(home);
     const root = join(home, ".kimi-code");
     mkdirSync(root, { recursive: true });
     writeFileSync(
@@ -433,7 +528,8 @@ describe("ensureKimiInjectAlias", () => {
   });
 
   it("does not treat a malformed escape as a canonical alias", () => {
-    const home = scratchHome("tako-kimi-badesc-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-badesc-"));
+    scratchDirs.push(home);
     const root = join(home, ".kimi-code");
     mkdirSync(root, { recursive: true });
     writeFileSync(
@@ -450,7 +546,8 @@ describe("ensureKimiInjectAlias", () => {
   });
 
   it("treats whitespace around dotted heading keys as the same table", () => {
-    const home = scratchHome("tako-kimi-dots-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-dots-"));
+    scratchDirs.push(home);
     const root = join(home, ".kimi-code");
     mkdirSync(root, { recursive: true });
     writeFileSync(
@@ -465,7 +562,8 @@ describe("ensureKimiInjectAlias", () => {
   });
 
   it("does not treat a triple-quote inside a single-line string as multiline", () => {
-    const home = scratchHome("tako-kimi-squote-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-squote-"));
+    scratchDirs.push(home);
     const root = join(home, ".kimi-code");
     mkdirSync(root, { recursive: true });
     writeFileSync(
@@ -486,7 +584,8 @@ describe("ensureKimiInjectAlias", () => {
   });
 
   it("does not treat a triple-quote inside a comment as multiline", () => {
-    const home = scratchHome("tako-kimi-hash-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-hash-"));
+    scratchDirs.push(home);
     const root = join(home, ".kimi-code");
     mkdirSync(root, { recursive: true });
     writeFileSync(
@@ -507,7 +606,8 @@ describe("ensureKimiInjectAlias", () => {
   });
 
   it("does not treat a bracket line inside a multiline string as a table", () => {
-    const home = scratchHome("tako-kimi-ml-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-ml-"));
+    scratchDirs.push(home);
     const root = join(home, ".kimi-code");
     mkdirSync(root, { recursive: true });
     writeFileSync(
@@ -536,7 +636,8 @@ describe("ensureKimiInjectAlias", () => {
   });
 
   it("treats USERPROFILE as the same home for credentials and config", async () => {
-    const home = scratchHome("tako-kimi-userprofile-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-userprofile-"));
+    scratchDirs.push(home);
     mkdirSync(join(home, ".kimi-code", "credentials"), { recursive: true });
     writeFileSync(join(home, ".kimi-code", "credentials", "kimi-code.json"), "{}");
     const instance = await KimiAgentDriver.create({
@@ -587,7 +688,8 @@ describe("applyKimiLocalModelEnv", () => {
   });
 
   it("puts the overlay on the Kimi child only for a local inject pick", async () => {
-    const home = scratchHome("tako-kimi-overlay-");
+    const home = mkdtempSync(join(tmpdir(), "tako-kimi-overlay-"));
+    scratchDirs.push(home);
     mkdirSync(join(home, ".kimi-code"), { recursive: true });
     const dump = join(home, "dump.json");
     const instance = await KimiAgentDriver.create({
@@ -629,7 +731,8 @@ describe("applyKimiLocalModelEnv", () => {
 
 describe("ensureDroidInjectModel", () => {
   it("upserts a generic-chat-completion BYOK row and reuses it", () => {
-    const home = scratchHome("tako-droid-inject-");
+    const home = mkdtempSync(join(tmpdir(), "tako-droid-inject-"));
+    scratchDirs.push(home);
     mkdirSync(join(home, ".factory"), { recursive: true });
     writeFileSync(join(home, ".factory", "settings.json"), JSON.stringify({ hooks: { Stop: [] } }));
     const first = ensureDroidInjectModel("omlx::MiniMax-M3-4bit", { HOME: home });
@@ -651,7 +754,8 @@ describe("ensureDroidInjectModel", () => {
   });
 
   it("persists a generated id onto a matching customModels row that has none", () => {
-    const home = scratchHome("tako-droid-inject-noid-");
+    const home = mkdtempSync(join(tmpdir(), "tako-droid-inject-noid-"));
+    scratchDirs.push(home);
     mkdirSync(join(home, ".factory"), { recursive: true });
     writeFileSync(
       join(home, ".factory", "settings.json"),
@@ -689,7 +793,8 @@ describe("applyDroidLocalAuthEnv", () => {
   });
 
   it("does not invent a Factory key when a Droid auth file already exists", () => {
-    const home = scratchHome("tako-droid-authfile-");
+    const home = mkdtempSync(join(tmpdir(), "tako-droid-authfile-"));
+    scratchDirs.push(home);
     mkdirSync(join(home, ".factory"), { recursive: true });
     writeFileSync(join(home, ".factory", "auth.v2.file"), "signed-in");
     const env: Record<string, string | undefined> = { FACTORY_HOME_OVERRIDE: home };
@@ -698,7 +803,8 @@ describe("applyDroidLocalAuthEnv", () => {
   });
 
   it("puts the placeholder on the Droid child only for a local inject pick", async () => {
-    const home = scratchHome("tako-droid-overlay-");
+    const home = mkdtempSync(join(tmpdir(), "tako-droid-overlay-"));
+    scratchDirs.push(home);
     mkdirSync(join(home, ".factory"), { recursive: true });
     const dump = join(home, "dump.json");
     const instance = await DroidAgentDriver.create({
@@ -735,7 +841,8 @@ describe("applyDroidLocalAuthEnv", () => {
 
 describe("ensureOpenCodeInjectModel", () => {
   it("merges a host provider into opencode.json without dropping existing models", () => {
-    const home = scratchHome("tako-opencode-inject-");
+    const home = mkdtempSync(join(tmpdir(), "tako-opencode-inject-"));
+    scratchDirs.push(home);
     const dir = join(home, ".config", "opencode");
     mkdirSync(dir, { recursive: true });
     writeFileSync(
@@ -761,22 +868,25 @@ describe("ensureOpenCodeInjectModel", () => {
     expect(config.provider.omlx.options.baseURL).toBe("http://127.0.0.1:8080/v1");
   });
 
-  it("injects into a default object when opencode.json is malformed", () => {
-    const home = scratchHome("tako-opencode-bad-json-");
+  it.each([
+    ["has comments", '{\n  // my work account\n  "provider": { "acme": { "name": "Acme" } }\n}'],
+    ["is malformed", "{not-json"],
+  ])("refuses the model and leaves the person's file as it is when opencode.json %s", (_label, theirs) => {
+    const home = mkdtempSync(join(tmpdir(), "tako-opencode-bad-json-"));
+    scratchDirs.push(home);
     const dir = join(home, ".config", "opencode");
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "opencode.json"), "{not-json");
-    expect(ensureOpenCodeInjectModel("omlx::GLM-5.2-fp8", { HOME: home })).toBe("omlx/GLM-5.2-fp8");
-    const config = JSON.parse(readFileSync(join(dir, "opencode.json"), "utf8")) as {
-      provider: { omlx: { models: Record<string, unknown> } };
-    };
-    expect(config.provider.omlx.models["GLM-5.2-fp8"]).toBeTruthy();
+    const file = join(dir, "opencode.json");
+    writeFileSync(file, theirs);
+    expect(() => ensureOpenCodeInjectModel("omlx::GLM-5.2-fp8", { HOME: home })).toThrow(file);
+    expect(readFileSync(file, "utf8")).toBe(theirs);
   });
 });
 
 describe("ensureHermesInjectProvider", () => {
   it("replaces a nested provider block without leaving orphan YAML lines", () => {
-    const home = scratchHome("tako-hermes-nested-");
+    const home = mkdtempSync(join(tmpdir(), "tako-hermes-nested-"));
+    scratchDirs.push(home);
     mkdirSync(join(home, ".hermes"), { recursive: true });
     writeFileSync(
       join(home, ".hermes", "config.yaml"),
@@ -804,7 +914,8 @@ describe("ensureHermesInjectProvider", () => {
 
 describe("ensureQwenInjectModel", () => {
   it("upserts an OpenAI-compatible provider without dropping existing rows", () => {
-    const home = scratchHome("tako-qwen-inject-");
+    const home = mkdtempSync(join(tmpdir(), "tako-qwen-inject-"));
+    scratchDirs.push(home);
     mkdirSync(join(home, ".qwen"), { recursive: true });
     writeFileSync(
       join(home, ".qwen", "settings.json"),
@@ -828,7 +939,8 @@ describe("ensureQwenInjectModel", () => {
   });
 
   it("refuses the model and leaves the person's file as it is when settings.json is malformed", () => {
-    const home = scratchHome("tako-qwen-bad-json-");
+    const home = mkdtempSync(join(tmpdir(), "tako-qwen-bad-json-"));
+    scratchDirs.push(home);
     mkdirSync(join(home, ".qwen"), { recursive: true });
     const file = join(home, ".qwen", "settings.json");
     const theirs = '{ "env": { "MY_KEY": "keep" }, }';
@@ -838,7 +950,8 @@ describe("ensureQwenInjectModel", () => {
   });
 
   it("does not blame the JSON when settings.json cannot be read at all", () => {
-    const home = scratchHome("tako-qwen-unreadable-");
+    const home = mkdtempSync(join(tmpdir(), "tako-qwen-unreadable-"));
+    scratchDirs.push(home);
     mkdirSync(join(home, ".qwen", "settings.json"), { recursive: true });
     expect(() => ensureQwenInjectModel("omlx::GLM-5.2-fp8", { HOME: home })).toThrow(/EISDIR/);
   });
@@ -853,7 +966,8 @@ describe("live Custom lists on every local CLI harness", () => {
       }
       return new Response("nope", { status: 500 });
     }) as typeof fetch;
-    const home = scratchHome("tako-all-inject-");
+    const home = mkdtempSync(join(tmpdir(), "tako-all-inject-"));
+    scratchDirs.push(home);
     const environment = { HOME: home, TAKO_PROBE_LOCAL_INJECT: "1" };
     const instances: Array<Awaited<ReturnType<typeof KimiAgentDriver.create>>> = [];
     try {

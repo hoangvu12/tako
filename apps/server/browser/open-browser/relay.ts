@@ -3,7 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { WebSocketServer, type WebSocket } from "ws";
 import { z } from "zod";
 
-import { botOf, newSecret, savedAddress, saveAddress, type OpenBrowser } from "./address.ts";
+import { botOf, endKey, newSecret, relayProof, savedAddress, saveAddress, type OpenBrowser } from "./address.ts";
 import { BotConnection, botCommand, type BotCommand, type BrowserAnswer, type BrowserEvent } from "./bot-connection.ts";
 import { NativeMessages } from "./native-messages.ts";
 
@@ -45,7 +45,9 @@ async function listen(server: Server, saved: OpenBrowser | null): Promise<Pick<O
 async function serve({ browser, instance, userAgent }: z.output<typeof hello>): Promise<void> {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: LARGEST_COMMAND_BYTES });
   const server = createServer((request, response) => {
-    const ends = address !== null && request.method === "DELETE" && request.headers.origin === undefined && request.headers.authorization === address.secret;
+    const asked = request.headers.origin === undefined ? address : null;
+    if (asked && request.method === "GET") return void response.end(relayProof(asked.secret, request.url!.slice(1)));
+    const ends = asked !== null && request.method === "DELETE" && request.headers.authorization === endKey(asked.secret);
     response.writeHead(ends ? 204 : 404).end(() => { if (ends) leave(); });
   });
   let lastConnection = 0;

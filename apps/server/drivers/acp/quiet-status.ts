@@ -399,7 +399,7 @@ const minutes = (ms: number): string => {
 /** What a turn on the free model says once the free models are used up where the bot runs. */
 export const FREE_MODEL_BUSY = "The free model is busy right now. Connect your own AI to keep going.";
 
-export function describeQuiet(state: QuietState, quietMs: number, stopAfterMs: number): string {
+export function describeQuiet(state: QuietState, quietMs: number): string {
   const quiet = minutes(quietMs);
   switch (state.kind) {
     case "retrying": {
@@ -424,7 +424,7 @@ export function describeQuiet(state: QuietState, quietMs: number, stopAfterMs: n
     case "between-requests":
       return `Nothing new for ${quiet}, maybe waiting to try again. Press Stop to end it.`;
     case "no-signs":
-      return `No progress for ${quiet}, it may be stuck. Press Stop, or it stops by itself after ${minutes(stopAfterMs)}.`;
+      return `No progress for ${quiet}, it may be stuck. Press Stop, or it stops by itself after ${minutes(noSignsStopMs())}.`;
     case "unknown":
       return `Nothing new for ${quiet}. Press Stop to end it.`;
   }

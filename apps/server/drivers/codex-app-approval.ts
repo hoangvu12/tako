@@ -26,7 +26,7 @@ export function boundedLabel(value: unknown): string | null {
 function ordinaryApprovalValue(value: string): boolean {
   const normalized = value.trim().toLowerCase();
   if (/session|always|permanent|forever|persistent/.test(normalized)) return false;
-  return normalized === "once" || /^(?:accept|approve|allow)(?:ed|[-_]?once)?$/.test(normalized);
+  return normalized === "once" || /^(?:accept(?:ed)?|approved?|allow(?:ed)?|(?:accept|approve|allow)[-_]?once)$/.test(normalized);
 }
 
 /** Only schema-backed app-access approvals; any other MCP form (credentials, free text, URLs) stays

@@ -181,7 +181,7 @@ export function toolActivityPhrases(tool: ActivityTool): LiveActivityPhrases {
   const spoken = tool.spoken?.trim();
   if (spoken) return { phase: `spoken:${spoken}`, phrases: [narration(spoken)] };
 
-  const toolName = tool.name.replace(/^mcp__[^_]+__/, "").split(":", 1)[0] ?? "";
+  const toolName = tool.name.replace(/^mcp__.+?__/, "").split(":", 1)[0] ?? "";
   for (const [pattern, key] of FALLBACK_LABELS) {
     if (pattern.test(toolName)) return phaseOf(key);
   }

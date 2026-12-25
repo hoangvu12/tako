@@ -250,13 +250,27 @@ describe("session_search", () => {
   });
 });
 
+it("reads a file when the AI sends the fields it does not use as null", async () => {
+  const sent: unknown[] = [];
+  const result = await callTool("read_file", { path: "notes.txt", offset: null, limit: 20, column: null }, context({ client: {
+    api: async () => ({}),
+    apiResponse: async (_path, init) => { sent.push(JSON.parse(String(init?.body))); return { ok: true, status: 200, body: { text: "hello" } }; },
+  } }));
+  expect(result).toEqual({ text: "hello" });
+  expect(sent).toEqual([{ path: "notes.txt", limit: 20 }]);
+});
+
 describe("select_computer with nothing to select", () => {
   const options = [{ surface: "cloud", available: false, reason: "Connect a VPS in Settings before using this computer." }];
   it("says pages and search still work without a computer, so the bot carries on", async () => {
-    for (const answer of [{ error: "No configured computer or browser is available.", options }, { current: "off", canSelect: true, options }]) {
-      const result = await callTool("select_computer", {}, context({ client: { api: async () => answer, apiResponse: async () => ({ ok: true, status: 200, body: {} }) } }));
-      expect(result.text).toContain("reading pages and searching the web need none: do every part of the task you can");
-    }
+    const result = await callTool("select_computer", {}, context({ client: { api: async () => ({ current: "off", canSelect: true, options }), apiResponse: async () => ({ ok: true, status: 200, body: {} }) } }));
+    expect(result.text).toContain("reading pages and searching the web need none: do every part of the task you can");
+  });
+  it("says so when the bot asked for one and the pick was refused, and only then", async () => {
+    const pick = (body: Record<string, unknown>) => callTool("select_computer", { surface: "auto" }, context({ client: { api: async () => ({}), apiResponse: async () => ({ ok: false, status: 409, body }) } }));
+    const refused = await pick({ error: "No configured computer or browser is available.", options });
+    expect(refused).toMatchObject({ isError: true, text: expect.stringMatching(/^No configured computer.*need none: do every part of the task you can/s) });
+    expect(await pick({ error: "A computer switch is already pending." })).toEqual({ isError: true, text: "A computer switch is already pending." });
   });
   it("adds nothing when a computer is available", async () => {
     const result = await callTool("select_computer", {}, context({ client: { api: async () => ({ current: "off", options: [{ surface: "vm", available: true }] }), apiResponse: async () => ({ ok: true, status: 200, body: {} }) } }));
@@ -291,6 +305,12 @@ describe("assignment_status", () => {
       "workState: working. hasPendingQuestion: yes.",
       'It is blocked on a question for you: "CSV or Excel?". Answer it with coordinate_bots job "as_7f3k" when the answer follows from the task or the user\'s instructions; otherwise ask the user, then answer it. Never guess an answer.',
     ]);
+  });
+
+  it("answers when the AI sends the wait it does not use as null", async () => {
+    const result = await callTool("assignment_status", { id: null, wait_ms: null }, context());
+    expect(result.isError).toBeUndefined();
+    expect(result.text).toContain("Nothing outstanding");
   });
 
   it("says when the work was sent and started, a server restart that reran it, and the teammate's latest step with its age", async () => {

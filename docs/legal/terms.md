@@ -90,4 +90,4 @@ We may update these terms. For a material change, we will email account holders 
 
 These terms are governed by the laws of the place where the operator of dusk bot is established, without regard to conflict of law rules. If you are a consumer, you keep the protection of the mandatory laws of the country where you live, and you may bring claims in the courts there. Before starting a formal dispute, please email hello@dusk.bot so we can try to resolve it with you.
 
-For general questions, licensing or service concerns, email hello@dusk.bot. For refunds, see the [refund and cancellation policy](refunds.md). For privacy requests, use privacy@dusk.bot. For security reports, use security@dusk.bot.
+For general questions, licensing or service concerns, email hello@dusk.bot. For refunds, see the [refund and cancellation policy](refunds.md). For privacy requests, use privacy@dusk.bot. For security reports, use talk@nguyenvu.dev.

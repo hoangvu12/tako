@@ -35,7 +35,7 @@ describe("automation addresses through the companion", () => {
   it("passes a POST to /hooks/ to the webhook receiver with its body and delivery headers only", async () => {
     const response = await fetch(`${base}/hooks/wh_abc/whsec_xyz`, {
       method: "POST",
-      headers: { "content-type": "application/json", "idempotency-key": "d1", "x-tako-device-id": "spoofed", cookie: "a=b" },
+      headers: { "content-type": "application/json", "idempotency-key": "d1", "x-tako-companion-device": "spoofed", cookie: "a=b" },
       body: JSON.stringify({ hello: "world" }),
     });
     expect(response.status).toBe(202);
@@ -44,7 +44,7 @@ describe("automation addresses through the companion", () => {
     expect(last.url).toBe("/hooks/wh_abc/whsec_xyz");
     expect(last.body).toBe('{"hello":"world"}');
     expect(last.headers["idempotency-key"]).toBe("d1");
-    expect(last.headers["x-tako-device-id"]).toBeUndefined();
+    expect(last.headers["x-tako-companion-device"]).toBeUndefined();
     expect(last.headers.cookie).toBeUndefined();
   });
 

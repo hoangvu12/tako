@@ -45,17 +45,25 @@ const CLAUDE_LIMIT_NAMES: Record<string, string> = {
   seven_day: "weekly limit",
   seven_day_opus: "weekly Opus limit",
   seven_day_sonnet: "weekly Sonnet limit",
+  // Claude Code 2.1.354 calls this window "Fable limit".
+  seven_day_overage_included: "weekly Fable limit",
 };
 
-/** A weekly window for one model family (seven_day_opus, seven_day_sonnet…), not the overage windows. */
-const modelWindow = (window: string | null | undefined): boolean => /^seven_day_(?!overage)[a-z]+$/.test(window ?? "");
+const isOneModelsWeeklyWindow = (window: string | null | undefined): boolean => window === "seven_day_overage_included" || /^seven_day_(?!overage)[a-z]+$/.test(window ?? "");
+
+/** The reset to hold the whole engine until: only a window every model shares refuses the account, so a credits refusal
+ * or one model's weekly window leaves the engine free for its other models. */
+export function claudeEngineReset(limit: ClaudeLimit | null | undefined): { limitResetsAt: number } | undefined {
+  if (!limit?.resetsAt || limit.credits || isOneModelsWeeklyWindow(limit.window)) return undefined;
+  return { limitResetsAt: limit.resetsAt * 1000 };
+}
 
 /** The runtime error's facts for a usage limit: what it refuses, and when that resets when Claude said. A model's own
  * window resets that model alone; extra usage credits name only the billing period's end, which is no countdown. */
 export function claudeLimitFacts(limit: ClaudeLimit | null | undefined): { limit: "engine" | "model" | "credits"; limitResetsAt?: number } {
   if (limit?.credits) return { limit: "credits" };
-  if (modelWindow(limit?.window)) return { limit: "model", ...(limit?.resetsAt ? { limitResetsAt: limit.resetsAt * 1000 } : {}) };
-  return { limit: "engine", ...(limit?.resetsAt ? { limitResetsAt: limit.resetsAt * 1000 } : {}) };
+  if (isOneModelsWeeklyWindow(limit?.window)) return { limit: "model", ...(limit?.resetsAt ? { limitResetsAt: limit.resetsAt * 1000 } : {}) };
+  return { limit: "engine", ...claudeEngineReset(limit) };
 }
 
 export function claudeLimitMessage(limit: ClaudeLimit | null, said?: string, now = Date.now(), timeZone = hostTimeZone()): string {
@@ -64,7 +72,7 @@ export function claudeLimitMessage(limit: ClaudeLimit | null, said?: string, now
       "Your plan's own usage is not affected: switch this bot to a model your plan includes, or add extra usage in your Claude account.";
   }
   const name = limit?.window && Object.hasOwn(CLAUDE_LIMIT_NAMES, limit.window) ? CLAUDE_LIMIT_NAMES[limit.window] : "usage limit";
-  const meanwhile = modelWindow(limit?.window) ? "choose another model for this bot" : "switch this bot to another AI or Claude account";
+  const meanwhile = isOneModelsWeeklyWindow(limit?.window) ? "choose another model for this bot" : "switch this bot to another AI or Claude account";
   if (limit?.resetsAt && limit.resetsAt * 1000 > now) {
     return `This Claude account has reached its ${name}, which resets ${limitResetTime(limit.resetsAt * 1000, timeZone)}. Until then, ${meanwhile}.`;
   }

@@ -24,8 +24,7 @@ type VaultEntry = { kind: "login"; value: LoginSummary } | { kind: "secret"; val
 export function vaultView(input: { loaded: boolean; loading: boolean; error: boolean; count: number }): "skeleton" | "list" | "empty" | "error" {
   if (input.count > 0) return "list";
   if (!input.loaded && input.loading) return "skeleton";
-  if (input.error) return "error";
-  return input.loading ? "skeleton" : "empty";
+  return input.error ? "error" : "empty";
 }
 
 function VaultTile() {

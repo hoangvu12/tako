@@ -7,7 +7,7 @@ import { removeTempDir } from "../testing/cleanup.ts";
 import { prepareAntigravityProfile } from "./antigravity-acp.ts";
 import { AntigravityAuthController, antigravitySignInFailure } from "./antigravity-auth.ts";
 import { resolveAntigravityReleaseAsset } from "./antigravity-release.ts";
-import { parseAntigravityVersion, resolveAntigravityRuntime, setAntigravityVersionProbe } from "./antigravity-runtime.ts";
+import { markAntigravityRuntimeOutdated, parseAntigravityVersion, resolveAntigravityRuntime, setAntigravityVersionProbe } from "./antigravity-runtime.ts";
 
 // Antigravity CLI 1.2.17 and 1.3.5, run as `antigravity acp --gemini-dir … --login`.
 const OLD_CLI_STDERR = 'Error: unexpected argument "acp".\nPrompts are read only from -p/--print, -i/--prompt-interactive, or stdin, so this argument would have been ignored.';
@@ -70,6 +70,16 @@ describe("Antigravity CLI versions", () => {
     setAntigravityVersionProbe(async () => reported);
     await expect(resolveAntigravityRuntime(undefined, { PATH: bin }, folder()))
       .resolves.toEqual({ executablePath: executable, source: "path", version });
+  });
+
+  it("uses a CLI again that sign-in found too old, once it is updated in place", async () => {
+    const bin = folder();
+    const executable = script(bin, "antigravity-mine", "");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    markAntigravityRuntimeOutdated({ executablePath: executable, source: "override", version: null });
+    await expect(resolveAntigravityRuntime(executable, { PATH: bin }, folder())).rejects.toThrow("too old");
+    script(bin, "antigravity-mine", "// the new version");
+    await expect(resolveAntigravityRuntime(executable, { PATH: bin }, folder())).resolves.toMatchObject({ executablePath: executable });
   });
 
   it("on Windows passes over an old agy.exe for a current antigravity.exe later on PATH", async () => {

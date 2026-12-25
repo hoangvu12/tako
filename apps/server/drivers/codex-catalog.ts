@@ -187,11 +187,7 @@ export function readCodexAppServerModelCatalog(
 }
 
 function unquote(raw: string): string {
-  let value = raw.trim();
-  const hash = value.indexOf(" #");
-  if (hash !== -1 && !(value.startsWith('"') || value.startsWith("'"))) {
-    value = value.slice(0, hash).trim();
-  }
+  const value = tomlValueWithoutComment(raw);
   if (value.length >= 2) {
     const quote = value[0];
     if ((quote === '"' || quote === "'") && value.endsWith(quote)) {
@@ -202,6 +198,7 @@ function unquote(raw: string): string {
 }
 
 const BARE_KEY = /^[A-Za-z0-9_-]+$/;
+const TABLE_HEADING = /^\[\[?((?:"[^"]*"|'[^']*'|[^\]"'])+)\]\]?\s*(?:#.*)?$/;
 
 function tomlValueWithoutComment(raw: string): string {
   const value = raw.trim();
@@ -249,8 +246,8 @@ function parseCodexToml(text: string): CodexToml {
   for (const line of text.split(/\r?\n/)) {
     const stripped = line.trim();
     if (!stripped || stripped.startsWith("#")) continue;
-    if (stripped.startsWith("[") && stripped.endsWith("]")) {
-      const inner = stripped.slice(1, -1);
+    const inner = TABLE_HEADING.exec(stripped)?.[1];
+    if (inner !== undefined) {
       const match = /^model_providers\.(.+)$/.exec(inner);
       if (match) {
         let id = match[1];
