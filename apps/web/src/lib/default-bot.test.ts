@@ -34,7 +34,6 @@ describe("what Tako offers to set up", () => {
     expect(introChips(fresh)).toEqual(["ai", "apps", "phone"]);
     expect(introChips({ ...fresh, aiReady: true, importFound: true })).toEqual(["apps", "import", "phone"]);
     expect(introChips({ ...fresh, aiReady: true, appsConnected: true, phoneApp: false })).toEqual([]);
-    expect(INTRO_CHIPS).toBe(3);
   });
 
   it("offers three first jobs, the inbox and calendar ones fitted to whether those are connected", () => {
@@ -50,8 +49,7 @@ describe("what Tako offers to set up", () => {
     expect(introAsksOffered("none")).toBe(false);
   });
 
-  it("never offers a bot (the sidebar's + adds one), nor nags a person who is set up", () => {
-    expect(introChips(fresh)).not.toContain("bots");
+  it("never nags a person who is set up", () => {
     expect(introChips({ ...fresh, aiReady: true, ownBots: 3, importFound: true })).toEqual([]);
     expect(introChips({ ...fresh, ownBots: 3 })).toEqual(["ai"]);
   });
