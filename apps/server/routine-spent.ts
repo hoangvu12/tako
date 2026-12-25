@@ -1,13 +1,28 @@
-import { isSpentOnceRoutine } from "../../packages/shared/routines.ts";
+import { isRoutineProblemRun, isSpentOnceRoutine } from "../../packages/shared/routines.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 
-/** One-time routines that are done: their time passed, nothing of them is still to come or under way, any failure was
- * seen, and no other routine reads from or runs after them. Each is removed with `remove`; its runs stay in history. */
-export function removeSpentOnce(routines: readonly Routine[], runs: readonly RoutineRun[], now: number, remove: (id: string) => void): void {
+interface SpentOnceRemoval {
+  drop(ids: readonly string[], markSeen: () => void): void;
+  runChanged(run: RoutineRun): void;
+  deleted(id: string): void;
+}
+
+export function removeSpentOnce(routines: readonly Routine[], runs: readonly RoutineRun[], now: number, removal: SpentOnceRemoval): void {
   const linked = new Set(routines.flatMap((routine) => [...(routine.chain?.readFrom ?? []), ...(routine.chain?.after ?? [])]));
   const spent = routines.filter((routine) => routine.schedule.type === "once" && routine.nextRunAt == null && !linked.has(routine.id) &&
     isSpentOnceRoutine(routine, runs, now)).map((routine) => routine.id);
+  if (spent.length === 0) return;
+  const newlySeen = runs.filter((run) => spent.includes(run.routineId) && !run.seenAt && isRoutineProblemRun(run));
+  try {
+    removal.drop(spent, () => { for (const run of newlySeen) run.seenAt = now; });
+  } catch (error) {
+    console.error(`routines: could not remove the finished one-time routines ${spent.join(", ")}`, error);
+    return;
+  }
   for (const id of spent) {
-    try { remove(id); } catch (error) { console.error(`routines: could not remove the finished one-time routine ${id}`, error); }
+    try {
+      for (const run of newlySeen) if (run.routineId === id) removal.runChanged(run);
+      removal.deleted(id);
+    } catch (error) { console.error(`routines: could not finish removing the one-time routine ${id}`, error); }
   }
 }
