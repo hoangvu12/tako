@@ -24,16 +24,16 @@ FAKE_CLAUDE_TOOL_CALLS_FILE="$W/calls.json" node --experimental-strip-types scri
 Second terminal (same `W`; `DATA` is the `dataDir` the launcher printed):
 
 ```sh
-pnpm control:Tako new-bot --name Pepper --url http://127.0.0.1:PORT
-pnpm control:Tako send --bot BOT_ID --text "Tell me when report.txt is there, then say so" --url http://127.0.0.1:PORT
-pnpm control:Tako wait --bot BOT_ID --timeout 30 --url http://127.0.0.1:PORT
-pnpm control:Tako messages --bot BOT_ID --limit 12 --url http://127.0.0.1:PORT
+pnpm control:tako new-bot --name Pepper --url http://127.0.0.1:PORT
+pnpm control:tako send --bot BOT_ID --text "Tell me when report.txt is there, then say so" --url http://127.0.0.1:PORT
+pnpm control:tako wait --bot BOT_ID --timeout 30 --url http://127.0.0.1:PORT
+pnpm control:tako messages --bot BOT_ID --limit 12 --url http://127.0.0.1:PORT
 touch "$W/report.txt"; sleep 25
-pnpm control:Tako wait --bot BOT_ID --timeout 60 --url http://127.0.0.1:PORT
-pnpm control:Tako messages --bot BOT_ID --limit 12 --url http://127.0.0.1:PORT
+pnpm control:tako wait --bot BOT_ID --timeout 60 --url http://127.0.0.1:PORT
+pnpm control:tako messages --bot BOT_ID --limit 12 --url http://127.0.0.1:PORT
 curl -s http://127.0.0.1:PORT/api/notifications
 cat "$DATA/waits.json"
-sleep 10; pnpm control:Tako messages --bot BOT_ID --limit 12 --url http://127.0.0.1:PORT
+sleep 10; pnpm control:tako messages --bot BOT_ID --limit 12 --url http://127.0.0.1:PORT
 ```
 
 Expected:

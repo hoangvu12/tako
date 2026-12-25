@@ -155,14 +155,14 @@ node --experimental-strip-types apps/server/testing/fake-openai-live.ts
 TAKO_OPENAI_LIVE_URL=http://127.0.0.1:FAKE_PORT TAKO_OPENAI_LIVE_KEY=sk-fake \
   node --experimental-strip-types scripts/control-tako.ts ui launch
 # terminal 3, with the url, botId and ui handle it prints
-pnpm control:Tako messages --bot BOT_ID --url http://127.0.0.1:PORT
+pnpm control:tako messages --bot BOT_ID --url http://127.0.0.1:PORT
 curl -s -X POST http://127.0.0.1:PORT/api/live/session -H 'content-type: application/json' \
   -d '{"botId":"BOT_ID","sdp":"v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\n","client":"desktop"}'
 curl -s http://127.0.0.1:PORT/api/live/call
 curl -s -X POST http://127.0.0.1:PORT/api/live/call/end -H 'content-type: application/json' \
   -d '{"callId":"CALL_ID"}'
-pnpm control:Tako ui wait-settle --ui /tmp/tako-verify-data-XXXXXX/ui.json --timeout 60
-pnpm control:Tako ui snapshot --ui /tmp/tako-verify-data-XXXXXX/ui.json
+pnpm control:tako ui wait-settle --ui /tmp/tako-verify-data-XXXXXX/ui.json --timeout 60
+pnpm control:tako ui snapshot --ui /tmp/tako-verify-data-XXXXXX/ui.json
 curl -s "http://127.0.0.1:PORT/api/threads/THREAD_ID/messages?limit=20"
 ```
 
@@ -177,7 +177,7 @@ no `title`, because nothing was asked; and the snapshot's transcript has
 
 ## Gotchas
 
-- `pnpm control:Tako messages` projects a fixed set of fields: it shows the
+- `pnpm control:tako messages` projects a fixed set of fields: it shows the
   row's `kind` and its text, but not `via`, `callId` or `call`. Read the last
   command above for those.
 - Only generated thread titles name a call (`features.llmThreadTitles`; see

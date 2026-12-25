@@ -347,7 +347,7 @@ reach it. On the server:
 ```sh
 tako pair                             # the app's one-line install
 tako pair                         # npm install
-pnpm Tako pair                                # from a checkout
+pnpm tako pair                                # from a checkout
 docker compose exec tako node dist-server/tako.js pair   # Docker
 ```
 

@@ -23,13 +23,13 @@ Second terminal:
 
 ```sh
 URL=http://127.0.0.1:PORT
-pnpm control:Tako new-bot --name Pepper --url $URL
-pnpm control:Tako send --bot BOT_ID --text "Count for me" --url $URL
+pnpm control:tako new-bot --name Pepper --url $URL
+pnpm control:tako send --bot BOT_ID --text "Count for me" --url $URL
 sleep 7; curl -s $URL/api/bots | grep -o '"commands":\[[^]]*\]'
 curl -s $URL/api/threads/THREAD_ID/commands/COMMAND_ID/output
 sleep 3; curl -s $URL/api/threads/THREAD_ID/commands/COMMAND_ID/output
 curl -s -X POST -H "origin: $URL" $URL/api/threads/THREAD_ID/commands/COMMAND_ID/stop
-pnpm control:Tako wait --bot BOT_ID --timeout 30 --url $URL
+pnpm control:tako wait --bot BOT_ID --timeout 30 --url $URL
 curl -s $URL/api/bots | grep -o '"commands":\[[^]]*\]'
 ```
 

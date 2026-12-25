@@ -48,7 +48,7 @@ function hasCode(error: unknown, code: string): error is NodeJS.ErrnoException {
   return error instanceof Error && "code" in error && error.code === code;
 }
 
-function readEnvironmentId(file: string): string | undefined {
+export function readEnvironmentId(file: string): string | undefined {
   let contents: string;
   try {
     contents = readFileSync(file, "utf8");
