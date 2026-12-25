@@ -180,9 +180,6 @@ export interface RoutineQuietInput {
  * tool is refused outright, never turned into a card. Missing means the bot's own level. */
 export type RoutineAccess = "read-and-draft";
 
-/** Where a routine's results go. `brief`: they become rows of the main agent's brief, not chat lines of their own. */
-export type RoutineDelivery = "brief";
-
 /** `cap`: it, or its bot, reached the weekly cap set on it; `failures`: its last runs failed the same way. */
 export type RoutinePause = { by: "cap"; capUsd: number; at: number } | { by: "failures"; error: string; at: number };
 
@@ -266,7 +263,6 @@ export interface Routine extends RoutineQuietFields {
   runOnStartup?: boolean;
   checks?: RoutineCheck[];
   access?: RoutineAccess;
-  deliver?: RoutineDelivery;
   chain?: RoutineChain;
   /** When its checks last read everything and found nothing for the AI. */
   checkedAt?: number;
@@ -337,7 +333,6 @@ export interface RoutineRun {
   denials?: string[];
   report?: RoutineRunReport;
   access?: RoutineAccess;
-  deliver?: RoutineDelivery;
   /** The items its routine's checks handed this run, so they are kept or released once it ends. */
   checkKey?: string;
   /** How many routine or bot steps down a chain this run is (RoutineChain); missing means it started one. */
@@ -372,7 +367,6 @@ export interface RoutineInput extends RoutineQuietInput {
   /** `null` explicitly removes them on updates; omission preserves them. */
   checks?: RoutineCheck[] | null;
   access?: RoutineAccess | null;
-  deliver?: RoutineDelivery | null;
   /** `null` removes every link on updates; omission preserves them. */
   chain?: RoutineChain | null;
   attachments?: RoutineContextAttachment[];

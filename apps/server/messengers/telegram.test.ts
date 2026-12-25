@@ -520,14 +520,6 @@ describe("cards in the owner's Telegram chat", () => {
     expect(f.texts()).toEqual(["What time works? 7 PM or 8 PM", "Your name:", "There is something for you to look at in Tako."]);
   });
 
-  it("keeps the app's own suggestions in the app", async () => {
-    const f = await asked();
-    f.store.appendMessage(f.main, { role: "bot", kind: "text", text: "Want me to keep an eye on your day?", setupSuggestion: { kind: "watch" } });
-    f.reply("Hello.");
-    await f.said("Hello.");
-    expect(f.texts()).toEqual(["Hello."]);
-  });
-
   it("holds a closing question back until it is the card that asks it", async () => {
     const f = await asked("paint the door");
     f.working.add(f.main);

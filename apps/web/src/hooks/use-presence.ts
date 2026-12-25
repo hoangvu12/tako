@@ -1,17 +1,9 @@
 import { useEffect, useRef } from "react";
 import { useLanguageChoice } from "@/lib/language-preference";
-import { duePing, openTarget, presenceBody, shownLanguage } from "@/lib/presence-client";
-import { existingThreadTarget } from "@/lib/thread-target";
-import { openThread } from "@/state/thread-navigation";
-import { api, type Action, type AppState } from "@/state/store";
+import { duePing, presenceBody, shownLanguage } from "@/lib/presence-client";
+import { api, type AppState } from "@/state/store";
 
 const ACTIVITY = ["focus", "pointerdown", "keydown"] as const;
-
-function selection(state: AppState): string {
-  const bot = state.bots.find((candidate) => candidate.id === state.selectedId);
-  const threadId = bot?.switchingTo ?? bot?.threadId;
-  return `${state.selectedId}\n${threadId ?? ""}`;
-}
 
 /** The bot conversation open in front of the person, if one is. */
 function openChat(state: AppState): string | undefined {
@@ -19,13 +11,11 @@ function openChat(state: AppState): string | undefined {
   return bot ? bot.switchingTo ?? bot.threadId : undefined;
 }
 
-/** Tells the server the person is here and which chat they have open, and opens the chat the answer names: the brief the
- * Chief posted for this arrival. */
-export function usePresence(state: AppState, dispatch: (action: Action) => void): void {
+export function usePresence(state: AppState): void {
   const lastPing = useRef<number | null>(null);
   const language = shownLanguage(state.config?.language, useLanguageChoice());
-  const latest = useRef({ state, dispatch, language });
-  latest.current = { state, dispatch, language };
+  const latest = useRef({ state, language });
+  latest.current = { state, language };
   const sentLanguage = useRef(language);
   const pingNow = useRef<() => void>(() => {});
   useEffect(() => {
@@ -34,14 +24,9 @@ export function usePresence(state: AppState, dispatch: (action: Action) => void)
       const now = Date.now();
       if (!force && !duePing(lastPing.current, now)) return;
       lastPing.current = now;
-      const sentFrom = selection(latest.current.state);
       sentLanguage.current = latest.current.language;
       const body = presenceBody(Intl.DateTimeFormat().resolvedOptions().timeZone, sentLanguage.current, openChat(latest.current.state));
-      void api("/api/presence/active", { method: "POST", body: JSON.stringify(body) }).then((answer) => {
-        const live = latest.current;
-        const target = existingThreadTarget(openTarget(answer), live.state);
-        if (target && selection(live.state) === sentFrom) openThread(live.dispatch, target, live.state);
-      }, () => {});
+      void api("/api/presence/active", { method: "POST", body: JSON.stringify(body) }).catch(() => {});
     };
     const onActivity = () => ping();
     const onVisible = () => { if (document.visibilityState === "visible") ping(); };
