@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { antigravityProfileAuthenticated, prepareAntigravityProfile } from "./antigravity-acp.ts";
+import { antigravityProfileAuthenticated, prepareAntigravityProfile, removeAntigravitySignIn } from "./antigravity-acp.ts";
 import {
   acceptNewAntigravitySignIn,
   antigravityKeepPath,
@@ -108,6 +108,16 @@ describe("the Google sign-in survives what happens to its file", () => {
     await withAntigravitySignInGate("j", async () => { throw new Error("x"); }).catch(() => {});
     expect(await withAntigravitySignInGate("j", async () => 7)).toBe(7);
   });
+
+  it("removeAntigravitySignIn takes the copy too", async () => {
+    const base = temp();
+    const profile = await prepareAntigravityProfile({ instanceId: "acct", runtime: { executablePath: "agy", version: "1.5.0" } as never, baseDir: base, baseEnv: { PATH: process.env.PATH } });
+    writeFileSync(profile.tokenPath, token("r1"));
+    await ensureAntigravitySignIn(profile);
+    await removeAntigravitySignIn("acct", base);
+    expect(existsSync(profile.tokenPath)).toBe(false);
+    expect(existsSync(antigravityKeepPath(profile.tokenPath))).toBe(false);
+  });
 });
 
 describe("every install type keeps its sign-in in the profile it renews", () => {
@@ -115,6 +125,8 @@ describe("every install type keeps its sign-in in the profile it renews", () => 
   const types: Array<{ name: string; platform: NodeJS.Platform; baseEnv: NodeJS.ProcessEnv }> = [
     { name: "desktop on macOS or Linux", platform: "darwin", baseEnv: { PATH: process.env.PATH, HOME: "/Users/someone" } },
     { name: "desktop on Windows", platform: "win32", baseEnv: { PATH: process.env.PATH, USERPROFILE: "C:\\Users\\someone" } },
+    { name: "tako cloud (HOME=/data)", platform: "linux", baseEnv: { PATH: process.env.PATH, HOME: "/data" } },
+    { name: "own server under a service user over ssh", platform: "linux", baseEnv: { PATH: process.env.PATH, HOME: "/home/tako", SSH_CONNECTION: "10.0.0.2 5 10.0.0.1 22" } },
     { name: "own server under systemd with no HOME", platform: "linux", baseEnv: { PATH: process.env.PATH } },
   ];
   it.each(types)("$name: file storage inside the data folder, never the keyring or HOME", async ({ platform, baseEnv }) => {

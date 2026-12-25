@@ -172,6 +172,7 @@ describe("the automatic sweep", () => {
     const dataDir = tempRoot("links");
     const outside = tempRoot("outside");
     const precious = unpackFolder(outside, hexName(0x2222));
+    // The instance folder itself is a link to somewhere else.
     mkdirSync(antigravityTempRoot(dataDir), { recursive: true });
     symlinkSync(outside, antigravityTempDir(dataDir, "work"), linkType);
     expect(await sweepAntigravityTemp("work", { dataDir, isAlive: () => false })).toBe(0);
@@ -233,6 +234,7 @@ describe("Free up space", () => {
       [folders.app, folders.leftover, folders.leftoverDecimal, folders.claimed].sort(),
     );
     expect(scan.complete).toBe(true);
+    // Payloads plus the two marker files in each system leftover.
     expect(scan.bytes).toBe(4_000 + 10_000 + 20_000 + 1_000 + 2 * ("licences".length + "dll".length));
     for (const path of Object.values(folders)) expect(existsSync(path)).toBe(true);
   });
@@ -262,10 +264,12 @@ describe("Free up space", () => {
     // The automatic sweep and "Free up space" can pick the same folder.
     const dataDir = tempRoot("race-listed");
     const listed = unpackFolder(antigravityTempDir(dataDir, "work"), hexName(0x2222));
+    // Gone between the listing and the claim.
     const isAlive = () => { rmSync(listed, { recursive: true, force: true }); return false; };
     expect(await removeAntigravityLeftovers({ dataDir, isAlive, platform: "linux" }))
       .toEqual({ removed: 0, remaining: 0, freedBytes: 0 });
 
+    // Claimed by the other remover between the last check and the rename.
     const racedDir = tempRoot("race-claimed");
     const raced = unpackFolder(antigravityTempDir(racedDir, "work"), hexName(0x2222));
     beforeRename.run = (from) => {

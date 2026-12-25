@@ -5,8 +5,6 @@
 // apps/server/src/provider/antigravityCliRelease.ts.
 import { existsSync } from "node:fs";
 
-import { compareVersions } from "../../../packages/shared/update-guard.ts";
-
 export const ANTIGRAVITY_CLI_MANIFEST_BASE =
   "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests";
 
@@ -56,7 +54,8 @@ export function parseAntigravityCliRelease(
   if (
     typeof manifest.version !== "string" || !VERSION_PATTERN.test(manifest.version) ||
     typeof manifest.url !== "string" ||
-    typeof manifest.sha512 !== "string" || !SHA512_PATTERN.test(manifest.sha512)
+    typeof manifest.sha512 !== "string" || !SHA512_PATTERN.test(manifest.sha512) ||
+    antigravityCliTarget(platform, arch, musl) === null
   ) {
     return null;
   }
@@ -184,6 +183,16 @@ export function resolveAntigravityReleaseAsset(
   return target ? PINNED_RELEASES.get(target) ?? null : null;
 }
 
+export function compareSemver(left: string, right: string): number {
+  const a = left.split(".").map(Number);
+  const b = right.split(".").map(Number);
+  for (let index = 0; index < 3; index++) {
+    const diff = (a[index] ?? 0) - (b[index] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
 export async function fetchAntigravityCliRelease(options: {
   platform?: NodeJS.Platform;
   arch?: string;
@@ -210,7 +219,7 @@ export async function fetchAntigravityCliRelease(options: {
       console.warn(`antigravity: release manifest was not understood; installing the pinned ${pinned?.version ?? "release"}`);
       return pinned;
     }
-    if (pinned && compareVersions(parsed.version, pinned.version) < 0) return pinned;
+    if (pinned && compareSemver(parsed.version, pinned.version) < 0) return pinned;
     return parsed.sha512 === pinned?.sha512 ? pinned : parsed;
   } catch (error) {
     console.warn(`antigravity: release manifest unreachable (${error instanceof Error ? error.message : String(error)}); installing the pinned ${pinned?.version ?? "release"}`);

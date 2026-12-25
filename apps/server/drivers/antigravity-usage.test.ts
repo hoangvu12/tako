@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { antigravityProfileDirectory } from "./antigravity-acp.ts";
+import { antigravityProfileDirectory, removeAntigravitySignIn } from "./antigravity-acp.ts";
 import type { AntigravityRuntime } from "./antigravity-runtime.ts";
 import {
   classifyAntigravityUsage,
@@ -12,7 +12,6 @@ import {
   type AntigravityCliRunner,
 } from "./antigravity-usage.ts";
 import type { AntigravityReleaseAsset } from "./antigravity-release.ts";
-import { forgetAntigravitySignIn } from "./antigravity-signin.ts";
 
 const TOKEN = JSON.stringify({ token: { access_token: "usage-test-access", refresh_token: "usage-test-refresh" } });
 const USAGE = { status: "SUCCESS", command: { name: "usage", data: { groups: [] } } };
@@ -76,7 +75,7 @@ describe("Antigravity usage through agy usage --json", () => {
       entry.isDirectory() ? files(join(dir, entry.name)) : [entry.name]);
     expect(files(home)).toEqual(["antigravity-cli"]);
 
-    await forgetAntigravitySignIn({ tokenPath: join(profile, "antigravity-acp", "antigravity-oauth-token") });
+    await removeAntigravitySignIn("ag-1", dataDir);
     expect(await read({ id: "ag-1", environment: {} })).toEqual({ kind: "signed-out" });
     expect(run).toHaveBeenCalledTimes(2);
   });
@@ -185,7 +184,7 @@ describe("Antigravity usage through agy usage --json", () => {
     });
     await started;
     let signedOut = false;
-    const signOut = forgetAntigravitySignIn({ tokenPath }).then(() => { signedOut = true; });
+    const signOut = removeAntigravitySignIn("ag-3", dataDir).then(() => { signedOut = true; });
     await new Promise((resolveTick) => setTimeout(resolveTick, 20));
     expect(signedOut).toBe(false);
     finish();

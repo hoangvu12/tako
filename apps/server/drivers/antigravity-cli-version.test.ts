@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { prepareAntigravityProfile } from "./antigravity-acp.ts";
 import { AntigravityAuthController, antigravitySignInFailure } from "./antigravity-auth.ts";
+import { ANTIGRAVITY_CODE_REDIRECT_URI } from "./antigravity-oauth.ts";
 import { resolveAntigravityReleaseAsset } from "./antigravity-release.ts";
 import { markAntigravityRuntimeOutdated, parseAntigravityVersion, resolveAntigravityRuntime, setAntigravityVersionProbe } from "./antigravity-runtime.ts";
 
@@ -32,6 +33,7 @@ function script(directory: string, name: string, body: string): string {
   return path;
 }
 
+/** A CLI found on PATH by name, its probe faked so it never runs: Windows looks for the .exe. */
 function onPath(directory: string, name: string): string {
   if (process.platform !== "win32") return script(directory, name, "");
   const path = join(directory, `${name}.exe`);
@@ -132,6 +134,7 @@ describe("a failed Antigravity sign-in", () => {
     try {
       const failure = await controller.start(runtime, profile).then(() => null, (error: Error) => error);
       expect(failure?.message).toBe(TOO_OLD);
+      expect(failure?.message).not.toMatch(/unexpected argument|Prompts are read/);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("unexpected argument"));
     } finally {
       await controller.cancelAndWait();
@@ -185,4 +188,22 @@ describe("a failed Antigravity sign-in", () => {
     await expect(resolveAntigravityRuntime(saved, { PATH: folder() }, folder()))
       .rejects.toMatchObject({ name: "AntigravitySetupError", message: expect.stringMatching(/Install official Antigravity/) });
   });
+
+  it("says Google didn't accept the code when the CLI fails after a paste", async () => {
+    const bin = folder();
+    const url = `https://accounts.google.com/o/oauth2/auth?response_type=code&state=fixture&redirect_uri=${encodeURIComponent(ANTIGRAVITY_CODE_REDIRECT_URI)}`;
+    const executable = script(bin, "agy-rejects", `process.stdout.write(${JSON.stringify(`Open this link:\n\n  ${url}\n`)});
+process.stdin.once("data", () => { process.stderr.write("oauth2: invalid_grant\\n"); process.exit(1); });`);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const runtime = await resolveAntigravityRuntime(executable, { PATH: process.env.PATH }, bin);
+    const profile = await prepareAntigravityProfile({ instanceId: "rejected-code", runtime, baseDir: bin });
+    const controller = new AntigravityAuthController();
+    try {
+      const flow = await controller.start(runtime, profile);
+      await expect(controller.complete(flow.flowId!, "4/0AbCdEfGhIjKlMnOp"))
+        .rejects.toThrow("Google didn't accept that code. A code works once, and only from the Google page Tako opened last. Start sign-in again and copy the new code.");
+    } finally {
+      await controller.cancelAndWait();
+    }
+  }, 30_000);
 });

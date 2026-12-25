@@ -12,6 +12,7 @@ const PATTERNS: ReadonlyArray<[RegExp, ForeignAntigravity]> = [
   [/Gemini\.app[\\/]|[\\/]Gemini\.exe|@google[\\/]gemini-cli|[\\/]bin[\\/]gemini(?:\s|$)/iu, "gemini"],
 ];
 
+/** Which of the person's own Gemini or Antigravity programs a process list shows, leaving out Tako's managed copy. */
 export function foreignAntigravityIn(commandLines: readonly string[], ownRoot: string): ForeignAntigravity[] {
   const plain = (text: string) => text.replaceAll("\\", "/").toLowerCase();
   const own = plain(resolve(ownRoot)).replace(/^[a-z]:/u, "");
@@ -24,8 +25,8 @@ export function foreignAntigravityIn(commandLines: readonly string[], ownRoot: s
 }
 
 /** Windows lists image names without folders, so Tako's own agy.exe could not be told apart there. */
-function processList(): Promise<string[]> {
-  if (process.platform === "win32") return Promise.resolve([]);
+function processList(platform: NodeJS.Platform): Promise<string[]> {
+  if (platform === "win32") return Promise.resolve([]);
   return new Promise((resolveList) => {
     try {
       execFile("ps", ["-A", "-o", "command="], { timeout: 5_000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout) => {
@@ -37,6 +38,12 @@ function processList(): Promise<string[]> {
   });
 }
 
-export async function foreignAntigravityRunning(): Promise<ForeignAntigravity[]> {
-  return foreignAntigravityIn(await processList(), antigravityRuntimesRoot(DATA_DIR));
+/** Empty when the list cannot be read: a conflict is then not claimed. */
+export async function foreignAntigravityRunning(options: {
+  dataDir?: string;
+  platform?: NodeJS.Platform;
+  list?: () => Promise<string[]>;
+} = {}): Promise<ForeignAntigravity[]> {
+  const lines = await (options.list ?? (() => processList(options.platform ?? process.platform)))();
+  return foreignAntigravityIn(lines, antigravityRuntimesRoot(options.dataDir ?? DATA_DIR));
 }

@@ -20,6 +20,7 @@ export type TokenState = "durable" | "short-lived" | "missing" | "corrupt" | "bu
 
 const gates = new Map<string, Promise<unknown>>();
 
+/** Runs `task` after every earlier task for the same key finished, so two callers never renew or restore one sign-in at once. */
 export function withAntigravitySignInGate<T>(key: string, task: () => Promise<T>): Promise<T> {
   const previous = gates.get(key) ?? Promise.resolve();
   const run = previous.then(task, task);
@@ -70,6 +71,8 @@ export async function antigravityTokenState(tokenPath: string): Promise<TokenSta
 
 export type SignInCheck = "kept" | "restored" | "none";
 
+/** The live file is the truth while it holds a refresh token: the copy follows it. When it does not, the copy comes
+ * back. A live file with a different refresh token (a new sign-in, a renewal) always wins over the copy. */
 export function ensureAntigravitySignIn(paths: AntigravityTokenPaths): Promise<SignInCheck> {
   return withAntigravitySignInGate(paths.tokenPath, async () => {
     const live = await readToken(paths.tokenPath);
@@ -120,6 +123,7 @@ export async function forgetAntigravitySignIn(paths: AntigravityTokenPaths): Pro
   });
 }
 
+/** A sign-in the person just made replaces whatever the copy held, even if the new file carries no refresh token. */
 export async function acceptNewAntigravitySignIn(paths: AntigravityTokenPaths): Promise<void> {
   await withAntigravitySignInGate(paths.tokenPath, () =>
     rm(antigravityKeepPath(paths.tokenPath), { force: true, maxRetries: 4, retryDelay: 250 }));

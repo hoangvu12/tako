@@ -15,8 +15,6 @@ beforeAll(async () => {
     controlToken: () => TOKEN,
     companionPort: 8810,
     secretPublicKey: () => "",
-    hostedUrl: () => null,
-    setHostedUrl: () => {},
     discovery: () => ({ advertising: false, name: "Test computer" }),
     connectedDeviceIds: () => [],
     disconnectDevice: () => {},

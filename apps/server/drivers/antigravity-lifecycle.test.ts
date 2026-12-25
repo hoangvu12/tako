@@ -76,6 +76,7 @@ function client(tempDirectory?: string) {
   );
 }
 
+/** Each count reports the next size; the last one repeats. */
 function unpackSizes(...sizes: number[]) {
   vi.mocked(folderBytes).mockImplementation(async () => ({ bytes: sizes.length > 1 ? sizes.shift()! : sizes[0], complete: true }));
 }
@@ -95,6 +96,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  // Only mocked processes use these test profiles; no child is alive here.
   for (const directory of scratch.splice(0)) rmSync(directory, { recursive: true, force: true });
 });
 
@@ -208,6 +210,7 @@ describe("Antigravity initialization diagnostics", () => {
     const rejected = acp.initialize().catch((error: Error) => error);
     child.stderr.write("private auth code: do-not-disclose\n");
     child.stderr.write("https://accounts.google.com/o/oauth2/v2/auth?state=private-state&code=secret-code\n");
+    // Google's runtime in a box without /sys, measured on a Fly Cloud home; bubblewrap reports its SIGABRT as 134.
     child.stderr.write("2 third_party/tcmalloc/internal/sysinfo.h:76] CHECK in NumCPUs: maybe_cpus.has_value() (false) ");
     child.emit("close", 134, null);
     const error = await rejected;
