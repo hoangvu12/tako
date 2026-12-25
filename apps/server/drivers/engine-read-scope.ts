@@ -1,6 +1,5 @@
 // Security: what an engine's own file tools may not touch: the server's data folder minus this bot's own folders, the
-// server's SSH keys and app settings, and dusk bot's other install folders. The engines enforce these rules themselves;
-// a shell command is not held by them.
+// server's SSH keys and app settings, and dusk bot's other install folders. The engines enforce these rules themselves.
 import { DATA_DIR_NAMES, LEGACY } from "../../desktop/legacy-names.mjs";
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";

@@ -113,7 +113,7 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
   const started = (bot: Bot): string[] => (deps.startsServers(bot.id) ? Object.keys(configured(bot)).filter((name) => canUseMcpServer(bot.toolScope, name)) : []);
   const asBot = (botId: string) => {
     const own = join(deps.dataDir, "workspaces", botId);
-    return { id: botId, cwd: existsSync(own) ? own : deps.dataDir };
+    return { cwd: existsSync(own) ? own : deps.dataDir };
   };
   const start: McpHealthDeps["start"] = deps.start ?? (async (name, server, botId) => {
     if ("url" in server) {

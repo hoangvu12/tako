@@ -1110,7 +1110,6 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           ? { ...spawnEnv, [support.sessionModelEnv]: launchModel }
           : spawnEnv;
         let launchedThisTurn = false;
-        // The folder and the tool selection ride session/new, so threads differing only there can share a process.
         const hostKey = support.shareProcess && inheritedScopeFingerprint === null
           ? JSON.stringify([...processContract, launchModel ?? null]) : null;
         const launchSession = () => {

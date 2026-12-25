@@ -251,8 +251,8 @@ async function museSessionWorkspace(result: Record<string, unknown>): Promise<st
   throw new Error("Muse Code's saved session workspace is unavailable. Restore its working folder or start a new conversation.");
 }
 
-/** Security: @muse-code/sdk 1.4.6's spawnMspConnection starts `muse serve` with its own child_process.spawn, so
- * the app could not track or stop it. MSP runs over the stdio of a spawnCli process instead. */
+/** @muse-code/sdk 1.4.6's spawnMspConnection starts `muse serve` with its own child_process.spawn, outside spawnCli's
+ * tracking, so MSP runs over the stdio of a spawnCli process instead. */
 function stdioTransport(child: ReturnType<typeof spawnCli>, exited: Promise<void>): DuplexTransport {
   child.stdout.setEncoding("utf8");
   child.stderr.resume();

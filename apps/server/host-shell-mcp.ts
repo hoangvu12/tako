@@ -296,7 +296,6 @@ export function mountsHostShell(input: {
   return lent && input.model === "loopback" && input.platform !== "win32" && input.watched;
 }
 
-/** The server's launch line, working in `folder`, its search never listing what lies under `hidden`. */
 export function hostShellLaunch(folder: string | undefined, hidden: readonly string[], outputDir: string): { command: string; args: string[]; env: Record<string, string> } | null {
   if (!folder || !isAbsolute(folder)) return null;
   mkdirSync(folder, { recursive: true, mode: 0o700 });

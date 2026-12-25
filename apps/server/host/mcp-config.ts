@@ -41,7 +41,7 @@ export interface McpConfig {
   remove(name: string): McpConfigResult;
   /** A 200 carries the probe result as its body, failures included: only a refusal to probe is an error. */
   test(name: string, options: {
-    asBot?: { id: string; cwd: string };
+    asBot?: { cwd: string };
     signal: AbortSignal;
   }): Promise<McpConfigResult>;
   /** The one flag every writer of `cfg.mcpServers` takes: two writers must not interleave a read with a save. */

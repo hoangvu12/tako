@@ -40,8 +40,7 @@ const UNAUTHORIZED = /unauthori[sz]ed|forbidden|not authenticated|authentication
 export interface McpProbeOptions {
   extension?: boolean;
   observe?(info: { tools: unknown[]; uiExtension: "ok" | "refused" | "unknown" }): void;
-  /** Start a command server as a bot's turn would: from the bot's own folder when the server is one bot's (`id`). */
-  asBot?: { id?: string; cwd?: string };
+  asBot?: { cwd?: string };
 }
 
 const MAX_STDOUT_BYTES = MAX_REMOTE_MCP_BYTES;
@@ -102,7 +101,6 @@ function observeProbe(options: McpProbeOptions, tools: unknown[], uiExtension: "
   try { options.observe?.({ tools, uiExtension }); } catch {}
 }
 
-/** True when the probe carries any header value. Personal entries store "" placeholders, so an empty value is no credential. */
 export function sendsCredentials(server: Pick<StoredRemoteMcpServer, "headers">): boolean {
   return Object.values(server.headers).some((value) => value !== "");
 }

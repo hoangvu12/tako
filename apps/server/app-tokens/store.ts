@@ -1,4 +1,3 @@
-// Token apps' credentials, sealed under a key of their own (a 0600 file beside the store), like the email store.
 // Security: no route, card, bot or log gets a token back.
 import { z } from "zod";
 

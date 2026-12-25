@@ -84,9 +84,9 @@ it("starts a bot's own servers for that bot only, and keeps them out of every ot
 it("tests a command server as its bot's turns start it, from that bot's own folder, and any other as any bot's", () => {
   const { host, data } = setup();
   expect(host.probeAs({})).toEqual({});
-  expect(host.probeAs({ bot: "paul" })).toEqual({ id: "paul", cwd: data });
+  expect(host.probeAs({ bot: "paul" })).toEqual({ cwd: data });
   mkdirSync(join(data, "workspaces", "iris"), { recursive: true });
-  expect(host.probeAs({ bot: "iris" })).toEqual({ id: "iris", cwd: join(data, "workspaces", "iris") });
+  expect(host.probeAs({ bot: "iris" })).toEqual({ cwd: join(data, "workspaces", "iris") });
 });
 
 it("a restart, or turning a server off and on, shows in what the next turn starts, so an engine that kept the old process replaces it", async () => {

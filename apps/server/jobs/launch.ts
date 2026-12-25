@@ -1,5 +1,3 @@
-// How a job's process starts: as a plain process group on this computer, with a fresh environment, never the server's:
-// the names a shell needs, the job's own, its Vault secrets, and `dusk-notify` on PATH with this run's token.
 import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -30,7 +28,6 @@ export function envNameRefusal(name: string): string | null {
 
 export interface LaunchDeps {
   dataDir: string;
-  /** The server's loopback port: a job reaches JOB_NOTIFY_PATH there. */
   port: number;
   /** The value of a secret the person keeps in their Vault for this bot, or null. */
   secret(label: string, botId: string): Promise<string | null>;
@@ -47,7 +44,6 @@ export function jobPath(bin: string, serverPath: string | undefined): string {
 
 const shellQuote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
 
-/** The bot's folder for its jobs: `bin` (dusk-notify), `home` (HOME when the server has none) and one state folder per job label. */
 export function jobsFolder(dataDir: string, botId: string): string {
   return join(dataDir, "workspaces", botId, ".jobs");
 }

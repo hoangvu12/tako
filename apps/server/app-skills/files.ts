@@ -107,7 +107,6 @@ function revisionOnDisk(folder: string): string | null {
   return revision;
 }
 
-/** Whether the kept files are still what the list says: a bot's shell can reach them. */
 export const filesIntact = (skill: { name: string; revision: string }): boolean => revisionOnDisk(skillFolder(skill)) === skill.revision;
 
 export const filesHere = (skill: { name: string; revision: string }): boolean => lstatSync(skillFolder(skill), { throwIfNoEntry: false }) !== undefined;

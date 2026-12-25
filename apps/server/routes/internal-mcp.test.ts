@@ -242,7 +242,7 @@ describe("internal mcp_server route, Full access", () => {
     const { status, body } = await post({ action: "add", name: "notes", command: "notes-mcp", args: ["--stdio"] });
     expect(status).toBe(201);
     expect(stored("notes")).toMatchObject({ command: "notes-mcp", args: ["--stdio"], enabled: true });
-    expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { id: BOT, cwd: dataDir } });
+    expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { cwd: dataDir } });
     expect(body.text).toContain("search_notes, create_note");
     expect(body.text).toContain("The new tools arrive on your next turn.");
     expect(decided).toEqual([{ summary: "Added MCP server notes and turned it on", applied: "full-access" }]);
@@ -333,7 +333,7 @@ describe("internal mcp_server route, Full access", () => {
     const tested = await full.post({ action: "test", name: "notes" });
     expect(tested.status).toBe(200);
     expect(tested.body.text).toContain("search");
-    expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { id: BOT, cwd: full.dataDir } });
+    expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { cwd: full.dataDir } });
 
     probe.mockClear();
     const ask = fixture({ full: false, servers: { notes: { ...notes, enabled: false }, linear } });
@@ -677,7 +677,7 @@ describe("internal mcp_server route, below Full access", () => {
     expect(stored("linear")?.enabled).toBe(true);
     expect(listedOn).toEqual([{ bot: BOT, name: "linear" }]);
     expect(probe).toHaveBeenCalledOnce();
-    expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { id: BOT, cwd: dataDir } });
+    expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { cwd: dataDir } });
     expect(answers).toHaveLength(1);
     expect(answers[0]).toContain("Turned on MCP server linear. Test: it started and listed its tools: list_issues, create_issue. That does not show what they return: call one to check.");
     expect(answers[0]).not.toContain("next turn");

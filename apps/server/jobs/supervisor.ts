@@ -1,7 +1,3 @@
-// Background jobs: a bot's own long-running program (a chat poller, a feed watcher) that keeps running after its turn
-// ends. The supervisor keeps the list in the data folder, starts each job through `launch`
-// (docs/background-jobs.md), restarts one that exits with an error after a growing pause, starts every running
-// job again after the server restarts, caps its memory, CPU and log, and hands what a job reports (`notify`) to the host.
 import { randomBytes, randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";

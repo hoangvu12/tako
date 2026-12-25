@@ -1,5 +1,3 @@
-// Files in one of a bot's conversation folders (task-workspaces/<bot>/<thread>) go when that conversation does, so a
-// command MCP server the bot adds from there is copied into the bot's own folder first, under tools/.
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync } from "node:fs";
 import { basename, delimiter, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -125,7 +123,6 @@ export type BotKept =
   | { ok: true; server: StoredStdioMcpServer; moved: Array<{ from: string; to: string }> }
   | { ok: false; status: number; error: string };
 
-/** A command server a bot adds or changes, with files from one of its conversation folders kept in its own folder. */
 export function keepForBot(server: StoredStdioMcpServer, botId: string, dataDir: string): BotKept {
   const use = botFolderUse(server, dataDir);
   if (!use || use === "several" || use.botId !== botId) return { ok: true, server, moved: [] };

@@ -1,6 +1,5 @@
-// The mail itself: IMAP through ImapFlow, parsing through mailparser, sending through Nodemailer, all in the server
-// process. The password never reaches a bot: it asks for a message and gets its text. One connection per
-// call, closed after it, so nothing stays signed in between turns.
+// Security: the password never reaches a bot: it asks for a message and gets its text. One connection per call, closed
+// after it, so nothing stays signed in between turns.
 // Security: only over TLS with a certificate valid for the host, so a wrong guess at a host never gets the password; on
 // a Cloud home only to public addresses, and to the address the check saw.
 import { constants, mkdirSync, openSync, closeSync, writeSync } from "node:fs";

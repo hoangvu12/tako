@@ -158,8 +158,6 @@ function rememberEngineSession(child: ChildProcess): void {
 export type CliOwner = "bot" | "duskbot";
 
 export type CliSpawnOptions = SpawnOptions & {
-  /** A bot's own work that is not its engine (its browser, a helper engine): memory runs out on it first, as on a `bot`
-   * spawn (oom-score.ts), with no engine tracking. */
   botWork?: boolean;
 };
 

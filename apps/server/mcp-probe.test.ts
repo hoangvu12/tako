@@ -72,7 +72,7 @@ describe("custom MCP probe", () => {
     expect(anyBot).not.toHaveProperty("cwd");
     const folder = mkdtempSync(join(tmpdir(), "dusk-probe-bot-"));
     try {
-      expect(await opts({ asBot: { id: "ada", cwd: folder } })).toMatchObject({ cwd: folder });
+      expect(await opts({ asBot: { cwd: folder } })).toMatchObject({ cwd: folder });
     } finally { await removeTempDir(folder); }
     expect((await opts({})).cwd).toBe(process.cwd());
   });
