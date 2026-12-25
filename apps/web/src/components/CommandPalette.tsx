@@ -342,7 +342,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
                     <Marked text={bot.name} query={q} />, botPreview(bot, visibleMessages(bot), state.instances).slice(0, DRAWN_PREVIEW_LETTERS), t("botPanel.section.bot"),
                     <>
                       {unread && <span role="img" aria-label={t("sidebar.grok.unreadActivity")} className="flex size-2 shrink-0 items-center"><span className="size-2 rounded-full bg-accent-text" /></span>}
-                      {shortcutNumber && <span className="sr-only">{isMacPlatform() ? "⌘" : "Ctrl"} {shortcutNumber}</span>}
+                      {shortcutNumber && <span className="sr-only">{isMacPlatform() ? "Command" : "Ctrl"} {shortcutNumber}</span>}
                     </>);
                 }
                 if (entry.kind === "archived") {
