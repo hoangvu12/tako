@@ -51,6 +51,18 @@ it("finds a bot by one of its thread titles and by a project folder, as the bot 
   expect(["tax papers", "lighthouse", "nowhere to be found"].map(finds)).toEqual([true, true, false]);
 });
 
+it("says messages couldn't be searched though a bot matched, and Try again searches them", async () => {
+  fixture.api.mockRejectedValueOnce(new Error("Server unreachable"));
+  flushSync(() => root.render(createElement(CommandPalette)));
+  flushSync(() => openCommandPalette());
+  search("ada");
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Couldn't search your messages."));
+  expect(document.querySelector("[data-palette-row='bot:ada']")).not.toBeNull();
+  flushSync(() => [...document.querySelectorAll("button")].find((button) => button.textContent === "Try again")!.click());
+  await vi.waitFor(() => expect(document.querySelectorAll("[data-palette-row^='msg:']")).toHaveLength(3));
+  expect(document.body.textContent).not.toContain("Couldn't search your messages.");
+});
+
 it("names the conversation each message result is in, so two of a bot's chats with the same words can be told apart", async () => {
   flushSync(() => root.render(createElement(CommandPalette)));
   flushSync(() => openCommandPalette());

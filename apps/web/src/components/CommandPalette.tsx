@@ -282,6 +282,11 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     <span className="flex size-6 items-center justify-center overflow-hidden rounded-[8px] bg-ink/6 text-ink-secondary"><Icon name={icon} size={12} /></span>
   );
 
+  const unavailable = q && searchFailed ? <>
+    <span className="text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary">{t("search.unavailable")}</span>
+    <button type="button" className="ui-button" onClick={() => setSearchAttempt((n) => n + 1)}>{t("common.tryAgain")}</button>
+  </> : null;
+
   return (
     <div ref={exits.wrap} className="fixed inset-0 z-50" onKeyDown={onKeyDown}>
       <div aria-hidden className="palette-scrim absolute inset-0 bg-scrim" onMouseDown={() => setOpen(false)} />
@@ -314,10 +319,10 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
             className="min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-[14px] leading-[22px] tracking-[-0.15px] text-ink outline-none placeholder:text-ink/56"
           />
         </div>
+        {entries.length > 0 && unavailable && <div role="status" className="flex shrink-0 items-center justify-between gap-2 px-4 pt-2">{unavailable}</div>}
         {entries.length === 0 && q && missing.length ? <div className="flex min-h-0 flex-1 items-center justify-center px-4"><MissingDevicesLine devices={missing} /></div> : entries.length === 0 ? (
           <div role="status" className="flex min-h-0 flex-1 items-center justify-center gap-2 px-4 text-center">
-            <span className="text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary">{searchFailed ? t("search.unavailable") : t("chat.find.noResults")}</span>
-            {searchFailed && <button type="button" className="ui-button" onClick={() => setSearchAttempt((n) => n + 1)}>{t("common.tryAgain")}</button>}
+            {unavailable ?? <span className="text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary">{t("chat.find.noResults")}</span>}
           </div>
         ) : (
           <div
