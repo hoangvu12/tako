@@ -133,21 +133,6 @@ jobs:
         with:
           path: src
       - uses: ./src/.github/actions/nightly-tree
-      - id: electron
-        working-directory: src
-        run: echo "version=$(node -p 'require("electron/package.json").version')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
-        with:
-          path: ~/.cache/electron
-          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ steps.electron.outputs.version }}
-      - working-directory: src
-        run: |
-          for attempt in 1 2 3; do
-            if node --input-type=commonjs -e "require('electron')" 2> "$RUNNER_TEMP/electron.err"; then break; fi
-            cat "$RUNNER_TEMP/electron.err" >&2
-            [ "$attempt" -lt 3 ] && grep -Eq 'ECONNRESET|ETIMEDOUT|EAI_AGAIN|Response code (429|50[234])' "$RUNNER_TEMP/electron.err" || exit 1
-            sleep "$attempt"
-          done
       - id: tests
         working-directory: src
         env:
