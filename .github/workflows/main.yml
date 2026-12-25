@@ -1,0 +1,35 @@
+name: main
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: main-${{ github.ref }}
+
+jobs:
+  since:
+    name: last green commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      base: ${{ steps.base.outputs.base }}
+    steps:
+      - id: base
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/main.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" -q '.workflow_runs[0].head_sha // empty')
+          echo "base=${green:-$BEFORE}" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+  checks:
+    needs: since
+    uses: ./.github/workflows/ready.yml
+    with:
+      base: ${{ needs.since.outputs.base }}
+      shards: "[1, 2, 3, 4, 5, 6, 7, 8]"
