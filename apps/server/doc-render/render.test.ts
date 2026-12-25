@@ -73,6 +73,22 @@ describe("a document as a file", () => {
     expect(csv.bytes.toString("utf8")).toBe("Plan,Seats | places\r\nSmall,12\r\nLarge team,30");
   });
 
+  it("exports the table a web page shows, not one its script or a comment holds", async () => {
+    const page = `<!-- <table><tr><td>old</td></tr></table> --><script>const row = "<table><tr><td>from a script</td></tr></table>";</script>
+      <style>/* <table><tr><td>from a style</td></tr></table> */</style><table><tr><th>Plan</th></tr><tr><td>Small</td></tr></table>`;
+    const csv = await renderDocument({ title: "Prices", kind: "html", content: page }, "csv", PRINTER);
+    if ("error" in csv) throw new Error(csv.error);
+    expect(csv.bytes.toString("utf8")).toBe("Plan\r\nSmall");
+  });
+
+  it("keeps every value of a web page's table under its own heading when cells span rows or columns", async () => {
+    const page = `<table><tr><th rowspan="2">Region</th><th colspan='2'>Sales</th><th rowspan=2>Total</th></tr><tr><th>May</th><th>June</th></tr>
+      <tr><td rowspan="0">North</td><td>1</td><td>2</td><td>3</td></tr><tr><td>4</td><td>5</td><td>9</td></tr></table>`;
+    const csv = await renderDocument({ title: "Sales", kind: "html", content: page }, "csv", PRINTER);
+    if ("error" in csv) throw new Error(csv.error);
+    expect(csv.bytes.toString("utf8")).toBe("Region,Sales,,Total\r\n,May,June,\r\nNorth,1,2,3\r\n,4,5,9");
+  });
+
   it("shows the codes a web page about HTML explains, instead of the signs they stand for", async () => {
     const made = await renderDocument({ title: "Escaping", kind: "html", content: "<p>Write &amp;lt; for a less-than sign, as in 1 &lt; 2 &ndash; always.</p>" }, "docx", PRINTER);
     if ("error" in made) throw new Error(made.error);
