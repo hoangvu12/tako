@@ -13,7 +13,7 @@ const cut = (text: string, limit: number): string => {
   return clean.length > limit ? `${clean.slice(0, limit - 1).trimEnd()}…` : clean;
 };
 
-const ASSIGNMENT = /(^|[\s;&|(`])([A-Za-z_][A-Za-z0-9_]*)=(?:«redacted \d+ chars»|"(?:[^"\\]|\\[^])*(?:"|\\?$)|'[^']*(?:'|$)|\\[^]|[^\s;&|)`"'\\])*/g;
+const ASSIGNMENT = /(^|[\s;&|(`])([A-Za-z_][A-Za-z0-9_]*)=(?:«redacted \d+ chars»|\$'(?:[^'\\]|\\[^])*(?:'|\\?$)|"(?:[^"\\]|\\[^])*(?:"|\\?$)|'[^']*(?:'|$)|\\[^]|[^\s;&|)`"'\\])*/g;
 
 export function maskAssignments(command: string): string {
   return command.replace(ASSIGNMENT, "$1$2=…");
@@ -23,16 +23,18 @@ function splitSegments(command: string): string[] {
   const out: string[] = [];
   let current = "";
   let quote: string | null = null;
+  let escapes = false;
   let depth = 0;
   for (let i = 0; i < command.length; i++) {
     const c = command[i]!;
     if (quote) {
       current += c;
       if (c === quote) quote = null;
-      else if (c === "\\" && quote === "\"" && i + 1 < command.length) current += command[++i];
+      else if (c === "\\" && escapes && i + 1 < command.length) current += command[++i];
       continue;
     }
-    if (c === "'" || c === "\"" || c === "`") { quote = c; current += c; continue; }
+    if (c === "$" && command[i + 1] === "'") { quote = "'"; escapes = true; current += c + command[++i]; continue; }
+    if (c === "'" || c === "\"" || c === "`") { quote = c; escapes = c === "\""; current += c; continue; }
     if (c === "\\" && i + 1 < command.length) { current += c + command[++i]; continue; }
     if (c === "(") depth++;
     else if (c === ")") depth = Math.max(0, depth - 1);
@@ -50,6 +52,7 @@ function splitSegments(command: string): string[] {
 
 // A backslash escapes only what a POSIX shell would otherwise read as syntax, so a Windows path keeps its separators.
 const ESCAPED_IN_QUOTES = new Set(["\"", "\\", "$", "`"]);
+const ESCAPED_IN_ANSI_C_QUOTES = new Set(["'", "\"", "\\"]);
 const ESCAPED_BARE = new Set([...ESCAPED_IN_QUOTES, "'", " ", "&", "|", ";", "(", ")", "<", ">"]);
 
 function splitWords(segment: string): string[] {
@@ -57,15 +60,17 @@ function splitWords(segment: string): string[] {
   let word = "";
   let started = false;
   let quote: string | null = null;
+  let escaped: ReadonlySet<string> | null = null;
   for (let i = 0; i < segment.length; i++) {
     const c = segment[i]!;
     if (quote) {
       if (c === quote) quote = null;
-      else if (c === "\\" && quote === "\"" && ESCAPED_IN_QUOTES.has(segment[i + 1] ?? "")) word += segment[++i];
+      else if (c === "\\" && escaped?.has(segment[i + 1] ?? "")) word += segment[++i];
       else word += c;
       continue;
     }
-    if (c === "'" || c === "\"") { quote = c; started = true; continue; }
+    if (c === "$" && segment[i + 1] === "'") { quote = "'"; escaped = ESCAPED_IN_ANSI_C_QUOTES; started = true; i++; continue; }
+    if (c === "'" || c === "\"") { quote = c; escaped = c === "\"" ? ESCAPED_IN_QUOTES : null; started = true; continue; }
     if (c === "\\" && ESCAPED_BARE.has(segment[i + 1] ?? "")) { word += segment[++i]; started = true; continue; }
     if (/\s/.test(c)) {
       if (started) out.push(word);

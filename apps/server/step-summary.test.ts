@@ -49,6 +49,8 @@ describe("maskAssignments", () => {
     ['PASS="two words cut ear', "PASS=…"],
     ["PASS='two words cut ear", "PASS=…"],
     ["PASS=my\\ secret make", "PASS=… make"],
+    ["PASS=$'it\\'s two words' make", "PASS=… make"],
+    ["PASS=$'it\\'s cut ear", "PASS=…"],
     ["PASS=my\" se\"'cr et' make", "PASS=… make"],
   ])("hides the whole value in %s", (command, shown) => {
     expect(maskAssignments(command)).toBe(shown);
@@ -76,6 +78,10 @@ describe("toolStep", () => {
       expect(shown).not.toContain(secret);
     }
     expect(step?.detail).toContain("OPENAI_API_KEY=… SECRET=… curl");
+  });
+
+  it("shows no part of a password with an escaped quote in it", () => {
+    expect(toolStep(claudeBash("DB_PASS=$'it\\'s hunter2; or not' make deploy"))).toEqual({ activity: "command", target: "make deploy", detail: "DB_PASS=… make deploy" });
   });
 
   it("redacts again whatever reaches it, a query and a page too", () => {
