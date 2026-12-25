@@ -4,6 +4,7 @@ import { defineConfig, type Connect, type Plugin } from "vite-plus";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { devApiProxy } from "../../scripts/testing/dev-api-proxy.ts";
+import { formulaFonts } from "../../scripts/formula-fonts.ts";
 import { manualChunks, treeshake } from "../../scripts/manual-chunks.ts";
 import { PAGES_WITHOUT_THE_APP } from "./src/lib/pages-without-the-app.ts";
 
@@ -95,7 +96,7 @@ function preloadApp(): Plugin {
 export default defineConfig({
   root: page("."),
   envDir: root,
-  plugins: [react(), tailwindcss(), windowPages(), preloadApp(), thirdPartyNotices()],
+  plugins: [react(), tailwindcss(), formulaFonts, windowPages(), preloadApp(), thirdPartyNotices()],
   worker: { format: "es" },
   build: {
     outDir: fileURLToPath(new URL("../../dist", import.meta.url)),
