@@ -20,8 +20,6 @@ delete process.env.HERMES_HOME;
 process.env.TAKO_COMPANION_DIR = join(home, ".tako-companion");
 
 process.env.TAKO_DISABLE_MODEL_CATALOG_FETCH = "1";
-// Fake OpenCode copies report an old version; the pinned build is never downloaded for one.
-process.env.TAKO_OPENCODE_AUTO_INSTALL = "0";
 // cursor-agent 2026.06.04 probes the macOS login keychain (`cursor-keychain-probe`) on startup when SSH env vars are set,
 // popping a "Keychain Not Found" dialog under the throwaway HOME above.
 process.env.CURSOR_AGENT_CLI_ASSUME_SSH = "0";
