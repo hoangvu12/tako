@@ -55,10 +55,15 @@ jobs:
   rules:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      parts: ${{ steps.selection.outputs.parts }}
+      files: ${{ steps.selection.outputs.files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: src
+          fetch-depth: 0
+          filter: blob:none
       - uses: ./src/.github/actions/install
       - working-directory: src
         env:
@@ -67,13 +72,42 @@ jobs:
         run: |
           files=$(node -p 'require("./scripts/testing/rule-tests.ts").RULE_TESTS.join(" ")')
           vp test run $files
+      - name: which tests, in how many parts
+        id: selection
+        if: ${{ !cancelled() }}
+        working-directory: src
+        env:
+          BASE: ${{ inputs.base || 'origin/main' }}
+          EVERY_TEST: ${{ inputs.every-test || github.event_name == 'workflow_dispatch' }}
+          TAKO_VITEST_E2E: all
+          TAKO_VITEST_SUBSET: changed
+        run: |
+          if [ "$EVERY_TEST" = true ]; then
+            echo "parts=[1, 2, 3, 4, 5, 6, 7, 8]" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          git diff --name-only --no-renames --diff-filter=d "$BASE...HEAD" > "$RUNNER_TEMP/changed"
+          mapfile -t files < <(grep -E '^(apps|packages|scripts)/.*\.([cm]?[jt]sx?|json)$' "$RUNNER_TEMP/changed")
+          if grep -qx apps/server/index.ts "$RUNNER_TEMP/changed"; then
+            files+=(apps/server/turn-watchdog.test.ts apps/server/turn-cleanup.test.ts apps/server/routes/sign-in.test.ts)
+          fi
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No code changed."
+            echo "parts=[]" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          mapfile -t together < <(node scripts/testing/changed-together.mjs "$BASE" HEAD)
+          echo "End-to-end tests that often changed together with this: ${together[*]:-none}"
+          node scripts/testing/ready-parts.ts "${files[@]}" "${together[@]}"
 
   tests:
     name: tests (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: [static, rules]
+    if: ${{ !cancelled() && needs.rules.outputs.parts != '' && needs.rules.outputs.parts != '[]' }}
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((inputs.every-test || github.event_name == 'workflow_dispatch') && '[1, 2, 3, 4, 5, 6, 7, 8]' || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]') }}
+        shard: ${{ fromJSON(needs.rules.outputs.parts) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -87,27 +121,12 @@ jobs:
         id: tests
         working-directory: src
         env:
-          BASE: ${{ inputs.base || 'origin/main' }}
+          FILES: ${{ needs.rules.outputs.files }}
           TAKO_VITEST_E2E: all
           TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
-          EVERY_TEST: ${{ inputs.every-test || github.event_name == 'workflow_dispatch' }}
           TAKO_VITEST_SUBSET: ${{ !inputs.every-test && github.event_name != 'workflow_dispatch' && 'changed' || '' }}
           TAKO_VITEST_WORKERS: "4"
-        run: |
-          reporters=(--reporter=default --reporter=github-actions)
-          if [ "$EVERY_TEST" = true ]; then
-            vp test run --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${reporters[@]}"
-            exit
-          fi
-          git diff --name-only --no-renames --diff-filter=d "$BASE...HEAD" > "$RUNNER_TEMP/changed"
-          mapfile -t files < <(grep -E '^(apps|packages|scripts)/.*\.([cm]?[jt]sx?|json)$' "$RUNNER_TEMP/changed")
-          if grep -qx apps/server/index.ts "$RUNNER_TEMP/changed"; then
-            files+=(apps/server/turn-watchdog.test.ts apps/server/turn-cleanup.test.ts apps/server/routes/sign-in.test.ts)
-          fi
-          if [ ${#files[@]} -eq 0 ]; then echo "No code changed."; exit 0; fi
-          mapfile -t together < <(node scripts/testing/changed-together.mjs "$BASE" HEAD)
-          echo "End-to-end tests that often changed together with this: ${together[*]:-none}"
-          vp test related --run "${files[@]}" "${together[@]}" --shard=${{ matrix.shard }}/${{ strategy.job-total }} --passWithNoTests "${reporters[@]}"
+        run: vp test run $FILES --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions
       - name: once more, what was red (the job stays red)
         if: ${{ failure() && steps.tests.outcome == 'failure' }}
         continue-on-error: true
@@ -133,6 +152,7 @@ jobs:
     steps:
       - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          TESTS: ${{ needs.rules.outputs.parts == '[]' && 'skipped' || 'success' }}
         run: |
           echo "$RESULTS"
-          [ "$RESULTS" = "success success success" ]
+          [ "$RESULTS" = "success success $TESTS" ]

@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { ensureDirs, NATIVE_DIR } from "../config.ts";
 import type { ProviderInstance } from "../contracts.ts";
@@ -249,4 +249,25 @@ it("offers the chat models xAI lists for the key, in its order, with our known d
   });
   expect(grokModelsFrom({ data: [{ id: "grok-5" }] })?.default).toBe("grok-5");
   expect(grokModelsFrom({})).toBeNull();
+});
+
+describe("the server's own xAI key", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+  it.each([
+    ["never goes to another address", {}, []],
+    ["leaves a key variable the person named working there", { apiKeyEnv: "MY_PROXY_KEY" }, ["Bearer proxy-key"]],
+  ])("%s", async (_label, config, sent) => {
+    vi.stubEnv("XAI_API_KEY", "server-key");
+    vi.stubEnv("MY_PROXY_KEY", "proxy-key");
+    const seen: unknown[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: { headers: { authorization: string } }) => {
+      seen.push(init.headers.authorization);
+      return Response.json({ data: [] });
+    });
+    const instance = await GrokDriver.create({ instanceId: "custom", displayName: "Custom", enabled: true, environment: {},
+      config: GrokDriver.decodeConfig({ url: "https://elsewhere.example.test/v1", ...config }) });
+    await instance.dispose();
+    expect(seen).toEqual(sent);
+  });
 });

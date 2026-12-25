@@ -11,8 +11,10 @@ import { LinkRow, Pill } from "./AppRow";
 import { AccountRow, FormField, Note, SubmitRow } from "./detail-kit";
 import { Group } from "./window-parts";
 
-export function OnePasswordBody({ status, onChange, onManage }: {
+export function OnePasswordBody({ status, failed, onRetry, onChange, onManage }: {
   status: OnePasswordStatus | null;
+  failed: boolean;
+  onRetry: () => void;
   onChange: (status: OnePasswordStatus) => void;
   onManage: () => void;
 }) {
@@ -35,7 +37,15 @@ export function OnePasswordBody({ status, onChange, onManage }: {
     }
   };
 
-  if (status === null) return <Group data-onepassword=""><Note>{t("common.checking")}</Note></Group>;
+  if (status === null) {
+    return (
+      <Group data-onepassword="">
+        {failed
+          ? <><Note tone="danger">{t("common.loadFailed")}</Note><div className="ca-row" data-one=""><Pill label={t("common.tryAgain")} onClick={onRetry} /></div></>
+          : <Note>{t("common.checking")}</Note>}
+      </Group>
+    );
+  }
   if (status.connected) {
     const problem = error ?? status.error;
     return (

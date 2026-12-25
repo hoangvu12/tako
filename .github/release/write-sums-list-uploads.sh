@@ -4,6 +4,7 @@ dist=$1
 license=$2
 cp "$license" "$dist/LICENSE"
 cd "$dist"
-installers=$(ls Tako-* tako-* | grep -v '[.]sha256$')
+cp tako-*.tgz tako.tgz
+installers=$(ls Tako-* tako-* tako.tgz | grep -v '[.]sha256$')
 sha256sum $installers > SHA256SUMS
-for upload in Tako-* tako-* LICENSE SHA256SUMS; do echo "$dist/$upload"; done
+for upload in Tako-* tako-* tako.tgz LICENSE SHA256SUMS; do echo "$dist/$upload"; done

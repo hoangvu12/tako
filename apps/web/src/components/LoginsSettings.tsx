@@ -176,6 +176,7 @@ export function LoginsSettings() {
     setRemoveTotp(false);
     setEditBots(login.bots);
     setEditExact(login.exactHost);
+    setError(null);
     setEditing(login.id);
   };
   const removeSecret = async (secret: SavedSecretSummary) => {
@@ -273,7 +274,7 @@ export function LoginsSettings() {
           </div>}
           <p data-settings-footnote="" className="mt-0! px-2 text-[12px] leading-4 text-ink/[0.56]">{t("settings.vault.footnote")}</p>
         </>}
-        {(error ?? saved_secrets.error) && (
+        {!editingLogin && (error ?? saved_secrets.error) && (
           <div className="flex items-center justify-between gap-2 px-3.5">
             <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{error ?? saved_secrets.error}</p>
             {logins === null && error && <button type="button" className="ui-button shrink-0" onClick={loadAll}>{t("common.tryAgain")}</button>}
@@ -302,6 +303,7 @@ export function LoginsSettings() {
           <ExactHostChoice checked={editExact} onChange={setEditExact}
             label={t("settings.logins.exactHostFor", { hosts: editingLogin.hosts.join(", "), site: editingLogin.site })} />
           <LoginBotPicker key={editingLogin.id} value={editBots} onChange={setEditBots} bots={bots} />
+          {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{error}</p>}
         </LoginForm>,
       )}</AnimatePresence>
       <OnePasswordConnection status={onePassword} disabled={logins === null} bots={bots} botNames={botNames} openNonce={connectNonce}
@@ -504,7 +506,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
   const [error, setError] = useState<string | null>(null);
   // New item → 1Password opens the token dialog; nothing about 1Password shows until it is connected.
   const [seenNonce, setSeenNonce] = useState(openNonce);
-  if (openNonce !== seenNonce) { setSeenNonce(openNonce); setConnecting(true); }
+  if (openNonce !== seenNonce) { setSeenNonce(openNonce); setToken(""); setError(null); setConnecting(true); }
   const run = async (kind: NonNullable<typeof busy>, work: () => Promise<OnePasswordStatus>) => {
     if (busy) return;
     setBusy(kind);

@@ -37,7 +37,7 @@ import { setSidebarDensity, useSidebarBotOrder, useSidebarDensity, useSidebarNee
 import { busyOnRow } from "@/lib/bot-row";
 import { showsOwnPicture } from "../../../../packages/shared/bot-avatar";
 import { botShowsUnread } from "@/lib/bot-unread";
-import { BOTS_SECTION_ID, PINNED_SECTION_ID, activeBotsFirst, botActivityAt, byRecentActivity, partitionSidebarBots, pinnedCircleThreadListVisible, sidebarSectionLabel, userSectionId, userSectionName } from "@/lib/sidebar-layout";
+import { BOTS_SECTION_ID, PINNED_SECTION_ID, activeBotsFirst, botActivityAt, byRecentActivity, mainBotLeads, partitionSidebarBots, pinnedCircleThreadListVisible, sidebarSectionLabel, userSectionId, userSectionName } from "@/lib/sidebar-layout";
 import { stepKey } from "@/lib/sidebar-bot-drop";
 import { botRowDropClass, useSidebarBotDrag, type BotRowDrag } from "./SidebarBotDrag";
 import { useSidebarSections } from "./SidebarSections";
@@ -588,8 +588,7 @@ export function Sidebar({ open, onClose, beside }: {
     .filter((b) => !q || botMatches(b, visibleMessages(b), state.instances, q));
   const parts = partitionSidebarBots(botDrag.preview(matchingBots));
   const mainBotId = myDefaultBot(state.bots)?.id ?? parts.unsectionedChief?.id ?? parts.sectionChiefs[0]?.id;
-  // grok keeps its main bot a row like any other, in its own section, marked with a star
-  const placed = simpleDesk
+  const placed = simpleDesk || rail
     ? { ...parts, primary: null, unsectionedChief: null, unsectionedBots: parts.unsectionedChief ? [parts.unsectionedChief, ...parts.unsectionedBots] : parts.unsectionedBots }
     : { ...parts, primary: null };
   // By recent activity, a bot with something new comes first in its list, pinned ones still above the rest. In the
@@ -628,9 +627,8 @@ export function Sidebar({ open, onClose, beside }: {
     ...sectionNames.map(userSectionId),
   ];
   const layout = sections.arrange(naturalSectionIds);
-  // the main bot alone outside every department leads the list with no "Unassigned" header over it
-  const loneMain = simple && unsectionedBots.length === 1 && unsectionedBots[0]!.id === mainBotId;
-  const sectionIds = loneMain ? [BOTS_SECTION_ID, ...layout.sectionIds.filter((id) => id !== BOTS_SECTION_ID)] : layout.sectionIds;
+  const loneMain = unsectionedBots.length === 1 && unsectionedBots[0]!.id === mainBotId;
+  const sectionIds = loneMain ? mainBotLeads(layout.sectionIds, { belowPinned: rail }) : layout.sectionIds;
   const showPinnedCircleThreads = !simpleDesk && pinnedCircleThreadListVisible(pinnedCircles, density, pinnedBots.length);
   const tiles = simpleDesk && pinnedBots.length > 0;
   const primaryHeadless = primary !== null && simple && sectionIds[0] === BOTS_SECTION_ID;
@@ -806,13 +804,7 @@ export function Sidebar({ open, onClose, beside }: {
           {simpleDesk && <SidebarMoreUnreads edge="top" />}
           {!q && !rail && state.sharedList && <p data-sidebar-shared-list={state.sharedList} role="status" className="m-0 px-3 py-1 text-[12px] leading-4 text-ink-secondary">{t(`sidebar.sharedList.${state.sharedList}`)}</p>}
           {primary && !primaryHeadless && <BotListItem {...botRow(primary)} />}
-          {unsectionedChief && (phone ? (
-            <PhoneHero bot={unsectionedChief} selected={botRow(unsectionedChief).selected} onOpen={() => openListedBot(dispatch, unsectionedChief, botRow(unsectionedChief).selected)} onMenu={setMenu} />
-          ) : (
-            <div className="mb-1.5">
-              <BotListItem {...botRow(unsectionedChief)} />
-            </div>
-          ))}
+          {unsectionedChief && <PhoneHero bot={unsectionedChief} selected={botRow(unsectionedChief).selected} onOpen={() => openListedBot(dispatch, unsectionedChief, botRow(unsectionedChief).selected)} onMenu={setMenu} />}
           {sectionIds.map((id, index) => {
             const sectionName = userSectionName(id);
             const listedChiefs = sectionName

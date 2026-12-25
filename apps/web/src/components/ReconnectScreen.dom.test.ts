@@ -87,3 +87,14 @@ it("a server that connected before offers no remove on its wait", async () => {
   expect(host.querySelector("[data-reconnect-remove]")).toBeNull();
   expect(host.textContent).toContain("Nothing is lost");
 });
+
+it("starts the countdown at the whole wait after a look that took a while", async () => {
+  const { bridge, push } = bridgeOf(VIEW);
+  root = createRoot(host);
+  await act(async () => { root!.render(createElement(ReconnectScreen, { bridge })); });
+  await settle();
+  await push({ ...VIEW, checking: true, nextAt: null });
+  vi.setSystemTime(NOW + 6_000);
+  await push({ ...VIEW, nextAt: NOW + 14_000 });
+  expect(host.querySelector("[data-reconnect-next]")?.textContent).toBe("Next try in 8s.");
+});
