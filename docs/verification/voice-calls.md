@@ -4,10 +4,11 @@ A call from a chat's composer with no key or account: the page's microphone
 (echo-cancelled by Chromium, so the person can talk over the bot), a turn
 detector in the page, Moonshine base hearing on the harness, the bot's normal
 turn (marked `via: "call"` with the call's id, and told its reply is spoken),
-and Kokoro-82M saying the reply once it is in the chat. The models and ONNX Runtime,
-which no package carries (185 MB together on Linux), are fetched when a person first starts a call or downloads the hearing model in
-Settings > Voice, never before; a download that stopped resumes where it was.
-They come from each one's pinned upstream revision, hash-checked.
+and Kokoro-82M saying the reply once it is in the chat. The models and ONNX
+Runtime, which no package carries (185 MB together on Linux), are fetched when a
+person first starts a call or downloads the hearing model in Settings > Voice,
+never before; a download that stopped resumes where it was. They come from each
+one's pinned upstream revision, hash-checked.
 
 ## Sub-features
 

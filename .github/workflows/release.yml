@@ -229,6 +229,7 @@ jobs:
         with:
           name: windows
           compression-level: 0
+          retention-days: ${{ github.ref == 'refs/heads/main' && inputs.publish && 90 || 3 }}
           path: |
             src/release/Tako-*-setup.exe
             src/release/Tako-*-win-x64.zip
@@ -286,6 +287,7 @@ jobs:
         with:
           name: linux-server
           compression-level: 0
+          retention-days: ${{ github.ref == 'refs/heads/main' && inputs.publish && 90 || 3 }}
           path: src/release/tako-${{ needs.prepare.outputs.version }}.tgz
           if-no-files-found: error
       - if: steps.packaged.outcome != 'success' || steps.electron-tests.outcome != 'success'
@@ -330,6 +332,7 @@ jobs:
         with:
           name: linux-desktop
           compression-level: 0
+          retention-days: ${{ github.ref == 'refs/heads/main' && inputs.publish && 90 || 3 }}
           path: |
             src/release/Tako-${{ needs.prepare.outputs.version }}-x86_64.AppImage
             src/release/Tako-${{ needs.prepare.outputs.version }}-amd64.deb
@@ -400,6 +403,7 @@ jobs:
         with:
           name: mac-desktop
           compression-level: 0
+          retention-days: ${{ github.ref == 'refs/heads/main' && inputs.publish && 90 || 3 }}
           path: |
             src/release/Tako-${{ needs.prepare.outputs.version }}-arm64.dmg
             src/release/Tako-${{ needs.prepare.outputs.version }}-arm64.zip
@@ -502,6 +506,7 @@ jobs:
         with:
           name: android
           compression-level: 0
+          retention-days: ${{ github.ref == 'refs/heads/main' && inputs.publish && 90 || 3 }}
           path: ${{ runner.temp }}/apk/Tako-*
           if-no-files-found: error
 
