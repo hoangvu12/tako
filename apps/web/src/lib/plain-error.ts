@@ -1,7 +1,7 @@
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { requestTooLargeModel } from "../../../../packages/shared/request-too-large";
-import { isStaleChunkError, STALE_CHUNK } from "./stale-chunks";
+import { STALE_CHUNK } from "./stale-chunks";
 
 const UNREACHABLE = /^(?:TypeError:\s*)?(?:Failed to fetch|NetworkError when attempting to fetch resource\.?|Load failed|fetch failed)$/i;
 const TIMED_OUT = /^(?:TimeoutError:\s*)?(?:The operation was aborted due to timeout|signal timed out|The operation timed out\.?)$/i;

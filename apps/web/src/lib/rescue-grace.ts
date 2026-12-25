@@ -19,9 +19,9 @@ export function useRescueGrace(busy: boolean, canTakeOver: boolean, key: string)
   const idleAt = current.idleAt;
   useEffect(() => {
     if (idleAt === null) return;
-    const timer = setTimeout(() => rerender((count) => count + 1), Math.max(0, idleAt + graceMs - Date.now()) + 1);
+    const timer = setTimeout(() => rerender((count) => count + 1), Math.max(0, idleAt + RESCUE_GRACE_MS - Date.now()) + 1);
     return () => clearTimeout(timer);
-  }, [idleAt, graceMs]);
+  }, [idleAt]);
   if (!canTakeOver) return false;
-  return busy || (idleAt !== null && Date.now() - idleAt < graceMs);
+  return busy || (idleAt !== null && Date.now() - idleAt < RESCUE_GRACE_MS);
 }

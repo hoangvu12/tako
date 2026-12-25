@@ -2,7 +2,7 @@ import { desktopCapabilitiesNow } from "../desktop";
 import type { DeviceSpeaker } from "../device-voice";
 import type { SavedName } from "../saved-names";
 import type { VoiceBridge } from "./bridge";
-import type { SystemEngine, VoiceDevice } from "./engines";
+import type { VoiceDevice } from "./engines";
 
 export interface PhoneSecrets {
   get: (key: SavedName) => Promise<string | null>;

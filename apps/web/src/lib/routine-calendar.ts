@@ -1,3 +1,9 @@
+export function startOfDay(at: number): number {
+  const date = new Date(at);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+}
+
 export function atLocalTime(day: number, time: string): number {
   const [hour, minute] = time.split(":").map(Number);
   const date = new Date(day);

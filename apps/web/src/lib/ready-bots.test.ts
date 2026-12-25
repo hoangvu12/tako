@@ -99,7 +99,3 @@ describe("matchesReadyBot", () => {
     expect(matchesReadyBot(edie, "spreadsheet")).toBe(false);
   });
 });
-
-describe("the social media manager", () => {
-  const social = readyBot("social")!;
-});
