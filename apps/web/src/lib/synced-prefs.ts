@@ -48,6 +48,7 @@ export const keepsNone = (error: unknown): boolean => {
   return status === 403 || status === 404 || (status === 409 && body?.code === "moved");
 };
 let busy = false;
+const choicesNotYetSent = new Set<string>();
 let pullWaiting: readonly string[] | undefined;
 function settled(): void {
   busy = false;
@@ -67,6 +68,7 @@ export async function pullSyncedPrefs(only: readonly string[] = SYNCED_UI_PREFS)
     for (const name of SYNCED_UI_PREFS.filter((one) => only.includes(one))) {
       const there = prefs[name];
       if (!there) continue;
+      if (choicesNotYetSent.has(name)) continue;
       const known = mine[name];
       if (known && (there.at < known.at || (there.at === known.at && there.value === known.value))) continue;
       // nothing kept there yet: this page's own goes up instead (pushSyncedPrefs)
@@ -81,12 +83,11 @@ export async function pullSyncedPrefs(only: readonly string[] = SYNCED_UI_PREFS)
   }
 }
 
-/** This page's changed preferences, sent up. `chosen`: the person just changed these here, so they outrank what another
- * place kept before now even when this page never agreed on them with the server. */
-async function pushSyncedPrefs(only: readonly string[] = SYNCED_UI_PREFS, chosen = false): Promise<void> {
+async function pushSyncedPrefs(only: readonly string[] = SYNCED_UI_PREFS): Promise<void> {
   if (off || busy) return;
   const mine = agreed();
   const changed = SYNCED_UI_PREFS.filter((name) => only.includes(name) && read(name) !== (mine[name]?.value ?? null) && (mine[name] || read(name) !== null));
+  for (const name of only) if (!changed.some((one) => one === name)) choicesNotYetSent.delete(name);
   if (!changed.length) return;
   busy = true;
   let stale = false;
@@ -94,8 +95,9 @@ async function pushSyncedPrefs(only: readonly string[] = SYNCED_UI_PREFS, chosen
     for (const name of changed) {
       const value = read(name);
       // first met: kept as this page's own, not as a change made now, so it never outranks another place's choice
-      const at = mine[name] || chosen ? Date.now() : 0;
+      const at = mine[name] || choicesNotYetSent.has(name) ? Date.now() : 0;
       const answer = await api<{ ok: boolean; at: number }>(ROUTE, { method: "PUT", background: true, body: JSON.stringify({ name, value, at }) });
+      choicesNotYetSent.delete(name);
       if (answer.ok) agree(name, value, answer.at);
       else stale = true;
     }
@@ -108,17 +110,14 @@ async function pushSyncedPrefs(only: readonly string[] = SYNCED_UI_PREFS, chosen
 }
 
 let soon: ReturnType<typeof setTimeout> | undefined;
-const soonNames = new Set<string>();
 /** The person changed these here just now: sent up at once (a moment later, so a run of changes goes as one), so their
  * other screens show it without waiting for this window to lose focus. */
 export function pushSyncedPrefsSoon(names: readonly string[]): void {
-  for (const name of names) soonNames.add(name);
+  for (const name of names) choicesNotYetSent.add(name);
   clearTimeout(soon);
   soon = setTimeout(() => {
     if (busy) { pushSyncedPrefsSoon([]); return; }
-    const sending = [...soonNames];
-    soonNames.clear();
-    void pushSyncedPrefs(sending, true);
+    void pushSyncedPrefs([...choicesNotYetSent]);
   }, 250);
 }
 
