@@ -3028,7 +3028,7 @@ const askCards = createAskCards({ store, node: (id) => coordinator.node(id), nam
 const questionRouting = createQuestionRouting({ store, active: () => coordinator.active(), name: (botId) => teammateWho(botId)?.name, live: (threadId, requestId) => askMessageByRequest.has(`${threadId}:${requestId}`),
   unattended: (botId, threadId) => personBehind.unattendedWork(botId, threadId), ownerDriven: (botId, threadId) => ownerControl(botId, threadId) === null, request: (threadId) => directRequestOwners.get(threadId)?.messageId ?? activeRoutineRunForThread(threadId)?.id,
   answerLive: async (threadId, requestId, text) => await answerRequest(threadId, botForThread(store.botByThread(threadId)?.id ?? "", threadId)?.modelSelection.instanceId ?? "", requestId, "answer", text) === "answered",
-  steer: async (threadId, text) => canSteerThread(threadId) && (await steerThread(threadId, text)) !== "refused" });
+  steer: async (threadId, text, unread) => canSteerThread(threadId) && (await steerThread(threadId, text, unread)) !== "refused" });
 const fromOutside = (threadId: string) => outsideDrivenThread(threadId) || outsideWorkStaysHere(threadId);
 const jobInReach = (threadId: string, job: HandoffView) => !fromOutside(threadId) || store.taskByThread(job.botId, job.threadId)?.outside === true;
 const openedLines = createOpenedLines(store);
@@ -5987,7 +5987,7 @@ const canSteerThread = (threadId: string) => {
   return admit("direct-busy", { pendingComputerSelection: Boolean(computerSelectionTurns.get(threadId)?.selected),
     engineCanSteer: Boolean(engine?.capabilities.queueing && engine.steer), automationTurn: compactingTurns.has(threadId) }).action === "steer";
 };
-const steerThread = async (threadId: string, text: string) => (await loopingEngine(threadId)?.steer?.(threadId, text)) ?? "refused";
+const steerThread = async (threadId: string, text: string, unread?: () => void) => (await loopingEngine(threadId)?.steer?.(threadId, text, undefined, undefined, unread)) ?? "refused";
 const repeats = createLoopGuard({
   settings: () => loopGuardSettings(cfg),
   append: (threadId, tool) => void store.appendMessage(threadId, { role: "bot", kind: "activity", tool }),
@@ -6039,6 +6039,7 @@ const firstReplyRescue = createFirstReplyRescue({ store, botForThread, runningEn
   engineName: (instanceId) => engineName(instanceId), quiet: (threadId) => isInternalTurn(threadId) || activeRoutineRunForThread(threadId) !== null,
   live: (threadId, turnId) => liveTurns.running(threadId) === turnId, requests: directRequestOwners });
 bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) liveTurns.onEvent(event); }); bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) firstReplyRescue.onEvent(event); }); const turnBeatWriter = (botId: string, threadId: string) => { const id = runningTurnEngines.get(threadId)?.instanceId ?? botForThread(botId, threadId)?.modelSelection.instanceId; const instance = id ? registry.get(id) : undefined; return instance ? sideJobs.text("turn-beat", botId, { instance }) : null; }; const turnBeats = createTurnBeats({ enabled: () => quickUpdatesEnabled(cfg), showsThinking: (threadId) => { const id = runningTurnEngines.get(threadId)?.instanceId; return (id ? registry.get(id) : undefined)?.adapter.capabilities.thinkingSignal !== false; }, writer: (botId, threadId) => turnBeatWriter(botId, threadId)?.generateText ?? null, bot: (botId) => { const bot = store.bot(botId); return bot && { name: bot.name, soul: bot.soul, title: bot.title, description: bot.description, apps: Object.keys(bot.connectorTools ?? {}) }; }, live: (threadId, turnId) => liveTurns.running(threadId) === turnId, log: (line) => console.info(line), post: ({ threadId, turnId, text }) => { const owner = directRequestOwners.get(threadId); store.appendMessage(threadId, { role: "bot", kind: "text", text, turnId, ...(owner?.messageId && !owner.stopped && owner.turnId === turnId ? { requestMessageId: owner.messageId } : {}) }); } }); bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) turnBeats.onEvent(event); });
+const queueForNextTurn = (send: QuickSend) => queueSteeredMessage(send.botId, send.threadId, send.text, { prompt: send.prompt, rowId: send.messageId, first: true, queuedAt: send.at, replyToId: send.replyToId, sender: send.sender, trigger: send.trigger, mentions: send.mentions });
 interface QuickSend extends QuickReplyRequest { at: number; replyToId?: string; sender?: ResolvedSender; trigger: UsageTrigger; mentions?: string[] }
 const quickReplies = createQuickReplies<QuickSend>({
   engine: (threadId) => {
@@ -6061,12 +6062,12 @@ const quickReplies = createQuickReplies<QuickSend>({
   canSteer: (threadId) => !automationTurnIn(threadId) && canSteerThread(threadId),
   steer: async (send, aside) => {
     const target = handoffs.current(send.threadId), instanceId = runningTurnEngines.get(send.threadId)?.instanceId;
-    const outcome = (await loopingEngine(send.threadId)?.steer?.(send.threadId, send.prompt, undefined, aside)) ?? "refused";
+    const outcome = (await loopingEngine(send.threadId)?.steer?.(send.threadId, send.prompt, undefined, aside, () => queueForNextTurn(send))) ?? "refused";
     if (outcome !== "refused") handoffs.steered(send.threadId, target, instanceId, send.messageId);
     return outcome;
   },
   queue: (send) => {
-    queueSteeredMessage(send.botId, send.threadId, send.text, { prompt: send.prompt, rowId: send.messageId, first: true, queuedAt: send.at, replyToId: send.replyToId, sender: send.sender, trigger: send.trigger, mentions: send.mentions });
+    queueForNextTurn(send);
     queueMicrotask(drainQueuedSends);
   },
   show: (threadId, messageId, reply) => void store.patchMessage(threadId, messageId, { quickReply: reply }),
@@ -6289,11 +6290,10 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
           followUp, automationTurn: automationTurnIn(threadId),
         });
         const chose = busyAdmission.action === "queue" ? busyAdmission.chose : undefined;
+        let queueUnread = () => {};
         if (busyAdmission.action === "steer" && instance?.adapter.steer) {
           const prompt = refBlock + designs.picks.note(botId, [{ pointed: app?.pointed, sendId }]) + (app?.context ?? "") + personPrompt({ sender, via, relayed }, promptWithReply(steerInput.text, replyTo, userNameFor()));
-          steered = await (steerInput.images.length > 0
-            ? instance.adapter.steer(threadId, prompt, steerInput.images)
-            : instance.adapter.steer(threadId, prompt))
+          steered = await instance.adapter.steer(threadId, prompt, steerInput.images.length > 0 ? steerInput.images : undefined, undefined, () => queueUnread())
             .catch((): SteerOutcome => "indeterminate");
           if (steered === "steered") turnSends.steered(threadId);
         }
@@ -6327,6 +6327,7 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
           if (!relayed) store.setTaskAskedAt(botId, threadId, message.at);
           askCards.movedOn(threadId);
           handoffs.steered(threadId, steerTarget, instance?.instanceId, message.id);
+          queueUnread = () => void queueSteeredMessage(current.id, threadId, text, { prompt: queuedPrompt, rowId: message.id, first: personsOwn, queuedAt: message.at, replyToId: replyTo?.id, sendId, sender, trigger, via, callId, mentions, refs, relayed, fromApp: app?.fromApp, pointed: app?.pointed, ...(relayed ? { origin: OUTSIDE } : {}) });
           if (lineSettlesSignIn(text)) signInSettle.settleForNewTurn(botId, threadId, text);
           return { ok: true as const, steered: true as const, threadId, message };
         }
@@ -9565,7 +9566,7 @@ ROUTES.push(createBotPresetRoutes({ presets: presetStore })); ROUTES.push(create
 } })); ROUTES.push(createWorkspaceBannerRoutes({ changed: () => broadcast({ kind: "config", ...configStatus() }) }));
 const workerThreadHost = createWorkerThreadHost({ store, awaitingAnswer: (threadId) => coordinator.awaitingAnswer(threadId), busy: threadBusy, openAsk: (threadId, requestId) => askMessageByRequest.has(`${threadId}:${requestId}`), answerAsk: async (botId, threadId, requestId, text) => await answerRequest(threadId, botForThread(botId, threadId)?.modelSelection.instanceId ?? "", requestId, "answer", text) === "answered", canSteer: canSteerThread, steer: steerThread, startQueuedTurns: drainQueuedSends, stop: (botId, threadId) => stopThreadForPerson(botId, threadId) });
 const jobHelpers = createJobHelpers({ coordinator, dataDir: DATA_DIR, betweenBots: chatBetweenBots, stop: async (botId, threadIds) => { const bot = store.bot(botId); if (bot) await remoteThreads.stopThreads(bot, threadIds); }, lastSender: (threadId) => { const mail = store.activePath(threadId).map((row) => threadMail(row)).findLast((one) => one?.kind === "message"); return mail?.kind === "message" ? mail.threadId : undefined; } });
-const resultWakes = createResultWakes({ moreToCome: (botId, threadId) => resultsToCome(botId, threadId), keepForJobs: jobHelpers.keepForJobs, chatToWake: jobHelpers.chatToWake, busy: threadBusy, steer: workerThreadHost.workers.steer, steered: (threadId, { text, peerAsk }) => void store.appendMessage(threadId, { role: "user", kind: "text", text, peerAsk, steered: true }), queue: (botId, threadId, { text, prompt, peerAsk, origin }) => void queueSteeredMessage(botId, threadId, text, { prompt, peerAsk, origin }), startQueuedTurns: drainQueuedSends });
+const resultWakes = createResultWakes({ moreToCome: (botId, threadId) => resultsToCome(botId, threadId), keepForJobs: jobHelpers.keepForJobs, chatToWake: jobHelpers.chatToWake, busy: threadBusy, steer: workerThreadHost.workers.steer, steered: (threadId, { text, peerAsk }) => store.appendMessage(threadId, { role: "user", kind: "text", text, peerAsk, steered: true }).id, queue: (botId, threadId, { text, prompt, peerAsk, origin }, rowId) => void queueSteeredMessage(botId, threadId, text, { prompt, peerAsk, origin, rowId }), startQueuedTurns: drainQueuedSends });
 const rerunsAfterRestart = (threadId: string) => coordinator.active().some((node) => node.threadId === threadId && node.status === "queued" && node.restart === "rerun");
 const hasTurnToFinish = (botId: string, threadId: string) => threadBusy(botId, threadId) || cutOffContinue.carryOnPending(threadId) || rerunsAfterRestart(threadId);
 const threadWorkUnder = (botId: string, threadId: string) => resultWakes.waiting(threadId) || resultsToCome(botId, threadId);
