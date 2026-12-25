@@ -61,6 +61,15 @@ const replyToBot = { message_id: 90, text: "Looking them up.", from: { id: 70000
 const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 
 describe("connecting a Telegram bot", () => {
+  it("tells the bot nobody claimed it once too many wrong codes used up its code", async () => {
+    const f = await connected();
+    for (let i = 0; i < 20; i++) f.fake.message({ from: STRANGER, text: "/start wrongcode" });
+    await until(() => !f.status("telegram").pairCode);
+    const { text } = (await f.tool({ action: "status" })).body;
+    expect(text).toContain("Connect it again");
+    expect(text).not.toContain("Owner:");
+  });
+
   it("connects nothing when Telegram cannot be asked, so a second try starts clean", async () => {
     const fake = await startFakeTelegram({ token: TOKEN });
     cleanups.push(() => fake.close());

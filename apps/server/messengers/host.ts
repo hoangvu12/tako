@@ -430,7 +430,8 @@ export function createMessengerHost(deps: MessengerHostDeps) {
       const lines = [`${label}: ${one.handle}, ${one.state === "error" ? `not working: ${one.error}` : one.state === "online" ? "working" : "starting"}.`];
       if (one.pairUrl) lines.push(`Not claimed yet. Give the person this link to open on the phone or computer they use ${label} on: ${one.pairUrl}`);
       else if (one.pairCode) lines.push(`Not claimed yet. The person sends this code to the bot in a direct message on ${label}: ${one.pairCode}. Add it to a server with ${one.openUrl}`);
-      else lines.push(`Owner: ${one.owner?.name ?? "someone"}. Open: ${one.openUrl}`);
+      else if (one.owner) lines.push(`Owner: ${one.owner.name ?? "someone"}. Open: ${one.openUrl}`);
+      else lines.push("Not claimed, and its code stopped working after too many wrong tries. Connect it again with its token for a new one.");
       if (one.groups.length) lines.push(`Groups let in: ${one.groups.map((entry) => `${entry.name ?? entry.id} (${entry.id})`).join("; ")}.`);
       if (one.waiting.length) lines.push(`Groups waiting for the person's yes: ${one.waiting.map((entry) => `${entry.name} (${entry.id})`).join("; ")}.`);
       return lines.join("\n");
