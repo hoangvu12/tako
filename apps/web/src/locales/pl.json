@@ -3689,6 +3689,7 @@
   "settings.elsewhere.codeLive": "Wpisz go na drugim urządzeniu. Wygasa za {minutes} min.",
   "settings.elsewhere.codeHintHere": "Utwórz kod, a potem otwórz jego link w przeglądarce na tym komputerze.",
   "settings.elsewhere.codeLiveHere": "Otwórz link w przeglądarce na tym komputerze. Wygasa za {minutes} min.",
+  "settings.elsewhere.accessHint": "Na co pozwala nowy kod.",
   "settings.hint.appsPage": "Połączone aplikacje i serwery MCP",
   "settings.vault.nothing": "Nic jeszcze nie zapisano. Dodaj dane logowania lub zapisz sekret, gdy bot o niego poprosi.",
   "settings.vault.noneHere": "Na razie nic tu nie ma.",

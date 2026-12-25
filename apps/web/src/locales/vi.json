@@ -3119,6 +3119,7 @@
   "settings.elsewhere.codeLive": "Nhập mã trên thiết bị kia. Hết hạn sau {minutes} phút.",
   "settings.elsewhere.codeHintHere": "Tạo một mã, rồi mở liên kết của mã trong trình duyệt trên máy tính này.",
   "settings.elsewhere.codeLiveHere": "Mở liên kết trong trình duyệt trên máy tính này. Hết hạn sau {minutes} phút.",
+  "settings.elsewhere.accessHint": "Những gì mã mới cho phép.",
   "settings.hint.appsPage": "Ứng dụng đã kết nối và máy chủ MCP",
   "settings.vault.nothing": "Chưa lưu gì. Thêm thông tin đăng nhập, hoặc lưu bí mật khi bot yêu cầu.",
   "settings.vault.noneHere": "Chưa có gì ở đây.",
