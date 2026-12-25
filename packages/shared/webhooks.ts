@@ -9,6 +9,8 @@ export interface WebhookTrigger {
   prompt: string;
   botId: string;
   runOn: RoutineRunOn;
+  /** "post" puts each delivery in the chat as it is and starts no run; absent is "run". */
+  delivery?: "run" | "post";
   enabled: boolean;
   createdAt: number;
   updatedAt: number;
@@ -36,6 +38,7 @@ export interface WebhookTriggerInput {
   prompt: string;
   botId: string;
   runOn?: RoutineRunOn;
+  delivery?: "run" | "post";
   enabled?: boolean;
   verificationPending?: boolean;
   eventTypes?: string[];
