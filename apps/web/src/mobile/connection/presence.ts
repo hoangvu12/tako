@@ -13,15 +13,12 @@ function say(away: boolean, threadId: string | null) {
 let viewing: string | null = null;
 let viewingChanged: (() => void) | null = null;
 
-/** The conversation on screen, null for none; the workspace never pushes it to this phone while the app is open. */
 export function setPresenceThread(threadId: string | null): void {
   if (viewing === threadId) return;
   viewing = threadId;
   viewingChanged?.();
 }
 
-/** Tells the workspace whether the app is open, and on which conversation, so it pushes only what the person is not
- * already looking at. Returns the stop. */
 export function reportPresence(platform: Pick<MobilePlatform, "onPause" | "onResume">, doc: Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener"> = document): () => void {
   let beat: ReturnType<typeof setInterval> | undefined;
   let here: boolean | undefined;

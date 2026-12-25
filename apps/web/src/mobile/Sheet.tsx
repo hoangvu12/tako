@@ -15,8 +15,6 @@ import type { BarSearchConfig, MobileChrome } from "./platform";
 
 const SYSTEM = { stiffness: system.stiffness, damping: system.damping };
 
-/** The page under an open sheet steps back as the sheet rises (iOS's page sheet): it shrinks a little toward the top and
- * rounds its corners, so the sliver above the sheet reads as the page behind, not as its header peeking out. */
 export function recedeStyle(progress: number): { transform: string; borderRadius: string } | null {
   const p = Math.max(0, Math.min(1, progress));
   if (p === 0) return null;
@@ -28,9 +26,6 @@ type Run = { stop: () => void };
 
 type SheetLayers = { sheet: HTMLElement; scrim: HTMLElement | null; page: HTMLElement | null };
 
-/** The sheet, its scrim and the page stepping back moved together as keyframes the compositor plays, on the system's
- * spring leaving at `velocity` (px/s): a sheet whose content is mounting (a bot's panel) or unmounting never stalls a
- * frame. `y` takes over where it is on landing, or on `stop` (a finger taking the sheet, a close turned around). */
 export function slideOnCompositor(layers: SheetLayers, y: MotionValue<number>, to: number, velocity: number, height: number, onDone: () => void): Run {
   const path = springPath(y.get(), to, velocity, SYSTEM);
   const options: KeyframeAnimationOptions = { duration: path.duration, easing: "linear", fill: "forwards" };
@@ -61,7 +56,6 @@ export function riseOnCompositor(layers: SheetLayers, y: MotionValue<number>, he
   return slideOnCompositor(layers, y, 0, -system.push * height, height, onDone);
 }
 
-/** An open sheet, or a full screen layer that is not one (the picture viewer), closes on Android's back. */
 export function closesOnBack(close: () => void): () => void {
   OPEN_SHEETS.push(close);
   layersChanged();
@@ -71,7 +65,6 @@ export function closesOnBack(close: () => void): () => void {
 const layerWatchers = new Set<() => void>();
 function layersChanged() { for (const watcher of layerWatchers) watcher(); }
 
-/** For useSyncExternalStore: how many sheets and layers that close on back are open. */
 export function subscribeBackLayers(watcher: () => void): () => void {
   layerWatchers.add(watcher);
   return () => { layerWatchers.delete(watcher); };
@@ -80,7 +73,6 @@ export function backLayerCount(): number {
   return OPEN_SHEETS.length;
 }
 
-/** Closes the top sheet, for Android's back and Escape. False when none is open. */
 export function closeTopSheet(): boolean {
   const close = OPEN_SHEETS.at(-1);
   if (!close) return false;
@@ -88,41 +80,29 @@ export function closeTopSheet(): boolean {
   return true;
 }
 
-/** A button beside the sheet's title. `symbol` is the SF Symbol the system's bar draws for it; `role`/`title` draws a text action. */
 export interface SheetAction { key: string; label: string; symbol?: string; title?: string; role?: "done" | "confirm"; onPress: () => void; disabled?: boolean }
 
 interface SheetProps {
   open: boolean;
   onClose: () => void;
   title?: ReactNode;
-  /** Accessible name when the title is not plain text. */
   label?: string;
   children: ReactNode;
-  /** Fills the screen below the status bar instead of hugging its content. */
   full?: boolean;
-  /** A back chevron in place of the close button, for a page inside a sheet. */
   back?: () => void;
   trailing?: ReactNode;
-  /** What `trailing` offers, for the system's bar, which draws its own buttons. */
   actions?: SheetAction[];
   bodyClassName?: string;
-  /** No header row: the content draws its own. */
   flush?: boolean;
-  /** A flush sheet whose title, back and actions the system's bar shows where there is one. */
   systemBar?: boolean;
-  /** Native UISearchController attached to the sheet's navigation bar on iOS. */
   search?: BarSearchConfig;
   /** False for a sheet over another sheet: the page behind already stepped back for the first one. */
   recede?: boolean;
-  /** Layer z-index class override when presenting over a fullscreen overlay. */
   layerClassName?: string;
 }
 
-/** Inside a stack of pages (Settings), a sheet page is pushed in place instead of opening over it: `back` pops it. */
 export const SheetStack = createContext<{ back: () => void } | null>(null);
 
-/** A sheet over the page: a page of the stack it is in, else the system's own sheet where the device presents one, else
- * the phone shell's. */
 export function Sheet(props: SheetProps) {
   const stack = useContext(SheetStack);
   const chrome = useChrome();
@@ -130,7 +110,6 @@ export function Sheet(props: SheetProps) {
   return chrome ? <SystemSheet chrome={chrome} {...props} /> : <ModalSheet {...props} />;
 }
 
-/** iOS's sheet header: back on the left of a pushed page, the title, its actions, and close on the right. */
 function SheetHeader({ title, back, onClose, trailing, className }: Pick<SheetProps, "title" | "back" | "onClose" | "trailing"> & { className: string }) {
   return (
     <div className={cn("flex min-h-[52px] shrink-0 items-center gap-3 px-4 pb-2", className)}>
@@ -142,8 +121,6 @@ function SheetHeader({ title, back, onClose, trailing, className }: Pick<SheetPr
   );
 }
 
-/** The sheet's title, back and actions in the system's bar, where the device has one. A sheet that goes back to another
- * keeps its close beside the actions; a page of a stack has only its back, since closing it is going back. */
 function useSheetBar(rank: number, show: "bar" | "none" | null, { title, back, actions, search, onClose }: Pick<SheetProps, "title" | "back" | "actions" | "search" | "onClose">, closeBesideBack = true): boolean {
   const closeItem = { id: "close", role: "close" as const, label: t("mobile.sheet.close") };
   return useNativeBar(rank, show !== "bar" ? show : {
@@ -188,10 +165,7 @@ export function measureSheetContentHeight(body: HTMLElement): number {
   return Math.ceil(Math.max(0, fromScroll, fromChildren));
 }
 
-/** The system's sheet. The page draws only the sheet's content, filling the web view, and the system presents the web
- * view itself as the sheet: its detents, grabber, bar and swipe are the system's. */
 function SystemSheet({ chrome, open, onClose, title, label, children, full = false, back, actions, search, bodyClassName, flush = false, systemBar = false, layerClassName }: SheetProps & { chrome: MobileChrome }) {
-  // a sheet that opens while the system's sheet is up is drawn in it at once: no frame of the page in between
   const [shown, setShown] = useState(() => open && sheetsUp.system);
   const [scrolled, setScrolled] = useState(false);
   const up = useRef(false);
@@ -256,8 +230,6 @@ function SystemSheet({ chrome, open, onClose, title, label, children, full = fal
     sheetsUp.system = false;
     closeRef.current();
     resendBar();
-    // the system sheet is gone either way: one whose owner keeps it open (busy, or asking first) must not leave the
-    // page under the frozen picture of itself
     sheetStep(async () => {
       if (up.current || sheetsUp.count > 0 || sheetsUp.opening > 0 || sheetsUp.system) return;
       setShown(false);
@@ -285,8 +257,6 @@ function SystemSheet({ chrome, open, onClose, title, label, children, full = fal
   useSheetBar(BAR_RANK.sheet, !shown ? null : flush && !systemBar ? "none" : "bar", { title, back, actions, search, onClose });
 
   if (!shown) return null;
-  // into the shell, whoever opened it: a sheet opened from outside it (the consent a provider shows) still gets the
-  // shell's safe areas and styles
   return createPortal(
     <div
       className={cn("mobile-sheet-layer fixed inset-0 bg-(--m-sheet-page)", layerClassName ?? "z-40", !open && "pointer-events-none")}
@@ -304,8 +274,6 @@ function SystemSheet({ chrome, open, onClose, title, label, children, full = fal
   );
 }
 
-/** One page of a stack inside a sheet: its own header (back, title, an action) over its own scroller. Where the device
- * has a bar of its own, the page's title and buttons are in it instead. */
 export function StackPage({ title, label, children, back, onClose, trailing, actions, bodyClassName, flush = false }: SheetProps) {
   const pushed = useContext(SheetStack) !== null;
   const pushDepth = useSheetPushDepth();
@@ -337,8 +305,6 @@ export function StackPage({ title, label, children, back, onClose, trailing, act
   );
 }
 
-/** A bottom sheet with Grok's 28pt top corners. It follows the finger down from anywhere whose scroller is at its top,
- * rubber-bands up, and on release dismisses or springs back by where the flick would land. */
 function ModalSheet({ open, onClose, title, label, children, full = false, back, trailing, bodyClassName, flush = false, recede = full, layerClassName }: SheetProps) {
   const [mounted, setMounted] = useState(open);
   const closing = useRef(false);
@@ -386,8 +352,6 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
     setMoving(true);
     run.current = settleTo(y, target, velocity, () => { setMoving(false); done?.(); }, SYSTEM);
   }, [y]);
-  /** opening and closing, by a tap, Escape, back or a flick: one spring both ways, played on the compositor and turned
-   * around from wherever it is; reduced motion fades the sheet in place instead */
   const slide = useCallback((to: number, velocity: number, done: () => void) => {
     run.current?.stop();
     setMoving(true);
@@ -476,8 +440,6 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
   if (!mounted) return null;
   return (
     <motion.div className={cn("mobile-sheet-layer fixed inset-0", layerClassName ?? "z-40", !open && "pointer-events-none")} data-sheet-open="" style={{ opacity: fade }} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
-      {/* only a press that began on the scrim closes the sheet: the finger that opened it on press lifts over it; a closing
-          sheet lets taps through to the page at once */}
       <motion.div ref={scrimRef} aria-hidden className={cn("absolute inset-0", full ? "bg-[rgb(12_12_14/0.42)]" : "bg-[rgb(12_12_14/0.30)]")} style={{ opacity: scrim }}
         onPointerDown={() => { scrimPressed.current = true; }}
         onClick={() => { if (scrimPressed.current) onClose(); scrimPressed.current = false; }} />

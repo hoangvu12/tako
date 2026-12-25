@@ -302,16 +302,13 @@ describe("independent bot threads", () => {
   });
 
   it("keeps the open conversation through a reconnect's snapshot when another device opened a new one", () => {
-    // the phone (or another window) starts a new conversation: the server's open thread moves, this chat stays
     const fresh = { threadId: "fresh", title: "New conversation", createdAt: 3 };
     const elsewhere = { ...bot, threadId: "fresh", messages: [], activeLeafId: null, tasks: [fresh, ...bot.tasks!] };
     let state = reducer(start(), { type: "botPatched", bot: elsewhere });
     expect(state.bots[0]).toMatchObject({ threadId: "first", messages: bot.messages });
-    // the live stream could not resume (sleep, a server restart): the store reads a whole snapshot again
     state = reducer(state, { type: "hydrate", bots: [elsewhere], computerControl: {}, loadedThreads: ["fresh"] });
     expect(state.bots[0]).toMatchObject({ threadId: "first", messages: bot.messages, activeLeafId: "first-message", transcriptStale: true });
     expect(state.bots[0]?.tasks?.map((task) => task.threadId)).toEqual(["fresh", "first", "second"]);
-    // the open conversation's newest page then brings what the stream missed
     const missed: Message = { id: "missed", role: "bot", kind: "text", text: "While you were away", at: 4, parentId: "first-message" };
     state = reducer(state, { type: "transcriptSnapshot", threadId: "first", generation: 0, heldAtStart: state.bots[0]!.messages, leafAtStart: "first-message", messages: [...bot.messages, missed], hasMore: false, activeLeafId: "missed" });
     expect(state.bots[0]).toMatchObject({ threadId: "first", activeLeafId: "missed", transcriptStale: undefined });
@@ -2157,9 +2154,7 @@ describe("bot settings section", () => {
     const shown = reducer({ ...initialState, rightSide: null }, { type: "toggleComputer", open: true });
     expect(shown).toMatchObject({ settingsOpen: true, botSettingsSection: "computer", botSettingsExpandAccordion: true, computerTabRequest: 1 });
     expect("computerOpen" in shown).toBe(false);
-    // asked again while the panel is open, it lands on the Computer tab again
     expect(reducer(shown, { type: "toggleComputer" }).computerTabRequest).toBe(2);
-    // there is nothing separate to close
     expect(reducer(shown, { type: "toggleComputer", open: false })).toBe(shown);
   });
 
@@ -2529,7 +2524,6 @@ describe("restoring the open conversation", () => {
       static getDerivedStateFromError() { return { failed: true }; }
       render() { return this.state.failed ? createElement("div", { id: "snapshot-crash" }) : this.props.children; }
     }
-    // The provider opens the one stream and pulls the snapshot itself, so the fixture answers both.
     class FixtureEventSource {
       static opened: FixtureEventSource[] = [];
       onopen: (() => void) | null = null;
@@ -2762,7 +2756,6 @@ describe("notifications feed", () => {
     expect(state.notifications.map((n) => n.id)).toEqual(["n1"]);
     state = reducer(state, { type: "notificationReceived", entry: entry("n2", 2) });
     expect(state.notifications.map((n) => n.id)).toEqual(["n2", "n1"]);
-    // the same frame replayed (a resumed SSE stream) must not duplicate the row
     state = reducer(state, { type: "notificationReceived", entry: entry("n2", 2) });
     expect(state.notifications.map((n) => n.id)).toEqual(["n2", "n1"]);
   });
@@ -2841,7 +2834,6 @@ describe("fleet order from the server", () => {
 
   it("applies a bots.order frame as a stable partial reorder", () => {
     expect(ids(reducer(hydrated, { type: "botsOrdered", botIds: ["d", "c", "b", "a"] }))).toEqual(["d", "c", "b", "a"]);
-    // Only c and a move, into the positions they already share; b and d stay put.
     const partial = reducer(hydrated, { type: "botsOrdered", botIds: ["c", "a"] });
     expect(ids(partial)).toEqual(["c", "b", "a", "d"]);
     expect(partial.bots[0]).toBe(hydrated.bots[2]);

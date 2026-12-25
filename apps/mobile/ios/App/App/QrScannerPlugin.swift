@@ -253,7 +253,6 @@ public class QrScannerPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureMetadataOutp
     }
 }
 
-/// The page's words for the full screen scanner.
 struct ScanOverlay {
     struct Action { let key: String; let title: String; let icon: String? }
     let title: String
@@ -443,7 +442,6 @@ final class PairScannerViewController: UIViewController, DataScannerViewControll
         scanner.regionOfInterest = box
     }
 
-    /// the viewfinder's four rounded corners, each running a little past its curve
     private static func cornerPath(_ r: CGRect, radius: CGFloat, length: CGFloat) -> UIBezierPath {
         let path = UIBezierPath()
         let reach = radius + length

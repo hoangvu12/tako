@@ -4,7 +4,6 @@ import { keyboardCurve, prefersReducedMotion } from "./motion";
 import type { KeyboardFrame, MobilePlatform } from "./platform";
 import { savedHere } from "@/lib/saved";
 
-/** The open chat's transcript scroller, kept still on screen while the layout under it changes. */
 function scroller(root: HTMLElement): HTMLElement | null {
   return root.querySelector<HTMLElement>("[data-mobile-chat] .glass-scroller");
 }
@@ -16,7 +15,6 @@ function atEnd(list: HTMLElement): boolean {
   return list.scrollHeight - list.clientHeight - list.scrollTop <= AT_END_PX;
 }
 
-/** Opening the keyboard is for answering: the transcript goes to its newest row, as a messaging app's does. */
 function toLatest(root: HTMLElement): void {
   const list = scroller(root);
   if (list) list.scrollTop = list.scrollHeight;
@@ -51,13 +49,11 @@ function scrollingBox(field: HTMLElement, root: HTMLElement): HTMLElement | null
   return null;
 }
 
-/** The composer's field, when it holds focus (the keyboard is up for it). */
 function composerField(root: HTMLElement): HTMLElement | null {
   const active = document.activeElement;
   return active instanceof HTMLTextAreaElement && root.querySelector("[data-mobile-chat]")?.contains(active) ? active : null;
 }
 
-/** Puts the keyboard away from whichever field holds it, the native glass composer's or one on the page. */
 export function dismissKeyboard(platform: MobilePlatform, root: HTMLElement, field: HTMLElement | null = editingField(root)): void {
   if (root.dataset.glassFocused !== undefined) platform.glass?.blur();
   if (!field) return;
@@ -70,8 +66,6 @@ function editingField(root: HTMLElement): HTMLElement | null {
   return active instanceof HTMLElement && root.contains(active) && active.matches("input, textarea, [contenteditable=true]") ? active : null;
 }
 
-/** A drag down the transcript, or a tap on it away from a control, puts the keyboard away (UIScrollView's
- * keyboardDismissMode onDrag, as Messages and WhatsApp do). */
 export function useKeyboardDismiss(platform: MobilePlatform, rootRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const root = rootRef.current;
@@ -137,12 +131,8 @@ export function kbTrace(step: string, detail: Record<string, number | string>): 
   console.info(`[kb] ${performance.now().toFixed(1)} ${step}`, JSON.stringify(detail));
 }
 
-/** A keyboard event that reached the page later than this was a stalled page, not a bridge hop. */
 const MAX_CATCH_UP_MS = 150;
 
-/** How the page rides a keyboard move the system announced: the system's own duration (within reason) and a negative
- * delay for the time its event spent crossing the bridge, so the transcript sits on the keyboard and the native composer
- * from its first frame instead of trailing them. */
 export function keyboardRide(frame: KeyboardFrame, fallback: number, now = Date.now()): { duration: number; delayMs: number } {
   const duration = frame.duration !== undefined && frame.duration >= 0.15 && frame.duration <= 0.7 ? frame.duration : fallback;
   const delayMs = frame.at ? Math.min(MAX_CATCH_UP_MS, Math.max(0, now - frame.at), duration * 1000) : 0;
@@ -205,8 +195,6 @@ export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTM
     };
     root.addEventListener("focusin", focused);
     let nativeRide = false;
-    /** The page's own share of a keyboard the native side lifts it for: only the part the lift leaves covered (a short
-     * chat's empty space), so its layout never moves anything on screen and nothing scrolls. */
     const liftedInset = (height: number, lift: number) => {
       const inset = Math.max(0, height - lift);
       kbTrace("page inset", { height, lift, inset });
@@ -218,7 +206,6 @@ export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTM
       committed = inset;
     };
 
-    /** At once, with the scroll offset so the transcript stays still: the keyboard went without a move to ride. */
     const giveBack = () => {
       window.clearTimeout(settleTimer);
       const list = scroller(root);
@@ -231,7 +218,6 @@ export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTM
     };
 
     if (platform.onKeyboard) {
-      /** the height the newest keyboard move announced, which a settled frame stands for */
       let announced: number | null = null;
       const stop = platform.onKeyboard((frame) => {
         const { phase } = frame;
@@ -242,7 +228,6 @@ export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTM
           if (phase === "will") announced = height;
           root.style.setProperty("--m-lift", `${height > 0 ? frame.lift : 0}px`);
           window.clearTimeout(settleTimer);
-          // on the way down the covered part is under the keyboard still: given back at once, as it starts to go
           if (phase === "did" || height === 0) liftedInset(height, frame.lift);
           return;
         }
@@ -299,7 +284,6 @@ export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTM
         if (inset && (window.scrollY > 0 || vv.offsetTop > 0)) window.scrollTo(0, 0);
         if (inset === committed) return;
         const list = scroller(root);
-        // the newest row stays in view as the keyboard takes its space; opening it goes to the newest row
         const pin = Boolean(list && (atEnd(list) || (inset > 0 && committed === 0)));
         committed = inset;
         set(inset, 0);

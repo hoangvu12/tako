@@ -22,7 +22,6 @@ export function useUnreadDivider({ threadId, messages, following }: {
   const seen = useRef({ messageId, ownId: newestOwnId, leftEnd: false, caughtUp: false });
   if (seen.current.messageId !== messageId) seen.current = { messageId, ownId: newestOwnId, leftEnd: false, caughtUp: false };
   if (!following) seen.current.leftEnd = true;
-  // only a message written under the line answers it: one already above it that loads late (a lazy transcript) does not
   const wroteBack = newestOwnId !== seen.current.ownId && messageId !== null &&
     messages.findIndex((message) => message.id === newestOwnId) > messages.findIndex((message) => message.id === messageId);
   if (messageId !== null && (wroteBack || (following && seen.current.leftEnd))) seen.current.caughtUp = true;
@@ -32,8 +31,6 @@ export function useUnreadDivider({ threadId, messages, following }: {
   useEffect(() => {
     if (!messageId || !caughtUp) return;
     const done = () => dispatch({ type: "unreadDividerDone", threadId });
-    // on the phone the line only fades and keeps its room until the chat closes: folding it mid-conversation slid
-    // every row under it up just after a reply landed
     const inPlace = phoneApp();
     let fold: ReturnType<typeof setTimeout> | undefined;
     let faded = false;

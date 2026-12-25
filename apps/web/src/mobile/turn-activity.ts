@@ -4,7 +4,6 @@ import { replyFirstLine, turnActivityEnded, type TurnActivityState } from "../..
 
 const STEPS = new Set(["write", "edit", "command", "web", "read", "fetch", "search", "tool"]);
 
-/** The rows of the newest turn: everything after the person's last message. */
 function turnRows(messages: readonly Message[]): Message[] {
   return messages.slice(messages.findLastIndex((message) => message.role === "user") + 1);
 }

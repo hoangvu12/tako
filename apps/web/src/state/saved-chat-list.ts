@@ -2,7 +2,6 @@ import { storableMessage, type SavedStart } from "./transcript-cache";
 import { inGroupChat } from "@/lib/bot-row";
 import type { Action, AppState, Bot, Message } from "./store";
 
-/** Where the list and the open chat on screen came from: nothing yet, this device's saved copy, or the server. */
 export type DataSource = "none" | "saved" | "fresh";
 
 /** Every move `AppState.source` may make: saved data only before anything is shown, the server's snapshot from anywhere. */
@@ -13,7 +12,6 @@ export function canMove(from: DataSource, to: DataSource): boolean {
   return allowed.includes(to);
 }
 
-/** The chat list as this device last had it from the server, saved to draw at once on the next start. */
 export interface SavedChatList {
   bots: Bot[];
   sections: string[];
@@ -22,7 +20,6 @@ export interface SavedChatList {
 
 const SAVED_PREVIEW_MESSAGES = 4;
 
-/** The newest few lines a list row can show, from what the server previewed and what this device holds. */
 function previewLines(owner: Pick<Bot, "threadId" | "tasks" | "messages" | "previewMessages">): Message[] {
   const rows = new Map((owner.previewMessages ?? []).map((message) => [message.id, message]));
   for (const message of inGroupChat(owner) ? [] : owner.messages.slice(-SAVED_PREVIEW_MESSAGES)) {
@@ -35,7 +32,6 @@ export function rowPreviewFor(bot: Bot, threadId: string): Pick<Bot, "previewMes
   return { previewMessages: inGroupChat({ ...bot, threadId }) ? previewLines(bot) : bot.previewMessages };
 }
 
-/** What of the list is worth saving: every row without its transcript, which the transcript cache keeps apart. */
 export function savedChatListOf(state: Pick<AppState, "bots" | "sections">, savedAt: number): SavedChatList {
   const row = (owner: Bot) =>
     ({ ...owner, messages: [], transcriptLoaded: false, transcriptStale: undefined, previewMessages: previewLines(owner) });
@@ -46,21 +42,17 @@ export function savedChatListOf(state: Pick<AppState, "bots" | "sections">, save
   };
 }
 
-/** Whether something read from disk has the shape of a saved chat list. */
 export function isSavedChatList(value: unknown): value is SavedChatList {
   if (typeof value !== "object" || value === null) return false;
   const { bots, sections } = value as Partial<Record<keyof SavedChatList, unknown>>;
   return Array.isArray(bots) && Array.isArray(sections);
 }
 
-/** The chat a saved list opens on: the last one open when it is still listed, as the fresh snapshot picks it. */
 export function savedSelection(list: SavedChatList, lastOpen: string | null): string {
   const listed = lastOpen && list.bots.some((bot) => bot.id === lastOpen && !bot.hidden);
   return listed ? lastOpen : list.bots.find((bot) => !bot.hidden)?.id ?? "";
 }
 
-/** The saved list on screen before the server answers; nothing once anything else is shown. The open chat's
- * transcript is seeded after it, as any cached transcript is. */
 export function showSaved(state: AppState, { list, selectedId }: SavedStart): AppState {
   if (!canMove(state.source, "saved")) return state;
   return {
@@ -72,12 +64,10 @@ export function showSaved(state: AppState, { list, selectedId }: SavedStart): Ap
   };
 }
 
-/** Whether a list and an open chat can be drawn: from the server, or from the saved copy until the server answers. */
 export function dataShown(state: Pick<AppState, "hydrated" | "source">): boolean {
   return state.hydrated === true || state.source === "saved";
 }
 
-/** The saved list, and the open chat's transcript, already read when the store mounts: drawn in its first frame. */
 export function withSavedStart(state: AppState, start: SavedStart | null | undefined, reduce: (state: AppState, action: Action) => AppState): AppState {
   if (!start) return state;
   const listed = reduce(state, { type: "savedChatList", start });

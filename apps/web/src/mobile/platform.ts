@@ -164,7 +164,6 @@ export class SecretsLocked extends Error {
   }
 }
 
-/** Calls `again` once the app comes back in front, or after a few seconds if no resume is heard; returns a stop. */
 export function waitForFront(platform: Pick<MobilePlatform, "onResume">, again: () => void, fallbackMs = 3_000): () => void {
   let done = false;
   const fire = () => { if (done) return; done = true; stop(); again(); };
@@ -282,7 +281,6 @@ export interface MobilePlatform {
 
 const memorySecrets = new Map<string, string>();
 
-/** Hands Android's back to the newest listener, then each older one while they decline; true when one took it. */
 export function handleBack(listeners: ReadonlyArray<() => boolean>): boolean {
   for (let at = listeners.length - 1; at >= 0; at -= 1) if (listeners[at]!()) return true;
   return false;

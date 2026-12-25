@@ -9,7 +9,6 @@ function createPushToken(): string {
   return `push-${nextTokenId}`;
 }
 
-/** The page repaints where it now stands and its system controls land there, before the system's cover comes off. */
 async function repainted(): Promise<void> {
   await frames(1);
   await flushSystemControls();
@@ -40,26 +39,18 @@ function registerNativePop(chrome: MobileChrome, token: string, onPop: () => voi
   return () => { popHandlers.delete(token); };
 }
 
-/** A page the system pushed inside its sheet. `forget` stops hearing the system pop it. */
 export interface PushedPage {
   token: string;
   forget: () => void;
 }
 
 export interface NativePushSteps {
-  /** False once whoever asked for the page is gone: the push is given up. */
   live(): boolean;
-  /** Draws the page, under the system's picture of the one it leaves. `pushed` is null where the system refused the
-   * push: the page just appears. */
   show(pushed: PushedPage | null): void;
-  /** Takes the page back down: its owner went away ("gone"), or the system did not slide it in ("uncommitted"). */
   withdraw(pushed: PushedPage, why: "gone" | "uncommitted"): void;
-  /** The system popped the page: its back button or the edge swipe. */
   popped(pushed: PushedPage): void;
 }
 
-/** Pushes a page the system's way: the system covers the sheet with a picture of it, the page draws itself underneath,
- * and the system slides it in. Run inside `sheetStep`. */
 export async function pushNativePage(chrome: MobileChrome, steps: NativePushSteps): Promise<"pushed" | "shown" | "withdrawn"> {
   if (!steps.live()) return "withdrawn";
   const ok = await chrome.beginPush!();
@@ -91,7 +82,6 @@ export async function pushNativePage(chrome: MobileChrome, steps: NativePushStep
   return "withdrawn";
 }
 
-/** Slides a pushed page back out; `hide` takes it off the page once the system has it covered. Run inside `sheetStep`. */
 export async function popNativePage(chrome: MobileChrome, token: string, hide: () => void): Promise<void> {
   const popped = await chrome.popPage!(token);
   hide();
@@ -99,7 +89,6 @@ export async function popNativePage(chrome: MobileChrome, token: string, hide: (
   if (popped) await chrome.finishPop?.();
 }
 
-/** Takes a pushed page, and any over it, off the system's stack without a slide: its owner went away. */
 export function dropNativePage(chrome: MobileChrome, token: string): void {
   if (!sheetsUp.system) return;
   sheetStep(async () => {
@@ -109,18 +98,11 @@ export function dropNativePage(chrome: MobileChrome, token: string): void {
 }
 
 export interface NativeTrail<T> {
-  /** Pushes a page that carries `item()`, read when its turn comes. `show` draws it, with the trail as it then stands,
-   * or with null where the system refused the push and the page just appears. False where the device pushes no pages. */
   push(item: () => T, show: (item: T, trail: T[] | null) => void): boolean;
-  /** Pops the top page. False when the system pushed none. */
   back(): boolean;
-  /** Takes every pushed page down at once, without a slide. */
   clear(): void;
 }
 
-/** Pages pushed the system's way inside its sheet, each carrying one item of the caller's. `onPopped` hears the items
- * that came off (lowest first) and those left, whoever took them off: `back`, the system's back button or edge swipe,
- * or a push the system did not finish. */
 export function useNativeTrail<T>(chrome: MobileChrome | null, onPopped: (removed: T[], left: T[]) => void): NativeTrail<T> {
   const entries = useRef<Array<{ item: T; pushed: PushedPage }>>([]);
   const mounted = useRef(true);

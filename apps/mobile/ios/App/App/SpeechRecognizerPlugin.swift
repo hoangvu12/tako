@@ -25,7 +25,6 @@ public class SpeechRecognizerPlugin: CAPPlugin, CAPBridgedPlugin {
         let options: AVAudioSession.CategoryOptions
     }
 
-    /// The request the audio tap feeds; swapped from the main thread when a recognition task restarts.
     private final class Feed {
         private let lock = NSLock()
         private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -346,7 +345,6 @@ struct SpeechTranscript {
 
     var text: String { Self.join(committed, current) }
 
-    /// A new recognition task hears from nothing, so everything so far is kept.
     mutating func newTask() {
         committed = text
         current = ""
@@ -387,6 +385,5 @@ struct SpeechTranscript {
 }
 
 extension Notification.Name {
-    /// the microphone's loudness while dictation listens, 0 to about 1, for native views that draw it
     static let takoSpeechLevel = Notification.Name("TakoSpeechLevel")
 }

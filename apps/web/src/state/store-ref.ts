@@ -1,5 +1,3 @@
-// For a component that only uses the store from an event handler (react to a message, open a link or a page): it does
-// not render again on every state change as a useStore() reader does.
 import { use, useContext } from "react";
 import { StoreContext, useStore as readStore } from "./store";
 import { StoreRefContext, type StoreRef } from "./store-ref-context";

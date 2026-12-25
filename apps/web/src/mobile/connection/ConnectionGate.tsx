@@ -37,19 +37,15 @@ const Onboarding = lazy(() => {
 type GateState = { kind: "loading" } | { kind: "pair"; reason?: "revoked" } | { kind: "ready"; id: string }
   | { kind: "offline"; record: MobileConnectionRecord; others: MobileConnectionRecord[]; attempts: number; trying: boolean; refused?: true };
 
-/** A first connect that failed after the computer accepted the pairing: only a refused token undoes it. */
 export function pairedButUnreachable(error: unknown): boolean {
   return !(error instanceof PairError && error.code === "refused");
 }
 
-/** The saved place to open when the one in use refused this phone: the last used of those not refused yet. */
 export function fallbackPlace(others: readonly MobileConnectionRecord[], refused: ReadonlySet<string>): MobileConnectionRecord | null {
   return [...others].filter((record) => !refused.has(record.id)).sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0))[0] ?? null;
 }
 
-/** How long the app waits for the device's saved chats before it draws without them. */
 const SAVED_START_WAIT_MS = 200;
-/** The saved chat the app opens on: the one open when it closed, else the last one opened. */
 const opensOnFor = (place: string) => (list: SavedChatList) => savedSelection(list, readOpenChat(place) ?? readLastConversation());
 
 export function ConnectionGate({ children, forcePair }: { children: ReactNode; forcePair?: boolean }) {
@@ -78,10 +74,8 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
   useEffect(() => {
     let stopped = false;
     const controller = new AbortController();
-    // a retry keeps the unreachable screen up while it tries
     setState((s) => s.kind === "offline" ? { ...s, trying: true } : { kind: "loading" });
     let stopWaiting: (() => void) | undefined;
-    // an early read of a place's saved chats that its app never mounts to take (refused, offline, a retry) is let go
     let preloaded: string | null | undefined;
     const stop = () => { stopped = true; stopWaiting?.(); controller.abort(); if (preloaded !== undefined) dropSavedStart(preloaded); };
     cancelAttempt.current = stop;
@@ -96,13 +90,9 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
       }
       if (stopped) return;
       if (active) {
-        // the page's own server is not this place: its early reads go unused. The place's saved chat list and open chat
-        // are read from the device while its route opens, so the app's first frame can draw them
         dropBootReads();
         preloaded = active.record.id;
         const saved = preloadSavedStart(active.record.id, opensOnFor(active.record.id));
-        // at launch the route that worked last time carries the app at once, and the session check runs beside it; a
-        // retry (a refused request, Try again) always checks first, so a session that ended never mounts the app again
         const early = attempt === 0 ? (await Promise.all([openLastRoute(active.record, active.token, platform), settledOrLate(saved, SAVED_START_WAIT_MS)]))[0] : null;
         if (stopped) return;
         const ready = () => setState((s) => s.kind === "ready" && s.id === active.record.id ? s : { kind: "ready", id: active.record.id });
@@ -136,7 +126,6 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
             if (next && await store.setActive(next.id).then(() => true, () => false)) { if (!stopped) retry(); return; }
             if (!stopped) setState((s) => ({ kind: "offline", record: active.record, others, attempts: s.kind === "offline" ? s.attempts + 1 : 1, trying: false, refused: true }));
           } else {
-            // offline is not unpaired: keep the link and the other saved installations reachable
             const others = (await store.list().catch(() => [])).filter((record) => record.id !== active.record.id);
             if (!stopped) setState((s) => ({ kind: "offline", record: active.record, others, attempts: s.kind === "offline" ? s.attempts + 1 : 1, trying: false }));
           }
@@ -159,8 +148,6 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
     return () => { if (cancelAttempt.current === stop) cancelAttempt.current = null; stop(); uninstall.current?.(); uninstall.current = null; route.current = null; };
   }, [forcePair, platform, store, attempt, retry]);
 
-  // a place with more than one route: when it goes quiet, the others are tried in the background and a working one
-  // takes over without leaving the chat
   const readyId = state.kind === "ready" && state.id !== "same-origin" ? state.id : null;
   useEffect(() => {
     if (!readyId) return;
@@ -186,8 +173,6 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
     return () => { controller.abort(); stop(); };
   }, [readyId, store, platform]);
 
-  // the workspace stopped taking this phone's session (it was removed there): connecting again finds out which it is,
-  // and a refused token leaves for pairing with the reason
   const ended = useSessionEnded();
   useEffect(() => {
     if (!ended || state.kind !== "ready" || state.id === "same-origin") return;
@@ -221,8 +206,6 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
     return () => { stop?.(); window.removeEventListener("tako:pair-link", customLink); };
   }, [platform]);
 
-  /** Linked: the app mounts on the new installation straight away, under the success moment, so Home is loaded by the
-   * time the moment hands over. No reload. */
   const linked = useCallback(async (record: MobileConnectionRecord, token: string, name: string) => {
     await store.save(record, token);
     let transport: Awaited<ReturnType<typeof connectToWorkspace>>;
@@ -230,8 +213,6 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
       transport = await linkDeadline(connectToWorkspace(record, token, platform, AbortSignal.timeout(LINK_DEADLINE_MS)));
     } catch (error) {
       if (!pairedButUnreachable(error)) { await store.remove(record.id); throw error; }
-      // the pairing took: the computer already lists this phone, so the phone keeps the link and says it can't reach it
-      // yet (with Try again) instead of a pairing error over a pairing that worked
       setIncoming(null);
       setAdding(0);
       setEntered(true);
@@ -246,7 +227,6 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
     if (transport.asleep) markCloudAsleep();
     void learnRoutes(record, transport, store.setRoutes);
     resetSessionEnded();
-    // the system's own notifications question, over the screen, right as the link is made
     if (platform.native) void registerPushForConnection(platform, { prompt: true });
     setIncoming(null);
     setAdding(0);

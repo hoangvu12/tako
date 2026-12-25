@@ -37,9 +37,6 @@ function Icon({ node }: { node: Node | null }) {
   return <span ref={ref} className="flex size-[18px] items-center justify-center [&>svg]:size-[18px]" />;
 }
 
-/** What a message offers, read from its own action bar (reply, the "..." menu, the reaction picker) so the phone's
- * menu always matches it; choosing one presses that same control. The bar is hidden while it is read, so nothing
- * flashes behind the menu. */
 export async function readMessageActions(row: HTMLElement): Promise<{ actions: ContextAction[]; reactions: ContextReaction[] }> {
   const bar = row.querySelector<HTMLElement>("[data-testid='message-actions']");
   if (!bar) return { actions: [], reactions: [] };
@@ -105,14 +102,12 @@ export async function readMessageActions(row: HTMLElement): Promise<{ actions: C
   return { actions, reactions };
 }
 
-/** What a message's words read as, without the marks drawn beside them (a link's site icon, a code block's keys). */
 export function messageText(bubble: HTMLElement): string {
   const copy = bubble.cloneNode(true) as HTMLElement;
   for (const el of copy.querySelectorAll("[data-copy-skip], [data-code-plate], [data-code-label], .sr-only, [aria-hidden='true'], button")) el.remove();
   return (copy.innerText || copy.textContent || "").trim();
 }
 
-/** The phone's own way into a message's words: select them in a sheet, or hand them to another app. */
 function textActions(row: HTMLElement): ContextAction[] {
   const bubble = row.querySelector<HTMLElement>("[data-chat-bubble]");
   const phone = phoneBridge();
@@ -123,7 +118,6 @@ function textActions(row: HTMLElement): ContextAction[] {
   return actions;
 }
 
-/** A link held in a message: open it, copy its address or share it, as a held link does in Safari. */
 export function linkActions(url: string): ContextAction[] {
   const phone = phoneBridge();
   const actions: ContextAction[] = [
@@ -145,7 +139,6 @@ export function pickReaction(row: HTMLElement, label: string): void {
     .finally(() => { bar.style.visibility = ""; });
 }
 
-/** SF Symbols for a message's actions, by the label it shows. */
 function symbolFor(label: string): string | undefined {
   const symbols: Record<string, string> = {
     [t("chat.replyToMessage")]: "arrowshape.turn.up.left",
@@ -165,7 +158,6 @@ function symbolFor(label: string): string | undefined {
   return symbols[label];
 }
 
-/** A message's actions and reactions for the system menu: the same ones its own bar offers, each pressing that control. */
 export async function nativeMessageMenu(row: HTMLElement, link?: string | null): Promise<HeldMenu | null> {
   const { actions, reactions } = link ? { actions: linkActions(link), reactions: [] } : await readMessageActions(row);
   if (!actions.length && !reactions.length) return null;
@@ -183,7 +175,6 @@ export async function nativeMessageMenu(row: HTMLElement, link?: string | null):
  * short enough to finish before UIKit asks for the menu configuration. */
 const NATIVE_PREFETCH_MS = 80;
 
-/** The held message under a touch, or null when the touch belongs to something else in it (a button, a field). */
 export function heldBubble(target: EventTarget | null): { bubble: HTMLElement; row: HTMLElement } | null {
   const el = target instanceof Element ? target : null;
   const bubble = el?.closest<HTMLElement>(BUBBLE);
@@ -211,7 +202,6 @@ function useNativeMessageHold(rootRef: RefObject<HTMLElement | null>, hold: Nati
       hold.press(held.bubble, () => nativeMessageMenu(held.row, link), {
         prefetchMs: NATIVE_PREFETCH_MS,
         point: start,
-        // the bar's own long press would also bring up its pill
         onOpen: () => held.row.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerType: "touch" })),
       });
     };
@@ -255,8 +245,6 @@ function Preview({ bubble, width }: { bubble: HTMLElement; width: number }) {
   return <div ref={ref} data-mobile-chat="" className="pointer-events-none" style={{ padding: 0 }} />;
 }
 
-/** Press and hold a message: it sinks under the finger, then lifts out of the blurred chat with its reactions over it
- * and its actions under it, as iMessage does. */
 export function MessageHold({ rootRef }: { rootRef: RefObject<HTMLElement | null> }) {
   const [held, setHeld] = useState<Held | null>(null);
   const [open, setOpen] = useState(false);
@@ -286,7 +274,6 @@ export function MessageHold({ rootRef }: { rootRef: RefObject<HTMLElement | null
         fired = true;
         sink?.(null);
         sink = null;
-        // the bar's own long press would also bring up its pill
         row.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerType: "touch" }));
         haptic("hold");
         const rect = bubble.getBoundingClientRect();

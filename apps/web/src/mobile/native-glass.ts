@@ -129,8 +129,6 @@ export interface GlassState {
   call?: boolean;
 }
 
-/** A call's bar holding the composer's place (it marks itself `data-call-leaving` as it goes, for the composer to come
- * back under it). */
 export function callHoldsComposer(chat: Element | null): boolean {
   return Boolean(chat?.querySelector("[data-call-surface]:not([data-call-leaving])"));
 }
@@ -215,8 +213,6 @@ export interface GlassBridge {
 export interface GlassGlyph { data: string; w: number; h: number }
 export type GlassGlyphs = Partial<Record<"back" | "right" | "jump", GlassGlyph>>;
 
-/** The page's back and computer buttons wear the native header's symbols, so a sheet that hands the header to the page
- * (the glass cannot be drawn under it) changes nothing a person sees in them. */
 export function applyGlassGlyphs(html: HTMLElement, glyphs: GlassGlyphs): boolean {
   const entries = Object.entries(glyphs).filter((entry): entry is [string, GlassGlyph] =>
     Boolean(entry[1] && typeof entry[1].data === "string" && entry[1].data.startsWith("data:image/png;base64,") && entry[1].w > 0 && entry[1].h > 0));
@@ -239,8 +235,6 @@ export function frameOf(el: Element): GlassFrame {
   return { x: round(box.left), y: round(box.top), w: round(box.width), h: round(box.height) };
 }
 
-/** Where a control rests on its page: `dx` (the page's own offset) comes off, and a press scaling it keeps its box, so
- * the native twin never shrinks with the page's unseen one. */
 export function restingFrame(el: Element, dx: number): GlassFrame {
   const box = el.getBoundingClientRect();
   const w = (el as HTMLElement).offsetWidth || box.width;
@@ -250,7 +244,6 @@ export function restingFrame(el: Element, dx: number): GlassFrame {
   return { x: round(cx - w / 2), y: round(cy - h / 2), w: round(w), h: round(h) };
 }
 
-/** Covered by something drawn over the chat (a sheet, a context menu, a dialog): the topmost element at its centre is outside the chat. */
 export function covered(el: Element, chat: Element): boolean {
   const doc = el.ownerDocument;
   const box = el.getBoundingClientRect();
@@ -280,15 +273,12 @@ export function jumpCovered(el: Element, chat: Element): boolean {
 
 const SEND_KINDS: ReadonlySet<string> = new Set(["send", "micSend", "waits"]);
 
-/** The control that stood at a tapped place, unless the page has since put another kind of control there: a Send must
- * never press the mic or start a call. */
 function pressableAt(el: HTMLElement | undefined, kind: GlassButtonKind | undefined): HTMLElement | null {
   if (!el) return null;
   const now = buttonKind(el);
   return !kind || !SEND_KINDS.has(kind) || now === null || now === kind ? el : null;
 }
 
-/** Which native control stands in for a button in the composer's actions, or null when it has no native twin. */
 export function buttonKind(el: HTMLElement): GlassButtonKind | null {
   if (el.matches("[data-composer-stop]")) return "stop";
   if (el.matches('[data-voice-mic="start"]')) return "mic";
@@ -336,13 +326,11 @@ function rgba(value: string): Rgba | null {
 
 const byte = (n: number) => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, "0");
 
-/** A computed css colour as #rrggbb, or null when it is mostly transparent or cannot be read. */
 export function cssHex(value: string): string | null {
   const c = rgba(value);
   return c && c.a >= 0.5 ? `#${byte(c.r)}${byte(c.g)}${byte(c.b)}` : null;
 }
 
-/** A computed css colour as #rrggbb, or #rrggbbaa when it is see-through; null when it is not there at all. */
 export function cssColor(value: string): string | null {
   const c = rgba(value);
   if (!c || c.a < 0.01) return null;
@@ -350,7 +338,6 @@ export function cssColor(value: string): string | null {
   return c.a > 0.995 ? hex : hex + byte(c.a * 255);
 }
 
-/** Dark when the app's own ground is dark: the skin the person picked, whatever the system's appearance. */
 export function darkGround(hex: string | null): boolean | null {
   if (!hex) return null;
   const n = parseInt(hex.slice(1), 16);
@@ -358,10 +345,7 @@ export function darkGround(hex: string | null): boolean | null {
   return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255) < 0.4;
 }
 
-/** The composer's action buttons in order, each with its native twin; null when one has none (the page keeps its own composer then). */
 export function composerButtons(actions: Element | null): { buttons: GlassButton[]; elements: HTMLElement[] } | null {
-  // in the order they are laid out, not written (a working bot's Stop sits last with `order`), and not as drawn mid-swap:
-  // a control springing in carries a transform
   const elements = actions ? [...actions.querySelectorAll<HTMLElement>("button")].sort((a, b) => a.offsetLeft - b.offsetLeft) : [];
   const buttons: GlassButton[] = [];
   for (const el of elements) {
@@ -373,8 +357,6 @@ export function composerButtons(actions: Element | null): { buttons: GlassButton
   return { buttons, elements };
 }
 
-/** The button's fill and ink as they will rest: while a colour transition or the slot's handoff animation runs, where
- * it is heading, so the native button springs there once instead of chasing every frame between. */
 export function restingColors(el: HTMLElement): { fill?: string; ink?: string } {
   const style = getComputedStyle(el);
   let fill = style.backgroundColor;
@@ -432,7 +414,6 @@ function drawSvgPart(ctx: CanvasRenderingContext2D, svg: SVGSVGElement, box: DOM
   return drew;
 }
 
-/** The chat's avatar as a png, from the canvases, images and static SVGs the page drew it with. */
 export function rasterAvatar(host: Element | null): string | null {
   if (!host) return null;
   const box = host.getBoundingClientRect();
@@ -468,7 +449,6 @@ const setValue = typeof HTMLTextAreaElement !== "undefined"
   ? Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set
   : undefined;
 
-/** Types into the page's own field as a person would, so its mentions, commands and draft all follow. */
 export function typeInto(field: HTMLTextAreaElement, text: string): void {
   if (field.value === text) return;
   setValue?.call(field, text);
@@ -505,7 +485,6 @@ function translateY(el: Element): number {
   return (matrix[1] ? parts[13] : parts[5]) || 0;
 }
 
-/** How far the keyboard ride lifts the composer's dock right now (negative is up), mid-transition too. */
 export function keyboardRide(shell: Element): number {
   const dock = shell.closest("[data-grok-inset]");
   return dock ? translateY(dock) : 0;
@@ -521,7 +500,6 @@ function readJump(el: HTMLElement, baseline: number, dx: number): GlassJump {
   };
 }
 
-/** The empty space between the transcript's last row and the bottom of its scroller, in whole px. */
 export function transcriptRoom(chat: Element | null): number {
   const list = chat?.querySelector(".glass-scroller");
   // scrollHeight never drops below clientHeight, so a short transcript is measured by its content's own boxes
@@ -560,7 +538,6 @@ function readComposer(
   return {
     composer: {
       frame,
-      // whole pixels: mid-ride the measured gap wobbles by half a pixel, and each wobble would re-pin the native composer
       gap: Math.round(baseline - (frame.y + frame.h - keyboardRide(shell))),
       plus: Boolean(plus),
       plusLabel: plus?.closest("button")?.getAttribute("aria-label") ?? plus?.getAttribute("aria-label") ?? "",
@@ -581,7 +558,6 @@ function readComposer(
   };
 }
 
-/** Why the page keeps its own composer instead of the native one, for the trace. */
 function handoffReason(shell: HTMLElement | null, chat: HTMLElement, allowReply: boolean, allowAttachments: boolean): string {
   if (callHoldsComposer(chat)) return "call";
   if (!shell) return "no composer";
@@ -591,7 +567,6 @@ function handoffReason(shell: HTMLElement | null, chat: HTMLElement, allowReply:
   return "no field";
 }
 
-/** Epoch ms timestamp passed to native `slide` so the native side accounts for bridge delivery latency. */
 export function slideStart(now = performance.timeOrigin + performance.now()): number {
   return Math.round(now);
 }
@@ -606,23 +581,18 @@ export function nextTextSeq(): number {
 
 /** How long to recognize late dictation or autocorrection events from older native builds that omit edit revisions. */
 export const SENT_ECHO_MS = 1500;
-/** a tap on Send the page did not take (an upload still running, nothing to send) stops waiting for the field to empty */
 const SEND_TAKE_MS = 1000;
 
-/** Tracks which native edit the page submitted and recognizes text echoes from unversioned keyboards. */
 export function sendClearing(answer: (flight: number, took: boolean) => void = () => {}) {
   let tapped: { text: string; at: number; edit: number; flight?: number } | null = null;
   let sent: { id: number; text: string; until: number; edit: number } | null = null;
   const refuse = () => { if (tapped?.flight !== undefined) answer(tapped.flight, false); tapped = null; };
   return {
-    /** a press that sends the field's words; `flight` names their native flight, answered once the page takes or refuses */
     tapped(text: string, now: number, edit: number, flight?: number) {
       refuse();
       tapped = text.trim() || flight !== undefined ? { text, at: now, edit, ...(flight !== undefined ? { flight } : {}) } : null;
     },
-    /** the page has no control to take the press */
     refused() { refuse(); },
-    /** the send the page just took, once its field shows it emptied */
     taken(value: string, now: number) {
       if (!tapped) return null;
       if (value.trim() !== "") {
@@ -654,21 +624,13 @@ export function sendClearing(answer: (flight: number, took: boolean) => void = (
 const FRESH_FRAMES = 30;
 const IDLE_EVERY = 15;
 const AVATAR_MS = 1000;
-/** The native side gets the whole state again this often even when nothing changed: chrome it lost (a page reload's
- * reset, a hide it missed) comes back within this long. */
 export const REASSERT_MS = 1000;
 
-/** Inside a chat's transcript, whose rows (a reply streaming in) never move the header or the composer. */
 function inTranscript(node: Node): boolean {
   const el = node instanceof Element ? node : node.parentElement;
   return Boolean(el?.closest("[role=log]"));
 }
 
-/** While a chat is open, the native glass draws its header and composer: the page's own chrome is measured where it rests
- * on its page and anything that changed goes to the native side, which also takes the taps and typing and hands them
- * back here. The page's chrome stays in place, transparent, so its layout, menus and focus all keep working. A slide of
- * the page goes over as one message (the returned function, for NavStack's `onSlide`), so the native chrome plays the
- * page's own path instead of following it frame by frame; only a finger dragging the page is followed. */
 export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTMLElement | null>, chatOpen: boolean): (path: SlidePath | null) => void {
   const slideRef = useRef<{ until: number; to: number } | null>(null);
   const onSlide = useCallback((path: SlidePath | null) => {
@@ -702,7 +664,6 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
     let last: GlassState | null = null;
     let elements: HTMLElement[] = [];
     let field: HTMLTextAreaElement | null = null;
-    // null until the first frame: a chat opening hands the native field its own text (or none), whatever the last one left
     let fromNative: string | null = null;
     let toNative: string | null = null;
     let nativeEdit = 0;
@@ -728,8 +689,6 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
     const shell = () => chat()?.querySelector<HTMLElement>('[data-tour="composer"]') ?? null;
     const jump = () => chat()?.querySelector<HTMLElement>(".chat-jump:not([data-leaving])") ?? null;
 
-    // the page is measured each frame only while something outside the transcript changed in the last half second or a
-    // page slides; otherwise four times a second, so a resting or streaming chat does not restyle every frame for it
     let fresh = FRESH_FRAMES;
     let count = 0;
     const changed = new MutationObserver((records) => {
@@ -749,12 +708,10 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
       else if (!on && html.dataset[name] !== undefined) delete html.dataset[name];
     };
 
-    /** The page took a send and emptied its field: the native field empties too, as soon as the page has. */
     const emptyNativeAfterSend = () => {
       const took = sends.taken(liveField()?.value ?? "", performance.now());
       if (!took) return;
       kbTrace("send taken", { id: took.id, length: took.text.length });
-      // a draft put back after a failed send differs from both, so it goes to the native field again
       fromNative = null;
       toNative = "";
       glass.setText("", took.id, took.edit);
@@ -771,21 +728,18 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
       if (document.hidden) return;
       count += 1;
       emptyNativeAfterSend();
-      // what the page itself put in its field (a draft, a cleared send, a picked mention) goes to the native field
       syncPageText();
       const now = performance.now();
       // a slide holds its target until the page says it stopped: its compositor may land a frame after this clock
       const pageMoving = root.querySelector(".mobile-page[data-moving]") !== null;
       const slide = slideRef.current && (now < slideRef.current.until || pageMoving) ? slideRef.current : null;
       if (!slide) slideRef.current = null;
-      // a page the native side is sliding on its own needs no frames; only a finger dragging it does
       const dragged = !slide && pageMoving;
       if (fresh > 0) fresh -= 1;
       else if (!dragged && count % IDLE_EVERY !== 0) return;
       const chatEl = chat();
       const navEl = nav();
       const shellEl = shell();
-      // the page's slide offset inside its stack, which sits off the screen's edge on a wide screen
       const page = chatEl?.closest(".mobile-page");
       const left = page ? page.getBoundingClientRect().left - (page.parentElement?.getBoundingClientRect().left ?? 0) : 0;
       const title = navEl?.querySelector("[data-glass=title]");
@@ -808,7 +762,6 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
       const styles = getComputedStyle(root);
       const next: GlassState = {
         dark: darkGround(cssHex(styles.getPropertyValue("--color-app"))) ?? (html.dataset.skin === "grok-dark" || root.dataset.scheme === "dark"),
-        // with nothing drawn natively (a sheet over the chat, scaling the page back) the offset has nothing to move
         offset: slide ? slide.to : header || read || nativeJump ? round(left) : last?.offset ?? round(left),
         accent: styles.getPropertyValue("--color-accent").trim(),
         ground: cssHex(styles.getPropertyValue("--color-app")) ?? "",
@@ -819,9 +772,6 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
         ...(calling ? { call: true } : {}),
         ...(html.dataset.split !== undefined ? { split: true } : {}),
       };
-      // the pill's picture goes before the update that shows it: a chat's header never arrives with the last chat's
-      // avatar, and a new name brings its avatar along. A drawn one is checked again once a second, never mid-slide;
-      // one not drawn yet, soon
       const renamed = Boolean(header) && header!.name !== avatarName;
       const avatarDue = renamed || avatar === undefined || (avatar === null ? now - avatarAt > 100 : !slide && !dragged && now - avatarAt > AVATAR_MS);
       if (header && avatarDue) {
@@ -843,7 +793,6 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
       if (nativeOwns !== composerShown) {
         composerShown = nativeOwns;
         kbTrace(composerShown ? "native composer" : "page composer", { why: composerShown ? "shown" : handoff.refusal() ?? (chatEl ? handoffReason(shellEl, chatEl, allowReply, allowAttachments) : "chat closed") });
-        // the page's field kept the keyboard while it had the composer (a reply, a popover): the native one takes it back
         if (composerShown && field && document.activeElement === field) glass.focus();
       }
       if (!sameState(last, next) || (!slide && !dragged && now - sentAt > REASSERT_MS)) {
@@ -869,16 +818,12 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
           click(item?.querySelector(`[data-attachment-action="${event.action}"]`));
           break;
         }
-        // the control the native one stood in for, by kind: the page's set may have moved on since that frame
         case "button": {
           if (event.kind === "send" || event.kind === "micSend") {
             kbTrace("send tap", { kind: event.kind, keyboard: root.dataset.keyboard ?? "down" });
             sends.tapped(liveField()?.value ?? "", performance.now(), nativeEdit, event.flight);
             forgetFlightPlan();
           }
-          // the page's own control of that kind as it is now: a Send tapped right after the last keystroke can reach the
-          // page before its field has rendered that text, so a send waits a frame for it rather than pressing what sat in
-          // that place before (the mic, or the call)
           const press = (): boolean => {
             const target = (event.kind && (elements.find((el) => el.isConnected && buttonKind(el) === event.kind)
               ?? [...shell()?.querySelectorAll<HTMLElement>("button") ?? []].find((el) => buttonKind(el) === event.kind)))
@@ -946,7 +891,6 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
       }
     });
 
-    // the page focusing its own field (a reply, "answer in the chat below") raises the native one instead
     const onFocus = (event: FocusEvent) => {
       const target = event.target;
       if (!(target instanceof HTMLTextAreaElement) || html.dataset.nativeGlassComposer === undefined || !shell()?.contains(target)) return;

@@ -46,7 +46,6 @@ describe("who draws the chat's composer", () => {
     later.want(true);
     later.ack({ shown: true });
     expect(later.pageHidden()).toBe(true);
-    // the watchdog's resend finds it lost
     later.ack({ shown: false, reason: "not drawn" });
     expect(later.pageHidden()).toBe(false);
     expect(later.native()).toBe(false);

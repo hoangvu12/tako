@@ -41,7 +41,6 @@ export interface MenuBridge {
   onEvent(listener: (event: NativeMenuEvent) => void): () => void;
 }
 
-/** What a held item offers, and what choosing each entry does. */
 export interface HeldMenu {
   content: NativeMenuContent;
   select(key: string): void;
@@ -49,13 +48,11 @@ export interface HeldMenu {
 }
 
 export interface NativeHold {
-  /** a finger came down on `el`: arm it, and read its menu after `prefetchMs` of holding still (0 reads it at once) */
   press(
     el: HTMLElement,
     describe: () => HeldMenu | null | Promise<HeldMenu | null>,
     options?: { prefetchMs?: number; point?: { x: number; y: number }; onOpen?: (el: HTMLElement) => void },
   ): void;
-  /** the finger moved off or a second one came down */
   cancel(): void;
   dispose(): void;
 }
@@ -165,7 +162,6 @@ export function createNativeHold(bridge: MenuBridge, prefix: string): NativeHold
   };
 }
 
-/** One hold controller for as long as the bridge stays the same. */
 export function useNativeHold(bridge: MenuBridge | undefined, prefix: string): NativeHold | undefined {
   const [hold, setHold] = useState<NativeHold>();
   useEffect(() => {

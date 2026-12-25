@@ -2,8 +2,6 @@ import Capacitor
 import SwiftUI
 import UIKit
 
-/// Native UIKit alerts (`UIAlertController`) and SwiftUI form sheets (`NavigationStack` + `Form`) presented over the
-/// topmost view controller (including active sheets) so confirmations and input forms use iOS's own controls.
 @objc(NativeDialogPlugin)
 public class NativeDialogPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentationControllerDelegate {
     public let identifier = "NativeDialogPlugin"

@@ -58,7 +58,6 @@ final class ShareViewController: UIViewController {
         }
     }
 
-    /// the text and links as one message, links on their own lines, and up to four pictures as JPEG
     private static func content(of items: [NSExtensionItem]) async -> (String, [Data]) {
         var lines: [String] = []
         var links: [String] = []

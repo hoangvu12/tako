@@ -44,7 +44,6 @@ describe("api() and a Cloud home that sleeps", () => {
     vi.stubGlobal("fetch", fetch);
     const page = hiddenPage();
     vi.stubGlobal("document", page);
-    // A poll that ticks twice while hidden asks once; other paths each wait; the person's own request goes at once.
     const held = [api("/api/limit-resets", { background: true }), api("/api/limit-resets", { background: true }), api("/api/inbox", { background: true }),
       api("/api/inbox/a/read", { method: "POST", background: true })];
     await api("/api/threads");
@@ -74,7 +73,6 @@ describe("api() and a Cloud home that sleeps", () => {
   });
 });
 
-/** A hidden page's `document`, as far as api() reads it, that can be shown. */
 function hiddenPage() {
   const listeners = new Set<() => void>();
   const page = {

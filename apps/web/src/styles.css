@@ -43,7 +43,6 @@
     translate: -50% -50%;
   }
 }
-/* the phone app answers a press with its own scale or ripple (apps/web/src/mobile/press.ts), never a pressed fill */
 @custom-variant active (&:active:where(:not(html[data-mobile-app] *)));
 
 /* Inline mentions keep the surrounding font metrics, including in the
@@ -52,7 +51,6 @@
   color: var(--color-ink);
   font-weight: 500;
 }
-/* a bot mention as a chip, tinted with its own ink: the bot's identity colour, or the bubble's text on a coloured bubble */
 .mention-chip {
   display: inline-flex;
   align-items: center;
@@ -90,7 +88,6 @@ button.place-chip {
 button.place-chip:is(:hover, :focus-visible) {
   background-color: color-mix(in srgb, currentColor 20%, transparent);
 }
-/* the composer's mirror: a bot's face over the unseen "@" of its mention, the text itself unmoved */
 .mention-at {
   position: relative;
   color: transparent;
@@ -104,7 +101,6 @@ button.place-chip:is(:hover, :focus-visible) {
   justify-content: center;
   pointer-events: none;
 }
-/* kept in the text, unseen, so a copy of the message still reads "@Name" */
 .mention-chip-at {
   position: absolute;
   width: 1px;
@@ -120,9 +116,6 @@ button.place-chip:is(:hover, :focus-visible) {
   color: var(--color-ink);
   background-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
-/* a web address, in the composer, a sent message or a reply: the skin's link colour, and a soft pill of it while the
-   pointer is over it. The pill's ends are side shadows, not padding, so the composer's mirror keeps every glyph exactly
-   under the field's caret. */
 :root {
   --link-pill-wash: 14%;
 }
@@ -175,7 +168,6 @@ a.link-pill:focus-visible {
   -webkit-text-size-adjust: none;
   text-size-adjust: none;
 }
-/* a command with its argument still empty is one line: the hint after it trails off instead of wrapping under it */
 .mention-editor-mirror[data-command-hint] {
   white-space: pre;
   text-overflow: ellipsis;
@@ -184,9 +176,6 @@ a.link-pill:focus-visible {
   color: color-mix(in srgb, var(--color-ink) 40%, transparent);
   font-weight: 400;
 }
-/* a heavier command without moving a glyph: the plain text holds the command's width and the semibold copy is drawn over
-   it, tightened by what its weight adds (about 0.3px a letter at 14px, measured for every command), so the text after it
-   stays exactly under the field's caret */
 .mention-editor-mirror .slash-command {
   position: relative;
   color: transparent;
@@ -220,27 +209,6 @@ a.link-pill:focus-visible {
   .mention-editor textarea { color: CanvasText; caret-color: CanvasText; }
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
-   SKINS
-
-   A skin is nothing but a block of custom properties. `@theme` declares the
-   tokens (and gives them the Midnight values, so the app renders correctly
-   even before any skin is applied); every block below re-declares the same
-   tokens under a `[data-skin]` selector.
-
-   Two consequences worth knowing:
-
-   1. The selector is `[data-skin=…]`, not `:root[data-skin=…]`. That means any
-      element can open a skin context for its subtree, which is how the skin
-      picker renders a live miniature of each skin instead of a painted mockup.
-   2. These blocks sit outside `@layer`, so they win against Tailwind's theme
-      layer regardless of specificity.
-
-   Contrast is a design constraint here, not an afterthought: every text/surface
-   pair in Atelier and Foundry clears WCAG AA (4.5:1), verified by measuring the
-   rendered values rather than reading the hex. `scripts/check-skin-contrast.mjs`
-   re-runs that check.
-   ───────────────────────────────────────────────────────────────────────── */
 .table-action {
   display: inline-flex;
   align-items: center;
@@ -254,7 +222,6 @@ a.link-pill:focus-visible {
 .table-action:hover:where(:not(html[data-mobile-app] *)), .table-action[aria-pressed="true"] { background: var(--color-raised); color: var(--color-ink); }
 .table-action:focus-visible { outline: none; outline-offset: 1px; }
 @media (pointer: coarse) { .table-action { min-width: 40px; min-height: 40px; } }
-/* inside a 28px file pill under a reply, the table preview is a 24px circle */
 .file-chip .table-action { width: 24px; height: 24px; min-width: 24px; min-height: 24px; border-radius: 9999px; }
 /* a table card's hover plate fits the card's 24px top band; touch keeps 40px targets in a taller band */
 @media (pointer: fine) { .table-plate .table-action { width: 24px; height: 24px; min-width: 24px; min-height: 24px; } }
@@ -282,49 +249,27 @@ a.link-pill:focus-visible {
   /* Team map: a card's border acknowledging a message sent to it from the map. */
   --animate-sent-border: sent-border 1.2s ease-out forwards;
 
-  /* Defaults = Midnight. Kept here so the app is never unstyled. */
   --color-app: #121212;
   --color-panel: #0e0e0e;
   --color-raised: #202020;
   --color-raised-hover: #2c2c2c;
-  /* the composer pill. Every skin but Daylight paints it in `raised`; there
-     it is the page colour with a hairline ring, so it needs a tone (and a
-     ring, transparent everywhere else) of its own. */
   --color-composer: #1f1f1f;
   --color-composer-ring: #2a2a2a;
-  /* popover and right-click menus. Same story as the composer: every skin
-     but Daylight paints them in `card`, which there is the bot's bubble and
-     a shade too grey for a menu. */
   --color-menu: #1f1f1f;
   --color-menu-hover: #f5f5f50f;
   --color-menu-active: #f5f5f514;
   --color-card: #1f1f1f;
   --color-inset: #1b1b1b;
-  /* a control's fill (buttons, pills, selectors, the sidebar footer) on any
-     surface: a step darker than the surface in a light skin, a step lighter in
-     a dark one, so a control reads without a border. */
   --color-control: #282828;
   --color-hairline: #383838;
-  /* the 0.5px line where two panes meet: the sidebar and the chat */
   --color-edge: color-mix(in srgb, var(--color-ink) 8%, transparent);
-  /* the window's frame: its top bar and the rail of places, around the
-     app's pane (the sidebar and the chat). The app's own colour a step darker, so it
-     stays in the skin's family: --frame-shade of black. */
   --color-frame: color-mix(in oklab, var(--color-app), black var(--frame-shade));
   --color-canvas: color-mix(in oklab, var(--color-frame), black 5%);
   --color-ink: #f5f5f5;
   --color-ink-secondary: #f5f5f5a8;
-  /* quiet text: timestamps, hints, placeholders, calendar hours. It used to
-     be `text-ink-secondary/70`, which fades an ink already tuned close to
-     AA and landed at 2.2–4:1. Each skin sets this to the quietest ink that
-     still clears 4.5:1 on every text surface, raised-hover included; on the
-     light skins that leaves little room below the secondary ink, so there
-     size carries the hierarchy. Measured by pnpm check:contrast. */
   --color-ink-tertiary: #f5f5f591;
   --color-accent: #1084fe;
   --color-accent-border: #459ffe;
-  /* the ring a keyboard user follows: a neutral grey at 3:1 on every surface,
-     never the accent or a browser blue */
   --color-focus: #767676;
   --color-accent-text: #7fc0ff;
   --color-bubble-user: #5a5a5a;
@@ -357,7 +302,6 @@ a.link-pill:focus-visible {
   --chat-bubble-pct: 80%;
   --chat-card-pct: 88%;
   --chat-prose-max: 44rem;
-  /* .chat-column: fills a narrow pane, then stops at this width and centers, so wider windows only grow the gutters. */
   --chat-column-max: 60rem;
   /* Menus; a phone rounds them like its sheets. */
   --radius-menu: 14px;
@@ -379,16 +323,9 @@ a.link-pill:focus-visible {
 
 :root {
   --code-color-scheme: dark;
-  /* how far the frame steps from the app's colour toward black: further on
-     the dark skins, whose colours sit close to black, and a small step on the
-     light ones (2.5%), where the quiet ink must still clear 4.5:1 on it */
   --frame-shade: 30%;
-  /* ink carried by a filled accent / danger surface (see the rule at the
-     bottom of this file, which is what makes them take effect) */
   --color-accent-ink: #ffffff;
   --color-danger-ink: #ffffff;
-  /* ink carried by the user's own bubble. A hex rather than the ink token so
-     the contrast check can measure it; every dark skin repeats its ink here. */
   --color-bubble-user-ink: #f5f5f5;
   --color-success-ink: #072114;
   --color-scrollbar: #3d3d3d;
@@ -397,16 +334,6 @@ a.link-pill:focus-visible {
   --shadow-float: 0 0 #0000;
 }
 
-/* ── Midnight ──────────────────────────────────────────────────────────────
-   The upstream palette, pixel-sampled from the real Grok app. Repeated here
-   (rather than relying on the `@theme` defaults) so that a `[data-skin]`
-   subtree can switch *back* to it, the picker needs that.
-
-   Two upstream contrast gaps are preserved deliberately, because this skin's
-   job is to be the original: white on the accent fill measures 3.65:1 and
-   white on the danger fill 3.32:1, both short of AA for the 13–15px labels
-   they carry. Atelier and Foundry fix this via --color-accent-ink.
-   ───────────────────────────────────────────────────────────────────────── */
 [data-skin="midnight"] {
   --code-color-scheme: dark;
   --color-app: #121212;
@@ -443,10 +370,6 @@ a.link-pill:focus-visible {
 
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
-  /* One radius scale, shared with Daylight. What takes which step: buttons
-     and pills full; menu rows 6; fields 8; sidebar rows 10; menus 12;
-     dialogs 14; a card inside a bubble 16; bubbles 18; the composer 22
-     (18 once it wraps); a card in the transcript 24; the window's panes 0. */
   --radius-xs: 2px;
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -475,15 +398,6 @@ a.link-pill:focus-visible {
   --identity-grey: #827799;
 }
 
-/* ── Atelier ───────────────────────────────────────────────────────────────
-   Daylight on paper, and the inverse of Midnight in every axis. Its one
-   structural idea: surfaces get BRIGHTER as they rise (rail, sidebar,
-   content), so the ground closest to the work is the lightest, the opposite
-   of a dark skin where raised means lighter-grey.
-
-   Four tones were darkened from the first draft to clear AA; the original
-   value is named next to each, so the drift stays auditable.
-   ───────────────────────────────────────────────────────────────────────── */
 [data-skin="atelier"] {
   --code-color-scheme: light;
   --frame-shade: 3%;
@@ -507,7 +421,6 @@ a.link-pill:focus-visible {
   --color-ink-secondary: #6b6559; /* #8b8578 was 3.67:1 → 5.78:1 */
   --color-ink-tertiary: #6d685c;
 
-  /* Two accent tones: the fill carries white, the text stands on white. */
   --color-accent: #a05f25;        /* #b06a2c darkened → 5.05:1 */
   --color-accent-border: #b06a2c; /* the original tone lives on as the border */
   --color-accent-text: #96551f;   /* for links on a light ground, 5.81:1 */
@@ -524,7 +437,6 @@ a.link-pill:focus-visible {
   --color-scrollbar: #c9c0ae;
   --color-tako-line: #6b6559;
 
-  /* System faces rather than Geist: paper reads as the platform's own. */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
   --radius-lg: 6px;
@@ -552,23 +464,6 @@ a.link-pill:focus-visible {
   --identity-grey: #74698c;
 }
 
-/* ── Foundry ───────────────────────────────────────────────────────────────
-   Night shift. The third corner of the grid: Midnight is dark and cool,
-   Atelier light and warm; this one is dark and warm, which is the register
-   most of this app's actual use falls into.
-
-   Its one structural idea, and the thing that makes it read as metal rather
-   than as "Atelier with the lights off": the accent is the brightest thing on
-   screen, not a darker patch of it. Brass at #d99a3e glows against the ground
-   at 7.9:1 and carries near-black lettering at 7.4:1, so filled buttons read
-   as lit, not as painted. That inversion is only possible because
-   --color-accent-ink exists; with hardcoded white text the accent would have
-   to stay dark and the skin would lose its point.
-
-   Surfaces warm up as they rise (#100e0b → #262019), the way material does as
-   it comes closer to the lamp. Corners are tighter than Atelier's (4px and
-   8px) because sheet metal doesn't round the way paper does.
-   ───────────────────────────────────────────────────────────────────────── */
 [data-skin="foundry"] {
   --code-color-scheme: dark;
   --color-app: #100e0b;           /* deepest ground, warm black */
@@ -589,7 +484,6 @@ a.link-pill:focus-visible {
   --color-ink-secondary: #b0a696; /* 6.7:1 on raised, 5.9:1 on hover */
   --color-ink-tertiary: #9c9384;
 
-  /* Brass. Bright fill, dark lettering, the inversion described above. */
   --color-accent: #d99a3e;
   --color-accent-border: #e8b25e;
   --color-accent-text: #e0a44c;   /* 8.6:1 on the ground, for links */
@@ -633,28 +527,9 @@ a.link-pill:focus-visible {
   --identity-grey: #807597;
 }
 
-/* ── Lagoon ────────────────────────────────────────────────────────────────
-   Cool daylight, the fourth corner, and the one the grid was missing:
-   Midnight is dark and cool, Atelier light and warm, Foundry dark and warm.
-
-   Where Atelier is paper, this is glazed ceramic. The neutrals carry a green-
-   blue cast rather than a cream one (#eef2f2, not #f5f1eb), so the whole
-   surface reads cool without a single saturated pixel, and the deep teal
-   accent belongs to the ground instead of sitting on top of it. Even the ink
-   is a very dark petrol rather than a neutral black; on a tinted ground a
-   truly neutral black reads as a foreign object.
-
-   Corners are the most generous of the four (8px / 14px): glass and ceramic
-   round more than paper does, and far more than sheet metal.
-   ───────────────────────────────────────────────────────────────────────── */
 [data-skin="lagoon"] {
   --code-color-scheme: light;
   --frame-shade: 4%;
-  /* The tint is the point, so it is carried by the surfaces, not by a button:
-     the ground sits 13 points of green-blue above its red channel, roughly
-     three times Atelier's cream cast, which is what makes the skin read as
-     teal at a glance. Raised surfaces stay pure white as the contrast anchor,
-     tinting those too turns the whole thing to soup. */
   --color-app: #dfeceb;
   --color-panel: #ecf4f3;
   --color-raised: #ffffff;
@@ -722,11 +597,6 @@ a.link-pill:focus-visible {
   --identity-grey: #6f6486;
 }
 
-/* ── Graphite ─────────────────────────────────────────────────────────────
-   Neutral charcoal for people who want a dark workspace without Midnight's
-   near-black contrast or Foundry's warmth. Steel blue stays deliberately
-   desaturated: it marks actions and focus without making the chrome glow.
-   ───────────────────────────────────────────────────────────────────────── */
 [data-skin="graphite"] {
   --code-color-scheme: dark;
   --color-app: #111214;
@@ -790,11 +660,6 @@ a.link-pill:focus-visible {
   --identity-grey: #827799;
 }
 
-/* ── Linen ────────────────────────────────────────────────────────────────
-   A neutral daylight skin: less cream than Atelier and less blue-green than
-   Lagoon. Navy is used as ink rather than decoration, keeping the workspace
-   crisp and familiar instead of colourful.
-   ───────────────────────────────────────────────────────────────────────── */
 [data-skin="linen"] {
   --code-color-scheme: light;
   --frame-shade: 3.5%;
@@ -859,10 +724,6 @@ a.link-pill:focus-visible {
   --identity-grey: #73678a;
 }
 
-/* ── Tako ─────────────────────────────────────────────────────────────────
-   A restrained plum-dark alternative. The violet lives in the neutrals as
-   much as the accent, so the skin feels cohesive rather than neon or themed.
-   ───────────────────────────────────────────────────────────────────────── */
 [data-skin="tako"] {
   --code-color-scheme: dark;
   --color-app: #121014;
@@ -926,23 +787,6 @@ a.link-pill:focus-visible {
   --identity-grey: #827699;
 }
 
-/* ── Daylight ─────────────────────────────────────────────────────────────
-   Midnight's twin in light: near-white chrome, a neutral sidebar, white
-   floating surfaces and translucent ink for text and hairlines, so every
-   step is the same #1c1c1c ink at a different strength.
-
-   Its structural quirk is the user's own bubble: ink on a near-white page,
-   the one place a light skin carries inverted ink. That is what
-   --color-bubble-user-ink exists for, see the rule at the bottom of the
-   file. The surfaces are a short ladder: page #fcfcfc, sidebar and the
-   window's frame #f5f5f5, selected row #e4e4e4, a bot's message #efefef,
-   and white for the composer and menus.
-
-   Where a measured value misses AA its nearest passing step is used: the
-   tertiary ink is stronger than its 56%, and the accent, danger, success
-   and warning fills are their deeper tones, so white and their text clear
-   4.5:1 (pnpm check:contrast).
-   ───────────────────────────────────────────────────────────────────────── */
 [data-skin="daylight"] {
   --code-color-scheme: light;
   --frame-shade: 6%;
@@ -954,7 +798,6 @@ a.link-pill:focus-visible {
   --color-card: #efefef;          /* what a bot says: 6% ink on the page */
   --color-inset: #e9e9e9;         /* the search field */
   --color-control: #e2e2e2;       /* a chip on a card */
-  /* 24% ink: whole, the firm line; at /50, the 12% line between surfaces. */
   --color-hairline: #1c1c1c3d;
   --color-edge: #1c1c1c14;
 
@@ -1014,14 +857,6 @@ a.link-pill:focus-visible {
   --shadow-float: 0 4px 12px -1px rgb(28 28 28 / 0.08), 0 2px 4px -2px rgb(28 28 28 / 0.06);
 }
 
-/* ── Grok ──────────────────────────────────────────────────────────────────
-   The default. Read from the live Grok Bot app's --sand-* tokens and computed
-   styles (theme cursor-light): Daylight's palette, which was sampled from the
-   same app, in Geist and Geist Mono at the regular weight. Grok's quiet
-   ink (#1c1c1c8f) and 8% scrollbar miss 4.5:1 and 1.5:1 here, so those two
-   keep the nearest tone that clears them; the filled accent is Grok's
-   pressed blue (#126fd4), since white on #1680f3 is 3.9:1.
-   ───────────────────────────────────────────────────────────────────────── */
 [data-skin="grok"] {
   --code-color-scheme: light;
   --frame-shade: 6%;
@@ -1095,14 +930,6 @@ a.link-pill:focus-visible {
   --shadow-float: 0 4px 12px -1px rgb(28 28 28 / 0.08), 0 2px 4px -2px rgb(28 28 28 / 0.06);
 }
 
-/* ── Grok dark ─────────────────────────────────────────────────────────────
-   Grok Bot's dark theme, read from its --sand-* tokens and computed styles
-   (theme dark) in Geist: Midnight's ground and ink, Grok's dark
-   accent, status inks and translucent edges. Danger and success carry dark
-   ink, as the other dark skins do. It sets color-scheme too, so native
-   controls and every light-dark() (file glyphs, grok's per-colour fills)
-   take their dark side.
-   ───────────────────────────────────────────────────────────────────────── */
 [data-skin="grok-dark"] {
   color-scheme: dark;
   --code-color-scheme: dark;
@@ -1171,12 +998,6 @@ a.link-pill:focus-visible {
   --identity-grey: #827799;
 }
 
-/* ── Meadow ───────────────────────────────────────────────────────────────
-   The Tako brand look: a white page, a sidebar washed in the faintest
-   green, mint for the selected row and a calm green accent. The brand
-   green #1f8a52 carries white at only 4.3:1, so the filled accent is one
-   step deeper; the brand green stays as the accent border.
-   ───────────────────────────────────────────────────────────────────────── */
 [data-skin="meadow"] {
   --code-color-scheme: light;
   --frame-shade: 6%;
@@ -1241,13 +1062,6 @@ a.link-pill:focus-visible {
   --identity-grey: #786c90;
 }
 
-/* ── Pop ──────────────────────────────────────────────────────────────────
-   Cream paper, white cards, ink outlines and hard offset shadows. Light-only,
-   with an ink bubble for your own messages, so it takes the same @scope
-   treatment as Daylight. The brand grape #8b5cf6 carries white at
-   only 4.2:1, so the filled accent is one step deeper; the brand grape stays
-   as the accent border. Mint, butter and coral are fills for ink text only.
-   ───────────────────────────────────────────────────────────────────────── */
 [data-skin="pop"] {
   --code-color-scheme: light;
   --frame-shade: 6%;
@@ -1375,15 +1189,12 @@ a.link-pill:focus-visible {
   --identity-grey: #817598;
 }
 
-/* Every popover and menu in the menu tone, flat in Midnight and on a soft lift in Daylight. A popover's rim is its
-   border, never a ring, so clearing box-shadow leaves the rim. */
 .popover-surface {
   background-color: var(--color-menu);
 }
 :root:is([data-skin="midnight"], [data-skin="grok-dark"]) .popover-surface {
   box-shadow: none;
 }
-/* grok's dark menus edge in ink/10 */
 :root[data-skin="grok-dark"] .popover-surface {
   border-color: transparent;
 }
@@ -1391,8 +1202,6 @@ a.link-pill:focus-visible {
   box-shadow: 0 10px 20px -3px rgb(28 28 28 / 0.1), 0 4px 6px -4px rgb(28 28 28 / 0.1);
 }
 
-/* In Midnight and Daylight a primary action is a neutral pill: white on dark, black on light. Unlayered, so it wins
-   over the accent fill a call site may still carry. */
 :root:is([data-skin="midnight"], [data-skin="daylight"], [data-skin="grok"], [data-skin="grok-dark"]) .ui-button-primary {
   border-color: transparent;
   background: var(--color-ink);
@@ -1412,9 +1221,6 @@ a.link-pill:focus-visible {
   background: color-mix(in srgb, var(--color-ink) 15%, transparent);
 }
 
-/* A primary action that belongs to one bot wears that bot's flat bubble tone in every skin. Unlayered, like the
-   neutral pill above, so no utility repaints it. Its focus ring is the global one, 2px off the fill, so it reads on
-   any bot colour; a disabled one takes the same quiet colours as a disabled accent button. */
 .bot-button {
   border-color: transparent;
   background-color: var(--bot-button);
@@ -1479,8 +1285,6 @@ a.link-pill:focus-visible {
   src: local("Noto Sans Hebrew"), local("Arial Hebrew"), local("SF Hebrew");
   unicode-range: U+0590-05FF, U+FB1D-FB4F;
 }
-/* A reply's long unbroken text (a URL, a run of letters) wraps inside its bubble instead of running past the window.
-   Code blocks keep scrolling sideways; table cells keep their widths. */
 .chat-md :is(p, li, h1, h2, h3, h4, blockquote) { overflow-wrap: anywhere; }
 
 .chat-text,
@@ -1501,7 +1305,6 @@ a.link-pill:focus-visible {
 [data-chat-bubble="simple"] .chat-md > :where(:not(:first-child)) {
   margin-top: 10px;
 }
-/* A card under its own bot's bubble (and a bubble under its card) sits 12px below it, not the 16px between senders. */
 [data-simple-rows] > [data-tuck] > :first-child {
   margin-top: -4px;
 }
@@ -1509,12 +1312,9 @@ a.link-pill:focus-visible {
 [data-simple-rows] > [data-handoff-next] > :first-child {
   margin-top: -12px;
 }
-/* Arabic and Hebrew script needs the taller line the rest of the app gives it. */
 [data-chat-bubble="simple"] .chat-md [dir="rtl"] {
   line-height: 1.75;
 }
-/* a message still on its way: after a beat (a send that lands at once never shows it) it dims and says so, under the
-   bubble and outside its box, so the bubble keeps one size from the composer to the server's copy */
 @keyframes m-sending { to { opacity: 1; } }
 @keyframes m-sending-dim { to { opacity: .6; } }
 [data-chat-bubble][data-sending] { position: relative; animation: m-sending-dim .2s ease-out 1.2s forwards; }
@@ -1599,14 +1399,6 @@ body,
   }
 }
 
-/* ────────────────────────────────────────────────────────────────────────
-   FONTS
-   An optional interface-font override, independent of the skin (see
-   apps/web/src/lib/fonts.ts). `:root[data-font]` outranks the skins' `[data-skin]`
-   blocks, so the choice holds on every skin. No attribute = the skin's font.
-   Poppins is used when installed on the system; otherwise the stack falls
-   back to the system UI font.
-   ──────────────────────────────────────────────────────────────────────── */
 :root[data-font="system"] {
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -1635,15 +1427,11 @@ body {
   overflow: hidden;
 }
 
-/* Grok's text: 425 regular and 0.01em tracking (sand-letter-spacing-base). */
 :root:is([data-skin="grok"], [data-skin="grok-dark"]) body {
   font-weight: 425;
   letter-spacing: 0.01em;
 }
 
-/* Shared action rhythm. Existing skin tokens supply the colors and radius;
-   use utilities for placement and the control scale below for size, rather
-   than inventing another button size. */
 @layer components {
   .ui-button,
   .ui-icon-button {
@@ -1659,8 +1447,6 @@ body {
     transition: background-color 120ms ease, color 120ms ease;
   }
   .ui-button {
-    /* 4px + 20px line + 4px + a 1px border each side = 30px, so the 32px
-       min-height decides the box and the label sits on its center. */
     padding: 0.25rem 0.75rem;
     border: 1px solid transparent;
     background: var(--color-control);
@@ -1671,11 +1457,6 @@ body {
     padding: 0.375rem;
     color: var(--color-ink-secondary);
   }
-  /* Control scale. `.ui-button` is the 32px default; the size classes step
-     it down for dense rows and inline actions. Every step keeps weight 500
-     and a line box equal to its text height plus leading, so the label sits
-     on the box center. Radii reuse the skin tokens: rounded-lg for buttons,
-     full for pills and chips. */
   .ui-button-md {
     min-height: 1.75rem;
     gap: 0.375rem;
@@ -1712,8 +1493,6 @@ body {
     color: var(--color-accent-ink);
     filter: brightness(1.1);
   }
-  /* A pill-shaped action in the transcript: run and conversation chips,
-     "load earlier", the failed-turn Retry. Same 28px as `.ui-button-md`. */
   .ui-pill {
     display: inline-flex;
     max-width: 100%;
@@ -1737,7 +1516,6 @@ body {
     color: var(--color-ink);
   }
   button.ui-pill:disabled { opacity: 0.6; }
-  /* A static label: a digest, a count, a status. */
   .ui-chip {
     display: inline-flex;
     max-width: 100%;
@@ -1766,7 +1544,6 @@ body {
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
   }
-  /* One row of a popover menu: 30px, 14px, icon then label. */
   .ui-menu-row {
     display: flex;
     width: 100%;
@@ -1796,8 +1573,6 @@ body {
     cursor: not-allowed;
     opacity: 0.45;
   }
-  /* A secondary action in Midnight and Daylight: a faint ink wash with a hairline of ink. Layered, so a
-     call site's own fill (an ink pill, a danger outline) still wins. */
   :root:is([data-skin="midnight"], [data-skin="grok-dark"]) .ui-button {
     border-color: transparent;
     background: color-mix(in srgb, var(--color-ink) 8%, transparent);
@@ -1851,11 +1626,6 @@ body {
   }
 }
 
-/* Liquid glass: the surface for centred pop-ups (Settings, Apps, Triggers).
-   Every value is derived from the active skin's own tokens, so each of the
-   ten skins gets a glass of its own colour and no skin block changes. The
-   app behind stays visible, blurred, through a light scrim. Unlayered so a
-   leftover `bg-panel` on the same element cannot win. */
 .glass-surface {
   background: color-mix(in srgb, var(--color-menu) 62%, transparent);
   -webkit-backdrop-filter: blur(28px) saturate(170%);
@@ -1935,8 +1705,6 @@ body {
   }
 }
 
-/* Settings: cards and fields edge in one faint ink line. In Midnight and Daylight the sheet is opaque, in the page
-   colour, with no shadow; every other skin keeps its glass. */
 [data-settings-look] {
   --settings-edge: color-mix(in srgb, var(--color-ink) 8%, transparent);
 }
@@ -2020,9 +1788,6 @@ body {
   top: calc(-1 * var(--glass-reach, 0px));
   mask-image: linear-gradient(to top, black calc(100% - var(--glass-reach, 0px)), transparent);
 }
-/* A fading bar has no tint and no blur. What scrolls under it fades straight into the canvas: hidden
-   at the window edge, back to full strength over the last --glass-fade of the bar, which is the whole
-   of Simple mode's 60px header. A taller bar (find, a notice) stays plain canvas above that stretch. */
 .glass-bar[data-glass-fade] {
   --glass-fade: 60px;
 }
@@ -2032,12 +1797,7 @@ body {
   backdrop-filter: none;
   mask-image: none;
 }
-/* the top fade reaches a little past the bar, so a row scrolled up to the floating name pill has already gone soft by
-   the time it meets it (at the smallest window the pill sat on full-strength rows) */
 .glass-bar[data-glass-bar="top"][data-glass-fade]::before { bottom: -16px; }
-/* The frame publishes its bars' heights. Rows rest clear of the glass,
-   keyboard focus scrolls them clear, and the scrollbar runs only between the
-   bars (a bar over it would swallow the drag). */
 .glass-scroller {
   isolation: isolate;
   scroll-padding-top: var(--glass-top, 0px);
@@ -2051,9 +1811,6 @@ body {
   padding-top: var(--glass-top, 0px);
   padding-bottom: calc(var(--glass-bottom, 0px) + var(--glass-bottom-reach, 0px));
 }
-/* A scrolling list fades its own content out at an edge only while more of it lies past that edge, on an eased curve
-   so a row is clear again within a few pixels: rows and their hover and selected fills melt into whatever is behind
-   the list, with no band of colour laid over them. Put `scroll-fade-list` on the element that scrolls. */
 @property --fade-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --fade-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
 :is(.scroll-fade-list, .settings-scroll, .settings-nav, .ca-scroll) {
@@ -2080,9 +1837,6 @@ body {
     animation-range: 0 16px, calc(100% - 24px) 100%;
   }
 }
-/* The transcript and its composer share one centered column with a fixed cap. The transcript sits
-   inside the scroller's px-5; the dock spans the pane and holds the composer's own px-5, so it adds
-   that padding to the same cap and the composer's edges meet the transcript's. */
 .chat-column {
   margin-inline: auto;
   max-width: var(--chat-column-max);
@@ -2107,13 +1861,7 @@ body {
   }
 }
 
-/* Chat cards (questions, approvals, secrets, sign-ins, connectors, tables, the inbox card) are one surface, --chat-card,
-   set apart from the page by tone alone: no line, no lift. A dark skin's card is its raised composer tone; a light
-   skin's is the bot bubble's tone, since a white card on a near-white page only reads with a shadow under it. Pop keeps
-   its sticker card. Inside a card, dark skins use a 10% ring and 4% fills, light ones 12% and 6%. */
 :root {
-  /* every notice and error above the message box sits on this: a gentle tone a step off the page, so it reads as a
-     banner, not as words floating over the chat; light and dark alike */
   --color-notice: color-mix(in srgb, var(--color-ink) 6%, var(--color-app));
   --chat-card: var(--color-composer);
   --card-ring: color-mix(in srgb, var(--color-ink) 10%, transparent);
@@ -2123,7 +1871,6 @@ body {
   --card-lift: transparent;
 }
 :root:is([data-skin="atelier"], [data-skin="lagoon"], [data-skin="linen"], [data-skin="daylight"], [data-skin="grok"], [data-skin="meadow"], [data-skin="pop"]) {
-  /* a touch lighter than the bot bubble: 70% of its tone over the page */
   --chat-card: color-mix(in srgb, var(--color-card) 70%, var(--color-app));
   --card-ring: color-mix(in srgb, var(--color-ink) 12%, transparent);
   --card-fill: color-mix(in srgb, var(--color-ink) 6%, transparent);
@@ -2134,7 +1881,6 @@ body {
   --chat-card: var(--color-composer);
   --card-lift: color-mix(in srgb, var(--color-ink) 3.5%, transparent);
 }
-/* A table's header band is opaque, so a sticky first column's header cell covers the cells scrolling under it. */
 :root {
   --table-head: color-mix(in srgb, var(--color-ink) 5%, var(--chat-card));
   --table-line: color-mix(in srgb, var(--color-ink) 7%, transparent);
@@ -2169,9 +1915,6 @@ body {
     background-color: color-mix(in oklab, var(--color-ink) 6%, transparent);
   }
 }
-/* the tint shows only while someone moves with the keyboard (lib/focus-nav sets the flag on Tab or an arrow key):
-   focus a dialog puts on its first button when it opens, or that a click or Enter leaves behind, draws nothing.
-   Text fields keep the caret as their only cue. */
 :root[data-focus-nav] :focus-visible:not(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select, [contenteditable="true"], [role="textbox"])) {
   background-image: linear-gradient(color-mix(in srgb, var(--color-ink) 10%, transparent), color-mix(in srgb, var(--color-ink) 10%, transparent));
 }
@@ -2221,7 +1964,6 @@ body {
 @media (pointer: coarse) {
   .photo-zoom { height: 44px; margin-block: -10px; }
 }
-/* A menu row shows keyboard focus as its hover fill. */
 [role="menu"] :is(button, [role^="menuitem"]):focus-visible {
   outline: none;
   background-color: var(--color-menu-hover);
@@ -2239,13 +1981,6 @@ body {
   outline: none;
 }
 
-/* Text fields carry no line: a field drawn with a border (its own `border`
-   class, or a bordered wrapper holding it directly, as search pills do) is a
-   quiet ink-tinted fill instead (8%: a step darker than a card in a light
-   skin, lighter in a dark one, so a field never reads as a plain card), and nothing changes on hover, focus or
-   active (the caret is the focus cue). The border keeps its width, transparent,
-   so nothing reflows. Unlayered, so it wins over every bg-*, border-*, focus:*
-   and ring utility. */
 :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select)[class~="border"],
 :is(div, label, form, span)[class~="border"]:has(> :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select)),
 :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select)[class~="border"]:is(:hover, :focus, :active),
@@ -2286,7 +2021,6 @@ body {
 }
 ::-webkit-scrollbar-thumb:vertical { min-height: 40px; }
 ::-webkit-scrollbar-thumb:horizontal { min-width: 40px; }
-/* the thumb was inert, it never acknowledged the pointer */
 ::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:active {
   border-width: 1px;
@@ -2316,19 +2050,16 @@ body {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
 }
-/* new message settle-in: subtle, fast, GPU-only */
 @keyframes msg-in {
   from { transform: translateY(4px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
-/* the transcript's one row entrance (use-arrival-flow.ts rowEnter): a 12px rise at full opacity */
 @keyframes bubble-in {
   from { transform: translateY(12px); }
 }
 .reply-bubble-in {
   animation: bubble-in 240ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
 }
-/* mascot arrives at the tail */
 @keyframes turn-mascot-in {
   from { opacity: 0; transform: scale(0.82); }
   to { opacity: 1; transform: scale(1); }
@@ -2337,7 +2068,6 @@ body {
   from { opacity: 1; transform: scale(1); }
   to { opacity: 0; transform: scale(0.88); }
 }
-/* the reply grows up from the mascot, staying on the left edge */
 @keyframes turn-answer-in {
   from {
     opacity: 0;
@@ -2522,8 +2252,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
 /* Simple mode's typing row is quieter: the sheen runs from tertiary ink up to secondary. */
 .turn-phrase-quiet .thinking-shimmer { color: var(--color-ink-tertiary); }
 .turn-phrase-quiet .thinking-sheen > span::before { color: var(--color-ink-secondary); }
-/* rotating presence phrase: the new phrase fades in where the old one was;
-   only one is ever drawn */
 @keyframes turn-phrase-in {
   from { opacity: 0; }
 }
@@ -2577,12 +2305,8 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   .animate-rise { animation: none; }
   .animate-ripple, .animate-bolt { animation: none; }
   .step-open, .check-in, .progress-fill { animation: none; transition: none; }
-  /* The drawer still moves, it just arrives instantly. */
   aside { transition: none; }
 }
-/* The onboarding preview page flips this to show the reduced variant
-   without touching system settings; the welcome flow also reads it to skip
-   its view transitions. Mirrors the media block above for its own classes. */
 :root[data-reduced-motion="true"] .animate-rise,
 :root[data-reduced-motion="true"] .animate-pop-in,
 :root[data-reduced-motion="true"] .animate-pop-out,
@@ -3077,16 +2801,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   }
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Filled accent / danger / success surfaces
-
-   Components hardcode `text-white` on these fills (~20 call sites). That works
-   only as long as every skin's accent is dark enough to carry white, which
-   rules out any skin whose accent is meant to glow. Rather than edit twenty
-   components, the ink is taken from a token here; `text-white` and this rule
-   have equal specificity, and this file is loaded after Tailwind's utilities.
-   Midnight sets the token to #ffffff, so its rendering is unchanged.
-   ───────────────────────────────────────────────────────────────────────── */
 .bg-accent {
   color: var(--color-accent-ink);
 }
@@ -3096,17 +2810,10 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
 .bg-success {
   color: var(--color-success-ink);
 }
-/* Same mechanism, one skin deeper: Daylight paints the user's own bubble in
-   near-black on a near-white page, and the `text-ink` the composer and the
-   thread hardcode would be black on black. */
 .bg-bubble-user {
   color: var(--color-bubble-user-ink);
 }
 
-/* Daylight's inverted bubble is a dark surface, including its editor,
-   quoted replies and attachment controls. Keep their normal semantic tokens
-   together; overriding only the parent's color leaves explicit child ink dark.
-   Stop at a nested skin so the picker previews retain their own palettes. */
 @scope ([data-skin="daylight"]) to ([data-skin]) {
   .bg-bubble-user {
     --color-ink: #fcfcfc;
@@ -3128,7 +2835,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
     --color-success-ink: #070707;
   }
 }
-/* Grok inverts its own bubble the same way. */
 @scope ([data-skin="grok"]) to ([data-skin]) {
   .bg-bubble-user {
     --color-ink: #fcfcfc;
@@ -3151,8 +2857,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   }
 }
 
-/* Pop's own bubble is ink on cream: the same inverted context, with butter,
-   coral and mint as the fills that carry ink text on it. */
 @scope ([data-skin="pop"]) to ([data-skin]) {
   .bg-bubble-user {
     --color-ink: #ffffff;
@@ -3175,9 +2879,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   }
 }
 
-/* Pop's sticker look: ink outlines and hard offset shadows with no blur.
-   Unlayered, so it wins over the utilities it restyles. A picker miniature
-   is not a scope root, so its few pixels keep the plain palette. */
 @scope ([data-skin="pop"]:not([data-skin-preview])) to ([data-skin]) {
   .bg-bubble-user {
     box-shadow: 3px 3px 0 var(--color-accent-border);
@@ -3329,12 +3030,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   }
 }
 
-/* Disabled buttons.
-   Upstream fades them with `disabled:opacity-40`. On a dark ground that holds:
-   the button stays darker than the page and the white label survives. On a
-   light ground it inverts, Atelier's #a05f25 at 40% over white lands on
-   #d9bfa8, where white lettering measures 1.75:1 and effectively disappears.
-   So the disabled state gets its own colours instead of transparency. */
 button:disabled.bg-accent,
 button:disabled.bg-danger {
   background-color: var(--color-raised-hover);
@@ -3471,24 +3166,10 @@ button:disabled.bg-danger {
 :is([data-skin="daylight"], [data-skin="grok"]) {
   --menu-shadow: 0 10px 20px -3px rgb(28 28 28 / 0.1), 0 4px 6px -4px rgb(28 28 28 / 0.1);
 }
-/* sand-menu-radius */
 :is([data-skin="grok"], [data-skin="grok-dark"]) {
   --radius-menu: 16px;
 }
 
-/* ── Phone ─────────────────────────────────────────────────────────────────
-   Below the width where the sidebar stops being inline (SIDEBAR_INLINE in
-   apps/web/src/lib/use-media-query.ts, 768px), Midnight and Meadow take softer ground,
-   a firmer outline on the composer and rounder corners. Only tokens move, so
-   every surface follows without a component change; wider windows and the
-   other skins keep the values above.
-
-   Midnight lifts its near-black ground to a charcoal ramp; the ink tokens stay
-   as they are. Meadow's ground goes from white to the sidebar's pale green and
-   bot messages, menus and the composer stay white on it.
-
-   scripts/check-skin-contrast.mjs measures these as "<skin> (phone)", so the
-   AA pairs hold here exactly as on desktop. */
 @media (max-width: 767.98px) {
   /* The window's frame keeps the desktop ground at any width: the rail of places is a page 36px wide beside a full
      page, and both draw the frame's top bar or rail in one colour. */
@@ -3549,8 +3230,6 @@ button:disabled.bg-danger {
   -webkit-app-region: no-drag;
 }
 
-/* A bot's name in its own colour. Each skin sets a tone of the bot's palette that clears
-   4.5:1 on the thread (--color-app). The class below only picks the token. */
 .bot-identity[data-bot-color="green"] { color: var(--identity-green); }
 .bot-identity[data-bot-color="blue"] { color: var(--identity-blue); }
 .bot-identity[data-bot-color="red"] { color: var(--identity-red); }
@@ -3605,7 +3284,6 @@ button:disabled.bg-danger {
   .cloud-plan { transition: none; }
 }
 
-/* Trace waterfall: AI steps lavender, tools pale teal, errors red, each mixed into the skin's card so every skin keeps its contrast. */
 .trace-bar { border: 1px solid transparent; }
 .trace-bar-step {
   --trace-hue: #8b7cf6;
@@ -3636,8 +3314,6 @@ button:disabled.bg-danger {
   font-weight: inherit;
 }
 
-/* the chosen option of a segmented control: the card colour lifted off a soft track in a light skin. Dark skins have no
-   lighter card to lift to (the menu colour is the track's own surface), so the chosen pill is a lighter tone of ink. */
 .segmented-fill {
   background-color: var(--color-menu);
   box-shadow: 0 1px 2px rgb(28 28 28 / 0.08), 0 0 0 0.5px rgb(28 28 28 / 0.04);
@@ -3649,8 +3325,6 @@ button:disabled.bg-danger {
   }
 }
 
-/* voice call: in and state changes on the sheet curve (cubic-bezier(.1,.6,.3,1) 380 ms), out on the sheet's accelerating
-   exit (cubic-bezier(.4,0,1,1) 200 ms); the menu grows from the gear's corner; presses dip and spring back */
 @keyframes voice-call-rise {
   from { transform: translateY(18px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }

@@ -4,7 +4,6 @@ import { cn } from "@/lib/cn";
 import { isGlassDark, safeInsetPx, useGlassPill } from "../native-glass";
 import { PlatformContext } from "../platform";
 
-/** The short pill a viewer shows after an action lands ("Copied", "Saved"), over its foot. */
 export function ViewerNote({ show, text, failed = false, dark = false }: { show: boolean; text: string; failed?: boolean; dark?: boolean }) {
   const glass = useContext(PlatformContext)?.glass;
   const native = useGlassPill(

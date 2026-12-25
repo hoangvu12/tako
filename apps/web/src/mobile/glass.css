@@ -59,7 +59,6 @@ html[data-mobile-glass] .tako-mobile .m-swipe-reply[data-armed] {
   color: var(--color-ink);
 }
 
-/* glass answers a touch by swelling toward the finger and brightening, where the shell's solid controls sink */
 html[data-mobile-glass] .tako-mobile .mobile-glass.mobile-press { transition: scale .32s var(--m-glass-spring), background-color .18s ease; }
 html[data-mobile-glass] .tako-mobile .mobile-glass.mobile-press:active:not(:disabled),
 html[data-mobile-glass] .tako-mobile .mobile-glass.mobile-press[data-opening] {
@@ -69,7 +68,6 @@ html[data-mobile-glass] .tako-mobile .mobile-glass.mobile-press[data-opening] {
   transition-timing-function: var(--m-ease-out), ease;
 }
 
-/* content runs under the floating bar instead of stopping at a solid band: it softens and fades toward the top edge */
 html[data-mobile-glass] .tako-mobile .mobile-edge {
   background: linear-gradient(to bottom, color-mix(in srgb, var(--color-app) 76%, transparent), color-mix(in srgb, var(--color-app) 36%, transparent) 60%, transparent);
   -webkit-backdrop-filter: blur(7px);
@@ -78,7 +76,6 @@ html[data-mobile-glass] .tako-mobile .mobile-edge {
   mask-image: linear-gradient(to bottom, #000 58%, transparent);
 }
 
-/* a sheet that hugs its content is a pane of glass over the page */
 html[data-mobile-glass] .tako-mobile .mobile-sheet[data-sheet-fit] {
   background-color: color-mix(in srgb, var(--color-app) 80%, transparent);
   -webkit-backdrop-filter: blur(28px) saturate(1.8);
@@ -87,7 +84,6 @@ html[data-mobile-glass] .tako-mobile .mobile-sheet[data-sheet-fit] {
 }
 html[data-mobile-glass][data-skin="grok-dark"] .tako-mobile .mobile-sheet[data-sheet-fit] { box-shadow: inset 0 1px 0 rgb(255 255 255 / .12); }
 
-/* the segmented control: a capsule track, and one raised thumb that slides to the chosen segment and swells while held */
 html[data-mobile-glass] .tako-mobile [data-segmented] {
   --seg-pad: 3px;
   position: relative;
@@ -133,10 +129,8 @@ html[data-mobile-glass] .tako-mobile [data-segmented] > button {
 html[data-mobile-glass] .tako-mobile [data-segmented] > button:is([aria-selected="true"], [aria-pressed="true"]),
 html[data-mobile-glass] .tako-mobile [data-segmented] > button[aria-pressed="true"] > span { color: var(--color-ink); }
 html[data-mobile-glass] .tako-mobile [data-segmented] :is([data-segmented-pill], [data-tab-fill]) { display: none; }
-/* the thumb's lens is the pressed state; the shared phone layout's dimming would grey the label under it */
 html[data-mobile-glass] .tako-mobile :is([data-segmented] > button, [role="switch"]):active { opacity: 1; }
 
-/* switches: the system's wide track and capsule thumb; held, the thumb swells into a clear lens over the track */
 html[data-mobile-glass] .tako-mobile :is(.mobile-switch, button[role="switch"]:not(.mobile-row)) {
   width: 62px;
   height: 28px;

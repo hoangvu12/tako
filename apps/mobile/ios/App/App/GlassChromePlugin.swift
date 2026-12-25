@@ -45,8 +45,6 @@ public class GlassChromePlugin: CAPPlugin, CAPBridgedPlugin {
 
     private var chrome: AnyObject?
 
-    /// The page asks once at startup: the chrome is built then, hidden, so the first chat opened never waits for its
-    /// glass views to be made.
     @objc func supported(_ call: CAPPluginCall) {
         if #available(iOS 26.0, *) {
             // a page that asks has just loaded, maybe in place of one the system reclaimed with a chat open: the chrome
@@ -334,7 +332,6 @@ enum KeyboardTrace {
     }
 }
 
-/// A vertical fade from one colour, solid down to `solidUntil` (0...1), clear at the bottom.
 final class GradientView: UIView {
     override class var layerClass: AnyClass { CAGradientLayer.self }
 
@@ -345,7 +342,6 @@ final class GradientView: UIView {
     }
 }
 
-/// Lets touches through everywhere but on its own controls.
 class PassthroughView: UIView {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let hit = super.hitTest(point, with: event)
@@ -645,7 +641,6 @@ private final class SlotButton: DiscButton {
         let fillChanged = backgroundColor != fill
         guard glyphChanged || fillChanged else { return }
         let image = UIImage(systemName: name, withConfiguration: configuration)?.withRenderingMode(.alwaysTemplate)
-        // a button just made arrives with its own entrance (or none): it starts in its colours
         let first = symbol.isEmpty
         symbol = name
         ink = newInk
@@ -696,8 +691,6 @@ struct Frame {
 
 @available(iOS 26.0, *)
 final class ChatGlassChrome: NSObject, UITextViewDelegate {
-    /// The reference composer's metrics (the page's mobile.css draws the same): 48 high, 32pt controls 8 in from the
-    /// capsule's edge and 8 apart, the field 10 after the +.
     private static let capsuleHeight: CGFloat = 48
     private static let replyHeight: CGFloat = 32
     private static let replyGap: CGFloat = 4
@@ -728,7 +721,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
     private let liveDot = UIView()
 
     private let composer = PassthroughView()
-    /// the chat shows beside the list (iPhone Duo's inner screen): the list's bar stays and nothing slides
     private var split = false
     private let jump = PassthroughView()
     private let jumpMotion = PassthroughView()
@@ -757,13 +749,9 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
     private var listening = false
     private var actions: [UIButton] = []
     private var actionKinds: [String] = []
-    /// the page's last buttons, and the colours it last gave Send, so the field's first character can show Send at once
     private var lastButtons: [[String: Any]] = []
     private var sendPaint: [String: Any] = [:]
-    /// the page's text size over the system body size; 0 until the page says, and the field follows Larger Text alone
     private var fontScale: CGFloat = 0
-    /// The page's 24 line for 17 text, times its scale: the field's lines stand as tall as the page's, so a wrapping
-    /// draft grows both composers by the same steps.
     private var lineHeight: CGFloat = 24
 
     /// iOS 26 interactive glass: the capsule answers a touch by growing and brightening, as the system's glass buttons do
@@ -788,11 +776,8 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
     private var composerSuppressed = false
     private var jumpShown = false
     private var jumpHandoff = false
-    /// the page draws its own chrome in the same place (a sheet over the chat), or did until now: the two swap at once,
-    /// never crossfade, or both show (or neither) for the length of the fade
     private var handoff = false
     private var instant = false
-    /// a call's bar has the composer's place on the page
     private var inCall = false
     private var returnSends = true
     private var textSeq = 0
@@ -807,32 +792,23 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
     private var name = ""
     private var titleRect: CGRect?
 
-    /// the chat page's distance right of where it rests: the header and composer sit on it, so they move with it
     private var offset: CGFloat = 0
     private var slideEnd: CFTimeInterval = 0
     private var sliding: Bool { CACurrentMediaTime() < slideEnd }
     private static let slideKey = "page-slide"
 
-    /// from the composer's bottom to the line it rests on: the home indicator's edge, or the keyboard's top
     private var gap: CGFloat = 8
     private var jumpGap: CGFloat = 68
     private var keyboardOverlap: CGFloat = 0
-    /// where the page rests the composer; with the keyboard up it widens to `typingInset` from each edge
     private var restingFrame: CGRect = .zero
     private static let typingInset: CGFloat = 6
 
-    /// The composer's keyboard is moving the page: the whole web view rises with it, in the same animation, and the page
-    /// takes the space itself only once the keyboard has stopped (see `keyboardSettled`).
     private var keyboardRide = false
-    /// how far the page is lifted now; it rises less than the keyboard by the empty space under a short transcript
     private var lift: CGFloat = 0
-    /// the empty space under the transcript's last row, as the page last measured it at rest
     private var transcriptRoom: CGFloat = 0
     private var keyboardMove = 0
-    /// a keyboard move came while the host had no window, so the composer and lift still stand where it found them
     private var keyboardMissed = false
     private var fieldEditing = false
-    /// the page's status bar band, drawn here while the page is lifted out from under it
     private let topBand = GradientView()
     private var ground: UIColor?
 
@@ -852,7 +828,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         build(mainHost: mainHost, webHost: webHost)
         flights.view.frame = mainHost.bounds
         flights.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        // under every glass surface and over the page: the composer's glass shows the words leaving through it
         mainHost.insertSubview(flights.view, at: 0)
     }
 
@@ -978,7 +953,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
-    /// the page's own frame at rest, nearly the full width while typing
     private func applyComposerWidth() {
         let typing = keyboardOverlap > 0 && (mainHost?.bounds.width ?? 0) > 0 && !split
         leading.constant = typing ? Self.typingInset : restingFrame.minX
@@ -994,9 +968,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         return -(max(mainHost?.safeAreaInsets.bottom ?? 0, keyboardOverlap) + jumpGap + growth)
     }
 
-    /// The composer rides the keyboard in the keyboard's own animation: the duration and curve its notification carries.
-    /// With the composer's own field focused the page rides in the same animation, lifted whole by a transform: one
-    /// clock for the keyboard, composer and transcript, and no page layout until the keyboard has stopped.
     @objc private func keyboardWillChangeFrame(_ note: Notification) {
         guard mainSheetFreeze != .active else { return }
         guard let host = mainHost, let info = note.userInfo, let end = (info[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
@@ -1051,8 +1022,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
 
     @objc private func becameActive() { dropStrandedLift("active") }
 
-    /// The page is lifted for a keyboard the field no longer has (back from the background, a page reload): it comes
-    /// down at once.
     func dropStrandedLift(_ why: String) {
         guard lift > 0, !text.isFirstResponder, !fieldEditing else { return }
         settleKeyboardGone(why)
@@ -1094,8 +1063,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         page?.keyboardLift = value
     }
 
-    /// The keyboard has stopped: the page lays itself out for it and offsets its scroll by the lift in one frame, so
-    /// nothing on screen moves. Back down, the page is whole again and the band goes.
     private func keyboardSettled(height: CGFloat, lift: CGFloat) {
         KeyboardTrace.log("settled", ["overlap": height, "lift": lift])
         emit(["type": "keyboard", "height": height, "lift": lift, "settled": true])
@@ -1116,8 +1083,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
             topBand.isHidden = false
         }
     }
-
-    // MARK: riding on the page
 
     private var slidingViews: [UIView] {
         var views: [UIView] = [header, composer, jump]
@@ -1148,7 +1113,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         }
     }
 
-    /// The chat's page is gone: Home's bar is the list's again, whole and in place.
     func pageGone() {
         flights.cancelAll()
         headerPopping = false
@@ -1260,10 +1224,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         if state != nil { keepOnTop() }
     }
 
-    /// Plays the page's own slide: the same positions, one per 60 Hz frame and linear between, which is what the page
-    /// hands its compositor in the same frame. Both views share one transaction, so they start together.
-    /// The page's slide started `elapsed` seconds before its message got here (the bridge hop): the chrome starts that far
-    /// into the same path, so it sits on the page from its first frame instead of trailing it.
     func slide(_ points: [CGFloat], duration: TimeInterval, elapsed: TimeInterval = 0) {
         guard let to = points.last else { return }
         let skipped = min(max(0, elapsed), Self.maxCatchUp)
@@ -1294,16 +1254,13 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         headerPopping = to > 0.5
     }
 
-    /// a message older than this is a stalled page, not a bridge hop: the chrome plays the rest from where it is due
     private static let maxCatchUp: TimeInterval = 0.12
 
-    /// Seconds since a page clock reading in epoch milliseconds (performance.timeOrigin + now()), 0 without one.
     static func sinceEpoch(ms: Double?) -> TimeInterval {
         guard let ms, ms > 0 else { return 0 }
         return max(0, Date().timeIntervalSince1970 - ms / 1000)
     }
 
-    /// A finger took the page mid-slide: the chrome stays where it is drawn, and follows the page's frames from here.
     func stopSlide() {
         guard sliding else { return }
         let drawn = (header.layer.presentation()?.value(forKeyPath: "transform.translation.x") as? NSNumber).map { CGFloat($0.doubleValue) }
@@ -1321,8 +1278,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         button.accessibilityLabel = label
         button.addAction(UIAction { _ in action() }, for: .touchUpInside)
     }
-
-    // MARK: state from the page
 
     func apply(_ state: [String: Any]) {
         if mainSheetFreeze == .active {
@@ -1348,7 +1303,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
             ground = color
             webHost?.backgroundColor = color
             mainHost?.superview?.backgroundColor = color
-            // a band already over the status bar takes the new ground too (a light or dark switch with the keyboard up)
             if changed && !topBand.isHidden { showTopBand() }
         }
         let splitNow = state["split"] as? Bool ?? false
@@ -1359,8 +1313,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         let jumpHanding = state["jumpHandoff"] as? Bool ?? false
         let headerData = state["header"] as? [String: Any]
         let wanted = state["composer"] as? [String: Any]
-        // off its resting place the chrome is riding a page in or out: it comes and goes with the page, never fades. A
-        // call's bar coming into the composer's place, or leaving it, crossfades with the composer instead
         instant = ((handing || handoff) && !calling && !inCall) || sliding || abs(offset) > 0.5
         let jumpInstant = jumpHanding || jumpHandoff || sliding || abs(offset) > 0.5 || (headerData == nil && wanted == nil)
         handoff = handing
@@ -1373,7 +1325,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         if wanted != nil { ackComposer() }
     }
 
-    /// tells the page whether the composer it asked for is on screen, so it hides its own only then
     private func ackComposer() {
         let shown = mainHost != nil && composerShown && composer.superview === mainHost && (!composer.isHidden || composerSuppressed)
         KeyboardTrace.log("composer ack", ["shown": shown ? 1 : 0, "host": mainHost == nil ? 0 : 1])
@@ -1388,7 +1339,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         emit(event)
     }
 
-    /// Where the field's words sit in the page's own coordinates, so a sent bubble can start exactly on them.
     private func wordsInPage() -> [String: Any]? {
         guard let page, let font = text.font else { return nil }
         let inset = text.textContainerInset
@@ -1460,7 +1410,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         if pill.frame != frame { pill.frame = frame }
     }
 
-    /// name and avatar swap in one go, with no crossfade: a new chat's pill is drawn before its header shows
     private func refreshPill() {
         var title = AttributedString(name)
         title.font = UIFont.systemFont(ofSize: 17, weight: .medium)
@@ -1639,7 +1588,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         }
     }
 
-    /// The jump to the latest grows in from below and leaves the way it came, as the page's own does.
     private static let jumpTiming = (inSeconds: 0.12, outSeconds: 0.22, scale: CGFloat(0.7), drop: CGFloat(4))
 
     private static func jumpAnimator(_ duration: TimeInterval, _ animations: @escaping () -> Void) -> UIViewPropertyAnimator {
@@ -1649,8 +1597,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         return animator
     }
 
-    /// Dictation shows in the capsule itself: the waveform and what it has heard take the field's place in one crossfade,
-    /// and the field (with any draft) comes back the same way when it stops, is discarded or fails.
     private func setListening(_ heard: String?, spoken: Bool) {
         voice.text = heard
         voice.textColor = spoken ? .label : .placeholderText
@@ -1677,10 +1623,7 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0.12 : 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: change, completion: done)
     }
 
-    /// the round button at the end of the pill: the mic at rest, Send once there is text, Stop while the bot works, keep
-    /// while listening
     private static let slotKinds: Set<String> = ["mic", "send", "micSend", "stop", "waits", "keep", "call"]
-    /// the small control beside it: the mic, or discard while listening; one turns into the other in place
     private static let besideKinds: Set<String> = ["mic", "discard"]
 
     private func applyActions(_ buttons: [[String: Any]]) {
@@ -1689,8 +1632,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         let kinds = buttons.map { $0["kind"] as? String ?? "" }
         if kinds != actionKinds {
             let oldKinds = actionKinds
-            // the mic beside the round button (Send, or a working bot's Stop): it springs out of the round button and
-            // slips back into it, as composer-mic-in and composer-mic-out do on the page
             let hadBeside = oldKinds.dropLast().contains { Self.besideKinds.contains($0) }
             let hasBeside = kinds.dropLast().contains { Self.besideKinds.contains($0) }
             // the slot keeps one button and one frame through mic, Send and Stop: only its symbol changes
@@ -1699,8 +1640,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
                       Self.slotKinds.contains(was), Self.slotKinds.contains(now) else { return nil }
                 return last
             }()
-            // the mic beside turns into discard as listening starts, and back as it ends
-            // the mic stays through the call turning into Send as well, where the round button itself is made anew
             let besideKept: UIButton? = {
                 guard oldKinds.count == 2, kinds.count == 2, Self.besideKinds.contains(oldKinds[0]),
                       Self.besideKinds.contains(kinds[0]) else { return nil }
@@ -1730,7 +1669,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
                 if Self.besideKinds.contains(kind) && hadBeside && !hasBeside && keep != nil {
                     ComposerMotion.leave(button) { button.removeFromSuperview() }
                 } else if button === oldLast && slotTaken {
-                    // the end of the pill is never empty: what was there shrinks out as its successor grows in over it
                     ComposerMotion.slotOut(button) { button.removeFromSuperview() }
                 } else {
                     button.removeFromSuperview()
@@ -1760,7 +1698,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         case "followUp": (name, size, weight) = ("chevron.up", 15, .semibold)
         case "discard": (name, size, weight) = ("xmark", 15, .semibold)
         case "keep": (name, size, weight) = ("checkmark", 15, .bold)
-        // the call is the mic's quiet twin beside it: the same disc, glyph size and weight
         case "call": (name, size, weight) = ("waveform", 17, .semibold)
         case "hangUp": (name, size, weight) = ("phone.down.fill", 15, .semibold)
         default: (name, size, weight) = ("circle", 15, .semibold)
@@ -1768,8 +1705,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         return (name, UIImage.SymbolConfiguration(pointSize: size, weight: weight))
     }
 
-    /// Only Send (and keeping what dictation heard) is a filled disc, in the bot's colours; every other control in the
-    /// slot is a plain glyph in the page's ink. Symbol, fill and ink change together in one animation
     private func paint(_ button: UIButton, kind: String, fill: String?, ink: String?) {
         guard let slot = button as? SlotButton else { return }
         let prominent = kind == "send" || kind == "micSend" || kind == "keep"
@@ -1820,7 +1755,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
             if visible { reassert(view) }
             return
         }
-        // a view riding a page's slide goes off with it and is hidden by the first update after the slide
         if !visible && sliding { return }
         self[keyPath: shownKey] = visible
         let targetAlpha: CGFloat = visible ? (view === header && abs(offset) > 0.5 ? headerAlpha(for: offset) : 1) : 0
@@ -1838,7 +1772,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         }
     }
 
-    /// The page says this view shows: whatever hid it since (an animation cut short, a view put over it) is undone.
     private func reassert(_ view: UIView) {
         guard let host = mainHost, !(view === header && (headerPopping || abs(offset) > 0.5)), !(view === composer && composerSuppressed) else { return }
         let lost = view.superview !== host || view.isHidden || (view.alpha < 1 && view.layer.animationKeys()?.isEmpty != false)
@@ -1859,12 +1792,9 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         keepOnTop()
     }
 
-    /// Ends a view's fades, never the page slide it plays.
     private func stopFades(_ view: UIView) {
         for key in view.layer.animationKeys() ?? [] where key != Self.slideKey { view.layer.removeAnimation(forKey: key) }
     }
-
-    // MARK: layout
 
     private func prepareStrip(_ view: UIView, active: Bool, frame: CGRect) {
         guard active && view.isHidden else { return }
@@ -1889,8 +1819,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         replyBar.setThumbnail(nil)
     }
 
-    /// `animated` false when the page set the text (a send clearing it): the page re-pins the chat to the new height in
-    /// the same frame, so the capsule must not spring there behind it
     private func layoutComposer(animated: Bool = true) {
         let w = width.constant
         let line = lineHeight
@@ -1913,8 +1841,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         let attachmentRect = CGRect(x: attachmentInset, y: (hasReply ? Self.inset + replyExtra : attachmentInset), width: max(0, w - attachmentInset * 2), height: Self.attachmentHeight)
         prepareStrip(replyBar, active: hasReply, frame: replyRect)
         prepareStrip(attachmentBar, active: hasAttachments, frame: attachmentRect)
-        // the discs sit on the capsule's bottom edge and the field fills it: they move in the capsule's own animation, or
-        // a wrapping line drops them to the new bottom at once while the capsule is still growing toward it
         let place = { [self] in
             replyBar.frame = replyRect
             attachmentBar.frame = attachmentRect
@@ -1982,9 +1908,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
 
     @objc private func capsuleTapped() { focus() }
 
-    // MARK: text
-
-    /// The chat is gone (or the page reloaded): the next one's text comes with a fresh sequence, and the field starts empty.
     func resetText() {
         textSeq = 0
         nativeEdit = 0
@@ -2002,7 +1925,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
     /// comes for the words within `SendFlights.refuseAfter`. A refused send's words go back into the field before
     /// anything typed since.
     private var pageAnswersSends = false
-    /// words put back in the field while no page was there to be told
     private var wordsUnseenByPage = false
     private var flightPlan: SendFlightTarget?
     private func launchFlight() -> Int? {
@@ -2029,8 +1951,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
             self.putBack([words])
             return true
         }
-        // the words wait in the field for their bubble; the field's hint would show through them meanwhile. Words already
-        // on their way leave it at once, as Messages' do
         placeholder.alpha = 0
         if plan != nil { revealPlaceholder(after: 0) }
         emptyField()
@@ -2042,12 +1962,10 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         flights.answered(id, took: took)
     }
 
-    /// The words of sends no page answered, oldest first; their flights stay until `pageGone`.
     func strandedWords() -> [String] {
         flights.unanswered()
     }
 
-    /// Words of refused or stranded sends go back into the field ahead of whatever was typed since, and the page is told.
     func putBack(_ returned: [String]) {
         let back = returned.filter { !$0.isEmpty }
         guard !back.isEmpty else { return }
@@ -2078,7 +1996,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         UIView.animate(withDuration: 0.15, delay: delay) { self.placeholder.alpha = 1 }
     }
 
-    /// A target in the page's coordinates, in the flights' own.
     private func inFlights(_ target: SendFlightTarget) -> SendFlightTarget? {
         guard let page else { return nil }
         var moved = target
@@ -2145,7 +2062,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         if value.isEmpty, !pageAnswersSends { flights.tookOldest() }
         guard current else { return }
         textSeq = seq
-        // a send the page took and then refused comes back as its words: their copy still on its way goes
         if !value.isEmpty { flights.wordsReturned(value) }
         if text.text != value {
             text.text = value
@@ -2159,7 +2075,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         }
     }
 
-    /// The field's text at the size the page draws its own: the system body size times the page's scale.
     private func applyFontScale(_ scale: CGFloat) {
         guard abs(scale - fontScale) > 0.001 else { return }
         fontScale = scale
@@ -2273,15 +2188,11 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         showSendForFirstCharacter(textView.text ?? "")
     }
 
-    /// The page turns the end of the pill into Send a bridge round trip after the first character lands; a tap in that
-    /// gap pressed the call or the mic. The field shows Send itself as the text arrives, as the page will.
     private func showSendForFirstCharacter(_ value: String) {
         let buttons = withSendForText(lastButtons, value)
         if buttons.map({ $0["kind"] as? String ?? "" }) != actionKinds { applyActions(buttons) }
     }
 
-    /// While the field holds words the end of the pill is Send: a page update still on its way from before they landed
-    /// (its mic or its call) never turns it back for a frame.
     private func withSendForText(_ buttons: [[String: Any]], _ value: String? = nil) -> [[String: Any]] {
         let typed = value ?? text.text ?? ""
         guard !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let last = buttons.last?["kind"] as? String,
@@ -2306,12 +2217,9 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         emit(["type": "focus", "focused": false])
     }
 
-    // MARK: images
-
     static let headerSymbols = ["back": "chevron.left", "right": "display", "jump": "arrow.down"]
     static let headerGlyph = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
 
-    /// Each header symbol as a black-on-clear png the page uses as a mask, with its size in points.
     static func glyphImages() -> [String: Any] {
         var out: [String: Any] = [:]
         for (key, name) in headerSymbols {
@@ -2329,7 +2237,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         UIImage.fromDataURL(url)
     }
 
-    /// pixel art stays crisp: nearest neighbour, then the 30pt circle the pill shows
     private static func pixelScaled(_ image: UIImage, to size: CGSize) -> UIImage {
         let format = UIGraphicsImageRendererFormat.preferred()
         let rendered = UIGraphicsImageRenderer(size: size, format: format).image { context in
@@ -2341,8 +2248,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
     }
 }
 
-/// The desktop composer's swaps (src/styles/composer.css) in UIKit: the same curves and durations, so a turn starting
-/// and ending moves the same on both. Reduce Motion keeps the fades and drops the travel.
 @available(iOS 26.0, *)
 private enum ComposerMotion {
     static let glyphEase = UICubicTimingParameters(controlPoint1: CGPoint(x: 0.22, y: 1), controlPoint2: CGPoint(x: 0.36, y: 1))
@@ -2356,8 +2261,6 @@ private enum ComposerMotion {
         animator.startAnimation(afterDelay: delay)
     }
 
-    /// composer-mic-in: the mic springs out of the round button (Send, or Stop) from 10pt toward it and .6 of its size
-    /// (420ms on --composer-bounce, a few percent of give, 40ms late)
     static func micIn(_ button: UIButton) {
         button.alpha = 0
         if reduced { run(0.2, glyphEase) { button.alpha = 1 }; return }
@@ -2368,7 +2271,6 @@ private enum ComposerMotion {
         }
     }
 
-    /// send arriving with the first character: m-pop, from .9 on the release spring
     static func popIn(_ button: UIButton) {
         button.alpha = 0
         if reduced { run(0.2, glyphEase) { button.alpha = 1 }; return }
@@ -2376,13 +2278,10 @@ private enum ComposerMotion {
         UIView.animate(springDuration: 0.34, bounce: 0.2) { button.alpha = 1; button.transform = .identity }
     }
 
-    /// the round button's successor taking the end of the pill: the old one shrinks to .9 and fades on the glyph curve
-    /// while the new one pops in over it, so the slot never shows a frame with nothing in it
     static func slotOut(_ button: UIButton, done: @escaping () -> Void) {
         run(reduced ? 0.12 : 0.16, glyphEase, { button.alpha = 0; if !reduced { button.transform = CGAffineTransform(scaleX: 0.9, y: 0.9) } }, done: done)
     }
 
-    /// composer-mic-out: the mic beside the round button slips back into it (150ms) as the field empties or the turn ends
     static func leave(_ button: UIButton, done: @escaping () -> Void) {
         run(0.15, leaveEase, { button.alpha = 0; if !reduced { button.transform = CGAffineTransform(translationX: 10, y: 0).scaledBy(x: 0.6, y: 0.6) } }, done: done)
     }
@@ -2400,7 +2299,6 @@ private extension UIColor {
     }
 }
 
-/// A long press on the composer's Send that fires once and cancels the tap under it.
 private final class SendHold: UILongPressGestureRecognizer {
     private let fire: () -> Void
     init(_ fire: @escaping () -> Void) {

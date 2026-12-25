@@ -1,5 +1,3 @@
-// The surfaces' words, in the person's language, sent with each summary: the island and the dock load no language
-// pack of their own. Keys here are the snapshot's `labels`; values with {name} or {count} are filled in on the surface.
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import type { AmbientLabel } from "./say";

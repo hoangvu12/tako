@@ -4,7 +4,6 @@ import { readFirstChat } from "./startup-reads";
 
 const CHAT = { bots: [{ id: "bot-7" }] };
 
-/** A server that answers `GET /api/boot` with `bootStatus` and the chat snapshot alone with CHAT; `asked` lists the reads. */
 function server(bootStatus: number) {
   const asked: string[] = [];
   const read = async <T,>(path: string): Promise<T> => {

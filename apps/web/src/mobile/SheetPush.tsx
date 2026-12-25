@@ -92,11 +92,9 @@ export interface SheetPushProps {
   pageId?: string;
   bodyClassName?: string;
   flush?: boolean;
-  /** Children draw their own bar and scroller (e.g. StackPage or ConnectAppsWindow). */
   bare?: boolean;
   actions?: SheetAction[];
   webBarActions?: ReactNode;
-  /** Prominent trailing text button in the native iOS bar (e.g. Save / Done). */
   primaryAction?: { label: string; role?: "done" | "confirm"; disabled?: boolean; onPress: () => void };
   swipeBack?: boolean;
   onBack?: () => void;

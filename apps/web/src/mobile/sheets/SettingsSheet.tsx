@@ -53,7 +53,6 @@ export function phoneIdentity(connections: readonly MobileConnectionRecord[], ac
   return { kind: "none" };
 }
 
-/** A label a person would recognise for where these bots live: never an address like 127.0.0.1:5331 or a URL. */
 export function readableWorkspace(label: string | null | undefined): string | null {
   const value = label?.trim();
   if (!value) return null;
@@ -81,9 +80,6 @@ export function removePlaceCopy(place: Pick<Place, "name">): { heading: string; 
 
 const SETTINGS_PAGES: readonly string[] = ["aboutYou", "language", "textSize", "voice", "notifications", "routines", "skills", "vault", "updates", "whatsNew", "advanced"];
 
-/** Settings is a stack inside one sheet, as iOS Settings: the grouped list, and each page pushed over it with the
- * system's slide and edge swipe back. Notifications, routines, apps and the vault are the same pages the rest of the
- * app opens as sheets, drawn here as pages, so nothing in Settings leaves it. */
 export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet, open, onClose, onOpenSheet, onOpenChat }) => {
   const { state } = useStore();
   const placesState = usePlaces(state.connected === true);

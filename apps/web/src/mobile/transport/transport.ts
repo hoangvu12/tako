@@ -310,7 +310,6 @@ export function installTransport(transport: PhoneTransport): () => void {
   const previous = installed;
   const streamFetch = (window as Window & { CapacitorWebFetch?: typeof fetch }).CapacitorWebFetch ?? originalFetch;
   const sendWorkspace = originalFetch.bind(window);
-  // every answer from the place proves it is reachable, whatever the live stream is doing
   const noteAnswer = (response: Response) => {
     if (placeAnswered(response)) noteWorkspaceAnswer();
     return response;
@@ -357,7 +356,6 @@ export function installTransport(transport: PhoneTransport): () => void {
         if (url.host === window.location.host && ["ws:", "wss:", window.location.protocol].includes(url.protocol) && url.pathname.startsWith("/api/") && !url.username && !url.password) {
           target = new URL(`${url.pathname}${url.search}`, workspace);
           target.protocol = workspace.protocol === "https:" ? "wss:" : "ws:";
-          // the sync branch's server must accept access_token on authenticated viewer upgrades.
           if (workspace.protocol === "https:" && transport.token) target.searchParams.set("access_token", transport.token);
         }
       } catch {}

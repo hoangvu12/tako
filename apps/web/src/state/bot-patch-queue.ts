@@ -49,17 +49,13 @@ export type BotUpdatePatch = Partial<
   computer?: Bot["computer"] | null;
   connectorTools?: Bot["connectorTools"] | null;
   connectorScopes?: Bot["connectorScopes"] | null;
-  /** null: talks to every bot again. */
   peers?: string[] | null;
-  /** null: back to the automatic backup. */
   fallback?: Bot["fallback"] | null;
   /** The server's proof the local-auto warning was shown: wire-only, never folded into bot state. */
   acknowledgeLocalAuto?: boolean;
   applyToAllThreads?: boolean;
   keepThreadModels?: boolean;
-  /** With modelSelection: the thread this client shows. Body only: Bot.threadId is the server's selection. */
   threadId?: string;
-  /** The conversation to make main ("Set as main thread"); null clears it. Body only: the bot shows it as mainThreadId. */
   mainThreadChoice?: string | null;
 };
 
@@ -104,7 +100,6 @@ export interface BotPatchQueueOptions {
 export interface BotPatchQueue {
   enqueue: (botId: string, patch: BotUpdatePatch, fallback: BotAnnouncement) => void;
   flush: (botId: string) => Promise<BotAnnouncement | null>;
-  /** Sends every edit still waiting out its pause now: the page is going away. */
   flushAll: () => void;
   overlayFor: (botId: string) => BotStatePatch;
   cancel: (botId: string) => void;
@@ -143,7 +138,6 @@ const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
   else if (connectorScopes !== undefined) normalized.connectorScopes = connectorScopes;
   if (peers !== undefined) normalized.peers = peers ?? undefined;
   if (fallback !== undefined) normalized.fallback = fallback ?? undefined;
-  // A pending choice shows as the bot's main thread, so a broadcast during the save does not revert it.
   if (typeof mainThreadChoice === "string") normalized.mainThreadId = mainThreadChoice;
   return normalized;
 };
@@ -187,7 +181,6 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
           if (bot) entry.fallback = bot;
         } catch {
         }
-        // Deletion may cancel this lane mid-read; folding the result back would resurrect the bot.
         if (disposed || entry.cancelled) return;
         if (bot) options.onAuthoritative(bot, stateOverlay(entry.pending));
         options.onError(caught instanceof Error ? caught : new Error(String(caught)));
@@ -308,7 +301,6 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
 /** Browsers cancel an ordinary request when the page reloads; a keepalive one still arrives, if its body is under 64 KiB. */
 export const keepaliveFits = (body: string) => new TextEncoder().encode(body).length < 60_000;
 
-/** Saves every edit still waiting at once (`flushAll`) when the page is left; returns the listeners' removal. */
 export function flushWhenLeaving(queue: Pick<BotPatchQueue, "flushAll">, target: Pick<Window, "addEventListener" | "removeEventListener">): () => void {
   const leaving = () => queue.flushAll();
   target.addEventListener("pagehide", leaving);

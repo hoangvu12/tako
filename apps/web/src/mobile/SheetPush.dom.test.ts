@@ -194,7 +194,6 @@ describe("NativeSheetPush", () => {
     expect(Number(pages[1]!.style.zIndex)).toBeGreaterThan(Number(pages[0]!.style.zIndex));
     expect(mock.bars.at(-1)?.title).toBe("GitHub");
 
-    // Long-press back menu popping both levels at once
     act(() => mock.firePop([mock.committedTokens[1]!, mock.committedTokens[0]!]));
     expect(closeInner).toHaveBeenCalledOnce();
     expect(closeOuter).toHaveBeenCalledOnce();
@@ -259,7 +258,6 @@ describe("NativeSheetPush", () => {
     await flushMicrotasks();
     await pumpFrames(1);
     expect(pendingPlaces.length).toBeGreaterThan(0);
-    // commitPush must not fire while system control placement is still in flight
     expect(mock.committedTokens).toHaveLength(0);
 
     await act(async () => { for (const resolve of pendingPlaces.splice(0)) resolve(); });
@@ -271,7 +269,6 @@ describe("NativeSheetPush", () => {
     act(() => mock.firePop([token]));
     await pumpFrames(1);
     expect(pendingPlaces.length).toBeGreaterThan(0);
-    // finishPop must wait for the underlying control to unhide natively before lifting the pop cover
     expect(mock.calls).not.toContain("finishPop");
 
     await act(async () => { for (const resolve of pendingPlaces.splice(0)) resolve(); });

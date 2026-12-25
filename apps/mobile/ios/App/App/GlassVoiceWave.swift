@@ -1,8 +1,5 @@
 import UIKit
 
-/// The composer's live waveform while dictation listens, as the page's VoiceWaveform draws it: 2pt bars 2pt apart that
-/// scroll in from the right at the voice's loudness, quick to rise and slower to fall. Without a level yet a low steady
-/// pulse says it is listening; with Reduce Motion the bars stand still and only their strength follows the voice.
 final class GlassVoiceWave: UIView {
     static let width: CGFloat = 48
     private static let bar: CGFloat = 2

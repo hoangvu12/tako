@@ -17,8 +17,6 @@ import { ViewerNote } from "./ViewerNote";
 /** Arrows as text after a no-break space, so one never wraps onto a line of its own: a browser may break before an icon. */
 const SORT_MARK = { ascending: "\u00A0↑", descending: "\u00A0↓", none: "\u00A0↑" } as const;
 
-/** A reply's table full screen. Its columns fit the screen when their words do; otherwise it scrolls sideways under a
- * first column that stays put. Tapping a column's name sorts by it, and a long table can be searched. */
 export function TableViewer({ columns, rows, name, direction = "ltr", open, onClose }: {
   columns: TableColumn[];
   rows: TableCell[][];

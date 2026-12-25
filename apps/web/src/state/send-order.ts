@@ -1,8 +1,3 @@
-// A conversation's sends reach the server in the order they were written when the network drops under them: a send
-// written while an earlier one in its thread went out offline waits for that one to settle (sent, refused or handed to
-// the outbox), for at most SEND_ORDER_WAIT_MS, so one stuck send never holds the next for good. Online, sends go at once.
-
-/** how long a send waits on an earlier offline one in its thread before it goes anyway */
 export const SEND_ORDER_WAIT_MS = 30_000;
 
 const deviceOffline = () => globalThis.navigator?.onLine === false;

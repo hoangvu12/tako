@@ -8,7 +8,6 @@ import {
   type FrameRect, type FrameSize, type ScreenView, type TrackpadAction,
 } from "./screen-trackpad";
 
-/** What the trackpad drives: the remote desktop's pointer and keyboard, in desktop pixels and X keysyms. */
 export interface RemoteInput {
   size(): { width: number; height: number } | null;
   pointer(x: number, y: number, mask: number): void;
@@ -16,17 +15,12 @@ export interface RemoteInput {
   text(text: string): void;
 }
 
-/** The viewer that holds the trackpad: touches anywhere on it, margins included, are trackpad touches. */
 export const TRACKPAD_SURFACE = "[data-computer-fullscreen]";
-/** What keeps its own touches on that surface: the viewer's buttons, menus, dialogs and the control pill. */
 const OWN_TOUCHES = "button, a, input, textarea, select, [data-computer-control], [data-takeover-help-sheet], [data-takeover-menu], [data-browser-surface] [role=dialog], [role=listbox], [role=menu]";
 const BLOCKED_EMULATED_EVENTS = ["mousedown", "mouseup", "click", "dblclick", "contextmenu", "selectstart"] as const;
 
 type DirectTouch = { x: number; y: number; startX: number; startY: number };
 
-/** The phone's touch layer over a remote screen: in `trackpad` mode touches anywhere on the viewer drive a drawn cursor;
- * in `direct` mode taps click where touched, one finger drags, two fingers scroll (or pan when zoomed) or right-click,
- * and pinch zooms. The hidden field takes the phone keyboard's typing. */
 export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = "trackpad", recenterNonce = 0 }: {
   screen: RefObject<HTMLElement | null>;
   input: RemoteInput;
@@ -108,7 +102,6 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
     const picture = screen.current;
     if (!element || !picture) return;
     const surface = element.closest<HTMLElement>(TRACKPAD_SURFACE) ?? element;
-    // the margins take touches as the picture does: no browser panning, zooming, selecting, callout or tap flash there
     const claimed = [
       "touch-action",
       "user-select",
@@ -150,7 +143,6 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
 
     const dispatcher = new PointerDispatchQueue((msg) => remote.current.pointer(msg.x, msg.y, msg.mask));
 
-    // unzoomed frame px of the picture's own box (handles both sized canvases and object-contain letterboxing)
     const fitRect = (): FrameRect | null => {
       const size = desktop();
       const canvas = picture.querySelector("canvas");
@@ -232,7 +224,6 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
     const schedule = () => { state.raf ||= requestAnimationFrame(paint); };
     state.repaint = schedule;
 
-    // a button never waits on the next frame: the move before it goes first so it lands where the cursor is drawn
     const flushPendingMove = () => {
       const tracked = syncCursorToBounds();
       if (!tracked) return null;

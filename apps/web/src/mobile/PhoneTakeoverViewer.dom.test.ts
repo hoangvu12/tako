@@ -234,7 +234,6 @@ describe("PhoneTakeoverShell", () => {
     });
     expect(sent).toEqual([[500, 250, 0], [500, 250, 1], [500, 250, 0]]);
 
-    // Taps outside the desktop frame (in the black margins) do not spuriously click the webpage edge in direct mode.
     sent.length = 0;
     await act(async () => {
       pad.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 2, pointerType: "touch", clientX: 250, clientY: 320, timeStamp: 100 } as PointerEventInit));
@@ -271,7 +270,6 @@ describe("PhoneTakeoverShell", () => {
     pad.getBoundingClientRect = () => ({ left: 0, top: 200, right: 400, bottom: 450, width: 400, height: 250, x: 0, y: 200, toJSON() {} });
     canvas.getBoundingClientRect = () => ({ left: 0, top: 200, right: 400, bottom: 450, width: 400, height: 250, x: 0, y: 200, toJSON() {} });
 
-    // Drag in the black margin below the 16:10 frame (y=600) moves the cursor relatively from center (640, 400), then tap clicks there.
     await act(async () => {
       pad.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1, pointerType: "touch", clientX: 100, clientY: 600, timeStamp: 10 } as PointerEventInit));
       pad.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, pointerType: "touch", clientX: 140, clientY: 620, timeStamp: 60 } as PointerEventInit));
@@ -284,7 +282,6 @@ describe("PhoneTakeoverShell", () => {
     expect(clickDown![0]).toBeGreaterThan(640);
     expect(clickDown![1]).toBeGreaterThan(400);
 
-    // Recenter moves cursor back to center (640, 400).
     sent.length = 0;
     await act(async () => { root!.render(renderTrackpad("trackpad", 1)); });
     await act(async () => {

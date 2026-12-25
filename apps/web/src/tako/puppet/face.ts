@@ -10,20 +10,13 @@ export interface FacePaint {
   line: string;
   eyeWidth: number;
   blush: { rx: number; ry: number };
-  /** How open open eyes are, 0..1 (a blink); eyes drawn as dashes are already shut. */
   eyesOpen: number;
-  /** Drawn in place of the face's own mouth ("" for none). */
   mouth?: string;
 }
 
 const f = (v: number) => v.toFixed(2);
 export const SHUT_LIMIT = 0.15;
 
-/**
- * The face drawn on a key's face marks. The calm face is dash eyes, a cat mouth and blush; the others are drawn about each eye's middle
- * and the mouth point, turned with the face and sized by the mouth's width. Shades are two lenses that never change with the mouth
- * lower; a moustache raises the eyes and draws whiskers for a mouth.
- */
 export function faceMarkup(F: FaceMarks, look: FacePaint): string {
   const eye = look.eyeWidth, line = look.line, kind = look.face;
   const [l, r] = F.eyes as [[Point, Point], [Point, Point]], angle = (Math.atan2(r[0][1] + r[1][1] - l[0][1] - l[1][1], r[0][0] + r[1][0] - l[0][0] - l[1][0]) * 180) / Math.PI;

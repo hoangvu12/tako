@@ -20,7 +20,6 @@ async function grantLapsed(payload: MobilePairingPayload, platform: MobilePlatfo
   return now - seen >= payload.expiresAt - payload.issuedAt;
 }
 
-/** Every link attempt ends this soon: one the computer never answers says it could not be reached, with Try again. */
 export const LINK_DEADLINE_MS = 15_000;
 
 export function linkDeadline<T>(work: Promise<T>, ms = LINK_DEADLINE_MS, signal?: AbortSignal): Promise<T> {
@@ -34,7 +33,6 @@ export function linkDeadline<T>(work: Promise<T>, ms = LINK_DEADLINE_MS, signal?
   });
 }
 
-/** a request's own time limit, ended early when the person cancels the link */
 const limit = (ms: number, signal?: AbortSignal) => (signal ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms));
 
 export class PairError extends Error {
@@ -46,7 +44,6 @@ export class PairError extends Error {
   }
 }
 
-/** the desktop's App Store qr, read by a phone that already has the app */
 export function isStoreLink(input: string): boolean {
   return /^https:\/\/(apps\.apple\.com|play\.google\.com)\//i.test(input.trim());
 }
@@ -79,8 +76,6 @@ export function parseTypedPairing(input: string): MobilePairingPayload | null {
   } catch { return null; }
 }
 
-/** a server's own `tako serve` / `tako pair` QR, `https://host/pair#code=XXXX-XXXX-XXXX`: the same code the phone
- * redeems with that server's /api/pair as a typed `host CODE` */
 function serverSignInQr(value: string): MobilePairingPayload | null {
   let url: URL;
   try { url = new URL(value); } catch { return null; }
@@ -94,7 +89,6 @@ const pendingAttempts = new WeakMap<MobilePlatform, Map<string, Promise<string>>
 
 const INSTALL_KEY = "tako.mobile.install";
 
-/** this app install's own id, made on first use and kept in its preferences */
 export async function installId(platform: MobilePlatform): Promise<string> {
   const saved = await platform.prefs.get(INSTALL_KEY);
   if (saved) return saved;
@@ -261,7 +255,6 @@ async function redeemPairingResult(payload: MobilePairingPayload, platform: Mobi
     if ("won" in result) return result.won;
     const final = result.outcomes.findIndex((outcome) => outcome?.kind === "final");
     if (final >= 0 && errors[final]) throw errors[final];
-    // a web page never has a companion route, so its "unsupported" there names no cause
     const telling = errors.findIndex((error, index) => error && error.code !== "unreachable" && !(ordered[index].kind === "companion" && !platform.native));
     throw errors[telling >= 0 ? telling : errors.length - 1] ?? new PairError("unreachable");
   } catch (error) { throw pairError(error); }

@@ -16,10 +16,6 @@ import java.util.Map;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/**
- * The notifications the app draws itself (PhoneNotifications): the chat on screen, the ones shown, the preview key,
- * bot avatars, and taps. A tap that cold-starts the app waits for takeOpened(); later ones fire "action".
- */
 @CapacitorPlugin(name = "TakoNotifications")
 public class NotificationsPlugin extends Plugin {
 

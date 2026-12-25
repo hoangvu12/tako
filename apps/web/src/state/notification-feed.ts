@@ -13,7 +13,6 @@ const FEED_ACTIONS: ReadonlySet<string> = new Set<NotificationFeedAction["type"]
   "notificationsHydrated", "notificationReceived", "notificationRead", "notificationsRead", "notificationsMarkAllRead",
 ]);
 
-/** The feed's own actions, which the app's reducer hands straight to reduceNotificationFeed. */
 export function isNotificationFeedAction(action: { type: string }): action is NotificationFeedAction {
   return FEED_ACTIONS.has(action.type);
 }

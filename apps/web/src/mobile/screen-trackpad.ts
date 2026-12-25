@@ -1,20 +1,9 @@
-// the phone's trackpad over a remote screen, as AnyDesk and Jump Desktop do it: a drawn cursor the fingers push around
-// (relative), taps that click where the cursor is, two fingers to scroll or right click, and a pinch to look closer.
-// pure: the viewer feeds it touches with their times and turns what comes back into desktop input.
-
-/** how far a finger travels before a touch stops being a tap */
 export const TAP_SLOP = 8;
-/** a still finger held this long presses the button, and dragging then drags */
 export const HOLD_MS = 420;
-/** a second tap this soon after the first is the second click of a double click */
 export const DOUBLE_TAP_MS = 320;
-/** two fingers that both lift within this are a right click */
 export const TWO_TAP_MS = 300;
-/** how far two fingers' midpoint travels before they scroll */
 export const SCROLL_SLOP = 10;
-/** how much the fingers' spread changes before two fingers pinch rather than scroll */
 export const PINCH_RATIO = 0.08;
-/** finger travel, in css px, for one wheel notch */
 export const WHEEL_STEP = 18;
 export const MAX_ZOOM = 4;
 
@@ -25,15 +14,10 @@ export type Point2D = { x: number; y: number };
 export type Button = "left" | "right";
 
 export type TrackpadAction =
-  /** move the cursor by a finger's travel, in css px on the phone */
   | { kind: "move"; dx: number; dy: number; dt: number }
-  /** press or release a button where the cursor is; `hold` marks the long press that starts a drag */
   | { kind: "press"; button: Button; down: boolean; hold?: boolean }
-  /** a whole click where the cursor is; the second of a double tap carries count 2 */
   | { kind: "click"; button: Button; count: 1 | 2 }
-  /** two fingers travelled, in css px */
   | { kind: "scroll"; dx: number; dy: number }
-  /** the pinch since the last event: spread ratio, the midpoint now, and how far the midpoint moved */
   | { kind: "zoom"; factor: number; cx: number; cy: number; dx: number; dy: number };
 
 type Mode = "idle" | "one" | "move" | "hold" | "two" | "scroll" | "pinch" | "done";
@@ -41,7 +25,6 @@ interface Touch { x: number; y: number; startX: number; startY: number; at: numb
 
 const distance = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 
-/** Turns touches into trackpad actions. Times are milliseconds from any clock, as long as it is one clock. */
 export class TrackpadGestures {
   private touches = new Map<number, Touch>();
   private mode: Mode = "idle";
@@ -58,7 +41,6 @@ export class TrackpadGestures {
 
   get state(): Mode { return this.mode; }
 
-  /** a long press is due at this time, or null when no finger is waiting for one */
   holdDueAt(): number | null {
     return this.mode === "one" ? this.startAt + HOLD_MS : null;
   }
@@ -87,7 +69,6 @@ export class TrackpadGestures {
       this.spread = this.startSpread = Math.max(1, distance(a!.x, a!.y, b!.x, b!.y));
       return [];
     }
-    // a second finger during a drag only rests on the glass; a third ends whatever two were doing
     if (this.mode !== "hold") this.mode = "done";
     return [];
   }
@@ -106,7 +87,6 @@ export class TrackpadGestures {
         this.mode = "move";
         this.lastTap = null;
         this.lastMoveAt = at;
-        // the travel inside the slop is not lost: the cursor catches up to the finger at once
         return [{ kind: "move", dx: x - touch.startX, dy: y - touch.startY, dt }];
       }
       case "move":
@@ -142,13 +122,11 @@ export class TrackpadGestures {
         }
         break;
       case "two":
-        // the first finger up keeps waiting for the second; both up in time with no travel is a right click
         if (left === 0 && !this.twoMoved && at - this.twoAt <= TWO_TAP_MS) actions.push({ kind: "click", button: "right", count: 1 });
         else if (left === 1) this.twoMoved ||= at - this.twoAt > TWO_TAP_MS;
         break;
       case "scroll":
       case "pinch":
-        // lifting one finger of two never hands the gesture to the other: it waits for a fresh touch
         this.mode = "done";
         break;
     }
@@ -156,7 +134,6 @@ export class TrackpadGestures {
     return actions;
   }
 
-  /** the time has come for a still finger to press: call at `holdDueAt()` */
   hold(at: number): TrackpadAction[] {
     if (this.mode !== "one" || at < this.startAt + HOLD_MS) return [];
     this.mode = "hold";
@@ -209,24 +186,19 @@ export class TrackpadGestures {
   }
 }
 
-/** Pointer gain from finger speed (css px per ms): slow is precise, a flick crosses the screen. */
 export function trackpadGain(speed: number): number {
   return 1 + Math.min(1, Math.max(0, (speed - 0.25) / 1.1)) * 1.4;
 }
 
-/** Wheel notches from two-finger travel. Natural scrolling: fingers moving up bring what is below into view, which
- * on the desktop is the wheel turning down (positive steps). The remainder carries to the next event. */
 export function wheelSteps(rest: number, fingerDelta: number, step = WHEEL_STEP): { steps: number; rest: number } {
   const total = rest - fingerDelta;
   const steps = Math.trunc(total / step);
   return { steps, rest: total - steps * step };
 }
 
-/** How the screen is shown in its frame: zoom, then offset, in css px of the frame. */
 export interface ScreenView { scale: number; x: number; y: number }
 export const FIT_VIEW: ScreenView = { scale: 1, x: 0, y: 0 };
 
-/** A view that never zooms out past the frame nor shows anything beyond the screen's edges. */
 export function clampView(view: ScreenView, width: number, height: number): ScreenView {
   const scale = Math.min(MAX_ZOOM, Math.max(1, view.scale));
   const x = Math.min(0, Math.max(width - width * scale, view.x));
@@ -234,7 +206,6 @@ export function clampView(view: ScreenView, width: number, height: number): Scre
   return { scale, x, y };
 }
 
-/** A pinch step: whatever was under the fingers' midpoint stays under it as it zooms and moves. */
 export function zoomView(view: ScreenView, action: { factor: number; cx: number; cy: number; dx: number; dy: number }, width: number, height: number): ScreenView {
   const scale = Math.min(MAX_ZOOM, Math.max(1, view.scale * action.factor));
   const ratio = scale / view.scale;
@@ -243,8 +214,6 @@ export function zoomView(view: ScreenView, action: { factor: number; cx: number;
   return clampView({ scale, x: action.cx - (fromX - view.x) * ratio, y: action.cy - (fromY - view.y) * ratio }, width, height);
 }
 
-/** Keeps the cursor in view when zoomed: near an edge, the view slides so the cursor stays `margin` inside it. The
- * cursor is in unzoomed frame px. */
 export function followCursor(view: ScreenView, cursorX: number, cursorY: number, width: number, height: number, margin = 36): ScreenView {
   if (view.scale <= 1) return view;
   const onX = view.x + cursorX * view.scale;
@@ -254,14 +223,11 @@ export function followCursor(view: ScreenView, cursorX: number, cursorY: number,
   return x === view.x && y === view.y ? view : clampView({ ...view, x, y }, width, height);
 }
 
-/** The same view in a frame that changed size (the phone turned): the same part of the screen stays in view. */
 export function resizeView(view: ScreenView, from: { width: number; height: number }, to: { width: number; height: number }): ScreenView {
   if (!from.width || !from.height) return clampView(view, to.width, to.height);
   return clampView({ scale: view.scale, x: view.x * (to.width / from.width), y: view.y * (to.height / from.height) }, to.width, to.height);
 }
 
-/** The cursor after a finger moved: on-screen travel times gain, through the zoom, into desktop pixels, kept on the
- * screen. `pxPerFrame` is desktop pixels per unzoomed frame px. */
 export function moveCursor(cursor: { x: number; y: number }, action: { dx: number; dy: number; dt: number }, desktop: { width: number; height: number }, pxPerFrame: number, scale: number): { x: number; y: number } {
   const gain = trackpadGain(Math.hypot(action.dx, action.dy) / action.dt);
   const k = (gain * pxPerFrame) / scale;
@@ -275,7 +241,6 @@ export function moveCursor(cursor: { x: number; y: number }, action: { dx: numbe
 export const BUTTON_MASK: Record<Button, number> = { left: 1, right: 4 };
 export const WHEEL_MASK = { up: 1 << 3, down: 1 << 4, left: 1 << 5, right: 1 << 6 } as const;
 
-/** The desktop input one action becomes, as [x, y, mask] pointer events at the cursor; `held` is the mask before. */
 export function pointerEvents(action: Extract<TrackpadAction, { kind: "press" | "click" }>, x: number, y: number, held: number): Array<[number, number, number]> {
   const bit = BUTTON_MASK[action.button];
   if (action.kind === "press") return [[x, y, action.down ? held | bit : held & ~bit]];
@@ -290,7 +255,6 @@ export function wheelEvents(steps: number, horizontal: boolean, x: number, y: nu
   return out;
 }
 
-/** Rendered content box of an `object-fit: contain` frame inside `el`. */
 export function containRect(el: FrameRect, content: FrameSize): FrameRect {
   if (el.width <= 0 || el.height <= 0 || content.w <= 0 || content.h <= 0) {
     return { left: el.left, top: el.top, width: 0, height: 0 };
@@ -306,7 +270,6 @@ export function containRect(el: FrameRect, content: FrameSize): FrameRect {
   };
 }
 
-/** Clamps a remote pixel coordinate inside `[0, remote.w - 1] x [0, remote.h - 1]`. */
 export function clampRemotePoint(p: Point2D, remote: FrameSize): Point2D {
   if (remote.w <= 0 || remote.h <= 0) return { x: 0, y: 0 };
   return {
@@ -315,7 +278,6 @@ export function clampRemotePoint(p: Point2D, remote: FrameSize): Point2D {
   };
 }
 
-/** Maps a client-viewport point into clamped remote pixels. */
 export function clientToRemote(p: Point2D, box: FrameRect, remote: FrameSize): Point2D {
   if (box.width <= 0 || box.height <= 0 || remote.w <= 0 || remote.h <= 0) return { x: 0, y: 0 };
   return clampRemotePoint({
@@ -324,7 +286,6 @@ export function clientToRemote(p: Point2D, box: FrameRect, remote: FrameSize): P
   }, remote);
 }
 
-/** Maps a remote pixel point into client-viewport coordinates for rendering the pointer overlay. */
 export function remoteToClient(p: Point2D, box: FrameRect, remote: FrameSize): Point2D {
   if (box.width <= 0 || box.height <= 0 || remote.w <= 0 || remote.h <= 0) return { x: box.left, y: box.top };
   return {
@@ -342,7 +303,6 @@ export interface SequencedPointerMessage {
   mask: number;
 }
 
-/** Coalesces moves latest-wins, flushes any pending move before button or scroll events, and never drops button/scroll events. */
 export class PointerDispatchQueue {
   private seq = 0;
   private pendingMove: { x: number; y: number; mask: number } | null = null;

@@ -9,7 +9,6 @@ import { dur, ease, spring } from "../motion";
 import type { CameraSession, MobilePlatform } from "../platform";
 import { BAR_RANK, useNativeBar } from "../chrome";
 
-/** The viewfinder fills the width but a margin, up to a size that still leaves room for the title and the buttons. */
 const frameSize = () => Math.round(Math.max(240, Math.min((globalThis.innerWidth || 390) - 56, 360)));
 /** One camera session at a time: a new scanner waits for the last one to finish closing (a quick close and reopen, or a
  * dev double mount), since a start racing a stop leaves the native preview dark. */
@@ -21,12 +20,10 @@ const CLEAR_POSTER = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAA
  * looks down at the code. */
 export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: {
   platform: MobilePlatform;
-  /** A code was read and is being redeemed: the sweep stops and the mascot works. */
   busy: boolean;
   onCode: (text: string) => void;
   onClose: () => void;
   onPaste: () => void;
-  /** The camera was refused after all (turned off in Settings since it was asked): the scanner has closed. */
   onDenied: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -35,7 +32,6 @@ export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: 
   const [unavailable, setUnavailable] = useState(false);
   const [seen, setSeen] = useState(false);
   const [frame] = useState(frameSize);
-  // an iPhone may draw the whole scanner natively; until it says, the page draws nothing of its own over the camera
   const [mode, setMode] = useState<"pending" | "web" | "native">(platform.kind === "ios" ? "pending" : "web");
   const read = useRef(onCode);
   read.current = onCode;

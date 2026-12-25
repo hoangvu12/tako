@@ -34,7 +34,6 @@ const REST_HEM = hemOf(REST);
 
 const WAVE = { spacing: 0.29, depth: 0.09, hang: 0.03, line: 2, corner: 0.35, legWidth: 0.32, leg: 0.7, tilt: [30, 55], open: [0, 0.5], wide: { tilt: [60, 85], open: [3, 30] } } as const;
 
-/** The front row's visible line along the hem. */
 export const HEM_LINE = WAVE.line;
 
 function hemUp(key: TakoKey, hem: Hem): Point {
@@ -45,10 +44,6 @@ function hemUp(key: TakoKey, hem: Hem): Point {
 
 const area = (pts: readonly Point[]) => Math.abs(pts.reduce((sum, p, i) => { const q = pts[(i + 1) % pts.length]!; return sum + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
 
-/**
- * How much of the hem wave a key shows, 0..1: none as the hem or the head tips from `tilt[0]` to `tilt[1]` degrees off upright, or as
- * the hem opening's area grows over `open` (in 60 px², the hem faces us).
- */
 export function hemShown(key: TakoKey, tilt: readonly number[] = WAVE.tilt, open: readonly number[] = WAVE.open): number {
   const hem = REST_HEM;
   if (!hem.corners.length) return 0;
@@ -58,21 +53,11 @@ export function hemShown(key: TakoKey, tilt: readonly number[] = WAVE.tilt, open
 
 export interface HemWave {
   show: number;
-  /** The key's outline with its hem replaced by the wave. */
   outline: Point[];
-  /** The back legs' outline, drawn behind the body. */
   back: Point[];
-  /** The outline indices along the hem. */
   hem: number[];
 }
 
-/**
- * The hem as one wave from corner to corner: its downward lobes are the front legs and, half a step on, the back legs fill the arches
- * between them down to the floor. Spacing and depth are parts of the standing drawing's hem width (a spread skirt is shallower and
- * shows more legs, entering at the corners); the phase is key.hemPhase; near each corner the wave rounds up into the side. As the
- * wave hides (key.hemShow, else hemShown) it eases back to the key's own hem and the back legs draw up behind it.
- * line: the outline stroke.
- */
 export function hemWave(key: TakoKey, line: number): HemWave {
   const hem = REST_HEM, P = WAVE, o = key.outline, n = o.length;
   const none: HemWave = { show: 0, outline: o, back: [], hem: [] };
@@ -114,5 +99,4 @@ export function hemWave(key: TakoKey, line: number): HemWave {
   return { show, outline, back: [...back, ...inside], hem: path };
 }
 
-/** The hem opening's area in px². */
 export const openingArea = (key: TakoKey) => area(key.inner);

@@ -122,12 +122,9 @@ public class NativeMenuPlugin: CAPPlugin, CAPBridgedPlugin, UIContextMenuInterac
 
     private func emit(_ data: [String: Any]) { notifyListeners("menu", data: data) }
 
-    // MARK: UIContextMenuInteractionDelegate
-
     public func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
         guard let held = armed, Date().timeIntervalSince(held.at) < 3, let web = bridge?.webView, let view = interaction.view else { return nil }
         guard held.rect.insetBy(dx: -4, dy: -4).contains(view.convert(location, to: web)) else { return nil }
-        // a press on the app's own native controls (the glass header and composer) is theirs
         var hit = view.hitTest(location, with: nil)
         while let current = hit, current !== web, current !== view {
             if current is UIControl || current is UIVisualEffectView { return nil }
@@ -214,8 +211,6 @@ public class NativeMenuPlugin: CAPPlugin, CAPBridgedPlugin, UIContextMenuInterac
         return UITargetedPreview(view: shot, parameters: parameters, target: UIPreviewTarget(container: host, center: CGPoint(x: frame.midX, y: frame.midY)))
     }
 
-    // MARK: menu
-
     private func menu(for held: Held) -> UIMenu {
         if let content = held.content { return UIMenu(children: elements(content, id: held.id)) }
         let id = held.id
@@ -252,8 +247,6 @@ public class NativeMenuPlugin: CAPPlugin, CAPBridgedPlugin, UIContextMenuInterac
         if !actions.isEmpty { children.append(UIMenu(title: "", options: .displayInline, children: actions)) }
         return children
     }
-
-    // MARK: parsing and drawing
 
     private static func rect(_ value: JSObject?) -> CGRect? {
         guard let value, let x = (value["x"] as? NSNumber)?.doubleValue, let y = (value["y"] as? NSNumber)?.doubleValue,
@@ -302,7 +295,6 @@ public class NativeMenuPlugin: CAPPlugin, CAPBridgedPlugin, UIContextMenuInterac
         }.withRenderingMode(.alwaysOriginal)
     }
 
-    /// corners in css order: top left, top right, bottom right, bottom left
     static func roundedPath(_ r: CGRect, radii: [CGFloat]) -> UIBezierPath {
         let limit = min(r.width, r.height) / 2
         let c = (0..<4).map { min(max(0, $0 < radii.count ? radii[$0] : 0), limit) }

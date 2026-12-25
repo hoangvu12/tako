@@ -57,12 +57,10 @@ export function shortcutAction(raw: unknown): ShortcutAction | null {
   return kind === "call" || kind === "open" ? { kind, place, botId } : null;
 }
 
-/** what the shortcuts list for the place on screen, in the home list's order of names */
 export function shortcutBots(bots: AppState["bots"]): ShortcutBot[] {
   return bots.filter((bot) => bot.name.trim()).map((bot) => ({ id: bot.id, name: bot.name.trim() }));
 }
 
-/** the bot a share with none picked goes to: the place's default bot, else the first one shown */
 export function shareBot(bots: AppState["bots"]): AppState["bots"][number] | undefined {
   return bots.find((bot) => bot.defaultBot && !bot.hidden) ?? bots.find((bot) => !bot.hidden);
 }
@@ -76,7 +74,6 @@ function sharedFile(data: string, index: number): File | null {
   }
 }
 
-/** the shared words after anything already typed, the pictures as if picked */
 export function placeShare(bot: AppState["bots"][number], action: Extract<ShortcutAction, { kind: "share" }>): void {
   const draftId = `bot:${bot.id}:${bot.threadId}`;
   if (action.text) appendComposerDraft(draftId, action.text);
@@ -166,7 +163,6 @@ export function useShortcuts({ platform, state, dispatch, place, connections, lo
   }, [ready, run]);
 }
 
-/** a run kept across the reload that switches places; one that still finds no place after it is dropped */
 function hold(action: ShortcutAction): boolean {
   try {
     savedInWindow().setItem(HELD_KEY, JSON.stringify(action));

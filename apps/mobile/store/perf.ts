@@ -25,8 +25,6 @@ const RATE = Number(args.rate);
 const RUNS = Number(args.runs);
 const LONG = "Quill";
 
-// a long chat to scroll and switch into: 320 messages by default of lists, code, links, tables and pictures, as a working
-// chat reads after a few weeks
 const quill = TEAM.find((one) => one.name === LONG)!;
 const long: Array<[string, string, number]> = [];
 const table = (i: number) => `\n\n| channel | sent | opened |\n| --- | --- | --- |\n| email | ${1200 + i} | 41% |\n| push | ${800 + i} | 63% |\n| sms | ${300 + i} | 72% |`;
@@ -38,7 +36,6 @@ for (let i = 0; i < Number(args.long); i += 1) {
     : [LONG, `here's take ${take}:\n\n1. **lead with the result**, then the why\n2. cut the second paragraph to two lines\n3. end on the ask\n\n\`\`\`\nsubject: quick update on the launch\n\`\`\`\n\nthe closing options are in [the doc](https://example.com/doc/${i}). want me to send the shortest one?${take % 5 === 0 ? table(i) : ""}${take % 7 === 0 ? `\n\n![launch photo ${take}](${stagePictureUrl(take)})` : ""}`, ago - 1]);
 }
 (quill as { chat: unknown[] }).chat = [...long, ...quill.chat];
-// a home of many bots (a workspace holds at most 100), as a busy team's phone lists them
 const COLORS = ["purple", "blue", "pink", "orange", "teal", "yellow", "coral", "green"];
 for (let i = TEAM.length; i < Number(args.bots); i += 1) {
   (TEAM as unknown as Array<Record<string, unknown>>).push({ name: `Helper ${i + 1}`, color: COLORS[i % COLORS.length], body: "pip", chat: [["me", `task ${i + 1}: check the numbers`, 600 + i * 30], [`Helper ${i + 1}`, `done, the numbers for task ${i + 1} add up.`, 599 + i * 30]] });
@@ -135,7 +132,6 @@ const BACK = `document.querySelector("[data-mobile-chat] [data-glass=back]")`;
 const TITLE = `document.querySelector("[data-mobile-chat] [data-glass=title]")`;
 const LOG = `document.querySelector("[data-mobile-chat] [role=log]")`;
 
-/** Runs `act`, waits `settle` ms, and reports what the page did from the start of the window. */
 async function measure(stage: Stage, label: string, act: () => Promise<void>, settle: number, walk = false): Promise<Result> {
   await stage.page.evaluate(`(() => { const p = window.__perf; p.walk = ${walk}; p.start = performance.now(); p.tapAt = 0; p.pagePath = []; p.sheetPath = []; p.frames.length = 0; p.longtasks.length = 0; p.commits.length = 0; p.fetches.length = 0; p.glass.length = 0; })()`);
   const before = await metrics(stage);
@@ -205,7 +201,6 @@ async function back(stage: Stage, walk = false) {
   return measure(stage, "chat -> back", async () => { await tap(stage, BACK); await home(stage); }, 400, walk);
 }
 
-/** The screencast of one chat switch, frame by frame with their times from the tap. */
 async function recordSwitch(stage: Stage, name: string, dir: string) {
   mkdirSync(dir, { recursive: true });
   const frames: Array<{ at: number; data: string }> = [];
@@ -264,7 +259,6 @@ async function clearField(stage: Stage, field: "native" | "page") {
   await delay(400);
 }
 
-/** a finger drags a bot message 120 px to the right over about 300 ms, past the reply threshold, and lets go */
 async function swipeReply(stage: Stage) {
   const at = await stage.page.evaluate(`(() => { const b = [...document.querySelectorAll("[data-mobile-chat] [data-message-row]:not(.items-end)")].filter((row) => row.querySelector("[data-testid=message-actions] button[aria-label^='Reply' i]") && row.querySelector("[data-chat-bubble]")).at(-1).querySelector("[data-chat-bubble]").getBoundingClientRect(); return { x: b.left + 60, y: b.top + Math.min(24, b.height / 2) }; })()`);
   await stage.page.evaluate(`window.__perf.tapAt = performance.now()`);
@@ -292,7 +286,6 @@ try {
   await stage.home("light");
   await stage.page.send("Emulation.setCPUThrottlingRate", { rate: RATE });
 
-  // cold start: a reload to the chat list on screen
   await stage.page.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   await stage.page.evaluate(`location.reload()`);
   await stage.page.until(`window.__perf && ${row("Nova")}`, 30_000);
@@ -311,7 +304,6 @@ try {
   }
 
   if (args.trace) {
-    // a timeline of one long chat opening: every style and layout pass with the script that forced it
     await stage.page.send("Tracing.start", { categories: ["devtools.timeline,disabled-by-default-devtools.timeline,disabled-by-default-devtools.timeline.stack,v8.execute", process.env.TAKO_TRACE_CATEGORIES].filter(Boolean).join(","), transferMode: "ReturnAsStream" });
     await openChat(stage, LONG);
     const done = new Promise<{ stream: string }>((resolve) => { const off = stage.page.on("Tracing.tracingComplete", (event) => { off(); resolve(event); }); });
@@ -363,7 +355,6 @@ try {
     await stage.page.until(`[...document.querySelectorAll("[data-mobile-chat] [data-message-row]")].some((row) => row.textContent.includes("on for tomorrow"))`, 5000);
   }, 5000, true));
   if (args.only !== "sheet") {
-    // typing at about eight characters a second: each keystroke's time from the key to the frame that draws it
     for (const field of ANDROID ? ["page"] as const : ["native", "page"] as const) {
       const result = await measure(stage, `type 40 characters (${field} field)`, () => typeLine(stage, field), 300, true);
       const lat = (await stage.page.evaluate(`window.__typed`)) as number[];
@@ -376,7 +367,6 @@ try {
     }
   }
   if (args.only !== "sheet" && !ANDROID) {
-    // a long answer streamed at about 30 tokens a second: what each token costs the page while it reads
     await stage.page.evaluate(`window.__perf.emit({ type: "text", text: "stream probe: plan my week" })`);
     await delay(300);
     results.push(await measure(stage, "stream a reply (30 tok/s)", async () => {
@@ -409,7 +399,6 @@ try {
   }
 
   if (args.profile) {
-    // where the page thread's time goes while a long chat opens: self time by function, heaviest first
     await stage.home("light");
     // a reload reopens the chat that was open
     if (await stage.page.evaluate(`Boolean(${BACK})`)) { await tap(stage, BACK); await home(stage); await delay(500); }
@@ -430,7 +419,6 @@ try {
       self.set(key, (self.get(key) ?? 0) + (spent.get(node.id) ?? 0));
     }
     for (const [key, ms] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(`${ms.toFixed(1).padStart(8)} ms  ${key}`);
-    // and the components that rendered, by the time spent inside them (their own and everything they called)
     const byId = new Map(profile.nodes.map((node: { id: number }) => [node.id, node]));
     const total = (node: { id: number; children?: number[] }): number => (spent.get(node.id) ?? 0) + (node.children ?? []).reduce((n, id) => n + total(byId.get(id) as { id: number }), 0);
     const inside = new Map<string, number>();

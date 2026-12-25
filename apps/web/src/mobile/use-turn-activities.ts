@@ -8,7 +8,6 @@ import { liveActivityEnabled, subscribeLiveActivity } from "./live-activity-sett
 import type { MobilePlatform } from "./platform";
 import { hasTurnCompletion, localTurnActivity, sameTurnActivity, turnUnderway } from "./turn-activity";
 
-/** a turn the bot never picked up in this long is not coming; its activity goes */
 const NEVER_STARTED_MS = 90_000;
 
 interface Tracked { id: string; botId: string; threadId: string; state: TurnActivityState; underway: boolean; createdAt?: number; initialLive: TurnLive }
@@ -101,7 +100,6 @@ export function useTurnActivities(platform: MobilePlatform, state: AppState): (b
         startToken = token;
         if (liveActivityEnabled()) void put("/api/mobile/activity-start", { token, environment });
       }),
-      // off: what is on the Lock Screen goes now and an ask no longer starts one by push; reply notifications are untouched
       subscribeLiveActivity(() => {
         if (liveActivityEnabled()) {
           if (startToken) void put("/api/mobile/activity-start", { token: startToken, environment });

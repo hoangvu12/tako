@@ -31,12 +31,10 @@ it("puts the asking bots first, answers each ask below the mascots for that bot 
       bot("Nova", { status: "needs-you", waits: "question", asks: 1, question: { requestId: "q1", threadId: "t-Nova", title: "Which branch?", choices: ["main", "dev"] } }),
     ],
   }));
-  // the compact island shows a change once it has held for a moment
   await act(async () => new Promise((resolve) => setTimeout(resolve, 650)));
   expect([...host.querySelectorAll(".amb-strip [data-row]")].map((cell) => cell.getAttribute("data-row"))).toEqual(["Nova", "Echo", "Scout"]);
   expect(host.querySelector(".amb-more")?.textContent).toBe("+1");
   expect(host.querySelector(".amb-island-hit")?.getAttribute("aria-label")).toBe("Your bots, 1 more waiting");
-  // one ask per bot that waits, none for the one at work
   const asks = [...host.querySelectorAll<HTMLElement>(".amb-ask")];
   expect(asks.map((ask) => ask.getAttribute("data-ask"))).toEqual(["Nova", "Echo"]);
   expect(asks[0]!.querySelector(".amb-ask-line")?.textContent).toBe("NovaWhich branch?");
@@ -62,10 +60,8 @@ it("opens into a grid of mascots with their names, no tip under the one pointed 
   const team = Array.from({ length: 14 }, (_, index) => bot(`Bot${index}`, { line: `said ${index}`, at: Date.now() - 3_600_000, chat: [{ id: "m1", from: "bot", text: "hello", at: 1 }] }));
   await act(async () => feed({ lang: "en", labels: { open: "Open {name}" }, bots: team }));
   const strip = host.querySelector(".amb-strip")!;
-  // every bot in the one grid, however many (it wraps onto more rows: ambient-css.test.ts)
   expect(strip.querySelectorAll(".amb-strip-bot")).toHaveLength(14);
   expect(host.querySelectorAll(".amb-strip")).toHaveLength(1);
-  // each cell: the mascot and its name, the line only on hover, no chat
   expect(strip.querySelector('[data-row="Bot3"] .amb-strip-name')?.textContent).toBe("Bot3");
   expect(host.querySelector(".amb-panel")!.textContent).not.toContain("said");
   expect(host.querySelector(".amb-row, .amb-chat")).toBeNull();
@@ -77,7 +73,6 @@ it("opens into a grid of mascots with their names, no tip under the one pointed 
   expect(host.querySelector(".amb-panel")!.textContent).not.toContain("said");
   await act(async () => mascot.click());
   expect(opened).toEqual(["Bot3"]);
-  // the notch is never outlined while it is open: its hit target is gone
   expect(host.querySelector(".amb-island-hit")).toBeNull();
   await act(async () => root.unmount());
 });
@@ -94,21 +89,17 @@ it("closes in a balanced beat: a pointer in the margin or back within HOVER_OUT_
   const stage = host.querySelector(".amb-stage")!;
   const move = (x: number, y: number) => act(async () => { document.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y })); });
   const wait = (ms: number) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
-  // the island sits at the top middle of its 560 wide stage; the open panel is 432 wide
   await move(280, 12);
   expect(stage.hasAttribute("data-open")).toBe(true);
   await wait(300);
-  // just past the panel's side, inside the margin: still on it
   await move(280 + 432 / 2 + GRACE, 40);
   await wait(HOVER_OUT_MS + 100);
   expect(stage.hasAttribute("data-open")).toBe(true);
-  // past the margin, and back in time: nothing happened
   await move(280 + 432 / 2 + GRACE + 8, 40);
   await wait(HOVER_OUT_MS / 3);
   await move(280, 40);
   await wait(HOVER_OUT_MS + 100);
   expect(stage.hasAttribute("data-open")).toBe(true);
-  // away for good: a short grace, then folded
   await move(10, 490);
   await wait(HOVER_OUT_MS / 3);
   expect(stage.hasAttribute("data-open")).toBe(true);
@@ -135,9 +126,7 @@ it("marks each mascot's state as the dock does: blue working, green unseen reply
   const cells = [...host.querySelectorAll(".amb-strip [data-row]")];
   const marks = cells.map((cell) => [cell.getAttribute("data-row"), cell.querySelector(".amb-state-dot")?.getAttribute("data-state") ?? null, cell.querySelector(".amb-bubble")?.textContent ?? null]);
   expect(marks).toEqual([["Atlas", null, "2"], ["Cinder", null, "!"], ["Bolt", "working", null], ["Rivet", "done", null], ["Ada", null, null]]);
-  // under each mascot its name and its state in one short word that fits the 48px cell; resting, only when it was last active
   expect(cells.map((cell) => cell.querySelector(".amb-strip-state")?.textContent)).toEqual(["Waiting", "Failed", "Working", "Replied", "2h"]);
-  // the full state is in each mascot's name for a screen reader, not only its colour
   expect(cells[2]!.querySelector("button")?.getAttribute("aria-label")).toBe("Open Bolt. Working");
   expect(cells[0]!.querySelector("button")?.getAttribute("aria-label")).toBe("Open Atlas. Needs you");
   expect(cells[3]!.querySelector("button")?.getAttribute("aria-label")).toBe("Open Rivet. Replied 5m");

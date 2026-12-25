@@ -15,16 +15,12 @@ export interface ContextAction {
   onSelect: () => void;
 }
 
-/** A touch handed to the system's context menu instead of the page's own hold. `opened` runs when the system menu
- * shows, so the tap that ends the hold does not also open the item under it. */
 export interface NativePress { press(el: HTMLElement, opened: () => void): void; cancel(): void }
 
 /** Telegram iOS opens a held thing's menu here: 120ms still, then a 200ms shrink, then the menu. */
 export const HOLD_MS = holdPress.stillMs + holdPress.shrinkMs;
 const MOVE_CANCEL = 8;
 
-/** The sink under a held finger: in toward the press scale over the whole hold, so the hand feels the menu coming; a
- * finger that lets go early springs it back. `null` hands the element over to the menu's lift with no release. */
 export function holdSink(el: HTMLElement): (on: boolean | null) => void {
   let anim: Animation | null = null;
   return (on) => {
@@ -33,7 +29,6 @@ export function holdSink(el: HTMLElement): (on: boolean | null) => void {
     anim?.cancel();
     anim = null;
     if (on) {
-      // still for a moment (a tap or a scroll never moves it), then it shrinks by 15pt of its width until the menu takes over
       const width = Math.max(holdPress.inset * 2, el.getBoundingClientRect().width);
       const shrunk = (width - holdPress.inset) / width;
       const still = holdPress.stillMs / HOLD_MS;
@@ -50,13 +45,9 @@ export function holdSink(el: HTMLElement): (on: boolean | null) => void {
   };
 }
 
-/** Press and hold: the element sinks over the hold so the hand feels it coming, then a medium tap and the menu.
- * A right click or the context-menu key opens it at once (web preview, keyboards). The click that follows a hold is
- * swallowed so the row does not also open. */
 export function useLongPress(ref: RefObject<HTMLElement | null>, onOpen: (rect: DOMRect) => void, enabled = true, native?: NativePress) {
   const latest = useRef(onOpen);
   latest.current = onOpen;
-  // with the system's context menu a touch only arms it; a right click and the menu key still open the page's own
   const system = useRef(native);
   system.current = native;
   useEffect(() => {
@@ -150,9 +141,6 @@ export interface ContextReaction {
 
 type Layout = { top: number; left: number; height: number; menuTop: number; menuLeft: number; barTop: number; barLeft: number; barW: number; above: boolean; end: boolean };
 
-/** Where the held item, its reactions and its actions sit: the item where it was, the reactions over it and the actions
- * under it (or over it near the bottom). If they would run off screen the three move together, and an item taller than
- * the room left is shown cut to fit, top first. */
 export function placeContextMenu(anchor: { top: number; left: number; width: number; height: number }, rows: number, view: { width: number; height: number }, options: { reactions?: number; end?: boolean } = {}): Layout {
   const menuH = rows * ROW_H + 12;
   const barW = options.reactions ? options.reactions * 44 + 12 : 0;
@@ -164,7 +152,6 @@ export function placeContextMenu(anchor: { top: number; left: number; width: num
   let top = anchor.top;
   let above = false;
   if (top + height + GAP + menuH > floor) {
-    // the actions fit above only with no reactions bar competing for that side
     if (!bar && top - GAP - menuH > ceiling) above = true;
     else top = floor - menuH - GAP - height;
   }
@@ -176,9 +163,6 @@ export function placeContextMenu(anchor: { top: number; left: number; width: num
   return { top, left: anchor.left, height, menuTop: above ? top - GAP - menuH : top + height + GAP, menuLeft, barTop: top - bar, barLeft, barW, above, end };
 }
 
-/** iOS's context menu, in the phone's feel: the page dims and blurs, the held item lifts out of it on a soft spring,
- * the reactions open from its top corner and the actions from its bottom one, their items arriving one after another
- * through a small blur. Letting go settles the item back into its place before the page shows it again. */
 export function ContextMenu({ open, anchor, preview, actions, label, onClose, reactions, onReact, end = false, source, previewClassName, radius = 18 }: {
   open: boolean;
   anchor: DOMRect | null;
@@ -188,12 +172,9 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
   onClose: () => void;
   reactions?: ContextReaction[];
   onReact?: (key: string) => void;
-  /** the item hugs the right edge (a sent message): menus open from that side */
   end?: boolean;
-  /** the item on the page, hidden while its lifted copy is shown */
   source?: HTMLElement | null;
   previewClassName?: string;
-  /** the held item's corner radius, so its shadow and backing follow its shape */
   radius?: string | number;
 }) {
   const menuRef = useRef<HTMLDivElement>(null);

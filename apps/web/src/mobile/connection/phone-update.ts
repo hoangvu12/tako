@@ -1,5 +1,3 @@
-// whether the server this phone talks to needs a newer phone app (packages/shared/server-api.ts phoneTooOld), and where to get one.
-// a server older than the phone needs is never the person's job: a VPS or Tako cloud server updates itself.
 import { useEffect, useState } from "react";
 import { RELEASES_PAGE } from "../../../../../packages/shared/release-notes";
 import { MIN_SERVER_API_LEVEL, phoneTooOld, serverApiLevel } from "../../../../../packages/shared/server-api";
@@ -17,8 +15,6 @@ export function storeUrl(kind: MobilePlatform["kind"], iosId: string | null = IO
 
 const pageFetch: typeof fetch = (...args) => fetch(...args);
 
-/** "phone_old": the place serves only newer phone apps. "place_old": it speaks an API older than this phone needs.
- * A place that says nothing usable is "ok": it is tried as it is, never refused. */
 export type PlaceCompat = "ok" | "phone_old" | "place_old";
 
 export function placeCompat(descriptor: unknown): PlaceCompat {
@@ -27,7 +23,6 @@ export function placeCompat(descriptor: unknown): PlaceCompat {
   return level !== null && level < MIN_SERVER_API_LEVEL ? "place_old" : "ok";
 }
 
-/** asked once per linked computer, through its transport; a server that does not answer is "ok" */
 export function usePlaceCompat(connection: string | null, fetchImpl: typeof fetch = pageFetch): PlaceCompat {
   const [compat, setCompat] = useState<PlaceCompat>("ok");
   useEffect(() => {

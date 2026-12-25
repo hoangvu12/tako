@@ -23,26 +23,14 @@ function faceFrame(key: TakoKey) {
 
 const REST_BOX = bodyBox(REST), REST_FACE = faceFrame(REST);
 
-/** SVG transforms that carry a part drawn in face units (the standing drawing's face: origin between the eyes, x along them, the mouth 13 wide) onto a key. */
 export interface Placements {
-  /** On the face: follows the key's face marks. */
   face: string;
-  /** On the body: follows the key's body box, so it stays on the body when the face turns away. */
   body: string;
-  /**
-   * Held in front: on the body, travelling across the body box as far as the face has (to the edge when the tako turns side on or tips
-   * back) and narrowing as it goes; as the face goes out of sight it reaches the edge and comes back to the middle behind the body.
-   */
   held: string;
-  /** As `held`, for a thing held out past the body's sides: behind the body it keeps its size, so it still shows past the outline. */
   heldPastTheSides: string;
-  /** Draw held parts behind the body (the face is mostly out of sight). */
   heldBehind: boolean;
-  /** Half the distance between the eyes' middles, in face units. */
   eyeHalfSpan: number;
-  /** Face units per frame pixel. */
   faceUnitsPerPixel: number;
-  /** A point of the key in face units. */
   toFace: (p: Point) => Point;
 }
 

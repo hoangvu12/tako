@@ -17,7 +17,6 @@ public class TurnActivityPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "lineKey", returnType: CAPPluginReturnPromise),
     ]
 
-    /// how long a finished activity stays on the lock screen
     private static let dismissAfter: TimeInterval = 20
     private let stateLock = NSLock()
     private var watched = Set<String>()

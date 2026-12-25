@@ -20,7 +20,6 @@ import { SettingsRow, SettingsSection } from "./SettingsRow";
 
 type Phone = { state: "checking" } | { state: "done"; feed: LatestFeed | null };
 
-/** what the phone's own row says: Android compares itself with latest.json, an iPhone is updated by the App Store */
 export function phoneAppRow(kind: MobilePlatform["kind"], version: string, phone: Phone): { detail?: string; value?: string; url?: string } {
   if (kind === "ios") return { detail: t("mobile.updates.appStore"), value: t("mobile.updates.openStore"), url: storeUrl("ios") };
   if (kind !== "android") return {};
@@ -34,7 +33,6 @@ export function phoneAppRow(kind: MobilePlatform["kind"], version: string, phone
 
 type ServerRow = { state: "checking" } | { state: "failed" } | { state: "done"; check: ServerUpdateCheck };
 
-/** what the server's row says, and what its tap does */
 export function serverRow(row: ServerRow): { label: string; detail?: string; value?: string; act?: "copy" | "release" | "check" } {
   if (row.state === "checking") return { label: t("mobile.updates.serverTitle"), value: t("common.checking") };
   if (row.state === "failed") return { label: t("mobile.updates.serverTitle"), detail: t("sidebar.update.checkFailed"), value: t("settings.updates.check"), act: "check" };
@@ -94,7 +92,6 @@ export function UpdatesPage({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** the newest notes for the phone, as the desktop's What's new: the scene, then New, Better and Fixed */
 export function WhatsNewPage({ onClose, notes, updatedTo }: { onClose: () => void; notes?: readonly Release[]; updatedTo?: string }) {
   const platform = usePlatform();
   const [read, setRead] = useState<readonly Release[] | null>(null);

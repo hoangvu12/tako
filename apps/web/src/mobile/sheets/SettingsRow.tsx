@@ -3,8 +3,6 @@ import { ChevronRight } from "../../icons";
 import { cn } from "@/lib/cn";
 import { SYSTEM_SWITCH_ROOM, useSystemControl } from "@/lib/system-control";
 
-/** A group of rows, iOS Settings' inset group: a quiet label over white rows, a hint under it. A `card` stands on the
- * sheet's own edge; without it the group sits in a list that already insets its content (search, notifications). */
 export function SettingsSection({ title, hint, card = false, children }: { title?: string; hint?: ReactNode; card?: boolean; children: ReactNode }) {
   const id = useId();
   return (

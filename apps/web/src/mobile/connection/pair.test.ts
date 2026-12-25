@@ -170,7 +170,6 @@ describe("v2 pairing", () => {
   it("says a link from a newer app apart from a broken one", () => {
     const newer = { ...v2Payload(), v: MOBILE_LINK_VERSION + 1 } as unknown as MobileLinkPayload;
     const link = mobileLinkUrl(newer);
-    // The phone refuses it, and can say why: the link is from a newer app, not a broken code.
     expect(parseTypedPairing(link)).toBeNull();
     expect(pairingLinkIsNewer(link)).toBe(true);
     expect(pairingLinkIsNewer(mobileLinkUrl(v2Payload()))).toBe(false);
@@ -427,7 +426,6 @@ describe("push registration", () => {
     await registerPushForConnection(platform);
     expect(puts(fetcher)).toHaveLength(1);
     expect(JSON.parse(puts(fetcher)[0][1].body)).toEqual({ service: "apns", token: "push-device-token", environment: "sandbox" });
-    // connecting never shows the system's question; a sent message may
     expect(platform.registerPush).toHaveBeenCalledWith({ prompt: false });
     await registerPushForConnection(platform, { prompt: true });
     expect(platform.registerPush).toHaveBeenLastCalledWith({ prompt: true });

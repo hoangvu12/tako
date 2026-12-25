@@ -68,7 +68,6 @@ it("the viewer's buttons keep their own touches", async () => {
       touch(button, "pointerup", 10, 10, 60);
     });
   }
-  // the cursor is only shown where it rests, never clicked
   expect(sent.filter(([, , mask]) => mask !== 0)).toEqual([]);
 });
 

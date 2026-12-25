@@ -22,7 +22,6 @@ let root: Root;
 
 type Start = Parameters<CameraScanner["start"]>[0];
 
-/** A fake native scanner: what the page asked to start with, and what it has stopped. */
 function fakePlatform(options: { kind?: MobilePlatform["kind"]; fullScreen?: boolean; startError?: Error; permission?: "granted" | "denied" | "prompt" } = {}) {
   const stop = vi.fn(async () => {});
   let started: Start | undefined;
@@ -54,7 +53,6 @@ async function render(platform: MobilePlatform, on: ReturnType<typeof handlers>)
   await act(async () => { root.render(createElement(Scanner, { platform, busy: false, ...on })); });
 }
 
-/** the scanner waits for the previous session's close (plus a beat) before it starts the next */
 async function until(check: () => boolean) {
   for (let tries = 0; tries < 100 && !check(); tries += 1) {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
@@ -106,7 +104,6 @@ describe("pairing scanner lifecycle", () => {
 
     await act(async () => { fake.started()!.onAction?.(key); });
     expect(on[handler]).toHaveBeenCalledTimes(1);
-    // still mounted: an exit animation that never ends must not hold the camera open
     expect(host.querySelector('[role="dialog"]')).not.toBeNull();
     await until(() => fake.stop.mock.calls.length === 1);
 

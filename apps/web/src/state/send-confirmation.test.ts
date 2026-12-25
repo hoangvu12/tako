@@ -56,7 +56,6 @@ describe("canonical send confirmation", () => {
   });
 
   it("keeps asking through a tunnel that stalls for most of a minute, with the same send", async () => {
-    // a message typed while the relay stalled went back into the composer after 4 s and never reached the bot
     const body = { ok: true, threadId: delivery.threadId, message: { id: "accepted" } };
     const waited: number[] = [];
     let failures = 5;

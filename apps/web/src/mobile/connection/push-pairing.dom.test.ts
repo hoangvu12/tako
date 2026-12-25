@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// a phone signed in with a plain link must not be asked for notifications it can never get, and is told why
 import { createElement } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -28,7 +27,6 @@ function phone(record: Partial<MobileConnectionRecord> = {}) {
   return { platform, registerPush, prefs, id };
 }
 
-/** a place answering the phone routes: `adopts` false is a server too old to have them */
 function place({ adopts = true, paired = false, delivering = true }: { adopts?: boolean; paired?: boolean; delivering?: boolean } = {}) {
   const calls: string[] = [];
   let device = paired;
@@ -78,7 +76,6 @@ describe("push on a phone that only signed in", () => {
     expect(card?.textContent).toContain("Notifications can't reach this phone");
     expect(card?.textContent).toContain("too old");
     expect(host.textContent).not.toContain("Allow notifications");
-    // the server is updated: Try again pairs the phone and the card gives way to the test row
     place();
     await act(async () => { card!.querySelector("button")!.click(); });
     await vi.waitFor(() => expect(registerPush).toHaveBeenCalled());
@@ -116,7 +113,6 @@ describe("push on a phone that only signed in", () => {
     }
   });
 
-  // QA A5: a paired phone on a server that cannot send pushes said nothing
   it("says when the server cannot send notifications, instead of a test row that cannot work", async () => {
     const { platform } = phone({ deviceId: "dev-1" });
     place({ paired: true, delivering: false });
@@ -127,7 +123,6 @@ describe("push on a phone that only signed in", () => {
     await act(async () => { root.render(createElement(PlatformContext.Provider, { value: platform }, createElement(NotificationSettings))); });
     await vi.waitFor(() => expect(host.querySelector("[data-push-undeliverable]")?.textContent).toContain("The server can't send notifications"));
     expect(host.textContent).not.toContain("Send a test notification");
-    // the owner fixed the server: Try again registers again and the card goes
     place({ paired: true, delivering: true });
     await act(async () => { host.querySelector<HTMLButtonElement>("[data-push-undeliverable] button")!.click(); });
     await vi.waitFor(() => expect(host.querySelector("[data-push-undeliverable]")).toBeNull());

@@ -60,7 +60,6 @@ function inChatWithAnotherBot(bots: AppState["bots"], threadId: string): boolean
   return false;
 }
 
-/** A row's preview list with a message from another of its threads: added when new, swapped in place when patched. */
 export function previewOtherThread(state: AppState, botId: string, action: { type: string; threadId: string; message?: Message }): AppState {
   const message = action.message;
   if (!message || (action.type !== "messageAdded" && action.type !== "messagePatched")) return state;

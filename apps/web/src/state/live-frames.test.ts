@@ -130,7 +130,6 @@ describe("live frames the store does not keep", () => {
   });
 
   it("hand a live.call frame's call to spoken reply speech", async () => {
-    // Loaded after the globals are stubbed, like the store above: it pulls in the tts speaker.
     const { spokenReplyStream } = await import("@/lib/spoken-reply-stream");
     const onLiveCall = vi.spyOn(spokenReplyStream, "onLiveCall");
     const call = { callId: "c1", botId: "bot", threadId: "thread", client: "desktop", voice: "vo", startedAt: 1, status: "live" } as LiveCallState;

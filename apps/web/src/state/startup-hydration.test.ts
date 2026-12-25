@@ -241,7 +241,6 @@ it("phone: a chat opened from the saved copy is marked read, with its New line, 
   expect(app.state.source).toBe("saved");
   expect(fetchMock.mock.calls.some(([path]) => path.endsWith("/read")), "the saved copy said read: nothing to mark").toBe(false);
 
-  // a push arrived while the app was closed: the server has a newer reply and the chat unread
   const sent = { ...bot, unread: true, tasks: [{ ...task, unread: true, lastReadMessageId: "m2" }],
     messages: [...seen, { id: "m3", role: "bot", kind: "text", text: "the pushed reply", at: 3 }] };
   await act(async () => answer(bootReply({ chat: { bots: [sent], loadedThreads: [bot.threadId], cursor: "boot-7" } })));

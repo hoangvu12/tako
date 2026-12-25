@@ -29,7 +29,6 @@ describe("how this phone and its place fit", () => {
     expect(placeCompat({ capabilities: { api: MIN_SERVER_API_LEVEL, minMobile: MOBILE_APP_LEVEL + 1 } })).toBe("phone_old");
     expect(placeCompat({ capabilities: { api: MIN_SERVER_API_LEVEL - 1, minMobile: 1 } })).toBe("place_old");
     expect(placeCompat({ capabilities: { api: MIN_SERVER_API_LEVEL, minMobile: 1 } })).toBe("ok");
-    // a server from before levels, or one that didn't answer, never locks anyone out
     for (const said of [null, {}, { capabilities: {} }]) expect(placeCompat(said)).toBe("ok");
   });
 });

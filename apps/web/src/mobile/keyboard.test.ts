@@ -121,7 +121,6 @@ describe("the phone keyboard", () => {
     expect(document.activeElement).toBe(field());
     expect(hideKeyboard).not.toHaveBeenCalled();
 
-    // a gesture that claimed touchmove (such as swipe-to-reply) also keeps the keyboard open
     touch(bubble, "touchstart", 300, 100);
     const claimed = new Event("touchmove", { bubbles: true, cancelable: true }) as Event & { touches: Array<{ clientX: number; clientY: number }> };
     Object.defineProperty(claimed, "touches", { value: [{ clientX: 112, clientY: 300 }] });

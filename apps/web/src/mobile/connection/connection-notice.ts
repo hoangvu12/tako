@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-/** "Reconnecting" shows this long; after it the phone says it can't reach the place and offers to try again */
 export const STUCK_AFTER_MS = 15_000;
-/** a live stream that opens, or comes back, within this says nothing at all */
 export const RECONNECTING_AFTER_MS = 2_500;
 export const WAKE_SLOW_AFTER_MS = 90_000;
 
@@ -11,13 +9,10 @@ export type ConnectionNotice = "offline" | "reconnecting" | "waking" | "stuck" |
 export type NoticeInput = {
   hydrated: boolean; connected: boolean; offline: boolean; waking: boolean; resuming: boolean;
   asleep?: boolean;
-  /** when the place last answered a request (apps/web/src/mobile/connection/reachability.ts), null if it has not */
   answeredAt?: number | null;
-  /** when the live connection was last seen dropping, null while connected */
   downSince: number | null; wakingSince: number | null; now: number;
 };
 
-/** What the phone says about its live connection: nothing, a short status, or (time-boxed) a problem with an action. */
 export function connectionNotice(input: NoticeInput): ConnectionNotice {
   if (!input.hydrated) return null;
   if (input.offline) return "offline";
@@ -37,7 +32,6 @@ const restarted = new Set<() => void>();
  * time box runs out. */
 export function useConnectionNotice(input: Omit<NoticeInput, "downSince" | "wakingSince" | "now">, clock: () => number = Date.now) {
   const { hydrated, connected, offline, waking, resuming, asleep, answeredAt } = input;
-  // a resume, going offline or a cloud asleep restarts the clock: the wait before "can't reach" counts from when it could connect
   const down = hydrated && !connected && !offline && !waking && !resuming && !asleep;
   const wakingNow = waking && !offline;
   const [downSince, setDownSince] = useState<number | null>(() => (down ? since.down ??= clock() : null));
@@ -67,7 +61,6 @@ export function useConnectionNotice(input: Omit<NoticeInput, "downSince" | "waki
     return () => clearTimeout(timer);
   }, [deadline, clock]);
   const notice = connectionNotice({ ...input, downSince, wakingSince, now: clock() });
-  /** trying again gives the connection a fresh time box, on every screen */
   const restart = useCallback(() => {
     if (since.down !== null) since.down = clock();
     if (since.waking !== null) since.waking = clock();
@@ -76,16 +69,12 @@ export function useConnectionNotice(input: Omit<NoticeInput, "downSince" | "waki
   return { notice, restart };
 }
 
-/** A status shows only once it has held this long, so a link that drops and recovers within it says nothing */
 export const NOTICE_SHOW_AFTER_MS = 400;
-/** and once shown it stays at least this long, so it never flashes */
 export const NOTICE_KEEP_MS = 400;
 
-/** The notice as a pill shows it: late to appear, slow to go, and switched at once between two statuses. */
 export function useSteadyNotice(notice: ConnectionNotice, clock: () => number = Date.now): ConnectionNotice {
   const [shown, setShown] = useState<ConnectionNotice>(null);
   const [shownAt, setShownAt] = useState(0);
-  // when the link last stopped being fine: a flap between two statuses keeps counting from there
   const [troubleSince, setTroubleSince] = useState<number | null>(null);
   if (notice !== null && troubleSince === null) setTroubleSince(clock());
   if (notice === null && troubleSince !== null) setTroubleSince(null);

@@ -21,7 +21,6 @@ export const currentInbox = list.get;
 export const useInboxView = (): InboxView | null => useSyncExternalStore(list.subscribe, list.get, list.get);
 
 const failed = store(false);
-/** The last read of the list failed; the panel says so while it has no list to show. */
 export const useInboxReadFailed = (): boolean => useSyncExternalStore(failed.subscribe, failed.get, failed.get);
 
 export type InboxSupport = "unknown" | "yes" | "no";
@@ -34,7 +33,6 @@ export const setInboxView = (view: InboxView | null): void => { list.set(view); 
 
 let reading: Promise<void> | null = null;
 let readAgain = false;
-/** Reads the list now, or once more after the read on its way, so the newest answer always lands last. */
 export function refreshInbox(): Promise<void> {
   if (reading) { readAgain = true; return reading; }
   reading = (async () => {
@@ -55,8 +53,6 @@ export function refreshInbox(): Promise<void> {
   return reading;
 }
 
-/** Keeps the list in step with what it depends on, and catches up when the window comes back. A server without an inbox is
- * not asked again. */
 export function useInboxLoader(version: string): void {
   useEffect(() => {
     if (support.get() !== "no") void refreshInbox();
@@ -87,17 +83,14 @@ async function mark(id: string, what: "read" | "done", failed?: () => void): Pro
   else void refreshInbox();
 }
 
-/** The person read a line: it is no longer bold. */
 export function readInboxRow(row: Pick<InboxRow, "id" | "unread">): void {
   if (!row.unread) return;
   patchRow(row.id, { unread: false });
   void mark(row.id, "read");
 }
 
-/** An ask the person just answered here: it leaves the list at once, before the server's next read says so. */
 export const settleInboxRow = (row: Pick<InboxRow, "id">) => patchRow(row.id, { tab: "done", unread: false });
 
-/** The person is done with a line of news: it moves to Done. */
 export function doneInboxRow(row: Pick<InboxRow, "id">): void {
   void mark(row.id, "done", patchRow(row.id, { tab: "done", unread: false }));
 }
@@ -120,7 +113,6 @@ export function useAnswerWords(id: string) {
   return [words, setWords] as const;
 }
 
-/** A reply to a line of news that waits on one: it goes back where the line came from, as a Reply in the chat does. */
 export async function replyToInboxRow(row: Pick<InboxRow, "id" | "origin">, text: string): Promise<void> {
   const { botId, threadId } = row.origin;
   await api(`/api/bots/${botId}/messages`, { method: "POST", body: JSON.stringify({ text, threadId, replyToId: row.id, sendId: randomUuid() }) });

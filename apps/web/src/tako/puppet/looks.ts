@@ -174,7 +174,6 @@ function bodyOf(id: TakoLookId, make: (ink: string) => LookBody, ink: string): L
   return body;
 }
 
-/** A look's own parts drawn on one key (already on its body), for `drawKey`. */
 export function lookParts(id: TakoLookId, key: TakoKey, paint: PuppetPaint, uid: string): PuppetParts {
   const look = LOOKS[id];
   if (!look) return {};

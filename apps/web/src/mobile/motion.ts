@@ -1,7 +1,6 @@
 import { animate, type AnimationPlaybackControls, type MotionValue } from "motion/react";
 import { MOTION, pacedSpring } from "@/lib/motion-speed";
 
-/** The bencho token set (~/tako-ref BENCHO-MOTION.md): every phone surface draws from these and nothing else. */
 export const dur = { fast: 0.16, base: 0.22, slow: 0.42, long: 0.6 } as const;
 export const ease = {
   out: [0.22, 1, 0.36, 1] as const,
@@ -18,24 +17,14 @@ export const spring = {
 };
 export const withFade = <T extends object>(s: T) => ({ ...s, opacity: { duration: dur.fast } });
 
-/** The phone's feel, measured off designbookmark.com/motion (tako-ref/designbookmark-motion/NOTES.md): soft springs that
- * land with a few percent of give, and fades on a shorter clock than the travel. Every interaction on the phone takes its numbers from here. */
 export const feel = {
-  /** a finger down: in on a quick ease, out on a spring that gives a hair past rest (press .952, release 1.008 there) */
   press: { scale: 0.96, wide: 0.985, inMs: 110, release: { stiffness: 620, damping: 30 } },
-  /** something arriving: from 8px low and transparent, never blurred; opacity done in 200ms, the travel on `soft` */
   enter: { y: 8, fade: 0.2 },
-  /** something leaving: faster and smaller than its entrance (130ms, scale .96) */
   exit: { scale: 0.96, fade: 0.13 },
-  /** a held thing lifting out of the page (a message, a chat row) */
   lift: { scale: 1.035, spring: { type: "spring", stiffness: 460, damping: 26 } as const },
-  /** morphs and slides between places (a pill, a highlight, a menu's height): t90 ~140ms, ~5% overshoot, ~420ms */
   soft: { type: "spring", stiffness: 400, damping: 28 } as const,
-  /** surfaces that open from a source (menus, reaction bars): settles ~300ms with barely any give */
   surface: { type: "spring", stiffness: 380, damping: 30, mass: 0.9 } as const,
-  /** items inside a surface that just opened arrive one after another */
   stagger: 0.028,
-  /** the dim and blur over the page behind a held thing */
   scrim: { in: 0.22, out: 0.16, blur: 10 },
 };
 
@@ -86,7 +75,6 @@ export const phoneTabFade = {
   exit: { opacity: 0, transition: { duration: 0.1, ease: [0.32, 0, 0.67, 0] as const } },
 };
 
-/** A spring from 0 to 1 (mass 1), sampled at evenly spaced points over its settle time. */
 function springProgress(stiffness: number, damping: number): { duration: number; points: number[] } {
   const w = Math.sqrt(stiffness);
   const z = Math.min(1, damping / (2 * w));
@@ -100,7 +88,6 @@ function springProgress(stiffness: number, damping: number): { duration: number;
   return { duration: Math.round(end * 1000), points };
 }
 
-/** A spring as a CSS duration and linear() easing, for CSS transitions. */
 export function springEasing(stiffness: number, damping: number): { duration: number; easing: string } {
   const { duration, points } = springProgress(stiffness, damping);
   return { duration, easing: `linear(${points.join(", ")})` };
@@ -114,8 +101,6 @@ export function springKeyframes(stiffness: number, damping: number, frame: (prog
   return { keyframes: points.map((p, i) => ({ ...frame(p), offset: i / (points.length - 1) })), duration };
 }
 
-/** A spring from `from` to `to` that leaves at `velocity` (units/s), sampled every frame until it rests within `rest`:
- * the positions for WAAPI keyframes, which the compositor plays on its own while the page's thread is busy. */
 export function springPath(from: number, to: number, velocity: number, { stiffness, damping, mass = 1 }: { stiffness: number; damping: number; mass?: number }, rest = 0.25): { duration: number; points: number[] } {
   const step = 1000 / 60;
   const w = Math.sqrt(stiffness / mass);
@@ -168,8 +153,6 @@ export function projectRelease(position: number, velocity: number, decelerationR
   return position + (velocity / 1000) * decelerationRate / (1 - decelerationRate);
 }
 
-/** Hands a gesture's release velocity to a spring, so the settle starts at the finger's speed. Reduced motion cuts to a
- * short fade-length tween instead. */
 export function settleTo(value: MotionValue<number>, target: number, velocity: number, onDone?: () => void, options?: { stiffness?: number; damping?: number; restDelta?: number }): AnimationPlaybackControls {
   if (prefersReducedMotion()) return animate(value, target, { duration: dur.fast, ease: ease.out, onComplete: onDone });
   return animate(value, target, {
@@ -183,7 +166,6 @@ export function settleTo(value: MotionValue<number>, target: number, velocity: n
   });
 }
 
-/** Tracks pointer velocity over the last ~80 ms, enough to read a flick without being thrown by the final jitter. */
 export function velocityTracker() {
   let samples: Array<{ t: number; x: number; y: number }> = [];
   return {

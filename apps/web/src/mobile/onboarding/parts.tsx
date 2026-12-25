@@ -6,17 +6,13 @@ import { dur, ease } from "../motion";
 import { BAR_RANK, useNativeBar } from "../chrome";
 import { usePlatform } from "../platform";
 
-/** one filled action per screen; disabled reads as disabled in both looks */
 export const PRIMARY = "mobile-press flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-ink text-[17px] font-semibold text-app disabled:bg-ink/[0.08] disabled:text-ink-tertiary";
-/** an equal-weight choice next to others: tonal, never outranking the primary */
 export const TONAL = "mobile-press flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-ink/[0.05] text-[17px] font-semibold text-ink disabled:opacity-50";
-/** a quiet way out or around */
 export const QUIET = "mobile-press flex h-11 w-full items-center justify-center rounded-full text-[15px] font-semibold text-ink-secondary disabled:opacity-50";
 export const FIELD = "h-[52px] w-full min-w-0 rounded-[16px] bg-ink/[0.05] px-4 text-[17px] text-ink placeholder:text-ink-tertiary focus:bg-ink/[0.08] disabled:opacity-60 aria-[invalid=true]:bg-danger/[0.08]";
 export const HEADLINE = "text-[26px] font-semibold leading-[1.15] tracking-tight text-ink";
 export const LINE = "mx-auto mt-2.5 max-w-[310px] text-[16px] leading-[1.5] text-ink-secondary";
 
-/** step swap: in from y 6, out to y -4, opacity on its own clock */
 export function StepPane({ id, children }: { id: string; children: ReactNode }) {
   const reduced = useReducedMotion();
   return (
@@ -28,7 +24,6 @@ export function StepPane({ id, children }: { id: string; children: ReactNode }) 
   );
 }
 
-/** Every onboarding screen: a top row that only holds back or close, a centred middle, actions at the bottom. */
 export function Screen({ top, art, children, actions, align = "center" }: { top?: ReactNode; art?: ReactNode; children: ReactNode; actions: ReactNode; align?: "center" | "top" }) {
   return (
     <>
@@ -42,7 +37,6 @@ export function Screen({ top, art, children, actions, align = "center" }: { top?
   );
 }
 
-/** Back or close at the top of a covering screen: a button in the system's bar where there is one. */
 export function BackButton({ onClick, close = false }: { onClick: () => void; close?: boolean }) {
   const label = t(close ? "mobile.sheet.close" : "mobile.sheet.back");
   const system = useNativeBar(BAR_RANK.screen, usePlatform().chrome ? {
@@ -57,7 +51,6 @@ export function BackButton({ onClick, close = false }: { onClick: () => void; cl
   );
 }
 
-/** A problem said next to what caused it: the danger colour and an icon, never colour alone. */
 export function ErrorLine({ id, children, action }: { id?: string; children: ReactNode; action?: ReactNode }) {
   return (
     <div id={id} role="alert" className="mt-3 flex w-full items-start gap-2 text-left text-[15px] leading-[1.45] text-danger">

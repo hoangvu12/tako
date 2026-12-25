@@ -13,8 +13,6 @@ const RING = 8;
 
 type Snapshot = { bots?: Bot[] };
 
-/** The linked moment: the computer's own bots fly in from the edges of the sky and gather round its name, then the
- * scene hands over to Home, which has been loading underneath the whole time. */
 export function Success({ name, onDone }: { name: string; onDone: () => void }) {
   const reduced = useReducedMotion();
   const { w, h } = useScreen();

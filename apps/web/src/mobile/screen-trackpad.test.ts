@@ -20,7 +20,6 @@ describe("trackpad gestures", () => {
     const g = new TrackpadGestures();
     expect(tap(g, 0)).toEqual([{ kind: "click", button: "left", count: 1 }]);
     expect(tap(g, 200)).toEqual([{ kind: "click", button: "left", count: 2 }]);
-    // a third tap starts over instead of counting a triple
     expect(tap(g, 400)).toEqual([{ kind: "click", button: "left", count: 1 }]);
   });
 
@@ -98,7 +97,6 @@ describe("trackpad gestures", () => {
     g.move(1, 100, 175, 32);
     expect(g.move(2, 160, 175, 32)).toEqual([{ kind: "scroll", dx: 0, dy: -5 }]);
     expect(g.up(1, 40)).toEqual([]);
-    // the finger left behind does not start moving the cursor
     expect(g.move(2, 190, 175, 48)).toEqual([]);
     expect(g.up(2, 60)).toEqual([]);
   });
@@ -160,7 +158,6 @@ describe("zoom and pan", () => {
   it("a pinch keeps what is under the fingers under them", () => {
     const view = zoomView(FIT_VIEW, { factor: 2, cx: 100, cy: 50, dx: 0, dy: 0 }, 400, 250);
     expect(view).toEqual({ scale: 2, x: -100, y: -50 });
-    // the content point under (100, 50) is still (100 + 100) / 2 = 100
     expect((100 - view.x) / view.scale).toBe(100);
     const panned = zoomView(view, { factor: 1, cx: 80, cy: 50, dx: -20, dy: 0 }, 400, 250);
     expect(panned).toEqual({ scale: 2, x: -120, y: -50 });

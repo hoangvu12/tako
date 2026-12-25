@@ -246,7 +246,6 @@ public class ControlsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// A page that has just loaded has left no rooms: the controls of the page before it go.
     @objc func reset(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             for entry in self.placed.values {

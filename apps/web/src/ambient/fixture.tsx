@@ -79,7 +79,6 @@ const SCENES: Record<string, AmbientBot[]> = {
   done: mood("done"),
   error: mood("error"),
   busy,
-  // a bot's intro is not an ask: it rests, unread
   intro: base.map(set("nova", { status: "done", unread: true, line: "Hey! I'm Nova. I'm new here.", at: now - 3 * 24 * 60 * min })),
 };
 const snapshot = (scene: string): AmbientSnapshot => ({ bots: SCENES[scene] ?? busy, labels: ambientLabels(), lang: "en" });
@@ -92,7 +91,6 @@ const dockLayoutMessage: DockLayout = { surface: "dock", width: dock.window.widt
 function fakeBridge(surface: "island" | "dock", scene: string): AmbientBridge {
   const states = new Set<(value: AmbientSnapshot) => void>(), layouts = new Set<(value: IslandLayout | DockLayout) => void>();
   let current = snapshot(scene);
-  // { type: "scene" } picks a made-up scene; { type: "snapshot" } shows a summary the real app's page published
   window.addEventListener("message", (event) => {
     if (event.data?.type === "scene") current = snapshot(String(event.data.scene));
     else if (event.data?.type === "snapshot" && event.data.snapshot) current = event.data.snapshot as AmbientSnapshot;
@@ -100,7 +98,6 @@ function fakeBridge(surface: "island" | "dock", scene: string): AmbientBridge {
     for (const cb of states) cb(current);
   });
   const log = (...args: unknown[]) => console.info("[ambient]", ...args);
-  // ?seen=1 starts with every reply and failure already seen
   const seenKeys = new Set(params.get("seen") === "1" ? current.bots.map((bot) => `${bot.id}:${bot.status}:${bot.at}`) : []);
   const seenListeners = new Set<(keys: string[]) => void>();
   return {

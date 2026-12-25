@@ -664,7 +664,6 @@ final class RootViewController: UIViewController, UINavigationControllerDelegate
     }
 }
 
-/// The bar and the sheet, as the page asks for them.
 @objc(ChromePlugin)
 public class ChromePlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentationControllerDelegate, UISearchResultsUpdating, UISearchBarDelegate {
     public let identifier = "ChromePlugin"

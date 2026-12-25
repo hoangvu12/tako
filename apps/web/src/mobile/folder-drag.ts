@@ -23,8 +23,6 @@ type Session = {
   restore: () => void;
 };
 
-/** Holding a folder's heading lifts the whole folder; the others slide to make room, and letting go saves the order.
- * Alt+Up/Down on the heading moves it one place. */
 export function useFolderDrag({ enabled, names, onOrder }: { enabled: boolean; names: readonly string[]; onOrder: (names: string[]) => void }) {
   const [lifted, setLifted] = useState<string | null>(null);
   const latest = useRef({ enabled, names, onOrder });

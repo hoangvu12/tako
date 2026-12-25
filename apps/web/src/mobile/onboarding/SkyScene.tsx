@@ -29,8 +29,6 @@ function TrioMascot({ color, size, raise, delay }: { color: TakoColor; size: num
   );
 }
 
-/** The dashboard Home card's three mascots, the same colours, bodies and composition, scaled for the phone: orange, a
- * raised blue, green. Onboarding's only art; it floats gently and a tap pokes one. */
 export function MascotTrio({ scale = 1.6, className }: { scale?: number; className?: string }) {
   const reduced = useReducedMotion();
   return (

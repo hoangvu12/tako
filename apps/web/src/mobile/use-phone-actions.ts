@@ -48,14 +48,11 @@ function takeHeld(): PhoneAction | null {
 
 type Ready = { opens: boolean; acts: boolean; listed: ((action: PhoneAction) => boolean) | null };
 
-/** A plain tap only opens a chat, so the saved list is enough when it has that chat; what changes something waits for
- * the live stream. */
 function due(ready: Ready, action: PhoneAction): boolean {
   if (action.kind !== "open") return ready.acts;
   return ready.opens || Boolean(ready.listed?.(action));
 }
 
-/** The saved list on screen holds the chat a tap opens, on this place. */
 function savedListHas(state: Pick<AppState, "bots">, action: PhoneAction, here: boolean): boolean {
   return here && state.bots.some((bot) => bot.id === action.target.botId);
 }

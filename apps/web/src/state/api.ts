@@ -1,5 +1,3 @@
-// The renderer's JSON request helper. A Cloud home that went to sleep is never woken by a background poll
-// (apps/web/src/lib/cloud-power.ts), and a page out of sight sends none at all.
 import { asleepAnswer, BACKGROUND_HEADERS, cloudAsleep, markCloudAsleep, markCloudAwake, pageHidden, pageShown, wakingAnswer } from "../lib/cloud-power";
 import { lacksAdminScope } from "../lib/admin-scope";
 import { noteRefusedRequest } from "../lib/session-ended";
@@ -11,7 +9,6 @@ import { TRAIL_HEADER, newTrailId, trailApiCall, trailAvailable } from "../lib/t
 export class ApiError extends Error {
   readonly status: number;
   readonly body?: Record<string, unknown>;
-  /** the server's own words when `message` was turned into plain ones */
   readonly detail?: string;
   constructor(message: string, status: number, body?: Record<string, unknown>, detail?: string) {
     super(message);
@@ -22,7 +19,6 @@ export class ApiError extends Error {
   }
 }
 
-/** a person never reads a stack, an errno or a bare status line: plain words, the raw text kept in the console */
 function plainOrRaw(raw: string): { message: string; detail?: string } {
   const plain = plainErrorLine(raw);
   if (!plain || plain === raw) return { message: raw };
@@ -31,7 +27,6 @@ function plainOrRaw(raw: string): { message: string; detail?: string } {
 }
 
 type ApiInit = RequestInit & { timeoutMs?: number; background?: boolean };
-/** Background reads waiting for a hidden page to show again, one per path: a poll that ticks while hidden asks once. */
 const heldReads = new Map<string, Promise<unknown>>();
 
 /** `background`: a poll nobody asked for just now. It never wakes a Cloud home that went to sleep (it is refused here
@@ -48,7 +43,6 @@ export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
   const sent = new Headers(headers ?? { "content-type": "application/json" });
   if (background) for (const [name, value] of Object.entries(BACKGROUND_HEADERS)) sent.set(name, value);
   const method = (rest.method ?? "GET").toUpperCase(), startedAt = performance.now();
-  // every change the desktop app asks for carries a trail id, so the server's trail names the same action
   if (method !== "GET" && method !== "HEAD" && trailAvailable() && !sent.has(TRAIL_HEADER)) sent.set(TRAIL_HEADER, newTrailId());
   const askedAt = botFramesReceived();
   const res = await fetch(path, {
@@ -61,7 +55,6 @@ export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
         : AbortSignal.timeout(timeoutMs),
   }).catch((error: unknown) => {
     trailApiCall(path, method, 0, startedAt, rest.body, sent.get(TRAIL_HEADER), error);
-    // the name stays, so callers that tell a timeout or a cancel apart still can
     if (error instanceof DOMException && error.name === "TimeoutError") throw new DOMException(t("error.plain.timeout"), "TimeoutError");
     // still a TypeError: callers read "not an ApiError" as "no answer came" and send again
     if (error instanceof TypeError) {
@@ -74,7 +67,6 @@ export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
   return markAsked(await answerOf<T>(res), askedAt);
 }
 
-/** What `api` makes of a response, for one whose request started elsewhere (apps/web/src/state/boot-reads.ts). */
 export async function answerOf<T = any>(res: Response): Promise<T> {
   if (asleepAnswer(res)) markCloudAsleep();
   if (wakingAnswer(res)) { await res.body?.cancel().catch(() => {}); throw new ApiError("The server is waking up", 503, { error: "waking" }); }
@@ -90,8 +82,6 @@ export async function answerOf<T = any>(res: Response): Promise<T> {
   return body;
 }
 
-/** A background request from a hidden page, sent once it shows again (apps/web/src/lib/cloud-power.ts `pageShown`), by then refused if
- * the Cloud home fell asleep meanwhile. Reads of one path without a signal of their own share one request. */
 function heldUntilShown<T>(path: string, init: ApiInit): Promise<T> {
   const shared = (init.method ?? "GET").toUpperCase() === "GET" && !init.signal;
   const waiting = shared ? heldReads.get(path) : undefined;

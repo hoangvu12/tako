@@ -157,8 +157,6 @@ struct MediaPickerMorphContext {
     let onRelease: (@escaping () -> Void) -> Void
 }
 
-/// Floating bottom media sheet for the composer's + menu: morphs smoothly out of the prompt bar into a multi-select
-/// 3-column recent photo library grid or a full-bleed live camera viewfinder inside the same rounded card.
 final class MediaPickerSheetViewController: UIViewController {
     enum Mode {
         case photos
@@ -1339,7 +1337,6 @@ final class MediaPickerSheetViewController: UIViewController {
             self.addPhotosButton.configuration?.baseForegroundColor = .black
             self.addSpinner.stopAnimating()
             guard !self.finished else { return }
-            // what could not be added is said in the chat (an error card with a way to pick again), never left silent
             self.dismissSheet(with: PickOutcome(items: results))
         }
     }
@@ -1352,7 +1349,6 @@ final class MediaPickerSheetViewController: UIViewController {
             PHImageManager.default().requestAVAsset(forVideo: asset, options: options) { avAsset, _, _ in
                 if let urlAsset = avAsset as? AVURLAsset {
                     let item = PickedFiles.pick(urlAsset.url, name: urlAsset.url.lastPathComponent, maxBytes: maxBytes)
-                    // a video over the limit as it is gets a smaller export below before it is turned away
                     if case .file = item { completion(item); return }
                 }
                 guard let avAsset, let export = AVAssetExportSession(asset: avAsset, presetName: AVAssetExportPresetMediumQuality),

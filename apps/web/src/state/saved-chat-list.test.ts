@@ -154,8 +154,6 @@ afterEach(() => {
   forgetChatsInFront();
 });
 
-/** A store over a device that saved `place`'s list and the open chat, with a server whose boot read answers only when
- * told and whose other reads fail. */
 async function savedDevice(place: string | null, { scope = place, server = "env-a" }: { scope?: string | null; server?: string } = {}) {
   const factory = memoryIndexedDb();
   const saved = new Map<string, string>([[LAST_CONVERSATION_KEY, "one"]]);

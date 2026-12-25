@@ -57,8 +57,6 @@ export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, 
     if (selected) own.touch(selected);
   }, [own, selected]);
 
-  // a chat opened from the saved list before the server answers (a notification, a chat open when the app was closed)
-  // draws its saved transcript at once, read alone ahead of the rest of the shelf
   const unread = source === "saved" && opened?.transcriptLoaded === false ? selected : undefined;
   useEffect(() => {
     if (!unread) return;

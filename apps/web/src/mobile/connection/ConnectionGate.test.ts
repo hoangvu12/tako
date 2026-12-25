@@ -17,7 +17,6 @@ const record = (id: string, label: string): MobileConnectionRecord => ({
   id, environmentId: `env-${id}`, label, transport: "https", origin: `https://${id}.example.test`, sessionRef: `token.${id}`,
   capabilities: {} as MobileConnectionRecord["capabilities"], addedAt: 1, lastUsedAt: 1,
 });
-// the gate loads its pairing screens lazily; loaded once here, they show within a test's settle
 beforeAll(async () => { await Promise.all([import("../onboarding/Onboarding"), import("../onboarding/Success")]); });
 let host: HTMLDivElement, root: Root, platform: MobilePlatform, prefs: Map<string, string>;
 let fetcher: ReturnType<typeof vi.fn<typeof fetch>>;
@@ -77,7 +76,6 @@ it("the unreachable screen tries again as soon as the app is back in front or on
 
 describe("a place reached before", () => {
   const url = (input: string | URL | Request) => String(input instanceof Request ? input.url : input);
-  /** the session check stays open until the test answers it; every other request is answered */
   const holdSessionCheck = () => {
     let answer!: (response: Response | Error) => void;
     const held = new Promise<Response>((resolve, reject) => { answer = (value) => value instanceof Error ? reject(value) : resolve(value); });

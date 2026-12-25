@@ -10,11 +10,9 @@ export function routeOrder(routes: readonly MobileTransport[], last?: string | n
 
 export const COMPANION_HEAD_START_MS = 300;
 export const HTTPS_HEAD_START_MS = 1_000;
-/** a companion raced beside the others can wait for a slow Wi-Fi this long without holding anything up */
 export const RACED_COMPANION_TRY_MS = 8_000;
 export const ROUTE_TRY_MS = 15_000;
 
-/** how long one route of a connect walk may take to answer */
 export function routeTryMs(route: MobileTransport): number {
   return route.kind === "companion" ? RACED_COMPANION_TRY_MS : ROUTE_TRY_MS;
 }
@@ -23,12 +21,8 @@ export function routeHeadStart(route: MobileTransport): number {
   return route.kind === "companion" ? COMPANION_HEAD_START_MS : HTTPS_HEAD_START_MS;
 }
 
-/** `final`: this route's answer settles the walk with no route, whatever the others would say */
 export type RouteOutcome<T> = { kind: "ok"; value: T } | { kind: "failed" } | { kind: "final" };
 
-/** Tries routes in order, each one starting once the one before it failed or had its head start, and settles on the
- * first that works: the rest are aborted, and `discard` gets any that worked too late. With none working (or one
- * `final`) it gives what each route said, in the routes' order. */
 export function raceRoutes<R, T>(routes: readonly R[], options: {
   headStart: (route: R) => number;
   attempt: (route: R, signal: AbortSignal) => Promise<RouteOutcome<T>>;

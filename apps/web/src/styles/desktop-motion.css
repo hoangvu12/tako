@@ -1,6 +1,3 @@
-/* The desktop's motion at a pick past A, from the root's data-desktop-motion and --dm-* values. Nothing here applies at
-   A, on the phone, or under either reduced-motion setting. */
-
 @keyframes dm-sheet-in { from { opacity: 0; transform: translateY(var(--dm-dialog-y)) scale(var(--dm-dialog-scale)); filter: blur(var(--dm-dialog-blur)); } }
 @keyframes dm-palette-in { from { opacity: 0; transform: translateY(var(--dm-palette-y)) scale(var(--dm-palette-scale)); filter: blur(var(--dm-palette-blur)); } }
 @keyframes dm-swap-in { from { opacity: var(--dm-swap-from); transform: translateY(var(--dm-swap-y)); filter: blur(var(--dm-swap-blur)); } }

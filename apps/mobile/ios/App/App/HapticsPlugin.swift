@@ -1,8 +1,6 @@
 import Capacitor
 import UIKit
 
-/// The phone's haptics with one generator per kind, made once and kept prepared, so a tap's feedback lands with the
-/// touch instead of a bridge round trip later. One call per haptic.
 @objc(TakoHapticsPlugin)
 public class TakoHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "TakoHapticsPlugin"

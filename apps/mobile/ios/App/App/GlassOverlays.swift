@@ -1,7 +1,5 @@
 import UIKit
 
-/// Transparent `UIGlassContainerEffect` host so grouped Liquid Glass controls share unified optical refraction and
-/// edge-merging while touches outside the buttons still reach the web view underneath.
 @available(iOS 26.0, *)
 final class PassthroughGlassContainerView: UIVisualEffectView {
     var onLayout: (() -> Void)?
@@ -35,8 +33,6 @@ private final class LayoutPassthroughView: PassthroughView {
     }
 }
 
-/// Pull-to-refresh orb in native Liquid Glass (iOS 26+), sliding out below the navigation bar as the list pulls down,
-/// popping with a spring when crossing the refresh threshold, and morphing to a native activity indicator while loading.
 extension CAKeyframeAnimation {
     static func pageSlide(keyPath: String, values: [CGFloat], duration: TimeInterval, beginTime: CFTimeInterval) -> CAKeyframeAnimation {
         let animation = CAKeyframeAnimation(keyPath: keyPath)
@@ -59,7 +55,6 @@ extension UIImage {
     }
 }
 
-/// Shared Liquid Glass floating orb base for pull-to-refresh and swipe-to-reply badges.
 @available(iOS 26.0, *)
 class GlassOrbBase {
     let layerView = UIView()
@@ -282,8 +277,6 @@ final class GlassPullRefreshOrb: GlassOrbBase {
     }
 }
 
-/// Fullscreen photo viewer controls (Close, Share, multi-image counter pill) in native Liquid Glass (iOS 26+),
-/// grouped inside a `UIGlassContainerEffect` so buttons refract the zoomed photo underneath.
 @available(iOS 26.0, *)
 final class GlassImageViewerBar {
     private static let closeConfig = UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
@@ -449,8 +442,6 @@ final class GlassImageViewerBar {
     }
 }
 
-/// Floating Liquid Glass pill for ephemeral status/toast/hint banners (`top` under header or `bottom` above composer),
-/// with interactive touch glow/swell when clickable, optional Undo/Retry action button, and swipe-down dismissal.
 @available(iOS 26.0, *)
 final class GlassFloatingPill: NSObject {
     enum Slot: String { case top, bottom }
@@ -781,9 +772,6 @@ final class GlassFloatingPill: NSObject {
     }
 }
 
-/// Where the page's bubble for a sent message rests once the list has settled, in the overlay's coordinates, and how
-/// it is drawn there.
-/// A spring at mass 1 that starts `delay` seconds after the press.
 struct FlightSpring {
     var stiffness: CGFloat
     var damping: CGFloat
@@ -799,17 +787,11 @@ struct SendFlightTarget {
     var fontSize: CGFloat
     var lineHeight: CGFloat
     var duration: TimeInterval
-    /// the spring the words rise on and the one their ground sweeps across on, `duration` when they rest; nil rides
-    /// `duration` on the messenger curve
     var spring: FlightSpring? = nil
     var across: FlightSpring? = nil
     var reduced: Bool
 }
 
-/// A sent message's words on their way out of the composer's field into their bubble, drawn over the page and under
-/// the glass, which shows them leaving through it. With the page's plan for the next bubble the words set off on the
-/// press, and the page's real target corrects them in flight; without one they lift off and wait for it. The page hides
-/// its bubble until a flight lands, shows it, then ends the flight. Several can be in flight at once; a page target goes to the oldest flight without one.
 final class SendFlights: NSObject {
     let view: UIView = {
         let view = UIView()
@@ -819,7 +801,6 @@ final class SendFlights: NSObject {
     }()
 
     private static let curve = (CGPoint(x: 0.199, y: 0.011), CGPoint(x: 0.279, y: 0.910))
-    /// when the bubble's layout of the words starts to draw in over the field's, and for how long (s)
     private static let ink = (start: 0.025, length: 0.0625)
     /// The flight's first frame reaches the screen a display frame after it is committed: its clock starts that frame
     /// earlier, so the first frame seen is already the flight one frame on, as the press's own app draws it.
@@ -829,23 +810,17 @@ final class SendFlights: NSObject {
     private static let liftOffTime: TimeInterval = 0.15
     /// how long words wait for their bubble before the send counts as refused, with a page that never answers presses
     static let refuseAfter: TimeInterval = 0.6
-    /// a send the page took whose bubble never comes (it draws none, and said nothing) lets its words go after this
     private static let tookWaitsAtMost: TimeInterval = 5
-    /// a landed flight the page never ends goes on its own
     private static let endAfter: TimeInterval = 0.5
     private static let letGo: TimeInterval = 0.15
     private static let shortestCorrection: TimeInterval = 0.12
-    /// the page's own user bubble, for a first send before the page has planned one: px-3 py-[7px] rounded-[18px]
     private static let pagePad = UIEdgeInsets(top: 7, left: 12, bottom: 7, right: 12)
     private static let pageRadius: CGFloat = 18
 
     private final class Flight {
         let id: Int
-        /// the words as they left the field
         let text: String
-        /// follows the page's own move under the keyboard
         let track = UIView()
-        /// carries the page's corrections in flight: its real target, and a resting place that moved
         let carry = UIView()
         let stage: UIView
         let words: UIView
@@ -862,9 +837,7 @@ final class SendFlights: NSObject {
         var moved = false
         var targeted = false
         var landed = false
-        /// nil until the page says; true it took the send, false it refused it
         var took: Bool?
-        /// puts the words back in the field
         let putBack: () -> Bool
         init(id: Int, text: String, stage: UIView, words: UIView, wordsRect: CGRect, fieldFont: UIFont, putBack: @escaping () -> Bool) {
             self.id = id
@@ -879,10 +852,8 @@ final class SendFlights: NSObject {
 
     private var flights: [Flight] = []
     private var nextId = 1
-    /// the last bubble's ground, padding and corners, so a send with no plan still forms on the bubble's ground
     private var lastLook: FlightLook<UIColor, UIEdgeInsets>?
     private let emit: ([String: Any]) -> Void
-    /// the page's keyboard lift as set and as shown this frame
     private let pageLift: () -> (model: CGFloat, shown: CGFloat)
     private var ticker: CADisplayLink?
 
@@ -894,20 +865,15 @@ final class SendFlights: NSObject {
 
     var busy: Bool { !flights.isEmpty }
 
-    /// A send with no plan takes the bubble's colours from Send, which wears this chat's.
     func seedLook(ground: UIColor?, ink: UIColor?) {
         lastLook = FlightLook.seeded(lastLook, ground: ground, ink: ink, pad: Self.pagePad, radius: Self.pageRadius)
     }
 
-    /// The words leave the field as they are: a copy laid out exactly as the field lays them out, clipped to what the
-    /// field shows, so the first frame is the field's own. `putBack` returns the words to the field when the send is
-    /// refused and says whether it did. Returns the flight's id, which the page's answer names.
     func launch(from field: UITextView, plan: SendFlightTarget?, awaitsAnswer: Bool, putBack: @escaping () -> Bool) -> Int? {
         guard let host = view.superview, let font = field.font, let attributed = field.attributedText, attributed.length > 0 else { return nil }
         view.frame = host.bounds
         let inset = field.textContainerInset
         let pad = field.textContainer.lineFragmentPadding
-        // the part of the field's content on screen: a field scrolled to its end shows its last lines
         let visible = CGRect(x: inset.left + pad, y: field.contentOffset.y + inset.top, width: field.bounds.width - inset.left - inset.right - pad * 2, height: field.bounds.height - inset.top - inset.bottom)
         let clip = UIView(frame: field.convert(visible, to: view))
         clip.clipsToBounds = true
@@ -936,7 +902,6 @@ final class SendFlights: NSObject {
                 self.refuse(flight, fieldHasWords: flight.took != true && flight.putBack())
             }
         }
-        // with less motion the words stay as the field drew them, where it drew them, until they fade
         if UIAccessibility.isReduceMotionEnabled { return flight.id }
         let planned = plan.flatMap { $0.reduced ? nil : $0 }
         let look = planned.map { plan in
@@ -946,8 +911,6 @@ final class SendFlights: NSObject {
                        radius: plan.radii.max() ?? Self.pageRadius)
         } ?? lastLook
         if let look {
-            // the words sit on the bubble's ground in the bubble's ink from the press on, so the later swap of layouts
-            // is ink to the same ink and never thins them
             let shown = Self.shown(words, in: clip.frame)
             let fieldWide = CGRect(x: shown.minX, y: shown.minY, width: max(shown.maxX, clip.frame.maxX) - shown.minX, height: shown.height)
             let early = UIView(frame: fieldWide.inset(by: UIEdgeInsets(top: -look.pad.top, left: -look.pad.left, bottom: -look.pad.bottom, right: -look.pad.right)))
@@ -969,8 +932,6 @@ final class SendFlights: NSObject {
         return flight.id
     }
 
-    /// The page's answer to the press that launched flight `id`. A refused send's words go back in the field; a taken
-    /// one's wait for their bubble as long as the page is there, but no longer than `tookWaitsAtMost`.
     func answered(_ id: Int, took: Bool) {
         guard let flight = flights.first(where: { $0.id == id }), flight.took == nil else { return }
         flight.took = took
@@ -989,13 +950,10 @@ final class SendFlights: NSObject {
         flights.first(where: { $0.took == nil && !$0.targeted })?.took = true
     }
 
-    /// The words of presses the page never answered and never drew a bubble for, oldest first.
     func unanswered() -> [String] {
         flights.filter { $0.took == nil && !$0.targeted }.map(\.text)
     }
 
-    /// Words still over the field go back into it, the field's own image; words already on their way fade where
-    /// they are while the field shows them again. With nothing back in the field they fade where they are.
     private func refuse(_ flight: Flight, fieldHasWords: Bool) {
         flight.targeted = true
         if fieldHasWords, flight.aim == nil {
@@ -1007,8 +965,6 @@ final class SendFlights: NSObject {
                        completion: { [weak self] _ in self?.remove(flight) })
     }
 
-    /// The page put `text` back in the field after taking its send (it refused it): their copy still on its way fades
-    /// where it is, or goes back into the field if it never left.
     func wordsReturned(_ text: String) {
         let back = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let flight = flights.first(where: { !$0.landed && $0.text.trimmingCharacters(in: .whitespacesAndNewlines) == back }) else { return }
@@ -1016,13 +972,11 @@ final class SendFlights: NSObject {
         refuse(flight, fieldHasWords: true)
     }
 
-    /// The page took the send but draws no bubble for these words.
     func drop() {
         guard let flight = flights.first(where: { !$0.targeted }) else { return }
         refuse(flight, fieldHasWords: false)
     }
 
-    /// The page's real target for the oldest flight without one. Returns the flight's id, or nil when nothing waits.
     func fly(to target: SendFlightTarget) -> Int? {
         guard let flight = flights.first(where: { !$0.targeted }) else { return nil }
         flight.targeted = true
@@ -1050,7 +1004,6 @@ final class SendFlights: NSObject {
     }
 
     private func prepare(_ flight: Flight, _ target: SendFlightTarget) {
-        // carry on from wherever the lift-off has got to, with no step
         let lifted = flight.stage.layer.presentation()?.affineTransform().ty ?? flight.stage.transform.ty
         flight.stage.layer.removeAllAnimations()
         flight.stage.transform = .identity
@@ -1061,18 +1014,12 @@ final class SendFlights: NSObject {
         let pad = UIEdgeInsets(top: target.text.minY - target.bubble.minY, left: target.text.minX - target.bubble.minX,
                                bottom: target.bubble.maxY - target.text.maxY, right: target.bubble.maxX - target.text.maxX)
         let grow = target.fontSize / max(1, flight.fieldFont.pointSize)
-        // words that break into other lines take the bubble's layout from the start, as two layouts crossing read as
-        // doubled words, and the ground starts round that layout
         let reflows = abs(start.height * grow - target.text.height) > 1 || abs(start.width * grow - target.text.width) > 2
-        // a field holding more lines than it shows: the bubble's layout sits as far through the words as the field had
-        // scrolled (its end on the field's end when scrolled to the end, its top on the field's top when at the top);
-        // lines out of the field stay inside the ground, which starts round what the field showed
         let hidden = start.height - flight.words.frame.height
         let scrolledBy = hidden > 1 ? min(1, max(0, (flight.words.frame.minY - start.minY) / hidden)) : 0
         let inkSize = CGSize(width: target.text.width / grow, height: target.text.height / grow)
         let inkFrom = reflows ? CGRect(origin: CGPoint(x: start.minX, y: start.minY + (start.height - inkSize.height) * scrolledBy), size: inkSize) : start
         let laid = Self.shown(inkFrom, in: flight.words.frame)
-        // as wide as the field, as Messages' is: its start edge sweeps across to the bubble's
         let fieldEnd = max(laid.maxX, flight.words.frame.maxX)
         let groundFrom = CGRect(x: laid.minX - pad.left, y: laid.minY - pad.top, width: fieldEnd - laid.minX + pad.left + pad.right, height: laid.height + pad.top + pad.bottom)
         let pill = min(groundFrom.height / 2, target.radii.max() ?? 0)
@@ -1087,7 +1034,6 @@ final class SendFlights: NSObject {
         ground.layer.addSublayer(shape)
         flight.stage.insertSubview(ground, belowSubview: flight.words)
 
-        // both inks are drawn only inside the forming bubble, so the field-width layout never shows past its edge
         let inside = UIView(frame: view.bounds)
         let mask = CAShapeLayer()
         mask.path = shape.path
@@ -1100,14 +1046,12 @@ final class SendFlights: NSObject {
         ink.frame = CGRect(origin: .zero, size: CGSize(width: target.text.width + 1, height: target.text.height))
         inside.addSubview(ink)
         Self.place(ink, topLeft: inkFrom.origin, scale: 1 / grow)
-        // otherwise the bubble's ink is drawn in over the field's, which stays whole under it
         ink.alpha = reflows ? 1 : 0
         if reflows { flight.words.alpha = 0 }
         flight.prepared = (target, start, ink, grow, reflows)
     }
 
     private func move(_ flight: Flight) {
-        // words the page put back before they left fade over the field's own
         guard !flight.landed, let (target, start, ink, grow, reflows) = flight.prepared else { return }
         flight.began = CACurrentMediaTime() - Self.firstFrame
         growGround(flight, to: (target.bubble, target.radii), duration: target.duration)
@@ -1130,8 +1074,6 @@ final class SendFlights: NSObject {
         startTicker()
     }
 
-    /// The plan's bubble and the page's differ: the flight bends toward the real one over the time it has left, its
-    /// ground reshaped to the real size and corners.
     private func retarget(_ flight: Flight, from aim: SendFlightTarget, to target: SendFlightTarget) {
         let since = pageLift().model - flight.aimedAtLift
         let real = target.bubble.offsetBy(dx: 0, dy: -since)
@@ -1142,12 +1084,9 @@ final class SendFlights: NSObject {
         correct(flight, by: CGPoint(x: real.minX - aim.bubble.minX, y: real.minY - aim.bubble.minY), duration: left, timing: ease)
         lastLook = FlightLook(ground: target.ground, ink: target.ink, pad: lastLook?.pad ?? Self.pagePad, radius: target.radii.max() ?? Self.pageRadius)
         guard abs(real.width - aim.bubble.width) > 0.5 || abs(real.height - aim.bubble.height) > 0.5 || target.radii != aim.radii else { return }
-        // the ground keeps the words' clock, only its end changes, so the words never slip out of it
         growGround(flight, to: (CGRect(origin: aim.bubble.origin, size: real.size), target.radii), duration: aim.duration)
     }
 
-    /// The ground and the words' mask grow from the field to `end` on the words' own curve: sampled from where the
-    /// clock stands now, so a new end mid-flight carries on from the shape on screen.
     private func growGround(_ flight: Flight, to end: (rect: CGRect, radii: [CGFloat]), duration: TimeInterval) {
         guard let from = flight.groundFrom else { return }
         let elapsed = flight.began > 0 ? min(duration, CACurrentMediaTime() - flight.began) : 0
@@ -1159,7 +1098,6 @@ final class SendFlights: NSObject {
             let p = step == steps ? (x: 1, y: 1) : Self.progress(flight.aim, at: clock, of: duration)
             let across = { (a: CGFloat, b: CGFloat) in a + (b - a) * p.x }
             let up = { (a: CGFloat, b: CGFloat) in a + (b - a) * p.y }
-            // corners are drawn, so they stop at the bubble's own; only the rise runs past its place and back
             let round = { (a: CGFloat, b: CGFloat) in a + (b - a) * min(1, p.y) }
             let rect = CGRect(x: across(from.rect.minX, end.rect.minX), y: up(from.rect.minY, end.rect.minY),
                               width: across(from.rect.width, end.rect.width), height: up(from.rect.height, end.rect.height))
@@ -1180,15 +1118,11 @@ final class SendFlights: NSObject {
         CATransaction.commit()
     }
 
-    /// The lines of `words` a field of `frame` shows, at their whole width: a line the bubble lays out wider than the
-    /// field still shows to its end.
     private static func shown(_ words: CGRect, in frame: CGRect) -> CGRect {
         let top = max(words.minY, frame.minY), bottom = min(words.maxY, frame.maxY)
         return bottom - top < 1 ? words : CGRect(x: words.minX, y: top, width: words.width, height: bottom - top)
     }
 
-    /// How far the flight has come after `t` seconds, across and up: the rise may run past its place and back, the move
-    /// across stops at it.
     private static func progress(_ target: SendFlightTarget?, at t: TimeInterval, of duration: TimeInterval) -> (x: CGFloat, y: CGFloat) {
         guard let spring = target?.spring else {
             let p = curveValue(CGFloat(min(1, t / duration)))
@@ -1198,8 +1132,6 @@ final class SendFlights: NSObject {
         return (springValue(across, at: t - across.delay), springValue(spring, at: t - spring.delay))
     }
 
-    /// Moves `view` from where it stands to `topLeft` at `scale` on the flight's own motion, sampled per frame, so its
-    /// rise and its move across each keep their own spring.
     private static func fly(_ view: UIView, to topLeft: CGPoint, scale: CGFloat, on target: SendFlightTarget) {
         let fromCenter = view.center
         let fromScale = view.transform.a
@@ -1224,7 +1156,6 @@ final class SendFlights: NSObject {
         }
     }
 
-    /// A spring's progress from rest at 0 toward rest at 1 (mass 1) after `t` seconds; past 1 while it overshoots.
     private static func springValue(_ spring: FlightSpring, at t: TimeInterval) -> CGFloat {
         guard t > 0 else { return 0 }
         let w = sqrt(Double(spring.stiffness))
@@ -1246,8 +1177,6 @@ final class SendFlights: NSObject {
         return at((low + high) / 2, p1.y, p2.y)
     }
 
-    /// The bubble's resting place has moved `offset` since its target, on the page's own glide: `curve` and
-    /// `duration` are the glide's, and it began `lag` seconds ago.
     func shift(_ id: Int, to offset: CGPoint, duration: TimeInterval, curve: [Float]?, lag: TimeInterval) {
         guard let flight = flights.first(where: { $0.id == id }) else { return }
         let step = CGPoint(x: offset.x - flight.shifted.x, y: offset.y - flight.shifted.y)
@@ -1256,8 +1185,6 @@ final class SendFlights: NSObject {
         correct(flight, by: step, duration: duration, timing: timing, lag: lag)
     }
 
-    /// Moves the flight by `step` from where it is now over `duration`: each correction adds onto the ones still
-    /// running, so a second one never restarts or jumps the first.
     private func correct(_ flight: Flight, by step: CGPoint, duration: TimeInterval, timing: CAMediaTimingFunction, lag: TimeInterval = 0) {
         guard abs(step.x) > 0.25 || abs(step.y) > 0.25 else { return }
         flight.offset = CGPoint(x: flight.offset.x + step.x, y: flight.offset.y + step.y)
@@ -1288,7 +1215,6 @@ final class SendFlights: NSObject {
         for flight in flights { remove(flight) }
     }
 
-    /// A flight lands once its words are home and the page has said where home is.
     private func landIfDone(_ flight: Flight) {
         guard flight.moved, flight.targeted, !flight.landed, flights.contains(where: { $0 === flight }) else { return }
         flight.landed = true
@@ -1319,7 +1245,6 @@ final class SendFlights: NSObject {
         ticker = nil
     }
 
-    /// The page moves under the keyboard by a transform the system animates: the words go where the page shows them.
     @objc private func followPage() {
         let lift = pageLift()
         CATransaction.begin()
@@ -1331,8 +1256,6 @@ final class SendFlights: NSObject {
     }
 
 
-    /// Sets a view's top start corner and scale without moving its anchor off the centre, so position and scale
-    /// animate together in one property animator.
     private static func place(_ view: UIView, topLeft: CGPoint, scale: CGFloat) {
         let size = view.bounds.size
         view.transform = CGAffineTransform(scaleX: scale, y: scale)

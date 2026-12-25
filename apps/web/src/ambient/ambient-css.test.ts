@@ -1,4 +1,3 @@
-// The rules the surfaces cannot do without, checked in the stylesheet itself (DOM tests run without it).
 import { readFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
 

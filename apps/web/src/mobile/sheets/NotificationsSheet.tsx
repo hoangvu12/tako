@@ -26,7 +26,6 @@ export function groupNotifications(entries: readonly NotificationLogEntry[], now
 
 export type NotificationStack = { key: string; latest: NotificationLogEntry; entries: NotificationLogEntry[]; unread: boolean };
 
-/** One row per bot within a day: its newest note on top, the older ones counted under it. */
 export function stackByOwner(entries: readonly NotificationLogEntry[]): NotificationStack[] {
   const stacks = new Map<string, NotificationStack>();
   for (const entry of [...entries].sort((a, b) => b.at - a.at)) {

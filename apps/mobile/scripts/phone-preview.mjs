@@ -50,7 +50,6 @@ function portFromUrl(value) {
   return url.port || (url.protocol === "https:" ? "443" : "80");
 }
 
-/** what the fixture's fake engine says, in order, so every seeded chat reads like a real one */
 const REPLIES = [
   "Morning! Three things need you today: the **launch note** draft, two invoices to approve, and a reply to Priya about Thursday.",
   "Drafted the launch note. It leads with the new phone app and keeps it under 150 words. Want me to send it to the team channel?",

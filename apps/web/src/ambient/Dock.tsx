@@ -1,9 +1,3 @@
-// The bot dock: a slim black column of mascots against the right edge of the screen that flares into it at both ends.
-// At rest only a sliver shows, ticked where a bot works, replied or waits. The pointer resting at the edge (or a click
-// there) slides the column in; passing by, dragging or sliding along the edge does not (edge-intent.ts).
-// resting on a bot (or moving onto it) brings out one card beside the column with that bot's status, its ask answered
-// right there. The card is one element for the whole visit: it glides and resizes from bot to bot and only goes once
-// the pointer has left both. A mascot carries a bubble only for news: an ask, an unseen reply, an unseen failure.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { AnimatePresence, Reorder, motion, useDragControls, useReducedMotion, useTransform } from "motion/react";
 import { Plus } from "../icons";
@@ -19,44 +13,29 @@ import type { AmbientAct, AmbientBot, AmbientBridge, AmbientMessage, DockLayout 
 
 export { dotOf, newsOf };
 
-/** How near the right edge the pointer has to be, beside the body, to bring the dock in. */
 const EDGE = 14;
-/** Off the bots and the card, the card goes almost at once (a slip of the pointer is forgiven); the column follows a
- * good while later, so the two never vanish together. */
 export const CARD_LEAVE_MS = 300;
 export const HIDE_MS = 730;
-/** This much around the card and the column still counts as on them, so heading back never closes anything. */
 const GRACE = 16;
-/** The first card of a visit waits for intent: resting on a bot this long, or moving this far on the column. */
 export const DWELL_MS = 450;
 const NUDGE_PX = 6;
-/** A bot that starts needing the person, or fails, brings the dock out this long. */
 const PEEK_MS = 3600;
 const RADIUS = 22;
 export const CARD_W = 304;
-/** The card's chat at its tallest: a share of the screen's height, never past CHAT_MAX_H (nor under CHAT_MIN_H unless
- * the screen is that short); messages scroll inside, the field stays put. */
 export const CHAT_SHARE = 0.6;
 export const CHAT_MAX_H = 500;
 const CHAT_MIN_H = 360;
-/** Moving from bot to bot, the card's words swap in place and settle from slightly faint in this long. */
 export const SWAP_MS = 120;
-/** The longest stretch of a bot's chat the card keeps between visits. */
 const KEPT_MESSAGES = 120;
 
 const CARD_GAP = 10;
 const CARD_MARGIN = 8;
-/** The card leaves quickly and smoothly, words and all, where it was: a fade with a touch of scale and drift. */
 const CARD_OUT = { duration: 0.14, ease: EASE_OUT } as const;
 const JUMP = { duration: 0 } as const;
-/** The column slides out on the soft spring and away in 250ms on the out curve, after a 60ms beat. */
 const COLUMN_AWAY = { duration: 0.25, ease: EASE_OUT, delay: 0.06 } as const;
-/** The card grows out of its bot: width first (the stiffer spring), then height. */
 const GROW_W = { type: "spring", stiffness: 380, damping: 26, mass: 1 } as const;
 const GROW_H = SPRING.height;
-/** Hidden, the card waits small beside its bot so it grows out of it next time. */
 const SMALL = { scaleX: 0.6, scaleY: 0.5 } as const;
-// one empty list for "nothing yet": a fresh [] each render would rerun the order effect forever
 const NONE: readonly never[] = [];
 const FALLBACK_DOCK: DockLayout["dock"] = { cell: 56, tile: 36, column: 64, open: 404, pad: 8, ear: 18, sliver: 6, margin: 28, overhang: 4 };
 
@@ -64,7 +43,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
   const { snapshot, layout } = useAmbientFeed(bridge);
   const dock = layout?.surface === "dock" ? layout : null;
   const reduced = useReducedMotion() === true;
-  // the same words every summary: kept as one object, so the mascots are not drawn again for each streamed word
   const labelsKey = JSON.stringify(snapshot?.labels ?? {});
   const labels = useMemo(() => JSON.parse(labelsKey) as AmbientLabels, [labelsKey]);
   const bots: readonly AmbientBot[] = useMemo(() => snapshot?.bots ?? NONE, [snapshot]);
@@ -87,7 +65,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
   useEffect(() => {
     if (dragging.current) return;
     const next = dockOrder(bots, dock?.order ?? NONE).map((bot) => bot.id);
-    // every summary brings new bot objects: the order changing is what counts
     setIds((was) => (was.length === next.length && was.every((id, index) => id === next[index]) ? was : next));
   }, [bots, dock?.order]);
   const byId = new Map(bots.map((bot) => [bot.id, bot]));
@@ -97,24 +74,20 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
   const [peek, setPeek] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [card, setCard] = useState<string | null>(null);
-  // the last bot the card showed, kept while it goes so its words leave with it
   const [lastCard, setLastCard] = useState<string | null>(null);
   useEffect(() => { if (card) setLastCard(card); }, [card]);
   const slidOut = out || peek || pinned || card !== null;
 
   const { seen, mark } = useSeen(bridge, bots, false);
   useSettledSignal(bridge, slidOut);
-  // the dock's side of the trace: the column coming and going, the card showing a bot or leaving
   const traced = useRef({ slidOut: false, card: null as string | null });
   useEffect(() => {
     if (traced.current.slidOut !== slidOut) bridge.trace?.(slidOut ? "state-column-out" : "state-column-closing", `out=${out} peek=${peek} pinned=${pinned}`);
     if (traced.current.card !== card) bridge.trace?.(card ? "state-card" : "state-card-closing", card ? "a bot" : "");
     traced.current = { slidOut, card };
   }, [slidOut, card, out, peek, pinned, bridge]);
-  // everything answered or seen: the whole column cheers once
   const { cheer } = useAllClear(attention(bots, seen).some((bot) => bot.status !== "idle"), 2400);
 
-  // someone starts needing the person, or fails: the column comes out for a moment on its own, no card
   const calling = bots.filter((bot) => !bot.quiet && (bot.status === "needs-you" || (bot.status === "error" && isFresh(bot, seen)))).map((bot) => bot.id).join(",");
   const lastCalling = useRef<string | null>(null);
   const peekTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -123,7 +96,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
     const first = lastCalling.current === null;
     const before = new Set((lastCalling.current ?? "").split(",").filter(Boolean));
     lastCalling.current = calling;
-    // the first summary is how things stand, not news
     if (first || !calling.split(",").some((id) => id && !before.has(id))) return;
     setPeek(true);
     clearTimeout(peekTimer.current);
@@ -131,7 +103,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
   }, [calling, snapshot]);
   useEffect(() => () => clearTimeout(peekTimer.current), []);
 
-  // the column is as tall as its bots, centred on the edge, and slides in from the right
   const content = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const [contentH, setContentH] = useState(d.cell + 2 * d.pad);
@@ -157,7 +128,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
   const earTop = useTransform(top, (value) => value - d.ear);
   const earBottom = useTransform(() => top.get() + h.get());
 
-  // the card: one element, placed beside the bot it shows and as tall as what it says
   const cardInner = useRef<HTMLDivElement>(null);
   const [cardH, setCardH] = useState(64);
   useLayoutEffect(() => {
@@ -178,11 +148,8 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
   }, [shownId, contentH, ids, bodyH, top]);
   const cardY = Math.round(Math.min(stageH - cardH - CARD_MARGIN, Math.max(CARD_MARGIN, anchor - cardH / 2)));
   const cardShown = card !== null;
-  // leaving, the card keeps the place and size it had: its words may still change (the long chat handed back, a reply
-  // marked seen) and must not move or resize it while it fades
   const leavingAt = useRef({ y: cardY, h: cardH });
   if (cardShown) leavingAt.current = { y: cardY, h: cardH };
-  // gliding is for moving between bots; a card coming out appears where the bot is
   const wasShown = useRef(false);
   const glide = wasShown.current && !reduced ? SPRING.settle : JUMP;
   useEffect(() => { wasShown.current = cardShown; });
@@ -191,11 +158,8 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
   live.current = { slidOut, cardShown, cardY, cardH };
   const overCard = useCallback((x: number, y: number) => {
     const { cardShown: showing, cardY: cy, cardH: ch } = live.current;
-    // the gap between the card and the column counts, so crossing it never closes the card
     return showing && x >= cardLeft - GRACE && x <= columnLeft + 2 && y >= cy - GRACE && y <= cy + ch + GRACE;
   }, [cardLeft, columnLeft]);
-  // where clicks land: the column where it is headed (a quick move onto a mascot while it still slides in must not
-  // count as leaving), or the card
   const anyBots = useRef(false);
   anyBots.current = bots.length > 0;
   const hit = useCallback((x: number, y: number) => {
@@ -205,8 +169,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
     if (!live.current.slidOut) return y >= t - d.ear && y <= t + h.get() + d.ear && x >= edge - EDGE;
     return y >= t - d.ear - GRACE && y <= t + h.get() + d.ear + GRACE && x >= columnLeft - GRACE;
   }, [overCard, top, h, d.ear, edge, columnLeft]);
-  // what takes clicks: only what is drawn (the sliver at rest, the column and the card once out); the edge zone and the
-  // grace around them still hear the pointer, but a click there lands in the app underneath
   const solid = useCallback((x: number, y: number) => {
     if (!anyBots.current) return false;
     const { slidOut: outNow, cardShown: showing, cardY: cy, cardH: ch } = live.current;
@@ -215,8 +177,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
     return y >= t - d.ear && y <= t + h.get() + d.ear && x >= (outNow ? columnLeft : edge - d.sliver);
   }, [cardLeft, top, h, d.ear, d.sliver, edge, columnLeft]);
 
-  // a visit: from the column coming out to it going away. Its first card waits for intent; after that, moving from bot
-  // to bot moves the card at once.
   const chosen = useRef(false);
   const landing = useRef<{ x: number; y: number; id: string } | null>(null);
   const under = useRef<string | null>(null);
@@ -236,7 +196,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
     clearTimeout(cardLeave.current);
     cardLeave.current = setTimeout(() => { if (!pinnedNow.current) setCard(null); }, CARD_LEAVE_MS);
   }, []);
-  // judged on real pointer moves only, so arriving from far away is never mistaken for a move on the column
   const consider = useCallback((x: number, y: number) => {
     if (overCard(x, y)) { clearTimeout(cardLeave.current); return; }
     const id = under.current;
@@ -253,7 +212,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
     }
     if (Math.hypot(x - land.x, y - land.y) > NUDGE_PX) show(id);
   }, [overCard, letGo, show]);
-  // the edge only brings the column out on purpose; once it is out (or on its way back), being on it keeps it out
   const intent = useMemo(() => createEdgeIntent(() => { clearTimeout(hideTimer.current); setOut(true); }), []);
   const inside = usePointerRegion(bridge, hit, () => {
     if (!live.current.slidOut) return;
@@ -277,10 +235,8 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
       lastPoint.current = { x: event.clientX, y: event.clientY };
       const edgeOnly = !live.current.slidOut;
       intent.point({ x: event.clientX, y: event.clientY, inZone: inside.current && edgeOnly, buttons: event.buttons });
-      // a card only once the column is out: the sliver hides the mascots, so resting there is not choosing one
       if (inside.current && !edgeOnly) consider(event.clientX, event.clientY);
     };
-    // a click on the sliver is the deliberate way in; it only brings the column out, it never lands on a hidden mascot
     let swallow = false;
     const press = (event: PointerEvent) => {
       swallow = false;
@@ -301,7 +257,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
     };
   }, [inside, consider, intent]);
   useEffect(() => () => { intent.dispose(); clearTimeout(hideTimer.current); clearTimeout(dwell.current); clearTimeout(cardLeave.current); }, [intent]);
-  // the pointer reached a mascot (or left them all): once a card is out it follows at once; the first waits for a move
   const pointAt = (id: string | null) => {
     under.current = id;
     if (id && (chosen.current || live.current.cardShown)) show(id);
@@ -321,8 +276,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
     window.addEventListener("focus", focus);
     return () => { document.removeEventListener("keydown", key, true); document.removeEventListener("pointerdown", point, true); window.removeEventListener("focus", focus); };
   }, [bridge, inside, intent]);
-  // a click anywhere else (the window loses focus) puts the dock away, fields and all, and leaves nothing focused to
-  // come back to
   useEffect(() => {
     const blur = () => {
       intent.quiet();
@@ -336,7 +289,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
     return () => window.removeEventListener("blur", blur);
   }, [inside, bridge, intent]);
 
-  // a card that stayed on a reply or a failure for a real look counts as seeing it
   const since = useRef<{ id: string; at: number } | null>(null);
   useEffect(() => {
     const was = since.current;
@@ -375,8 +327,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
   };
   const listMax = Math.max(d.cell, maxBody - 2 * d.pad - d.cell);
   const shownBot = shownId ? byId.get(shownId) ?? null : null;
-  // each bot's chat as far back as the card has seen it this session: back on a bot, its history is there at once
-  // instead of the summary's few newest until the long stretch arrives
   const kept = useRef(new Map<string, { chat: AmbientMessage[]; hasMore: boolean }>());
   const scrolls = useRef(new Map<string, ChatScroll>());
   const cardBot = useMemo(() => {
@@ -387,7 +337,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
     kept.current.set(shownBot.id, { chat, hasMore });
     return chat === shownBot.chat && hasMore === Boolean(shownBot.hasMore) ? shownBot : { ...shownBot, chat, hasMore };
   }, [shownBot]);
-  // the card is a real chat: the app's page sends a long stretch of the bot it shows, further back as the person scrolls
   const [history, setHistory] = useState<{ id: string | null; limit: number }>({ id: null, limit: HISTORY });
   useEffect(() => {
     const id = card;
@@ -397,8 +346,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
     bridge.viewing?.(history.id ? { botId: history.id, limit: history.limit } : null);
   }, [bridge, history]);
   const chatMax = Math.round(Math.min(stageH - 2 * CARD_MARGIN, CHAT_MAX_H, Math.max(CHAT_MIN_H, stageH * CHAT_SHARE)));
-  // one card, one chat: moving to another bot swaps the words in place (no blank frame, nothing mounted again); they
-  // rise the way the pointer moved through a small blur. Coming out, they follow the growing card 90ms later.
   const page = useRef<HTMLDivElement>(null);
   const pageOf = useRef<string | null>(null);
   const shownIds = useRef<string[]>([]);
@@ -421,7 +368,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
       { duration: reduced ? SWAP_MS : 200, easing },
     );
   }, [cardBot?.id, cardShown, reduced]);
-  // the mascots' handlers, the same functions for the whole visit, so a mascot is drawn again only when it changes
   const handlers = useRef<MascotHandlers>(null!);
   handlers.current = {
     open: (id) => { const bot = byId.get(id); if (bot) open(bot); },
@@ -434,7 +380,6 @@ export function Dock({ bridge }: { bridge: AmbientBridge }) {
   };
 
   return (
-    // no bots, no dock: never an empty column or a lone "+" (kept laid out but unseen, so it measures itself when they come)
     <div className="amb-stage" data-empty={bots.length ? undefined : ""} style={{ width: stageW, height: stageH }} onKeyDown={onKeyDown}>
       <motion.div
         className="amb-dock"
@@ -530,7 +475,6 @@ interface MascotProps {
   news: News; state: "celebrate" | "approving" | "idle" | undefined; handlers: RefObject<MascotHandlers>;
 }
 
-/** What a mascot draws from its bot: everything else in a summary (its chat, its line, the reply it streams) leaves it be. */
 const sameMascot = (a: AmbientBot, b: AmbientBot) => a.id === b.id && a.name === b.name && a.color === b.color && a.look === b.look && a.face === b.face
   && a.avatar === b.avatar && a.status === b.status && a.step === b.step && a.asks === b.asks && a.quiet === b.quiet;
 
@@ -543,7 +487,6 @@ const DockMascot = memo(function DockMascot({ index, cheer, bot, labels, tile, c
     on().move(bot.id, event.key === "ArrowUp" ? -1 : 1);
   };
   const onPointerDown = (event: ReactPointerEvent) => { on().press(); controls.start(event); };
-  // hidden, the sliver still ticks who waits, failed, works or replied; what the person is watching ticks nothing
   const tick = bot.quiet ? null : news ?? (isBusy(bot.status) ? "busy" : null);
   const dot = dotOf(bot, news);
   const bubble = news === "ask" || news === "error" ? news : null;
@@ -574,7 +517,6 @@ const DockMascot = memo(function DockMascot({ index, cheer, bot, labels, tile, c
         onKeyDown={onKeyDown}
       >
         <span className="amb-lift">
-          {/* sliding out, the mascots follow the column 45ms apart */}
           <motion.span className="amb-dock-mark" whileTap={reduced ? undefined : { scale: 0.96 }}
             initial={false} animate={{ x: live || reduced ? 0 : 12 }}
             transition={live && !reduced ? { ...SPRING.fade, delay: 0.06 + Math.min(index, 8) * 0.045 } : { duration: 0.1 }}>
@@ -596,7 +538,6 @@ const DockMascot = memo(function DockMascot({ index, cheer, bot, labels, tile, c
             </motion.span>
           )}
         </AnimatePresence>
-        {/* how it is doing, on its mascot too, not only by its pose */}
         {dot && <span className="amb-state-dot" data-state={dot} aria-hidden />}
         {tick && <span className="amb-tick" data-kind={tick} aria-hidden />}
       </button>

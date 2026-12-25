@@ -46,7 +46,6 @@ final class NotificationService: UNNotificationServiceExtension {
     }
 }
 
-/// A bot with no cached avatar: the first letter of its name on a neutral tonal circle.
 enum LetterAvatar {
     static func png(name: String) -> Data? {
         guard let letter = name.trimmingCharacters(in: .whitespacesAndNewlines).first.map({ String($0).uppercased() }) else { return nil }

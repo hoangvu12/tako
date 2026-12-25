@@ -13,8 +13,6 @@ function keeping(): SavedStorage {
   return savedInWindow();
 }
 
-/** The chat open when the app last closed on this place, whether iOS reclaimed its web view or it was swiped away. A
- * chat kept for another place, or before a sign-out, is not reopened. */
 export function readOpenChat(place: string | null): string | null {
   try {
     const lasting = keeping().getItem(OPEN_CHAT_KEY);
@@ -37,7 +35,6 @@ export function rememberOpenChat(id: string | null, place: string | null = null)
   } catch { /* storage off */ }
 }
 
-/** The saved place a link or notification belongs to when it is not the one on screen: its chat lives there. */
 export function placeForTarget(environmentId: string | undefined, records: readonly Pick<MobileConnectionRecord, "id" | "environmentId">[], activeId: string | null): string | null {
   if (!environmentId) return null;
   const active = records.find((record) => record.id === activeId);
@@ -45,17 +42,12 @@ export function placeForTarget(environmentId: string | undefined, records: reado
   return records.find((record) => record.environmentId === environmentId)?.id ?? null;
 }
 
-/** The chat to open again: at once when the saved list has it, else once the snapshot has landed; null when it is gone
- * from this workspace, "wait" until one of them says. A chat opened from the saved list that the snapshot no longer
- * has closes again then. */
 export function restoredChat(id: string, state: Pick<AppState, "hydrated" | "source" | "bots">): string | null | "wait" {
   const listed = (shown: boolean) => state.bots.some((bot) => bot.id === id && (!shown || !bot.hidden));
   if (state.hydrated) return listed(false) ? id : null;
   return state.source === "saved" && listed(true) ? id : "wait";
 }
 
-/** A snapshot read aborts the transcript reads under way, so with any still loading the stream-down reread waits: on a
- * slow route a read every few seconds would abort them every time and leave the open chat empty. */
 export function rereadDue(state: Pick<AppState, "bots">, hidden: boolean): boolean {
   return !hidden && threadsNeedingPages(state).length === 0;
 }

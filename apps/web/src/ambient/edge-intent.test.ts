@@ -91,7 +91,6 @@ it("a click in the zone opens at once; outside it, a click does nothing", () => 
   edge();
   intent.press();
   expect(opened).toBe(1);
-  // the pending rest is dropped, so the column is not asked to open twice
   tick(REVEAL.dwellMs * 2);
   expect(opened).toBe(1);
 });

@@ -81,7 +81,6 @@ beforeEach(async () => {
     if (path === "/api/bots/bot/tasks") return newTaskResponse?.promise ?? json({});
     if (path.startsWith("/api/bots/other/tasks/other-b")) return json({ bot: { ...other, threadId: "other-b", messages: [line("fresh-other-b")], activeLeafId: "fresh-other-b" } });
     if (path === "/api/bots/bot/messages") {
-      // a confirmed receipt, or the send is asked again and lands in a later test's sends
       const sent = JSON.parse(String(init?.body)) as { threadId: string; sendId: string };
       sends.push(sent);
       return json({ ok: true, threadId: sent.threadId, message: { id: `sent-${sent.sendId}` } });
@@ -96,7 +95,6 @@ beforeEach(async () => {
   root = createRoot(container);
   const previous = FixtureEventSource.current;
   flushSync(() => root.render(createElement(StoreProvider, null, createElement(Probe))));
-  // the stream opens once the start-up read settles; this fixture's has no chat, so the snapshot is read after hello
   await vi.waitFor(() => expect(FixtureEventSource.current).not.toBe(previous));
   FixtureEventSource.current.send({ kind: "hello", resumed: false, cursor: "fixture:0" });
   await vi.waitFor(() => expect(state.hydrated).toBe(true));

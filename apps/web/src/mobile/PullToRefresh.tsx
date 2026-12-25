@@ -9,14 +9,11 @@ import { PlatformContext } from "./platform";
 const THRESHOLD = 72;
 const HOLD = 60;
 
-/** Pull down past the top of a list to refresh. The list follows the finger on a rubber band, a tick lands as the pull
- * passes the line, and a release past it holds the list open until the refresh settles. */
 export function PullToRefresh({ scrollRef, onRefresh, indicator, children, top = 0 }: {
   scrollRef: RefObject<HTMLElement | null>;
   onRefresh: () => Promise<unknown>;
   indicator: (progress: MotionValue<number>, refreshing: boolean) => ReactNode;
   children: ReactNode;
-  /** Where the indicator sits, below the floating bar. */
   top?: number | string;
 }) {
   const glass = useContext(PlatformContext)?.glass;
@@ -98,7 +95,6 @@ export function PullToRefresh({ scrollRef, onRefresh, indicator, children, top =
         syncNative(HOLD, true);
         settleTo(pull, HOLD, 0);
         const started = performance.now();
-        // a refresh that answers at once still shows its beat, so the hand sees it happened
         void onRefresh().catch(() => haptic("error")).finally(() => {
           if (finishTimer.current !== null) window.clearTimeout(finishTimer.current);
           finishTimer.current = window.setTimeout(finish, Math.max(0, 450 - (performance.now() - started)));

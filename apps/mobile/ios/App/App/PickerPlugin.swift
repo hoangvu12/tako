@@ -3,14 +3,12 @@ import PhotosUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// One picked item: the file handed to the page, or why it was left out.
 enum PickedItem {
     case file([String: Any])
     case tooLarge(String)
     case failed
 }
 
-/// What a pick handed the page, and what it left out: items it could not load and the names of those over the limit.
 struct PickOutcome {
     var files: [[String: Any]] = []
     var failed = 0
@@ -31,8 +29,6 @@ struct PickOutcome {
     }
 }
 
-/// Files the app hands the page: each written to its own folder in tmp and described by its file URL, name and type,
-/// which the page reads back through the web view's file scheme.
 enum PickedFiles {
     static func makeTempFolder() -> URL? {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tako-picks", isDirectory: true)
@@ -60,7 +56,6 @@ enum PickedFiles {
         return describe(url)
     }
 
-    /// A file the page may take: over `maxBytes` (when set) it is named, never copied.
     static func pick(_ source: URL?, name: String? = nil, maxBytes: Int) -> PickedItem {
         guard let source else { return .failed }
         let size = (try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
@@ -68,7 +63,6 @@ enum PickedFiles {
         return copy(source).map { .file($0) } ?? .failed
     }
 
-    /// Bytes the page may take, written under `name`; over `maxBytes` (when set) they are named, never written.
     static func pick(_ data: Data, name: String, type: String, maxBytes: Int) -> PickedItem {
         if maxBytes > 0, data.count > maxBytes { return .tooLarge(name) }
         return write(data, name: name, type: type).map { .file($0) } ?? .failed
@@ -115,7 +109,6 @@ enum PickedFiles {
         group.notify(queue: .main) { completion(PickOutcome(items: items)) }
     }
 
-    /// The images on the pasteboard, PNG kept as PNG.
     static func pasteboardImages(_ board: UIPasteboard = .general) -> [[String: Any]] {
         var out: [[String: Any]] = []
         for (index, item) in board.items.enumerated() {

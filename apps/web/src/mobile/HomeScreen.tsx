@@ -45,7 +45,6 @@ import { orderedFolders, useFolderOrder } from "./home-folder-order";
 import { useFolderDrag } from "./folder-drag";
 import { MoveToSheet } from "./MoveToSheet";
 
-/** The row stays pressed while its chat builds offscreen, so the hand sees the tap land; cleared when the chat arrives. */
 function holdPressed(el: HTMLElement) {
   for (const held of document.querySelectorAll("[data-opening]")) delete (held as HTMLElement).dataset.opening;
   el.dataset.opening = "";
@@ -57,8 +56,6 @@ export function releasePressed() {
 
 type Entry = { id: string; bot: Bot; at: number; preview: string; unread: boolean };
 
-/** Nothing the row shows differs: its memoised row can keep last render's output (a reply streaming into one chat
- * rebuilds the store's lists, and every row with them). */
 function sameEntry(a: Entry, b: Entry): boolean {
   return a.bot === b.bot && a.at === b.at && a.preview === b.preview && a.unread === b.unread;
 }
@@ -72,7 +69,6 @@ export function lastAt(owner: Bot): number {
   return lastPreviewable(sidebarPreviewMessages(owner))?.at ?? owner.tasks?.reduce((max, task) => task.chatGroup ? max : Math.max(max, task.createdAt ?? 0), 0) ?? 0;
 }
 
-/** Grok's home: a few round buttons floating over the top, the pinned bots big, then every chat as a plain row. */
 export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpenChat: (id: string) => void; onOpenSheet: OpenSheet; activeId?: string | null }) {
   const { state, dispatch } = useStore();
   const connection = useContext(ActiveConnection);
@@ -166,7 +162,6 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
     return drag ? { "data-bot-reorder-row": entry.id, ...drag.row(entry.id), className: botRowDropClass(botDragging) } : {};
   };
   useListFlip(listRef, `${pinned.length}|${folders.map((folder) => `${folder.name}:${folding.collapsed(folder.name) ? "-" : folder.entries.map((entry) => entry.id).join(",")}`).join("|")}|${loose.map((entry) => entry.id).join(",")}`);
-  // the loader hops away as the chats arrive under it; it never comes back once gone
   const shown = dataShown(state);
   const waking = useSavedListWaking(state.source === "saved");
   const [listIn, setListIn] = useState(shown);
@@ -180,7 +175,6 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
   const primary = pinned[0];
 
   const actionsFor = useCallback((entry: Entry): ContextAction[] => {
-    // the desktop app already opens these links (apps/desktop/chat-link.mjs), so the phone hands it the same ones
     const desktopLink = threadRefUrl({ botId: entry.id, threadId: entry.bot.threadId });
     const list: ContextAction[] = [];
     const bot = entry.bot;
@@ -366,7 +360,6 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
 
 const CHAT_SYMBOLS: Record<string, string> = { move: "folder", read: "checkmark.message", unread: "message.badge", profile: "person.crop.circle", desktop: "desktopcomputer" };
 
-/** A chat's actions for the system menu, each running the same action the page's own menu does. */
 function heldChatMenu(entry: Entry, actions: ContextAction[]): HeldMenu {
   const pinned = entry.bot.pinned;
   return {
@@ -420,7 +413,6 @@ function PinnedTileFace({ bot }: { bot: Bot }) {
   );
 }
 
-/** An unread chat's row says so to a screen reader, and still reads its time and newest line as a read row does. */
 export function unreadRowLabel(name: string, entry: Pick<Entry, "unread" | "at" | "preview">): string | undefined {
   if (!entry.unread) return undefined;
   return [t("mobile.home.unreadChat", { name }), entry.at > 0 ? listTime(entry.at) : "", entry.preview.trim()].filter(Boolean).join(", ");

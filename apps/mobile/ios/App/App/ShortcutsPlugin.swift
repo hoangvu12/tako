@@ -2,7 +2,6 @@ import Capacitor
 import Foundation
 import UIKit
 
-/// One bot the page last listed for a place.
 struct ShortcutBot: Codable, Hashable {
     let place: String
     let placeName: String
@@ -25,7 +24,6 @@ enum ShortcutBots {
         }
     }
 
-    /// `bots` for `place`; places not in `kept` (removed from the phone) are forgotten.
     static func save(place: String, placeName: String, bots: [(id: String, name: String)], kept: Set<String>) {
         var places: [String: Place] = [:]
         if let data = UserDefaults.standard.data(forKey: key), let saved = try? JSONDecoder().decode([String: Place].self, from: data) {
@@ -57,7 +55,6 @@ final class ShortcutInbox {
         NotificationCenter.default.post(name: Self.arrived, object: nil)
     }
 
-    /// what the share extension left, for its bot or (none picked) the one the page chooses
     func postShare() {
         guard let (pending, images) = ShareHandoff.take() else { return }
         var action: JSObject = ["kind": "share", "text": pending.text, "images": images.map { $0.base64EncodedString() }]

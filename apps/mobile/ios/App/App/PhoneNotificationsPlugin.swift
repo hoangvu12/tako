@@ -6,7 +6,6 @@ import UserNotifications
 /// and button presses go on to Capacitor's push plugin unchanged.
 final class ForegroundNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     static let shared = ForegroundNotificationDelegate()
-    /// the conversation the page shows, main thread only
     var viewing: String?
     private var next: UNUserNotificationCenterDelegate?
 
@@ -60,7 +59,6 @@ public class PhoneNotificationsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// What Notification Center holds from the bot host: its identifier, conversation and notification id.
     @objc func delivered(_ call: CAPPluginCall) {
         UNUserNotificationCenter.current().getDeliveredNotifications { notifications in
             let list: [JSObject] = notifications.map { one in
@@ -83,7 +81,6 @@ public class PhoneNotificationsPlugin: CAPPlugin, CAPBridgedPlugin {
         UNUserNotificationCenter.current().setBadgeCount(max(0, call.getInt("count") ?? 0)) { _ in call.resolve() }
     }
 
-    /// The X25519 public key a notification's preview is sealed to (the Live Activity line key).
     @objc func previewKey(_ call: CAPPluginCall) {
         DispatchQueue.global(qos: .userInitiated).async {
             if let key = TurnLineKey.publicKey() { call.resolve(["key": key]) } else { call.resolve([:]) }

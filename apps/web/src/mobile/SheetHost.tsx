@@ -10,8 +10,6 @@ import type { MobileSheet, OpenSheet } from "./sheets";
 import { SHEET_PAGES } from "./sheets/registry";
 import "./sheets/sheets.css";
 
-/** What opening a bot's sheet tells the store, dispatched with the open itself so the panel and the sheet arrive in one
- * render instead of a second one landing in the sheet's first frames. */
 export function panelOpenAction(sheet: MobileSheet): Action | null {
   if (sheet.kind === "computer") return { type: "toggleComputer", open: true, botId: sheet.botId };
   if (sheet.kind === "profile") return { type: "toggleSettings", open: true, botId: sheet.id };
@@ -42,8 +40,6 @@ function usePanelBar() {
   return { setRoot, bar, press };
 }
 
-/** The bot's own panel (profile, conversations, library, routines, computer) in a full sheet. The store still thinks
- * of it as the side panel, so opening and closing keep `settingsOpen` in step both ways. */
 function PanelSheet({ sheet, open, onClose }: { sheet: Extract<MobileSheet, { kind: "profile" | "computer" }>; open: boolean; onClose: () => void }) {
   const { state, dispatch } = useStore();
   const id = sheet.kind === "profile" ? sheet.id : sheet.botId;
@@ -57,7 +53,6 @@ function PanelSheet({ sheet, open, onClose }: { sheet: Extract<MobileSheet, { ki
   }, [state.settingsOpen, bot, open, onClose]);
   useEffect(() => {
     if (open) return;
-    // a sheet closed from the phone (a swipe, the scrim, Back) must not read as the panel closing itself next time it opens
     wasOpen.current = false;
     if (state.settingsOpen) dispatch({ type: "toggleSettings", open: false });
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps

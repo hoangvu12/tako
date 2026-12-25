@@ -9,9 +9,7 @@ export const REPLY_THRESHOLD = { incoming: 45, outgoing: 60 } as const;
 export const REPLY_MAX = 180;
 const RUBBER_RANGE = 100;
 const RUBBER_COEFFICIENT = 0.4;
-/** a drag this far in either direction decides what it is */
 const DECIDE = 10;
-/** from the screen's left edge a drag is the page's swipe back, never this */
 export const BACK_EDGE = 24;
 const ICON = 36;
 /** settles in about 0.3 s, as Telegram's release does */

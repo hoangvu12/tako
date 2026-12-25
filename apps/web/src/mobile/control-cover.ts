@@ -84,7 +84,6 @@ function coveringLeft(el: HTMLElement): number | null {
   return Number.isFinite(left) ? left : null;
 }
 
-/** The phone shell's layers as a system control meets them: its sheets, pushed pages, stacked pages, dialogs and menus. */
 export const phoneControlCover: ControlCover = {
   coveringLeft,
   ownHit,

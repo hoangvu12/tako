@@ -8,11 +8,8 @@ import { TakoPicture } from "@/components/ui/TakoPicture";
 import { LoadingMascot } from "../Illustration";
 import { usePlatform } from "../platform";
 
-/** seconds before each automatic retry; the last one repeats */
 export const RETRY_SECONDS = [5, 10, 20, 40, 60];
 
-/** A saved computer that did not answer at launch: the link is kept, so this is never the pairing screen. It retries
- * on its own, on demand, when the phone comes back online or to the front, and lets the person open another saved one. */
 export function Unreachable({ record, others, attempts, trying, refused = false, onRetry, onSwitch, onRemove, onLinkAgain, onAddPlace }: {
   record: MobileConnectionRecord;
   others: MobileConnectionRecord[];
@@ -21,7 +18,6 @@ export function Unreachable({ record, others, attempts, trying, refused = false,
   onRetry(): void;
   onSwitch(id: string): void;
   onRemove?(): void;
-  /** it answered but did not take this phone's link: it keeps being tried, and the person may link again or remove it */
   refused?: boolean;
   onLinkAgain?(): void;
   onAddPlace?(): void;

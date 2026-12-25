@@ -9,10 +9,8 @@ export function placeAnswered(response: Pick<Response, "status" | "headers">): b
   return response.status > 0 && response.status < 500 && !asleepAnswer(response) && !wakingAnswer(response);
 }
 
-/** every screen that shows the connection re-renders on this, so a burst of answers moves it once a second */
 const STEP_MS = 1_000;
 
-/** The linked place answered a request: it is reachable, whatever its live stream is doing. */
 export function noteWorkspaceAnswer(at = Date.now()): void {
   if (answeredAt !== null && at >= answeredAt && at - answeredAt < STEP_MS) return;
   answeredAt = at;
@@ -28,7 +26,6 @@ export function onWorkspaceAnswer(listener: Listener): () => void {
   return () => { listeners.delete(listener); };
 }
 
-/** a different place (or none) is linked now: what the last one said is not about it */
 export function forgetWorkspaceAnswers(): void {
   answeredAt = null;
 }

@@ -21,7 +21,6 @@ const RESERVED = new Set([5199, 8799, 5299, 8899, 9335, 5320]);
 const work = mkdtempSync(join(tmpdir(), "tako-store-"));
 const children = new Set<ChildProcess>();
 const MINUTE = 60_000;
-/** the apps the team shows as added */
 const CONNECTED: Record<string, object> = {
   "/api/connectors/accounts": { accounts: ["gmail", "googlecalendar", "googledrive", "notion", "github"].map((app, index) => ({ id: `${index}`.padStart(16, "0"), app, label: "Work", way: "sign-in", connectedAt: 1 })) },
 };
@@ -91,7 +90,6 @@ async function seed(base: string): Promise<Seeded> {
   return bots;
 }
 
-/** the held live turns: each bot with `live` gets a real message the fake engine answers with a tool call it never ends */
 async function startLiveTurns(base: string, seeded: Seeded) {
   for (const one of TEAM) {
     if (!("live" in one) || !one.live) continue;
@@ -108,7 +106,6 @@ type Line = [string, string, number, Record<string, unknown>?];
 function scripted(seeded: Seeded) {
   const now = Date.now();
   const threads = new Map<string, { messages: Message[]; unread: boolean; tail?: Message }>();
-  /** a chat line is [who, text, minutesAgo] and may add message fields (attachments, a card) as a fourth entry */
   const build = (threadId: string, chat: Line[]) => {
     const messages: Message[] = [];
     chat.forEach(([who, text, ago, extra], index) => {
@@ -129,7 +126,6 @@ function scripted(seeded: Seeded) {
   return threads;
 }
 
-/** the scripted history, then whatever real turn followed it; the fixture's greeting and first-run card are dropped */
 function rewrite(threadId: string, real: Message[], threads: ReturnType<typeof scripted>): Message[] | null {
   const script = threads.get(threadId);
   if (!script) return null;
@@ -144,7 +140,6 @@ function rewrite(threadId: string, real: Message[], threads: ReturnType<typeof s
   return page;
 }
 
-/** the newest messages a server hands over at once; the rest come as the phone asks for older ones */
 const SERVER_PAGE = 120;
 
 function patchOwner(owner: Record<string, any>, threads: ReturnType<typeof scripted>) {
@@ -163,7 +158,6 @@ function patchOwner(owner: Record<string, any>, threads: ReturnType<typeof scrip
   }
 }
 
-/** a made-up photo for a chat to show, at /api/stage-picture/<n> */
 export const stagePictureUrl = (n: number) => `/api/stage-picture/${n}`;
 function stagePicture(n: number): string {
   const hue = (n * 47) % 360;
@@ -180,7 +174,6 @@ function startProxy(target: string, threads: () => ReturnType<typeof scripted> |
       res.end(stagePicture(Number(picture[1])));
       return;
     }
-    // the newest page of one chat, which the phone reads again whenever a bot is opened
     const newest = /^\/api\/threads\/([^/?]+)\/messages\?/.exec(path);
     const threadPage = newest && !/[?&](around|before)=(?!newest(&|$))/.test(path) ? decodeURIComponent(newest[1]!) : null;
     const patch = req.method === "GET" && (/^\/api\/bots(\?|$)/.test(path) || path.startsWith("/api/transcripts?") || path.startsWith("/api/notifications") || path in CONNECTED || threadPage !== null);
@@ -305,7 +298,6 @@ export async function startStage(serve: Serve = DEV_SERVER, replies: Record<stri
   const chat = async (name: string) => {
     await click(page, button(name));
     await page.until(`Boolean(document.querySelector("[data-mobile-chat] textarea"))`, 20_000);
-    // the page slides in, then the transcript settles at its end
     await delay(2200);
   };
   const stop = async () => {

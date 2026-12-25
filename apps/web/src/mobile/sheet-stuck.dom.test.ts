@@ -83,7 +83,6 @@ describe("a system sheet that goes wrong", () => {
   });
 
   it("a screen opened as the sheet closes still gets its back button in the bar once the sheet is down", async () => {
-    // add another account: Settings closes and the sign-in screen opens over the app in the same moment
     const log: string[] = [];
     const chrome = chromeWith({
       setBar: (config) => { log.push(`bar ${JSON.stringify(config?.leading?.map((item) => item.id) ?? null)}`); },

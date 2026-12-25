@@ -4,8 +4,6 @@ import { landedReply, LINE_BACK_AFTER_REPLY_MS } from "@/lib/turn-tail";
 import type { Message } from "@/state/store";
 
 const MAX_SEEN = 200;
-/** when this client first saw each conversation's newest reply; a reply already there when the conversation was first
- * seen counts as long landed */
 const seen = new Map<string, { id: string | null; at: number }>();
 
 /** Tests only. */
@@ -13,8 +11,6 @@ export function resetLandedReplies(): void {
   seen.clear();
 }
 
-/** The bot's words after the person's newest message, and how long ago this client saw them land (null: none yet). */
-/** `backAfterMs` is when the caller looks again: the line's return after a reply. */
 export function useLandedReply(scope: string, messages: readonly Message[], backAfterMs = LINE_BACK_AFTER_REPLY_MS): { reply: Message | undefined; sinceMs: number | null } {
   const [, wake] = useState(0);
   const reply = landedReply(messages);

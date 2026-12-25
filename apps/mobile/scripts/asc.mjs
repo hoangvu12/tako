@@ -296,7 +296,6 @@ async function publicTestflight(limit) {
   const want = JSON.parse(readFileSync(new URL("../store/app-store.json", import.meta.url), "utf8"));
   const review = reviewDetail(want.reviewNotes);
   if (review.missing.length) throw new Error(`add ${review.missing.join(", ")} to tako.env first`);
-  // the beta listing: what testers read, and where their feedback goes
   const { data: locs } = await call("GET", `/v1/apps/${one.id}/betaAppLocalizations?limit=50`);
   const listing = { feedbackEmail: review.attributes.contactEmail, description: want.version.description.slice(0, 3900),
     marketingUrl: want.version.marketingUrl, privacyPolicyUrl: want.appInfo?.privacyPolicyUrl };
@@ -305,17 +304,14 @@ async function publicTestflight(limit) {
   if (en) await call("PATCH", `/v1/betaAppLocalizations/${en.id}`, { data: { type: "betaAppLocalizations", id: en.id, attributes: listing } });
   else await call("POST", "/v1/betaAppLocalizations", { data: { type: "betaAppLocalizations", attributes: { locale: "en-US", ...listing }, relationships: { app: { data: { type: "apps", id: one.id } } } } });
   console.log("beta listing: description and feedback email");
-  // Beta App Review's contact and demo account, the same as App Review's
   const { notes, demoAccountRequired, demoAccountName, demoAccountPassword, contactFirstName, contactLastName, contactEmail, contactPhone } = review.attributes;
   await call("PATCH", `/v1/betaAppReviewDetails/${one.id}`, { data: { type: "betaAppReviewDetails", id: one.id, attributes: { notes, demoAccountRequired, demoAccountName, demoAccountPassword, contactFirstName, contactLastName, contactEmail, contactPhone } } });
   console.log(`beta review details: demo account ${demoAccountName}, contact set`);
-  // the public group
   const { data: groups } = await call("GET", `/v1/apps/${one.id}/betaGroups?limit=50`);
   let group = groups.find((g) => !g.attributes.isInternalGroup && g.attributes.name === "public");
   const open = { publicLinkEnabled: true, publicLinkLimitEnabled: true, publicLinkLimit: limit, feedbackEnabled: true };
   if (!group) ({ data: group } = await call("POST", "/v1/betaGroups", { data: { type: "betaGroups", attributes: { name: "public", ...open }, relationships: { app: { data: { type: "apps", id: one.id } } } } }));
   else ({ data: group } = await call("PATCH", `/v1/betaGroups/${group.id}`, { data: { type: "betaGroups", id: group.id, attributes: open } }));
-  // the newest valid build joins the group and goes to Beta App Review
   const { data: builds } = await call("GET", `/v1/builds?filter[app]=${one.id}&filter[processingState]=VALID&sort=-uploadedDate&limit=1`);
   if (!builds.length) throw new Error("no valid build to share");
   const build = builds[0];

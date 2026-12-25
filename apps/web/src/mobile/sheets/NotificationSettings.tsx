@@ -13,7 +13,6 @@ import { SettingsRow, SettingsSwitch } from "./SettingsRow";
 type Permission = "granted" | "denied" | "prompt";
 const lastPermission = new WeakMap<MobilePlatform, Permission>();
 
-/** Reply notifications and the Live Activity are separate: turning the Live Activity off leaves the notifications on. */
 export function NotificationSettings() {
   const platform = usePlatform();
   const liveActivity = useLiveActivityEnabled();
@@ -81,7 +80,6 @@ export function NotificationSettings() {
     setTest(await sendTestPush(platform));
   };
 
-  // a phone the place cannot push to says so, with the way to fix it, and is never asked for notifications
   if (pairing === "not-paired" || pairing === "old-server") return <NotPairedCard platform={platform} pairing={pairing} />;
   return <>
     {permission && permission !== "granted" && (
@@ -106,7 +104,6 @@ export function NotificationSettings() {
   </>;
 }
 
-/** title, one plain sentence, one button that fixes it: pairing this signed-in phone with the place it is on */
 function NotPairedCard({ platform, pairing }: { platform: MobilePlatform; pairing: "not-paired" | "old-server" }) {
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
@@ -133,7 +130,6 @@ function NotPairedCard({ platform, pairing }: { platform: MobilePlatform; pairin
   );
 }
 
-/** a paired, registered phone whose place has no way to send it a push: the server owner's fix, and a check again */
 function UndeliverableCard({ platform }: { platform: MobilePlatform }) {
   const [busy, setBusy] = useState(false);
   const again = async () => {

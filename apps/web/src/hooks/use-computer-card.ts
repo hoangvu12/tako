@@ -20,7 +20,6 @@ export type WorkState = "working" | "waiting" | "stopping" | "stop-failed";
 
 export interface ComputerAtWork {
   bot: Bot;
-  /** One of the person's computers; null for the bot's own. */
   device: ComputerQuestion | null;
   surface: "browser" | "computer";
   state: WorkState;
@@ -34,9 +33,7 @@ export interface ComputerAtWork {
 }
 
 export interface ComputerCard {
-  /** The question whose place the card takes, where this turn's work began with one. */
   cardInPlaceOf: string | undefined;
-  /** Otherwise the first step on the screen, which the card stands under. */
   computerCardUnderId: string | undefined;
   cardStands: boolean;
   work: ComputerAtWork | null;

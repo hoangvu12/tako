@@ -3,8 +3,6 @@ import { optimisticMessageId } from "./optimistic-send";
 import type { Bot, Message } from "./store";
 import { reconcileTranscript } from "./transcript-cache";
 
-// One branch per transcript array and leaf: every sidebar row, the composer and the chat ask for it on each store
-// change, and an unchanged transcript keeps the same array (so memos keyed on it hold).
 const branches = new WeakMap<readonly Message[], { leafId: Bot["activeLeafId"]; path: Message[] }>();
 
 function branchTo(messages: Message[], leafId: Bot["activeLeafId"]): Message[] {
@@ -68,9 +66,6 @@ export function openElsewhere(previous: Bot | undefined, incoming: Pick<Bot, "th
     && Boolean(incoming.tasks?.some((task) => task.threadId === previous.threadId));
 }
 
-/** A snapshot's conversation, keeping the transcript this device already holds for the same thread. A thread the
- * snapshot only previews keeps it as is, marked stale until its newest page confirms it; a thread the snapshot sends
- * whole keeps the older history above that page and every message object that did not change. */
 export function heldTranscript(previous: Bot | undefined, incoming: Bot, loaded: boolean): Bot {
   const held = previous && previous.threadId === incoming.threadId && previous.transcriptLoaded !== false ? previous : undefined;
   if (loaded) {
@@ -85,8 +80,6 @@ export function heldTranscript(previous: Bot | undefined, incoming: Bot, loaded:
   return { ...incoming, messages: held.messages, hasMore: held.hasMore, transcriptLoaded: true, transcriptStale: true, activeLeafId: leaf };
 }
 
-/** A snapshot asked for before a send can land after it: its leaf is then an ancestor of the one held (the send, or
- * what streamed in after it), and taking it would hide the send and every reply under it. Another branch still wins. */
 function leafAfterSnapshot(messages: readonly Message[], held: string | null | undefined, incoming: string | null | undefined): string | null | undefined {
   if (!held || !incoming || held === incoming) return incoming;
   const byId = new Map(messages.map((message) => [message.id, message]));
@@ -97,10 +90,6 @@ function leafAfterSnapshot(messages: readonly Message[], held: string | null | u
 
 const pendingSend = (message: Message | undefined): boolean => Boolean(message?.sendId) && message!.id === optimisticMessageId(message!.sendId!);
 
-/** A send still on its way is the held leaf while the server's leaf moved on down the same branch with rows written
- * after the send (a restart or a resumed turn): the transcript with the send moved under that leaf, so it stays on
- * screen, as the leaf, until its server copy replaces it. Null when the server's leaf is on another branch, or when a
- * row between them is older than the send, as the old answer below an edit or a Try again is. */
 export function pendingSendFollows(messages: readonly Message[], held: string | null | undefined, incoming: string | null | undefined): Message[] | null {
   if (!held || !incoming || held === incoming) return null;
   const byId = new Map(messages.map((message) => [message.id, message]));
@@ -120,8 +109,6 @@ export function pendingSendFollows(messages: readonly Message[], held: string | 
 
 const NO_MESSAGES: Message[] = [];
 
-/** What a chat may draw of a conversation: nothing while only the snapshot's preview of it is held, since a preview
- * is a few chosen lines, not the transcript. */
 export function shownTranscript<T extends { messages: Message[]; transcriptLoaded?: boolean }>(owner: T): T {
   return owner.transcriptLoaded === false ? { ...owner, messages: NO_MESSAGES } : owner;
 }

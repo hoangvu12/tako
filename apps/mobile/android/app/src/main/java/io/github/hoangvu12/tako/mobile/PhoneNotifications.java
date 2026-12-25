@@ -80,8 +80,6 @@ public final class PhoneNotifications {
         return "1".equals(data.get("tako")) && notEmpty(data.get("threadId"));
     }
 
-    /** a data-only Tako push: append its line to its thread's notification, or post nothing while that chat is on screen;
-     * a read takes the thread's notification away */
     public static synchronized void show(Context context, Map<String, String> data) {
         String threadId = data.get("threadId");
         if (READ_KIND.equals(data.get("kind"))) { clearRead(context, threadId, value(data, "id")); return; }
@@ -268,8 +266,6 @@ public final class PhoneNotifications {
         } catch (InterruptedException | RuntimeException ignored) {}
     }
 
-    // ---- avatars
-
     private static File avatarDir(Context context) {
         return new File(context.getFilesDir(), "notification-avatars");
     }
@@ -312,7 +308,6 @@ public final class PhoneNotifications {
             canvas.drawBitmap(cached, from, new Rect(0, 0, size, size), paint);
             return out;
         }
-        // neutral tonal circle with the bot's first letter
         paint.setColor(0xFF6E6B68);
         canvas.drawOval(new RectF(0, 0, size, size), paint);
         String letter = botName.trim().isEmpty() ? "d" : new String(Character.toChars(botName.trim().codePointAt(0))).toUpperCase(Locale.getDefault());
@@ -324,8 +319,6 @@ public final class PhoneNotifications {
         canvas.drawText(letter, size / 2f, size / 2f - (metrics.ascent + metrics.descent) / 2f, paint);
         return out;
     }
-
-    // ---- sealed previews
 
     /** the phone's preview public key (raw X25519, base64url), made once; null below Android 12 */
     static synchronized String previewKey(Context context) {

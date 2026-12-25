@@ -5,8 +5,6 @@ const COLLAPSED_KEY = "tako.mobile.home.collapsedFolders";
 
 export type Folder<T> = { name: string; entries: T[]; unread: number };
 
-/** The home list in the desktop sidebar's shape: each folder (a sidebar section) with its chats, the folders in `order`
- * (by name for any it does not name), then every chat in no folder. */
 export function homeFolders<T extends { at: number; unread: boolean }>(entries: readonly T[], folderOf: (entry: T) => string | undefined, order: readonly string[] = []): { folders: Folder<T>[]; loose: T[] } {
   const byName = new Map<string, T[]>();
   const loose: T[] = [];
@@ -36,7 +34,6 @@ function readCollapsed(): string[] {
   }
 }
 
-/** Which folders the person closed on this phone, kept across launches. */
 export function useCollapsedFolders(): { collapsed: (name: string) => boolean; toggle: (name: string) => void } {
   const [names, setNames] = useState<string[]>(readCollapsed);
   const toggle = useCallback((name: string) => setNames((current) => {

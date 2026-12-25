@@ -9,8 +9,6 @@ import { manualChunks, treeshake } from "../../scripts/manual-chunks.ts";
 import { localesWithoutKeys } from "../../scripts/locales-without-keys.ts";
 import { PAGES_WITHOUT_THE_APP } from "./src/lib/pages-without-the-app.ts";
 
-// The About dialog's version, inlined at build time: the preload bridge is
-// absent in dev.
 const { version } = JSON.parse(
   readFileSync(fileURLToPath(new URL("../../package.json", import.meta.url)), "utf8"),
 ) as { version: string };
@@ -18,8 +16,6 @@ const { version } = JSON.parse(
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const page = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
-/** The desktop window's other pages live in src/windows/ but are served and built at the top, where the server, the
- * window and the packaged app load them: /rail (rail.html, the rail of places) and /ambient.html. */
 const WINDOWS = "src/windows";
 const PAGES = ["rail", "ambient"];
 function windowPages(): Plugin {
@@ -154,8 +150,6 @@ export default defineConfig({
       // only this checkout's own .claude: a dev server run inside .claude/worktrees still sees its edits
       ignored: ["**/release/**", "**/build/**", "**/dist/**", "**/electron/resources/**", `${root.replace(/\\/g, "/")}.claude/**`],
     },
-    // the harness server owns every provider process; the app only ever
-    // talks to /api — clients hold no transports
     proxy: {
       "/api": devApiProxy(process.env.TAKO_PORT || 8799),
       "/.well-known/tako/environment": {

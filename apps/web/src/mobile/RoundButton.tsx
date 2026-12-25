@@ -2,15 +2,12 @@ import { forwardRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { ArrowLeft, ChevronLeft } from "../icons";
 
-/** Grok's floating round control: 44pt, a white disc with a soft shadow over content (glass on an iPhone), a quiet grey
- * disc inside sheets. Press is the .96 scale with the release overshoot, in CSS so it never waits on React. */
 export const RoundButton = forwardRef<HTMLButtonElement, {
   label: string;
   onClick?: () => void;
   children: ReactNode;
   size?: number;
   floating?: boolean;
-  /** the chat header's glass instead of the white disc */
   glass?: boolean;
   className?: string;
   pressed?: boolean;

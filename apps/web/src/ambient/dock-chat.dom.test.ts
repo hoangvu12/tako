@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Chatting from the dock's card: instant and steady (no doubled or flickering messages, the mascots left alone while a
-// reply streams), one card from bot to bot with each chat where it was left, and nothing opened by focus coming back.
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -41,7 +39,6 @@ async function mount(bots: AmbientBot[]) {
   await act(async () => place(LAYOUT));
   const show = (next: AmbientBot[]) => act(async () => feed({ lang: "en", labels: LABELS, bots: next }));
   await show(bots);
-  // the pointer comes to the edge and rests until the column is out, then reaches the mascot and moves
   const hover = async (id: string) => {
     if (host.querySelector(".amb-dock[data-hidden]")) {
       await act(async () => {
@@ -79,13 +76,11 @@ describe("chatting from the dock", () => {
     await type("**check** the   next one");
     expect(acts.at(-1)).toMatchObject({ kind: "reply", text: "**check** the   next one" });
     expect(bubbles()).toEqual(["bot:Paid on Saturday.", "you?:**check** the   next one"]);
-    // the chat's own copy, as plain text: the sent copy gives way in that very summary
     const echoed = [...said, msg("m2", "you", "check the next one")];
     await show([bot("Ada", { status: "working", chat: echoed })]);
     expect(bubbles()).toEqual(["bot:Paid on Saturday.", "you:check the next one"]);
     await show([bot("Ada", { status: "talking", streaming: "It is due on", chat: echoed })]);
     expect(bubbles().at(-1)).toBe("bot~:It is due on");
-    // the reply lands while the stream is still in the summary: one copy of it
     await show([bot("Ada", { status: "talking", streaming: "It is due on the 3rd.", chat: [...echoed, msg("m3", "bot", "It is due on the 3rd.")] })]);
     expect(bubbles()).toEqual(["bot:Paid on Saturday.", "you:check the next one", "bot:It is due on the 3rd."]);
     await unmount();
@@ -102,7 +97,6 @@ describe("chatting from the dock", () => {
     let text = "";
     for (let index = 0; index < 40; index++) { text += ` word${index}`; await show(snapshot(text)); }
     expect(bubbles().at(-1)).toBe(`bot~:${text}`);
-    // only the card's own header mark: 28 mascots times 40 summaries before
     expect(marks.drawn).toBeLessThanOrEqual(40);
     await unmount();
   });
@@ -125,13 +119,11 @@ describe("chatting from the dock", () => {
     expect(card().querySelector(".amb-card-page")).toBe(page);
     expect(card().querySelector(".amb-chat-list")).toBe(list);
     expect(bubbles()).toEqual(["bot:Fixed."]);
-    // the summary now carries only Ada's newest few; the card still has what it saw
     await show([bot("Ada", { chat: long.slice(-6).map((entry) => ({ ...entry, text: entry.text.slice(0, 3) })) }), bot("Rivet", { chat: [msg("r1", "bot", "Fixed.")] })]);
     await hover("Ada");
     expect(bubbles()).toHaveLength(30);
     expect(bubbles().at(-1)).toBe("bot:ada 29");
     expect(list.scrollTop).toBe(120);
-    // the chat capped at a share of the screen or CHAT_MAX_H, whichever is smaller, scrolling inside
     expect(card().querySelector<HTMLElement>(".amb-chat")!.style.maxHeight).toBe(`${Math.round(Math.min(CHAT_MAX_H, LAYOUT.height * CHAT_SHARE))}px`);
     expect(host.querySelectorAll(".amb-card")).toHaveLength(1);
     await unmount();
@@ -145,13 +137,11 @@ describe("chatting from the dock", () => {
     await wait(DWELL_MS + 60);
     expect(card().getAttribute("data-card")).toBeNull();
     expect(host.querySelector(".amb-dock")!.hasAttribute("data-hidden")).toBe(true);
-    // the person tabs to the next one
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
       mascot("Rivet").focus();
     });
     expect(card().getAttribute("data-card")).toBe("Rivet");
-    // leaving the window leaves nothing focused to come back to
     await act(async () => { window.dispatchEvent(new Event("blur")); });
     expect(document.activeElement === mascot("Rivet")).toBe(false);
     await unmount();
@@ -162,7 +152,6 @@ describe("the card's chat, kept", () => {
   it("puts the kept older messages before the summary's newest, keeping each message's longer copy", () => {
     const kept = [msg("a", "you", "one"), msg("b", "bot", "two, in full"), msg("c", "you", "three")];
     expect(keepHistory(kept, [msg("b", "bot", "two"), msg("c", "you", "three"), msg("d", "bot", "four")]).map((entry) => entry.text)).toEqual(["one", "two, in full", "three", "four"]);
-    // a summary that already starts further back, or moved past everything kept, is shown as it is
     const fresh = [msg("x", "bot", "new")];
     expect(keepHistory(kept, fresh)).toBe(fresh);
   });

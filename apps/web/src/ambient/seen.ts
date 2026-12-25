@@ -1,30 +1,20 @@
-// What the person has already seen. A finished reply or a failure is news until they see it: read in any window or on
-// the phone (the chat is no longer unread), opened from a surface, looked at in an open panel, or dismissed. Then it
-// leaves the island's and the dock's attention and only shows, muted, as recent. Asks never go this way: they stay
-// until answered.
 import { useEffect, useRef, useState } from "react";
 import { isBusy } from "./mood";
 import type { AmbientBot, AmbientBridge } from "./types";
 
-/** An open panel counts as a look at what it showed after this long, so a pointer passing over it is not one. */
 export const LOOK_MS = 700;
 /** The panel's Recent list. */
 export const RECENT_MAX = 4;
 
-/** One finished turn or failure: the same until the bot's chat moves on. */
 export const eventKey = (bot: Pick<AmbientBot, "id" | "status" | "at">): string => `${bot.id}:${bot.status}:${bot.at}`;
 const isEvent = (bot: AmbientBot) => bot.status === "done" || bot.status === "error";
 
-/** A reply or failure the person has not seen yet. */
 export function isFresh(bot: AmbientBot, seen: ReadonlySet<string>): boolean {
   return isEvent(bot) && bot.unread && !seen.has(eventKey(bot));
 }
 
-/** A reply or failure already seen: it shows only as recent. */
 export const isSeenEvent = (bot: AmbientBot, seen: ReadonlySet<string>): boolean => isEvent(bot) && !isFresh(bot, seen);
 
-/** The bots as the surfaces' attention sees them: a seen reply or failure rests, like an idle bot, and so does whatever
- * the person is watching in the app (summary.ts `quiet`). */
 export function attention(bots: readonly AmbientBot[], seen: ReadonlySet<string>): AmbientBot[] {
   return bots.map((bot) => (isSeenEvent(bot, seen) || bot.quiet ? { ...bot, status: "idle", unread: false, detail: "", waits: null, asks: 0 } : bot));
 }
@@ -66,7 +56,6 @@ export function useSeen(bridge: AmbientBridge, bots: readonly AmbientBot[], look
 
 export type News = "ask" | "reply" | "error" | null;
 
-/** What a mascot's bubble says: an ask, an unseen reply, an unseen failure, or nothing at all. */
 export function newsOf(bot: AmbientBot, seen: ReadonlySet<string>): News {
   if (bot.quiet) return null;
   if (bot.status === "needs-you") return "ask";
@@ -74,8 +63,6 @@ export function newsOf(bot: AmbientBot, seen: ReadonlySet<string>): News {
   return bot.status === "error" ? "error" : "reply";
 }
 
-/** The small mark on a mascot for how it is doing, as the island says it: blue while it works, green for a reply not
- * yet seen. */
 export function dotOf(bot: AmbientBot, news: News): "working" | "done" | null {
   if (isBusy(bot.status)) return "working";
   return news === "reply" ? "done" : null;

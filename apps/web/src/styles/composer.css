@@ -1,4 +1,3 @@
-/* the simple composer pill and its round controls, measured against grok's sand prompt frame */
 :root {
   --composer-spring: linear(0, 0.01588 2%, 0.05618 4%, 0.11201 6%, 0.1768 8%, 0.2458 10%, 0.31562 12%, 0.38392 14%, 0.44914 16%,
     0.51029 18%, 0.56683 20%, 0.61852 22%, 0.66534 24%, 0.70743 26%, 0.74501 28%, 0.77838 30%, 0.80788 32%, 0.83383 34%,
@@ -28,14 +27,11 @@
 .composer-press:active:not(:disabled) {
   transform: scale(0.98);
 }
-/* the mic turns from the round button into the small control (and back) the moment the field fills or empties: its
-   fill and ink change at once, only the hover shade and the press ease */
 .composer-press[data-voice-mic] {
   transition-property: filter, transform;
   transition-duration: 100ms, 50ms;
   transition-timing-function: ease, cubic-bezier(0.165, 0.84, 0.44, 1);
 }
-/* the send button presses deeper, as bencho's primary buttons do */
 .composer-press[data-composer-send]:active:not(:disabled) {
   transform: scale(0.96);
 }
@@ -46,7 +42,6 @@
 @keyframes composer-glyph-in {
   from { opacity: 0; transform: scale(0.5); }
 }
-/* a held Send's gray eases into the fill of the button that takes its place (a colour fade, kept under reduced motion) */
 [data-glyph-from-held] :is([data-voice-mic], [data-composer-stop="slot"]) {
   animation: composer-fill-in 200ms var(--composer-glyph-ease);
 }
@@ -87,7 +82,6 @@
   from { opacity: 0; }
 }
 
-/* an attachment tile's upload stroke: eases between progress reports, completes and fades on done */
 .upload-ring {
   transition: opacity 180ms ease-out;
 }
@@ -150,7 +144,6 @@
   to { opacity: 0; }
 }
 
-/* voice input's waveform and line fade in where the field was; the field comes back at once */
 .composer-voice {
   transition: opacity 120ms ease-out;
 }

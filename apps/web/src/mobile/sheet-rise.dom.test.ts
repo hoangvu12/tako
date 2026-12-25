@@ -22,7 +22,6 @@ it("plays the sheet, its scrim and the page behind as one compositor rise, then 
   const frames = sheet.runs[0]!.frames;
   expect(frames[0]).toEqual({ transform: "translateY(800px)" });
   expect(frames.at(-1)).toEqual({ transform: "translateY(0px)" });
-  // it leaves at full speed: the first frame covers more ground than any later one
   const at = (i: number) => Number(/translateY\((.+)px\)/.exec(String(frames[i]!.transform))![1]);
   expect(at(0) - at(1)).toBeGreaterThan(at(1) - at(2));
   expect(scrim.runs[0]!.frames.at(-1)).toEqual({ opacity: 1 });

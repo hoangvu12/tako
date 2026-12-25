@@ -3,7 +3,6 @@ import { savedHere } from "@/lib/saved";
 
 /** the system body size at the default Larger Text setting, in css px */
 const DEFAULT_BODY_PX = 17;
-/** the largest and smallest the app's text follows the setting to: its rows grow with their text, its bars do not */
 export const TEXT_SCALE_MIN = 0.9;
 export const TEXT_SCALE_MAX = 1.35;
 
@@ -50,7 +49,6 @@ export function subscribeTextSize(listener: () => void): () => void {
 }
 
 let current = 1;
-/** the zoom in effect, for the native composer to draw its text at the same size */
 export const appliedTextScale = () => current;
 
 /** WebKit resolves the `-apple-system-body` font to the size the Larger Text setting asks for. The page's own

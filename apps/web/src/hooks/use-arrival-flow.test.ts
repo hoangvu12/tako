@@ -317,7 +317,6 @@ describe("two sends in a row", () => {
     send(956, 56);
     draw(true, 2);
     const glides = moved(column);
-    // dev's desktop send glide: 200ms on the entering ease, at the shipped pace
     const desk = { duration: 280, easing: "cubic-bezier(0.25, 0.85, 0.3, 1)" };
     expect(sendFlow()).toEqual(desk);
     expect(glides.map((glide) => glide.options)).toEqual([desk, desk]);

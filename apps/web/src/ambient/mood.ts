@@ -1,4 +1,3 @@
-// What the island's emoji says for the whole team, and the order bots are listed in: whoever needs the person first.
 import type { AmbientBot, AmbientStatus, AmbientWait } from "./types";
 
 export type Mood = "idle" | "thinking" | "working" | "talking" | "needs-you" | "done" | "celebrate" | "error";
@@ -29,14 +28,11 @@ export function islandBots(bots: readonly AmbientBot[]): AmbientBot[] {
   return bots.map((bot) => (bot.status === "needs-you" && HANDOFF_WAITS.has(bot.waits ?? "other") ? { ...bot, status: "idle", detail: "", waits: null, asks: 0 } : bot));
 }
 
-/** Lower is sooner: a question, an approval, anything else waiting on the person, a failure, then the rest. */
 export const urgency = (bot: AmbientBot): number => (bot.status === "needs-you" ? WAITS[bot.waits ?? "other"] : RANK[bot.status]);
 const BUSY = new Set<AmbientStatus>(["thinking", "working", "talking"]);
 
 export const isBusy = (status: AmbientStatus) => BUSY.has(status);
 
-/** Bots in the order the panel lists them: questions, approvals, other asks, failures, busy, unread, then the rest by
- * recency. */
 export function rankBots(bots: readonly AmbientBot[]): AmbientBot[] {
   return [...bots].sort((a, b) => urgency(a) - urgency(b) || b.at - a.at || a.name.localeCompare(b.name));
 }
@@ -46,14 +42,12 @@ export function waitingCount(bots: readonly AmbientBot[]): number {
   return bots.reduce((sum, bot) => sum + (bot.status === "needs-you" ? Math.max(1, bot.asks) : bot.status === "error" ? 1 : 0), 0);
 }
 
-/** Bots that went from a running turn to resting, unread or idle since the last summary. */
 export function finishedSince(before: readonly AmbientBot[] | null, after: readonly AmbientBot[]): string[] {
   if (!before) return [];
   const was = new Map(before.map((bot) => [bot.id, bot.status]));
   return after.filter((bot) => isBusy(was.get(bot.id) ?? "idle") && (bot.status === "done" || bot.status === "idle")).map((bot) => bot.id);
 }
 
-/** The team's mood: anyone waiting on the person wins, then a failure, then a fresh finish, then what the busiest is doing. */
 export function moodOf(bots: readonly AmbientBot[], celebrating = false): Mood {
   const has = (status: AmbientStatus) => bots.some((bot) => bot.status === status);
   if (has("needs-you")) return "needs-you";
@@ -71,13 +65,11 @@ export function focusBot(bots: readonly AmbientBot[]): AmbientBot | null {
   return rankBots(bots)[0] ?? null;
 }
 
-/** Bots in the person's dock order; new bots join at the end in the app's order. */
 export function dockOrder(bots: readonly AmbientBot[], order: readonly string[]): AmbientBot[] {
   const at = new Map(order.map((id, index) => [id, index]));
   return bots.map((bot, index) => ({ bot, index })).sort((a, b) => (at.get(a.bot.id) ?? order.length + a.index) - (at.get(b.bot.id) ?? order.length + b.index)).map(({ bot }) => bot);
 }
 
-/** "now", "4m", "2h", "3d" in the person's language: short enough for the island's rows. */
 export function shortAgo(at: number, now: number, lang: string, nowWord: string): string {
   if (!at) return "";
   const seconds = Math.max(0, Math.round((now - at) / 1000));

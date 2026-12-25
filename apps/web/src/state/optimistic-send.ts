@@ -1,4 +1,3 @@
-// A send shows at once as an optimistic user message; the server's copy, which carries the same sendId, replaces it.
 import { ApiError } from "./api";
 import type { Message } from "./store";
 import { listenLiveFrames, onLiveEventsOpen } from "../lib/live-events";
@@ -27,7 +26,6 @@ export function optimisticUserMessage(
   };
 }
 
-/** Whether the server's copy of a send is in these messages. */
 export function sendArrived(messages: readonly Message[] | undefined, sendId: string): boolean {
   return Boolean(messages?.some((message) => message.sendId === sendId && message.id !== optimisticMessageId(sendId)));
 }
@@ -42,20 +40,15 @@ export function sendAnswerLost(error: unknown): boolean {
   return (error as { name?: unknown } | null)?.name !== "AbortError";
 }
 
-/** The send did not reach the server: it is unreachable, not just slow to answer an attempt that was cut short. */
 export function sendNotDelivered(error: unknown): boolean {
   return sendAnswerLost(error) && !(error instanceof SendAttemptCutError);
 }
 
 let attemptLimitMs: number | null = null;
 
-/** An attempt older than this when the live stream opens again is asked again at once: it went out while the place
- * was away and may be sitting on a dead connection. */
 export const SEND_REOPEN_CUT_MS = 1_000;
-/** how many cut attempts a send makes before the outbox holds it for the next reconnect or resume */
 export const SEND_ATTEMPT_CUTS = 15;
 
-/** The live stream opening again, or the device's network returning while the stream never noticed it was gone. */
 function onPlaceBack(run: () => void): () => void {
   const stopOpen = onLiveEventsOpen(run);
   const network = globalThis.window;
@@ -63,15 +56,11 @@ function onPlaceBack(run: () => void): () => void {
   return () => { stopOpen(); network?.removeEventListener("online", run); };
 }
 
-/** Each send attempt gets `ms` to be answered before the same sendId goes again on a new request; a live stream that
- * opens again cuts it short too. The server answers every request for one sendId with the one receipt
- * (apps/server/send-idempotency.ts), so asking again never sends twice. Off by default: the phone installs it. */
 export function limitSendAttempts(ms: number): () => void {
   attemptLimitMs = ms;
   return () => { if (attemptLimitMs === ms) attemptLimitMs = null; };
 }
 
-/** The attempt went unanswered past its limit, or the place came back while it waited. */
 export class SendAttemptCutError extends Error {
   constructor() { super("The send was asked again on a fresh request."); this.name = "SendAttemptCutError"; }
 }
@@ -105,10 +94,6 @@ function confirmsSend(body: unknown, threadId: string): boolean {
     (typeof receipt.message?.id === "string" || (receipt.queued === true && typeof receipt.queueId === "string") || receipt.handled === true);
 }
 
-/** A send whose answer was lost may still have reached the server. It is asked again with the same sendId, which the
- * server never delivers twice, until it answers, refuses, or its copy arrives on the live stream; a wait between tries
- * ends when the live stream opens again. A slow answer is never given up on: the server may be waiting on an engine
- * before it steers or queues the message. */
 export async function sendReconciled<T>(
   post: (signal: AbortSignal) => Promise<T>,
   arrived: () => boolean,
@@ -136,7 +121,6 @@ export async function sendReconciled<T>(
     if (owned.signal.aborted) finish();
     else owned.signal.addEventListener("abort", finish, { once: true });
   });
-  /** one try: cut short after the attempt limit, or when the place answers again on the live stream */
   const attempt = async (): Promise<T> => {
     const limit = attemptLimitMs;
     if (limit === null) return post(owned.signal);
@@ -171,7 +155,6 @@ export async function sendReconciled<T>(
           if (Date.now() - wake.since >= CLOUD_WAKE_SEND_MS) throw new CloudWakeTimeoutError();
           delay = Math.min(CLOUD_WAKE_RETRY_MS, wake.since + CLOUD_WAKE_SEND_MS - Date.now());
         } else if (error instanceof SendAttemptCutError) {
-          // its wait was the attempt itself, and a slow server is never given up on soon: ask again now
           delay = cuts++ < SEND_ATTEMPT_CUTS ? 0 : undefined;
         } else delay = LOST_SEND_RETRY_MS[lost++];
         if (delay === undefined) throw error;

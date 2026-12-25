@@ -1,8 +1,5 @@
 import UIKit
 
-/// Home's top buttons (Search, New bot) in the system's Liquid Glass, as the chat's header draws its own: the page keeps
-/// its buttons in place, unseen, and a tap here clicks them. The list they sit on moves a third as far as a chat page
-/// sliding over it and goes under that page, so the bar rides the same path and is clipped at the page's edge.
 @available(iOS 26.0, *)
 final class GlassHomeBar {
     private static let underShift: CGFloat = 0.3
@@ -29,7 +26,6 @@ final class GlassHomeBar {
 
     var view: UIView { bar }
 
-    /// `data` nil hides the bar at once: something covers the buttons and the page draws its own in the same frame.
     func apply(_ data: [String: Any]?) {
         guard let data, let list = data["buttons"] as? [[String: Any]], !list.isEmpty else {
             show(false)
@@ -71,7 +67,6 @@ final class GlassHomeBar {
 
     private func shift(_ page: CGFloat) -> CGFloat { -Self.underShift * max(0, bar.bounds.width - page) }
 
-    /// Where a chat page's leading edge is (nil: no page over the list): the bar moves with the list and stops at it.
     func follow(page: CGFloat?) {
         let width = bar.bounds.width
         let x = min(page ?? width, width)
@@ -83,7 +78,6 @@ final class GlassHomeBar {
         CATransaction.commit()
     }
 
-    /// The page's slide, played in the transaction that slides the chat's chrome, with the same timing.
     func slide(_ points: [CGFloat], duration: TimeInterval, beginTime: CFTimeInterval) {
         guard let last = points.last else { return }
         let width = bar.bounds.width
@@ -118,9 +112,6 @@ private final class TakeoverGlassButton: UIButton {
     }
 }
 
-/// The fullscreen computer/browser takeover controls in the system's Liquid Glass (iOS 26+), drawn over the web view
-/// so buttons get interactive glass refraction and native UIMenu morphing while the page keeps its own unseen buttons
-/// underneath for layout and fallback.
 @available(iOS 26.0, *)
 final class GlassTakeoverBar {
     private struct MenuEntry: Equatable {
@@ -345,8 +336,6 @@ final class GlassTakeoverBar {
     }
 }
 
-/// Floating swipe-to-reply orb in native Liquid Glass (iOS 26+), refracting the chat behind a swiped message bubble
-/// and springing with a luminous fill + symbol swap when the drag crosses the reply threshold.
 @available(iOS 26.0, *)
 final class GlassSwipeReplyBadge: GlassOrbBase {
     private static let symbolConfig = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)

@@ -60,9 +60,6 @@ const subscribeLandscape = (listener: () => void) => {
 };
 const isLandscape = () => landscapeQuery()?.matches ?? false;
 
-/** True when tapping a bot's Computer button on a phone should launch the browser directly into fullscreen takeover
- * instead of opening the Computer settings sheet (local Mac/PC bots, browser-only bots, or active browser help). A bot set to
- * a cloud desktop the person has (a NAS or server) opens that desktop instead, wherever the bot runs. */
 export function opensBrowserTakeoverDirectly(
   bot: Pick<Bot, "id" | "browser" | "computer" | "vpsAlias">,
   state: { config?: { vps?: { configured?: boolean } } | null; computerControl?: Record<string, { help?: { place?: string } | null } | undefined> },
@@ -75,7 +72,6 @@ export function opensBrowserTakeoverDirectly(
   return !ownScreen || helpBrowser;
 }
 
-/** Fullscreen pure-black built-in browser takeover on phones, matching the remote desktop viewer's controls. */
 export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
   bot: Bot;
   signIn: { url: string; site: string; nonce: number } | null;

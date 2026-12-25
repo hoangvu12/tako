@@ -439,7 +439,6 @@ interface OrientationPlugin {
 }
 const TakoOrientation = registerPlugin<OrientationPlugin>("TakoOrientation");
 
-/** ActivityKit and the Live Activity's buttons (ios/App/App/TurnActivityPlugin.swift). */
 interface TurnActivityPlugin {
   start(options: { attributes: TurnActivityAttributes; state: TurnActivityState }): Promise<{ id?: string }>;
   update(options: { id: string; state: TurnActivityState }): Promise<void>;
@@ -825,7 +824,6 @@ export function phoneSpeech(plugin: SpeechPlugin): VoiceBridge {
   };
 }
 
-/** What a live scan needs of whichever scanner the platform has. */
 export interface ScanDriver {
   permission(): Promise<string>;
   request(): Promise<string>;

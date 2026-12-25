@@ -44,7 +44,6 @@ describe("rects", () => {
     const el = document.createElement("button");
     Object.defineProperty(el, "offsetWidth", { value: 44 });
     Object.defineProperty(el, "offsetHeight", { value: 44 });
-    // pressed to .96 around its centre, on a page 200px into its slide
     place(el, 212 + 0.88, 59 + 0.88, 42.24, 42.24);
     expect(restingFrame(el, 200)).toEqual({ x: 12, y: 59, w: 44, h: 44 });
   });
@@ -312,7 +311,6 @@ describe("useNativeGlass", () => {
     for (const dx of [300, 120, 30]) { slideBy(dx); runFrame(); }
     expect(glass.update).toHaveBeenCalledTimes(sent + 1);
     expect(glass.update.mock.lastCall![0]).toMatchObject({ offset: 0, header: { back: { x: 12 } } });
-    // a finger takes the page: the slide stops and the page is followed every frame
     slideGlass(null);
     expect(glass.slide).toHaveBeenLastCalledWith(null);
     slideBy(40);
@@ -346,7 +344,6 @@ describe("useNativeGlass", () => {
       expect(html.dataset.nativeGlassComposer).toBeUndefined();
       expect(glass.update.mock.lastCall![0].composer).toBeNull();
 
-      // back in front it asks again; silence past the wait keeps the page's
       document.dispatchEvent(new Event("visibilitychange"));
       runFrame();
       expect(glass.update.mock.lastCall![0].composer).not.toBeNull();
@@ -374,7 +371,6 @@ describe("useNativeGlass", () => {
       expect(glass.update.mock.lastCall![0]).toMatchObject({ composer: null, call: true, header: { name: "Manager" } });
       expect(html.dataset.nativeGlassComposer).toBeUndefined();
 
-      // the once-a-second resend and the ack wait never bring the composer back while the call holds its place
       const sent = glass.update.mock.calls.length;
       vi.advanceTimersByTime(REASSERT_MS + 500);
       for (let i = 0; i < 15; i += 1) runFrame();
@@ -384,7 +380,6 @@ describe("useNativeGlass", () => {
       runFrame();
       expect(glass.update.mock.lastCall![0]).toMatchObject({ composer: null, call: true });
 
-      // the bar starts to leave: the composer is asked back under it, no longer as a call
       bar.setAttribute("data-call-leaving", "");
       for (let i = 0; i < 15; i += 1) runFrame();
       expect(glass.update.mock.lastCall![0].composer).not.toBeNull();
@@ -441,7 +436,6 @@ describe("useNativeGlass", () => {
 
   const LONG = Array.from({ length: 80 }, (_, i) => `line ${i}: check the build again 🚀 “quoted”`).join("\n");
 
-  /** the page's Send: what a tap on the native one presses, and what the page then does with its field */
   function pageSends($: (id: string) => HTMLElement, takes = true) {
     const sendButton = document.createElement("button");
     sendButton.dataset.composerSend = "";
@@ -597,8 +591,6 @@ describe("useNativeGlass", () => {
     expect(seqs[1]! > seqs[0]! && seqs[2]! > seqs[1]!).toBe(true);
   });
 
-  // App Store 1.2: each chat counted from 1 again while the native field kept the highest count it had taken, so after
-  // the first chat a send never cleared the native field
   it("keeps counting up across chats, so a send clears the native field in every chat, not only the first", () => {
     const first = mount();
     runFrame();
@@ -633,12 +625,10 @@ describe("useNativeGlass", () => {
   it("keeps the composer's gap while the page rides the keyboard down, so the native one follows the keyboard alone", () => {
     const { glass, $ } = mount();
     const root = host.querySelector<HTMLElement>(".tako-mobile")!;
-    // the keyboard is up and settled: the layout ends at its top
     root.style.setProperty("--m-kb", "300px");
     place($("shell"), 10, 460, 370, 48);
     for (let i = 0; i < 31; i += 1) runFrame();
     expect(glass.update.mock.lastCall![0].composer?.gap).toBe(36);
-    // it starts to hide: the layout takes the space back at once and the dock is drawn where it was, riding down from there
     root.style.setProperty("--m-kb", "0px");
     $("dock").style.transform = "matrix(1, 0, 0, 1, 0, -300)";
     for (let i = 0; i < 31; i += 1) runFrame();
@@ -651,12 +641,10 @@ describe("useNativeGlass", () => {
 
   it("measures the composer's gap from where the page rests now, when the home indicator's inset lands after the chat opened", () => {
     const { glass, $ } = mount();
-    // a cold start into the chat: the first frames know no bottom inset, and the composer sits 12 over the screen's foot
     $("chat").style.paddingBottom = "0px";
     place($("shell"), 10, 784, 370, 48);
     for (let i = 0; i < 31; i += 1) runFrame();
     expect(glass.update.mock.lastCall![0].composer?.gap).toBe(12);
-    // the inset settles with no resize: the page's layout rises by it, and the native composer must rise with it, not twice
     $("chat").style.paddingBottom = "34px";
     place($("shell"), 10, 750, 370, 48);
     for (let i = 0; i < 31; i += 1) runFrame();
@@ -733,7 +721,6 @@ describe("useNativeGlass", () => {
     send({ type: "tap", target: "jump" });
     expect(clicked).toHaveBeenCalledTimes(1);
 
-    // a composer menu covering the jump button hands it back to the page immediately without hiding the composer
     const menu = document.createElement("div");
     menu.setAttribute("data-composer-menu", "");
     $("chat").appendChild(menu);
@@ -743,7 +730,6 @@ describe("useNativeGlass", () => {
     expect(glass.update.mock.lastCall![0].composer).not.toBeNull();
     expect(document.documentElement.dataset.nativeGlassJump).toBeUndefined();
 
-    // unmounting the button clears jump without a handoff flag
     jump.remove();
     menu.remove();
     runFrame();
@@ -802,7 +788,6 @@ describe("useNativeGlass", () => {
     send({ type: "tap", target: "clearReply" });
     expect(cleared).toHaveBeenCalledTimes(1);
 
-    // another strip alongside the reply still hands off to the page composer
     const attachment = document.createElement("div");
     attachment.setAttribute("data-composer-attachment", "");
     place(attachment, 18, 660, 354, 60);
@@ -852,7 +837,6 @@ describe("useNativeGlass", () => {
     expect(previewed).toHaveBeenCalledTimes(1);
     expect(removed).toHaveBeenCalledTimes(1);
 
-    // non-image file attachments still hand off to the page composer
     const fileItem = document.createElement("div");
     fileItem.setAttribute("data-composer-attachment", "");
     fileItem.setAttribute("data-attachment-id", "file-1");

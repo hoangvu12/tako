@@ -1,5 +1,3 @@
-// One bot as the dock and the island list it: its mascot, its name, what it is doing or just said, and the ask it waits
-// on, answered right there. An idle bot says nothing. The mascot carries the state; the words only add what it can't.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowUp, Check, CircleAlert, CircleHelp, CornerUpLeft, FileCheck2, KeyRound, Plug, ShieldCheck, Square, X } from "../icons";
@@ -67,14 +65,11 @@ export function useHoverBand(list: RefObject<HTMLElement | null>, active: boolea
   return { element, point, under: shown ? under : null };
 }
 
-/** A row says Sent this long after an ask is answered from it, unless the summary moves on first. */
 export const SENT_MS = 8_000;
-/** A bot that just finished a turn celebrates this long. */
 export const CHEER_MS = 2_600;
 
 type LineKind = "busy" | "ask" | "reply" | "error" | "recent" | "none";
 
-/** What the row says under the name: what a working bot is doing, the ask, the reply's first line, or the failure. */
 export function rowLine(bot: AmbientBot, labels: AmbientLabels): { text: string; kind: LineKind } {
   const detail = bot.detail && bot.detail !== say(labels, bot.status) ? bot.detail : "";
   if (isBusy(bot.status)) return { text: detail || say(labels, bot.status), kind: "busy" };
@@ -91,7 +86,6 @@ const ASK_ICON: Record<AmbientWait, typeof CircleHelp> = {
   question: CircleHelp, approval: ShieldCheck, "sign-in": KeyRound, password: KeyRound, connect: Plug, review: FileCheck2, other: CircleHelp,
 };
 
-/** Asks answered from this surface a moment ago, and bots that just finished a turn. */
 export function useRowMoments(bots: readonly AmbientBot[]) {
   const [sent, setSent] = useState<ReadonlyMap<string, string>>(new Map());
   const [cheering, setCheering] = useState<ReadonlySet<string>>(new Set());
@@ -106,7 +100,6 @@ export function useRowMoments(bots: readonly AmbientBot[]) {
   useEffect(() => {
     const finished = finishedSince(before.current, bots);
     before.current = bots;
-    // an answered ask that moved on (answered, or a new one) is no longer "Sent"
     setSent((was) => {
       const next = new Map([...was].filter(([id, key]) => bots.some((bot) => bot.id === id && askKey(bot) === key)));
       return next.size === was.size ? was : next;
@@ -221,7 +214,6 @@ export function BotRow({ bot: given, labels, lang, now, side, open, sent, mascot
   );
 }
 
-/** Height from nothing and back on the panel's own spring; opacity on its short clock. */
 export function Reveal({ children, className }: { children: ReactNode; className: string }) {
   const reduced = useReducedMotion() === true;
   return (

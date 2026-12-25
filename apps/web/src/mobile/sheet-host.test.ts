@@ -33,12 +33,10 @@ it("opens the bot's sheet again after it was closed from the phone", async () =>
   const draw = () => root!.render(createElement(Host, { open, onClose: closes }));
   await act(async () => draw());
   for (let round = 0; round < 3; round++) {
-    // the shell opens the sheet and the store's panel in one go
     open = true;
     await act(async () => { current!.dispatch(panelOpenAction({ kind: "profile", id: "b" })!); draw(); });
     expect(host.querySelector("[data-open]")?.getAttribute("data-open"), `open ${round}`).toBe("true");
     expect(current!.state.settingsOpen).toBe(true);
-    // a swipe down: the shell closes the sheet, the store's panel follows
     open = false;
     await act(async () => draw());
     expect(current!.state.settingsOpen).toBe(false);

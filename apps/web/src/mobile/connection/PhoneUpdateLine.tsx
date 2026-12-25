@@ -3,8 +3,6 @@ import { usePlatform } from "../platform";
 import { storeUrl, type PlaceCompat } from "./phone-update";
 import { ApkUpdateLine, UPDATE_CARD } from "./ApkUpdateLine";
 
-/** one short card at the top of the home list when this computer needs a newer phone app, with the way to the store;
- * otherwise, on Android, the card that a newer APK is out (closable). In the list, so it never covers a control. */
 export function PhoneUpdateLine({ connection, compat }: { connection: string | null; compat: PlaceCompat }) {
   const platform = usePlatform();
   if (compat !== "phone_old") return <ApkUpdateLine hidden={!connection} />;

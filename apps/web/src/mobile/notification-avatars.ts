@@ -13,12 +13,10 @@ const KEY = "tako.mobile.notificationAvatars";
 const SETTLE_MS = 1500;
 const FIT_MARGIN = 6;
 
-/** What the picture depends on, so it is drawn again only when the bot's look changes. */
 export function avatarLook(bot: AvatarBot): string {
   return [bot.id, bot.avatarUrl ?? "", bot.avatarCrop ?? "", bot.avatarZoom ?? "", bot.avatarFocusX ?? "", bot.avatarFocusY ?? "", bot.color, bot.look ?? "", bot.takoBody ?? "", bot.mascotFaceColor ?? ""].join("|");
 }
 
-/** The bot's still mark as an SVG document, on a soft disc of its own colour (the mark is pixel art with flat paint). */
 export function mascotSvg(bot: AvatarBot, size = NOTIFICATION_AVATAR_PX): string {
   const mark = renderToStaticMarkup(createElement(BotAvatar, { bot: { ...bot, avatarUrl: null }, size, animated: false }));
   const inner = mark.match(/<svg[\s\S]*<\/svg>/)?.[0];
@@ -70,7 +68,6 @@ async function imageOf(svg: string): Promise<CanvasImageSource | null> {
   }
 }
 
-/** The bot's picture as base64 PNG: its photo where it has one, cropped as the app shows it, else its mark. */
 export async function drawNotificationAvatar(bot: AvatarBot): Promise<string | null> {
   const size = NOTIFICATION_AVATAR_PX;
   const canvas = document.createElement("canvas");
@@ -101,8 +98,6 @@ export async function drawNotificationAvatar(bot: AvatarBot): Promise<string | n
   return canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
 }
 
-/** Keeps the bots' pictures where the system's notification code reads them while the app is closed, drawn again only
- * when a bot's look changes. */
 export function useNotificationAvatars(platform: MobilePlatform, bots: readonly AvatarBot[]): void {
   const looks = bots.map(avatarLook).join("\n");
   const latest = useRef(bots);

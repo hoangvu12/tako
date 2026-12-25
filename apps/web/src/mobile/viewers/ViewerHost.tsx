@@ -13,10 +13,8 @@ import { TableViewer } from "./TableViewer";
 import { ViewerNote } from "./ViewerNote";
 import "./viewers.css";
 
-/** a sheet's fall off the screen, so the view it shows stays drawn until it is gone */
 const SHEET_EXIT_MS = 420;
 
-/** A web address a tap in the app opens in the in-app browser rather than leaving the app. */
 export function inAppLink(target: EventTarget | null): string | null {
   const anchor = target instanceof Element ? target.closest<HTMLAnchorElement>("a[href]") : null;
   if (!anchor || anchor.hasAttribute("download")) return null;
@@ -24,7 +22,6 @@ export function inAppLink(target: EventTarget | null): string | null {
   return /^https?:\/\//i.test(href) ? href : null;
 }
 
-/** A button on a card in the chat (an approval, a question, a connect, a retry), not one inside a reply's own words. */
 function cardAction(target: EventTarget | null): boolean {
   const button = target instanceof Element ? target.closest("button:not(:disabled), [role='button']:not([aria-disabled='true'])") : null;
   return Boolean(button?.closest("[data-mobile-chat] [data-mid]") && !button.closest("[data-chat-bubble], [data-testid='message-actions']"));
@@ -52,9 +49,6 @@ interface Shown {
   open: boolean;
 }
 
-/** Registers the phone's answers to shared chat components and draws what they open full screen: code,
- * pictures, a message's text to select, and any other page a component hands over. Web links tapped anywhere in the
- * app open in the in-app browser. */
 export function ViewerHost({ rootRef }: { rootRef: RefObject<HTMLElement | null> }) {
   const platform = usePlatform();
   const [shown, setShown] = useState<Shown | null>(null);

@@ -19,13 +19,11 @@ import { useConnections } from "./connections";
 import { useQuietResume } from "./quiet-resume";
 import { onWorkspaceAnswer, workspaceAnsweredAt } from "./reachability";
 
-/** the live stream is asked to reconnect at most this often when the place answers while it is down */
 export const ANSWER_RETRY_GAP_MS = 5_000;
 import { useConnectionNotice, type ConnectionNotice } from "./connection-notice";
 
 export type LivePlace = { name: string };
 
-/** The phone's live connection as one thing to say, the place it is about, and the one action that helps. */
 export function useLiveConnection(): { notice: ConnectionNotice; place: LivePlace; retry(): void; trying: boolean } {
   const { state, dispatch } = useStore();
   const platform = usePlatform();
@@ -36,7 +34,6 @@ export function useLiveConnection(): { notice: ConnectionNotice; place: LivePlac
   const answeredAt = useSyncExternalStore(onWorkspaceAnswer, workspaceAnsweredAt, () => null);
   const connected = state.connected === true;
   const { notice, restart } = useConnectionNotice({ hydrated: state.hydrated === true, connected, offline, waking, resuming, asleep, answeredAt });
-  // the place answers but the stream is down: it can connect now, so it tries without waiting out its backoff
   const kicked = useRef(-Infinity);
   useEffect(() => {
     if (connected || answeredAt === null || answeredAt - kicked.current < ANSWER_RETRY_GAP_MS) return;
@@ -71,8 +68,6 @@ export function problemCopy(notice: ConnectionNotice, place: LivePlace): { title
   };
 }
 
-/** The floating status: a short word while it reconnects, and once that has gone on too long, a button to try again. */
-/** The notice in words, as the pill and the system's bar both say it. */
 export function connectionNoticeLabel(notice: NonNullable<ConnectionNotice>, trying: boolean): string {
   if (isConnectionProblem(notice)) return t(trying ? "mobile.connection.trying" : "mobile.connection.notConnected");
   return notice === "offline" ? t("mobile.home.offline") : t(notice === "waking" ? "cloudAsleep.waking" : "mobile.home.reconnecting");
@@ -150,7 +145,6 @@ export function ConnectionPill({ notice, trying, onRetry, testId, className = "h
   );
 }
 
-/** Above the chat list once reconnecting has gone on too long: what is wrong, where, and a way to try again. */
 export function ConnectionProblemCard({ notice, place, trying, onRetry }: { notice: ConnectionNotice; place: LivePlace; trying: boolean; onRetry(): void }) {
   const reduced = useReducedMotion();
   const show = isConnectionProblem(notice);

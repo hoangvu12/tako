@@ -12,7 +12,6 @@ import { Sheet } from "./Sheet";
 import { tapHaptic, useChatHaptics } from "./use-chat-haptics";
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-/** Each top-level or nested rule as its selector and its declarations. */
 function rules(css: string): { selector: string; body: string }[] {
   return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({ selector: match[1]!.trim(), body: match[2]! }));
 }

@@ -8,7 +8,6 @@ import { Onboarding } from "./Onboarding";
 import { redeemPairing } from "../connection/pair";
 
 vi.mock("@/components/Avatar", () => ({ TakoAvatar: () => createElement("span"), BotAvatar: () => createElement("span") }));
-// steps swap without waiting on exit animations, so each choice lands on its screen at once
 vi.mock("motion/react", async (original) => {
   const actual = await original<typeof import("motion/react")>();
   const strip = ({ initial: _i, animate: _a, exit: _e, transition: _t, whileTap: _w, variants: _v, layout: _l, ...rest }: Record<string, unknown>) => rest;
@@ -35,7 +34,6 @@ beforeEach(() => {
     onAppUrl: () => () => {}, onResume: () => () => {}, openExternal: vi.fn(async () => {}), camera: undefined };
   fetcher = vi.fn<typeof fetch>(async () => response({})); vi.stubGlobal("fetch", fetcher);
 });
-// a test that queued a once-implementation it never reached must not hand it to the next one
 afterEach(async () => { await act(async () => root?.unmount()); host.remove(); vi.mocked(redeemPairing).mockReset(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const mount = (child: ReactNode) => act(async () => {

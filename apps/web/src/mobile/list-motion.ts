@@ -13,8 +13,6 @@ export function useListFlip(listRef: RefObject<HTMLElement | null>, signature: s
     useLayoutEffect(() => {
     const list = listRef.current;
     if (!list) return;
-    // the same rows in the same order have not moved: reading every row's place forced the list's whole layout on each
-    // render of the list (a chat opening over it re-renders it), so it is read only when the order changes
     if (last.current?.signature === signature) return;
     const rows = [...list.querySelectorAll<HTMLElement>(`[${KEY}]`)];
     // relative to the rows' own container: something above the list growing between renders is not a move
@@ -36,7 +34,6 @@ export function useListFlip(listRef: RefObject<HTMLElement | null>, signature: s
         const delta = was - now.get(key)!;
         // added to any glide still running, so a second move mid-flight carries on from where the row is drawn
         const anim = row.animate([{ translate: `0 ${delta}px` }, { translate: "0 0" }], { duration: contentMove.ms, easing: contentMove.css, composite: "add" });
-        // a row travelling past others rides over them on the page's own ground, so their text never crosses
         if (Math.abs(delta) > row.offsetHeight) {
           row.style.position = "relative";
           row.style.zIndex = "1";
@@ -54,15 +51,12 @@ export function useListFlip(listRef: RefObject<HTMLElement | null>, signature: s
 
 type Drawn = { row: HTMLElement; top: number; left: number; width: number };
 
-/** A row the list no longer has fades out where it was drawn, as a copy laid over the list at its last place (offsets
- * from the same positioned ancestor the rows measure from), leaving quicker than rows arrive. */
 function fadeOutGone({ row, top, left, width }: Drawn, container: HTMLElement): void {
   if (row.isConnected) return;
   playGhostExit(row, container, (ghost) => [ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: feel.exit.fade * 1000, easing: "cubic-bezier(.22,1,.36,1)", fill: "forwards" })],
     (ghost) => { ghost.removeAttribute(KEY); Object.assign(ghost.style, { position: "absolute", top: `${top}px`, left: `${left}px`, width: `${width}px`, margin: "0" }); });
 }
 
-/** A list that has just replaced its loading placeholder fades up into place once. */
 export function revealOnce(el: HTMLElement | null): void {
   if (!el || prefersReducedMotion()) return;
   el.animate([{ opacity: 0, translate: "0 6px" }, { opacity: 1, translate: "0 0" }], { duration: feel.enter.fade * 1000 + 80, easing: "cubic-bezier(.22,1,.36,1)" });

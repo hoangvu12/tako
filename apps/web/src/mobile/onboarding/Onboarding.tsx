@@ -36,7 +36,6 @@ function Failed({ failure }: { failure: Failure }) {
 
 export function Onboarding({ initial = null, reason = null, startAtLink = false, onLinked, onCancel }: {
   initial?: TypedPairing | null;
-  /** Linking another computer from inside the app: a way back out. */
   startAtLink?: boolean;
   reason?: "revoked" | null;
   onLinked(record: MobileConnectionRecord, token: string, name: string): void | Promise<void>;
@@ -47,7 +46,6 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
   const [confirm, setConfirm] = useState<TypedPairing | null>(initial);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
-  // a failed scan lands on the paste screen with an empty field: its way forward is scanning again, not a dead submit
   const [scanFailed, setScanFailed] = useState(false);
   const leave = () => onCancel?.();
   const [value, setValue] = useState("");
@@ -60,7 +58,6 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
     platform.setStatusBar?.(step === "scan" || document.documentElement.dataset.skin === THEME_SKINS.dark ? "light" : "dark");
   }, [platform, step]);
 
-  // the link under way: any way out of its screen (Cancel, Back, closing the scanner) stops it, and its answer is dropped
   const attempt = useRef<AbortController | null>(null);
   const cancelLink = () => {
     if (!attempt.current) return;
@@ -86,7 +83,6 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
       if (typeof text === "string") {
         const scanned = readScanned(text);
         if (scanned?.kind === "store") throw new PairError("store-qr");
-        // A link from a newer app is not a broken code: the phone must say so and ask to be updated.
         if (pairingLinkIsNewer(text)) throw new PairError("newer-app");
         if (scanned?.kind === "pair") payload = scanned.payload;
         else throw new PairError("invalid");
@@ -113,8 +109,6 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
     }
   };
 
-  // the system's own camera question comes up over this screen the moment the scanner is asked for; a no stays here, said
-  // in one line with the way to Settings
   const openScanner = async () => {
     setFailure(null);
     setCameraDenied(false);

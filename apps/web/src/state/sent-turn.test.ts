@@ -11,7 +11,6 @@ const response = (body: unknown, status = 200) => new Response(JSON.stringify(bo
 const idle = { id: "bot", threadId: "thread", name: "Pepper", busy: false, messages: [], modelSelection: { instanceId: "test", model: "m" },
   tasks: [{ threadId: "thread", title: "", createdAt: 1, busy: false }] } as unknown as Bot;
 
-/** The owner's trail: the server answered "hi" 6.9 s after Enter, and nothing of the bot showed until it did. */
 function sendWith(answer: () => Promise<Response>, bot: Bot = idle) {
   vi.useFakeTimers();
   initialState.bots = [bot];

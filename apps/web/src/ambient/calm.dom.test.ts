@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// The island only reflects what happens out of sight: switching chats in the app, or a bot the person is watching there,
-// never changes it, and quick changes coalesce into one.
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -13,7 +11,6 @@ import { ambientSnapshot, type Watch } from "./summary";
 let at = 0;
 const message = (fields: Partial<Message>): Message => ({ id: `m${++at}`, at, role: "bot", kind: "text", ...fields }) as Message;
 const bot = (id: string, fields: Partial<Bot> = {}): Bot => ({ id, name: id, color: "blue", threadId: `t-${id}`, messages: [], busy: false, unread: false, ...fields }) as unknown as Bot;
-/** What the compact island and the dock's sliver go by. */
 const glance = (bots: Bot[], watch: Watch) => attention(ambientSnapshot(bots, [], turnLive, "en", watch).bots, new Set()).map((entry) => `${entry.id}:${entry.status}`);
 
 afterEach(() => { resetTurnLive(); vi.useRealTimers(); document.body.innerHTML = ""; });
@@ -25,10 +22,8 @@ describe("a calm island", () => {
     const rivet = bot("rivet");
     const watching = glance([nova, rivet], watch);
     expect(watching).toEqual(["nova:idle", "rivet:idle"]);
-    // to another chat, and back: the island sees the very same
     expect(glance([nova, rivet], { ...watch, selectedId: "rivet" })).toEqual(watching);
     expect(glance([nova, rivet], { ...watch, selectedId: "nova" })).toEqual(watching);
-    // nova's watched turn finishing, while still open and focused, is no news either
     const replied = bot("nova", { unread: true, messages: [message({ text: "Booked." })] });
     expect(glance([replied, rivet], watch)).toEqual(watching);
   });
@@ -38,7 +33,6 @@ describe("a calm island", () => {
     const nova = bot("nova", { busy: true, turnStartedAt: 100, messages: [message({ role: "user", text: "Find flights" })] } as Partial<Bot>);
     expect(glance([nova], watch)).toEqual(["nova:working"]);
     expect(glance([nova], { selectedId: "nova", focused: false, watched: new Map() })).toEqual(["nova:working"]);
-    // a new turn after the watched one is news again once the person looks away
     const background = { selectedId: "nova", focused: true, watched: new Map() };
     glance([nova], background);
     const next = bot("nova", { busy: true, turnStartedAt: 900, messages: [message({ role: "user", text: "And hotels" })] } as Partial<Bot>);
@@ -52,7 +46,6 @@ describe("a calm island", () => {
     const asked = message({ role: "user", text: "Find flights" });
     const nova = bot("nova", { busy: true, turnStartedAt: 100, messages: [asked] } as Partial<Bot>);
     expect(glanceViewing([nova], viewing)).toEqual(["nova:idle"]);
-    // its reply landing while the card still shows it is no news for the notch either
     const replied = bot("nova", { unread: true, messages: [asked, message({ text: "Booked." })] });
     expect(glanceViewing([replied], viewing)).toEqual(["nova:idle"]);
     // and it stays quiet once the card goes, until something new happens

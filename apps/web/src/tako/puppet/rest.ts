@@ -1,6 +1,5 @@
 import type { TakoKey } from "./key.ts";
 
-/** The standing drawing: every move starts and ends on it. */
 export const REST: TakoKey = {
   outline: [
     [66.85091733800463, 124.79720228936083], [64.9606038461706, 123.55527373551325], [63.48661215148163, 122.0021413759912], [62.50285435236275, 120.21568575261702],

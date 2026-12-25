@@ -8,9 +8,6 @@ import { installId } from "./pair";
 
 const pending = new WeakMap<MobilePlatform, { work: Promise<void>; prompt: boolean }>();
 
-/** Whether the place this phone is on can send it notifications. A phone signed in with a plain link (an old
- * `tako pair` invite) is not one of the place's paired phones, so it never could: `not-paired` says so, `old-server`
- * when the place is too old to let the phone fix that itself. Null until known, and on a place that could not be asked. */
 export type PushPairing = "paired" | "not-paired" | "old-server" | null;
 
 let pairing: PushPairing = null;
@@ -42,21 +39,17 @@ export function usePushPairing(platform: MobilePlatform): PushPairing {
 
 const bodyOf = async (response: Response) => await response.json().catch(() => null) as { code?: unknown; device?: { id?: unknown; push?: unknown } } | null;
 
-/** The phone's own device id at its place, made a paired phone first when it only signed in. Null when it is not one
- * (and could not become one) or the place did not answer. */
 export async function ensurePairedPhone(platform: MobilePlatform, { adopt = true, again = false }: { adopt?: boolean; again?: boolean } = {}): Promise<string | null> {
   const store = createConnectionStore(platform);
   const active = await store.active();
   if (!active) { setPairing(null, null); return null; }
   const id = active.record.id;
   if (active.record.deviceId) { setPairing("paired", id); return active.record.deviceId; }
-  // asked once on this place already: the answer holds until the person asks again (Pair this phone)
   if (!again && pairingFor === id && (pairing === "not-paired" || pairing === "old-server")) return null;
   try {
     const asked = await fetch("/api/mobile/device", { signal: AbortSignal.timeout(15_000) });
     const known = await bodyOf(asked);
     let deviceId = asked.ok && typeof known?.device?.id === "string" ? known.device.id : null;
-    // a place too old to say why answers its plain 404, with no code
     if (!deviceId && !(asked.status === 404 && known?.code === NOT_PAIRED)) { setPairing(asked.status === 404 ? "old-server" : null, id); return null; }
     if (!deviceId && adopt) {
       const request: MobileDeviceAdoptRequest = { name: platform.deviceName(), platform: platform.kind === "web" ? "other" : platform.kind, app: platform.appVersion, install: await installId(platform) };
@@ -95,9 +88,6 @@ const pushKey = (recordId: string) => `tako.mobile.push.${recordId}` as const;
 
 const keptFinished = (body: MobilePushRegistration, answer: { finished?: unknown } | null) => body.finished !== false || answer?.finished === false;
 
-/** `prompt`: the system may ask the person now (they just did something a notification follows up on); without it a
- * phone that was never asked registers nothing, so the app never asks at launch. The system is never asked on a place
- * that cannot send this phone a push. */
 export function registerPushForConnection(platform: MobilePlatform, { prompt = false, again = false }: { prompt?: boolean; again?: boolean } = {}): Promise<void> {
   const existing = pending.get(platform);
   if (existing) return existing.prompt || !prompt ? existing.work : existing.work.then(() => registerPushForConnection(platform, { prompt }));
@@ -156,10 +146,8 @@ async function tellPlace(platform: MobilePlatform, record: MobileConnectionRecor
 
 export type PushTestResult = "sent" | "not-registered" | "not-paired" | "undeliverable" | "failed";
 
-/** A test notification to this phone, end to end through the place and its push service. */
 export async function sendTestPush(platform: MobilePlatform): Promise<PushTestResult> {
   if (!await ensurePairedPhone(platform)) return "not-paired";
-  // a phone that allowed notifications but never sent its token: send it now, so the test means what it says
   await registerPushForConnection(platform);
   try {
     const response = await fetch("/api/mobile/push/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", signal: AbortSignal.timeout(30_000) });
