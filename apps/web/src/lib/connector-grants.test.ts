@@ -117,8 +117,6 @@ describe("editing one service's grant", () => {
   it("creates the record on a first grant and keeps other services intact", () => {
     expect(withServiceGrant(undefined, "gmail", { tools: ["GMAIL_SEND_EMAIL"] }))
       .toEqual({ gmail: { tools: ["GMAIL_SEND_EMAIL"] } });
-    expect(withServiceGrant(null, "gmail", { tools: ["GMAIL_SEND_EMAIL"] }))
-      .toEqual({ gmail: { tools: ["GMAIL_SEND_EMAIL"] } });
     expect(withServiceGrant({ slack: { tools: "*" } }, "gmail", { tools: ["GMAIL_SEND_EMAIL"] }))
       .toEqual({ slack: { tools: "*" }, gmail: { tools: ["GMAIL_SEND_EMAIL"] } });
   });

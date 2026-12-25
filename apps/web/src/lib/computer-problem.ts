@@ -11,7 +11,7 @@ export interface ComputerProblem {
 export interface ComputerProblemInput {
   phase: string;
   failed: boolean;
-  vps?: { configured?: boolean; managed?: boolean; container?: string; daemonUp?: boolean; keepsFiles?: boolean; teamComputer?: unknown } | null;
+  vps?: { configured?: boolean; managed?: boolean; daemonUp?: boolean; keepsFiles?: boolean; teamComputer?: unknown } | null;
 }
 
 export function computerProblem({ phase, failed, vps }: ComputerProblemInput): ComputerProblem | null {
