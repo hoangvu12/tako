@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { reducedMotion } from "@/lib/onboarding";
+import { motionReduced } from "@/lib/ghost-exit";
 import { NOTICE_MOTION } from "./ComposerNoticeSlot";
 
 export type CardSlotChange = "appear" | "leave";
@@ -63,7 +63,7 @@ export function TranscriptCardSlot({ children }: { children: ReactNode }) {
     sizing.current = null;
     layer.replaceChildren();
     if (!canAnimate(box)) return;
-    const reduced = reducedMotion();
+    const reduced = motionReduced();
     const settle = (anim: Animation) => {
       running.current.push(anim);
       anim.addEventListener("finish", () => {

@@ -7,9 +7,7 @@ import {
   EMPTY_ONBOARDING,
   firstRunPatch,
   hintSeen,
-  spotlightsQuiet,
   hintSeenPatch,
-  knownBeat,
   LOCAL_VIEWER,
   MET_CHIEF_HINT,
   resumeBeat,
@@ -23,7 +21,7 @@ import {
   welcomeFinishedThisLaunch,
 } from "./onboarding";
 
-const done = { completedAt: "2026-09-09T10:00:00.000Z", version: WELCOME_VERSION, reelSeen: false, hintsSeen: [] };
+const done = { completedAt: "2026-09-09T10:00:00.000Z", version: WELCOME_VERSION, hintsSeen: [] };
 
 describe("welcomeDue", () => {
   it("waits for the server before deciding", () => {
@@ -60,12 +58,6 @@ describe("welcomeDue", () => {
 });
 
 describe("welcomeViewer", () => {
-  it("keeps spotlights quiet until the viewer is known", () => {
-    expect(spotlightsQuiet(null)).toBe(true);
-    expect(spotlightsQuiet({ canSave: false })).toBe(false);
-    expect(spotlightsQuiet(LOCAL_VIEWER)).toBe(false);
-  });
-
   it("reads the session defensively", () => {
     expect(welcomeViewer({ kind: "loopback", scopes: ["admin", "client"] })).toEqual({ canSave: true });
     expect(welcomeViewer({ kind: "session", scopes: ["client"] })).toEqual({ canSave: false });
@@ -158,7 +150,6 @@ describe("persistence patches", () => {
 
 describe("the first run's screens", () => {
   it("resumes a screen this run no longer shows on the AI choice, never back on the hello", () => {
-    for (const retired of ["account", "checkout", "bring", "making"]) expect(knownBeat(retired), retired).toBe("ai");
     expect(resumeBeat(["welcome", "ai"], "welcome")).toBe("welcome");
     expect(resumeBeat(["welcome"], "ai"), "an AI found already: only the hello").toBe("welcome");
     expect(resumeBeat(["welcome", "ai"], "skills"), "its skills are looked for again").toBe("ai");
@@ -167,7 +158,6 @@ describe("the first run's screens", () => {
   it("resumes the saved screen while it is offered, else starts at the first", () => {
     expect(resumeBeat(BEAT_ORDER, "ai")).toBe("ai");
     expect(resumeBeat(BEAT_ORDER, undefined)).toBe("welcome");
-    expect(resumeBeat(BEAT_ORDER, "chief" as never), "a step from an older welcome").toBe("welcome");
   });
 });
 

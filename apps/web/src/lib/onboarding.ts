@@ -6,9 +6,7 @@ import { savedInWindow } from "@/lib/saved";
 export interface OnboardingStatus {
   completedAt: string;
   version: number;
-  reelSeen: boolean;
   hintsSeen: string[];
-  firstTurnAt?: string;
 }
 
 export { WELCOME_VERSION };
@@ -16,7 +14,6 @@ export { WELCOME_VERSION };
 export const EMPTY_ONBOARDING: OnboardingStatus = {
   completedAt: "",
   version: 0,
-  reelSeen: false,
   hintsSeen: [],
 };
 
@@ -25,10 +22,6 @@ export interface WelcomeViewer {
 }
 
 export const LOCAL_VIEWER: WelcomeViewer = { canSave: true };
-
-export function spotlightsQuiet(viewer: WelcomeViewer | null): boolean {
-  return viewer === null;
-}
 
 export function welcomeViewer(session: unknown): WelcomeViewer {
   const record = session && typeof session === "object" ? (session as { scopes?: unknown }) : {};
@@ -77,18 +70,13 @@ export function hintSeenPatch(
 export const BEAT_ORDER = ["welcome", "ai", "skills"] as const;
 export type BeatId = (typeof BEAT_ORDER)[number];
 
-/** Screens earlier first runs had, which a saved run may still be on: each comes after the hello, so it resumes on the AI. */
-const RETIRED_BEATS = ["account", "checkout", "bring", "making", "place", "phone", "permissions"] as const;
-
-/** A saved screen as this first run knows it: a retired one becomes the AI choice; anything else is no screen. */
 export function knownBeat(saved: unknown): BeatId | undefined {
-  if (BEAT_ORDER.includes(saved as BeatId)) return saved as BeatId;
-  return RETIRED_BEATS.includes(saved as (typeof RETIRED_BEATS)[number]) ? "ai" : undefined;
+  return BEAT_ORDER.includes(saved as BeatId) ? saved as BeatId : undefined;
 }
 
 export function resumeBeat(beats: readonly BeatId[], saved: BeatId | undefined): BeatId {
   if (saved && beats.includes(saved)) return saved;
-  if (saved && BEAT_ORDER.includes(saved) && saved !== "welcome" && beats.includes("ai")) return "ai";
+  if (saved === "skills" && beats.includes("ai")) return "ai";
   return beats[0] ?? "welcome";
 }
 
@@ -112,8 +100,6 @@ export function useBehindWelcome(): { inert?: true; "aria-hidden"?: true } {
 }
 
 const WELCOME_FINISHED_KEY = "tako.onboarding.welcomeFinished";
-/** The first-run welcome ended in this app session (never a replay): the full-screen Cloud Pro popup waits for a later
- * launch rather than following it. Kept for the window's session, so a reload counts as the same launch. */
 // Where browser storage is blocked, this page's memory stands in for it.
 let welcomeFinishedRemembered = false;
 export function markWelcomeFinished(): void {
@@ -171,10 +157,4 @@ export function plainSignIn(instance: SignInStep): boolean {
   return instance.snapshot.state === "available" && instance.snapshot.authenticated === false
     ? Boolean(instance.authentication)
     : Boolean(instance.install?.server || instance.install?.managed);
-}
-
-
-export function reducedMotion(): boolean {
-  if (typeof document !== "undefined" && document.documentElement.dataset.reducedMotion === "true") return true;
-  return globalThis.window?.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 }

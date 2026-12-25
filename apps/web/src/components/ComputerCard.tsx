@@ -6,7 +6,7 @@ import { usePictureFlight } from "@/hooks/use-picture-flight";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { canWatchScreens, useThisDeviceId } from "@/lib/devices";
-import { reducedMotion } from "@/lib/onboarding";
+import { motionReduced } from "@/lib/ghost-exit";
 import { usePageVisible } from "@/lib/page-visible";
 import { Monitor } from "../icons";
 import { ASK_CARD_LIFT, ASK_CARD_RING, CARD_BUTTON_MD, cardSecondary, CardSourceIcon } from "./AskCard";
@@ -115,7 +115,7 @@ export function ComputerQuestionSlot({ cardStands, answered, children }: { cardS
   useLayoutEffect(() => {
     const before = drawn.current, height = inner.current!.offsetHeight;
     drawn.current = { shown, height };
-    if (!before || before.shown === shown || reducedMotion() || !box.current!.animate) return;
+    if (!before || before.shown === shown || motionReduced() || !box.current!.animate) return;
     const from = sizing.current?.playState === "running" ? box.current!.getBoundingClientRect().height : before.height;
     sizing.current?.cancel();
     const timing = { duration: CARD_MOTION_MS, easing: NOTICE_MOTION.collapseEase };
