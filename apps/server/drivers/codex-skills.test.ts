@@ -32,6 +32,22 @@ it("leaves the person's own on for a thread with the engine's own setup, all but
   expect(pathsOff({ HOME: folder }, { ownEngineSetup: true })).toEqual([personOnly]);
 });
 
+it("keeps a skill off whose file cannot be read, beside the ones only the person starts", () => {
+  const { folder, put } = home();
+  mkdirSync(join(folder, ".codex/skills/broken/SKILL.md"), { recursive: true });
+  const personOnly = put(".codex/skills/deploy/SKILL.md");
+  writeFileSync(personOnly, "---\nname: deploy\ndescription: X.\ndisable-model-invocation: true\n---\n");
+  expect(pathsOff({ HOME: folder }, { ownEngineSetup: true })).toEqual([join(folder, ".codex/skills/broken/SKILL.md"), personOnly]);
+});
+
+it.skipIf(process.platform === "win32")("finds the skills beside a link that leads nowhere but to itself", () => {
+  const { folder, put } = home();
+  const review = put(".codex/skills/review/SKILL.md");
+  const loop = join(folder, ".codex/skills/a-loop");
+  symlinkSync(loop, loop);
+  expect(pathsOff({ HOME: folder })).toEqual([review]);
+});
+
 it("looks in the Codex home the run has, and finds nothing where there are no skills", () => {
   const { folder } = home(".codex/skills/review/SKILL.md", "other/skills/plan/SKILL.md");
   expect(pathsOff({ HOME: folder, CODEX_HOME: join(folder, "other") })).toEqual([join(folder, "other/skills/plan/SKILL.md")]);
