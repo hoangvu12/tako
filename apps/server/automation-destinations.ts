@@ -28,7 +28,7 @@ export function createAutomationDestinations(deps: AutomationDestinationDeps) {
     },
     /** Security invariant: a chat's lineage and level belong to its person, so a run joins it only while
      * every signed-in device has full access, and never for a run whose words came from outside (runWorksInChat). */
-    runChat(run: Pick<RoutineRun, "target" | "botId" | "routineId" | "triggerSource" | "eventSource" | "deliver" | "access" | "resultsThreadId" | "sourceThreadId">): string | undefined {
+    runChat(run: Pick<RoutineRun, "target" | "botId" | "routineId" | "triggerSource" | "eventSource" | "access" | "resultsThreadId" | "sourceThreadId">): string | undefined {
       if (!runWorksInChat(run)) return undefined;
       const bot = store.bot(run.botId);
       if (!bot || bot.hidden) return undefined;

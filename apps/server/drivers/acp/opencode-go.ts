@@ -10,8 +10,6 @@ import { decodeInjectId, hostApiKey, localHost, mergeLocalInject } from "../loca
 import { applyStandaloneSpawnEnv } from "../../engine-install.ts";
 import { OPENCODE_STANDALONE } from "./opencode-release.ts";
 import { openCodeCommand } from "./opencode-pick.ts";
-import { refreshZenModels, zenServes } from "./zen-live-models.ts";
-import { PREINSTALL_FREE_BACKUP_ENV } from "../../free-backup.ts";
 import { createAcpDriver, type AccountErrorCode, type AcpConfig, type AcpSupport } from "./core.ts";
 import { offeredModels, surveyModelVariants } from "./config-options.ts";
 import { declareTypedOpenCodeModel } from "./opencode-typed-model.ts";
@@ -19,9 +17,6 @@ import { parseOpenCodeLogLine } from "./quiet-status.ts";
 import type { ModelCatalog, ModelVariantOption, ProviderDriver, ProviderErrorCode } from "../../contracts.ts";
 import { titleCaseModelId } from "../../contracts.ts";
 import { execCli, killCliTree, spawnCli } from "../../procs.ts";
-
-/** "0" turns off the start-up probe of the free models. */
-export const FREE_PROBE_ENV = "TAKO_FREE_PROBE";
 
 const NO_MODELS: ModelCatalog = { default: "", options: [] };
 
@@ -618,14 +613,11 @@ export function openCodeFreeFallback(ownAccess: boolean, models: ModelCatalog): 
  * free model. Only models the catalog marks free are rungs: the V2 CLI lists its paid models without a login too, and
  * those answer 402. A catalog that marks none (an older CLI listing only free models) is all free without a login. */
 export function openCodeFreeModelOrder(model: string, ownAccess: boolean, models: ModelCatalog): string[] | null {
-  void refreshZenModels();
   const offered = models.options.filter((option) => option.custom !== true).map((option) => option.id);
   const marked = offered.filter(isFreeOpenCodeModel);
   const free = marked.length === 0 && openCodeFreeFallback(ownAccess, models) ? offered : marked;
   if (!free.includes(model) && !isFreeOpenCodeModel(model)) return null;
-  // a model Zen has retired, by its own list, is never a rung
-  const live = free.filter(zenServes);
-  return [...live.filter((id) => id.startsWith("opencode/")), ...live.filter((id) => !id.startsWith("opencode/"))];
+  return [...free.filter((id) => id.startsWith("opencode/")), ...free.filter((id) => !id.startsWith("opencode/"))];
 }
 
 function withinFolder(path: string, folder: string): boolean {
@@ -837,8 +829,6 @@ const support = (loadCatalog: OpenCodeCatalogLoader, ownAccess = new Map<string,
     return preferredOpenCodeModel(offered, catalogFromOpenCodeSession(sessionConfig)?.current) || null;
   },
   freeModelOrder: (model, env, models) => openCodeFreeModelOrder(model, ownOpenCodeAccess(env), models),
-  freeProbe: (env, models) => env[PREINSTALL_FREE_BACKUP_ENV] === "1" && env[FREE_PROBE_ENV] !== "0"
-    && openCodeFreeFallback(ownOpenCodeAccess(env), models),
   modelVariants: true,
   ownMcpOverHttp: true,
   // OpenCode 1.18.27's build agent lists 13 tools of its own (bash, read, edit, task, skill…); room for a newer CLI's.
@@ -917,8 +907,6 @@ export function createOpenCodeDriver(loadCatalog: OpenCodeCatalogLoader = discov
     async create(input) {
       const instance = await driver.create(input);
       const read = instance.snapshot.bind(instance);
-      // the list read when the instance opened is empty when OpenCode was not installed yet (the free backup downloads after
-      // start) or its first read in a fresh home failed: a read that finds it ready loads the list before it answers
       let filling: Promise<void> | null = null;
       let emptyUntil = 0;
       const fillEmptyList = () => {

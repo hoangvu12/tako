@@ -1,6 +1,6 @@
 import { statSync } from "node:fs";
 
-import { appStandaloneProgram, installStandaloneEngine, isAppStandaloneCopy, standaloneAssetFor } from "../../engine-standalone.ts";
+import { appStandaloneProgram, isAppStandaloneCopy } from "../../engine-standalone.ts";
 import { findCliCandidates } from "../../env-path.ts";
 import { execCli } from "../../procs.ts";
 import { OPENCODE_STANDALONE } from "./opencode-release.ts";
@@ -10,12 +10,7 @@ export interface OpenCodePickDeps {
   own(): string | null;
   found(cli: string, path: string | undefined): string | undefined;
   version(program: string): Promise<string | null>;
-  /** Installs the pinned build and gives its program, or null when this computer has none or the install failed. */
-  install(): Promise<string | null>;
 }
-
-/** "0" keeps an outdated OpenCode on PATH instead of installing the pinned build for it. */
-export const OPENCODE_AUTO_INSTALL_ENV = "TAKO_OPENCODE_AUTO_INSTALL";
 
 const versions = new Map<string, Promise<string | null>>();
 
@@ -37,20 +32,8 @@ const DEFAULT_DEPS: OpenCodePickDeps = {
   own: () => appStandaloneProgram(OPENCODE_STANDALONE),
   found: (cli, path) => (isAppStandaloneCopy(cli, undefined, path) ? undefined : findCliCandidates(cli, path)[0]),
   version: probeOpenCodeVersion,
-  install: async () => {
-    if (process.env[OPENCODE_AUTO_INSTALL_ENV] === "0" || !standaloneAssetFor(OPENCODE_STANDALONE)) return null;
-    try {
-      return (await installStandaloneEngine(OPENCODE_STANDALONE)).executablePath;
-    } catch (error) {
-      console.warn(`opencode: installing the pinned build for an outdated copy failed: ${error instanceof Error ? error.message : String(error)}`);
-      return null;
-    }
-  },
 };
 
-/** The command to run for `cli`: the app's pinned build when the copy `cli` finds is older than it (or says no version),
- * installed first when an older version was read, else `cli` as set. A pinned build that does not answer --version is
- * passed over for `cli`. A path the person typed is always kept. */
 export async function openCodeCommand(cli: string, path: string | undefined, deps: OpenCodePickDeps = DEFAULT_DEPS): Promise<{ command: string; env?: Record<string, string> }> {
   if (cli !== "opencode") return { command: cli };
   const found = deps.found(cli, path);
@@ -58,7 +41,7 @@ export async function openCodeCommand(cli: string, path: string | undefined, dep
   const version = parseVersionTriple((await deps.version(found)) ?? "");
   const pinned = parseVersionTriple(OPENCODE_STANDALONE.version)!;
   if (version && versionAtLeast(version, pinned)) return { command: cli };
-  const own = deps.own() ?? (version ? await deps.install() : null);
+  const own = deps.own();
   // a pinned build Windows will not start (Smart App Control, an antivirus hold, a blocked download) fails every turn at
   // spawn, while the person's own copy still answers
   if (!own || !parseVersionTriple((await deps.version(own)) ?? "")) return { command: cli };

@@ -147,7 +147,8 @@ export function appLine(event: WireEvent): EventLine | null {
     case "batch": return line(glyph("pause"), t("chat.line.batchPaused", { done: event.done, total: event.total }), { ...why, ring: true });
     case "app": return line(glyph("plug"), t(APP[event.state], { name: event.name }), why);
     case "routine":
-      return line(glyph("clock"), event.state === "checking-again" ? t("chat.line.checkingAgain", { time: formatTime(event.at ?? 0) }) : t(ROUTINE[event.state], { name: event.name }), why);
+      if (!(event.state in ROUTINE)) return null;
+      return line(glyph("clock"), t(ROUTINE[event.state], { name: event.name }), why);
     case "computer": return line(glyph("display"), t(COMPUTER[event.state], { name: event.name }), why);
     case "same-name": return line(glyph("person"), t("chat.line.sameName", { name: event.name }), why);
     case "answered-for-you": return line(face(event.peer), t("chat.line.answeredForYou", { name: event.peer.name }));
