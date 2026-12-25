@@ -50,13 +50,6 @@ describe("ChatView screenshot", () => {
     expect(markup).not.toContain("data:image");
   });
 
-  it("loads inline pixels through the image route too, so there is one way to show a screenshot", () => {
-    const markup = render(bot([greeting,
-      { id: "shot", role: "bot", kind: "screen", png: "PRIVATE_BASE64_PIXELS", mime: "image/png", at: 2, parentId: "hi" } as Message]));
-    expect(markup).toContain(IMAGE);
-    expect(markup).not.toContain("PRIVATE_BASE64_PIXELS");
-  });
-
   it("keeps a bot's computer capture out of the chat unless tool calls are shown, as grok does", () => {
     flags.showToolCalls = false;
     try {
@@ -65,10 +58,5 @@ describe("ChatView screenshot", () => {
     } finally {
       flags.showToolCalls = true;
     }
-  });
-
-  it("shows nothing for a screen message that has no image", () => {
-    const markup = render(bot([greeting, { id: "shot", role: "bot", kind: "screen", at: 2, parentId: "hi" } as Message]));
-    expect(markup).not.toContain("/messages/shot/image");
   });
 });

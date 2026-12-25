@@ -21,7 +21,6 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-/** A window too narrow to dock the panel: it lies over the whole chat, so whatever sits under the chat box is the panel. */
 async function narrowWindow(covered: boolean) {
   document.body.innerHTML = '<div data-tour="composer"><textarea aria-label="Message Alpha"></textarea></div>';
   const field = document.querySelector("textarea")!;

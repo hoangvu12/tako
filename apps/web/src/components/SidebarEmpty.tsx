@@ -4,7 +4,6 @@ import { useStore } from "@/state/store";
 import { showDefaultBot } from "./DefaultBotControls";
 import { buttonCls } from "./bot-panel/rows";
 
-/** A sidebar with no bot in it: says so, and offers the hidden main bot back and a new bot. */
 export function SidebarEmpty({ canAdd }: { canAdd: boolean }) {
   const { state, dispatch } = useStore();
   const main = myDefaultBot(state.bots);

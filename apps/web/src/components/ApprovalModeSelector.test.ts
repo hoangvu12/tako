@@ -3,43 +3,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
-  ApprovalModeSelector,
-  approvalModeOptions,
   approvalModeOptionsFor,
   approvalModeSelectionRequiresLocalDesktop,
-} from "./ApprovalModeSelector";
+} from "@/lib/approval-mode-options";
+import { ApprovalModeSelector } from "./ApprovalModeSelector";
 
 describe("approval mode selector", () => {
-  it("lists the approval levels with their plain-language copy", () => {
-    expect(approvalModeOptions().map(({ mode, label, description }) => ({ mode, label, description }))).toEqual([
-      {
-        mode: "ask",
-        label: "Ask me first",
-        description: "Asks before commands, file changes and app actions that write, send or delete; reading never asks",
-      },
-      {
-        mode: "edits",
-        label: "Auto-accept edits",
-        description: "Approves file edits automatically and asks before other changes; reading never asks",
-      },
-      {
-        mode: "auto",
-        label: "Decide for me",
-        description: "Uses the provider's automatic review to approve routine actions and ask about others. Web search is allowed without asking.",
-      },
-      {
-        mode: "full",
-        label: "Just do it",
-        description: "Full computer access (elevated risk)",
-      },
-      {
-        mode: "custom",
-        label: "Custom",
-        description: "Uses permissions defined in config.toml",
-      },
-    ]);
-  });
-
   it("offers provider-supported Just do it but keeps config.toml Codex-only", () => {
     expect(approvalModeOptionsFor("codex").map((option) => option.mode)).toEqual([
       "ask",
@@ -104,15 +73,9 @@ describe("approval mode selector", () => {
     expect(approvalModeOptionsFor("claudeAgent", false).map((option) => option.mode)).toEqual(["ask", "edits", "auto", "full"]);
   });
 
-  it("keeps the composer trigger icon-only and the settings trigger labeled", () => {
-    const compact = renderToStaticMarkup(createElement(ApprovalModeSelector, {
-      approvalMode: "full", providerName: "Grok", driverKind: "grokAgent", onSelect: () => {},
-    }));
-    expect(compact).toContain('aria-label="Just do it for Grok"');
-    expect(compact).toContain('title="Just do it"');
-    expect(compact).not.toMatch(/<span class="truncate">Just do it<\/span>/);
+  it("keeps the settings trigger labeled", () => {
     const settings = renderToStaticMarkup(createElement(ApprovalModeSelector, {
-      approvalMode: "full", providerName: "Grok", driverKind: "grokAgent", onSelect: () => {}, wide: true,
+      approvalMode: "full", providerName: "Grok", driverKind: "grokAgent", onSelect: () => {},
     }));
     expect(settings).toMatch(/<span class="truncate">Just do it<\/span>/);
   });

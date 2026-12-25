@@ -3,7 +3,6 @@ import { animate, motion, motionValue, type PanInfo } from "motion/react";
 
 import { DRAWER } from "@/lib/motion-presets";
 
-/** How far in from the start edge a swipe has to begin to open the bot list, and how far it has to travel. */
 const EDGE_PX = 24;
 const OPEN_PX = 40;
 
@@ -11,16 +10,12 @@ function startSign(element: Element | null): 1 | -1 {
   return element && getComputedStyle(element).direction === "rtl" ? -1 : 1;
 }
 
-/** The phone's bot list as a drawer: it slides in from the start edge on bencho's critically damped panel spring, follows
- * a finger that drags it back toward the edge, and on release keeps the fling's velocity, closing past a third of the
- * way or on a quick flick. The chat behind dims with how far the list is out. On a wider screen it does nothing. */
 export function usePhoneDrawer({ phone, open, onClose, ref }: {
   phone: boolean;
   open: boolean;
   onClose: () => void;
   ref: RefObject<HTMLElement | null>;
 }) {
-  // react's own hooks only, and a plain motion value: the sidebar's tests call it as a function with those hooks stubbed
   const x = useRef(motionValue(0)).current;
   const scrim = useRef(motionValue(0)).current;
   const dragged = useRef(false);
@@ -28,10 +23,8 @@ export function usePhoneDrawer({ phone, open, onClose, ref }: {
   const sign = () => startSign(ref.current);
   const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true || document.documentElement.dataset.reducedMotion === "true";
 
-  // the chat behind dims with how far the list is out
   useEffect(() => x.on("change", (value) => scrim.set(Math.max(0, Math.min(1, 1 + (value * sign()) / width())) * 0.34)), []);
 
-  // the first phone render lands where it belongs, with no slide; after that open and close spring there
   const placed = useRef(false);
   useLayoutEffect(() => {
     if (!phone) { placed.current = false; x.jump(0); return; }
@@ -41,7 +34,6 @@ export function usePhoneDrawer({ phone, open, onClose, ref }: {
     return () => controls.stop();
   }, [phone, open]);
 
-  // a rotation or resize keeps a closed list just off screen
   useEffect(() => {
     if (!phone || open) return;
     const park = () => x.jump(-width() * sign());
@@ -55,13 +47,11 @@ export function usePhoneDrawer({ phone, open, onClose, ref }: {
     const travel = -info.offset.x * sign();
     const fling = -info.velocity.x * sign();
     if (travel > width() * DRAWER.closeFraction || fling > DRAWER.closeVelocity) {
-      // the close spring starts from the finger's speed, so the flick carries on rather than restarting
       animate(x, -width() * sign(), reduce() ? { duration: 0 } : { ...DRAWER.transition, velocity: info.velocity.x });
       onClose();
     } else {
       animate(x, 0, reduce() ? { duration: 0 } : { ...DRAWER.transition, velocity: info.velocity.x });
     }
-    // the release that ends a drag must not also choose the row under the finger
     window.setTimeout(() => { dragged.current = false; }, 0);
   };
 
@@ -92,7 +82,6 @@ export function usePhoneDrawer({ phone, open, onClose, ref }: {
   };
 }
 
-/** A swipe in from the start edge of the chat opens the phone's bot list, the way a phone's own drawers open. */
 export function useEdgeSwipeOpen(enabled: boolean, onOpen: () => void) {
   const latest = useRef(onOpen);
   latest.current = onOpen;

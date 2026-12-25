@@ -16,7 +16,6 @@ function useStoreIfAny(): ReturnType<typeof useStore> | null {
   }
 }
 
-/** A one-line hint on an approval or app card, the first time one shows. Seen once it shows, in the onboarding record. */
 export function CardHint({ id }: { id: keyof typeof COPY }) {
   const store = useStoreIfAny();
   const dispatch = store?.dispatch;

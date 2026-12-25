@@ -155,7 +155,7 @@ describe("one viewer for a whole message", () => {
   it("walks every reply block and the attached pictures in reading order", async () => {
     await show(createElement(MessageImageViewer, null,
       createElement(ChatMarkdown, { text: "First:\n\n![alpha](/workspace/alpha.png)", message }),
-      createElement(AttachmentGallery, { images: ["/workspace/beta.png"], message }),
+      createElement(AttachmentGallery, { images: [{ path: "/workspace/beta.png", name: "beta.png", private: true }], message }),
       createElement(ChatMarkdown, { text: pictures(2), message }),
     ));
     await click("Preview pic 2");
@@ -418,8 +418,8 @@ describe("one viewer for the whole conversation", () => {
 
 describe("attached pictures under a reply's text", () => {
   it("form the same album with +N instead of a row of thumbnails", async () => {
-    const images = Array.from({ length: 10 }, (_, index) => `/workspace/pic-${index + 1}.png`);
-    await show(createElement(AttachmentGallery, { images, message, beneath: true }));
+    const images = Array.from({ length: 10 }, (_, index) => ({ path: `/workspace/pic-${index + 1}.png`, name: `pic-${index + 1}.png`, private: true }));
+    await show(createElement(AttachmentGallery, { images, message }));
     expect(tiles()).toEqual(["Preview pic-1.png", "Preview pic-2.png", "Preview pic-3.png", "Open the remaining 7 images full screen"]);
     expect(host.textContent).toContain("+6");
     await click("Open the remaining 7 images full screen");

@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { t } from "@/lib/i18n";
-import { AlertTriangle, Check, Loader2, Zap } from "../icons";
+import { AlertTriangle, Check, Loader2 } from "../icons";
 import { PairingQr } from "./PairingQr";
 import { phonePairingLink } from "../../../../packages/shared/pairing-link";
 import {
@@ -58,8 +58,7 @@ export interface PhoneDevice {
   createdAt: number;
   lastSeenAt: number;
   cloudDesktopAccess: boolean;
-  /** Absent (older sidecars) means no browser access. */
-  browserControlAccess?: boolean;
+  browserControlAccess: boolean;
 }
 
 export interface CompanionState {
@@ -94,9 +93,6 @@ export type CompanionBridge = {
   revoke: (deviceId: string) => Promise<CompanionState>;
 };
 
-// Functions, not constants: a message resolved at import time would keep the language the app booted in.
-const directPairingUnavailable = () => t("phone.error.directUnavailable");
-
 interface OwnedCompanionPairingRoutePin extends CompanionPairingRoutePin {
   generation: number;
   token: string;
@@ -106,8 +102,6 @@ interface PhonePairingRequest {
   routeMode: CompanionPairingRouteMode;
   generation: number;
 }
-
-export { companionBridge };
 
 export interface PhoneSetupController {
   state: CompanionState | null;
@@ -123,7 +117,6 @@ export interface PhoneSetupController {
   tailscaleAvailable: boolean;
   pairingExpired: boolean;
   setupTimedOut: boolean;
-  start: () => void;
   useLocal: () => void;
   useTailscale: () => void;
   refreshTailscale: () => void;
@@ -169,6 +162,20 @@ export function usePhoneSetupController(): PhoneSetupController {
       mounted.current = false;
       setupGeneration.current += 1;
     };
+  }, []);
+
+  const closePairing = useCallback((companion: CompanionBridge, opened: CompanionState, mayClose: () => boolean) => closePhonePairingIfOwned(
+    opened,
+    () => companion.state(),
+    () => mutateCompanionBridgeState(companionMutationEpoch, () => companion.pairing(false, opened.pairing?.token)),
+    mayClose,
+  ), []);
+
+  const dropAttempt = useCallback((generation: number) => {
+    if (setupGeneration.current === generation) setupGeneration.current += 1;
+    invalidatePhonePairingAttempt(pairingAttemptQueue.current, generation);
+    releasePhonePairingAttempt(pairingUiOwner.current, generation);
+    setPairingBusy(false);
   }, []);
 
   const load = useCallback((): Promise<void> => {
@@ -277,7 +284,7 @@ export function usePhoneSetupController(): PhoneSetupController {
           setProvisioning(false);
           setError(routeMode === "tailscale"
             ? t("phone.error.tailscaleUnavailable")
-            : directPairingUnavailable());
+            : t("phone.error.directUnavailable"));
           dispatchFlow({ type: "reset" });
           return;
         }
@@ -286,15 +293,7 @@ export function usePhoneSetupController(): PhoneSetupController {
             companionMutationEpoch,
             () => companion.pairing(true),
           ),
-          (opened) => closePhonePairingIfOwned(
-            opened,
-            () => companion.state(),
-            () => mutateCompanionBridgeState(
-              companionMutationEpoch,
-              () => companion.pairing(false, opened.pairing?.token),
-            ),
-            staleAttemptMayClose,
-          ),
+          (opened) => closePairing(companion, opened, staleAttemptMayClose),
           isCurrent,
         );
         if (!paired) return;
@@ -306,21 +305,13 @@ export function usePhoneSetupController(): PhoneSetupController {
         );
         const routePin = pairingFailure ? null : companionPairingRoutePin(paired, routeMode);
         if (pairingFailure || !routePin || !pairingWindow) {
-          await closePhonePairingIfOwned(
-            paired,
-            () => companion.state(),
-            () => mutateCompanionBridgeState(
-              companionMutationEpoch,
-              () => companion.pairing(false, paired.pairing?.token),
-            ),
-            isCurrent,
-          );
+          await closePairing(companion, paired, isCurrent);
           if (!isCurrent()) return;
           publishPairingRoutePin(null);
           setState({ ...paired, pairing: null });
           setProvisioning(false);
           setError(pairingFailure ?? (routeMode === "local"
-            ? directPairingUnavailable()
+            ? t("phone.error.directUnavailable")
             : t("phone.error.tailscaleUnavailable")));
           dispatchFlow({ type: "reset" });
           return;
@@ -347,7 +338,7 @@ export function usePhoneSetupController(): PhoneSetupController {
         finishAttempt();
       }
     },
-    [publishPairingRoutePin, state],
+    [closePairing, publishPairingRoutePin, state],
   );
 
   useLayoutEffect(() => {
@@ -366,47 +357,25 @@ export function usePhoneSetupController(): PhoneSetupController {
     if (decision === "start") void runPairingAttemptRef.current(request);
   }, []);
 
-  const startNow = useCallback(() => {
-    const baseline = phoneSetupBaseline(state?.devices ?? null);
-    if (!baseline) return;
-    setupGeneration.current += 1;
-    dispatchFlow({ type: "start", deviceIds: baseline });
-    setError(null);
-    setSetupTimedOut(false);
-  }, [state?.devices]);
-
-  const useLocalNow = useCallback(() => {
+  const pairNow = useCallback((route: CompanionPairingRouteMode) => {
     const baseline = phoneSetupBaseline(state?.devices ?? null);
     if (!baseline) return;
     if (!flow.active || flow.pairedDeviceName) {
       dispatchFlow({ type: "start", deviceIds: baseline });
     }
     const generation = ++setupGeneration.current;
-    dispatchFlow({ type: "use-local" });
+    dispatchFlow({ type: route === "local" ? "use-local" : "use-tailscale" });
     setProvisioning(true);
     setSetupTimedOut(false);
-    void openPairing("local", generation);
-  }, [flow.active, flow.pairedDeviceName, openPairing, state?.devices]);
-
-  const useTailscaleNow = useCallback(() => {
-    const baseline = phoneSetupBaseline(state?.devices ?? null);
-    if (!baseline) return;
-    if (!flow.active || flow.pairedDeviceName) {
-      dispatchFlow({ type: "start", deviceIds: baseline });
-    }
-    const generation = ++setupGeneration.current;
-    dispatchFlow({ type: "use-tailscale" });
-    setProvisioning(true);
-    setSetupTimedOut(false);
-    void openPairing("tailscale", generation);
+    void openPairing(route, generation);
   }, [flow.active, flow.pairedDeviceName, openPairing, state?.devices]);
 
   // One OS check per pairing flow: it starts the flow, and Cancel or Done ends it, so the next flow asks again.
   const presence = useRef<"none" | "asking" | "granted">("none");
-  const entries = useRef({ startNow, useLocalNow, useTailscaleNow });
+  const latestPairNow = useRef(pairNow);
   useLayoutEffect(() => {
-    entries.current = { startNow, useLocalNow, useTailscaleNow };
-  }, [startNow, useLocalNow, useTailscaleNow]);
+    latestPairNow.current = pairNow;
+  }, [pairNow]);
   const afterPresence = useCallback((run: () => void) => {
     if (presence.current === "granted") {
       run();
@@ -420,9 +389,8 @@ export function usePhoneSetupController(): PhoneSetupController {
       if (ok && mounted.current) run();
     });
   }, []);
-  const start = useCallback(() => afterPresence(() => entries.current.startNow()), [afterPresence]);
-  const useLocal = useCallback(() => afterPresence(() => entries.current.useLocalNow()), [afterPresence]);
-  const useTailscale = useCallback(() => afterPresence(() => entries.current.useTailscaleNow()), [afterPresence]);
+  const useLocal = useCallback(() => afterPresence(() => latestPairNow.current("local")), [afterPresence]);
+  const useTailscale = useCallback(() => afterPresence(() => latestPairNow.current("tailscale")), [afterPresence]);
 
   const refreshTailscale = useCallback(() => {
     void act((companion) => companion.refreshTailscale());
@@ -437,27 +405,18 @@ export function usePhoneSetupController(): PhoneSetupController {
     ),
   });
 
-  const onlyWifi = phase === "choose-route" && !flow.localFallback && !flow.tailscaleFallback;
-  useEffect(() => {
-    if (onlyWifi) entries.current.useLocalNow();
-  }, [onlyWifi]);
-
   useEffect(() => {
     if (!shouldArmPhoneSetupProvisioningTimeout(flow, {
       provisioning,
       provisioningTimedOut: setupTimedOut,
     })) return;
     const timer = window.setTimeout(() => {
-      const timedOutGeneration = setupGeneration.current;
-      setupGeneration.current += 1;
-      invalidatePhonePairingAttempt(pairingAttemptQueue.current, timedOutGeneration);
-      releasePhonePairingAttempt(pairingUiOwner.current, timedOutGeneration);
-      setPairingBusy(false);
+      dropAttempt(setupGeneration.current);
       setProvisioning(false);
       setSetupTimedOut(true);
     }, PHONE_SETUP_PROVISIONING_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
-  }, [flow, provisioning, setupTimedOut]);
+  }, [dropAttempt, flow, provisioning, setupTimedOut]);
 
   useEffect(() => {
     const pin = pairingRoutePinState;
@@ -472,10 +431,7 @@ export function usePhoneSetupController(): PhoneSetupController {
     if (tokenMatches && routeAvailable) return;
 
     const companion = companionBridge();
-    if (setupGeneration.current === pin.generation) setupGeneration.current += 1;
-    invalidatePhonePairingAttempt(pairingAttemptQueue.current, pin.generation);
-    releasePhonePairingAttempt(pairingUiOwner.current, pin.generation);
-    setPairingBusy(false);
+    dropAttempt(pin.generation);
     publishPairingRoutePin(null);
     setState((current) => current ? { ...current, pairing: null } : current);
     setProvisioning(false);
@@ -486,20 +442,12 @@ export function usePhoneSetupController(): PhoneSetupController {
     dispatchFlow({ type: "reset" });
 
     if (tokenMatches && companion) {
-      void closePhonePairingIfOwned(
-        state,
-        () => companion.state(),
-        () => mutateCompanionBridgeState(
-          companionMutationEpoch,
-          () => companion.pairing(false, state.pairing?.token),
-        ),
-        () => {
-          const activePin = pairingRoutePinRef.current;
-          return !activePin || activePin.generation === pin.generation;
-        },
-      );
+      void closePairing(companion, state, () => {
+        const activePin = pairingRoutePinRef.current;
+        return !activePin || activePin.generation === pin.generation;
+      });
     }
-  }, [pairingRoutePinState, publishPairingRoutePin, state]);
+  }, [closePairing, dropAttempt, pairingRoutePinState, publishPairingRoutePin, state]);
 
   useEffect(() => {
     if (!state) return;
@@ -542,32 +490,21 @@ export function usePhoneSetupController(): PhoneSetupController {
     });
   }, [pairingRoute, state]);
 
-  const cancel = useCallback(() => {
+  const finish = useCallback(() => {
     presence.current = "none";
-    const cancelledGeneration = setupGeneration.current;
-    setupGeneration.current += 1;
-    invalidatePhonePairingAttempt(pairingAttemptQueue.current, cancelledGeneration);
-    releasePhonePairingAttempt(pairingUiOwner.current, cancelledGeneration);
-    setPairingBusy(false);
-    const snapshot = state;
-    const companion = companionBridge();
+    dropAttempt(setupGeneration.current);
     publishPairingRoutePin(null);
-    setState((current) => current ? { ...current, pairing: null } : current);
-    if (companion && snapshot?.pairing) {
-      void closePhonePairingIfOwned(
-        snapshot,
-        () => companion.state(),
-        () => mutateCompanionBridgeState(
-          companionMutationEpoch,
-          () => companion.pairing(false, snapshot.pairing?.token),
-        ),
-        () => pairingRoutePinRef.current === null,
-      );
-    }
-    setProvisioning(false);
     setSetupTimedOut(false);
     dispatchFlow({ type: "reset" });
-  }, [publishPairingRoutePin, state]);
+  }, [dropAttempt, publishPairingRoutePin]);
+
+  const cancel = useCallback(() => {
+    finish();
+    const companion = companionBridge();
+    setState((current) => current ? { ...current, pairing: null } : current);
+    if (companion && state?.pairing) void closePairing(companion, state, () => pairingRoutePinRef.current === null);
+    setProvisioning(false);
+  }, [closePairing, finish, state]);
 
   return {
     state,
@@ -585,7 +522,6 @@ export function usePhoneSetupController(): PhoneSetupController {
     tailscaleAvailable: Boolean(state && companionPairingRoute(state, "tailscale")),
     pairingExpired: flow.pairingAttempted && !state?.pairing,
     setupTimedOut,
-    start,
     useLocal,
     useTailscale,
     refreshTailscale,
@@ -594,44 +530,14 @@ export function usePhoneSetupController(): PhoneSetupController {
       const generation = ++setupGeneration.current;
       void openPairing(pairingRouteMode, generation);
     }),
-    finish: () => {
-      presence.current = "none";
-      const generation = setupGeneration.current;
-      setupGeneration.current += 1;
-      invalidatePhonePairingAttempt(pairingAttemptQueue.current, generation);
-      releasePhonePairingAttempt(pairingUiOwner.current, generation);
-      setPairingBusy(false);
-      publishPairingRoutePin(null);
-      setSetupTimedOut(false);
-      dispatchFlow({ type: "reset" });
-    },
+    finish,
     act,
   };
-}
-
-
-export function phoneAccessStatus(state: CompanionState | null): string {
-  if (!state) return t("common.checking");
-  if (!state.enabled) return t("settings.w6.phone.off");
-  return state.devices.length ? t("settings.w6.phone.paired", { count: state.devices.length }) : t("settings.w6.phone.on");
 }
 
 export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupController }) {
   const c = controller;
   const manualCodeMode = phonePairingManualCodeMode(Boolean(c.state?.pairing), c.pairingLink);
-
-  if (c.phase === "intro") {
-    return (
-      <>
-        <FlowRow icon={Zap} title={t("settings.w6.phone.title")} detail={phoneAccessStatus(c.state)}>
-          <button type="button" onClick={c.start} disabled={!c.state || c.busy} className="ui-button">
-            {c.state?.devices.length ? t("settings.w6.phone.pairAnother") : t("settings.w6.phone.pair")}
-          </button>
-        </FlowRow>
-        {c.error && <ErrorLine>{c.error}</ErrorLine>}
-      </>
-    );
-  }
 
   if (c.phase === "choose-route") return <AnywhereUnavailableRows c={c} />;
 
