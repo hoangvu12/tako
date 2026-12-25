@@ -3,7 +3,6 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { phoneBridge } from "@/lib/phone-bridge";
 import { t } from "@/lib/i18n";
-import { friendlyError } from "@/lib/plain-error";
 import { useStore, type Message } from "@/state/store";
 import { Download, LoaderCircle, RotateCcw } from "../../icons";
 import { FileKindIcon } from "../bot-panel/FileKindIcon";
@@ -47,7 +46,8 @@ function DownloadButton({ card }: { card: ChatDocumentCard }) {
       setState("idle");
     } catch (error) {
       console.warn("document download failed", error);
-      setState({ failed: friendlyError(error, t("documents.error.load")) });
+      const phone = phoneBridge();
+      setState({ failed: t(phone && !phone.shareFile ? "mobile.file.cannotSave" : "documents.error.load") });
     }
   };
   const failed = typeof state === "object" ? state.failed : null;
