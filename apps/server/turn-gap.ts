@@ -10,7 +10,8 @@ const DAY = 24 * HOUR;
 export function previousPersonMessageAt(messages: ReadonlyArray<Pick<WireMessage, "id" | "role" | "kind" | "at">>, currentId: string): number | null {
   let latest: number | null = null;
   for (const message of messages) {
-    if (message.id === currentId || message.role !== "user" || message.kind !== "text") continue;
+    if (message.id === currentId) break;
+    if (message.role !== "user" || message.kind !== "text") continue;
     if (Number.isFinite(message.at) && (latest === null || message.at > latest)) latest = message.at;
   }
   return latest;

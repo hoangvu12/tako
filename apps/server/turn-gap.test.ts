@@ -119,6 +119,9 @@ describe("withoutStaleGreetingIn", () => {
   it("strips it from the reply to a message sent minutes after the last one", () => {
     expect(withoutStaleGreetingIn(path, "c", "Good evening! Two hotels fit.")).toBe("Two hotels fit.");
   });
+  it("keeps it on the first message when a second one arrived during the reply", () => {
+    expect(withoutStaleGreetingIn(path, "a", "Good morning! Three flights.")).toBe("Good morning! Three flights.");
+  });
   it("keeps it on the first message and on a turn that answers no message of theirs", () => {
     expect(withoutStaleGreetingIn(path.slice(0, 1), "a", "Good morning! Three flights.")).toBe("Good morning! Three flights.");
     expect(withoutStaleGreetingIn(path, undefined, "Good morning! Your brief.")).toBe("Good morning! Your brief.");
