@@ -406,7 +406,7 @@ describe("team setup that applies on its own", () => {
     expect(h.store.bot(h.peer.id)).toBeUndefined();
     expect(h.messages[0].card).toMatchObject({ answered: "allow", options: [], teamSetupRequest: { resumed: true } });
     expect(h.messages[0].card?.teamSetupRequest?.undo).toBeUndefined();
-    expect(await undo(h, response.requestId)).toMatchObject({ state: "invalid", status: 409 });
+    expect(await h.service.undo({ botId: h.chief.id, threadId: h.chief.threadId, requestId: response.requestId })).toMatchObject({ state: "invalid", status: 409 });
     expect(await h.resolve(response.requestId)).toMatchObject({ duplicate: true, result: { state: "applied" } });
     expect(h.deleteBot).toHaveBeenCalledTimes(1);
   });

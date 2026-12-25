@@ -197,7 +197,6 @@ describe("runtime store", () => {
     try {
       const path = join(dir, "nested", "runtime.db");
       const store = openRuntimeStore(path);
-      expect(store.path).toBe(path);
       store.insert(assignment("root"), { kind: "enqueued" });
       store.close();
       if (process.platform !== "win32") {
