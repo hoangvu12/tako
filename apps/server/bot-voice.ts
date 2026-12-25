@@ -1,3 +1,4 @@
+// How bots sound: the rules every turn carries, and a last safety net on what a bot wrote.
 import { isMentionBoundary, isMentionNameContinuation } from "../../packages/shared/mention-boundary.ts";
 import { proseOnly } from "../../packages/shared/person-mention.ts";
 
@@ -45,6 +46,7 @@ function personTagEdits(text: string, prose: string): Edit[] {
     const after = prose.slice(end, prose.indexOf("\n", end) === -1 ? undefined : prose.indexOf("\n", end));
     const capital = text[at + 1] === "Y";
     if (!possessive && LINE_LEAD.test(before)) {
+      // a tag that opens the line is a call for attention: drop it and its comma
       const gap = /^[ \t]*[,:]?[ \t]*/.exec(after)![0].length;
       edits.push({ start: at, end: end + gap, text: "" });
       const cap = capitalizeAt(text, end + gap);
@@ -52,6 +54,7 @@ function personTagEdits(text: string, prose: string): Edit[] {
       continue;
     }
     if (!possessive && SENTENCE_END.test(after) && (AFTER_PUNCT.test(before.trimEnd()) || !TAKES_YOU.test(before.trimEnd()))) {
+      // a closing tag after the sentence's own words: drop it with the space before it
       const space = before.length - before.trimEnd().length;
       edits.push({ start: at - space, end, text: "" });
       continue;
