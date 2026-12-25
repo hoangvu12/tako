@@ -31,17 +31,20 @@ function folderForAddresses(): string {
 const startRelay = (folder: string) => spawn(process.execPath, [RELAY], { env: { ...process.env, BROWSER_RELAY_DIR: folder, BROWSER_EXTENSION_BUILD: BUILD }, stdio: ["pipe", "pipe", "inherit"] });
 const hello = (build: string) => ({ hello: { browser: "chrome", instance: "profile1", build, userAgent: "Mozilla/5.0 Chrome/159.0.0.0" } });
 
+const answerAboutTabs = async ({ method, params, bot }: Command): Promise<object> =>
+  method === "Target.getTargets" ? { targetInfos: [{ targetId: `tab of ${bot}`, type: "page" }] }
+    : method === "Target.attachToTarget" ? { sessionId: params.targetId } : {};
+
 /** The person's browser with one open tab of each bot, as its extension answers for it. */
-async function openBrowserIn(folder: string) {
+async function openBrowserIn(folder: string, answer = answerAboutTabs) {
   const relay = startRelay(folder);
   const received: Command[] = [];
-  const extension = new NativeMessages(relay.stdout, relay.stdin, (message) => {
+  const extension = new NativeMessages(relay.stdout, relay.stdin, async (message) => {
     const command = message.m as Command | undefined;
     if (!command) return;
     received.push(command);
-    const result = command.method === "Target.getTargets" ? { targetInfos: [{ targetId: `tab of ${command.bot}`, type: "page" }] }
-      : command.method === "Target.attachToTarget" ? { sessionId: command.params.targetId } : {};
-    extension.send({ to: [message.c], m: { id: command.id, result } });
+    const said = await answer(command).then((result) => ({ result }), ({ message }: Error) => ({ error: { code: -32000, message } }));
+    extension.send({ to: [message.c], m: { id: command.id, ...said } });
   });
   const close = async () => {
     if (relay.exitCode !== null) return;
@@ -165,6 +168,32 @@ it("attaches a bot's tabs, open ones and new ones, to a connection that asks for
   tell({ method: "Target.targetCreated", params: { targetInfo: { targetId: "other", type: "page" } }, bot: WRITER.id });
   const attached = () => events.flatMap((event) => (event as { method: string }).method === "Target.attachedToTarget" ? [(event as { params: { sessionId: string } }).params.sessionId] : []);
   await expect.poll(attached).toEqual(["tab of bot-1", "new tab"]);
+});
+
+it("starts a view's picture although a photo of the bot's tab is being taken", async () => {
+  let screencast: Command["params"] | undefined;
+  let photoIsReady = () => {};
+  const photo = new Promise<object>((resolve) => { photoIsReady = () => resolve({ data: "photo" }); });
+  const { address } = await openBrowserIn(folderForAddresses(), async (command) => {
+    const { method, params } = command;
+    if (method === "Page.startScreencast") {
+      if (screencast) throw new Error("Screencast is already active");
+      screencast = params;
+    }
+    if (method === "Page.stopScreencast") screencast = undefined;
+    return method === "Page.captureScreenshot" ? photo : answerAboutTabs(command);
+  });
+  const { call } = await connect(botAddress(address, PAINTER));
+  const { sessionId } = (await call("Target.attachToTarget", { targetId: "tab of bot-1" })).result as { sessionId: string };
+
+  const taken = call("Page.captureScreenshot", {}, sessionId);
+  const started = call("Page.startScreencast", { quality: 80 }, sessionId);
+  await call("Page.getFrameTree", {}, sessionId);
+  photoIsReady();
+
+  expect((await taken).result).toEqual({ data: "photo" });
+  expect((await started).error).toBeUndefined();
+  expect(screencast).toEqual({ quality: 80 });
 });
 
 it("lets nobody in without the bot's own key, nor any web page", async () => {

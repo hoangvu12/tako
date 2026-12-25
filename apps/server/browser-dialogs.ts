@@ -2,6 +2,7 @@
 // headless Chrome, which holds every input to that page until it is answered. A second DevTools client sees and answers
 // it; it must enable the Page domain before the dialog opens, since a page blocked by one answers nothing. On Windows
 // alerts stay open too: agent-browser logs each one first, to a pipe nobody reads any more, and that ends its answering.
+import { isDeepStrictEqual } from "node:util";
 import { connectCdp, type Cdp, type CdpListeners } from "./browser-sites.ts";
 import { answerJson } from "./browser-tool-shape.ts";
 
@@ -11,12 +12,13 @@ export interface PageDialog {
   defaultValue: string;
 }
 
-export interface PageHistory { canGoBack: boolean; canGoForward: boolean }
+interface PageEntry { title: string; url: string; canGoBack: boolean; canGoForward: boolean }
 
-function pageHistory(answer: Record<string, unknown>): PageHistory {
-  const { currentIndex, entries } = answer as { currentIndex: number; entries: Array<{ url: string }> };
+function currentEntry(answer: Record<string, unknown>): PageEntry {
+  const { currentIndex, entries } = answer as { currentIndex: number; entries: Array<{ title: string; url: string }> };
   const firstRealPage = entries[0]!.url === "about:blank" ? 1 : 0;
-  return { canGoBack: currentIndex > firstRealPage, canGoForward: currentIndex < entries.length - 1 };
+  const { title, url } = entries[currentIndex]!;
+  return { title, url, canGoBack: currentIndex > firstRealPage, canGoForward: currentIndex < entries.length - 1 };
 }
 
 /** Only what the engine drives through this machine is ever addressed. */
@@ -30,18 +32,18 @@ type Open = { session: string; dialog: PageDialog } | null;
 export class PageWatch {
   readonly #onChange: (dialog: PageDialog | null) => void;
   readonly #closesAlerts: boolean;
-  readonly #onHistory: (() => void) | undefined;
+  readonly #onPage: (() => void) | undefined;
   #cdp: Cdp | null = null;
   #open: Open = null;
   #waiters = new Set<() => void>();
   #closed = false;
   #opened = 0;
-  readonly #pages = new Map<string, { targetId: unknown; history?: PageHistory }>();
+  readonly #pages = new Map<string, { targetId: unknown; isLoading: boolean; entry?: PageEntry }>();
 
-  constructor(onChange: (dialog: PageDialog | null) => void, { closesAlerts = false, onHistory }: { closesAlerts?: boolean; onHistory?: () => void } = {}) {
+  constructor(onChange: (dialog: PageDialog | null) => void, { closesAlerts = false, onPage }: { closesAlerts?: boolean; onPage?: () => void } = {}) {
     this.#onChange = onChange;
     this.#closesAlerts = closesAlerts;
-    this.#onHistory = onHistory;
+    this.#onPage = onPage;
   }
 
   get dialog(): PageDialog | null { return this.#open?.dialog ?? null; }
@@ -54,10 +56,15 @@ export class PageWatch {
       event: ({ method, params, sessionId }) => {
         if (method === "Target.attachedToTarget" && (params?.targetInfo as { type?: unknown } | undefined)?.type === "page" && typeof params?.sessionId === "string") {
           const session = params.sessionId;
-          this.#pages.set(session, { targetId: (params.targetInfo as { targetId?: unknown }).targetId });
-          void cdp.send("Page.enable", {}, session).catch(() => undefined).then(() => this.#readHistory(session));
+          this.#pages.set(session, { targetId: (params.targetInfo as { targetId?: unknown }).targetId, isLoading: false });
+          void cdp.send("Page.enable", {}, session).catch(() => undefined).then(() => this.#readEntry(session));
         } else if ((method === "Page.frameNavigated" || method === "Page.navigatedWithinDocument") && sessionId) {
-          void this.#readHistory(sessionId);
+          void this.#readEntry(sessionId);
+        } else if ((method === "Page.frameStartedLoading" || method === "Page.frameStoppedLoading") && sessionId) {
+          this.#loads(sessionId, params?.frameId, method === "Page.frameStartedLoading");
+        } else if (method === "Target.targetInfoChanged") {
+          const { targetId } = params!.targetInfo as { targetId: unknown };
+          for (const [session, page] of this.#pages) if (page.targetId === targetId) void this.#readEntry(session);
         } else if (method === "Page.javascriptDialogOpening" && this.#closesAlerts && (params?.type === "alert" || params?.type === "beforeunload")) {
           void cdp.send("Page.handleJavaScriptDialog", { accept: true }, sessionId).catch(() => undefined);
         } else if (method === "Page.javascriptDialogOpening" && sessionId && (params?.type === "confirm" || params?.type === "prompt")) {
@@ -86,21 +93,30 @@ export class PageWatch {
     this.#onChange(open?.dialog ?? null);
   }
 
-  historyOf(targetId: string): PageHistory | undefined {
-    return [...this.#pages.values()].find((page) => page.targetId === targetId)?.history;
+  pageOf(targetId: unknown): PageEntry & { isLoading: boolean } | undefined {
+    const page = [...this.#pages.values()].find((one) => one.targetId === targetId);
+    return page?.entry && { ...page.entry, isLoading: page.isLoading };
   }
 
-  readHistories(): void {
-    for (const session of this.#pages.keys()) void this.#readHistory(session);
+  readPages(): void {
+    for (const session of this.#pages.keys()) void this.#readEntry(session);
   }
 
-  async #readHistory(session: string): Promise<void> {
+  #loads(session: string, frameId: unknown, isLoading: boolean): void {
     const page = this.#pages.get(session);
-    if (!this.#onHistory || !this.#cdp || !page) return;
-    const history = await this.#cdp.send("Page.getNavigationHistory", {}, session).then(pageHistory).catch(() => undefined);
-    if (!history || (history.canGoBack === page.history?.canGoBack && history.canGoForward === page.history.canGoForward)) return;
-    page.history = history;
-    this.#onHistory();
+    if (!page || page.targetId !== frameId) return;
+    page.isLoading = isLoading;
+    this.#onPage?.();
+    void this.#readEntry(session);
+  }
+
+  async #readEntry(session: string): Promise<void> {
+    const page = this.#pages.get(session);
+    if (!this.#onPage || !this.#cdp || !page) return;
+    const entry = await this.#cdp.send("Page.getNavigationHistory", {}, session).then(currentEntry).catch(() => undefined);
+    if (!entry || isDeepStrictEqual(entry, page.entry)) return;
+    page.entry = entry;
+    this.#onPage();
   }
 
   /** Stops every page's loading, as the browser's stop button does: a navigation waiting on a site that never answers

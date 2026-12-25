@@ -54,6 +54,7 @@ export class BotConnection {
   readonly #deps: BotConnectionDeps;
   readonly #sessions = new Set<string>();
   readonly #pictured = new Set<string>();
+  readonly #hiddenTabPhotos = new Map<string, Promise<Fields>>();
   readonly #waiting = new Map<number, (answer: BrowserAnswer) => void>();
   readonly #downloads: OwnDownloads;
   #attachesNewTabs = false;
@@ -101,6 +102,7 @@ export class BotConnection {
     if (event.method === "Target.detachedFromTarget") {
       this.#sessions.delete(String(event.params.sessionId));
       this.#pictured.delete(String(event.params.sessionId));
+      this.#hiddenTabPhotos.delete(String(event.params.sessionId));
     }
     this.#deps.toBot(event);
   }
@@ -180,15 +182,22 @@ export class BotConnection {
     if (method === "Page.bringToFront") return {};
     if (!PAGE_METHODS.has(method)) throw new Refusal(`${method} is not available in the person's browser`);
     if (method === "Page.navigate") onlyWeb(params.url);
-    if (method === "Page.captureScreenshot") return this.#captureHiddenTab(params, sessionId);
-    if (method === "Page.startScreencast") this.#pictured.add(sessionId);
+    if (method === "Page.captureScreenshot" && !this.#pictured.has(sessionId)) {
+      const photo = this.#captureHiddenTab(params, sessionId);
+      this.#hiddenTabPhotos.set(sessionId, photo);
+      return photo;
+    }
+    if (method === "Page.startScreencast") {
+      // Chrome refuses a second screencast on a page.
+      await this.#hiddenTabPhotos.get(sessionId)?.catch(() => {});
+      this.#pictured.add(sessionId);
+    }
     if (method === "Page.stopScreencast") this.#pictured.delete(sessionId);
     return this.#ask(method, params, sessionId);
   }
 
   // Chrome on Windows (159) gives a hidden tab no new frame to capture unless a screencast asks for one.
   async #captureHiddenTab(params: Fields, sessionId: string): Promise<Fields> {
-    if (this.#pictured.has(sessionId)) return this.#ask("Page.captureScreenshot", params, sessionId);
     await this.#ask("Page.startScreencast", { format: "jpeg", quality: 1 }, sessionId);
     try {
       return await this.#ask("Page.captureScreenshot", params, sessionId);

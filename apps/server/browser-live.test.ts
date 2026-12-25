@@ -418,6 +418,14 @@ describe("authenticated browser viewer relay", () => {
     expect(a.res.writableEnded).toBe(false); expect(a.res.destroyed).toBe(false);
     expect(a.socket.messages).toEqual([{ type: "ack", seq: 1 }, { type: "ack", seq }]);
   });
+  it("tells a view about its tabs also while a frame is still on its way to it", async () => {
+    const a = await open();
+    a.res.backpressure = true;
+    a.socket.receive(frame);
+    a.socket.receive({ type: "tabs", tabs: [{ tabId: "t1", title: "Photo", url: "https://x.test/photo", active: true }] });
+    a.res.backpressure = false; a.res.emit("drain");
+    expect(a.res.events("tabs").at(-1)).toMatchObject({ tabs: [{ title: "Photo" }] });
+  });
   it("keeps the newest frame until drain if the last rendered ACK arrives during SSE backpressure", async () => {
     vi.useFakeTimers();
     const a = await open();
@@ -857,7 +865,7 @@ describe("authenticated browser viewer relay", () => {
       SocketFixture.initialMessages = [tabs("T1")];
       live = new BrowserLive({ runtime, devTools: { url: tools.url, connect: tools.connect } });
       const a = await open();
-      const shown = (canGoBack: boolean, canGoForward: boolean) => vi.waitFor(() => expect(a.res.events("history").at(-1)).toEqual({ canGoBack, canGoForward }));
+      const shown = (canGoBack: boolean, canGoForward: boolean) => vi.waitFor(() => expect(a.res.events("history").at(-1)).toMatchObject({ canGoBack, canGoForward }));
       tools.emit("Target.attachedToTarget", { sessionId: "page-1", targetInfo: { type: "page", targetId: "T1" } });
       tools.emit("Target.attachedToTarget", { sessionId: "page-2", targetInfo: { type: "page", targetId: "T2" } });
       await shown(false, false);
@@ -872,6 +880,27 @@ describe("authenticated browser viewer relay", () => {
       tools.emit("Page.navigatedWithinDocument", {}, "page-2");
       await new Promise((resolve) => setTimeout(resolve));
       expect(a.res.events("history"), "nothing of a page another person holds").toHaveLength(before);
+    });
+
+    it("says of a tab what its page changes by itself: its title, its address and whether it loads", async () => {
+      const tools = devTools();
+      let entry = { title: "X", url: "https://x.test/" };
+      tools.cdp.send = async (method) => (method === "Page.getNavigationHistory" ? { currentIndex: 0, entries: [entry] } : {});
+      SocketFixture.initialMessages = [{ type: "tabs", tabs: [{ tabId: "t1", targetId: "T1", ...entry, active: true }] }];
+      live = new BrowserLive({ runtime, devTools: { url: tools.url, connect: tools.connect } });
+      const a = await open();
+      const shown = (page: object) => vi.waitFor(() => expect({ ...a.res.events("tabs").at(-1).tabs[0], loading: a.res.events("history").at(-1)?.loading }).toMatchObject(page));
+      tools.emit("Target.attachedToTarget", { sessionId: "page-1", targetInfo: { type: "page", targetId: "T1" } });
+      tools.emit("Page.frameStartedLoading", { frameId: "T1" }, "page-1");
+      await shown({ title: "X", url: "https://x.test/", loading: true });
+      entry = { title: "Photo / X", url: "https://x.test/photo" };
+      tools.emit("Page.frameStoppedLoading", { frameId: "an advert" }, "page-1");
+      tools.emit("Page.navigatedWithinDocument", {}, "page-1");
+      await shown({ title: "Photo / X", url: "https://x.test/photo", loading: true });
+      tools.emit("Page.frameStoppedLoading", { frameId: "T1" }, "page-1");
+      entry = { ...entry, title: "(3) Photo / X" };
+      tools.emit("Target.targetInfoChanged", { targetInfo: { targetId: "T1" } });
+      await shown({ title: "(3) Photo / X", loading: false });
     });
 
     it("stops watching with the last view", async () => {

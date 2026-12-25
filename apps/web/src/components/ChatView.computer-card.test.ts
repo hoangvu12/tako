@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { noteDevices } from "@/lib/devices";
 import { forgetStops, sendStop } from "@/lib/stop-turn";
+import { emptyRightSide, reduceRightSide } from "@/state/right-side";
 import { BotEditorStore, initialState, type Action, type AppState, type Bot, type InstanceInfo, type Message, type Task } from "@/state/store";
 import type { ComputerInUse } from "../../../../packages/shared/computer-use";
 import { ChatView } from "./ChatView";
@@ -61,13 +62,13 @@ const question = (answer?: "chat"): Message => ({
 });
 
 const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-async function draw(messages: Message[], how: Partial<Bot> = {}, chat: Partial<Task> = {}) {
+async function draw(messages: Message[], how: Partial<Bot> = {}, chat: Partial<Task> = {}, app: Partial<AppState> = {}) {
   const bot = {
     id: "scout", threadId: "t", name: "Scout", title: "", description: "", color: "green", notifications: true, unread: false,
     busy: true, activity: "working", turnStartedAt: START, messages: [ask, ...messages], modelSelection: { instanceId: "test", model: "m" }, ...how,
   } as Bot;
   bot.tasks = [{ threadId: "t", title: "Sheet", createdAt: 1, busy: bot.busy, activity: bot.activity, turnStartedAt: bot.turnStartedAt ?? undefined, modelSelection: bot.modelSelection, approvalMode: "ask", ...chat }];
-  const state: AppState = { ...initialState, connected: true, selectedId: bot.id, bots: [bot], instances };
+  const state: AppState = { ...initialState, connected: true, selectedId: bot.id, bots: [bot], instances, ...app };
   const dispatch = (action: Action) => { sent.push(action); };
   const value = { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   await act(async () => root.render(createElement(BotEditorStore, { value, children: createElement(ChatView, { bot }) })));
@@ -144,6 +145,12 @@ it("takes a picture after a step, five seconds apart at most, and none while the
   await draw([done("s1", 100), done("s2", 7_000), done("s3", 8_000), done("s4", 9_000)]);
   await pass(10_000);
   expect(pictures).toBe(3);
+});
+
+it("has a picture too when the person watches the computer on the right side from the start", async () => {
+  await pass(7_000);
+  await draw([step("s1", 100, { ok: true, ms: 6_000 })], {}, {}, { rightSide: reduceRightSide(emptyRightSide, { type: "openTab", tab: { kind: "computer", botId: "scout" } }, "scout") });
+  expect(card()?.querySelector("img")?.getAttribute("src")).toBe(PICTURE);
 });
 
 it("says it above the message box while the card is out of sight, with the same Stop", async () => {

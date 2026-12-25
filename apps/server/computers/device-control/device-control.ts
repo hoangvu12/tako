@@ -30,6 +30,7 @@ const TAKES_THE_WINDOW_IN_FRONT = ["press", "minimize", "maximize", "restore", "
 const SHOWS_A_SECRET = "A filled password or one-time code stands on a page in this computer's browser, so no picture of the screen is taken now. Send the form there first, or try again in a minute: what was not sent is cleared by then.";
 const NAME_A_WINDOW = `On this computer that command needs window_id or app: without one it goes to the window the person has in front. Nothing happened. desktop_observe {command: "list-windows"} lists the windows.`;
 const SENT_TO_A_WINDOW = ["press", "mouse-click"].map(programTool);
+const PRIMARY_SCREEN = 0;
 const WINDOW_ID = /^w-\d{1,18}$/;
 const NAME_THE_WINDOW = `In the background that command needs the window_id that desktop_observe {command: "list-windows"} gives, not only app. Nothing happened.`;
 const OWN_WINDOW = "That went to one of Tako's own windows, where only the person presses and types. It had no effect there. Ask them to do this step.";
@@ -298,15 +299,15 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
 
   async function pictureHere(turn: z.infer<typeof pictureOfTurn>, from: string): Promise<string | null> {
     const use = uses.get(`${from}:${turn.chat}`);
-    if (use?.turn !== turn.turn || !use.shows) return null;
+    if (use?.turn !== turn.turn) return null;
     const { shows } = use;
     const call = { ...turn, id: randomUUID() };
     const seen = (look: () => Promise<string>) => runHere({ ...call, tool: "agent_browser_screenshot", arguments: {} }, from, looking(look));
-    const answer = await (shows.in === "browser" ? seen(() => browser!.picture(turn.chat))
-      : shows.unchangedPicture ? seen(async () => shows.unchangedPicture!)
-      : runHere({ ...call, tool: "desktop_observe", arguments: { command: "screenshot", ...shows.window } }, from));
+    const answer = await (shows?.in === "browser" ? seen(() => browser!.picture(turn.chat))
+      : shows?.unchangedPicture ? seen(async () => shows.unchangedPicture!)
+      : runHere({ ...call, tool: "desktop_observe", arguments: { command: "screenshot", ...shows?.window ?? { screen: PRIMARY_SCREEN } } }, from));
     const picture = "refused" in answer || answer.isError ? undefined : imageIn(answer);
-    if (use.shows.in === "window" && use.shows.unchangedPicture === picture) use.shows = { in: "window", window: use.shows.window };
+    if (use.shows?.in === "window" && use.shows.unchangedPicture === picture) use.shows = { in: "window", window: use.shows.window };
     return picture ? app.smallPicture(picture) : null;
   }
 

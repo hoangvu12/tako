@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { COMPUTER_USE_STOPPED, createDesktopCommands } from "../../../desktop/desktop-commands.mjs";
@@ -10,6 +11,7 @@ import { createDesktopApp, type ParentPort } from "../../desktop-app.ts";
 import { computerApp } from "./computer-app.ts";
 import { startDeviceControl, type DeviceBrowser } from "./device-control.ts";
 
+const FAKE_DESKTOP = fileURLToPath(new URL("../../testing/fake-agent-desktop.ts", import.meta.url));
 const BOT = { id: "ada", name: "Ada", color: "#c4a1ff" };
 const OPEN = { bot: BOT, chat: "letters", turn: "turn-1", tool: "agent_browser_open", arguments: { url: "https://example.com" } };
 const done = { content: [{ type: "text" as const, text: "done" }], isError: false };
@@ -55,7 +57,7 @@ function device(call: DeviceBrowser["call"] | null, setupFor: DeviceBrowser["set
   const control = startDeviceControl({
     link: { id: "pc", devices: () => [], call: () => Promise.reject(new Error("only this device")), handle() {}, rawRequest: () => Promise.reject(new Error("only this device")), handleRawRequest() {} },
     app: appThatShowsBots(told, stoppedOnBar),
-    agentDesktop: { command: "agent-desktop", args: [], env: {} },
+    agentDesktop: { command: process.execPath, args: [FAKE_DESKTOP], env: { ...process.env, HOME: dataDir, USERPROFILE: dataDir } },
     browser: call && { setupFor, call, showsSecret, picture: async (chat) => `page of ${chat}`, done: async (chat, how) => { told.push({ browserLeft: chat, ...how }); }, onStopped: (listener) => { cancelDebugging = listener; } },
     dataDir,
   });
@@ -71,6 +73,20 @@ describe("the picture on the chat's card", () => {
     expect(await control.picture("pc", { ...OPEN, turn: "turn-0" })).toBeNull();
     expect(await control.picture("pc", { ...OPEN, chat: "taxes" })).toBeNull();
     expect(await control.picture("pc", OPEN)).toBe("small page of letters");
+    cancelDebugging([OPEN.chat]);
+    expect(await control.picture("pc", OPEN)).toBeNull();
+  });
+
+  it("shows the whole screen after a step that names no window, from the person's yes until their Stop", async () => {
+    const { control, cancelDebugging } = device(async () => done);
+    const listWindows = { ...OPEN, tool: "desktop_observe", arguments: { command: "list-windows" } };
+    expect(await control.call("pc", listWindows, signal)).toEqual({ refused: "ask" });
+    expect(await control.picture("pc", OPEN)).toBeNull();
+    await control.allow("pc", BOT.id, OPEN.chat, "chat");
+    await control.call("pc", listWindows, signal);
+    expect(await control.picture("pc", OPEN)).toMatch(/^small ./);
+    const asked = readFileSync(join(dataDir, ".agent-desktop", "asked.jsonl"), "utf8").trim().split("\n");
+    expect(JSON.parse(asked.at(-1)!)).toEqual({ tool: "desktop_screenshot", arguments: { screen: 0 } });
     cancelDebugging([OPEN.chat]);
     expect(await control.picture("pc", OPEN)).toBeNull();
   });

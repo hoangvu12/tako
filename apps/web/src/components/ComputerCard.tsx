@@ -71,7 +71,7 @@ export function ComputerWorkCard({ work }: { work: ComputerAtWork }) {
   const opens = isThisPc ? undefined : work.opens, liveIsShown = work.liveIsShown && !isThisPc;
   const { card, seen } = useSeen(work.onSeen);
   const pageShown = usePageVisible();
-  const picture = useComputerStill(bot, { wanted: seen && pageShown && !liveIsShown && state === "working", change: work.change, running: work.stepRuns });
+  const picture = useComputerStill(bot, { wanted: seen && pageShown && state === "working", change: work.change, running: work.stepRuns });
   const { slot, grow } = usePictureFlight(picture, liveIsShown);
   const title = useWorkTitle(work);
   const line = state === "working" ? { words: work.step, tone: "text-ink-secondary" } : { words: t(STEP_LINE[state].words), tone: STEP_LINE[state].tone };

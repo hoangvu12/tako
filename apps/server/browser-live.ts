@@ -4,6 +4,7 @@ import type { ServerResponse } from "node:http";
 import { promisify } from "node:util";
 import type { PageSize } from "./browser-page-size.ts";
 import { browserRuntimeEnv, type BrowserRuntime } from "./browser-runtime.ts";
+import { browserLaunchFailure, engineAnsweredFailure, timedOut } from "./browser/viewers/command-failures.ts";
 import { SELECTED_TEXT } from "./browser/viewers/selected-text.ts";
 import { requestedSize } from "./browser/viewers/viewport.ts";
 import { frontTarget, threadOfTabLabel } from "./browser-thread-tabs.ts";
@@ -88,12 +89,6 @@ class BrowserInputUnconfirmedError extends BrowserLiveError {
   constructor() { super("The browser could not confirm this input. Choose Restart browser… in the browser menu before continuing.", 503); this.name = "BrowserInputUnconfirmedError"; }
 }
 
-/** execFile's own timeout killed a command that had not exited (not a missing binary, a failure, an abort or an overflow). */
-function timedOut(error: unknown): boolean {
-  const failure = error as { killed?: unknown; signal?: unknown; code?: unknown } | null;
-  return failure?.killed === true && failure.signal === "SIGKILL" && failure.code == null;
-}
-
 type ObjectValue = Record<string, unknown>;
 function object(value: unknown): ObjectValue | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as ObjectValue : null;
@@ -114,22 +109,6 @@ function displayUrl(value: unknown): string {
     url.username = ""; url.password = "";
     return url.href;
   } catch { return ""; }
-}
-
-/** The engine's JSON answer says the command failed, so it ran to the end; a timeout, abort or crash stays an interrupted action. */
-function engineAnsweredFailure(error: unknown): boolean {
-  const stdout = (error as { stdout?: unknown } | null)?.stdout;
-  if (typeof stdout !== "string" || !stdout.trim()) return false;
-  try { return object(JSON.parse(stdout))?.success === false; } catch { return false; }
-}
-
-function browserLaunchFailure(error: unknown): boolean {
-  const detail = [
-    (error as { stderr?: unknown })?.stderr,
-    (error as { stdout?: unknown })?.stdout,
-    error instanceof Error ? error.message : String(error),
-  ].filter((part): part is string => typeof part === "string").join("\n");
-  return /missing x server|\$DISPLAY|devtoolsactiveport|chrome exited|could not launch|failed to launch|browser launch failed/iu.test(detail);
 }
 
 /** Project only the viewer protocol. Never relay engine commands, results or console output. */
@@ -298,7 +277,7 @@ interface Viewer extends OpenOptions {
   requested?: PageSize & { order: number };
   /** The address of the page in front, as its stream last said. */
   url?: string;
-  frontTarget?: string;
+  lastTabsFromEngine?: ObjectValue[];
 }
 /** The view a person's hold was used from, gone with its stream dropped. Its late hand-back still counts, and the view of
  * theirs that carries on with the hold waits until what it pressed is let go. */
@@ -352,12 +331,11 @@ export class BrowserLive {
     if (!viewer.res.headersSent) return;
     if (viewer.waiting && message.type !== "waiting" && message.type !== "error") return;
     if (viewer.res.writableLength > MAX_BUFFER) { this.close(viewer, true, true); return; }
-    if (viewer.blocked) return;
     const { type, ...data } = message;
     let written: boolean;
     try { written = viewer.res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`); }
     catch { this.close(viewer, true, true); return; }
-    if (!written) {
+    if (!written && !viewer.blocked) {
       viewer.blocked = true;
       viewer.drainTimer = setTimeout(() => this.close(viewer, true, true), HEARTBEAT_MS);
       viewer.drainTimer.unref();
@@ -392,13 +370,23 @@ export class BrowserLive {
       // A view used together with the bot drives whenever nobody holds the browser.
       const shared = this.shared(viewer);
       this.send(viewer, { type: "control", held: holder !== null, owned: shared || (holder !== null && !hidden), controlling: shared || this.controlling(viewer), ...(dialog ? { dialog } : {}) });
-      const history = hidden || !viewer.frontTarget ? undefined : this.pageWatches.get(session)?.watch.historyOf(viewer.frontTarget);
-      if (history) this.send(viewer, { type: "history", ...history });
+      const page = hidden ? undefined : this.pageWatches.get(session)?.watch.pageOf(frontTarget(viewer.lastTabsFromEngine));
+      if (page) this.send(viewer, { type: "history", canGoBack: page.canGoBack, canGoForward: page.canGoForward, loading: page.isLoading });
       if (viewer.hiddenFrame && !this.unseen(viewer)) {
         const frame = viewer.hiddenFrame; viewer.hiddenFrame = undefined;
         this.frame(viewer, frame);
       }
     }
+  }
+
+  private showTabs(viewer: Viewer): void {
+    const holder = this.runtime.heldBy(viewer.session);
+    if (!viewer.lastTabsFromEngine || (holder && holder !== viewer.person)) return;
+    const watch = this.pageWatches.get(viewer.session)?.watch;
+    const message = normalizeBrowserLiveMessage({ type: "tabs", tabs: viewer.lastTabsFromEngine.map((tab) => ({ ...tab, ...watch?.pageOf(tab.targetId) })) })!;
+    const front = (message.tabs as ObjectValue[]).find((tab) => tab.active === true);
+    if (typeof front?.url === "string") viewer.url = front.url;
+    this.send(viewer, message);
   }
 
   private unseen(viewer: Viewer): boolean {
@@ -792,14 +780,17 @@ export class BrowserLive {
       const entry = this.pageWatches.get(viewer.session);
       if (!entry || entry.watch.closed) return false;
       if (this.current(viewer)) entry.views.add(viewer.id);
-      entry.watch.readHistories();
+      entry.watch.readPages();
       return true;
     };
     if (join()) return;
     const url = localDevToolsUrl(await devTools.url(port).catch(() => null));
     if (join() || !url || !this.current(viewer)) return;
     const session = viewer.session;
-    const watch = new PageWatch(() => this.control(session), { onHistory: () => this.control(session) });
+    const watch = new PageWatch(() => this.control(session), { onPage: () => {
+      this.control(session);
+      for (const watching of this.viewers.values()) if (watching.session === session) this.showTabs(watching);
+    } });
     this.pageWatches.set(session, { watch, views: new Set([viewer.id]) });
     await watch.start(url, devTools.connect).catch(() => watch.close());
   }
@@ -871,17 +862,18 @@ export class BrowserLive {
         let message: ObjectValue | null, raw: ObjectValue | null;
         try { raw = object(JSON.parse(event.data)); message = normalizeBrowserLiveMessage(raw); } catch { this.close(viewer); return; }
         if (!message) { if (raw?.type === "frame") this.close(viewer); return; }
-        if (message.type === "tabs") viewer.frontTarget = frontTarget(raw?.tabs);
-        const heldBy = this.runtime.heldBy(viewer.session);
-        if (heldBy && heldBy !== viewer.person && ["tabs", "url"].includes(String(message.type))) return;
-        if (message.type === "url" && typeof message.url === "string") viewer.url = message.url;
-        if (message.type === "tabs" && Array.isArray(message.tabs)) {
-          const front = message.tabs.find((tab) => object(tab)?.active === true) as ObjectValue | undefined;
-          if (typeof front?.url === "string") viewer.url = front.url;
+        if (message.type === "tabs") {
+          viewer.lastTabsFromEngine = raw!.tabs as ObjectValue[];
+          this.showTabs(viewer);
+          this.control(viewer.session);
+          this.pageWatches.get(viewer.session)?.watch.readPages();
+          return;
         }
+        const heldBy = this.runtime.heldBy(viewer.session);
+        if (heldBy && heldBy !== viewer.person && message.type === "url") return;
+        if (message.type === "url" && typeof message.url === "string") viewer.url = message.url;
         if (message.type === "frame") this.frame(viewer, message);
         else this.send(viewer, message);
-        if (message.type === "tabs") this.control(viewer.session);
       });
       socket.addEventListener("error", () => { if (!viewer.restarting) { this.send(viewer, { type: "error", retryable: true, message: "The browser stream disconnected." }); this.close(viewer); } });
       socket.addEventListener("close", () => { if (!viewer.restarting) this.close(viewer); });

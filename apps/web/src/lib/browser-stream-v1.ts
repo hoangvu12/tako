@@ -285,7 +285,7 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
     });
     listen("tabs", (data) => { if (Array.isArray(data.tabs)) events.onMessage?.({ type: "tabs", tabs: data.tabs }); });
     listen("url", (data) => { if (typeof data.url === "string") events.onMessage?.({ type: "url", url: data.url }); });
-    listen("history", (data) => events.onMessage?.({ type: "history", canGoBack: data.canGoBack === true, canGoForward: data.canGoForward === true }));
+    listen("history", (data) => events.onMessage?.({ type: "history", canGoBack: data.canGoBack === true, canGoForward: data.canGoForward === true, loading: data.loading === true }));
     listen("clipboard", (data) => { if (typeof data.text === "string") events.onClipboard?.(data.text); });
     listen("status", (data) => {
       if (viewport || !(Number(data.viewportWidth) > 0 && Number(data.viewportHeight) > 0)) return;

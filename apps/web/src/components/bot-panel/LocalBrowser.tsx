@@ -222,7 +222,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
     } else if (message.type === "url" && typeof message.url === "string") {
       setNav((current) => ({ ...current, url: message.url as string }));
     } else if (message.type === "history") {
-      setNav((current) => ({ ...current, canGoBack: message.canGoBack === true, canGoForward: message.canGoForward === true }));
+      setNav((current) => ({ ...current, canGoBack: message.canGoBack === true, canGoForward: message.canGoForward === true, loading: message.loading === true }));
     } else if (message.type === "asleep") {
       latest.current.onEnded();
     }
