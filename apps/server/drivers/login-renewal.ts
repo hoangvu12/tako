@@ -6,7 +6,7 @@
 //
 // Security invariant: only fingerprints of tokens are compared here, never returned, logged or kept.
 import { createHash } from "node:crypto";
-import { closeSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeSync } from "node:fs";
+import { closeSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -59,6 +59,14 @@ function stale(path: string, now: number, staleMs: number): boolean {
   }
 }
 
+function removeIfStillStale(path: string, now: number, staleMs: number): boolean {
+  const aside = `${path}.${process.pid}`;
+  try { renameSync(path, aside); } catch { return false; }
+  try { if (!stale(aside, now, staleMs)) linkSync(aside, path); } catch {}
+  try { rmSync(aside, { force: true }); } catch {}
+  return true;
+}
+
 function tryTake(path: string): boolean {
   try {
     const fd = openSync(path, "wx", 0o600);
@@ -83,7 +91,8 @@ export async function enterRenewal(source: RenewalSource | null, clock: RenewalC
   let held = false;
   try {
     while (!(held = tryTake(path))) {
-      if (stale(path, now(), clock.staleMs ?? RENEWAL_LOCK_STALE_MS)) { try { rmSync(path, { force: true }); } catch {} continue; }
+      const staleMs = clock.staleMs ?? RENEWAL_LOCK_STALE_MS;
+      if (stale(path, now(), staleMs) && removeIfStillStale(path, now(), staleMs)) continue;
       if (now() >= end) return NONE;
       await sleep(POLL_MS);
       if (!source.due(now())) return NONE;
