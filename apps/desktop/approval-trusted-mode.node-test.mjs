@@ -85,26 +85,25 @@ test("an uncertain scoped commit compensates only its own thread", async () => {
   await assert.rejects(pending, /not committed/);
 });
 
-test("a lost grant on one thread is revoked though another thread was changed after it", async () => {
-  const proc = fakeProcess();
-  const ids = [REQUEST_ID, REQUEST_ID_2, "123e4567-e89b-42d3-a456-426614174002"];
-  const coordinator = createTrustedApprovalModeCoordinator({ randomId: idSequence(...ids) });
-  const first = coordinator.request(proc, "bot-1", "full", { threadId: "thread-1", threadOnly: true });
-  const second = coordinator.request(proc, "bot-1", "full", { threadId: "thread-2", threadOnly: true });
-  coordinator.receive(proc, { type: "approval-trusted-mode-result", requestId: REQUEST_ID_2, ok: false, error: "Finish this bot's pending approval change first" });
-  await assert.rejects(second, /pending approval change/);
-  coordinator.receive(proc, { type: "approval-trusted-mode-result", requestId: REQUEST_ID, ok: true, bot: { id: "another-bot", approvalMode: "full" } });
-  assert.deepEqual(proc.messages.at(-1), { type: "approval-trusted-mode-set", requestId: ids[2], botId: "bot-1", mode: "ask", threadId: "thread-1", threadOnly: true });
-  coordinator.receive(proc, { type: "approval-trusted-mode-result", requestId: ids[2], ok: true, bot: { id: "bot-1", approvalMode: "ask", tasks: [{ threadId: "thread-1", approvalMode: "ask" }] } });
-  await assert.rejects(first, /did not match/);
-});
-
 const REQUEST_ID_3 = "123e4567-e89b-42d3-a456-426614174002";
 const lost = (requestId) => ({ type: "approval-trusted-mode-result", requestId, ok: true, bot: { id: "another-bot", approvalMode: "full" } });
 const refused = (requestId) => ({ type: "approval-trusted-mode-result", requestId, ok: false, error: "Finish this bot's pending approval change first" });
 const applied = (requestId, approvalMode, threads) => ({
   type: "approval-trusted-mode-result", requestId, ok: true,
   bot: { id: "bot-1", approvalMode, tasks: Object.entries(threads).map(([threadId, mode]) => ({ threadId, approvalMode: mode })) },
+});
+
+test("a lost grant on one thread is revoked though another thread was changed after it", async () => {
+  const proc = fakeProcess();
+  const coordinator = createTrustedApprovalModeCoordinator({ randomId: idSequence(REQUEST_ID, REQUEST_ID_2, REQUEST_ID_3) });
+  const first = coordinator.request(proc, "bot-1", "full", { threadId: "thread-1", threadOnly: true });
+  const second = coordinator.request(proc, "bot-1", "edits", { threadId: "thread-2", threadOnly: true });
+  coordinator.receive(proc, applied(REQUEST_ID_2, "ask", { "thread-1": "full", "thread-2": "edits" }));
+  await second;
+  coordinator.receive(proc, lost(REQUEST_ID));
+  assert.deepEqual(proc.messages.at(-1), { type: "approval-trusted-mode-set", requestId: REQUEST_ID_3, botId: "bot-1", mode: "ask", threadId: "thread-1", threadOnly: true });
+  coordinator.receive(proc, applied(REQUEST_ID_3, "ask", { "thread-1": "ask", "thread-2": "edits" }));
+  await assert.rejects(first, /did not match/);
 });
 
 test("a lost grant waits for a newer choice over the same thread: applied, it stands; refused, the grant is revoked", async () => {
