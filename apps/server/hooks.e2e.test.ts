@@ -25,7 +25,7 @@ interface Msg {
 const BIG = `line ${"x".repeat(80)}\n`.repeat(200); // ~17 KB: past the 6 KB preview
 
 function harness(label: string, serverEnv: Record<string, string>, instanceEnv: Record<string, string> = {}) {
-  const PORT = workerPort(18800, 10_000);
+  const PORT = workerPort();
   const BASE = `http://127.0.0.1:${PORT}`;
   let child: ChildProcess;
   let home: string;
