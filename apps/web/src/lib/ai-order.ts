@@ -1,18 +1,7 @@
-import { useSyncExternalStore } from "react";
 import { mergeSectionOrder } from "./sidebar-layout";
-import { savedHere } from "@/lib/saved";
+import { savedList, parseStarred } from "./starred-models";
 
 export const AI_ORDER_KEY = "tako.aiOrder.v1";
-const CHANGED = "tako-ai-order";
-const NONE: readonly string[] = Object.freeze([]);
-
-export function parseAiOrder(raw: string | null | undefined): readonly string[] {
-  if (!raw) return NONE;
-  try {
-    const list: unknown = JSON.parse(raw);
-    return Array.isArray(list) ? [...new Set(list.filter((item): item is string => typeof item === "string"))] : NONE;
-  } catch { return NONE; }
-}
 
 export function inAiOrder<T extends { instanceId: string }>(instances: readonly T[], order: readonly string[]): T[] {
   if (order.length === 0) return [...instances];
@@ -40,35 +29,9 @@ export function dropAi(ids: readonly string[], id: string, target: string, place
   return next;
 }
 
-export function savedAiOrder(saved: readonly string[], shown: readonly string[]): string[] {
-  return mergeSectionOrder([...saved], [...shown]);
-}
-
-let cache: { raw: string | null; list: readonly string[] } = { raw: null, list: NONE };
-
-function snapshot(): readonly string[] {
-  let raw: string | null = null;
-  try { raw = savedHere().getItem(AI_ORDER_KEY); } catch {}
-  if (raw !== cache.raw) cache = { raw, list: parseAiOrder(raw) };
-  return cache.list;
-}
-
-function subscribe(onChange: () => void): () => void {
-  const onStorage = (event: StorageEvent) => { if (event.key === AI_ORDER_KEY || event.key === null) onChange(); };
-  window.addEventListener("storage", onStorage);
-  window.addEventListener(CHANGED, onChange);
-  return () => {
-    window.removeEventListener("storage", onStorage);
-    window.removeEventListener(CHANGED, onChange);
-  };
-}
-
-export function setAiOrder(next: readonly string[]): void {
-  try { savedHere().setItem(AI_ORDER_KEY, JSON.stringify(next)); } catch { return; }
-  window.dispatchEvent(new Event(CHANGED));
-}
+const aiOrder = savedList(AI_ORDER_KEY, "tako-ai-order", parseStarred);
 
 export function useAiOrder(): { order: readonly string[]; reorder: (shown: readonly string[]) => void } {
-  const order = useSyncExternalStore(subscribe, snapshot, () => NONE);
-  return { order, reorder: (shown) => setAiOrder(savedAiOrder(snapshot(), shown)) };
+  const order = aiOrder.useList();
+  return { order, reorder: (shown) => aiOrder.save(mergeSectionOrder([...aiOrder.snapshot()], [...shown])) };
 }

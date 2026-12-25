@@ -4,7 +4,6 @@ import { savedHere } from "@/lib/saved";
 // A person's starred models, in the order they were starred. They follow the person (packages/shared/synced-prefs.ts), so the
 // value is kept as one text preference: a JSON list of model keys.
 export const STARRED_MODELS_KEY = "tako.starredModels.v1";
-const CHANGED = "tako-starred-models";
 const NONE: readonly string[] = Object.freeze([]);
 
 export function starKey(instanceId: string, model: string, variant?: string): string {
@@ -23,31 +22,37 @@ export function toggleStar(list: readonly string[], key: string): string[] {
   return list.includes(key) ? list.filter((item) => item !== key) : [...list, key];
 }
 
-let cache: { raw: string | null; list: readonly string[] } = { raw: null, list: NONE };
-
-function snapshot(): readonly string[] {
-  let raw: string | null = null;
-  try { raw = savedHere().getItem(STARRED_MODELS_KEY); } catch {}
-  if (raw !== cache.raw) cache = { raw, list: parseStarred(raw) };
-  return cache.list;
-}
-
-function subscribe(onChange: () => void): () => void {
-  const onStorage = (event: StorageEvent) => { if (event.key === STARRED_MODELS_KEY || event.key === null) onChange(); };
-  window.addEventListener("storage", onStorage);
-  window.addEventListener(CHANGED, onChange);
-  return () => {
-    window.removeEventListener("storage", onStorage);
-    window.removeEventListener(CHANGED, onChange);
+export function savedList<T extends Iterable<string>>(key: string, changed: string, parse: (raw: string | null) => T) {
+  const none = parse(null);
+  let cache = { raw: null as string | null, value: none };
+  const snapshot = (): T => {
+    let raw: string | null = null;
+    try { raw = savedHere().getItem(key); } catch {}
+    if (raw !== cache.raw) cache = { raw, value: parse(raw) };
+    return cache.value;
+  };
+  const subscribe = (onChange: () => void): (() => void) => {
+    const onStorage = (event: StorageEvent) => { if (event.key === key || event.key === null) onChange(); };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener(changed, onChange);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(changed, onChange);
+    };
+  };
+  return {
+    snapshot,
+    save(next: Iterable<string>): void {
+      try { savedHere().setItem(key, JSON.stringify([...next])); } catch { return; }
+      window.dispatchEvent(new Event(changed));
+    },
+    useList: (): T => useSyncExternalStore(subscribe, snapshot, () => none),
   };
 }
 
-export function setStarred(next: readonly string[]): void {
-  try { savedHere().setItem(STARRED_MODELS_KEY, JSON.stringify(next)); } catch { return; }
-  window.dispatchEvent(new Event(CHANGED));
-}
+const starredList = savedList(STARRED_MODELS_KEY, "tako-starred-models", parseStarred);
 
 export function useStarredModels(): { starred: readonly string[]; toggle: (key: string) => void } {
-  const starred = useSyncExternalStore(subscribe, snapshot, () => NONE);
-  return { starred, toggle: (key) => setStarred(toggleStar(snapshot(), key)) };
+  const starred = starredList.useList();
+  return { starred, toggle: (key) => starredList.save(toggleStar(starredList.snapshot(), key)) };
 }
