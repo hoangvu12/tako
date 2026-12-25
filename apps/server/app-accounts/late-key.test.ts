@@ -4,8 +4,8 @@ import { afterEach, expect, it } from "vite-plus/test";
 import { createConnectedReads } from "../connected-reads.ts";
 import { savedHome } from "../home/home.ts";
 import { HomeOffline } from "../home/vault.ts";
-import { createRoutineChecks, type CheckReport } from "../host/routine-checks.ts";
-import type { Routine } from "../routines.ts";
+import { createRoutineChecks } from "../host/routine-checks.ts";
+import type { Routine, RoutineCheckResult } from "../routines.ts";
 import { appAccountsDevice, request, type AppAccountsDevice } from "../testing/app-accounts-device.ts";
 import { fakeActivepieces } from "../testing/fake-activepieces.ts";
 import { linkDevices } from "../testing/linked-devices.ts";
@@ -13,17 +13,16 @@ import { linkDevices } from "../testing/linked-devices.ts";
 const SOON = { timeout: 20_000, interval: 50 };
 const MEETINGS: Routine = {
   id: "watch", name: "My day", prompt: "Check my day.", target: "bot", botId: "chief", runOn: "here", enabled: true, schedule: { type: "interval", everyMinutes: 15, anchorAt: 0 },
-  durationMinutes: 30, nextRunAt: null, createdAt: 0, updatedAt: 0, checks: ["calendar"], access: "read-and-draft", deliver: "brief",
+  durationMinutes: 30, nextRunAt: null, createdAt: 0, updatedAt: 0, checks: ["calendar"], access: "read-and-draft",
 };
 const cleanUp: (() => unknown)[] = [];
 afterEach(async () => { for (const step of cleanUp.splice(0)) await step(); });
 
-async function meetingCheck(dataDir: string, { accounts }: AppAccountsDevice): Promise<CheckReport[]> {
-  const reports: CheckReport[] = [];
-  const reads = createConnectedReads({ accounts: accounts.list, choices: () => ({ defaults: {}, bots: {} }), mayRead: () => true, read: async () => ({ body: { items: [] } }) });
-  const checks = createRoutineChecks({ dataDir, reads, fenced: () => true, timeZone: () => "UTC", runs: () => [], dismissedFrom: () => [], report: (report) => { reports.push(report); } });
-  await checks.check(MEETINGS, { manual: false });
-  return reports;
+async function meetingCheck(dataDir: string, { accounts }: AppAccountsDevice): Promise<{ result: RoutineCheckResult; calendars: number }> {
+  let calendars = 0;
+  const reads = createConnectedReads({ accounts: accounts.list, choices: () => ({ defaults: {}, bots: {} }), mayRead: () => true, read: async () => { calendars += 1; return { body: { items: [] } }; } });
+  const checks = createRoutineChecks({ dataDir, reads, fenced: () => true, timeZone: () => "UTC", runs: () => [] });
+  return { result: await checks.check(MEETINGS, { manual: false }), calendars };
 }
 
 it("accounts whose key comes a moment after the start are away until then, never gone, on Home and on another device", async () => {
@@ -61,9 +60,9 @@ it("accounts whose key comes a moment after the start are away until then, never
   handOver();
   const [onHome, onReader, ...checked] = await waiting;
   expect([onHome, onReader]).toEqual([connected, connected]);
-  for (const [report] of checked) {
-    expect(report!.meetings).toEqual([]);
-    expect(report!.trouble ?? []).toEqual([]);
+  for (const { result, calendars } of checked) {
+    expect(calendars).toBeGreaterThan(0);
+    expect(result.trouble).toBeUndefined();
   }
   for (const device of [home, reader]) await expect.poll(() => device.changes.map((change) => change.kind), SOON).toEqual(["connected"]);
 }, 60_000);

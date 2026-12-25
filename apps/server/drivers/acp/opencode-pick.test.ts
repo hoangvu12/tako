@@ -1,14 +1,14 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { openCodeCommand, probeOpenCodeVersion, type OpenCodePickDeps } from "./opencode-pick.ts";
 import { OPENCODE_STANDALONE } from "./opencode-release.ts";
 
 const PINNED = "/data/tools/standalone/opencode/bin/opencode";
-const deps = (version: string | null, own: string | null = PINNED, found: string | undefined = "/usr/local/bin/opencode", installed: string | null = null, pinnedVersion: string | null = OPENCODE_STANDALONE.version): OpenCodePickDeps =>
-  ({ own: () => own, found: () => found, version: async (program) => (program === found ? version : pinnedVersion), install: async () => installed });
+const deps = (version: string | null, own: string | null = PINNED, found: string | undefined = "/usr/local/bin/opencode", pinnedVersion: string | null = OPENCODE_STANDALONE.version): OpenCodePickDeps =>
+  ({ own: () => own, found: () => found, version: async (program) => (program === found ? version : pinnedVersion) });
 
 describe("which OpenCode a turn runs", () => {
   it("runs the app's pinned build when the copy on PATH is older, since OpenCode Go refuses an old one's requests", async () => {
@@ -16,24 +16,25 @@ describe("which OpenCode a turn runs", () => {
     expect((await openCodeCommand("opencode", undefined, deps(null))).command, "a copy that gives no version").toBe("/data/tools/standalone/opencode/bin/opencode");
   });
 
-  it("installs the pinned build for an outdated copy when the app has none here yet, so a Go turn still gets an answer", async () => {
-    let installs = 0;
-    const pick = { ...deps("1.2.0", null, "/usr/bin/opencode"), install: async () => { installs++; return "/data/tools/standalone/opencode/bin/opencode"; } };
-    expect(await openCodeCommand("opencode", undefined, pick)).toEqual({ command: "/data/tools/standalone/opencode/bin/opencode", env: OPENCODE_STANDALONE.runEnv });
-    expect(installs).toBe(1);
-    expect(await openCodeCommand("opencode", undefined, { ...deps("9.0.0", null), install: async () => { installs++; return null; } }), "a new enough copy installs nothing").toEqual({ command: "opencode" });
-    expect(installs).toBe(1);
-    expect(await openCodeCommand("opencode", undefined, { ...deps(null, null), install: async () => { installs++; return "/x"; } }), "a copy that gives no version downloads nothing").toEqual({ command: "opencode" });
-    expect(installs).toBe(1);
+  it.skipIf(process.platform === "win32")("runs an older copy as it is when the pinned build is not here, and downloads nothing", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "old-opencode-"));
+    const fetched = vi.fn(async () => new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", fetched);
+    try {
+      writeFileSync(join(dir, "opencode"), "#!/bin/sh\necho 1.2.0\n", { mode: 0o755 });
+      expect(await openCodeCommand("opencode", dir)).toEqual({ command: "opencode" });
+      expect(fetched).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("keeps the person's copy when the pinned build will not start here (a Windows spawn refusal fails every turn in milliseconds)", async () => {
-    expect(await openCodeCommand("opencode", undefined, deps("1.2.0", PINNED, "C:\\Users\\a\\bin\\opencode.exe", null, null))).toEqual({ command: "opencode" });
-    const fresh = { ...deps("1.2.0", null, "C:\\Users\\a\\bin\\opencode.exe", null, null), install: async () => PINNED };
-    expect(await openCodeCommand("opencode", undefined, fresh), "a build just installed that will not start").toEqual({ command: "opencode" });
+    expect(await openCodeCommand("opencode", undefined, deps("1.2.0", PINNED, "C:\\Users\\a\\bin\\opencode.exe", null))).toEqual({ command: "opencode" });
   });
 
-  it("keeps the person's copy when it is as new or newer, a path they typed, or when the pinned build cannot be installed", async () => {
+  it("keeps the person's copy when it is as new or newer, a path they typed, or when the pinned build is not here", async () => {
     expect(await openCodeCommand("opencode", undefined, deps(`opencode ${OPENCODE_STANDALONE.version}`))).toEqual({ command: "opencode" });
     expect(await openCodeCommand("opencode", undefined, deps("9.0.0"))).toEqual({ command: "opencode" });
     expect(await openCodeCommand("/opt/opencode/bin/opencode", undefined, deps("1.0.0"))).toEqual({ command: "/opt/opencode/bin/opencode" });

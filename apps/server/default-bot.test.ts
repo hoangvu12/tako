@@ -9,16 +9,12 @@ import type { ModelSelection } from "./contracts.ts";
 import { defaultBotPatchRefusal, ensureDefaultBot } from "./default-bot.ts";
 import * as mdb from "./message-db.ts";
 import { Store, type BotRecord } from "./store.ts";
-import { createBrief } from "./host/brief.ts";
+import { proactiveOwner } from "./host/proactive-owner.ts";
 
 const selection = (): ModelSelection => ({ instanceId: "claude", model: "claude-sonnet-5" });
 const placeTakos = (store: Store) => store.bots.filter((bot) => bot.defaultBot);
 const intros = (store: Store, bot: BotRecord) => (bot.tasks ?? []).flatMap((task) => store.messagesFor(task.threadId)).filter((message) => message.helperIntro);
 const boot = (store: Store) => ensureDefaultBot(store, { dataDir: DATA_DIR });
-/** Who the daily brief comes from, as the server picks it. */
-const briefChief = (store: Store) => createBrief({ store, dataDir: DATA_DIR, watching: () => true, mainThread: (id) => store.bot(id)?.threadId,
-  threadBusy: () => false, notify: () => {}, runs: () => [], needsYou: () => [], engineName: () => "Claude", timeZone: () => "UTC", language: () => undefined, session: async () => null,
-  failRun: () => {}, keep: () => {}, items: () => null }).chief();
 /** A new install from before Tako was marked: its first bot was Tako in silver, made its Chief. */
 function seededBefore(store: Store): BotRecord {
   const seeded = store.createBot({ name: "tako", color: "silver" });
@@ -106,12 +102,12 @@ describe("Tako, the person's helper", () => {
     expect(boot(store)).toMatchObject({ id: seeded.id, color: "blue" });
   });
 
-  it("makes Tako the Chief of a place that has none, so the brief has someone to come from", () => {
+  it("makes Tako the Chief of a place that has none", () => {
     const store = new Store(selection);
     store.createBot({ name: "Pixel" });
     const milo = boot(store)!;
     expect(store.bot(milo.id)?.chiefOfStaff).toBe(true);
-    expect(briefChief(store)?.id).toBe(milo.id);
+    expect(proactiveOwner(store)?.id).toBe(milo.id);
     expect(intros(store, milo)[0]?.text).toBe("Hi! I'm tako. Hand me one real job and I'll get it done. What should we start with?");
   });
 
@@ -122,18 +118,17 @@ describe("Tako, the person's helper", () => {
     expect(store.bot(seeded.id)?.chiefOfStaff).toBeFalsy();
     expect(boot(store)?.id).toBe(seeded.id);
     expect(store.bot(seeded.id)?.chiefOfStaff).toBe(true);
-    expect(briefChief(store)?.id).toBe(seeded.id);
+    expect(proactiveOwner(store)?.id).toBe(seeded.id);
   });
 
-  it("leaves a place's own Chief as the Chief, and the brief comes from Tako, which says so", () => {
+  it("leaves a place's own Chief as the Chief, and Tako is the bot that hears about the person's day", () => {
     const store = new Store(selection);
     const chief = store.createBot({ name: "Clive" });
     store.setChiefOfStaff(chief.id);
     const milo = boot(store)!;
     expect(store.bot(milo.id)?.chiefOfStaff).toBeFalsy();
-    expect(briefChief(store)?.id).toBe(milo.id);
+    expect(proactiveOwner(store)?.id).toBe(milo.id);
     expect(intros(store, milo)[0]?.text).toContain("your helper for everything here");
-    expect(intros(store, milo)[0]?.text).toContain("keep an eye on your day");
     expect(intros(store, milo)[0]?.text).not.toContain("Chief of Staff");
   });
 
@@ -144,7 +139,7 @@ describe("Tako, the person's helper", () => {
     const restarted = new Store(selection);
     boot(restarted);
     expect(restarted.bot(milo.id)).toMatchObject({ chiefOfStaff: true, sidebarHidden: true });
-    expect(briefChief(restarted)?.id).toBe(milo.id);
+    expect(proactiveOwner(restarted)?.id).toBe(milo.id);
   });
 
   it("knows a renamed Tako by its mark: no second one on update, Chief tools kept", () => {

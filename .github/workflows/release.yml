@@ -545,10 +545,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: bash src/.github/release/browser-parts.sh plan dist
       - name: the files a release would upload
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          bash src/.github/release/write-sums-list-uploads.sh dist src/LICENSE | xargs ls -l
+          files=$(bash src/.github/release/write-sums-list-uploads.sh dist src/LICENSE)
+          ls -l $files
           echo "plus dist/latest.json"
           cat dist/SHA256SUMS
+          node src/scripts/guide-links.mjs "$VERSION" dist/report.md $files
 
   publish:
     needs: [prepare, static, vitest, windows, linux-server, linux-desktop, android]
@@ -581,6 +585,7 @@ jobs:
           ANDROID_CODE: ${{ needs.android.outputs.code }}
         run: |
           files=$(bash src/.github/release/write-sums-list-uploads.sh dist src/LICENSE)
+          node src/scripts/guide-links.mjs "$VERSION" dist/report.md $files
           node src/.github/release/write-latest.mjs dist
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Tako $VERSION" --notes-file dist/report.md --latest \

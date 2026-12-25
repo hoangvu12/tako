@@ -1373,7 +1373,7 @@ describe("persistent routine results destinations", () => {
     expect(h.manager.listRuns().find((one) => one.id === run.id)).toMatchObject({ status: "running", threadId: "starred", resultsThreadId: "starred" });
   });
 
-  it("works in its chat only for a bot's own work, never for words from outside, the brief or read-and-draft", () => {
+  it("works in its chat only for a bot's own work, never for words from outside or read-and-draft", () => {
     const run = { target: "bot", triggerSource: "schedule" } as const;
     expect(runWorksInChat(run)).toBe(true);
     expect(runWorksInChat({ ...run, triggerSource: "manual" })).toBe(true);
@@ -1383,7 +1383,6 @@ describe("persistent routine results destinations", () => {
     expect(runWorksInChat({ ...run, triggerSource: "webhook", eventSource: "app" })).toBe(false);
     expect(runWorksInChat({ ...run, triggerSource: "webhook", eventSource: "job" })).toBe(false);
     expect(runWorksInChat({ ...run, target: "room-goal" })).toBe(false);
-    expect(runWorksInChat({ ...run, deliver: "brief" })).toBe(false);
     expect(runWorksInChat({ ...run, access: "read-and-draft" })).toBe(false);
   });
 

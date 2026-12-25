@@ -82,7 +82,7 @@ describe("document cards and files", () => {
     expect(parseSheet("a,b,c\n1\n\n2,3")).toEqual([["a", "b", "c"], ["1", "", ""], ["2", "3", ""]]);
     expect(parseSheet("")).toEqual([[""]]);
     expect(sheetExportCsv([["=SUM(A1)", "-12.5"]])).toBe("\"'=SUM(A1)\",-12.5");
-    expect(documentFileName("Q3: plan/draft", "sheet")).toBe("Q3_ plan_draft.csv");
+    expect(documentFileName("Q3: plan/draft", "sheet")).toBe("Q3 plan draft.csv");
   });
 });
 
