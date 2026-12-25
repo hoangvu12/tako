@@ -4,8 +4,8 @@
 // without root); the exe and zip need nothing more. the result is unsigned, so SmartScreen warns.
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { stageDuckdb } from "./prepare-duckdb.mjs";
+import { stageNativeModules } from "./prepare-native-modules.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-await stageDuckdb({ root, targets: [{ platform: "win32", arch: "x64" }], sign: false });
+await stageNativeModules({ root, targets: [{ platform: "win32", arch: "x64" }], sign: false });
