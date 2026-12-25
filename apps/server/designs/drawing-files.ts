@@ -3,6 +3,7 @@ import { basename, join, parse } from "node:path";
 import { SERVER_ROOT } from "../proxy-paths.ts";
 
 export const ICON_FILES = { lucide: "@iconify-json/lucide/icons.json", phosphor: "@iconify-json/ph/icons.json" };
+export const isTwoColourIcon = (name: string): boolean => name.endsWith("-duotone");
 export const JPEG_ENCODER = "@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm";
 export const WEBP_ENCODER = "@jsquash/webp/codec/enc/webp_enc_simd.wasm";
 export const FILES_ONLY_THE_SERVER_HAS = ["canvaskit-wasm/bin/canvaskit.js", JPEG_ENCODER, WEBP_ENCODER, ...Object.values(ICON_FILES)];

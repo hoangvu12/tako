@@ -27,8 +27,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { writeFileAtomic } from "../atomic.ts";
+import { dataFileText } from "../packed-file.ts";
+import { SERVER_ROOT } from "../proxy-paths.ts";
 import { OPENAI_COMPATIBLE_NPM, PROVIDER_PRESETS, type ProviderPreset } from "./presets.ts";
 import {
   MODEL_CATALOG_SCHEMA,
@@ -83,14 +84,7 @@ export function openCodeCatalogCachePath(env: NodeJS.ProcessEnv = process.env): 
   return join(env.XDG_CACHE_HOME || join(homedir(), ".cache"), "opencode", "models.json");
 }
 
-/** Beside this module in a checkout; under model-catalog/ beside the bundled server. */
-function readBundledSnapshot(): string | undefined {
-  const here = dirname(fileURLToPath(import.meta.url));
-  for (const path of [join(here, SNAPSHOT_FILE), join(here, "model-catalog", SNAPSHOT_FILE)]) {
-    if (existsSync(path)) return readFileSync(path, "utf8");
-  }
-  return undefined;
-}
+const readBundledSnapshot = (): string => dataFileText(join(SERVER_ROOT, "model-catalog", SNAPSHOT_FILE));
 
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/u;

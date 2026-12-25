@@ -1,8 +1,10 @@
 import { build, transform } from "esbuild";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { promisify } from "node:util";
+import { brotliCompress, constants } from "node:zlib";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
-import { builtName, FILES_ONLY_THE_SERVER_HAS } from "../apps/server/designs/drawing-files.ts";
+import { builtName, FILES_ONLY_THE_SERVER_HAS, ICON_FILES, isTwoColourIcon } from "../apps/server/designs/drawing-files.ts";
 import { serverLocalePlugin } from "./server-locale-plugin.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -135,12 +137,18 @@ copyFileSync(join(root, "scripts", "desktop-server-entry.mjs"), join(root, "dist
 mkdirSync(join(root, "dist-server", "prompts", "talking-style"), { recursive: true });
 for (const style of ["casual", "warm", "native"]) copyFileSync(join(server, "prompts", "talking-style", `${style}.md`), join(root, "dist-server", "prompts", "talking-style", `${style}.md`));
 
-// The model catalog snapshot (apps/server/model-catalog/catalog.ts) is read from
-// disk, not inlined: 1.5 MB of JSON has no place in index.js. The bundle looks
-// for it under model-catalog/ beside itself. Its MIT notice is inside the file.
-const catalogSnapshot = join(root, "dist-server", "model-catalog", "models-dev.snapshot.json");
-mkdirSync(dirname(catalogSnapshot), { recursive: true });
-copyFileSync(join(server, "model-catalog", "models-dev.snapshot.json"), catalogSnapshot);
+const withoutTwoColourIcons = (set) => ({ ...set, icons: Object.fromEntries(Object.entries(set.icons).filter(([name]) => !isTwoColourIcon(name))) });
+
+async function pack(target, data) {
+  const params = { [constants.BROTLI_PARAM_LGWIN]: constants.BROTLI_MAX_WINDOW_BITS, [constants.BROTLI_PARAM_SIZE_HINT]: data.length };
+  writeFileSync(`${target}.br`, await promisify(brotliCompress)(data, { params }));
+}
+const packing = [];
+
+const modelCatalog = join(root, "dist-server", "model-catalog");
+mkdirSync(modelCatalog, { recursive: true });
+packing.push(pack(join(modelCatalog, "models-dev.snapshot.json"), readFileSync(join(server, "model-catalog", "models-dev.snapshot.json"))));
+copyFileSync(join(root, "third_party", "models-dev", "LICENSE"), join(modelCatalog, "LICENSE"));
 
 const pdfAssets = join(root, "dist-server", "pdf-assets");
 mkdirSync(pdfAssets, { recursive: true });
@@ -148,7 +156,7 @@ for (const path of ["cmaps", "standard_fonts", "LICENSE"]) cpSync(join(root, "no
 
 const appCatalog = join(root, "dist-server", "app-actions", "catalog");
 mkdirSync(appCatalog, { recursive: true });
-for (const file of ["apps.json", "actions.json", "events.json"]) copyFileSync(join(server, "app-actions", "catalog", file), join(appCatalog, file));
+for (const file of ["apps.json", "actions.json", "events.json"]) packing.push(pack(join(appCatalog, file), readFileSync(join(server, "app-actions", "catalog", file))));
 copyFileSync(join(root, "third_party", "activepieces", "LICENSE"), join(appCatalog, "LICENSE"));
 
 const extension = join("browser", "open-browser", "extension");
@@ -156,7 +164,12 @@ cpSync(join(server, extension), join(root, "dist-server", extension), { recursiv
 
 const designs = join(root, "dist-server", "designs");
 for (const folder of ["assets", "licenses"]) mkdirSync(join(designs, folder), { recursive: true });
-for (const file of FILES_ONLY_THE_SERVER_HAS) copyFileSync(join(root, "node_modules", file), join(designs, "assets", builtName(file)));
+const iconFiles = new Set(Object.values(ICON_FILES));
+for (const file of FILES_ONLY_THE_SERVER_HAS) {
+  const source = join(root, "node_modules", file), target = join(designs, "assets", builtName(file));
+  if (iconFiles.has(file)) packing.push(pack(target, Buffer.from(JSON.stringify(withoutTwoColourIcons(JSON.parse(readFileSync(source, "utf8")))))));
+  else copyFileSync(source, target);
+}
 for (const name of ["canvaskit", "taffy", "design-fonts", "design-icons", "image-encoders", "fontkit"]) copyFileSync(join(root, "third_party", name, "LICENSES.txt"), join(designs, "licenses", `${name}.txt`));
 
 // Pi loads this through its own jiti and supplies TypeBox. Inline our local
@@ -174,3 +187,5 @@ await build({ entryPoints: [piMcpExtSrc], outfile: piMcpExtDest, bundle: true,
 // package.json, and the server reports this one (apps/server/environment.ts).
 const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 writeFileSync(join(root, "dist-server", "package.json"), `${JSON.stringify({ type: "module", version })}\n`);
+
+await Promise.all(packing);
