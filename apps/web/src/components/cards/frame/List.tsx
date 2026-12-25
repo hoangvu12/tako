@@ -5,12 +5,11 @@ import { TILE_SURFACE } from "./Shell";
 
 const PRESSABLE = "relative flex w-full min-w-0 cursor-pointer items-center px-4 text-start outline-none before:absolute before:inset-x-1.5 before:inset-y-0 before:rounded-[16px] before:transition-colors before:duration-[120ms] hover:before:bg-ink/[0.08]";
 
-/** Rows in one box, with `more` as its last row. */
-export function List({ label, more, children }: { label: string; more?: ReactNode; children: ReactNode }) {
+export function List({ label, lastRow, children }: { label: string; lastRow?: ReactNode; children: ReactNode }) {
   return (
-    <div className={cn("w-full max-w-[440px] overflow-hidden rounded-[22px] pt-1", TILE_SURFACE, !more && "pb-1")}>
-      <ul role="list" aria-label={label} className={cn(!more && "[&>li:last-child>button]:after:hidden")}>{children}</ul>
-      {more}
+    <div className={cn("w-full max-w-[440px] overflow-hidden rounded-[22px] pt-1", TILE_SURFACE, !lastRow && "pb-1")}>
+      <ul role="list" aria-label={label} className={cn(!lastRow && "[&>li:last-child>button]:after:hidden")}>{children}</ul>
+      {lastRow}
     </div>
   );
 }

@@ -41,8 +41,7 @@ function priceLineWidth(product: Product): number {
   return widthOf(words) + (aside !== undefined && product.note === undefined ? STAR_SIZE + STAR_GAP : 0);
 }
 
-/** How many lines the price line of every tile takes: two as soon as one product's does not fit on one. */
-export function priceLines(card: ShoppingCard, form: TileForm): 1 | 2 {
+export function priceLineCount(card: ShoppingCard, form: TileForm): 1 | 2 {
   const room = TILE[form].width - BODY_SIDES;
   return card.products.some((product) => priceLineWidth(product) > room) ? 2 : 1;
 }
@@ -51,7 +50,7 @@ export const size: CardSize<"shopping"> = (card) => {
   const form = formOf(card);
   const verdict = card.verdict && form !== "single" ? VERDICT : 0;
   if (form === "rows") return { width: ROWS.width, height: verdict + ROWS.top + ROWS.folded * ROWS.row + ROWS.more };
-  const tile = TILE[form].photo + BODY + (priceLines(card, form) - 1) * LINE;
+  const tile = TILE[form].photo + BODY + (priceLineCount(card, form) - 1) * LINE;
   if (form === "single") return { width: TILE.single.width, height: tile + BUY_ROW };
   return { width: form === "pair" ? 2 * TILE.pair.width + GAP : "100%", height: verdict + tile };
 };

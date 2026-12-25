@@ -6,14 +6,14 @@ import { activeLocale, t } from "@/lib/i18n";
 import type { Product } from "../../../../../../packages/shared/cards/shopping";
 import { List, ListRow, MoreRow } from "../frame/List";
 import { Photo } from "../frame/Photo";
-import { ReadLine } from "../frame/ReadLine";
+import { SourceLine } from "../frame/SourceLine";
 import { Score } from "../frame/Score";
 import { CardRoot } from "../frame/Shell";
 import { SiteLine, siteOf } from "../frame/SiteLine";
 import { Strip } from "../frame/Strip";
 import { Tile, TileOpener } from "../frame/Tile";
 import type { CardItem, CardProps, DetailProps } from "../view";
-import { BODY, formOf, GAP, LINE, oldPriceText, priceLines, priceText, ROWS, TILE, type TileForm } from "./size";
+import { BODY, formOf, GAP, LINE, oldPriceText, priceLineCount, priceText, ROWS, TILE, type TileForm } from "./size";
 
 const ALL = "all";
 
@@ -73,7 +73,7 @@ function Rows({ products, openItem }: { products: Product[]; openItem(item: Card
   const [unfolded, setUnfolded] = useState(false);
   const total = t("cards.shopping.all", { total: new Intl.NumberFormat(activeLocale()).format(products.length) });
   return (
-    <List label={t("cards.shopping.label")} more={!unfolded && <MoreRow label={total} onOpen={() => { if (!openItem({ id: ALL, name: total })) setUnfolded(true); }} />}>
+    <List label={t("cards.shopping.label")} lastRow={!unfolded && <MoreRow label={total} onOpen={() => { if (!openItem({ id: ALL, name: total })) setUnfolded(true); }} />}>
       {(unfolded ? products : products.slice(0, ROWS.folded)).map((product) => (
         <ListRow key={product.id} onOpen={() => openItem(itemOf(product))} title={product.title} line={storeOf(product)}
           picture={<Photo src={product.photo} fit="whole" className="size-10 rounded-[6px] shadow-[0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_8%,transparent)]" />}>
@@ -90,7 +90,7 @@ export function Card({ card, openItem, sendAsPerson }: CardProps<"shopping">) {
   const form = formOf(card);
   const tiles = form === "rows" ? null : products.map((product) => (
     <li key={product.id} style={{ width: TILE[form].width }} className="flex shrink-0">
-      <ProductTile product={product} form={form} lines={priceLines(card, form)} onOpen={() => openItem(itemOf(product))} />
+      <ProductTile product={product} form={form} lines={priceLineCount(card, form)} onOpen={() => openItem(itemOf(product))} />
     </li>
   ));
   return (
@@ -98,13 +98,13 @@ export function Card({ card, openItem, sendAsPerson }: CardProps<"shopping">) {
       {verdict && form !== "single" && <p dir="auto" title={verdict} className="mb-2 truncate text-[13px] leading-[18px] text-ink-tertiary">{verdict}</p>}
       {form === "single" && (
         <div style={{ width: TILE.single.width }}>
-          <ProductTile product={products[0]!} form="single" lines={priceLines(card, "single")} onOpen={() => openItem(itemOf(products[0]!))}>
+          <ProductTile product={products[0]!} form="single" lines={priceLineCount(card, "single")} onOpen={() => openItem(itemOf(products[0]!))}>
             <span className="flex justify-end px-4 pb-4 pt-2.5"><BuyButton product={products[0]!} sendAsPerson={sendAsPerson} /></span>
           </ProductTile>
         </div>
       )}
       {form === "pair" && <ul role="list" aria-label={t("cards.shopping.label")} style={{ gap: GAP }} className="flex">{tiles}</ul>}
-      {form === "strip" && <Strip label={t("cards.shopping.label")} step={TILE.strip.width + GAP} arrowAt={TILE.strip.photo / 2}>{tiles}</Strip>}
+      {form === "strip" && <Strip label={t("cards.shopping.label")} scrollStep={TILE.strip.width + GAP} arrowCentreY={TILE.strip.photo / 2}>{tiles}</Strip>}
       {form === "rows" && <Rows products={products} openItem={openItem} />}
     </CardRoot>
   );
@@ -139,7 +139,7 @@ function ProductPage({ product, sendAsPerson, onBack }: { product: Product; send
         <BuyButton product={product} sendAsPerson={sendAsPerson} className="ui-button-lg" />
         <button type="button" onClick={() => void openExternalLink(url)} className="ui-button ui-button-pill ui-button-lg gap-1.5">{t("cards.openPage")}<ExternalLink size={14} aria-hidden="true" /></button>
       </div>
-      {source && <ReadLine source={source} />}
+      {source && <SourceLine source={source} />}
     </article>
   );
 }

@@ -5,7 +5,6 @@ import { siteIconUrl } from "@/lib/site-icon";
 
 export const siteOf = (url: string): string => new URL(url).hostname.replace(/^www\./, "");
 
-/** A site's icon and a name, on one line: the store under a product, the seller under an event. */
 export function SiteLine({ name, url, className }: { name: string; url: string; className?: string }) {
   const [failed, setFailed] = useState(false);
   const icon = siteIconUrl(siteOf(url));

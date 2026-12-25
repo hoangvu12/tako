@@ -6,13 +6,10 @@ import { BOX_SURFACE } from "./Shell";
 
 const ARROW = 36;
 
-/** Items side by side that scroll sideways: a cut side fades out, and an arrow toward more shows while the strip is hovered or focused. */
-export function Strip({ label, step, arrowAt, fade = { clear: 12, solid: 52 }, children }: {
+export function Strip({ label, scrollStep, arrowCentreY, fade = { clear: 12, solid: 52 }, children }: {
   label: string;
-  /** How far one press of an arrow scrolls. */
-  step: number;
-  /** The arrows' centre, from the top of the items. */
-  arrowAt: number;
+  scrollStep: number;
+  arrowCentreY: number;
   fade?: { clear: number; solid: number };
   children: ReactNode;
 }) {
@@ -36,8 +33,8 @@ export function Strip({ label, step, arrowAt, fade = { clear: 12, solid: 52 }, c
     const back = (side === "left") !== more.rtl;
     const Icon = side === "left" ? ChevronLeft : ChevronRight;
     return more[side] && (
-      <button type="button" aria-label={t(back ? "cards.strip.back" : "cards.strip.more")} onClick={() => track.current!.scrollBy({ left: side === "left" ? -step : step })}
-        style={{ top: arrowAt - ARROW / 2 }}
+      <button type="button" aria-label={t(back ? "cards.strip.back" : "cards.strip.more")} onClick={() => track.current!.scrollBy({ left: side === "left" ? -scrollStep : scrollStep })}
+        style={{ top: arrowCentreY - ARROW / 2 }}
         className={cn("absolute flex size-9 cursor-pointer items-center justify-center rounded-full text-ink opacity-0 outline-none transition-opacity duration-[120ms] touch:opacity-100 group-focus-within/strip:opacity-100 group-hover/strip:opacity-100", BOX_SURFACE, side === "left" ? "left-0" : "right-0")}>
         <Icon size={16} aria-hidden="true" />
       </button>
