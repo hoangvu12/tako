@@ -10,8 +10,8 @@ const bot = { id: "ada", name: "Ada", messages: [], busy: false } as unknown as 
 describe("sidebar previews", () => {
   it("never previews a line the chat hides", () => {
     const said = message({ text: "Watching your inbox." });
-    expect(botPreview(bot, [message({ role: "user", text: "Watch my inbox" }), said, message({ text: "Earlier: they asked for an inbox watch.", autoSummary: true })], [])).toBe("Watching your inbox.");
-    expect(lastPreviewable([said, message({ text: "Earlier: an inbox watch.", autoSummary: true })])?.id).toBe(said.id);
+    expect(botPreview(bot, [message({ role: "user", text: "Watch my inbox" }), said, message({ text: "Earlier: they asked for an inbox watch.", forModel: true })], [])).toBe("Watching your inbox.");
+    expect(lastPreviewable([said, message({ text: "Earlier: an inbox watch.", forModel: true })])?.id).toBe(said.id);
   });
 
   it("keeps partial previews meaningful and overlays streamed updates", () => {

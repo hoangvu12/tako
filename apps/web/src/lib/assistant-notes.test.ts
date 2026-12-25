@@ -133,8 +133,6 @@ describe("bringing notes in", () => {
 
   it("keeps open threads in the first bot's notes, adds a later part's memories to the bot an earlier part made, and says so in its chat", async () => {
     const recipe = { name: "Recipe helper", instructions: "", memories: ["Sam bakes sourdough."] };
-    const { grokMovePlan } = await import("../../../../packages/shared/grok-import");
-    const { readBot } = await import("../../../../packages/shared/grok-import");
     const packageId = grokMovePlan(readBot({ name: "Recipe helper", instructions: "Scale recipes." }), { from: { name: "Claude", key: "claude" } }).packageId;
     const library = notesLibrary();
     f.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => {
