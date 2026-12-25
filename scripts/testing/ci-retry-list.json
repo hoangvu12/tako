@@ -74,14 +74,6 @@
       "expires": "2027-03-01"
     },
     {
-      "file": "apps/server/drivers/antigravity.test.ts",
-      "test": "starting Google sign-in again > hands back the same link while it is live, so a code from the first page still completes",
-      "owner": "Yabuku-xD",
-      "reason": "Failed in CI of main (run 46580994542), a release (run 46616055192) and PR #478 (run 46623629685) on Dec 1; failed 1 of 3 local runs on one commit.",
-      "since": "2026-12-01",
-      "expires": "2027-03-01"
-    },
-    {
       "file": "apps/server/connected-app-tools.e2e.test.ts",
       "test": "a bot given Gmail by its app switch reaches gmail.search_emails by name on Claude and on an ACP engine alike",
       "owner": "Yabuku-xD",
@@ -134,14 +126,6 @@
       "test": "starts the person's own line ahead of a hand-off that was already waiting for memory, and the hand-off right after",
       "owner": "Yabuku-xD",
       "reason": "Failed in CI of PR #479 (run 46740020170, ubuntu shard 5/8) on Dec 1; that PR changes only apps/web/src/lib/live-events.ts. Passes locally.",
-      "since": "2026-12-01",
-      "expires": "2027-03-01"
-    },
-    {
-      "file": "apps/server/workspace-backup-workflow.test.ts",
-      "test": "restores an encrypted workspace through the real server and continues its original chat",
-      "owner": "Yabuku-xD",
-      "reason": "Failed in CI of PR #479 (run 46740020170, windows shard 5/8) on Dec 1; that PR changes only apps/web/src/lib/live-events.ts. Passes locally.",
       "since": "2026-12-01",
       "expires": "2027-03-01"
     },

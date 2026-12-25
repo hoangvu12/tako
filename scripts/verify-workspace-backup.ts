@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
 import { launchVerificationServer, runControlTako, type VerificationServer } from "./control-tako.ts";
 import { waitForExit } from "../apps/server/testing/cleanup.ts";
 import { escapeAttribute } from "../apps/web/src/lib/composer-attachments.ts";
@@ -218,7 +219,9 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
     assert.deepEqual(readFileSync(destinationAttachment), attachment);
     record({ command: "read restored attachment", path: destinationAttachment, bytes: attachment.length, sha256: createHash("sha256").update(readFileSync(destinationAttachment)).digest("hex") });
     assert.equal(basename(destinationAttachment), basename(attached.path));
-    assert.equal(readFileSync(join(destination.info.dataDir, "workspaces", bot.id, "MEMORY.md"), "utf8"), memory);
+    const remembered = async (server: VerificationServer) => ((await api(server, "GET", `/api/bots/${bot.id}/library`)).body.facts as { text: string }[]).map(({ text }) => text);
+    for (const until = Date.now() + 30_000; (await remembered(destination)).length === 0 && Date.now() < until;) await delay(100);
+    assert.deepEqual(await remembered(destination), [memory.trim()]);
     assert.equal((await api(destination, "GET", `/api/bots/${bot.id}/skills/backup-check`)).body.text, skill);
     assert.deepEqual((await api(destination, "GET", `/api/bots/${bot.id}/skills`)).body, sourceSkills);
     assert.deepEqual(await opened(destination), sourceDesigns);
