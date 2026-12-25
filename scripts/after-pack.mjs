@@ -1,9 +1,5 @@
-import { chmod, lstat, readdir, readFile } from "node:fs/promises";
+import { chmod, lstat, readFile } from "node:fs/promises";
 import path from "node:path";
-import {
-  executableTarget,
-  verifyCloudflaredExecutable,
-} from "./prepare-cloudflared.mjs";
 import { fileURLToPath } from "node:url";
 import { verifyBrowserBundle } from "./prepare-browser.mjs";
 import { parsePartsManifest } from "../apps/server/app-parts.ts";
@@ -20,14 +16,6 @@ async function requireRealDirectory(directory, mode = 0o755) {
   if (mode !== undefined) await chmod(directory, mode);
 }
 
-async function requireRegularFile(file, mode) {
-  const details = await lstat(file);
-  if (!details.isFile() || details.isSymbolicLink()) {
-    throw new Error(`Package resource must be a regular file: ${file}`);
-  }
-  if (mode !== undefined) await chmod(file, mode);
-}
-
 /** A Mac app without the browser must pin the downloadable one for its own architecture. */
 export async function validateBrowserPart(resources, target, required) {
   const text = await readFile(path.join(resources, "parts.json"), "utf8").catch((error) => {
@@ -37,45 +25,6 @@ export async function validateBrowserPart(resources, target, required) {
   if (text === null) return;
   const browser = parsePartsManifest(JSON.parse(text)).parts.find((part) => part.name === "browser");
   if (!browser || browser.target !== target) throw new Error(`parts.json pins no browser for ${target}`);
-}
-
-async function validateCloudflared(resources, platform, required) {
-  const root = path.join(resources, "cloudflared");
-  try {
-    await lstat(root);
-  } catch (error) {
-    if (error?.code === "ENOENT" && !required) return;
-    throw error;
-  }
-
-  const unixMode = platform === "win32" ? undefined : 0o755;
-  await requireRealDirectory(root, unixMode);
-  const executable = path.join(root, platform === "win32" ? "cloudflared.exe" : "cloudflared");
-  if (JSON.stringify(await readdir(root)) !== JSON.stringify([path.basename(executable)])) {
-    throw new Error(`Unexpected entries in packaged cloudflared resource: ${root}`);
-  }
-  await requireRegularFile(executable, unixMode);
-  const target = executableTarget(await readFile(executable));
-  const allowed = {
-    darwin: new Set(["darwin-arm64", "darwin-x64"]),
-    linux: new Set(["linux-x64"]),
-    win32: new Set(["win32-x64"]),
-  }[platform];
-  if (!allowed?.has(target)) {
-    throw new Error(`Packaged ${platform} app contains the wrong cloudflared target: ${target}`);
-  }
-  verifyCloudflaredExecutable(executable, target);
-
-  const licenses = path.join(resources, "licenses");
-  await requireRealDirectory(licenses, unixMode);
-  await requireRegularFile(
-    path.join(licenses, "cloudflared-LICENSE.txt"),
-    platform === "win32" ? undefined : 0o644,
-  );
-  await requireRegularFile(
-    path.join(licenses, "cloudflared-README.md"),
-    platform === "win32" ? undefined : 0o644,
-  );
 }
 
 // The DuckDB binding the server requires at runtime (apps/server/data/engine.ts):
@@ -106,7 +55,6 @@ export default async function afterPack(context) {
       : path.join(context.appOutDir, "resources")
   );
   if (context.electronPlatformName === "win32") await trimWindowsPackage(resources, Boolean(context.packager));
-  else await validateCloudflared(resources, context.electronPlatformName, Boolean(context.packager));
   const browserRoot = path.join(resources, "browser-engine");
   const hasBrowser = await lstat(browserRoot).then(() => true, (error) => {
     if (error?.code === "ENOENT") return false;

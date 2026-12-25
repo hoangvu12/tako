@@ -250,7 +250,7 @@ files, ship an app with it, and only then switch the secret.
 ### Entitlements
 
 `build/entitlements.mac.plist` covers the app and, through `entitlementsInherit`, every nested executable
-(Electron helpers, the speech helper, cloudflared, the headless browser, native modules):
+(Electron helpers, the speech helper, the headless browser, native modules):
 
 | Entitlement | Why |
 |---|---|
