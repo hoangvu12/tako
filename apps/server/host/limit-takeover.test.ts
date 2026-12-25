@@ -509,6 +509,23 @@ describe("a bot that chose no backup", () => {
   });
 });
 
+describe("the free model on a bot that chose no backup", () => {
+  const free = engine("zen", "opencodeAgent", ["big-pickle"], { snapshot: { state: "available", authenticated: true, freeFallback: true } as TakeoverEngine["snapshot"] });
+  const limited = on("claude", "claude-opus-5-5");
+  const set = (limitMode: "wait" | "ask" | "free") => takeover({ engines: () => [CLAUDE, free], limitMode: () => limitMode,
+    automatic: (_bot, from, list) => automaticBackups({}, list, from) }).instance;
+
+  it("takes over at a limit only when the bot is set to switch to it", () => {
+    expect(set("wait").backups(KAI.id, limited)).toEqual([]);
+    expect(set("ask").backups(KAI.id, limited)).toEqual([]);
+    expect(set("free").backups(KAI.id, limited)).toEqual([on("zen", "big-pickle")]);
+  });
+
+  it("still takes over when the bot's own AI is signed out, which has no reset to wait for", () => {
+    expect(set("wait").backups(KAI.id, limited, "signed-out")).toEqual([on("zen", "big-pickle")]);
+  });
+});
+
 describe("a conversation with backups of its own", () => {
   it("is carried on by its own backups, while the bot's other conversations keep the bot's", () => {
     const { instance } = takeover({ chosen: (_bot, threadId) => threadId === "own" ? [on("opencode", "go-default")] : [on("codex", "gpt-6")] });
