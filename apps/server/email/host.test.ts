@@ -105,6 +105,14 @@ describe("a turn's Email tools", () => {
     expect(marked).toEqual([]);
   });
 
+  it("a call whose arguments are no object hears nothing of an earlier call's mistakes", async () => {
+    const { call } = await fixture();
+    const wrong = (await call("EMAIL_SEND_MESSAGE", { made_up_field: 1 })).content[0]!.text;
+    expect(wrong).toContain("do not match the advertised input schema");
+    const noObject = (await call("EMAIL_SEND_MESSAGE", [] as never)).content[0]!.text;
+    expect(noObject).toBe("Tool arguments must be a JSON object with the fields of the advertised input schema.");
+  });
+
   it("marking without saying how changes nothing and says what to give", async () => {
     let changed = 0;
     const { call } = await fixture({ markMessages: (async () => { changed++; }) as never });
