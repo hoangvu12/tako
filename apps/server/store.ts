@@ -510,7 +510,6 @@ export class Store {
     this.hosted?.save();
   }
 
-  /** saveBots wrote a bot of another device before its threads changed. */
   private saveHostedChange(bot: BotRecord) {
     if (!this.bots.includes(bot)) this.hosted?.save();
   }

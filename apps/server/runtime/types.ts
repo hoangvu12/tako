@@ -303,7 +303,6 @@ export interface EndResult {
   continue?: { note: string; handoffPath?: string };
   /** The host's stall watchdog stopped the turn. */
   stalled?: boolean;
-  /** The host could not start or run the turn. */
   hostError?: boolean;
 }
 
