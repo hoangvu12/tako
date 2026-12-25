@@ -143,7 +143,7 @@ const PointerScrollbar = memo(function PointerScrollbar({ scroller, style }: { s
   const shown = hover || dragging;
   return (
     <div ref={track} aria-hidden="true" data-overlay-scrollbar="" data-scrollable={size !== null ? "" : undefined}
-      className="pointer-events-none absolute right-[2px] z-30 w-[5px]" style={{ top: 0, bottom: 0, ...style }}>
+      className="pointer-events-none absolute right-[calc(2px+var(--divider-room,0px))] z-30 w-[5px]" style={{ top: 0, bottom: 0, ...style }}>
       {size !== null && (
         <div
           ref={placeThumb}
