@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The live desktop's own lifecycle, with the connection played by the test.
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -272,36 +272,68 @@ describe("the live desktop", () => {
     }
   });
 
-  it("on the phone, Copy takes only what is selected now, says when it came late, and says when the phone refused it", async () => {
-    let onPhone = "the person's own words", isRefused = false;
-    const platform = {
-      kind: "android", native: true, appVersion: "test", deviceName: () => "Phone", haptic: () => {}, openExternal: async () => {},
-      prefs: { get: async () => null, set: async () => {}, remove: async () => {} }, secrets: { get: async () => null, set: async () => {}, remove: async () => {} },
-      setStatusBar: () => {}, setAppearance: () => {}, orientation: { allowLandscape: () => {}, rotate: () => {} }, showMenu: async () => "copy",
-      writeClipboard: async (text: string) => { if (!isRefused) onPhone = text; return !isRefused; },
-    } as unknown as MobilePlatform;
-    flushSync(() => root.render(createElement(PlatformContext.Provider, { value: platform }, createElement(LiveDesktop, { ...props, expanded: true }))));
-    await settle();
-    const { events } = fixture.attempts.at(-1)!;
-    flushSync(() => events.connected());
-    const seen = (toast: string, clipboard: string) => vi.waitFor(() => expect([document.querySelector("[data-takeover-toast]")?.textContent, onPhone]).toEqual([toast, clipboard]));
-    const copy = async () => {
-      document.querySelector<HTMLElement>("[data-takeover-clipboard]")!.click();
-      await settle();
-    };
-    events.clipboard?.("copied an hour ago");
-    await vi.waitFor(() => expect(onPhone).toBe("copied an hour ago"));
-    onPhone = "the person's own words";
+  describe("Copy on the phone", () => {
+    let onPhone: string, isRefused: boolean, draw: (target: string) => Promise<void>;
+    const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    const desktop = () => fixture.attempts.at(-1)!.events;
+    const copies = (text: string, on = desktop()) => act(async () => on.clipboard!(text));
+    const pressCopy = () => act(async () => { document.querySelector<HTMLElement>("[data-takeover-clipboard]")!.click(); });
+    const seen = () => [document.querySelector("[data-takeover-toast]")?.textContent, onPhone];
+    beforeEach(async () => {
+      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      vi.useFakeTimers();
+      onPhone = "my own words";
+      isRefused = false;
+      const platform = {
+        kind: "android", native: true, appVersion: "test", deviceName: () => "Phone", haptic: () => {}, openExternal: async () => {},
+        prefs: { get: async () => null, set: async () => {}, remove: async () => {} }, secrets: { get: async () => null, set: async () => {}, remove: async () => {} },
+        setStatusBar: () => {}, setAppearance: () => {}, orientation: { allowLandscape: () => {}, rotate: () => {} }, showMenu: async () => "copy",
+        writeClipboard: async (text: string) => { if (!isRefused) onPhone = text; return !isRefused; },
+      } as unknown as MobilePlatform;
+      draw = async (target) => {
+        await act(async () => root.render(createElement(PlatformContext.Provider, { value: platform }, createElement(LiveDesktop, { ...props, target, expanded: true }))));
+        await act(async () => desktop().connected());
+      };
+      await draw("local/shared");
+    });
+    afterEach(() => { vi.unstubAllGlobals(); });
 
-    await copy();
-    await seen("Nothing selected to copy", "the person's own words");
-    events.clipboard?.("a slow answer");
-    await seen("Copied to phone", "a slow answer");
+    it("copies nothing older when nothing is selected", async () => {
+      await copies("copied an hour ago");
+      onPhone = "my own words";
+      await pressCopy();
+      await wait(1_500);
+      expect(seen()).toEqual(["Nothing selected to copy", "my own words"]);
+    });
 
-    isRefused = true;
-    await copy();
-    events.clipboard?.("refused words");
-    await seen("Could not copy", "a slow answer");
+    it("waits for a slow screen, and a second press meanwhile changes nothing", async () => {
+      await pressCopy();
+      await wait(1_000);
+      await pressCopy();
+      expect(seen()).toEqual([undefined, "my own words"]);
+      await copies("a slow answer");
+      expect(seen()).toEqual(["Copied to phone", "a slow answer"]);
+      await wait(1_500);
+      expect(seen()).toEqual(["Copied to phone", "a slow answer"]);
+    });
+
+    it("takes no answer from the screen that was open before", async () => {
+      const before = desktop();
+      await pressCopy();
+      await draw("vps/second");
+      await pressCopy();
+      await copies("words from the other screen", before);
+      expect(seen()).toEqual([undefined, "my own words"]);
+      await copies("words from this screen");
+      expect(seen()).toEqual(["Copied to phone", "words from this screen"]);
+    });
+
+    it("says when the phone refused the copy", async () => {
+      isRefused = true;
+      await pressCopy();
+      await copies("refused words");
+      expect(seen()).toEqual(["Could not copy", "my own words"]);
+    });
   });
 
   it("draws the bot's pointer where it acts while watching, scaled to the picture, and none once a person drives", () => {
