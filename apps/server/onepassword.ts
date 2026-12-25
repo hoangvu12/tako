@@ -83,7 +83,6 @@ interface Entry extends LoginPlace {
 }
 
 const ID_PREFIX = "1password:";
-const MAX_ITEMS = 500;
 const FIELDS_BATCH = 50;
 const STALE_MS = 10 * 60_000;
 
@@ -123,6 +122,7 @@ export class OnePasswordLogins {
   private refreshedAt: number | null = null;
   private error: string | undefined;
   private refreshing: Promise<OnePasswordStatus> | null = null;
+  private latestRead = 0;
   private readonly lastUsed = new Map<string, number>();
 
   constructor(options: { token: () => string | null; connect: (token: string) => Promise<OnePasswordClient>; grants?: () => Record<string, LoginBots>; now?: () => number }) {
@@ -166,6 +166,7 @@ export class OnePasswordLogins {
   private async read(candidate?: string): Promise<OnePasswordStatus> {
     const token = candidate ?? this.token();
     if (!token) { this.clear(); return this.status(); }
+    const read = ++this.latestRead;
     try {
       const client = await this.clientFor(token);
       const vaults = await client.vaults();
@@ -173,7 +174,7 @@ export class OnePasswordLogins {
       const counted: Array<Omit<OnePasswordVault, "bots">> = [];
       for (const vault of vaults) {
         let items = 0;
-        const logins = (await client.loginItems(vault.id)).slice(0, MAX_ITEMS);
+        const logins = await client.loginItems(vault.id);
         for (let start = 0; start < logins.length; start += FIELDS_BATCH) {
           const batch = logins.slice(start, start + FIELDS_BATCH);
           // The password in this answer is dropped here and read again at fill.
@@ -190,6 +191,8 @@ export class OnePasswordLogins {
         }
         counted.push({ id: vault.id, title: vault.title, items });
       }
+      if (!candidate && read !== this.latestRead) return this.status();
+      this.latestRead++;
       this.entries = entries.sort((a, b) => a.site.localeCompare(b.site) || a.username.localeCompare(b.username));
       this.vaults = counted.sort((a, b) => a.title.localeCompare(b.title));
       this.items = counted.reduce((sum, vault) => sum + vault.items, 0);
@@ -197,14 +200,16 @@ export class OnePasswordLogins {
       this.error = undefined;
       return this.connected();
     } catch (error) {
+      if (candidate) { this.client = null; throw new Error(onePasswordProblem(error)); }
+      if (read !== this.latestRead) return this.status();
       this.client = null;
-      if (candidate) throw new Error(onePasswordProblem(error));
       this.error = onePasswordProblem(error);
       return this.status();
     }
   }
 
   clear(): void {
+    this.latestRead++;
     this.client = null;
     this.entries = [];
     this.vaults = [];
