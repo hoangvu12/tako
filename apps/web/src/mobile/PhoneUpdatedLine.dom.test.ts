@@ -4,11 +4,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("./platform", () => ({ usePlatform: () => ({ appVersion: "1.2.13", native: true }) }));
-const launch = vi.hoisted(() => ({ updated: true as boolean, newest: "0.2.35" }));
+const launch = vi.hoisted(() => ({ updated: true as boolean, offline: false, newest: "0.2.35" }));
 vi.mock("@/lib/release-notes", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/release-notes")>(),
   updatedThisLaunch: () => launch.updated,
-  loadReleases: async () => [launch.newest, "0.2.34", "0.2.33", "0.2.32"].map((version) => ({ version, date: "2026-11-27", items: [{ text: `Phone line ${version}`, area: "phone", kind: "fixed" }] })),
+  loadReleases: async () => launch.offline ? [] : [launch.newest, "0.2.34", "0.2.33", "0.2.32"].map((version) => ({ version, date: "2026-11-27", items: [{ text: `Phone line ${version}`, area: "phone", kind: "fixed" }] })),
 }));
 vi.mock("./sheets/UpdatesPage", () => ({ WhatsNewPage: ({ notes }: { notes: { items: { text: string }[] }[] }) => createElement("div", { "data-whats-new-sheet": "" }, notes.flatMap((release) => release.items.map((item) => item.text)).join("|")) }));
 
@@ -25,6 +25,7 @@ async function render() {
 beforeEach(() => {
   saved = new Map();
   launch.updated = true;
+  launch.offline = false;
   launch.newest = "0.2.35";
   saved.set("tako-whats-new:phone-release", "0.2.32");
   vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => void saved.set(key, value), removeItem: (key: string) => void saved.delete(key) });
@@ -48,6 +49,20 @@ describe("PhoneUpdatedLine on every 5th version", () => {
     expect(sheet()?.textContent).toBe("Phone line 0.2.35|Phone line 0.2.34|Phone line 0.2.33");
     reopen();
     launch.updated = false;
+    await render();
+    expect(sheet()).toBeNull();
+  });
+
+  it("shows the notes on the next launch when the changelog could not be read on the first, then not again", async () => {
+    launch.offline = true;
+    await render();
+    expect(sheet()).toBeNull();
+    reopen();
+    launch.updated = false;
+    launch.offline = false;
+    await render();
+    expect(sheet()?.textContent).toBe("Phone line 0.2.35|Phone line 0.2.34|Phone line 0.2.33");
+    reopen();
     await render();
     expect(sheet()).toBeNull();
   });
