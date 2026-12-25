@@ -93,13 +93,13 @@ export function WorkspaceBackupSettings() {
     return () => { alive.current = false; };
   }, []);
 
-  const perform = async (operation: NonNullable<typeof busy>, work: () => Promise<void>) => {
+  const perform = async (operation: NonNullable<typeof busy>, work: () => Promise<void>, wanted = () => true) => {
     if (lock.current || !status || status.busy || status.pendingRestore) return;
     lock.current = true;
     setBusy(operation);
     setError(null);
     try { await work(); }
-    catch (cause) { if (alive.current) setError(friendlyError(cause)); }
+    catch (cause) { if (alive.current && wanted()) setError(friendlyError(cause)); }
     finally { lock.current = false; if (alive.current) setBusy(null); }
   };
 
@@ -121,12 +121,15 @@ export function WorkspaceBackupSettings() {
     link.remove();
   });
 
-  const previewBackup = () => perform("preview", async () => {
+  const previewBackup = () => {
+    const mine = importRun.current;
+    const open = () => alive.current && importRun.current === mine;
+    return perform("preview", () => checkImport(open), open);
+  };
+  const checkImport = async (open: () => boolean) => {
     if (!file || !importPassword) return;
     setPreview(null);
     setConfirmation("");
-    const mine = importRun.current;
-    const open = () => alive.current && importRun.current === mine;
     let id = uploadedId;
     if (!id) {
       const result: { id: string } = await api("/api/workspace-backup/upload", {
@@ -143,7 +146,7 @@ export function WorkspaceBackupSettings() {
       throw cause;
     });
     if (open()) { setPreview({ id: result.id, summary: result.summary }); setUploadedId(null); setImportPassword(""); }
-  });
+  };
 
   const restoreBackup = () => perform("restore", async () => {
     if (!preview || confirmation !== "REPLACE") return;

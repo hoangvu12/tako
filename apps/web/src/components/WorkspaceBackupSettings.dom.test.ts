@@ -37,7 +37,7 @@ beforeEach(async () => {
 });
 afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
-it("asks to replace everything once the file is checked, unless the import was closed during the check", async () => {
+it("asks to replace everything once the file is checked", async () => {
   await answer("upload", json({ id: "upload" }));
   await answer("preview", json({ id: "stage", summary }));
   await see(() => expect(open("backup-restore")).toHaveLength(1));
@@ -50,4 +50,13 @@ it("doesn't ask to replace everything when the import was closed during the chec
   await answer("preview", json({ id: "stage", summary }));
   await see(() => expect(chooser().disabled).toBe(false));
   expect(open("backup-restore")).toEqual([]);
+});
+
+it.each(["upload", "preview"] as const)("says nothing about a failed %s once the import is closed", async (failing) => {
+  if (failing === "preview") await answer("upload", json({ id: "upload" }));
+  await see(() => expect(answers[failing]).toBeDefined());
+  await cancel();
+  await answer(failing, json({ error: "The backup can't be read." }, 500));
+  await see(() => expect(chooser().disabled).toBe(false));
+  expect(document.body.textContent).not.toContain("The backup can't be read.");
 });
