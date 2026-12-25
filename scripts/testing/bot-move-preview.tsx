@@ -10,7 +10,6 @@ import "../../apps/web/src/styles/motion.css";
 
 window.duskDesktop = {
   platform: "darwin",
-  remoteClient: { active: false },
   getCapabilities: async () => initialDesktopCapabilities(),
   onCapabilitiesChanged: () => () => {},
 } as unknown as typeof window.duskDesktop;

@@ -6,15 +6,6 @@ import { api, useStore, type Bot, type ConfigStatus } from "@/state/store";
 import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { speaker } from "@/lib/tts";
 import { useSpeech } from "@/lib/tts/useSpeech";
-import {
-  listLocalSystemVoices,
-  localSystemVoicesAvailable,
-  remoteSystemVoice,
-  remoteVoiceProvider,
-  setRemoteSystemVoice,
-  setRemoteVoiceProvider,
-  type RemoteVoiceProvider,
-} from "@/lib/local-voice";
 import { t } from "@/lib/i18n";
 import { modelsPageHere } from "@/lib/open-settings";
 import { useOwnConfigSaver } from "@/lib/config-saver";
@@ -51,11 +42,9 @@ const PROVIDERS: ReadonlyArray<{ value: Exclude<ProviderChoice, "system">; label
 export function VoiceSettings({
   bot,
   onPatch,
-  workspaceConfigurationLocked = false,
 }: {
   bot: Bot;
   onPatch: (patch: Partial<Pick<Bot, "voice" | "speakReplies" | "voiceNotes">>) => void;
-  workspaceConfigurationLocked?: boolean;
 }) {
   const { state, dispatch } = useStore();
   const { save: saveConfig, saveKey: saveConfigKey } = useOwnConfigSaver(dispatch);
@@ -82,14 +71,10 @@ export function VoiceSettings({
   const { capabilities } = useDesktopCapabilities();
   const speech = useSpeech();
   const preparingSample = speech.status === "preparing" && speech.botId === bot.id && !speech.messageId;
-  const localMacClient = workspaceConfigurationLocked && localSystemVoicesAvailable();
-  const [deviceProvider, setDeviceProvider] = useState<RemoteVoiceProvider>(() => remoteVoiceProvider());
-  const [deviceVoice, setDeviceVoice] = useState(() => remoteSystemVoice(bot.id));
-  const usesLocalSystem = localMacClient && deviceProvider === "system";
   const systemVoicesAvailable = capabilities.host.platform === "darwin";
   const provider = tts?.provider ?? (systemVoicesAvailable ? "system" : "elevenlabs");
   const fixedVoices = provider === "gemini" || provider === "openai" || provider === "deepgram";
-  const searchable = (provider === "fish" || provider === "elevenlabs" || provider === "cartesia" || fixedVoices) && !usesLocalSystem;
+  const searchable = (provider === "fish" || provider === "elevenlabs" || provider === "cartesia" || fixedVoices);
   const voiceSearch = searchable && !fixedVoices ? searchedQuery : "";
   const pickedVoice = searchable && !fixedVoices ? (bot.voice ?? "") : "";
   const cloudProvider = provider === "deepgram"
@@ -122,26 +107,12 @@ export function VoiceSettings({
       : null;
   
   const key = cloudProvider ? voiceKeyDraftValue(keyDraft, cloudProvider.id) : "";
-  const hostProviderLabel = provider === "gemini" || provider === "openai" || provider === "deepgram" || provider === "cartesia"
-    ? t("voice.hostLabel", { provider: provider === "gemini" ? "Gemini" : provider === "openai" ? "OpenAI" : cloudProvider?.name ?? "" }) : provider === "fish"
-    ? t("voice.hostLabel", { provider: t("voice.fish.label") })
-    : provider === "elevenlabs"
-      ? t("voice.hostLabel", { provider: t("voice.elevenlabs.label") })
-      : provider === "chatterbox"
-        ? t("voice.hostLabel", { provider: t("voice.chatterboxLabel") })
-        : provider === "xai" ? t("voice.grok.host") : t("voice.host");
-  const hostConfigured = Boolean(tts?.configured);
-  const configured = usesLocalSystem || hostConfigured;
+  const configured = Boolean(tts?.configured);
 
-  useEffect(() => {
-    setDeviceVoice(remoteSystemVoice(bot.id));
-  }, [bot.id]);
-
-  const sampleVoice = usesLocalSystem ? deviceVoice : bot.voice;
   useEffect(() => () => {
     const playing = speaker.state;
     if (playing.status !== "idle" && playing.botId === bot.id && !playing.messageId) speaker.stop();
-  }, [bot.id, sampleVoice, provider]);
+  }, [bot.id, bot.voice, provider]);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearchedQuery(voiceQuery.trim()), 300);
@@ -161,17 +132,11 @@ export function VoiceSettings({
     setKeyDraft({ provider: null, value: "" });
   }, [provider]);
 
-  useEffect(() => setVoices([]), [provider, usesLocalSystem]);
+  useEffect(() => setVoices([]), [provider]);
 
   useEffect(() => {
     setListError(null);
-    if (usesLocalSystem) {
-      const load = () => setVoices(listLocalSystemVoices());
-      load();
-      window.speechSynthesis.addEventListener("voiceschanged", load);
-      return () => window.speechSynthesis.removeEventListener("voiceschanged", load);
-    }
-    if (!hostConfigured) {
+    if (!configured) {
       setVoices([]);
       return;
     }
@@ -197,22 +162,9 @@ export function VoiceSettings({
     return () => {
       alive = false;
     };
-  }, [hostConfigured, provider, usesLocalSystem, voiceSearch, pickedVoice]);
+  }, [configured, provider, voiceSearch, pickedVoice]);
 
-  const chooseDeviceProvider = (next: RemoteVoiceProvider) => {
-    setRemoteVoiceProvider(next);
-    setDeviceProvider(next);
-    setError(null);
-  };
-
-  const chooseVoice = (voiceId: string) => {
-    if (usesLocalSystem) {
-      setRemoteSystemVoice(bot.id, voiceId);
-      setDeviceVoice(voiceId);
-      return;
-    }
-    onPatch({ voice: voiceId });
-  };
+  const chooseVoice = (voiceId: string) => onPatch({ voice: voiceId });
 
   // An add that settles after the bot or the provider changed belongs to neither: it must not set this voice.
   useEffect(() => {
@@ -282,8 +234,8 @@ export function VoiceSettings({
 
   if (!tts) return null;
 
-  const selectedVoice = usesLocalSystem ? deviceVoice : (bot.voice ?? "");
-  const ready = usesLocalSystem || (hostConfigured && (provider === "system" || Boolean(selectedVoice || tts.voice)));
+  const selectedVoice = bot.voice ?? "";
+  const ready = configured && (provider === "system" || Boolean(selectedVoice || tts.voice));
   const selectedDescription = voices.find((voice) => voice.id === selectedVoice)?.description;
   const providerOptions = [
     ...(systemVoicesAvailable ? [{ value: "system", label: t("voice.macBuiltIn") }] : []),
@@ -296,37 +248,20 @@ export function VoiceSettings({
     <div data-settings-look="simple" className={cn("flex flex-col gap-7", SIMPLE_BUTTONS)}>
       <SettingsGroup>
         <SettingsRows>
-          {localMacClient && (
-            <SettingRow title={t("voice.macOutput")} subtitle={t("voice.macChoice")}>
-              <SettingsSelect
-                variant="segmented"
-                value={deviceProvider}
-                aria-label={t("voice.macOutput")}
-                onChange={(e) => chooseDeviceProvider(e.target.value as RemoteVoiceProvider)}
-                options={[
-                  { value: "system", label: t("voice.macBuiltIn") },
-                  { value: "host", label: hostProviderLabel, disabled: !hostConfigured },
-                ]}
-              />
-            </SettingRow>
-          )}
+          <SettingRow
+            title={t("voice.engine")}
+            subtitle={provider === "system" ? t("voice.nativeHint") : undefined}
+          >
+            <SettingsSelect
+              value={provider}
+              disabled={switching}
+              onChange={(e) => setProvider(e.target.value as ProviderChoice)}
+              aria-label={t("voice.engine")}
+              options={providerOptions}
+            />
+          </SettingRow>
 
-          {!workspaceConfigurationLocked && (
-            <SettingRow
-              title={t("voice.engine")}
-              subtitle={provider === "system" ? t("voice.nativeHint") : undefined}
-            >
-              <SettingsSelect
-                value={provider}
-                disabled={switching}
-                onChange={(e) => setProvider(e.target.value as ProviderChoice)}
-                aria-label={t("voice.engine")}
-                options={providerOptions}
-              />
-            </SettingRow>
-          )}
-
-          {!workspaceConfigurationLocked && cloudProvider && (
+          {cloudProvider && (
               <SettingRow
                 title={t("voice.providerKey", { provider: cloudProvider.name })}
                 subtitle={<>
@@ -355,7 +290,7 @@ export function VoiceSettings({
               </SettingRow>
           )}
 
-          {!workspaceConfigurationLocked && provider === "fish" && (
+          {provider === "fish" && (
             <SettingRow title={t("voice.fish.model")} subtitle={t("voice.fish.modelHint")}>
               <SettingsSelect
                 value={tts.fishModel ?? "s2.1-pro"}
@@ -370,18 +305,18 @@ export function VoiceSettings({
           {provider === "xai" && (
             <SettingRow
               title={t("voice.providerKey", { provider: "Grok" })}
-              subtitle={hostConfigured ? t("voice.grok.ready") : modelsPageHere() ? <>{t("voice.grok.missingKey")} <KeysLink id="xai" /></> : t("voice.keyOnBotsComputer", { service: "xAI" })}
+              subtitle={configured ? t("voice.grok.ready") : modelsPageHere() ? <>{t("voice.grok.missingKey")} <KeysLink id="xai" /></> : t("voice.keyOnBotsComputer", { service: "xAI" })}
             >{null}</SettingRow>
           )}
 
           {provider === "openai" && (
             <SettingRow
               title={t("voice.providerKey", { provider: "OpenAI" })}
-              subtitle={hostConfigured ? t("voice.openai.ready") : modelsPageHere() ? <>{t("voice.openai.missingKey")} <KeysLink id="openai" /></> : t("voice.keyOnBotsComputer", { service: "OpenAI" })}
+              subtitle={configured ? t("voice.openai.ready") : modelsPageHere() ? <>{t("voice.openai.missingKey")} <KeysLink id="openai" /></> : t("voice.keyOnBotsComputer", { service: "OpenAI" })}
             >{null}</SettingRow>
           )}
 
-          {!workspaceConfigurationLocked && provider === "chatterbox" && (
+          {provider === "chatterbox" && (
             <>
               <SettingRow title={t("voice.chatterboxServer")} subtitle={configured ? t("common.saved") : undefined}>
                 <form className="flex items-center gap-2 [&_.ui-button]:h-8!" onSubmit={(e) => { e.preventDefault(); void saveServer(); }}>
@@ -422,7 +357,7 @@ export function VoiceSettings({
             </>
           )}
 
-          {!workspaceConfigurationLocked && provider === "gemini" && (
+          {provider === "gemini" && (
             <SettingRow title={t("voice.gemini.model")}>
               <SettingsSelect
                 value={tts.model || "gemini-3.8-flash-lite-tts"}
@@ -470,7 +405,7 @@ export function VoiceSettings({
                         value: "",
                         label: loadingVoices
                           ? t("voice.loading")
-                          : usesLocalSystem || provider === "system"
+                          : provider === "system"
                             ? t("voice.macDefault")
                             : tts.voice ? t("voice.installDefault") : t("voice.pick"),
                       },

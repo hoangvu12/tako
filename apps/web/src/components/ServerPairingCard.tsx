@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useRereadOn } from "@/lib/list-changes";
 import { requireUserPresence } from "@/lib/user-presence";
 import { Globe, Shield } from "../icons";
@@ -36,7 +36,7 @@ export function canPairDevices(state: SessionState | null): boolean {
   return isOwnerOrAdmin(state);
 }
 
-export function ServerPairingCard({ connect }: { connect: ReactNode }) {
+export function ServerPairingCard() {
   const [session, setSession] = useState<SessionState | null>(null);
   const [scope, setScope] = useState<"admin" | "client">("admin");
   const [offer, setOffer] = useState<PairingOffer | null>(null);
@@ -79,7 +79,6 @@ export function ServerPairingCard({ connect }: { connect: ReactNode }) {
     return (
       <div data-settings-elsewhere="" className="flex flex-col gap-5">
         <p className="m-0 px-2.5 text-[13px] leading-[18px] text-ink-secondary">{t("settings.elsewhere.intro")}</p>
-        {connect}
       </div>
     );
   }
@@ -159,7 +158,6 @@ export function ServerPairingCard({ connect }: { connect: ReactNode }) {
             onChange={(event) => setScope(event.target.value === "client" ? "client" : "admin")} />
         </ItemRow>
       </RowsCard>
-      {connect}
       {(devices.length > 0 || sessionError) && (
         <RowsCard label={t("remote.serverPairing.signedInDevices")} data-settings-block="paired-sessions">
           {devices.map((device) => (

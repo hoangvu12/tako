@@ -12,8 +12,7 @@ export const setupImportApi: SetupImportClient = {
 };
 
 export function localSetupImport(): boolean {
-  const remote = globalThis.window?.duskDesktop?.remoteClient;
-  return remote !== undefined && remote.active !== true;
+  return globalThis.window?.duskDesktop?.app?.ownPage === true;
 }
 
 export const DETECT_TIME_BOX_MS = 2_000;

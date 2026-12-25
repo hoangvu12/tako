@@ -103,9 +103,6 @@ function SecretRequestCardBody({
   const endpoint = `/api/bots/${encodeURIComponent(botId)}/secret-cards/${encodeURIComponent(message.id)}`;
   const error = localError ?? (secret.error ? plainErrorLine(secret.error) ?? friendlyError(secret.error) : undefined);
   const custom = secret.target === CUSTOM_SECRET_TARGET;
-  // A page reached through a desktop paired to another computer: a key that computer keeps in its own encrypted store can
-  // only be typed there. Anything its server keeps, a custom secret or a provider key, is typed here like on any page.
-  const onlyOnHost = window.duskDesktop?.remoteClient?.active === true && secret.target !== CUSTOM_SECRET_TARGET && desktopCredentialSlot(secret.target) !== null;
   const outcome = credentialResumeOutcome(secret);
   const provided = outcome === "provided";
   const declined = outcome === "dismissed";
@@ -271,71 +268,64 @@ function SecretRequestCardBody({
       dismissLabel="Not now"
       quiet
     >
-      {onlyOnHost ? (
-        <div className="text-[13px] leading-relaxed text-ink-secondary">
-          This key must be saved on the host computer. Open this conversation on the host to continue securely.
-        </div>
-      ) : (
-        <form onSubmit={(event) => void save(event)}>
-          <TakesOfferedSecret cardId={message.id} onTake={setValue} />
-          {email && (
-            <input type="email" autoComplete="off" spellCheck={false} dir="ltr" value={address} onChange={(event) => setAddress(event.target.value)} placeholder={t("secretCard.emailAddress")} disabled={saving} aria-label={t("secretCard.emailAddress")} className={cn(CARD_FIELD, "mb-2 w-full")} />
-          )}
-          {login && (
-            <input type="text" name="username" autoComplete="off" spellCheck={false} dir="ltr" value={username} onChange={(event) => setUsername(event.target.value)}
-              placeholder={t("secretCard.username")} disabled={saving} aria-label={t("secretCard.username")} maxLength={512} className={cn(CARD_FIELD, "mb-2 w-full")} />
-          )}
-          <input
-            data-secret-card-field={message.id}
-            type="password"
-            autoComplete="new-password"
-            spellCheck={false}
-            dir="ltr"
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            placeholder={login ? t("secretCard.password") : backup ? t("settings.w6c.backup.passwordPlaceholder") : secret.placeholder}
-            disabled={saving || savedLocally}
-            aria-label={login ? t("secretCard.password") : secret.label}
-            className={cn(CARD_FIELD, "w-full")}
-          />
-          {backup && (
-            <input type="password" autoComplete="new-password" dir="ltr" value={again} onChange={(event) => setAgain(event.target.value)} maxLength={1024}
-              placeholder={t("backup.confirmPassword")} disabled={saving} aria-label={t("backup.confirmPassword")} className={cn(CARD_FIELD, "mt-2 w-full")} />
-          )}
-          {needsServer && <div className="mt-2"><EmailServerInputs value={server} onChange={setServer} className={cn(CARD_FIELD, "w-full")} /></div>}
-          {login && (
-            <input type="password" name="totp" autoComplete="off" spellCheck={false} dir="ltr" value={totp} onChange={(event) => setTotp(event.target.value)}
-              placeholder={t("logins.totp")} disabled={saving} aria-label={t("logins.totp")} title={t("logins.totpHint")} maxLength={2048} className={cn(CARD_FIELD, "mt-2 w-full")} />
-          )}
-          {((custom && !email && !backup) || secret.helpUrl) && (
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-4 text-ink-tertiary">
-              {custom && !email && (
-                <label className="inline-flex cursor-pointer items-center gap-2 text-ink-secondary pointer-coarse:min-h-11" data-secret-remember="">
-                  <Toggle checked={remember} disabled={saving} onClick={() => setRemember((on) => !on)} />
-                  {t("secretCard.saveToVault")}
-                </label>
-              )}
-              {secret.helpUrl && (
-                <a href={secret.helpUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent-text hover:underline">
-                  Where to get this key <ExternalLink size={11} />
-                </a>
-              )}
-            </div>
-          )}
-          {error && <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{error}</p>}
-          <div className="mt-4 flex items-center gap-3">
-            <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[12px] leading-4 text-ink-tertiary">
-              <LockKeyhole size={12} aria-hidden="true" className="shrink-0" />
-              {passwordsDiffer ? <span role="alert" className="min-w-0 text-danger">{t("secretCard.backup.differ")}</span> : <span className="min-w-0">{note}</span>}
-            </span>
-            <button type="submit" disabled={saving || (!value.trim() && !savedLocally) || (email && !address.trim()) || (backup && (value.length < 12 || again !== value))} className={submit.className} style={submit.style}>
-              {saving && <Loader2 size={14} className="animate-spin" />}
-              {savedLocally ? "Continue task" : backup ? t("secretCard.backup.make") : custom ? t("secretCard.submit") : "Save securely"}
-            </button>
+      <form onSubmit={(event) => void save(event)}>
+        <TakesOfferedSecret cardId={message.id} onTake={setValue} />
+        {email && (
+          <input type="email" autoComplete="off" spellCheck={false} dir="ltr" value={address} onChange={(event) => setAddress(event.target.value)} placeholder={t("secretCard.emailAddress")} disabled={saving} aria-label={t("secretCard.emailAddress")} className={cn(CARD_FIELD, "mb-2 w-full")} />
+        )}
+        {login && (
+          <input type="text" name="username" autoComplete="off" spellCheck={false} dir="ltr" value={username} onChange={(event) => setUsername(event.target.value)}
+            placeholder={t("secretCard.username")} disabled={saving} aria-label={t("secretCard.username")} maxLength={512} className={cn(CARD_FIELD, "mb-2 w-full")} />
+        )}
+        <input
+          data-secret-card-field={message.id}
+          type="password"
+          autoComplete="new-password"
+          spellCheck={false}
+          dir="ltr"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          placeholder={login ? t("secretCard.password") : backup ? t("settings.w6c.backup.passwordPlaceholder") : secret.placeholder}
+          disabled={saving || savedLocally}
+          aria-label={login ? t("secretCard.password") : secret.label}
+          className={cn(CARD_FIELD, "w-full")}
+        />
+        {backup && (
+          <input type="password" autoComplete="new-password" dir="ltr" value={again} onChange={(event) => setAgain(event.target.value)} maxLength={1024}
+            placeholder={t("backup.confirmPassword")} disabled={saving} aria-label={t("backup.confirmPassword")} className={cn(CARD_FIELD, "mt-2 w-full")} />
+        )}
+        {needsServer && <div className="mt-2"><EmailServerInputs value={server} onChange={setServer} className={cn(CARD_FIELD, "w-full")} /></div>}
+        {login && (
+          <input type="password" name="totp" autoComplete="off" spellCheck={false} dir="ltr" value={totp} onChange={(event) => setTotp(event.target.value)}
+            placeholder={t("logins.totp")} disabled={saving} aria-label={t("logins.totp")} title={t("logins.totpHint")} maxLength={2048} className={cn(CARD_FIELD, "mt-2 w-full")} />
+        )}
+        {((custom && !email && !backup) || secret.helpUrl) && (
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-4 text-ink-tertiary">
+            {custom && !email && (
+              <label className="inline-flex cursor-pointer items-center gap-2 text-ink-secondary pointer-coarse:min-h-11" data-secret-remember="">
+                <Toggle checked={remember} disabled={saving} onClick={() => setRemember((on) => !on)} />
+                {t("secretCard.saveToVault")}
+              </label>
+            )}
+            {secret.helpUrl && (
+              <a href={secret.helpUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent-text hover:underline">
+                Where to get this key <ExternalLink size={11} />
+              </a>
+            )}
           </div>
-        </form>
-      )}
-      {onlyOnHost && error && <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{error}</p>}
+        )}
+        {error && <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{error}</p>}
+        <div className="mt-4 flex items-center gap-3">
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[12px] leading-4 text-ink-tertiary">
+            <LockKeyhole size={12} aria-hidden="true" className="shrink-0" />
+            {passwordsDiffer ? <span role="alert" className="min-w-0 text-danger">{t("secretCard.backup.differ")}</span> : <span className="min-w-0">{note}</span>}
+          </span>
+          <button type="submit" disabled={saving || (!value.trim() && !savedLocally) || (email && !address.trim()) || (backup && (value.length < 12 || again !== value))} className={submit.className} style={submit.style}>
+            {saving && <Loader2 size={14} className="animate-spin" />}
+            {savedLocally ? "Continue task" : backup ? t("secretCard.backup.make") : custom ? t("secretCard.submit") : "Save securely"}
+          </button>
+        </div>
+      </form>
     </AskCard>
   );
 }

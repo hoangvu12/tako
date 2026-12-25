@@ -29,12 +29,11 @@ export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }
   const { state, dispatch } = useStore();
   const [openId, setOpenId] = useState<string | null>(null);
   const [openWaitId, setOpenWaitId] = useState<string | null>(null);
-  const remote = typeof window !== "undefined" && window.duskDesktop?.remoteClient?.active === true;
   const automations = useMemo(() => automationsFrom({
     routines: state.routines.filter((routine) => routine.botId === bot.id && !isPassedOnceRoutine(routine, state.routineRuns, Date.now())).sort((a, b) => a.createdAt - b.createdAt),
-    webhooks: remote ? [] : state.webhooks.filter((webhook) => webhook.botId === bot.id),
+    webhooks: state.webhooks.filter((webhook) => webhook.botId === bot.id),
     runs: state.routineRuns,
-  }), [state.routines, state.webhooks, state.routineRuns, bot.id, remote]);
+  }), [state.routines, state.webhooks, state.routineRuns, bot.id]);
   const { followUps, missing: missingFollowUps, failed: followUpsFailed, retry: readFollowUps } = useBotFollowUps(bot.id, state.routineRuns);
   const missing = !bot.deviceOffline && bot.device && [...state.routinesMissing, ...missingFollowUps].some((device) => device.id === bot.device!.id) ? [bot.device] : [];
 

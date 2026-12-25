@@ -35,16 +35,11 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
     // Select the production native MenuItem; no fixture-only renderer dropdown.
     menu.getMenuItemById(menuChoice).click();
   });
-  ipcMain.handle("desktop-remote:state", () => ({ active: false }));
   // Electron 43 leaves a sendSync with no listener unanswered, which freezes the page.
   for (const channel of ["desktop-language:read", "workspaces:switch-arrived", "workspaces:switch-look-take"]) ipcMain.on(channel, (event) => { event.returnValue = null; });
   ipcMain.handle("workspaces:look", () => null);
   ipcMain.handle("rail:draws-frame", () => false);
   ipcMain.handle("workspaces:places", () => ({ places: [], add: { cloud: false, link: false, address: false, organization: false } }));
-  ipcMain.handle("desktop-remote:pair", (_event, endpoint, code) => {
-    calls.push({ kind: "companion", endpoint, code });
-    throw new Error("Fixture companion pairing rejected");
-  });
 
   app.whenReady().then(async () => {
     const blockedRequests = [];
@@ -56,7 +51,7 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
     });
     const open = async (local) => {
       const win = new BrowserWindow({
-        show: false, width: 720, height: 650,
+        show: false, width: 780, height: 800,
         webPreferences: {
           preload: join(root, "apps/desktop/preload.cjs"), contextIsolation: true,
           sandbox: true, nodeIntegration: false,
@@ -78,33 +73,6 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
       console.error(await evaluate("document.body.innerText"));
       throw new Error(`Timed out: ${description}`);
     };
-    const button = (label) => `[...document.querySelectorAll('button')].find(el => el.textContent.trim() === ${JSON.stringify(label)})`;
-    const input = (label) => `[...document.querySelectorAll('label')].find(el => el.textContent.trim() === ${JSON.stringify(label)})?.querySelector('input')`;
-    const fill = async (label, value) => {
-      await evaluate(`(() => { const el = ${input(label)}; if (!el) throw new Error('Missing input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-    };
-    const pairRow = `document.querySelector('[data-settings-open="companion-pair"]')`;
-    await until(() => evaluate(`Boolean(${pairRow})`), "companion pairing row rendered");
-    await evaluate(`${pairRow}.click()`);
-    await until(() => evaluate(`Boolean(${input("The other computer's address")})`), "companion form rendered");
-    const pair = button("Connect");
-    assert.equal(await evaluate(`${pair}.disabled`), true);
-    await fill("The other computer's address", "computer.tailnet.ts.net");
-    await fill("Six-digit code", "12a34567");
-    await until(() => evaluate(`${input("Six-digit code")}.value === '123456'`), "six-digit companion normalization");
-    await evaluate(`${pair}.click()`);
-    await until(() => calls.length === 1, "companion IPC received");
-    assert.deepEqual(calls[0], { kind: "companion", endpoint: "computer.tailnet.ts.net", code: "123456" });
-    await until(() => evaluate(`document.querySelector('[role=alert]')?.textContent === 'Fixture companion pairing rejected'`), "companion error rendered");
-    await until(() => evaluate(`!${pair}.disabled`), "companion retry possible after rejection");
-    writeFileSync(join(output, "companion-form.png"), (await win.webContents.capturePage()).toPNG());
-    win.setSize(390, 700);
-    await until(() => evaluate("innerWidth === 390"), "narrow companion viewport");
-    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true, "narrow layout overflow");
-    writeFileSync(join(output, "companion-form-narrow.png"), (await win.webContents.capturePage()).toPNG());
-
-    win.setSize(780, 800);
-    await win.loadURL(`${url}?workspaces=1`);
     const switcher = "document.querySelector('[aria-label^=\"Switch server:\"]')";
     await until(() => evaluate(`Boolean(${switcher})`), "server switcher rendered");
     await evaluate("void window.duskDesktop.environments.onOpenSettings(() => { document.body.dataset.settingsRequested = 'yes'; })");
@@ -121,7 +89,7 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
     // Real app shell, Settings navigation and onboarding against a disposable
     // fake-engine server. Opening the page must not require local AI setup.
     // Connecting a server opens the guided setup; only sharing this computer with one lands on Settings.
-    const serversSettings = `document.querySelector('[role=dialog] [data-settings-block="remote-client"]')`;
+    const serversSettings = `document.querySelector('[role=dialog] [data-settings-block="remote"]')`;
     win.setSize(1180, 850);
     await win.loadURL(`${url}?app=1&desktop-settings=workspaces&share-computer=1`);
     await until(() => evaluate(`Boolean(${serversSettings})`), "app opens top-level workspace Settings");
@@ -136,16 +104,16 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
     await until(() => evaluate(`Boolean(${serversSettings})`), "native share request reopens workspace Settings");
 
     const remote = await open(false);
-    assert.deepEqual(await remote.webContents.executeJavaScript("({ server: typeof window.duskDesktop?.environments, companion: typeof window.duskDesktop?.remoteClient, node: typeof window.require, switcher: ['state', 'menu'].every((name) => typeof window.duskDesktop?.workspaces?.[name] === 'function') })"),
-      { server: "undefined", companion: "undefined", node: "undefined", switcher: true });
+    assert.deepEqual(await remote.webContents.executeJavaScript("({ server: typeof window.duskDesktop?.environments, node: typeof window.require, switcher: ['state', 'menu'].every((name) => typeof window.duskDesktop?.workspaces?.[name] === 'function') })"),
+      { server: "undefined", node: "undefined", switcher: true });
     assert.deepEqual(blockedRequests, [], "unexpected external request attempted");
     // Exercise Chromium's actual HttpOnly cookie jar and main-process fetch.
     // The server is the isolated fake-engine fixture, never the user's app.
     const opened = await fetch(`${serverUrl}/api/auth/pairing`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label: "Electron fixture", scopes: ["client"] }) }).then(response => response.json());
     const paired = await session.defaultSession.fetch(`${serverUrl}/api/auth/pair`, { method: "POST", credentials: "include", headers: { "content-type": "application/json", origin: serverUrl }, body: JSON.stringify({ code: opened.code, cookie: true }) });
     assert.equal(paired.status, 200);
-    const receipt = { passed: true, renderer: ["RemoteComputerSection", "DesktopWorkspaceSwitcher"], preload: "apps/desktop/preload.cjs", calls,
-      checks: ["companion pairing row opens its form", "companion six-digit routing", "companion rejection shown, retry possible", "390px overflow", "remote-safe bridge", "native connect menu item requests Settings", "native menu switches local/cloud", "real app Settings deep link", "connect request opens no Settings", "native share request opens Settings"],
+    const receipt = { passed: true, renderer: ["DesktopWorkspaceSwitcher"], preload: "apps/desktop/preload.cjs", calls,
+      checks: ["remote-safe bridge", "native connect menu item requests Settings", "native menu switches local/cloud", "real app Settings deep link", "connect request opens no Settings", "native share request opens Settings"],
       limitation: "UI IPC replaces native dialogs, workspace persistence and navigation. No public DNS/TLS tested." };
     writeFileSync(join(output, "receipt.json"), `${JSON.stringify(receipt, null, 2)}\n`);
     console.log(JSON.stringify(receipt));
@@ -171,7 +139,7 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
       name: "server-connection-fixture",
       resolveId(id) { if (id === "virtual:server-connection") return `\0${id}`; },
       load(id) {
-        if (id === "\0virtual:server-connection") return `import React from 'react'; import { createRoot } from 'react-dom/client'; import { setLocale } from '/src/lib/i18n.ts'; import { StoreProvider } from '/src/state/store.tsx'; import { RemoteComputerSection } from '/src/components/RemoteComputerSection.tsx'; import { DesktopWorkspaceSwitcher } from '/src/components/DesktopWorkspaceSwitcher.tsx'; import '/src/styles.css'; setLocale('en'); localStorage.setItem('dusk-analytics-opt-out', '1'); const root = createRoot(document.getElementById('root')); if (location.search.includes('app=1')) { document.body.classList.remove('p-4'); import('/src/App.tsx').then(({default: App}) => root.render(React.createElement(App))); } else root.render(React.createElement(StoreProvider, null, location.search.includes('workspaces=1') ? React.createElement(DesktopWorkspaceSwitcher) : React.createElement(RemoteComputerSection)));`;
+        if (id === "\0virtual:server-connection") return `import React from 'react'; import { createRoot } from 'react-dom/client'; import { setLocale } from '/src/lib/i18n.ts'; import { StoreProvider } from '/src/state/store.tsx'; import { DesktopWorkspaceSwitcher } from '/src/components/DesktopWorkspaceSwitcher.tsx'; import '/src/styles.css'; setLocale('en'); localStorage.setItem('dusk-analytics-opt-out', '1'); const root = createRoot(document.getElementById('root')); if (location.search.includes('app=1')) { document.body.classList.remove('p-4'); import('/src/App.tsx').then(({default: App}) => root.render(React.createElement(App))); } else root.render(React.createElement(StoreProvider, null, React.createElement(DesktopWorkspaceSwitcher)));`;
       },
       configureServer(server) {
         server.middlewares.use((req, res, next) => {

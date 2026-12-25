@@ -9,7 +9,6 @@ const noWait = () => Promise.resolve();
 describe("recoverDesktopOwner", () => {
   it("pairs as before when the page is not the desktop app's own server", async () => {
     expect(await recoverDesktopOwner(undefined, async () => owner, noWait)).toBe("pair");
-    expect(await recoverDesktopOwner({ ownerResync: async () => null }, async () => owner, noWait)).toBe("pair");
   });
 
   it("hands the key over again and opens once the server lets the window in", async () => {

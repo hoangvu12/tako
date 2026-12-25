@@ -101,9 +101,7 @@ export interface RemoteApps {
   cancel: (id: string) => void;
 }
 
-/** Adds the vendor's server and signs in with the person's own account, the same flow as Add MCP server's Sign in.
- * `needsPanel`: a remote browser pastes the callback back, which only the MCP servers page can take. */
-export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: () => void }): RemoteApps {
+export function useRemoteApps(): RemoteApps {
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const request = useDeviceApi();
   const [apps, setApps] = useState<DirectoryApp[]>(() => directoryApps ?? []);
@@ -115,8 +113,6 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
   const stalledIds = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
   const signIns = useRef(new Map<string, AbortController>());
-  const latest = useRef(options);
-  latest.current = options;
 
   const listed = useCallback((next: McpServerListing[] | undefined) => {
     setServers(next ?? []);
@@ -180,7 +176,6 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
         if (!server) throw new Error(t("hostedMcp.setupFailed", { service: app.label }));
       }
       if (app.auth === "oauth" && server.auth !== "signed-in") {
-        if (latest.current.needsPanel()) { latest.current.openPanel(); return; }
         const result = await runMcpSignIn(name, { api: request, open: openExternalLink, signal: controller.signal });
         if (gaveUp) throw new Error(t("mcp.auth.failed"));
         if (result.phase === "cancelled" || controller.signal.aborted) return;

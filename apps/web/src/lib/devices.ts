@@ -33,4 +33,4 @@ export function useThisDeviceId(): string | undefined {
 
 export const hasWatchableScreen = (device: WireDevice): boolean => device.platform === "win32";
 
-export const canWatchScreens = (): boolean => Boolean(window.duskDesktop) && !window.duskDesktop?.remoteClient?.active;
+export const canWatchScreens = (): boolean => Boolean(window.duskDesktop);

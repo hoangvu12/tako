@@ -38,7 +38,7 @@ async function show(server: { session?: object; offer?: object; signOut?: () => 
     }
     throw new Error(`Unexpected fixture request: ${path}`);
   }));
-  await act(async () => { root.render(createElement(ServerPairingCard, { connect: "CONNECT_ROW" })); });
+  await act(async () => { root.render(createElement(ServerPairingCard)); });
 }
 const button = (name: string) => [...container.querySelectorAll("button")].find((entry) => entry.textContent === name);
 const press = (name: string) => act(async () => { button(name)!.click(); });
@@ -62,9 +62,8 @@ it("counts down whole minutes and describes when a device was last seen", () => 
   expect(lastSeen(0, 3 * 86_400_000)).toBe("3 d ago");
 });
 
-it("shows a chat-only session the way to another computer, and neither a code nor who is signed in", async () => {
+it("shows a chat-only session neither a code nor who is signed in", async () => {
   await show({ session: { kind: "session", id: "s", label: "Staff laptop", scopes: ["client"], expiresAt: Date.now() + 60_000 } });
-  expect(container.textContent).toContain("CONNECT_ROW");
   expect(button(t("settings.simple.computer.createCode"))).toBeUndefined();
   expect(container.textContent).not.toContain("Studio laptop");
 });

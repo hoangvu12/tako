@@ -132,14 +132,15 @@ describe("configuration boundaries", () => {
     }
   });
 
-  it("caps per-thread event logs only when a size is configured", () => {
-    expect(threadEventLogMaxBytes({})).toBeNull();
-    expect(threadEventLogMaxBytes({ threads: { maxConcurrentPerBot: 3 } })).toBeNull();
+  it("limits each thread log to 64 MiB unless another size, or 0 for no limit, is configured", () => {
+    expect(threadEventLogMaxBytes({})).toBe(64 * 1024 * 1024);
+    expect(threadEventLogMaxBytes({ threads: { maxConcurrentPerBot: 3 } })).toBe(64 * 1024 * 1024);
+    expect(threadEventLogMaxBytes(parseStoredConfig({ threads: { maxConcurrentPerBot: 3, eventLogMaxBytes: 0 } }))).toBeNull();
     const parsed = parseStoredConfig({ threads: { maxConcurrentPerBot: 3, eventLogMaxBytes: 50 * 1024 * 1024 } });
     expect(threadEventLogMaxBytes(parsed)).toBe(50 * 1024 * 1024);
     expect(parseConfigPatch({ threads: { eventLogMaxBytes: 50 * 1024 * 1024 } })).toEqual({ threads: { eventLogMaxBytes: 50 * 1024 * 1024 } });
     expect(parseConfigPatch({ threads: { eventLogMaxBytes: null } })).toEqual({ threads: { eventLogMaxBytes: null } });
-    for (const value of [0, -1, 256 * 1024 - 1, 1.5, "1000"]) {
+    for (const value of [-1, 1, 256 * 1024 - 1, 1.5, "1000"]) {
       expect(() => parseConfigPatch({ threads: { maxConcurrentPerBot: 3, eventLogMaxBytes: value } })).toThrow("threads.eventLogMaxBytes");
     }
   });
@@ -857,7 +858,7 @@ describe("saving the newer sections", () => {
       expect(disk.threads).toEqual({ maxConcurrentPerBot: 3 });
       expect(parseStoredConfig(disk).threads).toEqual({ maxConcurrentPerBot: 3 });
       expect(threadEventLogRetentionDays(parseStoredConfig(disk))).toBeNull();
-      expect(threadEventLogMaxBytes(parseStoredConfig(disk))).toBeNull();
+      expect(threadEventLogMaxBytes(parseStoredConfig(disk))).toBe(64 * 1024 * 1024);
     } finally {
       rmSync(path, { force: true });
     }

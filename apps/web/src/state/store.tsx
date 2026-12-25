@@ -2573,14 +2573,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return () => rawDispatch({ type: "notificationsHydrated", notifications, idsHeldWhenAsked: missingDevices?.length ? [] : held });
         },
       },
-      ...(window.duskDesktop?.remoteClient?.active ? [] : [{
+      {
         key: "webhooks",
         request: async ({ read }) => {
           const { webhooks, attempts, ingress } = snapshotArrays(await read<{ webhooks: WebhookTrigger[]; attempts?: WebhookAttempt[]; ingress: WebhookIngressStatus }>("/api/webhooks"), "webhooks");
           return () =>
             rawDispatch({ type: "webhooksHydrated", webhooks, attempts: attempts ?? [], ingress });
         },
-      } satisfies PeripheralPart]),
+      },
     ];
     const partByKey = new Map(peripheralParts.map((part) => [part.key, part]));
     const schedulePeripheralRetry = (part: PeripheralPart, error?: Error) => {

@@ -37,9 +37,8 @@ it("offers adding a server of one's own on this computer's own page", async () =
   expect(onAdd).toHaveBeenCalledTimes(1);
 });
 
-it("leaves the row out entirely in a server window, in a remote client and in a browser, which can't add one", async () => {
+it("leaves the row out entirely in a server window and in a browser, which can't add one", async () => {
   expect((await addRow({ app: { version: "1", ownPage: false }, workspaces: { add: vi.fn() } })).shown).toBe(false);
-  expect((await addRow({ app: { version: "1", ownPage: true }, workspaces: { add: vi.fn() }, remoteClient: { active: true } })).shown).toBe(false);
   expect((await addRow(undefined)).shown).toBe(false);
 });
 

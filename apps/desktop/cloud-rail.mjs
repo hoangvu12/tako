@@ -27,7 +27,7 @@ export function installCloudRail({ ipcMain, guard, trusted, places, open, add, t
     if (!trusted(event)) throw new Error(`${channel} is only available in this app's window`);
     return handler(event, ...args);
   }));
-  ipcMain.handle("workspaces:places", guard((event) => (trusted(event) ? { places: places(), add: add.choices() }
+  ipcMain.handle("workspaces:places", guard((event) => (trusted(event) ? { places: places(), add: { link: true, address: true } }
     : { places: [], add: { link: false, address: false } })));
   ipcMain.handle("workspaces:open", guard((event, id) => {
     if (plain(id) === environments.LOCAL_ID) return open(environments.LOCAL_ID);
@@ -44,13 +44,13 @@ export function installCloudRail({ ipcMain, guard, trusted, places, open, add, t
   // A link pasted on ＋'s sheet goes to main's own Connect dialog, which checks it and names its host before connecting.
   // This computer's own page adds too: its add-a-server sheet (the Server menu's Connect to a server…) has no rail to ask.
   handle("workspaces:add", (_event, choice, link) => {
-    if (!CHOICES.includes(choice) || !add.choices()[choice]) throw new Error("That isn't something to add here.");
+    if (!CHOICES.includes(choice)) throw new Error("That isn't something to add here.");
     const pasted = choice === "link" ? plain(link).trim().slice(0, 4096) : "";
-    return pasted ? add.run(choice, pasted) : add.run(choice);
+    return pasted ? add(choice, pasted) : add(choice);
   });
   return {
     changed() {
-      const key = JSON.stringify([places(), add.choices()]);
+      const key = JSON.stringify(places());
       if (key === sent) return;
       sent = key;
       for (const target of targets()) if (target && !target.isDestroyed()) target.send("workspaces:changed");

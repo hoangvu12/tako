@@ -4,9 +4,9 @@ import { phoneApp } from "./store-app";
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 /** Whether this screen runs on the machine its server does: a ChatGPT plan sign-in opens a browser there and waits for it
- * on that machine's loopback, so a phone, a desktop connected to a server or a page from another host never completes one. */
+ * on that machine's loopback, so a phone or a page from another host never completes one. */
 function onServerMachine(): boolean {
-  if (phoneApp() || globalThis.window?.duskDesktop?.remoteClient?.active === true) return false;
+  if (phoneApp()) return false;
   const host = globalThis.location?.hostname;
   return !host || LOOPBACK.has(host);
 }

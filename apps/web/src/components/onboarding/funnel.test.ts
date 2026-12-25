@@ -30,10 +30,6 @@ describe("the funnel's steps", () => {
     expect(funnelSteps({ aiFound: true, skillsFound: true })).toEqual(["welcome", "skills"]);
     expect(funnelSteps({ skillsFound: false })).toEqual(["welcome", "ai"]);
   });
-
-  it("skips the hello on a server opened from the desktop app, where the person already met dusk bot", () => {
-    expect(funnelSteps({ hello: false })).toEqual(["ai"]);
-  });
 });
 
 describe("the AI grid", () => {

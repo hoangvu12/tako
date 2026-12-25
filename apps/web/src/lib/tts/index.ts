@@ -1,7 +1,7 @@
 // Audio comes from the harness, which holds the voice keys: the renderer never sees them or calls a voice provider.
 
 import { deviceSpeaker, speakableChunks, webSpeaker } from "@/lib/device-voice";
-import { localSystemVoiceActive, remoteSystemVoice } from "@/lib/local-voice";
+import { localSystemVoiceActive } from "@/lib/local-voice";
 import { recordBlockTiming, recordPrepared, recordSpeakEnter } from "../voice-latency-probe";
 import { playLouder } from "./loudness";
 
@@ -309,11 +309,9 @@ export class Speaker {
       if (live()) this.set(chunks.length ? { ...IDLE, error: "This device could not start its voice." } : IDLE);
       return;
     }
-    const voiceId = remoteSystemVoice(opts.botId) || undefined;
     for (const chunk of chunks) {
       if (!live()) return;
       const result = await device.speak(chunk, {
-        voiceId,
         onStart: () => {
           if (live()) this.set({ status: "speaking", botId: opts.botId, messageId: opts.messageId, caption: chunk });
         },

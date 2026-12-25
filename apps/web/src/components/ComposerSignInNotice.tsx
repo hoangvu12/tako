@@ -10,7 +10,7 @@ import { NOTICE_LINE } from "./ChatErrorBanner";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 
 export function aiRunsOnServer(capabilities: ReturnType<typeof useDesktopCapabilities>["capabilities"]): boolean {
-  return window.duskDesktop?.remoteClient?.active === true || capabilities.remote === true;
+  return capabilities.remote === true;
 }
 
 /** The bot answers with OpenCode's free model: what a newcomer's bots get until an AI of their own is connected. */

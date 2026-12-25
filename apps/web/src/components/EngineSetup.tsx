@@ -31,7 +31,7 @@ export function notInstalledYet(reason: string | undefined): boolean {
 }
 
 export function serverTerminal(): boolean {
-  return Boolean(window.duskDesktop?.openInstallTerminal) && window.duskDesktop?.remoteClient?.active !== true;
+  return Boolean(window.duskDesktop?.openInstallTerminal);
 }
 
 export function grokKeyInstead(instance: InstanceInfo): boolean {
@@ -556,7 +556,7 @@ export const openKeysFor = (instance?: InstanceInfo) =>
   openKeySettings(instance ? keyForInstance(instance.instanceId) ?? (instance.driverKind === "openai-compat" ? "openaiCompat" : undefined) : undefined);
 
 export function ApiKeyHint({ instance }: { instance: InstanceInfo }) {
-  const key = window.duskDesktop?.remoteClient?.active === true ? undefined : inlineKey(instance);
+  const key = inlineKey(instance);
   return (
     <>
       <div className="mt-0.5 text-[12px] leading-4 text-ink-tertiary">{t("model.apiKeyHint")}</div>
@@ -582,26 +582,24 @@ export function InstanceAccountNotes({ instance, listsModels }: { instance: Inst
 }
 
 function GrokKeyInstead({ className, unframed, rows }: { className?: string; unframed: boolean; rows: boolean }) {
-  const remote = window.duskDesktop?.remoteClient?.active === true;
   return (
     <SetupFrame data-engine-setup-key-instead="" rows={rows} unframed={unframed} className={className}>
       <SetupHead rows={rows} icon={KeyRound} description={t("engineSetup.grok.notInstalled")} />
-      {!remote && <KeyRow id="xai" bare className={cn("mt-2 px-0 pb-0", rows && "-ms-2.5")} />}
+      <KeyRow id="xai" bare className={cn("mt-2 px-0 pb-0", rows && "-ms-2.5")} />
     </SetupFrame>
   );
 }
 
 function ApiKeyEngineSetup({ instance, className, unframed, rows, configured = false }: { instance: InstanceInfo; className?: string; unframed: boolean; rows: boolean; configured?: boolean }) {
   const { dispatch } = useStore();
-  const remote = window.duskDesktop?.remoteClient?.active === true;
-  const inline = remote ? undefined : inlineKey(instance);
-  const added = !remote && instance.addedConnection !== undefined;
+  const inline = inlineKey(instance);
+  const added = instance.addedConnection !== undefined;
   const keyless = instance.addedConnection?.key === "none";
   const copy = configured
-    ? { title: keyless ? "engineSetup.apiKey.noneTitle" : "engineSetup.apiKey.configuredTitle", description: remote === keyless ? null : remote ? "engineSetup.apiKey.configuredRemote" : "engineSetup.apiKey.noneDescription" } as const
+    ? { title: keyless ? "engineSetup.apiKey.noneTitle" : "engineSetup.apiKey.configuredTitle", description: keyless ? "engineSetup.apiKey.noneDescription" : null } as const
     : inline === "openaiCompat"
       ? { title: "engineSetup.apiKey.compatTitle", description: "engineSetup.apiKey.inlineCompat" } as const
-      : { title: "engineSetup.apiKey.title", description: remote ? "engineSetup.apiKey.remote" : inline || added ? "engineSetup.apiKey.inline" : "engineSetup.apiKey.description" } as const;
+      : { title: "engineSetup.apiKey.title", description: inline || added ? "engineSetup.apiKey.inline" : "engineSetup.apiKey.description" } as const;
   return (
     <SetupFrame data-engine-setup-api-key={configured ? "configured" : ""} rows={rows} unframed={unframed} className={className}>
       <SetupHead rows={rows} icon={KeyRound} title={t(copy.title, { name: instance.displayName })} description={copy.description && t(copy.description)} />
@@ -613,7 +611,7 @@ function ApiKeyEngineSetup({ instance, className, unframed, rows, configured = f
       {inline === "openaiCompat" && <div className={cn("mt-3", rows && "-ms-2.5")}><OpenAiCompatUrl /></div>}
       {inline && <KeyRow id={inline} bare rejected={isApiKeyEngine(instance) && needsSignIn(instance)} className={cn("mt-2 px-0 pb-0", rows && "-ms-2.5")} />}
       {added && <ConnectionKey key={instance.instanceId} instance={instance} className={cn("mt-2", rows && "-ms-2.5")} />}
-      {!inline && !added && !configured && !remote && (
+      {!inline && !added && !configured && (
         <button
           type="button"
           onClick={() => dispatch(openKeysFor(instance))}
@@ -639,7 +637,6 @@ export function EngineSetup({
   unframed = false,
   description: descriptionOverride,
   quiet = false,
-  onHost = false,
   rows = false,
   autoSignIn = false,
   onAutoSignIn,
@@ -650,8 +647,6 @@ export function EngineSetup({
   unframed?: boolean;
   description?: string;
   quiet?: boolean;
-  /** A paired desktop: sign-in and setup happen on the host, whose AIs it uses. */
-  onHost?: boolean;
   /** Settings' engine page: an install drawn as rows of one card */
   rows?: boolean;
   /** Start sign-in automatically once mounted (e.g. right after adding a new account). */
@@ -693,7 +688,6 @@ export function EngineSetup({
         : t("engineSetup.cantInstallHere", { name: instance.displayName }));
 
   const onlyThere = device && !apiKeySetup(instance) && (signInOnly || !install?.server);
-  // The host does not open its sign-in and setup calls to a paired desktop, so point the person there instead.
   const plain = (heading: string, text: string, data?: Record<`data-${string}`, string>) => (
     <SetupFrame {...data} rows={rows} unframed={unframed} className={className}>
       <div data-row-title="" className={cn("text-[13px] text-ink", rows ? "leading-[18px]" : "font-semibold")}>{heading}</div>
@@ -701,8 +695,8 @@ export function EngineSetup({
     </SetupFrame>
   );
 
-  if (onHost || onlyThere) {
-    return plain(title, device ? t("otherDevice.setUpThere", { name: instance.displayName, device: device.name }) : t("remote.client.setUpOnHost", { name: instance.displayName }), { "data-engine-setup-on-host": "" });
+  if (onlyThere) {
+    return plain(title, t("otherDevice.setUpThere", { name: instance.displayName, device: device.name }), { "data-engine-setup-on-host": "" });
   }
 
   if (apiKeySetup(instance)) {

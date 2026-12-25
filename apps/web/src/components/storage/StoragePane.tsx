@@ -39,8 +39,7 @@ type RowKey = string;
 const rowKey = (bot: BotFiles, chatId: string): RowKey => `${filesKey(bot)}/${chatId}`;
 
 function revealBridge(): ((path: string) => void) | undefined {
-  const desktop = typeof window === "undefined" ? undefined : window.duskDesktop;
-  const reveal = desktop?.remoteClient?.active ? undefined : desktop?.revealInFolder;
+  const reveal = typeof window === "undefined" ? undefined : window.duskDesktop?.revealInFolder;
   return reveal ? (path) => void reveal(path) : undefined;
 }
 

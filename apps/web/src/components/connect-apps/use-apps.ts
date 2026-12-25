@@ -84,14 +84,14 @@ export interface Apps {
 
 const onOneLine = (description: string) => description.replace(/[.。]$/u, "");
 
-export function useApps({ forBot, open, openServers }: { forBot: boolean; open: (id: string) => void; openServers: () => void }): Apps {
+export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) => void }): Apps {
   const { state } = useStore();
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const request = useDeviceApi();
   const connections = useAppConnections();
   const tokens = useTokenApps();
   const mailboxes = useMailboxes();
-  const remote = useRemoteApps({ needsPanel: () => window.duskDesktop?.remoteClient?.active === true, openPanel: openServers });
+  const remote = useRemoteApps();
   const mcpServers = useMcpServers().servers;
   const [hosted, setHosted] = useState<HostedConnections | null>(() => lastKnownByDevice.hosted.get(device) ?? null);
   const [onePassword, setOnePassword] = useState<OnePasswordStatus | null>(() => lastKnownByDevice.onePassword.get(device) ?? null);

@@ -76,7 +76,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const { page, trail, view, nav, go, back } = useConnectAppsNav(requested, nonce, compact);
   const openServers = () => go({ kind: "detail", id: MCP_SERVERS_ID });
   const open = (id: string) => go({ kind: "detail", id });
-  const apps = useApps({ forBot: page.kind === "detail" && page.forBot === true, open, openServers });
+  const apps = useApps({ forBot: page.kind === "detail" && page.forBot === true, open });
   const { entries, byId, ready, connections, remote } = apps;
   const [query, setQuery] = useState("");
   const [toast, setToast] = useState<Toast | null>(null);

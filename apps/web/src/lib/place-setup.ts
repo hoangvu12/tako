@@ -55,7 +55,7 @@ export function pairingLink(address: string, code: string): { link: string } | {
 }
 
 export function canAddOwnServer(): boolean {
-  if (typeof window === "undefined" || window.duskDesktop?.remoteClient?.active) return false;
+  if (typeof window === "undefined") return false;
   return Boolean(window.duskDesktop?.workspaces?.add) && window.duskDesktop?.app?.ownPage !== false;
 }
 

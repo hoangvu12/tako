@@ -109,8 +109,7 @@ connects nowhere.
 | Link-local and cloud metadata (169.254/16, fe80::/10, `fd00:ec2::254`, 100.100.100.200) | no | no | no |
 | 0/8, 198.18/15, multicast | no | no | no |
 
-dusk bot's own ports are the server's and its webhook receiver's, the
-desktop client relay, the companion and its control page and gateway, the Vite
+dusk bot's own ports are the server's and its webhook receiver's, the companion and its control page and gateway, the Vite
 dev server, the Local VM viewer, every port the server process has listened
 on, the ports the desktop app reports, each gate, and agent-browser's stream
 servers and Chrome DevTools ports. Servers add their HTTPS edge (8080),
