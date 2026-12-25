@@ -5,7 +5,7 @@ import { codexShellDisabled, GUEST_CONFINED_CODEX_ARGS } from "./codex-guest.ts"
 import { TEAM_TOOLS_FAILED, teamToolsFailed } from "./team-tools.ts";
 import { enabledMcpMounts, mcpStartupTracker, supportsMcpStartup } from "./codex-mcp-startup.ts";
 import { codexMountsOwnMcpOverHttp, codexParallelMcpArgs, type McpApprovalMode, mountMcpServer, OWN_MCP_ENV_FAMILY } from "./codex-mcp-mount.ts";
-import { codexDynamicToolReply, codexStatusThreadParams } from "./codex-status-tool.ts"; import { harnessClientFromEnv } from "./agents-client.ts";
+import { codexDynamicToolReply, codexDynamicToolParams } from "./codex-dynamic-tools.ts"; import { harnessClientFromEnv } from "./agents-client.ts";
 import { reportUnsupportedCalls, rolloutMark, type RolloutMark } from "./codex-unsupported-calls.ts";
 // The `codex` CLI headless over its app-server JSON-RPC (NDJSON on stdio): completion is
 // `turn/completed`, approvals arrive as server→client requests, resumeCursor is the codex thread id.
@@ -1513,7 +1513,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
               ...(selection.modelProvider ? { modelProvider: selection.modelProvider } : {}),
               ...approvalParams.thread,
               ...(turn.guestConfined ? { environments: [] } : {}),
-              ...codexStatusThreadParams(cliVersionSeen),
+              ...codexDynamicToolParams(cliVersionSeen),
               ephemeral: false,
             });
           let started;
