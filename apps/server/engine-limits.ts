@@ -1,11 +1,7 @@
 // What a bot may read about the usage limits of the AI accounts it can run on: percent used, reset time and when that was
 // checked, per account. Rows are built field by field from the plan-usage report, so no token, account id, sign-in folder
-// or address can reach a model. Security: an account kept in another person's engine home is never listed to a turn.
-import { join, relative, isAbsolute } from "node:path";
-
-import { audienceMember, type Audience } from "./audience.ts";
-import type { InstanceConfig, InstanceConfigMap, ProviderSnapshot } from "./contracts.ts";
-import { audienceHomeKey, engineHomesRoot } from "./engine-homes/layout.ts";
+// or address can reach a model.
+import type { ProviderSnapshot } from "./contracts.ts";
 import type { PlanProviderRow, PlanUsageReport, PlanWindow } from "./plan-usage.ts";
 
 export interface EngineLimitWindow {
@@ -47,28 +43,6 @@ const UNSUPPORTED_WHY = "This AI does not report usage limits to this app.";
 const NO_WINDOWS_WHY = "The account answered but reported no usage windows.";
 const NOT_CHECKED_WHY = "Usage could not be checked just now. Try again later.";
 
-function under(root: string, path: string): string | null {
-  const inside = relative(root, path);
-  return inside && !inside.startsWith("..") && !isAbsolute(inside) ? inside.split(/[\\/]/)[0]! : null;
-}
-
-function accountFolders(entry: InstanceConfig | undefined): string[] {
-  const configDir = (entry?.config as { configDir?: unknown } | undefined)?.configDir;
-  return [configDir, ...Object.values(entry?.environment ?? {})].filter((value): value is string => typeof value === "string" && isAbsolute(value));
-}
-
-/** Engine sign-ins on a Team Cloud are the team's: only an Admin saves one, and it serves every member. The one way an
- * account is someone's own is its folder sitting in their engine home or person folder. */
-export function accountReadableFrom(entry: InstanceConfig | undefined, turn: Audience, dataDir: string): boolean {
-  const homes = engineHomesRoot(dataDir), people = join(dataDir, "people");
-  return accountFolders(entry).every((folder) => {
-    const home = under(homes, folder);
-    if (home !== null && home !== "team" && home !== audienceHomeKey(turn)) return false;
-    const person = under(people, folder);
-    return person === null || person === audienceMember(turn);
-  });
-}
-
 const percent = (value: number) => Math.round(value * 10) / 10;
 
 function rowWindows(row: PlanProviderRow): EngineLimitWindow[] {
@@ -90,19 +64,15 @@ const shownName = (instance: EngineLimitInstance) => {
 
 export function engineLimitsFor(input: {
   instances: readonly EngineLimitInstance[];
-  configs: InstanceConfigMap;
   status: (instanceId: string) => ProviderSnapshot | undefined;
   /** Null when the read failed. */
   report: PlanUsageReport | null;
-  turn: Audience;
-  dataDir: string;
 }): EngineLimitAccount[] {
   const { report } = input;
   const seen = new Map<string, number>();
   return input.instances.flatMap((instance): EngineLimitAccount[] => {
     const snapshot = input.status(instance.instanceId);
     if (!instance.enabled || snapshot?.state !== "available") return [];
-    if (!accountReadableFrom(input.configs[instance.instanceId], input.turn, input.dataDir)) return [];
     const base = (() => {
       const name = shownName(instance), count = (seen.get(name) ?? 0) + 1;
       seen.set(name, count);

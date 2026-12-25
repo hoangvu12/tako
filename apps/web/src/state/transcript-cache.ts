@@ -79,7 +79,7 @@ export function foldSnapshotOntoStreamed(
 
 export function storableMessage(message: Message): Message {
   const output = message.tool?.output;
-  if (message.kind !== "activity" || output === undefined || output.length <= CACHED_TOOL_OUTPUT || message.relay || message.roomRequest || message.threadRef) return message;
+  if (message.kind !== "activity" || output === undefined || output.length <= CACHED_TOOL_OUTPUT || message.roomRequest || message.threadRef) return message;
   return { ...message, tool: { ...message.tool!, output: output.slice(0, CACHED_TOOL_OUTPUT), clipped: true } };
 }
 

@@ -113,7 +113,7 @@ export function ownRequest(own: Loopback, input: z.output<typeof appRequest.inpu
 async function unreadNotifications(own: Loopback, after: number, until: number): Promise<z.input<typeof unheardNotification>[]> {
   const answer = await ownRequest(own, { method: "GET", path: "/api/notifications" });
   const { notifications } = JSON.parse(Buffer.from(answer.body, "base64").toString("utf8")) as { notifications: NotificationLogEntry[] };
-  return notifications.filter(({ read, at }) => !read && at > after && at <= until).reverse().map((notification) => ({ notification, ...pushedFrame(notification) }));
+  return notifications.filter(({ read, at }) => !read && at > after && at <= until).reverse().map((notification) => ({ notification, ...pushedFrame() }));
 }
 
 function ownFrames(own: Loopback, ownQueues: () => BotQueuedMessages) {

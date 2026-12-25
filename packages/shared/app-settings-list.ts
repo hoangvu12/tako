@@ -30,7 +30,6 @@ const KEY = { notOnCard: "a key, with its own card" } as const;
 const NO_ROW = { notOnCard: "Settings has no row for it" } as const;
 const STATE = { notOnCard: "what the bot is or does now, not a setting" } as const;
 const SIDEBAR = { notOnCard: "how the sidebar is arranged" } as const;
-const SHARING = { notOnCard: "who can reach the bot, with its own card" } as const;
 const OWN_ACTIONS = { notOnCard: "changed one by one with Actions of its own" } as const;
 
 export const BOT_SETTINGS = {
@@ -81,10 +80,6 @@ export const BOT_SETTINGS = {
   outbound: { notOnCard: "only the person changes it" },
   emailReview: { notOnCard: "only the person changes it" },
   autoApprove: { notOnCard: "the older half of approvalMode" },
-  visibility: SHARING,
-  access: SHARING,
-  yourAccess: SHARING,
-  onlyPeopleAdded: SHARING,
   avatarUrl: { notOnCard: "a picture, not a value" },
   avatarCrop: { notOnCard: "a picture, not a value" },
   avatarZoom: { notOnCard: "a picture, not a value" },
@@ -117,9 +112,7 @@ export const BOT_SETTINGS = {
   waitingForTeammates: STATE,
   rewound: STATE,
   movedTo: STATE,
-  createdBy: STATE,
   createdAt: STATE,
-  reportsTo: STATE,
   defaultBot: STATE,
   welcomed: STATE,
   busy: STATE,

@@ -76,7 +76,6 @@ export const BOTS: readonly Action[] = [
   action("bot.outbound", "GET /api/bots/:id/outbound", "See a bot's outbound policy and today's count", {}, { risk: "everyday" }),
   action("bot.set-peers", "PATCH /api/bots/:id", "Choose which bots a bot may talk to", { peers: z.unknown().optional(), approvePeerComms: z.boolean().optional(), acknowledgePeerScope: z.boolean().optional() }, { risk: "approval" }),
   action("bot.set-reads-other-chats", "PATCH /api/bots/:id", "Let a bot read other chats", { readsOtherChats: z.boolean() }, { risk: "approval" }),
-  action("bot.set-visibility", "PATCH /api/bots/:id", "Set who can see a bot", { visibility: z.unknown() }, { risk: "approval" }),
   action("device-move.plan", "GET /api/device-moves/:botId/plan", "See what a bot would leave behind if it moved to another device", { deviceId: z.string() }, { risk: "everyday", otherDevice: true }),
   action("device-move.start", "POST /api/device-moves/:botId", "Move a bot to another device", { deviceId: z.string() }, { risk: "approval", otherDevice: true }),
   action("memory.list", "GET /api/bots/:id/library", "View a bot's memory library and the person's shared profile", {}, { risk: "everyday" }),

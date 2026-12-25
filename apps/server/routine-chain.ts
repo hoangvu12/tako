@@ -2,7 +2,7 @@
 // runs after others finish (its `runs` check, limited to them), and a report goes on to another bot's chat.
 // Security: a report can quote anything its run read, so whatever carries one onward fences it as data, and a handed
 // report starts its turn as an outside event (triggerSource "webhook"), never as the person's own words.
-import { canManage, canReach, type RosterMember } from "./peer-roster.ts";
+import { canReach, type RosterMember } from "./peer-roster.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { MAX_CHAIN_HOPS, MAX_CHAIN_LINKS, type RoutineChain } from "../../packages/shared/routines.ts";
 import type { Routine, RoutineInput, RoutineManager, RoutineRun } from "./routines.ts";
@@ -146,7 +146,7 @@ export function chainRefusal<T extends RosterMember>(chain: unknown, context: Ch
     if (!source) return `No automation has the id ${id}. Call trigger_info and copy a schedule's id.`;
     if (id === context.routineId) return "An automation cannot read from or run after itself.";
     const sourceBot = context.bot(source.botId);
-    if (source.botId !== context.owner && source.botId !== context.from.id && !(sourceBot && canManage(context.from, sourceBot))) {
+    if (source.botId !== context.owner && source.botId !== context.from.id && !(sourceBot && canReach(context.from, sourceBot))) {
       return `${source.name} belongs to a bot whose automations you don't set up, so this one can't read it or run after it.`;
     }
   }

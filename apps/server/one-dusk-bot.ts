@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 
-import { defaultBotPerson } from "../../packages/shared/default-bot.ts";
 import type { StaysBehind } from "../../packages/shared/device-move.ts";
 import { waitTravels } from "./device-move/stays-behind.ts";
 import type { ApprovedLists } from "./home/home.ts";
@@ -23,11 +22,11 @@ export function retireDuskBotOffHome(deps: {
 }): void {
   const home = deps.chosenHome();
   if (!home || !homeElsewhere(home, deps.self)) return;
-  const found = deps.store.bots.find((bot) => bot.defaultBot && !defaultBotPerson(bot) && !bot.movedTo);
+  const found = deps.store.bots.find((bot) => bot.defaultBot && !bot.movedTo);
   if (!found) return;
   const view = deps.index.lastRead();
   if (!view || deps.index.gap() || !view.devices.some((device) => device.id === home)) return;
-  const homeDusk = view.bots.find((row) => row.owner === home && row.defaultBot && !defaultBotPerson(row));
+  const homeDusk = view.bots.find((row) => row.owner === home && row.defaultBot);
   if (homeDusk && deps.holdsForHome()) return;
   const { at, lists } = deps.approval();
   deps.moveTo(found.id, home, { at, list: lists[deps.self] ?? [] }, homeDusk?.id);

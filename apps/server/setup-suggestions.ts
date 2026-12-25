@@ -358,19 +358,18 @@ export function createSetupSuggestions(deps: SetupSuggestionsDeps) {
   };
 }
 
-/** What a bot's card is written from, as this place may send it. On a shared place, never the profile's About me or
- * other people's bots: the card can reach other members. Never names the server picked, the profile's name, email
+/** What a bot's card is written from, as this place may send it. Never names the server picked, the profile's name, email
  * addresses or anything the person wrote in a chat. */
-export function suggestionBasis(bot: BotRecord, place: { bots: readonly BotRecord[]; shared: boolean; aboutMe?: string; languageCode: string; canBrowse: boolean }): SuggestionBasis {
+export function suggestionBasis(bot: BotRecord, place: { bots: readonly BotRecord[]; aboutMe?: string; languageCode: string; canBrowse: boolean }): SuggestionBasis {
   let language = "English";
   try { language = new Intl.DisplayNames(["en"], { type: "language" }).of(place.languageCode) ?? "English"; } catch { language = "English"; }
-  const aboutMe = place.shared ? undefined : aboutMeExcerpt(place.aboutMe, redactSecretsInText);
+  const aboutMe = aboutMeExcerpt(place.aboutMe, redactSecretsInText);
   return {
     ...(typedName(bot.name) ? { name: bot.name } : {}),
     ...(bot.title ? { title: bot.title } : {}),
     ...(bot.section ? { department: bot.section } : {}),
     ...(aboutMe ? { aboutMe } : {}),
-    otherJobs: place.shared ? [] : place.bots
+    otherJobs: place.bots
       .filter((other) => other.id !== bot.id && !other.hidden && !other.movedTo && !other.defaultBot && !other.chiefOfStaff)
       .map((other) => other.title?.trim() || other.description?.split("\n")[0]?.trim() || "").filter(Boolean),
     language, languageCode: place.languageCode, canBrowse: place.canBrowse,
@@ -383,8 +382,6 @@ type EngineCapabilities = Partial<Pick<ProviderAdapter["capabilities"], "agentsM
 export interface SetupSuggestionsHost extends Pick<SetupSuggestionsDeps, "writer" | "log"> {
   store: SetupSuggestionsDeps["store"] & { readonly bots: readonly BotRecord[] };
   config(): Pick<AppConfig, "features" | "profile">;
-  /** Several people share this place. */
-  shared(): boolean;
   /** The app's language code ("en", "pt-BR"). */
   languageCode(): string;
   engine(bot: BotRecord): EngineCapabilities | undefined;
@@ -416,7 +413,7 @@ export function setupSuggestionsFor(host: SetupSuggestionsHost) {
     enabled: () => host.config().features?.smartSetupChoices !== false,
     canSetUp: (bot) => host.engine(bot)?.agentsMcp === true,
     writer: host.writer,
-    facts: (bot) => suggestionBasis(bot, { bots: host.store.bots, shared: host.shared(), aboutMe: host.config().profile?.aboutMe,
+    facts: (bot) => suggestionBasis(bot, { bots: host.store.bots, aboutMe: host.config().profile?.aboutMe,
       languageCode: host.languageCode(), canBrowse: host.engine(bot)?.browserMcp === true && host.browserOn() && bot.browser !== false }),
     apps: (bot) => {
       if (!host.engine(bot)?.appsMcp || bot.composio === false || !host.apps.available()) return null;

@@ -110,11 +110,8 @@ describe("a signed-in phone that is not a paired phone", () => {
     expect((await call(mobile, owner, "GET", "/api/mobile/devices")).body.devices).toHaveLength(1);
   });
 
-  it.each([
-    ["a browser's cookie", {}, "cookie"],
-    ["a person's email sign-in", { email: "friend@example.test" }, "bearer"],
-  ] as const)("never adopts %s", async (_, fields, via) => {
-    const answer = await call(link(), signedIn(fields as Partial<SessionRecord>, via), "POST", "/api/mobile/device", { platform: "ios" });
+  it("never adopts a browser's cookie", async () => {
+    const answer = await call(link(), signedIn({}, "cookie"), "POST", "/api/mobile/device", { platform: "ios" });
     expect(answer).toMatchObject({ status: 403, body: { code: "not_adoptable" } });
   });
 });

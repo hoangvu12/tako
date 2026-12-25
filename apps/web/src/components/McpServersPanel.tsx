@@ -259,17 +259,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
     let latest = servers ?? [];
     try {
       for (const item of items) {
-        const body = item.ownKey
-          ? { ...item.body, headers: Object.fromEntries(Object.keys(item.body.headers ?? {}).map((name) => [name, ""])) }
-          : item.body;
-        latest = listed((await request("/api/mcp/servers", { method: "POST", body: JSON.stringify({ name: item.name, ...body }) })).servers);
-        if (item.ownKey) {
-          await request("/api/team/connection-scopes", { method: "PUT", body: JSON.stringify({ kind: "mcp", id: item.name, scope: "person" }) });
-          await request(`/api/team/my-connections/mcp/${encodeURIComponent(item.name)}/key`, { method: "PUT", body: JSON.stringify({ value: item.ownKey, url: body.url }) });
-          latest = listed((await request(`/api/mcp/servers/${encodeURIComponent(item.name)}`, {
-            method: "PUT", body: JSON.stringify({ ...body, enabled: false }),
-          })).servers);
-        }
+        latest = listed((await request("/api/mcp/servers", { method: "POST", body: JSON.stringify({ name: item.name, ...item.body }) })).servers);
         added.push(item.name);
       }
     } catch (cause) {
@@ -292,22 +282,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
     setError(null);
     setNotice(null);
     try {
-      let body = item.body;
-      let ownKey: string | undefined;
-      if (store.config?.team && existing.scope !== "team" && typeof body.url === "string" && !body.oauth) {
-        const connections = await request("/api/team/my-connections");
-        if (connections.mcp.some((connection: { name: string }) => connection.name === item.name)) {
-          const headers = (body.headers ?? {}) as Record<string, string | true>;
-          if (Object.keys(headers).length > 1) {
-            throw new Error("Personal MCP connections support one header. Remove the extra headers before saving.");
-          }
-          const value = Object.values(headers)[0];
-          ownKey = typeof value === "string" ? value : undefined;
-          body = { ...body, headers: Object.fromEntries(Object.keys(headers).map((name) => [name, ""])) };
-        }
-      }
-      listed((await request(`/api/mcp/servers/${encodeURIComponent(item.name)}`, { method: "PUT", body: JSON.stringify({ ...body, enabled: existing.enabled }) })).servers);
-      if (ownKey) await request(`/api/team/my-connections/mcp/${encodeURIComponent(item.name)}/key`, { method: "PUT", body: JSON.stringify({ value: ownKey, url: body.url }) });
+      listed((await request(`/api/mcp/servers/${encodeURIComponent(item.name)}`, { method: "PUT", body: JSON.stringify({ ...item.body, enabled: existing.enabled }) })).servers);
       closeEditor();
     } catch (cause) {
       setError(friendlyError(cause));
@@ -666,7 +641,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
         {notice && <NoteRow><span role="status">{t(notice.key, { ...notice.params, ...(notice.stateKey ? { state: t(notice.stateKey) } : {}) })}</span></NoteRow>}
       </RowsCard>
       {(editing === "new" || editingServer) && (
-        <McpServerEditor key={`${editing}${fixingKeys ? ":keys" : ""}`} server={editingServer} fixKeys={fixingKeys} taken={(servers ?? []).map((server) => server.name)} team={Boolean(store.config?.team)} botChoices={(store.bots ?? []).filter((bot) => !bot.hidden)}
+        <McpServerEditor key={`${editing}${fixingKeys ? ":keys" : ""}`} server={editingServer} fixKeys={fixingKeys} taken={(servers ?? []).map((server) => server.name)} botChoices={(store.bots ?? []).filter((bot) => !bot.hidden)}
           busy={busy !== null} onCancel={closeEditor} onSubmit={(items) => void (editing === "new" ? addServers(items) : saveEdit(items))} />
       )}
     </section>

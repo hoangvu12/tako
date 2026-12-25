@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 
-import { DEFAULT_BOT_NAME, myDefaultBot, useViewerEmail } from "@/lib/default-bot";
+import { DEFAULT_BOT_NAME, myDefaultBot } from "@/lib/default-bot";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import { useStore, type Bot } from "@/state/store";
@@ -36,9 +36,8 @@ type ProfileField = (typeof PROFILE_FIELDS)[number];
 
 export function IdentityModal({ bot, derived }: { bot: Bot; derived: Derived; onClose: () => void }) {
   const { state, dispatch } = useStore();
-  const helper = myDefaultBot(state.bots, useViewerEmail())?.id === bot.id;
+  const helper = myDefaultBot(state.bots)?.id === bot.id;
   const [editing, setEditing] = useState<ProfileField | null>(null);
-  const editable = bot.yourAccess !== "view";
   const rows: { field: ProfileField; title: string; value: string }[] = [
     { field: "name", title: t("botPanel.ui.botSettingsIdentityName"), value: bot.name },
     { field: "title", title: t("botPanel.ui.botSettingsIdentityTitle"), value: bot.title?.trim() || t("botPanel.none") },
@@ -48,7 +47,7 @@ export function IdentityModal({ bot, derived }: { bot: Bot; derived: Derived; on
     <SheetPane data-panel-modal="identity" title={t("botPanel.ui.botSettingsSectionsIdentity")}>
       <Card label={t("botPanel.sheet.profile")} data-sheet-group="profile">
         {rows.map((row) => (
-          <NavRow key={row.field} data-sheet-row={row.field} disabled={!editable} title={row.title} value={row.value} onClick={() => setEditing(row.field)} />
+          <NavRow key={row.field} data-sheet-row={row.field} title={row.title} value={row.value} onClick={() => setEditing(row.field)} />
         ))}
       </Card>
       {helper && !phoneApp() && (

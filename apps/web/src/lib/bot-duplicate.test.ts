@@ -7,13 +7,7 @@ import { duplicateBot, duplicateBotProfile, duplicateCreateRequest, restrictedCo
 describe("what a duplicated bot is created with", () => {
   it("asks for nothing when the source is not restricted", () => {
     expect(restrictedCopyRequest({})).toEqual({});
-    // "everyone" is the default audience, and allowed is the default for the helper model
-    expect(restrictedCopyRequest({ visibility: "everyone", helperModel: true })).toEqual({});
-  });
-
-  it("carries who may see the bot", () => {
-    expect(restrictedCopyRequest({ visibility: "admins" })).toEqual({ visibility: "admins" });
-    expect(restrictedCopyRequest({ visibility: { people: ["ada@example.test"] } })).toEqual({ visibility: { people: ["ada@example.test"] } });
+    expect(restrictedCopyRequest({ helperModel: true })).toEqual({});
   });
 
   it("carries the tool selection whenever the source has one, an empty one included", () => {
@@ -31,10 +25,10 @@ describe("what a duplicated bot is created with", () => {
   });
 
   it("carries every restriction together, in the one request that creates the copy", () => {
-    const source = { visibility: "admins" as const, toolScope: { allow: [] }, helperModel: false };
-    expect(restrictedCopyRequest(source)).toEqual({ visibility: "admins", settings: { toolScope: { allow: [] }, helperModel: false } });
+    const source = { toolScope: { allow: [] }, helperModel: false };
+    expect(restrictedCopyRequest(source)).toEqual({ settings: { toolScope: { allow: [] }, helperModel: false } });
     // what the request body looks like on the wire
-    expect(JSON.parse(JSON.stringify(restrictedCopyRequest(source)))).toEqual({ visibility: "admins", settings: { toolScope: { allow: [] }, helperModel: false } });
+    expect(JSON.parse(JSON.stringify(restrictedCopyRequest(source)))).toEqual({ settings: { toolScope: { allow: [] }, helperModel: false } });
   });
 
   it("keeps a copy of a VPS bot on its source's own server, and on the default when the source has none", () => {
@@ -49,8 +43,8 @@ describe("what a duplicated bot is created with", () => {
   });
 
   it("creates the copy with its name and look, so its first greeting names it and its face matches", () => {
-    const source = { id: "src", threadId: "t", name: "Rio", color: "green", mascotBody: "heart", visibility: "admins", messages: [] } as unknown as Bot;
-    expect(duplicateCreateRequest(source)).toEqual({ visibility: "admins", name: "Rio copy", color: "green", mascotBody: "heart", look: "plain", takoBody: "regular" });
+    const source = { id: "src", threadId: "t", name: "Rio", color: "green", mascotBody: "heart", messages: [] } as unknown as Bot;
+    expect(duplicateCreateRequest(source)).toEqual({ name: "Rio copy", color: "green", mascotBody: "heart", look: "plain", takoBody: "regular" });
     expect(duplicateCreateRequest({ ...source, look: "cape", takoBody: "tall" } as Bot)).toMatchObject({ look: "cape", takoBody: "tall" });
     expect(duplicateCreateRequest({ ...source, look: "crown" } as Bot)).toMatchObject({ look: "plain" });
     expect(duplicateBotProfile({ ...source, fallback: [{ instanceId: "claude", model: "claude-sonnet-5" }], voice: "ash" } as Bot))
@@ -66,7 +60,7 @@ describe("duplicating a bot that lives on another device", () => {
     const made: Record<string, Record<string, unknown>> = {};
     vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
       const path = String(input), method = init?.method ?? "GET", body = init?.body ? JSON.parse(String(init.body)) : {};
-      if (path === "/api/bots/rio?onDevice=laptop-c") return new Response(JSON.stringify({ bot: { ...rio, soul: "Keeps the ledger", visibility: "admins" } }));
+      if (path === "/api/bots/rio?onDevice=laptop-c") return new Response(JSON.stringify({ bot: { ...rio, soul: "Keeps the ledger" } }));
       const onDevice = new URL(path, "http://app.test").searchParams.get("onDevice") ?? "here";
       if (method === "POST") made[onDevice] = { id: "copy", threadId: "c", messages: [], ...body };
       else Object.assign(made[onDevice]!, body);
@@ -76,6 +70,6 @@ describe("duplicating a bot that lives on another device", () => {
 
     expect(await duplicateBot(listed, api)).toMatchObject({ id: "copy", name: "Rio copy", device: { id: "laptop-c", name: "laptop-c" } });
     expect(Object.keys(made)).toEqual(["laptop-c"]);
-    expect(made["laptop-c"]).toMatchObject({ name: "Rio copy", soul: "Keeps the ledger", visibility: "admins" });
+    expect(made["laptop-c"]).toMatchObject({ name: "Rio copy", soul: "Keeps the ledger" });
   });
 });

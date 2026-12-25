@@ -2,11 +2,10 @@ import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { failedTurnTool } from "../../packages/shared/failed-turn.ts";
 import type { NeedsYouItem } from "../../packages/shared/today.ts";
-import { SEES_EVERYTHING, VisibleSet, routineVisible } from "./bot-visibility.ts";
 import { DATA_DIR } from "./config.ts";
 import { closeMessageDb } from "./message-db.ts";
 import { Store, type Message } from "./store.ts";
-import { todayReport, type TodaySources, type TodayViewer } from "./today.ts";
+import { todayReport, type TodaySources } from "./today.ts";
 
 const MIDNIGHT = new Date(2026, 9, 17).getTime();
 const NOW = new Date(2026, 9, 17, 15, 0).getTime();
@@ -47,7 +46,7 @@ function world() {
   return { store, atlas, pepper, runs, routineList, parked, engines, sources, say, tool, digest, fail };
 }
 
-const ADMIN: TodayViewer = { admin: true, thread: () => true, routine: () => true };
+const ADMIN = true;
 
 function seededDay() {
   const w = world();
@@ -142,20 +141,6 @@ describe("today's report", () => {
     expect(week.lines.at(-1)).toMatchObject({ title: "Filed the weekly notes in Notion.", outcomes: { doc: 1 } });
     expect(todayReport(w.sources(), ADMIN, 0, NOW).since).toBe(NOW - 8 * 24 * HOUR);
     expect(todayReport(w.sources(), ADMIN, NOW + HOUR, NOW).since).toBe(NOW);
-  });
-
-  it("shows a member only the bots they can see", () => {
-    const w = seededDay();
-    w.store.patchBot(w.pepper.id, { visibility: "admins" });
-    const visible = new VisibleSet(w.store.bots, { kind: "member", email: "ada@example.test" });
-    const member: TodayViewer = { admin: false, thread: (id) => visible.thread(id), routine: (run) => routineVisible(run, visible) };
-    const report = todayReport(w.sources(), member, MIDNIGHT, NOW);
-    expect(new Set(report.lines.map((line) => line.botId))).toEqual(new Set([w.atlas.id]));
-    expect(report.tiles.map((tile) => tile.category)).toEqual(["emailRead", "draft", "emailSent", "report"]);
-    expect(report.routines).toEqual({ ok: 1, failed: 1 });
-    expect(report.routineCount).toBe(1);
-    const everyone = new VisibleSet(w.store.bots, SEES_EVERYTHING);
-    expect(todayReport(w.sources(), { ...member, thread: (id) => everyone.thread(id), routine: (run) => routineVisible(run, everyone) }, MIDNIGHT, NOW).lines).toHaveLength(8);
   });
 
   it("caps the lines it returns and says how many more there were", () => {
@@ -279,10 +264,10 @@ describe("needs you", () => {
     expect(questions).toEqual([expect.objectContaining({ threadId: w.zed.threadId })]);
   });
 
-  it("looks a week back whatever the window, and gives someone who is not an admin only their bots' questions", () => {
+  it("looks a week back whatever the window, and gives a chat-only device only the questions", () => {
     const w = blocked();
     w.fail(w.zed.threadId, NOW - 6 * 24 * HOUR, "Invalid API key · Please run /login", { setup: true });
-    const member = todayReport(w.sources(), { ...ADMIN, admin: false }, NOW - HOUR, NOW);
-    expect(member.needsYou.map((item) => item.kind)).toEqual(["question", "question", "question"]);
+    const chatOnly = todayReport(w.sources(), false, NOW - HOUR, NOW);
+    expect(chatOnly.needsYou.map((item) => item.kind)).toEqual(["question", "question", "question"]);
   });
 });

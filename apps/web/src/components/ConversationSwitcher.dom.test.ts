@@ -205,13 +205,6 @@ describe("deleting a conversation", () => {
     expect(rowMenu()!.querySelector<HTMLButtonElement>("[data-conversation-delete]")!.disabled).toBe(true);
   });
 
-  it("offers no row menu to a person who can only read the bot", () => {
-    show(pill(bot("main", two, { yourAccess: "view" })));
-    click(host.querySelector("[data-chathead-crumb]"));
-    hold(host.querySelector("[data-conversation=older] [data-conversation-open]"));
-    expect(rowMenu()).toBeNull();
-  });
-
   it("deletes from the bot panel's rows the same way", async () => {
     show(createElement(ConversationsCard, { bot: bot("main", two) }));
     hold(host.querySelector("[data-conversation=fresh] [data-conversation-open]"));

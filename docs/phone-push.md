@@ -65,8 +65,7 @@ one a test notification right away (`POST /api/mobile/push/test`, no grace or re
 answered: sent, not registered, a dead token (dropped), not deliverable, or failed. The phone app has the same
 check in Settings (**Send a test notification**), for that phone alone. A phone that only signed in with a code, not
 paired, is not a paired phone and gets no pushes; the app says so in Settings and offers **Pair this phone**
-(`POST /api/mobile/device`, its own native session only, never a browser's cookie, a person's email sign-in or a team
-member's).
+(`POST /api/mobile/device`, its own native session only, never a browser's cookie).
 
 ## Where pushes leave from
 

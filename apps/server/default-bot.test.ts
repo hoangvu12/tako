@@ -12,7 +12,7 @@ import { Store, type BotRecord } from "./store.ts";
 import { createBrief } from "./host/brief.ts";
 
 const selection = (): ModelSelection => ({ instanceId: "claude", model: "claude-sonnet-5" });
-const placeDusks = (store: Store) => store.bots.filter((bot) => bot.defaultBot && !bot.defaultBot.person);
+const placeDusks = (store: Store) => store.bots.filter((bot) => bot.defaultBot);
 const intros = (store: Store, bot: BotRecord) => (bot.tasks ?? []).flatMap((task) => store.messagesFor(task.threadId)).filter((message) => message.helperIntro);
 const boot = (store: Store) => ensureDefaultBot(store, { dataDir: DATA_DIR });
 /** Who the daily brief comes from, as the server picks it. */
@@ -26,7 +26,7 @@ function seededBefore(store: Store): BotRecord {
   return seeded;
 }
 
-describe("Dusk, every person's helper", () => {
+describe("Dusk, the person's helper", () => {
   beforeEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
 
   it("leaves an existing install's dusk bot and every other bot as they were on update, and makes no tako beside them", () => {

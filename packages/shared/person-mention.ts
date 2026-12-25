@@ -16,14 +16,14 @@ function tagMatches(rest: string, name: string): boolean {
 }
 
 /** The length of the person's tag at the start of `rest`, if one is there. A tie is the person's: "@Bob" means the
- * teammate Bob, not a bot of that name; only a longer bot name ("@Bob Bot") wins. */
+ * person Bob, not a bot of that name; only a longer bot name ("@Bob Bot") wins. */
 export function personTagAt(rest: string, personNames: readonly string[], botNames: readonly string[]): number | undefined {
   const bot = Math.max(0, ...botNames.filter((name) => name.trim() && tagMatches(rest, name)).map((name) => name.length));
   const person = Math.max(0, ...personNames.filter((name) => name.trim() && tagMatches(rest, name)).map((name) => name.length));
   return person > 0 && person >= bot ? person : undefined;
 }
 
-/** `text` with each tag a person takes blanked, offsets kept: the writer's own and every teammate's, a tie with a bot's
+/** `text` with each tag a person takes blanked, offsets kept: a tie with a bot's
  * name included. The tags left are the bots'. */
 export function withoutPersonTags(text: string, personNames: readonly string[], botNames: readonly string[]): string {
   let out = text;
@@ -64,25 +64,4 @@ function maskFences(text: string): string {
  * of the opening length and may cross line endings. */
 export function proseOnly(text: string): string {
   return maskFences(text).replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, (code) => code.replace(/[^\n]/g, " "));
-}
-
-/** A teammate on a Team Cloud as a tag can name them: `key` is their person key. */
-export interface MentionablePerson { key: string; names: readonly string[] }
-
-/** Each teammate's tags: their whole name, and their first name too when no other teammate shares it. */
-export function mentionablePeople(people: ReadonlyArray<{ key: string; name: string }>): MentionablePerson[] {
-  const clean = (name: string) => name.replace(/^@+/, "").replace(/\s+/g, " ").trim();
-  const usable = (name: string) => name.length > 0 && name.toLowerCase() !== PERSON_TAG && !RESERVED.has(name.toLowerCase());
-  const first = (name: string) => clean(name).split(" ")[0] ?? "";
-  const sharing = new Map<string, number>();
-  for (const person of people) {
-    const short = first(person.name).toLowerCase();
-    sharing.set(short, (sharing.get(short) ?? 0) + 1);
-  }
-  return people.map((person) => {
-    const whole = clean(person.name);
-    const short = first(person.name);
-    const names = [whole, ...(short !== whole && sharing.get(short.toLowerCase()) === 1 ? [short] : [])].filter(usable);
-    return { key: person.key, names };
-  }).filter((person) => person.names.length > 0);
 }

@@ -12,7 +12,7 @@ const MAUS = { id: "maus", name: "Dusk", defaultBot: {} } as BotRecord;
 const entry = (id: string, kind: string, extra: Partial<NotificationLogEntry> = {}): NotificationLogEntry =>
   ({ id, kind, botId: "pip", botName: "Pip", threadId: `t-${id}`, title: `Title ${id}`, body: `Body ${id}`, at: NOW - 5 * 60_000, read: false, ...extra }) as NotificationLogEntry;
 
-function setup(entries: NotificationLogEntry[], bots: BotRecord[] = [MAUS], team = false) {
+function setup(entries: NotificationLogEntry[], bots: BotRecord[] = [MAUS]) {
   const rows = entries.map((row) => ({ ...row }));
   const announceRead = vi.fn();
   const host: NotificationsHost = {
@@ -21,7 +21,6 @@ function setup(entries: NotificationLogEntry[], bots: BotRecord[] = [MAUS], team
     markRead: (ids) => { for (const id of ids) rows.find((row) => row.id === id)!.read = true; },
     announceRead,
     now: () => NOW,
-    team: () => team,
   };
   return { host, rows, announceRead };
 }
@@ -79,22 +78,14 @@ describe("marking read", () => {
 });
 
 describe("who may", () => {
-  it("is Dusk alone, and on a personal install", () => {
+  it("is Dusk alone", () => {
     const pip = { id: "pip", name: "Pip" } as BotRecord;
     const chief = { id: "chief", name: "Chief", chiefOfStaff: true } as BotRecord;
-    const own = { id: "ada", name: "Dusk", defaultBot: { person: "ada@example.com" } } as BotRecord;
-    const { host, rows } = setup([entry("a", "done")], [MAUS, pip, chief, own]);
-    for (const id of ["pip", "chief", "ada", "missing"]) {
+    const { host, rows } = setup([entry("a", "done")], [MAUS, pip, chief]);
+    for (const id of ["pip", "chief", "missing"]) {
       expect(listUnread(host, id)).toEqual({ ok: false, error: "Only the person's helper reads notifications in chat." });
       expect(markRead(host, id, ["a"])).toMatchObject({ ok: false });
     }
-    expect(rows[0]!.read).toBe(false);
-  });
-
-  it("refuses on any shared workspace, even for a Dusk with no person", () => {
-    const { host, rows } = setup([entry("a", "done")], [MAUS], true);
-    expect(listUnread(host, "maus")).toMatchObject({ ok: false, error: expect.stringContaining("read in the app") });
-    expect(markRead(host, "maus", ["a"])).toMatchObject({ ok: false });
     expect(rows[0]!.read).toBe(false);
   });
 

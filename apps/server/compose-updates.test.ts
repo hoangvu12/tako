@@ -9,7 +9,6 @@ function fixture() {
   const check = vi.fn(async (): Promise<UpdateCheck> => ({ current: "0.2.22", latest: "0.2.23", install: "docker", available: true }));
   const state: ComposeUpdateStatus = { automatic: false, phase: "idle", supported: true };
   const idle = vi.fn(() => true);
-  const eligible = vi.fn(() => true);
   let claim: { action?: string; permit?: string } | null = null;
   const host = vi.fn(async (_path: string, token?: string) => {
     if (token) {
@@ -18,8 +17,8 @@ function fixture() {
     }
     return state;
   });
-  const service: ReturnType<typeof createComposeUpdates> = createComposeUpdates({ check, eligible, idle, reserve: () => gate.reserveUpdate(idle), host });
-  return { gate, check, state, idle, eligible, host, service, claim: () => claim };
+  const service: ReturnType<typeof createComposeUpdates> = createComposeUpdates({ check, idle, reserve: () => gate.reserveUpdate(idle), host });
+  return { gate, check, state, idle, host, service, claim: () => claim };
 }
 
 describe("Compose updater handoff", () => {
@@ -59,8 +58,8 @@ describe("Compose updater handoff", () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it("checks automatically only with an eligible owner, a working opted-in helper and an idle server", async () => {
-    const { service, state, idle, eligible, check, claim } = fixture();
+  it("checks automatically only with a working opted-in helper and an idle server", async () => {
+    const { service, state, idle, check, claim } = fixture();
     await service.tick();
     state.automatic = true;
     state.supported = false;
@@ -72,10 +71,7 @@ describe("Compose updater handoff", () => {
     idle.mockReturnValue(false);
     await service.tick();
     idle.mockReturnValue(true);
-    eligible.mockReturnValue(false);
-    await service.tick();
     expect(check).not.toHaveBeenCalled();
-    eligible.mockReturnValue(true);
     await service.tick();
     expect(claim()?.action).toBe("auto");
   });

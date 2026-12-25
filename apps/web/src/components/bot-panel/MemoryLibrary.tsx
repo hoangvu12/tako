@@ -8,7 +8,7 @@ import {
   type LibraryImportReport, type NewFact, type WorldKind,
 } from "@/lib/memory-library";
 import type { LocaleKey } from "@/locales";
-import { useStore, type Bot } from "@/state/store";
+import { type Bot } from "@/state/store";
 import { useAskOnBotDevice } from "../AskConfirm";
 import { Card, FormDialog, FormField, NavRow, NoteRow, rowCls } from "../ListRows";
 import { SettingsSelect } from "../SettingsSelect";
@@ -90,7 +90,7 @@ function FactList({ facts, named, writer, editable, library }: {
 
 const LEGACY_TYPES = new Set(["profile", "journal"]);
 
-function SearchResults({ bot, query, library, editable, onClear }: { bot: Bot; query: string; library: MemoryLibraryState; editable: boolean; onClear: () => void }) {
+function SearchResults({ bot, query, library, onClear }: { bot: Bot; query: string; library: MemoryLibraryState; onClear: () => void }) {
   const { facts, failed } = useLibrarySearch(bot.id, query, library.view);
   return (
     <Card data-sheet-group="memory-search">
@@ -102,7 +102,7 @@ function SearchResults({ bot, query, library, editable, onClear }: { bot: Bot; q
               <button type="button" className={rowButtonCls} onClick={onClear}>{t("botPanel.memory.clearSearch")}</button>
             </div>
           ) : facts.map((fact) => (
-            <FactRow key={fact.id} fact={fact} writer={fact.type === "user_profile"} action={editable && !LEGACY_TYPES.has(fact.type) && (
+            <FactRow key={fact.id} fact={fact} writer={fact.type === "user_profile"} action={!LEGACY_TYPES.has(fact.type) && (
               <RowIconButton reveal endsRow icon="trash" data-modal-action="forget" label={forgetLabel(fact.text)} disabled={library.working} onClick={() => void library.forget(fact)} />
             )} />
           ))}
@@ -110,11 +110,11 @@ function SearchResults({ bot, query, library, editable, onClear }: { bot: Bot; q
   );
 }
 
-function ReviewCard({ bot, facts, library, editable }: { bot: Bot; facts: readonly LibraryFactView[]; library: MemoryLibraryState; editable: boolean }) {
+function ReviewCard({ bot, facts, library }: { bot: Bot; facts: readonly LibraryFactView[]; library: MemoryLibraryState }) {
   return (
     <Card data-sheet-group="memory-review" label={t("botPanel.memory.review")} footnote={t("botPanel.memory.reviewHint", { name: bot.name })}>
       {facts.map((fact) => (
-        <FactRow key={fact.id} fact={fact} action={editable && (
+        <FactRow key={fact.id} fact={fact} action={(
           <div className="flex shrink-0 gap-1">
             <button type="button" data-modal-action="keep" className={rowButtonCls} disabled={library.working} aria-label={t("botPanel.memory.keepLine", { note: clipped(fact.text) })} onClick={() => void library.keep(fact)}>{t("botPanel.memory.keep")}</button>
             <button type="button" data-modal-action="remove" className={rowButtonCls} disabled={library.working} aria-label={t("botPanel.memory.removeLine", { note: clipped(fact.text) })} onClick={() => void library.remove(fact)}>{t("botPanel.memory.remove")}</button>
@@ -131,13 +131,13 @@ function importedNote(report: LibraryImportReport): string {
   });
 }
 
-function LibrarySourceCard({ bot, library, editable }: { bot: Bot; library: MemoryLibraryState; editable: boolean }) {
+function LibrarySourceCard({ bot, library }: { bot: Bot; library: MemoryLibraryState }) {
   const askConfirm = useAskOnBotDevice();
   const view = library.view!;
   if (view.rolledBack) {
     return (
       <Card data-sheet-group="memory-source" footnote={t("botPanel.memory.rolledBack", { name: bot.name })}>
-        <NavRow data-sheet-row="memory-import" drill={false} disabled={!editable || library.working} title={t("botPanel.memory.bringBack")} onClick={() => void library.bringBack()} />
+        <NavRow data-sheet-row="memory-import" drill={false} disabled={library.working} title={t("botPanel.memory.bringBack")} onClick={() => void library.bringBack()} />
       </Card>
     );
   }
@@ -153,7 +153,7 @@ function LibrarySourceCard({ bot, library, editable }: { bot: Bot; library: Memo
   };
   return (
     <Card data-sheet-group="memory-source" footnote={importedNote(view.imported)}>
-      <NavRow data-sheet-row="memory-rollback" drill={false} disabled={!editable || library.working} title={t("botPanel.memory.useOldFiles")} onClick={() => void useOldFiles()} />
+      <NavRow data-sheet-row="memory-rollback" drill={false} disabled={library.working} title={t("botPanel.memory.useOldFiles")} onClick={() => void useOldFiles()} />
     </Card>
   );
 }
@@ -168,13 +168,12 @@ function newFact(choice: AddChoice, fact: string, name: string): NewFact {
   return { type: "world", fact, meta: { kind: choice, name } };
 }
 
-function AddFactDialog({ bot, library, shared, onClose }: { bot: Bot; library: MemoryLibraryState; shared: boolean; onClose: () => void }) {
+function AddFactDialog({ bot, library, onClose }: { bot: Bot; library: MemoryLibraryState; onClose: () => void }) {
   const [choice, setChoice] = useState<AddChoice>("behavior");
   const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const named = choice !== "behavior" && choice !== "user_profile";
-  const choices = ADD_CHOICES.filter((value) => shared || value !== "user_profile");
   const save = async () => {
     const problem = await library.add(newFact(choice, text.trim(), name.trim()));
     if (problem) setError(problem);
@@ -194,7 +193,7 @@ function AddFactDialog({ bot, library, shared, onClose }: { bot: Bot; library: M
       <FormField label={t("botPanel.memory.addKind")}>
         <SettingsSelect value={choice} aria-label={t("botPanel.memory.addKind")} data-settings-select="memory-add-kind" className="h-8! w-full max-w-none! justify-between rounded-[10px]! bg-ink/[0.08]! px-[9px]! text-ink!"
           onChange={(event) => setChoice(event.target.value as AddChoice)}
-          options={choices.map((value) => ({ value, label: t(`botPanel.memory.kind.${value}`) }))} />
+          options={ADD_CHOICES.map((value) => ({ value, label: t(`botPanel.memory.kind.${value}`) }))} />
       </FormField>
       {named && (
         <FormField label={t("botPanel.memory.addName")}>
@@ -212,9 +211,7 @@ function AddFactDialog({ bot, library, shared, onClose }: { bot: Bot; library: M
 export function MemoryLibrary({ bot, library }: { bot: Bot; library: MemoryLibraryState }) {
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
-  const editable = bot.yourAccess !== "view";
   const { view, readFailed, reload, error, forgotten, settleForgotten } = library;
-  const shared = !useStore().state.config?.team;
 
   if (!view) {
     return <Card data-sheet-group="memory">{readFailed ? <MemoryReadError readAgain={reload} /> : <NoteRow>{t("botPanel.ui.commonChecking")}</NoteRow>}</Card>;
@@ -224,12 +221,12 @@ export function MemoryLibrary({ bot, library }: { bot: Bot; library: MemoryLibra
   return (
     <>
       {readFailed && <Card><MemoryReadError readAgain={reload} /></Card>}
-      {view.review.length > 0 && <ReviewCard bot={bot} facts={view.review} library={library} editable={editable} />}
+      {view.review.length > 0 && <ReviewCard bot={bot} facts={view.review} library={library} />}
       <Card data-sheet-group="memory-find">
         <div className="px-[var(--row-x,8px)] py-[var(--row-y,6px)]"><SearchField value={query} onChange={setQuery} label={t("botPanel.memory.search")} /></div>
-        {editable && <NavRow data-sheet-row="add-note" title={t("botPanel.memory.add")} onClick={() => setAdding(true)} />}
+        <NavRow data-sheet-row="add-note" title={t("botPanel.memory.add")} onClick={() => setAdding(true)} />
       </Card>
-      {query.trim() ? <SearchResults bot={bot} query={query} library={library} editable={editable} onClear={() => setQuery("")} />
+      {query.trim() ? <SearchResults bot={bot} query={query} library={library} onClear={() => setQuery("")} />
         : groups.length === 0 ? (
           <Card data-sheet-group="memory">
             <EmptyNote tako={{ look: "wide-eyes" }} title={t("empty.memory.title")} className="py-6">{t("empty.memory.hint", { name: bot.name })}</EmptyNote>
@@ -237,12 +234,12 @@ export function MemoryLibrary({ bot, library }: { bot: Bot; library: MemoryLibra
         ) : groups.map((group, index) => (
           <Card key={group.id} data-sheet-group={`memory-${group.id}`} label={t(GROUP_TITLE[group.id])}
             footnote={hints[index] === hints[index + 1] ? undefined : hints[index]}>
-            <FactList facts={group.facts} named={group.id !== "rules" && group.id !== "about"} writer={group.id === "about"} editable={editable && !group.readOnly} library={library} />
+            <FactList facts={group.facts} named={group.id !== "rules" && group.id !== "about"} writer={group.id === "about"} editable={!group.readOnly} library={library} />
           </Card>
         ))}
       {error && <Card><NoteRow tone="warn">{error}</NoteRow></Card>}
-      <LibrarySourceCard bot={bot} library={library} editable={editable} />
-      <AnimatePresence>{adding && <AddFactDialog key="memory-add" bot={bot} library={library} shared={shared} onClose={() => setAdding(false)} />}</AnimatePresence>
+      <LibrarySourceCard bot={bot} library={library} />
+      <AnimatePresence>{adding && <AddFactDialog key="memory-add" bot={bot} library={library} onClose={() => setAdding(false)} />}</AnimatePresence>
       {forgotten && <UndoToast key={forgotten.id} text={t("botPanel.memory.forgotten")} failedText={t("botPanel.memory.undoFailed")}
         timeoutMs={DELETE_UNDO_MS} onUndo={forgotten.restore} onDone={settleForgotten} />}
     </>

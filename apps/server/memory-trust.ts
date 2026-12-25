@@ -68,13 +68,13 @@ export function readOutsideContent(path: readonly PathMessage[], opts: { whole?:
 }
 
 export type PersonLine = PathMessage & {
-  text?: string; webhookPost?: unknown; via?: unknown; relayed?: unknown; relay?: unknown; inbox?: unknown; from?: unknown; fromApp?: unknown;
+  text?: string; webhookPost?: unknown; via?: unknown; relayed?: unknown; inbox?: unknown; from?: unknown; fromApp?: unknown;
 };
 
 const PERSON_LINES = 60;
 
 export const typedByPerson = (message: PersonLine): boolean => message.role === "user" && message.kind === "text" && typeof message.text === "string"
-  && !message.peerAsk && !message.webhookPost && !message.relayed && !message.relay
+  && !message.peerAsk && !message.webhookPost && !message.relayed
   && !message.inbox && !message.from;
 
 export const typedInThisChat = (message: PersonLine): boolean => typedByPerson(message) && !message.fromApp && !routineStartOf(message);

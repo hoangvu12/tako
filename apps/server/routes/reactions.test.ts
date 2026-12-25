@@ -20,9 +20,8 @@ async function fixture(overrides: Partial<ReactionRouteDeps> = {}) {
   const deps: ReactionRouteDeps = {
     react: async (input) => {
       calls.push(input);
-      return { message: { ...MESSAGE, reactions: [{ emoji: input.emoji, by: input.reactor.by }] }, delivery: "started" };
+      return { message: { ...MESSAGE, reactions: [{ emoji: input.emoji, by: "user" }] }, delivery: "started" };
     },
-    reactorFor: () => ({ by: "p_alice", name: "alice@example.test" }),
     ...overrides,
   };
   const routes = [createReactionRoutes(deps)];
@@ -49,8 +48,8 @@ describe("POST /api/threads/:threadId/messages/:messageId/reactions", () => {
   it("reacts as the signed-in person, never as whoever the body names", async () => {
     const { calls, send } = await fixture();
     const sent = await send({ emoji: "👍", by: "bot-123", on: true });
-    expect(sent).toEqual({ status: 200, body: { message: { ...MESSAGE, reactions: [{ emoji: "👍", by: "p_alice" }] }, delivery: "started" } });
-    expect(calls).toEqual([{ auth: expect.objectContaining({ kind: "loopback" }), threadId: "t1", messageId: "m1", emoji: "👍", reactor: { by: "p_alice", name: "alice@example.test" }, on: true }]);
+    expect(sent).toEqual({ status: 200, body: { message: { ...MESSAGE, reactions: [{ emoji: "👍", by: "user" }] }, delivery: "started" } });
+    expect(calls).toEqual([{ auth: expect.objectContaining({ kind: "loopback" }), threadId: "t1", messageId: "m1", emoji: "👍", on: true }]);
   });
 
   it("takes a reaction however a client or channel spells it", async () => {

@@ -14,7 +14,6 @@ import { distillChunks, distillLines } from "../../../../packages/shared/memory-
 import { GrokImportError } from "../../../../packages/shared/grok-import";
 import { copyText } from "./copy-text";
 import type { SaveFacts } from "./grok-move";
-import { saveTeamProfile } from "./own-profile";
 import { savedHereIfAllowed } from "@/lib/saved";
 
 export { isNotesPrompt, looksLikeNotes };
@@ -215,7 +214,6 @@ const aboutLines = (text: string) => text.split("\n").map((line) => line.replace
 export interface NotesContext {
   bots: readonly Bot[];
   aboutMe: string;
-  team: boolean;
   /** The first bot, whose memory keeps what the other AI remembered. */
   firstBotId: string | null;
   /** The bot whose chat the notes were pasted or dropped into: it says it got them, works through them on its working
@@ -239,10 +237,8 @@ export interface NotesOutcome {
   skills?: number;
 }
 
-async function writeAboutMe(text: string, context: Pick<NotesContext, "team" | "dispatch">): Promise<string> {
-  const profile = context.team
-    ? await saveTeamProfile({ aboutMe: text })
-    : (await api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify({ profile: { aboutMe: text } }), timeoutMs: 10_000 })).profile;
+async function writeAboutMe(text: string, context: Pick<NotesContext, "dispatch">): Promise<string> {
+  const { profile } = await api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify({ profile: { aboutMe: text } }), timeoutMs: 10_000 });
   const saved = profile?.aboutMe ?? text;
   context.dispatch({ type: "profileSaved", profile: { aboutMe: saved } });
   return saved;
@@ -250,7 +246,7 @@ async function writeAboutMe(text: string, context: Pick<NotesContext, "team" | "
 
 /** About me as one place for facts about the person, whichever app or bot they came from: each fact once, under a
  * heading for the app. Keeps the text it saved, so several apps in a row add to each other rather than overwrite. */
-export function aboutMeSaver(context: Pick<NotesContext, "aboutMe" | "team" | "dispatch">): SaveFacts {
+export function aboutMeSaver(context: Pick<NotesContext, "aboutMe" | "dispatch">): SaveFacts {
   let current = context.aboutMe;
   let room = ABOUT_ME_MOVE_CAP;
   let queue: Promise<unknown> = Promise.resolve();

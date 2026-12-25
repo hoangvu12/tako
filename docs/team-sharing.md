@@ -17,8 +17,8 @@ else to add in **Templates → Import**. Nothing in Tako writes one any more.
 - **Connector requirements**, as labels only.
 - **Preset bots** ([presets.md](presets.md)).
 
-The format has no field for chat history, keys and passwords, model choices,
-computers, or who can see each bot.
+The format has no field for chat history, keys and passwords, model choices
+or computers.
 
 ## Adding a shared team
 

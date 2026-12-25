@@ -9,7 +9,6 @@ export function createNewChat(deps: {
   /** The bot's own notes about the person this chat is for. */
   notes(botId: string, threadId: string): string;
   language(threadId: string): string | undefined;
-  /** False where the bot's other conversations may be other people's (a Team Cloud): the greeting reads none of them. */
   /** The bot's one-shot writer, booked to the usage ledger; null when it has none. */
   writer(botId: string): ((prompt: string, options: { signal: AbortSignal; timeoutMs: number }) => Promise<string>) | null;
   /** The plain line written when no greeting comes back in time. */

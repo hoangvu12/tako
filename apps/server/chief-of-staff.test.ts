@@ -56,13 +56,10 @@ describe("chiefOfStaffSystemPrompt", () => {
     expect(prompt).not.toContain("End your turn after the proposal:");
   });
 
-  it("tells a place's Dusk that is not the Chief that the person's day and brief are its own, and a member's that they are not", () => {
+  it("tells a place's Dusk that is not the Chief that the person's day and brief are its own", () => {
     const place = chiefOfStaffSystemPrompt("maus", [{ id: "maus", name: "Dusk", defaultBot: {} }], true);
     expect(place).toContain("but you are not the Chief. Keeping an eye");
     expect(place).toContain("Keeping an eye on the person's day and their daily brief are yours.");
-    const member = chiefOfStaffSystemPrompt("maus", [{ id: "maus", name: "Dusk", defaultBot: { person: "ada@example.test" } }], true);
-    expect(member).toContain("but you are not the Chief: the daily brief stays with the Chief.");
-    expect(member).not.toContain("daily brief are yours");
   });
 });
 

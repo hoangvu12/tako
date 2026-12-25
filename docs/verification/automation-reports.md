@@ -15,7 +15,7 @@ These still work apart, in a hidden conversation no list shows, and report
 into the starred chat as described below: a webhook's or app event's run
 (words from outside stay in the conversation they came into), a read-and-draft
 run, one that delivers to the brief, and wherever the chat is not provably the
-owner's alone: a shared workspace or a device paired with less than admin, a
+owner's alone: a device paired with less than admin, a
 routine someone other than the owner wrote on a Cloud. What an
 apart run leaves in the chat it reports to:
 
@@ -117,8 +117,6 @@ person's running turn, a question copied into the chat and answered there, by a 
 a `NEEDS INPUT` answer (typed or a 👍) reaching the bot with the report in its context, a
 webhook run, failures said once, and a person's turn in a
 waiting run's conversation.
-On a shared workspace, only someone who may answer in the chat a run reports
-to can answer the copy of its card there (`apps/server/card-answerers.e2e.test.ts`).
 
 ## In the real renderer
 

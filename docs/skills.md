@@ -103,8 +103,7 @@ thread, also when the bot asks first. The bot's approval level still sets the
 mode, so `defaultMode` is not taken. A plugin's MCP servers are not started.
 
 The other engines keep what they load by themselves, and only lose the bot's
-skills. An engine that works without files always uses the bot's skills. On a
-Team Cloud the server's own folders are not the person's, so nothing is added.
+skills. An engine that works without files always uses the bot's skills.
 
 ## A bot's workspace folder
 

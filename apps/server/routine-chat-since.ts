@@ -124,16 +124,16 @@ export function chatSinceBlock(routine: Pick<Routine, "id">, lines: readonly Cha
 }
 
 export interface RoutineChatGate {
-  onePerson?(): boolean;
+  onlyFullAccess?(): boolean;
   /** The bot's own one-on-one chat, open or archived. */
   botChat(botId: string, threadId: string): boolean;
 }
 
-/** Security invariant: only the words of the person who owns the routine reach its runs: never on a shared
- * workspace. */
+/** Security invariant: only the words of the person who owns the routine reach its runs: never
+ * while a chat-only device is signed in. */
 export function readableRoutineChat(gate: RoutineChatGate, routine: Pick<Routine, "id" | "botId">, threadId: string): boolean {
   if (!gate.botChat(routine.botId, threadId)) return false;
-  return gate.onePerson?.() ?? false;
+  return gate.onlyFullAccess?.() ?? false;
 }
 
 /** The blocks a run of a bot's routine gets about what happened since its earlier runs: their failures and the person's

@@ -193,8 +193,8 @@ describe("named links into the bot panel", () => {
     expect(host.querySelector("[data-stub-advanced]")).not.toBeNull();
   });
 
-  it("lands model, usage, history and visibility links on the Details tab, with no Advanced page", async () => {
-    for (const section of ["model", "usage", "history", "visibility", "overview"] as const) {
+  it("lands model, usage and history links on the Details tab, with no Advanced page", async () => {
+    for (const section of ["model", "usage", "history", "overview"] as const) {
       openBotSettings(fixture.dispatch, section);
       render(section);
       await settle();
@@ -276,7 +276,7 @@ describe("the chat header's pill", () => {
     document.body.append(header);
     const headerRoot = createRoot(header);
     const onToggle = vi.fn();
-    flushSync(() => headerRoot.render(createElement(ChatHeadPill, { bot: withTasks, avatar: { state: "idle" }, privacy: null, onToggle, ...props })));
+    flushSync(() => headerRoot.render(createElement(ChatHeadPill, { bot: withTasks, avatar: { state: "idle" }, onToggle, ...props })));
     return { header, onToggle, done: () => { flushSync(() => headerRoot.unmount()); header.remove(); } };
   };
 
@@ -327,16 +327,6 @@ describe("the chat header's pill", () => {
       expect(untitled.header.querySelector("[data-chathead-conversation]")!.textContent).toBe("New conversation");
     } finally {
       untitled.done();
-    }
-  });
-
-  it("says who can read a team chat", () => {
-    const quiet = pill({ bot: { ...withTasks, tasks: withTasks.tasks!.map((task) => ({ ...task, unread: false })) }, privacy: { kind: "private" } });
-    try {
-      expect(quiet.header.querySelector("[data-chathead-elsewhere]")).toBeNull();
-      expect(quiet.header.querySelector('[data-chathead-privacy="private"]')!.textContent).toBe("Private · only you");
-    } finally {
-      quiet.done();
     }
   });
 });

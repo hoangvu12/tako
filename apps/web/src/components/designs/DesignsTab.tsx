@@ -53,7 +53,7 @@ export function DesignsTab({ bot }: { bot: Bot }) {
           )}
           {shows === "empty" && <PanelEmpty data-panel-empty="designs" tako={{ look: "glasses" }} title={t("design.list.empty")}>{t("design.list.emptyHint", { name: bot.name })}</PanelEmpty>}
           {Array.isArray(read) && read.length > 0 && (
-            <Designs botId={bot.id} designs={read} editable={bot.yourAccess !== "view"} onOpen={open} onRename={setRenaming} onDelete={setDeleting} />
+            <Designs botId={bot.id} designs={read} onOpen={open} onRename={setRenaming} onDelete={setDeleting} />
           )}
         </motion.div>
       </AnimatePresence>
@@ -80,7 +80,7 @@ interface Actions {
   onDelete: (design: DesignSummary) => void;
 }
 
-const Designs = memo(function Designs({ designs, ...rest }: { botId: string; designs: DesignSummary[]; editable: boolean } & Actions) {
+const Designs = memo(function Designs({ designs, ...rest }: { botId: string; designs: DesignSummary[] } & Actions) {
   const now = useRelativeNow();
   const reduced = useMotionReduced();
   const order = designs.map(({ id }) => id).join();
@@ -97,7 +97,7 @@ const Designs = memo(function Designs({ designs, ...rest }: { botId: string; des
   );
 });
 
-const Tile = memo(function Tile({ botId, design, when, editable, onOpen, onRename, onDelete }: { botId: string; design: DesignSummary; when: string; editable: boolean } & Actions) {
+const Tile = memo(function Tile({ botId, design, when, onOpen, onRename, onDelete }: { botId: string; design: DesignSummary; when: string } & Actions) {
   return (
     <>
       <button
@@ -113,21 +113,19 @@ const Tile = memo(function Tile({ botId, design, when, editable, onOpen, onRenam
         <span dir="auto" data-tip-clipped={design.name} className="mt-2 max-w-full truncate px-0.5 text-[14px] font-medium leading-5 text-ink">{design.name}</span>
         <span className="max-w-full truncate px-0.5 text-[13px] leading-[18px] text-ink-secondary">{when}</span>
       </button>
-      {editable && (
-        <div className="absolute end-1.5 top-1.5 opacity-0 transition-opacity duration-[120ms] focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 touch:opacity-100">
-          <SidebarPopoverMenu
-            grok
-            align="end"
-            ariaLabel={t("design.list.menu", { name: design.name })}
-            triggerClassName={cn("flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:size-9", ELEVATED_FLOAT, ELEVATED_HOVER)}
-            renderTrigger={() => <Ellipsis size={14} aria-hidden="true" />}
-            items={[
-              { key: "rename", label: t("design.list.rename"), icon: <Pencil size={14} aria-hidden="true" />, onSelect: () => onRename(design) },
-              { key: "delete", label: t("common.delete"), icon: <Trash2 size={14} aria-hidden="true" />, separatorBefore: true, onSelect: () => onDelete(design) },
-            ]}
-          />
-        </div>
-      )}
+      <div className="absolute end-1.5 top-1.5 opacity-0 transition-opacity duration-[120ms] focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 touch:opacity-100">
+        <SidebarPopoverMenu
+          grok
+          align="end"
+          ariaLabel={t("design.list.menu", { name: design.name })}
+          triggerClassName={cn("flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:size-9", ELEVATED_FLOAT, ELEVATED_HOVER)}
+          renderTrigger={() => <Ellipsis size={14} aria-hidden="true" />}
+          items={[
+            { key: "rename", label: t("design.list.rename"), icon: <Pencil size={14} aria-hidden="true" />, onSelect: () => onRename(design) },
+            { key: "delete", label: t("common.delete"), icon: <Trash2 size={14} aria-hidden="true" />, separatorBefore: true, onSelect: () => onDelete(design) },
+          ]}
+        />
+      </div>
     </>
   );
 });

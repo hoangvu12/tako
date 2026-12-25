@@ -26,7 +26,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "other" } }, ready: true }),
 }));
-vi.mock("@/lib/cloud-guest", () => ({ useReactor: () => "user" }));
 vi.mock("./ModelPicker", () => ({ ModelPicker: () => null }));
 // the working line's hooks come and go with the turn, which would shift every ref the fixture keeps by call order
 vi.mock("./TurnPresence", async (importOriginal) => ({ ...await importOriginal<typeof import("./TurnPresence")>(), TurnPresence: () => null }));

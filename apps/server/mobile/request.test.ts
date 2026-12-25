@@ -103,15 +103,12 @@ it("keeps unknown-origin refusal and rejects revoked mobile bearers", () => {
   expect(revoked.res.getHeader("access-control-allow-origin")).toBeUndefined();
 });
 
-it("strips viewer tokens before restrictions run and preserves the other parameters", () => {
+it("strips viewer tokens and preserves the other parameters", () => {
   const { req, url, options } = request({ origin: origins[0], upgrade: "websocket" }, "GET", `${viewer}?access_token=${phone.token}&rfb=server`);
-  const result = resolveRequestAuth(req, { ...options, restricted: (_session, _method, _path, checked) => {
-    expect(checked.searchParams.has("access_token")).toBe(false);
-    expect(req.url).toBe(`${viewer}?rfb=server`);
-    return "restricted session";
-  } });
+  const result = resolveRequestAuth(req, options);
+  expect(req.url).toBe(`${viewer}?rfb=server`);
   expect(url.search).toBe("?rfb=server");
-  expect(result).toMatchObject({ auth: null, status: 403, error: "restricted session" });
+  expect(result.auth?.kind).toBe("session");
 });
 
 it("does not accept query tokens on ordinary HTTP routes or use cookies after a bad token", () => {

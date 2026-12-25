@@ -35,7 +35,6 @@ export interface McpSignInCardDeps {
   answer(threadId: string, messageId: string, text: string): boolean;
   /** A newer card replaced `from`: a turn parked on it waits on `to`. */
   followCard(threadId: string, from: string, to: string): void;
-  threadVisible(auth: RequestAuth, threadId: string): boolean;
   /** A sign-in finished: whatever shows sign-in state refreshes. */
   changed(): void;
 }
@@ -238,7 +237,7 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
     /** The card's authorize, status, resume and dismiss, as the connector-card routes take them. */
     async route(action: string, method: string, at: { auth: RequestAuth; req: IncomingMessage; threadId: string; message: Message }): Promise<Reply> {
       const card = at.message;
-      if (!isMcpSignInCard(card) || !deps.threadVisible(at.auth, at.threadId)) return NO_CARD;
+      if (!isMcpSignInCard(card)) return NO_CARD;
       if (action === "authorize" && method === "POST") return authorize(at.auth, at.req, at.threadId, card);
       if (action === "status" && method === "GET") return status(at.threadId, card);
       if (action === "resume" && method === "POST") {

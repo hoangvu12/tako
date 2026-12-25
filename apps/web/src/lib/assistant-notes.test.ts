@@ -98,7 +98,7 @@ describe("waiting for notes from another AI", () => {
 describe("facts the moved bots knew about the person", () => {
   it("read as one list in About me, however many bots from one app knew them", async () => {
     f.api.mockImplementation(async (_path: string, init?: { body?: string }) => ({ profile: JSON.parse(init!.body!).profile }));
-    const save = aboutMeSaver({ aboutMe: "I run a studio.", team: false, dispatch: vi.fn() });
+    const save = aboutMeSaver({ aboutMe: "I run a studio.", dispatch: vi.fn() });
     await save(["Name: Priya Lennox", "Time zone: Europe/London"], "Grok Bot");
     await save(["Name: Priya Lennox", "Wants briefs under 600 words"], "Grok Bot");
     await save(["Prefers UK spelling"], "Grok Bot");
@@ -120,7 +120,7 @@ describe("bringing notes in", () => {
     });
     f.runBotMove.mockResolvedValue([{ report: { bots: [{ id: "r" }], failed: [] } }]);
     const dispatch = vi.fn();
-    const outcome = await importNotes(`Here you go:\n${notes()}`, { bots: [], aboutMe: "I bake.", team: false, firstBotId: "dusk", dispatch });
+    const outcome = await importNotes(`Here you go:\n${notes()}`, { bots: [], aboutMe: "I bake.", firstBotId: "dusk", dispatch });
     const about = JSON.parse(f.api.mock.calls.find(([path]) => path === "/api/config")![1].body).profile.aboutMe;
     expect(about).toMatch(/^I bake\.\n\n- \d{4}-\d{2}-\d{2} · learned by Claude · Name is Sam\./);
     expect(about).toContain("Be brief.");
@@ -145,7 +145,7 @@ describe("bringing notes in", () => {
     f.runBotMove.mockResolvedValue([{ report: { bots: [], failed: [] } }]);
     const part2 = notes({ version: 2, about_me: { basics: ["Name is Sam."] }, memories: [], open_threads: ["Pick a payment provider."], bots: [recipe] });
     const outcome = await importNotes(part2, {
-      bots: [{ id: "recipe", name: "Recipe helper", installedPackage: { id: packageId } } as never], aboutMe: "", team: false, firstBotId: "dusk", dispatch: vi.fn(),
+      bots: [{ id: "recipe", name: "Recipe helper", installedPackage: { id: packageId } } as never], aboutMe: "", firstBotId: "dusk", dispatch: vi.fn(),
     });
     expect(library.kept.get("dusk:memory/open-threads-from-claude.md")).toContain("- Pick a payment provider.");
     expect(library.kept.get("recipe:memory/notes-from-claude.md"), "the bot from part 1 gets part 2's memories").toContain("- Sam bakes sourdough.");
@@ -166,7 +166,7 @@ describe("bringing notes in", () => {
     });
     const said = () => f.api.mock.calls.filter(([path]) => path === "/api/bots/dusk/import-note").map(([, init]) => JSON.parse(init.body));
     let about = "";
-    const context = () => ({ bots: [], aboutMe: about, team: false, firstBotId: "dusk", dispatch: (action: Action) => { if (action.type === "profileSaved") about = action.profile.aboutMe ?? about; } });
+    const context = () => ({ bots: [], aboutMe: about, firstBotId: "dusk", dispatch: (action: Action) => { if (action.type === "profileSaved") about = action.profile.aboutMe ?? about; } });
     const text = notes({ bots: [] });
     await importNotes(text, context());
     f.api.mockClear();
@@ -187,7 +187,7 @@ describe("bringing notes in", () => {
       return library.answer(path, init) ?? { ok: true };
     });
     f.runBotMove.mockImplementation(async () => [{ report: { bots: [{ id: "r", name: "Recipe helper", routines: 0 }], failed: [] } }]);
-    const context = { bots: [], aboutMe: "", team: false, firstBotId: "dusk", dispatch: vi.fn() };
+    const context = { bots: [], aboutMe: "", firstBotId: "dusk", dispatch: vi.fn() };
     const [first, second] = await Promise.all([importNotes(notes(), context), importNotes(notes(), context, { via: "drop" })]);
     expect(second).toBe(first);
     expect(f.runBotMove).toHaveBeenCalledOnce();
@@ -207,7 +207,7 @@ describe("bringing notes in", () => {
       if (path === "/api/config") return { profile: JSON.parse(init!.body!).profile };
       return library.answer(path, init) ?? { ok: true };
     });
-    const outcome = await importNotes(notes({ about_me: [...long, ...short], instructions: "", bots: [] }), { bots: [], aboutMe: "", team: false, firstBotId: "dusk", dispatch: vi.fn() });
+    const outcome = await importNotes(notes({ about_me: [...long, ...short], instructions: "", bots: [] }), { bots: [], aboutMe: "", firstBotId: "dusk", dispatch: vi.fn() });
     expect(library.kept.get("dusk:memory/about-you-from-claude.md")).toEqual(expect.arrayContaining([...long, ...short.slice(-2)].map((fact) => `- ${fact}`)));
     expect(outcome).toMatchObject({ facts: 80, aboutInMemory: 12 });
     expect(notesOutcomeLine(outcome)).toBe("Brought in from Claude: 80 things about you, 12 more things about you, kept in memory, and 1 memory.");
@@ -233,7 +233,7 @@ describe("bringing notes in", () => {
       "## Someday", "- Schedule: whenever it rains", "~~~text", "Tell me to take an umbrella.", "~~~",
       "# Skills", "## Tone check", "- When to use: before I send an email", "~~~text", "Flag anything curt.", "~~~", "", "END OF DUSK BOT NOTES",
     ].join("\n");
-    const context = { bots: [], aboutMe: "", team: false, firstBotId: "dusk", dispatch: vi.fn() };
+    const context = { bots: [], aboutMe: "", firstBotId: "dusk", dispatch: vi.fn() };
     const outcome = await importNotes(md, context);
     expect(routines).toEqual([{ id: "r0", botId: "dusk", name: "Morning brief", prompt: "Summarize my inbox.", enabled: false, schedule: { type: "cron", expression: "0 8 * * 1-5", timeZone: "Europe/Lisbon" } }]);
     const skill = JSON.parse(f.api.mock.calls.find(([path]) => path === "/api/bots/dusk/skill-template")![1].body);
@@ -267,7 +267,7 @@ describe("bringing notes in", () => {
 });
 
 describe("the notes file in Downloads", () => {
-  const context = () => ({ bots: [], aboutMe: "", team: false, firstBotId: "dusk", dispatch: vi.fn() });
+  const context = () => ({ bots: [], aboutMe: "", firstBotId: "dusk", dispatch: vi.fn() });
   const serve = (files: Array<{ name: string; modifiedAt: number; text: string }>) => {
     const library = notesLibrary();
     f.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => {

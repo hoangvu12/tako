@@ -81,7 +81,6 @@ async function setup(options: { origins?: string[]; lifetimeMs?: number } = {}) 
       answers.push({ messageId, text });
       return true;
     },
-    threadVisible: () => true,
     changed: () => {},
   });
 

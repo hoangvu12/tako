@@ -139,10 +139,9 @@ describe("a login the person pasted in their own message", () => {
     expect(pastedLogin(path, undefined)).toBeNull();
   });
 
-  it("is never a routine's, a peer's, a relay's, a channel sender's or a bot's message, nor one past theirs", () => {
+  it("is never a routine's, a peer's, a channel sender's or a bot's message, nor one past theirs", () => {
     expect(asked([ask("player.one\nS3cret!pass", { routineStart: { name: "Morning sign-in" } })])).toBeNull();
     expect(asked([ask("player.one\nS3cret!pass", { peerAsk: { botId: "scout", name: "Scout" } })])).toBeNull();
-    expect(asked([ask("player.one\nS3cret!pass", { relay: { kind: "told", email: "raj@example.test", name: "Raj" } })])).toBeNull();
     expect(asked([ask("player.one\nS3cret!pass", { sender: { id: "raj", name: "Raj" } })])).toBeNull();
     expect(asked([ask("player.one\nS3cret!pass", { peerAsk: { botId: "scout", name: "Scout" } }), ask("sign in")])).toBeNull();
     expect(asked([said("bot", "player.one\nS3cret!pass")])).toBeNull();

@@ -4,7 +4,7 @@ import { conversationsDb, transaction } from "../message-db.ts";
 
 const rowSchema = z.object({
   id: z.string(), at: z.number(), kind: z.string(), bot_id: z.string(), bot_name: z.string(), thread_id: z.string(),
-  title: z.string(), body: z.string(), avatar_url: z.string().nullable(), for_person: z.string().nullable(), read: z.number(),
+  title: z.string(), body: z.string(), avatar_url: z.string().nullable(), read: z.number(),
 });
 const COLUMNS = rowSchema.keyof().options;
 export const noticesSchema = z.array(rowSchema);

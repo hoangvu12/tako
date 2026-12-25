@@ -3,15 +3,13 @@ import type { Message } from "@/state/store";
 import { yesSettles } from "../../../../packages/shared/typed-yes";
 import { t } from "./i18n";
 
-const asker = ({ from, inbox }: Message): string => JSON.stringify([inbox?.from.botId ?? from?.botId, inbox?.origin?.threadId]);
-
 export function isAppRequest({ card }: Message): boolean {
   return Boolean(card?.appAction) && yesSettles(card) && !card?.outboundRequest && !card?.send;
 }
 
 export function allowAllCovers(shown: Pending, waiting: readonly Pending[]): Pending[] {
   if (!isAppRequest(shown.message)) return [];
-  const covered = waiting.filter(({ message }) => isAppRequest(message) && asker(message) === asker(shown.message));
+  const covered = waiting.filter(({ message }) => isAppRequest(message) && message.from?.botId === shown.message.from?.botId);
   return covered.length > 1 ? covered : [];
 }
 

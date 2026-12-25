@@ -76,7 +76,6 @@ export function exportVaultCopy(deps: {
 /**
  *   POST /api/vault-copy/export  { logins?, secrets?, onePassword? }  the chosen items with their values
  *   POST /api/saved-secrets      { label, bots, sealed }              keep one copied or pasted secret, in Home's Vault
- * A Team Cloud has neither.
  */
 export function createVaultCopyRoutes(deps: {
   logins: Pick<LoginStore, "get" | "onePasswordToken" | "onePasswordGrants">;

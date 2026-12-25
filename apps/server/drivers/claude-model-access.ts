@@ -61,8 +61,8 @@ export function withOrgBlocks(catalog: ModelCatalog, blocked: ReadonlySet<string
 
 type AccountEnv = Record<string, string | undefined>;
 
-/** Keeps the catalog in step with the account config. `environments` names every place the CLI may have written it: on a
- * Team Cloud each audience's engine home holds its own copy of the same organization's answer, and the newest speaks. */
+/** Keeps the catalog in step with the account config. `environments` names every place the CLI may have written it, and the newest
+ * answer speaks. */
 export function createOrgModelBlocks(
   environments: () => AccountEnv[],
   apply: (blocked: ReadonlySet<string>) => void,

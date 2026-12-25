@@ -27,7 +27,7 @@ const SETTINGS: AppSettingsSection[] = [
 ];
 const PANEL: BotSettingsSection[] = [
   "overview", "identity", "soul", "skills", "memory", "library", "routines", "access", "model", "permissions", "voice",
-  "visibility", "history", "usage", "computer",
+  "history", "usage", "computer",
 ];
 /** Store actions that open a dialog or sheet of their own. */
 const DIALOGS: Record<string, string> = {

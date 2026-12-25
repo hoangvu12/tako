@@ -54,8 +54,7 @@ describe("a bot's own server where it works", () => {
     expect(await renderField(makeBot({ computer: "local", vpsAlias: "nas-vm" }))).toContain('value="nas-vm"');
   });
 
-  it("is not offered to a viewer or in a draft", async () => {
-    expect(await renderField(makeBot({ yourAccess: "view" }))).toBe("");
+  it("is not offered in a draft", async () => {
     expect(await renderField(makeBot(), true)).toBe("");
   });
 

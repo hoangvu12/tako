@@ -1,4 +1,3 @@
-import { defaultBotPerson } from "../../../packages/shared/default-bot.ts";
 import { sectionKey, type BotRecord, type Store } from "../store.ts";
 
 /** The Chief of the whole workspace, or the first Chief there is. */
@@ -7,7 +6,6 @@ export function mainChief(store: Pick<Store, "bots">): BotRecord | null {
   return chiefs.find((bot) => sectionKey(bot.section) === "") ?? chiefs[0] ?? null;
 }
 
-/** Security invariant: never a Team Cloud member's Dusk, which would read the inbox of the place it shares. */
 export function proactiveOwner(store: Pick<Store, "bots">): BotRecord | null {
-  return store.bots.find((bot) => bot.defaultBot && !defaultBotPerson(bot) && !bot.hidden) ?? mainChief(store);
+  return store.bots.find((bot) => bot.defaultBot && !bot.hidden) ?? mainChief(store);
 }

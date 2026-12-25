@@ -44,9 +44,9 @@ const asking = (server, { signal = new AbortController().signal, onUpdate = () =
   server.talk.ask({ chat: CHAT, text: "hi", sendId: "s1", signal, onUpdate });
 
 test("findDusk picks this computer's Dusk, else the Chief of Staff", () => {
-  const mine = { id: "m", defaultBot: {} }, member = { id: "p", defaultBot: { person: "a@b.test" } }, chief = { id: "c", chiefOfStaff: true };
-  assert.equal(findDusk([member, chief, mine]).id, "m");
-  assert.equal(findDusk([member, chief]).id, "c");
+  const mine = { id: "m", defaultBot: {} }, chief = { id: "c", chiefOfStaff: true };
+  assert.equal(findDusk([chief, mine]).id, "m");
+  assert.equal(findDusk([chief]).id, "c");
   assert.equal(findDusk([{ id: "x" }, { ...chief, hidden: true }]), null);
 });
 

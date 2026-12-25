@@ -79,7 +79,7 @@ export function skillWarning(warning: string): string {
   return known ? warning.slice(0, -SKILL_WARNINGS[known].length) + t(`appSkills.found.${known}`) : warning;
 }
 
-export const switchesLocked = (bot: Bot) => bot.yourAccess === "view" || bot.deviceOffline === true;
+export const switchesLocked = (bot: Bot) => bot.deviceOffline === true;
 export const switchLocked = (bot: Bot, skill: AppSkillWire) => switchesLocked(bot) || (skill.waiting === "read" && !switchIsOn(bot, skill));
 
 interface Listed { id: string; on: boolean; needsButton: boolean }

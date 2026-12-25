@@ -1,21 +1,10 @@
-// The person's inbox as the sidebar's row, its panel and a team's card in the chat show it. One copy of the server's list,
+// The person's inbox as the sidebar's row and its panel show it. One copy of the server's list,
 // read again whenever what it depends on changes, and the panel's own place (open, the line read). A server older than this
-// page has none off a team: it answers 404, and the sidebar falls back to what it showed before.
+// page has none: it answers 404, and the sidebar falls back to what it showed before.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { InboxRow, InboxView } from "../../../../packages/shared/inbox";
 import { api } from "./api";
 import { randomUuid } from "../lib/random-uuid";
-
-type InboxTaskLike = { threadId: string; inbox?: true; openAsks?: number; inboxChangedAt?: number };
-
-/** What the list depends on, from the person's own inbox task; null when they have none. */
-export function inboxVersion(bots: ReadonlyArray<{ id: string; tasks?: readonly InboxTaskLike[] }>): string | null {
-  for (const bot of bots) {
-    const task = bot.tasks?.find((one) => one.inbox);
-    if (task) return `${bot.id}:${task.threadId}:${task.inboxChangedAt ?? 0}:${task.openAsks ?? 0}`;
-  }
-  return null;
-}
 
 function store<T>(initial: T) {
   let value = initial;
@@ -132,10 +121,9 @@ export function useAnswerWords(id: string) {
 }
 
 /** A reply to a line of news that waits on one: it goes back where the line came from, as a Reply in the chat does. */
-export async function replyToInboxRow(view: Pick<InboxView, "botId" | "threadId">, row: Pick<InboxRow, "id" | "origin">, text: string): Promise<void> {
-  const origin = view.threadId ? null : row.origin;
-  const path = `/api/bots/${origin?.botId ?? view.botId}/messages`;
-  await api(path, { method: "POST", body: JSON.stringify({ text, threadId: origin?.threadId ?? view.threadId, replyToId: row.id, sendId: randomUuid() }) });
+export async function replyToInboxRow(row: Pick<InboxRow, "id" | "origin">, text: string): Promise<void> {
+  const { botId, threadId } = row.origin;
+  await api(`/api/bots/${botId}/messages`, { method: "POST", body: JSON.stringify({ text, threadId, replyToId: row.id, sendId: randomUuid() }) });
   void refreshInbox();
 }
 

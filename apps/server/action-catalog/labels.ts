@@ -106,7 +106,6 @@ export const ACTION_LABELS = {
   "bot.set-email-review": ["permissions.emailReview.title"],
   "bot.set-peers": ["botPanel.sheet.peersRow", "botPanel.ui.permissionsPeersTitle", ["botPanel.sheet.peersRow", "botPanel.sheet.allowAll"]],
   "bot.set-reads-other-chats": { noControl: "the page with this switch is no longer opened" },
-  "bot.set-visibility": { noControl: "the page with this choice is no longer opened" },
   "device-move.start": ["sidebar.grok.moveToDevice", "moveDevice.confirm"],
   "memory.add": ["botPanel.memory.add"],
   "memory.keep": [["botPanel.memory.review", "botPanel.memory.keep"]],

@@ -1,5 +1,4 @@
 import type { Action, AppState } from "./store";
-import { openOwnTeamChat, teamChats } from "./team-chats";
 import { betweenBots, onBotRow } from "../../../../packages/shared/wire";
 
 interface NotificationThreadOwner {
@@ -27,13 +26,11 @@ export function awayFromMainThread(bot: Pick<NotificationThreadOwner, "threadId"
   return botOpensTo(bot) !== bot.threadId;
 }
 
-/** On a team's Cloud, the person's own conversation with the bot, never the team's main chat (team-chats.ts). */
 export function openBot(
   dispatch: (action: Action) => void,
-  bot: Pick<NotificationThreadOwner, "id" | "threadId" | "mainThreadId" | "tasks"> & { yourAccess?: string },
+  bot: Pick<NotificationThreadOwner, "id" | "threadId" | "mainThreadId" | "tasks">,
   threadsShown = false,
-): string | null {
-  if (openOwnTeamChat(dispatch, bot, (threadId) => openBotThread(dispatch, bot, threadId, threadsShown))) return null;
+): string {
   const opened = botOpensTo(bot, threadsShown);
   if (opened === bot.threadId) dispatch({ type: "select", id: bot.id });
   else openBotThread(dispatch, bot, opened, threadsShown);
@@ -64,14 +61,14 @@ export function workingThread(bot: Pick<NotificationThreadOwner, "threadId" | "m
 }
 
 /** A click on a bot's row or tile opens the thread its mark is about, else the one it is working in; with neither, or with
- * that thread already on screen, the bot as ever. Every other way into a bot is `openBot`. On a team a bot's row is the
- * person's own chat. Returns the thread it opened, or null for a team's own chat. */
+ * that thread already on screen, the bot as ever. Every other way into a bot is `openBot`. Returns
+ * the thread it opened. */
 export function openBotRow(
   dispatch: (action: Action) => void,
-  bot: Pick<NotificationThreadOwner, "id" | "threadId" | "mainThreadId" | "tasks"> & { yourAccess?: string },
+  bot: Pick<NotificationThreadOwner, "id" | "threadId" | "mainThreadId" | "tasks">,
   onScreen: boolean,
-): string | null {
-  const marked = teamChats() ? null : markedThread(bot) ?? helperThatAsks(bot) ?? workingThread(bot);
+): string {
+  const marked = markedThread(bot) ?? helperThatAsks(bot) ?? workingThread(bot);
   if (!marked || marked === botOpensTo(bot) || (onScreen && marked === bot.threadId)) return openBot(dispatch, bot);
   openBotThread(dispatch, bot, marked);
   return marked;
@@ -123,7 +120,7 @@ export function openThread(
 
 export function openJobAsk(
   dispatch: (action: Action) => void,
-  bot: NotificationThreadOwner & { name: string; yourAccess?: string },
+  bot: NotificationThreadOwner & { name: string },
   ask: { threadId: string; messageId: string } | undefined,
 ): boolean {
   if (!ask) return false;

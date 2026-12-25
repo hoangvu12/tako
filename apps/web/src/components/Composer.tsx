@@ -35,7 +35,7 @@ import {
   type FailedComposerSend,
 } from "@/lib/drafts";
 import { useOfferedComposerFiles } from "@/lib/composer-offers";
-import { MentionMenu, teammateChoices, type MentionChoice } from "./MentionMenu"; import { useTeammates } from "@/state/team-people"; import { hiddenFromSidebar, useViewerEmail } from "@/lib/default-bot";
+import { MentionMenu, type MentionChoice } from "./MentionMenu";
 import { SlashCommandMenu } from "./SlashCommandMenu";
 import { MentionTextarea } from "./MentionTextarea";
 import { ComposerAttachments, ComposerAttachmentStrip, pathForFile } from "./ComposerAttachments"; import { ComposerFailedSends, ComposerMarksNotSent } from "./ComposerFailedSends"; import { AttachNoticeCard, PickProblemCard, useComposerFilePickers } from "./ComposerFilePickers";
@@ -171,7 +171,6 @@ export const Composer = memo(function Composer({
     state.instances.find((i) => i.instanceId === steerInstanceId)?.capabilities?.queueing === true;
   const asks = approvalsByPlace(bot ? visibleMessages(bot) : []), shownApproval = useShownApproval(asks.docked, threadId, bot?.id), approval = shownApproval.shown;
   const blocking = Boolean(approval);
-  const approvalBot = state.bots.find((one) => one.id === approval?.message.inbox?.from.botId) ?? bot;
   const busyName = bot?.name ?? t("composer.busy.theBot");
   const draftThreadId = bot?.threadId;
   const draftId = `bot:${bot?.id ?? ""}:${draftThreadId ?? ""}`;
@@ -366,14 +365,14 @@ export const Composer = memo(function Composer({
     return { end: found.end, color: botCommandText(bot?.color ?? "green"), hint: found.hint && hintKey ? t(hintKey) : null };
   }, [text, builtInCommands, bot?.color, locale]);
 
-  const mention = mentionQueryAt(text, caret); const teammates = useTeammates(); const viewer = useViewerEmail(); const { picks: refPicks, labels: refLabels, choices: refRows, enterGate } = useRefMentions({ draftId, threadId, query: mention && mention.start !== dismissedAt ? mention.query : null, messages: bot ? visibleMessages(bot) : undefined, names: state.bots.map((one) => one.name), threads }); useCardMention(threadId, (ref) => { const next = `${text}${text && !/\s$/.test(text) ? " " : ""}@${ref.label} `; refPicks.pick(ref); editText(next); setCaret(next.length); setDismissedAt(next.lastIndexOf("@")); requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.setSelectionRange(next.length, next.length); }); });
+  const mention = mentionQueryAt(text, caret); const { picks: refPicks, labels: refLabels, choices: refRows, enterGate } = useRefMentions({ draftId, threadId, query: mention && mention.start !== dismissedAt ? mention.query : null, messages: bot ? visibleMessages(bot) : undefined, names: state.bots.map((one) => one.name), threads }); useCardMention(threadId, (ref) => { const next = `${text}${text && !/\s$/.test(text) ? " " : ""}@${ref.label} `; refPicks.pick(ref); editText(next); setCaret(next.length); setDismissedAt(next.lastIndexOf("@")); requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.setSelectionRange(next.length, next.length); }); });
   const candidates = useMemo(() => {
     if (!mention || mention.start === dismissedAt) return [];
     const pool: MentionChoice[] = state.bots
-          .filter((member) => member.id !== bot?.id && !member.hidden && !hiddenFromSidebar(member, viewer))
+          .filter((member) => member.id !== bot?.id && !member.hidden && !member.sidebarHidden)
           .map((member) => ({ id: member.id, name: member.name, bot: member }));
-    return [...mentionChoicesForQuery([...pool, ...teammateChoices(teammates.people)], mention.query), ...refRows];
-  }, [mention, dismissedAt, state.bots, bot?.id, teammates, viewer, refRows]);
+    return [...mentionChoicesForQuery(pool, mention.query), ...refRows];
+  }, [mention, dismissedAt, state.bots, bot?.id, refRows]);
   const mentionPickerOpen = candidates.length > 0;
   const commandMotion = useMenuMotion(commandPickerOpen);
   const mentionMotion = useMenuMotion(mentionPickerOpen);
@@ -895,7 +894,7 @@ export const Composer = memo(function Composer({
           onPick={pickCommand} onHighlight={setHighlight} />
         <MentionMenu listRef={mentionListRef} motion={mentionMotion} choices={candidates} highlight={highlight}
           onPick={pickMention} onHighlight={(index) => { enterGate.moved(); setHighlight(index); }} />
-        {approval && <ApprovalDock approval={shownApproval} threadId={threadId} bot={approvalBot} onCancelTurn={interruptTurn} />}
+        {approval && <ApprovalDock approval={shownApproval} threadId={threadId} bot={bot} onCancelTurn={interruptTurn} />}
         <PointedChips threadId={threadId} />{bot && <SetupRequestChip bot={bot} threadId={threadId} />}
         <ComposerAttachments
           items={attachments}
@@ -940,7 +939,7 @@ export const Composer = memo(function Composer({
           {singleRow && !locked && <PhonePlus onAttach={pickers.files} attachChoices={pickers.choices} />}
           {!locked && !singleRow && (
             <div className={cn("flex items-center gap-1", simpleDock ? "shrink-0" : "flex-wrap")}>
-              {simpleDock && <ComposerPlusMenu onAttach={pickers.files} attachChoices={pickers.choices} onPoint={bot && !hiddenFromSidebar(bot, viewer) && window.duskDesktop?.point ? () => void window.duskDesktop?.point?.start(bot.id) : undefined} />}
+              {simpleDock && <ComposerPlusMenu onAttach={pickers.files} attachChoices={pickers.choices} onPoint={bot && !bot.sidebarHidden && window.duskDesktop?.point ? () => void window.duskDesktop?.point?.start(bot.id) : undefined} />}
               {/* a mode's chip shows only while it is on, so a choice made in the + menu or the bot panel stays in view */}
               {goal?.on && typedGoalText === null && <GoalToggle {...goal} compact={simpleDock} />}
               {simpleDock && approvalChoice && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile) && <ApprovalChip choice={approvalChoice} />}
@@ -950,7 +949,7 @@ export const Composer = memo(function Composer({
           // grok keeps 80px clear at the field's end for its mic and voice buttons, whether or not the mic shows
           wrapperClassName={cn(singleRow ? "px-1.5" : simpleDock ? cn(stacked ? "order-first basis-full" : locked && "me-9") : cn("@max-[30rem]/composer:order-first @max-[30rem]/composer:basis-full", stacked && "order-first basis-full"), recording && "hidden")}
           inputRef={inputRef}
-          peers={[...state.bots.filter((member) => member.id !== bot?.id), ...teammates.peers, ...refLabels.map((name) => ({ name }))]}
+          peers={[...state.bots.filter((member) => member.id !== bot?.id), ...refLabels.map((name) => ({ name }))]}
           dir="auto"
           command={inlineCommand}
           rows={1}

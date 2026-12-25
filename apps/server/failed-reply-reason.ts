@@ -19,7 +19,7 @@ export function failedReplyReason(message: string, event: { setup?: boolean; cla
   if (/\bNo conversation found with session ID\b/i.test(message)) return "session_lost";
   if (isServerLine("server.freeModel.noReply", message) || isServerLine("server.freeModel.limit", message)) return "no_ai";
   if (isServerLine("server.allowance.refused", message)) return "plan_limit";
-  if (["server.noAi.admin", "server.noAi.nobodyHere", "server.noAi.member", "server.noAi.memberNoOwner"].some((key) => isServerLine(key as Parameters<typeof isServerLine>[0], message))) return "no_ai";
+  if (isServerLine("server.noAi.admin", message) || isServerLine("server.noAi.nobodyHere", message)) return "no_ai";
   const own = plainCauseReason(message);
   if (own) return own;
   // the provider's words may say "authorized" or "forbidden", but its code says policy

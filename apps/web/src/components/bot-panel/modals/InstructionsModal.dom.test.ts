@@ -22,7 +22,7 @@ function mount(bot: Partial<Bot>) {
   document.body.append(host);
   root = createRoot(host);
   const derived = { patch } as unknown as ReturnType<typeof useBotSettingsDerived>;
-  flushSync(() => root!.render(createElement(InstructionsModal, { bot: { id: "scout", name: "Scout", soul: "Be brief.", yourAccess: "edit", ...bot } as Bot, derived, onClose })));
+  flushSync(() => root!.render(createElement(InstructionsModal, { bot: { id: "scout", name: "Scout", soul: "Be brief.", ...bot } as Bot, derived, onClose })));
   return { patch, onClose };
 }
 
@@ -93,11 +93,5 @@ describe("the Instructions dialog", () => {
     flushSync(() => root!.unmount());
     mount({ soul: "Be brief. Use tables." });
     expect(save().disabled).toBe(true);
-  });
-
-  it("is read-only for someone who can only view the bot", () => {
-    mount({ yourAccess: "view" });
-    expect(field().disabled).toBe(true);
-    expect(sheet().textContent).toContain("Only people who can edit Scout can change this.");
   });
 });

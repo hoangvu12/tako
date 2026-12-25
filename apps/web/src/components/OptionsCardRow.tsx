@@ -9,7 +9,6 @@ import { OpenApproval } from "./OpenApproval";
 import { openApproval } from "./PendingApproval";
 import { openSuggestion, SuggestedRoutineCard } from "./SuggestedRoutineCard";
 import { isQuestionCard } from "@/lib/question-card";
-import { AskingLine } from "./TeamOwner";
 
 /**
  * A settled card that grok keeps in the chat: an answered or dismissed question (its title greys, the answer stays) and
@@ -44,7 +43,7 @@ export function optionsCardRow({ message: m, transcript, botId, botName, botColo
   botName: string;
   botColor?: Bot["color"];
   threadId: string;
-  /** The bot that asks: this conversation's, or for an inbox's copy the one that asked where it came from. */
+  /** The bot that asks: this conversation's. */
   asker?: Bot;
 }): ReactNode {
   // Dusk's follow-up is drawn under its intro (HelperIntro), never as a row of its own.
@@ -64,10 +63,8 @@ export function optionsCardRow({ message: m, transcript, botId, botName, botColo
     <OptionCard botId={botId} threadId={threadId} message={m} />
   );
   if (!card) return null;
-  const waiting = Boolean(m.card?.requestId && (isQuestionCard(m.card) || m.card.tool) && !m.card.answered && !m.card.dismissed && !m.inbox);
   return (
     <MessageBoundary fallbackText={m.card?.subtitle || m.card?.title || ""}>
-      {waiting && <AskingLine botId={botId} threadId={threadId} />}
       {card}
     </MessageBoundary>
   );

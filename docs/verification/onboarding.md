@@ -83,25 +83,20 @@ and organization policy. Dialog tests cover blank saved new-bot templates withou
 replacing deliberate choices. Real provider authentication and packaged native
 installation are not exercised by these offline fixtures.
 
-## Hosted beats and member note (Sep 23 2026)
+## Who gets the first run
 
 What each first-run surface depends on, and how it was checked:
 
 | Who opens the app | What they get | Checked by |
 |---|---|---|
 | Desktop app, own server (full bridge, `app.ownPage` true) | The current first run, decided without a new request | `apps/web/src/components/onboarding/WelcomeGate.test.ts`, `apps/web/src/components/onboarding/WelcomeFlow.test.ts` |
-| Hosted workspace opened inside the desktop app (reduced bridge, `app.ownPage` false) | Treated like a browser: the server is asked | `apps/web/src/components/onboarding/WelcomeGate.test.ts` |
-| Browser, admin of a hosted workspace | The first screen only, with the shared-workspace line, then the chat | `apps/web/src/components/onboarding/WelcomeGate.test.ts`, `apps/web/src/components/onboarding/WelcomeFlow.test.ts`, `apps/web/src/lib/onboarding.test.ts` |
-| Browser, hosted member (no admin scope) | No welcome flow; one dismissible note kept in browser storage; no first-conversation spotlights | `apps/web/src/components/onboarding/WelcomeGate.test.ts` |
-| Browser, client-scope session on a server that is not hosted | Nothing new: the flow does not open itself (it could not be saved); Settings replay and spotlights as before | `apps/web/src/components/onboarding/WelcomeGate.test.ts`, `apps/web/src/lib/onboarding.test.ts` |
+| A server opened inside the desktop app (reduced bridge, `app.ownPage` false) | Treated like a browser: the server is asked | `apps/web/src/components/onboarding/WelcomeGate.test.ts` |
+| Browser, a device paired for chat only | Nothing: the flow does not open itself (it could not be saved) | `apps/web/src/components/onboarding/WelcomeGate.test.ts`, `apps/web/src/lib/onboarding.test.ts` |
 
 On a fresh `ui launch` fixture, the recipe above still passed end to end
 through the new session check. In the same fixture browser, a client-scope
 paired session with the server's onboarding record reset got no welcome flow.
-That run also showed the member note, which review then limited to hosted
-workspaces (the fixture is not hosted). The hosted-only rule is covered by the
-tests above, not by a rerun. In that run, "Got it" made no `/api/config`
-write, and the note stayed away after a reload. Screenshots are in `.dusk-scratch/verify-evidence/onboarding/`.
+Screenshots are in `.dusk-scratch/verify-evidence/onboarding/`.
 
 Not covered here: the real Electron preload bridge and a real hosted tenant's browser. The hosted beat set was rendered
 from a temporary preview entry, not reached through a hosted sign-in.
