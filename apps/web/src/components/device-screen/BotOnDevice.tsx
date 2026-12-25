@@ -53,16 +53,23 @@ const Under = ({ children }: { children: ReactNode }) => <div className="flex mi
 
 function OwnTab({ bot, wide, using }: { bot: Bot; wide: boolean; using: ComputerInUse }) {
   const [ended, setEnded] = useState(false);
-  const [hadPicture, setHadPicture] = useState(true);
+  const [last, setLast] = useState<{ hadPicture: boolean; refusal?: string }>({ hadPicture: true });
+  const noAnswer = !last.hadPicture && !last.refusal;
+  useEffect(() => setEnded(false), [using]);
   useEffect(() => {
     if (!ended) return;
-    const timer = setTimeout(() => setEnded(false), RECONNECT_MS);
+    const again = () => setEnded(false);
+    if (last.refusal) {
+      window.addEventListener("focus", again);
+      return () => window.removeEventListener("focus", again);
+    }
+    const timer = setTimeout(again, RECONNECT_MS);
     return () => clearTimeout(timer);
-  }, [ended]);
-  if (ended) return <Resting bot={bot} wide={wide} using={using}>{hadPicture ? t("browser.panel.connecting") : t("deviceScreen.noAnswer", { name: using.name })}</Resting>;
+  }, [ended, last]);
+  if (ended) return <Resting bot={bot} wide={wide} using={using}>{last.refusal ?? (noAnswer ? t("deviceScreen.noAnswer", { name: using.name }) : t("browser.panel.connecting"))}</Resting>;
   return (
     <div className={cn("flex min-w-0 flex-1 flex-col gap-1.5", wide && "overflow-y-auto px-3 pb-3")}>
-      <LocalBrowserLive bot={bot} wide={wide} computerInUse={using} lastViewHadNoPicture={!hadPicture} onEnded={(had) => { setEnded(true); setHadPicture(had); }} />
+      <LocalBrowserLive bot={bot} wide={wide} computerInUse={using} lastViewHadNoPicture={noAnswer} onEnded={(hadPicture, refusal) => { setEnded(true); setLast({ hadPicture, refusal }); }} />
       {wide && <Under>{botUsing(bot, using)}</Under>}
     </div>
   );

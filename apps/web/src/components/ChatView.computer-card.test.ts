@@ -155,6 +155,22 @@ it("has a picture too when the person watches the computer on the right side fro
   expect(card()?.querySelector("img")?.getAttribute("src")).toBe(PICTURE);
 });
 
+it("asks for a picture that doesn't come less often after a few times, and starts over with the next step", async () => {
+  browserIsBusy = true;
+  const first = step("s1", 100, { ok: true, ms: 6_000 });
+  await pass(7_000);
+  await draw([first]);
+  await pass(3_000);
+  const quick = pictures;
+  expect(quick).toBeGreaterThanOrEqual(3);
+  await pass(60_000);
+  expect(pictures - quick).toBeLessThanOrEqual(13);
+  const before = pictures;
+  await draw([first, step("s2", 70_000, { ok: true, ms: 100 })]);
+  await pass(3_000);
+  expect(pictures - before).toBeGreaterThanOrEqual(3);
+});
+
 it("has its picture within a second or so of the step that kept the browser busy", async () => {
   browserIsBusy = true;
   await draw([step("s1", 100, {})]);

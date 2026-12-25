@@ -90,6 +90,7 @@ describe("the Computer tab of a bot that works on one of the person's computers"
   });
 
   describe("whose view", () => {
+    const REFUSED = "Too many browser views are open. Close another browser panel first.";
     let server: "is away" | "refuses" | "shows the page", views: Array<{ hears(name: string, data?: object): void }>;
     beforeEach(() => {
       views = [];
@@ -100,7 +101,7 @@ describe("the Computer tab of a bot that works on one of the person's computers"
           views.push(this);
           setTimeout(() => {
             if (server === "is away") { this.hears("error"); return; }
-            if (server === "refuses") { this.hears("error", { retryable: false, message: "The browser is busy." }); return; }
+            if (server === "refuses") { this.hears("error", { retryable: false, message: REFUSED }); return; }
             this.hears("ready", { viewerId: "v1" });
             this.hears("frame", { seq: 1, data: "/9j/", metadata: {} });
             this.hears("tabs", { tabs: [{ tabId: "t1", title: "Example", url: "https://example.com/", active: true }] });
@@ -136,12 +137,43 @@ describe("the Computer tab of a bot that works on one of the person's computers"
       expect(says()).not.toContain("Trying again…");
     });
 
-    it("is refused says so, and asks again only every few seconds", async () => {
+    it("loses its connection once keeps the last picture, says it connects again, and shows the page again", async () => {
+      server = "shows the page";
+      vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/jpeg;base64,LAST");
+      await showTab();
+      await goOn(1);
+      expect(showsThePage()).toBe(true);
+      expect(says()).not.toContain("Connecting…");
+      act(() => views[0]!.hears("error"));
+      expect(showsThePage()).toBe(false);
+      expect([...browser()!.querySelectorAll("img")].map(({ src }) => src)).toContain("data:image/jpeg;base64,LAST");
+      expect(says()).toContain("Connecting…");
+      await goOn(2);
+      expect(showsThePage()).toBe(true);
+      expect(says()).not.toContain("Connecting…");
+    });
+
+    it("is refused gives the reason and leaves it there, and tries again when the person comes back to the window", async () => {
       server = "refuses";
       await showTab();
-      await goOn(12);
-      expect(says()).toContain("Workshop didn't answer. Trying again…");
-      expect(views.length).toBeLessThanOrEqual(5);
+      await goOn(60);
+      expect(says()).toContain(REFUSED);
+      expect(says()).not.toContain("didn't answer");
+      expect(views).toHaveLength(1);
+      server = "shows the page";
+      act(() => { window.dispatchEvent(new Event("focus")); });
+      await goOn(1);
+      expect(showsThePage()).toBe(true);
+    });
+
+    it("was refused tries again when the bot goes on in a new tab", async () => {
+      server = "refuses";
+      await showTab();
+      await goOn(1);
+      server = "shows the page";
+      await hears(using("tab"));
+      await goOn(1);
+      expect(showsThePage()).toBe(true);
     });
 
     it("ends because the unused browser closed only connects again", async () => {

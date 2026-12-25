@@ -252,17 +252,14 @@ describe("the live client", () => {
     expect(handlers.onGone).toHaveBeenCalledWith("Too many browser views are open.");
   });
 
-  it("gives up with the server's last reason, never one from a view that opened since", () => {
+  it("calls it no refusal when its retries ran out, whatever the server said last", () => {
     vi.useFakeTimers();
-    const { handlers, source } = open();
-    source.fail({ retryable: true, message: "The browser could not start." });
-    vi.advanceTimersByTime(1_000);
-    FixtureEventSource.instances.at(-1)!.emit("ready", { viewerId: "v2" });
-    for (const delay of [0, 2_000, 4_000, 8_000, 15_000]) {
+    const { handlers } = open();
+    for (const delay of [0, 1_000, 2_000, 4_000, 8_000, 15_000]) {
       vi.advanceTimersByTime(delay);
-      FixtureEventSource.instances.at(-1)!.fail();
+      FixtureEventSource.instances.at(-1)!.fail({ retryable: true, message: "The browser could not start." });
     }
-    expect(handlers.onGone).toHaveBeenCalledWith(undefined);
+    expect(handlers.onGone).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 });
 

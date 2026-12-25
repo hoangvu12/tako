@@ -133,7 +133,7 @@ export function StreamSurface(props: {
   readonly onConnectedChange?: (connected: boolean) => void;
   readonly onFirstFrame?: () => void;
   readonly onViewport?: (viewport: PreviewStreamViewport) => void;
-  readonly onGone?: (reason?: string) => void;
+  readonly onGone?: (refusal?: string) => void;
   /** Keep the remote browser at a fixed desktop viewport (e.g. 1280x800) instead of matching the container's phone size. */
   readonly fixedViewport?: { readonly width: number; readonly height: number };
   /** Overrides default clipboard handling when the server sends copied text back. */
@@ -318,9 +318,12 @@ export function StreamSurface(props: {
         onConnectedChange: (next) => {
           setConnected(next);
           propsRef.current.onConnectedChange?.(next);
-          if (!next) setControlState(null);
+          if (next) return;
+          hasFrameRef.current = false;
+          setPainted(false);
+          setControlState(null);
         },
-        onGone: (reason) => propsRef.current.onGone?.(reason),
+        onGone: (refusal) => propsRef.current.onGone?.(refusal),
       },
     );
     clientRef.current = client;
