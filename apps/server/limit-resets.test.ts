@@ -359,6 +359,18 @@ describe("LimitResetClock and the turns that follow a refusal", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the hold when a turn that began before the refusal ends well", () => {
+    let now = NOW;
+    const instance = new LimitResetClock({ accounts: () => accounts, now: () => now });
+    instance.noteRuntimeEvent("claude", started("long"));
+    now += 60_000;
+    instance.noteRuntimeEvent("claude", started("refused"));
+    instance.noteRuntimeEvent(undefined, refused("refused", NOW + HOUR));
+    now += 60_000;
+    instance.noteRuntimeEvent(undefined, completed("long", true));
+    expect(instance.blockedUntil("claude")).toBe(NOW + HOUR);
+  });
+
   it("keeps the hold through a failed turn, a working turn on another engine, or a turn whose engine is unknown", () => {
     const { instance } = clock();
     instance.noteRuntimeEvent("claude", refused("t1", NOW + HOUR));

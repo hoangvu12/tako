@@ -169,7 +169,7 @@ export class LimitResetClock {
   private readonly heldAt = new Map<string, number>();
   /** Engines whose last usage read failed (an expired sign-in): their usage cannot end a hold, so only trying them can. */
   private readonly unreadable = new Set<string>();
-  private readonly turnEngines = new Map<string, string>();
+  private readonly turnEngines = new Map<string, { engine: string; startedAt: number }>();
   private checkedAt = 0;
   private checkedAccountsKey = "";
   private loading: Promise<void> | null = null;
@@ -218,17 +218,19 @@ export class LimitResetClock {
   /** Every runtime event, with the engine its turn runs on when known: a refusal holds the engine, and a turn that
    * works on it afterwards ends the hold, since the account plainly has room again (another model, plan or account). */
   noteRuntimeEvent(engine: string | undefined, event: RuntimeEvent): void {
-    if (event.type === "turn.started" && engine) this.turnEngines.set(event.threadId, engine);
+    if (event.type === "turn.started" && engine) this.turnEngines.set(event.threadId, { engine, startedAt: this.now() });
     else if (event.type === "runtime.error") {
-      const refused = engine ?? this.turnEngines.get(event.threadId);
+      const refused = engine ?? this.turnEngines.get(event.threadId)?.engine;
       // One model's own limit leaves the engine's other models working: only that model is held (host/limit-takeover).
       if (event.limit === "engine") this.noteLimit(refused, event.limitResetsAt);
       else if (event.limit === undefined) this.noteRefusal(refused, event.limitResetsAt);
     }
     else if (event.type === "turn.completed" || event.type === "session.exited") {
-      const ran = this.turnEngines.get(event.threadId) ?? engine;
+      const turn = this.turnEngines.get(event.threadId);
+      const ran = turn?.engine ?? engine;
       this.turnEngines.delete(event.threadId);
-      if (event.type === "turn.completed" && event.ok && ran && this.refusals.delete(ran)) { this.guessed.delete(ran); this.saveHolds(); this.options.onChange?.(); }
+      if (!ran || (turn && turn.startedAt < (this.heldAt.get(ran) ?? 0))) return;
+      if (event.type === "turn.completed" && event.ok && this.refusals.delete(ran)) { this.guessed.delete(ran); this.saveHolds(); this.options.onChange?.(); }
     }
   }
 

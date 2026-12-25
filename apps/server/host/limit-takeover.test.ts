@@ -479,6 +479,37 @@ describe("a model whose provider failed a turn before it did anything", () => {
   });
 });
 
+describe("a turn that began before another turn was refused", () => {
+  const OPUS = on("claude", "claude-opus-5-5");
+  const event = (threadId: string, type: string, body: object = {}) => ({ eventId: "e", provider: "claudeAgent", createdAt: new Date(NOW).toISOString(), threadId, type, ...body }) as RuntimeEvent;
+
+  it("ends no hold on its model or sign-in when it works, and one that began later does", () => {
+    const { instance, now } = takeover({ chosen: () => [OPUS, on("codex", "gpt-6")] });
+    const finishes = (threadId: string) => instance.noteRuntimeEvent("kai", OPUS, event(threadId, "turn.completed", { ok: true }));
+    instance.noteRuntimeEvent("kai", OPUS, event("long", "turn.started"));
+    instance.noteRuntimeEvent("kai", OPUS, event("longer", "turn.started"));
+    now.at += 60_000;
+    instance.noteRuntimeEvent("rosa", OPUS, event("t2", "runtime.error", { message: "limit", limit: "model", limitResetsAt: NOW + 2 * HOUR }));
+    instance.noteSignedOut("claude");
+    instance.holdProvider(OPUS);
+    now.at += 60_000;
+    finishes("long");
+    expect(instance.modelHeld(OPUS)).not.toBeNull();
+    expect(instance.stillSignedOut("claude")).toBe(true);
+
+    instance.noteRuntimeEvent("kai", OPUS, event("later", "turn.started"));
+    finishes("later");
+    expect(instance.modelHeld(OPUS)).toBeNull();
+    expect(instance.stillSignedOut("claude")).toBe(false);
+    expect(instance.backups("kai", on("codex", "gpt-6"))).toEqual([OPUS]);
+
+    now.at += 60_000;
+    instance.holdProvider(OPUS);
+    finishes("longer");
+    expect(instance.backups("kai", on("codex", "gpt-6")), "its provider failed after that turn began").toEqual([]);
+  });
+});
+
 describe("the bot's choice at a limit", () => {
   const FREE = engine("zen", "opencodeGo", ["big-pickle"], { snapshot: { state: "available", authenticated: true, freeFallback: true } as TakeoverEngine["snapshot"] });
 
