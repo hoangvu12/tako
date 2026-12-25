@@ -31,6 +31,15 @@ describe("update state", () => {
     expect(boot(dir, "1.4.2", 20, good).state.boot()).toBeNull();
   });
 
+  it("says 'updated' after a restart cut the first self-test short", async () => {
+    const dir = tmp();
+    await boot(dir, "1.4.1", 1, good).state.boot();
+    void boot(dir, "1.4.2", 10, { health: () => new Promise(() => {}) }).state.boot();
+    const { state } = boot(dir, "1.4.2", 20, good);
+    await state.boot();
+    expect(state.digest()).toMatchObject({ kind: "updated", version: "1.4.2" });
+  });
+
   it("fails the self-test only on what worked before, and then says nothing", async () => {
     const dir = tmp();
     await boot(dir, "1.0.0", 1, { ...good, connectors: async () => ({ gmail: false }) }).state.boot();

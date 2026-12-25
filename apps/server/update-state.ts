@@ -44,7 +44,7 @@ export function createUpdateState(options: { dataDir: string; version: string; c
       const before = state.selfTest;
       const result = await runSelfTest(options.checks, before, { now });
       state.selfTest = { ...result, version: options.version };
-      const last = state.boots.at(-2);
+      const last = state.boots.findLast((boot) => boot.version !== options.version);
       if (result.ok && last && compareVersions(options.version, last.version) > 0 && state.digest?.version !== options.version) {
         state.digest = { kind: "updated", version: options.version, at: now(), seen: false };
       }
