@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 
 import { bmp24, FONT_FILES } from "../build/art/pixel-scene.mjs";
-import { GOLD, INK, logoTako, logoTile, markPath, PLUM, svg } from "../build/logo.mjs";
+import { GOLD, LOGO_MARK, logoTako, logoTile, svg } from "../build/logo.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -85,7 +85,7 @@ function ico(images) {
 write("build/icon.ico", ico([16, 24, 32, 48, 64, 128, 256].map((size) => ({ size, data: macPng(size) }))));
 
 // a macOS template image: only its alpha is read, the system paints it to match the menu bar
-const tray = (fill) => svg(16, 16, `<path fill="${fill}" d="${markPath({ cx: 8, cy: 8, width: 15, small: true })}"/>`);
+const tray = (fill) => svg(600, 600, `<clipPath id="tray"><rect width="600" height="600" rx="120"/></clipPath><path clip-path="url(#tray)" fill="${fill}" fill-rule="evenodd" d="${LOGO_MARK}"/>`);
 write("apps/desktop/resources/trayTemplate.png", png(tray("#000"), 16));
 write("apps/desktop/resources/trayTemplate@2x.png", png(tray("#000"), 32));
 write("apps/desktop/resources/tray-white.png", png(tray("#fff"), 32));
@@ -96,10 +96,10 @@ write("apps/web/public/app-icon-192.png", png(FULL, 192));
 write("apps/web/public/app-icon-512.png", png(FULL, 512));
 write("apps/web/public/apple-touch-icon.png", png(FULL, 180));
 
-const poster = (width, height, tako, words = "") => svg(width, height, `<rect width="${width}" height="${height}" fill="${PLUM}"/><path fill="${INK}" d="${markPath(tako)}"/>`
-  + `<text x="${width / 2}" y="104" font-family="General Sans Semibold" font-size="28" fill="${INK}" text-anchor="middle">${words}</text>`);
+const poster = (width, height, tako, words = "") => svg(width, height, `<rect width="${width}" height="${height}" fill="${GOLD}"/>${logoTako(tako)}`
+  + `<text x="${width / 2}" y="104" font-family="General Sans Semibold" font-size="28" fill="#000" text-anchor="middle">${words}</text>`);
 const bmp = (source) => bmp24(new Resvg(source, { font: { fontFiles: FONT_FILES, loadSystemFonts: false } }).render());
-const SIDEBAR_TAKO = { cx: 82, cy: 196, width: 124 };
+const SIDEBAR_TAKO = { size: 190, x: 0, y: 150 };
 write("build/installerSidebar.bmp", bmp(poster(164, 314, SIDEBAR_TAKO, "hi!")));
 write("build/uninstallerSidebar.bmp", bmp(poster(164, 314, SIDEBAR_TAKO, "see you!")));
-write("build/installerHeader.bmp", bmp(poster(150, 57, { cx: 118, cy: 29, width: 46, small: true })));
+write("build/installerHeader.bmp", bmp(poster(150, 57, { size: 64, x: 92, y: 2 })));
