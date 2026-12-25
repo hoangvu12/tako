@@ -245,6 +245,16 @@ describe("Claude Code's and Gemini CLI's own agents", () => {
   });
 });
 
+it("keeps a USER.md of plain sentences, without the lines of OpenClaw's template", () => {
+  const home = newHome();
+  const put = putter(home);
+  put(".openclaw/openclaw.json", "{}");
+  put(".openclaw/workspace/SOUL.md", "You are Claw.\n");
+  put(".openclaw/workspace/USER.md", "# USER.md - About Your Human\n\n_Learn about the person you're helping._\n\n- **Name:**\n\nSam likes short answers.\n\n---\n\nThe more you know, the better you can help. But remember: you're learning about a person.\n");
+  const [claw] = lookForBots(machineAt(home), { now: NOW }).apps[0]!.bots;
+  expect(claw!.distill).toEqual(["About me, from OpenClaw's USER.md:\nSam likes short answers."]);
+});
+
 it("answers nothing on a computer with none of these apps", () => {
   expect(lookForBots(machineAt(newHome())).apps).toEqual([]);
 });

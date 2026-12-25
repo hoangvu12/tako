@@ -379,13 +379,12 @@ function openClawBot(reader: Reader, workspace: string, entry: Record<string, un
     if (body && hasContent(body) && !openClawStock(file, body)) files[`memory/${topic}.md`] = `# ${heading}\n\n${body.trim()}\n`;
   };
   // what it knew about the person goes to About me, every bot's, rather than this bot's notebook: only fields filled in
-  // the rest of a USER.md the person filled in (its notes, its context) is kept as imported notes; one never filled in
-  // is still OpenClaw's template, and says nothing
+  // the rest of a USER.md the person wrote (its notes, its context) is kept as imported notes, without OpenClaw's template
   const user = at("USER.md");
   if (user) bot.userFacts = filledFields(user);
-  const userNotes = user && bot.userFacts.length ? user.split(/\r?\n/).filter((line) => {
+  const userNotes = user ? user.split(/\r?\n/).filter((line) => {
     const trimmed = line.trim();
-    return trimmed && !trimmed.startsWith("#") && !/^\s*[-*]\s*\*{0,2}[\p{L}][\p{L}\s/'-]{0,40}?\*{0,2}\s*:/u.test(line) && !/^_?\(.*\)_?$|^_.*_$/.test(trimmed);
+    return trimmed && !trimmed.startsWith("#") && !/^-+$|^The more you know, the better you can help\./.test(trimmed) && !/^\s*[-*]\s*\*{0,2}[\p{L}][\p{L}\s/'-]{0,40}?\*{0,2}\s*:/u.test(line) && !/^_?\(.*\)_?$|^_.*_$/.test(trimmed);
   }) : [];
   const picture = text(identity.avatar) || identityField(identityText, "Avatar");
   const avatar = picture ? folderPicture(reader, workspace, picture) : undefined;
