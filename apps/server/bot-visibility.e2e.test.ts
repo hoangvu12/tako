@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { SessionRegistry } from "./sessions.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
+import { openSse } from "./testing/sse.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const FAKE_CLI = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
@@ -203,6 +204,25 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     expect(boss.sections.sort()).toEqual(["Ops", "People"]);
     expect(boss.bots.find((bot: any) => bot.id === ids.board).visibility).toBe("admins");
     expect((await api("GET", "/api/bots?messages=0")).body.bots).toHaveLength(bobBots.length + 2);
+  });
+
+  it("sends a non-admin who asks for changed threads only the whole bots they may see", async () => {
+    const [boss, bob] = await Promise.all([BOSS, BOB].map((as) => openSse(`${BASE}/api/events?threads=changed`, headers(as, false))));
+    try {
+      const made: Record<string, string> = {};
+      for (const [botId, title] of [[ids.hr, "Pay run"], [ids.pub, "Opening hours"]]) {
+        made[botId!] = (await api("POST", `/api/bots/${botId}/tasks`, { title, select: false }, BOSS)).body.task.threadId;
+        expect(await status("PATCH", `/api/bots/${botId}/tasks/${made[botId!]}`, BOSS, { title: `${title} 2` })).toBe(200);
+      }
+      const renamed = (frame: any) => frame.bot?.tasks.some((task: any) => task.title === "Opening hours 2");
+      expect(await boss!.until(renamed)).toMatchObject({ kind: "bot.threads", bot: { id: ids.pub, tasks: [{ threadId: made[ids.pub] }] } });
+      expect((await bob!.until(renamed)).bot.tasks.map((task: any) => task.threadId).sort()).toEqual([ids.pubThread, made[ids.pub]].sort());
+      expect(bob!.frames.map((frame) => frame.kind)).not.toContain("bot.threads");
+      for (const hidden of [ids.hr, made[ids.hr]!, "Pay run"]) expect(JSON.stringify(bob!.frames)).not.toContain(hidden);
+    } finally {
+      boss!.close();
+      bob!.close();
+    }
   });
 
   it("answers a non-admin's every route to a hidden bot or thread as not found", async () => {

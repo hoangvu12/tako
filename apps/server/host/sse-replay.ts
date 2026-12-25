@@ -4,6 +4,7 @@ export interface ReplayFrame {
   frame: string | null;
   clientFrame: string | null;
   payload: Record<string, unknown> | null;
+  changedThreadsFrame?: string;
   /** Only this person's streams get it. */
   person?: string;
 }
@@ -16,7 +17,7 @@ export const REPLAY_MAX_CHARS = 8_000_000;
 function retainedChars(entry: ReplayFrame): number {
   const frame = entry.frame?.length ?? 0;
   const clientFrame = entry.clientFrame !== entry.frame ? entry.clientFrame?.length ?? 0 : 0;
-  return frame + clientFrame + (entry.payload ? frame : 0);
+  return frame + clientFrame + (entry.payload ? frame : 0) + (entry.changedThreadsFrame?.length ?? 0);
 }
 
 /** Kinds that mean something only live: the buffer keeps their sequence slot, so resume-gap detection still works, and

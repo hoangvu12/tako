@@ -5,6 +5,7 @@ import { lacksAdminScope } from "../lib/admin-scope";
 import { noteRefusedRequest } from "../lib/session-ended";
 import { plainErrorLine } from "../lib/plain-error";
 import { t } from "../lib/i18n";
+import { botFramesReceived, markAsked } from "./late-answers";
 import { TRAIL_HEADER, newTrailId, trailApiCall, trailAvailable } from "../lib/trail";
 
 export class ApiError extends Error {
@@ -49,6 +50,7 @@ export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
   const method = (rest.method ?? "GET").toUpperCase(), startedAt = performance.now();
   // every change the desktop app asks for carries a trail id, so the server's trail names the same action
   if (method !== "GET" && method !== "HEAD" && trailAvailable() && !sent.has(TRAIL_HEADER)) sent.set(TRAIL_HEADER, newTrailId());
+  const askedAt = botFramesReceived();
   const res = await fetch(path, {
     ...rest,
     headers: sent,
@@ -69,7 +71,7 @@ export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
     throw error;
   });
   trailApiCall(path, method, res.status, startedAt, rest.body, sent.get(TRAIL_HEADER));
-  return answerOf<T>(res);
+  return markAsked(await answerOf<T>(res), askedAt);
 }
 
 /** What `api` makes of a response, for one whose request started elsewhere (apps/web/src/state/boot-reads.ts). */
