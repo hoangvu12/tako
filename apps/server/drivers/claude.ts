@@ -308,7 +308,7 @@ export function readClaudeModelCatalog(env: Record<string, string | undefined> =
 }
 
 const DWEB_PROXY_PATH = SPAWNED_PROXIES.dweb;
-const OWN_HTTP_SERVERS = ["agents", "browser", "computer", "data", "email", "apps"] as const;
+const OWN_HTTP_SERVERS = ["agents", "browser", "computer", "email", "apps"] as const;
 /** Claude Code 2.1.332 gives up on an HTTP MCP call after 60 s without an answer, or after 300 s without one on a stream,
  * unless the server's own `timeout` (ms) allows longer; a stdio server has no such limit. */
 const OWN_HTTP_CALL_MS: Record<(typeof OWN_HTTP_SERVERS)[number], number> = {
@@ -2022,7 +2022,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           computerMcp: true,
           appsMcp: true, mcpToolsFoundByName: true,
           browserMcp: true,
-          dataMcp: true, emailMcp: true,
+          emailMcp: true,
           images: true,
           nativeImageInput: true,
           effortLevels: ["low", "medium", "high", "xhigh", "max"],

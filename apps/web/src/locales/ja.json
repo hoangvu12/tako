@@ -3189,8 +3189,6 @@
   "botAccess.cloud.serverSave": "保存",
   "screenLoad.failed": "この画面を読み込めませんでした。ウィンドウを再読み込みして開いてください。",
   "screenLoad.reload": "再読み込み",
-  "data.card.sql": "SQL",
-  "data.chart.loading": "グラフを描画中…",
   "data.chart.failed": "グラフを描画できませんでした: {reason}",
   "computer.files.homeFolder": "ホームフォルダー",
   "computer.files.changeDefaultFolder": "デフォルトを変更",

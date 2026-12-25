@@ -1987,7 +1987,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const stdio = (name: string) => ({ command: process.execPath, args: [`/fake/${name}.js`], env: {} });
     const integrations = {
       agents: stdio("agents"), browser: stdio("browser"), apps: stdio("apps"),
-      localComputer: stdio("computer"), data: stdio("data"), email: stdio("email"),
+      localComputer: stdio("computer"), email: stdio("email"),
       dweb: { url: "http://127.0.0.1:1" },
       custom: {
         shop: { command: "npx", args: ["shop"], env: {} }, docs: { type: "http" as const, url: "https://docs.example.test/mcp", headers: {} },
@@ -2016,7 +2016,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(browsing.toolSearch).toBe("true");
     expect(browsing.alwaysLoaded).toEqual(["agents", "browser", "tako"]);
     expect(browsing.agentsDefer, "agents keeps only its hot tools up front").toBe("1");
-    expect(browsing.onDemand).toEqual(["apps", "computer", "data", "docs", "dweb", "email", "postiz", "shop"]);
+    expect(browsing.onDemand).toEqual(["apps", "computer", "docs", "dweb", "email", "postiz", "shop"]);
     const other = await mounted("t-tool-search-no-browse", false);
     expect(other.alwaysLoaded).toEqual(["agents", "tako"]);
     expect(other.onDemand).toContain("browser");

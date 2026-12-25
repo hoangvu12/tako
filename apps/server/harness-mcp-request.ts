@@ -1,6 +1,5 @@
-// One MCP request to Tako's own browser, computer, data, Email or connected-apps tools, made with a turn's capability: the
+// One MCP request to Tako's own browser, computer, Email or connected-apps tools, made with a turn's capability: the
 // stdio proxy an engine starts and the HTTP endpoint an engine reaches both answer through it.
-import { DATA_INSTRUCTIONS } from "./data/instructions.ts";
 import { EMAIL_INSTRUCTIONS } from "./email/instructions.ts";
 import { APPS_PROXY_TIMEOUT_MS, HARNESS_PROXY_TIMEOUT_MS } from "./harness-budget.ts";
 import { fitToolListResult } from "./mcp-tool-schema.ts";
@@ -10,21 +9,20 @@ import type { ToolSchemaProfile } from "./tool-schema-profile.ts";
 export const MAX_INPUT_BYTES = 1_048_576;
 export const MAX_OUTPUT_BYTES = 16_777_216;
 export type RpcId = string | number | null;
-export type HarnessMcpKind = "browser" | "computer" | "data" | "email" | "connectors";
+export type HarnessMcpKind = "browser" | "computer" | "email" | "connectors";
 
-const NAMES: Record<HarnessMcpKind, string> = { browser: "Browser", computer: "Cloud computer", data: "Data", email: "Email", connectors: "Apps" };
+const NAMES: Record<HarnessMcpKind, string> = { browser: "Browser", computer: "Cloud computer", email: "Email", connectors: "Apps" };
 const timeoutOf = (kind: HarnessMcpKind): number => kind === "connectors" ? APPS_PROXY_TIMEOUT_MS : HARNESS_PROXY_TIMEOUT_MS;
-const INSTRUCTIONS: Partial<Record<HarnessMcpKind, string>> = { data: DATA_INSTRUCTIONS, email: EMAIL_INSTRUCTIONS };
+const INSTRUCTIONS: Partial<Record<HarnessMcpKind, string>> = { email: EMAIL_INSTRUCTIONS };
 const RECOVERY: Record<HarnessMcpKind, string> = {
   browser: " Your built-in browser is still yours: when this says it is getting ready or could not start, make the same call again in a moment, and read pages with web search meanwhile; never tell the person you have no browser. Keep the requested computer and account; do not bypass a permission refusal or human takeover, and do not repeat an uncertain action without checking its result.",
   computer: " Keep working on the assigned cloud computer only; do not bypass a person's control of it, and take a fresh screenshot before repeating an action whose result is uncertain.",
-  data: " The tables already loaded are unchanged; check with data_describe or SHOW TABLES before repeating a load, and do not repeat a statement whose result is uncertain.",
   email: " A send may or may not have gone; look in the Sent folder (EMAIL_SEARCH_MESSAGES) before repeating one.",
   connectors: " Something the call sends or changes may have happened; check in the app before repeating it.",
 };
 
 export function parseHarnessMcpKind(value: unknown): HarnessMcpKind | null {
-  return value === "browser" || value === "computer" || value === "data" || value === "email" || value === "connectors" ? value : null;
+  return value === "browser" || value === "computer" || value === "email" || value === "connectors" ? value : null;
 }
 
 /** Node's fetch (undici) rejects with the socket error as its `cause`: refused before anything was sent, reset or closed after. */

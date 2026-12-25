@@ -135,7 +135,7 @@ describe("container images", () => {
     expect(status("agent-browser-linux-x64", "#!/usr/bin/env node\n")).not.toBe(0);
   });
 
-  it("builds the server image for linux/arm64 too: the DuckDB tree and the browser follow the image's CPU", () => {
+  it("builds the server image for linux/arm64 too: the native modules and the browser follow the image's CPU", () => {
     // The JavaScript build runs once on the build host; only the native tree is per CPU, staged after it.
     const build = all.find(s => s.name === "build")!;
     expect(build.platform).toBe("$BUILDPLATFORM");

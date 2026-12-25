@@ -3050,7 +3050,6 @@
   "botAccess.cloud.serverSave": "Salva",
   "screenLoad.failed": "Questa schermata non si è caricata. Ricarica la finestra per aprirla.",
   "screenLoad.reload": "Ricarica",
-  "data.chart.loading": "Disegno del grafico…",
   "data.chart.failed": "Impossibile disegnare il grafico: {reason}",
   "computer.files.homeFolder": "Cartella home",
   "computer.files.changeDefaultFolder": "Cambia predefinita",

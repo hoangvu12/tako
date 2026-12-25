@@ -15,7 +15,6 @@ export const wholeFolderSchema = z.object({
 });
 export type WholeFolder = z.infer<typeof wholeFolderSchema>;
 
-const OF_THE_DEVICE = /^bots\/[^/]+\/data-tmp(?:\/|$)/u;
 const MADE_BY_THE_APP = /^[^/]+\/[^/]+\/(?:[^/]+\/)?\.(?:claude|agents|grok)\//u;
 const REAL_NAMES = "Real names";
 const MOST_AT_ONCE = 5_000;
@@ -29,7 +28,6 @@ async function* everythingIn(dataDir: string, folder: string): AsyncGenerator<Fo
   for (const entry of (await readdir(root, { recursive: true, withFileTypes: true })).sort((a, b) => (join(a.parentPath, a.name) < join(b.parentPath, b.name) ? -1 : 1))) {
     const full = join(entry.parentPath, entry.name);
     const path = `${folder}/${relative(root, full).split(sep).join("/")}`;
-    if (OF_THE_DEVICE.test(path)) continue;
     if (entry.isFile()) yield { path, full, is: "file" };
     else if (entry.isSymbolicLink() && !MADE_BY_THE_APP.test(path)) {
       const target = relative(root, resolve(dirname(full), readlinkSync(full)));

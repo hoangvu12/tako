@@ -18,7 +18,7 @@ import type { Resvg as ResvgClass } from "@resvg/resvg-js";
 
 import { addressClass } from "../desktop/egress-addresses.mjs";
 import { writeFileAtomic } from "./atomic.ts";
-import { nativeRequire } from "./data/engine.ts";
+import { nativeRequire } from "./native-require.ts";
 
 const DOMAIN = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 export const SITE_ICON_SIZE = 96;

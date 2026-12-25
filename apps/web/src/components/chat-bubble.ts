@@ -84,7 +84,7 @@ export function quietRow(message: Message, showToolCalls: boolean): boolean {
   if (message.kind !== "activity" || isLineOfItsOwn(message)) return false;
   if (message.tool && failedTurnCause(message.tool.name) !== null) return !message.tool.partial || Boolean(message.tool.owned);
   if (showToolCalls) return false;
-  if (message.dataResult || message.threadRef || isStatusActivity(message)) return false;
+  if (message.threadRef || isStatusActivity(message)) return false;
   return true;
 }
 

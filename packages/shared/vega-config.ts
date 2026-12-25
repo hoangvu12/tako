@@ -1,13 +1,9 @@
-// The one Vega config every chart is drawn with (the Data panel, the server's
-// SVG/PNG, the headless render check): Vega-Lite's `config`, or Vega's runtime
-// config. Light and dark only. Skin accents are not used for marks, so a series
-// keeps its colour between the panel and a PNG in an email.
+// The one Vega config every chart is drawn with (a card's chart, a widget's
+// chart): Vega-Lite's `config`. Light and dark only; skin accents are not used for marks.
 
 export type VegaTheme = "light" | "dark";
 
-/** The app's `--font-sans` stack. Node renders through resvg, which walks
- * the list against the system fonts it finds, so the stack ends in a
- * generic family. */
+/** The app's `--font-sans` stack. */
 export const VEGA_FONT = '"Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif';
 
 /** Ten categorical colours of middling luminance, each ≥ 3:1 on both #111111
@@ -26,20 +22,14 @@ export const VEGA_CATEGORY_RANGE: readonly string[] = [
 ];
 
 const INK = {
-  dark: { text: "#fcfcfc", muted: "#a3a3a3", hairline: "#333333", surface: "#111111" },
-  light: { text: "#1a1a18", muted: "#6b6559", hairline: "#c8bda8", surface: "#fbf8f2" },
+  dark: { text: "#fcfcfc", muted: "#a3a3a3", hairline: "#333333" },
+  light: { text: "#1a1a18", muted: "#6b6559", hairline: "#c8bda8" },
 } as const;
-
-/** The surface a PNG is laid on when it cannot be transparent (email, Slack). */
-export function vegaSurface(theme: VegaTheme): string {
-  return INK[theme].surface;
-}
 
 export function vegaConfig(theme: VegaTheme): Record<string, unknown> {
   const ink = INK[theme];
   const text = { font: VEGA_FONT, labelFont: VEGA_FONT, titleFont: VEGA_FONT, labelFontSize: 11, titleFontSize: 11, titleFontWeight: 500 };
   return {
-    // The panel's card and the phone's view supply the ground; a PNG adds its own.
     background: "transparent",
     font: VEGA_FONT,
     padding: 8,

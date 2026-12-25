@@ -503,7 +503,6 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
   if (agentsServer && eligible("agents")) servers.push(["agents", agentsServer]);
   if (integrations?.apps && eligible("apps")) servers.push(["apps", integrations.apps]);
   if (integrations?.shell && eligible(HOST_SHELL_SERVER)) servers.push([HOST_SHELL_SERVER, integrations.shell]);
-  if (integrations?.data && eligible("data")) servers.push(["data", integrations.data]);
   if (integrations?.email && eligible("email")) servers.push(["email", integrations.email]);
   const builtIns = servers.length;
   const skipped: SkippedChatMcpServer[] = [];

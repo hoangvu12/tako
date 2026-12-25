@@ -3383,8 +3383,6 @@
   "botAccess.cloud.serverSave": "저장",
   "screenLoad.failed": "이 화면을 불러오지 못했어요. 열려면 창을 새로고침하세요.",
   "screenLoad.reload": "새로고침",
-  "data.card.sql": "SQL",
-  "data.chart.loading": "차트 그리는 중…",
   "data.chart.failed": "차트를 그리지 못했어요: {reason}",
   "computer.files.homeFolder": "홈 폴더",
   "computer.files.changeDefaultFolder": "기본값 변경",

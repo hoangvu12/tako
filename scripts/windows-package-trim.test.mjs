@@ -18,7 +18,7 @@ function windowsApp() {
     "cloudflared/cloudflared.exe",
     "duckdb/node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll",
     "duckdb/node_modules/onnxruntime-common/package.json",
-    "duckdb/node_modules/@duckdb/node-api/package.json",
+    "duckdb/node_modules/@resvg/resvg-js/package.json",
     "server/index.js",
     "server/drivers/agents-proxy.js",
   ];
@@ -39,7 +39,7 @@ describe("Windows package trim", () => {
     const { resources } = windowsApp();
     await trimWindowsPackage(resources, true);
     expect(tree(resources)).toEqual([
-      "duckdb/node_modules/@duckdb/node-api/package.json",
+      "duckdb/node_modules/@resvg/resvg-js/package.json",
       "server/drivers/agents-proxy.js",
       "server/index.js",
     ]);

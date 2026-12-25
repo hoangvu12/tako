@@ -575,7 +575,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           // call codex gave up on still holds the browser, so every next call waited behind it and was refused as busy
           mountSelected("browser", "tako_browser", turn.integrations.browser); if (selectedMcp.has("tako_browser")) appServerArgs.push("-c", `mcp_servers.tako_browser.tool_timeout_sec=${COMPUTER_TOOL_TIMEOUT_SECONDS}`);
         }
-        for (const name of ["data", "email"] as const) if (turn.integrations?.[name]) { mountSelected(name, name, turn.integrations[name]); if (selectedMcp.has(name)) appServerArgs.push("-c", `mcp_servers.${name}.tool_timeout_sec=${COMPUTER_TOOL_TIMEOUT_SECONDS}`); }
+        if (turn.integrations?.email) { mountSelected("email", "email", turn.integrations.email); if (selectedMcp.has("email")) appServerArgs.push("-c", `mcp_servers.email.tool_timeout_sec=${COMPUTER_TOOL_TIMEOUT_SECONDS}`); }
         // A `-c` override merges with a same-named server in config.toml, and stdio over url is
         // "invalid configuration" that kills the turn, so such a server mounts under its own name.
         const codexConfig = codexConfigMcp(env), declaredInCodexConfig = codexConfig.names;
@@ -1751,7 +1751,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         agentsMcp: true,
       customMcp: true,
         browserMcp: true,
-        dataMcp: true, emailMcp: true,
+        emailMcp: true,
         images: true,
         nativeImageInput: true,
         effortLevels: ["low", "medium", "high", "xhigh", "max"],

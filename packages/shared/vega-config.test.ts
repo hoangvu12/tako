@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { VEGA_CATEGORY_RANGE, VEGA_FONT, vegaConfig, vegaSurface } from "./vega-config.ts";
+import { VEGA_CATEGORY_RANGE, VEGA_FONT, vegaConfig } from "./vega-config.ts";
 
 /** WCAG relative luminance and contrast ratio. */
 function luminance(hex: string): number {
@@ -41,9 +41,9 @@ describe("vegaConfig", () => {
     const light = vegaConfig("light");
     expect((dark.title as { color: string }).color).toBe("#fcfcfc");
     expect((light.title as { color: string }).color).toBe("#1a1a18");
-    for (const theme of ["light", "dark"] as const) {
+    for (const [theme, surface] of [["light", "#fbf8f2"], ["dark", "#111111"]] as const) {
       const axis = vegaConfig(theme).axis as { labelColor: string };
-      expect(contrast(axis.labelColor, vegaSurface(theme))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(axis.labelColor, surface)).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

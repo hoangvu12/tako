@@ -173,9 +173,7 @@ function resendable(waiting: Pending, bot: Bot | undefined): Message | undefined
   if (!rowsOnScreen.has(rowKey({ threadId, turnId })) || turnStartCount(threadId) !== waiting.starts) return undefined;
   const last = bot.messages.findLast((message) => message.role === "user");
   if (!last || last.id !== requestMessageId || last.kind !== "text" || !last.text?.trim()) return undefined;
-  // The wire carries a data-context row on the message even where this client's type leaves it out.
-  const { dataContext } = last as Message & { dataContext?: unknown };
-  const carried = !last.attachments?.length && !last.pointed?.length && !dataContext && !last.fromApp && last.via !== "call";
+  const carried = !last.attachments?.length && !last.pointed?.length && !last.fromApp && last.via !== "call";
   return carried ? last : undefined;
 }
 

@@ -3071,8 +3071,6 @@
   "botAccess.scopes.readWriteHint": "As concessões de ferramentas e os limites de envio continuam valendo.",
   "screenLoad.failed": "Esta tela não carregou. Recarregue a janela para abri-la.",
   "screenLoad.reload": "Recarregar",
-  "data.card.sql": "SQL",
-  "data.chart.loading": "Desenhando o gráfico…",
   "data.chart.failed": "Não foi possível desenhar o gráfico: {reason}",
   "computer.files.homeFolder": "Pasta pessoal",
   "computer.files.changeDefaultFolder": "Alterar padrão",

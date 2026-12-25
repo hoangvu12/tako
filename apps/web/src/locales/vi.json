@@ -2619,8 +2619,6 @@
   "botAccess.browser.disabledInSettings": "Trình duyệt tích hợp đang tắt trong Cài đặt → Computer.",
   "screenLoad.failed": "Không thể tải màn hình này. Hãy tải lại cửa sổ để mở.",
   "screenLoad.reload": "Tải lại",
-  "data.card.sql": "SQL",
-  "data.chart.loading": "Đang vẽ biểu đồ…",
   "data.chart.failed": "Không thể vẽ biểu đồ: {reason}",
   "computer.files.homeFolder": "Thư mục cá nhân",
   "computer.files.changeDefaultFolder": "Thay đổi mặc định",

@@ -10,7 +10,6 @@ import { ROUTE_SKIP_MS, RouteSkips, routeKey } from "./chat-fallback.ts";
 process.env.FAKE_CHAT_RETRY_SCALE = "0.001";
 
 import { ensureDirs, NATIVE_DIR } from "../config.ts";
-import { BUILT_IN_DATA_SYSTEM_PROMPT } from "../data/instructions.ts";
 import type { ProviderInstance, SendTurnInput } from "../contracts.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { recordEvents } from "../testing/events.ts";
@@ -626,19 +625,19 @@ describe("whose allow \"Always allow this session\" keeps", () => {
   });
 });
 
-describe("built-in Data provider parity", () => {
-  it.each(["openai-compat", "grok", "minimax", "cerebras"] as const)("mounts and executes Data through %s with the shared instructions", async (provider) => {
+describe("built-in Email provider parity", () => {
+  it.each(["openai-compat", "grok", "minimax", "cerebras"] as const)("mounts and executes Email through %s with its instructions", async (provider) => {
     const f = await fixture((_body, response, round) => {
-      if (round === 1) sse(response, [chunk({ tool_calls: [toolCall("data_write")] }, "tool_calls")]);
+      if (round === 1) sse(response, [chunk({ tool_calls: [toolCall("email_write")] }, "tool_calls")]);
       else answer(response);
     }, provider);
-    const data = f.integrations!.custom!.audit as NonNullable<SendTurnInput["integrations"]>["data"];
-    expect(f.instance.adapter.capabilities.dataMcp).toBe(true);
-    await f.start({ integrations: { data }, system: BUILT_IN_DATA_SYSTEM_PROMPT });
+    const email = f.integrations!.custom!.audit as NonNullable<SendTurnInput["integrations"]>["email"];
+    expect(f.instance.adapter.capabilities.emailMcp).toBe(true);
+    await f.start({ integrations: { email }, system: "Email: use the email tools." });
     await f.decide();
     expect(await f.completed()).toMatchObject({ ok: true });
-    expect(f.requests[0].tools?.map(tool => tool.function.name)).toContain("data_write");
-    expect(f.requests[0].messages).toContainEqual({ role: "system", content: BUILT_IN_DATA_SYSTEM_PROMPT });
+    expect(f.requests[0].tools?.map(tool => tool.function.name)).toContain("email_write");
+    expect(f.requests[0].messages).toContainEqual({ role: "system", content: "Email: use the email tools." });
     expect(f.effects()).toEqual([{ name: "receipt", value: "done" }]);
     expect(f.requests[1].messages).toContainEqual(expect.objectContaining({ role: "tool", tool_call_id: "call_write", content: expect.stringContaining("Stored receipt=done") }));
   });

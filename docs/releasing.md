@@ -260,6 +260,6 @@ files, ship an app with it, and only then switch the secret.
 | `automation.apple-events` | `osascript`: opening Terminal, reading the screen size, bots driving apps the person allows |
 
 `cs.allow-unsigned-executable-memory` is deliberately absent: the app run as Node with only these entitlements and the
-hardened runtime ran optimized JIT code, WebAssembly and DuckDB on arm64 and x64 (2026-11-14). Add it back only with a
+hardened runtime ran optimized JIT code and WebAssembly on arm64 and x64 (2026-11-14). Add it back only with a
 crash that proves the need. No camera, location, contacts or calendar access is used on the Mac (`apps/desktop/app-permissions.mjs` keeps camera off).
 The matching purpose strings are in `mac.extendInfo` in `build/electron-builder.yml`.

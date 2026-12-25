@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { nativeRequire } from "../data/engine.ts";
+import { nativeRequire } from "../native-require.ts";
 import { normalizeLoudness, normalizePeak } from "./wav.ts";
 import { createG2p, type LexiconTable } from "./g2p.ts";
 import type { HearModel, ModelStore } from "./models.ts";
@@ -47,8 +47,8 @@ export function ortInstalled(): boolean {
 }
 
 let ortLoad: Promise<Ort | null> | null = null;
-/** Null where no native build exists for this platform. Loaded from the packaged app's staged native modules, like
- * DuckDB, since a native addon cannot be bundled. */
+/** Null where no native build exists for this platform. Loaded from the packaged app's staged native modules, since a
+ * native addon cannot be bundled. */
 export function loadOrt(): Promise<Ort | null> {
   ortLoad ??= Promise.resolve().then(() => nativeRequire()("onnxruntime-node") as Ort).catch(() => null);
   return ortLoad;

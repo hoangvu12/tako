@@ -249,7 +249,6 @@ describe("Switch AI", () => {
   it.each([
     ["attachments", { attachments: [{ kind: "audio", path: "/tmp/note.webm", mime: "audio/webm" }] }],
     ["parts of a page it pointed at", { pointed: [{ messageId: "app-1", label: "Header" }] }],
-    ["data it was sent with", { dataContext: { kind: "sheet" } }],
     ["the app that sent it", { fromApp: { messageId: "app-1", title: "Booking" } }],
   ])("switches without asking again for a message with %s, which a resend would lose", async (_label, extra) => {
     await pickClaude();

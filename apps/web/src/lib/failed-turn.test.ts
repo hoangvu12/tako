@@ -64,12 +64,6 @@ describe("failed turn text", () => {
     expect(activityPreview({ name: "Messaged @Ada" }, engine())).toBe("Messaged @Ada");
   });
 
-  it("previews a Data result by its title", () => {
-    const tool = { name: "mcp__tako__computer_batch", ok: true };
-    const dataResult = { botId: "bot", cardId: "result", title: "Revenue", kind: "chart" as const };
-    expect(activityPreview(tool, engine(), dataResult)).toBe("Revenue");
-  });
-
   it("previews a chat whose AI session is gone by the card's line, never the session id", () => {
     expect(activityPreview({ name: "error: No conversation found with session ID: e8b9f01e-97e3-4be6-a55c-be988595628a", ok: false }, engine()))
       .toBe("Your AI can't keep going in this chat. Start a new chat to carry on.");
