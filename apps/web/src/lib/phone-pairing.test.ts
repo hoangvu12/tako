@@ -75,7 +75,7 @@ describe("asking the server", () => {
   });
 
   it("reads the session once per page", async () => {
-    const fetchImpl = respond({ "/api/auth/session": {} });
+    const fetchImpl = respond({ "/api/auth/session": { kind: "loopback" } });
     expect(await loadPhonePairingAccess(fetchImpl)).toEqual({ session: { kind: "loopback" }, pairingCodes: true });
     await loadPhonePairingAccess(fetchImpl);
     expect(fetchImpl).toHaveBeenCalledTimes(1);

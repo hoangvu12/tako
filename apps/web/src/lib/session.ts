@@ -40,12 +40,11 @@ async function fetchSessionState(fetchImpl: typeof fetch): Promise<SessionState>
   } catch (error) {
     return { kind: "unreachable", error: error instanceof Error ? error.message : String(error) };
   }
-  const body: unknown = await res.json().catch(() => null);
-  const record = Object(body) as Record<string, unknown>;
+  const record = Object(await res.json().catch(() => null)) as Record<string, unknown>;
   if (res.status === 401 || res.status === 403) {
     return { kind: "unauthenticated", error: typeof record.error === "string" ? record.error : `${res.status}` };
   }
-  if (!res.ok || body === null) return { kind: "unreachable", error: `${res.status} ${res.statusText}` };
+  if (!res.ok) return { kind: "unreachable", error: `${res.status} ${res.statusText}` };
   if (record.kind === "session" && typeof record.id === "string") {
     return {
       kind: "session",
@@ -55,6 +54,7 @@ async function fetchSessionState(fetchImpl: typeof fetch): Promise<SessionState>
       expiresAt: typeof record.expiresAt === "number" ? record.expiresAt : 0,
     };
   }
+  if (record.kind !== "loopback") return { kind: "unreachable", error: `${res.status} ${res.statusText}` };
   return record.trust === "service" ? { kind: "loopback", trust: "service" } : { kind: "loopback" };
 }
 

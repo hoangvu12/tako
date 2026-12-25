@@ -95,6 +95,13 @@ describe("who the served UI is on its own machine", () => {
     expect(state.kind).toBe("unreachable");
     expect(isConnected(state)).toBe(false);
   });
+
+  it.each([{}, false, null, [], "ok", { status: "login required" }, { kind: "session" }, { trust: "service" }])("is nobody when the answer %j names no session", async (body) => {
+    const state = await readSessionState(answer(body));
+    expect(state.kind).toBe("unreachable");
+    expect(isConnected(state)).toBe(false);
+    expect(isOwnerOrAdmin(state)).toBe(false);
+  });
 });
 
 describe("the profile shown for a signed-in session", () => {
