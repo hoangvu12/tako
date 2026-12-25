@@ -37,13 +37,8 @@ import java.util.concurrent.Executors;
 public class SseStreamPlugin extends Plugin {
 
     private static final class ActiveCall {
-        final HttpURLConnection conn;
-        final Thread thread;
-
-        ActiveCall(HttpURLConnection conn, Thread thread) {
-            this.conn = conn;
-            this.thread = thread;
-        }
+        volatile HttpURLConnection conn;
+        volatile Thread thread;
     }
 
     private final ConcurrentHashMap<String, ActiveCall> connections = new ConcurrentHashMap<>();
@@ -121,6 +116,8 @@ public class SseStreamPlugin extends Plugin {
         final int connectTimeout = reqConnectTimeout != null && reqConnectTimeout > 0 ? reqConnectTimeout : 8_000;
         final boolean followRedirects = reqFollowRedirects != null && reqFollowRedirects;
 
+        final ActiveCall opening = new ActiveCall();
+        connections.put(id, opening);
         executor.execute(() -> {
             HttpURLConnection conn = null;
             boolean resolved = false;
@@ -134,7 +131,12 @@ public class SseStreamPlugin extends Plugin {
                 }
 
                 conn = openConnectionForUrl(url);
-                connections.put(id, new ActiveCall(conn, Thread.currentThread()));
+                opening.thread = Thread.currentThread();
+                opening.conn = conn;
+                if (connections.get(id) != opening) {
+                    call.reject("closed");
+                    return;
+                }
 
                 String reqMethod = method != null ? method.toUpperCase(Locale.ROOT) : "GET";
                 conn.setRequestMethod(reqMethod);
@@ -271,6 +273,7 @@ public class SseStreamPlugin extends Plugin {
                     notifyListeners("end", end);
                 }
             } finally {
+                connections.remove(id, opening);
                 if (conn != null) {
                     try {
                         conn.disconnect();
