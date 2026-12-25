@@ -141,7 +141,6 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   const fixtureTemp = join(dataDir, "tmp");
   const home = verificationHome(parentEnv, dataDir);
   Object.assign(childEnv, {
-    TAKO_ZEN_LIVE_MODELS: "0",
     TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
     HOME: home,
     USERPROFILE: home,

@@ -101,7 +101,6 @@ run.
 | Cursor | Cursor's CLI, Cursor's own installer (`cursor.com/install`) | `~/.local/bin` | A one-time link to Cursor's page; approve there. Cursor keeps the token |
 | OpenRouter | Nothing | The key, in Tako's settings where the bots run | Paste an API key |
 | Local model | Nothing | The address, in Tako's settings | Ollama, LM Studio and others are found on this computer |
-| Free backup (OpenCode) | OpenCode's pinned build, downloaded in the background right after setup | Tako's `tools/standalone` folder | No sign-in |
 
 Grok's and Cursor's helpers come from their vendors' shell installers, which
 the app does not run for you yet; where one is missing, the card says how to

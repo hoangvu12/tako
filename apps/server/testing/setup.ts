@@ -19,9 +19,6 @@ delete process.env.HERMES_HOME;
 // Named explicitly although homedir() already covers it: the device tests delete this directory wholesale.
 process.env.TAKO_COMPANION_DIR = join(home, ".tako-companion");
 
-// OpenCode Zen's live model list is a network read; fakes never make one.
-process.env.TAKO_ZEN_LIVE_MODELS = "0";
-// models.dev is a network read too; servers under test keep the bundled snapshot.
 process.env.TAKO_DISABLE_MODEL_CATALOG_FETCH = "1";
 // Fake OpenCode copies report an old version; the pinned build is never downloaded for one.
 process.env.TAKO_OPENCODE_AUTO_INSTALL = "0";
