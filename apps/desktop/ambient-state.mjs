@@ -165,6 +165,7 @@ export function parsePrefs(raw, platform = process.platform) {
     display: DISPLAY_CHOICES.includes(record.display) ? record.display : AMBIENT_DEFAULTS.display,
     order: Array.isArray(record.order) ? [...new Set(record.order.filter(entry => id(entry)))].slice(0, 200) : [],
     seen: seenKeys(record.seen),
+    ...(record.trace === true ? { trace: true } : {}),
   };
 }
 
