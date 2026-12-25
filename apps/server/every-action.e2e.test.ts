@@ -1,14 +1,23 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
 import type { Action } from "./action-catalog/action.ts";
 import { requiredFields, routeCall } from "./action-catalog/call.ts";
 import { ACTION_CATALOG } from "./action-catalog/index.ts";
+import { AGENT_BROWSER_VERSION } from "./browser-engine-release.ts";
+import { TEAM_LIBRARY_RAW_ROOT } from "./team-library.ts";
+import { removeTempDir } from "./testing/cleanup.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 
 type Input = Record<string, unknown>;
 
 let server: RestartableServer;
+const standIns = mkdtempSync(join(tmpdir(), "dusk-every-action-"));
+const programs = join(standIns, "programs"), rawGithub = join(standIns, "raw-github");
 
 async function send(method: string, path: string, body?: Uint8Array | string, type = "application/json"): Promise<{ status: number; text: string }> {
   const response = await fetch(`${server.url}${path}`, { method, ...(body === undefined ? {} : { headers: { "content-type": type }, body: body as RequestInit["body"] }), signal: AbortSignal.timeout(20_000) });
@@ -120,7 +129,7 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "team.import-file": async ({ bot }) => ({ document: await made("/api/teams/export", { botIds: [bot] }) }),
   "team.import-project": async ({ bot }) => ({ cwd: server.dataDir, document: await made("/api/teams/export", { botIds: [bot] }) }),
   "team.scout": () => ({ cwd: server.dataDir }), "team.scout-directory": () => ({ cwd: server.dataDir }),
-  "team-library.github": { url: "https://github.com/example/none" },
+  "team-library.github": { url: "https://github.com/example/sample/blob/main/team.json" },
   "config.set-tts-provider": { tts: { provider: "system" } }, "config.set-tts-server": { tts: { baseUrl: "http://127.0.0.1:9" } },
   "live.set-provider": { provider: "openai" },
   "workspace.set-banner": { base64: PIXEL },
@@ -153,13 +162,35 @@ async function newWorld(): Promise<World> {
       await made(`/api/bots/${bot.id}/messages`, { text: "Hello.", threadId: task.threadId });
       let id: string | undefined;
       await expect.poll(async () => { const { messages } = await read(`/api/threads/${task.threadId}/messages`); id = messages[0]?.id; return messages.length; }, { timeout: 20_000 }).toBeGreaterThan(1);
+      await expect.poll(async () => (await read("/api/bots?messages=0")).bots.find((one: { id: string }) => one.id === bot.id).tasks.find((one: { threadId: string }) => one.threadId === task.threadId).busy ?? false, { timeout: 20_000 }).toBe(false);
       return id!;
     },
   };
 }
 
-beforeAll(async () => { server = await launchRestartableServer({ scripted: true }); }, 60_000);
-afterAll(async () => { await server?.close(); }, 60_000);
+const TEAM = { format: "dusk.team", version: 2, team: { name: "Sample", members: [{ key: "lead", name: "Lead", title: "Lead", description: "Leads.", appearance: { color: "purple" } }] } };
+const TEAM_FILE = "teams/sample/team.mausteam.json";
+const TEAM_CATALOG = { format: "dusk.catalog", version: 1, teams: [
+  { slug: "sample", name: "Sample", summary: "A sample team.", category: "Sample", manifest: TEAM_FILE, readme: "teams/sample/README.md", members: 1, skills: [], requires: { apps: [] } },
+] };
+
+function onGithub(url: string, content: unknown): void {
+  const file = join(rawGithub, new URL(url).pathname);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(content));
+}
+
+beforeAll(async () => {
+  mkdirSync(programs);
+  writeFileSync(join(programs, "agent-browser"), `#!/bin/sh\necho "agent-browser ${AGENT_BROWSER_VERSION}"\n`, { mode: 0o755 });
+  onGithub(`${TEAM_LIBRARY_RAW_ROOT}/catalog.json`, TEAM_CATALOG);
+  onGithub(`${TEAM_LIBRARY_RAW_ROOT}/${TEAM_FILE}`, TEAM);
+  onGithub("https://raw.githubusercontent.com/example/sample/main/team.json", TEAM);
+  server = await launchRestartableServer({ scripted: true, pathFirst: programs, env: {
+    DUSK_TEST_SKILL_SITE: rawGithub, NODE_OPTIONS: `--import ${pathToFileURL(join(import.meta.dirname, "testing", "skill-site.mjs")).href}`,
+  } });
+}, 60_000);
+afterAll(async () => { await server?.close(); await removeTempDir(standIns); }, 60_000);
 
 const REFUSED_HERE: ReadonlyArray<{ because: string; says: RegExp; actions: readonly string[] }> = [
   { because: "the desktop app isn't running there", says: /the app on .* isn't running/, actions: ACTION_CATALOG.map(({ id }) => id).filter((id) => id.startsWith("desktop.")) },
@@ -171,12 +202,11 @@ const REFUSED_HERE: ReadonlyArray<{ because: string; says: RegExp; actions: read
   { because: "needs a server reached by its address, with a sign-in", says: /reached by URL/, actions: "mcp.sign-in mcp.sign-in-status mcp.sign-in-finish mcp.sign-in-cancel mcp.sign-in-cancel-flow mcp.sign-out".split(" ") },
   { because: "needs something a bot or a person made while working", says: /[a-z]/, actions: "preset.delete bot.soul-apply-file bot.soul-discard-file memory.keep memory.forget memory.undo memory.rollback doc.read doc.update doc.restore doc.delete design.read design.rename design.delete msg.truncate queue.cancel queue.steer command.output card.mark connector-card.status connector-card.dismiss setup-card.pick thread.compact tracked-task.finish msg.tool-output msg.image msg.file msg.file-preview request.status request.interrupt thread.undo proactive.stop watch-suggestion.answer waits.cancel routine-run.cancel notification.read storage.clean-chat evidence.step limits.after-reset usage.trace offer.answer inbox.read inbox.done live.end".split(" ") },
   { because: "needs the browser or a voice to be installed", says: /Install the browser|no longer kept|profile|getting ready|downloaded hearing model/, actions: "bot.set-browser-profile browser.download browser.recent-picture browser-sites browser-sites.sign-out voice.local-speak voice.hear-remove".split(" ") },
-  { because: "takes a choice this server doesn't have", says: /Only your helper|backup model|library team|link|turned off/, actions: "bot.set-sidebar-hidden config.set-automatic-recovery team-library.team team.import-library team-library.grok team.share-setup".split(" ") },
+  { because: "takes a choice this server doesn't have", says: /Only your helper|backup model|link|turned off/, actions: "bot.set-sidebar-hidden config.set-automatic-recovery team-library.grok team.share-setup".split(" ") },
 ];
 
 const NOT_CALLED: Readonly<Record<string, string>> = {
   "engine.install": "downloads an engine from the internet",
-  "team-library.github": "reads a page on the internet",
   "custom-domain.set": "looks the domain up on the internet",
 };
 
