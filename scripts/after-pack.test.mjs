@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import afterPack, { LINUX_LEFT_OUT } from "./after-pack.mjs";
 
 const temporaryDirectories = [];
-const LINUX_SHIPPED = ["chrome-sandbox", "libEGL.so", "libGLESv2.so", "tako"];
+const LINUX_SHIPPED = ["chrome-sandbox", "libffmpeg.so", "tako"];
 
 function fixture() {
   const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "tako-after-pack-"));
@@ -68,9 +68,9 @@ describe("Linux runtime files the app never uses", () => {
 });
 
 describe("Chromium's licence page", () => {
-  it.each(["linux", "win32"])("travels compressed on %s", async (electronPlatformName) => {
+  it("travels compressed on Linux", async () => {
     const { appOutDir } = fixture();
-    await afterPack({ electronPlatformName, appOutDir });
+    await afterPack({ electronPlatformName: "linux", appOutDir });
     expect(fs.existsSync(path.join(appOutDir, "LICENSES.chromium.html"))).toBe(false);
     expect(gunzipSync(fs.readFileSync(path.join(appOutDir, "LICENSES.chromium.html.gz"))).toString()).toBe("Chromium's notices");
   });

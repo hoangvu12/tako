@@ -3110,8 +3110,6 @@
   "botAccess.cloud.serverSave": "Сохранить",
   "screenLoad.failed": "Не удалось загрузить этот экран. Перезагрузите окно, чтобы открыть его.",
   "screenLoad.reload": "Перезагрузить",
-  "data.card.sql": "SQL",
-  "data.chart.loading": "Построение диаграммы…",
   "data.chart.failed": "Не удалось построить диаграмму: {reason}",
   "computer.files.homeFolder": "Домашняя папка",
   "computer.files.changeDefaultFolder": "Изменить по умолчанию",

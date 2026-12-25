@@ -1845,7 +1845,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             computerMcp: true,
             appsMcp: true,
             browserMcp: true,
-            dataMcp: true, emailMcp: true,
+            emailMcp: true,
             images: support.images !== false,
             nativeImageInput: support.images === true,
             effortLevels: support.effortLevels,

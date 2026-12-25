@@ -103,7 +103,7 @@ describe("tasks", () => {
     const bot = store.createBot();
     const task = store.createTask(bot.id)!;
     expect(store.titleTaskFromFirstMessage(bot.id, "Compare monthly sales\nKeep the chart", task.threadId)?.title).toBe("Compare monthly sales");
-    const typed = "<data-context>{bad}</data-context>";
+    const typed = "<note>{bad}</note>";
     expect(titleFromMessage(`${typed}\nKeep this visible`)).toBe(typed);
   });
 

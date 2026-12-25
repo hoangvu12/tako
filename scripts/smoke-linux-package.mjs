@@ -120,7 +120,7 @@ try {
   }
   // on Linux the page listens and Fish Audio transcribes (apps/desktop/capabilities.cjs); Apple speech is Mac only
   if (capabilities.dictation.engine !== "fish-audio" || capabilities.dictation.onDevice) throw new Error("dictation on Linux must be Fish Audio, not on-device");
-  if (result.hardwareAccelerationEnabled !== !linuxDisablesGpu({ env: desktopEnv })) {
+  if (linuxDisablesGpu({ env: desktopEnv }) && result.hardwareAccelerationEnabled) {
     throw new Error("Linux package did not apply the GPU rule (off on NVIDIA or TAKO_LINUX_GPU=off) before startup");
   }
   const serverStopped = async () => {

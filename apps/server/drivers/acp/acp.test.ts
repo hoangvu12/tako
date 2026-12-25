@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { ensureDirs, NATIVE_DIR } from "../../config.ts";
-import { BUILT_IN_DATA_SYSTEM_PROMPT } from "../../data/instructions.ts";
 import type { ProviderInstance } from "../../contracts.ts";
 import { TurnNotStartedError } from "../../contracts.ts";
 import { recordEvents, type EventRecorder } from "../../testing/events.ts";
@@ -1214,23 +1213,23 @@ describe("ACP turns (fake CLI)", () => {
     ]);
   });
 
-  it.each([false, true])("mounts Data through the existing stdio transport unless excluded (excluded=%s)", async (excluded) => {
+  it.each([false, true])("mounts Email through the existing stdio transport unless excluded (excluded=%s)", async (excluded) => {
     await create();
-    const dump = join(scratch, "data.json");
+    const dump = join(scratch, "email.json");
     process.env.FAKE_ACP_DUMP = dump;
     process.env.FAKE_ACP_DUMP_PROMPT = "1";
-    const data = { command: process.execPath, args: [join(scratch, "data-proxy.mjs")], env: { TAKO_DATA_TOKEN: "synthetic-turn-capability" } };
-    expect(instance.adapter.capabilities.dataMcp).toBe(true);
+    const email = { command: process.execPath, args: [join(scratch, "email-proxy.mjs")], env: { TAKO_EMAIL_TOKEN: "synthetic-turn-capability" } };
+    expect(instance.adapter.capabilities.emailMcp).toBe(true);
     await instance.adapter.sendTurn({
-      threadId: "t-data", text: "Update the existing result.", system: BUILT_IN_DATA_SYSTEM_PROMPT,
-      integrations: { data }, ...(excluded ? { toolScope: { allow: ["native:*"] } } : {}),
+      threadId: "t-email", text: "Read the newest mail.", system: "Email: use the email tools.",
+      integrations: { email }, ...(excluded ? { toolScope: { allow: ["native:*"] } } : {}),
     });
     expect(await recorder.until((event) => event.type === "turn.completed")).toMatchObject({ ok: true });
     expect(JSON.parse(readFileSync(`${dump}.mcp.json`, "utf8"))).toEqual(excluded ? [] : [{
-      name: "data", ...data, env: [{ name: "TAKO_DATA_TOKEN", value: "synthetic-turn-capability" }],
+      name: "email", ...email, env: [{ name: "TAKO_EMAIL_TOKEN", value: "synthetic-turn-capability" }],
     }]);
     const prompt = JSON.parse(readFileSync(`${dump}.prompt.json`, "utf8")) as Array<{ type: string; text?: string }>;
-    expect(prompt.find(block => block.type === "text")?.text).toContain(BUILT_IN_DATA_SYSTEM_PROMPT.trim());
+    expect(prompt.find(block => block.type === "text")?.text).toContain("Email: use the email tools.");
   });
 
   it("droid takes model and autonomy over the wire, never through argv", async () => {

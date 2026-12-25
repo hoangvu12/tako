@@ -8,7 +8,7 @@ import { browserProfileDirectory } from "../browser-engine.ts";
 import { readAccountChoices } from "../connector-account-choice.ts";
 import type { HeldTurn } from "../host/limit-hold.ts";
 import { folderElsewhere } from "./chats.ts";
-import { foldersOf, hasRecordedSteps, hasSavedData } from "./places.ts";
+import { foldersOf, hasRecordedSteps } from "./places.ts";
 import { notCopied } from "./whole-folder.ts";
 import { serverLine, type ServerLineKey } from "../server-lines.ts";
 import type { BotRecord } from "../store.ts";
@@ -113,7 +113,6 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
     whole("instructions", Boolean(bot.soul?.trim()));
     named("skill", names(bot.playbooks ?? []));
     whole("task", deps.hasTasks(bot.id));
-    whole("savedData", hasSavedData(deps.dataDir, bot.id));
     whole("ownSettings", hasOwnSettings(bot, deps.spendingCap(bot.id), readAccountChoices(deps.dataDir).bots[bot.id] ?? {}));
   } else {
     named("model", [...new Map([bot, ...chats].flatMap((one) => [...(one.modelSelection ? [one.modelSelection] : []), ...(one.fallback ?? [])]).map((model) => [`${model.instanceId} ${model.model}`, model])).values()].filter(({ instanceId }) => !ready.has(instanceId)).map(({ model }) => model));
@@ -162,7 +161,6 @@ const LINE: Record<StaysBehindKind, ServerLineKey> = {
   instructions: "server.moves.stays.instructions",
   skill: "server.moves.stays.skill",
   task: "server.moves.stays.task",
-  savedData: "server.moves.stays.savedData",
   browserSteps: "server.moves.stays.browserSteps",
   ownSettings: "server.moves.stays.ownSettings",
   unreadList: "server.moves.stays.unreadList",

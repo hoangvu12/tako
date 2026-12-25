@@ -28,7 +28,7 @@ import { movePlan, staysBehindText, notYetTold } from "./stays-behind.ts";
 import { savedById } from "./saved-by-id.ts";
 import { asideFolder, asideName, asideNotNeeded, removeOldAsides, setFoldersAside, writeAside } from "./set-aside.ts";
 import { bytesOf, wholeFolder } from "./whole-folder.ts";
-import { designsFolder, documentsFolder, foldersBesideChats, foldersOf, hasSavedData, savedDataFolder, singleFilesOf } from "./places.ts";
+import { designsFolder, documentsFolder, foldersBesideChats, foldersOf, singleFilesOf } from "./places.ts";
 
 export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> {
   store: BotMovesDeps["store"] & LeaveDeps["store"] & Pick<Store, "messagesFor" | "activeLeaf">;
@@ -211,7 +211,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     const move = journal.get(bot);
     if (move?.phase !== "left") return;
     const team = { id: move.to, name: move.name };
-    const say = (line: "server.moves.leftUnanswered" | "server.moves.leftConfirmed" | "server.moves.leftLost" | "server.moves.dataStays") => deps.notify(move.bot, serverLine(conversationLanguage(move.bot.threadId), line, { bot: move.bot.name, device: move.name, here: nameHere(deps.link), folder: asideFolder(deps.dataDir, move.aside) }));
+    const say = (line: "server.moves.leftUnanswered" | "server.moves.leftConfirmed" | "server.moves.leftLost") => deps.notify(move.bot, serverLine(conversationLanguage(move.bot.threadId), line, { bot: move.bot.name, device: move.name, here: nameHere(deps.link), folder: asideFolder(deps.dataDir, move.aside) }));
     const settle = (view: MoveView) => { journal.delete(bot); save(); outcomes.set(bot, view); };
     try {
       const record = deps.store.bot(bot);
@@ -232,11 +232,9 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       journal.set(bot, { ...move, told: true });
       return save();
     }
-    const onlyCopyOfItsData = move.into && hasSavedData(asideFolder(deps.dataDir, move.aside), bot);
-    if (!onlyCopyOfItsData) asideNotNeeded(deps.dataDir, move.aside);
+    asideNotNeeded(deps.dataDir, move.aside);
     settle({ state: "moved", device: team });
-    if (onlyCopyOfItsData) say("server.moves.dataStays");
-    else if (move.told) say("server.moves.leftConfirmed");
+    if (move.told) say("server.moves.leftConfirmed");
   }
 
   type Team = { id: string; name: string };
@@ -297,7 +295,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     await engine.send();
     const gone = link.lost();
     if (gone) throw gone;
-    await sendFolder(bot, team, link, foldersOf(bot).filter((folder) => folder !== savedDataFolder(bot))).catch((error: unknown) => {
+    await sendFolder(bot, team, link, foldersOf(bot)).catch((error: unknown) => {
       if (error instanceof DeviceLinkError) throw error;
       console.warn(`device move: ${bot}'s files changed while they were copied: ${sentence(error)}`);
     });

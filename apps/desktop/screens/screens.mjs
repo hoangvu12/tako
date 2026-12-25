@@ -14,7 +14,7 @@ const isLocked = () => powerMonitor.getSystemIdleState(1) === "locked";
 
 function captureSession() {
   const own = session.fromPartition("screens");
-  own.setPermissionRequestHandler((_contents, permission, answer) => answer(permission === "media"));
+  own.setPermissionRequestHandler((_contents, permission, answer) => answer(permission === "display-capture"));
   own.setPermissionCheckHandler((_contents, permission) => permission === "media");
   return own;
 }

@@ -13,6 +13,7 @@ directories:
   buildResources: build
   output: release
 
+afterExtract: ./scripts/after-extract.mjs
 afterPack: ./scripts/after-pack.mjs
 
 # electron-builder does not match pt-BR with pt_BR: Windows and Linux name the files one way, the Mac the other
@@ -108,10 +109,7 @@ mac:
     # and pins its size and SHA-256 here; the app downloads and checks it on its first open (apps/server/app-parts.ts).
     - from: dist-native/parts/darwin-${arch}/parts.json
       to: parts.json
-    # The Data engine's native modules (DuckDB, resvg; apps/server/data/engine.ts)
-    # as a node_modules tree the server requires at runtime; prepare-duckdb
-    # stages this arch's slice. The copy names the node_modules directory
-    # itself: electron-builder's resource filter drops a root-level
+    # electron-builder's resource filter drops a root-level
     # node_modules entry of any tree it copies (app-builder-lib util/filter).
     - from: dist-native/duckdb/darwin-${arch}/node_modules
       to: duckdb/node_modules
