@@ -6,8 +6,8 @@ import { t } from "@/lib/i18n";
 import { cssCurve, desktopMotion } from "@/lib/desktop-motion";
 import { motionReduced, playGhostExit } from "@/lib/ghost-exit";
 import { pacedMs } from "@/lib/motion-speed";
+import { feel } from "@/mobile/motion";
 import { isGlassDark, safeInsetPx, useGlassPill } from "@/mobile/native-glass";
-import { PHONE_FEEL } from "@/mobile/phone-feel";
 import { PlatformContext } from "@/mobile/platform";
 import { Icon } from "../Icon";
 import { rowButtonCls } from "./GrokDialog";
@@ -141,10 +141,7 @@ function useToastLeave(node: RefObject<HTMLDivElement | null>, skip = false) {
 }
 
 function toastExit(): { ms: number; y: string; scale: number } | null {
-  if (document.documentElement.dataset.mobileApp) {
-    const { from, outMs } = PHONE_FEEL.toast;
-    return { ms: outMs, y: from === "self" ? "100%" : `${from}px`, scale: 1 };
-  }
+  if (document.documentElement.dataset.mobileApp) return { ms: 130, y: `${feel.enter.y}px`, scale: 1 };
   const spec = desktopMotion().toast;
   return spec ? { ms: pacedMs(spec.leaveMs), y: spec.leaveY, scale: spec.leaveScale } : null;
 }

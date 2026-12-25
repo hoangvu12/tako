@@ -1,4 +1,4 @@
-// Preloaded (`electron -r`) into every Electron the real-setup smoke starts. On macOS any shown window is a real native
+// On macOS any shown window is a real native
 // window, even an offscreen-rendered one, and the OS clamps far-off coordinates back onto the display; so nothing here
 // ever shows: every window and view renders offscreen (painted for devtools capture without a native window on a
 // display) and show, focus and friends do nothing. No dock icon, tray, global shortcut, login item, protocol handler or
