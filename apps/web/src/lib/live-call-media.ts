@@ -148,13 +148,10 @@ export function endNotice(reason: LiveEndReason | undefined): { text: string; dr
   switch (reason) {
     case "idle": return { text: t("call.live.endedIdle"), dropped: false };
     case "expired": return { text: t("call.live.endedExpired"), dropped: false };
-    case "content": return { text: t("call.live.endedContent"), dropped: false };
     case "deleted": return { text: t("call.live.endedDeleted"), dropped: false };
     case "shutdown": return { text: t("call.live.endedShutdown"), dropped: false };
     case "signed-out": return { text: t("call.live.endedSignedOut"), dropped: false };
-    case "remote-hangup":
     case "connection-lost":
-    case "sideband-lost":
     case "error": return { text: t("call.live.dropped"), dropped: true };
     default: return { text: t("call.live.ended"), dropped: false };
   }
@@ -218,9 +215,9 @@ export async function startLiveCall(target: { botId: string; threadId: string })
     if (mine !== generation) return;
     const sdp = connection.localDescription?.sdp;
     if (!sdp) throw new Error(t("call.live.noOffer"));
-    const result = await deps.request<{ call: LiveCallState; transport: { sdp: string } }>("/api/live/session", {
+    const result = await deps.request<{ call: LiveCallState; sound: { answer: string } }>("/api/voice/call/start", {
       method: "POST",
-      body: JSON.stringify({ botId: target.botId, threadId: target.threadId, sdp, client: liveClient(deps.capabilities()) }),
+      body: JSON.stringify({ botId: target.botId, threadId: target.threadId, offer: sdp, client: liveClient(deps.capabilities()) }),
       timeoutMs: 35_000,
     });
     if (mine !== generation) {
@@ -233,7 +230,7 @@ export async function startLiveCall(target: { botId: string; threadId: string })
     // The SSE frame can overtake this response; it was ignored then because the id was not known yet.
     if (seen?.callId === result.call.callId) applyServerCall(seen);
     if (mine !== generation) return;
-    await connection.setRemoteDescription({ type: "answer", sdp: result.transport.sdp });
+    await connection.setRemoteDescription({ type: "answer", sdp: result.sound.answer });
     if (mine !== generation) return;
     if (connection.connectionState !== "connected") {
       connectTimer = setTimeout(() => {
@@ -242,10 +239,10 @@ export async function startLiveCall(target: { botId: string; threadId: string })
     }
   } catch (error) {
     if (mine !== generation) return;
-    const body = error instanceof ApiError ? (error.body as { needsKey?: boolean; activeCall?: LiveCallState } | undefined) : undefined;
+    const body = error instanceof ApiError ? (error.body as { trouble?: string; activeCall?: LiveCallState } | undefined) : undefined;
     if (state.callId) void endOnServer(state.callId);
     release();
-    if (body?.needsKey) return set({ ...IDLE, needsKey: true, botId: target.botId, threadId: target.threadId });
+    if (body?.trouble === "nothing-set-up") return set({ ...IDLE, needsKey: true, botId: target.botId, threadId: target.threadId });
     if (body?.activeCall) return set({ ...IDLE, phase: "failed", botId: target.botId, threadId: target.threadId, busyWith: body.activeCall, notice: busyText(body.activeCall) });
     const failed = { ...IDLE, phase: "failed" as const, botId: target.botId, threadId: target.threadId };
     if (error instanceof DOMException && error.name === "NotFoundError") return set({ ...failed, notice: t("call.live.micMissing"), action: "retry" });
@@ -328,7 +325,7 @@ export async function checkLiveSignIn(): Promise<void> {
   if (!isLiveCallRunning(state.phase)) return;
   const mine = generation;
   try {
-    await deps.request("/api/live/call", { timeoutMs: 8_000 });
+    await deps.request("/api/voice/call", { timeoutMs: 8_000 });
   } catch (error) {
     if (mine === generation && error instanceof ApiError && error.status === 401) endSignedOut();
   }
@@ -352,7 +349,7 @@ function applyServerCall(call: LiveCallState | null) {
   if (call.callId !== state.callId) return;
   if (call.status === "ended") {
     if (call.endReason === "hung-up" && state.hangingUp) endQuietly();
-    else finish(endNotice(call.endReason), call.error);
+    else finish(endNotice(call.endReason));
     return;
   }
   if (call.status !== "connecting") serverAttached = true;
@@ -397,7 +394,7 @@ async function dropped(text: string) {
 }
 
 async function endOnServer(callId: string): Promise<void> {
-  await deps.request("/api/live/call/end", { method: "POST", body: JSON.stringify({ callId }), timeoutMs: 8_000 }).catch(() => undefined);
+  await deps.request("/api/voice/call/end", { method: "POST", body: JSON.stringify({ callId }), timeoutMs: 8_000 }).catch(() => undefined);
 }
 
 function onChannelMessage(raw: unknown) {

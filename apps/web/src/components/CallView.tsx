@@ -3,16 +3,17 @@
 // silence; the helper ends the stream.
 import { Icon } from "./Icon";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { AudioLines, Loader2, PhoneOff } from "../icons";
+import { AudioLines, Loader2, Phone, PhoneOff } from "../icons";
 
 import { useStore, visibleMessages, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "./MenuMotion";
-import { currentCall, deferCallCleanup, endCall, startCall, takeCallAsk, useCallAsk, useOnCall } from "@/lib/call";
-import { effectiveCallMode, liveDisclosure, setCallMode, useCallMode, type CallMode } from "@/lib/call-mode";
+import { currentCall, deferCallCleanup, endCall, takeCallAsk, useCallAsk, useOnCall } from "@/lib/call";
+import { useCall } from "@/lib/call/link";
+import { pressCall } from "@/lib/call/press";
+import { liveCallEnabled } from "@/lib/feature-flags";
 import { NO, YES } from "../../../../packages/shared/call-consent";
 import { spokenProgressLine, spokenProgressOf } from "../../../../packages/shared/spoken-progress";
-import { dismissStartPrompt, hangUpLiveCall, isLiveCallRunning, startLiveCall, useLiveMedia } from "@/lib/live-call-media";
 import { activeLocale, t } from "@/lib/i18n";
 import { speaker } from "@/lib/tts";
 import { localSystemVoiceActive } from "@/lib/local-voice";
@@ -20,12 +21,10 @@ import { primeDeviceVoice, useDeviceVoiceAvailable } from "@/lib/device-voice";
 import { useSpeech } from "@/lib/tts/useSpeech";
 import { pushToTalkKeys, usePushToTalk } from "@/lib/push-to-talk";
 import { BotAvatar } from "./Avatar";
-import { LiveKeyNeeded } from "./LiveKeyNeeded";
-import { liveLineHeldElsewhere } from "./LiveCallBar";
 import { isRoutineApproval, isSkillApproval, pendingApprovals, spokenApprovalPrompt } from "./PendingApproval";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { callCapabilityHelp } from "@/lib/call-capability";
-import { browserListener, phoneListener, serverListeningReady, listensHere, speechBridge } from "@/lib/speech";
+import { browserListener, phoneListener, serverListeningReady, speechBridge } from "@/lib/speech";
 import { VoiceSetupDialog } from "./lazy-screens";
 import { useLocalVoiceCall } from "@/lib/voice-call/availability";
 import { progressWords } from "@/lib/voice-call/session";
@@ -38,50 +37,45 @@ import { phoneVoice } from "@/lib/voice-input/device";
 type Phase = "listening" | "sending" | "working" | "speaking";
 const CALL_ENDPOINT_MS = 1_200;
 
-export function CallButton({ bot, fill, ink = "#ffffff", inverse, live = true }: { bot: Bot; fill?: string; ink?: string; inverse?: boolean; live?: boolean }) {
+export type CallButtonPlacement = "composer" | "panel";
+
+/** `inverse` (phone composer): one of the pill's own 32 px controls, a plain glyph in the quiet ink, like its mic. */
+export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff", inverse, live = liveCallEnabled() }: { bot: Bot; placement?: CallButtonPlacement; fill?: string; ink?: string; inverse?: boolean; live?: boolean }) {
   const { state } = useStore();
   const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
-  const media = useLiveMedia();
-  const liveRunning = isLiveCallRunning(media.phase);
-  const onLiveCall = live && liveRunning && media.botId === bot.id;
-  const liveElsewhere = liveRunning && media.botId !== bot.id;
-  const onCall = useOnCall() === bot.id;
-  const active = onCall || onLiveCall;
+  const call = useCall();
+  const elsewhere = call && call.phase !== "trouble" && call.botId !== bot.id ? call.botId : null;
+  const active = useOnCall() === bot.id;
   const capabilityHelp = phoneListener() || browserListener() ? null : capabilitiesReady
     ? callCapabilityHelp(capabilities, Boolean(speechBridge()?.speechStart), serverListeningReady(state.config))
     : null;
   const builtInVoice = useLocalVoiceCall() === true;
   const supported = builtInVoice || (capabilitiesReady && !capabilityHelp);
   useDeviceVoiceAvailable();
+  // a provider picked without its key, or a server with no voice (a Tako cloud, a Windows PC): this device's voice speaks
   const localVoice = builtInVoice || state.config?.tts?.standIn === "system" || localSystemVoiceActive(state.config?.tts, bot.voice);
   const configured = localVoice || Boolean(state.config?.tts?.configured);
   const voiceReady =
     localVoice ||
     (configured && Boolean(state.config?.tts?.ready || bot.voice));
-  const turnsHere = builtInVoice || !capabilitiesReady || listensHere(capabilities, state.config);
-  const mode = effectiveCallMode(useCallMode(), { turnsHere, canLive: live });
-  const liveMode = live && mode === "live";
   const turnsReady = builtInVoice || (capabilitiesReady && supported && voiceReady);
-  const unavailable = !active && !liveElsewhere && !liveMode && !turnsReady;
-  const lineHeldElsewhere = liveMode && !onCall && liveLineHeldElsewhere(media, state.liveCall);
+  const unavailable = !active && !live && !turnsReady;
+  const lineHeldElsewhere = live && !call && Boolean(state.liveCall && state.liveCall.status !== "ended");
   const voiceSetupRequired = capabilitiesReady && supported && !voiceReady;
   const [helpOpen, setHelpOpen] = useState(false);
   const [voiceSetupOpen, setVoiceSetupOpen] = useState(false);
   const helpMotion = useMenuMotion(Boolean(unavailable && helpOpen));
-  const startPrompt = live && !active && media.needsKey && media.botId === bot.id;
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const keyRef = useRef<HTMLDivElement>(null);
   const helpId = useId();
-  const keyId = useId();
-  const elsewhereName = liveElsewhere ? state.bots.find((candidate) => candidate.id === media.botId)?.name : undefined;
+  const elsewhereName = elsewhere ? state.bots.find((candidate) => candidate.id === elsewhere)?.name : undefined;
+  const composer = placement === "composer";
+  const round = Boolean(fill) || Boolean(inverse) || placement === "panel";
   const label = active
     ? t("call.hangUpOn", { name: bot.name })
-    : liveElsewhere
-      ? elsewhereName ? t("call.live.pill", { name: elsewhereName }) : t("call.live.badge")
-      : liveMode
-      ? t("call.live.callWith", { name: bot.name })
-      : builtInVoice
+    : elsewhere
+      ? elsewhereName ? t("call.live.with", { name: elsewhereName }) : t("call.onCall")
+      : live || builtInVoice
       ? t("call.callWith", { name: bot.name })
       : !capabilitiesReady
       ? t("call.checking")
@@ -105,45 +99,29 @@ export function CallButton({ bot, fill, ink = "#ffffff", inverse, live = true }:
             ? t("call.pickVoiceReason")
             : "";
 
-  const closePopovers = useCallback(() => {
+  const start = () => {
     setHelpOpen(false);
-    dismissStartPrompt(bot.id);
-  }, [bot.id]);
-
-  useEffect(() => () => dismissStartPrompt(bot.id), [bot.id]);
-
-  const start = (next: CallMode) => {
-    setHelpOpen(false);
-    if (next === "live" && live) {
-      void startLiveCall({ botId: bot.id, threadId: bot.threadId });
-      return;
-    }
-    if (!turnsReady) {
-      setHelpOpen(true);
-      return;
-    }
-    if (localVoice) primeDeviceVoice();
-    startCall(bot.id);
+    if (localVoice && !live) primeDeviceVoice();
+    pressCall(bot);
   };
 
   const callAsked = useCallAsk() === bot.id;
   const startRef = useRef(start);
   startRef.current = start;
   useEffect(() => {
-    if (!callAsked || !capabilitiesReady || active || liveElsewhere || !takeCallAsk(bot.id)) return;
+    if (!callAsked || !capabilitiesReady || active || elsewhere || !takeCallAsk(bot.id)) return;
     if (unavailable) setHelpOpen(true);
-    else startRef.current(liveMode ? "live" : "turns");
-  }, [callAsked, capabilitiesReady, active, liveElsewhere, unavailable, liveMode, bot.id]);
+    else startRef.current();
+  }, [callAsked, capabilitiesReady, active, elsewhere, unavailable, bot.id]);
 
-  const popoverOpen = helpOpen || startPrompt;
   useEffect(() => {
-    if (!popoverOpen) return;
+    if (!helpOpen) return;
     const closeOnOutsideClick = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) closePopovers();
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setHelpOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      closePopovers();
+      setHelpOpen(false);
       buttonRef.current?.focus();
     };
     document.addEventListener("pointerdown", closeOnOutsideClick);
@@ -152,92 +130,54 @@ export function CallButton({ bot, fill, ink = "#ffffff", inverse, live = true }:
       document.removeEventListener("pointerdown", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [popoverOpen, closePopovers]);
-
-  const keyShown = useRef(startPrompt);
-  useEffect(() => {
-    const opened = startPrompt && !keyShown.current;
-    keyShown.current = startPrompt;
-    if (opened) keyRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-  }, [startPrompt]);
+  }, [helpOpen]);
 
   if (lineHeldElsewhere) return null;
   return (
     <div ref={rootRef} className="relative flex items-center gap-0.5">
       <button
         ref={buttonRef}
-        disabled={liveElsewhere || (onLiveCall && media.phase === "ending")}
+        disabled={elsewhere !== null}
         onClick={() => {
-          if (onLiveCall) {
-            void hangUpLiveCall();
-            return;
-          }
-          if (onCall) return endCall(bot.id);
-          if (startPrompt) {
-            closePopovers();
-            return;
-          }
-          if (unavailable) {
-            setHelpOpen((open) => !open);
-            return;
-          }
-          start(liveMode ? "live" : "turns");
+          if (unavailable) setHelpOpen((open) => !open);
+          else start();
         }}
-        aria-expanded={unavailable ? helpOpen : startPrompt ? true : undefined}
-        aria-controls={unavailable ? helpId : startPrompt ? keyId : undefined}
+        aria-expanded={unavailable ? helpOpen : undefined}
+        aria-controls={unavailable ? helpId : undefined}
         aria-label={label}
         title={label}
-        data-call-button="composer"
+        data-call-button={placement}
         data-call-active={active ? "" : undefined}
         style={fill && !active ? { backgroundColor: fill, color: ink } : undefined}
         className={cn(
-          "relative flex shrink-0 items-center justify-center rounded-full transition-[color,background,filter] disabled:opacity-60",
-          fill ? "size-7" : "size-8",
+          "relative flex shrink-0 items-center justify-center disabled:opacity-60",
+          round ? "rounded-full transition-[color,background,filter]" : "rounded-l-3xl rounded-r-lg active:rounded-3xl transition-[color,background,border-radius]",
+          composer && fill ? "size-7" : "size-8",
           active
             ? "bg-danger text-white hover:brightness-110"
             : inverse
-              ? "text-ink-tertiary hover:text-ink"
-              : "composer-press hover:brightness-[0.88]",
+              ? "size-8 text-ink-tertiary hover:text-ink"
+            : fill
+              ? composer ? "composer-press hover:brightness-[0.88]" : "hover:brightness-110"
+            : composer
+              ? unavailable ? "bg-control text-ink-tertiary hover:text-ink-secondary" : "bg-control text-ink hover:bg-raised-hover"
+              : unavailable ? "bg-ink/[0.06] text-ink-tertiary hover:text-ink-secondary" : "bg-ink/[0.06] text-ink hover:bg-ink/[0.11]",
         )}
       >
         {active
           ? <PhoneOff size={15} />
-          : fill ? <Icon name="waveform" variant="filled" size={16} className="composer-glyph" /> : <AudioLines size={16} aria-hidden="true" />}
+          : composer ? fill ? <Icon name="waveform" variant="filled" size={16} className="composer-glyph" /> : <AudioLines size={16} aria-hidden="true" /> : <Phone size={15} />}
       </button>
-      {startPrompt && (
-        <div
-          ref={keyRef}
-          id={keyId}
-          data-call-popover=""
-          className="animate-pop-in absolute right-0 bottom-full z-30 mb-1.5 max-h-[calc(100dvh-80px)] w-[340px] max-w-[90vw] overflow-y-auto overscroll-contain rounded-xl shadow-2xl"
-        >
-          <LiveKeyNeeded />
-        </div>
-      )}
-
       {helpMotion.shown && (
         <div
           id={helpId}
           role="group"
           data-call-popover=""
           aria-label={t("call.unavailable")}
-          className={cn("absolute right-0 bottom-full z-30 mb-1.5 w-[280px] rounded-xl border border-transparent bg-panel p-3 text-left shadow-2xl", helpMotion.className)} {...helpMotion.exitProps}
+          className={cn("absolute right-0 z-30 w-[280px]", composer ? "bottom-full mb-1.5" : "mt-1.5", "rounded-xl border border-transparent bg-panel p-3 text-left shadow-2xl", helpMotion.className)} {...helpMotion.exitProps}
         >
           <div className="text-[13px] font-medium text-ink">{t("call.unavailable")}</div>
           <div className="mt-1 text-[12px] leading-[1.45] text-ink-secondary">{reason}</div>
-          {live && (
-            <button
-              type="button"
-              onClick={() => {
-                setCallMode("live");
-                start("live");
-              }}
-              className="mt-2.5 mr-2 rounded-lg border border-transparent px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-raised"
-              title={`${t("call.mode.liveHint")} ${liveDisclosure()}`}
-            >
-              {t("call.live.startInstead")}
-            </button>
-          )}
           {voiceSetupRequired && (
             <button
               type="button"
@@ -264,7 +204,7 @@ export function CallButton({ bot, fill, ink = "#ffffff", inverse, live = true }:
           onClose={() => setVoiceSetupOpen(false)}
           onStartCall={() => {
             setVoiceSetupOpen(false);
-            start("turns");
+            start();
           }}
         />
       )}
@@ -274,10 +214,9 @@ export function CallButton({ bot, fill, ink = "#ffffff", inverse, live = true }:
 
 export function CallOverlay({ bot }: { bot: Bot }) {
   const active = useOnCall() === bot.id;
-  const media = useLiveMedia();
+  const call = useCall();
   const builtInVoice = useLocalVoiceCall() === true;
-  const onLiveCall = media.botId === bot.id && isLiveCallRunning(media.phase);
-  if (!active || onLiveCall) return null;
+  if (!active || call?.botId === bot.id) return null;
   if (builtInVoice) return <VoiceCall key={bot.threadId} bot={bot} />;
   return <Call key="turns" bot={bot} />;
 }
@@ -487,9 +426,11 @@ function Call({ bot }: { bot: Bot }) {
       offEnd();
       void speechBridge()?.speechStop();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bot.id, bot.threadId, dispatch, hush, listen, move, sayThenListen]);
 
   useEffect(() => {
+    // The card may be resolved elsewhere (the approval UI, another client) while this call is open.
     let resumeAfterRoutine = false;
     if (askedApproval.current && approval?.requestId !== askedApproval.current.requestId) {
       resumeAfterRoutine = askedApproval.current.routine && askedApproval.current.submitted;
@@ -557,6 +498,7 @@ function Call({ bot }: { bot: Bot }) {
 
   useEffect(() => {
     if (bot.busy) {
+      // An open approval keeps the mic live for yes/no; every other busy phase is half-duplex and must close capture.
       if (phaseRef.current !== "speaking" && !askedApproval.current && !askedQuestion.current) {
         move("working");
         hush();

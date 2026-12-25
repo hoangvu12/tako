@@ -1,0 +1,66 @@
+// @vitest-environment happy-dom
+// The bot panel's Call button: small, round and named, starting the same call as the composer's.
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import type { AppState, Bot } from "@/state/store";
+
+vi.mock("@/state/store", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/state/store")>();
+  return {
+    ...original,
+    useStore: () => ({
+      state: { ...original.initialState, config: { tts: { configured: true, ready: true, voice: "v" } } as AppState["config"] },
+      dispatch: vi.fn(),
+    }),
+  };
+});
+vi.mock("./DesktopCapabilities", () => ({
+  useDesktopCapabilities: () => ({ capabilities: { dictation: { available: true, engine: "apple-speech", onDevice: true } }, ready: true }),
+}));
+
+const { CallButton } = await import("./CallView");
+const { currentCall, endCall } = await import("@/lib/call");
+
+const atlas: Bot = {
+  id: "atlas", threadId: "thread-atlas", name: "Atlas", title: "", description: "", notifications: true, color: "green",
+  unread: false, messages: [], voice: "v", modelSelection: { instanceId: "fake", model: "fake" },
+};
+let root: Root;
+let host: HTMLDivElement;
+
+beforeEach(() => {
+  window.takoDesktop = { speechStart: vi.fn(), speechStop: vi.fn(async () => {}) } as unknown as NonNullable<Window["takoDesktop"]>;
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  flushSync(() => root.unmount());
+  host.remove();
+  endCall();
+  delete window.takoDesktop;
+});
+
+const panelButton = () => host.querySelector<HTMLButtonElement>('[data-call-button="panel"]')!;
+
+describe("the bot panel's Call button", () => {
+  it("is a small round phone button named for the bot", () => {
+    flushSync(() => root.render(createElement(CallButton, { bot: atlas, placement: "panel" })));
+    const button = panelButton();
+    expect(button.getAttribute("aria-label")).toBe("Call Atlas");
+    expect(button.className.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "size-8"]));
+    expect(button.className).not.toContain("rounded-l-3xl");
+    expect(button.querySelector("svg.gi-phone")).not.toBeNull();
+  });
+
+  it("starts the call and then hangs it up, as the other call buttons do", () => {
+    flushSync(() => root.render(createElement(CallButton, { bot: atlas, placement: "panel" })));
+    flushSync(() => panelButton().click());
+    expect(currentCall()).toBe("atlas");
+    expect(panelButton().getAttribute("aria-label")).toBe("Hang up on Atlas");
+    flushSync(() => panelButton().click());
+    expect(currentCall()).toBeNull();
+  });
+});

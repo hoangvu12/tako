@@ -57,22 +57,23 @@ describe("the fixture's fake engine knobs", () => {
   });
 });
 
-describe("the fixture's Live call environment", () => {
-  it("passes a loopback fake GPT-Live and its key through", () => {
-    expect(childEnv({ TAKO_OPENAI_LIVE_URL: " http://127.0.0.1:4100 ", TAKO_OPENAI_LIVE_KEY: "sk-fake" }))
-      .toMatchObject({ TAKO_OPENAI_LIVE_URL: "http://127.0.0.1:4100", TAKO_OPENAI_LIVE_KEY: "sk-fake" });
-    const noKey = childEnv({ TAKO_OPENAI_LIVE_URL: "http://127.0.0.1:4100" });
-    expect(noKey.TAKO_OPENAI_LIVE_URL).toBe("http://127.0.0.1:4100");
-    expect(noKey).not.toHaveProperty("TAKO_OPENAI_LIVE_KEY");
+describe("the fixture's call environment", () => {
+  const standIn = { TAKO_DEEPGRAM_AGENT_URL: "ws://127.0.0.1:4100/v1/agent/converse", TAKO_DEEPGRAM_API: "http://127.0.0.1:4100/v1" };
+  it("passes a stand-in voice service on this computer and its key through", () => {
+    expect(childEnv({ ...standIn, TAKO_DEEPGRAM_API_KEY: "stand-in" })).toMatchObject({ ...standIn, TAKO_DEEPGRAM_API_KEY: "stand-in" });
+    expect(childEnv(standIn)).toMatchObject(standIn);
+    expect(childEnv(standIn)).not.toHaveProperty("TAKO_DEEPGRAM_API_KEY");
   });
 
-  it("drops any other Live URL, and never lets the key cross without the fake", () => {
-    for (const url of ["https://api.openai.com", "http://localhost:4100", "http://127.0.0.1:4100/v1", "http://192.0.2.1:4100", "http://127.0.0.1", ""]) {
-      const env = childEnv({ TAKO_OPENAI_LIVE_URL: url, TAKO_OPENAI_LIVE_KEY: "sk-real" });
-      expect(env, url).not.toHaveProperty("TAKO_OPENAI_LIVE_URL");
-      expect(env, url).not.toHaveProperty("TAKO_OPENAI_LIVE_KEY");
+  it("never lets a key cross without a stand-in for both of its addresses", () => {
+    for (const other of [
+      { TAKO_DEEPGRAM_AGENT_URL: "wss://agent.deepgram.com/v1/agent/converse" }, { TAKO_DEEPGRAM_API: "https://api.deepgram.com/v1" },
+      { TAKO_DEEPGRAM_AGENT_URL: "ws://192.0.2.1:4100/v1/agent/converse" }, { TAKO_DEEPGRAM_AGENT_URL: "" }, { TAKO_DEEPGRAM_API: "" },
+    ]) {
+      const env = childEnv({ ...standIn, ...other, TAKO_DEEPGRAM_API_KEY: "real" });
+      for (const name of ["TAKO_DEEPGRAM_AGENT_URL", "TAKO_DEEPGRAM_API", "TAKO_DEEPGRAM_API_KEY"]) expect(env, JSON.stringify(other)).not.toHaveProperty(name);
     }
-    expect(childEnv({ TAKO_OPENAI_LIVE_KEY: "sk-real" })).not.toHaveProperty("TAKO_OPENAI_LIVE_KEY");
+    expect(childEnv({ TAKO_DEEPGRAM_API_KEY: "real" })).not.toHaveProperty("TAKO_DEEPGRAM_API_KEY");
   });
 });
 

@@ -37,7 +37,7 @@ const bot = (messages: Message[]): Bot => ({
 });
 
 describe("via call label", () => {
-  it("marks a request spoken on a Live call, and only that one", () => {
+  it("marks a request spoken on a call, and only that one", () => {
     const markup = renderToStaticMarkup(createElement(ChatView, {
       bot: bot([message("m1", "typed words"), message("m2", "spoken words", { via: "call" })]),
     }));
@@ -59,7 +59,7 @@ describe("via call label", () => {
       ]),
     }));
     expect(markup).toContain('data-testid="call-record"');
-    expect(markup).toContain("call with Pepper");
+    expect(markup).toContain("Call with Pepper");
     expect(markup).toContain("spoken words");
     expect(markup.match(/>Via call</g)).toHaveLength(1);
     expect(markup).not.toContain("call with Pepper · 0:42");

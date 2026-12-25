@@ -11,7 +11,6 @@ export const SAVED_NAMES = {
   "tako-notification-sounds": "the person's choice",
   "tako-finished-notifications": "the person's choice",
   "tako-notification-sound": "the person's choice",
-  "tako.callMode.v1": "the person's choice",
   "tako.sidebarDensity": "the person's choice",
   "tako.sidebarCollapsedSections.v1": "the person's choice",
   "tako.sidebarSectionOrder.v1": "the person's choice",

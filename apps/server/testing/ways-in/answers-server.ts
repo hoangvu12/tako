@@ -60,7 +60,13 @@ export const API_ANSWERS = answers(
     GET /api/bots/[\w-]+/computer-use
     GET /api/computer-use/([\w-]+)(?:/bots/([\w-]+))?
     PUT /api/computer-use/([\w-]+)(?:/bots/([\w-]+))?`)],
-  [person({ spot: "call-button" }, "a call needs the person's microphone"), ["POST /api/live/session"]],
+  [person({ spot: "call-button" }, "a call needs the person's microphone"), [
+    "POST /api/voice/call/start",
+    String.raw`GET /api/voice/call/([\w-]{1,120})/sound`,
+  ]],
+  [person({ spot: "message-box" }, "dictation needs the person's voice"), ["GET /api/voice/dictation"]],
+  [person({ place: "voice" }, "a key the person types"), [String.raw`POST /api/voice/services/([\w-]+)/check`]],
+  [person({ spot: "call-button" }, "what was said on a call is for people only, never for a bot"), [String.raw`GET /api/voice/call/([\w-]{1,120})/words`]],
   [person({ spot: "computer-live-desktop" }, "live screen control is the person's"), each(String.raw`
     GET /api/desktop-viewer/(?:local/(?:shared|bot-[a-f0-9]{64}|pool-\d+)|vps/[\w-]+)/websockify
     GET /api/desktop-viewer/(local/(?:shared|bot-[a-f0-9]{64}|pool-\d+)|vps/[\w-]+)(/websockify|/direct)?
@@ -81,7 +87,7 @@ export const API_ANSWERS = answers(
     GET /api/mobile/device
     GET /api/mobile/push
     GET /api/mobile/routes
-    POST /api/live/device-revoked
+    POST /api/voice/device-revoked
     POST /api/mobile/device
     PUT /api/mobile/activity
     PUT /api/mobile/activity-start
@@ -135,7 +141,6 @@ export const API_ANSWERS = answers(
     GET /api/health
     GET /api/page-files/${"${token}"}/
     GET /api/seal-key
-    GET /api/site-icon
     GET /api/threads/([\w-]+)/events
     GET /api/threads/([\w-]+)/messages/([\w-]+)/app
     GET /api/threads/([\w-]+)/messages/([\w-]+)/pull-request

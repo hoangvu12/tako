@@ -42,20 +42,20 @@ class GatheringPeer extends FakePeer {
   finishGathering() { this.iceGatheringState = "complete"; this.waiting?.(); }
 }
 
-const call = { callId: "c1", botId: "b1", threadId: "t1", client: "desktop", voice: "marin", startedAt: 5, status: "connecting" } as const;
+const call = { callId: "c1", botId: "b1", threadId: "t1", client: "desktop", service: "openai", startedAt: 5, status: "connecting" } as const;
 let peer: FakePeer;
 let track: FakeTrack;
 let request: ReturnType<typeof vi.fn>;
 const endRequests = () =>
-  request.mock.calls.filter(([path]) => path === "/api/live/call/end").map(([, init]) => JSON.parse(String(init.body)).callId);
+  request.mock.calls.filter(([path]) => path === "/api/voice/call/end").map(([, init]) => JSON.parse(String(init.body)).callId);
 
 beforeEach(() => {
   vi.stubGlobal("window", { takoDesktop: { speechStop: vi.fn(async () => {}) } });
   peer = new FakePeer();
   track = new FakeTrack();
   request = vi.fn(async (path: string) => {
-    if (path === "/api/live/session") return { call, transport: { type: "webrtc", sdp: "answer" } };
-    if (path === "/api/live/call/end") return { call: { ...call, status: "ended", endReason: "hung-up" } };
+    if (path === "/api/voice/call/start") return { call, sound: { kind: "direct", answer: "answer" } };
+    if (path === "/api/voice/call/end") return { call: { ...call, status: "ended", endReason: "hung-up" } };
     throw new Error(`unexpected ${path}`);
   });
   resetLiveMedia();
@@ -77,9 +77,9 @@ describe("live call media", () => {
   it("sends the offer as a desktop call and applies the answer", async () => {
     configureLiveMedia({ ...fakes(), capabilities: windowIs({ available: true, engine: "apple-speech", onDevice: true }) });
     await startLiveCall({ botId: "b1", threadId: "t1" });
-    expect(request).toHaveBeenCalledWith("/api/live/session", expect.objectContaining({ method: "POST" }));
+    expect(request).toHaveBeenCalledWith("/api/voice/call/start", expect.objectContaining({ method: "POST" }));
     const body = JSON.parse(String(request.mock.calls[0][1].body));
-    expect(body).toEqual({ botId: "b1", threadId: "t1", sdp: "v=0\r\noffer\r\n", client: "desktop" });
+    expect(body).toEqual({ botId: "b1", threadId: "t1", offer: "v=0\r\noffer\r\n", client: "desktop" });
     expect(peer.remote).toBe("answer");
     expect(liveMedia()).toMatchObject({ phase: "starting", callId: "c1", botId: "b1" });
     expect(currentCall()).toBe("b1");
@@ -105,7 +105,7 @@ describe("live call media", () => {
   });
 
   it("asks for a key and releases the microphone", async () => {
-    request.mockRejectedValueOnce(new ApiError("Live calls use your own OpenAI key. Add it in settings → API keys.", 409, { needsKey: true }));
+    request.mockRejectedValueOnce(new ApiError("Live calls use your own OpenAI key. Add it in settings → API keys.", 409, { trouble: "nothing-set-up" }));
     await startLiveCall({ botId: "b1", threadId: "t1" });
     expect(liveMedia()).toMatchObject({ phase: "idle", needsKey: true });
     expect(track.stopped).toBe(true);
@@ -144,7 +144,7 @@ describe("live call media", () => {
 
   it("releases media when the server ends the call", async () => {
     await startLiveCall({ botId: "b1", threadId: "t1" });
-    onServerCall({ ...call, status: "ended", endReason: "sideband-lost" });
+    onServerCall({ ...call, status: "ended", endReason: "connection-lost" });
     expect(peer.channel.sent.map((s) => JSON.parse(s).type)).toContain("session.close");
     expect(peer.closed).toBe(true);
     expect(track.stopped).toBe(true);
@@ -161,7 +161,7 @@ describe("live call media", () => {
   it("hangs up through the server and releases everything", async () => {
     await startLiveCall({ botId: "b1", threadId: "t1" });
     await hangUpLiveCall();
-    expect(request).toHaveBeenCalledWith("/api/live/call/end", expect.objectContaining({ body: JSON.stringify({ callId: "c1" }) }));
+    expect(request).toHaveBeenCalledWith("/api/voice/call/end", expect.objectContaining({ body: JSON.stringify({ callId: "c1" }) }));
     expect(peer.closed).toBe(true);
     expect(liveMedia().phase).toBe("idle");
   });
@@ -186,9 +186,9 @@ describe("live call media", () => {
     const starting = startLiveCall({ botId: "b1", threadId: "t1" });
     await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
     const hanging = hangUpLiveCall();
-    release({ call, transport: { type: "webrtc", sdp: "answer" } });
+    release({ call, sound: { kind: "direct", answer: "answer" } });
     await Promise.all([starting, hanging]);
-    expect(request).toHaveBeenCalledWith("/api/live/call/end", expect.objectContaining({ body: JSON.stringify({ callId: "c1" }) }));
+    expect(request).toHaveBeenCalledWith("/api/voice/call/end", expect.objectContaining({ body: JSON.stringify({ callId: "c1" }) }));
     expect(liveMedia().phase).toBe("idle");
     expect(track.stopped).toBe(true);
   });
@@ -226,7 +226,7 @@ describe("live call media", () => {
     expect(liveMedia().muted).toBe(false);
     expect(handleLiveCallKey(chord("H"), true)).toBe(true);
     await vi.waitFor(() => expect(liveMedia().phase).toBe("idle"));
-    expect(request).toHaveBeenCalledWith("/api/live/call/end", expect.objectContaining({ body: JSON.stringify({ callId: "c1" }) }));
+    expect(request).toHaveBeenCalledWith("/api/voice/call/end", expect.objectContaining({ body: JSON.stringify({ callId: "c1" }) }));
     expect(handleLiveCallKey(chord("H"), true)).toBe(false);
   });
 
@@ -250,22 +250,9 @@ describe("live call media", () => {
 
   it("names why a call ended", () => {
     expect(endNotice("idle")).toEqual({ text: "Call ended after a long silence.", dropped: false });
-    expect(endNotice("sideband-lost")).toEqual({ text: "Call dropped.", dropped: true });
+    expect(endNotice("connection-lost")).toEqual({ text: "Call dropped.", dropped: true });
     expect(endNotice("hung-up").dropped).toBe(false);
     expect(endNotice("signed-out")).toEqual({ text: "Call ended: you were signed out.", dropped: false });
-  });
-
-  it("shows the harness's own words first, keeping the reason's drop and retry", async () => {
-    await startLiveCall({ botId: "b1", threadId: "t1" });
-    onServerCall({ ...call, status: "ended", endReason: "signed-out", error: "The call has ended because the sign-in that started it has ended." });
-    expect(liveMedia()).toMatchObject({ phase: "ended", notice: "The call has ended because the sign-in that started it has ended.", action: null });
-
-    peer = new FakePeer();
-    track = new FakeTrack();
-    request.mockImplementationOnce(async () => ({ call: { ...call, callId: "c2" }, transport: { type: "webrtc", sdp: "answer" } }));
-    await startLiveCall({ botId: "b1", threadId: "t1" });
-    onServerCall({ ...call, callId: "c2", status: "ended", endReason: "sideband-lost", error: "The call connection to OpenAI dropped." });
-    expect(liveMedia()).toMatchObject({ phase: "failed", notice: "The call connection to OpenAI dropped.", action: "retry" });
   });
 
   describe("try again", () => {
@@ -311,7 +298,7 @@ describe("live call media", () => {
 
   describe("a sign-in that ends mid-call", () => {
     const refuseSignIn = () => request.mockImplementation(async (path: string) => {
-      if (path === "/api/live/call") throw new ApiError("unauthorized: this session has expired or was revoked; pair this device again", 401);
+      if (path === "/api/voice/call") throw new ApiError("unauthorized: this session has expired or was revoked; pair this device again", 401);
       throw new Error(`unexpected ${path}`);
     });
 
@@ -330,11 +317,11 @@ describe("live call media", () => {
       await startLiveCall({ botId: "b1", threadId: "t1" });
       onServerCall({ ...call, status: "live" });
       request.mockImplementation(async (path: string) => {
-        if (path === "/api/live/call") throw new TypeError("fetch failed");
+        if (path === "/api/voice/call") throw new TypeError("fetch failed");
         throw new Error(`unexpected ${path}`);
       });
       onLiveStreamConnected(false);
-      await vi.waitFor(() => expect(request).toHaveBeenCalledWith("/api/live/call", expect.anything()));
+      await vi.waitFor(() => expect(request).toHaveBeenCalledWith("/api/voice/call", expect.anything()));
       expect(liveMedia().phase).toBe("live");
       refuseSignIn();
       onLiveStreamConnected(true);
@@ -363,8 +350,8 @@ describe("live call media", () => {
   it("sends the offer with the candidates gathered so far when gathering runs long", async () => {
     peer = new GatheringPeer();
     await startLiveCall({ botId: "b1", threadId: "t1" });
-    expect(request).toHaveBeenCalledWith("/api/live/session", expect.objectContaining({ method: "POST" }));
-    expect(JSON.parse(String(request.mock.calls[0][1].body)).sdp).toBe("v=0\r\noffer\r\n");
+    expect(request).toHaveBeenCalledWith("/api/voice/call/start", expect.objectContaining({ method: "POST" }));
+    expect(JSON.parse(String(request.mock.calls[0][1].body)).offer).toBe("v=0\r\noffer\r\n");
     expect(liveMedia()).toMatchObject({ phase: "starting", callId: "c1", notice: null });
     expect(track.stopped).toBe(false);
     expect(currentCall()).toBe("b1");
@@ -407,7 +394,7 @@ describe("live call media", () => {
   it("catches up on a server frame that arrived before the session answer", async () => {
     request.mockImplementationOnce(async () => {
       onServerCall({ ...call, status: "live" });
-      return { call, transport: { type: "webrtc", sdp: "answer" } };
+      return { call, sound: { kind: "direct", answer: "answer" } };
     });
     await startLiveCall({ botId: "b1", threadId: "t1" });
     expect(liveMedia().phase).toBe("live");
@@ -415,11 +402,11 @@ describe("live call media", () => {
 
   it("releases media when the call ended before the answer came back", async () => {
     request.mockImplementationOnce(async () => ({
-      call: { ...call, status: "ended", endReason: "sideband-lost", error: "The call could not connect to OpenAI." },
-      transport: { type: "webrtc", sdp: "answer" },
+      call: { ...call, status: "ended", endReason: "connection-lost" },
+      sound: { kind: "direct", answer: "answer" },
     }));
     await startLiveCall({ botId: "b1", threadId: "t1" });
-    expect(liveMedia()).toMatchObject({ phase: "failed", notice: "The call could not connect to OpenAI.", action: "retry" });
+    expect(liveMedia()).toMatchObject({ phase: "failed", notice: "Call dropped.", action: "retry" });
     expect(peer.remote).toBeNull();
     expect(track.stopped).toBe(true);
     expect(currentCall()).toBeNull();
@@ -428,7 +415,7 @@ describe("live call media", () => {
   it("frees the harness's call when the answer cannot be used", async () => {
     peer.setRemoteDescription = async () => { throw new Error("bad answer"); };
     await startLiveCall({ botId: "b1", threadId: "t1" });
-    expect(request).toHaveBeenCalledWith("/api/live/call/end", expect.objectContaining({ body: JSON.stringify({ callId: "c1" }) }));
+    expect(request).toHaveBeenCalledWith("/api/voice/call/end", expect.objectContaining({ body: JSON.stringify({ callId: "c1" }) }));
     expect(liveMedia()).toMatchObject({ phase: "failed", notice: "bad answer" });
     expect(track.stopped).toBe(true);
     expect(currentCall()).toBeNull();
@@ -457,7 +444,7 @@ describe("live call media", () => {
     const first = track;
     peer = new FakePeer();
     track = new FakeTrack();
-    request.mockImplementationOnce(async () => ({ call: { ...call, callId: "c2" }, transport: { type: "webrtc", sdp: "answer" } }));
+    request.mockImplementationOnce(async () => ({ call: { ...call, callId: "c2" }, sound: { kind: "direct", answer: "answer" } }));
     await startLiveCall({ botId: "b1", threadId: "t1" });
     answer({ call: { ...call, status: "ended", endReason: "hung-up" } });
     await hanging;
@@ -483,7 +470,7 @@ describe("live call media", () => {
   });
 
   it("drops the key prompt only for the bot it was left for", async () => {
-    request.mockRejectedValueOnce(new ApiError("Live calls use your own OpenAI key. Add it in settings → API keys.", 409, { needsKey: true }));
+    request.mockRejectedValueOnce(new ApiError("Live calls use your own OpenAI key. Add it in settings → API keys.", 409, { trouble: "nothing-set-up" }));
     await startLiveCall({ botId: "b1", threadId: "t1" });
     dismissStartPrompt("b2");
     expect(liveMedia()).toMatchObject({ needsKey: true, botId: "b1" });
@@ -679,7 +666,7 @@ describe("waiting for a Live call's audio to connect", () => {
 
     peer = new FakePeer();
     track = new FakeTrack();
-    request.mockImplementationOnce(async () => ({ call: { ...call, callId: "c2" }, transport: { type: "webrtc", sdp: "answer" } }));
+    request.mockImplementationOnce(async () => ({ call: { ...call, callId: "c2" }, sound: { kind: "direct", answer: "answer" } }));
     await startLiveCall({ botId: "b1", threadId: "t1" });
     await vi.advanceTimersByTimeAsync(19_999);
     expect(liveMedia()).toMatchObject({ phase: "starting", callId: "c2", notice: null });
@@ -700,7 +687,7 @@ describe("waiting for a Live call's audio to connect", () => {
 
     peer = new FakePeer();
     track = new FakeTrack();
-    request.mockImplementationOnce(async () => ({ call: { ...call, callId: "c2" }, transport: { type: "webrtc", sdp: "answer" } }));
+    request.mockImplementationOnce(async () => ({ call: { ...call, callId: "c2" }, sound: { kind: "direct", answer: "answer" } }));
     await startLiveCall({ botId: "b1", threadId: "t1" });
     applied();
     await first;
@@ -713,7 +700,7 @@ describe("waiting for a Live call's audio to connect", () => {
 
   it("stops waiting once the harness has ended the call", async () => {
     await startLiveCall({ botId: "b1", threadId: "t1" });
-    onServerCall({ ...call, status: "ended", endReason: "sideband-lost" });
+    onServerCall({ ...call, status: "ended", endReason: "connection-lost" });
     expect(vi.getTimerCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(25_000);
     expect(liveMedia()).toMatchObject({ phase: "failed", notice: "Call dropped." });
@@ -800,7 +787,7 @@ describe("a blocked microphone", () => {
     });
     takeLiveCallAction();
     await vi.waitFor(() => expect(liveMedia()).toMatchObject({ phase: "starting", callId: "c1", botId: "b1", threadId: "t1", notice: null }));
-    expect(request).toHaveBeenCalledWith("/api/live/session", expect.objectContaining({ method: "POST" }));
+    expect(request).toHaveBeenCalledWith("/api/voice/call/start", expect.objectContaining({ method: "POST" }));
   });
 
   it("open in browser opens this very page in the web browser", async () => {
@@ -815,7 +802,7 @@ describe("a blocked microphone", () => {
     await startLiveCall({ botId: "b1", threadId: "t1" });
     takeLiveCallAction();
     expect(openInBrowser).toHaveBeenCalledExactlyOnceWith("https://tako-u-0123456789ab.fly.dev/?bot=b1");
-    expect(request).not.toHaveBeenCalledWith("/api/live/session", expect.anything());
+    expect(request).not.toHaveBeenCalledWith("/api/voice/call/start", expect.anything());
   });
 
   it("asks the desktop app through permStatus, and opens the page as a link", async () => {

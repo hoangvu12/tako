@@ -220,14 +220,14 @@ describe("preparing a harness response for a device", () => {
     expect(text).toBe("this is not JSON at all");
   });
 
-  it("passes a Live call's 409 needs-key answer through unchanged", async () => {
-    const refusal = { error: "Live calls use your own OpenAI key. Add it in Settings → API keys.", needsKey: true };
+  it("passes a call's 409 nothing-set-up answer through unchanged", async () => {
+    const refusal = { error: "No voice service set up yet.", trouble: "nothing-set-up" };
     respond = (res) => {
       res.writeHead(409, { "content-type": "application/json" });
       res.end(JSON.stringify(refusal));
     };
 
-    const { status, text } = await device("/api/live/session", "POST", JSON.stringify({ botId: "b1", sdp: "v=0", client: "ios" }));
+    const { status, text } = await device("/api/voice/call/start", "POST", JSON.stringify({ botId: "b1", client: "ios" }));
     expect(status).toBe(409);
     expect(JSON.parse(text)).toEqual(refusal);
   });

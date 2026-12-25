@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+// The phone composer: a round + beside one pill, in Simple and Advanced mode. The buttons Advanced shows in a row
+// (attach, approval level, where the bot works, Finish together) are entries of that +, and the call button is inverse.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -10,12 +12,13 @@ import { setSendKey } from "@/lib/send-key";
 const fixture = vi.hoisted(() => ({
   dispatch: vi.fn(),
   call: null as Record<string, unknown> | null,
+  liveCall: null as unknown,
 }));
 const ENGINE = "claude-3f0c2b1e-9d1a-4c55-8a51-0a3a6f1e2b7c";
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({
-    state: { ...original.initialState, bots: [bot, peer], instances: [{
+    state: { ...original.initialState, bots: [bot, peer], liveCall: fixture.liveCall, instances: [{
       instanceId: ENGINE, driverKind: "claudeAgent", displayName: "Claude", capabilities: { agentsMcp: true },
     }] },
     dispatch: fixture.dispatch,
@@ -54,6 +57,7 @@ function openPlus() {
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width: 767.98px"), addEventListener() {}, removeEventListener() {} }));
+  fixture.liveCall = null;
   fixture.call = null;
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
@@ -71,6 +75,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// these cover live calls, which ship behind a switch that is off
 vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
 
 describe("the phone composer", () => {
@@ -144,16 +149,20 @@ describe("the phone composer", () => {
       expect(fixture.call).toBeNull();
       const mic = container.querySelector<HTMLButtonElement>('button[data-voice-mic="start"]')!;
       expect(mic.getAttribute("aria-label")).toBe("Start dictation");
+      expect(mic.className.split(" ")).toEqual(expect.arrayContaining(["bg-ink", "text-app", "size-8"]));
     } finally {
       vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
       vi.stubEnv("VITE_TAKO_VOICE_CALL", "");
     }
   });
 
-  it("is one pill holding the +", () => {
+  it("is one pill to the reference's measure: the + at its left edge and every control 32 px inside it", () => {
     render({ bot });
     const pill = container.querySelector("[data-composer-row]")!;
     expect(pill.contains(plus())).toBe(true);
+    expect(container.querySelector("[data-composer-plus]")!.className.split(" ")).toEqual(expect.arrayContaining(["size-8", "rounded-full"]));
+    expect(pill.parentElement!.className.split(" ")).toEqual(expect.arrayContaining(["min-h-[48px]", "rounded-[24px]", "p-2"]));
+    expect(container.querySelector<HTMLButtonElement>('button[data-voice-mic="start"]')!.className.split(" ")).toContain("size-8");
     expect(fixture.call).toMatchObject({ inverse: true });
     expect(fixture.call?.fill).toBeUndefined();
   });

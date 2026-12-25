@@ -42,7 +42,7 @@ export const BOT_FIELD_ANSWERS = answers(
   [action("bot.set-section"), fields("section")],
   [action("bot.set-sidebar-hidden"), fields("sidebarHidden")],
   [action("bot.set-soul"), fields("soul")],
-  [action("bot.set-voice"), fields("speakReplies voice voiceLanguage voiceNotes voiceSpeed")],
+  [action("bot.set-voice"), fields("speakReplies voice voices voiceLanguage voiceNotes voiceSpeed")],
   [action("bot.set-tool-scope"), fields("toolScope")],
   [action("bot.set-x-research"), fields("xResearch")],
   [action("bot.pin-message"), fields("pinnedMessageId")],

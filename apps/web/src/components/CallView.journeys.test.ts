@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// Pages get the bridge the real preload builds for them and the capabilities the real builder reports.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -32,11 +33,8 @@ vi.stubGlobal("localStorage", storage);
 
 const { CallButton, CallOverlay } = await import("./CallView");
 const { registerPhoneVoice } = await import("@/lib/voice-input/device");
-const { LiveCallBar } = await import("./LiveCallBar");
 const { BotEditorStore, initialState, reducer } = await import("@/state/store");
-const { callMode, setCallMode } = await import("@/lib/call-mode");
 const { currentCall, endCall } = await import("@/lib/call");
-const { configureLiveMedia, liveMedia, resetLiveMedia } = await import("@/lib/live-call-media");
 const { cacheDesktopCapabilities, initialDesktopCapabilities } = await import("@/lib/desktop");
 
 const { desktopCapabilities } = createRequire(import.meta.url)("../../../desktop/capabilities.cjs") as {
@@ -49,12 +47,8 @@ const CLOUD_ORIGIN = "https://tako-t-0123456789ab.fly.dev";
 type Bridge = NonNullable<Window["takoDesktop"]>;
 type Platform = "darwin" | "win32" | "linux";
 let invoked: Array<{ channel: string; args: unknown[] }>;
-let pageMic: "allowed" | "refused" | undefined;
-let liveKey: string;
-let microphone: "allowed" | "refused";
 
-function desktopApp(platform: Platform, page: "this-computer" | "a-server" | "a-chosen-server") {
-  const heard = new Set<(event: unknown, line: unknown) => void>();
+function desktopApp(platform: Platform, page: "this-computer" | "a-server"): { bridge: Bridge; desktop: Desktop } {
   let bridge: Bridge | undefined;
   runInNewContext(PRELOAD, {
     process: { platform, argv: [`--tako-local-origin=${LOCAL_ORIGIN}`] },
@@ -64,25 +58,38 @@ function desktopApp(platform: Platform, page: "this-computer" | "a-server" | "a-
     require: () => ({
       webUtils: {},
       contextBridge: { exposeInMainWorld: (_name: string, value: Bridge) => { bridge = value; } },
+      ipcRenderer: { on() {}, removeListener() {}, send() {}, invoke: async (channel: string, ...args: unknown[]) => answer(channel, args) },
+    }),
+  });
+  const capabilities = desktopCapabilities({ platform, remote: page === "a-server", env: {}, homeDir: "/Users/ada" });
+  return { bridge: bridge!, desktop: { capabilities, ready: true } };
+}
+/** Another server the person chose, open as the window's server: main answers place:page for it. */
+function chosenServer(platform: Platform) {
+  let bridge: Bridge | undefined;
+  const heard = new Set<(event: unknown, line: unknown) => void>();
+  runInNewContext(PRELOAD, {
+    process: { platform, argv: [`--tako-local-origin=${LOCAL_ORIGIN}`] },
+    location: { origin: "https://bots.example.test" },
+    TextEncoder,
+    localStorage: { getItem: () => null },
+    require: () => ({
+      webUtils: {},
+      contextBridge: { exposeInMainWorld: (_name: string, value: Bridge) => { bridge = value; } },
       ipcRenderer: {
         on: (channel: string, handler: (event: unknown, line: unknown) => void) => { if (channel === "speech:transcript") heard.add(handler); },
         removeListener: (_channel: string, handler: (event: unknown, line: unknown) => void) => { heard.delete(handler); },
         send() {},
-        sendSync: (channel: string) => channel === "place:page" && page === "a-chosen-server",
+        sendSync: (channel: string) => channel === "place:page",
         invoke: async (channel: string, ...args: unknown[]) => answer(channel, args),
       },
     }),
   });
-  const capabilities = desktopCapabilities({ platform, remote: page !== "this-computer", placeSpeech: page === "a-chosen-server", env: {}, homeDir: "/Users/ada" });
+  const capabilities = desktopCapabilities({ platform, remote: true, placeSpeech: true, env: {}, homeDir: "/Users/ada" });
   return { bridge: bridge!, desktop: { capabilities, ready: true }, say: (line: unknown) => { for (const handler of heard) handler({}, line); } };
 }
 async function answer(channel: string, args: unknown[]): Promise<unknown> {
   invoked.push({ channel, args });
-  if (channel === "credential:set" && args[0] === "openaiLiveKey") {
-    liveKey = String(args[1]);
-    return { ...THIS_COMPUTER, live: { ...noKey, configured: true } };
-  }
-  if (channel === "perm:status") return pageMic === undefined ? {} : { pageMic };
   if (channel === "desktop:capabilities") return fixture.desktop?.capabilities;
   return undefined;
 }
@@ -97,12 +104,8 @@ const ada: Bot = {
   notifications: true, unread: false, messages: [], voice: "voice-1",
   modelSelection: { instanceId: "claude", model: "m" },
 };
-const noKey = { configured: false, voice: "marin", readTypedReplies: true, idleMinutes: 5 };
-const SERVER = { tts: { configured: true, ready: true, voice: "preset" }, live: noKey } as AppState["config"];
-const THIS_COMPUTER = { tts: { configured: true, ready: true, voice: "voice-1" }, live: noKey } as AppState["config"];
-const KEY_NEEDED = "Live calls use your own OpenAI key. Add it in settings → API keys.";
-const APP_REFUSED = "The app didn't let this page use the microphone. Open it in your web browser to make the live call.";
-
+const SERVER = { tts: { configured: true, ready: true, voice: "preset" } } as AppState["config"];
+const THIS_COMPUTER = { tts: { configured: true, ready: true, voice: "voice-1" } } as AppState["config"];
 let actions: Array<{ type: string }> = [];
 function Page({ config, children }: { config: AppState["config"]; children: ReactNode }) {
   const [state, reduce] = useReducer(reducer, { ...initialState, config, bots: [ada] });
@@ -114,20 +117,11 @@ function Page({ config, children }: { config: AppState["config"]; children: Reac
 let root: Root;
 let container: HTMLElement;
 let requests: Array<{ path: string; method: string; body: unknown }>;
-let getUserMedia: ReturnType<typeof vi.fn<(constraints: MediaStreamConstraints) => Promise<MediaStream>>>;
-const track = { enabled: true, stop() {} };
-const createPeer = () => ({
-  iceGatheringState: "complete", connectionState: "new", localDescription: { sdp: "v=0" },
-  addTrack() {}, createDataChannel: () => ({ close() {} }), createOffer: async () => ({ type: "offer", sdp: "v=0" }),
-  setLocalDescription: async () => {}, setRemoteDescription: async () => {}, close() {},
-}) as unknown as RTCPeerConnection;
-
 function chat(config: AppState["config"], bot = ada) {
   flushSync(() => root.render(createElement(Page, {
     config,
     children: [
       createElement(CallButton, { key: "call", bot }),
-      createElement(LiveCallBar, { key: "bar", bot }),
       createElement(CallOverlay, { key: "overlay", bot }),
     ],
   })));
@@ -139,34 +133,8 @@ const press = (element: Element | null) => {
 };
 const text = () => container.textContent ?? "";
 
-async function firstLiveCall() {
-  const button = callButton();
-  expect(button?.getAttribute("aria-label")).toBe("Live call with Ada");
-  expect(button?.querySelector(".bg-warning")).toBeNull();
-  press(button);
-  await vi.waitFor(() => expect(text()).toContain(KEY_NEEDED));
-  expect(getUserMedia).toHaveBeenCalledTimes(1);
-  expect(requests.map(({ path, method }) => `${method} ${path}`)).toEqual(["POST /api/live/session"]);
-  expect(text()).not.toContain("Call unavailable");
-  expect(container.querySelector("input")).toBeNull();
-  const openApiKeys = Array.from(container.querySelectorAll("button")).find((item) => item.textContent?.trim() === "Open API keys");
-  press(openApiKeys ?? null);
-  expect(text()).not.toContain(KEY_NEEDED);
-
-  liveKey = "sk-live-test";
-  press(callButton());
-  await vi.waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(2));
-  await vi.waitFor(() => expect(requests.filter(({ path }) => path === "/api/live/session")).toHaveLength(2));
-  expect(liveMedia()).toMatchObject({ phase: "starting", botId: "ada", threadId: "thread-ada" });
-  await vi.waitFor(() => expect(text()).toContain("Live with Ada"));
-  expect(text()).not.toContain(KEY_NEEDED);
-  expect(requests.filter(({ path }) => path === "/api/config")).toEqual([]);
-  expect(invoked.map(({ channel }) => channel)).not.toContain("credential:set");
-}
-
 beforeEach(() => {
   vi.stubGlobal("localStorage", storage);
-  setCallMode("turns");
   stored.clear();
   fixture.desktop = null;
   delete (window as { takoDesktop?: Bridge }).takoDesktop;
@@ -174,24 +142,12 @@ beforeEach(() => {
   requests = [];
   invoked = [];
   actions = [];
-  pageMic = undefined;
-  liveKey = "";
-  microphone = "allowed";
   vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
     const body = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
     requests.push({ path, method, body });
-    if (path === "/api/live/session" && method === "POST") {
-      if (!liveKey) return new Response(JSON.stringify({ error: KEY_NEEDED, needsKey: true }), { status: 409 });
-      return new Promise<Response>(() => {});
-    }
     return new Response(JSON.stringify({ error: "not here" }), { status: 404 });
   });
-  getUserMedia = vi.fn(async (_constraints: MediaStreamConstraints) => {
-    if (microphone === "refused") throw new DOMException("Permission denied", "NotAllowedError");
-    return { getTracks: () => [track], getAudioTracks: () => [track] } as unknown as MediaStream;
-  });
-  configureLiveMedia({ getUserMedia, createPeer });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -199,100 +155,46 @@ beforeEach(() => {
 afterEach(() => {
   flushSync(() => root.unmount());
   container.remove();
-  resetLiveMedia();
   endCall();
-  setCallMode("turns");
   fixture.desktop = null;
   delete (window as { takoDesktop?: Bridge }).takoDesktop;
   registerPhoneVoice(null);
   vi.unstubAllGlobals();
 });
 
-describe("calling a bot off the Mac", () => {
-  it("in a browser on a server, the first visit's call button is a Live call that points to API keys, then calls once a key is saved", async () => {
-    expect(callMode()).toBe("turns");
-    chat(SERVER);
-    await firstLiveCall();
-    expect(requests.filter((request) => request.method !== "GET").map(({ path, method }) => `${method} ${path}`))
-      .toEqual(["POST /api/live/session", "POST /api/live/session"]);
-  });
-
-  it("on a server's page in the Mac app, the call is Live", async () => {
-    open(desktopApp("darwin", "a-server"));
-    chat(SERVER);
-    await firstLiveCall();
-  });
-
-  it.each(["win32", "linux"] as const)("on a server's page in the %s app, the call is Live", async (platform) => {
-    open(desktopApp(platform, "a-server"));
-    chat(SERVER);
-    await firstLiveCall();
-  });
-
-  it.each(["linux"] as const)("on This computer in the %s app with no Fish Audio key, the call is Live and points to API keys", async (platform) => {
-    open(desktopApp(platform, "this-computer"));
-    chat(THIS_COMPUTER);
-    await firstLiveCall();
-  });
-
-  it.each(["linux"] as const)("on This computer in the %s app with a Fish Audio key, Take turns is on", (platform) => {
-    open(desktopApp(platform, "this-computer"));
-    chat({ ...THIS_COMPUTER, savedKeys: { fishAudioKey: { configured: true } } } as AppState["config"]);
-    expect(callButton()?.getAttribute("aria-label")).toBe("Call Ada");
+describe("a computer the built-in calls can or cannot listen on", () => {
+  it.each([
+    ["a server's page in the Mac app", "darwin", "a-server", SERVER, "They listen with your Mac's own speech recognition, which only bots on this Mac can use."],
+    ["a server's page in the Windows app", "win32", "a-server", SERVER, "They listen from this computer's own window, so only bots on this computer can use them."],
+    ["a server's page in the Linux app", "linux", "a-server", SERVER, "They listen from this computer's own window, so only bots on this computer can use them."],
+    ["the Linux app with no Fish Audio key", "linux", "this-computer", THIS_COMPUTER, "Add a Fish Audio key in settings → API keys."],
+  ] as const)("on %s, the button says why there is no call and starts none", (_where, platform, page, config, reason) => {
+    open(desktopApp(platform, page));
+    chat(config);
+    press(callButton());
+    expect(text()).toContain("Call unavailable");
+    expect(text()).toContain(reason);
+    expect(currentCall()).toBeNull();
   });
 
   it.each([
-    ["a server in a Windows app that refused it", "win32", SERVER, "refused"],
-    ["another server in the Linux app", "linux", SERVER, "refused"],
-  ] as const)("on %s, a refused microphone says so with Open in browser, and no key is asked for", async (_where, platform, config, answer) => {
-    microphone = "refused";
-    pageMic = answer;
-    open(desktopApp(platform, "a-server"));
+    ["the Mac app", "darwin", THIS_COMPUTER],
+    ["the Windows app", "win32", THIS_COMPUTER],
+    ["the Linux app with a Fish Audio key", "linux", { ...THIS_COMPUTER, savedKeys: { fishAudioKey: { configured: true } } } as AppState["config"]],
+  ] as const)("on this computer in %s, the button calls", (_where, platform, config) => {
+    open(desktopApp(platform, "this-computer"));
     chat(config);
-    press(callButton());
-    await vi.waitFor(() => expect(text()).toContain(APP_REFUSED));
-    expect(getUserMedia).toHaveBeenCalledTimes(1);
-    expect(Array.from(container.querySelectorAll("button"), (button) => button.textContent?.trim())).toContain("Open in browser");
-    expect(text()).not.toContain(KEY_NEEDED);
-    expect(container.querySelector('input[aria-label="OpenAI API key for live calls"]')).toBeNull();
-    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
-    expect(invoked.map(({ channel }) => channel)).not.toContain("credential:set");
-  });
-
-  it("in a browser with no microphone support, says how to make the call, and no key is asked for", async () => {
-    resetLiveMedia();
-    expect(globalThis.navigator.mediaDevices).toBeUndefined();
-    chat(SERVER);
-    press(callButton());
-    await vi.waitFor(() => expect(text()).toContain("Live calls need a microphone, and this window can't use one. Open Tako at a secure https address to make the call."));
-    expect(text()).not.toContain("WebRTC");
-    expect(text()).not.toContain(KEY_NEEDED);
-    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
-  });
-
-  it("on This computer in the Mac app, Take turns stays the default and a picked mode is kept", () => {
-    open(desktopApp("darwin", "this-computer"));
-    chat(THIS_COMPUTER);
     expect(callButton()?.getAttribute("aria-label")).toBe("Call Ada");
     press(callButton());
     expect(currentCall()).toBe("ada");
-    expect(liveMedia().phase).toBe("idle");
-    endCall();
-
-    setCallMode("live");
-    chat(THIS_COMPUTER);
-    expect(callButton()?.getAttribute("aria-label")).toBe("Live call with Ada");
-    setCallMode("turns");
-    chat(THIS_COMPUTER);
-    expect(callButton()?.getAttribute("aria-label")).toBe("Call Ada");
   });
 });
 
 describe("calling a bot wherever it runs", () => {
   const sent = () => actions.filter((action) => action.type === "send");
 
-  it.each(["darwin", "win32"] as const)("on another server the person chose, in the %s app, Take turns listens here and each turn goes out as a message", async (platform) => {
-    const server = desktopApp(platform, "a-chosen-server");
+  it.each(["darwin", "win32"] as const)("on another server the person chose, in the %s app, the call listens here and each turn goes out as a message", async (platform) => {
+    const server = chosenServer(platform);
     open(server);
     chat(SERVER);
     expect(callButton()?.getAttribute("aria-label")).toBe("Call Ada");
@@ -328,14 +230,14 @@ describe("calling a bot wherever it runs", () => {
   });
 
   it("listens in the bot's own call language, as dictation would, when the panel names one", async () => {
-    const server = desktopApp("darwin", "a-chosen-server");
+    const server = chosenServer("darwin");
     open(server);
     chat(SERVER, { ...ada, voiceLanguage: "pt-BR" });
     press(callButton());
     await vi.waitFor(() => expect(invoked).toContainEqual({ channel: "speech:start", args: [{ endpointMs: 1_200, locale: "pt-BR" }] }));
   });
 
-  it("on a page no one chose, Take turns stays off and nothing listens", () => {
+  it("on a page no one chose, there is no call and nothing listens", () => {
     open(desktopApp("darwin", "a-server"));
     chat(SERVER);
     press(callButton());

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { runControlTako } from "../../scripts/control-tako.ts";
+import { writeFileAtomic } from "./atomic.ts";
 import { SEND_ONLY_LINE } from "./send-rules.ts";
 import { OPENED_THREAD_PROMPT } from "./system-prompt.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
@@ -41,7 +42,7 @@ function script(server: LinkedServer, botId: string, entries: Entry[]): void {
   const all = scripts.get(server) ?? {};
   all[botId] = [...(all[botId] ?? []).filter((one) => !entries.some((entry) => entry.key === one.key)), ...entries];
   scripts.set(server, all);
-  writeFileSync(server.planPath, JSON.stringify(Object.fromEntries(Object.entries(all).map(([id, list]) => [id, { script: list }]))));
+  writeFileAtomic(server.planPath, JSON.stringify(Object.fromEntries(Object.entries(all).map(([id, list]) => [id, { script: list }]))));
 }
 
 const settle = (server: LinkedServer, botId: string, threadId: string) =>
