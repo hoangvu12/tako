@@ -2,7 +2,7 @@
 // false; only a check that is not there to offer falls back to the in-app confirm. Only pass/fail is ever logged.
 import { spawn as nodeSpawn } from "node:child_process";
 import fs from "node:fs";
-import { helloOutcome as windowsHelloOutcome, runWindowsHello, windowHandleText } from "./windows-hello.mjs";
+import { helloOutcome, runWindowsHello, windowHandleText } from "./windows-hello.mjs";
 
 export const PRESENCE_TIMEOUT_MS = 120_000;
 export const DEFAULT_PRESENCE_REASON = "show a code that links a phone";
@@ -50,7 +50,7 @@ export function linuxPkexecCheck({ spawn = nodeSpawn, exists = fs.existsSync, en
   });
 }
 
-export function createUserPresence({ platform = process.platform, systemPreferences, confirm, windowsHello = runWindowsHello, helloOutcome = windowsHelloOutcome, linuxCheck = linuxPkexecCheck, log = () => {}, timeoutMs = PRESENCE_TIMEOUT_MS }) {
+export function createUserPresence({ platform = process.platform, systemPreferences, confirm, windowsHello = runWindowsHello, linuxCheck = linuxPkexecCheck, log = () => {}, timeoutMs = PRESENCE_TIMEOUT_MS }) {
   let inflight = null;
 
   async function inApp(reason) {
@@ -108,5 +108,4 @@ export function installUserPresence({ ipcMain, guard, dialog, systemPreferences,
     const win = parent();
     return userPresence(presenceReason(reason, trusted(event)), { hwnd: win ? windowHandleText(win.getNativeWindowHandle()) : "0" });
   }));
-  return userPresence;
 }

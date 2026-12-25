@@ -10,8 +10,8 @@ const left = { x: -1600, y: 0, width: 1600, height: 900 };
 describe("desktop window state", () => {
   it("rejects corrupt and incomplete saved state", () => {
     expect(parseWindowState("not json")).toBeNull();
-    expect(parseWindowState({ bounds: { x: 1, y: 2, width: 0, height: 700 } })).toBeNull();
-    expect(parseWindowState({ bounds: { x: 1, y: 2, width: 1000 } })).toBeNull();
+    expect(parseWindowState(JSON.stringify({ bounds: { x: 1, y: 2, width: 0, height: 700 } }))).toBeNull();
+    expect(parseWindowState(JSON.stringify({ bounds: { x: 1, y: 2, width: 1000 } }))).toBeNull();
   });
 
   it("restores a reachable window on the display where it was saved", () => {

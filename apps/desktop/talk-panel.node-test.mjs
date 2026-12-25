@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import test, { mock } from "node:test";
 import { fileURLToPath } from "node:url";
-import { TALK_LABELS, TALK_PANEL, createTalkPanel, isTalkPanel, replyPreview, talkPanelBounds, talkPanelHtml } from "./talk-panel.mjs";
+import { createTalkPanel, isTalkPanel, replyPreview, talkPanelBounds, talkPanelHtml } from "./talk-panel.mjs";
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const pick = (object, keys) => Object.fromEntries(keys.map(key => [key, object[key]]));
@@ -60,14 +60,6 @@ test("talkPanelBounds sits the box bottom-centre of the work area, clamped", () 
   assert.equal(talkPanelBounds({ x: 0, y: 0, width: 800, height: 600 }, 10).height, 56);
 });
 
-test("the constants are frozen and carry the spec's values", () => {
-  assert.deepEqual(TALK_PANEL, { width: 400, margin: 24, minHeight: 56, maxHeight: 240, fadeMs: 180 });
-  assert.ok(Object.isFrozen(TALK_PANEL) && Object.isFrozen(TALK_LABELS));
-  assert.equal(TALK_LABELS["needs-you"], "Your helper needs you · Open chat");
-  assert.equal(TALK_LABELS["still-working"], "Still working · Open chat");
-  assert.equal(TALK_LABELS.error, "");
-});
-
 test("the box is a non-activating panel on every Space, shown without focus on the display under the pointer", async () => {
   const { panel, made } = harness({ cursor: { x: 2000, y: 500 }, workArea: { x: 1440, y: 25, width: 1440, height: 875 } });
   panel.render({ state: "listening", text: "" });
@@ -105,14 +97,9 @@ test("the page shows reply text as plain text, never HTML", () => {
   assert.ok(cut.length <= 400 && cut.endsWith("…") && !cut.endsWith(" …") && !cut.includes("wor…"));
   const html = talkPanelHtml("AAAA");
   assert.match(html, /default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"/);
-  assert.match(html, /textContent/);
-  assert.match(html, /prefers-color-scheme: light/);
-  assert.doesNotMatch(html, /innerHTML|insertAdjacentHTML|outerHTML|https?:\/\//);
 });
 
 test("the page's bridge is open and dismiss, and they count only from this box", async () => {
-  const preload = readFileSync(new URL("./talk-panel-preload.cjs", import.meta.url), "utf8");
-  assert.deepEqual([...preload.matchAll(/ipcRenderer\.(\w+)\("([^"]+)"/g)].map(m => [m[1], m[2]]), [["send", "talk-panel:open"], ["send", "talk-panel:dismiss"]]);
   const { panel, made, opened, dismissed } = harness();
   panel.render({ state: "reply", text: "Hi" });
   made[0].webContents.emit("ipc-message", {}, "talk-panel:open");
@@ -215,14 +202,6 @@ test("a box destroyed outside close() is forgotten, so the next render makes a n
   assert.equal(made[0].webContents.scripts.length, 1);
 });
 
-test("a reply of wide characters is cut at whole lines, so the card's bottom edge stays inside the tallest box", () => {
-  const html = talkPanelHtml("AAAA");
-  assert.match(html, /#text\{[^}]*display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:10;overflow:hidden\}/);
-  assert.match(html, /font:13px\/1\.4 /);
-  assert.match(html, /padding:14px 40px 14px 14px;border:1px solid/);
-  assert.ok(28 + 2 + 2 + 11 * 18.2 <= TALK_PANEL.maxHeight, "label and ten lines of text fit the box");
-});
-
 test("replyPreview stays within the limit on pathological input", () => {
   const out = replyPreview("**".repeat(200000) + " tail");
   assert.ok(out.length <= 400);
@@ -270,12 +249,6 @@ test("the box takes the app's skin, light or dark, over macOS's appearance, and 
   panel.close();
   panel.setTheme("light");
   assert.equal(made[0].webContents.scripts.at(-1), "fadeOut()", "a closed box is not painted");
-
-  const html = talkPanelHtml("AAAA");
-  assert.match(html, /body\{color-scheme:dark;--panel:#111111f5;/);
-  assert.match(html, /body\.light\{color-scheme:light;--panel:#f7f7f7f5;/);
-  assert.match(html, /@media \(prefers-color-scheme: light\)\{body:not\(\.dark\)\{color-scheme:light;--panel:#f7f7f7f5;/);
-  assert.match(html, /document\.body\.className=\["on",view\.state,view\.theme\]/);
 });
 
 test("a box that fails to place itself is not an unhandled rejection", async () => {

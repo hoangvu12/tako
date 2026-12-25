@@ -2,8 +2,6 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { TAKO_BODY, TAKO_LINE, paintTako } from './tako-still.mjs';
 
-/** How long a page that shows its own waiting mascot keeps the splash up before it takes over. */
-export const BOOT_SHELL_HANDOFF_MS = 600;
 export const CROSSFADE_MS = 240;
 export const STUCK_AFTER_MS = 45_000;
 
@@ -272,7 +270,7 @@ const pageScript = ({ crew, ghost, shadow, track, expectedMs }) => `(() => {
   window.card = {
     say: text => { pinned = text !== null; if (!over && text !== null) write(text); },
     hold: on => { holding = Boolean(on); armStuck(); },
-    step: n => { if (!over && n >= total) loaded(); },
+    loaded: () => { if (!over) loaded(); },
     fail: why => { clearTimeout(stuck); trouble('failed', "Couldn't start", why || ''); },
     ready: () => {
       if (over || ready) return;
@@ -328,7 +326,7 @@ export function createStartupScreen({
     if (disposed) return;
     if (channel === "startup-screen:close") splash.close();
     else if (channel === "startup-screen:quit") onQuit();
-    else if (channel === "startup-screen:retry") (onRetry ?? onQuit)();
+    else if (channel === "startup-screen:retry") onRetry();
   });
   let shown = false, shownAt = null;
   const openedAt = now();
@@ -347,9 +345,9 @@ export function createStartupScreen({
   // The splash stays until the main window replaces it: as the only window, destroying it would quit the app.
   splash.webContents.once("render-process-gone", resolveReady);
   const page = (code) => disposed || splash.isDestroyed() ? Promise.resolve() : splash.webContents.executeJavaScript(code).catch(() => {});
-  let said = null, failure = null, holding = false, step = 1;
+  let said = null, failure = null, holding = false, isLoaded = false;
   const tell = () => {
-    if (step > 1) void page(`window.card?.step(${step})`);
+    if (isLoaded) void page("window.card?.loaded()");
     if (holding) void page("window.card?.hold(true)");
     if (said !== null) void page(`window.card?.say(${JSON.stringify(said)})`);
     if (failure !== null) void page(`window.card?.fail(${JSON.stringify(failure)})`);
@@ -392,7 +390,6 @@ export function createStartupScreen({
           if (root.childElementCount) { observer.disconnect(); resolve(); }
         });
         observer.observe(root, { childList: true });
-        if (document.getElementById('boot-shell')) setTimeout(resolve, ${BOOT_SHELL_HANDOFF_MS});
       })`).then(reveal).catch(reveal);
     });
     win.webContents.once("render-process-gone", reveal);
@@ -413,10 +410,9 @@ export function createStartupScreen({
     void page(`window.card?.hold(${next})`);
   };
   const progress = (mark) => {
-    const at = STEPS.findIndex(([name]) => name === mark) + 1;
-    if (at <= step) return;
-    step = at; tell();
-    if (mark === STEPS.at(-1)[0]) { try { onLoaded?.(now() - (shownAt ?? openedAt)); } catch {} }
+    if (isLoaded || mark !== STEPS.at(-1)[0]) return;
+    isLoaded = true; tell();
+    try { onLoaded?.(now() - (shownAt ?? openedAt)); } catch {}
   };
   const fail = (error) => {
     failure = startupFailureWords(error);

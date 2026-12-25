@@ -7,9 +7,9 @@ import { TRAIL_DAYS, TRAIL_EXPORT_PREVIEW, readTrail, scrubForExport, trail, tra
 
 const RENDERER_PER_MINUTE = 3000;
 
-export async function exportTrailText(dir, { now = Date.now(), days = TRAIL_DAYS, home = os.homedir(), salt = randomBytes(8).toString("hex") } = {}) {
-  const events = await readTrail(dir, { sinceMs: now - days * 24 * 60 * 60 * 1000 });
-  const lines = [JSON.stringify({ ts: new Date(now).toISOString(), ev: "export.header", about: TRAIL_EXPORT_PREVIEW, events: events.length, days })];
+export async function exportTrailText(dir, { now = Date.now(), home = os.homedir(), salt = randomBytes(8).toString("hex") } = {}) {
+  const events = await readTrail(dir, { sinceMs: now - TRAIL_DAYS * 24 * 60 * 60 * 1000 });
+  const lines = [JSON.stringify({ ts: new Date(now).toISOString(), ev: "export.header", about: TRAIL_EXPORT_PREVIEW, events: events.length, days: TRAIL_DAYS })];
   for (const event of events) {
     const clean = scrubForExport(event, { home, salt });
     if (clean) lines.push(JSON.stringify(clean));

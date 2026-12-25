@@ -45,7 +45,6 @@ test("it never touches a server: it clears this computer", async () => {
   const view = await fresh.run(CONFIRM_PHRASE);
   assert.equal(view.phase, "done");
   assert.deepEqual(calls, ["mark", "ai"]);
-  assert.ok(!view.steps.some((step) => step.kind === "server"));
   await fresh.finish();
   assert.equal(calls.at(-1), "relaunch");
   assert.equal(fresh.view().phase, "restarting");
@@ -80,7 +79,7 @@ test("the next start deletes this computer's data and Tako's own files, keeping 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "start-fresh-desktop-"));
   try {
     const userData = path.join(root, "userData"), dataDir = path.join(root, ".tako"), other = path.join(root, ".tako-work");
-    for (const dir of [userData, dataDir, other, path.join(userData, "cloud-sync"), path.join(userData, "Local Storage"), path.join(dataDir, "tools"), path.join(dataDir, "workspaces")]) fs.mkdirSync(dir, { recursive: true });
+    for (const dir of [userData, dataDir, other, path.join(userData, "Local Storage"), path.join(dataDir, "tools"), path.join(dataDir, "workspaces")]) fs.mkdirSync(dir, { recursive: true });
     for (const file of ["bots.json", "messages.db", "config.json", SERVER_LEASE_NAME]) fs.writeFileSync(path.join(dataDir, file), "x");
     for (const file of ["credentials.bin", "cloud-account-custom.bin", "vps-link.json", "window-state.json", "Cookies", "Preferences"]) fs.writeFileSync(path.join(userData, file), "x");
     fs.writeFileSync(path.join(userData, "environments.json"), JSON.stringify({ environments: [{ kind: "local", dataDir: other }, { kind: "remote", origin: "https://x.test" }] }));

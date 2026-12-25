@@ -1,7 +1,7 @@
 import type { DesktopPrefs } from "./desktop-prefs.mjs";
 
 export declare const QUICK_ASKS_TITLE: "Quick asks";
-/** `starting`: this computer's server is not up yet; `moved`: its bots moved to My Cloud, so it takes no asks. */
+/** `starting`: this computer's server is not up yet; `moved`: its bots moved to another device, so it takes no asks. */
 export type TalkServerErrorCode = "server-down" | "starting" | "no-tako" | "refused" | "moved" | "lost";
 export declare class TalkServerError extends Error {
   constructor(code: TalkServerErrorCode);
@@ -16,13 +16,8 @@ export type TalkUpdate =
   | { kind: "needs-you" }
   | { kind: "done"; ok: boolean; text: string };
 export interface TalkBot { id: string; defaultBot?: { person?: string }; chiefOfStaff?: boolean; hidden?: boolean }
-/** This computer's own Tako, else the Chief of Staff. */
 export declare function findTako<T extends TalkBot>(bots: readonly T[]): T | null;
-/** Server-sent events whose data is JSON; `signal` cancels the stream. */
 export declare function readFrames(body: ReadableStream<Uint8Array>, onFrame: (frame: object) => void, signal?: AbortSignal): Promise<void>;
-/** Follows the frames of one ask: from its own echoed message, through the turn that answers it. That turn is the
- * running one when the ask was steered into it, else the first turn not already under way before the echo; frames of
- * any other turn are ignored, so a box never shows another ask's reply. */
 export declare function createReplyTracker(options: { threadId: string; sendId: string }): (frame: object) => TalkUpdate | null;
 export declare function createTalkServer(options: {
   /** A request to this computer's own server, never a Cloud or team one. */

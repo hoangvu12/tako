@@ -29,7 +29,7 @@ export function frameOf(body, at) {
 }
 
 export function createWorkspaceReconnect(deps) {
-  const { fetch: fetchImpl, store, window, localOrigin, localReady, active, keeps = () => true, places, choose, remove = () => false, publish = () => {},
+  const { fetch: fetchImpl, store, window, localOrigin, localReady, active, keeps, places, choose, remove, publish,
     timers = { set: (work, ms) => setTimeout(work, ms), clear: (timer) => clearTimeout(timer) }, now = Date.now, log = () => {} } = deps;
   let lost = null, timer = null;
   const fetchedAt = new Map();
@@ -39,10 +39,10 @@ export function createWorkspaceReconnect(deps) {
   const fresh = (frame) => Boolean(frame && Number.isFinite(frame.at) && now() - frame.at <= FRAME_MAX_AGE_MS);
   const clear = () => { if (timer) timers.clear(timer); timer = null; };
   const tell = () => { try { publish(view()); } catch {} };
+  const isReconnectUrl = (url) => { try { const at = new URL(url); return at.origin === localOrigin() && at.pathname === RECONNECT_PATH; } catch { return false; } };
   const onPage = () => {
     const win = window();
-    if (!win || win.isDestroyed()) return false;
-    try { const at = new URL(win.webContents.getURL()); return at.origin === localOrigin() && at.pathname === RECONNECT_PATH; } catch { return false; }
+    return Boolean(win && !win.isDestroyed()) && isReconnectUrl(win.webContents.getURL());
   };
   const showPage = () => {
     const win = window();
@@ -117,7 +117,6 @@ export function createWorkspaceReconnect(deps) {
 
   return {
     lost(entry) {
-      if (!entry?.id || !entry.origin) return;
       const again = lost?.id === entry.id && lost.origin === entry.origin;
       if (!again) log(`workspace: ${entry.name} isn't answering; it stays chosen and is looked at again`);
       lost = again ? lost : { id: entry.id, name: entry.name, origin: entry.origin, kept: keeps(entry) === true, attempt: 0, nextAt: null, checking: false };
@@ -144,7 +143,7 @@ export function createWorkspaceReconnect(deps) {
     page(event) {
       const win = window();
       if (!win || win.isDestroyed() || event?.sender !== win.webContents || !event.senderFrame || event.senderFrame !== win.webContents.mainFrame) return false;
-      try { const at = new URL(event.senderFrame.url); return at.origin === localOrigin() && at.pathname === RECONNECT_PATH; } catch { return false; }
+      return isReconnectUrl(event.senderFrame.url);
     },
     choose(placeId) {
       const shown = view();

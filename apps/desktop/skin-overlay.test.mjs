@@ -44,5 +44,4 @@ describe("skin overlay chrome", () => {
     expect(isKnownSkin(undefined)).toBe(false);
     expect(isKnownSkin(42)).toBe(false);
   });
-
 });

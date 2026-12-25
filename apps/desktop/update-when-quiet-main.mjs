@@ -4,7 +4,7 @@ async function answer(response) {
   return got.ok ? got.json().catch(() => null) : null;
 }
 
-export function quietSignals({ focused = () => false, powerMonitor, window, lastInput, local, busy }) {
+export function quietSignals({ focused, powerMonitor, window, lastInput, local, busy }) {
   return {
     locked: () => powerMonitor.getSystemIdleState(1) === "locked",
     idleMs: () => powerMonitor.getSystemIdleTime() * 1000,

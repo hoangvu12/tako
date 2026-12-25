@@ -12,7 +12,7 @@ export function createWindowPlacement({ screen, windows, delayMs = 300, schedule
   function fit(win) {
     if (!win || win.isDestroyed() || win.isMaximized() || win.isFullScreen()) return false;
     const bounds = win.getBounds();
-    const [minWidth = 0, minHeight = 0] = win.getMinimumSize?.() ?? [];
+    const [minWidth, minHeight] = win.getMinimumSize();
     const fitted = fitBounds(bounds, workAreasOf(screen), { width: minWidth, height: minHeight });
     if (!fitted || sameBounds(bounds, fitted)) return false;
     win.setBounds(fitted);
@@ -34,5 +34,5 @@ export function createWindowPlacement({ screen, windows, delayMs = 300, schedule
     screen.on("display-added", refit);
     screen.on("display-metrics-changed", refit);
   }
-  return { fit, refit, install };
+  return { fit, install };
 }

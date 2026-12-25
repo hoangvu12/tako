@@ -7,7 +7,7 @@ const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 function parseWindowState(raw) {
   let value;
   try {
-    value = typeof raw === "string" ? JSON.parse(raw) : raw;
+    value = JSON.parse(raw);
   } catch {
     return null;
   }
@@ -64,15 +64,14 @@ function centeredOn(area, width, height) {
   return { x: area.x + Math.round((area.width - width) / 2), y: area.y + Math.round((area.height - height) / 2), width, height };
 }
 
-function resolveWindowState(state, workAreas, defaults = DEFAULT_BOUNDS) {
+function resolveWindowState(state, workAreas) {
   const areas = validWorkAreas(workAreas);
   const primary = areas[0];
-  const parsed = parseWindowState(state);
-  if (!primary) return { bounds: { width: defaults.width, height: defaults.height }, maximized: false };
-  if (!parsed) {
-    return { bounds: centeredOn(primary, Math.min(defaults.width, primary.width), Math.min(defaults.height, primary.height)), maximized: false };
+  if (!primary) return { bounds: { width: DEFAULT_BOUNDS.width, height: DEFAULT_BOUNDS.height }, maximized: false };
+  if (!state) {
+    return { bounds: centeredOn(primary, Math.min(DEFAULT_BOUNDS.width, primary.width), Math.min(DEFAULT_BOUNDS.height, primary.height)), maximized: false };
   }
-  return { bounds: fitBounds(parsed.bounds, areas), maximized: parsed.maximized };
+  return { bounds: fitBounds(state.bounds, areas), maximized: state.maximized };
 }
 
 function sameBounds(a, b) {
@@ -85,7 +84,6 @@ function normalizeUnreadCount(value) {
 }
 
 module.exports = {
-  DEFAULT_BOUNDS,
   MIN_BOUNDS,
   fitBounds,
   sameBounds,

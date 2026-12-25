@@ -23,16 +23,14 @@ export function blockingRules(reportJson) {
   const report = JSON.parse(reportJson);
   const profile = FIREWALL_PROFILE[report?.tailscale];
   if (!profile) return [];
-  const rules = Array.isArray(report.rules) ? report.rules : report.rules ? [report.rules] : [];
-  return rules.filter((rule) => rule.direction === "Inbound" && rule.action === "Block" && rule.enabled === "True"
+  return report.rules.filter((rule) => rule.direction === "Inbound" && rule.action === "Block" && rule.enabled === "True"
     && (rule.profile === "Any" || String(rule.profile).split(", ").includes(profile))).map((rule) => rule.name);
 }
 
-export function elevatedFixCommand(exe, env = process.env) {
-  const powershell = windowsPowerShell(env);
+export function elevatedFixArgs(exe, env = process.env) {
   const fix = `${ownRules(exe)} | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' } | Set-NetFirewallRule -Action Allow`;
-  const elevate = `Start-Process -FilePath ${quoted(powershell)} -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-EncodedCommand','${encodedCommand(fix)}'`;
-  return { file: powershell, args: ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedCommand(elevate)] };
+  const elevate = `Start-Process -FilePath ${quoted(windowsPowerShell(env))} -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-EncodedCommand','${encodedCommand(fix)}'`;
+  return ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedCommand(elevate)];
 }
 
 export function createWindowsFirewall({ exe = process.execPath, env = process.env, execFile = nodeExecFile } = {}) {
@@ -43,9 +41,8 @@ export function createWindowsFirewall({ exe = process.execPath, env = process.en
   return {
     check,
     async fix() {
-      const { args } = elevatedFixCommand(exe, env);
       try {
-        await run(args);
+        await run(elevatedFixArgs(exe, env));
       } catch {
         throw new Error("Windows didn't allow the change, so the firewall still blocks Tako.");
       }

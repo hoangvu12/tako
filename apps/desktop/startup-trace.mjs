@@ -12,5 +12,5 @@ export function createStartupTrace({ now = () => performance.now(), log, onMark 
     done = true;
     log(`startup: ${marks.map(([seen, at]) => `${seen} ${at}ms`).join(", ")}`);
   };
-  return { mark, finish, marks: () => marks.map(([name, at]) => ({ name, at })) };
+  return { mark, finish };
 }

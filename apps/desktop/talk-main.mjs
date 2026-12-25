@@ -58,7 +58,7 @@ export function installTalk({ ipcMain, localOnly, placePage, BrowserWindow, appl
         panel = createTalkPanel({ BrowserWindow, screen, nativeImage, iconPath, theme, onOpen: logged("open", () => session.open()), onDismiss: logged("dismiss", () => session.dismiss()) });
         session = createTalkSession({
           speech,
-          server: createTalkServer({ request, prefs, starting, serverKey: () => (packaged ? dataDir() : devUrl) ?? "local" }),
+          server: createTalkServer({ request, prefs, starting, serverKey: () => (packaged ? dataDir() : devUrl) }),
           panel,
           voiceInUse: () => speech.busy() || callPresence.active(),
           release: () => shortcut.releaseModifiers(),
@@ -79,7 +79,7 @@ export function installTalk({ ipcMain, localOnly, placePage, BrowserWindow, appl
     /** Listening, or an ask on its way that has not been answered yet. */
     busy: () => session?.busy() ?? false,
     close() {
-      logged("close", () => session?.close())();
+      logged("close", () => session?.dismiss())();
       logged("close", () => shortcut?.close())();
     },
   };
