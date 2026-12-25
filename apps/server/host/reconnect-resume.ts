@@ -31,8 +31,8 @@ export function refusedApps(output: string): string[] {
   return [...output.matchAll(REFUSED)].map((match) => match[1]!.trim().toLowerCase());
 }
 
-export function reconnectNote(labels: readonly string[]): string {
-  return `[Tako app: the person reconnected ${labels.join(" and ")}, so ${labels.length === 1 ? "its" : "their"} tools work again. Carry on with the task that stopped for it, from where it stopped, without asking them to reconnect or repeating what you already said.]`;
+export function reconnectNote(label: string): string {
+  return `[Tako app: the person reconnected ${label}, so its tools work again. Carry on with the task that stopped for it, from where it stopped, without asking them to reconnect or repeating what you already said.]`;
 }
 
 interface Turn { refused: Set<string>; text: string }
@@ -86,15 +86,20 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
     /** The person finished reconnecting this server: every chat waiting on it carries on, once. */
     reconnected(server: string): void {
       for (const [threadId, wait] of waits) {
-        if (!wait.servers.has(server)) continue;
-        waits.delete(threadId);
-        if (now() - wait.at > RECONNECT_WAIT_MS) continue;
-        const labels = [...wait.servers.values()];
+        const label = wait.servers.get(server);
+        if (label === undefined) continue;
+        const expired = now() - wait.at > RECONNECT_WAIT_MS;
+        wait.servers.delete(server);
+        if (expired || !wait.servers.size) waits.delete(threadId);
+        if (expired) continue;
         later(() => {
           if (deps.held(threadId) || deps.botOf(threadId) !== wait.botId) return;
           ours.add(threadId);
-          deps.line(threadId);
-          deps.carryOn(wait.botId, threadId, reconnectNote(labels)).catch(() => ours.delete(threadId));
+          deps.carryOn(wait.botId, threadId, reconnectNote(label)).then(() => deps.line(threadId), () => {
+            ours.delete(threadId);
+            wait.servers.set(server, label);
+            waits.set(threadId, wait);
+          });
         }, START_DELAY_MS);
       }
     },
