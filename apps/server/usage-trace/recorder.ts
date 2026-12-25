@@ -200,12 +200,12 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     if (turn.tools.has(id) || turn.byItem.has(itemId)) return;
     const startedAt = at(event);
     const name = appActionOrToolName(event.title ?? "tool", event.input);
-    closeStep(turn, startedAt);
     const receipt = turn.receipts.find((tool) => !tool.itemId && bare(tool.name) === bare(name) && Math.abs(tool.startedAt - startedAt) <= RECEIPT_SLACK_MS);
     if (receipt) {
       receipt.itemId = itemId;
       turn.byItem.set(itemId, receipt);
     } else {
+      closeStep(turn, startedAt);
       const detail = toolDetail(name, event.input, event.summary);
       const tool: Tool = { kind: "tool", id, threadId: turn.threadId, turnId: turn.turnId, name, itemId, startedAt, status: "ok",
         timedBy: "engine", ...(detail ? { detail } : {}) };

@@ -192,6 +192,16 @@ describe("trace recorder", () => {
     expect(t1.find((span) => span.kind === "tool")).toMatchObject({ status: "ended", endedAt: T0 + 500 });
   });
 
+  it("counts one step before and one after a tool whose receipt came before the engine's own report", () => {
+    const recorder = createTraceRecorder({ dataDir: dataDir(), now: () => T0 + 1_000 });
+    recorder.observe(started("bot", "t1", 0));
+    recorder.receipt("bot", { name: "list_bots", startedAt: T0 + 100, endedAt: T0 + 200, ok: true });
+    recorder.observe(tool("bot", "t1", 210, "a", "mcp__agents__list_bots"));
+    recorder.observe(done("bot", "t1", 220, "a"));
+    recorder.observe(completed("bot", "t1", 500));
+    expect(recorder.settle("bot")).toMatchObject({ steps: 2, tools: 1 });
+  });
+
   it("takes each Codex turn's share of the thread's running total", () => {
     const recorder = createTraceRecorder({ dataDir: dataDir(), now: () => T0 + 3_000 });
     recorder.observe(started("codex", "t1", 0, "codex"));
