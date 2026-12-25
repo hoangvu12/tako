@@ -110,6 +110,8 @@ await build({ ...bundling, outdir, entryPoints: [...sharing, { in: join(root, "s
 // Copied, not bundled: esbuild would inline index.js into it.
 copyFileSync(join(root, "scripts", "desktop-server-entry.mjs"), join(root, "dist-server", "desktop-entry.mjs"));
 
+copyFileSync(join(server, "device-link", "tailscale-pipe.node"), join(outdir, "tailscale-pipe.node"));
+
 // The talking-style guides (apps/server/talking-style.ts) are read from prompts/talking-style beside the bundle.
 mkdirSync(join(root, "dist-server", "prompts", "talking-style"), { recursive: true });
 for (const style of ["casual", "warm", "native"]) copyFileSync(join(server, "prompts", "talking-style", `${style}.md`), join(root, "dist-server", "prompts", "talking-style", `${style}.md`));
