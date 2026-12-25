@@ -223,7 +223,12 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   function endEngineOnOtherAddress(session: string, spec: Spec, cdpUrl: string): Promise<void> {
     const attached = attachedTo.get(session);
     if (attached?.cdpUrl === cdpUrl) return attached.free;
-    const free = closeBrowser(session, spec).then(() => browserRuntime.close(session));
+    const free = closeBrowser(session, spec).then(async (closed) => {
+      await browserRuntime.close(session);
+      if (closed || !attached) return;
+      attachedTo.set(session, attached);
+      throw new Error("The browser is still connected to this bot's earlier computer. Try again in a moment.");
+    });
     attachedTo.set(session, { cdpUrl, free });
     return free;
   }

@@ -160,6 +160,16 @@ describe("the browser on an assigned VPS computer", () => {
     ]);
   });
 
+  it("does not go on in the earlier computer's browser when closing it fails, and closes it at the next try", async () => {
+    let endpoint = "http://127.0.0.1:49222";
+    const { host } = setup({ boxChrome: async () => endpoint });
+    await host.browserIntegration("scout", undefined, turn);
+    endpoint = "http://127.0.0.1:49333";
+    vi.mocked(closeBrowserSession).mockResolvedValueOnce(false).mockResolvedValueOnce(false);
+    for (let attempt = 0; attempt < 2; attempt++) await expect(host.browserIntegration("scout", undefined, turn)).rejects.toThrow("still connected to this bot's earlier computer");
+    expect((await host.browserIntegration("scout", undefined, turn))?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
+  });
+
   it("prepares no browser or capability while the person owns the shared computer", async () => {
     const resources = new TurnResources();
     const resource = "computer:cloud:shared-fixture";
