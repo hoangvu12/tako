@@ -14,6 +14,10 @@ let root: ReturnType<typeof createRoot> | null = null;
 export async function mount(element: ReactNode) {
   document.body.innerHTML = "";
   root = createRoot(document.body.appendChild(document.createElement("div")));
+  await rerender(element);
+}
+
+export async function rerender(element: ReactNode) {
   const state = { ...initialState, config: {}, instances: fixture.instances, bots: fixture.bots } as AppState;
   const value = { state, dispatch: fixture.dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   await act(async () => root!.render(createElement(BotEditorStore, { value, children: element })));
