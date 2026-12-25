@@ -686,7 +686,7 @@ function FileCard({ file, message, save, preview, retryable, className }: {
   const ext = dot > 0 ? file.name.slice(dot) : "";
   const kind = ext.slice(1).toUpperCase() || t("attach.file");
   const meta = save.state === "saving" ? t("attach.downloading") : save.state === "saved" ? t("attach.downloaded") : failed ? saveFailureText(save) : file.bytes ? `${kind} · ${folderFileSize(file.bytes)}` : kind;
-  return (
+  return <>
     <section data-file-card="" className={cn("chat-file-card relative flex h-[72px] w-[354px] max-w-full items-center gap-[14px] rounded-[22px] bg-composer ps-5 pe-5", className)}
       title={save.state === "saved" && save.savedTo ? t("attach.savedTo", { path: save.savedTo }) : file.name}>
       <button type="button" {...chipNameAction(preview, save, file.name, retryable)}
@@ -694,14 +694,15 @@ function FileCard({ file, message, save, preview, retryable, className }: {
       <FileGlyph name={file.name} />
       <span className="pointer-events-none flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 text-[14px] font-medium leading-5 text-ink"><span className="min-w-0 truncate">{base}</span><span className="shrink-0">{ext}</span></span>
-        <span role={failed ? "alert" : save.state === "idle" ? undefined : "status"} className={cn("truncate text-[13px] leading-[18px]", failed ? "text-danger" : "text-ink-secondary")}>{meta}</span>
+        <span role={failed ? "alert" : save.state === "idle" ? undefined : "status"} className={cn("text-[13px] leading-[18px]", failed ? "line-clamp-2 text-danger" : "truncate text-ink-secondary")}>{meta}</span>
       </span>
       <span className="relative flex shrink-0">
         {preview.opens ? <SaveIconButton name={file.name} save={save} retryable={retryable} /> : <FilePreviewButton path={file.path} name={file.name} message={message} />}
       </span>
       {preview.dialog}
     </section>
-  );
+    {failed && save.outsideWorkspace && <div className="flex max-w-full flex-wrap items-center gap-x-1.5 text-[12px] text-ink-secondary"><OutsideWorkspaceFile filePath={file.path} /></div>}
+  </>;
 }
 
 export function AttachedFileChip({ file, message, linked = false, compact = false, card = false, className }: {
