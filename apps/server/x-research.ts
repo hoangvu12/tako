@@ -187,16 +187,21 @@ function postUrl(id: string, handle: string | undefined, given: string | undefin
   return handle ? `https://x.com/${handle}/status/${id}` : given ?? `https://x.com/i/status/${id}`;
 }
 
+export function postRow(raw: unknown): Row | null {
+  if (!isRow(raw)) return null;
+  // A post X hides behind a notice wraps the post itself.
+  if (raw.__typename === "TweetWithVisibilityResults" && isRow(raw.tweet)) return postRow(raw.tweet);
+  // X's own GraphQL rows keep most fields under `legacy` (or, on x.com's
+  // 2026 pages, `details` and `counts`); a field on the row itself wins.
+  return { ...(isRow(raw.legacy) ? raw.legacy : {}), ...(isRow(raw.details) ? raw.details : {}), ...(isRow(raw.counts) ? raw.counts : {}), ...raw };
+}
+
 /** One post from any scraper's row, or null when it has no usable id.
  * Undefined fields are dropped by JSON.stringify, so a field a scraper left
  * out never reaches the bot as a made-up zero. */
 export function toPost(raw: unknown, knownHandle?: string): XPost | null {
-  if (!isRow(raw)) return null;
-  // A post X hides behind a notice wraps the post itself.
-  if (raw.__typename === "TweetWithVisibilityResults" && isRow(raw.tweet)) return toPost(raw.tweet, knownHandle);
-  // X's own GraphQL rows keep most fields under `legacy` (or, on x.com's
-  // 2026 pages, `details` and `counts`); a field on the row itself wins.
-  const row: Row = { ...(isRow(raw.legacy) ? raw.legacy : {}), ...(isRow(raw.details) ? raw.details : {}), ...(isRow(raw.counts) ? raw.counts : {}), ...raw };
+  const row = postRow(raw);
+  if (!row) return null;
   const id = idOf(row.id_str, row.rest_id, row.id, row.tweet_id);
   if (!id) return null;
   const user = at(row, "core", "user_results", "result");
