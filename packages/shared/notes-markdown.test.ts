@@ -141,10 +141,12 @@ describe("the markdown notes file", () => {
 
   it("keeps what stands under a heading the format does not name", () => {
     const notes = parseNotes(file([
-      "# My export", "- Turned 40 in May", "## About me", "- Lives in Oslo", "## Health", "- Allergic to nuts",
+      "# My export", "This is everything I know.", "- Turned 40 in May,", "  with a party at the lake", "", "  and a cake from Ravi", "", "It ends here.",
+      "~~~text", "- An example fact", "~~~", "## About me", "- Lives in Oslo", "## Health", "- Allergic to nuts",
       "# Preferences", "- Metric units", "## Food", "- No coriander", "", "END OF TAKO NOTES",
     ].join("\n")));
-    for (const fact of ["Turned 40 in May", "Lives in Oslo", "Allergic to nuts", "Metric units", "No coriander"]) expect(notes.aboutMe.join("\n")).toContain(fact);
+    for (const fact of ["Turned 40 in May, with a party at the lake", "and a cake from Ravi", "Lives in Oslo", "Allergic to nuts", "Metric units", "No coriander"]) expect(notes.aboutMe.join("\n")).toContain(fact);
+    expect(notes.aboutMe.join("\n")).not.toMatch(/everything I know|It ends here|example fact/);
   });
 
   it("a bot answering for itself keeps its own instructions, memories, skills and routines, never the person's too", () => {

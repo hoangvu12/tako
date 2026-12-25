@@ -223,6 +223,21 @@ const KNOWN_TOP = new Set([
   "scheduled tasks", "connected apps", "apps", "skills", "skills and tools", "bots", "assistants", "custom gpts", "agents",
 ]);
 
+function listItemsWithContinuations(body: string[]): string[] {
+  let inItem = false;
+  let afterGap = false;
+  return split(body).plain.filter((line) => {
+    if (!line.trim()) {
+      afterGap = true;
+      return true;
+    }
+    const carriesItemOn = inItem && (!afterGap || /^\s/.test(line));
+    inItem = BULLET.test(line) || carriesItemOn;
+    afterGap = false;
+    return inItem;
+  });
+}
+
 const holdsKnown = (section: Section): boolean => section.children.some((child) => KNOWN_TOP.has(key(child.title)) || holdsKnown(child));
 
 function splitByKnownHeading(children: Section[]): { named: Section[]; aboutPerson: Section[] } {
@@ -233,7 +248,7 @@ function splitByKnownHeading(children: Section[]): { named: Section[]; aboutPers
     else if (holdsKnown(child)) {
       const inside = splitByKnownHeading(child.children);
       named.push(...inside.named);
-      aboutPerson.push({ ...child, body: child.body.filter((line) => BULLET.test(line)), children: [] }, ...inside.aboutPerson);
+      aboutPerson.push({ ...child, body: listItemsWithContinuations(child.body), children: [] }, ...inside.aboutPerson);
     } else aboutPerson.push(child);
   }
   return { named, aboutPerson };
