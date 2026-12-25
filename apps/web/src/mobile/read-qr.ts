@@ -26,14 +26,20 @@ function stretchContrast({ data }: ImageData) {
   for (let i = 0; i < data.length; i += 4) data[i] = data[i + 1] = data[i + 2] = (data[i + 1]! - low) * scale;
 }
 
-export function readPicture(picture: ImageData): string | undefined {
-  stretchContrast(picture);
+function decode(picture: ImageData): string | undefined {
   try {
     return decodeQR(picture, { timeLimit: READ_FOR_MS });
   } catch {
     // decodeQR throws for a picture without a code
     return undefined;
   }
+}
+
+export function readPicture(picture: ImageData): string | undefined {
+  const text = decode(picture);
+  if (text) return text;
+  stretchContrast(picture);
+  return decode(picture);
 }
 
 export const readQr = (video: HTMLVideoElement) => readPicture(middleSquare(video));
