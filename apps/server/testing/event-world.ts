@@ -63,7 +63,7 @@ export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}, in
     const before = prompts.length;
     now += time;
     await manager.tick();
-    await Promise.all(running.splice(0));
+    await Promise.allSettled(running.splice(0));
     for (let tries = 0; tries < 100 && manager.listRuns().some((run) => run.status === "queued"); tries++) {
       await new Promise((resolve) => setTimeout(resolve, 10));
       await manager.tick();
