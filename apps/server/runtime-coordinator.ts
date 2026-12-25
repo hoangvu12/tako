@@ -615,17 +615,20 @@ export class RuntimeCoordinator implements Coordinator {
     const working = input.helpers?.open ?? [], changed = (input.changes?.length ?? 0) > 0;
     const fromHelpers = composeHelperResults(a, names, input.helpers?.results ?? []);
     const news = [...(input.changes ?? []).map(change => composeChange(a, names, change)), ...(changed && working.length ? [working.map(composeHelperToTell).join("\n")] : []), ...(fromHelpers ? [fromHelpers] : [])];
+    const ended = settled.map(child => composeEnded(child, this.host.names(view(child), node)));
+    const questions = asked.map(child => composeQuestion(this.readable(child, node), this.host.names(view(child), node)));
+    const again = resumed && input.continuation ? `${continuationLine(input.continuation)}\n` : "";
     const body = resumed
-      ? composeResume(a, names,
-        [...(news.length ? [news.join("\n\n")] : []), ...settled.map(child => composeEnded(child, this.host.names(view(child), node)))],
-        asked.map(child => composeQuestion(this.readable(child, node), this.host.names(view(child), node))),
+      ? again + composeResume(a, names,
+        [...(news.length ? [news.join("\n\n")] : []), ...ended],
+        questions,
         [...awaited(this.store.children(a.id)).filter(child => !isTerminal(child) && !asked.some(one => one.id === child.id))
           .map(child => composeOpen(child, this.host.names(view(child), node))), ...(changed ? [] : working.map(composeOpenHelper))], changed && working.length > 0)
       : root
         ? composeRootTurn(a, { turn: input.turn === "resume" ? "first" : input.turn, restartNote: "", ...(input.answer !== undefined ? { answer: input.answer } : {}),
           ...(input.continuation ? { continuation: input.continuation } : {}) })
         : input.continuation ? `${continuationLine(input.continuation)}\n${input.envelope}` : input.envelope;
-    const alongside = resumed ? "" : news.map(one => `\n\n${one}`).join("");
+    const alongside = resumed ? "" : [...news, ...ended, ...questions].map(one => `\n\n${one}`).join("");
     const note = resumed || root ? body : envelopeNote(body);
     const evidence = (result: HostTurnResult) => result.evidence ? { evidence: result.evidence } : {};
     const result = await this.host.run(node, resumed, signal,

@@ -1247,6 +1247,22 @@ describe("RuntimeCoordinator: every turn a root (beginTurn, endTurn, answerNode,
     }
   });
 
+  it("a job restarted, or continued after its step cap, in the turn that handed work on reads that the work ended", async () => {
+    for (const next of ["restart", "cap"]) {
+      let turns = 0;
+      const w = world((node) => node.botId === "builder" && ++turns === 1 ? "hold" : undefined);
+      const { node } = send(w, chief, "gen-1", undefined, builder, "Build it");
+      w.coordinator.tick();
+      const test = send(w, builder, "gen-1", node.id, tester, "Test it").node;
+      w.coordinator.tick(); await flush();
+      expect(w.coordinator.node(test.id)?.status).toBe("completed");
+      if (next === "restart") expect(w.coordinator.restartAssignment(node.id, "Use the v2 API")).toBe(true);
+      else await w.host.release(node.id, { ok: true, text: "half", cap: { note: "Step cap." } });
+      w.coordinator.tick();
+      expect(w.host.runs.filter((run) => run.node.id === node.id).at(-1)!.text, next).toContain(`@tester finished job ${test.id}.`);
+    }
+  });
+
   it("a child's cap continues it in place: no failure to the requester, the continued turn opens with the note then its assignment, and the resume carries the final result once", async () => {
     let caps = 0;
     const w = world((node) => node.botId === "builder" && caps++ === 0 ? { ok: true, text: "half built", cap: { note: "Step cap: 64 rounds.", handoffPath: "/handoffs/builder-1.md" } } : undefined);

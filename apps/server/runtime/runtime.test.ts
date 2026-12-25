@@ -408,6 +408,24 @@ describe("Runtime: one tree, one lane", () => {
     invariants(w);
   });
 
+  it("a restart while a job reads its teammate's result hands it that result again", async () => {
+    let leadTurns = 0;
+    const w = world(a => a.assignee.botId === "lead" && ++leadTurns < 3 ? "hold" : undefined);
+    const root = w.runtime.begin(beginReq());
+    const lead = ok(w.runtime.enqueue(toBot("lead", root.id)));
+    w.runtime.tick();
+    const helper = ok(w.runtime.enqueue({ ...toBot("helper", lead.id), requester: { kind: "bot_turn", botId: "lead", threadId: "lead-work" } }));
+    w.runtime.tick(); await flush();
+    await w.runner.release(lead.id, { kind: "completed", text: "Waiting for the helper" });
+    w.runtime.tick();
+    expect(w.runner.runs.at(-1)).toMatchObject({ a: { id: lead.id }, input: { turn: "resume", settled: [{ id: helper.id }] } });
+    expect(w.runtime.restart(lead.id, "Use the v2 API instead")).toBe(true);
+    w.runtime.tick(); await flush();
+    expect(leadTurns).toBe(3);
+    expect(w.runner.runs.filter(r => r.a.id === lead.id).at(-1)!.input).toMatchObject({ turn: "resume", restartNote: "", settled: [{ id: helper.id }], continuation: { note: "Use the v2 API instead" } });
+    invariants(w);
+  });
+
   it("stops awaiting, and stop means stop: queued work is dropped and a teammate mid-turn is stopped too", async () => {
     const w = world(() => "hold");
     const root = w.runtime.begin(beginReq());
@@ -747,6 +765,28 @@ describe("a resume turn a restart cut", () => {
     await second.runner.release(root.id, { kind: "completed", text: "reviewed" });
     expect(store.get(root.id)).toMatchObject({ status: "completed", executions: 3 });
     invariants(second);
+  });
+});
+
+describe("a rerun its requester restarts", () => {
+  it("is handed the same results and questions again", async () => {
+    const store = openRuntimeStore(":memory:");
+    const asks = (a: Assignment): RunResult | "hold" => a.assignee.botId === "tester" ? { kind: "needs_input", question: "Which region?" }
+      : a.assignee.botId === "builder" ? { kind: "completed", text: "built" } : "hold";
+    const first = world(asks, {}, store);
+    const root = first.runtime.begin(beginReq());
+    const child = ok(first.runtime.enqueue(toBot("builder", root.id))), asker = ok(first.runtime.enqueue(toBot("tester", root.id)));
+    first.runtime.tick(); await flush();
+    first.runtime.end(root.id, { ok: true, text: "handed out" });
+    first.runtime.tick();
+    expect(first.runner.runs.at(-1)).toMatchObject({ a: { id: root.id }, input: { settled: [{ id: child.id }], asked: [{ id: asker.id }] } });
+    first.runtime.close();
+    const second = world(asks, {}, store);
+    second.runtime.tick();
+    expect(second.runtime.restart(root.id, "Use the v2 API instead")).toBe(true);
+    second.runtime.tick();
+    expect(second.runner.runs.filter(r => r.a.id === root.id)).toHaveLength(2);
+    expect(second.runner.runs.at(-1)!.input).toMatchObject({ turn: "resume", settled: [{ id: child.id }], asked: [{ id: asker.id }], continuation: { note: "Use the v2 API instead" } });
   });
 });
 

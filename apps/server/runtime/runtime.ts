@@ -47,7 +47,7 @@ export const PARENT_NOT_ACTIVE = "parent_not_active: a helper can only be starte
 const defaultClock: Clock = { now: () => Date.now(), monotonic: () => performance.now() };
 
 type TurnPurpose = "answers_question" | "work";
-interface LiveTurn { controller: AbortController; purpose: TurnPurpose }
+interface LiveTurn { controller: AbortController; purpose: TurnPurpose; resumed: boolean; delivered: string[] }
 
 
 export class Runtime {
@@ -351,7 +351,8 @@ export class Runtime {
         ...(changes.length ? { changes } : {}),
         level: n.level, mode: n.mode,
       };
-      delivered = inbox.map(i => i.id);
+      const handed = new Set([...inbox.map(i => i.assignmentId), ...settled.map(c => c.id), ...asked.map(c => c.id)]);
+      delivered = this.store.inbox({ threadId: n.assignee.destination.threadId }).filter(i => handed.has(i.assignmentId)).map(i => i.id);
       carrying = asked.map(c => c.id);
       for (const one of [...news, ...changes]) one.inTurn = true;
     } catch (error) {
@@ -376,7 +377,7 @@ export class Runtime {
     this.heldFor.delete(n.id);
     this.touch(n, root);
     const controller = new AbortController();
-    const live: LiveTurn = { controller, purpose };
+    const live: LiveTurn = { controller, purpose, resumed, delivered };
     this.turns.set(n.id, live);
     let turn: Promise<RunResult>;
     try {
@@ -600,9 +601,10 @@ export class Runtime {
     this.turns.delete(id);
     live.controller.abort();
     const now = this.clock.now();
-    n.status = "queued"; n.lastActivityAt = now;
-    delete n.carrying;
+    this.store.markUndelivered(live.delivered);
     takeBackNews(n);
+    n.status = live.resumed && this.wakes(n) ? "resume" : "queued"; n.lastActivityAt = now;
+    delete n.carrying; delete n.restart;
     n.continuation = { note, count: continuations(this.store, n.id) + 1 };
     this.store.update(n, { kind: "continued", at: now, detail: "queued: restarted by its requester" });
     this.touch(n);
