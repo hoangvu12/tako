@@ -199,7 +199,7 @@ describe.skipIf(process.platform === "win32")("Computers added once", () => {
     expect(after.find((one) => one.id === bot.id)).not.toHaveProperty("computer");
     const notes = ((await api<{ messages: Array<{ kind?: string; tool?: { name: string } }> }>(laptopC, `/api/threads/${bot.threadId}/messages`)).body.messages)
       .filter((line) => line.kind === "activity").map((line) => line.tool?.name);
-    expect(notes).toContain("Studio box was removed from your computers, so this bot is back on auto.");
+    expect(notes).toContain("Studio box was removed from your computers, so this bot is back on “All computers”.");
     expect((await api(laptopC, `/api/bots/${bot.id}/computer/provision`, { method: "POST", body: {} })).status).not.toBe(200);
   }, 60_000);
 

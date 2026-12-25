@@ -170,8 +170,6 @@ describe("removing the Computer engine", () => {
       newBotDefaults: { profile: { modelSelection: { instanceId: "computer", model: "claude-fable-5" } } },
       automaticRecovery: { enabled: true, backup: { instanceId: "computer", model: "sonnet" } },
     }));
-    // The starter: on the engine with Works on Cloud, another conversation
-    // and a backup on it, and the engine's old run id.
     server.editSavedBot(starter.id, saved => {
       saved.modelSelection = onEngine("claude-fable-5");
       saved.computer = "cloud";
@@ -179,7 +177,6 @@ describe("removing the Computer engine", () => {
       saved.resumeCursors = { computer: "retired-prompt-run" };
       for (const task of saved.tasks) task.modelSelection = onEngine(task.threadId === other ? "gpt-5.4" : "claude-fable-5");
     });
-    // Atlas: on the engine with Works on Auto, the default for new bots.
     server.editSavedBot(auto.id, saved => {
       saved.modelSelection = onEngine("claude-fable-5");
       delete saved.computer;

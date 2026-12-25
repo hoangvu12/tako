@@ -75,8 +75,8 @@ dump above proves what the model was told, not what a native browser would do.
 ### Last exercised
 
 2026-09-12, isolated macOS fixture on port 21008. A bot on Auto settled with
-`mcpConfig` servers `agents` and `tako` and no Works-on sentence. The same bot
-patched to `computer: "off"` settled with the Works-on-Off sentence in its
+`mcpConfig` servers `agents` and `tako` and no Use-computer sentence. The same bot
+patched to `computer: "off"` settled with the Use-computer-Off sentence in its
 system prompt. The fixture and its
 temporary data directory were removed with Ctrl-C afterwards.
 

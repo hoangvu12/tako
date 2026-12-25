@@ -5,9 +5,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { noteDevices } from "@/lib/devices";
 import { forgetStops, sendStop } from "@/lib/stop-turn";
+import { reduceRightSide } from "@/state/right-side";
 import { BotEditorStore, initialState, type Action, type AppState, type Bot, type InstanceInfo, type Message, type Task } from "@/state/store";
 import type { ComputerInUse } from "../../../../packages/shared/computer-use";
 import { ChatView } from "./ChatView";
+import type { SideTab } from "./right-side/tab-kinds";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -61,13 +63,14 @@ const question = (answer?: "chat"): Message => ({
 });
 
 const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-async function draw(messages: Message[], how: Partial<Bot> = {}, chat: Partial<Task> = {}) {
+async function draw(messages: Message[], how: Partial<Bot> = {}, chat: Partial<Task> = {}, besideIt: SideTab[] = []) {
   const bot = {
     id: "scout", threadId: "t", name: "Scout", title: "", description: "", color: "green", notifications: true, unread: false,
     busy: true, activity: "working", turnStartedAt: START, messages: [ask, ...messages], modelSelection: { instanceId: "test", model: "m" }, ...how,
   } as Bot;
   bot.tasks = [{ threadId: "t", title: "Sheet", createdAt: 1, busy: bot.busy, activity: bot.activity, turnStartedAt: bot.turnStartedAt ?? undefined, modelSelection: bot.modelSelection, approvalMode: "ask", ...chat }];
-  const state: AppState = { ...initialState, connected: true, selectedId: bot.id, bots: [bot], instances };
+  const rightSide = besideIt.reduce((side, tab) => reduceRightSide(side, { type: "openTab", tab }, bot.id), initialState.rightSide!);
+  const state: AppState = { ...initialState, connected: true, selectedId: bot.id, bots: [bot], instances, rightSide };
   const dispatch = (action: Action) => { sent.push(action); };
   const value = { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   await act(async () => root.render(createElement(BotEditorStore, { value, children: createElement(ChatView, { bot }) })));
@@ -146,36 +149,33 @@ it("takes a picture after a step, five seconds apart at most, and none while the
   expect(pictures).toBe(3);
 });
 
-it("says it above the message box while the card is out of sight, with the same Stop", async () => {
-  const work = [step("s1", 100, {})];
-  await draw(work);
+it("says it above the message box for as long as the card stands, in view or not, with the same Stop", async () => {
+  await draw([step("s1", 100, {})]);
+  expect([card(), pill()]).toEqual([null, null]);
   await pass(6_000);
-  expect([card() !== null, pill()]).toEqual([true, null]);
+  expect(card()).not.toBeNull();
+  expect(pill()?.textContent).toContain("Using its browser");
   act(() => look(false));
-  await pass(100);
-  expect(pill()).toBeNull();
-  await pass(1_000);
   expect(pill()?.textContent).toContain("Using its browser");
   act(() => [...pill()!.querySelectorAll("button")].at(-1)!.click());
-  act(() => look(true));
   act(() => container.querySelector<HTMLElement>("[data-computer-stop]")!.click());
   const stops = sent.filter((action) => action.type === "interrupt");
   expect(stops).toEqual([expect.objectContaining({ botId: "scout", threadId: "t" }), expect.objectContaining({ botId: "scout", threadId: "t" })]);
 });
 
+const COMPUTER = { kind: "computer", botId: "scout" } as const;
 it.each([
-  ["another computer opens it on the right side", false, { type: "openTab", tab: { kind: "computer", botId: "scout" } }],
-  ["the PC the person sits at goes back to the card", true, { type: "focusMessage", threadId: "t", messageId: "q1" }],
-])("a click on the line's name: %s", async (_what, self, action) => {
+  ["another computer opens it on the right side", false, [], { type: "openTab", tab: COMPUTER }],
+  ["another computer that is open there closes the right side", false, [COMPUTER], { type: "closeSide" }],
+  ["the PC the person sits at goes to the card", true, [], { type: "focusMessage", threadId: "t", messageId: "q1" }],
+])("a click on the line's name: %s", async (_what, self, open, action) => {
   window.takoDesktop = {} as typeof window.takoDesktop;
   noteDevices({ tailnet: true, devices: [{ id: "d1", name: "Workshop", self, platform: "win32" }] } as Parameters<typeof noteDevices>[0]);
   try {
     using = { deviceId: "d1", name: "Workshop", watch: "screen" };
-    await draw([step("s1", 10, { name: "mcp__computer__desktop_act" }), question("chat")]);
-    act(() => look(false));
-    await pass(1_000);
+    await draw([step("s1", 10, { name: "mcp__computer__desktop_act" }), question("chat")], {}, {}, open);
     act(() => pill()!.querySelector("button")!.click());
-    expect(sent).toContainEqual(action);
+    expect(sent.filter(({ type }) => type === action.type)).toEqual([action]);
   } finally {
     delete window.takoDesktop;
     noteDevices({ tailnet: true, devices: [] });
@@ -207,8 +207,7 @@ it("keeps the row above the message box inside a 300 px chat with the longest co
     using = { deviceId: "d1", name, watch: "screen" };
     const running = { commands: [{ id: "c1", label: "export", command: "npm run export", startedAt: START, state: "running", canStop: true }] } satisfies Partial<Task>;
     await draw([step("s1", 10, { name: "mcp__computer__desktop_act" }), question("chat")], {}, running);
-    act(() => look(false));
-    await pass(1_000);
+    act(() => { for (const tell of resized) tell(); });
     expect(container.querySelector("[data-started-pill]")).not.toBeNull();
     expect(row()).toBeLessThanOrEqual(chat);
     expect(words()).toEqual(["Stop"]);

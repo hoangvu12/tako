@@ -25,14 +25,6 @@ vi.mock("../DesktopCapabilities", async (original) => ({
   ...await original<typeof import("../DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { host: { platform: "linux" } } }),
 }));
-vi.mock("@/lib/use-place-views", () => ({
-  usePlaceViews: () => ({
-    local: { offered: false, reachable: false, view: { line: "" } },
-    browser: { offered: true, reachable: true, view: { line: "" } },
-    cloud: { offered: true, reachable: true, view: { line: "" } },
-    vm: { offered: false, reachable: false, view: { line: "" } },
-  }),
-}));
 vi.mock("@/lib/other-server", () => ({
   desktopShowsOtherServer: () => false,
   useOtherServerName: () => null,

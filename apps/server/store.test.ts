@@ -306,7 +306,7 @@ describe("Store", () => {
     expect(saved[0].tasks[0]).toMatchObject({ surface: "local", surfaceSource: "user" });
   });
 
-  it("clears only auto surface pins that conflict with a Works on change", () => {
+  it("clears only auto surface pins that conflict with a Use computer change", () => {
     const store = new Store(selection);
     const bot = store.createBot({}, { seedMessages: false });
     const autoMismatch = store.createTask(bot.id, "Auto mismatch", false)!;

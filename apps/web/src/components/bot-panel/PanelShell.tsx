@@ -135,8 +135,17 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
 
   useEffect(() => {
     if (!anchor) return;
-    bodyRef.current?.querySelector(`[data-panel-card="${anchor}"]`)?.scrollIntoView({ block: "start" });
-    setAnchor(null);
+    const body = bodyRef.current!;
+    const land = () => {
+      const card = body.querySelector(`[data-panel-card="${anchor}"]`);
+      if (!card) return;
+      card.scrollIntoView({ block: "start" });
+      setAnchor(null);
+    };
+    const whileItsTabLoads = new MutationObserver(land);
+    whileItsTabLoads.observe(body, { childList: true, subtree: true });
+    land();
+    return () => whileItsTabLoads.disconnect();
   }, [anchor, page, tab]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -305,7 +314,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
     </div>
   );
 
-  const viewCls = "@container absolute inset-0 flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-app px-4 pb-8 [scrollbar-gutter:stable]";
+  const viewCls = "@container absolute inset-0 flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain scroll-pt-11 bg-app px-4 pb-8 [scrollbar-gutter:stable]";
   const setBody = (element: HTMLDivElement | null) => { if (element) bodyRef.current = element; };
   const view = (content: ReactNode) => reduced ? (
     <div key={viewKey} ref={setBody} className={viewCls}>{content}</div>

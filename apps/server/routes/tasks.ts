@@ -350,7 +350,6 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
       }
       if (body.surface !== undefined) {
         if (threadBusy(current.id, current.threadId)) return json(res, 409, { error: "Stop this thread before changing its computer destination." });
-        // Recorded as the person's, so a Works on change never sweeps it; null follows the bot's Works on again.
         if (body.surface === null) {
           patch.surface = undefined;
           patch.surfaceSource = undefined;

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import type { SurfaceOpener } from "@/components/right-side/use-surface-opener";
 import { openWait } from "@/components/sidebar-preview";
@@ -14,7 +14,6 @@ import type { ComputerQuestion } from "../../../../packages/shared/computer-use"
 import { toolSurfaceKind } from "../../../../packages/shared/tool-surface";
 
 const TURN_AFTER_LOGIN_MS = 3_000;
-const CHAT_FOLLOWS_MS = 500;
 
 export type WorkState = "working" | "waiting" | "stopping" | "stop-failed";
 
@@ -30,7 +29,6 @@ export interface ComputerAtWork {
   liveIsShown: boolean;
   opens: SurfaceOpener | undefined;
   stop: () => void;
-  onSeen: (seen: boolean) => void;
 }
 
 export interface ComputerCard {
@@ -40,7 +38,6 @@ export interface ComputerCard {
   computerCardUnderId: string | undefined;
   cardStands: boolean;
   work: ComputerAtWork | null;
-  seen: boolean;
 }
 
 function useLastWorkStart({ threadId, turnStartedAt }: Bot, messages: Message[], goesOn: boolean | undefined): number {
@@ -73,9 +70,6 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
   const isOnOwnComputer = (using === null || (using === undefined && hadLogin)) && !askedForDevice && !leftDevice && !usedHere;
 
   const [failedAt, setFailedAt] = useState<string | null>(null);
-  const [outOfSight, setOutOfSight] = useState<number>();
-  const onSeen = useCallback((seen: boolean) => setOutOfSight(seen ? undefined : startedAt), [startedAt]);
-  const seenLately = useLingering(outOfSight !== startedAt, CHAT_FOLLOWS_MS);
 
   const change = `${newest?.id}:${newest?.tool?.ok}`;
   const device = using ?? (leftDevice ? null : (hadLogin && usedHere) || (allowed && (stepRuns || hadLogin) ? allowed.card!.computer! : null));
@@ -88,9 +82,8 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
     cardInPlaceOf: allowed?.id,
     computerCardUnderId: allowed ? undefined : first?.id,
     cardStands: Boolean(works),
-    seen: seenLately,
     work: works ? {
-      bot, device, surface, change, stepRuns, onSeen,
+      bot, device, surface, change, stepRuns,
       state: pressed ? "stopping" : newest && failedAt === newest.id ? "stop-failed" : wait || bot.activity === "waiting-on-you" ? "waiting" : "working",
       step: words && [words.verb, words.target].filter(Boolean).join(" "),
       liveIsShown: (front?.kind === "browser" || front?.kind === "computer") && front.botId === bot.id,

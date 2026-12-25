@@ -66,7 +66,6 @@ export function continuesWithoutComputer(input: { incident: boolean; unreachable
   return !input.cancelled && (input.incident || input.unreachable);
 }
 
-/** One place per turn, plus the browser beside it in a thread a bot opened. A person's pin beats the bot's default (only Off overrides it), an Auto pin yields to a Works on change, and a pin the turn cannot honour is reported, never swapped. */
 export function resolveSurface(input: {
   botId: string;
   destination: Destination;
@@ -104,7 +103,6 @@ function placeOf(input: { botId: string; destination: Destination; pinnedSurface
   return { computer: undefined, browser: browserOn, pinned: null, note: "" };
 }
 
-/** On Auto, work handed over by another bot runs on the receiving bot's own cloud computer when it has one (asleep or awake): the handoff cannot pick a place itself. Auto still never creates one; Works on, a pin, a person's turn and a consult keep their usual place. */
 /** Work another bot handed over: a child node (a person's own root also runs as "work" when it resumes), never a consult. */
 export function isHandedWork(node: { parentId?: string; mode: string } | undefined): boolean {
   return Boolean(node?.parentId && node.mode !== "consult");
@@ -134,8 +132,6 @@ export function followedPin(
   return task?.surface;
 }
 
-/** Where a turn's pinned place came from. A pin a turn made on its own to the place Works on already names is Works on:
- * the person chose that place, so it is never asked for again (only a turn on Auto asks before using this computer). */
 export function pinSource(pinned: Surface, task: { surfaceSource?: "user" | "auto" } | undefined, destination: Destination): PlaceSource {
   if (task?.surfaceSource !== "auto") return "pin";
   return pinned === destination ? "works-on" : "auto-pin";

@@ -6,8 +6,7 @@ import { isDone, plainWhen } from "@/lib/automations";
 import { activeLocale, t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { lowerFirst, upperFirst } from "@/lib/lower-first";
-import { effectivePlace } from "@/lib/place";
-import { clockText, probeLine, routineRunsOn } from "@/lib/routine-display";
+import { clockText, probeLine } from "@/lib/routine-display";
 import { scheduleFromDraft, whenDraftFor, type WhenDraft, type WhenPreset } from "@/lib/routine-when";
 import type { Routine, RoutineIntervalWindow, RoutineProbe } from "@/lib/routines";
 import { saveCap, type RoutineForecast } from "@/lib/spend";
@@ -213,7 +212,6 @@ function More({ bot, routine, saves, forecast, when }: { bot: Bot; routine: Rout
   const [main, pickMain] = useOptimisticPick(routine.modelSelection, (next) => saves.routine("ai", routine.id, { modelSelection: next ?? null }));
   const [backups, pickBackups] = useOptimisticPick(routine.fallback, (next) => saves.routine("backup", routine.id, { fallback: next ?? null }));
   const [timing, pickTiming] = useOptimisticPick<"exact" | "around">(routine.timing === "around" ? "around" : "exact", (next) => saves.routine("timing", routine.id, { timing: next === "around" ? next : null }));
-  const worksOn = routineRunsOn({ runOn: routine.runOn, computer: effectivePlace(bot) });
   const saveWeekly = (text: string) => {
     const usd = text ? Number(text) : null;
     if (usd !== null && !(Number.isFinite(usd) && usd > 0)) return saves.fail("cap", t("usage.cap.invalid"));
@@ -250,7 +248,7 @@ function More({ bot, routine, saves, forecast, when }: { bot: Bot; routine: Rout
           <SavedField aria-label={t("routines.inline.name")} value={routine.name} maxLength={80} onSave={(name) => { if (name) void saves.routine("name", routine.id, { name }); }} className="w-[min(320px,50cqw)]" />
         </Row>
       )}
-      {worksOn.label !== t("routines.runsOn.local") && <Row name="works-on" label={t("routines.inline.worksOn")}>{worksOn.label}</Row>}
+      {routine.runOn === "cloud" && <Row name="runs-on" label={t("routines.inline.runsOn")}>{t("routines.runsOn.cloudDesktop")}</Row>}
       {routine.access === "read-and-draft" && <Row name="access" label={t("routines.inline.uses")}>{t("automations.readsAndDrafts")}</Row>}
       {routine.attachments?.length ? <Row name="files" label={t("routines.inline.files")}><span className="min-w-0 wrap-anywhere text-end">{routine.attachments.map((file) => file.name).join(", ")}</span></Row> : null}
     </>

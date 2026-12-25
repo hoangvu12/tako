@@ -4,7 +4,7 @@ import { ADVANCED_FEATURES, advancedFeatureOn } from "../../../packages/shared/a
 import { appSetting, CONFIG_SETTINGS, type DESKTOP_SETTINGS, type ListOf } from "../../../packages/shared/app-settings-list.ts";
 import { TAKO_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import { ON_DEVICE_PARAM } from "../../../packages/shared/device-link.ts";
-import { settingGroup, settingLabel, settingValue, changedLines, isLongSetting, type SettingChange, type SettingsChange, type SettingWords } from "../../../packages/shared/settings-change.ts";
+import { settingGroup, settingInTitle, settingLabel, settingValue, changedLines, isLongSetting, type SettingChange, type SettingsChange, type SettingWords } from "../../../packages/shared/settings-change.ts";
 import type { OptionCardData, WireBot } from "../../../packages/shared/wire.ts";
 import type { Action } from "../action-catalog/action.ts";
 import type { AppConfig } from "../config.ts";
@@ -198,7 +198,7 @@ const CHANGED = { one: "server.settings.changed.one", many: "server.settings.cha
 
 export function settingsInWords(change: SettingsChange, language: string | undefined): { title: string; subtitle: string } {
   const words = wordsIn(language), only = change.rows.length === 1 ? change.rows[0]! : undefined, titles = change.applied ? CHANGED : TO_CHANGE;
-  const title = only ? serverLine(language, titles.one, { setting: settingLabel(only, words) }) : serverLine(language, titles.many, { count: change.rows.length });
+  const title = only ? serverLine(language, titles.one, { setting: settingInTitle(only, words) ?? settingLabel(only, words) }) : serverLine(language, titles.many, { count: change.rows.length });
   const lines = change.rows.flatMap((row, index) => {
     const group = settingGroup(row, words), above = index ? settingGroup(change.rows[index - 1]!, words) : "";
     return [...(group && group !== above ? [group] : []), rowInWords(row, language)];

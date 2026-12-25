@@ -809,8 +809,7 @@ export function ComputerPanel({
     }),
     ...(vpsStatus ? { vpsConfigured: vpsStatus.configured } : {}),
   });
-  const screenLine = cloudPreviewReady ? t("computer.waitingFrame")
-    : phase === "ready" ? t("computer.autoChooseCloudOpen")
+  const screenLine = phase === "ready" ? t("computer.waitingFrame")
     : phase === "vm" ? t("computer.capturingVm")
     : vmResumable ? t("computer.phase.vmStopped")
     : phase === "vm-unavailable" ? t("computer.phase.vmUnavailable")

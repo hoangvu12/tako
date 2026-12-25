@@ -68,7 +68,6 @@ export interface TaskRecord extends Omit<WireTask, TaskWireDerivedKeys> {
   appliedCompactionId?: string;
   contextFloor?: number;
   lastContextModel?: string;
-  /** Absent (legacy) may be a person's choice: only an "auto" pin yields to a Works on change. */
   surfaceSource?: "user" | "auto";
   /** Epoch ms a person last wrote here: never a teammate, routine, webhook, the bot itself or somebody in a chat-app group. */
   askedAt?: number;
@@ -1353,9 +1352,8 @@ export class Store {
         const place = pin ?? bot.computer;
         const wasCloud = place === "cloud" || (place === undefined && options.keepCloud(bot));
         if (!wasCloud || options.canWorkOnCloud) return { cloud: wasCloud, noComputer: false };
-        const personPin = pin !== undefined && pinSource !== "auto";
-        const still = personPin ? pin : bot.computer;
-        return { cloud: false, noComputer: still !== "cloud" ? "auto" : personPin ? "pin" : "works-on" };
+        if (pin !== undefined && pinSource !== "auto") return { cloud: false, noComputer: "pinned-to-cloud" };
+        return { cloud: false, noComputer: bot.computer === "cloud" ? "limited-to-cloud" : "goes-on-without" };
       };
       (bot.tasks ?? []).forEach((task, index) => {
         const taskPatch = tasks[index]!;

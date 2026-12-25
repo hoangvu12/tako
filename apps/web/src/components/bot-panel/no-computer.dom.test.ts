@@ -11,7 +11,7 @@ vi.mock("@/state/store", async (importOriginal) => {
   return {
     ...original,
     useStore: () => ({
-      state: { ...original.initialState, config: { ...original.initialState.config, offersThisComputer: false } },
+      state: original.initialState,
       dispatch: f.dispatch,
     }),
   };
@@ -58,14 +58,14 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 describe("the Computer tab of a bot with no computer here", () => {
-  it("says so and opens Where it works from its button, instead of a caption over nothing", async () => {
+  it("says so and leads to Use computer from its button, instead of a caption over nothing", async () => {
     await act(async () => { root.render([createElement(ComputerTab, { key: "tab", bot: BOT }), createElement(LinkProbe, { key: "probe" })]); });
     expect(host.querySelector("[data-panel-screen-of]")).toBeNull();
     expect(host.querySelector("[data-panel-empty=no-computer]")?.textContent).toContain("Pepper has no computer to use here yet.");
 
-    const button = [...host.querySelectorAll("button")].find((one) => one.textContent === "Choose where it works");
+    const button = [...host.querySelectorAll("button")].find((one) => one.textContent === "Choose a computer");
     await act(async () => { button!.click(); });
     expect(f.dispatch).toHaveBeenCalledWith({ type: "toggleSettings", open: true, section: "access", botId: "pepper" });
-    expect(linkTarget("access", link)).toEqual({ tab: "advanced", sheet: "where" });
+    expect(linkTarget("access", link)).toEqual({ tab: "advanced", anchor: "access" });
   });
 });

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import type { ComputerAtWork } from "@/hooks/use-computer-card";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { useStore } from "@/state/store";
 import { Monitor } from "../icons";
 import { StopSquare, useIsThisPc, useWorkTitle } from "./ComputerCard";
 import { jumpRoom, PILL, PILL_PART } from "./StartedWork";
@@ -32,12 +33,14 @@ function hideWordsWithoutRoom(pill: HTMLElement) {
 export function ComputerPill({ work, onShow }: { work: ComputerAtWork; onShow: () => void }) {
   const pill = useRef<HTMLDivElement>(null);
   const title = useWorkTitle(work);
-  const opens = useIsThisPc(work) || work.liveIsShown ? undefined : work.opens;
+  const { dispatch } = useStore();
+  const opens = useIsThisPc(work) ? undefined : work.opens;
+  const isOpen = opens && work.liveIsShown;
   const isStopping = work.state === "stopping";
   useLayoutEffect(() => hideWordsWithoutRoom(pill.current!), []);
   return (
     <div ref={pill} data-computer-pill="" role="group" aria-label={title} className={PILL}>
-      <button type="button" aria-label={title} title={title} onClick={opens?.open ?? onShow} className={cn(PILL_PART, "justify-center gap-1.5 px-2 font-medium")}>
+      <button type="button" aria-label={title} title={title} aria-expanded={isOpen} onClick={isOpen ? () => dispatch({ type: "closeSide" }) : opens?.open ?? onShow} className={cn(PILL_PART, "justify-center gap-1.5 px-2 font-medium")}>
         <Monitor size={ICON} aria-hidden="true" className="shrink-0 text-ink-secondary" /><span data-pill-words="" dir="auto" className="max-w-[180px] truncate">{title}</span>
       </button>
       <button type="button" aria-label={t("chat.stop")} disabled={isStopping} onClick={work.stop} className={cn(PILL_PART, "justify-center gap-1.5 px-2 text-ink-secondary hover:text-ink disabled:opacity-40")}>

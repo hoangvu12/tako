@@ -1,7 +1,7 @@
 import type { LocaleKey } from "@/locales";
 import type { InstanceInfo } from "@/state/store";
 import type { OptionCardData } from "../../../../packages/shared/wire";
-import { SETTINGS_ALLOW_KEY, settingLabel, type SettingChange, type SettingsChange, type SettingWords } from "../../../../packages/shared/settings-change";
+import { SETTINGS_ALLOW_KEY, settingInTitle, settingLabel, type SettingChange, type SettingsChange, type SettingWords } from "../../../../packages/shared/settings-change";
 import { localeChoices } from "@/locales";
 import { t } from "./i18n";
 import { lowerFirst } from "./lower-first";
@@ -15,7 +15,7 @@ export const settingWords = (instances: readonly InstanceInfo[]): SettingWords =
 
 export function settingsTitle({ rows, applied }: SettingsChange, words: SettingWords): string {
   if (rows.length > 1) return t(applied ? "server.settings.changed.many" : "server.settings.change.many", { count: rows.length });
-  const row = rows[0]!, setting = lowerFirst(settingLabel(row, words));
+  const row = rows[0]!, setting = settingInTitle(row, words) ?? lowerFirst(settingLabel(row, words));
   if (row.to === true) return t(applied ? "settingsCard.turnedOn" : "settingsCard.turnOn", { setting });
   if (row.to === false) return t(applied ? "settingsCard.turnedOff" : "settingsCard.turnOff", { setting });
   return t(applied ? "server.settings.changed.one" : "server.settings.change.one", { setting });

@@ -39,19 +39,19 @@ export function StopSquare({ pulses }: { pulses: boolean }) {
   return <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-[2px] bg-current", pulses && "motion-safe:animate-pulse")} />;
 }
 
-function useSeen(onSeen: (seen: boolean) => void) {
+function useSeen() {
   const card = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     const scroller = card.current!.closest<HTMLElement>(".glass-scroller");
-    const observer = new IntersectionObserver(([entry]) => { setSeen(entry!.isIntersecting); onSeen(entry!.isIntersecting); }, {
+    const observer = new IntersectionObserver(([entry]) => setSeen(entry!.isIntersecting), {
       root: scroller,
       rootMargin: `0px 0px -${scroller ? parseFloat(getComputedStyle(scroller).scrollPaddingBottom) || 0 : 0}px 0px`,
       threshold: 0.5,
     });
     observer.observe(card.current!);
     return () => observer.disconnect();
-  }, [onSeen]);
+  }, []);
   return { card, seen };
 }
 
@@ -69,7 +69,7 @@ export function ComputerWorkCard({ work }: { work: ComputerAtWork }) {
   const { bot, state } = work;
   const isThisPc = useIsThisPc(work);
   const opens = isThisPc ? undefined : work.opens, liveIsShown = work.liveIsShown && !isThisPc;
-  const { card, seen } = useSeen(work.onSeen);
+  const { card, seen } = useSeen();
   const pageShown = usePageVisible();
   const picture = useComputerStill(bot, { wanted: seen && pageShown && !liveIsShown && state === "working", change: work.change, running: work.stepRuns });
   const { slot, grow } = usePictureFlight(picture, liveIsShown);

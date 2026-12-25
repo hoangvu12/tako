@@ -28,8 +28,7 @@ export interface ComputerEngineMove {
   /** "bot": the bot's engine moved; "conversation": only this conversation's did; "bot-only": the bot's did, but this conversation keeps its own. */
   scope: "bot" | "conversation" | "bot-only";
   cloud: boolean;
-  /** It worked on the cloud computer and the new engine can't: "auto" now works without one; "works-on" or "pin" still say Cloud, so turns are refused. */
-  noComputer: false | "auto" | "works-on" | "pin";
+  noComputer: false | "goes-on-without" | "limited-to-cloud" | "pinned-to-cloud";
   /** Permissions went back to Ask, as on any engine switch. */
   askNow: boolean;
 }
@@ -47,13 +46,13 @@ export function computerEngineMoveText(
   const noComputer = ` ${engine} can't use a desktop, so`;
   const place = move.cloud
     ? bot ? ` ${botName} still works on its cloud desktop.` : ` It still works on ${botName}'s cloud desktop.`
-    : move.noComputer === "auto"
+    : move.noComputer === "goes-on-without"
       ? `${noComputer} ${bot ? `${botName} no longer works on its` : `it no longer works on ${botName}'s`}` +
         " cloud desktop. To use it again, choose a model that can use a desktop."
-    : move.noComputer === "works-on"
-      ? `${noComputer} ${botName} can't reply on ${engine} while its Works on is Cloud desktop.` +
-        " Choose a model that can use a desktop, or set Works on to Auto."
-    : move.noComputer === "pin"
+    : move.noComputer === "limited-to-cloud"
+      ? `${noComputer} ${botName} can't reply on ${engine} while it may only use its cloud desktop.` +
+        " Choose a model that can use a desktop, or set Use computer to All computers."
+    : move.noComputer === "pinned-to-cloud"
       ? `${noComputer} ${botName} can't reply here while this conversation is pinned to its cloud desktop.` +
         " Choose a model that can use a desktop, or start a new conversation."
     : "";

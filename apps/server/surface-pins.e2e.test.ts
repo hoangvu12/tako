@@ -175,7 +175,7 @@ describe("surface pin provenance against the real server", () => {
     await stop();
   });
 
-  it("sweeps only conflicting auto pins when Works on is set, and nothing when it returns to Auto", async () => {
+  it("sweeps only conflicting auto pins when Use computer is set, and nothing when it returns to All computers", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Sweep Bot" });
     const [autoMismatch, personMismatch, autoMatch] = (await Promise.all([
@@ -204,7 +204,7 @@ describe("surface pin provenance against the real server", () => {
     await stop();
   });
 
-  it("preserves pre-provenance user pins at boot and after Works on changes", async () => {
+  it("preserves pre-provenance user pins at boot and after Use computer changes", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Repair Bot" });
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
@@ -252,7 +252,7 @@ describe("surface pin provenance against the real server", () => {
     await stop();
   });
 
-  it("records future auto pins and moves them when Works on changes", async () => {
+  it("records future auto pins and moves them when Use computer changes", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "New Auto Pin Bot" });
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
@@ -284,7 +284,7 @@ describe("surface pin provenance against the real server", () => {
     await stop();
   });
 
-  it("keeps a person's pin when Works on changes under it", async () => {
+  it("keeps a person's pin when Use computer changes under it", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Person Pin Bot" });
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
@@ -338,7 +338,7 @@ describe("surface pin provenance against the real server", () => {
 
   it("answers when the computer it works on is unreachable, its first call saying so in plain words, with no error card", async () => {
     await start();
-    const { bot } = await apiOk("POST", "/api/bots", { name: "Works on cloud bot" });
+    const { bot } = await apiOk("POST", "/api/bots", { name: "Cloud bot" });
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
     await apiOk("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
     await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
@@ -378,7 +378,7 @@ describe("surface pin provenance against the real server", () => {
     await until(async () => String((await lastRow()).name ?? ""), row => row.startsWith("error:"));
     await idle(bot.id, task.threadId);
     const failed = await lastRow();
-    expect(failed.name).toBe("error: The fixture VPS does not answer. This conversation is back on auto. Send your message again.");
+    expect(failed.name).toBe("error: The fixture VPS does not answer. The next try can use another computer. Send your message again.");
     expect(failed.place).toMatchObject({ state: "place-failed", source: "auto-pin" });
     const cleared = savedTask(bot.id, task.threadId)!;
     expect(cleared.surface).toBeUndefined();

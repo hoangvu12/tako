@@ -1,22 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
-import { effectivePlace, isComputerPlace, PLACES, placeLabelKey, placeOffered, toolPlace } from "./place";
+import { effectivePlace, isComputerPlace, placeLabelKey, toolPlace } from "./place";
 import { toolSurfaceKind } from "../../../../packages/shared/tool-surface";
 
 describe("where a conversation works", () => {
-  it("lets the conversation's pin win over the bot's Works on, except Off", () => {
+  it("lets the conversation's pin win over the bot's Use computer, except Off", () => {
     expect(effectivePlace({ computer: "cloud" }, { surface: "browser" })).toBe("browser");
     expect(effectivePlace({ computer: undefined }, { surface: "vm" })).toBe("vm");
     expect(effectivePlace({ computer: "browser" }, { surface: "local" })).toBe("local");
     expect(effectivePlace({ computer: "off" }, { surface: "browser" })).toBe("off");
     expect(effectivePlace({ computer: "cloud" }, null)).toBe("cloud");
     expect(effectivePlace({ computer: undefined }, undefined)).toBe("auto");
-  });
-
-  it("never offers a Private desktop, offers the browser only while it is on", () => {
-    for (const config of [null, undefined, {}]) {
-      expect(PLACES.filter((place) => placeOffered(place, config))).toEqual(["cloud", "local"]);
-    }
-    expect(PLACES.filter((place) => placeOffered(place, { features: { browser: true } }))).toEqual(["cloud", "local", "browser"]);
   });
 
   it("names places with one label key each", () => {

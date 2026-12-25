@@ -45,7 +45,7 @@ describe("isHandedWork", () => {
 });
 
 describe("pinSource", () => {
-  it("counts a turn's own pin to the place Works on names as Works on, so This computer is not asked for again", () => {
+  it("counts a turn's own pin to the place the bot is set to as the setting's own, so this computer is not asked for again", () => {
     expect(pinSource("local", { surfaceSource: "auto" }, "local")).toBe("works-on");
     expect(pinSource("local", { surfaceSource: "auto" }, undefined)).toBe("auto-pin");
     expect(pinSource("local", { surfaceSource: "auto" }, "vm")).toBe("auto-pin");
@@ -386,7 +386,7 @@ describe("computerToolsRefusal", () => {
       expect(computerToolsRefusal({ allow: ["native:*"] }, source, "Scout")?.message).toBe(line);
     }
     expect(computerToolsRefusal({ allow: ["native:*"] }, "auto-pin", "Scout")?.message)
-      .toBe("What Scout can use doesn't include a desktop. This conversation is back on auto. Change what Scout can use in its settings.");
+      .toBe("What Scout can use doesn't include a desktop. The next try can use another computer. Change what Scout can use in its settings.");
   });
 
   it("lets every selection that keeps a computer tool through", () => {
@@ -397,12 +397,12 @@ describe("computerToolsRefusal", () => {
 });
 
 describe("placeUnavailable", () => {
-  it("words a passing cause's way on by where the place came from, and never says Set Works on to Auto", () => {
+  it("words a passing cause's way on by where the place came from", () => {
     const cause = (source: "works-on" | "pin" | "auto-pin" | "routine") =>
       placeUnavailable("cloud", { state: "cc-no-start", params: { bot: "Scout" }, source }).message;
     expect(cause("works-on")).toBe("Scout's cloud desktop didn't start. Try again.");
     expect(cause("pin")).toBe("Scout's cloud desktop didn't start. Start a new conversation to continue.");
-    expect(cause("auto-pin")).toBe("Scout's cloud desktop didn't start. This conversation is back on auto. Send your message again.");
+    expect(cause("auto-pin")).toBe("Scout's cloud desktop didn't start. The next try can use another computer. Send your message again.");
     expect(cause("routine")).toBe("Scout's cloud desktop didn't start. Change where this routine runs.");
     expect(placeUnavailable("vm", { state: "place-failed", params: { bot: "Scout", cause: "The private desktop isn't ready." }, source: "works-on" }))
       .toMatchObject({ name: "PlaceUnavailableError", place: "vm", message: "The private desktop isn't ready. Check it in its Computer tab." });
