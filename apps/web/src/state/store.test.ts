@@ -3,7 +3,6 @@ import { Component, createElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { FixtureEventSource } from "@/testing/fixture-event-source";
 import { t } from "../lib/i18n";
 
 import {
@@ -303,13 +302,16 @@ describe("independent bot threads", () => {
   });
 
   it("keeps the open conversation through a reconnect's snapshot when another device opened a new one", () => {
+    // the phone (or another window) starts a new conversation: the server's open thread moves, this chat stays
     const fresh = { threadId: "fresh", title: "New conversation", createdAt: 3 };
     const elsewhere = { ...bot, threadId: "fresh", messages: [], activeLeafId: null, tasks: [fresh, ...bot.tasks!] };
     let state = reducer(start(), { type: "botPatched", bot: elsewhere });
     expect(state.bots[0]).toMatchObject({ threadId: "first", messages: bot.messages });
+    // the live stream could not resume (sleep, a server restart): the store reads a whole snapshot again
     state = reducer(state, { type: "hydrate", bots: [elsewhere], computerControl: {}, loadedThreads: ["fresh"] });
     expect(state.bots[0]).toMatchObject({ threadId: "first", messages: bot.messages, activeLeafId: "first-message", transcriptStale: true });
     expect(state.bots[0]?.tasks?.map((task) => task.threadId)).toEqual(["fresh", "first", "second"]);
+    // the open conversation's newest page then brings what the stream missed
     const missed: Message = { id: "missed", role: "bot", kind: "text", text: "While you were away", at: 4, parentId: "first-message" };
     state = reducer(state, { type: "transcriptSnapshot", threadId: "first", generation: 0, heldAtStart: state.bots[0]!.messages, leafAtStart: "first-message", messages: [...bot.messages, missed], hasMore: false, activeLeafId: "missed" });
     expect(state.bots[0]).toMatchObject({ threadId: "first", activeLeafId: "missed", transcriptStale: undefined });
@@ -371,8 +373,13 @@ describe("independent bot threads", () => {
   it("waits for acknowledged folder writes and keeps them separate from every thread and bot default", () => {
     const projectBot = { ...bot, projects: [{ id: "work", name: "Work" }, { id: "personal", name: "Personal" }] };
     const original = { ...start(), bots: [projectBot] };
+    const pending = reducer(original, { type: "updateProject", botId: bot.id, projectId: "work", patch: { name: "Research", emoji: "🧪" } });
+    expect(pending).toBe(original);
+    expect(reducer(original, { type: "reorderProjects", botId: bot.id, projectIds: ["personal", "work"] })).toBe(original);
+    expect(reducer(original, { type: "createProject", botId: bot.id, name: "New", emoji: "📁" })).toBe(original);
+    expect(reducer(original, { type: "deleteProject", botId: bot.id, projectId: "work" })).toBe(original);
     const projects = [{ id: "personal", name: "Personal" }, { id: "work", name: "Research", emoji: "🧪" }];
-    const state = reducer(original, { type: "botPatched", bot: { ...projectBot, projects } });
+    const state = reducer(pending, { type: "botPatched", bot: { ...projectBot, projects } });
     expect(state.bots[0]?.projects).toEqual(projects);
     expect(state.selectedId).toBe(original.selectedId);
     expect(state.bots[0]?.threadId).toBe(bot.threadId);
@@ -407,6 +414,9 @@ describe("independent bot threads", () => {
 
 describe("keyboard shortcuts dialog state", () => {
   it("opens and closes without replacing bot settings navigation", () => {
+    expect(initialState.shortcutsOpen).toBe(false);
+    expect(initialState.botSettingsSection).toBe("overview");
+    expect(initialState.botSettingsExpandAccordion).toBe(false);
     const state = { ...initialState, botSettingsSection: "soul" as const };
     const opened = reducer(state, { type: "toggleShortcuts", open: true });
     expect(opened.shortcutsOpen).toBe(true);
@@ -969,6 +979,13 @@ describe("notification routing", () => {
       ]);
     });
 
+    it("opens a thread a notification names as before while threads are shown", () => {
+      expect(followed("later-chat", true)).toEqual([
+        { type: "select", id: "bot-1" },
+        { type: "switchTask", botId: "bot-1", threadId: "later-chat" },
+      ]);
+    });
+
     it("falls back from a thread it cannot place to the bot itself, its main thread with threads hidden", () => {
       expect(followed("deleted-thread", false)).toEqual([{ type: "switchTask", botId: "bot-1", threadId: "later-chat" }]);
       expect(followed("deleted-thread", true)).toEqual([{ type: "select", id: "bot-1" }]);
@@ -979,6 +996,15 @@ describe("notification routing", () => {
         { type: "switchTask", botId: "bot-1", threadId: "later-chat" },
         { type: "revealThread", threadId: "deleted-thread" },
         { type: "notice", notice: { kind: "thread-gone", botName: "Scout" } },
+      ]);
+    });
+
+    it("opens a chip's or a link's thread the same way, then reveals it", () => {
+      const dispatch = vi.fn();
+      expect(openThread(dispatch, { botId: "bot-1", threadId: "later-chat" }, { bots: [{ ...bot, name: "Scout" }] }, false)).toBe(true);
+      expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
+        { type: "switchTask", botId: "bot-1", threadId: "later-chat" },
+        { type: "revealThread", threadId: "later-chat" },
       ]);
     });
   });
@@ -998,22 +1024,31 @@ describe("notification routing", () => {
 });
 
 describe("config status frames", () => {
-  it("keeps every settings block a live config update carries", () => {
-    const frame = {
-      openai: { configured: true, last4: "a1b2" },
+  it("keeps each provider's own key flag through a live config update", () => {
+    const status = configStatusFromFrame({
+      openai: { configured: true },
       openrouter: { configured: false },
       anthropic: { configured: true, everyClaudeBot: false },
-      mistral: { configured: true },
-      groq: { configured: true },
-      meta: { configured: true },
-      openaiCompat: { configured: true, url: "http://127.0.0.1:1/v1" },
+    } as ConfigStatusFrame);
+    expect(status.openai).toEqual({ configured: true });
+    expect(status.openrouter).toEqual({ configured: false });
+    expect(status.anthropic).toEqual({ configured: true, everyClaudeBot: false });
+  });
+
+  it("keeps every saved key's hint through a live config update, so a masked key never empties", () => {
+    const status = configStatusFromFrame({
+      openai: { configured: true, last4: "a1b2" },
       box: { configured: true, last4: "c3d4" },
-      savedKeys: { ttsKey: { configured: true, last4: "e5f6" }, openaiLiveKey: { configured: false } },
-      newBots: { effort: "high" },
-      automaticRecovery: { enabled: true, backup: { instanceId: "backup", model: "fixture-model" } },
-      live: { configured: true, voice: "sol", readTypedReplies: false, idleMinutes: 7 },
-    } as ConfigStatusFrame;
-    expect(configStatusFromFrame(frame)).toMatchObject(frame);
+      savedKeys: { ttsKey: { configured: true, last4: "e5f6" }, fishAudioKey: { configured: false } },
+    } as ConfigStatusFrame);
+    expect(status.openai).toEqual({ configured: true, last4: "a1b2" });
+    expect(status.box).toEqual({ configured: true, last4: "c3d4" });
+    expect(status.savedKeys).toEqual({ ttsKey: { configured: true, last4: "e5f6" }, fishAudioKey: { configured: false } });
+  });
+
+  it("keeps the new-bot effort through a live config update", () => {
+    const status = configStatusFromFrame({ newBots: { effort: "high" } } as ConfigStatusFrame);
+    expect(status.newBots).toEqual({ effort: "high" });
   });
 
   it("keeps an unreadable config.json's notice through a live config update, and drops it once the file reads", () => {
@@ -1359,6 +1394,10 @@ describe("routine receipt retention", () => {
     expect(reducer(focused, { type: "openRoutine", routineId: "gone" })).toBe(focused);
   });
 
+  it("leaves the bulk-seen sweep to the server's emitted receipts", () => {
+    expect(reducer(initialState, { type: "markAllRoutineRunsSeen" })).toBe(initialState);
+  });
+
   it("distinguishes a failed load from an empty schedule and recovers on hydration", () => {
     expect(initialState.routinesLoadState).toBe("loading");
     const failed = reducer(initialState, { type: "routinesLoadFailed" });
@@ -1457,22 +1496,53 @@ describe("canonical message races", () => {
   });
 });
 
-describe("fields a bot frame omits", () => {
-  const set = { computer: "browser", vpsAlias: "alpha-vps", toolScope: { allow: [] } } as const;
-  const cases = (["botPatched", "taskSwitched", "botPatchedSwitch"] as const).flatMap((kind) => (Object.keys(set) as Array<keyof typeof set>).map((field) => [field, kind] as const));
-  it.each(cases)("clears %s via %s", (field, kind) => {
+describe("computer destination announcements", () => {
+  it.each(["botPatched", "taskSwitched", "botPatchedSwitch"] as const)("clears the old target on Auto via %s", (kind) => {
     const bot: Bot = {
-      id: "frame-bot", threadId: "frame-thread", name: "Ziggy", title: "", description: "",
+      id: "computer-bot", threadId: "computer-thread", name: "Ziggy", title: "", description: "",
       notifications: true, color: "green", unread: false,
-      modelSelection: { instanceId: "codex", model: "default" },
+      modelSelection: { instanceId: "codex", model: "default" }, computer: "browser",
       messages: [{ id: "message", role: "user", kind: "text", at: 1, text: "Keep this conversation" }],
     };
-    const next = reducer({ ...initialState, bots: [{ ...bot, [field]: set[field] }] }, {
+    const { computer: _oldComputer, ...announcement } = bot;
+    const next = reducer({ ...initialState, bots: [bot] }, {
       type: kind === "taskSwitched" ? "taskSwitched" : "botPatched",
-      bot: { ...bot, threadId: kind === "botPatchedSwitch" ? "replacement-thread" : bot.threadId },
+      bot: { ...announcement, threadId: kind === "botPatchedSwitch" ? "replacement-thread" : bot.threadId },
     });
-    expect(next.bots[0]?.[field]).toBeUndefined();
+    expect(next.bots[0]?.computer).toBeUndefined();
     expect(next.bots[0]?.messages).toEqual(bot.messages);
+  });
+});
+
+describe("VPS alias announcements", () => {
+  it.each(["botPatched", "taskSwitched", "botPatchedSwitch"] as const)("clears the bot's own server when the frame omits it via %s", (kind) => {
+    const bot: Bot = {
+      id: "vps-bot", threadId: "vps-thread", name: "Ziggy", title: "", description: "",
+      notifications: true, color: "green", unread: false,
+      modelSelection: { instanceId: "codex", model: "default" }, vpsAlias: "alpha-vps",
+      messages: [{ id: "message", role: "user", kind: "text", at: 1, text: "Keep this conversation" }],
+    };
+    const { vpsAlias: _oldAlias, ...announcement } = bot;
+    const next = reducer({ ...initialState, bots: [bot] }, {
+      type: kind === "taskSwitched" ? "taskSwitched" : "botPatched",
+      bot: { ...announcement, threadId: kind === "botPatchedSwitch" ? "replacement-thread" : bot.threadId },
+    });
+    expect(next.bots[0]?.vpsAlias).toBeUndefined();
+    expect(next.bots[0]?.messages).toEqual(bot.messages);
+  });
+});
+
+describe("tool selection announcements", () => {
+  it.each(["botPatched", "taskSwitched", "botPatchedSwitch"] as const)("clears the saved restriction when the server returns to all tools via %s", kind => {
+    const bot: Bot = { id: "scoped", threadId: "old", name: "Scope fixture", title: "", description: "",
+      notifications: false, color: "green", unread: false, modelSelection: { instanceId: "pi", model: "local" },
+      toolScope: { allow: [] }, messages: [] };
+    const { toolScope: _scope, ...announcement } = bot;
+    const next = reducer({ ...initialState, bots: [bot] }, {
+      type: kind === "taskSwitched" ? "taskSwitched" : "botPatched",
+      bot: { ...announcement, threadId: kind === "botPatchedSwitch" ? "new" : bot.threadId },
+    });
+    expect(next.bots[0]?.toolScope).toBeUndefined();
   });
 });
 
@@ -2074,8 +2144,6 @@ describe("bot settings section", () => {
     expect(next.settingsOpen).toBe(true);
     expect(next.botSettingsSection).toBe("identity");
     expect(next.botSettingsExpandAccordion).toBe(true);
-    expect(next.botSettingsExpandRemembered).toBe(false);
-    expect(next.botSettingsSectionStored).toBe(true);
   });
 
   it("toggleSettings closes app settings", () => {
@@ -2088,7 +2156,10 @@ describe("bot settings section", () => {
   it("on the phone, shows the bot's computer on its panel's Computer tab", () => {
     const shown = reducer({ ...initialState, rightSide: null }, { type: "toggleComputer", open: true });
     expect(shown).toMatchObject({ settingsOpen: true, botSettingsSection: "computer", botSettingsExpandAccordion: true, computerTabRequest: 1 });
+    expect("computerOpen" in shown).toBe(false);
+    // asked again while the panel is open, it lands on the Computer tab again
     expect(reducer(shown, { type: "toggleComputer" }).computerTabRequest).toBe(2);
+    // there is nothing separate to close
     expect(reducer(shown, { type: "toggleComputer", open: false })).toBe(shown);
   });
 
@@ -2156,6 +2227,13 @@ describe("bot settings section", () => {
     expect(reducer(state, { type: "toggleSettings", botId, section: "identity" })).toBe(state);
   });
 
+  it("an open that names a section marks a choice stored", () => {
+    const next = reducer(initialState, { type: "toggleSettings", open: true, section: "identity" });
+    expect(next.botSettingsSectionStored).toBe(true);
+    expect(next.botSettingsExpandAccordion).toBe(true);
+    expect(next.botSettingsExpandRemembered).toBe(false);
+  });
+
   it("a fresh bare open with a stored choice expands the remembered section", () => {
     const stored = { ...initialState, botSettingsSection: "model" as const, botSettingsSectionStored: true };
     const next = reducer(stored, { type: "toggleSettings", open: true });
@@ -2183,6 +2261,10 @@ describe("bot settings section", () => {
   });
 
   it("a bare open with nothing stored keeps the rail collapsed", () => {
+    expect(initialState.botSettingsSection).toBe("overview");
+    expect(initialState.botSettingsExpandAccordion).toBe(false);
+    expect(initialState.botSettingsExpandRemembered).toBe(false);
+    expect(initialState.botSettingsSectionStored).toBe(false);
     const next = reducer(initialState, { type: "toggleSettings", open: true });
     expect(next.settingsOpen).toBe(true);
     expect(next.botSettingsSection).toBe("overview");
@@ -2218,6 +2300,53 @@ describe("bot settings section", () => {
     expect(reducer(state, { type: "select", id: "bot-b" })).toMatchObject(kept);
   });
 });
+
+describe("live config frames", () => {
+  const baseFrame: ConfigStatusFrame = {
+    box: { configured: false },
+    vps: { configured: false, sshAlias: "" },
+    mcp: { callTimeoutMinutes: 10 },
+    localVm: { mode: "shared", maxInstances: 1 },
+  };
+
+  it("keeps automatic recovery and its backup through live config refreshes", () => {
+    const automaticRecovery = { enabled: true, backup: { instanceId: "backup", model: "fixture-model" } };
+    expect(configStatusFromFrame({ ...baseFrame, automaticRecovery }).automaticRecovery).toEqual(automaticRecovery);
+    expect(configStatusFromFrame({ ...baseFrame, automaticRecovery: { enabled: false } }).automaticRecovery).toEqual({ enabled: false });
+  });
+
+  it("keeps saved provider keys after a config SSE frame lands after a save's own response", () => {
+    const saved = reducer(initialState, {
+      type: "configStatus",
+      config: configStatusFromFrame({ ...baseFrame, openaiCompat: { configured: true, url: "http://127.0.0.1:1/v1" } }),
+    });
+    const frame: ConfigStatusFrame = {
+      ...baseFrame,
+      anthropic: { configured: true },
+      mistral: { configured: true },
+      groq: { configured: true },
+      meta: { configured: true },
+      openaiCompat: { configured: true, url: "http://127.0.0.1:1/v1" },
+    };
+    const state = reducer(saved, { type: "configStatus", config: configStatusFromFrame(frame) });
+    expect(state.config).toMatchObject({
+      anthropic: { configured: true },
+      mistral: { configured: true },
+      groq: { configured: true },
+      meta: { configured: true },
+      openaiCompat: { configured: true, url: "http://127.0.0.1:1/v1" },
+    });
+  });
+
+  it("keeps voice settings when a config frame arrives", () => {
+    const voice = { callService: "deepgram", dictationService: null, language: "auto", readTypedReplies: false, idleMinutes: 7, ownServerUrl: "", ownServerModel: "" } as const;
+    const config = configStatusFromFrame({ ...baseFrame, voice });
+    expect(config.voice).toEqual(voice);
+    const state = reducer(initialState, { type: "configStatus", config });
+    expect(state.config?.voice).toEqual(voice);
+  });
+});
+
 
 describe("conversation model variant discoveries", () => {
   const selection = { instanceId: "opencode", model: "provider/model", variant: "minimal" };
@@ -2317,7 +2446,7 @@ describe("conversation model variant discoveries", () => {
 });
 
 describe("live call state", () => {
-  const call = { callId: "c1", botId: "b1", threadId: "t1", client: "ios", voice: "marin", startedAt: 1, status: "live" } as const;
+  const call = { callId: "c1", botId: "b1", threadId: "t1", client: "ios", service: "deepgram", startedAt: 1, status: "live" } as const;
   it("starts empty and follows live.call frames", () => {
     expect(initialState.liveCall).toBeNull();
     const live = reducer(initialState, { type: "liveCall", call });
@@ -2400,6 +2529,21 @@ describe("restoring the open conversation", () => {
       static getDerivedStateFromError() { return { failed: true }; }
       render() { return this.state.failed ? createElement("div", { id: "snapshot-crash" }) : this.props.children; }
     }
+    // The provider opens the one stream and pulls the snapshot itself, so the fixture answers both.
+    class FixtureEventSource {
+      static opened: FixtureEventSource[] = [];
+      onopen: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onmessage: ((event: { data: string; lastEventId?: string }) => void) | null = null;
+      constructor(readonly url: string) {
+        FixtureEventSource.opened.push(this);
+      }
+      close() {}
+      send(frame: object, id?: string) {
+        this.onmessage?.({ data: JSON.stringify(frame), lastEventId: id });
+      }
+    }
+
     const settle = async () => {
       for (let round = 0; round < 10; round++) await new Promise((resolve) => setTimeout(resolve, 0));
     };
@@ -2618,6 +2762,7 @@ describe("notifications feed", () => {
     expect(state.notifications.map((n) => n.id)).toEqual(["n1"]);
     state = reducer(state, { type: "notificationReceived", entry: entry("n2", 2) });
     expect(state.notifications.map((n) => n.id)).toEqual(["n2", "n1"]);
+    // the same frame replayed (a resumed SSE stream) must not duplicate the row
     state = reducer(state, { type: "notificationReceived", entry: entry("n2", 2) });
     expect(state.notifications.map((n) => n.id)).toEqual(["n2", "n1"]);
   });
@@ -2640,15 +2785,17 @@ describe("notifications feed", () => {
     expect(state.notifications[0].read).toBe(false);
   });
 
-  it("marks one read without touching the rest", () => {
-    const hydrated = reducer(initialState, {
+  it("marks one or all read without touching the rest", () => {
+    let state = reducer(initialState, {
       type: "notificationsHydrated",
       notifications: [entry("n1", 1), entry("n2", 2)],
       idsHeldWhenAsked: [],
     });
-    const state = reducer(hydrated, { type: "notificationRead", id: "n1" });
+    state = reducer(state, { type: "notificationRead", id: "n1" });
     expect(state.notifications.find((n) => n.id === "n1")?.read).toBe(true);
     expect(state.notifications.find((n) => n.id === "n2")?.read).toBe(false);
+    state = reducer(state, { type: "notificationsMarkAllRead" });
+    expect(state.notifications.every((n) => n.read)).toBe(true);
   });
 
   it("marks the entries a conversation read elsewhere, and only those", () => {
@@ -2694,6 +2841,7 @@ describe("fleet order from the server", () => {
 
   it("applies a bots.order frame as a stable partial reorder", () => {
     expect(ids(reducer(hydrated, { type: "botsOrdered", botIds: ["d", "c", "b", "a"] }))).toEqual(["d", "c", "b", "a"]);
+    // Only c and a move, into the positions they already share; b and d stay put.
     const partial = reducer(hydrated, { type: "botsOrdered", botIds: ["c", "a"] });
     expect(ids(partial)).toEqual(["c", "b", "a", "d"]);
     expect(partial.bots[0]).toBe(hydrated.bots[2]);

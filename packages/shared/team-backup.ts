@@ -119,7 +119,6 @@ const backupSchema = z.object({
     catchUpMinutes: z.number().int().min(0).max(MAX_CATCH_UP_MINUTES).optional(),
     checks: z.array(z.enum(["calendar", "mail", "runs"])).max(3).optional(),
     access: z.literal("read-and-draft").optional(),
-    deliver: z.literal("brief").optional(),
   })).max(2_000),
 });
 

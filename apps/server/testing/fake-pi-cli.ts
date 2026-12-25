@@ -18,7 +18,9 @@
 //   FAKE_PI_SET_MODEL_REPORTS  provider/model set_model answers with, whatever was asked
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const SEND_ONLY_MARK = "Only send_message reaches";
 
@@ -284,7 +286,8 @@ const streamPermissionTurn = () => {
 const streamConfirmTurn = () => {
   send({ type: "agent_start" });
   send({ type: "turn_start" });
-  send({ type: "extension_ui_request", id: "ask-confirm", method: "confirm", title: "Run bash: echo hi?" });
+  send({ type: "extension_ui_request", id: "ask-confirm", method: "confirm", title: "Allow mail:send?",
+    message: JSON.stringify({ to: "ana@example.test", password: "hunter2" }) });
 };
 
 const streamQuestionSelectTurn = () => {
@@ -385,7 +388,12 @@ function handle(cmd: any) {
         return;
       }
       sessionCounter += 1;
-      if (!argv.includes("--no-session")) currentSessionFile = `/fake/pi-session-${sessionCounter}.json`;
+      if (!argv.includes("--no-session")) {
+        const sessions = join(tmpdir(), "tako-fake-pi");
+        mkdirSync(sessions, { recursive: true });
+        currentSessionFile = join(sessions, `pi-session-${sessionCounter}.json`);
+        writeFileSync(currentSessionFile, "");
+      }
       const sessionReply = { type: "response", command: "new_session", success: true, data: { cancelled: false } };
       if (mode !== "session-slow") {
         send(sessionReply);
@@ -397,7 +405,11 @@ function handle(cmd: any) {
       }, Number(process.env.FAKE_PI_SESSION_DELAY_MS ?? 800));
       return;
     case "switch_session":
-      if (mode === "session-error") {
+      if (mode === "switch-cancelled") {
+        send({ type: "response", command: "switch_session", success: true, data: { cancelled: true } });
+        return;
+      }
+      if (mode === "session-error" || mode === "switch-refused") {
         send({ type: "response", command: "switch_session", success: false, error: "fake pi: session unavailable" });
         return;
       }

@@ -271,7 +271,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const hostedCards = <McpServersPanel hostedCards={{ shown: (id) => id === hostedShown, onConnections: apps.setHosted }} />;
   const ownCard = (entry: AppEntry, how: OwnCardHow) => {
     if (entry.kind === "hosted") return hostedCards;
-    if (entry.kind === "logins") return <OnePasswordBody status={apps.onePassword} onChange={apps.setOnePassword} onManage={() => leaveFor({ type: "toggleAppSettings", open: true, section: "logins" })} />;
+    if (entry.kind === "logins") return <OnePasswordBody status={apps.onePassword} failed={apps.onePasswordFailed} onRetry={apps.retryOnePassword} onChange={apps.setOnePassword} onManage={() => leaveFor({ type: "toggleAppSettings", open: true, section: "logins" })} />;
     if (entry.kind === "token") {
       const replacing = apps.replacing?.app === entry.id ? apps.replacing.id : undefined;
       return <TokenCard key={replacing} app={entry.id as TokenAppId} tokens={apps.tokens} replacing={replacing} preferToken={how.tokenFirst} say={how.say} />;

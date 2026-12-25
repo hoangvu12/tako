@@ -214,14 +214,10 @@ describe("connecting an AI", () => {
     expect(f.api.mock.calls.some(([path, init]) => path === "/api/instances/claude" && init?.method === "PATCH"), "not connected by itself").toBe(false);
   });
 
-  it("waits on free models while they download, and offers Set up later when none is coming", async () => {
-    f.state = { ...f.state, instances: nothingSignedIn(), config: { ...(f.state.config as object), freeBackupDownloading: true } };
+  it("goes on with the free models of an OpenCode that is there, and offers Set up later when there is none", async () => {
+    f.state = { ...f.state, instances: [freeOpenCode, ...nothingSignedIn()] };
     await show();
     await press("Get started");
-    expect(button("Continue")?.disabled, "nothing to answer yet").toBe(true);
-    expect(document.body.querySelector("[data-funnel-free-line]")?.textContent).toContain("getting ready");
-    f.state = { ...f.state, instances: [freeOpenCode, ...nothingSignedIn()], config: { ...(f.state.config as object), freeBackupDownloading: undefined } };
-    await show();
     expect(button("Continue")?.disabled).toBe(false);
 
     f.state = { ...f.state, instances: nothingSignedIn() };

@@ -7,7 +7,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot } from "@/state/store";
 import { failedComposerSends, rememberFailedComposerSend, restoreComposerDraft } from "@/lib/drafts";
-import { setCallMode } from "@/lib/call-mode";
 import { setSendKey } from "@/lib/send-key";
 
 const fixture = vi.hoisted(() => ({
@@ -58,7 +57,6 @@ function openPlus() {
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width: 767.98px"), addEventListener() {}, removeEventListener() {} }));
   fixture.liveCall = null;
-  setCallMode("turns");
   fixture.call = null;
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});

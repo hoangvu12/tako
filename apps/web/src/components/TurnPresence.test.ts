@@ -449,8 +449,8 @@ describe("the picked working line", () => {
   it("keeps the approved sheen: the same slow sweep over 4.34 s as the rock pick", () => {
     expect(chat).toContain('[data-working-line="glance"] { --sheen-ms: 4.34s; }');
     expect(chat).toContain('[data-working-line="rock"] { --sheen-ms: 4.34s; }');
-    const frames = chat.match(/@keyframes working-line-sheen \{([\s\S]*?)\n\}/)?.[1] ?? "";
-    expect(frames).toContain("19.3% { background-position: 155.5% 0; }");
-    expect(frames).toContain("80% { background-position: -160.4% 0; }");
+    const frames = chat.match(/@keyframes working-line-sheen-words \{([\s\S]*?)\n\}/)?.[1] ?? "";
+    expect(frames).toContain("19.3% { transform: translateX(155.5%); }");
+    expect(frames).toContain("80% { transform: translateX(-160.4%); }");
   });
 });

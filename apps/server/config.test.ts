@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -12,6 +12,7 @@ import { cacheUntilConfigChanges,
   engineLaunches,
   DATA_DIR,
   dropRetiredSettings,
+  dropTakosCodexCopies,
   ensureDirs,
   instanceConfigs,
   isValidSshAlias,
@@ -1560,15 +1561,31 @@ describe("credential env preference", () => {
     expect(loadConfig().profile).toEqual({ name: "Ada" });
   });
 
-  it("removes the settings and files of Suggestions and the nightly memory job at startup, and nothing beside them", () => {
+  it("removes the settings and files of features that are gone at startup, and nothing beside them", () => {
     const file = join(DATA_DIR, "config.json");
-    const retired = ["offers.json", "suggestion-goals.md", "memory-upkeep.json"], kept = "watch.json";
+    const retired = ["offers.json", "suggestion-goals.md", "memory-upkeep.json", "waking-hours.json", "watch.json", "brief.json"], kept = "routines.json";
     writeFileSync(file, JSON.stringify({ features: { suggestions: false, suggestionsPerDay: 3, quickUpdates: true }, memory: { tidyHour: 4 }, profile: { name: "Ada" } }));
     for (const name of [...retired, kept]) writeFileSync(join(DATA_DIR, name), "{}");
     dropRetiredSettings(DATA_DIR);
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ features: { quickUpdates: true }, profile: { name: "Ada" } });
     expect([...retired, kept].filter((name) => existsSync(join(DATA_DIR, name)))).toEqual([kept]);
     rmSync(join(DATA_DIR, kept));
+  });
+
+  it("deletes Tako's old Codex copies at startup, and nothing outside its own tools folder", () => {
+    const home = join(DATA_DIR, "codex-cleanup"), elsewhere = join(DATA_DIR, "persons-tools");
+    const own = join(home, "tools", "codex", "0.177.1"), other = join(home, "tools", "npm"), theirs = join(elsewhere, "codex");
+    for (const dir of [own, other, theirs]) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, "file"), "x"); }
+    symlinkSync(theirs, join(home, "tools", "codex", "bin"), "junction");
+    dropTakosCodexCopies(home);
+    expect(readdirSync(join(home, "tools"))).toEqual(["npm"]);
+    expect(existsSync(join(theirs, "file"))).toBe(true);
+    rmSync(join(home, "tools"), { recursive: true });
+    symlinkSync(elsewhere, join(home, "tools"), "junction");
+    dropTakosCodexCopies(home);
+    expect(existsSync(join(theirs, "file"))).toBe(true);
+    rmSync(home, { recursive: true });
+    rmSync(elsewhere, { recursive: true });
   });
 
   it("prefers env for active credentials and ignores a retired provider override", () => {
@@ -2079,46 +2096,30 @@ describe("customMcpServers with url entries", () => {
   });
 });
 
-describe("live settings", () => {
+describe("voice settings", () => {
   it("accepts idle minutes from 1 to 60 only", () => {
-    expect(() => parseConfigPatch({ live: { idleMinutes: 0 } })).toThrow();
-    expect(() => parseConfigPatch({ live: { idleMinutes: 61 } })).toThrow();
-    expect(() => parseConfigPatch({ live: { idleMinutes: 2.5 } })).toThrow();
-    expect(parseConfigPatch({ live: { idleMinutes: 60, readTypedReplies: false } })).toMatchObject({ live: { idleMinutes: 60, readTypedReplies: false } });
+    for (const idleMinutes of [0, 61, 2.5]) expect(() => parseConfigPatch({ voice: { idleMinutes } })).toThrow();
+    expect(parseConfigPatch({ voice: { idleMinutes: 60, readTypedReplies: false } })).toMatchObject({ voice: { idleMinutes: 60, readTypedReplies: false } });
   });
-  it("does not reload providers for live changes", () => {
-    expect(reloaded({ live: { idleMinutes: 3 } })).toEqual([]);
+  it("accepts only services Tako has, and a speech server at a web address", () => {
+    for (const voice of [{ callService: "nobody" }, { dictationService: "nobody" }, { ownServerUrl: "file:///etc/passwd" }]) expect(() => parseConfigPatch({ voice } as never)).toThrow();
+    expect(parseConfigPatch({ voice: { callService: "local", dictationService: "groq", ownServerUrl: "" } })).toMatchObject({ voice: { callService: "local", dictationService: "groq" } });
+  });
+  it("does not reload providers when calls change", () => {
+    expect(reloaded({ voice: { callService: "deepgram" } })).toEqual([]);
   });
 
-  describe("saving settings from PATCH /api/live/settings", () => {
+  it("keeps a service's key when only the choice of service changes", () => {
     const path = join(DATA_DIR, "config.json");
-    let envKey: string | undefined;
-    beforeEach(() => {
-      envKey = process.env.TAKO_OPENAI_LIVE_KEY;
-      delete process.env.TAKO_OPENAI_LIVE_KEY;
-      mkdirSync(DATA_DIR, { recursive: true });
+    mkdirSync(DATA_DIR, { recursive: true });
+    rmSync(path, { force: true });
+    try {
+      saveConfig({ voice: { sonioxKey: "a-key" } });
+      saveConfig({ voice: { dictationService: "soniox" } });
+      expect(loadConfig().voice).toMatchObject({ sonioxKey: "a-key", dictationService: "soniox" });
+    } finally {
       rmSync(path, { force: true });
-    });
-    afterEach(() => {
-      if (envKey === undefined) delete process.env.TAKO_OPENAI_LIVE_KEY;
-      else process.env.TAKO_OPENAI_LIVE_KEY = envKey;
-      rmSync(path, { force: true });
-    });
-
-    it("keeps the Live key when only settings change", () => {
-      saveConfig({ live: { key: "sk-keep" } });
-      saveConfig({ live: { idleMinutes: 9 } });
-      expect(loadConfig().live).toMatchObject({ key: "sk-keep", idleMinutes: 9 });
-    });
-
-    it("keeps a key from the desktop credential store, which reaches the harness as env", () => {
-      // the desktop leaves an empty tombstone in the file and hands the key over as env
-      saveConfig({ live: { key: "" } });
-      process.env.TAKO_OPENAI_LIVE_KEY = "sk-from-keychain";
-      saveConfig({ live: { readTypedReplies: false, voice: "cedar" } });
-      expect(loadConfig().live).toEqual({ key: "sk-from-keychain", readTypedReplies: false, voice: "cedar" });
-      expect(JSON.parse(readFileSync(path, "utf8")).live).toEqual({ key: "", readTypedReplies: false, voice: "cedar" });
-    });
+    }
   });
 });
 

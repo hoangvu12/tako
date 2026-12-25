@@ -73,7 +73,7 @@ it("bounds startup reads and cancels pending snapshots when the workspace page l
   const signals: AbortSignal[] = [];
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
-    if (path === "/api/live/call" || path.startsWith("/api/boot?")) return json({});
+    if (path === "/api/voice/call" || path.startsWith("/api/boot?")) return json({});
     signals.push(init!.signal!);
     return new Promise<Response>((_resolve, reject) => {
       init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), { once: true });

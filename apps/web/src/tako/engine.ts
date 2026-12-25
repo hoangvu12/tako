@@ -7,6 +7,7 @@ import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks.t
 import { loadedMove, type MoveName } from "./moves/index.ts";
 import { between, createNonRepeatingPick, type Choices, type NonRepeatingPick } from "./pick.ts";
 import { REST } from "./puppet/rest.ts";
+import { patchToMarkup } from "./patch-to-markup.ts";
 import { blinkShows } from "./puppet/tako.ts";
 import { ANY_ROOM, FULL_TRAVEL, fitFor, shiftInRoom, type Fit, type Room } from "./room.ts";
 
@@ -190,7 +191,7 @@ function draw(live: Live) {
   live.drawnStanding = frame.key.outline === REST.outline;
   const shift = live.drawnStanding ? undefined : shiftInRoom(frame.key, takoBodyId(live.paint.body), live.fit, live.room);
   const markup = takoMarkup(frame, live.paint, live.node.id, shift);
-  if (markup !== live.drawn) live.node.innerHTML = live.drawn = markup;
+  if (markup !== live.drawn) patchToMarkup(live.node, live.drawn = markup);
   live.drawnAt = ticks;
   live.stale = false;
 }
@@ -318,6 +319,10 @@ function born(who: string, state: MarkState, paint: TakoPaint): Live {
   return live;
 }
 
+/**
+ * Holds a bot's tako on the page while a mark shows it. `surface` is the mark's own element: the tako stops while every mark showing it
+ * is off screen. `room` measures the space around the mark: each move is fitted to the smallest room among the tako's marks as it starts.
+ */
 export function holdTako(who: string, options: { state: MarkState; paint: TakoPaint; surface?: Element; room?: () => Room }): TakoHold {
   const live = lives.get(who) ?? born(who, options.state, options.paint);
   live.paint = options.paint;

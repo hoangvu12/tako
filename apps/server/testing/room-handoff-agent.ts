@@ -22,6 +22,7 @@ const readAtLaunch = (path: string) => {
 
 const REPLAYED_HISTORY_END = "[Now reply to the user's latest message:]";
 const RECALLED_PASSAGES = /Recalled for this message[\s\S]*?\[end of recalled passages[^\]]*\]/g;
+const OPENED_FROM = /\[Thread you opened yourself from [^\n]*/g;
 const PERSONS_WORDS_PASSED_ON = /\[From your person \(person\)[^\n]*\n\n(?:>[^\n]*\n+)*/g;
 
 export function ownTurnText(prompt: unknown): string {
@@ -31,7 +32,8 @@ export function ownTurnText(prompt: unknown): string {
   const replayed = text.lastIndexOf(REPLAYED_HISTORY_END);
   return (replayed < 0 ? text : text.slice(replayed + REPLAYED_HISTORY_END.length))
     .replace(RECALLED_PASSAGES, "")
-    .replace(PERSONS_WORDS_PASSED_ON, "");
+    .replace(PERSONS_WORDS_PASSED_ON, "")
+    .replace(OPENED_FROM, "");
 }
 
 async function readPointed(integration: AgentsIntegration, text: string): Promise<string[]> {
@@ -121,7 +123,7 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
   const botPlan = JSON.parse(readFileSync(planPath, "utf8"))[botId] ?? {};
   const basePlan = (botPlan.byPrompt as Array<{ promptIncludes: string; plan: any }> | undefined)
     ?.find(rule => turnContext.includes(rule.promptIncludes))?.plan ?? botPlan;
-  const previous = existsSync(`${planPath}.evidence.jsonl`) ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
+  const previous = existsSync(`${planPath}.evidence.jsonl`) ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").split("\n").slice(0, -1).filter(Boolean).map(line => JSON.parse(line)) : [];
   const turnIndex = previous.filter(p => p.botId === botId).length;
   // `script`: an unscripted turn fails loudly, and one-shot entries win over `repeat` ones.
   const script = botPlan.script as ScriptEntry[] | undefined;

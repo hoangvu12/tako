@@ -333,6 +333,14 @@
   line-height: 20px;
 }
 
+/* grok's working line: the phrase rests at 40% ink and a full-ink band sweeps across it */
+[data-turn-status] .turn-phrase-quiet .thinking-shimmer {
+  color: color-mix(in srgb, var(--color-ink) 40%, transparent);
+}
+[data-turn-status] .turn-phrase-quiet .thinking-sheen > span::before {
+  color: var(--color-ink);
+}
+
 /* the jump-to-latest pill rises 6px into place, as grok's centred floating pill does */
 @keyframes chat-jump-in {
   from { opacity: 0; transform: translateY(6px); }
@@ -462,29 +470,64 @@
 /* the working line's versions (apps/web/src/lib/working-line.ts): each sets how the line comes and goes over the shared sheen */
 [data-working-line] { --line-ms: calc(1ms * var(--motion-scale, 1)); }
 [data-working-line] .status-shimmer {
-  --status-shimmer-dim: color-mix(in srgb, var(--color-ink) 40%, transparent);
-  color: transparent;
-  background-image: linear-gradient(90deg, var(--status-shimmer-dim) 0%, var(--status-shimmer-dim) 25%, var(--color-ink) 60%, var(--status-shimmer-dim) 75%, var(--status-shimmer-dim) 100%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
+  position: relative;
+  isolation: isolate;
+  color: color-mix(in srgb, var(--color-ink) 40%, transparent);
+  animation: none;
+}
+.status-sheen { display: none; }
+[data-working-line] .status-sheen {
+  display: block;
+  position: absolute;
+  inset-block: 0;
+  left: -200%;
+  width: 600%;
+  pointer-events: none;
+  mix-blend-mode: plus-lighter;
+  -webkit-mask-image: repeating-linear-gradient(90deg, transparent 0, transparent 8.3333%, #000 20%, transparent 25%, transparent 33.3333%);
+  mask-image: repeating-linear-gradient(90deg, transparent 0, transparent 8.3333%, #000 20%, transparent 25%, transparent 33.3333%);
   animation: working-line-sheen var(--sheen-ms, 3.4s) linear infinite;
 }
+[data-working-line] .status-sheen > span {
+  display: block;
+  margin-left: 33.3333%;
+  width: 16.6667%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--color-ink) 60%, transparent);
+  animation: working-line-sheen-words var(--sheen-ms, 3.4s) linear infinite;
+}
+.status-sheen > span::after { content: attr(data-words); }
 /* the old eased sweep with its fast middle held to an even 1.2 word widths a second: the slow drift at either end keeps
    its own pace, only the band whipping across the words is slower */
 @keyframes working-line-sheen {
-  0% { background-position: 200% 0; }
-  4% { background-position: 197.3% 0; }
-  8% { background-position: 191.9% 0; }
-  12% { background-position: 183.3% 0; }
-  16% { background-position: 170.4% 0; }
-  19.3% { background-position: 155.5% 0; }
-  80% { background-position: -160.4% 0; }
-  84% { background-position: -177.3% 0; }
-  88% { background-position: -188.4% 0; }
-  92% { background-position: -195.3% 0; }
-  96% { background-position: -198.9% 0; }
-  100% { background-position: -200% 0; }
+  0% { transform: translateX(-33.3333%); }
+  4% { transform: translateX(-32.8833%); }
+  8% { transform: translateX(-31.9833%); }
+  12% { transform: translateX(-30.55%); }
+  16% { transform: translateX(-28.4%); }
+  19.3% { transform: translateX(-25.9167%); }
+  80% { transform: translateX(26.7333%); }
+  84% { transform: translateX(29.55%); }
+  88% { transform: translateX(31.4%); }
+  92% { transform: translateX(32.55%); }
+  96% { transform: translateX(33.15%); }
+  100% { transform: translateX(33.3333%); }
+}
+@keyframes working-line-sheen-words {
+  0% { transform: translateX(200%); }
+  4% { transform: translateX(197.3%); }
+  8% { transform: translateX(191.9%); }
+  12% { transform: translateX(183.3%); }
+  16% { transform: translateX(170.4%); }
+  19.3% { transform: translateX(155.5%); }
+  80% { transform: translateX(-160.4%); }
+  84% { transform: translateX(-177.3%); }
+  88% { transform: translateX(-188.4%); }
+  92% { transform: translateX(-195.3%); }
+  96% { transform: translateX(-198.9%); }
+  100% { transform: translateX(-200%); }
 }
 @keyframes working-line-rise { from { opacity: 0; transform: translateY(var(--rise, 3px)); } }
 @keyframes working-line-grow { from { opacity: 0; transform: scale(var(--from-scale, 0.9)); } }
@@ -532,11 +575,13 @@
 @media (prefers-reduced-motion: reduce) {
   [data-working-line].turn-status-in, [data-working-line].turn-status-in .turn-status-mark, [data-working-line].turn-status-in .turn-label-slot { animation: chat-row-fade 200ms ease-out backwards; }
   [data-working-line].turn-status-out { animation: tako-fade-out 200ms ease-out forwards; }
-  [data-working-line] .status-shimmer { animation: none; color: var(--color-ink-secondary); background-image: none; }
+  [data-working-line] .status-shimmer { color: var(--color-ink-secondary); }
+  [data-working-line] .status-sheen { display: none; }
   .working-ellipsis > span { animation: none; opacity: 0.6; }
 }
 @media (forced-colors: active) {
-  [data-working-line] .status-shimmer { color: CanvasText; background-image: none; }
+  [data-working-line] .status-shimmer { color: CanvasText; }
+  [data-working-line] .status-sheen { display: none; }
 }
 
 /* grok's 16px pane inset for the composer and the rows riding above it */
@@ -550,5 +595,5 @@
   inset-inline: -1rem;
 }
 @media (forced-colors: active) {
-  .status-shimmer { color: CanvasText; background-image: none; }
+  .status-shimmer { color: CanvasText; }
 }

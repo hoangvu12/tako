@@ -38,8 +38,9 @@ import type { ChangedList, LIST_CHANGED_FRAME } from "./list-changes.ts";
 import type { TRACKED_TASKS_FRAME } from "./tracked-task-view.ts";
 import type { SKILLS_FRAME } from "./app-skills.ts";
 import type { LiveCallRecord, LiveCallState } from "./live-call-wire.ts";
+import type { VoiceServiceId } from "./voice-services.ts";
 
-export type { LiveCallRecord, LiveCallState, LiveCallStatus, LiveClient, LiveEndReason, LiveKeySource, LiveProvider, LiveSettings } from "./live-call-wire.ts";
+export type { LiveCallRecord, LiveCallState, LiveCallStatus, LiveClient, LiveEndReason } from "./live-call-wire.ts";
 
 /** Reasoning-effort levels, ascending: a union of what any engine accepts;
  * each driver declares the subset its CLI will take. */
@@ -343,6 +344,8 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   replyStyle?: ReplyStyle;
   /** This bot's own voice id, so bots don't all sound like one person. */
   voice?: string;
+  /** Its voice on a call, per service, so switching the service and back keeps each choice. */
+  voices?: Partial<Record<VoiceServiceId, string>>;
   voiceSpeed?: string;
   voiceLanguage?: string;
   /** Whether this bot may send voice notes. Absent/true = allowed; false
@@ -494,7 +497,6 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
    * bots' work) rather than the bot: replayed to the bot only as labelled
    * data, never as its own words, and never edited by a bot. */
   serverCard?: true;
-  setupSuggestion?: { kind: "watch"; answer?: "on" | "notNow" };
   /** A person's line Set me up turned into a setup request: the bot reads it as `/setup <text>`; the chat shows `text`. */
   setupRequest?: true;
   /** user rows: the typed yes that allowed the request `replyToId` names. */
@@ -610,7 +612,7 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   channelMode?: "chat" | "goal";
   /** Which bot said this. */
   from?: { botId: string; name: string; color: string };
-  /** On a conversational bot's user line: the picker label of the quick model its reply ran on. */
+  /** On a person's line sent in Saver mode: the picker label of the quick model its reply ran on. */
   quickModel?: string;
   /** On a "Sent to" hand-off row: the done_when the sender set, redacted, so the chip can show what counts as finished. */
   doneWhen?: string;
