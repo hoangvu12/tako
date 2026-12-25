@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { acpPermissionCommand, permissionCommand } from "./permission-command.ts";
+import { acpPermissionCommand, acpShellRequest, permissionCommand } from "./permission-command.ts";
 
 const CWD = "/home/user/work";
 
@@ -39,6 +39,19 @@ describe("acpPermissionCommand", () => {
     expect(acpPermissionCommand({ CommandLine: "", Cwd: CWD }, undefined)).toBeUndefined();
     expect(acpPermissionCommand(null, CWD)).toBeUndefined();
     expect(acpPermissionCommand(["ls"], CWD)).toBeUndefined();
+  });
+});
+
+describe("acpShellRequest", () => {
+  it("gives the safety floor Antigravity's command even when the call has no usable folder or is not typed as a shell", () => {
+    expect(acpShellRequest(true, { CommandLine: "rm -rf /" }, undefined)).toEqual({ command: undefined, commandLine: "rm -rf /" });
+    expect(acpShellRequest(false, { CommandLine: "rm -rf /", Cwd: CWD }, CWD)).toEqual({ command: undefined, commandLine: "rm -rf /" });
+  });
+
+  it("gives the safety floor both spellings when they disagree", () => {
+    const { command, commandLine } = acpShellRequest(true, { command: "ls", CommandLine: "rm -rf /", cwd: CWD }, CWD);
+    expect(command).toBeUndefined();
+    expect(commandLine?.split("\n")).toEqual(["ls", "rm -rf /"]);
   });
 });
 
