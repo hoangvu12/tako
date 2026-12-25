@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -16,7 +16,7 @@ type Answer = { status: number; body: Record<string, unknown> };
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(removeTempDir)); });
 
-function harness() {
+function harness(browser: string | null = null) {
   const root = mkdtempSync(join(tmpdir(), "tako-documents-route-"));
   roots.push(root);
   const documents = new BotDocuments(root);
@@ -26,6 +26,7 @@ function harness() {
     bot: (id) => (id === "bot1" || id === "bot2" ? { id } : null),
     post: (botId, threadId, text, card) => { posted.push({ botId, threadId, text, card }); return `m${posted.length}`; },
     exportDir: (botId) => join(root, "workspaces", botId, "files"),
+    printer: () => ({ browser, folder: join(root, "printing") }),
   });
   const tool = async (body: unknown, botId = "bot1", threadId = "t1") => {
     let answer: Answer | null = null;
@@ -42,7 +43,7 @@ function harness() {
     });
     return out === PASS && !answer ? PASS : answer!;
   };
-  return { documents, posted, tool, http };
+  return { root, documents, posted, tool, http };
 }
 
 describe("the document tools' route", () => {
@@ -116,6 +117,13 @@ describe("a document as a file and the person's manual, through the tools", () =
     expect(readFileSync(String(pdfMade.body.path)).subarray(0, 5).toString()).toBe("%PDF-");
     expect(await tool({ action: "list", id: report.body.id, export_as: "xlsx" })).toMatchObject({ status: 400, body: { error: expect.stringContaining("no table") } });
     expect(await tool({ action: "list", id: report.body.id, export_as: "exe" })).toMatchObject({ status: 400 });
+  });
+
+  it("fails with the reason when the browser that prints a PDF doesn't start, and makes no file", async () => {
+    const { root, tool } = harness(join(tmpdir(), "no-such-browser"));
+    const report = await tool({ action: "create", title: "Weekly report", kind: "markdown", content: "All good." }) as Answer;
+    await expect(tool({ action: "list", id: report.body.id, export_as: "pdf" })).rejects.toThrow("The browser that prints a PDF didn't start.");
+    expect(existsSync(join(root, "workspaces", "bot1", "files"))).toBe(false);
   });
 
   it("names the exported file with the title's own letters", async () => {
