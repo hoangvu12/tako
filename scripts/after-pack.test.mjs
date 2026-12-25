@@ -3,10 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import afterPack from "./after-pack.mjs";
+import afterPack, { LINUX_LEFT_OUT } from "./after-pack.mjs";
 
 const temporaryDirectories = [];
-const LEFT_OUT_ON_LINUX = ["chrome_crashpad_handler", "libvk_swiftshader.so", "vk_swiftshader_icd.json", "libvulkan.so.1"];
+const LINUX_SHIPPED = ["chrome-sandbox", "libEGL.so", "libGLESv2.so", "tako"];
 
 function fixture() {
   const appOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "tako-after-pack-"));
@@ -14,7 +14,7 @@ function fixture() {
   const resources = path.join(appOutDir, "resources");
   fs.mkdirSync(resources, { mode: 0o775 });
   fs.writeFileSync(path.join(appOutDir, "LICENSES.chromium.html"), "Chromium's notices");
-  for (const file of LEFT_OUT_ON_LINUX) fs.writeFileSync(path.join(appOutDir, file), "fixture");
+  for (const file of LINUX_LEFT_OUT) fs.writeFileSync(path.join(appOutDir, file), "fixture");
   for (const directory of [appOutDir, resources]) fs.chmodSync(directory, 0o775);
   return { appOutDir, resources };
 }
@@ -55,13 +55,12 @@ describe.skipIf(process.platform === "win32")("Linux afterPack permissions", () 
 describe("Linux runtime files the app never uses", () => {
   it("leaves out software 3D, the Vulkan loader and the crash handler, and keeps the rest", async () => {
     const { appOutDir } = fixture();
-    const shipped = ["chrome-sandbox", "libEGL.so", "libGLESv2.so", "tako"];
-    for (const file of shipped) fs.writeFileSync(path.join(appOutDir, file), "fixture");
+    for (const file of LINUX_SHIPPED) fs.writeFileSync(path.join(appOutDir, file), "fixture");
     await afterPack({ electronPlatformName: "linux", appOutDir });
-    expect(fs.readdirSync(appOutDir).sort()).toEqual(["LICENSES.chromium.html.gz", "chrome-sandbox", "libEGL.so", "libGLESv2.so", "resources", "tako"]);
+    expect(fs.readdirSync(appOutDir).sort()).toEqual([...LINUX_SHIPPED, "LICENSES.chromium.html.gz", "resources"].sort());
   });
 
-  it.each(LEFT_OUT_ON_LINUX)("stops the build when Electron no longer ships %s under that name", async (file) => {
+  it.each(LINUX_LEFT_OUT)("stops the build when Electron no longer ships %s under that name", async (file) => {
     const { appOutDir } = fixture();
     fs.rmSync(path.join(appOutDir, file));
     await expect(afterPack({ electronPlatformName: "linux", appOutDir })).rejects.toThrow(file);

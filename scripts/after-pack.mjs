@@ -11,7 +11,7 @@ import { trimWindowsPackage } from "./windows-package-trim.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const LINUX_LEFT_OUT = ["chrome_crashpad_handler", "libvk_swiftshader.so", "vk_swiftshader_icd.json", "libvulkan.so.1"];
+export const LINUX_LEFT_OUT = ["chrome_crashpad_handler", "libvk_swiftshader.so", "vk_swiftshader_icd.json", "libvulkan.so.1"];
 
 async function requireRealDirectory(directory, mode = 0o755) {
   const details = await lstat(directory);
