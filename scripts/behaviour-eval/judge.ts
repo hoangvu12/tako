@@ -1,5 +1,4 @@
-// What the behaviour eval's judge sees of a turn and how it rules on it; run.ts judges live, rejudge.ts again from saved
-// transcripts, so every build in a comparison is ruled on by the same words.
+// What the behaviour eval's judge sees of a turn and how it rules on it; run.ts judges with it.
 import { gatewayFromEnv } from "../memory-eval/sandbox.ts";
 import type { Case } from "./cases.ts";
 

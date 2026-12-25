@@ -138,8 +138,7 @@ web app, a script, a lead list, inbox triage, a weekly report, a marketing depar
 sign-ins, a purchase, a model switch, memory, language, an angry person and a bot with Works on Off. Cases run with
 Works on Auto (`place: "auto"`; no computer is set up in the sandbox) unless they say otherwise, and are judged for
 doing the job, picking the right capability, asking at most one real question, one concrete offer and honest limits.
-Bot and judge: `gpt-6.2-sol`. Every run was judged again from its saved transcripts with the final pass conditions
-(`rejudge.ts`), so the numbers below compare like with like.
+Bot and judge: `gpt-6.2-sol`. Every run was judged again from its saved transcripts with the final pass conditions, so the numbers below compare like with like.
 
 | build | runs | passed |
 | --- | --- | --- |
@@ -258,7 +257,6 @@ bot's chat, a room the bot is not in, or the thread under test.
 
 ```
 EVAL_DUMP=<dir> node --experimental-strip-types scripts/behaviour-eval/run.ts --repo <checkout> --suite doit --models gpt-6.2-sol --judge gpt-6.2-sol --repeat 2 --label <label>
-node --experimental-strip-types scripts/behaviour-eval/rejudge.ts --dumps <dir> --label <label>-judged
 ```
 
 `gpt-6.2-sol` as bot and judge, two runs per case. Before is dev at `c336806a6d`; after is `feat/harness-gets-it-done`.
