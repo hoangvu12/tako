@@ -1,6 +1,7 @@
 // agent-browser 0.45.1's core profile advertises 36 tools, some with launch and session parameters a model must not set, and
 // every result arrives twice (text plus a 3-5x larger structuredContent that Codex keeps in history).
 import { withDialogTool } from "./browser-relayed-tools.ts";
+import { clip } from "./host/text-clip.ts";
 import { trimResultText } from "./mcp-trim.ts";
 import { recordsText } from "./records-block.ts";
 
@@ -117,6 +118,7 @@ export function parsePageState(result: unknown): PageState | null {
 
 const CHANGE_LINES = 20;
 const CHANGE_CHARS = 1_500;
+const CHANGE_LINE_CHARS = 500;
 
 function visibleLines(text: string): string[] {
   return text.split("\n").map((line) => line.trim()).filter(Boolean);
@@ -135,7 +137,8 @@ function linesOnlyIn(next: string[], previous: string[]): string[] {
 function listLines(lines: string[]): string {
   const shown: string[] = [];
   let chars = 0;
-  for (const line of lines) {
+  for (const whole of lines) {
+    const line = clip(whole, CHANGE_LINE_CHARS);
     if (shown.length === CHANGE_LINES || chars + line.length > CHANGE_CHARS) break;
     shown.push(JSON.stringify(line));
     chars += line.length;
