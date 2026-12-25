@@ -51,6 +51,11 @@ describe("the rules pass over another app's memory", () => {
     expect(distillLines([...lines, "books the family table for 4 people"], { cap: 40 })).toEqual({ keep: lines, later: [], dropped: 1 });
   });
 
+  it("keeps two lines that say different things with the same words", () => {
+    const lines = ["Alice pays Bob every Friday", "Bob pays Alice every Friday", "Parks the van in lot A", "Parks the van in lot B"];
+    expect(distillLines(lines, { cap: 40 }).keep).toEqual(lines);
+  });
+
   it("chunks passages for the engine within its size, without the noise lines", () => {
     const daily = Array.from({ length: 400 }, (_, i) => (i % 3 ? `- Decided the studio ${i} keeps Fridays for deep work` : "- ok")).join("\n");
     const chunks = distillChunks([`# Daily notes\n${daily}`]);

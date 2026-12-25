@@ -216,7 +216,7 @@ export const NOISY_MEMORIES = [
   "ok",
   "Done!",
   "Prefers replies under five lines, no emoji.",
-  "prefers replies under five lines - no emoji",
+  "prefers replies under five lines and no emoji",
   "$ npm run build && npm test",
   "{\"status\": 200, \"ok\": true}",
   "Error: ENOENT: no such file or directory, open '/tmp/x.json'",

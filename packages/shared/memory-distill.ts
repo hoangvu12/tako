@@ -42,14 +42,16 @@ export function noiseReason(line: string, now = Date.now()): NoiseReason | null 
   return null;
 }
 
-const words = (line: string) => line.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word.length > 1 || /\p{N}/u.test(word));
+const words = (line: string) => line.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word && word !== "and");
 
 function addsNothingTo(line: string, known: string): boolean {
-  const said = new Set(words(line));
-  const there = new Set(words(known));
-  if (!said.size || [...said].some((word) => !there.has(word))) return false;
-  const isMoreThanFragment = said.size >= 4 || said.size / there.size >= 0.8;
-  return isMoreThanFragment;
+  const said = words(line);
+  const there = words(known);
+  let matched = 0;
+  for (const word of there) if (word === said[matched]) matched += 1;
+  const saysAllInOrder = said.length > 0 && matched === said.length;
+  const isMoreThanFragment = said.length >= 4 || said.length / there.length >= 0.8;
+  return saysAllInOrder && isMoreThanFragment;
 }
 
 export interface Distilled {
