@@ -114,15 +114,17 @@ export function isPurchaseTool(slug: string): boolean {
 export const PURCHASE_BUTTON = /\b(?:place (?:your |my )?order|buy now|buy it now|complete (?:order|purchase|checkout|payment|booking)|confirm (?:and pay|order|purchase|payment|booking)|pay(?: now| securely| with| \$| €| £| ₹)?|submit (?:order|payment)|order now|checkout now|book now|reserve now|subscribe(?: now)?|start (?:subscription|membership)|send money|send payment|purchase|pagar|comprar(?: ahora)?|realizar pedido|finalizar (?:compra|pedido)|confirmar (?:compra|pedido|pago)|bezahlen|jetzt kaufen|kaufen|zahlungspflichtig bestellen|commander|payer|passer (?:la|ma) commande|acheter)\b|注文を確定|購入する|支払う|ऑर्डर करें|भुगतान करें/iu;
 
 /** Words a button carries that only look like the last step: adding to a cart, going to checkout, saving a card. */
-const NOT_YET = /\b(?:add to (?:cart|bag|basket)|go to (?:cart|checkout)|proceed to checkout|view cart|continue to (?:shipping|payment)|save (?:card|address)|apply|purchase (?:history|details|protection)|order (?:history|details|status)|buy (?:it )?again|subscribe to (?:our |the )?newsletter)\b/iu;
+const NOT_YET = /\b(?:add to (?:cart|bag|basket)|go to (?:cart|checkout)|proceed to checkout|view cart|continue to (?:shipping|payment)|save (?:card|address)|apply|purchase (?:history|details|protection)|order (?:history|details|status)|buy (?:it )?again|subscribe to (?:our |the )?newsletter)\b/giu;
 
 /** A page that is the last steps of a purchase, by its address or title. */
 export const CHECKOUT_PAGE = /(?:checkout|\/buy\/|\/payment|\/pay\b|\/order[-_/]?review|place[-_]?order|\/purchase|\/billing|\/subscribe|\/booking|\/reserve|\/cart\/confirm|spc\b|gp\/buy)/iu;
 
+const PAYS_AMOUNT = /\b(?:pay(?: now| securely)?|pagar|payer) +(?:[a-z]{0,3} ?[$€£₹¥] ?\d|(?:usd|eur|gbp|inr|jpy) ?\d|\d[\d.,]* ?(?:[$€£₹¥]|(?:usd|eur|gbp|inr|jpy)\b))|\d ?(?:€|eur) bezahlen\b/iu;
+
 /** Is clicking a control with this name a purchase's final step? `page` is the page's address and title. */
 export function finishesPurchase(controlName: string, page: string): boolean {
-  const name = controlName.trim();
-  if (!name || NOT_YET.test(name)) return false;
+  const name = controlName.replace(NOT_YET, " ");
+  if (PAYS_AMOUNT.test(name)) return true;
   if (!PURCHASE_BUTTON.test(name)) return false;
   // "Pay" or "Subscribe" alone is common outside a checkout (a "Pay bills" menu, a newsletter): those need a checkout page.
   return /\b(?:place|buy|complete|confirm|submit|order now|checkout now|book now|reserve now|send money|send payment|purchase|comprar|pedido|kaufen|bestellen|commande|acheter)|注文|購入|ऑर्डर/iu.test(name) || CHECKOUT_PAGE.test(page);

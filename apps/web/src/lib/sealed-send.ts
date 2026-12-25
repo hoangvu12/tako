@@ -2,7 +2,8 @@ import { configSecrets, type CardSealKey, type SealedCardSecret, type SealPurpos
 import type { ConfigStatus } from "@/state/config-status";
 import { api, ApiError } from "@/state/api";
 import { t } from "@/lib/i18n";
-import { sealValues, SealTrustError } from "@/lib/card-seal";
+import { sealValues, SealTrustError, trustSealKey } from "@/lib/card-seal";
+import { currentSealPin, pinSealsTo, type ServerIdentityPin } from "@/lib/seal-pin";
 
 const sealKeys = new Map<typeof api, Promise<CardSealKey>>();
 
@@ -12,6 +13,25 @@ function sealKey(request: typeof api): Promise<CardSealKey> {
   key.catch(() => { sealKeys.delete(request); });
   return key;
 }
+
+function sealFor(pin: ServerIdentityPin | null): void {
+  pinSealsTo(pin);
+  sealKeys.delete(api);
+}
+
+export const sealForPlace = (pin: ServerIdentityPin): void => sealFor(pin);
+export const sealForPageServer = (): void => sealFor(null);
+
+export async function saveServerIdentityIfMissing(): Promise<void> {
+  const pin = currentSealPin();
+  if (!pin || await pin.read() !== null) return;
+  const { sealKey: key } = await api<{ sealKey: CardSealKey }>("/api/seal-key");
+  if (pin === currentSealPin()) await trustSealKey(key, pin);
+}
+
+const goesToPairedServer = (request: typeof api): boolean => request === api;
+
+export const sealPinOf = (request: typeof api): ServerIdentityPin | null => goesToPairedServer(request) ? currentSealPin() : null;
 
 const offeredKey = (error: unknown): CardSealKey | undefined => {
   const offered = error instanceof ApiError ? error.body?.sealKey : undefined;
@@ -29,15 +49,16 @@ export async function sendSealed<T>(
 ): Promise<T> {
   const named = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== ""));
   if (!Object.keys(named).length) return send(null);
+  const pin = sealPinOf(request);
   try {
     const key = await sealKey(request);
     try {
-      return await send(await sealValues(named, key, purpose, target));
+      return await send(await sealValues(named, key, purpose, target, pin));
     } catch (error) {
       const fresh = offeredKey(error);
       if (!fresh || fresh.keyId === key.keyId) throw error;
       sealKeys.set(request, Promise.resolve(fresh));
-      return await send(await sealValues(named, fresh, purpose, target));
+      return await send(await sealValues(named, fresh, purpose, target, pin));
     }
   } catch (error) {
     if (error instanceof SealTrustError) throw new SealTrustError(t("seal.untrusted"));

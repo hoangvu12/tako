@@ -132,9 +132,10 @@ def fail(stage, reason, hint, **extra):
 def download(url, workdir, cookies):
     import yt_dlp
 
+    folder = tempfile.mkdtemp(prefix="source-", dir=workdir)
     opts = {
         "format": "ba/b",
-        "outtmpl": os.path.join(workdir, "source.%(ext)s"),
+        "outtmpl": os.path.join(folder, "source.%(ext)s"),
         "quiet": True,
         "no_warnings": True,
         "noprogress": True,
@@ -163,7 +164,7 @@ def download(url, workdir, cookies):
             "Open the link in your browser, save the video file from the page, and pass the file instead.",
         )
     if not os.path.exists(path):
-        candidates = [os.path.join(workdir, name) for name in os.listdir(workdir) if name.startswith("source.")]
+        candidates = [os.path.join(folder, name) for name in os.listdir(folder)]
         if not candidates:
             fail("download", "the download finished without a file", "Save the video from the page in your browser and pass the file.")
         path = candidates[0]
@@ -462,6 +463,8 @@ def main():
         match = best(hits)
         if match:
             match["found_by"] = label
+        elif error:
+            fail("match", error, "The song service is busy or out of reach. Wait a few minutes and run this again.", passes=passes)
         return match
 
     music_file = None

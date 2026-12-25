@@ -161,7 +161,13 @@ export function MobilePairingCard({ direct, thisComputer }: {
   }, [offer, flow, pairedName]);
 
   async function create(fresh = false) {
-    if (busy || !devices) return;
+    if (busy) return;
+    if (!devices) {
+      setError(null);
+      setFlow("loading");
+      await loadDevices(generation.current);
+      return;
+    }
     if (!fresh && offer && offer.expiresAt > Date.now() && pairedName === null) return;
     const epoch = generation.current;
     setBusy(true);

@@ -31,6 +31,12 @@ describe("a purchase's last step on a page", () => {
     ["Realizar pedido", "https://tienda.example/checkout"],
     ["Jetzt kaufen", "https://laden.example/kasse"],
     ["注文を確定する", "https://shop.example.jp/checkout"],
+    ["Save card and pay $45", "https://shop.example/checkout"],
+    ["Apply and place order", "https://shop.example/checkout"],
+    ["Save card and pay $45", "https://shop.example/wallet"],
+    ["Pay now US$45.00", "https://shop.example/step-3"],
+    ["Pay 45,00 €", "https://shop.example/step-3"],
+    ["Jetzt 45 € bezahlen", "https://laden.example/kasse"],
   ])("%s on %s", (name, page) => {
     expect(finishesPurchase(name, page)).toBe(true);
   });
@@ -41,6 +47,7 @@ describe("a purchase's last step on a page", () => {
     ["Continue to payment", "https://shop.example/checkout/shipping"],
     ["Subscribe", "https://youtube.example/channel"],
     ["Pay bills", "https://bank.example/home"],
+    ["Pay in 4 payments of $11.25", "https://shop.example/product/1"],
     ["Purchase history", "https://shop.example/account"],
     ["Payment methods", "https://shop.example/checkout"],
     ["Search", "https://shop.example/checkout"],

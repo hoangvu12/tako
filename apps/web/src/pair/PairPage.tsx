@@ -73,7 +73,7 @@ export function PairPage({ initialCode, reason }: { initialCode: string | null; 
     void readSessionState().then(setSession);
   }, []);
 
-  const connected = isConnected(session);
+  const connected = !initialCode && isConnected(session);
 
   async function submitCode(e: React.FormEvent) {
     e.preventDefault();
