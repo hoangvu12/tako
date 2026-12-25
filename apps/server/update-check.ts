@@ -101,7 +101,9 @@ export function createChangelogReader(options: { fetch?: typeof fetch; now?: () 
       .then(async (response) => {
         if (response.status === 404) return [];
         if (!response.ok) throw new Error(`the changelog answered ${response.status}`);
-        return parseGitHubReleases(await response.json().catch(() => null));
+        const list: unknown = await response.json();
+        if (!Array.isArray(list)) throw new Error("the changelog did not answer with a list");
+        return parseGitHubReleases(list);
       })
       .then((list) => { cached = { at: now(), releases: list }; return list; }, () => cached?.releases ?? [])
       .finally(() => { reading = null; });
