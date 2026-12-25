@@ -437,12 +437,43 @@ describe("ProviderRegistry", () => {
     const heard: Array<boolean | undefined> = [];
     registry.onSnapshot((_id, snapshot) => heard.push(snapshot.authenticated));
     const before = registry.readEngine("a", true);
-    registry.forgetSnapshots();
+    registry.forgetSnapshotsOfSameDriver("a");
     expect((await registry.readEngine("a", true))?.authenticated).toBe(true);
     release();
     expect((await before)?.authenticated).toBe(false);
     expect(registry.knownSnapshot("a")?.authenticated).toBe(true);
     expect(heard).toEqual([true]);
+  });
+
+  it("probes only the engines on one driver again when one of them is forgotten", async () => {
+    const fake = makeFakeDriver();
+    const other = makeFakeDriver({ kind: "other" });
+    const registry = new ProviderRegistry([fake.driver, other.driver]);
+    await registry.load({ a: { driver: "fake" }, "a-second-account": { driver: "fake" }, b: { driver: "other" } });
+
+    await registry.describe();
+    registry.forgetSnapshotsOfSameDriver("a");
+    await registry.describe();
+    expect(fake.probes.sort()).toEqual(["a", "a", "a-second-account", "a-second-account"]);
+    expect(other.probes).toEqual(["b"]);
+  });
+
+  it("lists an engine as signed in when it signed in while a slower engine was still being read", async () => {
+    const options: Parameters<typeof makeFakeDriver>[0] = { answer: { state: "available", authenticated: false } };
+    let release!: () => void;
+    const slow = makeFakeDriver({ kind: "slow", holdSnapshot: new Promise<void>((resolve) => (release = resolve)) });
+    const registry = new ProviderRegistry([makeFakeDriver(options).driver, slow.driver]);
+    await registry.load({ a: { driver: "fake" }, b: { driver: "slow" } });
+
+    const everyEngine = registry.describe();
+    expect((await registry.readEngine("a", true))?.authenticated).toBe(false);
+    options.answer = { state: "available", authenticated: true };
+    registry.forgetSnapshotsOfSameDriver("a");
+    await registry.readEngine("a", true);
+    release();
+    expect((await everyEngine).map((engine) => engine.snapshot)).toEqual([
+      { state: "available", authenticated: true }, { state: "available", version: "0.0.0-fake" },
+    ]);
   });
 
   it("answers the engine list from earlier reads, reads again in the background once they are old, and never after forgetSnapshots() or a reload", async () => {

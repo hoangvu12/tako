@@ -267,7 +267,7 @@ export function ModelPicker({
   const modelReads = useRef(new Map<string, Promise<DeviceModels>>());
   const readModels = (device: string): Promise<DeviceModels> => {
     const reads = modelReads.current;
-    const read = reads.get(device) ?? readDeviceInstances(device, { fresh: false }).catch(() => { reads.delete(device); return "unanswered" as const; });
+    const read = reads.get(device) ?? readDeviceInstances(device, { cached: true }).catch(() => { reads.delete(device); return "unanswered" as const; });
     reads.set(device, read);
     return read;
   };
@@ -373,7 +373,7 @@ export function ModelPicker({
     refreshingRef.current = true;
     setRefreshingId(instanceId);
     setRefreshFailedId(null);
-    void refreshInstances({ reportErrors: true })
+    void refreshInstances({ reportErrors: true, onlyEngine: instanceId })
       .then(() => refreshInstanceModels(instanceId))
       .catch(() => setRefreshFailedId(instanceId))
       .finally(() => {

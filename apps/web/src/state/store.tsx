@@ -8,7 +8,7 @@ import { cloudAsleep, onCloudPower } from "../lib/cloud-power";
 import { cloudWakingLoad, WAKING_LOAD_MS } from "./waking-load"; import { onDeviceBack } from "./device-back";
 import { awayFromChat, chatInFront, noteChatInFront, onChatCoverChange } from "@/lib/chat-in-front";
 import { api, ApiError, snapshotArrays } from "./api";
-import { nudgeModelLists } from "@/lib/model-lists-fresh";
+import { nudgeModelLists } from "@/lib/model-lists-fresh"; import { engineListPath, type EngineListRead } from "@/lib/engine-list-path";
 import { QueuedBehindError, sendOutbox } from "./send-outbox"; import { inThreadOrder } from "./send-order";
 import { chatSnapshotPath, MESSAGE_PAGE_SIZE } from "./boot-reads";
 import { bootPart, loadSnapshotBoundary, normalizeSnapshotFailure, readFirstChat, type SyncPart, type SyncState } from "./startup-reads";
@@ -1793,7 +1793,7 @@ export const StoreContext = createContext<{
   state: AppState;
   dispatch: React.Dispatch<Action>;
   flushBotPatches: (botId: string) => Promise<BotAnnouncement | null>;
-  refreshInstances: (options?: { reportErrors?: boolean; cached?: boolean }) => Promise<void>;
+  refreshInstances: (options?: { reportErrors?: boolean } & EngineListRead) => Promise<void>;
   refreshModels: (instanceId: string) => Promise<void>;
 } | null>(null);
 
@@ -2950,8 +2950,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const instanceProbes = useRef(new Map<string, Promise<void>>());
-  const refreshInstances = useCallback(async (options?: { reportErrors?: boolean; cached?: boolean }) => {
-    const path = options?.cached ? "/api/instances" : "/api/instances?fresh=1", probes = instanceProbes.current;
+  const refreshInstances = useCallback(async (options?: { reportErrors?: boolean } & EngineListRead) => {
+    const path = engineListPath(options), probes = instanceProbes.current;
     const probe = probes.get(path) ?? api(path, { timeoutMs: 120_000 }).then(({ instances }) => {
       if (!Array.isArray(instances)) throw new Error(t("engineSetup.invalidStatus"));
       rawDispatch({ type: "instances", instances });
