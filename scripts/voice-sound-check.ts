@@ -10,7 +10,8 @@ import { parseArgs } from "node:util";
 import { findChrome, launchPipeChrome, type PipeChrome } from "../apps/server/testing/chrome-pipe.ts";
 import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
-import { STAND_IN_KEYS, startDeepgramStandIn } from "../apps/server/voice/stand-in/deepgram.ts";
+import { STAND_IN_KEYS } from "../apps/server/voice/stand-in/call.ts";
+import { startDeepgramStandIn } from "../apps/server/voice/stand-in/deepgram.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { directServiceStandIn } from "./testing/direct-service-stand-in.ts";
 import { callTap, type CallMark } from "./testing/voice-call-tap.ts";
@@ -182,8 +183,11 @@ const SITUATIONS: Record<string, Situation> = {
       await sleep(2_000);
       const unmuted = await heard();
       const shown = await evaluate<Array<{ words: string }>>("shown");
+      const pagesOnCall = () => evaluate<number>("directService.pagesOnCall()");
+      const during = await pagesOnCall();
       await press("Hang up");
       await sleep(1_000);
+      const after = await pagesOnCall();
       const { asked, told } = await evaluate<{ asked: Array<{ path: string; offer: boolean }>; told: string[] }>("({ asked: directService.asked, told: directService.told })");
       const all = await phases();
       return [
@@ -192,6 +196,7 @@ const SITUATIONS: Record<string, Situation> = {
         ["the words of both", ["What is the weather like?", "Mild and dry."].every((words) => shown.some((moment) => moment.words === words))],
         [`muted for 2 s: ${muted.packets - before.packets} packets arrived, loudness ${(muted.loudnessSum - before.loudnessSum).toFixed(4)}`, muted.packets - before.packets > 40 && muted.loudnessSum - before.loudnessSum < 0.001],
         [`unmuted for 2 s: loudness ${(unmuted.loudnessSum - muted.loudnessSum).toFixed(4)}`, unmuted.loudnessSum - muted.loudnessSum > 0.1],
+        [`the home computer sees the page during the call and not after: ${during}, ${after}`, during === 1 && after === 0],
         ["hanging up tells the service and the home computer", told.includes("session.close") && asked.some(({ path }) => path === "/api/voice/call/end")],
       ];
     },
@@ -261,7 +266,7 @@ async function hold(name: string, situation: Situation, staticDir: string): Prom
     cleanups.unshift(() => service.stop());
     const server = await startServer(join(work, name.replace(/\W+/g, "-")), staticDir, Boolean(situation.onThisComputer), situation.onThisComputer
       ? { TAKO_VOICE_MODELS_DIR: situation.onThisComputer === "downloaded" ? opts.models : join(work, "no-voice") }
-      : { TAKO_DEEPGRAM_AGENT_URL: service.agentUrl, TAKO_DEEPGRAM_API: service.apiUrl, TAKO_DEEPGRAM_API_KEY: STAND_IN_KEYS.good });
+      : { ...service.env, TAKO_DEEPGRAM_API_KEY: STAND_IN_KEYS.good });
     cleanups.unshift(server.stop);
     const chrome = await launchPipeChrome(chromePath!, [...situation.chromeArgs, "--autoplay-policy=no-user-gesture-required", "--window-size=1280,800"]);
     cleanups.unshift(() => chrome.close());

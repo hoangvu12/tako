@@ -9,7 +9,7 @@ import type { LiveCallRecord, LiveCallState, LiveClient, LiveEndReason } from ".
 import type { RequestAuth } from "../request-auth.ts";
 import type { Message, StoreChange } from "../store.ts";
 import type { CallWords } from "./call-words.ts";
-import { CallRefused, type CallLine, type CallService, type CloseReason, type OpenCall, type SayUpdate, type ServiceEvent, type Speed, type VoiceServiceId } from "./contract.ts";
+import { CallRefused, LanguageRefused, type CallLine, type CallService, type CloseReason, type OpenCall, type SayUpdate, type ServiceEvent, type Speed, type VoiceServiceId } from "./contract.ts";
 import { Heard } from "./heard.ts";
 import { spokenHangUp } from "./opening.ts";
 import type { SoundCall, SoundPage } from "./sound-socket.ts";
@@ -72,10 +72,12 @@ export class CallSignedOutError extends Error {
 export class CallTroubleError extends Error {
   readonly trouble: CallTrouble;
   readonly service: VoiceServiceId | undefined;
-  constructor(trouble: CallTrouble, service?: VoiceServiceId) {
-    super(`The call could not start: ${trouble}.`);
+  readonly language: string | undefined;
+  constructor(trouble: CallTrouble, service?: VoiceServiceId, language?: string) {
+    super(language ? `No call can be held in ${language}.` : `The call could not start: ${trouble}.`);
     this.trouble = trouble;
     this.service = service;
+    this.language = language;
   }
 }
 
@@ -204,7 +206,7 @@ export class CallController {
       if (!(error instanceof CallRefused)) this.recordError(call, "open");
       this.deps.log(`[call] could not start bot=${input.botId} service=${service.id} client=${input.client} why=${why}`);
       if (call.state.status !== "ended") this.finish(call, END_OF[why].reason, END_OF[why].trouble);
-      throw new CallTroubleError(END_OF[why].trouble ?? "service", service.id);
+      throw new CallTroubleError(END_OF[why].trouble ?? "service", service.id, error instanceof LanguageRefused ? error.language : undefined);
     }
     if (this.call !== call) {
       line.close();
@@ -426,7 +428,7 @@ export class CallController {
       case "person-words": {
         const at = call.personTurns.get(event.turnId);
         if (at === undefined) call.personTurns.set(event.turnId, this.now());
-        call.heard.add(event.turnId, event.text, this.audible(call) || (at === undefined && call.personSpokeOverVoice));
+        call.heard.add(event.turnId, event.text, event.overVoice ?? (this.audible(call) || (at === undefined && call.personSpokeOverVoice)));
         if (event.final) {
           call.personSpokeOverVoice = false;
           this.keep(call, { id: event.turnId, who: "person", text: event.text, at: at ?? this.now() });
