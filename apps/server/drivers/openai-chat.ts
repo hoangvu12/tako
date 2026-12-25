@@ -38,7 +38,7 @@ import { repairToolArguments } from "../tool-argument-repair.ts"; import { outbo
 import { KEY_REJECTED_REASON, keyRejected, noteKeyAccepted, noteKeyRejected, rejectsKey } from "../key-rejections.ts";
 import { cancelChatTool, interruptChatTurn, TOOL_CANCELLED, TOOL_INTERRUPTED, type ActiveChatTurn } from "./openai-chat-tool-cancel.ts";
 import { conversationSession, opencodeSessionHeaders } from "./opencode-session.ts";
-import { endsTurn } from "../harness/status-calls.ts";
+import { endsTurn, sendCall } from "../harness/status-calls.ts";
 
 export interface OpenAIChatMessage {
   role: "system" | "user" | "assistant" | "tool";
@@ -502,7 +502,16 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       let correctiveRounds = 0;
       const correctiveMax = options.localModel ? Math.max(turn.toolErrorCorrectiveRounds ?? 0, CORRECTIVE_ROUNDS) : turn.toolErrorCorrectiveRounds ?? CORRECTIVE_ROUNDS;
       // a text-only answer after a failed tool that does not say what failed, while rounds to fix it remain: it is not shown; the next answer is
-      const correcting = (done: Completion) => toolFailed && !done.toolCalls.length && !denials.length && !turnEntry.ending && correctiveRounds < correctiveMax && !ownsFailure(done.text);
+      const correcting = (done: Completion) => !done.toolCalls.length && mayCorrect() && !ownsUp(done.text);
+      const mayCorrect = () => toolFailed && !denials.length && !turnEntry.ending && correctiveRounds < correctiveMax;
+      let workFailed = false;
+      const sentSinceFailure: string[] = [];
+      const ownsUp = (reply: string) => [...sentSinceFailure, reply].some(ownsFailure);
+      const onlyLookupsFailed = (reply: string) => !failedChange && okCalls > 0 && ![...sentSinceFailure, reply].some((text) => claimsUnmadeChange(text, effectful));
+      const toolFailureStop = (reply: string) => {
+        stopReason = "tool_error"; lastReply = reply;
+        return new ChatProtocolError(toolFailureMessage(failedCalls, denials.filter((name) => name !== ASK_USER_TOOL)));
+      };
       const denials: string[] = [], failedCalls: string[] = [];
       let failedChange = false, okCalls = 0;
       const seenCalls = new Set<string>();
@@ -685,11 +694,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                 messages.push(assistantReply(carrier?.model ?? model, completion, reply), { role: "user", content: CORRECTIVE_ROUND });
                 continue;
               }
-              const onlyLookupsFailed = !failedChange && okCalls > 0 && !claimsUnmadeChange(reply, effectful);
-              if (denials.length || !(ownsFailure(reply) || onlyLookupsFailed)) {
-                stopReason = "tool_error"; lastReply = reply;
-                throw new ChatProtocolError(toolFailureMessage(failedCalls, denials.filter((name) => name !== ASK_USER_TOOL)));
-              }
+              if (denials.length || !(ownsUp(reply) || onlyLookupsFailed(reply))) throw toolFailureStop(reply);
             }
             if (turnEntry.asides.length) {
               if (turnEntry.ending) break;
@@ -706,13 +711,19 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           }
           if (seenCalls.size > MAX_TURN_TOOL_CALLS) { spent = `${MAX_TURN_TOOL_CALLS} tool calls`; break; }
           messages.push(assistantReply(carrier?.model ?? model, completion, completion.text || null, completion.toolCalls));
-          toolFailed = denials.length > 0; failedCalls.length = 0; failedChange = false;
+          const onlySends = completion.toolCalls.every((call) => sendCall(call.function.name, call.function.arguments).kind !== "other");
+          if (!workFailed || !onlySends) { toolFailed = denials.length > 0; failedCalls.length = 0; failedChange = false; workFailed = false; sentSinceFailure.length = 0; }
           const screenshotParts: ChatContentPart[] = [];
           const session = tools;
           const executeCall = async (call: ChatToolCall) => {
             let result: ChatToolResult;
             let started = false;
             let fatal: Error | undefined, title = call.function.name, skipRepeatCount = false;
+            const send = sendCall(call.function.name, call.function.arguments), closing = send.kind === "send" ? send.text : "";
+            if (workFailed && mayCorrect() && endsTurn(call.function.name, call.function.arguments) && (closing || sentSinceFailure.length) && !ownsUp(closing)) {
+              correctiveRounds += 1;
+              return { call, result: { ok: false, text: "" }, text: `Not sent. ${CORRECTIVE_ROUND}`, title, fatal, skipRepeatCount: true, cancelled: false, held: true };
+            }
             const callAbort = new AbortController();
             turnEntry.toolAborts.set(call.id, callAbort);
             try {
@@ -794,15 +805,18 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             const text = safeText(result.text);
             const output = preview({ ok: result.ok, result: text });
             emit({ ...base(turn.threadId, turnId), type: "item.completed", itemType: "tool", itemId: call.id, ok: result.ok, output });
-            return { call, result, text, title, fatal, skipRepeatCount, cancelled: !abort.signal.aborted && callAbort.signal.aborted && result.text === TOOL_CANCELLED };
+            return { call, result, text, title, fatal, skipRepeatCount, cancelled: !abort.signal.aborted && callAbort.signal.aborted && result.text === TOOL_CANCELLED, held: false };
           };
           let sentLast = false;
           for await (const results of chatToolBatches(completion.toolCalls, { session, signal: abort.signal,
             full: () => (turn.approvalModeNow?.() ?? turn.approvalMode) === "full", covered: approval.covered, execute: executeCall })) {
-            for (const { call, result, text, title, skipRepeatCount, cancelled } of results) {
+            for (const { call, result, text, title, skipRepeatCount, cancelled, held } of results) {
+              if (held) { messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ ok: false, result: text }) }); continue; }
+              const send = sendCall(call.function.name, call.function.arguments);
+              if (result.ok && send.kind === "send" && workFailed) sentSinceFailure.push(send.text);
               if (result.ok && endsTurn(call.function.name, call.function.arguments)) sentLast = true;
               const repeatNote = skipRepeatCount ? undefined : repeats.noteAfter(call.function.name, call.function.arguments, result), shown = skipRepeatCount ? text : repeats.shown({ id: call.id, name: call.function.name, args: call.function.arguments }, result, text, messages);
-              toolsRan += 1; steps.push({ title, ok: result.ok }); if (!result.ok && toolErrorClass(text) !== "exit_code" && !cancelled) { toolFailed = true; toolFailedEver = true; failedCalls.push(title); failedChange ||= call.function.name === ASK_USER_TOOL || effectfulCall(call.function.name, call.function.arguments); } else { okCalls += 1; if (result.ok && effectfulCall(call.function.name, call.function.arguments)) effectful += 1; }
+              toolsRan += 1; steps.push({ title, ok: result.ok }); if (!result.ok && toolErrorClass(text) !== "exit_code" && !cancelled) { toolFailed = true; toolFailedEver = true; failedCalls.push(title); workFailed ||= send.kind === "other" && !denials.includes(title); failedChange ||= call.function.name === ASK_USER_TOOL || effectfulCall(call.function.name, call.function.arguments); } else if (send.kind === "other") { okCalls += 1; if (result.ok && effectfulCall(call.function.name, call.function.arguments)) effectful += 1; }
               messages.push({ role: "tool", tool_call_id: call.id, content: repeats.record(call.id, JSON.stringify({ ok: result.ok, result: repeatNote ? `${shown}\n\n${repeatNote}` : shown })) });
               screenshotParts.push(...chatToolImages(call.id, result.images));
             }
@@ -812,7 +826,11 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             if (repeats.stopped) { stopReason = "incomplete_action"; throw new ChatProtocolError(repeats.stopped, "repeat_stopped"); }
           }
           if (screenshotParts.length) messages.push({ role: "user", content: screenshotParts });
-          if (sentLast) { ok = true; break; }
+          if (sentLast) {
+            const last = sentSinceFailure.at(-1);
+            if (last !== undefined && !ownsUp(last) && !onlyLookupsFailed(last)) throw toolFailureStop(last);
+            ok = true; break;
+          }
         }
         if (!ok) {
           // out of steps: one more request, tools refused in words, so the turn still ends on an answer
