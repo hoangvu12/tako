@@ -24,6 +24,21 @@ describe("what is using my usage", () => {
     ]);
   });
 
+  it("ranks by tokens when one automation runs on a model without a price, and keeps the costs it knows", () => {
+    const report = routineUsageReport({
+      rows: [
+        { routineId: "r1", botId: "b1", name: "Priced", week: period(1, 1, 200), month: period(4, 2, 800) },
+        { routineId: "r2", botId: "b1", name: "Unpriced", week: period(9, 0, 5_000), month: period(30, 0, 90_000) },
+      ],
+      bots: new Map([["b1", "Scout"]]), automations: [], runsRoutine: new Map(),
+    });
+    expect(report.basis).toBe("tokens");
+    expect(report.automations.map(({ name, last30Days }) => [name, last30Days])).toEqual([
+      ["Unpriced", { runs: 30, tokens: 90_000 }],
+      ["Priced", { runs: 4, usd: 2, tokens: 800 }],
+    ]);
+  });
+
   it("reads tokens when nothing has a price, and says when no automation used anything", () => {
     const tokens = routineUsageReport({
       rows: [{ routineId: "r1", botId: "b1", name: "Gone", week: period(1, 0, 500), month: period(1, 0, 500) }],
