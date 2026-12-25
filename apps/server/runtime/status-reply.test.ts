@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isStatusOnly, mayBeStatusOnly } from "./status-reply.ts";
+import { isStatusOnly, mayBeStatusOnly, statusReplyPrompt } from "./status-reply.ts";
 import type { Assignment } from "./types.ts";
 
 const root: Assignment = {
@@ -40,5 +40,6 @@ describe("which replies are asked about", () => {
   it("reads a plain ACK as status only, and anything else as needing the requester", () => {
     expect(isStatusOnly(" ack ")).toBe(true);
     for (const answer of ["NEEDS", "ACK, nothing needed", "", undefined]) expect(isStatusOnly(answer)).toBe(false);
+    expect(statusReplyPrompt("FYI", "Noted.")).toContain("<teammate_reply>\nNoted.\n</teammate_reply>");
   });
 });

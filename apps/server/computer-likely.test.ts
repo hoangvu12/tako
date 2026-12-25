@@ -39,4 +39,10 @@ describe("computer likely", () => {
     computerLikely({ ...input, botId: "unlikely", personMessage: "what is 2 + 2" });
     expect([takeComputerLikely("likely"), takeComputerLikely("likely"), takeComputerLikely("unlikely"), takeComputerLikely("never")]).toEqual([true, false, false, false]);
   });
+
+  it("does not expect it for other places, shared computers or disabled lifecycle", () => {
+    for (const override of [{ place: "local" as const }, { place: "vm" as const }, { place: "off" as const }, { ownComputer: false }, { enabled: false }]) {
+      expect(computerLikely({ ...input, ...override, personMessage: "take a screenshot" })).toBe(false);
+    }
+  });
 });

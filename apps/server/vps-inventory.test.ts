@@ -449,4 +449,17 @@ describe("managed VPS inventory", () => {
     expect(fake.calls.some((call) => call[0] === "run" && call.includes(image))).toBe(true);
     expect((await listManagedVpsComputers(CONFIG, [OWNER], fake.runner)).instances).toHaveLength(1);
   });
+
+  it("surfaces provider removal failures and never reports success", async () => {
+    const name = vpsContainerName(OWNER.botId);
+    const fake = inventoryRunner([{ id: "e".repeat(64), name }]);
+    fake.failRemove(new Error("remote daemon refused the request"));
+
+    await expect(removeManagedVpsComputer(CONFIG, [OWNER], name, name, fake.runner)).rejects.toMatchObject({
+      status: 502,
+      message: expect.stringContaining("remote daemon refused the request"),
+    });
+    const after = await listManagedVpsComputers(CONFIG, [OWNER], fake.runner);
+    expect(after.instances).toHaveLength(1);
+  });
 });

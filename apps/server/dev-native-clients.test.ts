@@ -25,4 +25,9 @@ describe("a source checkout's own OAuth clients", () => {
   it("never overrides a value the environment already has", () => {
     expect(nativeClientsFrom(file, { TAKO_OAUTH_NOTION_CLIENT_ID: "mine" }, names)).not.toHaveProperty("TAKO_OAUTH_NOTION_CLIENT_ID");
   });
+
+  it("lists every name the release bakes in", async () => {
+    const { NATIVE_CLIENT_ENVS } = await import("../../packages/shared/native-connectors.ts");
+    expect(nativeClientsFrom("TAKO_OAUTH_TRELLO_API_KEY=k", {})).toEqual(NATIVE_CLIENT_ENVS.includes("TAKO_OAUTH_TRELLO_API_KEY") ? { TAKO_OAUTH_TRELLO_API_KEY: "k" } : {});
+  });
 });

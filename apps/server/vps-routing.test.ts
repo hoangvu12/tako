@@ -188,6 +188,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       FAKE_NODE: process.execPath,
       FAKE_DESKTOP: FAKE_AGENT_DESKTOP,
       TAKO_COMPUTER_CALL_WAIT_MS: String(CALL_WAIT_MS),
+      TAKO_CLOUD_COMPUTER_IDLE_MS: "1500",
       // the server runs outside the test runner's env, so it would fetch the 50 MB embedding model on the first turn
       TAKO_MEMORY_EMBED: "0",
     };
@@ -414,6 +415,22 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       await api("POST", `${path}/control`, { action: "release" });
     }
   }, hostTimeout(30_000));
+
+  it("keeps an idle VPS running after screenshots and human control across the idle window", async () => {
+    expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps", mode: "per-bot" } })).status).toBe(200);
+    const bot = (await api("POST", "/api/bots")).body.bot;
+    expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud", cloudBackend: "vps" })).status).toBe(200);
+    const path = `/api/bots/${bot.id}/computer`;
+    const offset = readFileSync(dockerLog, "utf8").length;
+    expect((await api("POST", `${path}/screenshot`, {})).status).toBe(200);
+    expect((await api("POST", `${path}/control`, { action: "take" })).body.held).toBe(true);
+    expect((await api("POST", `${path}/control`, { action: "release" })).body.held).toBe(false);
+    expect((await botById(bot.id)).busy).toBeFalsy();
+    await new Promise((resolve) => setTimeout(resolve, 4500));
+    expect((await botById(bot.id)).busy).toBeFalsy();
+    expect((await api("GET", path)).body.ready).toBe(true);
+    expect(readFileSync(dockerLog, "utf8").slice(offset)).not.toMatch(/ssh:\/\/production-vps (?:stop|rm|kill|pause) /);
+  }, hostTimeout(15_000));
 
   it.each(["cloud", null] as const)("answers a %s turn during a slow preview without waiting on it, with the computer's tools offered", async computer => {
     expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps", mode: "per-bot" } })).status).toBe(200);

@@ -184,6 +184,8 @@ describe("skillMentions and code", () => {
 
   it("reads a long message of odd backtick runs quickly", () => {
     const text = `${Array.from({ length: 2000 }, (_, index) => "`".repeat(index + 1)).join(" ")} /standup`;
+    const started = Date.now();
     expect(skillMentions(text)).toEqual(["standup"]);
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 });

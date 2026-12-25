@@ -19,6 +19,7 @@ describe("the managed Caddy", () => {
 
   it("pins one release per platform with a sha512 from the release's checksums", () => {
     for (const [target, asset] of Object.entries(CADDY_ASSETS)) {
+      expect(asset.name).toContain(CADDY_VERSION);
       expect(asset.sha512, target).toMatch(/^[0-9a-f]{128}$/);
     }
     expect(pinnedCaddyPath(dir, "linux", "x64")).toBe(join(dir, "caddy", `${CADDY_VERSION}-linux-x64`, "caddy"));
@@ -86,10 +87,9 @@ describe("the managed Caddy", () => {
     const running = await startCaddy({ binary: fake, dataDir: dir, domain: "milo.example.com", appPort: 18799, webhookPort: 18800, settleMs: 300 });
     try {
       await expect.poll(() => existsSync(join(dir, "args.txt")), { timeout: 5_000 }).toBe(true);
-      const configFile = join(dir, "caddy", "Caddyfile");
-      expect(readFileSync(join(dir, "args.txt"), "utf8").trim()).toBe(`run --config ${configFile} --adapter caddyfile`);
-      expect(readFileSync(configFile, "utf8")).toContain("reverse_proxy 127.0.0.1:18799");
-      expect(statSync(configFile).mode & 0o077).toBe(0);
+      expect(readFileSync(join(dir, "args.txt"), "utf8").trim()).toBe(`run --config ${running.configFile} --adapter caddyfile`);
+      expect(readFileSync(running.configFile, "utf8")).toContain("reverse_proxy 127.0.0.1:18799");
+      expect(statSync(running.configFile).mode & 0o077).toBe(0);
     } finally {
       await running.stop();
     }

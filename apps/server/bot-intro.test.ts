@@ -39,6 +39,7 @@ describe("a new bot's intro words", () => {
       lastSeen: { bot: "Ledger", minutesAgo: 3 }, samples: [{ to: "Ledger", text: "can u check the vat thing" }], style: "casual",
     }));
     expect(prompt).toContain("Your name, as you write it: Edie.");
+    expect(prompt).toContain('A plain "yes" should answer every offer');
     expect(prompt).toContain("It is Monday morning for them.");
     expect(prompt).toContain("Europe/Lisbon");
     expect(prompt).toContain("You run on this Mac.");
@@ -47,10 +48,12 @@ describe("a new bot's intro words", () => {
     // their lines set only how the hello is written: what they asked other bots never reaches it
     expect(prompt).not.toContain("vat thing");
     expect(prompt).toContain("They write short, with no emoji");
+    expect(prompt).toContain("in Sentence case (capital letters where they belong, your name included) whatever case they type in");
     expect(prompt).toContain("chosen style (casual)");
     expect(prompt).toContain("not a list");
     expect(prompt).toContain("No connected apps are available to you yet; you work best with gmail");
     expect(prompt).toContain("Their other bots: Ledger (Bookkeeper).");
+    expect(prompt).toContain("never an em dash");
   });
 
 
@@ -61,5 +64,11 @@ describe("a new bot's intro words", () => {
     expect(prompt).toContain("made you from scratch");
     expect(prompt).toContain("With no lines to go on, use no emoji");
     expect(prompt).toContain("Write it in German.");
+  });
+
+  it("keeps the nod to their day to one short clause", () => {
+    const prompt = introPrompt(base());
+    expect(prompt).toContain("let it color one short clause of your first line the way a friend's would");
+    expect(prompt).toContain("never a whole sentence about their day");
   });
 });

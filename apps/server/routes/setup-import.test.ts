@@ -131,6 +131,7 @@ describe("the setup import routes", () => {
     expect(found.headers.get("cache-control")).toBe("no-store");
     const text = await found.text();
     expect(JSON.parse(text)).toMatchObject({ memory: [{ source: "claudeCode", notes: 1 }] });
+    expect(text).not.toMatch(/notion|linear/);
 
     const brought = await call("POST", "/api/setup-import", { body: { memory: true, memoryBot: bot.id } });
     expect(brought.status).toBe(200);
@@ -149,6 +150,7 @@ describe("the setup import routes", () => {
     expect((await call("POST", "/api/setup-import", { body: {} })).status).toBe(400);
     expect((await call("POST", "/api/setup-import", { body: { instructions: false, memory: false } })).status).toBe(400);
     expect((await call("POST", "/api/setup-import", { body: { instructions: true, everything: true } })).status).toBe(400);
+    expect((await call("POST", "/api/setup-import", { body: { tools: true, sources: ["claudeCode"] } })).status, "an older app still asking for MCP servers").toBe(400);
     expect((await call("POST", "/api/setup-import", { body: { instructions: "yes" } })).status).toBe(400);
     expect((await call("POST", "/api/setup-import", { body: "instructions=true", type: "text/plain" })).status).toBe(415);
   });

@@ -57,6 +57,24 @@ describe("peerAllowed", () => {
   });
 });
 
+describe("the Chief of Staff", () => {
+  const chief = { ...self, chiefOfStaff: true };
+  it("is reached by any bot, whatever sidebar section either is in", () => {
+    const clive = { id: "chief", name: "Clive", section: "Personal", chiefOfStaff: true };
+    expect(canReach(self, clive)).toBe(true);
+    expect(resolveTeammate([...fleet, clive], self, "Clive")).toEqual({ id: "chief", byName: true });
+    expect(peerRosterSystemPrompt()).toContain("Changes to other bots use your tools' for_bot_id where offered, else a Chief of Staff via coordinate_bots");
+  });
+  it("reaches every bot: sidebar sections grant and withhold nothing", () => {
+    expect(reachablePeers(fleet, chief).map(bot => bot.id)).toEqual(["writer", "coder", "elsewhere"]);
+  });
+  it("keeps explicit peer lists and hidden bots as additional restrictions", () => {
+    expect(reachablePeers(fleet, { ...chief, peers: ["elsewhere", "hidden"] }).map(bot => bot.id)).toEqual(["elsewhere"]);
+    expect(reachablePeers(fleet, { ...chief, peers: [] })).toEqual([]);
+    expect(canReach(chief, chief)).toBe(false);
+  });
+});
+
 describe("reach across departments", () => {
   it("lets any bot reach any department while peer lists and hidden bots still apply", () => {
     expect(canReach(self, fleet[4]!)).toBe(true);
@@ -69,6 +87,7 @@ describe("reach across departments", () => {
   });
 
   it("names the bot's settings only when its own peers list blocks a teammate", () => {
+    expect(PEER_ACCESS_HELP).not.toMatch(/setting|allowed peer|team membership/i);
     expect(peerAccessHelp(self)).toBe(PEER_ACCESS_HELP);
     expect(reachRefusal(self, fleet[4]!)).toBeNull();
     const narrowed = { ...self, peers: ["writer"] };
@@ -81,6 +100,12 @@ describe("reachablePeers", () => {
   it("lists every visible bot when no allow-list is set, in roster order whatever their sidebar section", () => {
     const filed = [{ id: "z", name: "Zed", section: "Zoo" }, { id: "g", name: "Gen" }, { id: "a", name: "Ann", section: "Art" }, ...fleet];
     expect(reachablePeers(filed, self).map((bot) => bot.id)).toEqual(["z", "g", "a", "writer", "coder", "elsewhere"]);
+  });
+
+  it("narrows to the allow-list in any department", () => {
+    expect(reachablePeers(fleet, { ...self, peers: ["coder"] }).map((bot) => bot.id)).toEqual(["coder"]);
+    expect(reachablePeers(fleet, { ...self, peers: ["elsewhere"] }).map((bot) => bot.id)).toEqual(["elsewhere"]);
+    expect(reachablePeers(fleet, { ...self, peers: [] })).toEqual([]);
   });
 
   it("never lists a hidden bot or the bot itself", () => {
@@ -156,6 +181,20 @@ describe("resolveTeammate", () => {
 });
 
 describe("peerRosterSystemPrompt", () => {
+  it("says how to reach other bots, granting no new authority", () => {
+    const prompt = peerRosterSystemPrompt(self);
+
+    expect(prompt).not.toMatch(/department/i);
+    expect(prompt).toContain("Bring one in with coordinate_bots when the person asked you to");
+    expect(prompt).toContain("check your own tools and the answers you already have");
+    expect(prompt).not.toMatch(/allowed peer|team membership|under Permissions/i);
+    expect(prompt).toContain("Never message a bot just to inform, thank or acknowledge");
+    expect(prompt).not.toMatch(/\b(delegate_bot|ask_bot|send_to_bot|check_delegation|wait_delegation)\b/);
+    expect(prompt).toContain("Other bots are peers with their own permissions");
+    expect(prompt).not.toContain("create_bot");
+    expect(prompt).not.toContain("Chief of Staff for the");
+  });
+
   it("says changes to other bots go through the tools or a Chief of Staff", () => {
     expect(peerRosterSystemPrompt()).toContain("Changes to other bots use your tools' for_bot_id where offered, else a Chief of Staff via coordinate_bots");
   });

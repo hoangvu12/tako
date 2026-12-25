@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { TextGenerationOptions } from "../contracts.ts";
 import { PASS } from "./table.ts";
-import { CLEAN_MAX_CHARS, CLEAN_TIMEOUT_MS, cleanedText, createVoiceRoutes, type VoiceCleanInstance, type VoiceRouteDeps } from "./voice.ts";
+import { CLEAN_MAX_CHARS, CLEAN_TIMEOUT_MS, cleanedText, cleanupPrompt, createVoiceRoutes, type VoiceCleanInstance, type VoiceRouteDeps } from "./voice.ts";
 
 const catalog = { default: "gpt-5.5", options: [{ id: "gpt-5.5", label: "GPT-5.5" }, { id: "gpt-5.5-mini", label: "GPT-5.5 mini" }] };
 
@@ -93,5 +93,11 @@ describe("voice clean-up route", () => {
 
   it("reads an answer without its curly quotes", () => {
     expect(cleanedText("“Hello, world.”")).toBe("Hello, world.");
+  });
+
+  it("builds a prompt and reads an answer without its wrapper or quotes", () => {
+    expect(cleanupPrompt("hi")).toMatch(/<dictation>\nhi\n<\/dictation>$/);
+    expect(cleanedText("“Hello, world.”")).toBe("Hello, world.");
+    expect(cleanedText("  plain  ")).toBe("plain");
   });
 });

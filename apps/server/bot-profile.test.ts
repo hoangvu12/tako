@@ -123,8 +123,8 @@ describe("look", () => {
     for (const strict of [true, false]) expect(parseBotProfilePatch({ look: "shark-hood" }, strict)).toEqual({ ok: true, patch: { look: "shark-hood" } });
   });
 
-  it("refuses a look this version does not know, naming the ones it does", () => {
-    for (const look of ["monocle"]) {
+  it("refuses a look this version does not know, a dropped hat too, naming the ones it does", () => {
+    for (const look of ["monocle", "top-hat"]) {
       const refused = parseBotProfilePatch({ look } as never, true);
       expect(refused.ok).toBe(false);
       expect(!refused.ok && refused.error).toMatch(/^look must be plain, halo, shades, .*, or shark-hood$/);

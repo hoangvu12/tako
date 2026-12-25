@@ -190,6 +190,7 @@ describe("RuntimeCoordinator: the requesting turn and its tree", () => {
     expect(w.coordinator.children("gen-1").map(c => c.id)).toEqual([node.id]);
     expect(w.coordinator.all().map(n => n.id)).toEqual(["gen-1", node.id]);
     expect(w.host.validates.at(-1)).toMatchObject({ node: { id: node.id, status: "queued" }, parent: { id: "gen-1", status: "source" } });
+    expect(w.coordinator.node(node.id)).toBeDefined();
     w.coordinator.tick();
     expect(w.host.runs).toHaveLength(1);
     const first = w.host.runs[0]!;
@@ -382,6 +383,14 @@ describe("RuntimeCoordinator: refusals", () => {
     expect(() => send(w, chief, "gen-1", undefined, tester, "Test it")).toThrow(PARENT_NOT_ACTIVE);
     w.host.validateAnswer = "The recipient is not an allowed peer of the sender";
     expect(() => send(w, chief, "gen-2", undefined, tester, "Test it")).toThrow("The recipient is not an allowed peer of the sender");
+  });
+
+  it("takes the same brief twice as two requests", () => {
+    const w = world();
+    const first = send(w, chief, "gen-1", undefined, builder, "Build it");
+    const repeat = send(w, chief, "gen-1", undefined, builder, "Build it");
+    expect(repeat.node.id).not.toBe(first.node.id);
+    expect(w.coordinator.children("gen-1")).toHaveLength(2);
   });
 });
 
@@ -1420,9 +1429,11 @@ describe("RuntimeCoordinator: outward restart policy, answerNode, continuation o
     expect(w.coordinator.parkedDirect("builder-work")).toBeUndefined();
     expect(w.coordinator.outstandingFor("chief-chat").map(n => n.id)).toEqual([node.id]);
     expect(w.coordinator.awaitingAnswer("builder-work")).toBe(true);
+    expect(w.coordinator.node(node.id)).toMatchObject({ status: "waiting", cards: ["msg-c1"] });
     expect(w.coordinator.answerNode("ghost", CONNECTED)).toBe(false);
     expect(w.coordinator.answerNode("gen-1", CONNECTED)).toBe(false);
     expect(w.coordinator.answerNode(node.id, CONNECTED)).toBe(true);
+    expect(w.coordinator.answerNode(node.id, CONNECTED)).toBe(false);
     expect(w.coordinator.answerNode(node.id, CONNECTED)).toBe(false);
     w.coordinator.tick();
     const run = w.host.runs[1]!;

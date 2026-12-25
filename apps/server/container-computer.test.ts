@@ -130,6 +130,8 @@ describe("Apple container image inspection", () => {
     ["unlabelled ARM64 despite valid AMD64", [appleImageVariant(preparedLabels, "amd64"), appleImageVariant({})]],
     ["wrong OS", [appleImageVariant(preparedLabels, "arm64", "windows")]],
     ["wrong architecture", [appleImageVariant(preparedLabels, "amd64")]],
+    ["ambiguous ARM64 variants", [appleImageVariant(preparedLabels), appleImageVariant(preparedLabels)]],
+    ["missing variants", []],
     ["an older desktop", [appleImageVariant(olderLabels)]],
     ["malformed variant", [null]],
   ])("rejects %s without authorizing recreation", async (_name, variants) => {
@@ -771,7 +773,15 @@ describe("setupCommands", () => {
     expect(args).not.toContain("--userns");
     expect(args).not.toContain("--user");
     expect(command).not.toContain("relabel=");
-    expect(containerRunArgs("container", "secret")).not.toContain("--memory-swap");
+  });
+
+  it("does not invent Docker commands when no runtime was detected", () => {
+    const commands = setupCommands(null, "darwin");
+    expect(commands.pull).toBeNull();
+    expect(commands.run).toBeNull();
+    expect(commands.start).toBeNull();
+    expect(commands.install).toContain("podman");
+    expect(commands.install).not.toContain("Docker");
   });
 
   it("publishes only the password-protected viewer and only on loopback", () => {
@@ -780,6 +790,10 @@ describe("setupCommands", () => {
     expect(command).not.toContain(" -p 6080:6901");
     expect(command).not.toContain("5900");
     expect(command).toContain("VNC_PW=CHANGE_ME");
+  });
+
+  it("offers a start command for a stopped compatible desktop", () => {
+    expect(setupCommands("docker", "linux").start).toBe(`docker start ${CONTAINER}`);
   });
 
   it("limits resources and retains only the sandbox supervisor's identity-switch caps", () => {
@@ -819,6 +833,24 @@ describe("setupCommands", () => {
       );
       expect(args).toContain("127.0.0.1::6901");
     }
+  });
+
+  it("downloads and runs the one desktop image", () => {
+    expect(setupCommands("docker", "linux").pull).toBe(`docker pull ${BOT_DESKTOP_IMAGE}`);
+    expect(setupCommands("docker", "linux").run!.endsWith(` ${BOT_DESKTOP_IMAGE}`)).toBe(true);
+  });
+
+  it("generates Apple container lifecycle commands without Docker-only flags", () => {
+    const commands = setupCommands("container", "darwin");
+    expect(commands.runtimeStart).toBe("container system start");
+    expect(commands.pull).toBe(`container image pull ${BOT_DESKTOP_IMAGE}`);
+    expect(commands.remove).toBe(`container rm --force ${CONTAINER}`);
+    expect(commands.run).toContain("--memory 4g --cpus 2 --cap-drop ALL");
+    expect(commands.run).not.toContain("--memory-swap");
+  });
+
+  it("offers the supported Podman Desktop installer on Windows", () => {
+    expect(setupCommands(null, "win32").install).toBe("winget install -e --id RedHat.Podman-Desktop");
   });
 });
 

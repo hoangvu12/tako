@@ -1,7 +1,51 @@
 import { describe, expect, it } from "vite-plus/test";
-import { agentToolAnnotations, isReadOnlyAgentTool } from "./agent-tool-policy.ts";
+import { agentToolAnnotations, isReadOnlyAgentTool, OPEN_WORLD_AGENT_READ_NAMES, READ_ONLY_AGENT_TOOL_NAMES } from "./agent-tool-policy.ts";
 
 describe("built-in agent tool read policy", () => {
+  it("includes only the reviewed local reads", () => {
+    expect([...READ_ONLY_AGENT_TOOL_NAMES]).toEqual([
+      "list_bots",
+      "get_bot",
+      "list_team_setup",
+      "list_threads",
+      "list_engines",
+      "list_models",
+      "list_devices",
+      "assignment_status",
+      "session_search",
+      "read_file",
+      "trigger_info",
+      "list_waits",
+      "skills_list",
+      "list_unread_notifications",
+      "usage_limits",
+      "list_documents",
+      "list_team_library",
+      "set_status",
+      "send_message",
+      "submit_output",
+      "read_thread",
+      "read_design",
+    ]);
+    for (const name of READ_ONLY_AGENT_TOOL_NAMES) {
+      expect(isReadOnlyAgentTool(name)).toBe(true);
+      expect(agentToolAnnotations(name)).toEqual({
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      });
+    }
+  });
+
+  it("marks the reviewed outside reads as open-world reads", () => {
+    expect([...OPEN_WORLD_AGENT_READ_NAMES]).toEqual(["web_search_many", "read_pages", "x_search", "research_search", "research_endpoint"]);
+    for (const name of OPEN_WORLD_AGENT_READ_NAMES) {
+      expect(isReadOnlyAgentTool(name)).toBe(true);
+      expect(agentToolAnnotations(name)).toEqual({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true });
+    }
+  });
+
   it.each([
     "research_call",
     "ask_bot", "delegate_bot", "check_delegation", "wait_delegation", "start_thread", "close_thread",

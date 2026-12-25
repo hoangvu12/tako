@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
+import { ComputerControl } from "./computer-control.ts";
 import { TeamComputers, teamComputerOwner } from "./team-computers.ts";
 import { teamComputerVpsTarget } from "./team-computer-vps.ts";
 import { TurnResources } from "./turn-resources.ts";
@@ -20,6 +21,14 @@ const fixture = () => {
 };
 
 describe("shared VPS computer routing", () => {
+  it("grants only Auto members the shared desktop, regardless of their legacy provider selection", () => {
+    const { registry, computer } = fixture();
+    expect(registry.forBot({ section: "Research", cloudBackend: "vps" })?.id).toBe(computer.id);
+    expect(registry.forBot({ section: "Other", cloudBackend: "vps" })).toBeUndefined();
+    for (const destination of ["off", "cloud", "local", "vm"]) expect(registry.forBot({ section: "Research", computer: destination })).toBeUndefined();
+    registry.assign(computer.id, null);
+    expect(registry.forBot({ section: "Research" })).toBeUndefined();
+  });
   it("uses one workspace-owned container and turn lock for members with different personal VPS aliases", () => {
     const { registry, computer } = fixture();
     const cfg = { vps: { sshAlias: "workspace-vps" } };
@@ -36,6 +45,16 @@ describe("shared VPS computer routing", () => {
     expect(locks.claim(targets[1]!.resource, second)).toBe(false);
     locks.release(first);
     expect(locks.claim(targets[1]!.resource, second)).toBe(true);
+  });
+  it("shares human control without exposing or releasing another viewer's lease", () => {
+    const { computer } = fixture();
+    const target = teamComputerVpsTarget({ vps: { sshAlias: "workspace-vps" } }, computer);
+    const control = new ComputerControl();
+    expect(control.acquireLease(target.ownerId, "private-first-lease").owned).toBe(true);
+    expect(control.acquireLease(target.ownerId, "private-second-lease").owned).toBe(false);
+    expect(control.releaseLease(target.ownerId, "private-second-lease").released).toBe(false);
+    expect(control.snapshot(target.ownerId).held).toBe(true);
+    expect(JSON.stringify(control.snapshot(target.ownerId))).not.toContain("lease");
   });
   it("keeps an operation on its snapshotted workspace alias when config reloads", () => {
     const { computer } = fixture();

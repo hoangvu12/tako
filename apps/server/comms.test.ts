@@ -314,6 +314,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
 
       writeFileSync(holdFile, "hold");
       const send = await startRoutine(asker.id, "hey @Helper ping");
+      expect(send.status).toBe(201);
       const run = send.body.run;
 
       let askerBot: any;
@@ -365,7 +366,8 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       const helper = await named("GeminiHelper", { section, modelSelection: HELPER });
       const asker = await named("Gemini Asker", { section, modelSelection: { instanceId: "geminiAsker", model: "gemini-3.8-flash-high" } });
 
-      await startRoutine(asker.id, "Ask the other bot for a status check.");
+      const send = await startRoutine(asker.id, "Ask the other bot for a status check.");
+      expect(send.status).toBe(201);
 
       let askerBot: any;
       let helperBot: any;
@@ -403,6 +405,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       const defaultSelection = chief.modelSelection;
 
       const send = await startRoutine(chief.id, "Create the specialist team and start the design review.");
+      expect(send.status).toBe(201);
       const threadId = send.body.run.threadId;
       let notice: any;
       await waitUntil(async () => {
@@ -435,8 +438,11 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
         modelSelection: defaultSelection,
       });
       expect(operator.chiefOfStaff).toBeFalsy();
+      const atlas = (await api("GET", "/api/bots")).body.bots.find((bot: any) => bot.id === chief.id);
+      expect(operator.composio).toEqual(atlas.composio);
       expect(operator.mcpServers).toEqual([]);
       expect(notice.teamSetupRequest.undo.created).toEqual([operator.id]);
+      expect(work.some((message: any) => message.text?.includes("Review the new onboarding flow."))).toBe(true);
     },
     60_000,
   );
@@ -448,7 +454,8 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       const helper = await named("Helper", { modelSelection: HELPER });
       const asker = await named("Asker", { modelSelection: DELEGATOR });
 
-      await startRoutine(asker.id, "hey @Helper please pick this up");
+      const send = await startRoutine(asker.id, "hey @Helper please pick this up");
+      expect(send.status).toBe(201);
 
       let askerBot: any;
       let helperBot: any;
@@ -990,7 +997,8 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       expect(approval.status).toBe(200);
       expect(approval.body.bot.approvePeerComms).toBe(true);
 
-      await startRoutine(asker.id, "hey @Helper needs approval");
+      const send = await startRoutine(asker.id, "hey @Helper needs approval");
+      expect(send.status).toBe(201);
 
       let askerBot: any;
       let helperBot: any;
@@ -1051,6 +1059,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
     const asker = await named("Asker", { modelSelection: ASKER, approvePeerComms: true, approvalMode: "ask" });
 
     const send = await startRoutine(asker.id, "hey @Helper do not allow");
+    expect(send.status).toBe(201);
     const run = send.body.run;
 
     let askerBot: any;
@@ -1083,7 +1092,8 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
     const helper = await named("Helper", { modelSelection: { instanceId: "helperTools", model: "fake-model" } });
     const asker = await named("Asker", { modelSelection: DELEGATOR });
 
-    await startRoutine(asker.id, "delegate this to @Helper please");
+    const send = await startRoutine(asker.id, "delegate this to @Helper please");
+    expect(send.status).toBe(201);
 
     let askerBot: any;
     await waitUntil(async () => {
@@ -1096,6 +1106,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
     expect(agentsLine, work.result).toBeTruthy();
     const tools = agentsLine!.slice("agents:".length).trim().split(",");
     expect(tools).toEqual(expect.arrayContaining(["list_bots", "coordinate_bots", "assignment_status", "list_threads", "start_thread"]));
+    for (const alias of ["delegate_bot", "ask_bot", "send_to_bot", "check_delegation", "wait_delegation"]) expect(tools).not.toContain(alias);
     expect(work.result).not.toContain("failed:");
   }, 45_000);
 });

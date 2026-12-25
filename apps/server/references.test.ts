@@ -98,9 +98,11 @@ describe("checkRefs", () => {
   });
 
   it("refuses a file outside the roots, through a link, or in a secret folder", async () => {
+    expect(await checkRefs([{ kind: "file", path: join(outside, "supplier-passwords.txt") }], sources)).toMatchObject({ ok: false, status: 403 });
     expect(await checkRefs([{ kind: "file", path: join(root, "notes", "supplier-link.txt") }], sources)).toMatchObject({ ok: false, status: 403 });
     expect(await checkRefs([{ kind: "file", path: join(root, "..", "elsewhere", "supplier-passwords.txt") }], sources)).toMatchObject({ ok: false, status: 403 });
     expect(await checkRefs([{ kind: "file", path: join(root, ".tako-secrets", "supplier-keys.txt") }], sources)).toMatchObject({ ok: false });
+    expect(await checkRefs([{ kind: "file", path: join(root, ".env") }], sources)).toMatchObject({ ok: false, status: 403 });
     expect(await checkRefs([{ kind: "file", path: "/etc/passwd" }], sources)).toMatchObject({ ok: false });
     expect(await checkRefs([{ kind: "file", path: join(root, "notes", "supplier-quote.txt") }], { ...sources, fileRoots: [] })).toMatchObject({ ok: false });
   });
@@ -153,6 +155,7 @@ describe("who may point at files", () => {
   const bot = store.createBot({ name: "Scout" }, { seedMessages: false });
   const owner = { kind: "loopback", trust: "owner", scopes: ["admin"] } as unknown as RequestAuth;
   const member = { kind: "session", scopes: [], session: {} } as unknown as RequestAuth;
+  const guest = { kind: "session", scopes: ["guest"], session: {} } as unknown as RequestAuth;
   const references = createReferences({
     store, documentsDir: join(base, "docs"), messageFileRoots: () => [root], attachmentsDir: join(base, "attachments"),
     filesAllowed: (auth) => auth === owner,
@@ -162,8 +165,10 @@ describe("who may point at files", () => {
   it("lets only the owner or an admin list or point at the bot's files", async () => {
     expect(references.listRoots(owner, bot.threadId, [bot.id])).toEqual([root]);
     expect(references.listRoots(member, bot.threadId, [bot.id])).toBeNull();
+    expect(references.listRoots(guest, bot.threadId, [bot.id])).toBeNull();
     expect(await checkRefs([file], references.forSend(owner, bot.threadId, [bot.id]))).toMatchObject({ ok: true });
     expect(await checkRefs([file], references.forSend(member, bot.threadId, [bot.id]))).toEqual({ ok: false, status: 403, error: FILE_REFUSED });
+    expect(await checkRefs([file], references.forSend(guest, bot.threadId, [bot.id]))).toEqual({ ok: false, status: 403, error: FILE_REFUSED });
   });
 });
 

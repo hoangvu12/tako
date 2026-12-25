@@ -28,6 +28,7 @@ describe("what a bot is told about connections that are not working right now", 
     const line = await prompt(bot);
     expect(line).toContain(" Signed out right now: the MCP server linear. When a task needs one, tell the person in one line to sign in to it in Tako's Apps; do not try its tools until then.");
     expect(line).toContain(" Assigned to this bot but not connected right now: Gmail. Do not offer or try their tools;");
+    expect(line).not.toMatch(/My Cloud|Milind|connect=/);
   });
 
   it("only of the servers the bot uses, and a server with OAuth that was never signed in counts", async () => {

@@ -901,6 +901,15 @@ describe("authenticated browser viewer relay", () => {
     vi.spyOn(runtime, "take").mockResolvedValueOnce(true);
     expect(await a.action({ type: "take" })).toEqual({ ok: true, waited: true });
   });
+  it("releases Shift-only printable keys even when keyUp contains no text", async () => {
+    const a = await open(); await a.action({ type: "take" });
+    await a.action({ type: "input_keyboard", eventType: "keyDown", key: "A", code: "KeyA", text: "A", modifiers: 8 });
+    await a.action({ type: "input_keyboard", eventType: "keyUp", key: "A", code: "KeyA", modifiers: 8 });
+    expect(nativeInput.mock.calls.map(([, options]) => JSON.parse(options.body))).toEqual([
+      { action: "input_keyboard", type: "keyDown", key: "A", code: "KeyA", text: "A" },
+      { action: "input_keyboard", type: "keyUp", key: "A", code: "KeyA" },
+    ]);
+  });
   it.each(["release", "disconnect"])("requires restart if %s leaves a native key or button held", async (ending) => {
     runtime = new BrowserRuntime(); live = new BrowserLive({ runtime });
     const a = await open(); await a.action({ type: "take" });
@@ -1248,23 +1257,27 @@ describe("a view used together with the bot", () => {
     expect(res.events("control").at(-1)).toMatchObject({ held: false, owned: true, controlling: true });
     await expect(action({ type: "input_mouse", eventType: "mousePressed", x: 10, y: 20, button: "left", clickCount: 1, modifiers: 0 })).resolves.toEqual({ ok: true });
     await expect(action({ type: "input_keyboard", eventType: "char", text: "Ada" })).resolves.toEqual({ ok: true });
+    expect(runtime.take).not.toHaveBeenCalled();
+    expect(runtime.withHumanAction).not.toHaveBeenCalled();
     expect(runtime.withSharedInput).toHaveBeenNthCalledWith(1, "profile-a", true, expect.any(Function));
     expect(runtime.personTyped).toHaveBeenCalledWith("profile-a", "https://httpbin.org/forms/post");
     expect(held.size).toBe(0);
   });
 
   it("is told another window holds the browser while someone took it there, and drives again once they hand it back", async () => {
-    const { action } = await open({ together: true });
+    const { res, action } = await open({ together: true });
     await held.set("profile-a", "someone-else");
     await expect(action({ type: "input_keyboard", eventType: "char", text: "x" })).rejects.toThrow(/Another window or device controls this browser/);
     held.delete("profile-a");
     await expect(action({ type: "input_keyboard", eventType: "char", text: "x" })).resolves.toEqual({ ok: true });
+    expect(res.events("control").length).toBeGreaterThan(0);
   });
 
   it("keeps the other views' hold rules: a view not used together takes the browser before its input goes in", async () => {
     const { action } = await open();
     await expect(action({ type: "input_keyboard", eventType: "char", text: "x" })).resolves.toEqual({ ok: true });
-    expect(held.get("profile-a")).toEqual(expect.any(String));
+    expect(runtime.take).toHaveBeenCalledWith("profile-a", expect.any(String));
+    expect(runtime.withSharedInput).not.toHaveBeenCalled();
   });
 });
 

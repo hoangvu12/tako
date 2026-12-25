@@ -337,6 +337,7 @@ it("S4 cancels queued work and the Chief's record when the person stops the conv
     expect(f.turns(f.mira.id).map((record: any) => record.planKey)).toEqual(["M-HOLD"]);
     expect(f.turns(f.clive.id).map((record: any) => record.planKey)).toEqual(["C0"]);
     expect(await f.said(job, "S4-FINAL")).toBe(0);
+    expect((await f.messages(job)).filter((message: any) => message.tool?.name === "Mira replied")).toHaveLength(0);
     expect(f.children()[0]).toMatchObject({ status: "cancelled", outcome: "stopped", executions: 0 });
     expect(f.roots()[0]).toMatchObject({ status: "cancelled", outcome: "stopped" });
   } finally {

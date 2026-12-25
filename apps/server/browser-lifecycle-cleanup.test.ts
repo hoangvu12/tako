@@ -195,6 +195,13 @@ describe("durable browser lifecycle cleanup", () => {
     }));
   });
 
+  it("uses ENOENT alone as the empty-journal state", () => {
+    const file = journal();
+    const coordinator = new BrowserCleanupCoordinator({ file, send: () => false });
+    expect(coordinator.pending()).toEqual([]);
+    expect(coordinator.hasPendingProfile("work")).toBe(false);
+  });
+
   it("runs mandatory post-config effects when the commit journal write fails", async () => {
     const file = journal();
     let writes = 0;

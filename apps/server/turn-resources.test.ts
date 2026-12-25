@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { TurnResources } from "./turn-resources.ts";
+import { TurnResources, type TurnOwner } from "./turn-resources.ts";
 
 const a = { threadId: "a", generation: "1" };
 const b = { threadId: "b", generation: "2" };
@@ -29,6 +29,21 @@ describe("thread resource ownership", () => {
     expect(leases.holder("browser:one")).toEqual(a);
     leases.release(a);
     expect(leases.holder("browser:one")).toBeUndefined();
+  });
+
+  it("onClaim fires when a turn becomes a resource's holder, not when it claims again", () => {
+    const leases = new TurnResources();
+    const seen: Array<[string, TurnOwner]> = [];
+    const stop = leases.onClaim((resource, owner) => { seen.push([resource, owner]); });
+    expect(leases.claim("browser:one", a)).toBe(true);
+    expect(leases.claim("browser:one", a)).toBe(true);
+    expect(leases.claim("browser:one", b)).toBe(false);
+    leases.release(a);
+    expect(leases.claim("browser:one", b)).toBe(true);
+    stop();
+    leases.release(b);
+    expect(leases.claim("browser:one", a)).toBe(true);
+    expect(seen).toEqual([["browser:one", a], ["browser:one", b]]);
   });
 
   it("does not release a replacement generation", () => {

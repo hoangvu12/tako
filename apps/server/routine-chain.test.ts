@@ -12,6 +12,7 @@ import {
   makesLoop,
   nextHop,
   requestedChain,
+  routineChainHost,
   wokenBy,
 } from "./routine-chain.ts";
 import { composeExecutionPrompt } from "./routine-execution.ts";
@@ -189,5 +190,11 @@ describe("a chain in the routine manager", () => {
     expect(unlinked.chain).toBeUndefined();
     expect(unlinked.checks).toBeUndefined();
     expect(() => routines.create({ name: "Both", prompt: "p", botId: "b1", schedule: every, chain: { after: [plain.id] }, probe: { kind: "script", url: "", command: "x" } })).toThrow(/cannot also have/);
+  });
+});
+
+describe("where handed reports land", () => {
+  it("uses the bot's main chat", () => {
+    expect(routineChainHost({ store: { bot: () => null }, mainThread: (id) => `main-${id}` }).handThread("b2")).toBe("main-b2");
   });
 });

@@ -4,6 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { USAGE } from "../cli-usage.ts";
 import { HEADLESS_VERBS } from "./args.ts";
 import type { HeadlessIo } from "./output.ts";
 import { runHeadless, VERB_HELP } from "./main.ts";
@@ -43,13 +44,14 @@ describe("the headless command line", () => {
     expect(human.out.join("\n")).not.toContain("sk-ant-abcdefghijklmnopqrstuv0123");
   });
 
-  it("has plain help for every verb", async () => {
+  it("has plain help for every verb, and the main usage names them", async () => {
     for (const verb of HEADLESS_VERBS) expect(VERB_HELP[verb], verb).toBeTruthy();
     const { io, out } = capture();
     expect(await runHeadless(["help", "run"], { io })).toBe(0);
     expect(out[0]).toContain("Give a bot one job and wait until it, and every teammate it asked, is done.");
     expect(await runHeadless(["team", "apply", "--help"], { io })).toBe(0);
     expect(out[1]).toContain("a second apply prints \"No changes.\"");
+    expect(USAGE).toContain("tako run BOT \"do this\"         give a bot one job and wait until it and every teammate it asked are done");
   });
 
   it("is reachable through the published entry, which keeps every other command as it was", () => {

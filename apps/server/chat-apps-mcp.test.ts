@@ -293,6 +293,10 @@ describe("mounts and probes", () => {
     expect(mcp.turnMounts({ board: board() })).toEqual({});
     await vi.waitFor(() => expect(mcp.catalog.get("board", board())?.apps).toBe(true), { timeout: 20_000 });
     expect(mcp.turnMounts({ board: board() })).toEqual({ mcpApps: { board: { extension: true } } });
+    mcp.forgetServer("board");
+    expect(mcp.turnMounts({ board: board() })).toEqual({});
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    expect(mcp.catalog.get("board", board())).toBeUndefined();
   }, 30_000);
 
   it("probes a saved URL server in the background, never starts a command server no turn would, and forgets a removed one", async () => {

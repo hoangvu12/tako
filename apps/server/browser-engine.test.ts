@@ -921,6 +921,7 @@ describe("what a bot gets", () => {
   it("attaches to Chrome only when the caller passes attach explicitly, never from the ambient process environment", () => {
     const withoutAttach = agentBrowserIntegration({ binaryPath: "/x/agent-browser", session: "bot-1", encryptionKey: "session-key", env: { PATH: "/usr/bin" } });
     expect(withoutAttach.env).not.toHaveProperty("AGENT_BROWSER_CDP");
+    expect(withoutAttach.env).not.toHaveProperty("AGENT_BROWSER_AUTO_CONNECT");
     const ambientAttempt = agentBrowserIntegration({
       binaryPath: "/x/agent-browser", session: "bot-1", encryptionKey: "session-key",
       env: { PATH: "/usr/bin", AGENT_BROWSER_CDP: "https://unrelated-browser.invalid", AGENT_BROWSER_AUTO_CONNECT: "1" },
@@ -932,6 +933,7 @@ describe("what a bot gets", () => {
       env: { PATH: "/usr/bin" }, attach: { cdpUrl: "http://127.0.0.1:9333" },
     });
     expect(attached.env.AGENT_BROWSER_CDP).toBe("http://127.0.0.1:9333");
+    expect(attached.env).not.toHaveProperty("AGENT_BROWSER_AUTO_CONNECT");
   });
 
   it("restores nothing into an attached browser and never saves its cookies", () => {
@@ -972,6 +974,8 @@ describe("what a bot gets", () => {
     expect(isTemporaryBrowserSession(session, "/data/one")).toBe(true);
     expect(isTemporaryBrowserSession(session, "/data/two")).toBe(false);
     expect(isTemporaryBrowserSession(browserSessionId("bot-a", "", "/data/one"), "/data/one")).toBe(false);
+    // No longer than the uuid form it replaced: agent-browser's socket path is capped.
+    expect(session.length).toBeLessThanOrEqual(42);
   });
 
   it("names sessions after the shared profile, else the bot, in shell-safe form", () => {

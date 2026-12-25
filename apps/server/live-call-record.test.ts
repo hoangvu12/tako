@@ -90,6 +90,13 @@ describe("titleLiveCall", () => {
     expect(deps.patchMessage).not.toHaveBeenCalled();
   });
 
+  it("keeps the row untitled when the one-shot fails", async () => {
+    const row = callRow();
+    const deps = chat([spoken("m1", "what is the weather", "call-1"), row], () => Promise.reject(new Error("timed out")));
+    await expect(titleLiveCall(deps, { threadId: "t1", row })).resolves.toBeUndefined();
+    expect(deps.patchMessage).not.toHaveBeenCalled();
+  });
+
   it("never rejects, whichever part fails: the one-shot, reading the chat or writing the patch", async () => {
     const row = callRow();
     const boom = () => { throw new Error("boom"); };

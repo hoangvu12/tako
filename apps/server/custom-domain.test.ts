@@ -46,6 +46,7 @@ describe("DNS record server address", () => {
   it("does not guess the target for containers or multiple public interfaces", () => {
     expect(customDomainIpv4(interfaces("172.17.0.2"), "")).toBeNull();
     expect(customDomainIpv4(interfaces("8.8.8.8", "1.1.1.1"), "")).toBeNull();
+    expect(customDomainIpv4({}, "")).toBeNull();
   });
 
   it("allows an explicit public proxy IP without echo services or DNS lookups", () => {

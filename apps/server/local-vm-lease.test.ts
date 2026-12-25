@@ -59,6 +59,20 @@ describe("LocalVmLease", () => {
     lease.release("thread-a");
     expect(lease.current(busy, 1_002)).toBeNull();
   });
+
+  it("reads as unowned once the turn settles, and as the new thread after a handoff", () => {
+    const lease = new LocalVmLease(100);
+    let busyBot: string | null = "bot-a";
+    const busy = (botId: string) => botId === busyBot;
+
+    lease.claim("thread-a", "bot-a", busy, 1_000);
+    busyBot = null;
+    expect(lease.current(busy, 1_010)).toBeNull();
+
+    busyBot = "bot-b";
+    lease.claim("thread-b", "bot-b", busy, 1_020);
+    expect(lease.current(busy, 1_030)).toMatchObject({ threadId: "thread-b" });
+  });
 });
 
 describe("LocalVmLeasePool", () => {

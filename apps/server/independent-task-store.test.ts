@@ -89,6 +89,8 @@ describe("independent bot task state", () => {
     try {
       expect(() => store.setAllThreadApprovalMode(bot.id, "full")).toThrow("fixture disk full");
       expect(JSON.stringify(bot)).toBe(before);
+      const restarted = new Store(selection);
+      expect(restarted.tasks(bot.id).every(task => approvalModeFor(restarted.projectBotForTask(bot.id, task.threadId)!) === "ask")).toBe(true);
     } finally { save.mockRestore(); }
   });
 

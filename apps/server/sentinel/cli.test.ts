@@ -85,6 +85,7 @@ describe("tako sentinel", () => {
   it("parses its options and defaults the output to a folder of its own, outside the data", () => {
     const parsed = parseSentinelArgs(["--data-dir", "/data/tako"], {});
     expect(parsed).toMatchObject({ dataDir: expect.stringMatching(/tako$/), out: expect.stringMatching(/tako-sentinel[\\/]data-[0-9a-f]{12}$/), json: false });
+    expect("out" in parsed && parsed.out.includes(join("data", "tako"))).toBe(false);
     expect(parseSentinelArgs(["--queue-wait", "600", "--cost", "2.5", "--json"], { TAKO_DATA_DIR: "/d" })).toMatchObject({ queueWaitMs: 600_000, costUsd: 2.5, json: true });
     expect(parseSentinelArgs(["--cost", "-1"], {})).toEqual({ error: expect.stringContaining("--cost"), json: false });
     expect(parseSentinelArgs(["--cost", ""], {})).toEqual({ error: expect.stringContaining("--cost"), json: false });

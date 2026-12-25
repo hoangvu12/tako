@@ -82,6 +82,41 @@ describe("composer drafts", () => {
     expect(restoredSendId(draftId)).toBeUndefined();
   });
 
+  it("keeps a failed send in the outbox when a newer draft exists", () => {
+    const store = memoryStore();
+    vi.stubGlobal("localStorage", store);
+    const draftId = "group:preserve:thread-b";
+    const revision = draftRevision(draftId);
+    markDraftEdited(draftId);
+    setDraft(store, draftId, "new draft");
+
+    expect(
+      recoverFailedComposerSend({
+        draftId,
+        revision,
+        sendId: "send-preserve",
+        text: "older failed send",
+        requestText: "older failed send",
+        attachments: [],
+        replyToId: "message-1",
+        threadId: "thread-b",
+      }),
+    ).toBe("outbox");
+    expect(getDraft(store, draftId)).toBe("new draft");
+    expect(failedComposerSends(draftId)).toMatchObject([
+      {
+        text: "older failed send",
+        requestText: "older failed send",
+        replyToId: "message-1",
+        threadId: "thread-b",
+      },
+    ]);
+
+    const [failed] = failedComposerSends(draftId);
+    forgetFailedComposerSend(draftId, failed.id);
+    expect(failedComposerSends(draftId)).toEqual([]);
+  });
+
   it("keeps an outbox send through a reload until it is sent or discarded", async () => {
     const store = memoryStore();
     vi.stubGlobal("localStorage", store);

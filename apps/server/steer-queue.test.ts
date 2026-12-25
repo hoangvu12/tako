@@ -98,6 +98,21 @@ describe("steer-queue module", () => {
     expect(run.mock.calls[0][3]).toMatchObject({ refs });
   });
 
+  it("drains a send once when the block check re-enters the drain", () => {
+    const bot = fakeBot("bot-reentrant-drain", "thread-reentrant-drain", false);
+    const store = fakeStore([bot]);
+    const run = vi.fn();
+    queueSteeredMessage(bot.id, bot.threadId, "Run me exactly once");
+    let nested = false;
+    const isBlocked = (): boolean => {
+      if (!nested) { nested = true; drainSteeredMessages(store, run, isBlocked); }
+      return false;
+    };
+    drainSteeredMessages(store, run, isBlocked);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(store.messages.filter((message) => message.role === "user")).toHaveLength(1);
+  });
+
   it.each([undefined, "capacity"] as const)("detects an exact owner's queued correction with reason %s", (reason) => {
     const botId = `correction-${reason ?? "busy"}`;
     const threadId = `${botId}-thread`;
@@ -563,6 +578,7 @@ describe("steer-queue module", () => {
       text: "hold that thought",
       queueId: queued.id,
     });
+    expect(store.messages[0]!.queued).toBeUndefined();
     expect(run).toHaveBeenCalledTimes(1);
     expect(_queuedCount("thread-a")).toBe(0);
   });
@@ -615,6 +631,7 @@ describe("steer-queue module", () => {
     expect(store.messages.map((m) => m.queueId)).toEqual([first.id, second.id]);
     expect(userMessage.text).toBe("second note");
     expect(run.mock.calls[0][4]).toEqual(store.messages.map((m) => m.id));
+    expect(store.messages.every((m) => !m.queued)).toBe(true);
     expect(_queuedCount("thread-b")).toBe(0);
 
     drainSteeredMessages(store, run);
@@ -656,6 +673,19 @@ describe("steer-queue module", () => {
     expect(_queuedCount("thread-cancel")).toBe(0);
   });
 
+  it("keeps reply metadata and the provider-facing reply prompt while queued", () => {
+    const bot = fakeBot("bot-reply", "thread-reply", true);
+    const store = fakeStore([bot]);
+    queueSteeredMessage(bot.id, bot.threadId, "That part", {
+      replyToId: "original-message",
+      prompt: "Reply context\nThat part",
+    });
+    bot.busy = false;
+    const run = vi.fn();
+    drainSteeredMessages(store, run);
+    expect(store.messages[0]).toMatchObject({ text: "That part", replyToId: "original-message" });
+    expect(run.mock.calls[0][2]).toBe("Reply context\nThat part");
+  });
   it("cancels a pinned-task queue after the bot switches without crossing bot ownership", () => {
     const bot = fakeBot("bot-switch-cancel", "thread-original-cancel", true);
     const queued = queueSteeredMessage(bot.id, bot.threadId, "cancel on the old task");
@@ -968,6 +998,7 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
       expect(replies[1].text).not.toContain("[The user rewound");
       const userTexts = snapshot.messages.filter((m: any) => m.role === "user").map((m: any) => m.text);
       expect(userTexts).toEqual(["first task please", "steer two", "steer three"]);
+      expect(snapshot.messages.some((m: any) => m.queued)).toBe(false);
 
       const followUp = await api("POST", `/api/bots/${bot.id}/messages`, { text: "plain follow-up" });
       expect(followUp.body.queued).toBeUndefined();

@@ -37,6 +37,18 @@ describe("telegram_watch notes", () => {
     expect(bodies(notes.map((note) => note.text))).toBe(text);
   });
 
+  it.each(["🙂".repeat(2_048), "a" + "🙂".repeat(2_047)])("keeps Unicode characters whole at either split boundary: %#", (text) => {
+    const notes = notesFor([update(101, text)], [], []);
+    expect(notes.length).toBeGreaterThan(1);
+    for (const note of notes) {
+      expect(note.text.length).toBeLessThanOrEqual(3_800);
+      expect(note.text).not.toMatch(/[\uD800-\uDFFF]/u);
+    }
+    expect(bodies(notes.map((note) => note.text))).toBe(text);
+    expect(notes.slice(0, -1).every((note) => note.offset === 0)).toBe(true);
+    expect(notes.at(-1)!.offset).toBe(102);
+  });
+
   it("for any poll, every note is bounded, keeps each character whole, sends every message whole and in order, and saves no offset past text not yet sent", () => {
     const character = fc.constantFrom("a", "Z", "x", "€", "हि", "🙂", "👍🏽", "-");
     const message = fc.array(character, { minLength: 1, maxLength: 900, size: "max" }).map((parts) => parts.join(""));

@@ -68,10 +68,13 @@ describe("custom MCP probe", () => {
       await expect(probeMcpServer(server, 5_000, undefined, options)).resolves.toMatchObject({ ok: true });
       return spawned[0]!.opts;
     };
+    const anyBot = await opts({ asBot: {} });
+    expect(anyBot).not.toHaveProperty("cwd");
     const folder = mkdtempSync(join(tmpdir(), "tako-probe-bot-"));
     try {
       expect(await opts({ asBot: { cwd: folder } })).toMatchObject({ cwd: folder });
     } finally { await removeTempDir(folder); }
+    expect((await opts({})).cwd).toBe(process.cwd());
   });
 
   it("lists a command's Whop-sized catalog and says how many tools it has", async () => {
@@ -138,6 +141,7 @@ describe("custom MCP probe", () => {
       ok: true,
       tools: [{ name: "read_notes", description: "[redacted]" }],
     });
+    expect(JSON.stringify(result)).not.toContain("very-secret-value");
   });
 });
 
@@ -210,8 +214,10 @@ describe("remote MCP probe", () => {
     const oauth = await startFakeOAuth();
     const fake = await startFakeHttpMcp({ acceptBearer: oauth.isValid, wwwAuthenticate: oauth.challenge });
     try {
+      const started = Date.now();
       const result = await probeMcpServer({ type: "http", url: fake.url, headers: {}, enabled: false }, 8_000);
       expect(result).toEqual({ ok: false, auth: "required", error: "This server needs you to sign in." });
+      expect(Date.now() - started).toBeLessThan(2_000);
     } finally {
       await fake.close();
       await oauth.close();
@@ -346,6 +352,28 @@ describe("remote MCP probe", () => {
         await expect(probeMcpServer(anonymous(fake.url), 8_000)).resolves.toEqual({ ok: true, tools: [buy] });
       } finally {
         await fake.close();
+      }
+    });
+
+    it("stays connected when the server answers the check with HTTP 400", async () => {
+      const server = createServer((req, res) => {
+        let body = "";
+        req.on("data", (chunk) => { body += chunk; }).on("end", () => {
+          const frame = JSON.parse(body || "{}") as { id?: unknown; method?: string };
+          if (frame.method === "tools/call") return void res.writeHead(400).end("bad request");
+          if (frame.method === undefined) return void res.writeHead(202).end();
+          const result = frame.method === "initialize"
+            ? { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "raw", version: "1" } }
+            : { tools: [buy] };
+          res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: frame.id, result }));
+        });
+      });
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      try {
+        await expect(probeMcpServer(anonymous(`http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`), 8_000))
+          .resolves.toEqual({ ok: true, tools: [buy] });
+      } finally {
+        await new Promise((resolve) => server.close(resolve));
       }
     });
 

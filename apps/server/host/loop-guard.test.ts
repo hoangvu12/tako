@@ -1,4 +1,10 @@
-import { describe, expect, it } from "vite-plus/test";
+// The loop guard's contract. The notice is what it always was, whatever the
+// setting. With the setting on, a turn whose shell command keeps failing the
+// same way, back to back, is told once per command; it is stopped only when
+// a stop count was asked for as well. A turn that is working (the same
+// command, a different failure), polling (the same command, succeeding with
+// the same output) or only waiting is never touched.
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { failedTurnCause } from "../../../packages/shared/failed-turn.ts";
 import { parseConfigPatch, parseStoredConfig } from "../config.ts";
@@ -531,6 +537,18 @@ describe("loop guard, one turn at a time", () => {
     expect(r.steers).toEqual([]);
   });
 
+  it("looks at nothing but tool calls and asks: a turn's stream costs it nothing", () => {
+    const r = rig();
+    for (let i = 0; i < 50; i++) r.delta();
+    r.ask();
+    r.began();
+    r.completed();
+    expect(r.state.settingsReads).toBe(0);
+    r.run();
+    expect(r.state.settingsReads).toBe(2);
+    expect(r.rows).toEqual([]);
+  });
+
   it("reads the setting on every tool call, and a streak never spans a time it was off", () => {
     const r = rig({ settings: { enabled: false } });
     r.loop(7);
@@ -601,21 +619,33 @@ describe("loop guard, what it says", () => {
       expect(r.interrupts).toHaveLength(1);
     });
 
-  it("swallows a steer that rejects, says so, and carries on to the stop", async () => {
+  it("swallows a steer that rejects or throws, says so, and carries on to the stop", async () => {
     const lost = Promise.reject(new Error("transport closed at /Users/someone/secret"));
+    // .catch() and .then(_, onRejected) both reach the promise through `then`
+    const handlers = vi.spyOn(lost, "then");
     const rejecting = rig({ settings: STOPS, steer: () => lost });
     expect(() => rejecting.loop(10)).not.toThrow();
+    expect(handlers.mock.calls.some(([, onRejected]) => typeof onRejected === "function")).toBe(true);
     expect(rejecting.steers).toHaveLength(1);
     expect(rejecting.interrupts).toHaveLength(1);
     await settled();
     expect(rejecting.logs).toContain(`[loop-guard] steer rejected: thread=${T} failures-in-a-row=5`);
     expect(rejecting.logs.join("\n")).not.toContain("transport closed");
+
+    const throwing = rig({ settings: STOPS, steer: () => { throw new Error("no adapter"); } });
+    expect(() => throwing.loop(10)).not.toThrow();
+    expect(throwing.steers).toHaveLength(1);
+    expect(throwing.interrupts).toHaveLength(1);
+    expect(throwing.logs).toContain(`[loop-guard] steer rejected: thread=${T} failures-in-a-row=5`);
   });
 
   it("swallows an interrupt that rejects, and writes no stop line for one that never began", async () => {
     const failed = Promise.reject(new Error("engine gone"));
+    const handlers = vi.spyOn(failed, "then");
     const rejecting = rig({ settings: STOPS, interrupt: () => failed });
     expect(() => rejecting.loop(12)).not.toThrow();
+    expect(handlers.mock.calls.some(([, onRejected]) => typeof onRejected === "function")).toBe(true);
+    // the Stop path ran before the engine refused: the line stands, once
     expect(rejecting.failures()).toHaveLength(1);
     expect(rejecting.interrupts).toHaveLength(1);
     await settled();
@@ -623,6 +653,12 @@ describe("loop guard, what it says", () => {
       `[loop-guard] stop sent: thread=${T} failures-in-a-row=10`,
       `[loop-guard] stop rejected: thread=${T} failures-in-a-row=10`,
     ]);
+
+    const throwing = rig({ settings: STOPS, interrupt: () => { throw new Error("no such thread"); } });
+    expect(() => throwing.loop(12)).not.toThrow();
+    expect(throwing.failures()).toEqual([]);
+    expect(throwing.interrupts).toHaveLength(1);
+    expect(throwing.logs.filter((line) => line.includes(" stop "))).toEqual([`[loop-guard] stop not sent: thread=${T} failures-in-a-row=10`]);
   });
 });
 

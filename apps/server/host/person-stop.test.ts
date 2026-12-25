@@ -103,6 +103,12 @@ describe("Stop means stop everything the request started", () => {
     await w.stop.stopThreadForPerson("b", "t");
     expect([w.stopped, w.workersStopped]).toEqual([[], []]);
   });
+
+  it("a stop with nothing running stops nothing", async () => {
+    const w = world();
+    await w.send("stop");
+    expect(w.workersStopped).toEqual([]);
+  });
 });
 
 describe("a Stop on a routine's run", () => {

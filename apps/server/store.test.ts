@@ -2173,6 +2173,24 @@ describe("Store task usage", () => {
     const bot = store.createBot();
     expect(store.addTaskUsage(bot.id, bot.threadId, { costUsd: null })).toMatchObject({ input: 0, output: 0, costUsd: null, turns: 1 });
   });
+
+  it("banks each turn's tokens and cost on the task, counting turns", () => {
+    const store = new Store(selection);
+    const bot = store.createBot();
+    expect(store.addTaskUsage(bot.id, bot.threadId, { input: 100, output: 20, costUsd: 0.01 })).toMatchObject({
+      input: 100,
+      output: 20,
+      costUsd: 0.01,
+      turns: 1,
+    });
+    expect(store.addTaskUsage(bot.id, bot.threadId, { input: 50, output: 5, costUsd: 0.005 })).toMatchObject({
+      input: 150,
+      output: 25,
+      costUsd: 0.015,
+      turns: 2,
+    });
+    expect(store.taskByThread(bot.id, bot.threadId)?.usage).toMatchObject({ input: 150, output: 25, costUsd: 0.015, turns: 2 });
+  });
 });
 
 describe("Store askedAt from before builds kept it", () => {
@@ -2533,5 +2551,31 @@ describe("soul", () => {
     store.arriving.set("wren-arriving", movedTo);
     store.createBot({ name: "Wren" }, { id: "wren-arriving" });
     expect(heard[0]).toEqual(movedTo);
+  });
+
+  it("keeps runtime revocations effective in memory even when persistence fails", () => {
+    const store = new Store(selection);
+    const bot = store.createBot();
+    store.patchBot(bot.id, { browser: true });
+    const save = vi.spyOn(store as unknown as { saveBots(bots: BotRecord[]): void }, "saveBots")
+      .mockImplementationOnce(() => { throw new Error("disk full"); });
+    expect(() => store.patchBot(bot.id, { browser: false })).toThrow("disk full");
+    expect(bot.browser).toBe(false);
+    save.mockRestore();
+  });
+});
+
+describe("Store task working folder: cloud runs", () => {
+  beforeEach(() => {
+    rmSync(DATA_DIR, { recursive: true, force: true });
+  });
+  it("a cloud run pins the default so the bot's host folder never shows for that task", () => {
+    const store = new Store(selection);
+    const bot = store.createBot();
+    store.patchBot(bot.id, { cwd: "/tmp/project-a" });
+    expect(store.pinTaskCwd(bot.id, bot.threadId)).toBe("/tmp/project-a");
+    expect(store.pinTaskCwd(bot.id, bot.threadId, undefined, { none: true })).toBeNull();
+    expect(store.taskByThread(bot.id, bot.threadId)?.cwd).toBeNull();
+    expect(store.pinTaskCwd(bot.id, bot.threadId)).toBeNull();
   });
 });

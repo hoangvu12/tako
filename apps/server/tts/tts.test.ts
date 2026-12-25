@@ -13,6 +13,13 @@ afterEach(() => {
   host.voice = true;
 });
 
+function withResolvers<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail; });
+  return { promise, resolve, reject };
+}
+
 let server: Server;
 const seen: Array<{ method: string; url: string; headers: Record<string, string>; body: string }> = [];
 let refuse: { status: number; body: unknown } | null = null;
@@ -27,6 +34,7 @@ let modelsFail = false;
 let modelsDrop = false;
 let audioVoicesFail = false;
 let stubBase = "";
+let speakStreamed: { first: Buffer; rest: Buffer; release: Promise<void> } | null = null;
 
 beforeAll(async () => {
   server = createServer((req, res) => {
@@ -71,6 +79,14 @@ beforeAll(async () => {
       }
       if (path.startsWith("/v1/voices/add/")) return send(200, { voice_id: path.split("/").at(-1) });
       if (/^\/v1\/text-to-speech\/[^/]+\/stream$/.test(path)) {
+        if (speakStreamed) {
+          const { first, rest, release } = speakStreamed;
+          speakStreamed = null;
+          res.writeHead(200, { "content-type": "audio/mpeg" });
+          res.write(first);
+          void release.then(() => res.end(rest));
+          return;
+        }
         res.writeHead(200, { "content-type": "audio/mpeg" });
         return res.end(MP3);
       }
@@ -294,6 +310,26 @@ describe("ElevenLabs", () => {
     expect(seen.at(-1)!.url).toContain("/v1/text-to-speech/v-other/stream");
   });
 
+  it("returns first audio before the clip completes", async () => {
+    const release = withResolvers<void>();
+    speakStreamed = { first: MP3.subarray(0, 4), rest: MP3.subarray(4), release: release.promise };
+    const clip = elevenlabs.synthesize("hello there", "v-1", "el-key", `${stubBase}/v1`);
+
+    const first = await clip.firstAudio;
+    expect(first.mime).toBe("audio/mpeg");
+    expect(Buffer.from(first.bytes)).toEqual(MP3.subarray(0, 4));
+    let settled = false;
+    void clip.audio.then(() => (settled = true));
+    const flushed = withResolvers<void>();
+    setImmediate(flushed.resolve);
+    await flushed.promise;
+    expect(settled).toBe(false);
+
+    release.resolve();
+    const whole = await clip.audio;
+    expect(Buffer.from(whole.bytes)).toEqual(MP3);
+  });
+
   it("surfaces the service's own refusal rather than a bare status", async () => {
     refuse = { status: 429, body: { detail: "You have exceeded your quota." } };
     const { speak } = await voice();
@@ -475,6 +511,12 @@ describe("default voice provider", () => {
   it("keeps ElevenLabs for someone whose key is already saved without a provider", async () => {
     const { voiceProvider } = await voice();
     expect(voiceProvider(cfg({ key: "saved" }), "darwin")).toBe("elevenlabs");
+  });
+
+  it("reports the built-in voice as ready for a fresh bot on a Mac", async () => {
+    if (process.platform !== "darwin") return;
+    const { describeVoice } = await voice();
+    expect(describeVoice({})).toMatchObject({ provider: "system", configured: true, ready: true });
   });
 });
 

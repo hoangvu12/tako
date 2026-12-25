@@ -80,6 +80,7 @@ describe("bundled verification skill", () => {
     const ids = skills.map((skill) => skill.manifest.id);
     expect(ids).toContain("create-verification-skill");
     expect(instructions).toContain("skill_manage");
+    expect(instructions).not.toContain("~/.tako");
   });
 
   it("requires skill authoring and an explicit creation request", () => {
@@ -135,7 +136,9 @@ describe("bundled data-dashboards skill", () => {
     expect(guide).toContain(`Tailwind classes (${minor(JSX_PAGE_LIBRARIES["@tailwindcss/browser"])})`);
   });
 
-  it("keeps the guide pointing at its template", () => {
+  it("keeps the guide short, in plain words, and pointing at its template", () => {
+    expect(guide.split("\n").length).toBeLessThanOrEqual(150);
+    expect(guide).not.toMatch(/\b(engines?|servers?)\b/i);
     expect(guide).toContain("dashboard.html");
   });
 
@@ -158,13 +161,19 @@ describe("the business workflows skill", () => {
     for (const text of ["what's 18% of 2450?", "remind me at 9:45 to post my standup notes", "Every weekday at 8am send me my top 3 priorities"]) {
       expect(picked(text), text).not.toContain("business-workflows");
     }
+    const skill = bundled.find((one) => one.manifest.id === "business-workflows")!;
+    expect(skill.instructions).toContain("design it before you build it");
+    expect(skill.instructions).toContain("that is the go-ahead: build it all now, test it, and report the plan with what you built");
+    expect(skill.instructions).toContain("Then build nothing until they answer");
   });
 });
 
 describe("the automations skill", () => {
   const bundled = loadBundledSkills(join(import.meta.dirname, "..", "..", "skills"));
   it("loads with the calendar and watch shapes, and rides no turn by the words in it", () => {
-    expect(bundled.map((skill) => skill.manifest.id)).toContain("automations");
+    const automations = bundled.find((skill) => skill.manifest.id === "automations")!;
+    expect(automations.instructions).toContain("A calendar rule (the last day of each month, the second Monday) is a `cron` schedule");
+    expect(automations.instructions).toContain("ends it after 30 days");
     for (const text of ["tell me when the new iPad ships", "remind me on the last day of every month", "Every weekday at 8am send me my top 3 priorities"]) {
       expect(selectBundledSkills(text, [], bundled).map((skill) => skill.manifest.id), text).not.toContain("automations");
     }

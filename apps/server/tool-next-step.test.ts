@@ -36,4 +36,8 @@ describe("tool failure next steps", () => {
     const ok = { content: [{ type: "text", text: "Found: 404 is the page count" }] };
     expect(withNextStepResult(ok)).toBe(ok);
   });
+
+  it("keeps every hint free of em dashes", () => {
+    for (const text of ["429", "401 Unauthorized", "403", "timed out", "not found"]) expect(nextStepHint(text)).not.toContain("\u2014");
+  });
 });

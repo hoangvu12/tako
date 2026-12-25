@@ -400,4 +400,23 @@ describe("tasks", () => {
     expect(existsSync(join(EVENTS_DIR, `${b.threadId}.ndjson`))).toBe(true);
     expect(events.filter((e) => e.type === "thread.deleted" || e.type === "bot")).toEqual([]);
   });
+
+  it("returns the task it named, so a caller knows which title it may replace", async () => {
+    const { store } = await freshStore();
+    const bot = store.createBot();
+    const task = store.createTask(bot.id)!;
+    const titled = store.titleTaskFromFirstMessage(bot.id, "Audit the payroll", task.threadId);
+    expect(titled?.threadId).toBe(task.threadId);
+    expect(titled?.title).toBe("Audit the payroll");
+    expect(store.titleTaskFromFirstMessage(bot.id, "a second message", task.threadId)).toBeNull();
+  });
+
+  it("names a task from the first line as typed; nothing in the words is stripped", async () => {
+    const { store, titleFromMessage } = await freshStore();
+    const bot = store.createBot();
+    const task = store.createTask(bot.id)!;
+    expect(store.titleTaskFromFirstMessage(bot.id, "Compare monthly sales\nKeep the chart", task.threadId)?.title).toBe("Compare monthly sales");
+    const typed = "<note>{bad}</note>";
+    expect(titleFromMessage(`${typed}\nKeep this visible`)).toBe(typed);
+  });
 });

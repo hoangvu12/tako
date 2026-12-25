@@ -20,6 +20,7 @@ describe("peerDeliveryReceipt", () => {
       taskId: "task-1",
       requestId: "req-1",
     });
+    expect(receipt.detail).not.toMatch(/[\n\u2028]/);
   });
 
   it("clips a runaway detail and never emits an empty one", () => {

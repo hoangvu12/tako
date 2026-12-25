@@ -57,4 +57,11 @@ describe("recoveryPromptFor", () => {
     expect(recoveryPromptFor({ recoveryText: "what now?", currentText: "what now?", failure: "before-accept" }))
       .toEqual({ text: "what now?", replayed: false });
   });
+
+  it("sends the turn UNCHANGED after acceptance, never a second copy", () => {
+    for (const failure of ["after-accept", "unknown"] as const) {
+      expect(recoveryPromptFor({ recoveryText: replay, currentText: "what now?", failure }))
+        .toEqual({ text: "what now?", replayed: false });
+    }
+  });
 });

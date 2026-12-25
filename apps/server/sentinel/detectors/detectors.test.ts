@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { DetectorConfig, SentinelRecord } from "../types.ts";
 import { cost } from "./cost.ts";
+import { DETECTORS } from "./index.ts";
 import { queueWait } from "./queue-wait.ts";
 import { retryLoop } from "./retry-loop.ts";
 import { toolError } from "./tool-error.ts";
@@ -104,5 +105,9 @@ describe("sentinel detectors", () => {
     expect(loop[0]!.title.length).toBe(160);
     const [stop] = turnStop.detect([turn("e1", { ok: false, stopReason: long })], config);
     expect(stop!.title.length).toBe(160);
+  });
+
+  it("runs every detector", () => {
+    expect(DETECTORS.map((d) => d.name)).toEqual(["tool_error", "turn_stop", "queue_wait", "cost", "retry_loop"]);
   });
 });

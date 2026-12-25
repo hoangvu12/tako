@@ -37,6 +37,11 @@ it.each(["€", "नमस्ते", "🙂"])("preserves stderr %s split across
   expect(await run()).toEqual({ ok: false, error: `The script stopped with exit code 2: ${text}` });
 });
 
+it("preserves ASCII and whole UTF-8 chunks", async () => {
+  scriptOutput([Buffer.from("Report: "), Buffer.from("€12 · नमस्ते 🙂\n")]);
+  expect(await run()).toEqual({ ok: true, output: "Report: €12 · नमस्ते 🙂\n" });
+});
+
 it("flushes a trailing incomplete UTF-8 sequence when stdout ends", async () => {
   scriptOutput([Buffer.from([0xe2]), Buffer.from([0x82])]);
   expect(await run()).toEqual({ ok: true, output: "�" });

@@ -11,9 +11,15 @@ describe("screenTouchingTool", () => {
     expect(screenTouchingTool("mcp__browser__browser_navigate")).toBe(true);
   });
 
-  it("counts agent-browser's tools", () => {
+  it("counts agent-browser's tools, which the engine swap left out", () => {
     expect(screenTouchingTool("mcp__browser__agent_browser_open")).toBe(true);
     expect(screenTouchingTool("agent_browser_click")).toBe(true);
+    expect(screenTouchingTool("agent_browser_fill")).toBe(true);
+    expect(screenTouchingTool("agent_browser_type")).toBe(true);
+    expect(screenTouchingTool("agent_browser_press")).toBe(true);
+    expect(screenTouchingTool("agent_browser_select")).toBe(true);
+    expect(screenTouchingTool("agent_browser_check")).toBe(true);
+    expect(screenTouchingTool("agent_browser_screenshot")).toBe(true);
   });
 
   it("still leaves agent-browser's read-only tools and waits out", () => {
@@ -30,6 +36,12 @@ describe("screenTouchingTool", () => {
     expect(screenSurfaceForTool("browser__agent_browser_open")).toBe("browser");
     expect(screenTouchingTool("computer__screenshot")).toBe(true);
     expect(screenSurfaceForTool("computer__screenshot")).toBe("computer");
+  });
+
+  it("keeps read-only tools out whatever prefix they arrive with", () => {
+    expect(screenTouchingTool("browser__agent_browser_snapshot")).toBe(false);
+    expect(screenTouchingTool("browser__agent_browser_read")).toBe(false);
+    expect(screenTouchingTool("computer__computer_status")).toBe(false);
   });
 
   it.each(["local_vm", "computer-use", "vm2", `v${"m".repeat(31)}`])(

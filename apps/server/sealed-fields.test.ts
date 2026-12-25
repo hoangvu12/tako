@@ -87,13 +87,14 @@ describe("API keys in a settings patch", () => {
 });
 
 describe("the server's signed sealing key", () => {
-  it("names its identity, and every secret stays out of the logs", async () => {
+  it("is signed by the identity it names, and every secret stays out of the logs", async () => {
     const lines: string[] = [];
     const spies = (["log", "info", "warn", "error", "debug"] as const).map((level) => vi.spyOn(console, level).mockImplementation((...args: unknown[]) => { lines.push(args.map(String).join(" ")); }));
     try {
       const sealer = createCardSealer();
       const key = sealer.publicKey();
       expect(key.identity).toBe(sealer.identity());
+      expect(key.signature).toMatch(/^[A-Za-z0-9_-]{86}$/u);
       const sealed = await sealValues({ password: PASSWORD, totp: "JBSWY3DPEHPK3PXP" }, key, "login.card", ["b", "t", "m"]);
       await unsealFields({ sealed }, { auth: forwarded, sealer, purpose: "login.card", target: ["b", "t", "m"], fields: ["password", "totp"] });
       await unsealFields({ sealed }, { auth: forwarded, sealer, purpose: "login.card", target: ["b", "t", "x"], fields: ["password", "totp"] });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { MID_CHAT_NOTE } from "./turn-clock.ts";
-import { askedElsewhereAt, gapWords, GREETING_GAP_MS, personClock, previousPersonMessageAt, QUIET_GAP_MS, quietGapNote, withoutStaleGreeting, withoutStaleGreetingIn } from "./turn-gap.ts";
+import { askedElsewhereAt, gapWords, GREETING_GAP_MS, greetingFits, personClock, previousPersonMessageAt, QUIET_GAP_MS, quietGapNote, withoutStaleGreeting, withoutStaleGreetingIn } from "./turn-gap.ts";
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
@@ -74,6 +74,12 @@ describe("personClock", () => {
     expect(quiet(personClock(now, "Asia/Kolkata", now - 3 * DAY, now - 60_000)), "a long-quiet chat reopened mid-session elsewhere").toBe(true);
     expect(personClock(now, "Asia/Kolkata", now - 3 * DAY, now - 60_000)).toContain("previous message in this chat was 3 days ago");
     expect(askedElsewhereAt(undefined, "new")).toBeNull();
+  });
+
+  it("allows a greeting from four hours of quiet on", () => {
+    expect(greetingFits(null, now)).toBe(true);
+    expect(greetingFits(now - GREETING_GAP_MS + 1, now)).toBe(false);
+    expect(greetingFits(now - GREETING_GAP_MS, now)).toBe(true);
   });
 });
 

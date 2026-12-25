@@ -118,6 +118,7 @@ describe("reviewed Chief team setup", () => {
     const request = h.propose([{ action: "update", botId: h.peer.id, fields: { chiefOfStaff: true } }, { action: "update", botId: h.chief.id, fields: { chiefOfStaff: false } }]);
     expect(request.detail).toContain("Chief of Staff: No → Yes");
     expect(request.detail).toContain("Oversees and coordinates every bot");
+    expect(request.detail).not.toMatch(/department/i);
     expect(h.store.bots).toEqual(before);
     expect((await h.resolve(request.requestId, "deny"))?.result.state).toBe("denied");
     expect(h.store.bots).toEqual(before);
@@ -231,6 +232,7 @@ describe("reviewed Chief team setup", () => {
     const h = harness();
     const request = h.propose([specialist("Mira", "Research"), specialist("Patch", "Engineering", { instanceId: "codex", model: "gpt-fixture" }), specialist("Quill", "Growth")], ["Research", "Growth"]);
     expect(request.detail).toContain('Create sidebar sections: "Research", "Growth"');
+    expect(request.detail).not.toMatch(/department|Authorize/);
     expect(h.store.bots).toHaveLength(2);
     expect((await h.resolve(request.requestId))?.result.bots).toHaveLength(3);
   });
@@ -358,6 +360,14 @@ describe("reviewed Chief team setup", () => {
     expect(card.detail).toContain('Title: "Researcher" → "Research lead"');
     expect(card.detail).toContain('Sidebar section: "Work" → "Engineering"');
     expect(card.detail).toContain("Default AI and model: claude/sonnet (no variant) → codex/gpt-fixture (no variant)");
+  });
+  it("shows the model variant on the current selection and its absence on the proposed one", () => {
+    const h = harness();
+    h.peer.modelSelection = { instanceId: "claude", model: "sonnet", variant: "high" };
+    const card = h.propose([{ action: "update", botId: h.peer.id, fields: {
+      modelSelection: { instanceId: "codex", model: "gpt-fixture" },
+    } }]);
+    expect(card.detail).toContain("Default AI and model: claude/sonnet (variant high) → codex/gpt-fixture (no variant)");
   });
 });
 

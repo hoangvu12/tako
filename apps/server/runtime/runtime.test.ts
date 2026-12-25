@@ -801,6 +801,18 @@ describe("Runtime: what the host relies on for the new modes and openers", () =>
     expect(w.runtime.poll({ runId: "run-3" }).items).toEqual([]);
     invariants(w);
   });
+  it("the same words as work and as a consultation are two requests", async () => {
+    const w = world();
+    const root = w.runtime.begin(beginReq());
+    const work = ok(w.runtime.enqueue(toBot("builder", root.id, "Is the export done?")));
+    const consult = ok(w.runtime.enqueue(toBot("builder", root.id, "Is the export done?", { mode: "consult" })));
+    expect(consult.id).not.toBe(work.id);
+    expect(consult).toMatchObject({ mode: "consult", reply: "resume" });
+    w.runtime.tick(); await flush(); w.runtime.tick(); await flush();
+    w.runtime.end(root.id, { ok: true, text: "" });
+    w.runtime.tick(); await flush();
+    invariants(w);
+  });
 });
 
 describe("Runtime: a root's later executions (every turn a root)", () => {

@@ -239,6 +239,12 @@ describe("surfacePrompt", () => {
     expect(text).not.toMatch(/happens on the cloud computer/);
   });
 
+  it.each(["local", "vm", "cloud", "browser"] as const)("keeps screen work on the actual %s tools", (place) => {
+    const text = surfacePrompt({ computer: place === "browser" ? null : place, browser: place === "browser" });
+    expect(text).toContain("For screen and web work use these tools, not your engine's own desktop or browser tools");
+    expect(text).toContain("Never act on one computer in place of another or call it by another's name.");
+  });
+
   it("explains unavailable tools, and carries the note", () => {
     expect(surfacePrompt({ computer: null, browser: false })).toContain("No computer or built-in browser tools are mounted");
     expect(surfacePrompt({ computer: null, browser: false }, { note: " NOTE." })).toBe(" NOTE.");

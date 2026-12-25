@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { DEFAULT_EVENT_KINDS, sseFrames, wantFrame } from "./events.ts";
+import { DEFAULT_EVENT_KINDS, frameThreads, sseFrames, wantFrame } from "./events.ts";
 import { runHeadless } from "./main.ts";
 import type { HeadlessIo } from "./output.ts";
 
@@ -22,6 +22,13 @@ describe("which frames are printed", () => {
     expect(wantFrame({ kind: "runtime", event: { threadId: "t1" } }, kinds, threads)).toBe(false);
     expect(wantFrame({ kind: "runtime", event: { threadId: "t1" } }, new Set(["runtime"]), threads)).toBe(true);
     expect(wantFrame({ kind: "config" }, new Set(["config"]), threads)).toBe(false);
+  });
+
+  it("knows the conversations a frame is about", () => {
+    expect(frameThreads({ kind: "message", threadId: "t1" })).toEqual(["t1"]);
+    expect(frameThreads({ kind: "runtime", event: { threadId: "t2" } })).toEqual(["t2"]);
+    expect(frameThreads({ kind: "bot", bot: { threadId: "t3", tasks: [{ threadId: "t4" }] } })).toEqual(["t3", "t4"]);
+    expect(frameThreads({ kind: "config" })).toEqual([]);
   });
 });
 

@@ -25,6 +25,11 @@ function fakeFetch(routes: Array<[string, number, string]>) {
 }
 
 describe("syndication", () => {
+  it("derives the embed token the way X's embed script does", () => {
+    expect(syndicationToken("20")).toBe(((20 / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, ""));
+    expect(syndicationToken(POST_ID)).toMatch(/^[a-z0-9]+$/);
+  });
+
   it("reads a post with its counts, author and quoted post", async () => {
     const fetcher = fakeFetch([["https://cdn.syndication.twimg.com/tweet-result", 200, fixture("syndication-openai.json")]]);
     const { post } = await createSyndicationProvider({ fetcher }).post!({ id: POST_ID, replies: false }, call);

@@ -168,6 +168,8 @@ it("work queued for a bot busy elsewhere does not blame a card that holds no slo
 
   await f.say(f.chief.threadId, "GET-MAIL please", f.chief.id);
   await f.said(f.chief.threadId, "HANDED: Postie is on it.");
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  expect((await f.messages(f.chief.threadId)).filter((message) => String(message.tool?.name ?? "").includes("behind your"))).toEqual([]);
   writeFileSync(gate, "go");
   await f.said(task.threadId, "FREE: the other job is done.");
 }), hostTimeout(90_000));

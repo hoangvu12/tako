@@ -55,6 +55,19 @@ describe("the talking style in every bot's prompt", () => {
     expect(warm.stable).not.toBe(casual.stable);
   });
 
+  it("makes a longer answer easy to scan in every style, and still keeps a short question short", () => {
+    for (const style of TALKING_STYLES) {
+      const text = buildSystemPrompt("You are Kiwi.", "", [], undefined, { talkingStyle: style }).text;
+      for (const rule of [
+        "A longer answer (several parts, steps, numbers or options): the point in one plain sentence, then short bullets or a numbered list, one idea per line",
+        "their to-dos and blockers get their own short list",
+        "Brief means fewer ideas, not clipped sentences",
+        "a yes/no one gets a sentence or two, not a definition",
+      ]) expect(text, style).toContain(rule);
+      expect(guide(style)).not.toContain(String.fromCharCode(0x2014));
+    }
+  });
+
   it("keeps each guide to its own tone, with a few varied examples and no counts of words or bubbles", () => {
     for (const style of TALKING_STYLES) {
       const examples = guide(style).split("### Examples")[1]!.split("\n").filter((line) => line.startsWith("- "));

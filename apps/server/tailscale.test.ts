@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { classifyTailscaleStderr, parseTailscaleStatus } from "./tailscale.ts";
+import { classifyTailscaleStderr, explainTailscaleFailure, parseTailscaleStatus } from "./tailscale.ts";
 
 describe("tailscale helpers", () => {
   it("reads the MagicDNS name, addresses and state from status --json", () => {
@@ -19,5 +19,9 @@ describe("tailscale helpers", () => {
     expect(classifyTailscaleStderr("Access denied: serve config denied; use 'sudo tailscale set --operator=USER'")).toBe("needs-operator");
     expect(classifyTailscaleStderr("error: HTTPS is not enabled for this tailnet")).toBe("https-not-enabled");
     expect(classifyTailscaleStderr("something else entirely")).toBe("unknown");
+    for (const reason of ["not-installed", "not-logged-in", "not-running", "no-magicdns", "needs-operator", "https-not-enabled", "unknown"] as const) {
+      expect(explainTailscaleFailure(reason).length).toBeGreaterThan(20);
+      expect(explainTailscaleFailure(reason)).not.toContain("tskey");
+    }
   });
 });

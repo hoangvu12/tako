@@ -214,6 +214,7 @@ describe("peer allow-list", () => {
       const systemPrompt = String(dump.systemPrompt);
       expect(systemPrompt).not.toContain(quill.id);
       expect(systemPrompt).not.toContain(patch.id);
+      expect(systemPrompt).not.toContain("Team availability");
       expect(systemPrompt).toContain("Bring one in with coordinate_bots");
       expect(systemPrompt).toContain("that needs no extra OK, even for several bots");
       expect(systemPrompt).toContain("Other bots are peers with their own permissions");
@@ -283,7 +284,8 @@ describe("peer allow-list", () => {
 
   it("re-checks the allow-list after the approval card, not just before it", async () => {
     await hideSeededBot();
-    const asker = await createBot("Iris", "plain");
+    // On the dump fixture: the real per-turn comms token is only readable from a bot's MCP config.
+    const asker = await createBot("Iris", "asker");
     const helper = await createBot("Hedge", "plain");
 
     try {
@@ -350,6 +352,8 @@ describe("peer allow-list", () => {
 
       expect(widened.status).toBe(200);
       expect(await botState(bound.id)).toMatchObject({ peers: [peer.id, other.id], approvePeerComms: false, alwaysAllow: ["Bash", "Bash:curl"] });
+      expect((await api("PATCH", `/api/bots/${bound.id}`, { peers: null, acknowledgePeerScope: true })).status).toBe(200);
+      expect(await botPeers(bound.id)).toBeUndefined();
       expect((await botState(held.id))?.busy).toBe(true);
     } finally {
       for (const bot of [held, bound, peer, other]) {

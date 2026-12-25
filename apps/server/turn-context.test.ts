@@ -206,4 +206,20 @@ describe("tool history in an inline replay", () => {
     const greeted = [{ role: "assistant" as const, text: "Hey — I'm Wren." }, { role: "assistant" as const, text: "[ran: Read (ok)]" }];
     expect(engineIsFresh({ instanceId: "codex", lastInstanceId: "claude", resumeCursors: { claude: "s1" }, transcript: greeted })).toBe(false);
   });
+
+  it("leaves the fresh-engine decision untouched", () => {
+    const cases = [
+      { instanceId: "claude", lastInstanceId: "claude", resumeCursors: { claude: "s1" } },
+      { instanceId: "pi", lastInstanceId: "pi", resumeCursors: {} },
+      { instanceId: "claude", lastInstanceId: "antigravity", resumeCursors: { claude: "old", antigravity: "s2" } },
+      { instanceId: "claude", lastInstanceId: undefined, resumeCursors: { claude: "s1" } },
+      { instanceId: "codex", lastInstanceId: undefined, resumeCursors: { claude: "s1" } },
+    ];
+    for (const input of cases) {
+      expect(engineIsFresh({ ...input, transcript: replay(ON).inline })).toBe(engineIsFresh({ ...input, transcript: plain }));
+    }
+    // a tool line is never a user turn: a greeting plus tool calls is still nothing to join
+    const greeted = [{ role: "assistant" as const, text: "Hey — I'm Wren." }, { role: "assistant" as const, text: "[ran: Read (ok)]" }];
+    expect(engineIsFresh({ instanceId: "codex", lastInstanceId: "claude", resumeCursors: { claude: "s1" }, transcript: greeted })).toBe(false);
+  });
 });

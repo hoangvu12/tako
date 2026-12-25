@@ -80,5 +80,6 @@ describe("bot folder", () => {
     expect(block.startsWith("\n\n")).toBe(true);
     expect(block).toContain("--- BEGIN STANDING INSTRUCTIONS (SOUL.md, 9 bytes) ---\nBe brief.\n--- END STANDING INSTRUCTIONS ---");
     expect(block).toContain("proposed changes apply only after the user confirms");
+    expect(block).not.toContain("propose_profile");
   });
 });

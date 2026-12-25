@@ -34,6 +34,7 @@ const MAPPINGS: Array<[ConfigCredentialTargetId, CredentialConfig]> = [
 describe("credential request allowlist", () => {
   it("accepts only declared own ids", () => {
     expect(isCredentialTargetId("xaiApiKey")).toBe(true);
+    expect(isCredentialTargetId("boxToken")).toBe(false);
     expect(isCredentialTargetId(CUSTOM_SECRET_TARGET)).toBe(false);
     expect(isCredentialTargetId("__proto__")).toBe(false);
     expect(isCredentialTargetId({ toString: () => "xaiApiKey" })).toBe(false);
@@ -62,6 +63,7 @@ describe("credential request allowlist", () => {
     expect(credentialSaveRequest("onePasswordToken", "ops_fake")).toEqual({ path: "/api/logins/1password", method: "POST", body: { token: "ops_fake" } });
     expect(credentialIsConfigured({ onePassword: { connected: true } }, "onePasswordToken")).toBe(true);
     expect(credentialIsConfigured({}, "onePasswordToken")).toBe(false);
+    expect(CREDENTIAL_TARGETS.onePasswordToken).toMatchObject({ placeholder: "ops_…", helpUrl: "https://developer.1password.com/docs/service-accounts/get-started/" });
   });
 
   it("checks configured state without exposing values", () => {
@@ -81,6 +83,10 @@ describe("credential request allowlist", () => {
     expect(isPendingCustomSecretRequest(card, "Stripe webhook secret")).toBe(false);
     expect(isPendingCustomSecretRequest({ ...card, secret: { ...card.secret, provided: true } }, "Stripe secret key")).toBe(false);
     expect(isPendingCustomSecretRequest({ ...card, secret: { ...card.secret, target: "xaiApiKey" } }, "Stripe secret key")).toBe(false);
+  });
+
+  it("says the OpenCode key is for Zen and Go only", () => {
+    expect(CREDENTIAL_TARGETS.opencodeGoApiKey.description).toBe("Used for OpenCode Zen and Go.");
   });
 
   it("preserves the original save or decline outcome when retrying", () => {

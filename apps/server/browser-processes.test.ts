@@ -444,6 +444,7 @@ describe("a browser on Windows", () => {
       await releaseBrowserProfile(dir, process.execPath, process.execPath);
       expect(killed(), "its daemon's browser is kept").toEqual([]);
       if (!missed) expect(listed(), "the second turn finds the kept browser without listing again").toHaveLength(1);
+      else expect(listed().length, "a read that ran out of time lists once more, never every turn").toBeLessThanOrEqual(2);
       rmSync(join(dir, "lockfile"), { recursive: true, force: true });
       await releaseBrowserProfile(dir);
       mkdirSync(join(dir, "lockfile"));

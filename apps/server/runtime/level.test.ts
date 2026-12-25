@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { ENGINE_KINDS, engineCapabilities } from "./capabilities.ts";
 import { assignmentLevel, type LevelInput } from "./level.ts";
-import type { Level } from "./types.ts";
+import type { Level, LevelSource } from "./types.ts";
 
 const input = (over: Partial<LevelInput>): LevelInput =>
   ({ own: "ask", chief: "full", origin: "person", chiefLineage: true, driverKind: "claudeAgent", ...over });
@@ -62,5 +63,32 @@ describe("assignmentLevel", () => {
       expect(level({ own: "auto", chief: "full", driverKind: "antigravityAgent" })).toEqual({ level: "full", source: "chief" });
       expect(level({ own: "auto", chief: "full", driverKind: "kimiAgent" })).toEqual({ level: "full", source: "chief" });
     });
+
+    it("agrees with the capability flags for every engine that has a row", () => {
+      const expected = (inherited: Level, driverKind: string): { level: Level; source: LevelSource } => {
+        const caps = engineCapabilities(driverKind);
+        const runs: Record<Level, boolean> = { ask: true, edits: caps.edits, auto: caps.nativeReviewer, full: caps.full, custom: false };
+        const from = TRAVELS.indexOf(inherited);
+        for (let i = from; i >= 0; i--) {
+          const candidate = TRAVELS[i]!;
+          if (!runs[candidate]) continue;
+          if (candidate === "ask") return { level: "ask", source: "engine_cap" };
+          return { level: candidate, source: i === from ? "chief" : "engine_cap" };
+        }
+        throw new Error("unreachable: every engine asks");
+      };
+      expect(ENGINE_KINDS.length).toBeGreaterThan(0);
+      for (const driverKind of ENGINE_KINDS) {
+        for (const chief of ["edits", "auto", "full"] as const) {
+          expect(level({ own: "ask", chief, driverKind }), `${driverKind} inheriting ${chief}`).toEqual(expected(chief, driverKind));
+        }
+      }
+    });
+  });
+
+  it("is pure: the same input gives the same answer and the input is untouched", () => {
+    const frozen = Object.freeze(input({ own: "edits", chief: "full", driverKind: "geminiAgent" }));
+    expect(assignmentLevel(frozen)).toEqual(assignmentLevel(frozen));
+    expect(frozen).toEqual(input({ own: "edits", chief: "full", driverKind: "geminiAgent" }));
   });
 });

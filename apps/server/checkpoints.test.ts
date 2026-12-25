@@ -104,6 +104,7 @@ describe("snapshot", () => {
     await snapshot(bot, cwd, "turn 2");
     await drain(bot, cwd);
     expect(() => userGit(shadow, "cat-file", "-e", oldBlob)).not.toThrow();
+    expect(GC_EVERY_COMMITS).toBeGreaterThan(3);
     for (let turn = 3; turn < GC_EVERY_COMMITS; turn += 1) {
       writeFileSync(join(cwd, "a.txt"), `payload ${turn}`);
       expect(await snapshot(bot, cwd, `turn ${turn}`)).toMatch(/^[0-9a-f]{40}$/);

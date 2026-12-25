@@ -280,6 +280,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     start({ text }, { TAKO_GATE_BUDGET: "0", TAKO_GATE_TOOL_SCOPE: JSON.stringify({ allow: ["mcp:shop:*"], deny: ["mcp:shop:write"] }) }, SCOPED_UPSTREAM);
     expect((await call("write")).error).toMatchObject({ code: -32602 });
     expect((await call("read", 2)).result.content[0].text).toBe(text);
+    expect(existsSync(join(scratch, "spill"))).toBe(false);
   });
 
   it.each(["{", "null", '{"allow":null}'])("exits on invalid scope %s before starting the upstream", async (scope) => {
@@ -376,5 +377,11 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     start(catalog, { TAKO_GATE_BUDGET: "0" }, LISTING_UPSTREAM);
     send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
     expect(JSON.parse(await nextLine()).result).toEqual(catalog);
+  });
+
+  it("strips policy from the upstream environment without losing its own configuration", async () => {
+    start({}, selected, SCOPED_UPSTREAM);
+    send({ jsonrpc: "2.0", id: 1, method: "peek" });
+    expect(JSON.parse(await nextLine()).result).toEqual({ scope: null, upstreamOnly: "yes" });
   });
 });

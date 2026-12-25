@@ -548,6 +548,7 @@ describe("floorVerdict", () => {
     expect(floorVerdict("rm -rf /")).toEqual({ rule: "delete-root", label: "recursive delete of the filesystem root" });
     expect(floorVerdict("rm -rf ~")).toEqual({ rule: "delete-home", label: "recursive delete of the home directory" });
     expect(floorVerdict("sudo rm -rf /etc/")).toEqual({ rule: "delete-system-directory", label: "recursive delete of /etc" });
+    expect(floorVerdict("rd /s /q C:\\Windows", "win32")?.label).toBe("recursive delete of a Windows system folder (Windows)");
     expect(floorVerdict("mkfs.ext4 /dev/sda1")?.label).toBe("formatting a disk");
     expect(floorVerdict("dd if=x of=/dev/sda")?.label).toBe("overwriting a disk device");
     expect(floorVerdict(":(){ :|:& };:")?.label).toBe("a fork bomb");
@@ -602,5 +603,11 @@ describe("floorVerdict", () => {
     for (const command of odd) expect(floorVerdict(command), command.slice(0, 40)).toBeNull();
     expect(floorVerdict(undefined as unknown as string)).toBeNull();
     expect(floorVerdict(42 as unknown as string)).toBeNull();
+  });
+
+  it("does not evaluate a cmd, PowerShell or Git Bash spelling on macOS or Linux", () => {
+    const windowsOnly = BLOCKED.filter(([, , platform]) => platform === "win32");
+    expect(windowsOnly.length).toBeGreaterThan(0);
+    for (const [command] of windowsOnly) for (const host of POSIX) expect(floorVerdict(command, host), `${host}: ${command}`).toBeNull();
   });
 });

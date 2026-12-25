@@ -156,6 +156,15 @@ describe("message-db", () => {
     }
   });
 
+  it("deleteThread removes rows and state", () => {
+    insertMessage("t4", msg("m1", "gone soon"));
+    setActiveLeaf("t4", "m1");
+    deleteThread("t4");
+    const thread = readThread("t4", legacy("t4"));
+    expect(thread.messages).toEqual([]);
+    expect(thread.activeLeafId).toBeNull();
+  });
+
   it("deleteThreads removes every listed thread's rows, state and followups in one transaction and leaves the rest", () => {
     for (const id of ["b1", "b2", "keep"]) {
       insertMessage(id, msg("m1", `text of ${id}`));

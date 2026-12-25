@@ -46,6 +46,12 @@ describe("computer wait wording", () => {
     expect(computerWaitingText({ name: "Ada" }, { position: 4, estimateMs: 500 })).toBe(
       "Waiting for its turn on this computer, 4th in queue: Ada is using it. Starts automatically when the turns ahead finish; recent waits here have taken under a second.",
     );
+    expect(computerWaitingText({ name: "Ada" })).toBe(
+      "Waiting for its turn on this computer: Ada is using it. Starts automatically when that finishes.",
+    );
+    expect(computerWaitingText({ name: "Ada", task: "Refill" }, {})).toBe(
+      "Waiting for its turn on this computer: Ada is running Refill. Starts automatically when that finishes.",
+    );
     for (const position of [11, 12, 13, 21, 22, 23]) {
       const suffix = position === 11 || position === 12 || position === 13 ? "th"
         : position % 10 === 1 ? "st" : position % 10 === 2 ? "nd" : "rd";

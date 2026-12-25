@@ -142,6 +142,25 @@ describe("peer approval card lifecycle", () => {
     expect(store.bot(from.id)?.activity).toBe("working");
   });
 
+  it("honors Full only for the exact source conversation without prompting or notifying", async () => {
+    const frames: Array<Notification | null> = [];
+    const fullThread = from.threadId;
+    const askThread = store.createTask(from.id, "Ask sibling")!.threadId;
+    store.patchBot(from.id, { approvalMode: "full" });
+    bus = { store, broadcast: () => {}, notify: frame => frames.push(frame),
+      autoApply: (botId, threadId) => botId === from.id && threadId === fullThread };
+    for (const action of ["ask_bot", "delegate_bot"] as const) {
+      await expect(requestPeerApproval(bus, from, target, "ping", action, fullThread)).resolves.toBe("allow");
+    }
+    expect(store.messagesFor(fullThread).some(message => message.card?.requestId)).toBe(false);
+    expect(frames).toEqual([]);
+    const pending = requestPeerApproval(bus, from, target, "ask sibling", "ask_bot", askThread);
+    const card = store.messagesFor(askThread).find(message => message.card?.requestId)!.card!;
+    expect(card.answered).toBeUndefined();
+    resolvePeerComms(bus, card.requestId!, "deny");
+    await expect(pending).resolves.toBe("deny");
+  });
+
   it("answers an unknown requestId as not-ours, so provider cards still route", () => {
     expect(resolvePeerComms(bus, "not-a-peer-request", "allow")).toBe(false);
   });
@@ -234,5 +253,24 @@ describe("peer approval card lifecycle", () => {
     expect(dismissStalePeerCards(bus)).toBe(0);
     expect(pendingCard(store, from)).toBeTruthy();
     cancelPeerApprovalsFor(from.id); // don't leave a timer pending
+  });
+
+  it("reads only the conversations that hold a peer card", () => {
+    const quiet = store.createTask(from.id, "Quiet", false)!;
+    store.appendMessage(quiet.threadId, { role: "user", kind: "text", text: "nothing to approve here" });
+    store.appendMessage(target.threadId, {
+      role: "bot",
+      kind: "options",
+      card: { title: "Pick one", subtitle: "", options: ["A", "B"], requestId: "an-ordinary-question" },
+    });
+    store.appendMessage(from.threadId, {
+      role: "bot",
+      kind: "options",
+      card: { title: "@Asker wants to contact @Helper", subtitle: "ping", options: ["Allow", "Deny"], requestId: "stale", tool: "ask_bot" },
+    });
+    const read = vi.spyOn(store, "messagesFor");
+
+    expect(dismissStalePeerCards(bus)).toBe(1);
+    expect(new Set(read.mock.calls.map(([threadId]) => threadId))).toEqual(new Set([from.threadId]));
   });
 });

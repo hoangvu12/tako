@@ -288,6 +288,22 @@ describe("surface pin provenance against the real server", () => {
     await stop();
   });
 
+  it("keeps a person's pin when Works on changes under it", async () => {
+    await start();
+    const { bot } = await apiOk("POST", "/api/bots", { name: "Person Pin Bot" });
+    const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
+    await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { surface: "local" });
+    await stop();
+    editSavedBot(bot.id, saved => { saved.computer = "vm"; });
+    await start();
+    expect(output).not.toContain("auto-pinned thread");
+    expect(savedTask(bot.id, task.threadId)).toMatchObject({ surface: "local", surfaceSource: "user" });
+    const place = await apiOk("GET", `/api/bots/${bot.id}/computer?threadId=${task.threadId}`);
+    expect(place.surface).toBe("local");
+    await apiOk("DELETE", `/api/bots/${bot.id}`);
+    await stop();
+  });
+
   it("clears a select_computer pin to a cloud computer that fails, and keeps a person's pin, its first call saying why", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Failed place bot" });

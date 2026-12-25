@@ -42,6 +42,12 @@ describe("where a mailbox's servers are", () => {
     expect(asking.asked).toEqual(expect.arrayContaining(["https://autoconfig.shop.example/mail/config-v1.1.xml", "https://shop.example/.well-known/autoconfig/mail/config-v1.1.xml", "https://autoconfig.thunderbird.net/v1.1/shop.example"]));
   });
 
+  it("knows a provider from the MX record of a domain on it, ahead of guesses", async () => {
+    const found = await discoverMailServers("office@small-shop.at", deps({ mx: async () => ["mx1.world4you.com."] }));
+    expect(found.imap[0]).toEqual({ host: "imap.world4you.com", port: 993, secure: true });
+    expect(found.smtp[0]).toEqual({ host: "smtp.world4you.com", port: 587, secure: false });
+  });
+
   it("finds Purelymail for its own addresses and for a domain whose mail it takes, ahead of guesses", async () => {
     const own = await discoverMailServers("me@purelymail.com", deps());
     const domain = await discoverMailServers("me@shop.example", deps({ mx: async () => ["mailserver.purelymail.com."] }));

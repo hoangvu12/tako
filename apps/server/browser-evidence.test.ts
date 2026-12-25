@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { Parser } from "tar";
 
 import { BrowserEvidence, EVIDENCE_LIMITS, imageFileName, type StepRecord } from "./browser-evidence.ts";
@@ -230,6 +230,27 @@ describe("the browser step store", () => {
     const chunks: Buffer[] = [];
     out.on("data", (chunk: Buffer) => chunks.push(chunk));
     await evidence.exportTar("thread-big", out);
+    const tar = Buffer.concat(chunks);
+    const index = JSON.parse(tar.subarray(512, 512 + Number.parseInt(tar.subarray(124, 136).toString().trim(), 8)).toString());
+    expect(index.steps).toHaveLength(1_200);
+    const order = index.steps.map((entry: StepRecord) => entry.step);
+    expect(order).toEqual([...order].sort((a: number, b: number) => a - b));
+  });
+
+  it("exports a big conversation reading each step once, not once per page of 500", async () => {
+    const evidence = store();
+    for (let index = 0; index < 1_200; index++) await evidence.commit(step(evidence, "thread-big", index < 600 ? GEN : GEN2), null);
+    const parse = vi.spyOn(JSON, "parse");
+    const out = new PassThrough();
+    const chunks: Buffer[] = [];
+    out.on("data", (chunk: Buffer) => chunks.push(chunk));
+    let parsed = 0;
+    try {
+      await evidence.exportTar("thread-big", out);
+      parsed = parse.mock.calls.length;
+    } finally { parse.mockRestore(); }
+    expect(parsed).toBeGreaterThanOrEqual(1_200);
+    expect(parsed).toBeLessThan(1_300);
     const tar = Buffer.concat(chunks);
     const index = JSON.parse(tar.subarray(512, 512 + Number.parseInt(tar.subarray(124, 136).toString().trim(), 8)).toString());
     expect(index.steps).toHaveLength(1_200);

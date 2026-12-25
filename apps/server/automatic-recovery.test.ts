@@ -31,7 +31,9 @@ describe("startup backups", () => {
   const app = { instanceId: "qwen", model: "qwen3-coder" };
   it("tries a bot's own backups in order whether or not Automatic recovery is on", () => {
     expect(startupBackups({ fallback: own }, { enabled: false })).toEqual(own);
+    expect(startupBackups({ fallback: own }, { enabled: false, backup: app })).toEqual(own);
     expect(startupBackups({ fallback: own }, { enabled: true, backup: app })).toEqual(own);
+    expect(startupBackups({ fallback: own })).toEqual(own);
   });
   it("uses the installation's backup only while Automatic recovery is on, for a bot with none of its own", () => {
     expect(startupBackups({ fallback: [] }, { enabled: true, backup: app })).toEqual([app]);

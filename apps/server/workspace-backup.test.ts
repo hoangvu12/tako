@@ -15,7 +15,7 @@ import { createVaultContacts } from "./host/vault-contacts.ts";
 import { MessengerSecretStore } from "./messengers/secrets.ts";
 import {
   applyPendingWorkspaceRestore, commitPendingWorkspaceRestore, createWorkspaceBackup,
-  readLastWorkspaceRestore, readPendingWorkspaceRestoreMetadata,
+  readLastWorkspaceRestore, readPendingWorkspaceRestoreMetadata, readStagedWorkspaceBackup,
   omittedFromWorkspaceBackup, removeWorkspaceBackupJob, stageWorkspaceBackup,
 } from "./workspace-backup.ts";
 
@@ -55,6 +55,7 @@ function fixture(root: string): DatabaseSync {
   json(join(root, "routines.json"), { version: 1, routines: [{ id: "routine", enabled: true }], runs: [{ id: "waiting", status: "queued" }, { id: "historical", status: "completed" }] });
   json(join(root, "webhooks.json"), { version: 1, webhooks: [{ id: "hook", endpointId: "endpoint", enabled: true, secretHash: "a".repeat(64), sealedSecret: "sealed-webhook-secret" }], deliveries: [{ id: "delivery" }],
     deleted: [{ at: 1, webhook: { id: "gone", endpointId: "gone-endpoint", secretHash: "c".repeat(64), sealedSecret: "sealed-deleted-secret" } }] });
+  json(join(root, "calendar-calls.json"), { version: 1, calls: [{ id: "call", nextRunAt: 100 }] });
   json(join(root, "delegations.json"), { thread: [{ id: "pending" }] });
   const runtime = openRuntimeStore(join(root, "runtime.db"));
   try {
@@ -172,6 +173,7 @@ describe("encrypted full workspace backups", () => {
         clientState: { "tako-drafts": '{"thread":"unsent"}', "tako-draft-attachments": JSON.stringify({ thread: [{ kind: "file", path: join(source, "attachments", "image.png") }] }) },
       });
       expect(exported.summary).toMatchObject({ bots: 1, threads: 1, messages: 1 });
+      expect(exported.summary).not.toHaveProperty("includesCredentials");
       const encrypted = readFileSync(exported.path);
       expect(encrypted.includes(Buffer.from("private-secret"))).toBe(false);
       expect(encrypted.includes(Buffer.from("private-key-in-config"))).toBe(false);
@@ -192,6 +194,7 @@ describe("encrypted full workspace backups", () => {
       const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
       expect(staged.summary).toEqual(exported.summary);
       expect(readJson(join(target, "bots.json"))).toEqual([{ id: "old" }]);
+      expect(readStagedWorkspaceBackup(target, staged.id)).not.toHaveProperty("credentials");
       const data = join(target, ".backups", staged.id, "staged", "data");
       expect(existsSync(join(data, "team-computers.json"))).toBe(false);
       expect(existsSync(join(data, "bots.json"))).toBe(true);
@@ -241,6 +244,8 @@ describe("encrypted full workspace backups", () => {
       expect(readJson(join(target, "webhooks.json"))).toMatchObject({ webhooks: [{ enabled: false }], deliveries: [{ id: "delivery" }] });
       expect(readJson(join(target, "webhooks.json")).webhooks[0].secretHash).toMatch(/^[a-f0-9]{64}$/);
       expect(readJson(join(target, "webhooks.json")).webhooks[0].secretHash).not.toBe("a".repeat(64));
+      // scheduled calls were removed: an old backup's file restores untouched and nothing reads it
+      expect(readJson(join(target, "calendar-calls.json")).calls[0].nextRunAt).toBe(100);
       expect(readJson(join(target, "delegations.json"))).toEqual({});
       expect(existsSync(join(target, "runtime.db-wal"))).toBe(false);
       const restoredRuntime = new DatabaseSync(join(target, "runtime.db"), { readOnly: true });
@@ -255,6 +260,7 @@ describe("encrypted full workspace backups", () => {
       expect(readJson(join(target, "delegation-receipts.json"))).toEqual([{ id: "receipt" }]);
       const receipt = readLastWorkspaceRestore(target)!;
       expect(receipt.id).toBe(staged.id);
+      expect(receipt).not.toHaveProperty("credentials");
       expect(JSON.parse(receipt.clientState!["tako-draft-attachments"]).thread[0].path).toBe(join(target, "attachments", "image.png"));
       expect(applyPendingWorkspaceRestore(target)).toEqual({ restored: false });
       if (process.platform !== "win32") {
@@ -406,6 +412,8 @@ describe("encrypted full workspace backups", () => {
     const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
     const staging = join(target, ".backups", staged.id, "staged");
     const manifest = readJson(join(staging, "manifest.json"));
+    expect(manifest).not.toHaveProperty("credentials");
+    expect(manifest.summary).not.toHaveProperty("includesCredentials");
     for (const path of authPaths) expect(existsSync(join(staging, "data", path))).toBe(false);
     for (const entry of manifest.entries) if (entry.type === "file") expect(readFileSync(join(staging, "data", entry.path), "utf8")).not.toContain("SOURCE_SAVED_SECRET");
     commitPendingWorkspaceRestore(target, staged.id);
@@ -682,7 +690,7 @@ describe("encrypted full workspace backups", () => {
     expect(readdirSync(join(root, ".backups"))).toEqual([]);
   });
 
-  it("refuses external and arbitrary internal symlinks", async () => {
+  it("refuses external and arbitrary internal symlinks while reporting omitted managed discovery links", async () => {
     const root = directory();
     const outside = directory();
     writeFileSync(join(outside, "secret"), "must never be read");

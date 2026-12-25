@@ -397,6 +397,64 @@ describe("remote MCP tool directory", () => {
     for (const tool of direct) expect(tool._meta).toEqual({ "antigravity/alwaysLoad": true });
   });
 
+  it("strips non-RE2 regex patterns under the antigravity profile while keeping valid patterns", async () => {
+    const tools = [{
+      name: "get_repository",
+      description: "Fetch a repository.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          owner: { type: "string", pattern: "^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,38}$" },
+          repo: { type: "string", pattern: "^[a-z0-9._-]+$" },
+        },
+        required: ["owner", "repo"],
+      },
+    }];
+    fake = await startFakeHttpMcp({ tools });
+    start(mcpStdioServer(spec(fake.url))!, { ...process.env, [TOOL_SCHEMA_PROFILE_ENV]: "antigravity" });
+    await initialize();
+    const [repo] = (await request("tools/list")).result.tools;
+    expect(repo).toEqual({
+      name: "get_repository",
+      description: "Fetch a repository.",
+      _meta: { "antigravity/alwaysLoad": true },
+      inputSchema: {
+        type: "object",
+        properties: {
+          owner: { type: "string" },
+          repo: { type: "string", pattern: "^[a-z0-9._-]+$" },
+        },
+        required: ["owner", "repo"],
+      },
+    });
+  });
+
+  it("compacts verbose remote tool descriptions and schema prose under the antigravity profile", async () => {
+    const tools = [{
+      name: "search_tools",
+      description: "Search connected app tools across integrations.\n\n".repeat(6),
+      inputSchema: {
+        title: "SearchInput",
+        type: "object",
+        properties: {
+          query: { type: "string", description: "Natural language task description.", examples: ["list emails"] },
+        },
+        required: ["query"],
+      },
+    }];
+    fake = await startFakeHttpMcp({ tools });
+    start(mcpStdioServer(spec(fake.url))!, { ...process.env, [TOOL_SCHEMA_PROFILE_ENV]: "antigravity" });
+    await initialize();
+    const [tool] = (await request("tools/list")).result.tools;
+    expect(tool._meta).toEqual({ "antigravity/alwaysLoad": true });
+    expect(tool.description.length).toBeLessThanOrEqual(120);
+    expect(tool.inputSchema).toEqual({
+      type: "object",
+      properties: { query: { type: "string" } },
+      required: ["query"],
+    });
+  });
+
   it("lists no more of a remote server's tools than its share of the model's tool limit", async () => {
     const tools = ["a", "b", "c"].map((name) => ({ name, inputSchema: { type: "object" } }));
     fake = await startFakeHttpMcp({ tools });

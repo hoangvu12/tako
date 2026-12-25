@@ -275,6 +275,13 @@ describe.skipIf(process.platform === "win32")("installing a standalone engine", 
     expect(existsSync(log)).toBe(false);
   });
 
+  it("refuses a release that does not pin the program's own hash", async () => {
+    const release = await served("raw");
+    const { executableSha256: _pin, ...asset } = standaloneAssetFor(release)!;
+    await expect(install(fixtureRelease({ [standalonePlatformKey()]: asset as StandaloneAsset }))).rejects.toThrow(/invalid/);
+    expect(downloads()).toBe(0);
+  });
+
   it("refuses an archive whose program is not the pinned one, and never runs it", async () => {
     await expect(install(await served("tar.gz", { executableSha256: "0".repeat(64) }))).rejects.toThrow(/safety check/);
     expect(leftovers()).toEqual([]);

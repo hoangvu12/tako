@@ -24,5 +24,6 @@ describe("search terms", () => {
     for (const query of ["invoice/payment", "invoice-payment", "invoice,payment", "invoice:payment", "invoice—payment"]) {
       expect(recallTerms(query)).toEqual(["invoice", "payment"]);
     }
+    expect(recallTerms("-10 C++ v2.1")).toEqual(["-10", "c++", "v2.1"]);
   });
 });

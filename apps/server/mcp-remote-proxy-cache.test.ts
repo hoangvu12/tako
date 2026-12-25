@@ -102,6 +102,20 @@ describe("remote MCP metadata across turns", () => {
     expect(readFileSync(f.file, "utf8")).not.toContain("Bearer fixture-one");
   });
 
+  it.each(["auth", "url", "transport"] as const)("invalidates on a %s config change", async (change) => {
+    const f = await fixture();
+    await warm(f);
+    const changed = change === "auth" ? { ...f.spec, headers: { Authorization: "Bearer fixture-two" } }
+      : change === "url" ? { ...f.spec, url: f.spec.url + "?updated=1" } : { ...f.spec, type: "sse" as const };
+    expect(remoteMcpCacheKey(changed, {})).not.toBe(remoteMcpCacheKey(f.spec, {}));
+    if (change === "transport") return;
+    f.tools(["changed"]);
+    const turn = f.start(changed);
+    await turn.request("initialize");
+    expect((await turn.request("tools/list")).result.tools).toEqual([tool("changed")]);
+    expect(f.initializes).toBe(2);
+  });
+
   it.each(["rpc", "result"] as const)("invalidates an unknown-tool %s error and reads fresh tools", async (mode) => {
     const f = await fixture();
     await warm(f);

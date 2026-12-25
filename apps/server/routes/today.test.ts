@@ -57,6 +57,8 @@ describe("GET /api/today", () => {
 
   it("gives engine and app fixes only to an admin, and opens the read to a paired client", async () => {
     const { call } = setup();
+    const admin = await call("GET", `/api/today?since=${NOW - 3_600_000}`);
+    expect(admin.body.needsYou.map((item: { kind: string }) => item.kind)).toEqual(["signed-out", "question"]);
     expect((await call("GET", `/api/today?since=${NOW - 3_600_000}`, ["client"])).body.needsYou.map((item: { kind: string }) => item.kind)).toEqual(["question"]);
     expect(requiredScope("GET", "/api/today")).toBe("client");
     expect(requiredScope("POST", "/api/today")).toBe("admin");

@@ -4,6 +4,8 @@ import {
   GROUP_GOAL_CONTROL_OPEN,
   GROUP_GOAL_MAX_TURNS,
   groupGoalAssignmentKey,
+  groupGoalCompletionTurnId,
+  groupGoalCoordinatorInstructions,
   parseGroupGoalDecision,
   runGoalRun,
   type GoalRunEnd,
@@ -50,6 +52,11 @@ describe("goal runs", () => {
 
   it("normalizes repeated assignments for no-progress detection", () => {
     expect(groupGoalAssignmentKey("  Verify   THE release ")).toBe(groupGoalAssignmentKey("verify the release"));
+  });
+
+  it("keeps the bound provider identity when a completion event omits its turn id", () => {
+    expect(groupGoalCompletionTurnId(undefined, "bound-turn")).toBe("bound-turn");
+    expect(groupGoalCompletionTurnId("event-turn", "bound-turn")).toBe("event-turn");
   });
 });
 
@@ -149,5 +156,23 @@ describe("the goal-run loop", () => {
     await goal.done;
     expect(goal.calls).toHaveLength(1);
     expect(goal.finished[0]?.status).toBe("blocked");
+  });
+});
+
+describe("groupGoalCoordinatorInstructions harness note", () => {
+  const base = {
+    goal: "Ship the release notes",
+    bot: { id: "lead", name: "Lead" },
+    turn: 3,
+    maxTurns: 13,
+    remainingTurns: 10,
+  };
+
+  it("renders a harness note on its own line, before the ledger guidance", () => {
+    const lines = groupGoalCoordinatorInstructions({ ...base, note: "Scout stayed busy for 30 minutes" }).split("\n");
+    const noteAt = lines.indexOf("Harness note: Scout stayed busy for 30 minutes");
+    const ledgerAt = lines.findIndex((line) => line.startsWith("Use the conversation as the progress ledger"));
+    expect(noteAt).toBeGreaterThan(-1);
+    expect(ledgerAt).toBeGreaterThan(noteAt);
   });
 });

@@ -86,7 +86,7 @@ describe("planning across bots", () => {
       { main: chain(["m1", 1]), new: chain(["n1", 100], ["n2", 101]), "in-gone-project": chain(["g1", 100]), solo: chain(["s1", 5]),
         r9: chain(["h1", 5]), dm: chain(["dm1", 5]) });
     const plan = planChatMerge(desktop, cloudSide({ main: chain(["m1", 1]) }));
-    expect(plan).toMatchObject({ conversations: 2, messages: 3 });
+    expect(plan).toMatchObject({ conversations: 2, messages: 3, intoExisting: 0, skippedBots: 1, deleted: 0 });
     const added = plan.threads.find((entry) => entry.threadId === "new")!;
     expect(added.task).toEqual({ threadId: "new", title: "Plan", createdAt: 100, projectId: "p1", pinned: true, updatedAt: 101, lastThreadOrderAt: 101, resumeCursors: {}, unread: false });
     expect(plan.threads.find((entry) => entry.threadId === "in-gone-project")!.task).not.toHaveProperty("projectId");
@@ -97,7 +97,7 @@ describe("planning across bots", () => {
     const desktop = side([{ ...bots[0]!, tasks: [task("main"), task("deleted-there", { createdAt: 1 }), task("since", { createdAt: 50 })] }],
       { main: chain(["m1", 1], ["m2", 40]), "deleted-there": chain(["old", 3], ["later", 60]), since: chain(["s1", 50]) });
     const plan = planChatMerge(desktop, cloudSide({ main: chain(["m1", 1], ["m2", 40]) }));
-    expect(plan).toMatchObject({ conversations: 1 });
+    expect(plan).toMatchObject({ conversations: 1, deleted: 1 });
     expect(plan.threads.map((entry) => entry.threadId)).toEqual(["since"]);
   });
 

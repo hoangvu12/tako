@@ -375,6 +375,14 @@ describe("WebhookManager", () => {
     }
     expect(() => h.manager.receive(webhook.endpointId, secret, { payload: { overflow: true }, eventName: "push" })).toThrow("rate limit");
   });
+
+  it("does not trust malformed webhook records loaded from disk", () => {
+    const h = harness();
+    writeFileSync(h.file, JSON.stringify({ version: 1, webhooks: [{ id: "unsafe" }], deliveries: [] }));
+    const reloaded = new WebhookManager(h.options);
+    expect(reloaded.list()).toEqual([]);
+    expect(reloaded.listAttempts()).toEqual([]);
+  });
 });
 
 describe("turning a webhook back on, Run now, and a deleted bot's webhooks", () => {

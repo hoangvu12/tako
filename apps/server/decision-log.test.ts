@@ -77,7 +77,8 @@ describe("appendDecision / readDecisions", () => {
     await flushDecisionLog(dir);
     expect(file()).toMatch(/decisions[\\/]\d{4}-\d{2}\.ndjson$/);
     expect(readdirSync(join(dir, "decisions"))).toEqual([file().slice(-14)]);
-    expect(readDecisions(dir, 100).map((entry) => entry.requestId)).toEqual(Array.from({ length: 50 }, (_, i) => `r${i}`));
+    expect(readDecisions(dir, 100)).toHaveLength(50);
+    expect(existsSync(join(dir, "decisions.ndjson"))).toBe(false);
   });
 
   it("still reads an older server's decisions.ndjson and .1, oldest first, before the month files", async () => {
@@ -146,6 +147,15 @@ describe("appendDecision / readDecisions", () => {
     expect(rows.find((r) => r.requestId === "tapped")?.via).toBeUndefined();
   });
 
+  it("marks a person's decision made with a 👍 or 👎 on the card", async () => {
+    await withDecisionActor({ kind: "loopback" }, async () => {
+      appendDecision(dir, row({ requestId: "reacted", decision: "user-denied", source: "user" }));
+    }, "reaction");
+    await flushDecisionLog(dir);
+    const rows = readDecisions(dir, 10);
+    expect(rows.find((r) => r.requestId === "reacted")).toMatchObject({ actor: { kind: "loopback" }, via: "reaction" });
+  });
+
   it("skips a corrupt line instead of losing the rows around it", async () => {
     appendDecision(dir, row({ requestId: "req-1" }));
     await flushDecisionLog(dir);
@@ -157,5 +167,13 @@ describe("appendDecision / readDecisions", () => {
 
   it("reads an empty log as an empty list, not an error", () => {
     expect(readDecisions(dir, 10)).toEqual([]);
+  });
+
+  it("serializes a burst without dropping or reordering rows", async () => {
+    for (let i = 0; i < 100; i += 1) appendDecision(dir, row({ requestId: `req-${i}` }));
+    await flushDecisionLog(dir);
+    expect(readDecisions(dir, 100).map((entry) => entry.requestId)).toEqual(
+      Array.from({ length: 100 }, (_, i) => `req-${i}`),
+    );
   });
 });

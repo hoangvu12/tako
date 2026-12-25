@@ -186,8 +186,10 @@ it("R3 a consultation reaches a teammate without waiting, and the asker is woken
   await f.awaitReady("r3-owner");
   const token = await f.tokenOf(job);
 
+  const started = Date.now();
   const asked = await f.api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [f.peer.id], message: question, consult: true }, token);
   expect(asked.status, JSON.stringify(asked.body)).toBe(200);
+  expect(Date.now() - started).toBeLessThan(5_000);
   expect(asked.body.text).toBeUndefined();
   expect(asked.body.receipts[0]).toMatchObject({ botId: f.peer.id, outcome: "started" });
   await expect.poll(() => f.children().length, { timeout: 15_000 }).toBe(1);

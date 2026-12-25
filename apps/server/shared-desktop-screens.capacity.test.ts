@@ -165,5 +165,14 @@ describe("screen inactivity uses the existing computer idle preference", () => {
     expect(hooks.stop).not.toHaveBeenCalled();
     await broker.close();
   });
-
+  it("keeps idle stopping disabled when the preference is zero", async () => {
+    vi.useFakeTimers();
+    const { broker, hooks } = fixture({ idleTimeoutMs: () => 0, now: Date.now });
+    const watch = await broker.acquire(container, "watch", { kind: "watch" });
+    await vi.advanceTimersByTimeAsync(1000000);
+    broker.configure();
+    expect(watch.live()).toBe(true);
+    expect(hooks.stop).not.toHaveBeenCalled();
+    await broker.close();
+  });
 });

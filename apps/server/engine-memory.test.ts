@@ -240,6 +240,16 @@ describe("who goes first when memory holds several", () => {
     expect(order).toEqual(["person", "handoff-1", "handoff-2"]);
   });
 
+  it("never lets more start than fit: an order only, each still waits for its room", async () => {
+    const h = await full(["person"]);
+    const order: string[] = [];
+    void waiting(h, "handoff", order);
+    void waiting(h, "person", order);
+    await settle();
+    expect(order).toEqual([]);
+    expect(h.memory.busy()).toBe(1);
+  });
+
   it("lets people's own turns go in the order they came", async () => {
     const h = await full(["first", "second"]);
     const order: string[] = [];

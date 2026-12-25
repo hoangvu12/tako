@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { fetchSetupModels, normalizeApiUrl, verifySetupCompletion } from "./cli-api-setup.ts";
+import { API_ENDPOINTS, fetchSetupModels, normalizeApiUrl, verifySetupCompletion } from "./cli-api-setup.ts";
 
 const key = "sk-setup-fixture-secret";
 const base = "https://provider.example/v1";
@@ -13,6 +13,16 @@ const mockFetch = (response: Response) => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("API setup endpoint validation", () => {
+  it("offers provider API URLs and key pages, not a stale model catalog", () => {
+    expect(API_ENDPOINTS.map(({ id, url }) => [id, url])).toEqual([
+      ["openai", "https://api.openai.com/v1"],
+      ["openrouter", "https://openrouter.ai/api/v1"],
+      ["groq", "https://api.groq.com/openai/v1"],
+      ["meta", "https://api.meta.ai/v1"],
+    ]);
+    for (const endpoint of API_ENDPOINTS) expect(endpoint.keyUrl).toMatch(/^https:\/\//u);
+  });
+
   it("normalizes HTTPS prefixes and permits only loopback HTTP", () => {
     expect(normalizeApiUrl("  https://PROVIDER.example:443/v1///  ")).toBe(base);
     expect(normalizeApiUrl("https://provider.example")).toBe("https://provider.example");

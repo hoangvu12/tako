@@ -256,6 +256,33 @@ async function resultsFixture() {
   return { api, control, messages, savedBot, destination, routine, report, restart, close };
 }
 
+it("runs in the chat /new starred while the person writes in another, and in the one they star next", async () => {
+  const f = await resultsFixture();
+  try {
+    const { bot } = await f.control("new-bot", "--name", "Hidden threads");
+    const oldest = bot.activeTaskId as string;
+    const { task } = await f.api("POST", `/api/bots/${bot.id}/tasks`, { title: "Later chat" }, 201);
+    const live = task.threadId as string;
+    expect((await f.savedBot(bot.id)).mainThreadId).toBe(live);
+    const routine = await f.routine(bot.id);
+    expect(await f.report(routine)).toBe(live);
+    await f.control("send", "--bot", bot.id, "--task", oldest, "--text", "Good morning.");
+    expect((await f.control("wait", "--bot", bot.id, "--task", oldest, "--timeout", "20")).status).toBe("settled");
+    expect(await f.report(routine)).toBe(live);
+    expect((await f.savedBot(bot.id)).mainThreadId).toBe(live);
+    await f.api("PATCH", `/api/bots/${bot.id}`, { mainThreadChoice: oldest });
+    expect(await f.report(routine)).toBe(oldest);
+    expect((await f.messages(live)).filter((message) => message.routineStart)).toHaveLength(2);
+    expect((await f.messages(oldest)).filter((message) => message.routineStart)).toHaveLength(1);
+    const saved = await f.savedBot(bot.id);
+    expect(saved.mainThreadId).toBe(oldest);
+    expect(saved.tasks.some((candidate: any) => candidate.routineRunId)).toBe(false);
+    expect(await f.destination(routine)).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+}, 90_000);
+
 it("after the upgrade, reports into and opens the conversation the person last wrote in before it, not the one left selected", async () => {
   const f = await resultsFixture();
   try {

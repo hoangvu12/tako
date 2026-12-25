@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import {
-  capToolListResult, forgetToolCountLimits, learnedMcpToolBudget, nextMcpToolBudget, retryUnderToolLimit, mcpToolBudget, shareToolBudget, toolCountLimitFromError,
+  capToolListResult, forgetToolCountLimits, learnedMcpToolBudget, learnedToolCountLimit, nextMcpToolBudget, retryUnderToolLimit, learnToolCountLimit, mcpToolBudget, shareToolBudget, toolCountLimitFromError,
 } from "./tool-count-limit.ts";
 
 afterEach(() => forgetToolCountLimits());
@@ -83,5 +83,11 @@ describe("a learned limit", () => {
     expect(offered).toEqual([undefined, 104, 52, 26, 13, 6, 0]);
     expect(learnedMcpToolBudget("k", 24)).toBe(0);
     expect(nextMcpToolBudget(128, 200, 24)).toBe(104);
+  });
+
+  it("is remembered per key", () => {
+    learnToolCountLimit("a", 128);
+    expect(learnedToolCountLimit("a")).toBe(128);
+    expect(learnedToolCountLimit("b")).toBeUndefined();
   });
 });

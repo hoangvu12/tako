@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { outsideRouteRefused } from "./outside-fence.ts";
+import { OUTSIDE_REFUSAL, outsideRouteRefused } from "./outside-fence.ts";
 
 describe("what a confined turn reaches of Tako's own routes", () => {
   it("refuses what runs or starts something with no person deciding", () => {
@@ -22,5 +22,10 @@ describe("what a confined turn reaches of Tako's own routes", () => {
     expect(outsideRouteRefused("POST", "/api/internal/coordinate-bots")).toBe(false);
     expect(outsideRouteRefused("post", "/api/internal/connectors/mcp")).toBe(false);
     expect(outsideRouteRefused("POST", "/api/internal/mcp-http/server-a")).toBe(false);
+  });
+
+  it("speaks plainly and tells the bot to finish where it is", () => {
+    expect(OUTSIDE_REFUSAL).toContain("came in from outside");
+    expect(OUTSIDE_REFUSAL).toContain("Finish what you can in this conversation");
   });
 });
