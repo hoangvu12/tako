@@ -6,7 +6,7 @@ import { launchVerificationServer, runControlTako } from "../../scripts/control-
 import { request } from "../../scripts/mcp-server.ts";
 import { recordsBody } from "./records-block.ts";
 
-interface Seen { method: string; path: string; authorization: string | undefined; tregToken: string | undefined; idempotencyKey: string | undefined; body: unknown; startedAt: number; finishedAt?: number }
+interface Seen { method: string; path: string; authorization: string | undefined; tregToken: string | undefined; idempotencyKey: string | undefined; body: unknown }
 const OWN_KEY = "treg_e2e_own_key";
 const RESEARCH_TOOLS = ["web_search_many", "x_search", "research_search", "research_endpoint", "research_call"];
 const MOUNTED_RESEARCH_TOOLS = RESEARCH_TOOLS.filter((tool) => tool !== "web_search_many");
@@ -27,19 +27,12 @@ async function serveStub(seen: Seen[]): Promise<{ server: Server; url: string }>
     req.on("end", () => {
       const path = req.url ?? "";
       seen.push({ method: req.method ?? "", path, authorization: req.headers.authorization, tregToken: req.headers["x-treg-token"] as string | undefined,
-        idempotencyKey: req.headers["idempotency-key"] as string | undefined, body: raw ? JSON.parse(raw) : undefined, startedAt: performance.now() });
-      const entry = seen.at(-1)!;
+        idempotencyKey: req.headers["idempotency-key"] as string | undefined, body: raw ? JSON.parse(raw) : undefined });
       const send = (status: number, body: unknown, headers: Record<string, string> = {}) => {
-        entry.finishedAt = performance.now();
         res.writeHead(status, { "content-type": "application/json", ...headers });
         res.end(JSON.stringify(body));
       };
       const own = req.headers["x-treg-token"] === OWN_KEY;
-      if (own && path === "/catalog/endpoints/perplexity.web.search.fast") return send(200, { endpoint: { id: "perplexity.web.search.fast", method: "POST" } });
-      if (own && path === "/call/perplexity.web.search.fast") {
-        const { query } = JSON.parse(raw);
-        return void setTimeout(() => send(200, { results: [{ title: query, url: "https://example.com/", snippet: `Found ${query}` }] }), 100);
-      }
       if (own && path === "/auth/me") return send(200, { org_id: "org-e2e" });
       if (own && path === "/orgs/org-e2e/balance?limit=1") return send(200, { balance_micro: 4_250_000 });
       if (own && path === "/call/anyapi.x.search.posts") return send(200, POSTS, { "x-treg-cost-micro": "750" });
@@ -73,17 +66,16 @@ async function withFixture(test: (f: any) => Promise<void>, options: { ownKey: b
       seen,
       engineLaunch: () => readFileSync(session.fixtureDumpPath, "utf8"),
       newBot: async (name: string) => (await cli("new-bot", "--name", name)).bot,
-      turn: async (bot: any, steps: Array<{ tool: string; arguments: unknown }>, options: { failing?: boolean } = {}) => {
+      turn: async (bot: any, steps: Array<{ tool: string; arguments: unknown }>) => {
         writeFileSync(planPath, JSON.stringify({ [bot.id]: { steps, reply: "Done." } }));
         await cli("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Research this.");
         const settled = (await cli("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30")).status;
-        if (!options.failing) expect(settled).toBe("settled");
+        expect(settled).toBe("settled");
         const evidence = turnFor(bot.id).evidence;
         return {
           evidence: JSON.stringify(evidence),
           tools: evidence[0].result.tools.map((tool: any) => tool.name) as string[],
           results: evidence.filter((entry: any) => entry.step).map((entry: any) => {
-            if (options.failing) return entry.response.result.content[0].text;
             expect(entry.response.result.isError, entry.response.result.content?.[0]?.text).toBeFalsy();
             return ownFieldsAndRecords(entry.response.result.content[0].text);
           }),

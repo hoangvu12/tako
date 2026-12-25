@@ -250,7 +250,7 @@ function newestOf(posts: XPost[]): string | undefined {
   return newest?.toString();
 }
 
-const unavailable = () => new XResearchError("unavailable", X_MESSAGES.unavailable);
+export const unavailable = () => new XResearchError("unavailable", X_MESSAGES.unavailable);
 
 export function postList(posts: readonly XPost[], options: { limit: number; sinceId?: string; more?: boolean; freshness?: "days"; note?: string }): XPostList {
   const since = options.sinceId === undefined ? undefined : BigInt(options.sinceId);
@@ -361,10 +361,9 @@ export function tregAuthHeaders(credential: ServiceCredential): Record<string, s
   return { "x-treg-token": credential.token };
 }
 
-export function createXClient(credential: ServiceCredential, options: { fetcher?: typeof fetch; timeoutMs?: number } = {}): XResearchClient {
+export function createXClient(credential: ServiceCredential, options: { fetcher?: typeof fetch } = {}): XResearchClient {
   const fetcher = options.fetcher ?? fetch;
   const base = credential.api.replace(/\/+$/, "");
-  const timeoutMs = options.timeoutMs ?? X_CLIENT_TIMEOUT_MS;
   const auth = tregAuthHeaders(credential);
 
   async function send(path: string, body: Row): Promise<Row> {
@@ -378,7 +377,7 @@ export function createXClient(credential: ServiceCredential, options: { fetcher?
         headers: { ...auth, accept: "application/json", "content-type": "application/json" },
         body: JSON.stringify(body),
         redirect: "error",
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(X_CLIENT_TIMEOUT_MS),
       });
       status = response.status;
       ok = response.ok;

@@ -1,7 +1,7 @@
 import type { ResearchClient } from "../research.ts";
 import type { ServiceCredential } from "../service-credentials.ts";
-import { postList, X_MESSAGES, XResearchError, type XPostList } from "../x-research.ts";
-import { httpGet, rateLimited, unavailable, type HttpOptions } from "./http.ts";
+import { postList, X_MESSAGES, XResearchError, unavailable, type XPostList } from "../x-research.ts";
+import { httpGet, rateLimited, type HttpOptions } from "./http.ts";
 import { syndicationPosts } from "./syndication.ts";
 import { XSkip, type SearchInput, type XCall, type XProvider } from "./types.ts";
 

@@ -2,9 +2,9 @@
 // of its own (no replies, no reposts), and a post's page carries the post and its first few replies. The page embeds
 // the GraphQL answers it was rendered from as JSON text (`kind:"Result.Ok",value:"…"`, measured 2026-11-21); search
 // is not served signed out.
-import { X_MESSAGES, XResearchError, at, postList, withReplies, type XPostList, type XPostWithReplies, type XProfile } from "../x-research.ts";
+import { X_MESSAGES, XResearchError, at, postList, unavailable, withReplies, type XPostList, type XPostWithReplies, type XProfile } from "../x-research.ts";
 import { postsOrChangedShape, timelinePosts, toProfile } from "./graphql.ts";
-import { httpGet, unavailable, type HttpOptions } from "./http.ts";
+import { httpGet, type HttpOptions } from "./http.ts";
 import { XSkip, type PostInput, type UserPostsInput, type XProvider } from "./types.ts";
 
 const EMBEDDED = /kind:"Result\.Ok",value:"((?:[^"\\]|\\.)*)"/g;

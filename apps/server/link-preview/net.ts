@@ -17,7 +17,7 @@ export const HOP_TIMEOUT_MS = 6_000;
 
 export type Resolver = (host: string) => Promise<LookupAddress[]>;
 
-export interface Answer { status: number; location: string | null; type: string; body: Buffer; truncated: boolean }
+export interface Answer { status: number; location: string | null; type: string; body: Buffer }
 
 export interface RequestOptions {
   limit: number;
@@ -32,7 +32,7 @@ export interface RequestOptions {
 export type PinnedRequest = (url: URL, address: LookupAddress, options: RequestOptions) => Promise<Answer>;
 
 export type Fetched =
-  | { ok: true; url: URL; type: string; body: Buffer; truncated: boolean }
+  | { ok: true; url: URL; type: string; body: Buffer }
   | { ok: false; reason: "address" | "blocked" | "status" | "type" | "size" | "hops" | "network" };
 
 /** http on 80 or https on 443, with no credentials in the address. */
@@ -59,7 +59,7 @@ export const pinnedRequest: PinnedRequest = (url, address, options) => new Promi
     const status = response.statusCode ?? 0;
     const location = typeof response.headers.location === "string" ? response.headers.location : null;
     const type = String(response.headers["content-type"] ?? "").toLowerCase();
-    const head: Answer = { status, location, type, body: Buffer.alloc(0), truncated: false };
+    const head: Answer = { status, location, type, body: Buffer.alloc(0) };
     const declared = Number(response.headers["content-length"]);
     if (status < 200 || status >= 300 || !options.accept(type)) { response.destroy(); resolve(head); return; }
     if (!options.partial && Number.isFinite(declared) && declared > options.limit) { response.destroy(); resolve({ ...head, status: 413 }); return; }
@@ -80,7 +80,7 @@ export const pinnedRequest: PinnedRequest = (url, address, options) => new Promi
     };
     const failed = (error: unknown) => {
       if (done) return;
-      if (options.partial && chunks.length) finish({ ...head, body: Buffer.concat(chunks), truncated: true });
+      if (options.partial && chunks.length) finish({ ...head, body: Buffer.concat(chunks) });
       else { done = true; response.destroy(); reject(error); }
     };
     stream.on("data", (chunk: Buffer) => {
@@ -89,7 +89,7 @@ export const pinnedRequest: PinnedRequest = (url, address, options) => new Promi
       if (size <= options.limit) { chunks.push(chunk); return; }
       if (!options.partial) { finish({ ...head, status: 413 }); return; }
       chunks.push(chunk.subarray(0, chunk.length - (size - options.limit)));
-      finish({ ...head, body: Buffer.concat(chunks), truncated: true });
+      finish({ ...head, body: Buffer.concat(chunks) });
     });
     stream.on("end", () => finish({ ...head, body: Buffer.concat(chunks) }));
     stream.on("error", failed);
@@ -135,7 +135,7 @@ export async function guardedGet(start: URL, options: RequestOptions, deps: Guar
     if (answer.status === 413) return { ok: false, reason: "size" };
     if (answer.status < 200 || answer.status >= 300) return { ok: false, reason: "status" };
     if (!options.accept(answer.type)) return { ok: false, reason: "type" };
-    return { ok: true, url, type: answer.type, body: answer.body, truncated: answer.truncated };
+    return { ok: true, url, type: answer.type, body: answer.body };
   }
   return { ok: false, reason: "hops" };
 }

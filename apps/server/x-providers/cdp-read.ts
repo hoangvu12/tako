@@ -3,7 +3,7 @@
 // enabled, so the page sees no more of this than of a person's own DevTools.
 import { inRunningBrowser, startBrowserSession } from "../browser-engine.ts";
 import { browserRuntimeEnv } from "../browser-runtime.ts";
-import { connectCdp, type BrowserSitesTarget, type Cdp, type CdpEvent } from "../browser-sites.ts";
+import { connectCdp, type BrowserSitesTarget } from "../browser-sites.ts";
 
 export interface ResponseRead {
   url: string;
@@ -28,15 +28,13 @@ export async function readOnAgentBrowser(target: Pick<BrowserSitesTarget, "binar
   return readResponsesOverCdp(socket, request);
 }
 
-type Connect = (url: string, timeoutMs: number, listeners: { event?(message: CdpEvent): void; closed?(): void }) => Promise<Cdp>;
-
-export async function readResponsesOverCdp(socket: string, request: ResponseRead, connect: Connect = connectCdp): Promise<ReadAnswer> {
+async function readResponsesOverCdp(socket: string, request: ResponseRead): Promise<ReadAnswer> {
   const deadline = Date.now() + request.timeoutMs;
   let sessionId: string | null = null;
   const pending = new Map<string, { name: string; status: number }>();
   const finished: Array<{ requestId: string; name: string; status: number }> = [];
   let wake = () => {};
-  const cdp = await connect(socket, Math.min(10_000, request.timeoutMs), {
+  const cdp = await connectCdp(socket, Math.min(10_000, request.timeoutMs), {
     event(message) {
       if (!sessionId || message.sessionId !== sessionId) return;
       const params = message.params ?? {};
