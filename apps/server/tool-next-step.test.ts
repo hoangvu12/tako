@@ -14,7 +14,7 @@ describe("tool failure next steps", () => {
     expect(toolFailureKind("Channel not found")).toBe("not-found");
     for (const text of ["Timeout 30000ms exceeded.", "timeout of 5000ms exceeded", "Request timeout", "connect ETIMEDOUT 10.0.0.1:443", "TimeoutError: page.goto"]) expect(toolFailureKind(text), text).toBe("timeout");
     for (const text of ["Error: timeout", "Command timeout: 120s", "canceling statement due to statement timeout", "Timeout (30s) exceeded", "httpx.ReadTimeout", "ConnectTimeoutError: fetch failed"]) expect(toolFailureKind(text), text).toBe("timeout");
-    for (const text of ["timeout must be <= 600", "request timeout must be at most 600", "timeout_ms must be a number"]) expect(toolFailureKind(text), text).toBeNull();
+    for (const text of ["timeout must be <= 600", "request timeout must be at most 600", "timeout_ms must be a number", "Timeout should be positive", "Invalid timeout value", "Invalid value for timeout", "timeout: Expected number, received string"]) expect(toolFailureKind(text), text).toBeNull();
     expect(toolFailureKind("Invalid tool call: bot_ids is required")).toBeNull();
   });
 

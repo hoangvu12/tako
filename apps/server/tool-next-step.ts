@@ -20,7 +20,7 @@ const FAILURES: ReadonlyArray<{ kind: ToolFailureKind; test: RegExp; next: strin
   },
   {
     kind: "timeout",
-    test: /\btimed?[ -]out\b|timed?out(?!\w*\W{0,3}must\b)|deadline exceeded|\b504\b/i,
+    test: /\btimed?[ -]out\b|(?<!\binvalid\b[^.\n]*)timed?out(?![^.\n]*\b(?:must|should|invalid|expected)\b)|deadline exceeded|\b504\b/i,
     next: "it took too long. Retry once with a smaller ask (fewer items, a narrower query, one page), or take another route; never a third try.",
   },
   {
