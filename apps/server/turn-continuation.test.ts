@@ -57,7 +57,6 @@ describe("writeTurnHandoff", () => {
       expect(path).not.toBeNull();
       written.push(path!);
     }
-    // Another conversation keeps its own file whatever its neighbour writes.
     const other = writeTurnHandoff({ threadId: "thread-other", turnId: "turn-other", toolCalls: 0, messages: [] }, start);
     const names = readdirSync(handoffs()).sort();
     expect(names).toHaveLength(6);

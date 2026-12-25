@@ -1,4 +1,3 @@
-// How every bot talks: one app-level choice (warm by default), saved with the app config and put in every bot's prompt.
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";

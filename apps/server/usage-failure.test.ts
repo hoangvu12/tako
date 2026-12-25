@@ -1,4 +1,3 @@
-// real-shaped failures per engine, as each driver emits them in runtime.error, read into a usage reason and a detail
 import fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { FAILURE_DETAIL, cliExitCode, failureOf, rpcCode, rpcFailureCode, thrownCode } from "../../packages/shared/usage-signals.ts";

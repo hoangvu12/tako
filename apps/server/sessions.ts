@@ -202,7 +202,6 @@ export class SessionRegistry {
     try { fsyncSync(fd); } finally { closeSync(fd); }
   }
 
-  /** Atomic write, owner-only, directory owner-only. */
   private persist(): void {
     if (this.closed) throw new Error("Session registry is closed.");
     const dir = dirname(this.options.file);

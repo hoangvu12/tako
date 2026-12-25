@@ -175,7 +175,6 @@ function readyInspect(overrides: Record<string, unknown> = {}) {
         Env: ["VNC_PW=secret123"],
       },
       State: { Running: true },
-      // Unprivileged, private IPC/cgroup namespaces, no devices.
       HostConfig: {
         Memory: 4 * 1024 * 1024 * 1024,
         MemorySwap: 4 * 1024 * 1024 * 1024,

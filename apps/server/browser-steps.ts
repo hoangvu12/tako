@@ -53,7 +53,6 @@ export interface Geometry { url: string; title: string; vw: number; vh: number; 
 
 interface StepState {
   startedAt: number;
-  /** When the engine got the action: whatever it stamps later is the action's. */
   actionAt: number;
   action: boolean;
   recorded: boolean;
@@ -106,7 +105,6 @@ export const GEOMETRY_SCRIPT = `(() => {
   const inside = (el) => { try { return el.contentDocument || null; } catch { return null; } };
   const showing = (el) => field(el) && el.value && el.type !== "password" && secret(el) && shown(el);
   let unmasked = Array.from(document.querySelectorAll("input, textarea")).some(showing) ? 1 : 0;
-  // Then open shadow roots and same-origin frames, within a bound.
   const roots = [{ root: document, owner: null }];
   let seen = 0;
   scan: for (let i = 0; i < roots.length && !unmasked; i++) {
@@ -236,7 +234,6 @@ export function stepLabel(tool: string, args: Record<string, unknown>, ref?: { r
     case "click": return `Clicked ${element}${args.newTab === true ? " to open it in a new tab" : ""}`;
     case "fill": return `Filled ${element} with ${typed()}`;
     case "type": return `Typed ${typed()} into ${element}`;
-    // One character pressed into a secret field is typing, masked like it.
     case "press": return `Pressed ${focus?.secret && [...String(args.key ?? "")].length === 1 ? "••••" : q(args.key)}${focus?.name ? ` in the ${q(focus.name)} ${sanitizePageText(focus.role, 40)}` : ""}`;
     case "check": return `Checked ${element}`;
     case "uncheck": return `Unchecked ${element}`;
@@ -364,7 +361,6 @@ export class BrowserSteps {
 
   private target(call: { session: string; spec: SessionSpec }): RelayTarget { return relayTarget(call.spec, call.session); }
 
-  /** Never throws. Whether the browser is up; null when that can't be read. */
   async alive(call: { session: string; spec: SessionSpec }): Promise<boolean | null> {
     try {
       const probe = await this.ports.probe(this.target(call));
@@ -372,7 +368,6 @@ export class BrowserSteps {
     } catch { return null; }
   }
 
-  /** Never throws. */
   async before(call: StepCall): Promise<StepState> {
     const steps = this.session(call.session);
     steps.image = null;
@@ -408,7 +403,6 @@ export class BrowserSteps {
     return state;
   }
 
-  /** Never throws; a person who takes the browser meanwhile ends it at the next check. */
   async after(call: StepCall, result: unknown, state: StepState, engineMs = 0): Promise<{ parts: Array<{ type: "text"; text: string }>; launched: boolean }> {
     const out: { parts: Array<{ type: "text"; text: string }>; launched: boolean } = { parts: [], launched: false };
     const steps = this.session(call.session);
@@ -551,7 +545,6 @@ export class BrowserSteps {
           taken = (await relay(facts.captureFrom, { action: "screenshot", path: slot.path, format: "jpeg", quality: JPEG_QUALITY }, { timeoutMs: SCREENSHOT_MS, maxBytes: 65_536 })).success;
         } catch (error) { if (error instanceof RelayTimeout) this.ports.trip(call.session); }
         captureMs = this.now() - captureStarted;
-        // A person who took the browser while the picture was taken keeps it out.
         if (call.stopped()) { imageSkipped = "person-took-control"; taken = false; }
         if (taken) imagePath = slot.path;
         else {
@@ -561,7 +554,6 @@ export class BrowserSteps {
       }
     }
     const viewport = geometry ? { w: geometry.vw, h: geometry.vh, dpr: geometry.dpr } : null;
-    // Null where a read failed: unknown, never "no errors".
     const health = facts.delta === undefined ? (state.late ? { late: state.late, after: null } : null)
       : { late: state.late, after: facts.delta ? { ...facts.delta, pending: facts.pending ?? [] } : null };
     const entry: StepRecord = {
@@ -595,7 +587,6 @@ export class BrowserSteps {
     return step;
   }
 
-  /** A step with no screenshot, and none for a minute after a one-time code unless the page leaves its address. */
   async signIn(call: { session: string; spec: SessionSpec; ctx?: StepContext }, outcome: { ok: boolean; host?: string; filled?: string[] }): Promise<number | null> {
     const steps = this.session(call.session);
     const ctx = call.ctx;

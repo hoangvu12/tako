@@ -16,7 +16,6 @@ async function fixture(test: (f: any) => Promise<void>) {
   const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: session.info.url } }) as Promise<any>;
   const api = (path: string, body?: unknown, method = "POST") => request(path, body === undefined ? {} : { method, body: JSON.stringify(body) }, session.info.url) as Promise<any>;
   const planPath = join(dataDir, "room-plan.json");
-  /** The bots whose turns have ended, in the order they did. With room for one at a time that is the order they ran in. */
   const ended = (): string[] => existsSync(`${planPath}.evidence.jsonl`) ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line).botId) : [];
   const bot = async (name: string) => (await cli("new-bot", "--name", name, "--section", "Team")).bot;
   const messages = async (threadId: string) => (await api(`/api/threads/${threadId}/messages`)).messages as any[];
@@ -39,7 +38,6 @@ it("starts the person's own line ahead of a hand-off that was already waiting fo
   await expect.poll(() => nodes().length, { timeout: 30_000 }).toBe(2);
   const held = nodes().find((node: any) => node.botId === second.id)!;
   await expect.poll(async () => (await f.messages(held.threadId)).some((message: any) => message.tool?.name?.includes("Waiting for memory")), { timeout: 30_000 }).toBe(true);
-  // Memory, not the plan's thread limit or anything before the gate: the hand-off itself has started, and its record says why it waits.
   expect(nodes().find((node: any) => node.id === held.id)!.status).toBe("running");
   const db = new DatabaseSync(join(f.dataDir, "runtime.db"), { readOnly: true });
   try {

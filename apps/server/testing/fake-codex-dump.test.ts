@@ -37,8 +37,6 @@ it.each([true, false])("Codex dump isolates account probes when turns-only is %s
     await turn("turn/start", { threadId: "codex-thread-1", input: [] });
     await expect.poll(() => calls().some(call => call.method === "turn/start")).toBe(true);
     await waitForExit(children[0]!, { signal: "SIGTERM" });
-    // An account refresh uses the same configured environment but is not
-    // the turn whose transport the end-to-end test needs to inspect.
     const account = start();
     await account("initialize");
     await account("account/read");

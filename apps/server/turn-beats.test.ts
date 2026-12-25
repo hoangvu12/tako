@@ -28,7 +28,6 @@ function setup(options: { replies?: Partial<Record<BeatKind, string>>; enabled?:
   const replies = { ack: "I'll compare budget keyboards and pick the best ones", plan: "You'll get a short list of three picks with prices. I'll check the prices are current before sending.", milestone: "Seven review sites read so far; now checking prices.", ...options.replies };
   const beats = createTurnBeats({
     enabled: () => options.enabled !== false,
-    // like the engines' one-off calls, an aborted write rejects
     writer: () => (prompt, { signal }) => {
       const kind: BeatKind = prompt.includes("Write the acknowledgement") ? "ack" : prompt.includes("Write the second message") ? "plan" : "milestone";
       prompts.push({ kind, prompt });

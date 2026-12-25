@@ -20,7 +20,6 @@ import type { Message, StoreChange } from "./store.ts";
 
 const THREAD = "thread-scout";
 const SCOUT = { id: "bot-scout", name: "Scout", color: "blue" as const };
-// Shapes the secret scrub recognises: an Anthropic key and a GitHub token.
 const API_KEY = "sk-ant-api03-abcdefghijklmnopqrstuvwx";
 const GITHUB_TOKEN = "ghp_abcdefghijklmnopqrstuvwxyz0123";
 const PAGE = "<!DOCTYPE html><html><head><style>body{margin:0}</style></head><body><h1>Sales</h1><p>Up 12%</p><script>draw()</script></body></html>";
@@ -428,7 +427,6 @@ describe("model context", () => {
       "",
       "What changed?",
     ].join("\n"));
-    // A newer update between composing and accepting is not marked delivered.
     setAppContext(store, { threadId: THREAD, messageId: "m2", content: [{ type: "text", text: "Zoomed on Mumbai" }], now: 3 });
     composed.deliver();
     expect(row("m1").app!.context!.delivered).toBe(true);
@@ -496,7 +494,6 @@ describe("createChatApps", () => {
       expect(apps.withAppContext("hi", THREAD).text).toContain("--- app context ---");
       fake.emit({ type: "thread.deleted", threadId: "gone" });
       fake.emit({ type: "thread.deleted", threadId: "gone-too" });
-      // The deletions bring the startup sweep forward; one sweep covers both.
       await vi.advanceTimersByTimeAsync(2_000);
       expect(refs).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(60_000);

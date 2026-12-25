@@ -267,19 +267,15 @@ describe("authenticated browser viewer relay", () => {
   it("resets a daemon stuck on a failed launch so reconnecting starts a fresh session (#1383)", async () => {
     const openS = () => live.open({ botId: "a", session: "s", owner: "a", isCurrent: () => true,
       res: new ResponseFixture() as unknown as ServerResponse, spec: { command: "/engine", env: { AGENT_BROWSER_SESSION: "s" } } });
-    // A daemon that kept a headed launch config fails the same way forever;
-    // the failure is reported retryable and the session is discarded.
     execute.mockRejectedValueOnce(Object.assign(new Error("Command failed"), {
       stderr: "Chrome exited early (exit code: 1) without writing DevToolsActivePort\nMissing X server or $DISPLAY",
     }));
     await expect(openS()).rejects.toThrow("Reconnect to retry");
     expect(nativeClose).toHaveBeenCalledTimes(1);
     expect(nativeClose).toHaveBeenCalledWith("/engine", expect.objectContaining({ AGENT_BROWSER_SESSION: "s" }));
-    // The same recognition applies when the engine answers success:false JSON.
     execute.mockResolvedValueOnce({ stdout: JSON.stringify({ success: false, error: "Chrome exited before providing DevTools URL" }), stderr: "" });
     await expect(openS()).rejects.toThrow("Reconnect to retry");
     expect(nativeClose).toHaveBeenCalledTimes(2);
-    // A non-launch failure keeps the install guidance and leaves the session alone.
     execute.mockRejectedValueOnce(Object.assign(new Error("spawn /engine ENOENT"), { stderr: "" }));
     await expect(openS()).rejects.toThrow("browser engine is installed");
     expect(nativeClose).toHaveBeenCalledTimes(2);
@@ -292,8 +288,6 @@ describe("authenticated browser viewer relay", () => {
     execute.mockRejectedValueOnce(Object.assign(new Error("Command failed"), { stderr: "Missing X server or $DISPLAY" }));
     await expect(openS()).rejects.toThrow("Reconnect to retry");
     expect(nativeClose).toHaveBeenCalledTimes(1);
-    // While teardown is still polling, a reconnect must not issue another
-    // command or start a second reset against the same daemon.
     const reconnecting = openS();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(execute).toHaveBeenCalledTimes(1);
@@ -312,8 +306,6 @@ describe("authenticated browser viewer relay", () => {
     execute.mockRejectedValueOnce(Object.assign(new Error("Command failed"), { stderr: "Missing X server or $DISPLAY" }));
     await expect(openS()).rejects.toThrow("Reconnect to retry");
     const reconnecting = openS();
-    // The daemon outlived the first close; the probe fails the same way and
-    // schedules another reset instead of reporting a healthy session.
     execute.mockRejectedValueOnce(Object.assign(new Error("Command failed"), { stderr: "Missing X server or $DISPLAY" }));
     nativeClose.mockResolvedValueOnce(true);
     finishReset(false);
@@ -400,7 +392,6 @@ describe("authenticated browser viewer relay", () => {
     socket.receive({ ...frame, seq: 3 });
     socket.receive({ ...frame, seq: 4 });
     expect(socket.messages).toHaveLength(2);
-    // An ACK of a later frame stands for the ones before it.
     await action({ type: "ack", seq: 3 });
     expect(socket.messages.at(-1)).toEqual({ type: "ack", seq: 4 });
     await expect(live.action({ viewerId: res.id, botId: "bot-a", owner: "another-admin", body: { type: "take" } })).rejects.toThrow("no longer available");
@@ -500,7 +491,6 @@ describe("authenticated browser viewer relay", () => {
   });
   it("requires the person's own human lease and releases only theirs on disconnect", async () => {
     const a = await open(); const b = await open({ botId: "bot-b", owner: "admin-b" });
-    // a person's own command takes the browser rather than failing
     await expect(a.action({ type: "navigate", url: "https://example.com" })).resolves.toEqual({ ok: true });
     await a.action({ type: "take" });
     await expect(b.action({ type: "take" })).rejects.toThrow("Another window or device controls this browser. Hand control back there");
@@ -753,7 +743,6 @@ describe("authenticated browser viewer relay", () => {
     nativeInput.mockImplementationOnce(async () => Response.json({ success: false })).mockImplementationOnce(async () => Response.json({ success: false }));
     await expect(a.action({ type: "input_keyboard", eventType: "char", text: "ada" })).resolves.toEqual({ ok: true, notice: expect.stringContaining("did not take") });
     expect(runtime.interrupted("profile-a")).toBe(false);
-    // A refused key-down never counts as held.
     nativeInput.mockImplementationOnce(async () => Response.json({ success: false })).mockImplementationOnce(async () => Response.json({ success: false }));
     await a.action({ type: "input_keyboard", eventType: "keyDown", key: "a", code: "KeyA" });
     const sent = nativeInput.mock.calls.length;
@@ -771,13 +760,11 @@ describe("authenticated browser viewer relay", () => {
     execute.mockRejectedValueOnce(Object.assign(new Error("Command failed"), { killed: true, signal: "SIGKILL", code: null, stdout: "", stderr: "" }));
     await expect(a.action({ type: "reload" })).rejects.toMatchObject({ settled: true, message: expect.stringContaining("slow to take") });
     expect(runtime.interrupted("profile-a")).toBe(false);
-    // A slow release is sent once more, so no key is left held for the bot.
     await a.action({ type: "input_keyboard", eventType: "keyDown", key: "a", code: "KeyA" });
     nativeInput.mockImplementationOnce(async () => { throw new Error("relay timed out"); });
     await expect(a.action({ type: "input_keyboard", eventType: "keyUp", key: "a", code: "KeyA" })).resolves.toEqual({ ok: true });
     await a.action({ type: "release" });
     await expect(runtime.withAgentAction("profile-a", async () => true)).resolves.toBe(true);
-    // No answer to the read either: the browser is restarted for the person.
     await a.action({ type: "take" });
     nativeInput.mockImplementationOnce(async () => { throw new Error("relay timed out"); }).mockImplementationOnce(async () => { throw new Error("relay timed out"); });
     await expect(a.action({ type: "input_keyboard", eventType: "char", text: "x" })).rejects.toThrow("so the browser was restarted");
@@ -903,7 +890,6 @@ describe("authenticated browser viewer relay", () => {
     const a = await open();
     expect(await a.action({ type: "take" })).toEqual({ ok: true, waited: false });
     await a.action({ type: "release" });
-    // A frame, not a bot command, held the browser: the person's input stands.
     let finish!: () => void;
     const frame = runtime.previewFrame("profile-a", () => new Promise<boolean>((resolve) => { finish = () => resolve(true); }));
     const discarded = expect(frame).rejects.toThrow("took control of the browser");
@@ -969,7 +955,6 @@ describe("a person's view whose stream drops while they hold the browser", () =>
   it("keeps their control for the same panel's reconnect, takes its input there, and hands back afterwards", async () => {
     const a = await open(); await a.action({ type: "take" });
     await a.action({ type: "input_keyboard", eventType: "char", text: "person@example.test" });
-    // The proxy logs the client's live stream as "context canceled".
     a.res.destroy();
     await expect(botWorks()).rejects.toThrow("paused while a person controls");
     const b = await open({ resume: a.res.id });
@@ -984,7 +969,6 @@ describe("a person's view whose stream drops while they hold the browser", () =>
 
   it("gives the hold to the same person's next view, which can hand it back, though it never named the view that dropped", async () => {
     const phone = await open(); await phone.action({ type: "take" });
-    // The phone leaves the browser, or the app is closed: its stream ends.
     phone.res.destroy();
     const reopened = await open();
     expect(reopened.res.events("control").at(-1)).toEqual({ held: true, owned: true, controlling: true });
@@ -1147,7 +1131,6 @@ describe("one person's hold, across their views and devices", () => {
 
   it("ends a hold its person stopped using, kept or not, while every key they type keeps it", async () => {
     vi.useFakeTimers();
-    // A view the person left open, whose stream the server never sees end.
     const phone = await open(); await phone.action({ type: "take" });
     await vi.advanceTimersByTimeAsync(HOLD_LIMITS.idleMs - 10_000);
     await phone.action({ type: "input_keyboard", eventType: "char", text: "still typing" });
@@ -1208,7 +1191,6 @@ describe("opening a view while the bot holds the browser", () => {
     expect(res.events("error")).toEqual([{ retryable: true, message: expect.stringMatching(/browser stopped responding/) }]);
     expect(nativeClose).toHaveBeenCalledTimes(1);
     expect(nativeClose).toHaveBeenCalledWith("/engine", expect.objectContaining({ AGENT_BROWSER_SESSION: "profile-a" }));
-    // The next view waits for that reset, then meets the fresh session.
     const again = start();
     await again.opening;
     expect(again.res.events("ready")).toHaveLength(1);
@@ -1235,7 +1217,6 @@ describe("opening a view while the bot holds the browser", () => {
     expect(res.events("control")).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(1_000);
     await opening;
-    // The same person's other view has their hold: this one watches it, and may take it over or hand it back.
     expect(res.events("control").at(-1)).toEqual({ held: true, owned: true, controlling: false });
   });
 
@@ -1304,7 +1285,6 @@ describe("a view used together with the bot", () => {
 
   it("keeps the other views' hold rules: a view not used together takes the browser before its input goes in", async () => {
     const { action } = await open();
-    // typing takes the browser for this view instead of being refused, and never goes in beside the bot's work
     await expect(action({ type: "input_keyboard", eventType: "char", text: "x" })).resolves.toEqual({ ok: true });
     expect(runtime.take).toHaveBeenCalledWith("profile-a", expect.any(String));
     expect(runtime.withSharedInput).not.toHaveBeenCalled();
@@ -1324,7 +1304,6 @@ describe("a view that opens again while the bot works", () => {
       const first = await open({ together: true });
       first.res.destroy();
       const commands = execute.mock.calls.length;
-      // the bot's command holds the daemon: a status read now would wait behind it
       execute.mockImplementation(() => new Promise(() => {}));
       SocketFixture.initialMessages = [{ type: "tabs", tabs: [{ tabId: "t1", title: "Cat", url: "https://en.wikipedia.org/wiki/Cat", active: true }] }, frame];
       const again = await open({ together: true });
@@ -1334,7 +1313,6 @@ describe("a view that opens again while the bot works", () => {
       expect(again.res.events("tabs")).toHaveLength(1);
       expect(again.res.events("frame")).toHaveLength(1);
       again.res.destroy();
-      // a daemon that exited took its file with it: the port is never trusted again
       rmSync(file);
       execute.mockReset().mockResolvedValue(output({ ...ready, port: 43211 }));
       const fresh = await open({ together: true });

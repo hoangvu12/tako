@@ -74,10 +74,6 @@ async function serverToolCall(server: AgentsIntegration, name: string, args: unk
   }
 }
 
-/** Plan fields: `launch` replaces Claude's argv files; `progress`/`progressAfterGate` stream around the
- * gate; `approve` asks through Claude's permission-prompt tool (`replyIfDenied` otherwise);
- * `echoSteered` ends a scripted reply with what `steered` says was sent into the turn while it ran; `streamTools` reports each scripted step to `toolCall`, so the engine
- * stream shows the calls a real turn would (the host's claim check reads them). */
 export interface ScriptedToolCall { id: string; tool: string; args: unknown; ok?: boolean; text?: string }
 export async function runRoomHandoffAgent(argv: string[], planPath: string, prompt?: unknown,
   launch?: { integration: AgentsIntegration; system: string; evidence?: Record<string, unknown> },

@@ -9,7 +9,6 @@ import { XSkip, type PostInput, type UserPostsInput, type XProvider } from "./ty
 
 const EMBEDDED = /kind:"Result\.Ok",value:"((?:[^"\\]|\\.)*)"/g;
 
-/** The GraphQL answers a page was rendered from, in page order. */
 export function embeddedAnswers(html: string): unknown[] {
   const answers: unknown[] = [];
   for (const match of html.matchAll(EMBEDDED)) {

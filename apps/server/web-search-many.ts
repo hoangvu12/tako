@@ -10,15 +10,11 @@ export const WEB_SEARCH_ENDPOINT = "perplexity.web.search.fast";
 const inputSchema = z.object({ queries: z.array(z.string().trim().min(1).max(512)).min(1).max(WEB_SEARCH_MAX_QUERIES) });
 const resultsSchema = z.object({ results: z.array(z.object({ title: z.string(), url: z.string().url(), snippet: z.string().optional().default("") })) });
 
-/** How long one query's results are reused, for the same research credential: a model often repeats a search within a
- * task, and every search is paid. */
 export const WEB_SEARCH_CACHE_MS = 20 * 60_000;
 const CACHE_ENTRIES = 256;
 
 type QueryAnswer = { query: string; results: Array<{ title: string; url: string; snippet: string }>; cost?: string; cached?: true; error?: string };
 
-/** Answers by credential and query: a finished one is reused until it expires, and a running one is shared, so the same
- * query asked twice at once is paid once. A failed search is never kept. */
 export class WebSearchCache {
   private readonly entries = new Map<string, { at: number; answer: Promise<QueryAnswer> }>();
   private readonly now: () => number;

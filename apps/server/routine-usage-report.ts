@@ -1,5 +1,3 @@
-// What the bot reads when the person asks what is using their usage: each automation of the bots it may answer for,
-// with its runs and use over the last 7 and 30 days. Ids, names and numbers only; never a message or a person.
 import type { UsagePeriod } from "../../packages/shared/spend.ts";
 
 const SHOWN = 15;
@@ -8,10 +6,8 @@ export type UsageParts = Omit<UsageReportInput, "bots">;
 
 export interface UsageReportInput {
   rows: ReadonlyArray<{ routineId: string; botId: string; name: string; week: UsagePeriod; month: UsagePeriod }>;
-  /** The bots this turn may answer for, by id. */
   bots: ReadonlyMap<string, string>;
   automations: ReadonlyArray<{ id: string; name: string; kind: "schedule" | "webhook"; everyMinutes?: number }>;
-  /** A routine's address id to the routine it runs. */
   runsRoutine: ReadonlyMap<string, string>;
 }
 

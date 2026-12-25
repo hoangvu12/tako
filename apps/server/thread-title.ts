@@ -14,8 +14,6 @@ export function titleFromMessage(text: string): string {
   return line.length > 48 ? `${line.slice(0, 47)}…` : line || UNTITLED_TASK;
 }
 
-/** A model's Title Case Title becomes sentence case: a later word keeps its capital only when it reads as a name (written
- * that way mid-sentence in `source`), an acronym or a mixed-case word like iPhone. */
 export function sentenceCaseTitle(title: string, source = ""): string {
   const words = title.split(" ");
   const capitalized = words.slice(1).filter((word) => /^\p{Lu}\p{Ll}/u.test(word));

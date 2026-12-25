@@ -32,14 +32,11 @@ export interface BotCreateRouteDeps {
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
   wireBot(bot: BotRecord): WireBot;
   skills: Pick<AppSkillsHost, "addForBot">;
-  /** Starts writing personal answers for a new bot's setup card; never awaited. */
   personaliseSetupCard?(bot: BotRecord): void;
 }
 
 const OWN_ID = /^[\w-]{8,128}$/;
 
-/** A bot sent from the person's other computer keeps its id and its conversation's, so later sends and Bring newer
- * chats find it. Only ids in the server's own form, and only while nothing here uses them. */
 export function keptBotIds(body: Record<string, unknown>, store: Pick<Store, "ownBot" | "bot" | "botByThread">): { id?: string; threadId?: string } | { error: string } {
   const { id, threadId } = body;
   if (id === undefined && threadId === undefined) return {};
@@ -96,7 +93,6 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       const preset = typeof body.preset === "string" ? presetStore.resolve(body.preset) : null;
       if (body.preset !== undefined && !preset) return json(res, 404, { error: PRESET_UNAVAILABLE_MESSAGE });
       body = { ...body, ...settings, name: settings.name };
-      // Custom comes only through the desktop's private channel.
       if (settings.approvalMode === "custom") {
         return json(res, 403, { error: "Custom approval requires the desktop permission flow. Use the bot creation dialog or choose another level for API creation." });
       }
@@ -143,26 +139,21 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
         if (!checked.ok) return json(res, checked.status, { error: checked.error });
         selection = checked.selection;
       }
-      // The capacity check sits beside the synchronous write, after every await.
       if (store.bots.length >= MAX_WORKSPACE_BOTS) {
         return json(res, 409, { error: `this workspace is limited to ${MAX_WORKSPACE_BOTS} bots` });
       }
-      // Checked again beside the synchronous write: an await above let another request take the same id.
       if (kept.id && "error" in keptBotIds(kept, store)) return json(res, 409, { error: "a bot with this id already exists here" });
-      // A bot moved in from another computer keeps its own look; a new one named no look starts in a fresh one.
       const fresh = kept.id || settings.color || settings.mascotBody || profile.patch.look || profile.patch.takoBody ? undefined : freshLook(store.bots);
       const name = typeof profile.patch.name === "string" && !kept.id ? takeImportName(profile.patch.name, new Set(store.bots.map((other) => other.name.toLowerCase())), 80) : profile.patch.name;
       const bot = store.createBot({ ...profile.patch, ...(name === undefined ? {} : { name }), soul: settings.soul, section, modelSelection: selection,
         toolScope: settings.toolScope ?? undefined, color: settings.color ?? fresh?.color, mascotBody: settings.mascotBody ?? fresh?.mascotBody,
         ...(fresh ? { look: fresh.look, takoBody: fresh.takoBody } : {}) },
-        // `greeting: false`: the chat starts empty, as Grok Bot's new chat is; the app's Create New Bot asks for that.
         kept.id ? { ...kept, seedMessages: false } : body.greeting === false ? { seedMessages: false } : {});
       const createdRoutines: Array<{ id: string; enabled: boolean }> = [];
       const skillsBefore = appSkills();
       try {
         const { chiefOfStaff: _chief, toolScope: _toolScope, ...ordinary } = settings;
         store.patchBot(bot.id, {
-          // Store creation completed the workspace defaults (effort included): the rest of the template must not undo them.
           ...ordinary, name: bot.name, section, modelSelection: bot.modelSelection,
           ...(body.modelSelection !== undefined ? { modelChosen: true as const } : {}),
           mascotExpression: ordinary.mascotExpression ?? undefined,
@@ -202,7 +193,6 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
         keepOnlyAppSkills(skillsBefore);
         throw error;
       }
-      // Creation is complete: activation errors must not invite a duplicate retry or delete a bot whose routine may have run.
       const warnings: string[] = [];
       if (settings.chiefOfStaff) {
         try {

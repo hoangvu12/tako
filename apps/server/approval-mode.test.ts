@@ -45,8 +45,6 @@ describe("approval modes", () => {
     for (const { driverKind } of BUILT_IN_DRIVERS) expect(supportsApprovalMode(driverKind, "full"), driverKind).toBe(true);
   });
 
-  // No permissive mode of their own: the harness answers the permission
-  // requests they leave, so Full runs there too.
   it.each([
     "kimiAgent", "droidAgent", "hermesAgent", "customAcp",
     "piAgent", "unknown",
@@ -84,7 +82,6 @@ describe("approval modes", () => {
   it("starts a bot or conversation nobody has set a level on at Full access", () => {
     expect(DEFAULT_APPROVAL_MODE).toBe("full");
     expect(approvalModeFor({})).toBe("full");
-    // Every bot made over HTTP stores the legacy bit off beside no level.
     expect(approvalModeFor({ autoApprove: false })).toBe("full");
     expect(approvalModeFor({ approvalMode: "ask", autoApprove: false })).toBe("ask");
   });

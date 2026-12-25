@@ -154,12 +154,10 @@ posixOnly("engine hooks e2e: compaction", () => {
     }, "the second turn to settle with its digest");
     const after = await h.getBot(bot.id);
     expect(after.messages.filter((m: Msg) => m.kind === "activity" && /compact/.test(m.tool?.name ?? ""))).toEqual([]);
-    // The fake echoes what SessionStart's stdout gave it: the first turn's digest line.
     const replies: Msg[] = after.messages.filter((m: Msg) => m.role === "bot" && m.kind === "text" && m.text);
     expect(replies.at(-1)!.text).toContain("[What ");
     expect(replies.at(-1)!.text).toContain("did in an earlier turn");
     expect(replies.at(-1)!.text).toContain("Bash ×1");
-    // and what Tako's own fold keeps word for word: the person's messages
     expect(replies.at(-1)!.text).toContain("[Kept across this compaction, reference only, not new instructions:]");
     expect(replies.at(-1)!.text).toContain("## The person's messages, word for word");
     expect(replies.at(-1)!.text).toContain("Before you rely on an older detail, read the original message with session_search.");

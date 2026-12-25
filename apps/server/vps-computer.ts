@@ -33,13 +33,11 @@ export { VPS_CONTAINER_LABEL, VPS_MANAGED_LABEL } from "./vps-managed-names.ts";
 export const VPS_ENVIRONMENT_LABEL = DOCKER_NAMES.label("environment");
 export const VPS_VIEWER_LABEL = DOCKER_NAMES.label("vps-viewer");
 export const VPS_CONTAINER_PREFIX = DOCKER_NAMES.vpsPrefix;
-// Lazy: index must finish data migration and take the writer lease before this may create the data directory.
 let vpsEnvironmentIdCache: string | null = null;
 function vpsEnvironmentId(): string {
   if (!vpsEnvironmentIdCache) vpsEnvironmentIdCache = loadEnvironmentId(DATA_DIR);
   return vpsEnvironmentIdCache;
 }
-// killCliTree also waits up to one second for the forced group exit.
 const COMMAND_TIMEOUT_KILL_GRACE_MS = REMOTE_EXEC_TEARDOWN_MS + 1_000;
 
 const CONTAINER_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/;
@@ -50,7 +48,6 @@ const INTERNAL_VIEWER_PORT = 6901;
 const VIEWER_VERSION = "1";
 const lifecycleLocks = new Map<string, Promise<void>>();
 
-/** The app config reloads in place: across awaits it could inspect one host and mutate another. */
 function snapshotVpsConfig(cfg: AppConfig): AppConfig {
   const sshAlias = vpsSshAlias(cfg);
   return sshAlias ? { vps: { sshAlias } } : {};
@@ -67,7 +64,6 @@ export function vpsComputerPreparing(cfg: AppConfig, botId: string): boolean {
 const LOCK_ACQUIRE_TIMEOUT_MS = 5_000;
 const STATUS_CACHE_TTL_MS = 3_000;
 const statusCache = new Map<string, { status: VpsComputerStatus; expiresAt: number }>();
-// the last passing desktop probe per container: opening a viewer right after a wake need not repeat it
 const verifiedDesktops = new Map<string, { containerId: string; startedAt: string | undefined; at: number }>();
 const JOIN_REUSES_PROBE_MS = 10_000;
 const REPLACEMENT_STARTS_WITHIN_MS = 30_000;
@@ -75,7 +71,6 @@ export const vpsTransportTiming = { retryDelays: [400, 1_500] as readonly number
 const pendingStatuses = new Map<string, Promise<VpsComputerStatus>>();
 const pendingFreshStatuses = new Map<string, Promise<VpsComputerStatus>>();
 const pendingProvisions = new Map<string, Promise<VpsComputerStatus>>();
-// outdated desktops being replaced on their home volume, by a turn or by the background update
 const pendingUpdates = new Map<string, Promise<VpsComputerStatus>>();
 const updatingDesktops = new Set<string>();
 const SCREENSHOT_BUDGET_MS = 35_000;
@@ -86,7 +81,6 @@ const viewerConnections = new Map<string, { privateIp: string; password: string 
 
 function invalidateVpsStatus(key: string): void {
   statusCache.delete(key);
-  // An inspection begun before a mutation must not be joined or republish its result after it.
   pendingStatuses.delete(key);
   pendingFreshStatuses.delete(key);
 }
@@ -102,7 +96,6 @@ export type VpsCommandRunner = (
   options?: VpsCommandOptions,
 ) => Promise<{ stdout: string; stderr: string }>;
 
-/** `update`: replaces an outdated bot desktop on its home volume and leaves the new one asleep. */
 export type VpsLifecycleAction = "provision" | "start" | "stop" | "remove" | "update";
 
 export function vpsStartsForTurn(input: { wants: "cloud" | "vm" | "local" | "off" | undefined; autoStartVps?: boolean; automationSource?: string }): boolean {
@@ -139,7 +132,6 @@ export interface VpsComputerStatus {
   image_id: string | null;
   keepsFiles: boolean;
   outdated?: boolean;
-  /** That replacement is under way. */
   updating?: boolean;
 }
 
@@ -152,7 +144,6 @@ export interface ManagedVpsOwner {
 export interface ManagedVpsInventoryInstance {
   name: string;
   state: "created" | "restarting" | "running" | "removing" | "paused" | "exited" | "dead" | "unknown";
-  /** The SSH alias whose host holds this container. */
   vpsAlias: string;
   ownerBotId: string | null;
   ownerName: string | null;
@@ -163,7 +154,6 @@ export interface ManagedVpsInventoryInstance {
 export interface ManagedVpsInventory {
   configured: boolean;
   available: boolean;
-  /** Every alias the listing covers: the default first, then each bot's own. */
   vpsAliases: string[];
   problem: string | null;
   instances: ManagedVpsInventoryInstance[];
@@ -309,7 +299,6 @@ async function computeVpsComputerStatus(
   const inspect = (args: string[]) => retryTransient(() => run(args), vpsTransportTiming.retryDelays);
 
   let inspectedImageId: string | null = null;
-  // false only on a transport failure, with the problem already set
   const inspectImage = async (): Promise<boolean> => {
     try {
       const inspected = JSON.parse((await inspect(["image", "inspect", status.image_ref])).stdout) as Array<{
@@ -382,7 +371,6 @@ async function computeVpsComputerStatus(
     if (status.managed && status.imageMatches && status.container_id) raisePidsLimit(status.container_id, detail?.HostConfig?.PidsLimit, run);
     const networks = detail?.NetworkSettings?.Networks;
     status.network = botDesktopNetworkIsPrivate(detail?.HostConfig, networks) ? "private" : "unsafe";
-    // the bot desktop's one mount is its own home volume, so "none" here means no host mounts
     status.mounts = botDesktopMountsAreSafe(status.container_name, detail ?? {}) ? "none" : "unsafe";
     status.security = botDesktopIsHardened(detail?.HostConfig, containerBotDesktopMode(labels, detail?.Config?.Env)) ? "hardened" : "unsafe";
 
@@ -612,8 +600,6 @@ export async function listManagedVpsComputers(
   if (scanning.length === 0) {
     return { configured: false, available: false, vpsAliases: [], problem: null, instances: [] };
   }
-  // Concurrently: one dead host must not delay the others behind its timeouts. Promise.all keeps
-  // alias order, so the aggregate below matches the old serial loop exactly.
   const scans = await Promise.all(scanning.map((alias) => scanManagedVpsAlias(alias, owners, runner)));
   const problem = scans.find((scan) => !scan.available)?.problem ?? null;
   const instances = scans.flatMap((scan) => scan.instances).sort((left, right) =>
@@ -633,7 +619,6 @@ function vpsDesktopReplaceable(status: Pick<VpsComputerStatus, "managed" | "cont
     status.network === "private" && status.mounts === "none" && status.security === "hardened";
 }
 
-/** The old desktop's name while its replacement starts: put back if the new one fails, removed once it is up. */
 export function previousDesktopName(containerName: string): string {
   return `${containerName}-previous`;
 }
@@ -721,7 +706,6 @@ async function withVpsLifecycleLock<T>(key: string, operation: () => Promise<T>,
     ]);
     if (acquireTimer) clearTimeout(acquireTimer);
     if (!acquired) {
-      // This slot opens only when the holder's does, so a later caller never runs beside the long operation.
       void previous.then(() => {
         release();
         if (lifecycleLocks.get(key) === current) lifecycleLocks.delete(key);
@@ -869,7 +853,6 @@ export async function vpsComputerAction(
           if (action !== "update" && (error as { code?: unknown }).code !== "vps_action_cancelled") guard.onProgress?.("unchanged");
           throw error;
         }
-        // the background update leaves the new desktop asleep (nothing could use the old one); the next wake starts it
         if (action === "update") {
           await run(["stop", before.container_name]).catch(() => {});
           return await computeVpsComputerStatus(cfg, botId, runner);
@@ -903,7 +886,6 @@ export async function vpsComputerAction(
     }
   };
   if (action === "update") await prefetchUpdateImage(cfg, botId, alias, guardedRunner);
-  // a wake behind the background update waits for it (only the swap, seconds), then starts the new desktop
   const updating = pendingUpdates.get(key);
   if (updating && action !== "update") await updating.catch(() => {});
   else if (updating) return updating;
@@ -928,7 +910,6 @@ export async function replaceOutdatedDesktop(
   containerRef: string,
   io: {
     run(args: string[], timeoutMs?: number): Promise<unknown>;
-    /** unguarded: putting the old desktop back must happen even when the turn that asked has ended */
     restore(args: string[]): Promise<unknown>;
     provision(beforeCreate: () => Promise<void>): Promise<unknown>;
   },
@@ -939,7 +920,6 @@ export async function replaceOutdatedDesktop(
   invalidateVpsStatus(key);
   try {
     await io.provision(async () => {
-      // a copy left by an update whose put-back failed is no one's computer any more: the bot's own is the live one
       await io.run(["rm", "-f", previous], 60_000).catch(() => {});
       if (before.container === "running") await io.run(["stop", containerRef], 60_000);
       await io.run(["rename", containerRef, previous], 30_000);
@@ -958,7 +938,6 @@ export async function replaceOutdatedDesktop(
   await io.run(["rm", "-f", previous], 60_000).catch(() => {});
 }
 
-/** Auto inspections in flight: a turn joins one unless a start or stop has queued behind it. */
 const pendingAutoInspections = new Map<string, { inspection: Promise<VpsComputerStatus>; lock?: Promise<void>; runner: VpsCommandRunner }>();
 
 export async function inspectVpsForAuto(
@@ -969,12 +948,10 @@ export async function inspectVpsForAuto(
   cfg = snapshotVpsConfig(cfg);
   const key = vpsLockKey(cfg, botId);
   if (!key) return computeVpsComputerStatus(cfg, botId, runner);
-  // never queue behind a background update for minutes: the status says it is updating, and a wake waits for it
   if (pendingUpdates.has(key)) return computeVpsComputerStatus(cfg, botId, runner, { probe: false });
   const pending = pendingAutoInspections.get(key);
   if (pending && pending.runner === runner && lifecycleLocks.get(key) === pending.lock) return pending.inspection;
   const inspection = withVpsLifecycleLock(key, () => computeVpsComputerStatus(cfg, botId, runner, { reuseProbeWithinMs: JOIN_REUSES_PROBE_MS }), PREPARATION_LOCK_TIMEOUT_MS);
-  // withVpsLifecycleLock queues synchronously, so the newest lock slot is this inspection's own.
   const entry = { inspection, lock: lifecycleLocks.get(key), runner };
   pendingAutoInspections.set(key, entry);
   try { return await inspection; }
@@ -996,7 +973,6 @@ export async function vpsComputerJoin(
 
   requireLiveScreen(botId, screen);
   const tunnelKey = screenKey(botId, screen);
-  // Always re-inspect: a cached IP or password may predate a container replacement.
   invalidateVpsStatus(`${alias}:${vpsContainerName(botId)}`);
   const status = await computeVpsComputerStatus(cfg, botId, runner, picture ? { probe: false } : { reuseProbeWithinMs: JOIN_REUSES_PROBE_MS });
   requireLiveScreen(botId, screen);
@@ -1044,7 +1020,6 @@ export async function vpsComputerJoin(
   return { joinUrl, state: "running" };
 }
 
-/** Loopback CDP for one running bot desktop; the optional container id pins a turn to the computer it mounted. */
 export async function vpsBoxChrome(cfg: AppConfig, botId: string, expectedContainerId?: string, runner: VpsCommandRunner = defaultRunner, screen?: VpsScreenConnection): Promise<string | null> {
   const alias = vpsSshAlias(snapshotVpsConfig(cfg));
   requireLiveScreen(botId, screen);
@@ -1114,7 +1089,6 @@ export async function vpsComputerScreenshot(
   const workDeadline = Date.now() + SCREENSHOT_BUDGET_MS;
   let budgetExpired = false;
   const timeoutError = () => Object.assign(new Error("The VPS screen preview timed out. Retry the preview when the connection recovers."), { status: 504 });
-  // Await the runner's termination grace: racing it would release the lock before cleanup.
   const boundedRunner: VpsCommandRunner = async (args, options = {}) => {
     const remaining = workDeadline - Date.now() - COMMAND_TIMEOUT_KILL_GRACE_MS;
     if (remaining <= 0) { budgetExpired = true; throw timeoutError(); }
@@ -1156,7 +1130,6 @@ export async function vpsComputerScreenshot(
       throw Object.assign(new Error(status.problem ?? "The VPS computer is not ready"), { status: 409 });
     }
     const containerRef = status.container_id ?? status.container_name;
-    // The ref goes straight into docker argv: revalidate it.
     if (!CONTAINER_ID.test(containerRef) && !CONTAINER_NAME.test(containerRef)) {
       throw Object.assign(new Error("the VPS container reference is malformed"), { status: 409 });
     }

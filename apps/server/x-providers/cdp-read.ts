@@ -13,7 +13,6 @@ export interface ResponseRead {
 }
 export interface ReadAnswer { url: string; responses: Array<{ name: string; status: number; body: string }> }
 
-/** Reads on a bot's agent-browser session, starting it first when it is not running. */
 export async function readOnAgentBrowser(target: Pick<BrowserSitesTarget, "binaryPath" | "session" | "env">, request: ResponseRead): Promise<ReadAnswer> {
   const env = browserRuntimeEnv({ ...target.env, AGENT_BROWSER_SESSION: target.session });
   const address = async () => {

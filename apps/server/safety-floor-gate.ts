@@ -16,7 +16,6 @@ export function safetyFloorEnabled(cfg: AppConfig, env: NodeJS.ProcessEnv = proc
   return env.TAKO_SAFETY_FLOOR?.trim() === "1" || cfg.safetyFloor?.enabled === true;
 }
 
-/** Read per request, so a settings save applies to the next one. */
 let config: () => AppConfig = () => ({});
 let read: typeof floorReading = floorReading;
 let host: NodeJS.Platform = process.platform;

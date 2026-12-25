@@ -7,7 +7,6 @@ const MAX_FILE_BYTES = SKILL_FILE_MAX_BYTES;
 const API = "https://api.github.com";
 class ImportLimitError extends Error {}
 
-// One budget for the whole import, enforced while reading the stream.
 function boundedImportFetch(fetcher: typeof fetch): typeof fetch {
   let requests = 0;
   let bytes = 0;
@@ -216,7 +215,6 @@ export async function discoverSkillDirs(target: Target, fetcher: typeof fetch): 
   return found;
 }
 
-/** Entries that are not downloaded come back path-only (empty content) so the install lists them as skipped. */
 export async function fetchSkillDir(target: Target, dir: string, fetcher: typeof fetch): Promise<FetchedSkill> {
   const entries = await listDir(target, dir, fetcher);
   const markdown = entries.filter((entry) => entry.type === "file" && /\.md$/i.test(entry.name) && entry.download_url);

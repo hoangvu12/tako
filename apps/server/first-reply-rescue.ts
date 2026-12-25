@@ -1,8 +1,3 @@
-// The first-reply rescue, for every engine: a turn whose AI has sent nothing at all (no text, thinking, tool call
-// or progress) some seconds after it started gets one notice in its chat, which the desktop draws with "Switch AI"
-// and "Connect your subscription". The notice settles once the AI's first output arrives, and is over (history,
-// no live buttons) once its turn ends without one. Silence later in a turn stays the engine's own business (the ACP
-// quiet watch speaks at 60 s and 180 s).
 import { firstReplyOverName, firstReplySettledName, firstReplyWaitingName, type FirstReplyRescue } from "../../packages/shared/first-reply-rescue.ts";
 import type { RuntimeEvent } from "./contracts.ts";
 import { openRescueMessages } from "./message-db.ts";

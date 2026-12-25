@@ -1,4 +1,3 @@
-// The e2e half runs the fake ACP CLI in echo-gated mode: turns stay open until a gate file exists, and the echo carries the full prompt.
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -99,7 +98,6 @@ describe("steer-queue module", () => {
     expect(run.mock.calls[0][3]).toMatchObject({ refs });
   });
 
-  // After a crash the first coordinator read opens the job runtime, whose restart changes drain the queue from inside it.
   it("drains a send once when the block check re-enters the drain", () => {
     const bot = fakeBot("bot-reentrant-drain", "thread-reentrant-drain", false);
     const store = fakeStore([bot]);
@@ -395,7 +393,6 @@ describe("steer-queue module", () => {
     const bot = fakeBot("bot-boot-damage", "thread-boot-damage", false);
     const store = fakeStore([bot]);
     const run = vi.fn();
-    // the older row names a bot the chat moved away from: the chat's owner now is read first, never the oldest row
     saveChatFollowup({ id: "boot-stranger", kind: "bot", ownerId: "some-other-bot", threadId: bot.threadId, payload: { text: "not yours", prompt: "not yours" } });
     saveChatFollowup({ id: "boot-good", kind: "bot", ownerId: bot.id, threadId: bot.threadId, payload: { text: "the good one", prompt: "the good one" } });
     saveChatFollowup({ id: "boot-damaged", kind: "bot", ownerId: bot.id, threadId: "thread-boot-damaged", payload: { text: "x" } });
@@ -834,7 +831,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
     receiptGate = join(home, "gates", "receipt-provider.gate");
     dispatchGate = join(home, "gates", "early-dispatch.gate");
     evidencePath = join(tmpdir(), `tako-steer-evidence-${Date.now()}-${process.pid}.json`);
-    // Delay only the adapter's returned acknowledgment, reproducing completion before sendTurn resolves.
     const prelude = join(home, "delayed-dispatch.mjs");
     writeFileSync(prelude, [
       `import { ProviderRegistry } from ${JSON.stringify(pathToFileURL(join(SERVER_DIR, "harness/registry.ts")).href)};`,
@@ -866,7 +862,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
       '  receipt.adapter.sendTurn = async (turn) => {',
       '    const replacement = ++calls === 2;',
       '    if (replacement) {',
-      // Replay a completion from the old provider turn after the replacement installed its generation but before its ACK.
       '      publish.call(receiptBus, { ...oldCompletion, eventId: randomUUID(), createdAt: new Date().toISOString() });',
       `      writeFileSync(${JSON.stringify(`${receiptGate}.late`)}, "old completion delivered");`,
       `      while (!existsSync(${JSON.stringify(`${receiptGate}.dispatch`)})) await new Promise(resolve => setTimeout(resolve, 20));`,
@@ -880,8 +875,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
     writeFileSync(
       join(home, ".tako", "config.json"),
       JSON.stringify({
-        // the echo repeats the whole prompt, and warm's "You're right" example would read as an
-        // agreed correction and start a carry-on turn; casual has no such line
         talkingStyle: "casual",
         instances: {
           steer: {
@@ -899,7 +892,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
             environment: { FAKE_ACP_MODE: "echo-gated", FAKE_ACP_GATE_FILE: receiptGate, FAKE_ACP_ECHO_QUOTED: "1" },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
-          // Wait for session/prompt to be in flight: an earlier interrupt is a no-op on a turn the driver has not registered.
           steerStop: {
             driver: "grokAgent",
             environment: {

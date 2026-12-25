@@ -74,7 +74,6 @@ describe("credential request allowlist", () => {
     expect(Object.keys(CREDENTIAL_TARGETS)).toHaveLength(15);
   });
 
-  // The desktop's encrypted store has a slot only for these; a provider key goes to the server's config, as Settings does.
   it("names the desktop slot a key is saved in, and none for a provider key or the 1Password token", () => {
     expect(Object.keys(CREDENTIAL_TARGETS).filter((id) => desktopCredentialSlot(id as never)).sort()).toEqual(
       ["fishAudioKey", "geminiTtsKey", "opencodeGoApiKey", "ttsKey", "xaiApiKey"],

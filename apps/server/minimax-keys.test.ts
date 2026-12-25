@@ -1,5 +1,3 @@
-// A MiniMax key of any kind is accepted once, kept, and runs turns: a global key, a China-region key (which works only
-// on api.minimax.cn), a Token Plan key, and two keys side by side, each bot sending with its own. The fake answers the
 // way MiniMax documents (https://platform.minimax.io/docs/api-reference/errorcode): a key from the other region gets
 // 401 "login fail (1004)", and some refusals come back as HTTP 200 with a nonzero base_resp.
 import { createServer, type Server } from "node:http";
@@ -121,12 +119,10 @@ describe("MiniMax keys", () => {
       expect(answer.text).not.toMatch(/sk-(api|cp)-/);
     }
     expect(saved[global.body.instanceId]).toMatchObject({ driver: "openai-compat", displayName: "MiniMax", config: { url: "https://api.minimax.io/v1", key: GLOBAL_KEY, model: "MiniMax-M3.1-Flash" } });
-    // the China key was refused by the global address, then taken by the China one, and saved there
     expect(saved[china.body.instanceId]).toMatchObject({ displayName: "MiniMax key 2", config: { url: "https://api.minimax.cn/v1", key: CHINA_KEY } });
     expect(seen.filter((call) => call.auth === `Bearer ${CHINA_KEY}`).map((call) => call.host)).toEqual(["api.minimax.io", "api.minimax.cn"]);
     expect(saved[plan.body.instanceId]).toMatchObject({ displayName: "MiniMax key 3", config: { url: "https://api.minimax.io/v1", key: PLAN_KEY } });
 
-    // Settings shows MiniMax connected with all three keys, so it never asks for one again
     const minimaxRow = (await providers()).providers.find((provider) => provider.id === "minimax")!;
     expect(minimaxRow.connected.sort()).toEqual([global.body.instanceId, china.body.instanceId, plan.body.instanceId].sort());
 
@@ -165,7 +161,6 @@ describe("MiniMax keys", () => {
 
     vi.stubGlobal("fetch", minimax);
     seen.length = 0;
-    // Mia on key 1, Leo on key 2
     const [mia, leo] = await Promise.all([turn(first.body.instanceId, saved[first.body.instanceId]!), turn(second.body.instanceId, saved[second.body.instanceId]!)]);
     expect(mia.completed).toMatchObject({ ok: true });
     expect(leo.completed).toMatchObject({ ok: true });
@@ -221,7 +216,6 @@ describe("a MiniMax key pasted in chat", () => {
     expect(answer.body.text).toContain("Mia and Leo now use it with MiniMax-M3.1-Flash.");
     expect(switched).toEqual([["Mia", `${id}/MiniMax-M3.1-Flash`], ["Leo", `${id}/MiniMax-M3.1-Flash`]]);
 
-    // the same paste again is the same connection, never a copy
     const again = await chat(messages, { provider: "minimax" }, providerRoutes, []);
     expect(again.body).toMatchObject({ instanceId: id });
     expect(Object.keys(saved)).toHaveLength(1);

@@ -11,7 +11,6 @@ const JPEG_WITH_METADATA = sample("banner-metadata.jpg"), WEBP_WITH_METADATA = s
 const has = (bytes: Buffer, text: string) => bytes.includes(Buffer.from(text, "latin1"));
 const kept = (bytes: Buffer) => { const result = checkBanner(bytes); if (!result.ok) throw new Error(result.refusal); return result; };
 
-/** A PNG's chunk with a length and a (never checked) CRC. */
 const chunk = (type: string, data: Buffer = Buffer.alloc(0)) => {
   const out = Buffer.alloc(12 + data.length);
   out.writeUInt32BE(data.length, 0); out.write(type, 4, "latin1"); data.copy(out, 8);
@@ -39,7 +38,6 @@ describe("a workspace's banner picture, as the server keeps it", () => {
       for (const word of ["Secret", "Exif", "EXIF", "XMP", "ICC_PROFILE", "ICCP", "iCCP", "tEXt", "iTXt", "eXIf"]) expect(has(result.bytes, word), `${mime}: ${word}`).toBe(false);
       expect(result.bytes.length).toBeLessThan(sample.length);
     }
-    // What a decoder needs stays: the JPEG's frame, tables, scan and end; the WebP's own picture, in a header that adds up.
     const jpeg = kept(JPEG_WITH_METADATA).bytes;
     expect([jpeg.subarray(0, 2).toString("hex"), jpeg.subarray(-2).toString("hex"), has(jpeg, "JFIF")]).toEqual(["ffd8", "ffd9", true]);
     const webp = kept(WEBP_WITH_METADATA).bytes;

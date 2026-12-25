@@ -1,4 +1,3 @@
-// Who may hold a Live call through Azure OpenAI. LIVE_DATA_CHANNEL in live-call.ts says why it is limited.
 import type { AppConfig } from "./config.ts";
 import type { RequestAuth } from "./request-auth.ts";
 
@@ -19,7 +18,6 @@ export function azureLiveCallRefusal(auth: RequestAuth, place: LiveCallPlace): s
   return LIVE_AZURE_REFUSAL;
 }
 
-/** The words for a session without the admin scope, which never reaches a Live route. Only the words: the request is refused either way. */
 export function liveScopeRefusal(cfg: Pick<AppConfig, "live">, method: string, path: string): string | null {
   return cfg.live?.provider === "azure" && method.toUpperCase() === "POST" && path === "/api/live/session" ? LIVE_AZURE_REFUSAL : null;
 }

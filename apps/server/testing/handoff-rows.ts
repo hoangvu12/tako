@@ -1,4 +1,3 @@
-// Coordinated turns as tests read them: runtime.db Assignment rows as HandoffView, read-only while the server runs.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";

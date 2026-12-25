@@ -1,7 +1,6 @@
 import type { ConnectorScopes } from "../../packages/shared/connector-scopes.ts";
 import type { ConnectorToolGrant } from "../../packages/shared/wire.ts";
 
-/** What a bot may use of the connected apps: the switch, each app's tools and read or write level, its MCP servers. */
 export interface AppGrants {
   composio?: boolean;
   connectorTools?: Record<string, ConnectorToolGrant>;

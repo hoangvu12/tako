@@ -158,7 +158,6 @@ export class RelayPorts {
   }
 }
 
-/** Real input into the focused field; the text travels only in this request's body, never on a command line, and only into a running browser. */
 async function openPort(ports: RelayPorts, target: RelayTarget): Promise<number> {
   const port = await ports.port(target);
   if (port !== null) return port;

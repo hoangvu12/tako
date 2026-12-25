@@ -123,7 +123,6 @@ export function memoryStoreDb(): DatabaseSync {
   return db();
 }
 
-/** The open database for reads over whole conversations (past-chats.ts). */
 export function conversationsDb(): DatabaseSync {
   return db();
 }
@@ -221,7 +220,6 @@ export function readCommandReceipt(kind: string, key: string): StoredCommandRece
   return row ?? null;
 }
 
-/** `apply`'s rows and its receipt commit in one transaction; a stored receipt returns its result without running `apply`. */
 export function withCommandReceipt(
   kind: string,
   key: string,
@@ -292,7 +290,6 @@ export function markNotificationLogRead(ids: readonly string[]): void {
   db().prepare("UPDATE notification_log SET read = 1 WHERE read = 0 AND id IN (SELECT value FROM json_each(?))").run(JSON.stringify(ids));
 }
 
-/** Opening a conversation reads its notifications, questions and approvals included. Returns the ids it flipped. */
 export function markThreadNotificationLogRead(threadId: string, includeSpend = true): string[] {
   const rows = db().prepare("UPDATE notification_log SET read = 1 WHERE thread_id = ? AND read = 0 AND (? OR kind != 'spend') RETURNING id").all(threadId, includeSpend ? 1 : 0) as Array<{ id: string }>;
   return rows.map((row) => row.id);
@@ -304,7 +301,6 @@ export function saveChatFollowup(followup: Omit<ChatFollowup, "status">): void {
   ).run(followup.id, followup.kind, followup.ownerId, followup.threadId, followup.payload.sendId ?? null, JSON.stringify(followup.payload)));
 }
 
-/** Cancellation tombstones remain so a retried sendId cannot resurrect a dispatch. */
 export function settleChatFollowups(ids: string[], status: FollowupStatus | null): void {
   if (!ids.length) return;
   writeFollowups((connection) => {
@@ -427,7 +423,6 @@ export function importThread(threadId: string, messages: Message[], activeLeafId
   });
 }
 
-/** Every row of a conversation, rewritten in the given order; its followups and state stay. */
 export function replaceThread(threadId: string, messages: Message[], activeLeafId: string | null): void {
   transaction((database) => {
     database.prepare("DELETE FROM messages WHERE thread_id = ?").run(threadId);
@@ -481,7 +476,6 @@ export function designCards(of: "designId" | "botId", id: string): Array<{ threa
   return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
 }
 
-/** First-reply rescue rows that never settled or ended: at boot, every one of them belongs to a turn that is gone. */
 export function openRescueMessages(): Array<{ threadId: string; message: Message }> {
   const rows = db()
     .prepare(
@@ -552,7 +546,6 @@ export function attentionRows(since: number): AttentionRow[] {
   ).all(since, since, since) as unknown as AttentionRow[];
 }
 
-/** Every card still open, oldest first, whenever it was asked. */
 export function openCardRows(): Array<{ threadId: string; id: string; at: number; card: string | null; fromBotId: string | null }> {
   return db().prepare(
     `SELECT thread_id AS threadId, id, at, json_extract(json, '$.card') AS card, json_extract(json, '$.from.botId') AS fromBotId FROM messages INDEXED BY messages_work_at WHERE ${WORK_KINDS} AND kind = 'options' ` +
@@ -570,7 +563,6 @@ export function openAppAndKeyCards(): Array<{ threadId: string; id: string }> {
   ).all() as Array<{ threadId: string; id: string }>;
 }
 
-/** The conversations with a card asked since `since` that has not been answered, oldest first; the caller reads each card. */
 export function threadsWithCardsSince(since: number): string[] {
   const rows = db().prepare(
     `SELECT DISTINCT thread_id AS threadId FROM messages INDEXED BY messages_cards_at WHERE ${CARD_KINDS} AND at >= ? ` +
@@ -580,7 +572,6 @@ export function threadsWithCardsSince(since: number): string[] {
   return rows.map((row) => row.threadId);
 }
 
-/** Successful tool calls after a time whose row mentions `word` (case-insensitive), newest last. */
 export function successfulCallsMentioning(since: number, word: string): Array<{ at: number; name: string; input: string | null }> {
   return db().prepare(
     `SELECT at, json_extract(json, '$.tool.name') AS name, ${APP_ACTION_INPUT} FROM messages ` +
@@ -608,7 +599,6 @@ export function setActiveLeaf(threadId: string, leafId: string | null): void {
   prepared("INSERT INTO thread_state (thread_id, active_leaf_id) VALUES (?, ?) ON CONFLICT(thread_id) DO UPDATE SET active_leaf_id = excluded.active_leaf_id").run(threadId, leafId);
 }
 
-/** The conversations, of `threadIds`, holding at least one message from the person. */
 export function threadsWithPersonMessage(threadIds: readonly string[]): Set<string> {
   if (!threadIds.length) return new Set();
   const rows = db().prepare(`SELECT DISTINCT thread_id AS threadId FROM messages WHERE role = 'user' AND thread_id IN (${threadIds.map(() => "?").join(",")})`)
@@ -616,14 +606,12 @@ export function threadsWithPersonMessage(threadIds: readonly string[]): Set<stri
   return new Set(rows.map((row) => row.threadId));
 }
 
-/** Each conversation's newest stored row, by its row number, and how many rows it has: what Send to My Cloud compares with what it sent. */
 export function threadHeads(): Map<string, { last: number; lastId: string; rows: number }> {
   const rows = db().prepare("SELECT m.thread_id AS threadId, m.rowid AS last, m.id AS lastId, h.rows AS rows FROM messages m " +
     "JOIN (SELECT thread_id, MAX(rowid) AS head, COUNT(*) AS rows FROM messages GROUP BY thread_id) h ON m.rowid = h.head").all() as Array<{ threadId: string; last: number; lastId: string; rows: number }>;
   return new Map(rows.map((row) => [row.threadId, { last: Number(row.last), lastId: row.lastId, rows: Number(row.rows) }]));
 }
 
-/** A conversation's rows numbered past `after`, oldest first, each with its stored size: `limit` of them, or all up to `through`. */
 export function threadRowsFrom(threadId: string, after: number, upTo: { limit: number } | { through: number }): Array<{ at: number; bytes: number; message: Message }> {
   const rows = ("limit" in upTo
     ? db().prepare("SELECT rowid AS at, json FROM messages WHERE thread_id = ? AND rowid > ? ORDER BY rowid LIMIT ?").all(threadId, after, upTo.limit)
@@ -631,7 +619,6 @@ export function threadRowsFrom(threadId: string, after: number, upTo: { limit: n
   return rows.map((row) => ({ at: Number(row.at), bytes: Buffer.byteLength(row.json, "utf8"), message: rowToMessage(row) }));
 }
 
-/** Each of a conversation's stored rows by id, with its row number. */
 export function threadRowNumbers(threadId: string): Map<string, number> {
   const rows = db().prepare("SELECT rowid AS at, id FROM messages WHERE thread_id = ?").all(threadId) as Array<{ at: number; id: string }>;
   return new Map(rows.map((row) => [row.id, Number(row.at)]));
@@ -669,7 +656,6 @@ export function deleteThread(threadId: string): void {
   deleteThreads([threadId]);
 }
 
-/** One transaction: every listed thread goes, or none does; `beforeCommit` throwing keeps them all. */
 export function deleteThreads(threadIds: readonly string[], beforeCommit?: () => void): void {
   if (threadIds.length === 0 && !beforeCommit) return;
   writeFollowups((connection) => {

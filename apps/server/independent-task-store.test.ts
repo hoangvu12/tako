@@ -12,7 +12,6 @@ const selection = (): ModelSelection => ({ instanceId: "claude", model: "default
 const savedBots = (): BotRecord[] => JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
 
 describe("independent bot task state", () => {
-  // The shared Vitest setup gives this file its own disposable home.
   beforeEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
 
   it("applies an explicit bot-wide approval mode without changing history or provider choices", () => {

@@ -11,7 +11,6 @@ import { createBrowserPartHost, type BrowserPartFrame } from "./host/browser-par
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { buildZip } from "./testing/zip-fixture.ts";
 
-/** The host's own unzip (tar.exe on Windows, unzip elsewhere), never the Mac signature check. */
 const UNPACKS_HERE: NodeJS.Platform = process.platform === "win32" ? "win32" : "linux";
 
 const dirs: string[] = [];
@@ -28,7 +27,6 @@ function spec(bytes: Uint8Array, over: Partial<PartSpec> = {}): PartSpec {
   return { name: "browser", id: "ab-1_chrome-2_linux-x64", target: "linux-x64", url: "https://example.test/part.zip", bytes: bytes.length, sha256: sha(bytes), teamId: null, ...over };
 }
 
-/** Serves `body`, honouring Range like GitHub's release storage, and counts what it was asked. */
 function server(body: Uint8Array, options: { ignoreRange?: boolean; failFirst?: number; cutAt?: number } = {}) {
   const calls: Array<string | null> = [];
   let failures = options.failFirst ?? 0;

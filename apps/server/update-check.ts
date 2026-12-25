@@ -28,7 +28,6 @@ export const DESKTOP_RELEASE_KEYS: readonly { kid: string; x: string }[] = [
   { kid: "nightly-2026-12", x: "YoWj-lmUhEIsImxR8izZQK3mQ2mMr6HvuloIYwmMprQ" },
 ];
 
-/** the version a manifest vouches for and the sha256 of that release's SHA256SUMS, or null when it is not a desktop release signed by a pinned key */
 export function verifiedDesktopRelease(body: unknown, keys: readonly { kid: string; x: string }[] = DESKTOP_RELEASE_KEYS): { version: string; sha256: string } | null {
   const signature = body && typeof body === "object" ? (body as { signature?: unknown }).signature : undefined;
   if (typeof signature !== "string") return null;
@@ -47,7 +46,6 @@ export function verifiedDesktopRelease(body: unknown, keys: readonly { kid: stri
   }
 }
 
-/** the version a manifest vouches for, or null when it is not a desktop release signed by a pinned key */
 export function verifiedDesktopVersion(body: unknown, keys: readonly { kid: string; x: string }[] = DESKTOP_RELEASE_KEYS): string | null {
   return verifiedDesktopRelease(body, keys)?.version ?? null;
 }

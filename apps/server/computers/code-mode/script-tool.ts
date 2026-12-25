@@ -10,7 +10,6 @@ export interface ToolResult {
   content: ({ type: "text"; text: string } | { type: "image"; data: string; mimeType: string })[];
   structuredContent?: unknown;
   isError?: boolean;
-  /** The call was refused for a reason no other step can get past: the person stopped the bot, or didn't allow it. */
   endsScript?: true;
 }
 export interface OfferedTool { name: string; inputSchema: { properties?: Record<string, unknown> } }

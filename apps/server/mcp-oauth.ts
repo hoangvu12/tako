@@ -45,10 +45,8 @@ export const cardOwner = (threadId: string, messageId: string) => `card:${thread
 
 const DEFAULT_LIFETIME_MS = 5 * 60_000;
 const REFRESH_MARGIN_MS = 2 * 60_000;
-/** A token lent to another place has at least this long left, so it outlives the gap until the next top-up. */
 const LEND_MIN_MS = 15 * 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
-/** how long a server's sign-in addresses are kept once read: long enough that a warmed apps page opens its sign-in at once */
 const DISCOVERY_TTL_MS = 10 * 60_000;
 export const MCP_OAUTH_CALLBACK_PATH = "/mcp-oauth/callback";
 const CALLBACK_PATH = MCP_OAUTH_CALLBACK_PATH;
@@ -281,7 +279,6 @@ export class McpOAuthManager {
     }
     const starting: StartingFlow = { owner, url, browser, cancelled: false, promise: undefined! };
     starting.promise = this.begin(name, url, starting, wwwAuthenticate)
-      // a start that failed reads the server's addresses again next time, in case they moved
       .catch((error: unknown) => { this.discovered.delete(url); throw error; })
       .finally(() => this.starting.delete(name));
     this.starting.set(name, starting);
@@ -459,8 +456,6 @@ export class McpOAuthManager {
     const client = this.recordClient(name, record);
     if (!tokens.refresh || !record.tokenEndpoint || !client) {
       if (stillValid) return tokens.access;
-      // a lent token is never this place's to refresh: the holder's next one replaces this entry (borrow), which
-      // needs-sign-in lets through, and until then callers hear that this place has no access
       this.markNeedsSignIn(name, record.url);
       return null;
     }
@@ -482,7 +477,6 @@ export class McpOAuthManager {
       this.markNeedsSignIn(name, record.url);
       return null;
     }
-    // the entry may have been removed or re-pointed while this was in flight
     if (!this.store.get(name, record.url)) return null;
     this.store.put(name, { ...record, state: "signed-in", tokens: next });
     return next.access;

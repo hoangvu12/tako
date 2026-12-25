@@ -79,7 +79,6 @@ const MAC_SCREEN = `ObjC.import("AppKit"); const size = $.NSScreen.screens.objec
 /** WPF reports the primary screen in device-independent pixels, the unit of a page's `screen.width`. */
 const WINDOWS_SCREEN = "Add-Type -AssemblyName PresentationFramework; '{0}x{1}' -f [System.Windows.SystemParameters]::PrimaryScreenWidth, [System.Windows.SystemParameters]::PrimaryScreenHeight";
 
-/** The primary display, as headed Chrome reports `screen` on it; a server has none and declares 1920×1080. */
 export async function primaryScreen(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, runCommand: Run = run): Promise<Screen> {
   const parse = (output: string): Screen | null => {
     const match = SIZE.exec(output);

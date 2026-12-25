@@ -168,13 +168,9 @@ export function liveInstructions(bot: LiveBot): string {
   ].join("\n");
 }
 
-// Words that may open or close a hang-up request ("okay, bye, hang up now").
 const HANG_UP_LEAD = /^(?:(?:um+|uh+|er+|so|well|ok|okay|alright|all right|great|thanks|thank you|bye|goodbye|that's all|that is all)(?:[\s,.!?-]+|$))+/i;
-// The whole utterance must be the request: "don't hang up", "how do I end the call?" or
-// "hang up the poster" never match, and neither does anything a page, file or bot said.
 const HANG_UP = /^(?:(?:please|you can|you may|go ahead and|can you|could you|would you|will you|let's|let us)[\s,]+)*(?:hang\s+up(?:\s+(?:the|this)\s+(?:call|phone))?|end\s+(?:(?:the|this|our)\s+)?call)(?:[\s,.!]+(?:now|please|thanks|thank you|bye|goodbye))*[\s.!?]*$/i;
 
-/** True only when the person's own words on a Live call are a clear request to hang up. */
 export function spokenHangUp(text: string): boolean {
   return HANG_UP.test(text.trim().replace(/[\u2018\u2019]/g, "'").replace(HANG_UP_LEAD, ""));
 }

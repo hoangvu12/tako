@@ -1,5 +1,3 @@
-// When routines next need this machine: the desktop's keep-awake (`wakeHold`) and a Cloud home's sleep check
-// (server/cloud-power.ts). Pure over RoutineManager's routines and runs.
 import type { Routine, RoutineRun } from "./routines.ts";
 import { DUE_CLOCK_MS } from "./due-timer.ts";
 import { flexOf } from "./routine-quiet.ts";
@@ -9,9 +7,6 @@ export const CATCH_UP_MS = 12 * 60 * 60_000;
 type CatchUp = Pick<Routine, "schedule" | "catchUpMinutes" | "timing" | "checks">;
 const ownCatchUp = (routine: CatchUp) =>
   routine.schedule.type === "once" || routine.schedule.type === "limit_reset" ? undefined : routine.catchUpMinutes;
-/** How late after its time a missed run may still start. A routine's own window counts from the end of its "around"
- * window, plus one due-clock tick, so a run that starts on time is never missed. A once routine and a limit reset keep
- * the 12 hours. */
 export const catchUpMsOf = (routine: CatchUp) => {
   const minutes = ownCatchUp(routine);
   return minutes === undefined ? CATCH_UP_MS : minutes * 60_000 + flexOf(routine) + DUE_CLOCK_MS;
@@ -31,15 +26,12 @@ const upcomingRunTimes = (routines: readonly Due[], runs: readonly Run[], now: n
   [...routines.filter((routine) => routine.enabled).map((routine) => routine.checks ? keepAwakeAt(routine) : routine.nextRunAt),
     ...runs.filter((run) => startsLater(run, now)).map((run) => run.retryAt)].filter((at): at is number => typeof at === "number");
 
-/** Hold the desktop awake: a run that started (or waits on a person), or one due within the horizon. */
 export function wakeHoldOf(routines: readonly Due[], runs: readonly Run[], now: number, horizonMs: number): { hold: boolean; reason?: "running" | "due"; at?: number } {
   if (runs.some((run) => ["queued", "running", "waiting"].includes(run.status) && !startsLater(run, now))) return { hold: true, reason: "running" };
   const due = upcomingRunTimes(routines, runs, now).filter((at) => at <= now + horizonMs).sort((a, b) => a - b)[0];
   return due === undefined ? { hold: false } : { hold: true, reason: "due", at: due };
 }
 
-/** A chat turn waiting for its AI's usage limit to reset holds the desktop awake as a due routine does, so the computer
- * is awake when the turn carries on. */
 export function withHeldTurn(hold: { hold: boolean; reason?: "running" | "due"; at?: number }, turnWakesAt: number | undefined, now: number, horizonMs: number): { hold: boolean; reason?: "running" | "due"; at?: number } {
   if (turnWakesAt === undefined || turnWakesAt > now + horizonMs) return hold;
   if (hold.reason === "running" || (hold.at !== undefined && hold.at <= turnWakesAt)) return hold;
@@ -49,13 +41,9 @@ export function withHeldTurn(hold: { hold: boolean; reason?: "running" | "due"; 
 export const enabledHereOf = (routines: readonly Pick<Routine, "enabled" | "runOn">[]) =>
   routines.filter((routine) => routine.enabled && (routine.runOn ?? "here") === "here").length;
 
-/** A Cloud home's sleep check: a run queued to start now, or running, keeps it awake. One waiting for a person does
- * not: their answer wakes the home. */
 export const activeRunsOf = (runs: readonly Run[], now: number) => runs.some((run) => run.status === "running" || (run.status === "queued" && !startsLater(run, now)));
 
 type Started = Run & Pick<RoutineRun, "startedAt" | "timeoutMinutes" | "waitedMs" | "asked">;
-/** When this process's scheduler next has work: a routine's next run, or its checks once `checksFrom` has passed; a queued
- * run (now, or its retry); a started run reaching its time limit. `skip` leaves out routines whose target is gone. */
 export function schedulerDueOf<R extends Due>(routines: readonly R[], runs: readonly Started[], now: number, checksFrom: number, skip: (routine: R) => boolean = () => false): number | null {
   let at = Infinity;
   for (const routine of routines) {

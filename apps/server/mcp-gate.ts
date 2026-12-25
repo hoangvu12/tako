@@ -35,7 +35,6 @@ function gateEnvironment(): NodeJS.ProcessEnv {
     process.stderr.write("mcp-gate: invalid private configuration\n"); process.exit(1);
   }
 }
-/** The gate's own settings never reach the upstream server's environment. */
 const GATE_ENV_KEYS = ["TAKO_GATE_NAME", "TAKO_GATE_OUTPUT_DIR", "TAKO_GATE_BUDGET", "TAKO_GATE_UPSTREAM", "TAKO_GATE_TOOL_SCOPE", "TAKO_GATE_DIRECTORY", GATE_APPS_ENV];
 const gateEnv = gateEnvironment();
 const NAME = gateEnv.TAKO_GATE_NAME || "mcp";
@@ -213,7 +212,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (message?.method === "tools/call" && typeof params?.name === "string") {
     const target = callTarget(params.name, params.arguments);
     if (target !== undefined && appOnly.has(target)) return rejectRequest(message.id, -32602, APP_ONLY_REFUSAL);
-    // Tako's own agents tools write into its own chats; every other server's send reaches someone outside.
     if (NAME !== "agents" && target !== undefined && isOutboundTool(target) && sendsErrorDump([{ arguments: params.arguments }])) {
       return rejectRequest(message.id, -32602, ERROR_DUMP_REFUSAL);
     }
@@ -268,7 +266,6 @@ createInterface({ input: child.stdout }).on("line", (line) => {
   if (id !== undefined) pending.delete(id);
   const result = message.result;
   if (request?.kind === "initialize") observer?.initialized(result);
-  // A tool only an MCP app's view may call is never listed to the model, and a call to it is refused.
   if (request?.kind === "list" && message.error === undefined && isRecord(result) && Array.isArray(result.tools)) {
     observer?.listed(result);
     for (const tool of result.tools) {

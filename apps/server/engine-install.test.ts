@@ -58,7 +58,6 @@ function writeFakeNpm(dir: string): void {
   chmodSync(join(dir, "npm"), 0o755);
 }
 
-/** A scratch data dir and a PATH holding only the stand-in npm. */
 function useFakeNpm() {
   const ctx = { scratch: "", binDir: "", base: "" };
   let originalPath: string | undefined;

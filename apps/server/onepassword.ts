@@ -49,7 +49,6 @@ export class OnePasswordUnavailableError extends Error {
   }
 }
 
-/** Why the SDK did not load goes to the server log for whoever reads it; the person gets the plain words. */
 export function onePasswordUnavailable(error: unknown, log: (line: string) => void = (line) => console.warn(line)): OnePasswordUnavailableError {
   log(`1Password: the SDK did not load: ${(error instanceof Error ? error.message : String(error)).split("\n", 1)[0]}`);
   return new OnePasswordUnavailableError();
@@ -73,7 +72,6 @@ export async function sdkOnePasswordClient(sdk: OnePasswordSdk, token: string, v
 }
 
 
-/** One item's website hosts on one site. */
 interface Entry extends LoginPlace {
   id: string;
   vaultId: string;

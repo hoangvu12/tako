@@ -1,4 +1,3 @@
-// A tiny real message through an engine the person just connected, so setup can say it works or what to fix.
 import type { ProviderInstance } from "./contracts.ts";
 import { engineFailureMessage } from "./drivers/engine-errors.ts";
 import { redactSecretsInText } from "./redact.ts";
@@ -9,8 +8,6 @@ const PROMPT = "This is a connection check. Reply with the single word OK.";
 const TIMEOUT_MS = 90_000;
 const SIGNED_OUT = /not logged in|please run \/login|\blogin required\b|not signed in|sign in again|invalid api key|invalid_api_key|\b401\b|unauthori[sz]ed/i;
 
-/** What a failed check says: the provider's own refusal in plain words, a sign-in to make again, or one plain sentence;
- * the engine's raw text goes to the log only. */
 export function engineCheckError(name: string, message: string): string {
   if (SIGNED_OUT.test(message)) return `${name} isn't signed in on this computer anymore. Sign in again, then check again.`;
   const plain = engineFailureMessage(name, message);
@@ -41,7 +38,6 @@ export function checkEngine(instance: CheckableEngine, options: { timeoutMs?: nu
       resolve({ ok: false, error: `${name} didn't answer within ${Math.round(timeoutMs / 1000)} seconds.` });
     }, timeoutMs);
     timer.unref?.();
-    // Wrapped so a call that throws synchronously fails the check too.
     new Promise<string>((answer) => answer(call.call(instance, PROMPT, { timeoutMs, signal: stop.signal })))
       .then((answer): EngineCheck => answer.trim() ? { ok: true } : { ok: false, error: `${name} answered with nothing. Check again in a minute.` },
         (error): EngineCheck => ({ ok: false, error: engineCheckError(name, error instanceof Error ? error.message : String(error)) }))

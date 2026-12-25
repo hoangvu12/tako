@@ -163,7 +163,6 @@ export class ModelStore {
     return path.join(this.dir, relative);
   }
 
-  /** Whether every file one half of the voice needs is here. */
   ready(group: ModelGroup): boolean {
     return this.files.filter((file) => groupOf(file) === group || groupOf(file) === "runtime").every((file) => this.present(file));
   }

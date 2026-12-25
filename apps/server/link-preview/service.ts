@@ -155,7 +155,6 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
     let meta = sourceMetas.reduce(mergeMeta, EMPTY_META);
     if (page?.ok) {
       finalUrl = page.url;
-      // a link straight to a picture is its own preview
       const pageMeta: PageMeta = isImage(page.type)
         ? { ...EMPTY_META, title: fileTitle(page.url), image: { url: page.url.href, width: null, height: null } }
         : parsePageMeta(decodeHtml(page.body, page.type), page.url);
@@ -207,7 +206,6 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
     remember(key, entry);
     write(file, JSON.stringify(entry));
     void prune().catch(() => undefined);
-    // warm the image so the card's picture is ready when it asks
     const imageId = entry.preview.image?.src.slice(LINK_PREVIEW_IMAGE_PATH.length);
     if (imageId) void image(imageId).catch(() => null);
     return entry.preview;

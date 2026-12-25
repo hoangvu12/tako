@@ -9,7 +9,6 @@ import type { DetectorConfig, Issue, Observation, SentinelRecord } from "./types
 
 export const DEFAULT_QUEUE_WAIT_MS = 300_000;
 export const DEFAULT_COST_USD = 5;
-/** Activity rows are rewritten when their tool finishes; reread this much. */
 export const RESCAN_WINDOW_MS = 30 * 60_000;
 export const FIRST_SCAN_LOOKBACK_MS = 7 * 24 * 60 * 60_000;
 
@@ -51,7 +50,6 @@ export function runScan(options: ScanOptions): ScanSummary {
   const queue = readQueueRecords(options.dataDir, sinceAt, now, who);
   const records: SentinelRecord[] = [...tools, ...turns.records, ...queue];
   const issues = readIssues(options.out);
-  // A fresh state beside existing issues restarts its cursors: only what follows the newest counted occurrence is new.
   const counted = state.lastScanAt === null && issues.size ? Math.max(...[...issues.values()].map((issue) => issue.lastAt)) : -Infinity;
   const detected: Observation[] = DETECTORS.flatMap((detector) => detector.detect(records, config));
   markCounted(state, detected.filter((o) => o.at <= counted));

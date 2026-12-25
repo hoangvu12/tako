@@ -1,12 +1,3 @@
-// Connectors follow the person across every place of their own: this computer, My Cloud and servers of their own. The
-// desktop app's main process reads each place's connectors here (names and digests, never a secret) and brings them
-// level (apps/desktop/connector-sync.mjs): a server added or removed in one place is added or removed in the others, and a
-// sign-in made in one place is used in all of them.
-//
-// A sign-in's refresh token may rotate on use, and a spent one may end every copy of it, so exactly one place keeps it
-// (the holder) and refreshes. Every other place gets the holder's access token lent (McpOAuthManager.borrow), never
-// refreshes it, and gets the next one from the holder through the app. A sign-out anywhere ends the sign-in everywhere:
-// each place keeps when it was signed in and signed out, by address, and the later one wins.
 //
 // Secrets leave this computer's server only over the desktop's private port (login-handoff.ts); a Cloud or a server of
 // the person's own hands them only to its owner's session. Nothing here logs a token.
@@ -26,7 +17,6 @@ import type { RequestAuth } from "./request-auth.ts";
 import { PASS, type RouteHandler } from "./routes/table.ts";
 
 const FILE = "connector-sync.json";
-/** A removal or sign-out is remembered this long: every place the app reaches in that time hears of it. */
 const TOMBSTONE_MS = 90 * 24 * 60 * 60_000;
 const NAME = /^[a-z][a-z0-9_-]{0,31}$/u;
 const DIGEST = /^[0-9a-f]{64}$/u;
@@ -35,24 +25,17 @@ const timesSchema = z.object({
   added: z.record(z.string(), z.number()).default({}),
   removed: z.record(z.string(), z.number()).default({}),
   signedIn: z.record(z.string(), z.number()).default({}),
-  /** The sign-ins the person finished at this place, at their signedIn time exactly. Any other signedIn time is when
-   * one was first seen here, which may be later than it was made. */
   madeHere: z.record(z.string(), z.literal(true)).default({}),
   signedOut: z.record(z.string(), z.number()).default({}),
-  /** When the person last changed an app's own settings (on or off, its apps in chat, its address or account). */
   edited: z.record(z.string(), z.number()).default({}),
 });
 type Times = z.infer<typeof timesSchema>;
 
 export interface SyncSignIn {
   role: "holder" | "lent" | "needs-sign-in" | "none";
-  /** The access token in a digest: two places using the same token have the same one. */
   digest?: string;
   expiresAt?: number;
-  /** When the sign-in this place uses was made, here or at its holder. */
   signedInAt?: number;
-  /** A holder's sign-in the person finished at this place, made at signedInAt exactly: only such a one is known to be
-   * newer than another place's. */
   madeHere?: true;
   /** A lent token: the place that lent it. */
   from?: string;
@@ -60,14 +43,12 @@ export interface SyncSignIn {
 
 export interface SyncServer {
   name: string; url: string; enabled: boolean; addedAt: number; signIn: SyncSignIn;
-  /** Its own settings: when the person last changed them (0: never here), and them in a digest, secrets with them. */
   editedAt: number; settings: string;
 }
 
 export interface SyncListing {
   place: { id: string; label: string };
   servers: SyncServer[];
-  /** Every server name taken here, those that do not follow the person among them. */
   names: string[];
   removed: Record<string, number>;
   signedOut: Record<string, number>;
@@ -75,7 +56,6 @@ export interface SyncListing {
 
 export const tokenDigest = (access: string) => createHash("sha256").update(`tako-connector:${access}`).digest("hex");
 
-/** An app's own settings in a digest: the same at two places when they are set the same. */
 export function settingsDigest(server: StoredRemoteMcpServer): string {
   const { runsOn: _runsOn, ...own } = server;
   const sorted = (value: unknown): unknown => Array.isArray(value) ? value.map(sorted)
@@ -83,8 +63,6 @@ export function settingsDigest(server: StoredRemoteMcpServer): string {
   return createHash("sha256").update(`tako-connector-settings:${JSON.stringify(sorted({ ...own, apps: own.apps !== false }))}`).digest("hex");
 }
 
-/** A server reached by URL that any place of the person's can reach: not one only this computer's network reaches, and
- * not one marked as running on another computer. */
 export function syncable(server: unknown): server is StoredRemoteMcpServer {
   if (!isRemoteMcpServer(server as StoredRemoteMcpServer) || (server as StoredRemoteMcpServer).runsOn) return false;
   return !addressHere((server as StoredRemoteMcpServer).url);
@@ -118,8 +96,6 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
     return parsed?.ok && isRemoteMcpServer(parsed.server) ? parsed.server : null;
   };
 
-  /** When the sign-in this place holds was made: known from the sign-in or the move that brought it, else from the
-   * first time it was seen. */
   function signedInAt(times: Times, url: string): number {
     times.signedIn[url] ??= now();
     return times.signedIn[url]!;
@@ -163,18 +139,12 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
   return {
     list,
 
-    /** Someone added or edited a server here by hand. */
     added(url: string): void { change((times) => { times.added[url] = now(); }); },
-    /** Someone removed a server here by hand. */
     removed(url: string): void { change((times) => { times.removed[url] = now(); delete times.added[url]; forget(times, url); delete times.edited[url]; }); },
-    /** Someone changed a server's own settings here by hand. */
     edited(url: string): void { change((times) => { times.edited[url] = now(); }); },
-    /** Someone signed out of a server here by hand. */
     signedOut(url: string): void { change((times) => { times.signedOut[url] = now(); forget(times, url); }); },
-    /** A sign-in was made here just now. */
     signedIn(url: string): void { change((times) => { times.signedIn[url] = now(); times.madeHere[url] = true; }); },
 
-    /** Adds (or updates) a server another place has, as it is there; `editedAt`: when its settings changed there. */
     put(name: string, body: unknown, addedAt: number, editedAt = 0): Done {
       if (!NAME.test(name)) return refuse(400, "bad name");
       const parsed = parseMcpServerMutation(name, mcpServerBody(body), remote(name) ?? undefined);
@@ -186,7 +156,6 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
       const result = here ? deps.mcpConfig.replace(name, server) : deps.mcpConfig.add(name, server);
       const bad = failed(result);
       if (bad) return bad;
-      // "Show its apps in chat" is kept apart from the rest of a server's fields
       const apps = (body as { apps?: unknown } | null)?.apps !== false;
       if ((remote(name)?.apps !== false) !== apps) {
         const switched = failed(deps.mcpConfig.setApps(name, apps));
@@ -200,7 +169,6 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
       return okay();
     },
 
-    /** Removes a server, as it was removed at `at` in another place. */
     remove(name: string, at: number): Done {
       const here = remote(name);
       if (!here) return okay({ gone: true });
@@ -210,7 +178,6 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
       return okay();
     },
 
-    /** Signs out here, as the person signed out at `at` in another place. */
     async signOut(name: string, at: number): Promise<Done> {
       const here = remote(name);
       if (!here) return okay({ gone: true });
@@ -219,7 +186,6 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
       return okay();
     },
 
-    /** Takes a token another place lent. */
     borrow(name: string, body: unknown): Done {
       const parsed = z.object({ access: z.string().min(1).max(16_384), expiresAt: z.number().optional(), from: z.string().min(1).max(200), grantAt: z.number() }).strict().safeParse(body);
       if (!parsed.success) return refuse(400, "send {access, expiresAt, from, grantAt}");
@@ -229,8 +195,6 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
       return okay({ [deps.mcpOAuth.borrow(name, here.url, parsed.data)]: true });
     },
 
-    /** Holds a sign-in another place gave up for this one. `replaces`: the digest of one this place took before.
-     * `newer`: the person made it after the one this place holds, which it replaces when it is newer than that one. */
     adopt(name: string, body: unknown, replaces: string | null): Done {
       const input = z.object({ record: z.unknown(), signedInAt: z.number(), newer: z.literal(true).optional() }).safeParse(body);
       const record = input.success ? parseMcpOAuthRecord(input.data.record) : null;
@@ -249,7 +213,6 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
 
     // What only the person's own session (or this computer's private port) is answered.
 
-    /** The holder's access token, for another place. */
     async lend(name: string): Promise<Done> {
       const here = remote(name);
       if (!here) return refuse(404, "This server is not here.");
@@ -261,7 +224,6 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
       return okay({ access: token.access, ...(token.expiresAt ? { expiresAt: token.expiresAt } : {}), grantAt });
     },
 
-    /** A server as it is stored here, its secrets with it. */
     definition(name: string): Done {
       const here = remote(name);
       if (!here || !syncable(here)) return refuse(404, "This server is not here.");
@@ -270,7 +232,6 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
       return okay({ server: { ...server, bot: server.bot ?? null }, addedAt: times.added[here.url] ?? now(), editedAt: times.edited[here.url] ?? 0 });
     },
 
-    /** The sign-in this place holds, for the place that will hold it next. */
     take(name: string): Done {
       const here = remote(name);
       const record = here ? deps.mcpOAuth.signInRecord(name, here.url) : undefined;
@@ -281,8 +242,6 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
       return okay({ record, digest: signInDigest(record.tokens), signedInAt: at });
     },
 
-    /** Lets go of a sign-in another place holds now, keeping its access token as lent; `changed` when it refreshed
-     * here since it was taken, so the newer one goes first. */
     release(name: string, digest: string, to: string): Done {
       const here = remote(name);
       const record = here ? deps.mcpOAuth.signInRecord(name, here.url) : undefined;
@@ -300,7 +259,6 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
 
 export type ConnectorSync = ReturnType<typeof createConnectorSync>;
 
-/** What the desktop asks this computer's server over its private port. */
 export type ConnectorHandoffWhat =
   | { kind: "connector"; op: "lend" | "definition" | "take"; name: string }
   | { kind: "connector"; op: "release"; name: string; digest: string; to: string };

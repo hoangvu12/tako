@@ -1,6 +1,3 @@
-// Settings > Models and the bot model picker: every provider, a search over every model, a live model list for a key,
-// and connecting a provider on this server, the machine its bots run on. A key arrives sealed for this server unless it
-// comes from this computer's own app (apps/server/sealed-fields.ts).
 import { z } from "zod";
 
 import {
@@ -62,8 +59,6 @@ function publicProvider(def: ModelProviderDef) {
   return shown;
 }
 
-/** A key's name: the one the person gave, else the provider's own for its first key and "MiniMax key 2" for the next,
- * so two keys of one provider never look alike in a bot's Key row. */
 export function keyName(def: ModelProviderDef, given: string | undefined, instances: InstanceConfigMap): string {
   const named = given?.trim().slice(0, 80);
   if (named) return named;
@@ -131,8 +126,6 @@ export function createModelProviderRoutes(deps: ModelProviderRouteDeps): ModelPr
     }
   }
 
-  /** a pasted key and the model it is for, checked with one 1-token reply before they are saved: a key the provider
-   *  refuses or a model it does not have is not saved; no credit, a busy or unreachable provider still saves */
   async function checkBeforeSave(def: ModelProviderDef, body: { key?: string; fields?: ProviderFields; models?: string[] }) {
     const key = body.key?.trim();
     if (!key || def.local || def.keyless) return null;
@@ -146,12 +139,9 @@ export function createModelProviderRoutes(deps: ModelProviderRouteDeps): ModelPr
       const instead = found.suggestedModel ? ` Try ${found.suggestedModel}.` : "";
       return { result: found.result, refusal: { error: `${def.label} does not offer the model ${found.model}.${instead}`, check: found.result, ...(found.suggestedModel ? { suggestedModel: found.suggestedModel } : {}) } };
     }
-    // the model that answered is kept, so the connection always has one even when the provider lists none
     const proven = found.answered && !model && found.model && !(checked.listed.ok && checked.listed.models.length) ? found.model : undefined;
     return { result: found.result, refusal: null, ...(region ? { region } : {}), ...(proven ? { proven } : {}), ...(found.model ? { model: found.model } : {}) };
   }
-  /** Checks a key, then saves it as a connection of its own; the same key of the same provider again is the connection
-   *  it already is, never a second copy. */
   async function connect(def: ModelProviderDef, body: ConnectBody): Promise<Connected> {
     // a local server that answers only on ::1 is saved at that address
     const here = def.local && !body.fields?.baseUrl?.trim() ? await localBaseUrl(def, deps.fetch) : null;

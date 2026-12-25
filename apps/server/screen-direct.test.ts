@@ -59,7 +59,6 @@ it("answers a real offer, opens the screen channel only for its fingerprint hold
   expect(Buffer.concat(got).toString()).toBe("ping");
   let stats = direct.stats();
   expect(stats.direct).toMatchObject({ sessions: 1, open: 1, bytesSent: 4, bytesReceived: 4 });
-  // a burst far beyond what goes out at once is queued, never a reason to end the screen
   let received = 0;
   channel.addEventListener("message", (event) => { received += Buffer.from((event as MessageEvent).data).length; });
   expect(server!.send(Buffer.alloc(4 * 1024 * 1024, 1))).toBe(true);
@@ -101,7 +100,6 @@ it("bridges the desktop's frames to channel bytes and the app's bytes to masked 
   upstream.emit("data", writeFrame(Buffer.from("hi"), false, 9));
   expect(sent.at(-1)!.toString()).toBe("frame");
   expect(readFrame(written[0]!)!.frame).toMatchObject({ opcode: 10 });
-  // the app's own opening is dropped, the key press after it reaches the desktop
   handlers.message!(Buffer.concat([Buffer.alloc(14, 7), Buffer.from("key")]));
   const input = readFrame(written[1]!)!;
   expect(written[1]![1]! & 0x80).toBe(0x80);
@@ -129,7 +127,6 @@ it("counts relay screens by why they were not direct, with no personal data", ()
   expect(stats.relay).toMatchObject({ sessions: 2, open: 1, bytesSent: 1000, bytesReceived: 20 });
   expect(stats.relay.reasons).toMatchObject({ "ice-failed": 1, none: 1, timeout: 0 });
   expect(stats.paths["our-relay"]).toBe(2);
-  // a screen on a link that already goes direct counts as direct
   direct.relayOpened("link-direct");
   expect(direct.stats().paths).toMatchObject({ direct: 1, "our-relay": 2 });
 });

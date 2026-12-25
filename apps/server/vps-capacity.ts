@@ -1,4 +1,3 @@
-// how many bot desktops one VPS keeps awake at once, and the limits each one runs under, so bots never take their host down.
 import { DOCKER_NAMES } from "../desktop/app-names.mjs";
 import { readFileSync } from "node:fs";
 import { totalmem } from "node:os";
@@ -25,18 +24,14 @@ const ENVIRONMENT_LABEL = DOCKER_NAMES.label("environment");
 export interface VpsDesktopLimits { memoryMb: number; zramSwap?: boolean }
 export type VpsDocker = (args: string[], timeoutMs?: number) => Promise<{ stdout: string }>;
 export interface VpsCapacityHost {
-  /** container names of the desktops this server's bots and team computers own now */
   owned(): Set<string>;
-  /** puts the least recently used idle desktop among `awake` to sleep; true once one stopped */
   sleepLeastRecent(alias: string, awake: string[]): Promise<boolean>;
 }
 
-/** the server side: which desktops are its own, when each was last used, and how one is put to sleep */
 export function createVpsCapacityHost(deps: {
   owners(): string[];
   containerName(ownerId: string): string;
   lastActivityAt(ownerId: string, alias: string): number;
-  /** false when that desktop is in use or could not be stopped */
   sleep(ownerId: string, alias: string): Promise<boolean>;
 }): VpsCapacityHost {
   const byName = () => new Map(deps.owners().map(owner => [deps.containerName(owner), owner]));
@@ -62,7 +57,6 @@ export function desktopCapacity(memoryBytes: number, env: NodeJS.ProcessEnv = pr
   return Math.max(1, Math.min(MAX_DESKTOPS, Math.floor((memoryBytes - HOST_RESERVE_BYTES) / DESKTOP_BYTES)));
 }
 
-/** a bot's own desktop gets one desktop's share; a shared computer, whose screens are capped by the same rule, the whole budget */
 export function desktopLimits(memoryBytes: number, shared: boolean, zramSwap = false): VpsDesktopLimits {
   const perDesktop = DESKTOP_BYTES / 1024 ** 2;
   return { memoryMb: shared ? Math.max(perDesktop, Math.floor((memoryBytes - HOST_RESERVE_BYTES) / 1024 ** 2)) : perDesktop, ...(zramSwap ? { zramSwap } : {}) };
@@ -100,13 +94,11 @@ export async function vpsHostMemory(alias: string, docker: VpsDocker, local: boo
     const reported = Number((await docker(["info", "--format", "{{.MemTotal}}"], 20_000)).stdout.trim());
     if (Number.isSafeInteger(reported) && reported > 0) bytes = reported;
   } catch {}
-  // unknown: assume a small 8 GB host rather than an unlimited one
   if (!bytes) return 8 * GIB;
   memoryByHost.set(alias, { bytes, at: Date.now() });
   return bytes;
 }
 
-/** read synchronously by the screen broker; a host never measured yet counts as 8 GB until it is */
 export function knownScreenCapacity(alias: string | null): number {
   const bytes = alias ? memoryByHost.get(alias)?.bytes : undefined;
   return desktopCapacity(bytes ?? (isThisServerVps(alias) ? totalmem() : 8 * GIB));
@@ -115,13 +107,11 @@ export function knownScreenCapacity(alias: string | null): number {
 export function resetVpsCapacityForTests(): void { memoryByHost.clear(); locks.clear(); host = null; }
 
 interface AwakeDesktop { name: string; ours: boolean }
-/** null when docker cannot list them: the start itself then reports what is wrong */
 async function awakeDesktops(docker: VpsDocker, environmentId: string): Promise<AwakeDesktop[] | null> {
   try {
     const { stdout } = await docker(["ps", "--filter", `label=${VPS_MANAGED_LABEL}=1`, "--format", `{{.Names}}\t{{.Label "${ENVIRONMENT_LABEL}"}}\t{{.Label "${VPS_CONTAINER_LABEL}"}}`], 20_000);
     return stdout.split("\n").filter(Boolean).map(line => {
       const [name = "", environment = "", labelled = ""] = line.split("\t");
-      // a renamed backup still uses memory, but is never ours to put to sleep
       const ours = (environment === "" || environment === environmentId) && MANAGED_VPS_CONTAINER_NAME.test(name) && labelled === name;
       return { name, ours };
     });
@@ -146,11 +136,6 @@ async function withHostLock<T>(alias: string, work: () => Promise<T>): Promise<T
   finally { release(); if (locks.get(alias) === chained) locks.delete(alias); }
 }
 
-/**
- * Starts one desktop only while the host has room for it. Starts on one host take turns, so two never both see the last
- * free place. At the cap a desktop left behind by a deleted bot sleeps first, then the least recently used idle one; when
- * every awake desktop is busy the start waits a little, then refuses in plain words.
- */
 export async function admitVpsDesktop<T>(input: {
   alias: string; containerName: string; shared: boolean; local: boolean; environmentId: string; docker: VpsDocker;
   requireAllowed?: () => void; waitMs?: number; pollMs?: number; readSwaps?: () => string | null;

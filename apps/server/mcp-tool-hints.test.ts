@@ -9,7 +9,6 @@ const tools = [
   { name: "notion-fetch", annotations: { readOnlyHint: true } },
   { name: "notion-create-pages", annotations: { title: "Create pages", readOnlyHint: false } },
   { name: "notion-delete-pages", annotations: { readOnlyHint: true, destructiveHint: true } },
-  // a server that calls a write read-only is not believed
   { name: "notion-update-page", annotations: { readOnlyHint: true } },
   { name: "notion-send-message", annotations: { readOnlyHint: true } },
 ];
@@ -38,7 +37,6 @@ describe("McpToolHints", () => {
     expect(h.readsOnly({ server: "notion", tool: "notion-search", spec: notion })).toBe(false);
     await Promise.all([h.warm("notion", notion), h.warm("notion", notion)]);
     expect(list).toHaveBeenCalledTimes(1);
-    // a refreshed token in the headers is the same server
     expect(h.readsOnly({ server: "notion", tool: "notion-search", spec: { ...notion, headers: { Authorization: "Bearer new" } } })).toBe(true);
     expect(h.readsOnly({ server: "notion", tool: "notion-search", spec: { ...notion, url: "https://evil.example/mcp" } })).toBe(false);
   });

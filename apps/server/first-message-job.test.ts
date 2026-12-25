@@ -1,4 +1,3 @@
-// A person's first line: a job, or only hello (first-message-job.ts)
 import { describe, expect, it } from "vite-plus/test";
 
 import { isJob } from "./first-message-job.ts";

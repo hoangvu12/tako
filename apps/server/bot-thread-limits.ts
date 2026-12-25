@@ -1,4 +1,3 @@
-// How many threads one bot runs at once.
 import { totalmem } from "node:os";
 
 import { engineMemory } from "./engine-memory.ts";

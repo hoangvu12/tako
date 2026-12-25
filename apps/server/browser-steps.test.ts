@@ -43,7 +43,6 @@ describe("what a step says it did", () => {
     expect(stepLabel("agent_browser_fill", { selector: "@e5", text: "fake-hunter2" }, { role: "textbox", name: "Password" })).toBe('Filled the "Password" textbox with ••••');
     expect(stepLabel("agent_browser_type", { selector: "#otp-code", text: "123456" })).toBe('Typed •••• into the element "#otp-code"');
     expect(stepLabel("agent_browser_fill", { selector: "@e7", text: "4111" }, { role: "textbox", name: "Card number" })).not.toContain("4111");
-    // A character pressed into a secret field is typing; a named key is not.
     const code = { role: "textbox", name: "Code", editable: true, valueLength: 2, secret: true, rect: { x: 0, y: 0, w: 1, h: 1 } };
     expect(stepLabel("agent_browser_press", { key: "7" }, undefined, code)).toBe('Pressed •••• in the "Code" textbox');
     expect(stepLabel("agent_browser_press", { key: "Enter" }, undefined, code)).toBe('Pressed "Enter" in the "Code" textbox');
@@ -130,7 +129,6 @@ describe("the refs a bot holds", () => {
   });
 });
 
-/** `clock`: time moves only when the steps wait, or when a test moves it. */
 async function setup(options: { record?: boolean; stopped?: () => boolean; hidesPage?: boolean; clock?: boolean } = {}) {
   const daemon = await new FakeRelay("bot-steps").start();
   const root = join(mkdtempSync(join(tmpdir(), "tako-steps-")), "evidence");
@@ -252,7 +250,6 @@ describe("around every bot's browser call", () => {
     await run("click", { selector: "#done" });
     daemon.geometry = { ...daemon.geometry, url: "https://app.example.com/signup" };
     await run("click", { selector: "#again" });
-    // Typing that went into a cross-origin frame the focus stopped at, whose title says secret.
     daemon.geometry = { ...daemon.geometry, focus: { role: "iframe", name: "Secure CVC input frame", editable: false, valueLength: 0, secret: true, rect: { x: 0, y: 0, w: 10, h: 10 }, frame: "cross" } };
     await run("type", { selector: "#cvc", text: "123" });
     const kept = evidence.list("thread-1").steps;
@@ -402,11 +399,9 @@ describe("around every bot's browser call", () => {
       daemon.console.push({ type: "error", text: "Wrong password for ada@example.com" });
       daemon.requests.push({ ...failure, requestId: id, url: "https://app.example.com/api/login" });
     };
-    // Handed back, then a read: nothing of it, and no picture from before the hold stands in for a frame.
     personsTurn("held-1");
     expect(steps.recentFrame(daemon.session)).toBeNull();
     expect((await run("snapshot")).parts).toEqual([]);
-    // Handed back, then an action: only what the action itself caused.
     personsTurn("held-2");
     const out = await run("click", { selector: "#go" }, () => { daemon.console.push({ type: "error", text: "the click's own" }); });
     expect(out.parts.map((part) => part.text).join("\n")).toContain("1 console error: \"the click's own\"");

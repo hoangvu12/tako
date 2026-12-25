@@ -4,7 +4,6 @@ import { canUseMcpServer } from "../../packages/shared/tool-scope.ts";
 import { placeRowText, type PlaceRow, type PlaceSource } from "../../packages/shared/place-view.ts";
 export type { Surface, PlaceSource };
 
-/** The bot's "Works on" setting; undefined = Auto. */
 export type Destination = Surface | "off" | undefined;
 
 export type ComputerWant = "cloud" | "vm" | "local" | "off" | undefined;
@@ -50,7 +49,6 @@ const NO_BROWSER_NOTE =
 const OFF_NOTE =
   " This bot's \"Works on\" setting is Off, so no computer or built-in browser is mounted this turn. Everything else works (automations, waits, memory, connected apps, teammates, files you make here): do the job with those, and look for a file of theirs there first (mail attachments, connected drives and notes, earlier chats). Only a step that needs a screen, a shell or a file found nowhere else is out: finish everything else now, give the person that step's exact command or clicks, and ask for the rest in one plain sentence (attach the file here, or turn on Works on in this bot's settings).";
 
-/** Off for an engine that has its own shell in the bot's working folder: that shell stays, only places are off. */
 const OFF_NOTE_ENGINE_SHELL =
   " This bot's \"Works on\" setting is Off, so no computer or built-in browser is mounted this turn. Your own shell and files in your working folder still work: write, run and test code there and show the real output, never say you cannot run code. Everything else works too (automations, waits, memory, connected apps, teammates, files you make here). Look for a file of theirs in mail attachments, connected drives and notes first. Only a step that needs a screen, a website or a file of theirs found nowhere you can reach is out: finish everything else now, give the person that step's exact command or clicks, and ask for the rest in one plain sentence (attach the file here, or turn on Works on in this bot's settings).";
 
@@ -61,13 +59,10 @@ export function computerSkippedNote(cause: string, incident = true, gone = false
   return ` This turn answers a Team incidents report and your computer could not be prepared for it (${why}), so no computer is mounted: you cannot open, click or check anything on it this turn. Act through your teammates, or tell the person what only they can fix, never claim to have checked that computer yourself.`;
 }
 
-/** Whether a turn goes on with no computer when its computer could not be prepared: an incident report always does, any
- * turn does when the computer was unreachable, and a cancelled or parked setup never does. */
 export function continuesWithoutComputer(input: { incident: boolean; unreachable: boolean; cancelled: boolean }): boolean {
   return !input.cancelled && (input.incident || input.unreachable);
 }
 
-/** One place per turn, plus the browser beside it in a thread a bot opened. A person's pin beats the bot's default (only Off overrides it), an Auto pin yields to a Works on change, and a pin the turn cannot honour is reported, never swapped. */
 export function resolveSurface(input: {
   destination: Destination;
   pinnedSurface?: Surface | null;
@@ -105,8 +100,6 @@ function placeOf(input: { destination: Destination; pinnedSurface?: Surface | nu
   return { computer: undefined, browser: browserOn, pinned: null, note: "" };
 }
 
-/** On Auto, work handed over by another bot runs on the receiving bot's own cloud computer when it has one (asleep or awake): the handoff cannot pick a place itself. Auto still never creates one; Works on, a pin, a person's turn and a consult keep their usual place. */
-/** Work another bot handed over: a child node (a person's own root also runs as "work" when it resumes), never a consult. */
 export function isHandedWork(node: { parentId?: string; mode: string } | undefined): boolean {
   return Boolean(node?.parentId && node.mode !== "consult");
 }
@@ -121,13 +114,10 @@ export function mountsBrowser(plan: SurfacePlan, mounted: Surface | null): boole
   return hasItsOwnBrowser(mounted) || (plan.browser && (plan.computer !== undefined || !mounted || plan.botOpened === true));
 }
 
-/** The conversation's pin as a person chose it: a pin a turn made on its own (auto) is none. */
 export function chosenPin(task: { surface?: Surface; surfaceSource?: "user" | "auto" } | undefined): Surface | null | undefined {
   return task?.surfaceSource === "auto" ? null : task?.surface;
 }
 
-/** The pin a turn follows. On Auto a bot with its own cloud computer never keeps the built-in browser as its place: a turn
- * that found that computer asleep only worked beside it, and following that pin would leave the bot browser-only. */
 export function followedPin(
   task: { surface?: Surface; surfaceSource?: "user" | "auto" } | undefined, destination: Destination, ownCloud: boolean,
 ): Surface | undefined {
@@ -135,8 +125,6 @@ export function followedPin(
   return task?.surface;
 }
 
-/** Where a turn's pinned place came from. A pin a turn made on its own to the place Works on already names is Works on:
- * the person chose that place, so it is never asked for again (only a turn on Auto asks before using this computer). */
 export function pinSource(pinned: Surface, task: { surfaceSource?: "user" | "auto" } | undefined, destination: Destination): PlaceSource {
   if (task?.surfaceSource !== "auto") return "pin";
   return pinned === destination ? "works-on" : "auto-pin";
@@ -180,7 +168,6 @@ export function surfaceLabel(surface: Surface): string {
   }
 }
 
-/** Reading the web is quicker through search and fetch; acting on a site belongs where the person can watch and take over. */
 const browserFirst = (tabs: string) =>
   ` Find and read information with web search and page fetches: lookups, prices, summaries and comparisons need no browser. Use your browser for anything interactive: filling in forms, signing in, clicking through a site, pages that need JavaScript or a login, and anything the person may want to watch or take over. Never do interactive work in another browser, with curl scripts or with a Playwright, Puppeteer or Selenium script of your own, and never make local files or drafts in place of work the person asked for on a website you can reach. Do as much of the task as you can; ask the person only for what only they can do: a sign-in, approving a payment, or a real decision. ${tabs} Before saying what a page shows or that something is already open, read the current page once instead of trusting earlier in the chat; if it is not there, open it. Show what you did with pictures, not long descriptions: every agent_browser_screenshot you take is also posted in the chat for the person (up to four a turn), so take one at the moments that matter: a form filled in, just before you send or submit, the result, and when you stop at a sign-in. To have them sign in, call request_sign_in, which posts a sign-in card, instead of giving directions.`;
 
@@ -189,7 +176,6 @@ const OWN_BROWSER_TABS =
 const PERSONS_BROWSER_TABS =
   "You see only your own tabs there, never the person's, and they close by themselves some minutes after you stop using them; open a second one only to keep two pages side by side.";
 
-/** Where the person watches the built-in browser: a Browser tab shows it only in the app on the computer it runs on. */
 const BROWSER_IN_A_TAB =
   " The person sees your browser in a Browser tab beside this chat in the Tako app on this computer, with your tabs and the live page, where they can take control or open it big; name only that place, never another panel or menu. The iPhone app has no view of your browser: there, the screenshots you post are what they see.";
 const BROWSER_NOT_SHOWN =
@@ -214,8 +200,6 @@ function howToSwitch({ canSelect, botOpened }: { canSelect?: boolean; botOpened?
 const onlyTheseTools = (howToSwitch: string) =>
   ` For screen and web work use these tools, not your engine's own desktop or browser tools, a browser started from a shell or another automation path; ordinary code and file work keeps its normal tools. A request that names another computer does not move them: ${howToSwitch}. Never act on one computer in place of another or call it by another's name.`;
 
-/** Built from what was actually mounted, never from the setting, so the model is only told about tools it can call.
- */
 export function surfacePrompt(
   mounted: MountedSurfaces,
   opts: { note?: string; canSelect?: boolean; botOpened?: boolean;

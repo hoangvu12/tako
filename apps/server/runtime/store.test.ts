@@ -173,7 +173,6 @@ describe("runtime store", () => {
     }
   });
 
-  // a home with 40 bots and a month of delegated work: the start's read of the open roots sorts more than the page cache
   it.skipIf(process.platform === "win32")("reads and ends work on a big store when no temp file can be written, as on a home whose root disk is full", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tako-runtime-big-"));
     try {

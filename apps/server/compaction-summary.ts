@@ -5,8 +5,6 @@ import { redactSecretsInText } from "./redact.ts";
 import { envelopeBrief } from "./runtime/envelope.ts";
 import type { Message } from "./store.ts";
 
-/** Preserve recent exchanges verbatim. The caller excludes the incoming
- * request, so compaction never folds a turn that has not executed yet. */
 export function foldPoint(history: readonly ReplayEntry[], keepExchanges = 2): { folded: ReplayEntry[]; firstKeptId: string } | null {
   if (!Number.isSafeInteger(keepExchanges) || keepExchanges < 1) throw new Error("invalid number of exchanges to retain");
   const users = history.flatMap((entry, index) => entry.role === "user" ? [index] : []);
@@ -92,7 +90,6 @@ export function checkpointChunks(history: readonly ReplayEntry[], inputBytes = C
 
 const CHECKPOINT_SO_FAR = "Checkpoint of the earlier part of this same conversation (update it with what follows):";
 
-/** Lines of one section of an earlier checkpoint, without its heading. */
 function sectionLines(summary: string | undefined, heading: string): string[] {
   if (!summary) return [];
   const lines = summary.split("\n");
@@ -113,11 +110,8 @@ function earlierQuotes(previous: string | undefined): string[] {
   });
 }
 
-/** A message that corrects something or sets a rule for the rest of the work. */
 const STANDING = /\b(?:actually|correction|instead|not\s+\d|no longer|changed? my mind|scratch that|never|always|don'?t|do not|stop|from now on|make (?:it|that)|i meant|wrong|rather|switch(?:ed)? to|we(?:'re| are) going with|decided|keep)\b|^\s*no[,.!\s]/i;
 
-/** Every message the person sent, oldest first; past the budget the first (the opening ask), the newest and, between
- * them, the newest corrections and rules (half the room left after the opening ask) stay. */
 export function personWords(history: readonly ReplayEntry[], previous?: string, maxBytes = QUOTES_BYTES): string {
   const said = [...earlierQuotes(previous), ...history.filter(entry => entry.role === "user" && entry.text.trim()).map(entry => entry.text.trim())];
   if (!said.length) return "";
@@ -130,7 +124,6 @@ export function personWords(history: readonly ReplayEntry[], previous?: string, 
   if (total - size(lines[0]!) > available) {
     let room = Math.floor(available / 2);
     for (let i = lines.length - 1; i > 0; i--) {
-      // each kept message can open one more "not quoted" gap line
       const cost = size(lines[i]!) + GAP_BYTES;
       if (!STANDING.test(said[i]!) || cost > room) continue;
       kept.add(i);
@@ -166,7 +159,6 @@ const IDENTIFIER_PATTERNS: readonly RegExp[] = [
 ];
 const TRAILING = /[.,;:!?)\]}'"]+$/;
 
-/** Exact strings later work tends to need (links, paths, ids, amounts, dates), in order of first mention. */
 export function extractIdentifiers(texts: readonly string[], limit = 80): string[] {
   const found: Array<{ at: number; order: number; value: string }> = [];
   texts.forEach((text, order) => {
@@ -199,7 +191,6 @@ function identifierSection(history: readonly ReplayEntry[], previous: string | u
   const fresh = extractIdentifiers(history.filter(entry => entry.id !== previousId).map(entry => entry.text));
   const all = [...new Set([...carried, ...fresh])];
   if (!all.length) return "";
-  // newest mentions are likelier to matter next, so the oldest give way first
   const lines: string[] = [];
   let available = IDENTIFIER_BYTES - Buffer.byteLength(IDENTIFIERS_HEADING) - 8;
   for (let i = all.length - 1; i >= 0; i--) {
@@ -219,11 +210,8 @@ function archiveSection(previous: string | undefined, archive: string | undefine
 }
 
 export interface CheckpointOptions {
-  /** The checkpoint this fold replaces, which the history opens with. */
   previous?: { id: string; summary: string };
-  /** One line naming the file the folded tool results were saved to. */
   archive?: string;
-  /** Plan steps still open and questions still waiting, as the app holds them when the fold runs. */
   openWork?: { steps: readonly string[]; questions: readonly string[] };
   personLines?: readonly ReplayEntry[];
   briefs?: readonly string[];
@@ -241,7 +229,6 @@ function briefSection(briefs: readonly string[] = []): string {
   return briefs.length ? [BRIEF_HEADING, ...briefs.map((brief) => `- ${JSON.stringify(boundedContextText(redactSecretsInText(brief), BRIEF_BYTES))}`)].join("\n") : "";
 }
 
-/** The deterministic parts of a checkpoint: what no helper may paraphrase or drop. */
 export function checkpointAnchors(history: readonly ReplayEntry[], options: CheckpointOptions = {}): string {
   const previous = options.previous?.summary;
   return [openWorkSection(options.openWork), personWords(options.personLines ?? history, previous), briefSection(options.briefs), identifierSection(history, previous, options.previous?.id), archiveSection(previous, options.archive)].filter(Boolean).join("\n\n");
@@ -258,7 +245,6 @@ export function helperCheckpoint(model: string): string {
 
 type GenerateText = (prompt: string, options?: { signal?: AbortSignal }) => Promise<string>;
 
-/** One helper call under its own timeout; "" when it failed, timed out or wrote nothing. */
 async function helperCall(generateText: GenerateText, prompt: string, outer: AbortSignal, timeoutMs: number): Promise<string> {
   const signal = AbortSignal.any([outer, AbortSignal.timeout(timeoutMs)]);
   let abort: (() => void) | undefined;

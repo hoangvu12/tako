@@ -84,7 +84,6 @@ async function chiefJob(test: (f: any) => Promise<void>) {
       return { status: response.status, body: parsed };
     };
     const cli = (...args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
-    // The team works at Ask, as Claude Code does there, so its approvals are cards.
     const bot = async (name: string, section: string) => {
       const made = (await cli("new-bot", "--name", name, "--section", section)).bot;
       expect((await api("PATCH", `/api/bots/${made.id}`, { approvalMode: "ask" })).status).toBe(200);
@@ -230,8 +229,6 @@ it("carries a consult-and-implement job over several teammate turns, through a s
   expect(await f.jobStates(job)).toEqual(["replied", "replied", "replied"]);
   for (const node of f.tree(job).filter((candidate: any) => candidate.parentId)) expect(await f.cards(node.threadId)).toEqual([]);
   expect(f.notifications.filter((notification: any) => notification.kind === "approval")).toEqual([]);
-  // No "done" while teammates still work (A0, and A1 handing off again), and nothing when their results come back: one
-  // "done" at the job's end, with its final answer.
   await expect.poll(() => f.notifications.some((notification: any) => notification.kind === "done"), { timeout: 10_000 }).toBe(true);
   expect(f.notifications.map((notification: any) => [notification.kind, notification.body])).toEqual([
     ["done", expect.stringContaining("A-FINAL")],

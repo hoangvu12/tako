@@ -78,7 +78,6 @@ describe("RepeatDetector", () => {
     const d = new RepeatDetector({ thresholds: [2], maxKeysPerThread: 2 });
     d.record("t1", "Bash:a");
     d.record("t1", "Bash:b");
-    // Refresh a, so b is the least-recently-seen entry.
     expect(d.record("t1", "Bash:a").threshold).toBe(2);
     d.record("t1", "Bash:c");
     expect(d.record("t1", "Bash:a").count).toBe(3);

@@ -50,8 +50,6 @@ export interface EngineRequest {
   progress?(event: Rec): void;
 }
 
-// The server stops a standalone download after 20 minutes; the extra minute covers unpacking and its checks, so the
-// server's own plain message arrives before this client gives up.
 export const INSTALL_TIMEOUT_MS = 21 * 60_000;
 
 async function installEngine(client: HeadlessClient, instanceId: string): Promise<string | undefined> {
@@ -89,7 +87,6 @@ export async function applyEngine(client: HeadlessClient, request: EngineRequest
     patch.everyClaudeBot = !request.onlyClaudeApi;
     if (status.everyClaudeBot !== !request.onlyClaudeApi) changed.push("everyClaudeBot");
   }
-  // The address of a key already set is never shown, so --base-url cannot be compared with it.
   const unverified = configured && !request.rotate && request.baseUrl !== undefined && typeof status.url !== "string";
   const result: Rec = { ok: true, kind: request.kind, instanceId, configured: configured || changed.includes("key"), changed, ...(request.dryRun ? { dryRun: true } : {}),
     ...(unverified ? { warnings: [`${request.kind} already has a key and the server does not show its base URL, so --base-url was not written: pass --rotate to write both`] } : {}) };

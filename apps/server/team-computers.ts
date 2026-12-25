@@ -36,7 +36,6 @@ export interface BotPlacement {
 export const teamComputerOwner = (id: string): string => `computer_${id}`;
 const failure = (message: string, status = 409) => Object.assign(new Error(message), { status });
 
-/** Computer identities survive provisioning retries; invalid restored state is never reset. */
 export class TeamComputers {
   private entries: TeamComputerRecord[] = [];
   private problem?: string;
@@ -87,7 +86,6 @@ export class TeamComputers {
     if (placement !== "workspace") return placement;
     return options.workspaceShared ? this.workspaceDefault() : undefined;
   }
-  /** True when shared mode would move this bot off its own computer onto the workspace one; never creates the shared entry. */
   joinsWorkspaceComputer(bot: BotPlacement): boolean { return this.placement(bot) === "workspace"; }
   hasWorkspaceComputer(): boolean { return this.list().some(entry => entry.scope === "workspace"); }
   private placement(bot: BotPlacement): TeamComputerRecord | "workspace" | undefined {

@@ -1,5 +1,3 @@
-// A bot reloads a command server it changed, on a real server with a warm engine process: the saved key stays, a
-// secretRef stays one-use, and the next turn gets a new process. Nothing here reaches the user's data or port 8799.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,14 +22,12 @@ it("restart keeps the key and replaces the warm process, and so does turning the
     return { status: response.status, body: await response.json() as any };
   };
   const dump = () => JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
-  /** The key the server itself starts with, behind the tool gate the turn mounts it through. */
   const mailKey = (started: any): string | undefined => {
     const mounted = started.mcpConfig.mcpServers.mail;
     return (mounted.env.TAKO_GATE_UPSTREAM ? JSON.parse(mounted.env.TAKO_GATE_UPSTREAM) : mounted).env.MAIL_KEY;
   };
   let sends = 0;
   let bot: { id: string; threadId: string };
-  /** A turn that stays running until `done`, so its bot's tools answer; the dump is what its engine was started with. */
   const turn = async () => {
     sends += 1;
     const text = `Use your tools, take ${sends}`;

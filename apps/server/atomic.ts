@@ -20,7 +20,6 @@ import { withRoom } from "./disk-room.ts";
 
 export type AtomicWriteOptions = {
   mode?: number;
-  /** false skips the fsync. Default true. */
   durable?: boolean;
 };
 
@@ -81,7 +80,6 @@ function writeOnce(path: string, data: string | Uint8Array, options: AtomicWrite
   }
 }
 
-/** Any doubt answers false, so this check is never why a save fails; it reads the disk, since a restore or hand edit may have changed it. */
 function holdsExactly(path: string, data: string, mode: number | undefined): boolean {
   let fd: number | null = null;
   try {
@@ -118,8 +116,6 @@ export function writeFileAtomicIfChanged(path: string, data: string, options: At
   return true;
 }
 
-/** A file only this process writes while it runs: a save whose text equals the last one written (or read at load) is
- * skipped without reading the disk back. */
 export class OwnedFile {
   private last: string | undefined;
   readonly path: string;

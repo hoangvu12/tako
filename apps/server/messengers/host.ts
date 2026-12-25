@@ -20,7 +20,6 @@ import { createTelegramApi, createTelegramPoller, createTelegramTransport, readT
 
 const PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_PAIR_MISSES = 20;
-/** What Telegram's command menu lists; the bridge reads them (apps/server/messengers/bridge.ts). */
 export const TELEGRAM_COMMANDS: ReadonlyArray<{ command: string; description: string }> = [
   { command: "reset", description: "Start this conversation over. Memory carries over" },
 ];
@@ -370,7 +369,6 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     text: z.string().max(4000).optional(),
   });
 
-  /** The owner's own direct chat with this chat-app bot. */
   async function ownerChat(botId: string, platform: MessengerPlatform): Promise<string> {
     const one = link(botId, platform);
     if (!one?.owner) throw new MessengerError(409, "Nobody has claimed this bot yet.");
@@ -404,7 +402,6 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     return ctx.json(ctx.res, 200, { text: `Sent to ${one.owner.name ?? "the person"} on ${label}.` });
   }
 
-  /** The newest token of the platform's shape in the person's own lines of this conversation. */
   function pastedToken(threadId: string, platform: MessengerPlatform): string | null {
     const shape = new RegExp(`(?<![\\w:.-])(${(platform === "telegram" ? TELEGRAM_TOKEN : DISCORD_TOKEN).source.slice(1, -1)})(?![\\w.-])`, "g");
     for (const message of [...deps.messages(threadId)].reverse()) {

@@ -116,7 +116,6 @@ describe("APNs push", () => {
       ":method": "POST", ":path": "/3/device/fixture-device", "apns-topic": "com.example.tako",
       "apns-push-type": "alert", "apns-priority": "10",
     });
-    // its own id, so a read takes exactly it away; distinct per message, so each still stacks under its conversation
     expect(headers["apns-collapse-id"]).toBe(message.id);
     const long = `n-${"x".repeat(80)}`;
     expect(await push.send(target, { ...message, id: long })).toBe("sent");

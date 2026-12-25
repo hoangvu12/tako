@@ -86,7 +86,6 @@ describe.skipIf(process.platform === "win32")("taking control never waits for th
     await apiOk("PATCH", `/api/team-computers/${shared.id}`, { section: "Ops", acknowledgeSharedAccess: true });
     const status = await apiOk("GET", `/api/bots/${ada.id}/computer?threadId=${ada.threadId}`);
     expect(status.container_name).toBe(vpsContainerName(teamComputerOwner(shared.id)));
-    // each bot has its own screen on a shared computer: Ada's is woken before anyone watches it
     await apiOk("POST", `/api/bots/${ada.id}/computer/provision`, {});
     hold();
     const first = api("POST", `/api/bots/${ada.id}/computer/screenshot?threadId=${ada.threadId}`, {});
@@ -101,7 +100,6 @@ describe.skipIf(process.platform === "win32")("taking control never waits for th
       expect((await apiOk("GET", "/api/bots?messages=0")).bots.find((bot: { id: string }) => bot.id === ada.id).section).toBe("Ops");
       const joined = await api("POST", `/api/bots/${ada.id}/computer/join?threadId=${ada.threadId}`, {});
       expect(joined.status, `the desktop link waited on the preview: ${JSON.stringify(joined.body)}`).toBe(200);
-      // Ada's own screen on the shared computer opens in the app's screen viewer
       viewer(joined.body.joinUrl, "/desktop-viewer");
       expect((await apiOk("POST", `/api/bots/${ada.id}/computer/control`, { action: "release" })).held).toBe(false);
       const lease = randomUUID();

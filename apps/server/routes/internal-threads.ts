@@ -36,7 +36,6 @@ export function createInternalThreadRoutes(deps: {
   shown(threadId: string): boolean;
   threadBusy(botId: string, threadId: string): boolean;
   queuedThreadPosition(botId: string, threadId: string): number | null;
-  /** `showTitle`: the caller is the receiver, so its own busy threads it may see can be named. */
   queuedReason(node: HandoffView, showTitle?: (threadId: string) => boolean): string;
   jobState: JobLines["stateOf"];
   inReach(job: HandoffView): boolean;
@@ -85,7 +84,6 @@ export function createInternalThreadRoutes(deps: {
       });
       return json(res, 200, { threads: rows.slice(0, 100), jobs });
     }
-    // close_thread folds a thread, never deletes it (a person's confirmed action), and never while it runs.
     const closeMatch = method === "POST" ? path.match(/^\/api\/internal\/threads\/([\w-]+)\/close$/) : null;
     if (!closeMatch) return PASS;
     if (!deps.ownsThread(from.id, fromThreadId)) {

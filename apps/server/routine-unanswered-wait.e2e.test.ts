@@ -35,7 +35,6 @@ it("starts the next scheduled run of a routine whose sign-in nobody answered, an
   const runs = async () => (await api("GET", "/api/routines")).runs as any[];
   const messages = async (threadId: string) => (await api("GET", `/api/threads/${threadId}/messages?limit=100`)).messages as any[];
   const bot = (await runControlTako(["new-bot", "--name", "Morning bot", "--url", url]) as any).bot;
-  // Each conversation's turn waits on its own gate file, so a run stays running until the test finishes it.
   const wrapper = join(dataDir, "routine-gated.mjs");
   writeFileSync(wrapper, [
     "#!/usr/bin/env node",
@@ -71,7 +70,6 @@ it("starts the next scheduled run of a routine whose sign-in nobody answered, an
   expect((await runs()).find((run) => run.id === first.id).waitingSince).toEqual(expect.any(Number));
   expect(readHandoffs(dataDir).find((node) => node.threadId === threadId)).toMatchObject({ status: "waiting", cards: [asked.body.messageId] });
 
-  // A day later, with nobody having answered: the stopped server's own store says so, then it starts again.
   await waitForExit(fixture.child, { signal: "SIGTERM" });
   const file = join(dataDir, "routines.json");
   const disk = JSON.parse(readFileSync(file, "utf8"));
@@ -79,7 +77,6 @@ it("starts the next scheduled run of a routine whose sign-in nobody answered, an
   disk.routines[0].nextRunAt = dueAt;
   disk.runs.find((run: any) => run.id === first.id).waitingSince = dueAt - 24 * 60 * 60_000;
   writeFileSync(file, JSON.stringify(disk));
-  // The next run answers in the same chat: its turn holds until the gate below.
   rmSync(join(dataDir, `${threadId}.gate`), { force: true });
   const log = openSync(logPath, "a", 0o600);
   restarted = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
@@ -100,7 +97,6 @@ it("starts the next scheduled run of a routine whose sign-in nobody answered, an
   expect(saved.skippedRuns).toBeUndefined();
   expect(saved.nextRunAt).toBeGreaterThan(Date.now());
 
-  // The old conversation's question is closed, and answering it now resumes nothing.
   expect(readHandoffs(dataDir).find((node) => node.threadId === threadId)?.status).toBe("cancelled");
   expect((await messages(threadId)).find((message) => message.kind === "signin")?.signIn).toMatchObject({ stopped: true });
   const late = await raw("POST", `/api/bots/${bot.id}/sign-in-cards/${asked.body.messageId}/done`, { threadId });

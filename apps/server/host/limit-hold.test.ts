@@ -13,7 +13,6 @@ const HOUR = 3_600_000;
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-/** A fake clock whose timers fire only when the test moves time past them. */
 function fakeTime() {
   let now = START;
   let seq = 0;

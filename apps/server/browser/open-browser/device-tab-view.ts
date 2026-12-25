@@ -20,7 +20,6 @@ export type TabAction = z.infer<typeof action>;
 const actRoute = linkRoute("device-browser-act", action, z.object({ answer: z.unknown() }));
 const closeRoute = linkRoute("device-browser-close", z.strictObject({ chat: id }), z.object({ closed: z.boolean() }));
 
-/** Shows a chat's own tab from the computer it works on. */
 export function deviceTabView({ link, browser }: {
   link: Pick<DeviceLink, "id" | "call" | "handle" | "rawRequest" | "handleRawRequest">;
   browser: Pick<ReturnType<typeof createDeviceBrowser>, "watch" | "act" | "close">;

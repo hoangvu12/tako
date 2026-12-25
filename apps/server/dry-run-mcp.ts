@@ -14,7 +14,6 @@ export { DRY_RUN_NAME_ENV, DRY_RUN_UPSTREAM_ENV };
 type Json = Record<string, unknown>;
 const isRecord = (value: unknown): value is Json => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-/** Whether a test run may make this call: only a tool that reads. A tool the server never listed is held. */
 export function testRunMayCall(tool: string, hints: ReadonlyMap<string, McpToolHint>): boolean {
   return readsByHint(tool, hints.get(tool)) || (hints.has(tool) && hints.get(tool)!.destructive !== true && isReadOnlyTool(tool));
 }

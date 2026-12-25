@@ -56,14 +56,12 @@ export function createUpdateState(options: { dataDir: string; version: string; c
   }
 
   return {
-    /** at start: records this boot; self-tests when the version changed (or was never tested); a step down is a rollback */
     boot(): Promise<SelfTestResult> | null {
       state = readUpdateState(options.dataDir);
       bootedAt = now();
       const last = state.boots.at(-1);
       state.boots = [...state.boots, { version: options.version, at: bootedAt }].slice(-10);
       if (last && compareVersions(options.version, last.version) < 0) {
-        // the bad version's failed runs since it started: each runs again once, not charged (the routines take them)
         const failed = options.runs(last.at).filter(r => !r.ok).map(r => r.id);
         state.freeReruns = [...new Set([...state.freeReruns, ...failed])].slice(-50);
         state.digest = { kind: "rolled_back", version: last.version, at: bootedAt, seen: false };
@@ -77,13 +75,11 @@ export function createUpdateState(options: { dataDir: string; version: string; c
       const tested = state.selfTest?.version === options.version ? state.selfTest : null;
       return { v: 1, version: options.version, bootedAt, selfTest: testing ? "running" : tested ? (tested.ok ? "passed" : "failed") : null, runs: options.runs(bootedAt).slice(-20) };
     },
-    /** the digest line the app has not shown yet */
     digest(): UpdateDigest | null {
       const d = state.digest;
       return d && !d.seen ? { kind: d.kind, version: d.version, at: d.at } : null;
     },
     seen(): void { if (state.digest && !state.digest.seen) { state.digest.seen = true; save(); } },
-    /** the runs a rolled-back version failed, handed out once (to the routines, which re-run them without charge) */
     takeFreeReruns(): string[] {
       const ids = state.freeReruns;
       if (ids.length) { state.freeReruns = []; save(); }

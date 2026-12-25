@@ -1,6 +1,3 @@
-// A damaged messages.db must never stop the server from starting: the file is kept beside it, renamed, and every row
-// that can still be read goes into a new database built at <file>.recovering, which takes the file's place only once
-// it is complete. A start cut off mid-recovery finds <file>.recovering and does it again from the kept copy.
 import { chmodSync, closeSync, existsSync, openSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -8,9 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 /** Past this a full check would hold up every start for seconds; a large damaged file still fails on open or first use. */
 const CHECK_MAX_BYTES = 512 * 1024 * 1024;
 const CHUNK = 500;
-/** How far past a damaged range the copy looks for the rows after it: past this, the rest of the table is unreadable. */
 const SKIP_LIMIT = 2 ** 50;
-/** Rows looked up one by one at the start of a damaged range, to keep those that sit around the bad page. */
 const POINT_LOOKUPS = 4_096;
 const SIDE_FILES = ["-wal", "-shm"];
 
@@ -64,8 +59,6 @@ function drop(file: string): void {
   for (const suffix of ["", ...SIDE_FILES]) rmSync(file + suffix, { force: true });
 }
 
-/** The tables to carry over: every table of the old file except SQLite's own and the full-text indexes, which the new
- * database's triggers fill again as rows go in. */
 function keptTables(old: DatabaseSync): Array<{ name: string; sql: string }> {
   const all = old.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string; sql: string | null }>;
   const virtual = all.filter((table) => /^\s*CREATE\s+VIRTUAL\s+TABLE/i.test(table.sql ?? "")).map((table) => table.name);
@@ -106,7 +99,6 @@ function salvage(from: string, into: DatabaseSync): number {
         for (;;) {
           let chunk: Array<Record<string, never> & { _rowid: number }>;
           try { chunk = after.all(at) as typeof chunk; } catch {
-            // a damaged range: find where readable rows start again, then keep the rows before that one by one
             let skip = CHUNK, resumed = false;
             while (skip < SKIP_LIMIT) {
               try { after.all(at + skip); resumed = true; break; } catch { skip *= 2; }
@@ -154,13 +146,9 @@ function rebuild(file: string, from: string, open: (file: string) => DatabaseSyn
   return { db: open(file), recovered: { movedTo: from, rows } };
 }
 
-/** Opens the database with `open` (which also creates its schema). `check`: run SQLite's integrity check first, done
- * once per start. A damaged file is moved to `<file>.damaged-<time>` with its -wal and -shm and kept for good; its
- * readable rows are copied into a new one. */
 export function openMessageDb(file: string, open: (file: string) => DatabaseSync, { check = true }: { check?: boolean } = {}): { db: DatabaseSync; recovered: MessageDbRecovery | null } {
   const recovering = `${file}.recovering`;
   if (existsSync(recovering)) {
-    // a start cut off mid-recovery: its half-built file goes, and the kept copy is read again
     drop(recovering);
     const kept = existsSync(file) ? null : latestKept(file);
     if (kept) return rebuild(file, kept, open, "a recovery was cut off");
@@ -174,7 +162,6 @@ export function openMessageDb(file: string, open: (file: string) => DatabaseSync
     if (!damaged(error)) throw error;
     try { db?.close(); } catch {}
     const movedTo = `${file}.damaged-${Date.now()}`;
-    // the marker goes first: a start cut off from here on resumes from the kept copy
     open(recovering).close();
     move(file, movedTo);
     return rebuild(file, movedTo, open, error instanceof Error ? error.message : String(error));
@@ -184,8 +171,6 @@ export function openMessageDb(file: string, open: (file: string) => DatabaseSync
 let checkedThisStart = false;
 let recoveredThisStart: MessageDbRecovery | null = null;
 
-/** openMessageDb for the server's own messages.db: the integrity check runs on the first open of this start only, never
- * on a reopen (a restore or a backup swapping the file), and a recovery is remembered for the person to hear about. */
 export function openAtStart(file: string, open: (file: string) => DatabaseSync): DatabaseSync {
   const opened = openMessageDb(file, open, { check: !checkedThisStart });
   checkedThisStart = true;
@@ -193,7 +178,6 @@ export function openAtStart(file: string, open: (file: string) => DatabaseSync):
   return opened.db;
 }
 
-/** The recovery this start made, once: the caller tells the person, and a second call says nothing. */
 export function takeStartRecovery(): MessageDbRecovery | null {
   const recovered = recoveredThisStart;
   recoveredThisStart = null;

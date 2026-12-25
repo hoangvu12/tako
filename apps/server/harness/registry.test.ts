@@ -1,4 +1,3 @@
-// A config written by a newer or differently built app must load as an unavailable shadow, never crash the fleet.
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -127,7 +126,6 @@ describe("ProviderRegistry", () => {
     const first = makeFakeDriver({ kind: "first" });
     const second = makeFakeDriver({ kind: "second" });
     const broken = makeFakeDriver({ kind: "broken", failCreate: "boom at create" });
-    // "second" is released before "first", so completion order is the reverse of config order.
     const started: string[] = [];
     const release = [first, second, broken].map((handle) => {
       let open!: () => void;
@@ -553,7 +551,6 @@ describe("ProviderRegistry", () => {
 });
 
 describe.skipIf(process.platform === "win32")("installing an npm engine from Settings", () => {
-  // A stand-in npm on PATH: records its arguments and drops the expected executable into its prefix.
   const FAKE_NPM = `#!/usr/bin/env node
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -636,7 +633,6 @@ process.exit(0);
     await registry.load({ a: { driver: "fake" } });
     const [described] = await registry.describe();
     expect(described.install?.server).toEqual({ standalone: { version: "2.0.0", downloadBytes: 70_000_000 } });
-    // The pins stay on the server.
     expect(described.install).not.toHaveProperty("standalone");
     expect(await registry.installRuntime("a")).toBe(true);
     expect(installs).toEqual([[release, { baseDir: join(scratch, "data") }]]);
@@ -673,14 +669,11 @@ process.exit(0);
     const registry = new ProviderRegistry([fake.driver], { enginesBaseDir: base, npmAvailable: () => false });
     await registry.load({ a: { driver: "fake" } });
     expect((await registry.describe())[0].install?.signInCommand).toBeUndefined();
-    // So Settings can offer the in-app way to finish setting it up instead.
     expect((await registry.describe())[0].install?.appCopy).toBe(true);
-    // A copy npm put in the app's folder earlier ranks behind the app's own build for such an engine.
     mkdirSync(join(base, "tools", "npm", "bin"), { recursive: true });
     writeFileSync(join(base, "tools", "npm", "bin", "fakebin"), "#!/bin/sh\n", { mode: 0o755 });
     registerPathDir(join(base, "tools", "npm", "bin"));
     expect((await registry.describe())[0].install?.signInCommand).toBeUndefined();
-    // A copy the person installed comes first on PATH and keeps its sign-in command.
     writeFileSync(join(own, "fakebin"), "#!/bin/sh\n", { mode: 0o755 });
     resetPathCache();
     expect((await registry.describe())[0].install?.signInCommand).toBe("fakebin auth login");
@@ -706,7 +699,6 @@ process.exit(0);
       },
     });
     await registry.load({ a: { driver: "fake" } });
-    // The engine's status runs its CLI, as the real drivers do.
     Object.assign(registry.get("a")!, {
       snapshot: async () => {
         try {
@@ -718,11 +710,9 @@ process.exit(0);
       },
     });
     expect(await registry.installRuntime("a")).toEqual({ useCli: join(bin, "fakebin") });
-    // A CLI the person chose with Set CLI is theirs to change, even when it does not start.
     await registry.load({ b: { driver: "fake", config: { cli: join(own, "fakebin") } } });
     Object.assign(registry.get("b")!, { snapshot: async () => ({ state: "unavailable", reason: "fakebin does not start" }) });
     expect(await registry.installRuntime("b")).toBe(true);
-    // A working copy of the person's own is left alone.
     writeFileSync(join(own, "fakebin"), "#!/bin/sh\necho 1.0.0\n", { mode: 0o755 });
     expect(await registry.installRuntime("a")).toBe(true);
   });
@@ -771,7 +761,6 @@ process.exit(0);
     withFakeNpm(true);
     const fake = makeFakeDriver();
     Object.assign(fake.driver, { install: { command: { linux: "npm install -g fake-engine" } } });
-    // The PATH scan also looks in standard install locations, so "no npm" is injected rather than simulated.
     const without = new ProviderRegistry([fake.driver], { enginesBaseDir: join(scratch, "data"), npmAvailable: () => false });
     await without.load({ a: { driver: "fake" } });
     expect((await without.describe())[0].install?.server).toBeUndefined();

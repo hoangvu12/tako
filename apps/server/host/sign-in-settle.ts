@@ -1,7 +1,3 @@
-// How a sign-in card settles: Done or Cancel on the card, a saved login filling it, the person's own line in the
-// conversation unless it is a question, which answers every sign-in request still open there, an answer passed on by another bot, or the bot
-// carrying on with the site after asking, which shows the sign-in went through. Work handed on that waited on the card
-// carries on with the person's line; a person's own conversation goes on with the turn their line starts.
 import { savedLoginResumePrompt } from "../../../packages/shared/logins.ts";
 import { signInOutcome, signInResumePrompt, signInWaits } from "../../../packages/shared/sign-in-request.ts";
 import type { HandoffView } from "../coordinator.ts";
@@ -14,9 +10,7 @@ export interface SignInSettleDeps {
   answerCardNode(threadId: string, messageId: string, text: string): boolean;
   releaseCardNode(threadId: string, messageId: string, reason: string): void;
   resumableCards(threadId: string, since: number): Array<{ id: string }>;
-  /** The work parked on the person in this conversation: its own, or work handed on to it. */
   parkedDirect(threadId: string): HandoffView | undefined;
-  /** Ends the card's plea for help and returns the computers it held. */
   settleHelp(messageId: string): string[];
   handBackBrowser(bot: BotRecord): void;
   releaseComputer(key: string): void;
@@ -27,7 +21,6 @@ export type SignInSettled = { status: number; body: Record<string, unknown> };
 
 const DECLINES_SIGN_IN = /\b(skip|cancel|never ?mind|forget it|stop|no thanks)\b/iu;
 
-/** The note on the turn a person's own line starts when that line answered open sign-in cards. */
 export function signInAnsweredNote(sites: readonly string[], line: string): string {
   const where = sites.join(", ");
   return DECLINES_SIGN_IN.test(line)
@@ -38,8 +31,6 @@ export function signInAnsweredNote(sites: readonly string[], line: string): stri
 const SETTLES_SIGN_IN = /\b(done|signed in|logged in|login worked|i'?m in|skip|cancel|never ?mind|forget it|stop)\b/iu;
 const ASKS = /\?|^\s*(where|what|how|why|which|who|when|can|could|is|are|do|does|did|should|will|would|have|has)\b/iu;
 
-/** A question, such as "where is the browser tab?", leaves the sign-in card open; a clear done, skip or cancel, or any
- * other line (a new task), settles it. */
 export function lineSettlesSignIn(line: string): boolean {
   return SETTLES_SIGN_IN.test(line) || !ASKS.test(line);
 }
@@ -47,7 +38,6 @@ export function lineSettlesSignIn(line: string): boolean {
 export function createSignInSettle(deps: SignInSettleDeps) {
   const { store } = deps;
 
-  /** The person is through with the place the card lent them: its plea goes, and the browser or computer goes back to the bot. */
   const handPlaceBack = (bot: BotRecord, messageId: string, place: Surface): void => {
     const pleaded = deps.settleHelp(messageId);
     if (place === "browser") deps.handBackBrowser(bot);
@@ -75,7 +65,6 @@ export function createSignInSettle(deps: SignInSettleDeps) {
     return { status: 200, body: { [outcome]: true, resumed, ...(savedLogin ? { saved: true, site: savedLogin } : {}) } };
   };
 
-  /** Settles these sign-in cards as answered in the chat, and returns the ids it settled. */
   const answered = (bot: BotRecord, threadId: string): Array<{ id: string; site: string }> => {
     const settled: Array<{ id: string; site: string }> = [];
     for (const message of store.activePath(threadId)) {
@@ -100,7 +89,6 @@ export function createSignInSettle(deps: SignInSettleDeps) {
     return settled.length ? signInAnsweredNote([...new Set(settled.map((one) => one.site))], line) : "";
   };
 
-  /** The bot asked for a sign-in, then went on with that site in the same turn: the sign-in went through. */
   const verified = (botId: string, threadId: string, since: number): void => {
     const bot = store.bot(botId);
     if (!bot) return;

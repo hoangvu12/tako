@@ -8,11 +8,9 @@ const openBrowser = z.object({
   instance: z.string().regex(/^[\w-]+$/),
   port: z.number().int(),
   secret: z.string().regex(/^[0-9a-f]{64}$/),
-  /** The relay's process while that browser is open. */
   pid: z.number().int().nullable(),
 });
 
-/** One browser profile that has the extension, and where its relay listens. Port and secret outlive the relay. */
 export type OpenBrowser = z.output<typeof openBrowser>;
 
 const fileOf = (folder: string, { browser, instance }: Pick<OpenBrowser, "browser" | "instance">) => join(folder, `${browser}-${instance}.json`);
@@ -39,7 +37,6 @@ function runs(pid: number | null): boolean {
   catch { return false; }
 }
 
-/** The browsers a bot can work in now. */
 export function openBrowsers(folder: string): OpenBrowser[] {
   let names: string[];
   try { names = readdirSync(folder).filter((name) => name.endsWith(".json")); }

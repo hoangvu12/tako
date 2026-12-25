@@ -81,7 +81,6 @@ function markdownOf(title: string, messages: readonly Rec[], botName: string): s
   return lines.join("\n");
 }
 
-/** Removes only the files the earlier export's manifest names inside the folder; anything else is left alone. */
 function removeEarlierExport(out: string): void {
   let manifest: Rec;
   try {

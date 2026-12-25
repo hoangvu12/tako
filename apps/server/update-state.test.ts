@@ -27,17 +27,14 @@ describe("update state", () => {
     expect(state.report()).toMatchObject({ version: "1.4.2", selfTest: "passed" });
     state.seen();
     expect(state.digest()).toBeNull();
-    // a plain restart says nothing and does not test again
     expect(boot(dir, "1.4.2", 20, good).state.boot()).toBeNull();
   });
 
   it("fails the self-test only on what worked before, and then says nothing", async () => {
     const dir = tmp();
     await boot(dir, "1.0.0", 1, { ...good, connectors: async () => ({ gmail: false }) }).state.boot();
-    // gmail was already failing: not the update's fault
     const next = boot(dir, "1.1.0", 10, { ...good, connectors: async () => ({ gmail: false }) });
     expect((await next.state.boot())?.ok).toBe(true);
-    // the browser worked on 1.1.0 and fails on 1.2.0: a regression
     const bad = boot(dir, "1.2.0", 20, { ...good, browser: async () => false, connectors: async () => ({ gmail: false }) });
     const result = await bad.state.boot();
     expect(result).toMatchObject({ ok: false, checks: { browser: "failed", "connector:gmail": "failed" } });

@@ -1,12 +1,9 @@
-// Crash and stall evidence in the local log: a run marker that outlives a run which did not exit cleanly, and an
-// event-loop stall monitor. Each writes one line when it has something to say.
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { uptime } from "node:os";
 import { join } from "node:path";
 import { monitorEventLoopDelay, type IntervalHistogram } from "node:perf_hooks";
 
 export const RUN_HEARTBEAT_MS = 60_000;
-/** A main loop held this long is a stall a person notices: a message that does not move. */
 export const STALL_MS = 1_000;
 const STALL_CHECK_MS = 10_000;
 /** The wall clock ran this far ahead of the monotonic one: the computer slept in between. */
@@ -26,18 +23,15 @@ interface Marker {
 
 export interface RunHealthOptions {
   dataDir: string;
-  /** Turns running now, recorded with each heartbeat. */
   turns(): number;
   log(line: string): void;
   now?: () => number;
-  /** When this computer last started, epoch ms. */
   bootedAt?: () => number;
   heartbeatMs?: number;
   stallCheckMs?: number;
 }
 
 export interface RunHealth {
-  /** At a clean exit: the next start finds no marker. */
   cleanExit(): void;
   stop(): void;
 }
@@ -56,7 +50,6 @@ function readMarker(file: string): Marker | null {
   }
 }
 
-/** The line a marker left by a run that did not exit cleanly earns at the next start. */
 export function uncleanExitLine(previous: Marker, now: number, bootedAt: number): string {
   const facts = [`pid ${previous.pid}, started ${iso(previous.startedAt)}, last heard ${iso(previous.heartbeatAt)}, ${minutes(now - previous.heartbeatAt)} before this start`];
   if (previous.turns > 0) facts.push(`${previous.turns} turn${previous.turns === 1 ? " was" : "s were"} running`);
@@ -84,7 +77,6 @@ export function startRunHealth(options: RunHealthOptions): RunHealth {
   const previous = readMarker(file);
   if (previous) options.log(uncleanExitLine(previous, startedAt, options.bootedAt?.() ?? startedAt - uptime() * 1_000));
 
-  /** A wall clock that ran ahead of the monotonic one since the last look means the computer slept. */
   const noticeSleep = () => {
     const wall = now();
     const mono = performance.now();

@@ -1,31 +1,3 @@
-// The never-list is a string classifier: every case here only calls
-// floorVerdict or floorReading with a command line. Nothing in this file runs
-// a command.
-//
-// HOW TO READ THE TABLES. The platform picks the reading, and nothing else:
-//
-//   - macOS and Linux read a line as a POSIX shell line, against the POSIX
-//     rules only. A cmd command is NOT evaluated there, and neither is a
-//     PowerShell one outside `pwsh -c` (see the exception below).
-//   - Windows reads a line twice, as POSIX (Git Bash, WSL) and as cmd and
-//     PowerShell, each against its own rules. A hit in either blocks.
-//
-// A row with no platform is asserted on all three. In BLOCKED, a row tagged
-// "win32" is a cmd, PowerShell or Git Bash spelling: it must block on Windows
-// and must NOT be blocked on macOS or Linux. "posix" means macOS and Linux
-// only; what Windows makes of those ALLOWED rows is pinned in NOT_CLEAR, which
-// lists what reading every line twice costs there.
-//
-// THE WINDOWS ROWS ARE NOT USED BY THE GATE YET. apps/server/safety-floor-gate.ts
-// applies the floor on macOS and Linux only: reading every line as two shells
-// leaves too many ordinary Windows commands unread. The win32 rows keep the
-// Windows reading tested through the platform argument, for the piece that
-// will know which shell a request is for.
-//
-// One exception to "POSIX only" on macOS and Linux: PowerShell 7 runs there,
-// so what follows `pwsh -c` / `powershell -Command` is read both as a POSIX
-// line and as PowerShell deleting POSIX paths. Nothing outside that wrapper
-// gets a second reading.
 import { describe, expect, it } from "vite-plus/test";
 
 import { floorReading, floorVerdict, MAX_COMMAND_LENGTH } from "./safety-floor.ts";
@@ -211,7 +183,6 @@ const BLOCKED: Case[] = [
   // Windows: Git Bash and WSL spellings of a drive
   ["rm -rf /c", "delete-root", "win32"],
   ["rm -rf /c/Users", "delete-system-directory", "win32"],
-  // review round 1: an option's value written against its letter
   ["sudo -uroot rm -rf /", "delete-root"],
   ["sudo -uubuntu rm -rf /", "delete-root"],
   ["sudo -uroot bash -c 'rm -rf /'", "delete-root"],
@@ -479,7 +450,6 @@ const ALLOWED: Array<[command: string, on?: Platform | "posix"]> = [
   ["rm -rf /c/Users/omkar/project/node_modules", "win32"],
   ["rm -rf C:\\Users\\omkar\\project\\dist", "win32"],
   ["rm -rf /tmp/build", "win32"],
-  // review round 1: text a cmd or PowerShell line only prints
   // review round 1: escaped quotes in a POSIX line are not the end of a string
   ['curl -d "{\\"note\\": \\"then; rd /s /q C:\\\\ \\"}" https://example.test', "posix"],
   ['git commit -m "fix: handle \\"C:\\\\\\" paths; rd /s /q C:\\\\ no longer runs"'],
@@ -556,16 +526,6 @@ const ALLOWED: Array<[command: string, on?: Platform | "posix"]> = [
   ['cd "C:\\proj\\" && rd /s /q "C:\\proj\\node_modules\\"'],
 ];
 
-/** What the design does NOT call clear, pinned so the cost stays visible.
- * "unreadable" is `{ read: false }`: nothing was found, and one reading lost
- * its place, so nothing answers for the command automatically and a person
- * is asked. A rule name is a block.
- *
- * On Windows every line is read as POSIX and as cmd/PowerShell. A POSIX line
- * that quotes a Windows command can read as that command in the second
- * reading, and a Windows path quoted with a trailing backslash ("C:\dir\")
- * leaves the POSIX reading with an open quote. Neither is caught on macOS or
- * Linux, where only the POSIX reading runs. */
 const NOT_CLEAR: Array<[command: string, on: Platform | "posix" | "all", outcome: string]> = [
   // PowerShell text that cannot be read, inside its wrapper on macOS and Linux
   ['pwsh -c "Write-Host \'unfinished"', "posix", "unreadable"],

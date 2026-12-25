@@ -156,7 +156,6 @@ describe("held notes", () => {
       .toBe("The provider requires your approval for this action.");
   });
 
-  // Both ways: the client translates every note by key, and a catalog note the server no longer sends describes behaviour that has gone.
   it("the catalog's held notes are exactly the ones the server sends", () => {
     const catalog = Object.fromEntries(Object.entries(englishCatalog).filter(([key]) => key.startsWith("approval.held.")));
     expect(catalog).toEqual(HELD_NOTE);

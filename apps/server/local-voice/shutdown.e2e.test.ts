@@ -1,6 +1,3 @@
-// A harness holding the built-in voice's models must still stop cleanly: ONNX Runtime 1.23 aborted the process at exit
-// ("mutex lock failed") with sessions loaded. Runs where the models are downloaded:
-// TAKO_VOICE_MODELS_DIR=... pnpm exec vp test run apps/server/local-voice/shutdown.e2e.test.ts
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../../scripts/control-tako.ts";

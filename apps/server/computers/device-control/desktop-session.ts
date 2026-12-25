@@ -8,11 +8,8 @@ export interface DesktopProgram {
   command: string;
   args: string[];
   env: NodeJS.ProcessEnv;
-  /** "always" on a computer that is the bots' own, "asked" where a person works too. */
   realMouse: "asked" | "always";
-  /** agent-desktop's name for every session of this server, to tell them from the person's own. */
   sessionName: string;
-  /** Removes what agent-desktop kept of windows it read in a session that is over. */
   forget(sessionId: string): void;
 }
 

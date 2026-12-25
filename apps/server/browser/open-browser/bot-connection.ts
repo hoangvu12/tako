@@ -7,7 +7,6 @@ interface CdpError { code: number; message: string }
 export const botCommand = z.object({ id: z.number().int(), method: z.string(), params: z.record(z.string(), z.unknown()).optional(), sessionId: z.string().optional() });
 export type BotCommand = z.output<typeof botCommand>;
 export interface BrowserAnswer { id: number; result?: Fields; error?: CdpError }
-/** `bot` is set on what happens to a tab, and names the tab's owner; the rest belongs to a page's session. */
 export interface BrowserEvent { method: string; params: Fields; sessionId?: string; bot?: string }
 
 class Refusal extends Error {
@@ -43,13 +42,10 @@ export interface BotConnectionDeps {
   userAgent: string;
   toBot(message: object): void;
   toBrowser(command: object): void;
-  /** Ends this connection after what was sent to the bot. */
   end(): void;
-  /** Ends every connection of the bot, whatever its program is waiting for on them. */
   endAll(): void;
 }
 
-/** One agent-browser connection: the browser as if it held only the bot's own tabs. */
 export class BotConnection {
   readonly #deps: BotConnectionDeps;
   readonly #sessions = new Set<string>();

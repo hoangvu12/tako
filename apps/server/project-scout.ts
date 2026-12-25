@@ -334,6 +334,5 @@ export function suggestTeam(profile: ProjectProfile): TeamSuggestion {
   };
   if (profile.summary) manifest.team.description = profile.summary.slice(0, 2_000);
 
-  // Same parser as import, so a suggestion is exactly as valid as a shared file.
   return { manifest: parseTeamManifest(manifest), reasons };
 }

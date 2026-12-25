@@ -21,7 +21,6 @@ const ready = (instanceId: string, driverKind: string, snapshot: Partial<Provide
 const on = (instanceId: string): ModelSelection => ({ instanceId, model: `${instanceId}-model` });
 const silent = async (): Promise<string> => { throw new Error("529 overloaded"); };
 
-/** What the server's store does here: bots and their conversations, the first bot it seeds, and change events. */
 class FakeStore {
   bots: Bot[] = [];
   messages = new Map<string, Message[]>();
@@ -40,7 +39,6 @@ class FakeStore {
   tasks(botId: string) { return this.bot(botId)?.tasks ?? []; }
   messagesFor(threadId: string) { return this.messages.get(threadId) ?? []; }
   applyModelDefault = vi.fn((botId: string, selection: ModelSelection) => this.choose(botId, selection));
-  /** Anything that sets a bot's model: the person's picker, a team setup, the app's own default. */
   choose(botId: string, selection: ModelSelection) {
     const bot = this.bot(botId)!;
     bot.modelSelection = structuredClone(selection);
@@ -82,7 +80,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     return engine;
   };
   const sent = (instanceId: string) => vi.mocked(engines.get(instanceId)?.generateText)?.mock.calls.length ?? 0;
-  // What apps/server/index.ts does on every read of the engines: choose, then let the tests settle the choice.
   const refresh = (read = tested.read()) => {
     pick = tested.settle(selectDefaultModelSelection(instances, saved, { answered: tested.answered }), instances, read);
     return pick;
@@ -106,7 +103,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     ...extra,
   });
   const settled = () => vi.waitFor(() => expect(tested.testing()).toBe(false));
-  /** Time passes: due retries fire, and their tests finish. */
   const wait = async (ms: number) => {
     clock += ms;
     for (const timer of timers.splice(0)) {
@@ -116,7 +112,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     }
     await settled();
   };
-  /** First run: read the engines, then make the first bot, as apps/server/index.ts does at start. */
   const boot = async () => {
     refresh();
     tested.seed();
@@ -180,7 +175,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     for (const timer of timers.splice(0)) timer.run();
     await vi.waitFor(() => expect(tested.answered(instances[1]!)).toBe(false));
     expect(tested.state(instances[1]!)).toBe("failed");
-    // The default goes to the next AI at once, but the first bot waits for that AI's own answer.
     await vi.waitFor(() => expect(tested.state(instances[0]!)).toBe("testing"));
     expect(pick).toEqual(on("grok"));
     expect(chief().modelSelection).toEqual(on("claude"));
@@ -213,7 +207,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     await boot();
     await wait(2 * MINUTE);
     expect(chief().modelSelection.instanceId).toBe("opencodeGo");
-    // The app restarts before Claude's next try; Claude answers then.
     answers.claude = async () => "OK";
     engines = new Map();
     timers = [];
@@ -232,12 +225,10 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     answers.claude = silent;
     await boot();
     expect(chief().modelSelection).toEqual(on("claude"));
-    // The welcome checks the next AI while Claude waits for its retry; that AI answers, and new bots get it.
     await tested.check({ ...engineFor("grok"), snapshot: async () => instances[0]!.snapshot });
     await settled();
     expect(pick).toEqual(on("grok"));
     expect(chief().modelSelection, "the first bot goes where the welcome said").toEqual({ ...on("grok"), effort: "high" });
-    // Claude answers its retry: the first bot, still following, moves back up.
     answers.claude = async () => "OK";
     await wait(2 * MINUTE);
     expect(pick).toEqual(on("claude"));
@@ -248,7 +239,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     answers.claude = silent;
     await boot();
     expect(chief().modelSelection).toEqual(on("claude"));
-    // The app restarts mid-welcome; the engines are read one at a time, and nothing settles until that read ends.
     engines = new Map();
     timers = [];
     let reading = true;
@@ -278,7 +268,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
   });
 
   it("moves a first bot written to off an AI that turned out signed out, and carries its turns on the app's pick", async () => {
-    // Copilot read ready and answered its test, so the first bot got it; the person's first message then found it signed out
     instances = [ready("githubCopilot", "copilotAgent"), ready("codex", "codex", { authenticated: false })];
     answers.githubCopilot = async () => "OK";
     answers.codex = async () => "OK";
@@ -344,7 +333,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
 
   it("never moves a first bot the person chose a model for or set a conversation's AI on", async () => {
     for (const touch of [
-      // The same model at another effort is a choice too (the very same choice again can't be told apart from none).
       () => store.choose("chief", { ...on("claude"), effort: "low" }),
       () => store.choose("chief", on("grok")),
       () => { chief().tasks[0]!.modelSelection = on("claude"); store.emit({ type: "bot", botId: "chief" }); },
@@ -356,7 +344,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
       answers.claude = silent;
       tested = make();
       await boot();
-      // The app's own greeting is not the person's.
       store.say("chief-main", "bot");
       touch();
       await wait(2 * MINUTE);
@@ -425,7 +412,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
 
   it("never moves anything on a status read alone, such as one that timed out", async () => {
     await boot();
-    // Claude's status read fails once: the default for new bots reads Grok for that moment, nothing follows it.
     instances = [ready("grok", "grokAgent"), { ...ready("claude", "claudeAgent"), snapshot: { state: "unavailable", reason: "timed out" } }];
     clock += 6 * MINUTE;
     refresh();
@@ -500,7 +486,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     expect(refresh()).toEqual(on("grok"));
     await settled();
     const before = engines.size;
-    // A slow read that started first finishes last, with an AI nobody has tested: it neither changes the pick nor tests it.
     instances = [ready("claude-work", "claudeAgent"), ready("grok", "grokAgent"), ready("claude", "claudeAgent")];
     expect(refresh(older)).toEqual(on("grok"));
     expect(tested.testing()).toBe(false);
@@ -516,7 +501,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     await vi.advanceTimersByTimeAsync(30_000);
     expect(tested.state(instances[1]!)).toBe("failed");
     expect(tested.testing()).toBe(false);
-    // Only the retry in two minutes is left, and it doesn't keep the process alive.
     expect(vi.getTimerCount()).toBe(1);
   });
 
@@ -543,7 +527,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     expect(sent("claude")).toBe(1);
     expect(tested.info(instances[1]!)).toEqual({ aiTest: "passed" });
     expect(tested.info(instances[0]!)).toEqual({});
-    // Check again: a sign-out the last status read hasn't seen yet still shows, with the reason.
     answers.claude = async () => { throw new Error("Not logged in · Please run /login"); };
     await expect(tested.check(live)).resolves.toMatchObject({ ok: false });
     expect(tested.info(instances[1]!)).toEqual({ aiTest: "failed", aiTestError: "claude isn't signed in on this computer anymore. Sign in again, then check again." });
@@ -560,7 +543,6 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     instances = [];
     await boot();
     expect(chief().modelSelection).toEqual({ instanceId: "", model: "" });
-    // The app gives the waiting bot the default once an AI turns up (refreshUnsetModelSelections).
     instances = [ready("claude", "claudeAgent"), ready("grok", "grokAgent")];
     answers.claude = silent;
     refresh();

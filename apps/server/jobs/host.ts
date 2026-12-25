@@ -1,6 +1,3 @@
-// Wires background jobs into the server: the supervisor and its launcher, the bot's tool route, the route a job's
-// tako-notify calls, and what a notify becomes (a run of the bot through the routines' event path, or a line in the
-// chat). index.ts builds it once.
 import { serverLine } from "../server-lines.ts";
 import { randomUUID } from "node:crypto";
 import { execFile, execFileSync } from "node:child_process";
@@ -37,11 +34,9 @@ export const JOB_MESSAGES = {
 
 export interface JobTurn {
   owned: boolean; guest: boolean; depth: number; handedOff: boolean; routineRun: boolean; outsideDriven: boolean; personStarted: boolean;
-  /** The level is Ask before every action: a start waits on one card. Every other level starts at once. */
   asksFirst: boolean;
 }
 
-/** Why this turn may not start (or with `stop`, stop) a job; null when it may. */
 export function jobTurnRefusal(turn: JobTurn, action: "start" | "stop" | "read"): string | null {
   if (!turn.owned) return JOB_MESSAGES.notYours;
   // Security: a job's log holds what it read (a Telegram group's messages), the owner's alone.
@@ -73,10 +68,8 @@ const requestSchema = z.discriminatedUnion("action", [startSchema, stopSchema, l
 export interface JobsHostDeps extends Omit<LaunchDeps, "secret"> {
   file?: string;
   store: Pick<Store, "bot" | "appendMessage" | "patchTask" | "messagesFor" | "patchMessage">;
-  /** Option cards a previous run left with this tool (message-db's index); none in tests. */
   openCards?(tool: string): Array<{ threadId: string; messageId: string }>;
   secret(label: string, botId: string): Promise<string | null>;
-  /** A one-to-one chat this bot owns. */
   directChat(botId: string, threadId: string): boolean;
   mainThread(botId: string): string | undefined;
   threadBusy(botId: string, threadId: string): boolean;
@@ -94,9 +87,7 @@ export interface JobRouteContext {
   botId: string; threadId: string;
   readBody: () => Promise<unknown>;
   turn: () => JobTurn;
-  /** Folders this conversation may work in: a job's folder must be inside one; the first is the default. */
   folders: () => Promise<string[]>;
-  /** A job this turn started at once, without the person's card. */
   started?: (jobId: string) => void;
 }
 
@@ -108,7 +99,6 @@ export function describeJob(job: JobRecord): string {
   return `- ${job.label} (id ${job.id}): ${state}; started ${job.starts} times, last ${iso(job.lastStartAt)}; runs \`${job.command.slice(0, 160)}\` in ${job.cwd}`;
 }
 
-/** Process group usage from `ps`, on macOS and Linux alike. */
 export function psUsage(pids: readonly number[]): Promise<Map<number, JobUsage>> {
   return new Promise((done) => {
     execFile("ps", ["-A", "-o", "pgid=,rss=,time="], { timeout: 10_000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout) => {
@@ -138,7 +128,6 @@ export function cpuTimeMs(time: string): number {
   return Number.isFinite(total) ? Math.round(total * 1000) : 0;
 }
 
-/** When a process started, as `ps` tells it: with the pid, what tells an earlier server's job from a reused pid. */
 export function processStamp(pid: number): string | null {
   try {
     return execFileSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8", timeout: 5_000 }).trim() || null;
@@ -220,7 +209,6 @@ export function createJobsHost(deps: JobsHostDeps) {
     changed: deps.changed,
   });
 
-  /** At Ask before every action a start waits on one card in the person's chat; its spec stays in memory until they answer. */
   const asking = new Map<string, { spec: JobSpec; messageId: string }>();
   function askToRun(spec: JobSpec, what: string): string {
     const requestId = newId();
@@ -239,7 +227,6 @@ export function createJobsHost(deps: JobsHostDeps) {
     if (card && !card.answered) deps.store.patchMessage(threadId, messageId, { card: { ...card, answered, dismissed } });
   };
 
-  /** The person's answer to a start card: true when the card was one of these. */
   function ownCards(requestId: string, behavior: "allow" | "deny" | "answer"): boolean {
     const pending = asking.get(requestId);
     if (!pending) return false;
@@ -258,7 +245,6 @@ export function createJobsHost(deps: JobsHostDeps) {
     return true;
   }
 
-  /** Asks live in memory only: a card a previous run left open can never be answered, so it closes at start. */
   function closeStaleCards(): void {
     for (const { threadId, messageId } of deps.openCards?.(JOB_TOOL) ?? []) {
       const card = deps.store.messagesFor(threadId).find((line) => line.id === messageId)?.card;
@@ -294,7 +280,6 @@ export function createJobsHost(deps: JobsHostDeps) {
     const folders = await ctx.folders();
     const cwd = body.cwd ? resolve(body.cwd) : folders[0];
     if (!cwd || !folders.some((root) => inside(cwd, root))) return fail(`cwd must be inside a folder you work in: ${folders.join(", ")}.`);
-    // a new bot's own folder is made on its first write; its first job may come before any
     if (folders.includes(cwd)) mkdirSync(cwd, { recursive: true, mode: 0o700 });
     const spec: JobSpec = { botId: ctx.botId, threadId: ctx.threadId, label: body.label, command, cwd, env, secrets, onNotify: body.on_notify || DEFAULT_ON_NOTIFY };
     const telegram = body.template === "telegram_watch" || /telegram/i.test(`${command} ${Object.keys(secrets).join(" ")} ${Object.keys(env).join(" ")}`);
@@ -319,7 +304,6 @@ export function createJobsHost(deps: JobsHostDeps) {
     }
   }
 
-  /** The bot's tool: POST /api/internal/jobs { action: start | stop | logs | list }. */
   async function internal(ctx: JobRouteContext): Promise<typeof PASS | void> {
     if (ctx.path !== JOBS_PATH) return PASS;
     const { res, json } = ctx;
@@ -350,7 +334,6 @@ export function createJobsHost(deps: JobsHostDeps) {
     return void json(res, 200, { text: `${describeJob(job)}\n\nOutput (newest last):\n${tail || "(nothing yet)"}` });
   }
 
-  /** tako-notify's route: the job's own bearer, never a turn's. */
   async function notifyRoute(req: IncomingMessage, res: ServerResponse, json: typeof sendJson, readBody: () => Promise<unknown>): Promise<void> {
     if (req.method !== "POST") return void json(res, 405, { error: "POST" });
     const header = req.headers.authorization ?? "";

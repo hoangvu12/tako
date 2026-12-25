@@ -1,4 +1,3 @@
-// A stub executable records the environment the CLI probe and the Claude update hand it. Disposable home; no network.
 import { randomBytes } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -40,7 +39,6 @@ const stubCli = (...fixed: string[]) =>
 
 function expectNoCredentials(file: string) {
   const env = JSON.parse(readFileSync(file, "utf8")) as Record<string, string>;
-  // Proves the dump is the server's environment, not an empty one.
   expect(env.HOME).toBe(home);
   expect(env.PATH?.split(delimiter)).toEqual(expect.arrayContaining(process.env.PATH!.split(delimiter).filter(Boolean)));
   expect(env).toMatchObject(kept);
@@ -54,8 +52,6 @@ beforeAll(async () => {
   home = mkdtempSync(join(tmpdir(), "tako-cli-probe-env-"));
   const dataDir = join(home, ".tako");
   mkdirSync(dataDir, { recursive: true });
-  // Answers like a signed-in Claude Code; `probe` (the CLI test) and
-  // `update` (the Claude update) record the environment they ran with.
   writeFileSync(join(home, "stub-cli.mjs"), `import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 const args = process.argv.slice(2);
@@ -65,7 +61,6 @@ else if (args.at(-1) === "--version") console.log("9.9.9 (Claude Code)");
 `);
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({
     instances: {
-      // Pin the fleet's other defaults so this never probes an installed CLI.
       ...Object.fromEntries(["codex", "cursor", "githubCopilot", "openaiCompat", "mistral", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
       claude: { driver: "claudeAgent", displayName: "Claude", config: { cli: stubCli() } },
     },

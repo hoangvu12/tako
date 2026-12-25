@@ -10,7 +10,6 @@ import { jobsFixture, PERSON_TURN } from "./testing.ts";
 const fixtures: Array<{ close(): Promise<void> }> = [];
 afterEach(async () => { for (const fixture of fixtures.splice(0)) await fixture.close(); });
 
-// background jobs refuse Windows by design (apps/server/jobs/launch.ts), so they run where jobs can
 describe.skipIf(process.platform === "win32")("background jobs host", () => {
   it("a job's tako-notify becomes a run of the bot through the event path, and --tell a line in its chat", async () => {
     const fixture = await jobsFixture({ secrets: { "Deals token": "tok-123456789" } });
@@ -38,7 +37,6 @@ describe.skipIf(process.platform === "win32")("background jobs host", () => {
     rmSync(fixture.workspace, { recursive: true, force: true });
     const started = await fixture.call({ action: "start", label: "Fresh", command: "sleep 30" });
     expect(started.status, JSON.stringify(started.body)).toBe(201);
-    // started at once in this turn, so the person's Stop on the chat stops it too
     expect(fixture.startedIds).toEqual([started.body.id]);
     expect(existsSync(fixture.workspace)).toBe(true);
     expect((await fixture.call({ action: "stop", id: started.body.id })).status).toBe(200);
@@ -73,7 +71,6 @@ describe.skipIf(process.platform === "win32")("background jobs host", () => {
     expect(fixture.host.supervisor.list()).toMatchObject([{ label: "Deal watch", state: "running" }]);
     expect(fixture.cards[0]!.card.answered).toBe("allow");
     await expect.poll(() => fixture.lines.at(-1)?.text).toContain("Started Deal watch");
-    // the person set it up on the card, so a Stop on the chat never ends it
     expect(fixture.startedIds).toEqual([]);
     expect(fixture.host.ownCards(String(asked.body.requestId), "allow")).toBe(false);
 

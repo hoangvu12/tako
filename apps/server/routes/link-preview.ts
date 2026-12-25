@@ -1,5 +1,3 @@
-// GET /api/link-preview?url=: what a link in chat points at (apps/server/link-preview/service.ts).
-// GET /api/link-preview/image/<id>: that preview's picture, fetched by this server.
 import { join } from "node:path";
 
 import { LINK_PREVIEW_IMAGE_PATH } from "../../../packages/shared/link-preview.ts";

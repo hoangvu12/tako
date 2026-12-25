@@ -235,7 +235,6 @@ export class SavedSecretStore {
     return found ? { id: found.id, label: found.label, value: found.value, ...(found.needsCheck === undefined ? {} : { needsCheck: found.needsCheck }) } : null;
   }
 
-  /** The same label saved again replaces its value and adds the bot; nothing else is ever merged. */
   save(input: { label: string; botId: string; value: string }): SavedSecretSummary {
     const data = this.read();
     const at = this.now();

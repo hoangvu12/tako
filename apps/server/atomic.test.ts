@@ -136,7 +136,6 @@ describe("writeFileAtomicIfChanged", () => {
     const p = join(dir, "x.json");
     writeFileAtomic(p, '{"unread":true}');
     clearSpies();
-    // Same length, different bytes: only the read can tell.
     expect(writeFileAtomicIfChanged(p, '{"unread":fals}')).toBe(true);
     expect(readFileSync(p, "utf8")).toBe('{"unread":fals}');
     expect(spied.fsyncSync).toHaveBeenCalledTimes(1);
@@ -236,8 +235,6 @@ describe("renameWithRetry", () => {
   });
 
   it("does not retry an error that will never clear", () => {
-    // Busy-waiting on a missing directory or a cross-device rename would hide
-    // a real bug behind a delay and still fail.
     for (const code of ["ENOENT", "EXDEV", "EISDIR"]) {
       const stub = failing(Number.MAX_SAFE_INTEGER, code);
       expect(() => renameWithRetry("a.tmp", "a", stub.rename)).toThrow(new RegExp(code));

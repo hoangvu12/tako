@@ -39,7 +39,6 @@ export interface CdpListeners { event?(message: CdpEvent): void; closed?(): void
 export interface BrowserSitesDeps {
   engine?: (target: BrowserSitesTarget, args: string[]) => Promise<Record<string, unknown> | null>;
   connect?: (url: string) => Promise<Cdp>;
-  /** Starts the stopped browser of a session with a kept profile, so a sign-out reaches the profile too. */
   start?: (target: BrowserSitesTarget) => Promise<boolean>;
   stop?: (target: BrowserSitesTarget) => Promise<boolean>;
 }
@@ -321,7 +320,6 @@ function directoryOf(target: BrowserSitesTarget): string {
   return browserSessionsDirectory(browserRuntimeEnv({ ...target.env, AGENT_BROWSER_SESSION: target.session }));
 }
 
-// One listing or sign-out at a time per session, so two clicks cannot interleave live deletes and file rewrites.
 const queues = new Map<string, Promise<unknown>>();
 function serially<T>(session: string, work: () => Promise<T>): Promise<T> {
   const previous = queues.get(session) ?? Promise.resolve();

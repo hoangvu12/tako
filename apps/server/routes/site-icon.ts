@@ -1,5 +1,3 @@
-// GET /api/site-icon?domain=example.com: the site's own icon as a 96px PNG (apps/server/site-icons.ts), 404 when it has none.
-// GET /api/site-icon?app=gmail: the logo of an app a person can connect, drawn the same way.
 import { join } from "node:path";
 
 import { builtInCatalog } from "../app-actions/catalog.ts";
@@ -30,7 +28,6 @@ export function createSiteIconRoutes(icons: SiteIcons): RouteHandler {
 }
 
 let shared: RouteHandler | null = null;
-/** The table's entry: the cache sits in the data folder, made on the first request. */
 export const siteIconRoutes: RouteHandler = (ctx) => {
   shared ??= createSiteIconRoutes(createSiteIcons({ dir: join(DATA_DIR, "site-icons"), logoUrlOf: (id) => builtInCatalog().apps.find((app) => app.id === id)?.logo }));
   return shared(ctx);

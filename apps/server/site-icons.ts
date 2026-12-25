@@ -35,14 +35,12 @@ export function normalizeSiteDomain(value: unknown): string | null {
 /** Only public addresses: a saved login or a link must never make the app probe the network it sits on. */
 export const isPublicAddress = (address: string): boolean => addressClass(address) === "public";
 
-/** https on its own port with no credentials: anything else is not where a site keeps its icon. */
 export function iconUrlAllowed(url: URL): boolean {
   return url.protocol === "https:" && !url.username && !url.password && (url.port === "" || url.port === "443");
 }
 
 export interface IconAnswer { status: number; location: string | null; type: string; body: Buffer }
 export type IconResolver = (host: string) => Promise<LookupAddress[]>;
-/** One GET to `url` over a socket to `address` only. `partial` keeps the first `limit` bytes of a longer body. */
 export type IconFetcher = (url: URL, address: LookupAddress, limit: number, partial: boolean, signal: AbortSignal) => Promise<IconAnswer>;
 
 const resolveAll: IconResolver = (host) => dnsLookup(host, { all: true, verbatim: true });
@@ -78,7 +76,6 @@ const pinnedGet: IconFetcher = (url, address, limit, partial, signal) => new Pro
   request.end();
 });
 
-/** Candidates from a page's <link> tags, best first. */
 export function iconLinks(html: string, base: URL): URL[] {
   const found: Array<{ url: URL; score: number }> = [];
   for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
@@ -126,7 +123,6 @@ function pngChunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([head, data, sum]);
 }
 
-/** Straight RGBA rows as an 8-bit PNG. */
 export function encodePng(width: number, height: number, rgba: Buffer): Buffer {
   const row = width * 4;
   const raw = Buffer.alloc((row + 1) * height);
@@ -184,7 +180,6 @@ function bitmapPng(dib: Buffer): Buffer | null {
   return encodePng(width, height, rgba);
 }
 
-/** The largest image in an ICO, as a raster resvg can draw. */
 export function icoRaster(bytes: Buffer): Raster | null {
   if (bytes.length < 6 || bytes.readUInt16LE(0) !== 0 || bytes.readUInt16LE(2) !== 1) return null;
   let best: { size: number; depth: number; data: Buffer } | null = null;
@@ -296,7 +291,6 @@ export function createSiteIcons({ dir, logoUrlOf, resolve = resolveAll, fetcher 
   }
 
   async function find(domain: string): Promise<{ icon: Buffer | null; unsure: boolean }> {
-    // a slow or unreachable site is not a site without a logo, so only an answer gets remembered
     let unsure = false;
     const signal = AbortSignal.timeout(DEADLINE_MS);
     const attempt = <T>(run: () => Promise<T>) => run().catch(() => { unsure = true; return null; });

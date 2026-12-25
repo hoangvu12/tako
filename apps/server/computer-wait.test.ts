@@ -13,7 +13,6 @@ describe("computer wait wording", () => {
     expect(computerWaitingText({ name: "TCPR operator", task: "TCPR 3 hour capacity refill" })).toBe(
       "Waiting for its turn on this computer: TCPR operator is running TCPR 3 hour capacity refill. Starts automatically when that finishes.",
     );
-    // a holder with no thread title (a bot's untitled turn)
     expect(computerWaitingText({ name: "Engineering" })).toBe(
       "Waiting for its turn on this computer: Engineering is using it. Starts automatically when that finishes.",
     );

@@ -19,7 +19,6 @@ function harness() {
   const cancelled: Array<{ id: string; message: string }> = [];
   const emitted: unknown[] = [];
   const posted: Array<{ botId: string; threadId: string; text: string }> = [];
-  // Mirrors index.ts's resolvePostThread (create on first use, then reuse); postThreadCreations records only new allocations.
   const postThreads = new Map<string, string>();
   const postThreadCreations: string[] = [];
   const options: WebhookManagerOptions = {
@@ -139,11 +138,9 @@ describe("WebhookManager", () => {
     const keyFile = join(h.file, "..", WEBHOOK_KEY_FILE);
     if (process.platform !== "win32") expect(statSync(keyFile).mode & 0o777).toBe(0o600);
     expect(JSON.stringify(h.manager.list())).not.toMatch(/sealedSecret|secretHash/);
-    // Reading it back never replaces it, after a restart too.
     expect(h.manager.currentSecret(created.webhook.id, true)?.secret).toBe(created.secret);
     expect(new WebhookManager(h.options).currentSecret(created.webhook.id, true)?.secret).toBe(created.secret);
     expect(h.manager.authorize(created.webhook.endpointId, created.secret)).toBe(true);
-    // Replace address keeps the new one; a seal that no longer matches the hash, or a lost key, reads as not kept.
     const rotated = h.manager.rotateSecret(created.webhook.id)!;
     expect(h.manager.currentSecret(created.webhook.id, false)?.secret).toBe(rotated.secret);
     const stale = disk();
@@ -168,7 +165,6 @@ describe("WebhookManager", () => {
     const minted = manager.currentSecret(untouched.webhook.id, true)!.secret!;
     expect(minted).not.toBe(untouched.secret);
     expect(manager.authorize(untouched.webhook.endpointId, minted)).toBe(true);
-    // An app already sends to this one: its old address keeps working and is never replaced from here.
     expect(manager.currentSecret(used.webhook.id, true)?.secret).toBeNull();
     expect(manager.authorize(used.webhook.endpointId, used.secret)).toBe(true);
   });

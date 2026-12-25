@@ -8,7 +8,6 @@ import { acpReadPaths, ownReadRoots, readOnlyPaths, readToolPaths, readsOwnFiles
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-/** A data folder with Iris's own folder, a conversation folder, her SOUL.md and another bot's folder. */
 function dataFolder() {
   const data = mkdtempSync(join(tmpdir(), "tako-own-reads-"));
   dirs.push(data);

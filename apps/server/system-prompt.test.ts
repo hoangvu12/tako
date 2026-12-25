@@ -124,7 +124,6 @@ describe("buildSystemPrompt", () => {
 
     // memory is held for the conversation, so it rides in the cached half
     expect(built.stable).toBe(`${head("You are Kiwi.")}${setup(" Search past sessions.")} Your memory: likes tea.`);
-    // A German person once read "Now the edits." between a bot's German lines: every line they see is in their language.
     expect(REPLY_HABITS_PROMPT).toContain("in the language of their latest message, never the app's language or your own earlier lines");
     expect(built.volatile).not.toContain("likes tea");
     expect(built.volatile).toContain("@Fig");
@@ -363,7 +362,6 @@ describe("reply style", () => {
 
 describe("how every bot replies", () => {
   it("asks for independent tool calls in one step and never a claim of a missing tool", () => {
-    // Codex bots ran three searches one after another, and once told the person they had no computer tool
     expect(REPLY_HABITS_PROMPT).toContain("make them all in the same step, not one after another");
     expect(REPLY_HABITS_PROMPT).toContain("Never tell the person you lack a tool or access you were given");
     expect(REPLY_HABITS_PROMPT).toContain("including a computer that is asleep, still starting or the person's own");

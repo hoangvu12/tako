@@ -112,7 +112,6 @@ it("advertises send_voice_note to a ready bot and attaches the clip to the settl
   const withAudio = messages.filter((m: any) => (m.attachments ?? []).some((a: any) => a.kind === "audio"));
   expect(withAudio).toHaveLength(1);
   expect(withAudio[0].role).toBe("bot");
-  // The words move onto the attachment: the reply never reads twice.
   expect(withAudio[0].text).toBe("The summary you can also listen to.");
   const audio = withAudio[0].attachments.find((a: any) => a.kind === "audio");
   expect(audio.mime).toBe("audio/mpeg");
@@ -244,7 +243,6 @@ it("keeps a failed turn's voice note above its failure row, and still deletes a 
   const replyNote = "Status: the first half of the export is done.";
   const quietNote = "Status: nothing is exported yet.";
   f.savePlan({
-    // The second turn is the harness's one automatic retry after a failure.
     [replying.id]: { turns: [{ steps: [{ tool: "send_voice_note", arguments: { text: replyNote } }], progress: "Half the export is done.", failWith: "the export step crashed" }, { steps: [], reply: "Retried." }] },
     [quiet.id]: { turns: [{ steps: [{ tool: "send_voice_note", arguments: { text: quietNote } }], failWith: "the export step crashed" }, { steps: [], reply: "Retried." }] },
     [stopped.id]: { steps: [{ tool: "send_voice_note", arguments: { text: "This note is stopped." } }], gateFile: gate, reply: "Never reached." },
@@ -312,7 +310,6 @@ it("leaves no file and no later-turn attachment when the turn dies mid-synthesis
   await f.cli("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Send a note, slowly.");
   await expect.poll(() => f.seen.length, { timeout: 20_000 }).toBe(1);
   await f.api("/api/bots/" + bot.id + "/interrupt", { threadId: bot.activeTaskId });
-  // The failed settle lands before the provider bytes arrive, so the park meets a fully dead turn instead of racing the cleanup.
   await f.cli("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30").catch(() => undefined);
   writeFileSync(hold, "release");
   f.savePlan({ [bot.id]: { steps: [], reply: "Follow-up without a note." } });

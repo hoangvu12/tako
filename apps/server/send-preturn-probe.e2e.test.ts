@@ -8,8 +8,6 @@ import { launchVerificationServer, verificationServerEnvironment } from "../../s
 import { waitForExit } from "./testing/cleanup.ts";
 
 const PROBE_MS = 1_500;
-// The owner's "hi" took 6.9 s to be answered: a bot with no AI chosen waited for the start-up read of every engine, then
-// had every engine probed all over again. One read is enough; the second only doubled the wait.
 it("a first send during the start-up read waits on that read once, never on a second probe of every engine", async () => {
   const fixture = await launchVerificationServer();
   const { dataDir, url, logPath } = fixture.info;

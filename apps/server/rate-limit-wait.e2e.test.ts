@@ -1,8 +1,3 @@
-// An API key that answers 429 again and again (a MiniMax-style custom key behind an OpenAI-compatible URL), end to end
-// against a real server: the person's turn waits with the calm card instead of failing, their next message waits too
-// without a request reaching the provider, the turn carries on by itself once the limit passes, a Retry-After is
-// honoured, and a 402 is told once as out of credit without being sent again. The limit clock hook makes a rate limit's
-// first wait 3 s, so each wait is watched without a minute's delay.
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -83,7 +78,6 @@ async function withRateLimitFixture(check: (fixture: Fixture) => Promise<void>) 
     ], {
       cwd: fileURLToPath(new URL("../..", import.meta.url)),
       env: { ...verificationServerEnvironment({}, dataDir, Number(new URL(url).port)), TAKO_TEST_LIMIT_CLOCK: "1", FAKE_CHAT_RETRY_SCALE: "0.01",
-        // the fixture's signed-in fake Claude would otherwise carry the turn on: these tests are about a key with no other AI
         TAKO_QUOTA_SWITCH: "0" },
       stdio: ["ignore", log, log],
     });
@@ -107,7 +101,6 @@ async function withRateLimitFixture(check: (fixture: Fixture) => Promise<void>) 
   }
 }
 
-/** the short "working on it" line a turn's start writes on the same AI, beside the turn's own requests */
 const SIDE_JOB = "You write one short chat message for";
 const messagesOf = async (api: Fixture["api"], threadId: string) => (await api("GET", `/api/threads/${threadId}/messages?limit=200`)).messages as any[];
 const errorRows = (messages: any[]) => messages.filter((message) => message.tool?.name?.startsWith("error:"));
@@ -129,7 +122,6 @@ it("a key answering 429 with no Retry-After: the turn and the next message wait 
     const sentAt = Date.now();
     await control("send", "--bot", botId, "--task", threadId, "--text", "Draft the reply to Acme");
     expect((await control("wait", "--bot", botId, "--task", threadId, "--timeout", "30")).status).toBe("failed");
-    // the driver's own short retries for a per-minute limit, then no more
     expect(provider.requests.filter((body) => !body.includes(SIDE_JOB))).toHaveLength(4);
 
     await expect.poll(async () => errorRows(await messagesOf(api, threadId)).at(-1)?.tool?.limitHold, { timeout: 10_000 }).toBeDefined();
@@ -139,14 +131,12 @@ it("a key answering 429 with no Retry-After: the turn and the next message wait 
     expect(row.limitHold.resetsAt).toBeLessThan(Date.now() + 4_000);
     expect(heldTurns(dataDir)).toEqual([expect.objectContaining({ threadId, engine: "openaiCompat", rate: true, request: "Draft the reply to Acme" })]);
 
-    // the person's own next message tries the key at once; refused again, it waits on in place of the first
     await control("send", "--bot", botId, "--task", threadId, "--text", "Also cc Dana");
     await control("wait", "--bot", botId, "--task", threadId, "--timeout", "30");
     expect(provider.requests.filter((body) => !body.includes(SIDE_JOB)).length).toBe(8);
     await expect.poll(() => heldTurns(dataDir), { timeout: 10_000 }).toEqual([expect.objectContaining({ threadId, rate: true, request: "Also cc Dana" })]);
     const secondTurn = provider.requests.length;
 
-    // still limited at the first try after the wait: one more refused turn, then a longer wait, not a storm
     await expect.poll(() => provider.requests.length, { timeout: 30_000, interval: 250 }).toBeGreaterThan(secondTurn);
     await expect.poll(() => heldTurns(dataDir)[0]?.resumes, { timeout: 30_000, interval: 250 }).toBe(1);
     await expect.poll(async () => errorRows(await messagesOf(api, threadId)).at(-1)?.tool?.limitHold, { timeout: 30_000, interval: 250 }).toBeDefined();
@@ -205,7 +195,6 @@ it("a key asking for Retry-After 20 three times in a row: the turn keeps waiting
       await expect.poll(async () => errorRows(await messagesOf(api, threadId)).at(-1)?.tool?.limitHold?.resetsAt, { timeout: 15_000, interval: 250 }).toBeGreaterThan(Date.now());
       expect(heldTurns(dataDir)[0]).toMatchObject({ rate: true });
       expect(turnRequests() - before, "one resumed turn's own tries, not a storm").toBeLessThanOrEqual(4);
-      // the start of each wait asks the key nothing until its Retry-After has passed
       const waiting = provider.requests.length;
       await new Promise((resolve) => setTimeout(resolve, 5_000));
       expect(provider.requests.length).toBe(waiting);
@@ -239,7 +228,6 @@ it("a turn the person did not start while the key waits (a webhook's run) waits 
     provider.answer = { status: 200 };
     const replies = async (id: string) => (await messagesOf(api, id)).filter((message) => message.role === "bot" && message.kind === "text").map((message) => message.text);
     const webhookThreads = async () => ((await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === botId).tasks as any[]).map((task) => task.threadId as string);
-    // the person's held turn carries on, and so does the webhook's run: two answers, wherever the run keeps its own
     const answers = async () => (await Promise.all((await webhookThreads()).map(replies))).flat().filter((text) => text === "fixture reply").length;
     await expect.poll(answers, { timeout: 60_000, interval: 500 }).toBe(2);
     const tasks = (await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === botId).tasks as any[];

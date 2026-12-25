@@ -117,7 +117,6 @@ async function scenario(test: (f: any) => Promise<void>) {
       await test({ api, clive, mira, dataDir, script, say, db, roots, children, eventsOf, turns, turn, own, body, told, read, messages, chips, jobStates, said, final,
         gate, open, ready, settle, restart });
     } catch (error) {
-      // What the fakes were told and what the chats hold, for a failure that only says a poll never matched.
       const names: Record<string, string> = { [clive.id]: "Clive", [mira.id]: "Mira" };
       const summary = {
         turns: turns().map((record) => ({ bot: names[record.botId] ?? record.botId, planKey: record.planKey, unplanned: record.unplanned,
@@ -175,7 +174,6 @@ it("S1 assigns a teammate under the envelope, wakes the Chief once with a pointe
   expect(f.eventsOf(child.id).map((event: any) => event.kind)).toEqual(expect.arrayContaining(["enqueued", "started", "settled", "reported"]));
 }), hostTimeout(60_000));
 
-/** A question reaches the person on "Ask me first"; at Full access, the default, the Chief answers it instead. */
 const askMeFirst = async (f: any) => {
   for (const id of [f.clive.id, f.mira.id]) expect((await f.api("PATCH", `/api/bots/${id}`, { approvalMode: "ask", applyToAllThreads: true })).status).toBe(200);
 };
@@ -271,7 +269,6 @@ it("S3 runs a cut teammate turn again once after a restart and resumes the Chief
   f.script(f.clive.id,
     { key: "C0", match: ["S3-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is migrating." },
     { key: "C1", match: [SETTLED], reply: "S3-FINAL: migrated after the restart." });
-  // The rerun is the more specific entry and sits first, so the cut turn (which may leave no evidence) never swallows it.
   f.script(f.mira.id,
     { key: "M-RERUN", match: ["S3-BRIEF", RERUN_NOTE], reply: "S3-RESULT: migration applied once." },
     { key: "M-CUT", match: ["S3-BRIEF"], readyFile: f.ready("mira"), gateFile: f.gate("mira"), reply: "never" });
@@ -318,7 +315,6 @@ it("S4 cancels queued work and the Chief's record when the person stops the conv
   f.script(f.mira.id,
     { key: "M-HOLD", match: ["S4-HOLD"], readyFile: f.ready("hold"), gateFile: f.gate("hold"), reply: "S4-HELD: released." },
     { key: "M-AUDIT", match: ["S4-BRIEF"], reply: "S4-RESULT: never" });
-  // Mira's standing conversation holds her one slot.
   await f.say(f.mira.id, f.mira.activeTaskId, "S4-HOLD: keep working on this until released.");
   await expect.poll(() => existsSync(f.ready("hold")), { timeout: 30_000 }).toBe(true);
   try {

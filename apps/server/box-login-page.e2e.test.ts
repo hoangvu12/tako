@@ -1,6 +1,3 @@
-// fill_login on a bot's VPS desktop, against a real Chromium reached the way the box's is: a DevTools port behind an http
-// address. Proves the login is typed into the page in front and submitted, and that the password crosses DevTools only as
-// Input.insertText, never in a script, a tool answer or anything the bot reads.
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +16,6 @@ import { removeTempDir } from "./testing/cleanup.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 
 const suite = CHROME ? describe : describe.skip;
-// obvious fakes only
 const PASSWORD = "fake-Desk70p!pass";
 const USERNAME = "desk@example.test";
 
@@ -57,7 +53,6 @@ suite("fill_login on the VPS desktop's Chromium", () => {
     if (dir) await removeTempDir(dir);
   });
 
-  // the person (or the bot's screen tools) opening a page in that Chromium
   async function show(url: string, botsScript?: string) {
     const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as Array<{ type: string; webSocketDebuggerUrl: string }>;
     const socket = new WebSocket(list.find((target) => target.type === "page")!.webSocketDebuggerUrl);

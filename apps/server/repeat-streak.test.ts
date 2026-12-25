@@ -47,7 +47,6 @@ describe("RepeatStreak", () => {
   type Call = { key: string };
   const SAME = failureDigest(false, FAILING)!;
   const OTHER = failureDigest(false, "FAIL src/x.test.ts\nexpected 1 to be 3")!;
-  /** A command that succeeded: nothing a streak is made of. */
   const SUCCEEDED = failureDigest(true, "ok");
 
   function rig(maxPending?: number) {
@@ -55,7 +54,6 @@ describe("RepeatStreak", () => {
     let n = 0;
     return {
       streak,
-      /** One shell command from start to finish; the streak it leaves, or null. */
       run: (command: string | null, failure: string | null, threadId = "t1") => {
         const id = `item-${++n}`;
         streak.started(threadId, id, command === null ? null : { key: command });
@@ -89,7 +87,6 @@ describe("RepeatStreak", () => {
     const r = rig();
     expect(SUCCEEDED).toBeNull();
     expect([SAME, SAME, SUCCEEDED, SAME, SAME].map((failure) => r.run("pnpm test", failure))).toEqual([1, 2, null, 1, 2]);
-    // another command succeeding ends it just the same
     expect(r.run("git status", SUCCEEDED)).toBeNull();
     expect(r.run("pnpm test", SAME)).toBe(1);
   });
@@ -136,7 +133,6 @@ describe("RepeatStreak", () => {
   it("leaves the streak alone when something that is not a tracked command completes", () => {
     const r = rig();
     expect(r.run("pnpm test", SAME)).toBe(1);
-    // an edit, a read: never started here
     expect(r.streak.completed("t1", "edit-1", SAME)).toBeNull();
     expect(r.streak.completed("t1", undefined, SAME)).toBeNull();
     expect(r.run("pnpm test", SAME)).toBe(2);

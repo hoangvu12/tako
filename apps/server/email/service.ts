@@ -1,6 +1,3 @@
-// The person's mailboxes: connecting one (find its servers, prove it reads a real header, keep the password sealed),
-// what the app shows of them, and a guard over where they connect. Shared by the Apps card, the card in a chat and a
-// move from the person's computer.
 import { EMAIL_ACCOUNTS_MAX, EMAIL_SLUG, type EmailAccountView, type EmailConnectAnswer, type EmailConnectRequest, type EmailStatus } from "../../../packages/shared/email.ts";
 import { secretForms } from "../login-store.ts";
 import { HELD_SECRET_MASK } from "../redact.ts";
@@ -10,7 +7,6 @@ import { EmailStore, type EmailAccount, type EmailServer } from "./store.ts";
 
 const ADDRESS = /^[^\s@<>()",;:]{1,200}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/iu;
 const HOST = /^[a-z0-9.-]{1,253}$/iu;
-/** How long connecting may look for a server that answers. */
 const FIND_MS = 60_000;
 
 export interface EmailServiceDeps {
@@ -40,7 +36,6 @@ function typed(request: EmailConnectRequest): MailCandidates | null {
 
 export function createEmailService(deps: EmailServiceDeps) {
   const store = new EmailStore(deps.dataDir);
-  /** Masks every saved password, in every form it might be written, in whatever a bot or a transcript can read. */
   const scrub = (text: string) => store.secretValues().flatMap(secretForms).reduce((safe, form) => (safe.includes(form) ? safe.split(form).join(HELD_SECRET_MASK) : safe), text);
   const guard = deps.guard ?? openGuard;
   const live = deps.test ?? { mailbox: testMailbox, sending: testSending };
@@ -131,7 +126,6 @@ export function createEmailService(deps: EmailServiceDeps) {
 
 export type EmailService = ReturnType<typeof createEmailService>;
 
-/** Why a password failed, with what the big providers need instead. */
 function passwordHelp(address: string): string {
   const domain = address.slice(address.lastIndexOf("@") + 1).toLowerCase();
   if (/^(?:gmail|googlemail)\.com$/u.test(domain)) return "Google needs an app password here, not your normal password. For Gmail, the Gmail app in Connected apps is easier.";

@@ -13,10 +13,8 @@ export interface McpToolHint {
   destructive: boolean;
 }
 
-/** The parts of a tool call an approval card names: the thing it works on, and an HTTP method for api_request. */
 export interface ToolCallFacts {
   target?: string;
-  /** The target came from a list holding one item ("create pages" with one page reads "create a page"). */
   single?: boolean;
   method?: string;
 }
@@ -47,7 +45,6 @@ export function toolHint(tool: unknown): [string, McpToolHint] | null {
   }];
 }
 
-/** A tool that only reads by its server's own word: marked read-only, not destructive, with no write word in its name. */
 export function readsByHint(tool: string, hint: McpToolHint | undefined): boolean {
   if (!hint?.readOnly || hint.destructive) return false;
   return !nameWords(tool).some((word) => WRITE_WORDS.has(word));
@@ -79,7 +76,6 @@ export class McpToolHints {
     this.entries.set(this.key(name, server), { at: this.now(), tools: map });
   }
 
-  /** The names of a server's tools as last listed, or none before its first list. */
   names(name: string, server: McpServerSpec | Json): string[] {
     return [...this.entries.get(this.key(name, server))?.tools.keys() ?? []];
   }
@@ -88,7 +84,6 @@ export class McpToolHints {
     return this.entries.get(this.key(name, server))?.tools.get(tool);
   }
 
-  /** Learns a server's tools in the background; at most one list at a time, and a failed one waits before the next. */
   warm(name: string, server: McpServerSpec): Promise<void> {
     const key = this.key(name, server);
     const known = this.entries.get(key);
@@ -103,8 +98,6 @@ export class McpToolHints {
     return entry.done;
   }
 
-  /** Whether a call only reads, so no mode below Full needs to ask: the server marks it read-only (and its name agrees),
-   * Tako's own api_request is a GET, or it is a known read of Tako's own app servers. */
   readsOnly(input: { server: string; tool: string; spec: McpServerSpec | Json; facts?: ToolCallFacts; apiServer?: boolean }): boolean {
     const full = `mcp__${input.server}__${input.tool}`;
     if (isOutboundTool(full)) return false;
@@ -137,14 +130,12 @@ function findTarget(input: unknown, keys: readonly string[]): { target: string; 
   return undefined;
 }
 
-/** The thing a call works on: the first title-like string in its input, looked for breadth first. */
 export function toolCallFacts(input: unknown): ToolCallFacts {
   const facts: ToolCallFacts = {};
   if (isRecord(input) && typeof input.method === "string" && /^[A-Za-z]{3,7}$/.test(input.method)) {
     facts.method = input.method.toUpperCase();
     if (typeof input.path === "string" && input.path.trim()) return { ...facts, target: clean(input.path) };
   }
-  // a name-like key anywhere wins over body text nearer the top
   for (const keys of [TARGET_KEYS.slice(0, 4), TARGET_KEYS.slice(4)]) {
     const found = findTarget(input, keys);
     if (found) return { ...facts, ...found };
@@ -152,7 +143,6 @@ export function toolCallFacts(input: unknown): ToolCallFacts {
   return facts;
 }
 
-/** The same facts from a driver's display summary (its input as JSON, maybe cut short), for engines that send no more. */
 export function toolCallFactsFromSummary(summary: string): ToolCallFacts {
   try { return toolCallFacts(JSON.parse(summary)); } catch {}
   for (const key of TARGET_KEYS) {
@@ -163,7 +153,6 @@ export function toolCallFactsFromSummary(summary: string): ToolCallFacts {
   return {};
 }
 
-/** The action a tool takes, in a few plain words: its title, else its name without the app's own prefix. */
 export function toolActionPhrase(tool: string, hint: McpToolHint | undefined, app: { id?: string; label: string }, single = false): string {
   const appWords = new Set([app.id, app.label].filter((word): word is string => Boolean(word)).map((word) => word.toLowerCase().replace(/[^a-z0-9]/g, "")));
   let words = hint?.title ? hint.title.split(/\s+/) : nameWords(tool);
@@ -174,7 +163,6 @@ export function toolActionPhrase(tool: string, hint: McpToolHint | undefined, ap
   return phrase.charAt(0).toUpperCase() + phrase.slice(1);
 }
 
-/** A connected app's tool call as an approval card shows it (packages/shared/wire.ts OptionCardData.appAction). */
 export function appActionCard(tool: string, app: { id?: string; label: string; domain?: string | null }, hint: McpToolHint | undefined, facts: ToolCallFacts): { app: string; domain?: string; action: string; target?: string } {
   const action = tool === "api_request" && facts.method
     ? facts.method === "GET" ? "Read" : facts.method === "DELETE" ? "Delete something" : "Make a change"

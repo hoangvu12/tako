@@ -53,7 +53,6 @@ export function importTeamBackup(store: Store, routines: RoutineManager, input: 
     store.importTranscript(threadId, messages, task.activeLeafId ? ids.get(task.activeLeafId)! : null);
   };
   try {
-    // Allocate all bot IDs before remapping any conversation participants.
     for (const source of backup.bots) {
       const bot = store.createBot({
         name: takeImportName(source.name, takenNames), title: source.title, description: source.description, soul: source.soul,
@@ -89,7 +88,6 @@ export function importTeamBackup(store: Store, routines: RoutineManager, input: 
         record.updatedAt = newest;
         return record;
       });
-      // Own the task IDs before writing transcripts, so rollback also removes partial history.
       store.patchBot(bot.id, { tasks, threadId: tasks[source.tasks.findIndex((task) => task.key === source.activeTask)].threadId });
       source.tasks.forEach((task, i) => restore(task, tasks[i].threadId));
     }
@@ -99,7 +97,6 @@ export function importTeamBackup(store: Store, routines: RoutineManager, input: 
     return { name: backup.name, bots, routines: createdRoutines };
   } catch (error) {
     for (const routine of createdRoutines) routines.remove(routine.id);
-    // createBot can throw after persisting, so every fresh ID is swept.
     for (const bot of store.bots) if (!existingBotIds.has(bot.id)) store.deleteBot(bot.id);
     for (const section of sections.values()) {
       if (store.sections.includes(section)) store.changeEmptySection(section, null);

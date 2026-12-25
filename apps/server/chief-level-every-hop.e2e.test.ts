@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
-// A Chief's level reached the teammate it handed work to and stopped there: Clive on Decide for me, Ada ran at auto,
-// and the work Ada handed Bea ran at Ask ("default").
 it("carries a Chief's level down every hop it hands out, in threads, and never an ordinary bot's", async () => {
   const fixture = await launchVerificationServer({}, undefined, undefined, undefined, { scripted: true });
   const { url, dataDir, logPath } = fixture.info;

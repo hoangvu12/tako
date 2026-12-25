@@ -729,7 +729,6 @@ describe("VPS computer", () => {
         const timeoutMs = options?.timeoutMs ?? 120_000;
         if (takesPicture(args)) {
           pictures.push(timeoutMs);
-          // Like defaultRunner: time out, terminate, then wait its 6s kill grace before settling.
           await new Promise((resolve) => setTimeout(resolve, timeoutMs + 6_000));
           throw new Error("Docker-over-SSH command timed out");
         }
@@ -764,7 +763,6 @@ describe("VPS computer", () => {
       let entered!: () => void;
       const capturing = new Promise<void>((resolve) => { entered = resolve; });
       let captures = 0;
-      // The real defaultRunner/cache path with only the child transport replaced; no real provider is reached.
       spawnMock.mockImplementation((_command: string, args: string[]) => {
         const child = Object.assign(new EventEmitter(), {
           stdin: new Writable({ write: (_chunk, _encoding, callback) => callback() }),
@@ -1200,7 +1198,6 @@ describe("VPS computer", () => {
   });
 });
 
-// A real loopback listener stands in for SSH; no host or remote daemon is used.
 describe("remote desktop tunnel ownership", () => {
   async function openFixture() {
     let server: Server | undefined;

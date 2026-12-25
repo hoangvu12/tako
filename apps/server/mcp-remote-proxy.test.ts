@@ -290,7 +290,6 @@ describe("remote MCP tool directory", () => {
     }
     child = undefined;
     await fake?.close(); fake = undefined;
-    // the proxy caches each server's catalog by its url and headers: a later fake on a reused port must not read this one's
     rmSync(join(DATA_DIR, "remote-mcp-cache"), { recursive: true, force: true });
   });
 
@@ -498,18 +497,12 @@ describe("remote MCP tool directory", () => {
     const tool = (name: string, inputSchema: Record<string, unknown>) => ({ name, description: `Checks ${name}.`, inputSchema });
     fake = await startFakeHttpMcp({ tools: [
       ...catalog,
-      // a schema that refers to itself forever
       tool("self_ref", { $ref: "#" }),
-      // a regular expression that would stall the proxy on the wrong input
       tool("codes_check", { type: "object", properties: { code: { type: "string", pattern: "^(a+)+$" } }, required: ["code"] }),
-      // validators disagree on formats: a date for a date-time
       tool("reports_since", { type: "object", properties: { since: { type: "string", format: "date-time" } }, required: ["since"] }),
-      // properties a branch declares, refused by a strict reading of the level
       tool("charges_make", { type: "object", additionalProperties: false, properties: { kind: { type: "string" } }, anyOf: [{ properties: { amount: { type: "number" } } }] }),
       tool("headers_send", { type: "object", additionalProperties: false, patternProperties: { "^x-": { type: "string" } } }),
-      // too big to be worth compiling
       tool("huge_check", { type: "object", description: "x".repeat(70_000), properties: { id: { type: "string" } }, required: ["id"] }),
-      // a keyword no JSON Schema version defines
       tool("notes_tagged", { type: "object", properties: { id: { type: "string", example: "note_1", "x-display": "inline" } }, required: ["id"] }),
     ] });
     start(mcpStdioServer(spec(fake.url), { directory: { name: "whop" } })!);
@@ -563,7 +556,6 @@ describe("remote MCP tool directory", () => {
   });
 
   it("behind the gate, checks call_tool as the tool it runs, saves its big result, and leaves schemas whole", async () => {
-    // more than forty selected tools: still a searched catalog, with a narrow selection
     const selected = [...catalog.filter((tool) => tool.name.endsWith("_list")).map((tool) => tool.name), "payments_get", "stats_get"];
     expect(selected.length).toBeGreaterThan(40);
     const padded = whopLikeCatalog(300, 1_000);
@@ -623,7 +615,6 @@ describe("remote MCP tool directory", () => {
 
   const withoutProxies = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(https?_proxy|no_proxy|node_use_env_proxy)$/i.test(name)));
 
-  // A throwaway certificate for an https:// fake, trusted by the proxy child via NODE_EXTRA_CA_CERTS; undefined without openssl.
   const tlsDir = mkdtempSync(join(tmpdir(), "tako-remote-proxy-tls-"));
   const tls = makeTestTls(tlsDir);
   afterAll(() => removeTempDir(tlsDir));
@@ -632,7 +623,6 @@ describe("remote MCP tool directory", () => {
   it.skipIf(!tls)("reaches an internet https server through the person's proxy", async () => {
     fake = await startFakeHttpMcp({ tools: catalog, tls });
     const port = Number(new URL(fake.url).port);
-    // a CONNECT proxy that knows where the test's "internet" host lives
     const tunnels: string[] = [];
     const forwarded: string[] = [];
     const sockets = new Set<Socket>();
@@ -669,9 +659,7 @@ describe("remote MCP tool directory", () => {
 
   it("reaches a server on this computer directly, past a proxy that could not", async () => {
     fake = await startFakeHttpMcp({ tools: catalog });
-    // nothing listens here: a request sent to this "proxy" is refused
     const unreachable = "http://127.0.0.1:9";
-    // an http:// server: no proxy switch at all, so a direct connection
     for (const sourceEnv of [{ HTTP_PROXY: unreachable }, { HTTP_PROXY: unreachable, NO_PROXY: "corp.internal" }]) {
       start(mcpStdioServer(spec(fake.url), { directory: { name: "whop" }, sourceEnv })!, withoutProxies());
       await initialize();
@@ -709,7 +697,6 @@ describe("remote MCP tool directory", () => {
     } catch {
       return ctx.skip(); // no IPv6 loopback on this machine
     }
-    // a proxy that records what it is asked and answers nothing
     const tunnels: string[] = [];
     const proxy = createServer((req, res) => { tunnels.push(`${req.method} ${req.url}`); res.writeHead(502).end(); });
     proxy.on("connect", (req: IncomingMessage, client: Socket) => { tunnels.push(`CONNECT ${req.url}`); client.end("HTTP/1.1 502 Bad Gateway\r\n\r\n"); });

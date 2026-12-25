@@ -9,13 +9,11 @@ type SkillFile = { content: string };
 export const OUTSIDE_SKILL_WARNING = "Written after reading something from outside this chat (a page, an app, an email or another bot). Check every step before you allow it.";
 export const INSTRUCTION_SKILL_WARNING = "A step reads like it overrides rules or sends something to an address. Check it before you allow it.";
 
-/** Why the person must look at this skill before it applies; empty when nothing outside shaped it. */
 export function skillTrustWarnings(args: { outside: boolean; files: readonly SkillFile[] }): string[] {
   const instruction = args.files.some((file) => looksLikeInstruction(file.content, { ownRule: !args.outside }));
   return [...(args.outside ? [OUTSIDE_SKILL_WARNING] : []), ...(instruction ? [INSTRUCTION_SKILL_WARNING] : [])];
 }
 
-/** The level's answer, or null (a card) whenever `skillTrustWarnings` has something to say. */
 export function skillAppliesNow(direct: DirectApply | null, args: { outside: boolean; files: readonly SkillFile[] }): DirectApply | null {
   return direct && skillTrustWarnings(args).length === 0 ? direct : null;
 }

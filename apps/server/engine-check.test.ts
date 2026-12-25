@@ -63,7 +63,6 @@ describe("checking a just-connected engine with one tiny real message", () => {
       expect(await pending).toEqual({ ok: false, error: "Grok didn't answer within 5 seconds." });
       expect(signal?.aborted).toBe(true);
       expect(vi.getTimerCount()).toBe(0);
-      // The engine is free for the next check.
       void checkEngine(hanging, { timeoutMs: 5_000 });
       expect(generateText).toHaveBeenCalledTimes(2);
       await vi.advanceTimersByTimeAsync(5_000);

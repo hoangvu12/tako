@@ -65,8 +65,6 @@ function lifecycleChild(args: readonly string[] = [], options: { code?: number; 
   return child as ReturnType<typeof spawn>;
 }
 
-/** The engine over a set of running daemons: `session list` lists them, and
- * a `close` that succeeds (code 0) stops the session it was sent for. */
 function runningDaemons(running: Set<string>, options: { code?: number; onClose?: () => void } = {}) {
   return ((_binary: string, args: readonly string[], spawnOptions?: { env?: NodeJS.ProcessEnv }) => lifecycleChild(args, {
     ...options, sessions: [...running],
@@ -326,9 +324,6 @@ describe("a browser daemon that will not close (#2603)", () => {
     expect(browserDaemonFile({ HOME: "/h", USERPROFILE: "/h", AGENT_BROWSER_SESSION: "work", ...extra }, ".pid")).toBe(expected);
   });
 
-  // A symlink to node stands in for the agent-browser binary: `ps` shows the
-  // path a daemon was started through. The inventory and `close` are faked;
-  // the daemon, its browser and the process listing are real.
   const groups: number[] = [];
   afterEach(() => { for (const group of groups.splice(0)) { try { process.kill(-group, "SIGKILL"); } catch {} } });
   const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };

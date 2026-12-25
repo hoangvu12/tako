@@ -382,7 +382,6 @@ describe("TurnWatchdog", () => {
   });
 });
 
-// The harness's stall handler (index.ts), run without starting a server.
 describe("the stall handler", () => {
   function load(engineMemory = new EngineMemory({ enabled: false }), env: Record<string, string> = {}) {
     const source = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
@@ -480,7 +479,6 @@ describe("the stall handler", () => {
   });
 });
 
-// The harness's Stop during provider setup (index.ts), run against a real watchdog without starting a server.
 describe("a Stop that wins against a provider dispatch", () => {
   function load(watchdog: TurnWatchdog) {
     const source = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
@@ -518,7 +516,6 @@ describe("a Stop that wins against a provider dispatch", () => {
     r.tick(2);
     r.dog.sweep();
     expect(r.limits).toEqual([STALL]);
-    // The stall handler cancels the dispatch after the sweep dropped the turn: that must not watch it again.
     r.dog.eventsDiscarded("t1");
     expect(r.dog.watching("t1")).toBe(false);
   });

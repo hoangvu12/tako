@@ -21,9 +21,7 @@ describe("turnClockLine", () => {
   });
 
   it("uses the local calendar day, not the UTC one, near midnight", () => {
-    // 22:30 UTC on the 8th is already Friday the 9th in Baghdad
     expect(turnClockLine(at("2026-10-08T22:30:00Z"), "Asia/Baghdad")).toContain("Friday night, 2026-10-09 01:30 Asia/Baghdad");
-    // 03:00 UTC on the 9th is still Thursday the 8th in Los Angeles
     expect(turnClockLine(at("2026-10-09T03:00:00Z"), "America/Los_Angeles")).toContain("Thursday evening, 2026-10-08 20:00 America/Los_Angeles");
     expect(turnClockLine(at("2026-10-08T21:00:00Z"), "Asia/Baghdad")).toContain("Friday night, 2026-10-09 00:00");
   });

@@ -1,7 +1,3 @@
-// The full server in each place a Live call starts from, with Azure chosen: who gets through to Azure, who is refused and
-// what they read. A disposable home and a made-up key. The server's fetch is a stub that notes where it would have gone,
-// so nothing leaves this machine, and a caller who gets through ends at the stub's 503. A shared company workspace has its
-// own case in hosted-access.test.ts.
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -44,7 +40,6 @@ async function boot(env: NodeJS.ProcessEnv, config: Record<string, unknown> = {}
       claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" } },
     },
     live: { provider: "azure", azureEndpoint: ENDPOINT, azureDeployment: "fixture-dep", key: "fixture-not-a-key", keyFor: "azure:fixture.openai.azure.com" },
-    // There to fall back on: a refused caller must not get a call through OpenAI instead.
     openai: { key: "fixture-not-a-key-either" },
     ...config,
   }));
@@ -79,7 +74,6 @@ async function boot(env: NodeJS.ProcessEnv, config: Record<string, unknown> = {}
     const response = await fetch(`${base}${path}`, { method, headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     return { status: response.status, body: await response.json().catch(() => null) as any };
   };
-  /** A session from a pairing code, as a remote device redeems one. */
   const redeem = async (code: string): Promise<Headers> => {
     const paired = await call("POST", "/api/auth/pair", { code, label: "Fixture device" }, REMOTE);
     expect(paired.status, JSON.stringify(paired.body)).toBe(200);
@@ -90,7 +84,6 @@ async function boot(env: NodeJS.ProcessEnv, config: Record<string, unknown> = {}
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     return created.body.bot.id as string;
   };
-  /** Each session request the server tried: where it went, and with which key. */
   const sent = () => (existsSync(fetches) ? readFileSync(fetches, "utf8") : "").split("\n").filter(Boolean)
     .map((line) => JSON.parse(line) as { url: string; apiKey: string | null; authorization: string | null }).filter(({ url }) => url.includes("/live/sessions"));
   const liveSessions = () => sent().map(({ url }) => url);
@@ -118,7 +111,6 @@ it("on a self-hosted server: the owner and their devices get through; a chat-onl
   expect(seen).not.toHaveProperty("azureDeployment");
   expect((await s.call("GET", "/api/config", undefined, admin)).body.live).toMatchObject({ azureEndpoint: ENDPOINT, azureDeployment: "fixture-dep" });
 
-  // With OpenAI chosen nothing here changes: the chat-only device hears the bare scope refusal it always did.
   expect((await s.call("PATCH", "/api/live/settings", { provider: "openai" }, admin)).status).toBe(200);
   expect(await s.start(botId, chatOnly)).toEqual({ status: 403, body: { error: "forbidden: this session lacks the admin scope" } });
 }, 90_000);
@@ -126,7 +118,6 @@ it("on a self-hosted server: the owner and their devices get through; a chat-onl
 type Fixture = Awaited<ReturnType<typeof boot>>;
 const OTHER = "https://other.openai.azure.com";
 
-/** Asks and checks: a call that reaches `url` with exactly this key, or a call that asks for a key and sends nothing. */
 function keyChecks(s: Fixture, botId: string) {
   return {
     reaches: async (url: string, apiKey: string | null, authorization: string | null = null) => {
@@ -157,7 +148,6 @@ it("takes no keyFor from a request, and refuses a key with Azure chosen and no e
   await saveKey("key-for-fixture");
   await reaches(SESSIONS, "key-for-fixture");
 
-  // Claiming the key is for the new host changes nothing.
   expect((await s.call("PUT", "/api/config", { live: { azureEndpoint: OTHER, keyFor: "azure:other.openai.azure.com", key: "" } })).status).toBe(200);
   await asksForKey(LIVE_NEEDS_AZURE);
   expect((await s.call("PUT", "/api/config", { live: { keyFor: "azure:other.openai.azure.com" } })).status).toBe(200);

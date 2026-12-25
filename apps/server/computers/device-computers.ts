@@ -18,13 +18,11 @@ export interface DeviceCall {
   arguments: Record<string, unknown>;
 }
 
-/** A device runs a call or refuses it; a refused call never ran. */
 export interface DeviceControl {
   call(deviceId: string, call: DeviceCall, signal: AbortSignal): Promise<DeviceAnswer | { refused: ComputerRefusal }>;
   allow(deviceId: string, botId: string, chat: string, answer: Exclude<ComputerAnswer, "deny">): Promise<void>;
   view(deviceId: string): Promise<ComputerUseView>;
   change(deviceId: string, botId: string, may: ComputerMay): Promise<ComputerUseView>;
-  /** What the bot last worked in there, as a small JPEG in base64; null while there is nothing to show. */
   picture(deviceId: string, turn: Pick<DeviceCall, "chat" | "turn" | "bot">): Promise<string | null>;
   turnOver(deviceId: string, turn: Pick<DeviceCall, "chat" | "turn"> & { stopped: boolean }): void;
 }
@@ -33,7 +31,6 @@ export interface DeviceComputersDeps {
   control: Pick<DeviceControl, "call" | "allow" | "picture" | "turnOver">;
   nameOf(deviceId: string): string;
   bot(botId: string): DeviceCall["bot"];
-  /** Puts the question into the chat; settles when the person answers, and as "deny" when the turn ends first. */
   ask(turn: ComputerTurn, computer: ComputerQuestion): Promise<ComputerAnswer>;
   changed(turn: ComputerTurn, using: ComputerInUse | null): void;
   tellPerson(turn: ComputerTurn, computer: string, trouble: ComputerTrouble): void;

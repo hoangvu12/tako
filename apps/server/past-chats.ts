@@ -31,7 +31,6 @@ export interface ChatPage {
   later: boolean;
 }
 
-/** A cursor from the tool's arguments; null when they name none, a string when they name two. */
 export function chatCursor(args: { after?: string | null; before?: string | null; around?: string | null }): ChatCursor | string {
   const given = (["after", "before", "around"] as const).filter((key) => typeof args[key] === "string" && args[key]!.trim());
   if (given.length > 1) return "give only one of after, before or around";

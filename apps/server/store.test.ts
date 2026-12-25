@@ -541,7 +541,6 @@ describe("Store", () => {
       store.appendMessage(bot.threadId, { role: "user", kind: "text", text: `message ${i}` });
     }
 
-    // A brand-new Store has never cached this thread, so this exercises the SQL LIMIT path, not an in-memory slice.
     const reloaded = new Store(selection);
     const tail = reloaded.messagesTail(bot.threadId, 3);
     expect(tail.messages.map((m) => m.text)).toEqual(["message 7", "message 8", "message 9"]);
@@ -785,7 +784,6 @@ describe("Store", () => {
     store.addTaskUsage(bot.id, bot.threadId, { input: 10, output: 0, cachedInput: 20, costUsd: null });
     expect(store.addTaskUsage(bot.id, "no-such-thread", { input: 5, output: 5, costUsd: null })).toBeNull();
 
-    // a graceful stop writes deferred marks (apps/server/index.ts shutdown)
     flushDeferredSaves();
     const reloaded = new Store(selection);
     expect(reloaded.taskByThread(bot.id, bot.threadId)?.usage).toMatchObject({
@@ -1666,7 +1664,6 @@ describe("Store bot order", () => {
     rmSync(DATA_DIR, { recursive: true, force: true });
   });
 
-  // createBot puts the newest bot first, so four creations read [d, c, b, a].
   const fleet = (store: Store) => {
     const a = store.createBot({ name: "A" }, { seedMessages: false });
     const b = store.createBot({ name: "B" }, { seedMessages: false });
@@ -1685,7 +1682,6 @@ describe("Store bot order", () => {
     const before = store.bots;
     expect(store.reorderBots([a.id, b.id, c.id, d.id])?.map((bot) => bot.id)).toEqual([a.id, b.id, c.id, d.id]);
     expect(changes).toEqual([{ type: "bots.order" }]);
-    // Same array and same records: schedulers and other consumers hold these objects.
     expect(store.bots).toBe(before);
     expect(store.bot(a.id)).toBe(a);
     expect(order(new Store(selection))).toEqual([a.id, b.id, c.id, d.id]);
@@ -1694,10 +1690,8 @@ describe("Store bot order", () => {
   it("is stable for the bots a partial list leaves out", () => {
     const store = new Store(selection);
     const { a, b, c, d } = fleet(store);
-    // a and c sit at positions 3 and 1: a takes 1 and c takes 3; d and b never move.
     expect(store.reorderBots([a.id, c.id])?.map((bot) => bot.id)).toEqual([d.id, a.id, b.id, c.id]);
     expect(order(new Store(selection))).toEqual([d.id, a.id, b.id, c.id]);
-    // Swapping two neighbours inside one bucket leaves the rest alone.
     expect(store.reorderBots([b.id, a.id])?.map((bot) => bot.id)).toEqual([d.id, b.id, a.id, c.id]);
   });
 

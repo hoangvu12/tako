@@ -71,7 +71,6 @@ describe("tako command line", () => {
     expect(parseArgs(["pair", "--phone", "iOS"], {})).toMatchObject({ phone: "ios" });
     expect(parseArgs(["pair", "--phone", "blackberry"], {})).toEqual({ error: expect.stringContaining("ios or android") });
     expect(parseArgs(["push", "test"], {})).toMatchObject({ command: "push", pushAction: "test" });
-    // QA: `tako pair --help` printed "unknown argument" and the whole help
     expect(commandHelp("pair")).toContain("tako pair  [--label NAME]");
     expect(commandHelp("pair")).toContain("--phone ios|android pairs");
     expect(commandHelp("pair")).not.toContain("tako serve");
@@ -103,7 +102,6 @@ describe("tako command line", () => {
     expect(guided).toContain("tako pair");
   });
 
-  // a "phone app:" sign-in invite is taken by the phone app as a pairing it is not
   it("never offers its sign-in code as a phone-app link, and names the command that pairs a phone", () => {
     const out = pairingBlock({ code: "ABCD-EFGH-JKLM", url: "https://mini.example/pair#code=ABCD-EFGH-JKLM", expiresAt: Date.now() + 60_000 });
     expect(out).not.toContain("phone app:");
@@ -387,9 +385,6 @@ describe.skipIf(process.platform === "win32")("serve --domain", () => {
       expect(caddyfile).toContain(`reverse_proxy 127.0.0.1:${port}`);
       expect(caddyfile).toContain(`reverse_proxy 127.0.0.1:${port + 1}`);
     } finally {
-      // Cleanup must not mask the real failure: a server that never reached
-      // the Caddy step has no pid file, and the assertions above already
-      // named what actually went wrong.
       const caddyPid = existsSync(join(home, "caddy.pid")) ? Number(readFileSync(join(home, "caddy.pid"), "utf8").trim() || "0") : 0;
       child.kill("SIGTERM");
       await exited(child);

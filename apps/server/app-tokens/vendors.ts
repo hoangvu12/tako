@@ -25,7 +25,6 @@ export interface ApiAccess {
 }
 
 export interface Vendor {
-  /** Who the token signs in as, or a TokenCheckError. */
   check(fields: TokenFields, fetchImpl: Fetch, signal: AbortSignal): Promise<string>;
   /** The vendor's own MCP server, when it takes this token in a header. */
   mcp?(fields: TokenFields): { url: string; headers: Record<string, string> };
@@ -173,7 +172,6 @@ export const VENDORS: Record<string, Vendor> = {
 
 const at = (body: unknown, path: string): unknown => path.split(".").reduce<unknown>((value, key) => (value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined), body);
 
-/** A native connector's vendor, from its row alone: the check and the way bots use it. */
 export function configuredVendor(connector: NativeConnector): Vendor {
   const auth = (token: string) => (connector.check.auth === "raw" ? { authorization: token } : bearer(token));
   return {
@@ -188,7 +186,6 @@ export function configuredVendor(connector: NativeConnector): Vendor {
   };
 }
 
-/** A pasted-token app's own vendor entry, else the native connector's row. */
 export function vendorFor(id: string): Vendor | undefined {
   const own = Object.hasOwn(VENDORS, id) ? VENDORS[id] : undefined;
   if (own) return own;

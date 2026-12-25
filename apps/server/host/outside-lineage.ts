@@ -7,7 +7,6 @@ import type { HandoffView } from "../coordinator.ts";
 import type { RoutineRun } from "../routines.ts";
 import type { Store } from "../store.ts";
 
-/** What a turn hears when it tries to carry outside work into a conversation that is not outside. */
 export const OUTSIDE_STAYS_HERE = "This work came in from outside, so it stays in this conversation and can't reach that one. Finish it here and say plainly what a person would need to do.";
 
 const ROUTINE_FROM_BEFORE = "This routine was made before this update. Open it and save it once to run it with full access.";
@@ -42,13 +41,11 @@ export function createOutsideLineage(deps: OutsideLineageDeps) {
     const bot = store.botByThread(threadId);
     return Boolean(bot && store.taskByThread(bot.id, threadId)?.outside);
   };
-  /** Once only, and for good: nothing clears it. */
   const mark = (threadId: string): void => {
     const bot = store.botByThread(threadId);
     if (bot && !store.taskByThread(bot.id, threadId)?.outside) store.patchTask(bot.id, threadId, { outside: true });
   };
 
-  /** The conversations that handed this work on, however deep. */
   function handedFrom(nodeId: string | undefined): string[] {
     const sources: string[] = [];
     let node = nodeId ? deps.node(nodeId) : undefined;
@@ -60,7 +57,6 @@ export function createOutsideLineage(deps: OutsideLineageDeps) {
     return sources;
   }
 
-  /** A webhook or app event drove this conversation: its record, its run, a payload posted into it, or a conversation that handed it the work. */
   const outsideDrivenThread = (threadId: string): boolean => outsideDriven(threadId, {
     marked,
     webhookRun: (id) => deps.activeRun(id)?.triggerSource === "webhook",
@@ -96,7 +92,6 @@ export function createOutsideLineage(deps: OutsideLineageDeps) {
     return !deps.solo() && !deps.ownerPerson(writer);
   };
 
-  /** Everything this conversation starts stays what it is. */
   const carry = (fromThreadId: string, toThreadId: string): void => {
     if (outsideDrivenThread(fromThreadId) || outsideWorkStaysHere(fromThreadId)) mark(toThreadId);
   };
@@ -117,11 +112,9 @@ export function createOutsideLineage(deps: OutsideLineageDeps) {
       : "This conversation is from before the Cloud was only yours, and this bot's AI can't work in it. Start a new conversation.";
   }
 
-  /** At every start: what ran without a record of its own, or was still in flight, keeps its lineage. */
   function settle(runs: readonly RoutineRun[]): void {
     for (const run of runs) {
       if (run.triggerSource !== "webhook" || !run.threadId) continue;
-      // Off a Cloud a wait's follow-up, and a report another routine handed on, runs in the person's own chat.
       if (deps.home || (run.eventSource !== "wait" && run.eventSource !== "routine")) mark(run.threadId);
     }
     for (const node of deps.active()) {

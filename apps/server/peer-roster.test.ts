@@ -213,7 +213,6 @@ describe("peerStatus", () => {
   });
 
   it("falls back to busy when there is no activity signal", () => {
-    // fixtures and older callers set busy without activity
     expect(peerStatus(undefined, true)).toBe("working");
     expect(peerStatus("idle", true)).toBe("working");
   });

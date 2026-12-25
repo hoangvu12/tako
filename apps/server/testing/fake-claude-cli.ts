@@ -147,7 +147,6 @@ const streamCadence = (() => {
   return Number.isSafeInteger(parsed.chars) && parsed.chars > 0 && Number.isSafeInteger(parsed.ms) && parsed.ms >= 0 ? parsed : null;
 })();
 
-// Concurrent turns share a capture path: publish whole JSON in one rename.
 const writeDumpAtomic = (path: string, contents: string): void => {
   const tmp = `${path}.${process.pid}.tmp`;
   const delays = [5, 10, 20, 40, 80];
@@ -252,7 +251,6 @@ const turnToolCalls = (prompt: JsonValue): ScriptedToolCall[] | null => {
     let index = scriptedReplyIndex;
     try { index = Number(readFileSync(process.env.FAKE_CLAUDE_REPLY_STATE ?? "", "utf8")) || 0; } catch {}
     const turns = JSON.parse(byTurn) as unknown[];
-    // the turn's reply is taken before its tool calls run, so the counter already points past it
     return parseToolCalls(JSON.stringify(turns[Math.min(Math.max(0, index - 1), turns.length - 1)] ?? [])) ?? [];
   }
   const file = process.env.FAKE_CLAUDE_TOOL_CALLS_FILE;
@@ -272,7 +270,6 @@ const turnToolCalls = (prompt: JsonValue): ScriptedToolCall[] | null => {
 let toolUseCount = 0;
 let scriptedReplyIndex = 0;
 const nextScriptedReply = (): string[] => {
-  // A test that wants one long reply puts it in this file for as long as it wants it, read again each turn.
   const replyFile = process.env.FAKE_CLAUDE_REPLY_FILE;
   if (replyFile && existsSync(replyFile)) return [readFileSync(replyFile, "utf8")];
   const stateFile = process.env.FAKE_CLAUDE_REPLY_STATE;
@@ -289,10 +286,6 @@ const nextScriptedReply = (): string[] => {
   return Array.isArray(reply) ? reply : [reply];
 };
 
-// FAKE_CLAUDE_MARKER_REPLIES: path of {"marker": "reply"}: a prompt whose
-// text contains a marker answers with that marker's reply, whatever process
-// or replay delivers it. The voice-latency harness routes replies this way
-// because the driver replays a user message over several CLI launches.
 const markerReplies = (() => {
   const path = process.env.FAKE_CLAUDE_MARKER_REPLIES;
   if (!path) return null;
@@ -900,7 +893,6 @@ const askSocket = argAfter("--input-format") === "stream-json" && !modelProbe ? 
 })() : null;
 
 let volatileNote: string | null = null;
-/** The volatile half of the instructions a user message carries (prompt-split.ts withVolatileNote), if any. */
 const volatileNoteIn = (prompt: JsonValue): string | null => {
   const text = JSON.stringify(prompt);
   const parsed = /<system-reminder>\\nThis part of your instructions (?:changes from turn to turn|changed since this session started)[^:]*:\\n\\n([\s\S]*?)\\n<\/system-reminder>/.exec(text);
@@ -1017,7 +1009,6 @@ const playHeldCalls = (calls: ScriptedToolCall[], usage: object, done: () => voi
     event({ type: "message_stop" });
     const answer = (reply = call.server ? mcpToolCall(call.server, call.name, call.input) : { ok: call.ok, content: call.output ?? "" }) => {
       out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, is_error: !reply.ok, content: reply.content }] } });
-      // A model takes a moment to write its next call; back-to-back frames would only test the coalescing.
       setTimeout(() => next(index + 1), 600);
     };
     if (call.run) return runForeground(id, String(call.input.command), answer);
@@ -1128,8 +1119,6 @@ const playTurn = (prompt: JsonValue, late = false) => {
   const signedInAs = homeFiles ? homeSignIn() : undefined;
   if (!late && (process.env.FAKE_CLAUDE_DUMP || process.env.FAKE_CLAUDE_DUMP_DIR)) {
     launchFiles ??= readLaunchFiles();
-    // systemPrompt: what the model is instructed with, the system prompt file plus the
-    // volatile half a user message carries (claude.ts keeps the file stable for the cache)
     const systemPrompt = volatileNote && typeof launchFiles.systemPrompt === "string" ? `${launchFiles.systemPrompt}\n\n${volatileNote}` : launchFiles.systemPrompt;
     const dump = JSON.stringify({ pid: process.pid, argv, env: process.env, cwd: process.cwd(), prompt, ...launchFiles, systemPrompt, systemPromptFile: launchFiles.systemPrompt, askSocket, ...(homeFiles ? { signedInAs } : {}) }, null, 2);
     if (process.env.FAKE_CLAUDE_DUMP) writeDumpAtomic(process.env.FAKE_CLAUDE_DUMP, dump);
@@ -1209,7 +1198,6 @@ const playTurn = (prompt: JsonValue, late = false) => {
       if (process.env.FAKE_CLAUDE_PARTIAL_FAILS) {
         out({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "half an answer" } } });
       }
-      // an MCP server's question still open when the launch fails
       if (process.env.FAKE_CLAUDE_ELICIT) out({ type: "control_request", request_id: "elicit-1", request: { subtype: "elicitation", ...JSON.parse(process.env.FAKE_CLAUDE_ELICIT) } });
       process.stderr.write("claude: API error (503): service temporarily unavailable\n");
       process.exit(5);
@@ -1469,9 +1457,6 @@ const playTurn = (prompt: JsonValue, late = false) => {
     return;
   }
   if (streamCadence && mode === "happy") {
-    // Deterministic delta replay for the voice-latency harness: stream each
-    // scripted reply part as fixed-size text_delta chunks at a fixed interval,
-    // then the assistant message (the driver dedups the streamed text).
     for (const call of process.env.FAKE_CLAUDE_TOOL_CALLS_FILE ? turnToolCalls(prompt) ?? [] : []) {
       const id = call.id ?? `tu-${process.pid}-${++toolUseCount}`;
       out({ type: "assistant", message: { content: [{ type: "tool_use", id, name: call.name, input: call.input }], usage } });

@@ -18,7 +18,6 @@ export const ATTACH_TIMEOUT_MS = 10_000;
 export const CLOSE_TIMEOUT_MS = 5_000;
 export const IDLE_CHECK_MS = 15_000;
 export const STATUS_INTERVAL_MS = 30_000;
-/** Time for the voice to say goodbye before a call the person asked to end is closed. */
 export const GOODBYE_MS = 4_000;
 const SOCKET_OPEN = 1;
 const MAX_ERRORS = 5;
@@ -49,7 +48,6 @@ export interface LiveCallDeps {
   personKey?(auth: RequestAuth): string | undefined;
   activity(botId: string, threadId: string): LiveActivity;
   broadcast(frame: { kind: "live.call"; botId: string; threadId: string; call: LiveCallState | null }): void;
-  /** `endpoint` null, or a `setupProblem`, refuses the call with that message (409). */
   settings(): { key: string; endpoint: LiveEndpoint | null; setupProblem?: string | null; provider?: LiveProvider; voice: string; readTypedReplies: boolean; idleMinutes: number };
   /** Why this caller may not hold a call through Azure OpenAI; null when they may. Required, so no wiring can leave it out. */
   azureRefusal(auth: RequestAuth): string | null;
@@ -92,7 +90,6 @@ interface OpenCard {
 interface Call {
   state: LiveCallState;
   auth: RequestAuth;
-  /** A phone's requests arrive as loopback, so this is what its unpairing ends. */
   device: string | null;
   personKey: string | undefined;
   botName: string;
@@ -126,7 +123,6 @@ interface Call {
   drainBatch: string[] | null;
   spokenAnswers: Set<string>;
   pendingEnd: LiveEndReason | null;
-  /** The person asked to hang up; the voice is saying goodbye before the call closes. */
   goodbye: boolean;
   timers: Set<Timer>;
   consentTimer: Timer | null;
@@ -173,7 +169,6 @@ export class LiveCallController {
     if (settings.setupProblem || !key || !endpoint) throw new LiveSessionError(settings.setupProblem || LIVE_NEEDS_KEY, 409);
     const voice = liveVoice(settings.voice);
     const call = this.newCall(input, key, endpoint, voice);
-    // Taken before the first await: a second start in the same tick is refused.
     this.call = call;
     let session: { sessionId: string; sdp: string };
     try {
@@ -196,7 +191,6 @@ export class LiveCallController {
       call.unsubscribe = this.deps.store.onChange((change) => this.onStoreChange(call, change));
       this.deps.log(`[live] call started bot=${input.botId} voice=${voice} client=${input.client}`);
       this.emit(call);
-      // Set before attach: a sideband that fails at once runs finish, which clears this interval.
       call.idleTimer = setInterval(() => this.guarded(call, () => this.checkIdle(call)), IDLE_CHECK_MS);
       call.idleTimer.unref?.();
       this.attach(call);
@@ -587,7 +581,6 @@ export class LiveCallController {
 
   private onStoreChange(call: Call, change: StoreChange): void {
     if (call.state.status === "ended") return;
-    // Listeners run inside the store's write; do the work after it.
     if (change.type === "thread.deleted" && change.threadId === call.state.threadId) this.soon(call, () => this.hangUp(call, "deleted"));
     else if ((change.type === "bot.deleted" || change.type === "bot.left") && change.botId === call.state.botId) this.soon(call, () => this.hangUp(call, "deleted"));
     else if ((change.type === "message" || change.type === "message.patch") && change.threadId === call.state.threadId) {
@@ -831,7 +824,6 @@ export class LiveCallController {
     queueMicrotask(() => this.guarded(call, fn));
   }
 
-  /** The server has no unhandled-rejection handler: a relay bug must cost a counter, never the process. */
   private guarded(call: Call, fn: () => unknown): void {
     try {
       const result = fn();

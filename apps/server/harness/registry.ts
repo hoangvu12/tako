@@ -1,4 +1,3 @@
-// Provider instance registry, port of upstream's ProviderInstanceRegistryLive behavior, minus Effect.
 import { findCliCandidates } from "../env-path.ts";
 import { installNpmEngine, npmAvailable, serverInstallFor, standaloneLookupPath } from "../engine-install.ts";
 import { installStandaloneEngine, isAppStandaloneCopy, type StandaloneInstalled } from "../engine-standalone.ts";
@@ -43,8 +42,6 @@ export type RegistryEntry =
   | { instanceId: InstanceId; live: ProviderInstance; shadow?: undefined }
   | { instanceId: InstanceId; live?: undefined; shadow: ShadowInstance };
 
-/** The pinned standalone release (URLs, hashes) stays on the server; the client sees only `server`. The app's own
- * standalone copy is not on the person's terminal PATH, so its terminal sign-in command is dropped and `appCopy` says so. */
 function withServerInstall(install: AnyProviderDriver["install"], npmPresent: boolean, appCopy = false): AnyProviderDriver["install"] {
   if (!install) return undefined;
   const server = serverInstallFor(install, npmPresent);
@@ -55,7 +52,6 @@ function withServerInstall(install: AnyProviderDriver["install"], npmPresent: bo
 type InstallStandalone = (release: StandaloneRelease, options: { baseDir?: string; onProgress?: ProgressSink }) => Promise<StandaloneInstalled>;
 type InstallScript = (installer: ScriptInstaller, options: { cli?: string }) => Promise<void>;
 
-/** Installed; `useCli` when the copy this engine's CLI finds does not start and it should run the app's own copy instead. */
 export type InstallResult = true | { useCli: string };
 
 function cliDefaultOf(driver: AnyProviderDriver | undefined): string | undefined {
@@ -74,9 +70,7 @@ function cliOfRaw(raw: unknown): string | undefined {
 }
 
 export const SNAPSHOT_DEADLINE_MS = 60_000;
-/** How long a finished status read answers later reads, so a start-up's model lists and engine-list reads probe each CLI once. */
 export const SNAPSHOT_REUSE_MS = 3_000;
-/** How long the engine list people see answers from earlier reads before one is read again in the background. */
 export const ENGINE_LIST_REUSE_MS = 60_000;
 export const MODEL_LISTS_FRESHEN_MS = 5 * 60_000;
 const SNAPSHOT_DEADLINE_REASON = "This engine did not report its status within a minute. Check again in a moment.";
@@ -92,7 +86,6 @@ function withinDeadline(read: () => Promise<ProviderSnapshot>): Promise<Provider
   ]).finally(() => clearTimeout(deadline));
 }
 
-/** How long the start-up read waits on one CLI before probing the next, so a stuck CLI holds back no other for long. */
 export const START_READ_STEP_MS = 5_000;
 
 function settledOrAfter(read: Promise<void>, ms: number): Promise<void> {
@@ -103,7 +96,6 @@ function settledOrAfter(read: Promise<void>, ms: number): Promise<void> {
   })]).finally(() => clearTimeout(timer));
 }
 
-/** The engines these selections name, the most named first, so the start-up read reaches the likeliest next turn's engine first. */
 export function enginesByUse(selections: ReadonlyArray<{ instanceId: InstanceId } | undefined>): InstanceId[] {
   const uses = new Map<InstanceId, number>();
   for (const selection of selections) if (selection?.instanceId) uses.set(selection.instanceId, (uses.get(selection.instanceId) ?? 0) + 1);
@@ -119,12 +111,10 @@ export class ProviderRegistry {
   private lastGenerations = new Map<InstanceId, number>();
   private seeds = new Map<InstanceId, ProviderSnapshot>();
   private seedObjects = new WeakSet<ProviderSnapshot>();
-  /** Engines the start-up read has not probed yet; null outside that read. */
   private unread: Set<InstanceId> | null = null;
   private startupProgress: (() => void) | null = null;
   private snapshotListeners: Array<(instanceId: InstanceId, snapshot: ProviderSnapshot) => void> = [];
   private snapshotGenerations = new Map<InstanceId, number>();
-  /** Per instance object: settings that reload an engine make a new one, so its status is read afresh. */
   private readsOf = new WeakMap<ProviderInstance, { snapshot: ProviderSnapshot; at: number; generation: number }>();
   private driversByKind: Map<string, AnyProviderDriver>;
   private readonly enginesBaseDir: string | undefined;
@@ -144,9 +134,7 @@ export class ProviderRegistry {
       enginesBaseDir?: string; npmAvailable?: () => boolean; statusFile?: string; installStandalone?: InstallStandalone; installScript?: InstallScript;
       modelCatalog?: Pick<ModelCatalogStore, "get" | "refresh">;
       freshenInBackground?: boolean;
-      /** A model list changed in the background (a new model upstream): the app reads the engines again. */
       onModelsChanged?: () => void;
-      /** True while this machine runs on battery: background reads then leave out lists that start an engine's CLI. */
       onBattery?: () => boolean;
     } = {},
   ) {
@@ -231,7 +219,6 @@ export class ProviderRegistry {
         return ready;
       }),
     );
-    // Config order, not completion order; an entry a dispose replaced meanwhile is not this load's to place.
     const placed = new Set(loaded.filter((entry) => this.byId.get(entry.instanceId) === entry).map((entry) => entry.instanceId));
     const entries = new Map(this.byId);
     this.byId.clear();
@@ -265,7 +252,6 @@ export class ProviderRegistry {
     }
     try {
       const config = entry.config === undefined ? driver.defaultConfig() : driver.decodeConfig(entry.config);
-      // The RAW config: decodeConfig fills in the driver default, which would flag every instance as overridden.
       const rawCli = cliOfRaw(entry.config);
       if (rawCli) this.cliByInstance.set(instanceId, rawCli);
       const live = withLocalContext(withUnaskedStops(withScratchFolders(withEngineMemory(await driver.create({
@@ -293,12 +279,6 @@ export class ProviderRegistry {
     }
   }
 
-  /**
-   * One engine's status read, bounded and shared: callers join the probe in flight, and one that finished within
-   * SNAPSHOT_REUSE_MS answers again, so the CLI is not spawned twice for the same answer. A failed read is never reused.
-   * Replaced on the driver's own instance, beneath a decorator's checks, which still run on every read; an object
-   * spread would evaluate getters such as `models` once.
-   */
   private shareSnapshot(instance: ProviderInstance): void {
     const read = instance.snapshot.bind(instance);
     let held: SharedRead | undefined;
@@ -316,7 +296,6 @@ export class ProviderRegistry {
     return this.snapshotGenerations.get(instanceId) ?? 0;
   }
 
-  /** Every engine's next status read probes its CLI again: an install, update, sign-in or key change may alter what it reports. */
   forgetSnapshots(): void {
     for (const id of this.byId.keys()) this.forgetSnapshot(id);
   }
@@ -331,13 +310,6 @@ export class ProviderRegistry {
     this.seeds.delete(instanceId);
   }
 
-  /**
-   * The start-up read on an existing store. Engines that run a CLI are probed one at a time, the most used first, so
-   * each CLI is read from a cold disk with no other in the way; `afterFirst` runs once the first has answered; engines
-   * without a CLI are read at once. An engine the last run saw available that a probe now finds unavailable is probed
-   * once more, warm, before the read ends. Until the read reaches an engine, a turn on it probes that engine itself
-   * (`engineRead`) and `describe({ known: true })` answers it from the last run's status.
-   */
   async readAtStart(first: readonly InstanceId[] = [], afterFirst: () => void = () => {}, progress: () => void = () => {}) {
     const live = this.instances().map((instance) => instance.instanceId);
     for (const [instanceId, snapshot] of this.status?.read((id) => this.byId.get(id)?.live ? this.cliTarget(id) : null) ?? []) {
@@ -373,7 +345,6 @@ export class ProviderRegistry {
     return { engines: await this.describeWith(async (instance) => this.lastSnapshots.get(instance.instanceId) ?? this.read(instance)), changed };
   }
 
-  /** Null unless the start-up read has yet to probe one of these engines; otherwise those engines' probes, shared with other readers. */
   engineRead(...instanceIds: Array<InstanceId | undefined>): Promise<void> | null {
     const reads = [...new Set(instanceIds)].flatMap((instanceId) => {
       const instance = instanceId ? this.get(instanceId) : null;
@@ -382,8 +353,6 @@ export class ProviderRegistry {
     return reads.length ? Promise.all(reads).then(() => undefined) : null;
   }
 
-  /** One engine's status: the start-up read's own probe while that is still to come, else this run's last read, or a new
-   * probe with `fresh`. Null for an engine no longer configured. */
   readEngine(instanceId: InstanceId, fresh: boolean): Promise<ProviderSnapshot | null> {
     const instance = this.get(instanceId);
     if (!instance) return Promise.resolve(null);
@@ -393,12 +362,10 @@ export class ProviderRegistry {
     return !fresh && last ? Promise.resolve(last) : this.read(instance);
   }
 
-  /** Every engine as `describe` lists it, with the statuses given here; one not among them reads as still being checked. */
   describeFrom(statuses: ReadonlyMap<InstanceId, ProviderSnapshot>) {
     return this.describeWith(async (instance) => statuses.get(instance.instanceId) ?? { state: "unavailable", reason: "Checking engine status" });
   }
 
-  /** While the start-up read runs, or for engines described from the last run's status, a choice made from them would rest on that older status. */
   provisional(described?: ReadonlyArray<{ snapshot: ProviderSnapshot }>): boolean {
     return this.unread !== null || Boolean(described?.some((instance) => this.seedObjects.has(instance.snapshot)));
   }
@@ -408,7 +375,6 @@ export class ProviderRegistry {
     this.snapshotListeners.push(listener);
   }
 
-  /** The status probed here, else the one the last run recorded: for reports, never for choosing where a turn runs. */
   knownSnapshot(instanceId: InstanceId): ProviderSnapshot | undefined {
     return this.lastSnapshot(instanceId) ?? (this.byId.get(instanceId)?.live ? this.seeds.get(instanceId) : undefined);
   }
@@ -446,7 +412,6 @@ export class ProviderRegistry {
     return [...this.byId.values()].flatMap((e) => (e.live ? [e.live] : []));
   }
 
-  /** Settings' Check and Refresh, and OpenCode's key policy changing: the engine's status is read again too. */
   async refreshModels(instanceId: InstanceId): Promise<boolean> {
     const instance = this.get(instanceId);
     if (!instance) return false;
@@ -461,13 +426,11 @@ export class ProviderRegistry {
   async installRuntime(instanceId: InstanceId, onProgress?: ProgressSink): Promise<InstallResult | false> {
     const entry = this.byId.get(instanceId);
     if (!entry) return false;
-    // A failed install changes the status too: Antigravity reports the failure as its reason.
     try {
       if (entry.live?.installRuntime) {
         await entry.live.installRuntime(onProgress);
         return true;
       }
-      // Then the vendor's own build for this platform, then npm.
       const driver = this.driversByKind.get(entry.shadow?.driverKind ?? entry.live!.driverKind);
       const server = serverInstallFor(driver?.install, this.npmPresent());
       if (server?.standalone && driver?.install?.standalone) {
@@ -511,13 +474,9 @@ export class ProviderRegistry {
     return true;
   }
 
-  /** After the app's own copy installed: when this engine's CLI still finds another copy (a launcher stranded when Node.js
-   * was removed, an old npm install) and that copy does not start, the engine should run the app's copy. Its own status
-   * read is the check, so the copy is found and started exactly as the engine's processes do it. */
   private async appCopyAdvice(instanceId: InstanceId, driver: AnyProviderDriver, installed: StandaloneInstalled): Promise<{ useCli: string } | null> {
     const live = this.get(instanceId);
     const cli = cliDefaultOf(driver);
-    // A CLI the person set with Set CLI is theirs to change; only the default name gets pointed elsewhere.
     const configured = this.cliByInstance.get(instanceId);
     if (configured !== undefined && configured !== cli) return null;
     if (!live || !cli || !installed.executablePath || this.appStandaloneCopy(driver, cli)) return null;
@@ -531,14 +490,11 @@ export class ProviderRegistry {
     return state === "available" ? null : { useCli: installed.executablePath };
   }
 
-  /** Whether this engine's CLI runs the app's own standalone copy, looked up the way its spawns look it up. */
   private appStandaloneCopy(driver: AnyProviderDriver | undefined, cli: string | undefined): boolean {
     if (cli === undefined || !driver?.install?.standalone) return false;
     return isAppStandaloneCopy(cli, this.enginesBaseDir, standaloneLookupPath(this.enginesBaseDir));
   }
 
-  /** `reuse`: answer from a status read since the last forgetSnapshots(); one older than `ms` is read again in the background
-   * and `changed` runs when that read differs. */
   async describe(options: { known?: boolean; reuse?: { ms: number; changed(): void } } = {}) {
     const asked = new Map(this.snapshotGenerations);
     const listed = await this.describeWith((instance) => {
@@ -577,7 +533,6 @@ export class ProviderRegistry {
     } catch (e) {
       snapshot = { state: "unavailable", reason: e instanceof Error ? e.message : String(e) };
     }
-    // Only while this is still the live instance: a reload may have replaced it during the read.
     if (this.byId.get(instance.instanceId)?.live === instance) {
       if (generation >= (this.lastGenerations.get(instance.instanceId) ?? -1)) {
         this.lastSnapshots.set(instance.instanceId, snapshot);

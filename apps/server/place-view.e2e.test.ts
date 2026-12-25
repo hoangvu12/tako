@@ -1,5 +1,3 @@
-// real server and fake claude cli with no VPS connected: cloud computers are VPS-only, so asking for one names the missing VPS.
-// a restartable home lets a test seed an automatic pin.
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -99,7 +97,6 @@ describe("a cloud computer that can't start, against the real server", () => {
     writeConfig();
   });
   const writeConfig = () => writeFileSync(join(data, "config.json"), JSON.stringify({
-    // Every turn first takes one screenshot through the cloud computer's tools: that call, not the message, starts the cloud computer.
     instances: { claude: {
       driver: "claudeAgent", config: { cli: join(ROOT, "apps/server/testing/fake-claude-cli.ts") },
       environment: { FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1" },
@@ -154,7 +151,6 @@ describe("a cloud computer that can't start, against the real server", () => {
     const threadId: string = await until(async (): Promise<string> =>
       (await apiOk("GET", "/api/routines")).runs.find((entry: any) => entry.id === run.id)?.threadId ?? "", Boolean, "routine thread");
     const row = await failedRow(threadId);
-    // the routine is refused before it starts, in one line that says what to do
     expect(row.tool.name).toBe("error: Connect a VPS in Settings before scheduling work on its computer.");
     expect(row.tool.name).not.toMatch(/Works on/);
   }, 90_000);

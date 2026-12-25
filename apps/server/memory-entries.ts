@@ -1,13 +1,9 @@
-// MEMORY.md entry grammar: `- YYYY-MM-DD · from <source> · text[ · until YYYY-MM-DD]`, struck through when superseded.
-
 const DATED = /^(- (\d{4}-\d{2}-\d{2}) · (?:from [^·\n]* · )?)(.*)$/;
 const UNTIL_MARK = / · until (\d{4}-\d{2}-\d{2})(?= · |$)/;
 const TRAILING_MARKS = /(?: · (?:updated|confirmed|until|expired|superseded|merged|moved) \d{4}-\d{2}-\d{2})+$/;
 const BULLET = /^\s*(?:[-*•]|\d+[.)])\s+/;
-/** A safety or health fact always loads: neither organize nor the size rule moves one out of MEMORY.md. */
 const ALWAYS_CORE = /\b(?:allerg\w*|anaphyla\w*|intoleran\w*|vegetarian|vegan|halal|kosher|gluten|lactose|co?eliac|diabet\w*|asthma\w*|epilep\w*|pregnan\w*|medicat\w*|disabilit\w*|wheelchair|blind|deaf)\b/i;
 
-/** How an entry saved with memory_update action=rule starts: the person's correction or always/never about the work. */
 export const RULE_PREFIX = "Standing rule from the person: ";
 
 export function standingRule(body: string): boolean {
@@ -72,7 +68,6 @@ export function withoutExpired(text: string, today: string): { text: string; hid
   return { text: text.split("\n").filter((_, index) => !expired.has(index)).join("\n"), hidden: expired.size };
 }
 
-/** Deliberately narrow: `-10` and `10`, `C++` and `C`, `API_KEY` and `api_key` stay different facts. */
 export function factIdentity(text: string): string {
   return text
     .normalize("NFC")
@@ -101,7 +96,6 @@ export function withoutSuperseded(text: string): string {
   return text.split("\n").filter((_, index) => !dropped.has(index)).join("\n");
 }
 
-/** Case, width, curly quotes and spacing aside, so a passage matches however the note was typed. */
 export function foldForMatch(text: string): string {
   return text.normalize("NFKC").toLowerCase().replace(/[‘’ʼ]/g, "'").replace(/[“”]/g, "\"").replace(/\s+/g, " ").trim();
 }

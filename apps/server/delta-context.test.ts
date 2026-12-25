@@ -410,10 +410,6 @@ describe("Handoffs", () => {
   });
 });
 
-// A seeded model of the record algebra (not of the drivers): messages arrive
-// between and during turns, turns render what is unseen, and only accepted
-// turns add what they placed. Whatever the interleaving, every message is
-// placed exactly once and results are never deferred.
 describe("randomized record sequences", () => {
   function prng(seed: number) {
     let state = seed >>> 0;

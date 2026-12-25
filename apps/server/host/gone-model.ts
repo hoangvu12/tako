@@ -13,26 +13,17 @@ type Backup = Pick<ModelSelection, "instanceId" | "model">;
 export interface GoneModelDeps {
   store: Pick<Store, "bot" | "taskByThread" | "projectBotForTask" | "applyModelDefault" | "tasks" | "followBotModel" | "appendMessage">;
   registry: Pick<ProviderRegistry, "get" | "instances" | "access" | "knownSnapshot">;
-  /** The engines a person can pick, as the server lists them (found ones marked). */
   selectable<T extends SelectableInstance>(instances: readonly T[]): T[];
   context: DefaultSelectionContext;
   recovery(): { enabled: boolean; backup?: Backup } | undefined;
-  /** The engine is held at a usage limit now. */
   held(instanceId: string): boolean;
-  /** Nothing may move now: the thread or a channel turn is working, or the provider is being updated or moved. */
   settling(botId: string, threadId: string, instanceId: string): boolean;
-  /** The bot's selection with the effort a new bot gets on that engine. */
   withEffort(pick: Backup): ModelSelection;
   modelName(selection: ModelSelection): string;
 }
 
-/** A bot whose AI is gone from here (removed, renamed, its gateway gone) moves to its backup before the send goes out,
- * and says so once in this chat with Pick a model beside it. A removed account moves to another account of the same
- * provider first, keeping the model and its settings. With no usable backup nothing moves and the send is
- * refused as before, with its Pick a model card. */
 export function createGoneModel(deps: GoneModelDeps) {
   const { store, registry } = deps;
-  /** Every engine here as last read: no probe, so a turn never waits on one. */
   const engines = () => deps.selectable(registry.instances().map((engine) => ({ instanceId: engine.instanceId, driverKind: engine.driverKind, displayName: engine.displayName, enabled: engine.enabled, access: registry.access(engine.instanceId), models: engine.models, snapshot: registry.knownSnapshot(engine.instanceId) ?? { state: "unavailable" as const, reason: "not read yet" }, capabilities: engine.adapter.capabilities })));
   function move(botId: string, threadId: string): void {
     const bot = store.bot(botId), from = bot?.modelSelection;

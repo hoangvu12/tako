@@ -1,6 +1,3 @@
-// A bot's Sign in card for an MCP server, end to end against a stand-in OAuth provider: the bot's mcp_server sign_in
-// posts the card, the card's routes start the provider's sign-in, the provider's callback settles the card and resumes
-// the bot, and the next turn mounts the server with the new token.
 import { MCP_OAUTH_PROXY_PATH } from "./mcp-oauth-proxy.ts";
 import { EventEmitter } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -59,7 +56,6 @@ async function setup(options: { origins?: string[]; lifetimeMs?: number } = {}) 
     },
   };
 
-  /** What the parked turn heard; `parked` false: the turn hasn't parked on its card yet, so nothing can answer it. */
   const answers: Array<{ messageId: string; text: string }> = [];
   const turn = { parked: true };
   const isOwnerLive = (owner: string) => owner === "loopback" || isCardOwnerLive(store, owner);
@@ -84,7 +80,6 @@ async function setup(options: { origins?: string[]; lifetimeMs?: number } = {}) 
     changed: () => {},
   });
 
-  /** Kiwi's mcp_server sign_in, as its turn in this chat calls it. */
   async function signIn(threadId = "main-chat", name = "linear") {
     const deps = {
       readBody: async () => ({ action: "sign_in", name }),
@@ -111,7 +106,6 @@ async function setup(options: { origins?: string[]; lifetimeMs?: number } = {}) 
     cards.route(action, action === "status" ? "GET" : "POST", { auth, req: { headers } as unknown as IncomingMessage, threadId, message: current(card, threadId) });
   const authorize = (card: Message, auth?: RequestAuth, headers?: Record<string, string>, threadId?: string) => route("authorize", card, auth, headers, threadId);
 
-  /** The person's browser on the provider's sign-in page: the provider approves at once and sends it back. */
   async function approve(link: string): Promise<number> {
     const page = new URL(link);
     expect(page.origin).toBe(SIGN_IN_PAGE);

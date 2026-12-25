@@ -1,6 +1,3 @@
-// `tako update` and `tako version [--check]`: is there a newer server, what changed for it, and the one right way
-// to update this install. The version comes from the signed release manifest (latest.json); the npm package is
-// installed only after its sha256 matches the release's SHA256SUMS, whose own sha256 the signature vouches for.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { accessSync, closeSync, constants, createWriteStream, existsSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
@@ -20,7 +17,6 @@ export const RELEASE_FEED = `${RELEASES_PAGE}/download`;
 export const CHANGELOG_PAGE = "https://github.com/hoangvu12/tako/releases";
 export const SERVER_DOCS = "https://github.com/hoangvu12/tako/blob/main/docs/self-hosting.md";
 const ISSUES = "https://github.com/hoangvu12/tako";
-/** exit code of `update --check` (and of an `update` that did not install) when a newer release is out */
 export const EXIT_UPDATE_AVAILABLE = 10;
 const PACKAGE_CAP = 512 * 1024 * 1024;
 
@@ -30,7 +26,6 @@ export interface UpdateArgs {
   yes: boolean;
   json: boolean;
   verbose: boolean;
-  /** `--auto` / `--no-auto`: turn this install's automatic updates on or off */
   auto?: boolean;
 }
 
@@ -53,9 +48,7 @@ export function parseUpdateArgs(argv: string[]): UpdateArgs | { error: string } 
 
 export interface UpdateProbes {
   current: string;
-  /** the folder of the running bundle (dist-server) */
   serverRoot: string;
-  /** the data folder whose self-update.json holds the automatic-update switch */
   dataDir: string;
   env: NodeJS.ProcessEnv;
   platform: NodeJS.Platform;
@@ -69,7 +62,6 @@ export interface UpdateProbes {
   tmpDir(): string;
   log(line: string): void;
   error(line: string): void;
-  /** one line rewritten in place on a terminal; `done` ends it */
   progress(line: string, done: boolean): void;
 }
 
@@ -127,7 +119,6 @@ const SERVER_AREAS = new Set(["server", "cli", "all"]);
 const plain = (value: string, max = 300) => value.replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 const positive = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value > 0 && value < 1e7 ? value : undefined;
 
-/** the server and CLI changes between `current` (not included) and `latest`, newest first; [] for a missing or odd file */
 export function serverChanges(body: unknown, current: string, latest: string): ChangeRelease[] {
   const releases = body && typeof body === "object" ? (body as { releases?: unknown }).releases : undefined;
   if (!Array.isArray(releases)) return [];
@@ -155,7 +146,6 @@ export function serverChanges(body: unknown, current: string, latest: string): C
   return out.sort((a, b) => (newerVersion(a.version, b.version) ? -1 : newerVersion(b.version, a.version) ? 1 : 0));
 }
 
-/** a plain sentence for the person, the raw cause for --verbose */
 export class UpdateError extends Error {
   readonly raw?: unknown;
   constructor(message: string, raw?: unknown) { super(message); this.raw = raw; }
@@ -210,7 +200,6 @@ export interface UpdateReport {
   error?: string;
 }
 
-/** what to do for this install, worded for the person reading it */
 function actionFor(install: InstallKind, latest: string, probes: UpdateProbes): UpdateReport["action"] {
   switch (install) {
     case "desktop":
@@ -238,7 +227,6 @@ function restartHint(probes: UpdateProbes): string {
 }
 
 const MB = 1024 * 1024;
-/** "12.3 of 85.0 MB (14%)", or "12.3 MB" when the size is not known */
 export function progressText(got: number, total: number): string {
   const mb = (bytes: number) => (bytes / MB).toFixed(1);
   return total > 0 ? `${mb(got)} of ${mb(total)} MB (${Math.min(100, Math.floor((got / total) * 100))}%)` : `${mb(got)} MB`;
@@ -288,7 +276,6 @@ export function installedVersion(packageDir: string): string | null {
   }
 }
 
-/** the newest release as its signed manifest vouches for it */
 export interface SignedRelease { feed: ReturnType<typeof feedOf>; manifest: unknown; latest: string; sumsSha: string }
 
 export async function fetchSignedRelease(probes: UpdateProbes): Promise<SignedRelease> {
@@ -307,7 +294,6 @@ export function npmSlots(where: { modules: string }) {
   return { next: join(where.modules, ".tako-next"), previous: join(where.modules, ".tako-previous"), lock: join(where.modules, ".tako-update.lock") };
 }
 
-/** one updater at a time per install: the server's own and `tako update` share the prefix */
 export function takeUpdateLock(where: { modules: string }, now = Date.now()): (() => void) | null {
   const { lock } = npmSlots(where);
   try {
@@ -322,12 +308,9 @@ export function takeUpdateLock(where: { modules: string }, now = Date.now()): ((
 export interface StagedNpm {
   where: NonNullable<ReturnType<typeof npmInstallOf>>;
   version: string;
-  /** the verified, installed and started new package, ready to swap in; null when it was installed in place (Windows) */
   staged: string | null;
 }
 
-/** downloads the release's server package, checks it against the signed SHA256SUMS, installs it beside the live one and
- * starts it once (`--version`); the live install is untouched until swapNpm */
 export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say: (line: string) => void, showProgress: boolean): Promise<StagedNpm> {
   const { feed, manifest, latest, sumsSha } = release;
   const where = npmInstallOf(probes.serverRoot, probes.platform);
@@ -335,7 +318,6 @@ export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say
   if (!probes.writable(where.modules)) {
     throw new UpdateError(`Installing into ${where.prefix} needs more rights than this account has. Run it again as the account that installed tako, or with sudo: sudo "$(command -v tako)" update --yes`);
   }
-  // the hashes of every file in the release, as signed
   const sums = await getText(probes, `${feed.base}/v${latest}/SHA256SUMS`, "GitHub");
   if (sums.status === 404) throw new UpdateError(`The checksums for ${latest} aren't published yet, so nothing was installed. Try again later.`);
   if (createHash("sha256").update(sums.bytes).digest("hex") !== sumsSha) {
@@ -410,7 +392,6 @@ export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say
   }
 }
 
-/** puts the staged package in place, keeping the one it replaces as .tako-previous for rollbackNpm */
 export function swapNpm(staged: StagedNpm): void {
   if (!staged.staged) return;
   const { next, previous } = npmSlots(staged.where);
@@ -425,7 +406,6 @@ export function swapNpm(staged: StagedNpm): void {
   rmSync(next, { recursive: true, force: true });
 }
 
-/** the package swapNpm replaced, back in place; false when there is none */
 export function rollbackNpm(where: { packageDir: string; modules: string }): boolean {
   const { previous } = npmSlots(where);
   if (!existsSync(join(previous, "package.json"))) return false;
@@ -553,7 +533,6 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
   }
 }
 
-/** `tako update|version|--version`, from cli.ts */
 export async function runUpdateCli(argv: string[], current: string, serverRoot: string, usage: string): Promise<number> {
   if (argv[0] === "--version" || argv[0] === "-v") { console.log(current); return 0; }
   const args = parseUpdateArgs(argv);

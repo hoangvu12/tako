@@ -80,7 +80,6 @@ it("bounds model output without losing the latest source correction", async () =
   expect(result).toContain("Cancel deployment");
 });
 
-// Codex: its own background call is never used while a turn waits.
 function helperWriter(write: NonNullable<SideJobInstance["generateText"]>, helper: { instanceId: string } | null = { instanceId: "helper" }) {
   const booked: Array<Parameters<SideJobsDeps["book"]>[0]> = [];
   const engines: Record<string, SideJobInstance> = {

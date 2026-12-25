@@ -36,7 +36,6 @@ async function withFixture(run: (helpers: {
       },
       control: (args) => runControlTako([...args, "--url", fixture.info.url]),
       launched: async () => {
-        // a one-shot helper call (a usage note on a stopped chat since 8768dfd42) dumps too, with no MCP servers: not a turn
         let value: Launched | null = null;
         await expect.poll(() => {
           if (!existsSync(fixture.fixtureDumpPath)) return false;
@@ -151,9 +150,6 @@ it("keeps a turn on the whole catalog until the switch is on, then mounts the br
       expect(refusalOf(misfit)).toBe(textOf(await call(ask, "session_read", { thread_id: 7 })));
       expect(refusalOf(await use(ask, "confirm_purchase", { items: [] }))).toContain("confirm_purchase is in your tool list: call it directly");
 
-      // A parameter only a Chief may pass. The bridged list leaves it out of
-      // this bot's schema and use_tool checks no schema, so it is the harness
-      // that refuses it, as it refuses the same call made directly.
       const other = { title: "Lead", reason: "asked", for_bot_id: teammate.id };
       const refused = await use(ask, "propose_profile", other);
       expect(refusalOf(refused)).toContain("only a section's Chief of Staff can change another bot's profile");
@@ -180,9 +176,6 @@ it("leaves every gate and limit where it was: a tool selection and a Chief-only 
   await withFixture(async ({ api, control, launched }) => {
     expect((await api("PATCH", "/api/config", { features: { agentsToolBridge: true } })).status).toBe(200);
 
-    // A bot with a tool selection keeps the whole catalog behind its gate,
-    // which refuses the excluded tool by its own name; there is no bridge to
-    // carry the call past it.
     const { bot: selected } = await control(["new-bot", "--name", "Selected bridge fixture"]);
     const toolScope = { deny: ["mcp:agents:vm_exec"] };
     expect((await api("PATCH", `/api/bots/${selected.id}`, { toolScope })).status).toBe(200);
@@ -230,9 +223,6 @@ it("leaves every gate and limit where it was: a tool selection and a Chief-only 
 }, hostTimeout(120_000));
 
 it("knows a bridged call by the tool it ran, in the activity row, the work summary and the restart policy's evidence, and leaves an unbridged turn's rows alone", async () => {
-  // What an engine reports for a turn that used the bridge: every call but
-  // the last two is named use_tool. The post is one the proxy would have
-  // refused; it is scripted as done to show what the restart policy would see.
   const calls = [
     { name: "mcp__agents__use_tool", input: { name: "list_triggers", arguments: {} }, output: "This bot has no triggers.", ok: true },
     { name: "mcp__agents__use_tool", input: { name: "confirm_purchase", arguments: { items: [] } }, output: "Asked.", ok: true },
@@ -252,9 +242,6 @@ it("knows a bridged call by the tool it ran, in the activity row, the work summa
       return { rows: messages.filter((message) => message.kind === "activity" && message.tool?.itemId && message.turnId === latest.turnId), digest: latest.digest! };
     };
 
-    // The switch is off: this turn's agents server lists its whole catalog,
-    // so a tool called use_tool is not the bridge's, whatever it names. Every
-    // row keeps the name it came with.
     const unbridged = await turn("Use your tools.");
     expect(unbridged.rows.map((row) => row.tool!.name)).toEqual(calls.map((call) => call.name));
     expect(Object.fromEntries(unbridged.digest.tools.map((tool) => [tool.name, tool.count]))).toEqual({
@@ -264,9 +251,6 @@ it("knows a bridged call by the tool it ran, in the activity row, the work summa
     });
     expect(turnEvidence(unbridged.rows as never)).not.toHaveProperty("outward");
 
-    // Switched on, the same calls on a bridged turn: one that named a tool of
-    // the catalog reads as that tool; one that named none, or no tool there
-    // is, keeps the name it came with.
     expect((await api("PATCH", "/api/config", { features: { agentsToolBridge: true } })).status).toBe(200);
     const bridged = await turn("Use your tools again.");
     expect(bridged.rows.map((row) => row.tool!.name)).toEqual([

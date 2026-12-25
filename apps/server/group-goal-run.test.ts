@@ -86,7 +86,6 @@ const envelope = (decision: Record<string, string>) =>
   `Update.\n${GROUP_GOAL_CONTROL_OPEN}${JSON.stringify(decision)}${GROUP_GOAL_CONTROL_CLOSE}`;
 const settled = (replyText: string): GoalStepResult => ({ ran: true, replyText, outcome: "settled" });
 
-/** Drives the real loop with scripted steps; a step that runs counts one turn, as a claimed turn does. */
 function goalRun(options: { steps: Array<GoalStepResult | ((call: number) => GoalStepResult)>; cancelAfter?: number }) {
   const bot = { id: "solo-id", name: "Solo" };
   const run = { goal: "Get every test passing", turnCount: 0, maxTurns: GROUP_GOAL_MAX_TURNS, finished: false };

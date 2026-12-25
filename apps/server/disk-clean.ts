@@ -77,7 +77,6 @@ async function profileRunning(profile: string): Promise<boolean> {
 
 interface Target { kind: "cache" | "browserCache" | "temp"; path: string; /** only entries whose newest file is older than this go */ minAgeMs?: number; keep?: ReadonlySet<string> }
 
-/** The newest change time anywhere under a path, never through a link; a folder too big to walk counts as new. */
 async function newestMtime(path: string, budget = { entries: NEWEST_MAX_ENTRIES }): Promise<number> {
   let info;
   try { info = await lstat(path); } catch { return Number.POSITIVE_INFINITY; }
@@ -127,7 +126,6 @@ async function systemTemp(root: string, now: number): Promise<string[]> {
   return found;
 }
 
-/** What a target would free: for a target with an age limit, only its old entries. */
 async function entriesOf(target: Target, now: number): Promise<string[]> {
   if (!await plainDir(target.path)) return [];
   if (target.minAgeMs === undefined && target.kind !== "cache") return [target.path];

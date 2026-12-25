@@ -90,12 +90,10 @@ describe("events against a server", () => {
       if (req.url?.startsWith("/api/threads/t1/job")) {
         reads += 1;
         res.writeHead(200, { "content-type": "application/json" });
-        // running for the first read and the one after the message frame; done after that
         return res.end(JSON.stringify({ threadId: "t1", since: 1_000, version: `v${reads}`, state: reads <= 2 ? "running" : "completed",
           reason: reads <= 2 ? "Room Lead is working" : "Room Lead finished", counts: {}, nodes: [] }));
       }
       stream(res, ['id: c1\ndata: {"kind":"hello","resumed":false}\n\n'], false);
-      // then nothing but the server's heartbeat
       timers.push(setInterval(() => res.write('data: {"kind":"ping"}\n\n'), 100));
       res.on("close", () => timers.forEach(clearInterval));
     };

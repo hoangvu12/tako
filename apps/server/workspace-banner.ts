@@ -13,7 +13,6 @@ export interface CheckedBanner { bytes: Buffer; mime: BannerMime; width: number;
 export type BannerRefusal = "format" | "size" | "dimensions" | "animated" | "damaged";
 export type BannerCheck = ({ ok: true } & CheckedBanner) | { ok: false; refusal: BannerRefusal };
 
-/** The plain sentence each refusal is said in. */
 export const BANNER_REFUSALS: Readonly<Record<BannerRefusal, string>> = Object.freeze({
   format: "Use a PNG, JPEG or WebP picture.",
   size: "Use a picture of 400 KB or less.",
@@ -132,7 +131,6 @@ function cleanWebp(bytes: Buffer): CheckedBanner {
   return { bytes: Buffer.concat([header, body]), mime: "image/webp", width, height };
 }
 
-/** The upload as it may be kept, or why not, in words the person can act on. */
 export function checkBanner(bytes: Buffer): BannerCheck {
   const mime = bannerMime(bytes);
   if (!mime) return { ok: false, refusal: "format" };
@@ -147,13 +145,11 @@ export function checkBanner(bytes: Buffer): BannerCheck {
   return { ok: true, ...checked };
 }
 
-/** The banner a workspace keeps: its picture's name among the attachments, and its size. */
 export interface StoredBanner { name: string; width: number; height: number }
 /** A banner's picture is always one of these: a bare name in the attachments folder, never a path. */
 export const BANNER_NAME = /^[A-Za-z0-9-]+\.(?:png|jpg|webp)$/;
 const side = (value: unknown) => Number.isSafeInteger(value) && (value as number) > 0 && (value as number) <= BANNER_MAX_SIDE;
 
-/** Which attachment is the banner: workspace-banner.json in the data folder, beside the attachments (backed up with them). */
 export function bannerRecord(file: string) {
   let cached: StoredBanner | null | undefined;
   return {

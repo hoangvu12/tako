@@ -19,7 +19,6 @@ export function webQuery(query: string): { text: string; handle?: string } {
   return { text, ...(handle ? { handle } : {}) };
 }
 
-/** Post ids in the order the index ranked them, with the handle each link named. */
 export function statusLinks(text: string): Array<{ id: string; handle: string }> {
   const seen = new Set<string>();
   const links: Array<{ id: string; handle: string }> = [];

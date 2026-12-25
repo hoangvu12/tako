@@ -1,7 +1,6 @@
 import { freemem, totalmem } from "node:os";
 
 export interface BoxMemory {
-  /** What this server may use: its cgroup's limit when one is set below the machine's memory, else the machine's. */
   bytes: number;
 }
 

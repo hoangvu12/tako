@@ -68,8 +68,6 @@ describe("followedPin", () => {
 });
 
 describe("chosenPin", () => {
-  // The browser's tools are loaded up front where the browser is the chosen place: decided on that alone, the turn that
-  // pinned the browser on its own hands the next turn the browser exactly as it was handed itself.
   const preloads = (destination: "browser" | undefined, task?: { surface?: "browser" | "local"; surfaceSource?: "user" | "auto" }) =>
     browserIsThePlace(resolveSurface({ destination, pinnedSurface: chosenPin(task), browserOn: true }));
 

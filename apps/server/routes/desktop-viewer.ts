@@ -207,7 +207,6 @@ export function createDesktopViewer(deps: {
     if (botId !== null && (match[1] === "local/shared" || match[1].startsWith("local/pool-"))) {
       return json(res, 409, { error: "Phone control requires a per-bot Local VM. Choose Per bot under Isolation in Settings → Computer." });
     }
-    // the direct path answers only where it can: a server with the native module, for a viewer on another machine
     if (direct && (!deps.direct?.available() || stopped)) return json(res, 503, { error: "direct path is off", reason: "server-off" });
     if (direct && auth.kind === "loopback") return json(res, 409, { error: "direct path is for another machine", reason: "unsupported" });
     let offer: unknown;
@@ -302,7 +301,6 @@ export function createDesktopViewer(deps: {
       pending.release();
       res.detachSocket(socket);
       socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-      // why this screen is not direct, as the app said; counted, never logged with anything about the person
       const reason = url.searchParams.get("direct");
       deps.direct?.relayOpened(isScreenFallbackReason(reason) ? reason : null);
       counted = true;
@@ -328,8 +326,6 @@ export function createDesktopViewer(deps: {
     }, () => fail());
   };
 
-  /** Answers the app's offer and dials the desktop while ICE connects, so the first picture follows the channel at once;
-   * the channel is joined to the desktop when both are up, then checked like a socket. */
   async function answerDirect(direct: ScreenDirect, offer: unknown, connection: DesktopConnection, serverHandshake: boolean, valid: () => boolean,
     register: (viewer: Viewer, key: IncomingMessage) => void, req: IncomingMessage, res: Parameters<RouteHandler>[0]["res"], json: Parameters<RouteHandler>[0]["json"]) {
     let ended = false;

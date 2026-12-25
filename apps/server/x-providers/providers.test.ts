@@ -16,7 +16,6 @@ const POST_ID = "2123899406550528422";
 const call: XCall = { botId: "bot-1", credential: null };
 const credential = { token: "t", api: "https://treg.example.test" };
 
-/** Answers by URL prefix; anything else is a 404. */
 function fakeFetch(routes: Array<[string, number, string]>) {
   return vi.fn(async (input: string | URL | Request) => {
     const url = String(input);

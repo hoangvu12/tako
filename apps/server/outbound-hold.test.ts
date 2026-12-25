@@ -16,7 +16,6 @@ type HoldBot = Parameters<OutboundHold["hold"]>[0]["bot"];
 const dirs: string[] = [];
 afterEach(async () => {
   vi.useRealTimers();
-  // a held send logs its decision in the background; let it land before the folder goes
   for (const dir of dirs.splice(0)) {
     await flushDecisionLog(dir);
     rmSync(dir, { recursive: true, force: true });
@@ -96,7 +95,6 @@ describe("createOutboundHold", () => {
     expect(rows.map((row) => row.rule)).toEqual(["daily-allowance:1/2", "daily-allowance:2/2"]);
     expect(rows[0]).toMatchObject({ threadId: "t1", botId: "b1", botName: "Scout", tool: "GOOGLEDRIVE_SHARE_FILE", decision: "auto-approved", source: "outbound" });
 
-    // The cap is spent: the next hold refuses before any card.
     await expect(hold.hold({ ...input, active: () => true })).resolves.toMatchObject({ ok: false, text: expect.stringMatching(/daily limit of 2 outbound actions/) });
   });
 
@@ -130,10 +128,8 @@ describe("createOutboundHold", () => {
 
     await flushDecisionLog(dataDir);
     expect(readDecisions(dataDir, 10)).toMatchObject([{ requestId, decision: "card-shown", source: "outbound", tool: "GOOGLEDRIVE_SHARE_FILE" }]);
-    // An approved hold lets the dispatch through without spending the allowance.
     expect(() => hold.reserve({ ...input, bot: bot({ policy: "ask", dailyCap: 10 }), approved: true })).not.toThrow();
 
-    // A bot the user muted still posts the card, but sends no notification.
     const muted = setup(bot({ policy: "ask", dailyCap: 10 }, false));
     const mutedPending = muted.hold.hold({ ...muted.input, active: () => true });
     expect(muted.appended).toHaveLength(1);
@@ -190,7 +186,6 @@ describe("Full access with no sending rule of its own", () => {
     expect(held.appended, "never a card").toEqual([]);
     expect(held.notified).toEqual([]);
     expect(held.outboundRequests.pending("t1")).toEqual([]);
-    // A send that passed the hold just before the 25th was spent is still stopped at dispatch.
     expect(() => held.hold.reserve({ ...held.input, fullAccess: true, approved: false })).toThrow(/daily outbound limit\. Nothing was sent/);
     await flushDecisionLog(held.dataDir);
     const rules = readDecisions(held.dataDir, 100).map((row) => row.rule);
@@ -439,12 +434,10 @@ describe("a declined send is final for the chat", () => {
     await expect(first).resolves.toMatchObject({ ok: false });
     expect(state.appended[0]!.message.card).toMatchObject({ send: { declined: true, key: sendKey(calls) } });
 
-    // the same words, spaced and cased differently: refused, no second card
     const again = [{ slug: "GOOGLEDRIVE_SHARE_FILE", arguments: { file: "plan ", to: "Ana@example.com" } }];
     await expect(state.hold.hold({ ...state.input, calls: again, active: () => true })).resolves.toEqual({ ok: false, text: DECLINED_BEFORE });
     expect(state.appended).toHaveLength(1);
 
-    // other content is a new send and gets its own card
     const other = state.hold.hold({ ...state.input, calls: [{ slug: "GOOGLEDRIVE_SHARE_FILE", arguments: { to: "ana@example.com", file: "Budget" } }], active: () => true });
     expect(state.appended).toHaveLength(2);
     state.outboundRequests.resolve({ threadId: "t1", requestId: state.appended[1]!.message.card!.requestId as string, behavior: "allow" });

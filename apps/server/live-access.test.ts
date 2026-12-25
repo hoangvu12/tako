@@ -1,4 +1,3 @@
-// Every way a call start reaches the server, through the sign-in gate and then the Azure limit, as the server runs them.
 import { mkdtempSync, rmSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
@@ -27,7 +26,6 @@ afterEach(() => {
 
 interface Place { resolve?: Partial<ResolveOptions>; othersOnLoopback?: boolean; provider?: "azure" | "openai" }
 
-/** "gets a call", or the words the person reads and who said them. */
 function verdict(headers: Record<string, string>, place: Place = {}): string {
   const { auth, status, error } = resolveRequestAuth({ headers, method: "POST" } as unknown as IncomingMessage, {
     sessions, cookieName: COOKIE, streamPath: "/api/events", url: new URL(LIVE, "http://x"),

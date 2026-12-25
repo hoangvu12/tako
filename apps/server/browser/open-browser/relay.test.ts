@@ -31,7 +31,6 @@ function folderForAddresses(): string {
 const startRelay = (folder: string) => spawn(process.execPath, [RELAY], { env: { ...process.env, BROWSER_RELAY_DIR: folder, BROWSER_EXTENSION_BUILD: BUILD }, stdio: ["pipe", "pipe", "inherit"] });
 const hello = (build: string) => ({ hello: { browser: "chrome", instance: "profile1", build, userAgent: "Mozilla/5.0 Chrome/159.0.0.0" } });
 
-/** The person's browser with one open tab of each bot, as its extension answers for it. */
 async function openBrowserIn(folder: string) {
   const relay = startRelay(folder);
   const received: Command[] = [];

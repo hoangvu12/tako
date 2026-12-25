@@ -162,7 +162,6 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
     }
 
     if (method === "GET" && path === "/api/transcripts") {
-      // every conversation the person can open, newest page each, in one reply: what a client keeps so any chat opens at once
       const limit = url.searchParams.has("limit") ? pageSize(url.searchParams.get("limit")) : RECENT_PAGE;
       if (limit === null || limit === undefined) return json(res, 400, { error: "limit must be a non-negative whole number" });
       const wanted = url.searchParams.get("threads");
@@ -175,7 +174,6 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       };
       for (const shown of wireBots(store.bots)) {
         if (typeof shown.threadId === "string") add(shown.threadId);
-        // the conversation the bot's chat opens to, when another of its threads is current
         const main = shown.mainThreadId;
         if (typeof main === "string" && main !== shown.threadId && shown.tasks?.some((task) => task.threadId === main)) add(main);
       }

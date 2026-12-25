@@ -29,7 +29,6 @@ export function timelinePosts(timeline: unknown, knownHandle?: string): XPost[] 
   return posts;
 }
 
-/** Every `tweet_results.result` under a value, depth first; a promoted item inside a module is left out. */
 function tweetResults(value: unknown, depth = 0): Row[] {
   if (depth > 12) return [];
   if (Array.isArray(value)) return value.flatMap((item) => tweetResults(item, depth + 1));
@@ -51,7 +50,6 @@ export function findTimeline(data: unknown, depth = 0): unknown {
   return undefined;
 }
 
-/** A user as either shape; null without a handle. */
 export function toProfile(user: unknown): XProfile | null {
   if (!isRow(user)) return null;
   const legacy = isRow(user.legacy) ? user.legacy : {};

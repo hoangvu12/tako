@@ -1,4 +1,3 @@
-// Live calls' settings in config.json: schema, type and environment overrides, kept out of apps/server/config.ts.
 import { z } from "zod";
 
 export const LIVE_KEY_NEEDS_ENDPOINT = "Save the Azure endpoint first: a Live key works only with the endpoint it was saved for.";

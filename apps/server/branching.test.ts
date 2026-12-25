@@ -68,8 +68,6 @@ posixOnly("conversation branching e2e (fake ACP fleet)", () => {
       JSON.stringify({
         instances: {
           happy: { driver: "grokAgent", config: { cli: FAKE_CLI, fullAuto: true } },
-          // a second engine for the mid-thread model switch: same fake, its
-          // own instance, so it starts with no session cursor for the thread
           second: { driver: "grokAgent", config: { cli: FAKE_CLI, fullAuto: true } },
           hang: {
             driver: "grokAgent",
@@ -176,7 +174,6 @@ posixOnly("conversation branching e2e (fake ACP fleet)", () => {
         modelSelection: { instanceId: "hang", model: "fake-model" },
       });
 
-      // start a turn that will never finish on its own
       expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "first try" })).status).toBe(202);
       await waitFor(async () => (await getBot(created.id)).busy === true, "the hung turn to start");
 
@@ -200,7 +197,6 @@ posixOnly("conversation branching e2e (fake ACP fleet)", () => {
       expect(midTurn.status).toBe(409);
       expect((await getBot(created.id)).messages.filter((m: Msg) => m.text === "second try")).toHaveLength(0);
 
-      // Stopping the turn auto-runs the queued "sneaky second" (stop-then-steer), so that drained turn must be stopped too.
       expect((await api("POST", `/api/bots/${created.id}/interrupt`)).status).toBe(200);
       await waitFor(async () => {
         const b = await getBot(created.id);
@@ -259,8 +255,6 @@ posixOnly("conversation branching e2e (fake ACP fleet)", () => {
         return !b.busy && b.messages.filter((m: Msg) => m.role === "bot" && m.kind === "text").length >= 3;
       }, "the reply after switching back");
 
-      // the fake's reply is fixed, so the proof lives in the native protocol
-      // tee: the prompt each engine received must carry the history it lacks
       const bot = await getBot(created.id);
       const log = readFileSync(join(home, ".tako", "native", `${bot.threadId}.ndjson`), "utf8");
       const prompts = log

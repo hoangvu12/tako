@@ -1,4 +1,3 @@
-// `--json` prints a tool's result unchanged; plain output is a line per item.
 import { type ConnectableInstance, instanceReady } from "../../../packages/shared/model-providers.ts";
 import { EXIT, flag, parseCount, parseDuration, requiredFlag, usageError } from "./args.ts";
 import { newSendId, readMessage, resolveTarget, type Target, type VerbContext, type VerbOutcome } from "./context.ts";

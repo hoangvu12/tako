@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { createXClient, tregErrorFor, normalizeHandle, parsePostRef, toPost, X_MESSAGES, XResearchError } from "./x-research.ts";
 
-/** 2026-10-08T00:12:34Z */
 const CREATED = 1791418354;
 
 /** A row as anyapi's search answers it (treg's published example). */

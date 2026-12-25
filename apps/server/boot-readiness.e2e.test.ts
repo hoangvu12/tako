@@ -1,4 +1,3 @@
-// Real server, fake Claude CLI with a slow `auth status` (each probe may take up to its 8 s timeout).
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -75,8 +74,6 @@ it("answers on a later start while an engine CLI is still being probed, and runs
   const release = join(home, "release-auth");
   const dump = join(home, "fake-claude-dump.json");
   const server = await boot(home, { FAKE_CLAUDE_PROBE_LOG: probes, FAKE_CLAUDE_HOLD_AUTH: release });
-  // The probe the server is still waiting on is alive: health did not wait
-  // for it (the server would have killed it at its timeout first).
   let held = 0;
   await expect.poll(() => {
     held = existsSync(probes) ? Number(/^auth (\d+)$/m.exec(readFileSync(probes, "utf8"))?.[1] ?? 0) : 0;
@@ -132,7 +129,6 @@ it("starts the words a later start restored before a message sent while the engi
   const first = await boot(home);
   const [starter] = (await first.get("/api/bots?messages=0")).bots;
   await first.stop();
-  // Words still queued for the conversation when the last run stopped.
   const db = new DatabaseSync(join(home, "messages.db"));
   try {
     db.prepare("INSERT INTO chat_followups(id, kind, owner_id, thread_id, send_id, status, payload) VALUES (?, 'bot', ?, ?, NULL, 'pending', ?)")

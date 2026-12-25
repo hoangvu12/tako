@@ -86,7 +86,6 @@ export function createComputerChoice(deps: ComputerChoiceDeps) {
 
   return {
     alias: (botId: string, threadId: string): string | null => chosen(botId, threadId)?.alias ?? null,
-    /** The person's own device a chat works on. */
     deviceId: chosenDevice,
     chosenByThreadsOf: (botId: string): Set<string> => new Set(Object.entries(load()).filter(([pinned]) => pinned.startsWith(`${botId} `)).map(([, id]) => id)),
     of: (botId: string): Record<string, string> => Object.fromEntries(Object.entries(load()).filter(([pinned]) => pinned.startsWith(`${botId} `)).map(([pinned, id]) => [pinned.slice(botId.length + 1), id])),

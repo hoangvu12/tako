@@ -4,7 +4,6 @@ import type { HeldPush } from "./desktop-holds.ts";
 import type { PhonePushLog } from "./link.ts";
 
 const ready = new WeakSet<DatabaseSync>();
-/** the message database, with this module's tables made the first time each open one is used */
 function phonePushDb(): DatabaseSync {
   const db = openDb();
   if (!ready.has(db)) { ensurePhonePushTables(db); ready.add(db); }
@@ -31,7 +30,6 @@ function ensurePhonePushTables(db: DatabaseSync): void {
   `);
 }
 
-/** the held push as it was kept, or null for a row this code cannot send */
 function heldPush(text: string, desktops: string[]): HeldPush | null {
   try {
     const value = JSON.parse(text) as Partial<HeldPush> | null;
@@ -48,7 +46,6 @@ const list = (text: string): string[] => {
   } catch { return []; }
 };
 
-/** What phones were sent and still show, and pushes held for a desktop the person was at, in the message database. */
 export const phonePushLog: PhonePushLog = {
   load() {
     const db = phonePushDb();

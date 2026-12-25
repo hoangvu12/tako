@@ -11,7 +11,6 @@ const verifying = page({ title: "Just a moment...", text: "pastebin.com\nPerform
 const denied = page({ title: "Access denied", text: "Access denied. Your request was blocked.", textLength: 60, controls: 0, status: 403 });
 const captcha = page({ title: "Are you a robot?", text: "Please verify you are human", textLength: 40, iframes: ["https://www.google.com/recaptcha/api2/anchor?k=1"] });
 
-/** A page that answers with `pages` in turn (the last one repeats), with a clock that moves only when the ladder sleeps. */
 function site(pages: Array<HumanCheckPage | null>, { home = false, afterHome = [] as Array<HumanCheckPage | null>, afterReload = null as Array<HumanCheckPage | null> | null } = {}) {
   let t = 0;
   let queue = [...pages];

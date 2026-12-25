@@ -19,7 +19,6 @@ export function hearStateOf(status: DownloadState, ready: boolean, total: number
 
 export function localVoiceRoutes({ models = new ModelStore(), parakeet = new ModelStore({ dir: models.dir, files: PARAKEET_FILES }), engine = createVoiceProcess({ modelDir: models.dir, log: (line) => console.warn(line) }), runtimeAvailable = RUNTIME_FILES.length > 0 }: {
   models?: ModelStore;
-  /** The multilingual hearing model, fetched only when someone picks it. */
   parakeet?: ModelStore;
   engine?: VoiceProcess;
   runtimeAvailable?: boolean;

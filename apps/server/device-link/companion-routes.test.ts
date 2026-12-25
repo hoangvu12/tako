@@ -25,7 +25,6 @@ describe("credentials", () => {
 });
 
 describe("what the app may do", () => {
-  // Every request the phone apps make: if one fails, a phone screen is broken.
   const calls: Array<[string, string]> = [
     ["GET", "/api/health"],
     ["GET", "/api/config"],

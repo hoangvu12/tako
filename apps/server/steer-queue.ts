@@ -1,5 +1,3 @@
-// Mid-turn sends wait here off the transcript (else they become the active leaf mid-turn) and survive Stop: stop-then-steer is the feature.
-
 import { newId } from "./contracts.ts";
 import { chatFollowups, saveChatFollowup, settleChatFollowups } from "./message-db.ts";
 import { drainCoalesceHead } from "./admission.ts";
@@ -40,14 +38,10 @@ interface QueueEntry {
     callId?: string;
     fromApp?: Message["fromApp"];
     pointed?: Message["pointed"];
-    /** What the line points at with @; the turn that drains it reads them, checked again. */
     refs?: Message["refs"];
     reaction?: string;
     relayed?: boolean;
-    /** The person's row already in the transcript, steered into a turn that was stopped before it read it: it runs as
-     * it is, never as a second copy. */
     rowId?: string;
-    /** Bot ids picked from the @ list. */
     mentions?: string[];
   }>;
 }
@@ -63,8 +57,6 @@ export interface HeldSteerQueue {
   order: string[];
 }
 
-/** `owns`: whether the bot owns that chat now. A row for a chat its bot no longer owns, or for a chat already queueing
- * for another bot, is skipped and kept as it is: boot never throws on it and never drops it. */
 export function restoreSteeredMessages(owns: (botId: string, threadId: string) => boolean = () => true): void {
   queues.clear();
   for (const row of chatFollowups("bot")) {
@@ -148,7 +140,6 @@ export function queueSteeredMessage(
     ...(options.mentions?.length ? { mentions: options.mentions } : {}),
   };
   saveChatFollowup({ id, kind: "bot", ownerId: botId, threadId, payload: item });
-  // `first`: ahead of everything queued but the person's own messages sent before it.
   const ahead = options.first ? entry.items.findIndex((other) => other.peerAsk !== undefined || other.unattended === true || other.queuedAt > item.queuedAt) : -1;
   if (ahead < 0) entry.items.push(item);
   else entry.items.splice(ahead, 0, item);
@@ -183,7 +174,6 @@ export function isSteeredMessageQueued(botId: string, threadId: string, queueId:
   return entry?.botId === botId && entry.items.some((item) => item.messageId === queueId);
 }
 
-/** Entries leave the map before running, so racing settles never fire one queue twice; one coalesced group drains per settle. */
 export function drainSteeredMessages(
   store: SteerStore,
   run: (
@@ -264,7 +254,6 @@ export function drainSteeredMessages(
   }
 }
 
-/** Who sent it, provenance included: a bot's own work never merges with a person's texts, nor a spoken line with a typed one. */
 function coalesceIdentity(item: QueueEntry["items"][number]): string {
   if (item.peerAsk?.incident) return "incident";
   if (item.runsAlone) return `alone:${item.messageId}`;
@@ -299,7 +288,6 @@ export function cancelSteeredMessage(botId: string, messageId: string, expectedT
   return false;
 }
 
-/** The entry leaves first, so a racing settle cannot also dispatch these words; the caller must restore or settle it. */
 export function holdSteeredQueue(botId: string, threadId: string, queueId: string): HeldSteerQueue | null {
   const entry = queues.get(threadId);
   const selected = entry?.botId === botId ? entry.items.find((item) => !item.rowId && item.messageId === queueId) : undefined;

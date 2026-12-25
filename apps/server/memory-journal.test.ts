@@ -1,4 +1,3 @@
-// These tests simulate a bot's file tool with a plain write.
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -156,7 +155,6 @@ describe("journalMemoryWrite / readMemoryJournal", () => {
     expect(file.startsWith(JOURNAL_DIR)).toBe(true);
     // Windows has no POSIX mode bits: the write path sets them, the platform reports 0666.
     if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
-    // Windows has no POSIX mode bits: the write path sets them, the platform reports 0666.
     if (process.platform !== "win32") expect(statSync(JOURNAL_DIR).mode & 0o777).toBe(0o700);
   });
 
@@ -356,7 +354,6 @@ describe("turn boundary", () => {
     }
     await flushMemoryJournal(bot);
     expect(statSync(join(workspaceDir(bot), "memory", "log", "2026-11-14.md")).size).toBeGreaterThan(80_000);
-    // a full copy per append would be about 12 MB here
     expect(statSync(journalFile(bot)).size).toBeLessThan(1_500_000);
     const latest = readMemoryJournal(bot, 100);
     expect(latest.every((row) => row.before === null && row.canRevert && JSON.stringify(row).length < 4_000)).toBe(true);

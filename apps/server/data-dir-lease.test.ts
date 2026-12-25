@@ -60,10 +60,6 @@ describe("Tako data-directory lease", () => {
     const lease = acquireDataDirLease(dir);
     const stored = JSON.parse(readFileSync(join(dir, SERVER_LEASE_NAME), "utf8"));
 
-    // boot/uptime identify which boot wrote the record, so a pid recycled
-    // across a restart cannot be mistaken for a live owner, and ns/start which
-    // pid namespace and process, so a container's reused pid cannot either.
-    // Each is null where the platform does not expose it.
     const { boot, ns, start, ...rest } = stored;
     expect(rest).toEqual({
       version: 1,

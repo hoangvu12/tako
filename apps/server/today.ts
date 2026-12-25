@@ -1,6 +1,3 @@
-// What a person's bots finished in a window, what only the person can fix,
-// and the time it saved, computed on each read from the transcript rows and
-// routine runs the server already keeps.
 import { isPersistentQuestionCard, type QuestionRequestCardData } from "../../packages/shared/ask-question.ts";
 import type { TurnDigest } from "../../packages/shared/digest.ts";
 import { isClientCancellation } from "../../packages/shared/client-cancel.ts";
@@ -33,12 +30,9 @@ export interface TodaySources {
   bots: ReadonlyArray<{ id: string; threadId: string; tasks?: ReadonlyArray<{ threadId: string }>; modelSelection?: { instanceId: string } }>;
   routines: { listRoutines(): ReadonlyArray<{ botId: string }>; listRuns(from?: number): readonly RunRecord[] } | null;
   engines: ReadonlyArray<{ instanceId: string; snapshot?: { state: string; authenticated?: boolean } }>;
-  /** Work parked on a question for the person (a NEEDS INPUT line rather than a card); one its requester decides
-   * (`decide`) waits on no person. */
   parked: ReadonlyArray<{ id: string; botId: string; threadId: string; question?: string; decide?: unknown; createdAt: number }>;
 }
 
-/** Place failures a person fixes by changing a setting or plan; the rest pass or retry by themselves. */
 const OWNER_PLACES: ReadonlySet<PlaceState> = new Set([
   "cc-cannot", "cc-tools-off", "cc-sign-in", "cc-no-hours", "cc-at-once", "cc-ended", "cc-on-my-cloud", "cc-needs-key",
   "browser-off", "browser-cannot", "vm-cannot",
@@ -55,7 +49,6 @@ const RUN_SETTLES_MS = 60_000;
 const APP_WORD_CHARS = 5;
 
 type Owner = { botId: string };
-/** A card's fields that tell a question for the person from an approval, a receipt or an offer to switch engines. */
 type QuestionCard = NonNullable<Parameters<typeof isPersistentQuestionCard>[0]> & {
   requestId?: string; title?: string; subtitle?: string; questionRequest?: QuestionRequestCardData; outboundRequest?: unknown; quotaSwitch?: unknown;
   teamMemoryRequest?: unknown; autoApplied?: boolean;
@@ -95,7 +88,6 @@ function runEnd(run: RunRecord, now: number): number | null {
   return run.status === "cancelled" ? null : now;
 }
 
-/** A question card the harness made carries the question as its subtitle, under a generic title. */
 function questionText(card: QuestionCard): string {
   return plainTitle(card.questionRequest?.questions?.[0]?.question || (card.requestType === "question" && card.subtitle) || card.title || card.subtitle || "");
 }

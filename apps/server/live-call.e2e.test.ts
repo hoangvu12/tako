@@ -96,21 +96,17 @@ posixOnly("Live call e2e", () => {
             environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]), FAKE_CLAUDE_TEXT_ROUTES: titleRoutes },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
-          // pauses after its tool result until steerGate exists, so a request spoken then is steered into the running turn
           steer: {
             driver: "claudeAgent",
             environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: steerGate },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
-          // cannot steer and never finishes: a request made while it works waits in the queue
           acp: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "hang" }, config: { cli: FAKE_ACP, fullAuto: true } },
-          // parks its turn on a question and can steer, but refuses while queueSteerGate exists
           codexQueue: {
             driver: "codex",
             environment: { FAKE_CODEX_MODE: "question", FAKE_CODEX_ASK_HOLD: "1", FAKE_CODEX_STEER_ERROR_FILE: queueSteerGate },
             config: { cli: FAKE_CODEX },
           },
-          // every turn asks permission to run a command
           asks: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "permission" }, config: { cli: FAKE_ACP, fullAuto: false } },
           questions: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "question" }, config: { cli: FAKE_ACP, fullAuto: false } },
         },
@@ -134,7 +130,6 @@ posixOnly("Live call e2e", () => {
     });
     child.stdout!.on("data", (chunk) => (output += chunk));
     child.stderr!.on("data", (chunk) => (output += chunk));
-    // Generous: a loaded machine can take most of a minute to boot the harness.
     const deadline = Date.now() + 90_000;
     for (;;) {
       try {
@@ -227,7 +222,6 @@ posixOnly("Live call e2e", () => {
       const logged = spokenTurnsLogged();
       live.emit(session.id, { type: "session.input_transcript.delta", delta: "spell the word banana", start_ms: 100, end_ms: 900 });
       live.emit(session.id, { type: "session.delegation.created", offset_ms: 950, delegation: { id: "del_q", target: "client", type: "delegation" } });
-      // a line said while the bot works steers by default: it is in the chat at once, and this engine takes it next
       const shown = await sse.until(
         (frame) => frame.kind === "message" && frame.threadId === bot.threadId && frame.message?.text === "spell the word banana",
         20_000,
@@ -257,7 +251,6 @@ posixOnly("Live call e2e", () => {
       await expect.poll(() => isBusy(bot.id), { timeout: 20_000 }).toBe(true);
       live.emit(session.id, { type: "session.input_transcript.delta", delta: "and the tests", start_ms: 2_000, end_ms: 2_800 });
       live.emit(session.id, { type: "session.delegation.created", offset_ms: 2_850, delegation: { id: "del_b", target: "client", type: "delegation" } });
-      // shown at once, with no queue card to cancel: it runs once the first turn ends
       await sse.until((frame) => frame.kind === "message" && frame.threadId === bot.threadId && frame.message?.text === "and the tests" && frame.message?.steered === true, 20_000);
       const logged = spokenTurnsLogged();
       await post(`/api/bots/${bot.id}/interrupt`, {});
@@ -313,13 +306,11 @@ posixOnly("Live call e2e", () => {
 
       live.emit(session.id, { type: "session.input_transcript.delta", delta: "steer these queued words", start_ms: 100, end_ms: 900 });
       live.emit(session.id, { type: "session.delegation.created", offset_ms: 950, delegation: { id: "del_queue_steer", target: "client", type: "delegation" } });
-      // a steer this engine refuses right now still shows the line at once, with no queue card, and keeps the call's id
       const line = { text: "steer these queued words", steered: true, via: "call", callId: call.callId };
       await sse.until((frame) => frame.kind === "message" && frame.threadId === bot.threadId && frame.message?.text === line.text, 20_000);
       expect((await lines()).find((m) => m.text === line.text)).toMatchObject(line);
       rmSync(queueSteerGate, { force: true });
     } finally {
-      // the shown line runs once the first turn stops, so stop that one too
       await expect.poll(async () => { await post(`/api/bots/${bot.id}/interrupt`, { threadId: bot.threadId }); return isBusy(bot.id); }, { timeout: 20_000, interval: 500 }).toBe(false);
       if (callId) await post("/api/live/call/end", { callId });
       sse.close();
@@ -423,7 +414,6 @@ posixOnly("Live call e2e", () => {
       const lines = async (): Promise<Line[]> => ((await (await fetch(`${base}/api/threads/${bot.threadId}/messages`)).json()) as { messages: Line[] }).messages;
       const original = (await lines()).find((m) => m.card?.requestId)!;
       expect((await post(`/api/bots/${bot.id}/interrupt`, { threadId: bot.threadId })).status).toBe(200);
-      // Stop ends the turn; a loaded CI runner can take longer than a few seconds to wind the fake engine down.
       await expect.poll(() => isBusy(bot.id), { timeout: 15_000 }).toBe(false);
       live.emit(session.id, { type: "session.input_transcript.delta", delta: "Green", start_ms: 5_000, end_ms: 5_300 });
       live.emit(session.id, { type: "session.delegation.created", offset_ms: 5_400, delegation: { id: "del_late", target: "client" } });
@@ -480,7 +470,6 @@ posixOnly("Live call e2e", () => {
     }
   }, 40_000);
 
-  // The first call's missing title is checked only after the second's title arrives: an event, not a clock.
   it("names a call from what was asked on it when generated titles are on, and never one that ended while they were off", async () => {
     const quiet = await createBot();
     const named = await createBot();
@@ -588,7 +577,6 @@ posixOnly("Live calls for everyone, with the person's own OpenAI key", () => {
       headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    // SAFETY: test-only JSON bodies, checked field by field below.
     return { status: res.status, body: await res.json().catch(() => null) as any };
   };
 
@@ -600,7 +588,6 @@ posixOnly("Live calls for everyone, with the person's own OpenAI key", () => {
     mkdirSync(dataDir, { recursive: true });
     writeFileSync(join(dataDir, "config.json"), JSON.stringify({
       instances: {
-        // Pin the fleet's other defaults so this never probes an installed CLI.
         ...Object.fromEntries(["codex", "cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
         claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" } },
       },

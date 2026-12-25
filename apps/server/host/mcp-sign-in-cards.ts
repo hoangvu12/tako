@@ -1,7 +1,3 @@
-// A chat's Sign in card for an MCP server: the connector card every client already draws, with source "mcp". The
-// sign-in's owner is the card (cardOwner), so any device that can see the card may follow it and a second tap reuses the
-// waiting sign-in. Its end settles the card and resumes the bot even when nobody polls. The authorization URL carries the
-// OAuth state: it goes only to the client that asked for it, never into a message or a stored card.
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 
@@ -26,28 +22,20 @@ const appLabel = (slug: string): string =>
 export interface McpSignInCardDeps {
   store: CardStore;
   addedOrOwnServer(name: string): unknown;
-  /** The sign-ins every bot uses. */
   mcpOAuth: McpOAuthManager;
-  /** The https addresses this home is reached at; unset ones are skipped. */
   publicOrigins(): ReadonlyArray<string | null | undefined>;
   language(threadId: string): string | undefined;
-  /** Answers the turn parked on this card; false while no turn waits on it. */
   answer(threadId: string, messageId: string, text: string): boolean;
-  /** A newer card replaced `from`: a turn parked on it waits on `to`. */
   followCard(threadId: string, from: string, to: string): void;
-  /** A sign-in finished: whatever shows sign-in state refreshes. */
   changed(): void;
 }
 
 type McpCard = Message & { connector: ConnectorCardData };
 type Reply = { status: number; body: Record<string, unknown> };
 type Refusal = { status: number; error: string };
-/** Why no card can sign in to a server any more, in the language asked for. */
 type Unreachable = { status: number; reason(language: string | undefined): string };
 
 const NO_CARD: Reply = { status: 404, body: { error: "no such connection request" } };
-/** Why a sign-in that ended without one sends the card back to "required". A cancelled one needs no reason: it was
- * replaced, set aside, or refused before the browser opened. */
 const ENDED: Partial<Record<McpSignInPhase, ServerLineKey>> = { expired: "server.mcp.signIn.expired", failed: "server.mcp.signIn.failed" };
 
 export const isMcpSignInCard = (message: Message | undefined): message is McpCard =>
@@ -62,13 +50,11 @@ function cardAt(store: Pick<CardStore, "messagesFor">, owner: string): { threadI
   return isMcpSignInCard(card) ? { threadId, card } : null;
 }
 
-/** A card's sign-in stays wanted while the card is there and not set aside. */
 export function isCardOwnerLive(store: Pick<CardStore, "messagesFor">, owner: string): boolean {
   const at = cardAt(store, owner);
   return Boolean(at && !at.card.connector.dismissed);
 }
 
-/** What the bot hears when the person signs in: the turn it resumes mounts the server with the new sign-in if it is on. */
 const signedInText = (name: string, on: boolean) => (on
   ? `Tako app MCP sign-in: the person signed in to ${name}. Its tools are yours from this turn. Continue the task that paused for this sign-in. Do not ask them to sign in again.`
   : `Tako app MCP sign-in: the person signed in to ${name}, but it is off, so its tools aren't yours yet. Call mcp_server with action enable, then continue the task that paused for this sign-in. Do not ask them to sign in again.`);
@@ -115,8 +101,6 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
     return auth.scopes.includes("admin") ? null : serverLine(language, "server.mcp.signIn.adminOnly", { label });
   }
 
-  /** Where the person's browser comes back after the provider's page: this computer's loopback listener, or this home's
-   * public https address. */
   function browserFor(auth: RequestAuth, req: IncomingMessage, label: string, language: string | undefined): McpSignInBrowser | Refusal {
     if (auth.kind === "loopback" && auth.companionDevice) {
       // A phone paired to this computer reaches it only through the companion, so its browser can never reach a loopback port.
@@ -160,8 +144,6 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
     return { status: 200, body: { url: started.authorizationUrl } };
   }
 
-  /** A card whose server went away (removed, or no longer one a sign-in reaches) can never finish: it says why, and the
-   * bot hears it once. */
   function unreachable(threadId: string, card: McpCard, server: Unreachable): Reply {
     const error = server.reason(deps.language(threadId));
     patch(threadId, card.id, { status: "failed", error });
@@ -170,7 +152,6 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
     return { status: server.status, body: { error } };
   }
 
-  /** Idempotent: a card already resumed, or one no turn waits on yet, is left as it is. False: nothing to resume. */
   function resume(threadId: string, id: string): boolean {
     const card = find(threadId, id);
     if (!card || card.connector.dismissed || card.connector.status !== "connected") return false;
@@ -193,7 +174,6 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
     const server = current(name);
     const connected = !("reason" in server) && deps.mcpOAuth.authState(name, server.url) === "signed-in";
     if (connected) signedIn(threadId, card.id);
-    // A card can say "authorizing" with no sign-in behind it: the server restarted while it waited.
     if (!connected && card.connector.status === "authorizing" && !deps.mcpOAuth.waiting(name, cardOwner(threadId, card.id))) {
       patch(threadId, card.id, { status: "required", error: serverLine(deps.language(threadId), "server.mcp.signIn.expired") });
     }
@@ -210,8 +190,6 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
   }
 
   return {
-    /** Shows the person a Sign in card for a server the bot can't use until they sign in. An earlier open card this bot
-     * showed for the same server is set aside, so the chat shows one. */
     request(at: { bot: { name: string }; threadId: string; from?: Message["from"] }, name: string, server: StoredRemoteMcpServer): { posted: true } | Refusal {
       const replaced: string[] = [];
       for (const old of store.messagesFor(at.threadId)) {
@@ -234,7 +212,6 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
       return { posted: true };
     },
 
-    /** The card's authorize, status, resume and dismiss, as the connector-card routes take them. */
     async route(action: string, method: string, at: { auth: RequestAuth; req: IncomingMessage; threadId: string; message: Message }): Promise<Reply> {
       const card = at.message;
       if (!isMcpSignInCard(card)) return NO_CARD;
@@ -247,7 +224,6 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
       return { status: 405, body: { error: "method not allowed" } };
     },
 
-    /** McpOAuthManager's onSettled: a card's sign-in ended. */
     settled(name: string, phase: McpSignInPhase, owner: string): void {
       const at = cardAt(store, owner);
       if (!at || at.card.connector.slug !== name || at.card.connector.dismissed) return;
@@ -257,7 +233,6 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
       patch(at.threadId, at.card.id, { status: "required", error: reason ? serverLine(deps.language(at.threadId), reason) : undefined });
     },
 
-    /** What a turn that parked after the person already answered the card hears; null while there is nothing to hear. */
     parkedAnswer(card: ConnectorCardData): string | null {
       if (card.superseded || card.resumed) return null;
       if (card.status === "connected") return signedInTextNow(card.slug);

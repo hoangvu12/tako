@@ -371,8 +371,6 @@ it("T6 continues a person's step-capped turn in place on the same root", async (
   }
 }, hostTimeout(150_000));
 
-// The host fallback (an Auto turn on the person's own desktop) exists on macOS and Windows only.
-
 const failedLines = async (f: any, threadId: string) => (await f.messages(threadId))
   .filter((message: any) => message.kind === "activity" && String(message.tool?.name ?? "").startsWith("error:"));
 

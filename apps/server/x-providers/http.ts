@@ -45,7 +45,6 @@ export function parseJson(text: string): unknown {
 
 const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " ", mdash: "—", ndash: "–", hellip: "…" };
 
-/** Tags out, entities decoded, white space as written. */
 export function htmlText(html: string): string {
   return html
     .replace(/<br\s*\/?>/gi, "\n")

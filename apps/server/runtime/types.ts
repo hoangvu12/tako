@@ -1,4 +1,3 @@
-// The job runtime's public types: one record for every hand-off between bots, one lifecycle, one wake lane.
 import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import type { StoppedBy } from "../../../packages/shared/bot-work.ts";
 import type { PassedOnMessage } from "../../../packages/shared/wire.ts";
@@ -311,8 +310,6 @@ export interface Owner {
   runId?: string;
 }
 
-/** Display names the envelope needs. The host owns names; the runtime
- * owns ids. */
 export interface EnvelopeNames {
   requester: string;
   assignee: string;

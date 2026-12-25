@@ -139,7 +139,6 @@ export const SENTINEL_INTERVAL_SECONDS = 120;
 
 export type SentinelServiceSpec = Pick<ServiceSpec, "node" | "script" | "dataDir" | "home"> & {
   out: string;
-  /** `node` is the desktop app's own executable, run as Node. */
   electronRunAsNode?: boolean;
 };
 
@@ -277,7 +276,6 @@ export function sentinelUnitCommand(text: string): { node: string; script: strin
   } else {
     const exec = /^ExecStart=(.*)$/m.exec(text);
     if (!exec) return null;
-    // undo systemdQuoted: escapes, then the doubled % and $
     args = [...exec[1]!.matchAll(/"((?:[^"\\]|\\.)*)"|(\S+)/g)]
       .map((m) => (m[1] !== undefined ? m[1].replace(/\\(.)/g, "$1").replace(/%%/g, "%").replace(/\$\$/g, "$") : m[2]!));
   }

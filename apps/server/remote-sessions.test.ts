@@ -359,7 +359,6 @@ describe("pairing", () => {
       body: JSON.stringify({ credential: opened.credential, deviceName: "Pixel 9", pairRequestId: "11111111-2222-4333-8444-555555555555" }),
     });
     expect(paired.status).toBe(200);
-    // Exactly the fields android/core's PairResponseSerializer requires.
     expect(typeof paired.body.token).toBe("string");
     expect(paired.body.token.startsWith("tako_sess_")).toBe(true);
     expect(paired.body.serverName).toBe(opened.serverName);

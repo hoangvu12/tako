@@ -1,32 +1,21 @@
-// A one-on-one turn that stopped because an app needs reconnecting is carried on by itself once the person reconnects it:
-// the person should never have to type "reconnected". A turn waits on an app when a tool call came back refused for its
-// sign-in ("reconnect Notion in Connect apps"), or when its last words say the app needs reconnecting while the app's
-// sign-in is in fact one to redo. Each wait carries on once, within a day, and only while the chat is idle.
 import type { RuntimeEvent } from "../contracts.ts";
 
 export const RECONNECT_WAIT_MS = 24 * 60 * 60_000;
 const START_DELAY_MS = 400;
 const REFUSED = /reconnect (.{1,80}?) in Connect apps/giu;
 
-/** An app the bot's servers include whose sign-in is one to redo: its server's name and the name a person reads. */
 export interface NeedsReconnect { server: string; label: string }
 
 export interface ReconnectResumeDeps {
-  /** The bot of a one-on-one chat this may carry on, or null. */
   botOf(threadId: string): string | null;
-  /** The bot's apps whose sign-in has to be redone right now. */
   needing(botId: string): readonly NeedsReconnect[];
-  /** Something waits on the person, a message of theirs is queued, or the chat is busy. */
   held(threadId: string): boolean;
-  /** Starts the next turn with a note only the bot reads. */
   carryOn(botId: string, threadId: string, note: string): Promise<unknown>;
-  /** The quiet line the person sees, "Reconnected, carrying on". */
   line(threadId: string): void;
   now?(): number;
   later?: (run: () => void, ms: number) => void;
 }
 
-/** The app names a tool's refusal asks the person to reconnect. */
 export function refusedApps(output: string): string[] {
   return [...output.matchAll(REFUSED)].map((match) => match[1]!.trim().toLowerCase());
 }
@@ -43,7 +32,6 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
   const later = deps.later ?? ((run: () => void, ms: number) => { setTimeout(run, ms).unref?.(); });
   const turns = new Map<string, Turn>();
   const waits = new Map<string, Wait>();
-  /** Threads whose next turn is the carry-on this started, so its start keeps nothing else. */
   const ours = new Set<string>();
 
   function settle(threadId: string, turn: Turn): void {
@@ -64,7 +52,6 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
     onEvent(event: RuntimeEvent): void {
       const { threadId } = event;
       if (event.type === "turn.started") {
-        // the person wrote again (or anything else started): the chat moved on from the wait
         if (ours.has(threadId)) ours.delete(threadId);
         else waits.delete(threadId);
         turns.set(threadId, { refused: new Set(), text: "" });
@@ -83,7 +70,6 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
       }
     },
 
-    /** The person finished reconnecting this server: every chat waiting on it carries on, once. */
     reconnected(server: string): void {
       for (const [threadId, wait] of waits) {
         if (!wait.servers.has(server)) continue;
@@ -99,7 +85,6 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
       }
     },
 
-    /** The chats waiting on a reconnect, for tests and diagnostics. */
     waiting(): string[] {
       return [...waits.keys()];
     },

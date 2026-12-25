@@ -16,9 +16,7 @@ export const FILE_PART_BYTES = 8 * 1024 * 1024;
 const MAX_FILES = 200_000;
 const PARTIAL_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const SHA = /^[a-f0-9]{64}$/u;
-/** A bot's own folder or one of its conversations' folders, and a path below it. */
 const PLACE = /^(?:workspaces\/[\w-]{1,128}|task-workspaces\/[\w-]{1,128}\/[\w-]{1,200})\/./u;
-/** Carried otherwise: memory (merged), skills (by their own route), and the skill links engines read. */
 const CARRIED_OTHERWISE = /^workspaces\/[\w-]{1,128}\/(?:MEMORY\.md$|memory(?:\/|$)|skills(?:\/|$))|^(?:workspaces\/[\w-]{1,128}|task-workspaces\/[\w-]{1,128}\/[\w-]{1,200})\/\.(?:claude|agents|grok)(?:\/|$)/u;
 
 export interface BotFile { path: string; size: number; sha256: string }
@@ -29,7 +27,6 @@ export interface MoveFilesDeps {
   owner(auth: RequestAuth): CloudOwner | null;
 }
 
-/** Whether a move carries the file at this data-folder path as a bot file. */
 export function movedFilePath(path: string): boolean {
   return PLACE.test(path) && validRelative(path) && !CARRIED_OTHERWISE.test(path) && !omittedFromWorkspaceBackup(path) && !path.split("/").includes("node_modules");
 }
@@ -81,7 +78,6 @@ function space(dataDir: string): { freeBytes: number; volumeBytes: number } | nu
 const staging = (dataDir: string) => join(dataDir, "tmp", "move-files");
 const partialPath = (dataDir: string, sha256: string, size: number) => join(staging(dataDir), `${sha256}-${size}.partial`);
 
-/** Partial files a move left more than a day ago. */
 async function tidyPartials(dataDir: string, now = Date.now()): Promise<void> {
   const folder = staging(dataDir);
   for (const name of await readdir(folder).catch(() => [] as string[])) {
@@ -184,7 +180,6 @@ async function takePart(deps: MoveFilesDeps, req: IncomingMessage, query: z.infe
   return { status: 201, body: { stored: true } };
 }
 
-/** False when the path is not this route. */
 export async function moveFilesRoute(deps: MoveFilesDeps, { req, res, path, method, url, auth, json }: RouteContext): Promise<boolean> {
   if (path !== "/api/cloud-send/files") return false;
   res.setHeader("cache-control", "no-store");

@@ -14,7 +14,6 @@ export interface ThreadTailRows extends ThreadRows {
 
 export const rowToMessage = (row: { json: string }): Message => JSON.parse(row.json) as Message;
 
-/** A stored row's JSON, or null (logged) when it is unreadable: rows read at every boot must never stop the server starting. */
 export function readableJson<T>(raw: string, what: string): T | null {
   try { return JSON.parse(raw) as T; } catch {
     console.warn(`[messages] skipped unreadable ${what}`);
@@ -22,7 +21,6 @@ export function readableJson<T>(raw: string, what: string): T | null {
   }
 }
 
-/** The `limit` rows stored before `beforeId`, oldest first, or null when the thread holds no such row. */
 export function threadRowsBefore(database: DatabaseSync, threadId: string, beforeId: string, limit: number): Required<ThreadTailRows> | null {
   const at = database.prepare("SELECT rowid FROM messages WHERE thread_id = ? AND id = ?").get(threadId, beforeId) as { rowid: number } | undefined;
   if (!at) return null;

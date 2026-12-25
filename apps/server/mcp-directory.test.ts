@@ -337,7 +337,6 @@ describe("describe_tool on a huge schema", () => {
     const group = (name: string) => ({ type: "object", description: `${name} filters.`, properties: Object.fromEntries(Array.from({ length: 20 }, (_, index) => [`${name}_${index}`, leaf(index)])) });
     return { type: "object", required: ["company_id"], properties: { company_id: { type: "string", description: "The company." }, ...Object.fromEntries(groups.map((name) => [name, group(name)])) } };
   };
-  /** Too big even without a single description: hundreds of enum fields. */
   const structural = (perGroup: number) => {
     const leaf = { type: "string", enum: ["one", "two", "three", "four", "five", "six"] };
     const group = (name: string) => ({ type: "object", properties: Object.fromEntries(Array.from({ length: perGroup }, (_, index) => [`${name}_${index}`, leaf])) });

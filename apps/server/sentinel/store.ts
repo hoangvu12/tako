@@ -9,18 +9,14 @@ import type { Issue, Observation } from "./types.ts";
 export const ISSUES_FILE = "issues.jsonl";
 export const STATE_FILE = "state.json";
 
-/** Bump when state.json changes shape: another version's state is dropped and the next scan starts over. */
 export const STATE_VERSION = 2;
 
 export interface SentinelState {
   version: typeof STATE_VERSION;
   lastScanAt: number | null;
-  /** What the sources looked like at the last scan; equal means nothing to do until queueDueAt. */
   fingerprint: string | null;
-  /** When the earliest wait still pending at the last scan crosses the queue-wait threshold, with no file changing. */
   queueDueAt: number | null;
   logs: Record<string, LogOffset>;
-  /** Kept only while a later scan could still see the same occurrence again. */
   seen: Record<string, number>;
 }
 
@@ -36,7 +32,6 @@ export function readState(out: string): SentinelState {
   try {
     const parsed = JSON.parse(readFileSync(join(out, STATE_FILE), "utf8")) as Partial<SentinelState>;
     if (!isRecord(parsed) || parsed.version !== STATE_VERSION) return emptyState();
-    // a damaged field starts the whole state over rather than failing every scan
     if (!isRecord(parsed.logs) || !isRecord(parsed.seen)) return emptyState();
     if (parsed.lastScanAt !== null && !(typeof parsed.lastScanAt === "number" && Number.isFinite(parsed.lastScanAt))) return emptyState();
     if (typeof parsed.fingerprint !== "string" && parsed.fingerprint !== null) return emptyState();
@@ -78,7 +73,6 @@ export function markCounted(state: SentinelState, observations: readonly Observa
   for (const observation of observations) recordSeen(state, observation);
 }
 
-/** Idempotent: running the same observations twice changes nothing the second time. */
 export function upsertIssues(issues: Map<string, Issue>, state: SentinelState, observations: readonly Observation[]): { touched: Set<string>; added: number } {
   const touched = new Set<string>();
   let added = 0;

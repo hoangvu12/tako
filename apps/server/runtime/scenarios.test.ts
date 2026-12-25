@@ -55,7 +55,6 @@ function world(limits: Partial<Limits> = {}, ports: { outward?: boolean } = {}):
   return w;
 }
 
-/** The host process dies and comes back on the same database. */
 function reopen(w: World): void {
   w.rt.close();
   w.runner.reboot();
@@ -1620,7 +1619,6 @@ describe("§5 outward / §2 continuing in place", () => {
     expect(get(w, root.id).status).toBe("completed");
     invariants(w);
 
-    // An override, not throwOnce: reboot() clears a one-shot throw.
     const v = world();
     const vroot = beginChief(v);
     v.runner.outward = () => { throw new Error("activity rows locked"); };

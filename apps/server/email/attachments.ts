@@ -1,5 +1,3 @@
-// Files a bot attaches to a message it sends: only its own made files (a document exported as a file, an attachment it
-// saved from mail), never any other path on this computer.
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, sep } from "node:path";
@@ -32,7 +30,6 @@ export function fileNow(path: string): Attachment | null {
   } catch { return null; }
 }
 
-/** The files to attach, or what is wrong with the list in the bot's words. */
 export function emailAttachments(paths: unknown, roots: readonly string[]): { ok: true; files: Attachment[] } | { ok: false; error: string } {
   if (paths === undefined) return { ok: true, files: [] };
   if (!Array.isArray(paths) || paths.length > ATTACHMENTS_MAX || paths.some((path) => typeof path !== "string" || !path)) {

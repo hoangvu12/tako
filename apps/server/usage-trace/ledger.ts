@@ -1,5 +1,3 @@
-// The usage ledger read for traces: streamed, and cached per month file. The ledger only grows, so a later read parses just
-// the lines appended since the last one.
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -39,7 +37,6 @@ async function readFrom(file: string, start: number, into: UsageRow[]): Promise<
   return Math.min(consumed, start + stream.bytesRead);
 }
 
-/** One read per file at a time: two overlapping reads would both append the same new lines to the cached rows. */
 function monthRows(file: string): Promise<UsageRow[]> {
   const pending = loading.get(file);
   if (pending) return pending;
@@ -66,7 +63,6 @@ async function loadMonth(file: string): Promise<UsageRow[]> {
   return rows;
 }
 
-/** Ledger rows booked between `from` and `to`, oldest first. */
 export async function ledgerRows(dataDir: string, from: number, to: number): Promise<UsageRow[]> {
   const out: UsageRow[] = [];
   for (const month of monthsBetween(new Date(from), new Date(to))) {

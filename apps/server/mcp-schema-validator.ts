@@ -30,14 +30,10 @@ export function compileToolSchema(schema: Record<string, unknown>, options: { al
   catch { throw new Error("MCP tool schema could not be validated; check its constraints, formats, and references"); }
 }
 
-/** Compiled validators by schema text, newest last: a turn mounts the same servers as the one before, and compiling
- * costs milliseconds of the server's one thread per tool. A validator keeps no state between its synchronous calls. */
 const compiled = new Map<string, ValidateFunction>();
 let compiledBytes = 0;
 const COMPILED_BYTES_MAX = 8 * 1024 * 1024;
 
-/** A configured server's tool schema. Where strict compilation refuses it, its copy without what asserts nothing is
- * compiled instead, so a refusal still means a constraint this checker cannot hold. */
 export function compileServerToolSchema(schema: Record<string, unknown>): ValidateFunction {
   const key = JSON.stringify(schema);
   const cached = compiled.get(key);

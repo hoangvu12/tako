@@ -50,7 +50,6 @@ describe("TurnStops", () => {
     stops.note(event({ type: "turn.started", turnId: "turn-1" }));
     stops.note(event({ type: "runtime.error", turnId: "turn-1", message: limit }));
     expect(stops.failureCause({ threadId: "t1", turnId: "turn-1", ok: false, stopReason: "quota" })).toBe(limit);
-    // a turn that left no error has only its stop reason, never as a bare token; a blank one says nothing
     const quota = stops.failureCause({ threadId: "t1", turnId: "turn-2", ok: false, stopReason: " quota " });
     expect(quota).toBe("The engine stopped without saying why (stop reason: quota).");
     expect(classifyError({ text: quota! }).reason).toBe("quota");

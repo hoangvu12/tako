@@ -1,12 +1,6 @@
-// A one-on-one turn that ends with its checklist still open is carried on by itself with the rest of the list, as long
-// as each turn closes at least one item: an engine's step limit, a long run that ended early, or a bot that stopped to
-// ask whether to go on never leaves 84 of 94 people unmessaged. A paused list (a site's rate limit) waits out the pause
-// first. The person's Stop, a sign-in or setup the engine needs, a turn waiting on the person and a turn that closed
-// nothing all leave it alone.
 import type { RuntimeEvent } from "../contracts.ts";
 import { closed, counts, openItems, progressLine, type Checklist } from "../batch-checklist.ts";
 
-/** Each carry-on has closed at least one item, so a list ends; this bounds a list whose items keep coming back. */
 export const MAX_BATCH_CONTINUES = 200;
 export const MAX_PAUSES_IN_A_ROW = 6;
 const NOTE_ITEMS_MAX = 40;
@@ -51,7 +45,6 @@ export function createBatchContinue(deps: BatchContinueDeps) {
   };
 
   return {
-    /** The list is open and this guard carries it: the cut-off continuation leaves the thread to it. */
     active(threadId: string): boolean {
       const botId = deps.botOf(threadId);
       return botId !== null && openList(botId, threadId) !== null;
@@ -68,7 +61,6 @@ export function createBatchContinue(deps: BatchContinueDeps) {
         const previous = threads.get(threadId);
         if (!botId) { threads.delete(threadId); return; }
         const list = deps.read(botId, threadId);
-        // a turn the person started begins a new chain; ours keeps counting
         const chain = previous?.ours ? previous : { continues: 0, pauses: 0 };
         threads.set(threadId, { botId, closedAtStart: closed(list), ours: false, continues: chain.continues, pauses: chain.pauses, pausedUntil: 0 });
         pauses.delete(threadId);

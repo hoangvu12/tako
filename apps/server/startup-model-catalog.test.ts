@@ -15,7 +15,6 @@ const CACHED: ModelCatalog = {
   default: "cached-model",
   options: [{ id: "cached-model", label: "Cached" }],
 };
-/** Saved by a run long enough ago that a later start reads the list again. */
 const STALE = { checkedAt: Date.now() - STARTUP_MODEL_CACHE_FRESH_MS };
 const FRESH: ModelCatalog = {
   default: "fresh-model",
@@ -101,7 +100,6 @@ const acpSupport = (resolveModels: () => Promise<ModelCatalog>): AcpSupport => (
 async function settledSoon(promise: Promise<unknown>): Promise<boolean> {
   let settled = false;
   void promise.then(() => { settled = true; }, () => { settled = true; });
-  // create() and registry.load() queue a few already-resolved awaits; a refresh still on the gate never settles inside this drain.
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
   return settled;
 }
@@ -177,7 +175,6 @@ describe("startup model catalogs", () => {
     expect(refreshes).toBe(0);
     await (open("timed-old", STARTUP_MODEL_CACHE_FRESH_MS).opened as { pending: Promise<void> }).pending;
     expect(refreshes).toBe(1);
-    // A clock set back is no proof the list is fresh, and another build's CLIs may list other models.
     await (open("timed-ahead", -60_000).opened as { pending: Promise<void> }).pending;
     expect(refreshes).toBe(2);
     await (open("timed-build", 0, "0.0.1 an older image").opened as { pending: Promise<void> }).pending;
@@ -195,7 +192,6 @@ describe("startup model catalogs", () => {
     await (open() as { pending: Promise<void> }).pending;
     expect(refreshes).toBe(1);
 
-    // A key saved in a server's first run: the bots exist by then, and the engine has opened once already.
     rmSync(join(DATA_DIR, "bots.json"), { force: true });
     const firstRun = () => openStartupModelCatalog({ instanceId: "first-run", use: () => {}, current: () => CACHED, refresh: async () => { refreshes += 1; } });
     await firstRun();

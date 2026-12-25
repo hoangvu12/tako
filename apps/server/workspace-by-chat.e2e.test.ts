@@ -39,23 +39,19 @@ it("a bot makes a bot from a template, gives it an automation, the new bot says 
 
     await expect.poll(async () => ((await get("/api/bots")).bots as any[]).some((bot) => bot.name === "Scout"), { timeout: 60_000 }).toBe(true);
     const scout = ((await get("/api/bots")).bots as any[]).find((bot) => bot.name === "Scout");
-    // the template's look and instructions, with the name and role the bot chose
     expect(scout).toMatchObject({ title: "Competitor watcher", color: "purple" });
     expect(scout.mascotBody).toEqual(expect.any(String));
 
-    // it greets in its own chat at once, with no line from the person
     await expect.poll(async () => (await rows(scout.threadId)).some((row) => row.role === "bot" && row.text === HELLO), { timeout: 60_000 }).toBe(true);
     expect((await rows(scout.threadId)).filter((row) => row.role === "user")).toEqual([]);
 
     await expect.poll(async () => (await rows(tako.threadId)).some((row) => row.text === "Made Scout and told it you like short reports."), { timeout: 60_000 }).toBe(true);
-    // the automation belongs to Scout
     await expect.poll(async () => ((await get("/api/routines")).routines as any[]).find((routine) => routine.name === "Competitor watch")?.botId, { timeout: 30_000 }).toBe(scout.id);
 
     await expect.poll(async () => (await rows(tako.threadId)).some((row) => row.text === "Made Scout and told it you like short reports."), { timeout: 60_000 }).toBe(true);
     const results = (await rows(tako.threadId)).filter((row) => row.tool).map((row) => [row.tool!.name, row.tool!.ok]);
     expect(results).toEqual([["list_team_library", true], ["create_bot", true], ["trigger", true], ["session_search", true]]);
 
-    // an ordinary bot asked directly by its person makes a bot too, and that one says hello
     expect(scout.chiefOfStaff).toBeFalsy();
     await cli("send", "--bot", scout.id, "--text", "Make me a bot that drafts my weekly report.");
     await expect.poll(async () => ((await get("/api/bots")).bots as any[]).find((bot) => bot.name === "Quill")?.title, { timeout: 60_000 }).toBe("Report writer");

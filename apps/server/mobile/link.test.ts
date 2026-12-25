@@ -82,7 +82,6 @@ describe("mobile link", () => {
     expect(phone.token).toMatch(/^tako_sess_/);
     expect(phone.scopes.sort()).toEqual(["admin", "client"]);
     expect(sessions.authenticate(phone.token)?.label).toBe("Sid's iPhone");
-    // a lost answer is fetched again with the same attempt, never a second device
     expect((await redeem(mobile, { secret: payload.grant.secret, attemptId: "attempt-0001", device: { name: "x", platform: "ios" } })).body.token).toBe(phone.token);
     expect((await redeem(mobile, { secret: payload.grant.secret, attemptId: "attempt-0002", device: { name: "x", platform: "ios" } })).status).toBe(410);
 
@@ -264,7 +263,6 @@ describe("mobile link", () => {
       await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS - 1);
       expect(sent).toHaveLength(0);
       await vi.advanceTimersByTimeAsync(1);
-      // the open app on another chat gets the push, so iOS shows its own banner
       expect(sent.map((one) => one.message.id)).toEqual(["n2"]);
     });
 
@@ -289,7 +287,6 @@ describe("mobile link", () => {
       await mobile.notify(note("n2", "t2"));
       await mobile.notify(note("n3", "t3"));
       mobile.read(["n1"]);
-      // read somewhere without a frame reaching here: the push still checks before it leaves
       read.add("n2");
       await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
       expect(sent.map((one) => one.message.id)).toEqual(["n3"]);
@@ -312,7 +309,6 @@ describe("mobile link", () => {
       await mobile.notify(note("n3", "t2"));
       await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
       sent.length = 0;
-      // part of a conversation read: its notification still has news
       mobile.read(["n1"]);
       expect(sent).toHaveLength(0);
       mobile.read(["n2"]);

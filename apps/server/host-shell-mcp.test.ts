@@ -137,7 +137,6 @@ describe("run_command", () => {
     await runCommand({ command: "Get-ChildItem" }, { cwd, outputDir, platform: "win32", env: {}, run });
     expect(call[0]).toBe("powershell.exe");
     expect(call).toEqual(expect.arrayContaining(["-NoProfile", "-NonInteractive", "-Command"]));
-    // Windows PowerShell writes in the console's code page, so a file named "résumé" came back garbled and the next step could not find it
     expect(call.at(-1)).toMatch(/^try \{ \[Console\]::OutputEncoding = \[System\.Text\.UTF8Encoding\]::new\(\$false\); \$OutputEncoding = \[Console\]::OutputEncoding \} catch \{\}; Get-ChildItem$/);
   });
   it("prefers PowerShell 7 on Windows when it is installed, where && and || work", () => {

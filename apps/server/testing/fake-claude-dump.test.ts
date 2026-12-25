@@ -14,8 +14,6 @@ it.each(["stream", "text", "text-fallback"])("%s capture stays complete while an
   const preload = join(home, "slow-write.mjs");
   const old = { prompt: "previous complete turn" };
   writeFileSync(dump, JSON.stringify(old));
-  // Hold a real subprocess halfway through its capture write. Reading the
-  // destination must still return the previous complete JSON, not a fragment.
   writeFileSync(preload, `
     import fs from 'node:fs';
     import { syncBuiltinESMExports } from 'node:module';

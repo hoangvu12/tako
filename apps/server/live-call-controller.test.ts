@@ -741,7 +741,6 @@ describe("LiveCallController relay", () => {
     const t = await live();
     hear(t, "do it", 100);
     await delegate(t, "del_1", 300);
-    // store listeners run in a microtask: flush between the two changes
     t.setActivity("working");
     await vi.advanceTimersByTimeAsync(0);
     t.setActivity("idle");
@@ -899,7 +898,6 @@ describe("LiveCallController relay", () => {
       t.setActivity("idle");
       await vi.advanceTimersByTimeAsync(0);
       t.setActivity("working");
-      // notes ride on the 15 s idle tick: the next one lands 30–45 s after the work began
       await vi.advanceTimersByTimeAsync(46_000);
       const last = String(notes(t).at(-1)?.content);
       expect(last).toContain("0 steps");

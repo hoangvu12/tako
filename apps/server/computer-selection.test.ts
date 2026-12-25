@@ -11,8 +11,6 @@ const option = (surface: ComputerOption["surface"], state: "ready" | "asleep" | 
 });
 
 describe("which computer select_computer picks", () => {
-  // A Works on: Cloud computer turn before its first computer call: the
-  // cloud computer is missing or asleep, and the built-in browser is ready.
   const offered = (cloud: "asleep" | "missing") => [option("cloud", cloud), option("vm", "off"), option("browser", "ready")];
 
   it("keeps the cloud computer this turn starts on its first call: asking for it or for Auto never moves the request", () => {
@@ -26,7 +24,6 @@ describe("which computer select_computer picks", () => {
   });
 
   it("switches away from a current computer that is not up and not this turn's to start", () => {
-    // A failed start, or a desktop only leased once it is up.
     const auto = pickComputer(offered("asleep"), "auto", "cloud", false);
     expect(auto.option?.surface).toBe("browser");
     expect(auto.current).toBe(false);

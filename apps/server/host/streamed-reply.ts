@@ -12,18 +12,13 @@ export function runsNotice(nodes: ReadonlyArray<{ threadId: string; status: stri
 
 export function createStreamedReply(deps: StreamedReplyDeps) {
   const { store } = deps;
-  // A person's Stop keeps the words already streamed and nothing after: each thread's reply text since its last finished
-  // item, and that text frozen at the first frame after the Stop (landed as the turn's last bubble, then cleared).
   const streamedReply = new Map<string, string>(), replyAtStop = new Map<string, string>();
-  /** The streaming reply's words the person's app showed when they pressed Stop: what is kept ends there. */
   const replySaidAtStop = new Map<string, string>();
   const flatWords = (text: string) => text.replace(/\s+/g, " ").trim();
   const keptAtStop = (threadId: string, turnId: string | undefined, streamed: string) => {
     const said = replySaidAtStop.get(threadId);
     if (said === undefined) return streamed;
-    // the item they watched is still streaming: keep exactly what they saw
     if (flatWords(streamed).startsWith(flatWords(said))) return said;
-    // it finished on its way to the Stop: its bubble ends where they stopped seeing it, and nothing after is kept
     const bubble = store.messagesFor(threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.turnId === turnId);
     const landed = flatWords(bubble?.text ?? "");
     if (bubble && landed !== flatWords(said) && landed.startsWith(flatWords(said))) store.patchMessage(threadId, bubble.id, { text: said });
@@ -61,7 +56,6 @@ export function createStreamedReply(deps: StreamedReplyDeps) {
       }
       return event;
     },
-    /** The half answer that streamed before the Stop, handed over once. */
     takeKept(threadId: string): string {
       const kept = replyAtStop.get(threadId) ?? "";
       replyAtStop.set(threadId, "");

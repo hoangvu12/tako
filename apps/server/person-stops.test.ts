@@ -22,8 +22,6 @@ describe("PersonStops", () => {
     const stops = new PersonStops();
     stops.stop("t1", undefined, true);
     expect(stops.stopped("t1", "turn-1")).toBe(true);
-    // The dispatched turn's own start drops the mark: a stopped dispatch's events never reach here, so a turn that
-    // does start is one the Stop did not catch.
     stops.turnStarted("t1", "turn-9");
     expect(stops.stopped("t1", "turn-1")).toBe(false);
   });
@@ -51,7 +49,6 @@ describe("PersonStops", () => {
     stops.stop("t1", "turn-1", false);
     stops.turnEnded("t1", "turn-0");
     expect(stops.stopped("t1", "turn-1")).toBe(true);
-    // turn-1's own end was lost: the next turn's start must not leave the mark behind.
     stops.turnStarted("t1", "turn-2");
     expect(stops.stopped("t1", "turn-1")).toBe(false);
   });
@@ -63,7 +60,6 @@ describe("LiveTurns", () => {
   it("names the running turn from its start to its end", () => {
     const live = new LiveTurns(() => true);
     live.onEvent(frame("turn.started", "turn-1"));
-    // Any other event naming a turn leaves it alone: only a start and an end move it.
     live.onEvent(frame("content.delta", "turn-0"));
     expect(live.running("t1")).toBe("turn-1");
     live.onEvent(frame("turn.completed", "turn-0"));

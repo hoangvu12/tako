@@ -93,7 +93,6 @@ let cached: string | null = null;
 let probed = false;
 let loginShellPath: string | null = null;
 
-// App-managed dirs (its own npm prefix) go first, so an engine installed there wins over an older copy.
 const registeredDirs: string[] = [];
 
 export function registerPathDir(dir: string): void {
@@ -102,7 +101,6 @@ export function registerPathDir(dir: string): void {
   resetPathCache();
 }
 
-// App-installed standalone builds go last: a copy the person installs themselves, anywhere, takes over.
 const fallbackDirs: string[] = [];
 
 export function registerFallbackPathDir(dir: string): void {
@@ -111,7 +109,6 @@ export function registerFallbackPathDir(dir: string): void {
   resetPathCache();
 }
 
-/** `probed` resets too, or a rescan would drop rc-file PATH entries and never probe the login shell again. */
 export function resetPathCache(): void {
   cached = null;
   probed = false;
@@ -124,7 +121,6 @@ export function augmentedPath(): string {
       ...registeredDirs.filter((d) => existsSync(d)),
       ...(process.env.TAKO_EXTRA_PATH ? process.env.TAKO_EXTRA_PATH.split(delimiter) : []),
       ...(process.env.PATH ? process.env.PATH.split(delimiter) : []),
-      // Keep the last login-shell result while a rescan re-probes, or rc-only CLIs vanish for the response that triggered it.
       ...(loginShellPath ? loginShellPath.split(delimiter) : []),
       ...(process.platform === "win32" ? windowsKnownDirs() : knownDirs()).filter((d) => existsSync(d)),
     ].filter((d) => !fallback.includes(d)).concat(fallback));
@@ -144,7 +140,6 @@ function probeLoginShellPath(): void {
   void readLoginShellPath(process.env.SHELL || "/bin/zsh").then((path) => {
     if (!path) return;
     loginShellPath = path;
-    // Fallback dirs stay last, behind what the person's shell adds.
     const fallback = [...bundledAppDirs(), ...fallbackDirs].filter((d) => existsSync(d));
     cached = mergePaths([...(cached ?? "").split(delimiter).filter((d) => !fallback.includes(d)), ...path.split(delimiter), ...fallback]);
   });
@@ -196,7 +191,6 @@ export function harnessHome(name: string, env: Record<string, string | undefined
   return join(userHome(env), `.${name}`);
 }
 
-/** Every copy of `name` on `path` (the app's PATH unless given), in the order a lookup would find them. */
 export function findCliCandidates(name: string, path: string = augmentedPath()): string[] {
   if (!name || /[\n\r]/.test(name)) return [];
   if (/[/\\]/.test(name) || /^[a-zA-Z]:/.test(name)) return [name];
@@ -297,7 +291,6 @@ function windowsSystemRoot(env?: NodeJS.ProcessEnv): string {
   return source.SystemRoot || source.WINDIR || process.env.SystemRoot || process.env.WINDIR || "";
 }
 
-/** Only `%SystemRoot%` and `%WINDIR%` expand, and only in the executable token. */
 function expandWindowsRoot(token: string, env?: NodeJS.ProcessEnv): string {
   const root = windowsSystemRoot(env);
   return token.replace(/%SystemRoot%/gi, () => root).replace(/%WINDIR%/gi, () => root);
@@ -327,7 +320,6 @@ function siblingPowerShellScript(operand: string, shimDir: string): string | nul
   return script;
 }
 
-/** `-Command` is not a spawn. The first `-File` whose `.ps1` sits beside the shim is. */
 function parsePowerShellFileShim(shim: string, text: string, env?: NodeJS.ProcessEnv): ResolvedSpawn | null {
   const shimDir = dirname(shim);
   for (const line of text.split(/\r?\n/)) {
@@ -424,7 +416,6 @@ export function resolveCliSpawn(cli: string, args: string[], env?: NodeJS.Proces
   // An existing file wins over the tokenizer: candidate paths with spaces arrive unquoted.
   const trimmed = cli.trim();
   if (trimmed.includes(" ") && existsSync(trimmed)) return resolveWord(trimmed, args, env);
-  // One tokenizer pass; the head is never re-split, and fixed args go first so a wrapper's subcommand leads.
   const split = splitCliString(cli);
   if (split.length > 1 || split[0] !== trimmed) {
     const [head, ...fixed] = split;
