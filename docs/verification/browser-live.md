@@ -15,7 +15,7 @@ On macOS, this opt-in check uses the real native engine and headless Chrome
 against a loopback form, through the normal browser proxy and a scripted fake
 model turn. It navigates, fills a name, clicks Say hello and reads the resulting
 greeting. The temporary workspace has no VPS alias or computer MCP server;
-peer, browser and data tools still mount. A fixture-only subprocess guard
+peer and browser tools still mount. A fixture-only subprocess guard
 records and refuses Docker or Podman launches, and the browser workflow must
 record zero attempts. Bounded action/readback evidence and the server log stay
 at the printed paths; all browser profiles and server data are disposable.

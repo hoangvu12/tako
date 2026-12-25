@@ -50,7 +50,6 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   device(turn: Turn): ComputerTarget | null;
   uploadToDevice(turn: Turn, files: UploadInDevice[]): Promise<string[]>;
   computerOfBrowser(turn: Turn): Promise<RunOnComputer | null>;
-  whyNotAllowed(turn: Turn): string | null;
   whyNoBrowser(turn: Turn): string | null;
   liveTurn(threadId: string): string | null;
   messageFileRootsForThread(botId: string, threadId: string): string[];
@@ -63,7 +62,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
 export function createBrowserCall<Turn extends BrowserTurn>({
   cfg, store, browserToolCall, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
   withSecrets, requireActive, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
-  device, uploadToDevice, computerOfBrowser, whyNotAllowed, whyNoBrowser, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines,
+  device, uploadToDevice, computerOfBrowser, whyNoBrowser, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines,
 }: BrowserCallDeps<Turn>) {
   const refused = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
 
@@ -168,8 +167,6 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     if (body?.method !== "tools/list" && body?.method !== "tools/call") throw Object.assign(new Error("unsupported browser method"), { status: 400 });
     const { name = "", arguments: args = {} } = body.params as { name?: string; arguments?: Record<string, unknown> } ?? {};
     if (name === BROWSER_GUIDE_TOOL) return browserGuide();
-    const limit = body.method === "tools/call" ? whyNotAllowed(internalCapability) : null;
-    if (limit) return { ...refused(limit), endsScript: true };
     const computer = body.method === "tools/call" ? device(internalCapability) : null;
     if (computer || (body.method === "tools/call" && onVirtualComputer(internalCapability))) {
       const whyNot = computer ? null : await wakeOrSayWhyNot(internalCapability, signal);

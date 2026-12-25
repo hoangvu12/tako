@@ -4,7 +4,6 @@ import { sendUpload, type UploadProgress } from "./upload-request.ts";
 import { UPLOAD_THREAD_PARAM } from "../../../../packages/shared/device-link.ts";
 import { FILE_MAX_BYTES } from "../../../../packages/shared/upload-limits.ts";
 export { FILE_MAX_BYTES };
-export { dataContextFor, type DataContext, type DataViewContext } from "../../../../packages/shared/data-context.ts";
 
 export type PasteAttachment = {
   kind: "paste";

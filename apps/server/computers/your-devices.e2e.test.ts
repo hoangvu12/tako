@@ -87,7 +87,7 @@ const pick = (computer?: string) => ({ name: "select_computer", server: "agents"
 const click = { name: CLICK.name, server: "computer", input: CLICK.arguments };
 const useComputer = (bot: Bot, computer: string | null) => ({ name: "tako_action", server: "agents", input: { action: "bot.set-computer", input: { id: bot.id, computer } } });
 const answerOf = (text: string) => JSON.parse(text.split("\n")[0]!);
-const setComputer = (bot: Bot, computer: string | null) => api(home, "PATCH", `bots/${bot.id}`, { computer });
+const setComputer = async (bot: Bot, computer: string | null) => api(home, "PATCH", `bots/${bot.id}`, { computer }, await signInAsPerson(home.url));
 const clicks = (server: LinkedServer) => tools(server).filter((tool) => tool === "desktop_click").length;
 const isBusy = async (bot: Bot) => ((await api(home, "GET", "bots?messages=0")).body.bots as WireBot[]).find((one) => one.id === bot.id)!.tasks!.find((task) => task.threadId === bot.threadId)!.busy ?? false;
 const settingOf = async (bot: Bot) => ((await api(home, "GET", "bots?messages=0")).body.bots as WireBot[]).find((one) => one.id === bot.id)!.computer;

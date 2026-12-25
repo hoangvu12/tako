@@ -179,20 +179,8 @@ export function grantsSummary(connectorTools: BotRecord["connectorTools"]): BotO
 }
 
 function computerReach(computer: BotRecord["computer"]): string | null {
-  switch (computer) {
-    case "cloud":
-      return "Computer preference: cloud computer.";
-    case "vm":
-      return "Computer preference: Local VM.";
-    case "local":
-      return "Computer preference: this computer.";
-    case "browser":
-      return "Computer preference: browser only.";
-    case "off":
-      return null;
-    default:
-      return onlyComputer(computer) ? "Uses one computer only." : "Computer preference: Auto; availability is checked when a task starts.";
-  }
+  if (computer === "off") return null;
+  return onlyComputer(computer) ? "Uses one computer only." : "May use all of the person's computers.";
 }
 
 function reachesLines(facts: OverviewFacts): string[] {

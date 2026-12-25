@@ -88,7 +88,7 @@ async function neverStored(secret: string): Promise<void> {
 
 async function botOnBox(server: LinkedServer, name: string): Promise<Bot> {
   const bot = (await api<{ bot: Bot }>(server, "/api/bots", { method: "POST", body: { name } })).body.bot;
-  const patched = await api<{ bot: Bot }>(server, `/api/bots/${bot.id}`, { method: "PATCH", body: { computer: "cloud", vpsAlias: computer.alias, browser: false } });
+  const patched = await api<{ bot: Bot }>(server, `/api/bots/${bot.id}`, { method: "PATCH", body: { vpsAlias: computer.alias, browser: false } });
   expect(patched.status, JSON.stringify(patched.body)).toBe(200);
   return bot;
 }
@@ -187,7 +187,7 @@ describe.skipIf(process.platform === "win32")("Computers added once", () => {
     await neverStored(KEY_BODY);
   });
 
-  it("stops offering a removed box, and puts the bots that used it back on Auto with a note", async () => {
+  it("stops offering a removed box, and takes it from the bots that used it", async () => {
     const bot = (await bots(laptopC)).find((one) => one.vpsAlias === computer.alias)!;
     const removed = await api<{ computers: WireComputer[] }>(desktopD, `/api/computers/${computer.id}`, { method: "DELETE" });
     expect(removed.status).toBe(200);
@@ -196,10 +196,6 @@ describe.skipIf(process.platform === "win32")("Computers added once", () => {
 
     const after = await within(() => bots(laptopC), (list) => !list.some((one) => one.vpsAlias === computer.alias));
     expect(after.filter((one) => one.vpsAlias === computer.alias)).toEqual([]);
-    expect(after.find((one) => one.id === bot.id)).not.toHaveProperty("computer");
-    const notes = ((await api<{ messages: Array<{ kind?: string; tool?: { name: string } }> }>(laptopC, `/api/threads/${bot.threadId}/messages`)).body.messages)
-      .filter((line) => line.kind === "activity").map((line) => line.tool?.name);
-    expect(notes).toContain("Studio box was removed from your computers, so this bot is back on “All computers”.");
     expect((await api(laptopC, `/api/bots/${bot.id}/computer/provision`, { method: "POST", body: {} })).status).not.toBe(200);
   }, 60_000);
 

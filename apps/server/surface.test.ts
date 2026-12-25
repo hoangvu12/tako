@@ -11,17 +11,17 @@ import {
   followedPin,
   isHandedWork,
   mountsBrowser,
+  offNote,
   parseSurface,
   pickPrompt,
   pinSource,
   placeUnavailable,
-  resolveSurface as resolvePlaceOfTurn,
+  resolveSurface,
   surfaceOfComputerKind,
   surfacePrompt,
 } from "./surface.ts";
 
 const DEVICE = "0b6f2c1e-6d8a-4c47-9a53-1f0e5c7d2b90", CONNECTED = "0123456789ab";
-const resolveSurface = (input: Omit<Parameters<typeof resolvePlaceOfTurn>[0], "botId">) => resolvePlaceOfTurn({ botId: "miso", ...input });
 const OFF = { destination: "off", browserOn: hasOwnBrowser({ computer: "off" }) } as const;
 
 describe("browserIsThePlace", () => {
@@ -144,20 +144,13 @@ describe("resolveSurface", () => {
     expect(mountsBrowser(resolveSurface({ destination: "browser", browserOn: true }), null)).toBe(true);
   });
 
-  it("Off mounts no computer and no browser, and has the bot ask for one instead of sending the person to a page", () => {
-    const plan = resolveSurface(OFF);
-    expect(plan).toMatchObject({ computer: "off", browser: false, pinned: null });
-    expect(plan.note).toContain('Your "Use computer" setting is Off, so no computer or built-in browser is mounted this turn.');
-    expect(plan.note).toContain('call tako_action with action bot.set-computer and input {"id":"miso","computer":null}');
-    expect(plan.note).toContain("After a no, finish what needs no screen");
-    expect(surfacePrompt({ computer: null, browser: false }, { note: plan.note })).toBe(plan.note);
-  });
-
-  it("Off on an engine with its own shell keeps that shell and says so", () => {
-    const plan = resolveSurface({ ...OFF, engineShell: true });
-    expect(plan).toMatchObject({ computer: "off", browser: false, pinned: null });
-    expect(plan.note).toContain("Your own shell and files in your working folder still work");
-    expect(resolveSurface(OFF).note).not.toContain("Your own shell");
+  it("has a bot on Off ask for a computer instead of sending the person to a page, and says what still works", () => {
+    const note = offNote("miso", false);
+    expect(note).toContain('Your "Use computer" setting is Off, so no computer is mounted this turn.');
+    expect(note).toContain('call tako_action with action bot.set-computer and input {"id":"miso","computer":null}');
+    expect(note).toContain("After a no, finish what needs no screen");
+    expect(note).not.toContain("Your own shell");
+    expect(offNote("miso", true)).toContain("Your own shell and files in your working folder still work");
   });
 
   it("a Problems to look at turn that lost its computer is told why and that it has none", () => {
@@ -242,7 +235,7 @@ describe("surfacePrompt", () => {
   });
 
   it("explains unavailable tools, and carries the note", () => {
-    expect(surfacePrompt({ computer: null, browser: false })).toContain("No computer or built-in browser tools are mounted");
+    expect(surfacePrompt({ computer: null, browser: false })).toContain("No computer or browser tools are mounted");
     expect(surfacePrompt({ computer: null, browser: false }, { note: " NOTE." })).toBe(" NOTE.");
   });
 

@@ -40,7 +40,7 @@ export const CHATS: readonly Action[] = [
   action("thread.follow-model", "POST /api/bots/:id/threads/follow-model", "Put threads back on the bot's model", { threadIds: z.array(z.string()).optional() }, { risk: "everyday" }),
   action("thread.set-fallback", "PATCH /api/bots/:id/tasks/:threadId", "Set a thread's backup models", { fallback: z.unknown() }, { risk: "everyday" }),
   action("thread.set-surface", "PATCH /api/bots/:id/tasks/:threadId", "Change where a thread does computer work", { surface: z.enum(["cloud", "vm", "local", "browser"]).nullable() }, { risk: "borderline" }),
-  action("thread.set-approval-mode", "PATCH /api/bots/:id/tasks/:threadId", "Change a thread's approval level", { approvalMode: z.string(), autoApprove: z.unknown().optional(), acknowledgeLocalAuto: z.boolean().optional() }, { risk: "approval", personOnly: { spot: "thread-approval-control" } }),
+  action("thread.set-approval-mode", "PATCH /api/bots/:id/tasks/:threadId", "Change a thread's approval level", { approvalMode: z.string(), autoApprove: z.unknown().optional() }, { risk: "approval", personOnly: { spot: "thread-approval-control" } }),
   action("thread.refresh-permissions", "PATCH /api/bots/:id/tasks/:threadId", "Refresh a thread's permissions to the bot's", { refreshPermissions: z.boolean() }, { risk: "approval", personOnly: { spot: "thread-refresh-permissions" } }),
   action("device-thread.start", "POST /api/bots/:id/device-threads", "Start a thread on another device", { device: z.string(), threadId: z.string(), message: z.string() }, { risk: "approval", otherDevice: true }),
   action("folder.create", "POST /api/bots/:id/projects", "Create a folder", { name: z.string(), emoji: z.string().optional() }, { risk: "everyday" }),

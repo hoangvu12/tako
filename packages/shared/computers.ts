@@ -40,6 +40,8 @@ export function onlyComputer(setting: string | undefined): { id: string; place: 
   return CONNECTED_COMPUTER_ID.test(setting) ? { id: setting, place: "cloud" } : null;
 }
 
+export const allowsMoreComputers = (from: string | null | undefined, to: string | null | undefined): boolean => (from ?? null) !== null && to !== "off" && to !== from;
+
 export const hasOwnBrowser = (bot: { browser?: boolean; computer?: string }): boolean => bot.browser !== false && bot.computer !== "off";
 
 export const COMPUTER_ALIAS_PREFIX = "tako-computer-";

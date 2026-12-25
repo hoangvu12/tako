@@ -48,8 +48,8 @@ export function computerKindForResource(resource: string): ComputerKind | undefi
 const NO_BROWSER_NOTE =
   " This bot is set to work in the built-in browser, but the built-in browser is switched off in App Settings, so you have no browser and no computer this turn: say so instead of guessing.";
 
-const offNote = ({ botId, browserOn, engineShell }: { botId: string; browserOn: boolean; engineShell?: boolean }) =>
-  ` Your "Use computer" setting is Off, so no computer${browserOn ? "" : " or built-in browser"} is mounted this turn. ${engineShell
+export const offNote = (botId: string, engineShell: boolean) =>
+  ` Your "Use computer" setting is Off, so no computer is mounted this turn. ${engineShell
     ? "Your own shell and files in your working folder still work: write, run and test code there and show the real output, never say you cannot run code. Everything else works too"
     : "Everything else works"} (automations, waits, memory, connected apps, teammates, files you make here): do with those what they can do, and look for a file of theirs in mail attachments, connected drives and notes first. When the request needs a screen or a website, don't send the person to a settings page: call tako_action with action bot.set-computer and input {"id":"${botId}","computer":null}. They get a card to allow it, and once they do, Tako goes on with this request with your computer tools. After a no, finish what needs no screen and say in one line what is left.`;
 
@@ -67,22 +67,18 @@ export function continuesWithoutComputer(input: { incident: boolean; unreachable
 }
 
 export function resolveSurface(input: {
-  botId: string;
   destination: Destination;
   pinnedSurface?: Surface | null;
   browserOn: boolean;
   botOpened?: boolean;
-  engineShell?: boolean;
 }): SurfacePlan {
   const plan = placeOf(input);
   return input.botOpened ? { ...plan, botOpened: true } : plan;
 }
 
-function placeOf(input: { botId: string; destination: Destination; pinnedSurface?: Surface | null; browserOn: boolean; botOpened?: boolean; engineShell?: boolean }): SurfacePlan {
+function placeOf(input: { destination: Destination; pinnedSurface?: Surface | null; browserOn: boolean; botOpened?: boolean }): SurfacePlan {
   const { destination, browserOn } = input;
-  if (destination === "off") {
-    return { computer: "off", browser: browserOn, pinned: null, note: offNote(input) };
-  }
+  if (destination === "off") return { computer: "off", browser: false, pinned: null, note: "" };
   const beside = input.botOpened === true && browserOn;
   const pin = input.pinnedSurface ?? null;
   if (pin === "browser") {
@@ -240,7 +236,7 @@ export function surfacePrompt(
   if (text) text += RESTATE_SENTENCE + onlyTheseTools(howToSwitch(opts));
   else if (opts.canSelect) text = " No computer or browser tools are mounted yet: select_computer connects them, and no screen work is done before that.";
   else if (!opts.note) {
-    text = ` No computer or built-in browser tools are mounted this turn. You cannot open apps, click, or inspect a screen through Tako. If asked for screen work, ${howToSwitch(opts)}; do not claim to have opened or checked it.`;
+    text = ` No computer or browser tools are mounted this turn. You cannot open apps, click, or inspect a screen through Tako. If asked for screen work, ${howToSwitch(opts)}; do not claim to have opened or checked it.`;
   }
   if (browser) text += browserFirst(computer === "local" ? PERSONS_BROWSER_TABS : OWN_BROWSER_TABS) + (where ? COMPUTER_TAB : opts.browserInComputerTab === false ? BROWSER_NOT_SHOWN : BROWSER_IN_A_TAB) + ONLINE_RESEARCH;
   return text + (opts.note ?? "");

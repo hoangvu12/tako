@@ -35,7 +35,7 @@ describe("sharing a tool budget among a turn's servers", () => {
 
   it("serves core servers first, each up to its ceiling, then splits the rest among apps and the person's servers", () => {
     expect(Object.fromEntries(shareToolBudget([{ name: "agents", tools: 10, core: true }, { name: "apps" }, { name: "browser", core: true },
-      { name: "data", core: true }, { name: "notes" }], 104))).toEqual({ agents: 10, browser: 32, data: 32, apps: 15, notes: 15 });
+      { name: "email", core: true }, { name: "notes" }], 104))).toEqual({ agents: 10, browser: 32, email: 32, apps: 15, notes: 15 });
     expect(Object.fromEntries(shareToolBudget([{ name: "apps" }, { name: "browser", core: true }], 13))).toEqual({ browser: 13, apps: 0 });
   });
 

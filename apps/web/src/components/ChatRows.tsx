@@ -27,7 +27,7 @@ import type { MentionPeer } from "@/lib/mentions";
 import { asksPerson, OffWhileOffline } from "./OfflineDevice"; import { useOtherDevice } from "@/lib/other-device";
 import { grokAccentText, userBubbleStyle } from "@/lib/user-bubble-tone";
 import { ToolActivity } from "./ToolActivity";
-import { DataResultChip } from "./DataResultChip"; import { DocumentCard } from "./documents/DocumentCard";
+import { DocumentCard } from "./documents/DocumentCard";
 import { withRefPeers } from "@/lib/mention-picks";
 import { ThreadRefText } from "./ThreadRefs";
 import { optionsCardRow, settledCardGoes } from "./OptionsCardRow";
@@ -421,7 +421,7 @@ export function hiddenChatRow(message: Message, botId: string, showToolCalls: bo
   if (isCancelledTranscriptRow(message) && message.tool?.name !== PERSON_STOPPED_TURN_NAME) return true;
   switch (richRowKind(message)) {
     case "activity":
-      return Boolean(message.peerResume) || (!message.dataResult && !isStatusActivity(message) && quietRow(message, showToolCalls));
+      return Boolean(message.peerResume) || (!isStatusActivity(message) && quietRow(message, showToolCalls));
     case "compaction":
     case "digest":
       return true;
@@ -604,7 +604,6 @@ export const MessagesList = memo(function MessagesList({
             case "call":
               return m.call ? <CallRecordRow message={m} transcript={transcript} botName={botName} threadId={threadId} busy={busy} hasMore={hasMore} /> : null;
             case "activity": {
-              if (m.dataResult) return <DataResultChip message={m} />;
               return <ActivityChip message={m} place={place} />;
             }
             case "screen":

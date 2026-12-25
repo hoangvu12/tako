@@ -5,7 +5,7 @@ import { normalizeConnectorScopes } from "../../../packages/shared/connector-sco
 import { normalizeOutboundPolicy, reviewsEmail } from "../../../packages/shared/outbound.ts";
 import { parseToolScope } from "../../../packages/shared/tool-scope.ts";
 import { apartThread, isTakoColor, LIMIT_MODES, TAKO_COLOR_NAMES, THREADS_USE, type LimitMode, type ThreadsUse, type WireBot } from "../../../packages/shared/wire.ts";
-import { onlyComputer } from "../../../packages/shared/computers.ts";
+import { allowsMoreComputers, onlyComputer } from "../../../packages/shared/computers.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
 import type { BrowserLive } from "../browser-live.ts";
@@ -33,6 +33,8 @@ import { pinnedClientThreadGuard } from "./pinned-client-thread.ts";
 import type { ModelSelectionCheck } from "./bots-create.ts";
 import { parseBackups } from "../own-models.ts";
 import { PASS, type RouteHandler } from "./table.ts";
+
+const ONLY_PERSON_ALLOWS_MORE_COMPUTERS = "Only the person lets a bot use more computers: in its settings, or on the card a bot asks with.";
 
 export interface BotPatchRouteDeps {
   store: Store;
@@ -173,13 +175,14 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           patch.computer = undefined;
         } else if (
           typeof body.computer === "string" &&
-          (["cloud", "vm", "local", "browser", "off"].includes(body.computer) || (onlyComputer(body.computer) && nameOfComputer(body.computer)))
+          (body.computer === "off" || (onlyComputer(body.computer) && nameOfComputer(body.computer)))
         ) {
           requestedComputer = body.computer;
           patch.computer = body.computer;
         } else {
           return json(res, 400, { error: "computer must be null (all computers), off, or the id of one of your devices or computers" });
         }
+        if (allowsMoreComputers(existingBot?.computer, requestedComputer) && !pressedByPerson(auth, req, deps.desktopManaged)) return json(res, 403, { error: ONLY_PERSON_ALLOWS_MORE_COMPUTERS });
       }
       if (normalizedSelection) Object.assign(patch, { modelSelection: normalizedSelection, modelChosen: true });
       // null/"" clears; the id is not checked against the transcript.
@@ -490,19 +493,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (threads.some((task) => !supportsApprovalMode(task.modelSelection ?? targetSelection, requestedApprovalMode))) {
           return json(res, 400, { error: "Every thread's provider must support this approval level" });
         }
-      }
-      // Auto on this Mac hands a bot the user's real session: only the desktop's warning dialog sends
-      // acknowledgeLocalAuto, so a bot curling the loopback API is refused.
-      const wantsComputer = computerSpecified ? requestedComputer : existingBot?.computer;
-      const wantsAuto = requestedApprovalMode === "auto";
-      const alreadyGranted =
-        existingBot?.computer === "local" && approvalModeFor(existingBot) === "auto" &&
-        (body.applyToAllThreads !== true || store.tasks(existingBot.id).every((task) =>
-          approvalModeFor(store.projectBotForTask(existingBot.id, task.threadId) ?? {}) === "auto"));
-      if (wantsComputer === "local" && wantsAuto === true && !alreadyGranted && body.acknowledgeLocalAuto !== true) {
-        return json(res, 400, {
-          error: "Auto mode on this computer requires confirming the warning first (acknowledgeLocalAuto)",
-        });
       }
       if (body.approvePeerComms !== undefined) {
         if (typeof body.approvePeerComms !== "boolean") {

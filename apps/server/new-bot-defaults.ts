@@ -7,8 +7,9 @@ import { parseToolScope, type ToolScope } from "../../packages/shared/tool-scope
 import type { TeamSetupFields } from "../../packages/shared/team-setup.ts";
 import { RELEASED_TAKO_LOOK_IDS, takoLookId } from "../../packages/shared/tako-looks.ts";
 import type { AppConfig } from "./config.ts";
-import { destinationOf } from "./surface.ts";
+import { allowsMoreComputers, onlyComputer } from "../../packages/shared/computers.ts";
 
+const isComputerSetting = (value: string) => value === "off" || onlyComputer(value) !== null;
 const strings = (max: number, length: number) => z.array(z.string().max(length)).max(max);
 const clock = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const weekdays = z.array(z.number().int().min(0).max(6)).min(1).max(7);
@@ -30,7 +31,7 @@ const strictBotDefaultsProfileSchema = profilePatchSchema.extend({
   color: z.enum(TAKO_COLOR_NAMES).optional(),
   mascotExpression: z.string().max(60).nullable().optional(),
   modelSelection: botDefaultModelSchema.optional(),
-  computer: z.string().refine((value) => destinationOf(value) !== undefined, "computer must be off or a computer's id").nullable().optional(),
+  computer: z.string().refine(isComputerSetting, "computer must be off or a computer's id").nullable().optional(),
   cloudBackend: z.enum(["box", "vps"]).transform(() => "vps" as const).optional(),
   autoStartVps: z.boolean().optional(),
   cwd: z.string().max(4096).nullable().optional(),
@@ -114,6 +115,14 @@ export const newBotDefaultsSchema = z.object({
 }).strict().refine(value => Buffer.byteLength(JSON.stringify(value), "utf8") <= 900_000,
   "Bot defaults must fit within 900 KB");
 
+/** Read from disk or from another Device, where an older version may have saved a place instead of a computer. */
+export const storedNewBotDefaultsSchema = z.preprocess((value) => {
+  const saved = value as { profile?: { computer?: unknown } } | undefined;
+  if (typeof saved?.profile?.computer !== "string" || isComputerSetting(saved.profile.computer)) return value;
+  const { computer: _place, ...profile } = saved.profile;
+  return { ...saved, profile };
+}, newBotDefaultsSchema);
+
 export type NewBotDefaults = z.infer<typeof newBotDefaultsSchema>;
 
 export function storedNewBotDefaults(defaults: NewBotDefaults): NewBotDefaults {
@@ -136,8 +145,10 @@ export function withSharedNewBotDefaults(shared: NewBotDefaults | null, here: Pi
   return newBotDefaultsSchema.parse({ ...shared, profile: { ...shared?.profile, ...own } });
 }
 
-export function botMadeDefaults(saved: NewBotDefaults | undefined): Pick<TeamSetupFields, "computer" | "autoStartVps"> {
-  const { computer, autoStartVps } = saved?.profile ?? {};
+/** Security: a bot gives one it makes no more computers than it may use itself. */
+export function botMadeDefaults(saved: NewBotDefaults | undefined, makersComputer?: string): Pick<TeamSetupFields, "computer" | "autoStartVps"> {
+  const { autoStartVps, computer: ofNewBots } = saved?.profile ?? {};
+  const computer = allowsMoreComputers(makersComputer, ofNewBots) ? makersComputer : ofNewBots;
   return { ...(computer ? { computer } : {}), ...(autoStartVps === undefined ? {} : { autoStartVps }) };
 }
 

@@ -32,7 +32,6 @@ function browserCalls(more: Partial<BrowserCallDeps<BrowserTurn>> = {}) {
     withSecrets: async (_turn, frame) => frame,
     requireActive() {},
     device: () => null,
-    whyNotAllowed: () => null,
     whyNoBrowser: () => null,
     onVirtualComputer: (turn) => computers.target(turn) !== null,
     wakeOrSayWhyNot: computers.wakeOrSayWhyNot,
@@ -46,10 +45,7 @@ function browserCalls(more: Partial<BrowserCallDeps<BrowserTurn>> = {}) {
 }
 
 describe("a call of the browser's tools", () => {
-  it("runs nothing where the bot may not work, or while it has no browser and picked no computer", async () => {
-    const off = browserCalls({ whyNotAllowed: () => "The person lets you use only Studio." });
-    expect(await off.call(turnIn("chat"), OPEN, new AbortController().signal)).toEqual({ content: [{ type: "text", text: "The person lets you use only Studio." }], isError: true, endsScript: true });
-    expect(off.attachedFor).toEqual([]);
+  it("runs nothing while the bot has no browser and picked no computer", async () => {
     const nowhere = browserCalls({ whyNoBrowser: () => "No computer is picked." });
     expect(await nowhere.call(turnIn("chat"), OPEN, new AbortController().signal)).toEqual({ content: [{ type: "text", text: "No computer is picked." }], isError: true, endsScript: true });
   });

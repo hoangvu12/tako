@@ -149,7 +149,7 @@ export const botWireProjectionIsExact: BotWireProjectionIsExact = true;
 export interface HostedThreads {
   bot(id: string): BotRecord | undefined;
   botByThread(threadId: string): BotRecord | undefined;
-  computerAllowed(threadId: string): boolean | undefined;
+  limitsOf(bot: BotRecord, threadId: string): Pick<BotRecord, "computer">;
   save(): void;
 }
 
@@ -843,7 +843,7 @@ export class Store {
     return this.patchMessage(threadId, card.id, { card: { ...card.card, dismissed: true } });
   }
 
-  branchMessage(threadId: string, sourceId: string, text: string, sendId?: string, sender?: Message["sender"], dataContext?: Message["dataContext"], refs?: Message["refs"]): Message | null {
+  branchMessage(threadId: string, sourceId: string, text: string, sendId?: string, sender?: Message["sender"], refs?: Message["refs"]): Message | null {
     const t = this.thread(threadId);
     const source = t.messages.find((m) => m.id === sourceId);
     if (!source) return null;
@@ -858,7 +858,7 @@ export class Store {
       ...(source.reaction && source.text === text ? { reaction: source.reaction } : {}),
       ...(sendId ? { sendId } : {}),
       ...(sender ? { sender } : {}),
-      ...(dataContext ? { dataContext } : {}), ...(refs?.length ? { refs } : {}),
+      ...(refs?.length ? { refs } : {}),
     };
     Object.assign(full, withMediaSizes(full));
     t.messages.push(full);
@@ -1601,10 +1601,14 @@ export class Store {
       pinnedMessageId: task.pinnedMessageId,
       activity: task.activity ?? "idle",
       busy: Boolean(task.busy),
+      computer: this.computerSetting(botId, threadId),
     };
-    const hostedHere = !this.ownBot(botId)?.tasks?.some((t) => t.threadId === threadId);
-    if (hostedHere && this.hosted?.computerAllowed(threadId) === false) projected.computer = "off";
     return projected;
+  }
+
+  computerSetting(botId: string, threadId: string): string | undefined {
+    const bot = this.bot(botId);
+    return bot ? (this.hosted?.limitsOf(bot, threadId) ?? bot).computer : undefined;
   }
 
   patchTask(botId: string, threadId: string, patch: TaskPatch): TaskRecord | null {

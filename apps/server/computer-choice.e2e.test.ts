@@ -140,7 +140,7 @@ describe("Auto picks the owner's SSH box first and E2B when it can't, and select
   }, 240_000);
 
   it("pauses a bot's sandbox when it is set to another computer, resumes the same one when set back, and deletes it with the bot", async () => {
-    const setTo = (bot: Bot, computer: WireComputer) => api(`/api/bots/${bot.id}`, { method: "PATCH", body: { computer: "cloud", vpsAlias: computer.alias, browser: false } });
+    const setTo = (bot: Bot, computer: WireComputer) => api(`/api/bots/${bot.id}`, { method: "PATCH", body: { vpsAlias: computer.alias, browser: false } });
     const onE2b = async (name: string) => {
       const bot = (await api<{ bot: Bot }>("/api/bots", { method: "POST", body: { name } })).body.bot;
       expect((await setTo(bot, e2bComputer)).status).toBe(200);

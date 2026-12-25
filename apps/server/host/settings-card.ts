@@ -11,7 +11,8 @@ import type { AppConfig } from "../config.ts";
 import { DESKTOP_APP_COMMANDS } from "../desktop-app.ts";
 import { DESKTOP, SCREEN_PATH, SETTINGS_BY_PATH, writesOf } from "../action-catalog/settings-at.ts";
 import { OWNER, type RouteAnswer, type RouteCall } from "../answer-as.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { allowsMoreComputers } from "../../../packages/shared/computers.ts";
+import { allowedByPerson, type RequestAuth } from "../request-auth.ts";
 import { serverLine } from "../server-lines.ts";
 
 export interface SettingStep { action: Action; input: Record<string, unknown>; device?: { id: string; name: string } }
@@ -31,7 +32,7 @@ export interface SettingsCardsDeps {
 }
 
 const BOTS = "/api/bots?messages=0";
-const NOT_A_VALUE = new Set(["id", "botId", "keepThreadModels", "nextTurn", "applyToAllThreads", "acknowledgeLocalAuto", "acknowledgePeerScope"]);
+const NOT_A_VALUE = new Set(["id", "botId", "keepThreadModels", "nextTurn", "applyToAllThreads", "acknowledgePeerScope"]);
 const MOVES = new Set(["home.home", "bot-device.deviceId"]);
 const finishesAfterItsAnswer = (row: Pick<SettingChange, "setting">) => MOVES.has(row.setting);
 export const finishingAfterTheirAnswerLast = <Item>(items: readonly Item[], rowOf: (item: Item) => SettingChange): Item[] =>
@@ -71,8 +72,11 @@ function settingsOf({ action, input }: SettingStep): Array<Pick<SettingChange, "
 export const isAlreadySo = (row: SettingChange): boolean => !row.everyChat && same(row.from, row.to);
 
 export const changesWhatTheBotMayDo = (rows: readonly SettingChange[]): boolean => rows.some((row) => appSetting(row.setting)?.alwaysAsks);
-const allowsMoreComputers = (row: SettingChange): boolean => row.setting === "bot.computer" && !isAlreadySo(row) && !same(row.from, null) && row.to !== "off";
-export const allowMoreComputers = (rows: readonly SettingChange[]): boolean => rows.some(allowsMoreComputers);
+export const allowMoreComputers = (rows: readonly SettingChange[]): boolean =>
+  rows.some(({ setting, from, to }) => setting === "bot.computer" && allowsMoreComputers(from as string | null | undefined, to as string | null));
+const thatWentThrough = (rows: readonly SettingChange[]) => rows.filter((row) => !row.failure);
+export const putBackRows = (rows: readonly SettingChange[]): SettingChange[] =>
+  thatWentThrough(rows).map(({ from, to, fromName, toName, ...row }) => ({ ...row, from: to, to: from, ...(toName ? { fromName: toName } : {}), ...(fromName ? { toName: fromName } : {}) }));
 
 export function createSettingsCards(deps: SettingsCardsDeps) {
   function reader(auth: RequestAuth) {
@@ -156,8 +160,8 @@ export function createSettingsCards(deps: SettingsCardsDeps) {
   }
 
   let lastUndo: Promise<unknown> = Promise.resolve();
-  function undo(change: SettingsChange): Promise<Refused | null> {
-    const mine = lastUndo.then(() => putBack(change)).catch((error: unknown) => {
+  function undo(change: SettingsChange, byPerson: boolean): Promise<Refused | null> {
+    const mine = lastUndo.then(() => putBack(change, byPerson ? allowedByPerson(OWNER) : OWNER)).catch((error: unknown) => {
       if (error instanceof SettingUnread) return { error: error.message };
       throw error;
     });
@@ -165,15 +169,15 @@ export function createSettingsCards(deps: SettingsCardsDeps) {
     return mine;
   }
 
-  async function putBack(change: SettingsChange): Promise<Refused | null> {
-    const { valueOf } = reader(OWNER);
-    const rows = change.rows.filter((row) => !row.failure);
+  async function putBack(change: SettingsChange, auth: RequestAuth): Promise<Refused | null> {
+    const { valueOf } = reader(auth);
+    const rows = thatWentThrough(change.rows);
     const now = await Promise.all(rows.map(valueOf));
     const left = rows.filter((row, index) => finishesAfterItsAnswer(row) || !same(now[index], row.from));
     if (left.some((row) => !same(now[rows.indexOf(row)], row.to))) return { error: "It changed since, so it can't be undone here.", stale: true };
     const writes = finishingAfterTheirAnswerLast(left, (row) => row).flatMap((row) => writesOf(row).map((write) => ({ row, ...write })));
     for (const { row, path, method, body } of writes) {
-      const answer = await deps.answer(OWNER, { method, path: row.otherDevice ? `${path}?${ON_DEVICE_PARAM}=${encodeURIComponent(row.otherDevice.id)}` : path, body: { bytes: Buffer.from(JSON.stringify(body)), type: "application/json" } });
+      const answer = await deps.answer(auth, { method, path: row.otherDevice ? `${path}?${ON_DEVICE_PARAM}=${encodeURIComponent(row.otherDevice.id)}` : path, body: { bytes: Buffer.from(JSON.stringify(body)), type: "application/json" } });
       if (answer.status < 200 || answer.status >= 300) return { error: String((answer.body as { error?: unknown } | null)?.error ?? `It answered ${answer.status}.`) };
     }
     return null;

@@ -33,7 +33,7 @@ export interface InstanceInfo {
     computerMcp?: boolean;
     agentsMcp?: boolean;
     appsMcp?: boolean;
-    emailMcp?: boolean; dataMcp?: boolean;
+    emailMcp?: boolean;
     browserMcp?: boolean;
     images?: boolean;
     effortLevels?: readonly EffortLevel[];

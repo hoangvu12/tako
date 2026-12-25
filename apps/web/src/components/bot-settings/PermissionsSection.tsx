@@ -1,4 +1,3 @@
-// LocalComputerAutoWarning remembers its bot, so a bot switch while it is up never applies the choice to the new bot.
 import { useEffect, useState } from "react";
 import { Crown } from "../../icons";
 
@@ -10,7 +9,6 @@ import type { ApprovalMode } from "../../../../../packages/shared/approval-mode"
 import { effectiveOutboundPolicy, reviewsEmail, type OutboundPolicy } from "../../../../../packages/shared/outbound";
 import { ApprovalModeSelector } from "../ApprovalModeSelector";
 import { CommandAllowlistDialog } from "../CommandAllowlistDialog";
-import { LocalComputerAutoWarning } from "../LocalComputerAutoWarning";
 import { Switch } from "../SettingsPrimitives";
 import { ProposalStatus } from "./ProposalStatus";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
@@ -31,7 +29,6 @@ export function PermissionsSection({
   const { state, dispatch } = useStore();
   const ownerOrAdmin = useOwnerOrAdmin();
   const { draft } = useBotEditor();
-  const [localAutoWarning, setLocalAutoWarning] = useState<string | null>(null);
   const [commandAllowlistTarget, setCommandAllowlistTarget] = useState<{ botId: string; botName: string } | null>(null);
   const shows = (part: PermissionsPart) => !parts || parts.includes(part);
   const applyFullEverywhere = () =>
@@ -40,10 +37,6 @@ export function PermissionsSection({
     if (mode === approvalMode) return;
     if (mode === "full") {
       applyFullEverywhere();
-      return;
-    }
-    if (mode === "auto" && bot.computer === "local") {
-      setLocalAutoWarning(bot.id);
       return;
     }
     patch({ approvalMode: mode });
@@ -169,16 +162,6 @@ export function PermissionsSection({
         onClose={() => setCommandAllowlistTarget(null)}
       />}
       {!draft && shows("outbound") && <OutboundControl key={bot.id} bot={bot} fullAccess={approvalMode === "full"} onChange={(outbound) => patch({ outbound })} onReviewEmail={(emailReview) => patch({ emailReview })} />}
-      <LocalComputerAutoWarning
-        open={localAutoWarning !== null}
-        onCancel={() => setLocalAutoWarning(null)}
-        onConfirm={() => {
-          const target = localAutoWarning;
-          setLocalAutoWarning(null);
-          if (!target) return;
-          dispatch({ type: "updateBot", botId: target, patch: { approvalMode: "auto", acknowledgeLocalAuto: true } });
-        }}
-      />
     </div>
   );
 }

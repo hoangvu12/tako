@@ -163,8 +163,8 @@ describe("a bot's VPS computer on the real isolated server", () => {
     vmState(); vpsState(); rmSync(dumpFile, { force: true }); rmSync(finishFile, { force: true });
     const { bot } = await api("POST", "/api/bots", { name: "Chat VPS selection", modelSelection: VPS_MODEL });
     try {
-      await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps" } });
-      await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: false });
+      await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
+      await api("PATCH", `/api/bots/${bot.id}`, { browser: false });
       vpsState({ containers: state === "missing-auto" ? {} : { [bot.id]: "stopped" } });
       await api("POST", `/api/bots/${bot.id}/messages`, { text: "Open Chromium on the VPS computer" });
       const before: any = await dump();

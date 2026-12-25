@@ -37,10 +37,7 @@ export async function createConfiguredBot(
       if (patched.approvalMode !== profile.approvalMode) {
         throw new Error("The bot's requested approval level was not granted");
       }
-      const granted = await persistTaskApproval(bot.id, bot.threadId, {
-        approvalMode: profile.approvalMode,
-        acknowledgeLocalAuto: draft.consent.acknowledgeLocalAuto === true,
-      }, approvals, request);
+      const granted = await persistTaskApproval(bot.id, bot.threadId, { approvalMode: profile.approvalMode }, approvals, request);
       if (granted.approvalMode !== profile.approvalMode) {
         throw new Error("The initial thread's requested approval level was not granted");
       }
