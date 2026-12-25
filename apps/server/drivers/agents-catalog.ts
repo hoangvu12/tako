@@ -31,7 +31,7 @@ import { READ_PAGES_DEFINITION, READ_PAGES_TOOL } from "./agents-read-pages.ts";
 import { STATUS_TOOL_DEFINITION } from "./agents-status-tool.ts";
 import { SEND_MESSAGE_TOOL_DEFINITION } from "./agents-send-message-tool.ts";
 import type { CatalogProfile } from "./agents-catalog-profile.ts";
-import { listedOn } from "./tako-commands.ts";
+import { TAKO_SCRIPT_DEFINITION, TAKO_SCRIPT_TOOL } from "./agents-script-tool.ts";
 import { TRACKED_TASK_TOOL_DEFINITIONS } from "./agents-tracked-tasks.ts";
 import { advertisedSchema } from "./agents-schema.ts"; import { withDeviceOption } from "./agents-remote-threads.ts"; import { withOfferedPlaces } from "./agents-offered-places.ts"; import { withWorkerThreadTools } from "./agents-thread-messages.ts"; import { ENGINE_IDS, THREAD_TOOL_DEFINITIONS } from "./agents-thread-tools.ts";
 import { OTHER_CHATS, withoutOtherChats } from "./other-chats-catalog.ts"; import { CHAIN_FIELDS_SCHEMA, SCRIPT_SAVE_SCHEMA } from "./trigger-chain-schema.ts";
@@ -286,6 +286,7 @@ const TOOL_DEFINITIONS = [
   ASSIGNMENT_CONTROL_DEFINITION,
   ...BOT_TOOL_DEFINITIONS,
   USAGE_LIMITS_TOOL_DEFINITION,
+  TAKO_SCRIPT_DEFINITION,
   CHECKLIST_TOOL_DEFINITION,
   REACT_TOOL_DEFINITION,
   ...DOCUMENT_TOOL_DEFINITIONS,
@@ -859,6 +860,7 @@ function catalogTools(profile: CatalogProfile) {
     (profile.memoryEnabled !== false || !MEMORY_TOOL_NAMES.has(tool.name)) &&
     (profile.computerSelection === true || tool.name !== "select_computer") &&
     (profile.workerThread !== true || !OPENER_ONLY_AGENT_TOOL_NAMES.has(tool.name)) &&
+    (profile.scripts === true || tool.name !== TAKO_SCRIPT_TOOL) &&
     (profile.pageReader === true || tool.name !== READ_PAGES_TOOL) &&
     (profile.nativeWeb !== true || tool.name !== "web_search_many"));
   const AUTHORING_TOOLS = profile.skillAuthoring
@@ -877,5 +879,5 @@ function catalogTools(profile: CatalogProfile) {
       return { ...tool, description: tool.description.replace(CHIEF_PROFILE_TARGET, ""), inputSchema: { ...tool.inputSchema, properties } };
     });
   const READ_TOOLS = profile.readsOtherChats === true ? ROLE_TOOLS : ROLE_TOOLS.map((tool) => tool.name === "session_search" ? withoutOtherChats(tool) : tool);
-  return [...READ_TOOLS, ...(profile.tako === true ? TAKO_TOOL_DEFINITIONS : [])].filter((tool) => listedOn(profile.takoCli, tool.name));
+  return [...READ_TOOLS, ...(profile.tako === true ? TAKO_TOOL_DEFINITIONS : [])];
 }

@@ -16,7 +16,7 @@ export const DEVICE_INSTRUCTIONS =
 export async function callDeviceTool(name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   if (name === LIST_DEVICES_TOOL) {
     const { ok, body } = await context.client.apiResponse("/api/internal/devices");
-    return ok ? { text: String(body.text) } : { text: String(body.error ?? "The Devices could not be listed."), isError: true };
+    return ok ? { text: String(body.text), structured: body.data as Json | undefined } : { text: String(body.error ?? "The Devices could not be listed."), isError: true };
   }
   const { ok, body } = await context.client.apiResponse("/api/internal/run-command", { method: "POST", body: JSON.stringify(args) });
   if (!ok) return { text: String(body.error ?? "The command could not be run."), isError: true };
