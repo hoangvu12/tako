@@ -133,7 +133,7 @@ describe("a device missing from the tailnet", () => {
       await expect.poll(() => shows(server), POLL).toBe(false);
       const { bots } = await chat(server);
       expect(bots.find((bot) => bot.id === scout.id)?.section).toBe("Field");
-      expect(bots.filter((bot) => [writer.id, scout.id, clerk.id].includes(bot.id)).map((bot) => bot.name)).toEqual(["Clerk", "Scout", "Writer"]);
+      await expect.poll(async () => (await chat(server)).bots.filter((bot) => [writer.id, scout.id, clerk.id].includes(bot.id)).map((bot) => bot.name), POLL).toEqual(["Clerk", "Scout", "Writer"]);
       await expect.poll(async () => (await api(server, "GET", "routines")).routines, POLL).toEqual([expect.objectContaining({ id: routine.id, enabled: true })]);
     }
   }, 60_000);
