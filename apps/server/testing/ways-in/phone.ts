@@ -47,7 +47,7 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
   ...each("MobilePlatform.camera", { notAPersons: "the page shows that a scanned code is being read" }, "start().busy"),
   ...each("PhoneVoice.voice", { notAPersons: "reads a bot's words aloud in a call or after Listen, and changes nothing" }, "speak", "stop"),
 
-  ...each("MobilePlatform", LINKING, "scanQr", "camera.request", "camera.openSettings", "camera.start", "camera.start().stop", "camera.start().torch.set"),
+  ...each("MobilePlatform", LINKING, "camera.request", "camera.openSettings", "camera.start", "camera.start().stop", "camera.start().torch.set"),
   ...each("MobilePlatform", CLIPBOARD, "readClipboard", "writeClipboard"),
   ...each("MobilePlatform", SHARING, "share", "shareFile"),
   ...each("MobilePlatform", { person: { spot: "sign-in-card" }, why: "opens a web page on the phone, for the person to sign in or download there" }, "openExternal"),

@@ -14,9 +14,11 @@ const frameSize = () => Math.round(Math.max(240, Math.min((globalThis.innerWidth
 /** One camera session at a time: a new scanner waits for the last one to finish closing (a quick close and reopen, or a
  * dev double mount), since a start racing a stop leaves the native preview dark. */
 let lastStop: Promise<unknown> = Promise.resolve();
+/** Android's web view fills a video that has no picture yet with a large play button, unless the video brings a poster. */
+const CLEAR_POSTER = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
 /** Our own viewfinder over the live camera: four soft corners, a slow sweep, and a mascot peeking over the top edge that
- * looks down at the code. The camera itself draws behind a transparent page natively, or into a <video> in a browser. */
+ * looks down at the code. */
 export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: {
   platform: MobilePlatform;
   /** A code was read and is being redeemed: the sweep stops and the mascot works. */
@@ -73,7 +75,6 @@ export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: 
         setSeen(true);
         read.current(text);
       },
-      onError: (message) => { if (message === "unsupported") setUnavailable(true); },
     }));
     void starting.then((live) => {
       if (!live) return;
@@ -127,7 +128,7 @@ export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: 
       transition={{ duration: dur.base }}
       role="dialog" aria-modal="true" aria-label={t("mobile.onboarding.scanTitle")}
     >
-      {platform.kind === "web" && <video ref={videoRef} className="absolute inset-0 size-full object-cover" muted playsInline autoPlay aria-hidden />}
+      {platform.kind !== "ios" && <video ref={videoRef} poster={CLEAR_POSTER} className="absolute inset-0 size-full bg-[#121212] object-cover" muted playsInline autoPlay aria-hidden />}
       {(unavailable || mode !== "web") && <div aria-hidden className="absolute inset-0 bg-[#121212]" />}
       {mode === "web" && <>
 
