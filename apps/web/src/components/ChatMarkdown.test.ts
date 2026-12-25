@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import * as React from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
@@ -422,6 +424,22 @@ it("requests both code palettes for skin-aware highlighting", async () => {
   } finally {
     for (const close of cleanup) if (typeof close === "function") close();
     effect.mockImplementation(originalUseEffect);
+    shiki.codeToHtml.mockReset();
+  }
+});
+
+it("shows the new code when a block changes to a language with no colours", async () => {
+  shiki.codeToHtml.mockResolvedValue("<pre>coloured old code</pre>");
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(CodeBlock, { code: "old code", lang: "js" })));
+    await vi.waitFor(() => expect(host.textContent).toContain("coloured old code"));
+    flushSync(() => root.render(createElement(CodeBlock, { code: "new code", lang: "nosuchlanguage" })));
+    await vi.waitFor(() => expect(host.textContent).toContain("new code"));
+    expect(host.textContent).not.toContain("old code");
+  } finally {
+    flushSync(() => root.unmount());
     shiki.codeToHtml.mockReset();
   }
 });
