@@ -257,6 +257,23 @@ describe("mobile link", () => {
     expect(sent.at(-1)?.message).toMatchObject({ kind: "approval", requestId: "req-1" });
   });
 
+  it("asks an iPhone to start a Live Activity no more once its token for that is dead", async () => {
+    const starts: string[] = [];
+    const mobile = link({ push: { configured: ["apns"], send: async () => "sent", sendActivity: async (target) => { starts.push(target.token); return "gone"; } } });
+    const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
+    const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0006", device: { name: "p", platform: "ios" } })).body as MobileRedeemResponse;
+    const auth: RequestAuth = { kind: "session", session: sessions.authenticate(phone.token)!, via: "bearer", scopes: phone.scopes };
+    const ask = (requestId: string) => mobile.turnActivity("t1", { type: "ask", kind: "approve", requestId }, { attributes: { botId: "b1", botName: "Nova", threadId: "t1", color: "#fff", body: "tako" } });
+    await call(mobile, auth, "PUT", "/api/mobile/activity-start", { token: "cd".repeat(16) });
+    ask("req-1");
+    await vi.waitFor(() => expect(mobile.state().devices[0]!.activityStart).toBeNull());
+    ask("req-2");
+    expect(starts).toEqual(["cd".repeat(16)]);
+    await call(mobile, auth, "PUT", "/api/mobile/activity-start", { token: "ef".repeat(16) });
+    ask("req-3");
+    expect(starts).toEqual(["cd".repeat(16), "ef".repeat(16)]);
+  });
+
   describe("away phones", () => {
     afterEach(() => { vi.useRealTimers(); });
     async function pushPhone(mobile: ReturnType<typeof link>, attempt: string) {

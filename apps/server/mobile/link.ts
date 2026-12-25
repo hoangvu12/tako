@@ -278,7 +278,12 @@ export function createMobileLink(deps: MobileLinkDeps) {
   }
   const activities = createTurnActivities({
     now,
-    send: (target, message) => push.sendActivity?.({ service: "apns", ...target }, message) ?? Promise.resolve("skipped"),
+    send: async (target, message) => {
+      const outcome = await (push.sendActivity?.({ service: "apns", ...target }, message) ?? "skipped");
+      const device = message.event === "start" && outcome === "gone" && devices.find((one) => one.activityStart?.token === target.token);
+      if (device) { device.activityStart = null; persist(); }
+      return outcome;
+    },
     startTargets: () => {
       const live = new Set(deps.sessions.list().map((session) => session.id));
       return devices.flatMap((device) => device.activityStart && live.has(device.sessionId) && presence.away(device.id)
