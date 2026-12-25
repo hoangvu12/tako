@@ -642,7 +642,7 @@ export function MarkdownImagePreview({
       )}
       {openUrl && !fillsTile && (
         <a href={openUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-[11px] text-accent hover:underline">
-          Open original
+          {t("attach.openOriginal")}
         </a>
       )}
     </span>
