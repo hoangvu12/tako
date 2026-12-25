@@ -1,6 +1,7 @@
+import { memo, type ReactNode } from "react";
 import type { CardKind } from "../../../../../packages/shared/cards/card";
 import type { ChatCard } from "../../../../../packages/shared/cards";
-import { lazyScreen, type LazyScreen } from "../lazy-screen";
+import { lazyScreen } from "../lazy-screen";
 import { size as carsSize } from "./cars/size";
 import { size as eventsSize } from "./events/size";
 import { size as flightsSize } from "./flights/size";
@@ -10,18 +11,18 @@ import { size as placesSize } from "./places/size";
 import { size as shoppingSize } from "./shopping/size";
 import { size as weatherSize } from "./weather/size";
 import { size as xSize } from "./x/size";
-import type { CardProps, CardSize, CardView, DetailProps } from "./view";
+import { SizedCard } from "./SizedCard";
+import type { CardLayout, CardProps, CardSize, CardView, ChatCardProps, DetailProps } from "./view";
 
 interface LoadedView<Kind extends CardKind> {
-  size: CardSize<Kind>;
-  Card: LazyScreen<CardProps<Kind>>;
-  Detail: LazyScreen<DetailProps<Kind>>;
+  Card(props: ChatCardProps<Kind>): ReactNode;
+  Detail(props: DetailProps<Kind>): ReactNode;
 }
 
-function loaded<Kind extends CardKind>(kind: Kind, size: CardSize<Kind>, load: () => Promise<CardView<Kind>>): LoadedView<Kind> {
+function loaded<Kind extends CardKind, Layout extends CardLayout>(kind: Kind, size: CardSize<Kind, Layout>, load: () => Promise<CardView<Kind, Layout>>): LoadedView<Kind> {
+  const Card = lazyScreen<CardProps<Kind, Layout>>(`${kind} card`, async () => (await load()).Card);
   return {
-    size,
-    Card: lazyScreen<CardProps<Kind>>(`${kind} card`, async () => (await load()).Card),
+    Card: (props) => <SizedCard props={props} size={size} Card={Card} />,
     Detail: lazyScreen<DetailProps<Kind>>(`${kind} detail`, async () => (await load()).Detail),
   };
 }
@@ -40,11 +41,10 @@ const VIEWS: { [Kind in CardKind]: LoadedView<Kind> } = {
 
 const viewOf = (card: ChatCard) => VIEWS[card.kind] as unknown as LoadedView<CardKind>;
 
-export function ChatCardView(props: CardProps<CardKind>) {
-  const { size, Card } = viewOf(props.card);
-  const { width, height } = size(props.card);
-  return <div className="w-full min-w-0" style={{ maxWidth: width, minHeight: height }}><Card {...props} /></div>;
-}
+export const ChatCardView = memo((props: ChatCardProps<CardKind>) => {
+  const { Card } = viewOf(props.card);
+  return <Card {...props} />;
+});
 
 export function ChatCardDetail(props: DetailProps<CardKind>) {
   const { Detail } = viewOf(props.card);

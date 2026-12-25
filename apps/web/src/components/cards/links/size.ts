@@ -1,3 +1,3 @@
 import type { CardSize } from "../view";
 
-export const size: CardSize<"links"> = () => ({ width: "100%", height: 200 });
+export const size: CardSize<"links"> = (_card, room) => ({ width: room, height: 200 });
