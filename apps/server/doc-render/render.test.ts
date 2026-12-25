@@ -35,6 +35,14 @@ describe("a document as a file", () => {
     expect(await renderDocument({ title: "Notes", kind: "markdown", content: "just words" }, "xlsx", PRINTER)).toMatchObject({ error: expect.stringContaining("no table") });
   });
 
+  it("keeps phone numbers, postcodes and long ids in a spreadsheet as they are written", async () => {
+    const made = await renderDocument({ title: "Orders", kind: "sheet", content: "phone,postcode,order,price\n0901234567,01067,1234567890123456789,0.50" }, "xlsx", PRINTER);
+    if ("error" in made) throw new Error(made.error);
+    const row = unzip(made.bytes).get("xl/worksheets/sheet1.xml")!.split('<row r="2">')[1]!;
+    expect([...row.matchAll(/<t [^>]*>([^<]*)<\/t>/g)].map((text) => text[1])).toEqual(["0901234567", "01067", "1234567890123456789"]);
+    expect(row).toContain("<v>0.50</v>");
+  });
+
   it.each(["csv", "md"] as const)("makes a CSV of a sheet in which no cell runs as a formula, asked for as %s", async (format) => {
     const made = await renderDocument({ title: "Expenses", kind: "sheet", content: 'vendor,amount\n"=HYPERLINK(""https://example.com"")",-12.50\n"Smith, Ana",@SUM(1)' }, format, PRINTER);
     if ("error" in made) throw new Error(made.error);
