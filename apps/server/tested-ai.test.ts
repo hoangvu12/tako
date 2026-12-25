@@ -553,15 +553,17 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
     let identity = "old-sign-in", answerOld!: (text: string) => void;
     tested = make({ background: false, identity: () => identity });
     const live = { ...engineFor("claude"), snapshot: async () => instances[1]!.snapshot };
-    answers.claude = () => new Promise((resolve) => { answerOld = resolve; });
-    const old = tested.check(live);
-    await vi.waitFor(() => expect(sent("claude")).toBe(1));
+    let old!: ReturnType<typeof tested.check>;
+    await new Promise<void>((asked) => {
+      answers.claude = () => new Promise((resolve) => { answerOld = resolve; asked(); });
+      old = tested.check(live);
+    });
     identity = "new-sign-in";
     answers.claude = async () => { throw new Error("Not logged in · Please run /login"); };
+    const oldAnswered = new Promise<void>((resolve) => { setImmediate(() => { answerOld("OK"); resolve(); }); });
     await expect(tested.check(live)).resolves.toMatchObject({ ok: false });
-    answerOld("OK");
+    await oldAnswered;
     await old;
-    await settled();
     expect(tested.info(instances[1]!)).toMatchObject({ aiTest: "failed" });
   });
 
