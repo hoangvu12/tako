@@ -5,6 +5,7 @@ import type { z } from "zod";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "./browser-sites.ts";
+import { setAsideOrRefuse } from "./registry-file.ts";
 
 function keyIn(file: string): string | null {
   try {
@@ -28,6 +29,7 @@ export class SealedFile<T> {
   private readonly empty: T;
   private readonly warningWithoutContents: string;
   private cache: T | null = null;
+  private unreadable = false;
 
   constructor(options: { dataDir: string; file: string; key: string | (() => string); schema: z.ZodType<T>; empty: T; warningWithoutContents: string }) {
     this.file = join(options.dataDir, options.file);
@@ -48,28 +50,38 @@ export class SealedFile<T> {
 
   read(): T {
     if (this.cache) return this.cache;
-    let data = this.empty;
-    if (this.exists()) {
-      const key = this.keyFor("reading");
-      try {
-        if (!key) throw new Error("missing key");
-        data = this.schema.parse(JSON.parse(decryptBrowserState(readFileSync(this.file), key)));
-      } catch {
-        console.warn(this.warningWithoutContents);
-      }
+    if (!this.exists()) return (this.cache = this.empty);
+    const key = this.keyFor("reading");
+    try {
+      if (!key) throw new Error("missing key");
+      this.cache = this.schema.parse(JSON.parse(decryptBrowserState(readFileSync(this.file), key)));
+      this.unreadable = false;
+      return this.cache;
+    } catch {
+      if (!this.unreadable) console.warn(this.warningWithoutContents);
+      this.unreadable = true;
+      return this.empty;
     }
-    this.cache = data;
-    return data;
+  }
+
+  private setAsideWhatCouldNotBeRead(): void {
+    if (!this.cache && !this.unreadable) this.read();
+    if (!this.unreadable) return;
+    if (this.exists()) setAsideOrRefuse(this.file);
+    if (typeof this.key === "string" && existsSync(this.key)) setAsideOrRefuse(this.key);
+    this.unreadable = false;
   }
 
   write(value: T): void {
     const parsed = this.schema.parse(value);
+    this.setAsideWhatCouldNotBeRead();
     mkdirSync(dirname(this.file), { recursive: true });
     writeFileAtomic(this.file, encryptBrowserState(JSON.stringify(parsed), this.keyFor("writing")!), { mode: 0o600 });
     this.cache = parsed;
   }
 
   remove(): void {
+    this.setAsideWhatCouldNotBeRead();
     rmSync(this.file, { force: true });
     this.cache = this.empty;
   }

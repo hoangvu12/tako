@@ -2,6 +2,8 @@
 // first save (seeding Tako) would write over whatever was unreadable. So a good read leaves a copy beside the file,
 // and a bad one sets the file aside and comes back from that copy.
 import { chmodSync, copyFileSync, readFileSync } from "node:fs";
+import { basename } from "node:path";
+
 import { writeFileAtomicIfChanged } from "./atomic.ts";
 
 export const lastGoodPath = (file: string) => `${file}.last-good`;
@@ -20,6 +22,13 @@ export function setAsideUnreadable(file: string, now = Date.now): string | undef
   } catch {
     return undefined;
   }
+}
+
+/** Before anything replaces a file that could not be read: it is copied aside, or nothing may be saved over it. */
+export function setAsideOrRefuse(file: string): void {
+  const aside = setAsideUnreadable(file);
+  if (!aside) throw new Error(`${basename(file)} could not be read, and no copy of it could be kept, so nothing was saved over it.`);
+  console.error(`[store] ${file} could not be read; kept it as ${aside}`);
 }
 
 export type RegistryRead<T> =

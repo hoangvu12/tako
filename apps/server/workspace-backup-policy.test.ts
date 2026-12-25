@@ -110,6 +110,6 @@ describe("workspace backup data boundary", () => {
   });
 
   it("leaves connected app accounts and what was last seen of them out", () => {
-    for (const name of ["app-accounts.json.enc", "app-accounts-seen.json", "app-accounts.json.enc.12.0a1b-2c.tmp"]) expect(excludedWorkspaceAuthPath(name), name).toBe(true);
+    for (const name of ["app-accounts.json.enc", "app-accounts-seen.json", "app-accounts.json.enc.12.0a1b-2c.tmp", "app-accounts.json.enc.unreadable-12", "app-tokens.json.enc.unreadable-12", "app-tokens-key.unreadable-12"]) expect(excludedWorkspaceAuthPath(name), name).toBe(true);
   });
 });
