@@ -3,7 +3,7 @@ import { ChevronRight } from "@/icons";
 import { cn } from "@/lib/cn";
 import { TILE_SURFACE } from "./Shell";
 
-const PRESSABLE = "relative flex w-full min-w-0 cursor-pointer items-center px-4 text-start outline-none before:absolute before:inset-x-1.5 before:inset-y-0 before:rounded-[16px] before:transition-colors before:duration-[120ms] hover:before:bg-ink/[0.08] focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-focus";
+const PRESSABLE = "relative flex w-full min-w-0 cursor-pointer items-center px-4 text-start outline-none before:absolute before:inset-x-1.5 before:inset-y-0 before:rounded-[16px] before:transition-colors before:duration-[120ms] hover:before:bg-ink/[0.08]";
 
 /** Rows in one box, with `more` as its last row. */
 export function List({ label, more, children }: { label: string; more?: ReactNode; children: ReactNode }) {

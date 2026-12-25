@@ -5,11 +5,10 @@ import { TILE_SURFACE } from "./Shell";
 export function Tile({ className, style, children }: { className?: string; style?: CSSProperties; children: ReactNode }) {
   return (
     <div style={style} className={cn(
-      "relative flex min-w-0 flex-col overflow-hidden rounded-[22px] transition-colors duration-[120ms] ease-out",
+      "flex min-w-0 flex-col overflow-hidden rounded-[22px] transition-colors duration-[120ms] ease-out",
       TILE_SURFACE,
       "has-[[data-tile-opener]:hover]:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))]",
-      "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:ring-2 after:ring-inset after:ring-focus",
-      "has-[[data-tile-opener]:focus-visible]:after:opacity-100",
+      "has-[[data-tile-opener]:focus-visible]:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))]",
       className,
     )}>{children}</div>
   );

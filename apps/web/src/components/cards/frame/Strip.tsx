@@ -38,7 +38,7 @@ export function Strip({ label, step, arrowAt, fade = { clear: 12, solid: 52 }, c
     return more[side] && (
       <button type="button" aria-label={t(back ? "cards.strip.back" : "cards.strip.more")} onClick={() => track.current!.scrollBy({ left: side === "left" ? -step : step })}
         style={{ top: arrowAt - ARROW / 2 }}
-        className={cn("absolute flex size-9 cursor-pointer items-center justify-center rounded-full text-ink opacity-0 outline-none transition-opacity duration-[120ms] focus-visible:ring-2 focus-visible:ring-focus touch:opacity-100 group-focus-within/strip:opacity-100 group-hover/strip:opacity-100", BOX_SURFACE, side === "left" ? "left-0" : "right-0")}>
+        className={cn("absolute flex size-9 cursor-pointer items-center justify-center rounded-full text-ink opacity-0 outline-none transition-opacity duration-[120ms] touch:opacity-100 group-focus-within/strip:opacity-100 group-hover/strip:opacity-100", BOX_SURFACE, side === "left" ? "left-0" : "right-0")}>
         <Icon size={16} aria-hidden="true" />
       </button>
     );

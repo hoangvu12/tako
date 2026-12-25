@@ -60,10 +60,10 @@ function ProductTile({ product, form, lines, onOpen, children }: { product: Prod
   );
 }
 
-function BuyButton({ product, sendAsPerson, className }: { product: Product; sendAsPerson(text: string): void; className: string }) {
+function BuyButton({ product, sendAsPerson, className }: { product: Product; sendAsPerson(text: string): void; className?: string }) {
   return (
     <button type="button" onClick={() => sendAsPerson(buyMessage(product))}
-      className={cn("relative inline-flex cursor-pointer items-center justify-center rounded-full bg-ink text-[14px] font-medium leading-5 text-app outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-1.5", className)}>
+      className={cn("ui-button ui-button-primary ui-button-pill relative font-medium touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-1.5", className)}>
       {t("cards.shopping.buy")}
     </button>
   );
@@ -99,7 +99,7 @@ export function Card({ card, openItem, sendAsPerson }: CardProps<"shopping">) {
       {form === "single" && (
         <div style={{ width: TILE.single.width }}>
           <ProductTile product={products[0]!} form="single" lines={priceLines(card, "single")} onOpen={() => openItem(itemOf(products[0]!))}>
-            <span className="flex justify-end px-4 pb-4 pt-2.5"><BuyButton product={products[0]!} sendAsPerson={sendAsPerson} className="h-8 px-3" /></span>
+            <span className="flex justify-end px-4 pb-4 pt-2.5"><BuyButton product={products[0]!} sendAsPerson={sendAsPerson} /></span>
           </ProductTile>
         </div>
       )}
@@ -122,10 +122,9 @@ function ProductPage({ product, sendAsPerson, onBack }: { product: Product; send
   const { title, url, photo, note, rating } = product;
   const source = product.price?.source ?? rating?.source;
   const reviews = rating?.count === undefined ? undefined : rating.count === 1 ? t("cards.reviews.one") : t("cards.reviews", { count: new Intl.NumberFormat(activeLocale()).format(rating.count) });
-  const quiet = "inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-ink/[0.06] px-4 text-[14px] font-medium leading-5 outline-none hover:bg-ink/[0.1] focus-visible:ring-2 focus-visible:ring-focus";
   return (
     <article className="flex min-w-0 flex-col gap-4">
-      {onBack && <button type="button" onClick={onBack} className={cn(quiet, "h-9 self-start ps-3")}><ArrowLeft size={16} aria-hidden="true" />{t("cards.shopping.backToAll")}</button>}
+      {onBack && <button type="button" onClick={onBack} className="ui-button ui-button-pill gap-1.5 self-start ps-2.5"><ArrowLeft size={16} aria-hidden="true" />{t("cards.shopping.backToAll")}</button>}
       <Photo src={photo} fit="whole" className="aspect-[4/3] w-full rounded-[16px]" />
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex min-w-0 items-center justify-between gap-3">
@@ -137,8 +136,8 @@ function ProductPage({ product, sendAsPerson, onBack }: { product: Product; send
         {product.price && <p className="mt-1 text-[22px] font-medium leading-7 tabular-nums">{priceText(product)}<span className="text-[17px] leading-6"><OldPrice product={product} /></span></p>}
       </div>
       <div className="flex flex-col gap-2">
-        <BuyButton product={product} sendAsPerson={sendAsPerson} className="h-10 px-4" />
-        <button type="button" onClick={() => void openExternalLink(url)} className={quiet}>{t("cards.openPage")}<ExternalLink size={14} aria-hidden="true" /></button>
+        <BuyButton product={product} sendAsPerson={sendAsPerson} className="ui-button-lg" />
+        <button type="button" onClick={() => void openExternalLink(url)} className="ui-button ui-button-pill ui-button-lg gap-1.5">{t("cards.openPage")}<ExternalLink size={14} aria-hidden="true" /></button>
       </div>
       {source && <ReadLine source={source} />}
     </article>
