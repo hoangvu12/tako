@@ -1140,6 +1140,15 @@ describe("browser launch settings", () => {
     expect((await value.agentRpc("fnm", accumulated, "tools/list", {}) as { pid: number }).pid).toBe(started.pid);
   });
 
+  it("runs the first call when Chrome became ready, and its settings changed, after the tools were listed", async () => {
+    const value = runtime({ launch: { ready: async (given) => { given.env!.AGENT_BROWSER_EXECUTABLE_PATH = "chrome.exe"; }, started: async () => {}, stopped: () => {} } });
+    const preparing = (): BrowserSpawnSpec => ({ ...spec(), env: { ...spec().env, AGENT_BROWSER_EXECUTABLE_PATH: "chrome-launcher.cmd" } });
+    await value.agentRpc("preparing", preparing(), "tools/list", {});
+    await expect(value.agentRpc("preparing", preparing(), "tools/call", { name: "echo" })).resolves.not.toMatchObject({ isError: true });
+    const other = { ...spec(), env: { ...spec().env, AGENT_BROWSER_PROFILE: "/tmp/tako-profile-b" } };
+    await expect(value.agentRpc("preparing", other, "tools/call", { name: "echo" })).resolves.toMatchObject(refusedWith(/launch settings changed/));
+  });
+
   it("still refuses a call whose launch settings really changed", async () => {
     const value = runtime();
     const first = spec();
