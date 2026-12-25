@@ -38,10 +38,13 @@ export function signInAnsweredNote(sites: readonly string[], line: string): stri
 const SETTLES_SIGN_IN = /\b(done|signed in|logged in|login worked|i'?m in|skip|cancel|never ?mind|forget it|stop)\b/iu;
 const ASKS = /\?|^\s*(where|what|how|why|which|who|when|can|could|is|are|do|does|did|should|will|would|have|has)\b/iu;
 
+const QUESTION = /^\s*(where|what|how|why|which|who|is|are|does|did)\b|^\s*(when|do|should|have|has)\b.*\?/iu;
+
 /** A question, such as "where is the browser tab?", leaves the sign-in card open; a clear done, skip or cancel, or any
  * other line (a new task), settles it. */
 export function lineSettlesSignIn(line: string): boolean {
-  return SETTLES_SIGN_IN.test(line) || !ASKS.test(line);
+  const sentences = line.split(/(?<=[.!?])\s+|\n/u);
+  return sentences.some((sentence) => SETTLES_SIGN_IN.test(sentence) && !QUESTION.test(sentence)) || !ASKS.test(line);
 }
 
 export function createSignInSettle(deps: SignInSettleDeps) {
