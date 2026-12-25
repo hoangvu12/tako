@@ -3,6 +3,7 @@ import { api, openBot, useStore, visibleMessages, type Action, type AppSettingsS
 import { cn } from "@/lib/cn";
 import type { SearchHit } from "@/lib/search-hit";
 import { landOnSearchHit } from "@/lib/focus-message";
+import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { imeComposing } from "@/lib/send-key";
 import { botShowsUnread } from "@/lib/bot-unread";
 import { shortcutBots, shortcutTargets, shownBotIds } from "@/lib/sidebar-shortcut-order";
@@ -342,7 +343,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
                     <>
                       {unread && <span role="img" aria-label={t("sidebar.grok.unreadActivity")} className="flex size-2 shrink-0 items-center"><span className="size-2 rounded-full bg-accent-text" /></span>}
                       {/* grok's rows carry no keycap; the shortcut stays, read out only */}
-                      {key && <span className="sr-only">Command {key}</span>}
+                      {key && <span className="sr-only">{isMacPlatform() ? "⌘" : "Ctrl"} {key}</span>}
                     </>);
                 }
                 if (entry.kind === "archived") {

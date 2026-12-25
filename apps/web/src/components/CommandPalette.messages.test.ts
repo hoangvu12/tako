@@ -51,6 +51,12 @@ it("finds a bot by one of its thread titles and by a project folder, as the bot 
   expect(["tax papers", "lighthouse", "nowhere to be found"].map(finds)).toEqual([true, true, false]);
 });
 
+it("reads out the key that opens a bot on this computer", () => {
+  flushSync(() => root.render(createElement(CommandPalette)));
+  flushSync(() => openCommandPalette());
+  expect(document.querySelector("[data-palette-row='bot:ada']")!.textContent).toContain("Ctrl 1");
+});
+
 it("says messages couldn't be searched though a bot matched, and Try again searches them", async () => {
   fixture.api.mockRejectedValueOnce(new Error("Server unreachable"));
   flushSync(() => root.render(createElement(CommandPalette)));
