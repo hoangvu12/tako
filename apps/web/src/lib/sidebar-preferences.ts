@@ -180,17 +180,6 @@ export function loadPinnedCircles(storage?: Pick<SavedStorage, "getItem"> | null
   }
 }
 
-export function savePinnedCircles(
-  enabled: boolean,
-  storage?: Pick<SavedStorage, "setItem"> | null,
-): void {
-  try {
-    const target = storage === undefined ? savedHere() : storage;
-    target?.setItem(PINNED_CIRCLES_KEY, enabled ? "true" : "false");
-  } catch {
-  }
-}
-
 export function usePinnedCircles(): boolean {
   return useSyncExternalStore(subscribePinnedCircles, loadPinnedCircles, () => false);
 }
@@ -263,17 +252,6 @@ export function loadUniversalPins(storage?: Pick<SavedStorage, "getItem"> | null
     return parseUniversalPins(target?.getItem(UNIVERSAL_PINS_KEY) ?? null);
   } catch {
     return false;
-  }
-}
-
-export function saveUniversalPins(
-  enabled: boolean,
-  storage?: Pick<SavedStorage, "setItem"> | null,
-): void {
-  try {
-    const target = storage === undefined ? savedHere() : storage;
-    target?.setItem(UNIVERSAL_PINS_KEY, enabled ? "true" : "false");
-  } catch {
   }
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type JSX } from "react";
-import { Copy, Cpu, Download, Gauge, Monitor, MoreHorizontal, Search, Share, UserRound } from "../icons";
+import { Copy, Cpu, Download, Gauge, Monitor, MoreHorizontal, Search, UserRound } from "../icons";
 import { currentTaskBot, useStore, visibleMessages, type Bot } from "@/state/store";
 import { requestChatFind, useChatFindOpen } from "@/lib/chat-find";
 import { usageSummary } from "@/lib/chat-usage-summary";
@@ -137,31 +137,4 @@ function RoundChatMoreMenu({ bot, phoneHeader }: { bot: Bot; phoneHeader: boolea
 export function ChatMoreMenu({ bot, phoneHeader = false }: { bot: Bot; phoneHeader?: boolean }): JSX.Element {
   // Keyed by thread so a "Copied" note never follows the panel into another conversation.
   return <RoundChatMoreMenu key={bot.threadId} bot={bot} phoneHeader={phoneHeader} />;
-}
-
-const EXPORT_ITEMS = ["copy", "download"];
-
-export function ChatShareMenu({ bot, className }: { bot: Bot; className: string }): JSX.Element {
-  return <ShareMenu key={bot.threadId} bot={bot} className={className} />;
-}
-
-const exportItems = (items: SidebarMenuItem[]): SidebarMenuItem[] => items.filter((item) => EXPORT_ITEMS.includes(item.key)).map((item) => ({
-  ...item, heading: undefined, separatorBefore: false, label: t(item.key === "copy" ? "chat.export.copyConversation" : "chat.export.downloadConversation"),
-}));
-
-function ShareMenu({ bot, className }: { bot: Bot; className: string }) {
-  const { items } = useChatMoreItems(bot);
-  return (
-    <SidebarPopoverMenu
-      items={exportItems(items)}
-      ariaLabel={t("chat.export.heading")}
-      triggerClassName="rounded-full"
-      triggerTitle={t("chat.export.heading")}
-      renderTrigger={({ open }) => (
-        <span data-panel-share className={cn(className, open && ELEVATED_OPEN)}>
-          <Share size={16} aria-hidden="true" />
-        </span>
-      )}
-    />
-  );
 }

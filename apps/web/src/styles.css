@@ -272,9 +272,6 @@ a.link-pill:focus-visible {
   --animate-rise: rise 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-fade-in: fade-in 0.2s ease-out both;
   --animate-meet-caret: meet-caret 1s linear infinite;
-  /* onboarding: a spotlight card or a first-sight hint scaling in from its
-     anchor. Never from zero; nothing appears from nothing. */
-  --animate-spot-in: spot-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
   /* onboarding: a surface reacting once to an event (a routine firing) */
   --animate-ripple: ripple 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
   /* onboarding: a bolt travelling from a webhook address to the bot */
@@ -2038,52 +2035,6 @@ body {
 /* the top fade reaches a little past the bar, so a row scrolled up to the floating name pill has already gone soft by
    the time it meets it (at the smallest window the pill sat on full-strength rows) */
 .glass-bar[data-glass-bar="top"][data-glass-fade]::before { bottom: -16px; }
-/* The colour of the place on screen (PlaceTint), faint, from the very top of the sidebar to just below its head, under
-   everything there: the head's words and controls stay on what is still almost the plain panel. Dark skins take a
-   little more of it to show at all. Reduced transparency: a thin solid line at the top instead; forced colours: none. */
-.place-tint {
-  height: calc(var(--glass-top, 48px) + 16px);
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--place-tint) var(--place-tint-strength, 16%), transparent), transparent);
-}
-@container style(--code-color-scheme: dark) {
-  .place-tint { --place-tint-strength: 26%; }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .place-tint { height: 3px; background: var(--place-tint); }
-}
-@media (forced-colors: active) {
-  .place-tint { display: none; }
-}
-/* The workspace's banner picture (PlaceTint), in place of its colour's tint: faded into the panel from the top of the
-   sidebar, dimmed and lightly blurred, so the head's words and controls stay readable over any picture. Without a
-   picture (or before it loads) the colour's tint shows; with reduced transparency or forced colours the picture never
-   does, and the tint's own rules apply. */
-.place-banner {
-  /* Its head's height and a little more, as the tint: the list's own fade band never cuts through it. */
-  height: calc(var(--glass-top, 48px) + 16px);
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, black, rgb(0 0 0 / 0.6) 60%, transparent);
-  mask-image: linear-gradient(to bottom, black, rgb(0 0 0 / 0.6) 60%, transparent);
-}
-.place-banner img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: var(--place-banner-strength, 0.3);
-  filter: blur(1.5px) saturate(0.85);
-  transform: scale(1.04);
-}
-@container style(--code-color-scheme: dark) {
-  .place-banner img { --place-banner-strength: 0.26; filter: blur(1.5px) saturate(0.85) brightness(0.8); }
-}
-.place-tint[data-under-banner] { display: none; }
-@media (prefers-reduced-transparency: reduce) {
-  .place-banner { display: none; }
-  .place-tint[data-under-banner] { display: block; }
-}
-@media (forced-colors: active) {
-  .place-banner { display: none; }
-}
 /* The frame publishes its bars' heights. Rows rest clear of the glass,
    keyboard focus scrolls them clear, and the scrollbar runs only between the
    bars (a bar over it would swallow the drag). */
@@ -2444,19 +2395,10 @@ body {
   40% { transform: translateX(6px) scale(1.05); opacity: 1; }
   100% { transform: translateX(22px) scale(0.85); opacity: 0; }
 }
-@keyframes spot-in {
-  from { transform: scale(0.94); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
 /* Siblings of a `.stagger` group arrive 40ms apart. Each child sets `--i`
    (its index) inline; the delay is decorative and never blocks input. */
 .stagger > * {
   animation-delay: calc(var(--stagger, 40ms) * var(--i, 0));
-}
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.28s;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 /* Cloud setup (CloudEngineSignIn, CloudSetup) shares the welcome flow's
    rare, first-time motion. A step's details open on grid rows, the one
@@ -2630,7 +2572,7 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   .turn-phrase-in { animation: none; }
   .turn-mascot-in, .turn-mascot-out, .turn-answer { animation: none; }
   .reply-bubble-in { animation: none; }
-  .animate-rise, .animate-spot-in { animation: none; }
+  .animate-rise { animation: none; }
   .animate-ripple, .animate-bolt { animation: none; }
   .step-open, .check-in, .progress-fill { animation: none; transition: none; }
   /* The drawer still moves, it just arrives instantly. */
@@ -2640,7 +2582,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
    without touching system settings; the welcome flow also reads it to skip
    its view transitions. Mirrors the media block above for its own classes. */
 :root[data-reduced-motion="true"] .animate-rise,
-:root[data-reduced-motion="true"] .animate-spot-in,
 :root[data-reduced-motion="true"] .animate-pop-in,
 :root[data-reduced-motion="true"] .animate-pop-out,
 :root[data-reduced-motion="true"] .step-open,

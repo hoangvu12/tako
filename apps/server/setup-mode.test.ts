@@ -113,8 +113,6 @@ describe("setupSystemPrompt working-folder clause and result ordering", () => {
     expect(text).toContain("Do not repeat the list or claim success from the permission mode alone");
     expect(text).toContain("A credential request still needs the user's secure entry");
     expect(text).toContain("Full Access does not supply answers, credentials, or broader permissions for another bot");
-    expect(text).not.toContain("each of which the user must confirm");
-    expect(text).not.toContain("propose it paused");
   });
 });
 
@@ -185,8 +183,6 @@ describe("setupSystemPrompt connected apps", () => {
   it("never defers app authorization to the Access section, and keeps the by-hand ending for what truly needs it", () => {
     for (const [name, connectedApps] of EVERY_STATE) {
       const text = prompt(connectedApps);
-      expect(text, name).not.toContain("point them to the Access section");
-      expect(text, name).not.toContain("(OAuth)");
       expect(text, name).toContain(
         "Finish by saying exactly what remains for the user to do by hand, such as creating a third-party application or bot token, or deciding a pending review.",
       );

@@ -78,9 +78,9 @@ import { useLiveMedia } from "@/lib/live-call-media";
 import { MASCOT_INK } from "@/lib/mascot";
 import { LiveCallPill, liveBadgeFor } from "./LiveCallPill";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
-import { myDefaultBot, useWelcomingBot } from "@/lib/default-bot";
+import { myDefaultBot } from "@/lib/default-bot";
 import { PinnedBotRoster, PinnedCircleThreadSection } from "./PinnedCircleThreads";
-import { archiveBotWithNotice, onArchiveNotice } from "./bot-archive";
+import { archiveBotWithNotice } from "./bot-archive";
 import { SidebarEmpty } from "./SidebarEmpty";
 import { ArchivedBotsPanel, botConfirmProps, type BotConfirmKind } from "./ArchivedBotsPanel";
 
@@ -544,8 +544,6 @@ export function Sidebar({ open, onClose, beside }: {
     const bot = currentArchivableBot(state.bots, id);
     if (bot) await archiveBotWithNotice(bot, { bots: state.bots, selectedId: state.selectedId, dispatch, notify: setTeamFeedback });
   };
-  // Archives from the bot panel report here too, with the same Undo.
-  useEffect(() => onArchiveNotice(setTeamFeedback), []);
 
   const undoBotArchive = async (bot: { id: string; name: string }) => {
     setTeamFeedback(null);
@@ -588,7 +586,7 @@ export function Sidebar({ open, onClose, beside }: {
   const matchingBots = state.bots
     .filter((b) => !b.hidden)
     .filter((b) => !q || botMatches(b, visibleMessages(b), state.instances, q));
-  const parts = partitionSidebarBots(botDrag.preview(matchingBots), { welcoming: useWelcomingBot() });
+  const parts = partitionSidebarBots(botDrag.preview(matchingBots));
   const mainBotId = myDefaultBot(state.bots)?.id ?? parts.unsectionedChief?.id ?? parts.sectionChiefs[0]?.id;
   // grok keeps its main bot a row like any other, in its own section, marked with a star
   const placed = simpleDesk

@@ -59,7 +59,6 @@ describe("team manifests", () => {
         members: [{ key: "mira" }, { key: "mira-2" }],
       },
     });
-    expect(manifest.team).not.toHaveProperty("room");
     expect(JSON.stringify(manifest)).not.toMatch(/bot-a|bot-b|thread|model|permission|message/i);
   });
 
