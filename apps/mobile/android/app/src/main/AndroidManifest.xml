@@ -41,15 +41,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="duskbot" />
             </intent-filter>
-
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="dusk.bot" android:pathPrefix="/m/open" />
-                <data android:scheme="https" android:host="dusk.bot" android:pathPrefix="/m/pair" />
-            </intent-filter>
-
         </activity>
 
         <!-- draws data-only dusk pushes itself; Capacitor's own service is replaced, its token flow kept -->

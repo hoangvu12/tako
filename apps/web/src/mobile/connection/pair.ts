@@ -1,4 +1,4 @@
-import { appLinkFromUniversal, MOBILE_LINK_VERSION, mobileLinkVersionOf, parseMobilePairingLink, type MobileRedeemRequest, type MobileRedeemResponse, type MobileCapabilities, type MobileConnectionRecord, type MobilePairingPayload, type MobileTransport } from "../../../../../packages/shared/mobile-link";
+import { MOBILE_LINK_VERSION, mobileLinkVersionOf, parseMobilePairingLink, type MobileRedeemRequest, type MobileRedeemResponse, type MobileCapabilities, type MobileConnectionRecord, type MobilePairingPayload, type MobileTransport } from "../../../../../packages/shared/mobile-link";
 import { randomUuid } from "@/lib/random-uuid";
 import type { MobilePlatform } from "../platform";
 import { raceRoutes, routeHeadStart, routeOrder, type RouteOutcome } from "./route-order";
@@ -48,7 +48,7 @@ export class PairError extends Error {
 
 /** the desktop's App Store qr, read by a phone that already has the app */
 export function isStoreLink(input: string): boolean {
-  return /^https:\/\/(apps\.apple\.com|play\.google\.com)\//i.test(input.trim()) || /^https:\/\/dusk\.bot\/download\/?$/i.test(input.trim());
+  return /^https:\/\/(apps\.apple\.com|play\.google\.com)\//i.test(input.trim());
 }
 
 export type Scanned = { kind: "store" } | { kind: "pair"; payload: TypedPairing };
@@ -61,13 +61,12 @@ export function readScanned(input: string): Scanned | null {
 /** Whether a link carries a version this phone does not know: it must refuse rather than guess (docs/development.md,
  * "Changing a shared version constant"), and it can say the link is from a newer app instead of a broken one. */
 export function pairingLinkIsNewer(input: string): boolean {
-  const value = appLinkFromUniversal(input) ?? input.trim();
-  const version = mobileLinkVersionOf(value);
+  const version = mobileLinkVersionOf(input.trim());
   return version !== null && version > MOBILE_LINK_VERSION;
 }
 
 export function parseTypedPairing(input: string): MobilePairingPayload | null {
-  const value = appLinkFromUniversal(input) ?? input.trim();
+  const value = input.trim();
   if (value.startsWith("duskbot:")) return parseMobilePairingLink(value);
   const browserQr = serverSignInQr(value);
   if (browserQr) return browserQr;
@@ -157,7 +156,7 @@ async function redeemLegacyPairing(payload: MobilePairingPayload, platform: Mobi
     origin = new URL(payload.origin ?? "");
     if (!(["https:", ...(payload.transport === "companion" ? ["http:"] : [])].includes(origin.protocol)) || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) throw new PairError("invalid");
   } catch { throw new PairError("invalid"); }
-  if (payload.credential ? !/^(?:dusk|omb)_pair_[A-Za-z0-9_-]{43}$/.test(payload.credential) : !(payload.transport === "companion" ? /^\d{6}$/ : /^[A-Za-z0-9]{12}$/).test(payload.code ?? "")) throw new PairError("invalid");
+  if (payload.credential ? !/^dusk_pair_[A-Za-z0-9_-]{43}$/.test(payload.credential) : !(payload.transport === "companion" ? /^\d{6}$/ : /^[A-Za-z0-9]{12}$/).test(payload.code ?? "")) throw new PairError("invalid");
   if (lapsed(payload.expiresAt)) throw new PairError("expired");
   try {
     const pairRequestId = await attemptId(payload, platform, origin.origin);

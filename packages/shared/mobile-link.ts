@@ -285,7 +285,7 @@ export interface MobileOpenTarget {
   view?: "chat" | "computer" | "profile" | "routines" | "settings" | "notifications";
 }
 
-const LEGACY_CREDENTIAL = /^(?:dusk|omb)_pair_[A-Za-z0-9_-]{43}$/;
+const LEGACY_CREDENTIAL = /^dusk_pair_[A-Za-z0-9_-]{43}$/;
 const VIEWS = new Set<NonNullable<MobileOpenTarget["view"]>>(["chat", "computer", "profile", "routines", "settings", "notifications"]);
 
 export function pairingFromPayload(payload: MobileLinkPayload): MobilePairingPayload {
@@ -321,7 +321,7 @@ function legacyOrigin(value: string | null): string | undefined {
 /** A scanned QR or opened pairing link: a v2 link first, else an older `duskbot://pair?address=&token=` link from
  * the server pairing card or the companion. Null when it is neither or anything required is malformed. */
 export function parseMobilePairingLink(link: string): MobilePairingPayload | null {
-  const app = appLinkFromUniversal(link) ?? link.trim();
+  const app = link.trim();
   const payload = parseMobileLink(app);
   if (payload) return pairingFromPayload(payload);
   let url: URL;
@@ -354,31 +354,12 @@ export function mobileOpenLink(target: MobileOpenTarget): string {
   return `duskbot://open${query ? `?${query}` : ""}`;
 }
 
-/** The hosts whose `/m/` pages the phone app opens itself (the app's associated domains). */
-export const UNIVERSAL_LINK_HOSTS: readonly string[] = ["dusk.bot"];
-
 /** The desktop's one QR: `duskbot://pair?m=...`. A camera opens whichever Tako app is installed with it, as no
  * https link can for an app the link's site does not vouch for. */
 export function pairingQrLink(deepLink: string): string {
   let query = "";
   try { query = new URL(deepLink).search.slice(1); } catch {}
   return `duskbot://pair?${query}`;
-}
-
-/** `https://dusk.bot/m/open?...` and `https://dusk.bot/m/pair#...` as the `duskbot://` link each stands for, or null for
- * any other address. A pairing link carries its secret after the `#`, which a browser
- * never sends to the site. */
-export function appLinkFromUniversal(link: string): string | null {
-  let url: URL;
-  try { url = new URL(link.trim()); } catch { return null; }
-  if (url.protocol !== "https:" || !UNIVERSAL_LINK_HOSTS.includes(url.hostname) || url.port || url.username || url.password) return null;
-  const fragment = url.hash.slice(1);
-  if (url.pathname === "/m/open") {
-    const query = url.search.slice(1) || fragment;
-    return `duskbot://open${query ? `?${query}` : ""}`;
-  }
-  if (url.pathname === "/m/pair" && fragment && !url.search) return `duskbot://pair?${fragment}`;
-  return null;
 }
 
 export function parseMobileOpenLink(link: string): MobileOpenTarget | null {

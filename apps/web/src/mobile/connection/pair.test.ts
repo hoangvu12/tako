@@ -8,7 +8,7 @@ import { installAbortSignalAny } from "../abort-any";
 import { registerPushForConnection } from "./push";
 import { outboxKey } from "./active";
 
-const credential = `omb_pair_${"a".repeat(43)}`;
+const credential = `dusk_pair_${"a".repeat(43)}`;
 const payload: MobilePairingPayload = { v: 1, transport: "https", origin: "https://workspace.test", credential };
 
 function fakePlatform() {
@@ -29,8 +29,6 @@ describe("typed pairing", () => {
   it("parses phone links and 12-character workspace codes without inventing credentials", () => {
     expect(parseTypedPairing(`duskbot://pair?address=https%3A%2F%2Fworkspace.test&token=${credential}`)).toMatchObject(payload);
     expect(parseTypedPairing("workspace.test abcd1234efgh")).toEqual({ ...payload, v: 1, credential: "", code: "ABCD1234EFGH" });
-    // the desktop's qr is an https link, and the app's own scanner reads it too
-    expect(parseTypedPairing(`https://dusk.bot/m/pair#address=https%3A%2F%2Fworkspace.test&token=${credential}`)).toMatchObject(payload);
     expect((parseTypedPairing(" https://workspace.test:8443 ABCD1234EFGH ") as MobilePairingPayload)?.origin).toBe("https://workspace.test:8443");
   });
 
@@ -486,15 +484,14 @@ describe("the app's own scanner reads every qr the desktop, the site or an older
     via: [{ kind: "https", url: "https://studio.example" }],
   });
 
-  it("pairs from this computer's qr, an older desktop's https qr and the bare duskbot:// link alike", () => {
-    for (const text of [pairingQrLink(v2), `https://dusk.bot/m/pair#${v2.split("?")[1]}&c=QWERTYPLKMNB`, `${v2}&c=QWERTYPLKMNB`, v2, ` ${v2} `]) {
+  it("pairs from this computer's qr and the bare duskbot:// link alike", () => {
+    for (const text of [pairingQrLink(v2), `${v2}&c=QWERTYPLKMNB`, v2, ` ${v2} `]) {
       expect(readScanned(text), text).toMatchObject({ kind: "pair", payload: { v: 2, credential: "s3cret", grantId: "g1" } });
     }
   });
 
   it("pairs from an older server or companion qr", () => {
     expect(readScanned(`duskbot://pair?address=https%3A%2F%2Fworkspace.test&token=${credential}`)).toMatchObject({ kind: "pair", payload: { origin: "https://workspace.test" } });
-    expect(readScanned(`https://dusk.bot/m/pair#address=https%3A%2F%2Fworkspace.test&token=${credential}`)).toMatchObject({ kind: "pair" });
   });
 
   it("takes no typed code, of 8 letters or 12", () => {
@@ -504,8 +501,7 @@ describe("the app's own scanner reads every qr the desktop, the site or an older
 
   it("knows the store qr and refuses anything else", () => {
     expect(readScanned("https://apps.apple.com/app/id6834725640")).toEqual({ kind: "store" });
-    expect(readScanned("https://dusk.bot/download")).toEqual({ kind: "store" });
-    for (const text of ["https://dusk.bot/m/pair?m=x", "https://evil.example/m/pair#m=x", "https://dusk.bot/pricing", "hello", ""]) expect(readScanned(text), text).toBeNull();
+    for (const text of ["https://evil.example/pair#m=x", "https://example.com/pricing", "hello", ""]) expect(readScanned(text), text).toBeNull();
   });
 });
 
