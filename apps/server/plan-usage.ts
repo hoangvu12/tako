@@ -23,6 +23,7 @@ import {
   renewClaudeToken,
   type PlanFetchInit,
   type PlanHttpResponse,
+  type RenewalOutcome,
 } from "./plan-usage-renewal.ts";
 import {
   asRecord,
@@ -315,7 +316,7 @@ async function tryRenewCredential(
   credential: PlanCredential,
   turnedAway: boolean,
   deps: PlanUsageDeps,
-): Promise<{ status: "renewed"; token: string } | { status: "rejected" } | { status: "unchanged" }> {
+): Promise<RenewalOutcome> {
   const store = credential.store;
   const timeoutMs = deps.timeoutMs ?? PROVIDER_TIMEOUT_MS;
   if (!store || !credential.refreshToken) return { status: "unchanged" };
@@ -342,12 +343,10 @@ async function fetchProvider(
   // OpenCode's default fleet instance is the free Zen backup when no OpenCode Go subscription key is stored.
   if (account.driver === "opencode" && !credential.token && !credential.expired) return null;
 
-  const loginSeed = credential.refreshToken || credential.token;
+  const loginSeed = codexPerson(account, credential) || credential.refreshToken || credential.token;
   if (!loginSeed) return errorRow(account, signInAgain(account.driver));
 
-  const loginKey = createHash("sha256")
-    .update(`${account.driver}\0${credential.accountId ?? ""}\0${loginSeed}`)
-    .digest("hex");
+  const loginKey = signInKey(account, credential, loginSeed);
 
   let read = sameLogin.get(loginKey);
   if (!read) {
@@ -356,6 +355,22 @@ async function fetchProvider(
   }
   const result = await read;
   return result ? { ...result, id: account.id, name: account.name } : null;
+}
+
+/** A ChatGPT workspace's account id is the same for all its members, so the token's subject tells them apart. */
+function codexPerson(account: PlanAccount, credential: PlanCredential): string | null {
+  return account.driver === "codex" && credential.accountId ? jwtSubject(credential.token) : null;
+}
+
+function signInKey(account: PlanAccount, credential: PlanCredential, seed: string): string {
+  return createHash("sha256").update(`${account.driver}\0${credential.accountId ?? ""}\0${seed}`).digest("hex");
+}
+
+function move<T>(map: Map<string, T>, from: string, to: string): void {
+  const value = map.get(from);
+  if (value === undefined || from === to) return;
+  map.delete(from);
+  map.set(to, value);
 }
 
 async function fetchProviderForLogin(
@@ -372,11 +387,20 @@ async function fetchProviderForLogin(
   const cooldown = rateLimitCooldowns.get(loginKey);
   if (cooldown && cooldown.until > now) return cachedRowOr(errorRow(account, rateLimitedError(account.driver)));
 
+  const renewedAs = (refreshToken: string | undefined) => {
+    if (!refreshToken) return;
+    const next = signInKey(account, credential, refreshToken);
+    move(lastGoodRows, loginKey, next);
+    move(rateLimitCooldowns, loginKey, next);
+    loginKey = next;
+  };
+
   let token = credential.token;
   if ((credential.expired || !token) && credential.refreshToken && credential.store) {
     const renewed = await tryRenewCredential(credential, false, deps);
     if (renewed.status === "renewed") {
       token = renewed.token;
+      renewedAs(renewed.refreshToken);
     } else if (renewed.status === "rejected") {
       lastGoodRows.delete(loginKey);
       rateLimitCooldowns.delete(loginKey);
@@ -397,6 +421,7 @@ async function fetchProviderForLogin(
   if (outcome.kind === "auth" && credential.refreshToken && credential.store) {
     const renewed = await tryRenewCredential({ ...credential, token }, true, deps);
     if (renewed.status === "renewed" && renewed.token !== token) {
+      renewedAs(renewed.refreshToken);
       outcome = await fetchSignedIn(account, { ...credential, token: renewed.token }, now, deps);
     }
   }
