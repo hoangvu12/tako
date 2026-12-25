@@ -60,7 +60,7 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
   }, [dispatch]);
   useEffect(() => {
     if (open && state.routinesLoadState !== "ready") void load();
-    return () => { requestVersion.current++; };
+    return () => { requestVersion.current++; setLoading(false); };
   }, [open, load, state.routinesLoadState]);
   useEffect(() => { if (open) { setSelectedId(null); setArmed(null); setError(null); } }, [open, sheet.botId]);
   useEffect(() => { if (!armed) return; const timer = window.setTimeout(() => setArmed(null), 3000); return () => window.clearTimeout(timer); }, [armed]);

@@ -10,7 +10,6 @@ import { appToolWords } from "@/lib/app-tools";
 import { ReviewRecord, showsReviewRecord } from "./ReviewCards";
 import { cadenceWhen, niceDate, niceTime, scheduleLabel } from "@/lib/schedule-label";
 import { cronCadence, cronScheduleLabel } from "../../../../packages/shared/cron-label";
-import { spellOutHiddenCharacters } from "../../../../packages/shared/hidden-characters";
 import { routineSetsScript, type RoutineRequestSchedule } from "../../../../packages/shared/routine-request";
 import type { SkillsChange } from "../../../../packages/shared/skills-change";
 import { cardAutomation } from "@/lib/automations";
@@ -53,7 +52,6 @@ const SKILL_SETTLED_LABEL = {
  * A script check is the exception, its card waits on the person. */
 const staleRoutineCard = (card: OptionCardData) => Boolean(card.routineRequest && !card.answered && !routineSetsScript(card.routineRequest.operation));
 
-/** The card brings its own question and answer words (its title and first option): team setup and MCP server changes. */
 export const titledCard = (card: OptionCardData | undefined) => Boolean(card?.teamSetupRequest || card?.mcpRequest);
 
 export function approvalCardOutcome(card: OptionCardData): string | undefined {
@@ -69,8 +67,6 @@ export function approvalCardOutcome(card: OptionCardData): string | undefined {
   if (skillAction) return t(SKILL_SETTLED_LABEL[skillAction]);
   if (card.profileRequest) return t("approval.status.profileUpdated");
   if (card.modelRequest) return t("approval.status.modelChanged");
-  if (card.routineRequest) return t("approval.status.routineConfirmed");
-  if (card.skillRequest) return t("approval.status.skillConfirmed");
   return t("approval.status.allowed");
 }
 
@@ -173,8 +169,7 @@ export function appliedLines(card: OptionCardData): EventLine[] {
   if (webhook) return [forBot(quiet(glyph("lightning"), routineWords(webhook.operation.action, webhook.undo?.name ?? "")), webhook.operation.forBot)];
   const skill = card.skillRequest;
   if (skill) {
-    const key = skill.learnedBy === "review" ? (skill.action === "create" ? "chat.line.skillLearned" : "chat.line.skillImproved")
-      : skill.action === "create" ? "chat.line.skillAdded" : "chat.line.skillUpdated";
+    const key = skill.action === "create" ? "chat.line.skillAdded" : "chat.line.skillUpdated";
     return [{ ...quiet(glyph("skills"), t(key, { name: skill.name })), arrow: Boolean(skill.preview) }];
   }
   if (card.skillsChange) return [skillsLine(card.skillsChange)];
@@ -191,7 +186,6 @@ export function appliedLines(card: OptionCardData): EventLine[] {
       ...setup.result.newTeams.map((name) => quiet(glyph("people"), t("chat.line.sectionCreated", { name }))),
     ];
   }
-  if (card.teamMemoryRequest) return [quiet(glyph("brain"), t("chat.event.teamMemorySaved"), card.subtitle.split(" — ")[0])];
   return [];
 }
 
@@ -246,7 +240,6 @@ export function SettledChangeEvent({ message, threadId }: { message: Message; th
   return <AppliedChangeLine card={card} threadId={threadId} />;
 }
 
-/** The app a card's tool belongs to, as its tile: the brand mark we keep, else its site's icon. */
 export function AppActionLogo({ card, size = 20 }: { card: Pick<OptionCardData, "appAction">; size?: number }) {
   const action = card.appAction;
   if (!action) return null;
@@ -258,13 +251,6 @@ export function AppActionLogo({ card, size = 20 }: { card: Pick<OptionCardData, 
   );
 }
 
-export const APPROVAL_CODE_CHIP =
-  "inline-flex min-w-0 max-w-full items-baseline rounded-full bg-inset px-2 pb-px pt-[3px] font-mono text-[13px] leading-5 text-ink";
-
-const TEXT_ACTION =
-  "inline-flex h-6 items-center rounded-full px-2 hover:bg-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
-
-/** What an allowed step did, said the way grok's steps read: plain words, the command itself only behind Details. */
 const DONE_STEP: Partial<Record<string, LocaleKey>> = {
   Bash: "chat.now.ranCommand", shell: "chat.now.ranCommand",
   Read: "chat.now.readFile", read: "chat.now.readFile",
@@ -304,7 +290,6 @@ function CompactApprovalRow({
   outcome,
   byVoice,
   waiting,
-  answeredBelow,
 }: {
   header: string;
   summary?: string;
@@ -313,80 +298,28 @@ function CompactApprovalRow({
   outcome?: string;
   byVoice: ReactNode;
   waiting: boolean;
-  answeredBelow: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const toggle = () => setOpen((value) => !value);
-  if (waiting && answeredBelow) {
+  if (waiting) {
     return (
       <div data-approval-row="pending" className="sr-only">
         {header}{summary ? ` ${summary}` : ""}{detail && showDetailInline && <> <RevealedText text={firstLineOf(detail)} /></>}. {t("approval.status.waitingAnswer")}
       </div>
     );
   }
-  if (!waiting) {
-    const behind = [summary, detail].filter(Boolean).join("\n");
-    return (
-      <div data-approval-row="settled" className="contents">
-        <span className="sr-only" aria-live="polite">{outcome}</span>
-        <EventRow botId="" line={{ icon: { kind: "glyph", name: "shield" }, words: header, ring: false, arrow: Boolean(behind), tone: "quiet" }} beside={byVoice}
-          behind={behind ? (
-            <pre tabIndex={0} aria-label={t("approval.aria.details")}
-              className="max-h-40 w-full max-w-[560px] overflow-auto whitespace-pre-wrap break-words rounded-[12px] border border-transparent bg-(--card-code-fill) px-3 py-2 text-start font-mono text-[13px] leading-[18px] text-ink">
-              <RevealedText text={behind} />
-            </pre>
-          ) : undefined} />
-      </div>
-    );
-  }
+  const behind = [summary, detail].filter(Boolean).join("\n");
   return (
-    <div
-      data-tour="approval"
-      data-approval-row="pending"
-      className="w-full max-w-[840px] text-[13px] text-ink-secondary"
-    >
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 leading-5">
-        <ShieldCheck size={14} className="shrink-0 self-center text-accent" aria-hidden="true" />
-        <span className="min-w-0 break-words text-ink">{header}</span>
-        {summary && <span className="min-w-0 break-words">{summary}</span>}
-        {detail && showDetailInline && (
-          <span role="group" aria-label={t("approval.aria.details")} className="min-w-0 max-w-full">
-            <button
-              type="button"
-              aria-expanded={open}
-              title={spellOutHiddenCharacters(detail)}
-              onClick={toggle}
-              className={cn(APPROVAL_CODE_CHIP, "text-left hover:bg-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus")}
-            >
-              <span className="truncate"><RevealedText text={detail} /></span>
-            </button>
-          </span>
-        )}
-        <span className="shrink-0" aria-live="polite">· {outcome ?? t("approval.status.waitingAnswer")}</span>
-        {byVoice}
-        {detail && !showDetailInline && (
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={toggle}
-            className={cn(TEXT_ACTION, "text-ink-tertiary hover:text-ink-secondary")}
-          >
-            {open ? t("approval.applied.hideDetails") : t("approval.applied.details")}
-          </button>
-        )}
-      </div>
-      {open && (
-        <pre
-          tabIndex={0}
-          aria-label={t("approval.aria.details")}
-          className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-2xl bg-inset px-4 py-3 font-mono text-[12px] leading-relaxed text-ink"
-        >
-          <RevealedText text={detail} />
-        </pre>
-      )}
+    <div data-approval-row="settled" className="contents">
+      <span className="sr-only" aria-live="polite">{outcome}</span>
+      <EventRow botId="" line={{ icon: { kind: "glyph", name: "shield" }, words: header, ring: false, arrow: Boolean(behind), tone: "quiet" }} beside={byVoice}
+        behind={behind ? (
+          <pre tabIndex={0} aria-label={t("approval.aria.details")}
+            className="max-h-40 w-full max-w-[560px] overflow-auto whitespace-pre-wrap break-words rounded-[12px] border border-transparent bg-(--card-code-fill) px-3 py-2 text-start font-mono text-[13px] leading-[18px] text-ink">
+            <RevealedText text={behind} />
+          </pre>
+        ) : undefined} />
     </div>
   );
-}
+  }
 
 export function ApprovalCard({
   bot,
@@ -452,7 +385,6 @@ export function ApprovalCard({
         outcome={outcome}
         byVoice={byVoice}
         waiting={waiting}
-        answeredBelow={Boolean(card.requestId && card.tool && !card.dismissed)}
       />
     );
     return waiting && card.requestId && card.tool ? <div className="flex w-full flex-col gap-1">{row}<CardHint id="spot.approval" /></div> : row;
@@ -465,7 +397,7 @@ export function ApprovalCard({
     >
       <div className="flex items-baseline justify-between gap-3">
         <div className="text-[15px] font-semibold text-ink">
-          {titled ? card.title : outbound ? outbound.headline : profileHeader ?? (
+          {titled ? card.title : profileHeader ?? (
             <>
               {bot
                 ? t("approval.card.namedWantsTo", { name: bot.name, action: lowerFirst(toolLabel(displayTool)) })
@@ -473,9 +405,8 @@ export function ApprovalCard({
             </>
           )}
         </div>
-        {displayTool && !titled && !outbound && <span className="shrink-0 font-mono text-[11px] text-ink-secondary">{displayTool}</span>}
+        {displayTool && !titled && <span className="shrink-0 font-mono text-[11px] text-ink-secondary">{displayTool}</span>}
       </div>
-      {outbound?.summary && <div className="mt-0.5 text-[13px] text-ink-secondary">{outbound.summary}</div>}
 
       <pre
         tabIndex={0}
@@ -510,7 +441,7 @@ export function ApprovalCard({
         ) : (
           <>
             <ShieldCheck size={14} className="text-accent" />
-            {isRoutineRequest || isSkillRequest || isProfileRequest || titled
+            {isRoutineRequest || isSkillRequest || isProfileRequest || card.modelRequest || titled
               ? t("approval.status.waitingConfirmation")
               : t("approval.status.waitingAnswer")}
           </>

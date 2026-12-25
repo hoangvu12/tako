@@ -79,6 +79,22 @@ describe("a secret held on a page", () => {
     expect([shown.at(-1), await holds.hidesPage("s")]).toEqual([true, false]);
   });
 
+  it("keeps and clears the password of one tab when a second tab is filled", async () => {
+    const holds = new SecretHolds(async (_session, clear) => { await clear(); return true; }, { hide: () => {} });
+    const cleared: string[] = [];
+    const fill = (url: string) => holds.hold("s", { url, ms: 60_000, clear: async () => { cleared.push(url); }, unsentStands: async () => !cleared.includes(url) });
+    fill("https://example.com/login");
+    await vi.advanceTimersByTimeAsync(10_000);
+    fill("https://example.org/login");
+    expect(await holds.refuses("s", at("https://example.com/login"))).toBe(true);
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(cleared).toEqual(["https://example.com/login"]);
+    expect(await holds.refuses("s", at("https://example.com/login"))).toBe(false);
+    expect([await holds.refuses("s", at("https://example.org/login")), await holds.hidesPage("s")]).toEqual([true, true]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect([cleared.length, holds.sessions()]).toEqual([2, []]);
+  });
+
   it("forgets a session's hold and its clear when the browser closes", async () => {
     const runClear = vi.fn(async () => true);
     const holds = new SecretHolds(runClear, { hide: () => {} });

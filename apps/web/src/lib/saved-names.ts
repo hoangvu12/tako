@@ -76,7 +76,6 @@ export const SAVED_NAMES = {
   "tako-resend-notice-dismissed": { own: "notes about a long chat already closed" },
   "tako-server-behind:<id>": { own: "a note about an older server already closed" },
   "tako-apk-line:<id>": { own: "a note about a new phone app already closed" },
-  "tako:chatgpt-plan-welcome:<id>": { own: "a welcome already closed" },
   "tako-whats-new:<id>": { own: "which update's news was shown" },
   "whats-new-2026-11": { own: "a notice already seen" },
   "grok-move-2026-11": { own: "a notice already seen" },
@@ -104,6 +103,7 @@ export const SAVED_NAMES = {
   "tako.mobile.shortcut.held": { own: "a Siri or share request held over a reload" },
   "tako.mobile.phoneAction.held": { own: "a notification's tap held over a reload" },
 
+  "tako.seal.identity": { own: "the identity of the server this page is signed in to" },
   "tako.mobile.install": { own: "this app install's own id" },
   "tako.mobile.grantSeen.<id>": { own: "when a pairing code was first read" },
   "tako.mobile.attempt.<id>": { own: "the id of one pairing try" },

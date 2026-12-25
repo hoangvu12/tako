@@ -1,6 +1,5 @@
-// The answers the updates previews give in place of a server and tako.example: ?server=behind|current|newer|desktop,
-// ?changelog=0 (no changelog.json), ?feed=behind|current|missing (latest.json's android part), ?old=1 (the server needs a newer phone app). Served only by
-// scripts/verify-updates-ui.ts.
+import { LATEST_URL } from "../../packages/shared/release-notes";
+
 export const SAMPLE_CHANGELOG = {
   v: 1,
   releases: [
@@ -24,22 +23,38 @@ export const SAMPLE_CHANGELOG = {
   ],
 };
 
+const SERVERS = ["current", "behind", "newer", "desktop"] as const;
+const FEEDS = ["behind", "current", "missing"] as const;
+
+function pick<T extends string>(params: URLSearchParams, name: string, choices: readonly [T, ...T[]]): T {
+  const value = params.get(name) ?? choices[0];
+  const choice = choices.find((one) => one === value);
+  if (!choice) throw new Error(`?${name}= takes ${choices.join(", ")}`);
+  return choice;
+}
+
+const readOptions = (params: URLSearchParams) => ({
+  server: pick(params, "server", SERVERS),
+  feed: pick(params, "feed", FEEDS),
+  hasChangelog: params.get("changelog") !== "0",
+  needsNewerPhoneApp: params.get("old") === "1",
+});
+
 export function installUpdateFakes(params: URLSearchParams, own = "0.2.31") {
-  const server = params.get("server") ?? "current";
+  const { server, feed, hasChangelog, needsNewerPhoneApp } = readOptions(params);
   const check = server === "desktop" ? { current: own, install: "desktop", available: false }
     : server === "newer" ? { current: "0.2.32", install: "npm", available: false, latest: "0.2.32" }
     : server === "behind" ? { current: "0.2.29", install: "npm", available: true, latest: own, releaseUrl: `https://github.com/hoangvu12/tako/releases/tag/v${own}`, command: "tako update", restart: true, automatic: true }
     : { current: own, install: "npm", available: false, latest: own, automatic: true };
-  const changelog = params.get("changelog") === "0" ? null : SAMPLE_CHANGELOG;
-  const feed = params.get("feed") ?? "behind";
+  const changelog = hasChangelog ? SAMPLE_CHANGELOG : null;
   const latest = { v: 1, version: own, ...(feed === "missing" ? {} : { android: { version: feed === "behind" ? "1.2.12" : "1.2.9", code: feed === "behind" ? 13 : 10, url: "https://github.com/someone/else/releases/download/v0.2.31/Tako.apk" } }) };
   const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
   const real = window.fetch.bind(window);
   window.fetch = (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const path = url.startsWith("http") ? new URL(url).pathname : url.split("?")[0];
-    if (url.startsWith("https://tako.example/releases/latest.json")) return json(latest);
-    if (path === "/.well-known/tako/environment" && params.get("old") === "1") return json({ version: own, capabilities: { api: 1, minMobile: 99 } });
+    if (url === LATEST_URL) return json(latest);
+    if (path === "/.well-known/tako/environment" && needsNewerPhoneApp) return json({ version: own, capabilities: { api: 1, minMobile: 99 } });
     if (path === "/api/updates/check") return new Promise((done) => setTimeout(() => done(json(check)), 400));
     if (path === "/api/updates/changelog") return changelog ? json(changelog) : json({ v: 1, releases: [] });
     return real(input, init);

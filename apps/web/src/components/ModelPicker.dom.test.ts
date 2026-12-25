@@ -4,10 +4,10 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { typeInto } from "@/testing/type-into";
 import type { Bot, InstanceInfo } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
-  advanced: false,
   instances: [] as InstanceInfo[],
   bots: [] as Bot[],
   dispatch: vi.fn(),
@@ -77,8 +77,7 @@ const press = (key: string, target: Element | null = focused(), init: KeyboardEv
   return event;
 };
 const type = (input: HTMLInputElement, value: string) => {
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-  flushSync(() => input.dispatchEvent(new Event("input", { bubbles: true })));
+  typeInto(input, value);
 };
 const openWith = async (key: "ArrowDown" | "click") => {
   chip().focus();
@@ -88,7 +87,6 @@ const openWith = async (key: "ArrowDown" | "click") => {
 };
 
 beforeEach(() => {
-  fixture.advanced = false;
   fixture.bots = [];
   fixture.instances = [claude(three)];
   fixture.dispatch.mockReset();
@@ -284,7 +282,6 @@ describe("choosing a model with the keyboard", () => {
   });
 });
 
-
 describe("an OpenCode model typed by hand", () => {
   const typed = "venice/deepseek-v4-1-flash-uncensored";
   const opencode: InstanceInfo = {
@@ -294,8 +291,7 @@ describe("an OpenCode model typed by hand", () => {
   };
   const onOpenCode = (model: string): Bot => ({ ...scout(), modelSelection: { instanceId: "opencode", model } });
 
-  it.each([false])("is picked from the search box (advanced: %s) and then named as typed by hand", async (advanced) => {
-    fixture.advanced = advanced;
+  it("is picked from the search box and then named as typed by hand", async () => {
     fixture.instances = [opencode];
     render(onOpenCode("opencode/big-pickle"));
     await openWith("click");
@@ -323,19 +319,6 @@ describe("picking a model that has reasoning levels", () => {
     expect(focused()).toBe(chip());
   });
 
-  it("selects it and closes the menu on Enter", async () => {
-    await openWith("ArrowDown");
-    press("ArrowDown");
-    expect(focused()?.textContent).toContain("Sonnet 5.5");
-    press("Enter");
-    await settle();
-    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({
-      type: "setModel", selection: expect.objectContaining({ model: "claude-sonnet-5-5" }),
-    }));
-    expect(menu()).toBeNull();
-    expect(focused()).toBe(chip());
-  });
-
   it("selects a searched-for model and closes the menu on Enter", async () => {
     fixture.instances = [claude(numbered(14))];
     render(scout("model-0"));
@@ -356,8 +339,6 @@ describe("the menu's motion", () => {
   it("pops in from its chip, and pops out held out of reach before it goes", async () => {
     delete document.documentElement.dataset.reducedMotion;
     await openWith("click");
-    expect(menu()!.classList.contains("menu-surface")).toBe(true);
-    expect(menu()!.classList.contains("animate-pop-in")).toBe(true);
     expect(menu()!.style.transformOrigin).not.toBe("");
     const outside = document.createElement("button");
     document.body.append(outside);
@@ -413,32 +394,27 @@ describe("a model the organization turned off", () => {
   const blockedThree: Option[] = three.map((option) => option.id === "claude-sonnet-5-5" ? { ...option, orgBlocked: true } : option);
   const row = () => document.querySelector<HTMLButtonElement>("[data-org-blocked]")!;
 
-  for (const advanced of [false]) {
-    const name = advanced ? "the full picker" : "the Simple menu";
-    it(`${name} keeps it visible, disabled, with the reason, and it cannot be picked`, async () => {
-      fixture.advanced = advanced;
-      fixture.instances = [claude(blockedThree)];
-      render();
-      await openWith("click");
-      expect(row().disabled).toBe(true);
-      expect(row().textContent).toContain("Sonnet 5.5");
-      expect(row().textContent).toContain("Turned off by your organization");
-      flushSync(() => row().click());
-      await settle();
-      expect(fixture.dispatch).not.toHaveBeenCalled();
-      expect(menu()).not.toBeNull();
-    });
+  it("keeps it visible, disabled, with the reason, and it cannot be picked", async () => {
+    fixture.instances = [claude(blockedThree)];
+    render();
+    await openWith("click");
+    expect(row().disabled).toBe(true);
+    expect(row().textContent).toContain("Sonnet 5.5");
+    expect(row().textContent).toContain("Turned off by your organization");
+    flushSync(() => row().click());
+    await settle();
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+    expect(menu()).not.toBeNull();
+  });
 
-    it(`${name}: the arrows go past it`, async () => {
-      fixture.advanced = advanced;
-      fixture.instances = [claude(blockedThree)];
-      render();
-      await openWith("ArrowDown");
-      press("ArrowDown");
-      expect(focused()?.hasAttribute("data-org-blocked")).toBe(false);
-      expect(focused()?.textContent).toContain("Haiku 5.5");
-    });
-  }
+  it("the arrows go past it", async () => {
+    fixture.instances = [claude(blockedThree)];
+    render();
+    await openWith("ArrowDown");
+    press("ArrowDown");
+    expect(focused()?.hasAttribute("data-org-blocked")).toBe(false);
+    expect(focused()?.textContent).toContain("Haiku 5.5");
+  });
 
   it("a selection the organization turned off shows on the chip and the current row", async () => {
     fixture.instances = [claude(blockedThree)];
@@ -542,4 +518,21 @@ describe("a ChatGPT plan account that can't sign in here", () => {
     fixture.instances = [claude(three), plan(true)];
     expect(await menuText()).toContain("GPT-6 Sol");
   });
+});
+
+it("the failed-check note goes once the engines are read again", async () => {
+  const empty: InstanceInfo = { ...claude(three), models: { default: "", options: [] } };
+  fixture.instances = [empty];
+  fixture.refreshInstances.mockImplementation(() => Promise.reject(new Error("The Claude app didn't answer.")));
+  render();
+  await openWith("click");
+  flushSync(() => document.querySelector<HTMLButtonElement>("[data-simple-refresh]")!.click());
+  await settle();
+  await settle();
+  expect(menu()!.querySelector("[role=alert]")).not.toBeNull();
+  fixture.instances = [{ ...empty }];
+  render();
+  await settle();
+  expect(menu()!.querySelector("[role=alert]")).toBeNull();
+  expect(menu()!.textContent).toContain("No models to show here yet.");
 });

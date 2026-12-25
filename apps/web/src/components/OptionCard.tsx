@@ -10,24 +10,22 @@ import { ExpandableText } from "./ExpandableText";
 
 const MAX_CHOICES = 6;
 
-export function isOnboardingCard(message: Message): boolean {
-  return message.kind === "options" && !!message.card && !message.card.requestId;
+export function typedPast(card: Message, transcript: Message[]): boolean {
+  const index = transcript.findIndex((entry) => entry.id === card.id);
+  return index >= 0 && transcript.slice(index + 1).some((later) => later.role === "user" && later.kind === "text");
 }
 
 export function shouldHideOnboardingCard(message: Message, transcript: Message[]): boolean {
-  if (!isOnboardingCard(message) || !message.card) return false;
-  if (message.card.dismissed || message.card.answered) return true;
-  const index = transcript.findIndex((entry) => entry.id === message.id);
-  if (index < 0) return false;
-  return transcript.slice(index + 1).some((later) => later.role === "user" && later.kind === "text");
+  const { kind, card } = message;
+  if (kind !== "options" || !card || card.requestId) return false;
+  return Boolean(card.dismissed || card.answered) || typedPast(message, transcript);
 }
 
-export function canDismissOptionCard(card: NonNullable<Message["card"]>): boolean {
+function canDismissOptionCard(card: NonNullable<Message["card"]>): boolean {
   if (card.requestId && isPersistentQuestionCard(card)) return card.answered === "answer" && !card.dismissed;
   return true;
 }
 
-/** A card of choices that is not a bot's own question: a first-run quiz, an offer to switch engines, a watcher's note. */
 export function OptionCard({
   botId,
   threadId,
@@ -43,12 +41,10 @@ export function OptionCard({
   const card = message.card;
   const bot = state.bots.find((candidate) => candidate.id === botId);
   const transcript = bot ? visibleMessages(bot) : [];
-  // Full thread, not the mounted window: a search-focus slice can omit the later message that hides this quiz.
   if (!card || shouldHideOnboardingCard(message, transcript) || (card.requestId && card.dismissed && card.answered)) return null;
 
   const options = parseChoices(card.options, MAX_CHOICES) ?? [];
-  const index = transcript.findIndex((entry) => entry.id === message.id);
-  const quiet = !card.answered && index >= 0 && transcript.slice(index + 1).some((later) => later.role === "user" && later.kind === "text");
+  const quiet = !card.answered && typedPast(message, transcript);
 
   const answer = (text: string) => {
     if (!text.trim()) return;
@@ -103,7 +99,6 @@ export function OptionCard({
             letter={options.length ? choiceLetter(options.length) : undefined}
             label={t("onboarding.card.custom")}
             placeholder={t(options.length ? "question.somethingElse" : "onboarding.card.custom")}
-            color={bot?.color}
             value={custom}
             onChange={setCustom}
             onSend={answer}

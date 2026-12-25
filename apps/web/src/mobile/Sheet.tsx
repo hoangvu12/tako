@@ -356,6 +356,8 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
   const flungAway = useRef(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const openRef = useRef(open);
+  openRef.current = open;
   const reduced = useReducedMotion();
   const page = useRef<HTMLElement | null>(null);
   useMotionValueEvent(scrim, "change", (progress) => {
@@ -414,6 +416,7 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
     if (!sheet) return;
     height.current = sheet.getBoundingClientRect().height;
     if (open) {
+      if (!closing.current) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       sheet.focus({ preventScroll: true });
       haptic("sheet");
       flungAway.current = false;
@@ -422,7 +425,6 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
         slide(0, -system.push * height.current, () => {});
         return;
       }
-      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       y.set(height.current);
       fade.set(reduced ? 0 : 1);
       // the rise starts on the first frame drawn with the sheet in place below the screen: started here, the spring's
@@ -435,8 +437,9 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
       closing.current = true;
       slide(height.current + 24, system.push * height.current, () => {
         closing.current = false;
+        const focusLeftSheet = document.activeElement !== document.body && !sheet.contains(document.activeElement);
         setMounted(false);
-        opener.current?.focus({ preventScroll: true });
+        if (!focusLeftSheet) opener.current?.focus({ preventScroll: true });
       });
     }
   }, [open, mounted]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -465,7 +468,14 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
       if (y.get() > 0 && (landing > height.current * 0.5 || s.vy > 700)) {
         haptic("sheet");
         flungAway.current = true;
-        slide(height.current + 24, Math.max(s.vy, 0), () => closeRef.current());
+        slide(height.current + 24, Math.max(s.vy, 0), () => {
+          closeRef.current();
+          requestAnimationFrame(() => {
+            if (!openRef.current) return;
+            flungAway.current = false;
+            slide(0, 0, () => {});
+          });
+        });
       } else {
         go(0, s.vy);
       }

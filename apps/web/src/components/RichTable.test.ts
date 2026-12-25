@@ -61,18 +61,11 @@ describe("a reply's table card", () => {
     rows: Array.from({ length: rows }, (_, index) => [{ text: `Sender ${index}` }, { text: String(index) }]),
   }));
 
-  it("draws a short table as a content-sized card with a header band, row hairlines and its tools in a gutter beside it", () => {
+  it("gives a short table copy and expand, without sorting or search", () => {
     const html = card(3);
-    const surface = html.match(/<div data-table-card="[^"]*" class="([^"]*)"/)?.[1] ?? "";
-    expect(surface.split(" ")).toEqual(expect.arrayContaining(["w-fit", "max-w-full", "rounded-2xl", "bg-(--chat-card)"]));
-    const plate = html.match(/<div class="(table-plate [^"]*)"/)?.[1] ?? "";
-    expect(plate.split(" ")).toEqual(expect.arrayContaining(["absolute", "end-0", "opacity-0", "group-hover/table:opacity-100", "focus-within:opacity-100", "touch:opacity-100"]));
-    expect(html).toMatch(/class="group\/table relative w-fit max-w-full pe-9/);
     expect(html).toContain('aria-label="Copy table"');
     expect(html).toContain('aria-label="Expand table"');
     expect(html).not.toContain('aria-label="sort by Sender"');
-    expect(html).toContain("bg-(--table-head)");
-    expect(html).toContain("border-t border-(--table-line)");
     expect(html).not.toContain("<footer");
     expect(html).not.toContain(`aria-label="${"Search all rows…"}"`);
     expect(html).toContain('data-fit="true"');

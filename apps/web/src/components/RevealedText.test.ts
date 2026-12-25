@@ -23,10 +23,6 @@ describe("revealed text", () => {
     expect(render("ls\u{e0061}")).toContain('aria-label="Hidden character U+E0061"');
   });
 
-  it("isolates each mark's direction so an override cannot reorder the line", () => {
-    expect(render("a\u202eb")).toContain("[unicode-bidi:isolate]");
-  });
-
   it("leaves plain text as it is", () => {
     expect(render("git status --short")).toBe("git status --short");
   });

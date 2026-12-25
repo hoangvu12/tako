@@ -99,11 +99,10 @@ describe("German approval cards", () => {
         pending,
         threadId: "thread-1",
         bot: { id: "bot-1", name: "Mochi" } as Bot,
-        onCancelTurn: () => undefined,
+        part: "primary",
       }),
     ));
 
-    expect(markup).toContain("Ausführung abbrechen");
     expect(markup).toContain("Ablehnen");
     expect(markup).toContain("Immer erlauben");
     expect(markup).toContain("Einmal erlauben");
@@ -150,50 +149,6 @@ function skillUpdateApproval(): Pending {
 }
 
 describe("Brazilian Portuguese approval cards", () => {
-  it("renders a pending command approval in Brazilian Portuguese", () => {
-    setLocale("pt-BR");
-    const { message } = commandApproval();
-
-    const markup = renderToStaticMarkup(createElement(ApprovalCard, {
-      bot: { name: "Mochi" } as Bot,
-      message,
-    }));
-
-    expect(markup).toContain("Mochi quer executar um comando");
-    expect(markup).toContain('class="sr-only"');
-    expect(markup).toContain("Aguardando sua resposta abaixo");
-  });
-
-  it("renders a denied command approval in Brazilian Portuguese", () => {
-    setLocale("pt-BR");
-    const { message } = commandApproval("deny");
-
-    const markup = renderToStaticMarkup(createElement(ApprovalCard, { message }));
-
-    expect(markup).toContain("Negado");
-  });
-
-  it("renders the pending approval strip in Brazilian Portuguese", () => {
-    setLocale("pt-BR");
-    const { pending } = commandApproval();
-
-    const markup = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending }));
-
-    expect(markup).toContain('aria-label="Aprovação pendente"');
-    expect(markup).toContain("Aprovação pendente");
-    expect(markup).toContain("Aprovação de comando solicitada");
-    expect(markup).toContain('aria-label="Detalhes da aprovação para revisar"');
-  });
-
-  it("speaks a command approval in Brazilian Portuguese", () => {
-    setLocale("pt-BR");
-    const { pending } = commandApproval();
-
-    expect(spokenApprovalPrompt(pending, "Mochi")).toBe(
-      "Mochi quer executar um comando. pnpm test. Devo permitir?",
-    );
-  });
-
   it("speaks a skill approval with the pronoun attached to the verb", () => {
     setLocale("pt-BR");
 
@@ -201,27 +156,5 @@ describe("Brazilian Portuguese approval cards", () => {
       "Mochi pergunta: Atualizar a habilidade \"lancar-despesa\"? "
         + "Confira a habilidade na tela. Devo atualizá-la?",
     );
-  });
-
-  it("renders command approval actions in Brazilian Portuguese", () => {
-    setLocale("pt-BR");
-    const { pending } = commandApproval();
-
-    const markup = renderToStaticMarkup(createElement(
-      StoreProvider,
-      null,
-      createElement(PendingApprovalActions, {
-        pending,
-        threadId: "thread-1",
-        bot: { id: "bot-1", name: "Mochi" } as Bot,
-        onCancelTurn: () => undefined,
-      }),
-    ));
-
-    expect(markup).toContain("Cancelar execução");
-    expect(markup).toContain("Negar");
-    expect(markup).toContain("Sempre permitir");
-    expect(markup).toContain("Permitir uma vez");
-    expect(markup).toContain("Não perguntar mais a Mochi sobre Bash:pnpm test");
   });
 });

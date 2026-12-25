@@ -4,6 +4,7 @@ import { Check, ChevronRight, Copy, type GlyphIcon } from "../icons";
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
+import { reducedMotion } from "@/lib/onboarding";
 import { plainDialogText, systemDialogs, type SystemFormOptions } from "@/lib/system-dialog";
 import { BAR_RANK, useChrome, useNativeBar, useSheetPushDepth } from "@/mobile/chrome";
 import { useNativeTrail } from "@/mobile/native-push";
@@ -17,10 +18,6 @@ import { EmptyNote, type TakoPictureProps } from "./ui/TakoPicture";
 import { useOffReason } from "./OfflineDevice";
 import { useSpot } from "./settings-spot";
 
-/* The one row list the side panel, Settings and the settings sheets all draw: a small grey label over a white 12px card,
-   30px rows inside it with the name on the left in ink, the value on the right in secondary ink, a small chevron, and a
-   soft rounded pill on hover. Nothing else sits in a row; anything bigger opens a menu, a page or a small form. */
-
 export const rowCls = "list-row flex min-h-[var(--row-min,30px)] items-center gap-x-[var(--row-gap,8px)] gap-y-2 rounded-[var(--row-radius,8px)] px-[var(--row-x,8px)] py-[var(--row-y,6px)]";
 export const fieldRowCls = cn(rowCls, "flex-col items-stretch gap-2 px-[calc(var(--row-x,10px)-10px)] [&_.ui-button]:h-8!");
 const focusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
@@ -28,7 +25,6 @@ const titleCls = "text-[13px] leading-[18px] tracking-[0.015em] wrap-break-word 
 const hintCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 const valueCls = "min-w-0 max-w-[50%] shrink-0 truncate has-[[role=img]]:overflow-visible text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 
-/** Grok's elevated 36px icon button (Share, Close): a white circle on a hairline, a 6% ink wash laid over it on hover. */
 export const roundButtonCls = "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.5px] border-edge bg-composer text-ink/[0.92] transition-[background-color,color] duration-[120ms] ease-[ease-out] hover:bg-linear-to-b hover:from-ink/[0.06] hover:to-ink/[0.06] aria-expanded:bg-linear-to-b aria-expanded:from-ink/[0.06] aria-expanded:to-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 /** The quiet 30px pill, and the ink one for the single action that commits. */
 export const pillCls = rowButtonCls;
@@ -58,8 +54,6 @@ export function LabelAction({ children, onClick, ...rest }: { children: ReactNod
 
 const InSections = createContext(false);
 
-/** A page's sections in Grok's one rhythm: 22px between each, whatever it is (a card, a labelled card, an empty line). The
- * cards inside drop their own margins; a wrapper of several cards passes them through with `contents`. */
 export function PanelSections({ children, className, ...rest }: { children: ReactNode; className?: string; "data-panel-tabpanel"?: string }) {
   return (
     <InSections.Provider value={true}>
@@ -68,7 +62,6 @@ export function PanelSections({ children, className, ...rest }: { children: Reac
   );
 }
 
-/** A labelled white card of rows. */
 export function Card({ label, action, anchor, footnote, className, children, ...rest }: {
   label?: ReactNode;
   action?: ReactNode;
@@ -135,7 +128,6 @@ export function RowValue({ value, id }: { value?: ReactNode; id?: string }) {
   return <span id={id} data-panel-value="" className={valueCls}>{value}</span>;
 }
 
-/** A row that goes somewhere or does one thing: the name, its value, a chevron (or an out arrow for a web page). */
 export function NavRow({ title, hint, value, icon, leading, onClick, drill = true, external = false, danger = false, disabled, tooltip, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
@@ -153,12 +145,10 @@ export function NavRow({ title, hint, value, icon, leading, onClick, drill = tru
   "aria-expanded"?: boolean;
   "data-panel-row"?: string;
   "data-panel-page"?: string;
-  "data-panel-gear"?: boolean;
   "data-settings-open"?: string;
   "data-settings-advanced"?: string;
   "data-sheet-row"?: string;
 }) {
-  // the row's name is its title and value; the grey line under the title describes it
   const id = useId();
   const named = value !== undefined && value !== null && value !== "" && value !== false;
   return (
@@ -183,7 +173,6 @@ export function NavRow({ title, hint, value, icon, leading, onClick, drill = tru
   );
 }
 
-/** A row that only shows something: the name and its value, or a control of its own on the right. */
 export function ItemRow({ title, hint, value, icon, leading, tone, children, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
@@ -247,7 +236,6 @@ export function OpenRow({ as: Row = "div", title, hint, value, leading, label, t
   );
 }
 
-/** A plain on/off: the name, and Grok's switch on the right (a bot's own colours when given). */
 export function SwitchRow({ title, hint, icon, leading, checked, onChange, disabled, tone, label, tooltip, extra, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
@@ -282,7 +270,6 @@ export function SwitchRow({ title, hint, icon, leading, checked, onChange, disab
   );
 }
 
-/** A pick-one value: the whole row opens the panel's menu under its right edge, the value and a small chevron on the right. */
 export function SelectRow<V extends string>({ title, hint, leading, value, options, onChange, disabled, label, tooltip, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
@@ -328,7 +315,6 @@ export function SelectRow<V extends string>({ title, hint, leading, value, optio
   );
 }
 
-/** One of several to choose: the name, and Grok's small check on the right only when chosen. */
 export function CheckRow({ title, hint, leading, checked, onClick, disabled, role = "checkbox", ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
@@ -361,8 +347,6 @@ export function CheckRow({ title, hint, leading, checked, onClick, disabled, rol
   );
 }
 
-/** A command or address to copy: its name, the text itself as the row's quiet mono line, and a small copy button. The
- * one way Settings shows a command. */
 export function CopyRow({ title, text, copyLabel, multiline = false, ...rest }: { title: ReactNode; text: string; copyLabel?: string; multiline?: boolean; "data-sheet-row"?: string; "data-copy-row"?: string }) {
   const { state, copy } = useCopyFeedback(text);
   const label = state === "failed" ? t("common.copyFailed") : state === "copied" ? t("settings.s2.copied")
@@ -389,23 +373,17 @@ export function NoteRow({ children, tone, ...rest }: { children: ReactNode; tone
   );
 }
 
-/* pages inside a pane: a row opens one, it slides in over the list with a back chevron in the header */
-
 export interface SubPage { id: string; title: string }
 interface SubPageNav { at: string | undefined; open: (id: string, title: string) => void; back: () => void; stack?: readonly SubPage[] }
 
 export const SubPageContext = createContext<SubPageNav>({ at: undefined, open: () => {}, back: () => {} });
 
-/** The page of the pane this is drawn in (undefined on the pane's own list), and the way into another or back out. */
 export function useSubPage(): SubPageNav {
   return useContext(SubPageContext);
 }
 
 export const WIPE_MS = 200;
-export const reducedMotion = () => document.documentElement.dataset.reducedMotion === "true" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
-/** The page on screen as it is drawn now, without ids: the outgoing layer of a wipe shows this copy, so leaving a page never
- * mounts it a second time (its effects, reads and prompts would all run again for a 200ms slide). */
 export function snapshotLayer(layer: HTMLElement | null): DocumentFragment | null {
   if (!layer) return null;
   const copy = document.createDocumentFragment();
@@ -414,10 +392,7 @@ export function snapshotLayer(layer: HTMLElement | null): DocumentFragment | nul
   return copy;
 }
 
-/** Grok's in-dialog push between a list and a page of it (200ms, the app "out" curve): the incoming layer slides over the
- * outgoing one on push, the outgoing slides off it on pop. A change of `group` (another pane) swaps without motion. The
- * outgoing layer is a still copy of what was on screen, inert; `layer(at, false)` draws it only when there is none. */
-export function WipeStack({ at, depth, group, layer }: { at: string; depth: number; group: string; layer: (at: string, live: boolean) => ReactNode }) {
+export function WipeStack({ at, depth, group, layer }: { at: string; depth: number; group: string; layer: (at: string) => ReactNode }) {
   const [shown, setShown] = useState({ at, depth, group });
   const [wipe, setWipe] = useState<{ direction: "push" | "pop" | "fade"; from: string; scrollTop: number; id: number } | null>(null);
   const live = useRef<HTMLDivElement>(null);
@@ -428,7 +403,6 @@ export function WipeStack({ at, depth, group, layer }: { at: string; depth: numb
     const scroller = live.current?.querySelector<HTMLElement>("[data-wipe-scroll]");
     const copy = within ? snapshotLayer(live.current) : null;
     still.current = copy ? { id: (wipe?.id ?? 0) + 1, copy } : null;
-    // with reduced motion the page only fades in, no slide
     setWipe(within ? { direction: reducedMotion() ? "fade" : depth > shown.depth ? "push" : "pop", from: shown.at, scrollTop: scroller?.scrollTop ?? 0, id: (wipe?.id ?? 0) + 1 } : null);
   }
   useLayoutEffect(() => {
@@ -437,7 +411,6 @@ export function WipeStack({ at, depth, group, layer }: { at: string; depth: numb
   }, [at, group, shown.group]);
   useEffect(() => {
     if (!wipe) return;
-    // focus left with the old layer: it lands on the new heading
     const active = document.activeElement;
     const heading = live.current?.querySelector<HTMLElement>(".settings-pane-title");
     if (heading && (!active || active === document.body || active.closest("[inert]"))) {
@@ -450,7 +423,7 @@ export function WipeStack({ at, depth, group, layer }: { at: string; depth: numb
   }, [wipe]);
   return (
     <div className="settings-wipe">
-      <div ref={live} className="settings-wipe-layer" data-wipe={wipe?.direction}>{layer(at, true)}</div>
+      <div ref={live} className="settings-wipe-layer" data-wipe={wipe?.direction}>{layer(at)}</div>
       {wipe && (
         <div
           key={`out:${wipe.id}`}
@@ -464,10 +437,7 @@ export function WipeStack({ at, depth, group, layer }: { at: string; depth: numb
             const scroller = element?.querySelector<HTMLElement>("[data-wipe-scroll]");
             if (scroller) scroller.scrollTop = wipe.scrollTop;
           }}
-          onAnimationEnd={(event) => { if (event.target === event.currentTarget) setWipe((current) => (current?.id === wipe.id ? null : current)); }}
-        >
-          {still.current?.id === wipe.id ? null : layer(wipe.from, false)}
-        </div>
+        />
       )}
     </div>
   );
@@ -492,7 +462,6 @@ export function BackButton({ onBack, label = t("common.back") }: { onBack: () =>
   );
 }
 
-/** A pane's header: its title, or a page's title behind a back chevron. */
 export function PaneHeader({ title, onBack, backLabel, headingId, children }: { title: ReactNode; onBack?: () => void; backLabel?: string; headingId?: string; children?: ReactNode }) {
   return (
     <header className="settings-pane-header">
@@ -505,12 +474,8 @@ export function PaneHeader({ title, onBack, backLabel, headingId, children }: { 
   );
 }
 
-/** Inside Settings, the depth of Settings' page stack a sheet pane was opened at: its own pages go on that stack, under
- * Settings' header, instead of a header and stack of its own. */
 export const SheetInSettings = createContext<number | null>(null);
 
-/** One pane of a bot's settings: Settings' header and scrolling list, and pages a row opens sliding in over
- * it. The page component reads `useSubPage().at` to draw the list or the page it is on. */
 export function SheetPane({ title, footer, children, ...rest }: { title: string; footer?: ReactNode; children: ReactNode; "data-panel-modal"?: string }) {
   const base = useContext(SheetInSettings);
   const outer = useContext(SubPageContext);
@@ -592,7 +557,7 @@ function WebOwnSheetPane({ title, footer, children, ...rest }: { title: string; 
   const [stack, setStack] = useState<SubPage[]>([]);
   const titleId = useId();
   const at = JSON.stringify(stack);
-  const layer = (key: string, live: boolean) => {
+  const layer = (key: string) => {
     const pages = JSON.parse(key) as SubPage[];
     const top = pages.at(-1);
     const nav: SubPageNav = {
@@ -602,7 +567,7 @@ function WebOwnSheetPane({ title, footer, children, ...rest }: { title: string; 
     };
     return (
       <>
-        <PaneHeader title={top?.title ?? title} headingId={live ? titleId : undefined} onBack={top ? nav.back : undefined} />
+        <PaneHeader title={top?.title ?? title} headingId={titleId} onBack={top ? nav.back : undefined} />
         <div data-wipe-scroll="" className="settings-scroll">
           <div className="settings-pane">
             <SubPageContext.Provider value={nav}>
@@ -621,8 +586,8 @@ function WebOwnSheetPane({ title, footer, children, ...rest }: { title: string; 
   );
 }
 
-/** Grok's compact form dialog for typing something in (a name, a key, a login): fields, then a quiet Cancel and an ink
- * Save on the right. Always its own sheet, even when opened from inside a railed sheet's pane. */
+type NativeForm = Omit<SystemFormOptions, "title" | "description" | "saveLabel" | "cancelLabel"> & { onSaved?: (values: Record<string, string>) => void };
+
 export function FormDialog({ title, description, saveLabel = t("common.save"), busyLabel = saveLabel, cancelLabel, canSave = true, busy = false, error, width = 400, onSave, onClose, nativeForm, children, ...rest }: {
   title: ReactNode;
   description?: ReactNode;
@@ -633,13 +598,9 @@ export function FormDialog({ title, description, saveLabel = t("common.save"), b
   busy?: boolean;
   error?: ReactNode;
   width?: number;
-  /** without it the dialog has only a Done that closes it, for fields that save as they change */
   onSave?: () => void | Promise<unknown>;
   onClose: () => void;
-  /** When supplied on iOS, presents a native SwiftUI modal Form sheet instead of a web dialog. */
-  nativeForm?: Omit<SystemFormOptions, "title" | "description" | "saveLabel" | "cancelLabel"> & {
-    onSaved?: (values: Record<string, string>) => void;
-  };
+  nativeForm?: NativeForm;
   children: ReactNode;
   "data-panel-modal"?: string;
 }) {
@@ -703,9 +664,7 @@ function NativeFormDialog({ title, description, saveLabel, cancelLabel, nativeFo
   description?: string;
   saveLabel?: string;
   cancelLabel?: string;
-  nativeForm: Omit<SystemFormOptions, "title" | "description" | "saveLabel" | "cancelLabel"> & {
-    onSaved?: (values: Record<string, string>) => void;
-  };
+  nativeForm: NativeForm;
   onClose: () => void;
 }) {
   const offReason = useOffReason();
@@ -739,7 +698,6 @@ function NativeFormDialog({ title, description, saveLabel, cancelLabel, nativeFo
   return null;
 }
 
-/** A labelled field inside a FormDialog. */
 export function FormField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1">

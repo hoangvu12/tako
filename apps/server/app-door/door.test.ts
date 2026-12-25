@@ -37,7 +37,7 @@ interface Setup {
   testRun?: boolean;
   outside?: boolean;
   language?: string;
-  unattended?: { mayDraft(threadId: string, to: string | undefined): boolean };
+  unattended?: { mayDraft(threadId: string, to: string | undefined): boolean; drafted?(threadId: string): void };
   answer?: (run: AppRun) => AppRunResult | Promise<AppRunResult>;
   person?: (card: Card) => "allow" | "deny" | { text: string } | null;
 }
@@ -70,7 +70,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
   const decide = (row: Omit<DecisionRow, "at">) => { decisions.push(row); };
   const fence = createReadAndDraft({
     runFor: () => unattended ? run : null, adapter: () => undefined, stale: () => false, decide, release: () => {},
-    mayDraft: (_key, thread, to) => unattended?.mayDraft(thread, to) ?? false, drafted: () => {},
+    mayDraft: (_key, thread, to) => unattended?.mayDraft(thread, to) ?? false, drafted: (_key, thread) => unattended?.drafted?.(thread),
   });
   const door = createAppDoor({
     actions: apps.actions, accounts: home.accounts, bot: () => state.bot, choices: () => choices,
@@ -331,6 +331,18 @@ describe("runs nobody watches", () => {
     expect(await call("gmail", "gmail_create_draft", reply)).toMatchObject({ ok: true });
     expect(ran()).toEqual(["gmail/gmail_get_thread", "googlecalendar/google_calendar_list_events", "gmail/gmail_create_draft"]);
     expect(cards).toEqual([]);
+  });
+
+  it("an unattended run drafts one reply per thread across its turns, and a draft that never started doesn't count", async () => {
+    const drafted = new Set<string>();
+    const { door, turn, home, ran } = world({ unattended: { mayDraft: (thread) => !drafted.has(thread), drafted: (thread) => { drafted.add(thread); } } });
+    const draftInNewTurn = async () => (await door.run({ ...turn, drafts: new Set() }, { app: "gmail", action: "gmail_create_draft", input: { thread_id: "t-ada", receiver: ["ada@example.com"], body: "Hello" } })).ok;
+    home.set([account("gmail-1", "gmail", { needsReconnect: true })]);
+    expect(await draftInNewTurn()).toBe(false);
+    home.set(EVERY);
+    expect((await Promise.all([draftInNewTurn(), draftInNewTurn()])).sort()).toEqual([false, true]);
+    expect(await draftInNewTurn()).toBe(false);
+    expect(ran()).toEqual(["gmail/gmail_create_draft"]);
   });
 });
 

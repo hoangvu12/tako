@@ -47,6 +47,7 @@ function cloud() {
     idleCookies: bytes(join(browsers, "idle", "Default", "Cookies")),
     idleStorage: bytes(join(browsers, "idle", "Default", "Local Storage", "leveldb", "000003.log")),
     busyCache: bytes(join(browsers, "busy", "Default", "Cache", "Cache_Data", "data_0")),
+    busyOnWindowsCache: bytes(join(browsers, "busy-on-windows", "Default", "Cache", "Cache_Data", "data_0")),
     chat: bytes(join(dataDir, "messages.db")),
     memory: bytes(join(dataDir, "memory", "facts.json")),
     projects: bytes(join(home, "projects", "site", "index.html"), 256 * 1024),
@@ -60,6 +61,7 @@ function cloud() {
   };
   files.freshInside = bytes(join(dataDir, "tmp", "tako-long-turn", "fresh.bin"));
   symlinkSync("/nonexistent", join(browsers, "busy", "SingletonLock"));
+  writeFileSync(join(browsers, "busy-on-windows", "lockfile"), "");
   return { home, dataDir, systemTemp, files };
 }
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
@@ -71,7 +73,7 @@ describe("cleanRegenerable", () => {
     const gone = (path: string) => !existsSync(path);
     expect([files.npm, files.pip, files.appCache, files.oldTemp, files.idleCache, files.idleProfile2, files.idleShader, files.crashLeftover].filter(existsSync)).toEqual([]);
     expect([files.npx, files.uv, files.npmrc, files.reserve, files.oldFolderFreshFile, files.freshInside, files.movePart, files.agy, files.idleCookies, files.idleStorage,
-      files.busyCache, files.chat, files.memory, files.projects, files.snapshot, files.freshLeftover, files.edgeHome, files.turnMcp, files.scriptChecks, files.others].filter(gone)).toEqual([]);
+      files.busyCache, files.busyOnWindowsCache, files.chat, files.memory, files.projects, files.snapshot, files.freshLeftover, files.edgeHome, files.turnMcp, files.scriptChecks, files.others].filter(gone)).toEqual([]);
     expect(result.kinds.map((k) => k.kind).sort()).toEqual(["browserCache", "cache", "temp"]);
   });
 

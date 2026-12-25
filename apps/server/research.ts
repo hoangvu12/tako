@@ -125,9 +125,13 @@ export function createResearchClient(credential: ServiceCredential, options: { f
     } catch {
       return null;
     }
-    const raw = await readCapped(response).catch((error: unknown) => {
-      throw error instanceof XResearchError ? new XResearchError("unavailable", "That answer was too large to read. Ask for fewer results.") : error;
-    });
+    let raw: string;
+    try {
+      raw = await readCapped(response);
+    } catch (error) {
+      if (error instanceof XResearchError) throw new XResearchError("unavailable", "That answer was too large to read. Ask for fewer results.");
+      return null;
+    }
     const body = parsed(raw);
     if (!response.ok) throw tregErrorFor(response.status, body, response.headers);
     return { body, headers: response.headers };

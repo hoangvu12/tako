@@ -1,7 +1,4 @@
 // @vitest-environment happy-dom
-// The card above the first bot's message box while notes from another AI are on their way, and as they come: from
-// Downloads, a dropped file or a paste it says it got them for about three seconds and goes; the first bot says it got
-// them in its chat and its working row shows each step until its summary.
 import { act, createElement, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -103,7 +100,6 @@ describe("the notes card above the message box", () => {
     await act(async () => take!(NOTES, undefined, "paste"));
     await settle();
     expect(card()?.textContent).toBe("Got your pasted notes. Bringing everything in…");
-    // the first bot says it got them, and its working row shows the step
     expect(f.api).toHaveBeenCalledWith("/api/bots/milo/import-note", expect.objectContaining({ method: "POST", body: JSON.stringify({ from: ["ChatGPT"], start: true }) }));
     expect(notesWork()).toEqual({ botId: "milo", label: "Saving what you shared to memory…" });
     await act(async () => { vi.advanceTimersByTime(ARRIVAL_SHOWN_MS - 1); });

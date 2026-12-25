@@ -5,6 +5,7 @@ export const FRAME_SAMPLES = 512;
 export const FRAME_MS = (FRAME_SAMPLES / CAPTURE_RATE) * 1000;
 
 export interface CallMic {
+  readonly stream: MediaStream;
   setMuted(muted: boolean): void;
   close(): void;
 }
@@ -16,7 +17,12 @@ const CONSTRAINTS: MediaStreamConstraints = {
   audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
 };
 
-export async function openCallMic(onFrame: (frame: Float32Array) => void): Promise<CallMic> {
+async function lossReason(): Promise<MicError["reason"]> {
+  const permission = await navigator.permissions?.query({ name: "microphone" }).catch(() => null);
+  return !permission || permission.state === "granted" ? "microphone-missing" : "microphone-blocked";
+}
+
+export async function openCallMic(onFrame: (frame: Float32Array) => void, onLost: (reason: MicError["reason"]) => void): Promise<CallMic> {
   let stream: MediaStream | undefined;
   try {
     stream = await navigator.mediaDevices.getUserMedia(CONSTRAINTS);
@@ -35,7 +41,9 @@ export async function openCallMic(onFrame: (frame: Float32Array) => void): Promi
     processor.connect(context.destination);
     void context.resume().catch(() => {});
     const tracks = stream.getTracks();
+    for (const track of tracks) track.onended = () => void lossReason().then((reason) => { if (open) onLost(reason); });
     return {
+      stream,
       setMuted(next) {
         muted = next;
         for (const track of tracks) track.enabled = !next;

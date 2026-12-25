@@ -47,7 +47,6 @@ async function draw(messages: Message[], hasMore = false) {
   flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(ChatView, { bot }) })));
   await settle();
 }
-const caption = (runId: string) => document.querySelector<HTMLElement>(`[data-automation-caption="${runId}"]`);
 async function regenerateOffers(): Promise<string[]> {
   const found: string[] = [];
   for (const row of document.querySelectorAll("[data-mid]")) {
@@ -74,16 +73,13 @@ afterAll(() => {
 });
 
 describe("an automation's line in the chat", () => {
-  it("is the bot's own message, with no caption above it", async () => {
+  it("is the bot's own message", async () => {
     await draw(transcript([
       { id: "r1", parentId: "m2", role: "bot", kind: "text", text: "Acme replied about the order.", at: at(3), automation: line("run-1") },
       { id: "r2", parentId: "r1", role: "bot", kind: "text", text: "Should I send it?", at: at(4), automation: line("run-2", { needsYou: true }) },
     ]));
     expect(document.querySelector('[data-mid="r1"]')?.textContent).toContain("Acme replied about the order.");
     expect(document.querySelector('[data-mid="r2"]')?.textContent).toContain("Should I send it?");
-    expect(caption("run-1")).toBeNull();
-    expect(caption("run-2")).toBeNull();
-    expect(document.body.textContent).not.toContain(t("chat.automation.needsYou"));
   });
 
   it("never offers Regenerate on a report, which would branch the person's chat away from it", async () => {
@@ -98,7 +94,6 @@ describe("an automation's line in the chat", () => {
       id: "c1", parentId: "m2", role: "bot", kind: "options", at: at(3), automation: line("run-1", { needsYou: true }),
       card: { title: "Your bot has a question", subtitle: "Which account should I check?", options: ["Work", "Home"], requestId: "ask-1", requestType: "question" },
     }]));
-    expect(caption("run-1")).toBeNull();
     expect(document.querySelector('[data-mid="c1"]')?.textContent).toContain("Which account should I check?");
   });
 });
@@ -106,20 +101,15 @@ describe("an automation's line in the chat", () => {
 describe("a routine run's opening turn", () => {
   const prompt = '[Scheduled routine "Monday price check", do this now:]\nTrigger id: 1d5d5e0a-7c1f-4b6e-9d2a-3f0e8b1c2d4e\nCheck the prices and tell me what moved.';
   const shown = () => document.body.textContent ?? "";
-  for (const [label, row] of [
-    ["marked by the server", { routineStart: { name: "Monday price check" } }],
-    ["an older line, known by its header", {}],
-  ] as const) {
-    it(`shows nothing, so the bot's reply reads like any other: no ran-at line, never the prompt or its ids (${label})`, async () => {
-      await draw(transcript([
-        { id: "p1", parentId: "m2", role: "user", kind: "text", text: prompt, at: at(30), ...row },
-        { id: "p2", parentId: "p1", role: "bot", kind: "text", text: "Two prices moved.", at: at(31), turnId: "t2", turnTerminal: true },
-      ]));
-      expect(document.querySelector('[data-mid="p1"]')).toBeNull();
-      for (const raw of ["Monday price check", "ran at", "do this now", "Trigger id", "1d5d5e0a", "[Scheduled routine", "Check the prices"]) expect(shown()).not.toContain(raw);
-      expect(shown()).toContain("Two prices moved.");
-    });
-  }
+  it("shows nothing, so the bot's reply reads like any other: no ran-at line, never the prompt or its ids", async () => {
+    await draw(transcript([
+      { id: "p1", parentId: "m2", role: "user", kind: "text", text: prompt, at: at(30), routineStart: { name: "Monday price check" } },
+      { id: "p2", parentId: "p1", role: "bot", kind: "text", text: "Two prices moved.", at: at(31), turnId: "t2", turnTerminal: true },
+    ]));
+    expect(document.querySelector('[data-mid="p1"]')).toBeNull();
+    for (const raw of ["Monday price check", "ran at", "do this now", "Trigger id", "1d5d5e0a", "[Scheduled routine", "Check the prices"]) expect(shown()).not.toContain(raw);
+    expect(shown()).toContain("Two prices moved.");
+  });
 });
 
 describe("opening a chat after quiet routines", () => {

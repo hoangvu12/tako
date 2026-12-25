@@ -97,6 +97,12 @@ const alive = (pid: number) => {
   try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; }
 };
 
+async function isHeld(file: string, staleMs: number): Promise<boolean> {
+  const [holder, info] = await Promise.all([readFile(file, "utf8").catch(() => null), stat(file).catch(() => null)]);
+  const pid = Number(holder ?? NaN);
+  return Boolean(info) && Number.isSafeInteger(pid) && alive(pid) && Date.now() - info!.mtimeMs <= staleMs;
+}
+
 /**
  * One app process at a time downloads a part: every workspace's server shares the parts folder, and two appending to the
  * same partial file leave bytes that fail the SHA-256 check on every try. Resolves "mine" with the lock held (touch it
@@ -106,31 +112,37 @@ export async function partLock(root: string, part: PartSpec, options: { signal?:
   Promise<{ kind: "mine"; touch(): void; release(): Promise<void> } | { kind: "installed" }> {
   const directory = join(root, DOWNLOADS);
   await mkdir(directory, { recursive: true });
-  const file = join(directory, `${part.sha256}.lock`);
+  const prefix = `${part.sha256}.lock.`;
+  const fileOf = (number: number) => join(directory, `${prefix}${number}`);
+  const newestFirst = async () => (await readdir(directory)).filter((name) => name.startsWith(prefix)).map((name) => Number(name.slice(prefix.length))).sort((a, b) => b - a);
   const staleMs = options.staleMs ?? PART_LOCK_STALE_MS;
   let waited = false;
   for (;;) {
     options.signal?.throwIfAborted();
     if (partInstalled(root, part)) return { kind: "installed" };
-    try {
-      await writeFile(file, `${process.pid}\n`, { flag: "wx" });
-      let touched = Date.now();
-      return {
-        kind: "mine",
-        touch() { if (Date.now() - touched < 10_000) return; touched = Date.now(); void utimes(file, new Date(), new Date()).catch(() => {}); },
-        async release() { await rm(file, { force: true }); },
-      };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    const [newest = 0, ...older] = await newestFirst();
+    if (newest && await isHeld(fileOf(newest), staleMs)) {
+      if (!waited) { waited = true; options.onWait?.(); }
+      await new Promise((resolve) => setTimeout(resolve, options.pollMs ?? 2_000));
+      continue;
     }
-    const [holder, info] = await Promise.all([readFile(file, "utf8").catch(() => ""), stat(file).catch(() => null)]);
-    const pid = Number(holder.trim());
-    if (!info || !Number.isSafeInteger(pid) || !alive(pid) || Date.now() - info.mtimeMs > staleMs) {
+    const number = newest + 1, file = fileOf(number);
+    try { await writeFile(file, `${process.pid}\n`, { flag: "wx" }); } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      continue;
+    }
+    if ((await newestFirst())[0] !== number || partInstalled(root, part)) {
       await rm(file, { force: true });
       continue;
     }
-    if (!waited) { waited = true; options.onWait?.(); }
-    await new Promise((resolve) => setTimeout(resolve, options.pollMs ?? 2_000));
+    for (const old of [newest, ...older]) await rm(fileOf(old), { force: true });
+    let touched = Date.now(), touching = Promise.resolve();
+    const setTime = (time: Date) => utimes(file, time, time).catch(() => {});
+    return {
+      kind: "mine",
+      touch() { if (Date.now() - touched < 10_000) return; touched = Date.now(); touching = setTime(new Date()); },
+      async release() { await touching; await setTime(new Date(0)); },
+    };
   }
 }
 

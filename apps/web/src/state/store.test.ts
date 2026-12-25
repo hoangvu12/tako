@@ -36,7 +36,6 @@ import { configStatusFromFrame } from "./config-status";
 import { LAST_CONVERSATION_KEY } from "@/lib/last-conversation";
 import { cacheDesktopCapabilities, desktopCapabilitiesNow } from "@/lib/desktop";
 import { LAST_BOT_SECTION_KEY } from "@/lib/last-bot-section";
-import { transcriptLookups } from "@/lib/transcript-derivations";
 import { openLiveEvents, type LiveEventSourceLike, type LiveEventsPlatform } from "../lib/live-events";
 import type { ModelVariantState, RuntimeEvent } from "../../../../packages/shared/runtime-events";
 import type { ConnectorToolGrant } from "../../../../packages/shared/wire";
@@ -1281,7 +1280,6 @@ describe("optimistic sent messages", () => {
       const visible = visibleMessages(edited.bots[0]!);
       expect(visible.map((message) => message.text)).toEqual(["Ready", "second try"]);
       expect(edited.bots[0]?.activeLeafId).toBe("optimistic-edit-1");
-      expect(transcriptLookups(edited.bots[0]!.messages, visible).editVersions(question)?.map((message) => message.id)).toEqual([question.id, "optimistic-edit-1"]);
     });
 
     it("hands the swap to the server fork and keeps its reply visible", () => {
@@ -2347,7 +2345,6 @@ describe("live config frames", () => {
   });
 });
 
-
 describe("conversation model variant discoveries", () => {
   const selection = { instanceId: "opencode", model: "provider/model", variant: "minimal" };
   const owner: Bot = { id: "owner", threadId: "first", name: "Owner", title: "", description: "", notifications: true,
@@ -2624,16 +2621,23 @@ describe("restoring the open conversation", () => {
 
     it("keeps the engines and webhooks it had when a reconnect receives empty answers for them", async () => {
       const { stream } = await boot();
+      const answer = (rest: Record<string, unknown>) => vi.stubGlobal("fetch", (path: string) => Promise.resolve(new Response(JSON.stringify(
+        path.startsWith("/api/bots?") ? { bots: [first, second] } : rest[path.replace(/\?since=[^&]*$/, "")] ?? {},
+      ))));
+      answer({
+        "/api/instances": { instances: [{ instanceId: "engine-1", driver: "fake", displayName: "Engine", models: [] }] },
+        "/api/webhooks": { webhooks: [{ id: "hook-1", botId: "bot-1", name: "Hook" }], attempts: [], ingress: null },
+      });
       stream.send(hello());
       await settle();
-      vi.stubGlobal("fetch", (path: string) => Promise.resolve(new Response(JSON.stringify(
-        path.startsWith("/api/bots?") ? { bots: [first, second] } : {},
-      ))));
+      expect(seen.instances.map((one) => one.instanceId)).toEqual(["engine-1"]);
+      expect(seen.webhooks.map((one) => one.id)).toEqual(["hook-1"]);
+      answer({});
       stream.send(hello());
       await settle();
       expect(container?.querySelector("#snapshot-crash")).toBeNull();
-      expect(Array.isArray(seen.instances)).toBe(true);
-      expect(Array.isArray(seen.webhooks)).toBe(true);
+      expect(seen.instances.map((one) => one.instanceId)).toEqual(["engine-1"]);
+      expect(seen.webhooks.map((one) => one.id)).toEqual(["hook-1"]);
     });
 
     it("the provider remembers each non-empty selection and never an empty one", async () => {

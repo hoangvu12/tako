@@ -3,7 +3,7 @@
 // enabled, so the page sees no more of this than of a person's own DevTools.
 import { inRunningBrowser, startBrowserSession } from "../browser-engine.ts";
 import { browserRuntimeEnv } from "../browser-runtime.ts";
-import { connectCdp, type BrowserSitesTarget, type Cdp, type CdpEvent } from "../browser-sites.ts";
+import { connectCdp, type BrowserSitesTarget } from "../browser-sites.ts";
 
 export interface ResponseRead {
   url: string;
@@ -13,7 +13,6 @@ export interface ResponseRead {
 }
 export interface ReadAnswer { url: string; responses: Array<{ name: string; status: number; body: string }> }
 
-/** Reads on a bot's agent-browser session, starting it first when it is not running. */
 export async function readOnAgentBrowser(target: Pick<BrowserSitesTarget, "binaryPath" | "session" | "env">, request: ResponseRead): Promise<ReadAnswer> {
   const env = browserRuntimeEnv({ ...target.env, AGENT_BROWSER_SESSION: target.session });
   const address = async () => {
@@ -29,15 +28,13 @@ export async function readOnAgentBrowser(target: Pick<BrowserSitesTarget, "binar
   return readResponsesOverCdp(socket, request);
 }
 
-type Connect = (url: string, timeoutMs: number, listeners: { event?(message: CdpEvent): void; closed?(): void }) => Promise<Cdp>;
-
-export async function readResponsesOverCdp(socket: string, request: ResponseRead, connect: Connect = connectCdp): Promise<ReadAnswer> {
+async function readResponsesOverCdp(socket: string, request: ResponseRead): Promise<ReadAnswer> {
   const deadline = Date.now() + request.timeoutMs;
   let sessionId: string | null = null;
   const pending = new Map<string, { name: string; status: number }>();
   const finished: Array<{ requestId: string; name: string; status: number }> = [];
   let wake = () => {};
-  const cdp = await connect(socket, Math.min(10_000, request.timeoutMs), {
+  const cdp = await connectCdp(socket, Math.min(10_000, request.timeoutMs), {
     event(message) {
       if (!sessionId || message.sessionId !== sessionId) return;
       const params = message.params ?? {};

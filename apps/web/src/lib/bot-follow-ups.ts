@@ -68,10 +68,10 @@ export function followUpWhen(item: FollowUp): string {
   return upperFirst(item.kind === "wait" && item.at === undefined ? t("botPanel.followUp.until", { when: nextWhen(item.until) }) : nextWhen(item.at!));
 }
 
-export function useWait(id: string | null): { wait: WaitFollowUp | undefined; loaded: boolean } {
-  const { waits, loaded } = useSyncExternalStore(subscribe, current, current);
+export function useWait(id: string | null): { wait: WaitFollowUp | undefined; loaded: boolean; failed: boolean; retry: () => Promise<void> } {
+  const { waits, loaded, failed } = useSyncExternalStore(subscribe, current, current);
   const wait = followUpsFor(EVERY_BOT, waits, []).find((item): item is WaitFollowUp => item.kind === "wait" && item.id === id);
-  return { wait, loaded };
+  return { wait, loaded, failed, retry: load };
 }
 
 export async function cancelFollowUp(item: FollowUp): Promise<void> {

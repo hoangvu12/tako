@@ -20,7 +20,7 @@ const TAUS = new Set("AIOWYiuæɑəɛɪɹʊʌ");
 const PUNCTUATION = new Set([".", ",", "!", "?", ";", ":", "—", "…", "(", ")", "\""]);
 
 const OWN_WORDS: Record<string, string> = {
-  tako: "dˈʌsk",
+  tako: "tˈɑkO",
   github: "ɡˈɪthˌʌb",
   gmail: "ʤˈimˌAl",
   iphone: "ˈIfˌOn",
@@ -208,6 +208,8 @@ export function createG2p(lexicons: Lexicons): (text: string) => string {
     if (lower === "to") return nextVowel === null ? "tˈu" : nextVowel ? "tʊ" : "tə";
     if (word === "I") return `${SECONDARY}I`;
     if (OWN_WORDS[lower]) return OWN_WORDS[lower]!;
+    const owner = lower.endsWith("'s") && OWN_WORDS[lower.slice(0, -2)];
+    if (owner) return plural(owner);
     const acronym = /^[A-Z]+$/.test(word) && word !== "I";
     if (acronym && (word.length <= 4 || !entryFor(lower))) {
       const gold = lexicons.gold[word];

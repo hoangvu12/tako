@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { AppLine } from "./app-line.ts";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
 import { DRY_RUN_NOTE } from "../routine-execution.ts";
+import type { RunHold } from "../routine-outcomes.ts";
 import { RoutineManager, type RoutineManagerOptions } from "../routines.ts";
 import type { CapHit } from "../spend.ts";
 import { createRoutineGuard, failedAlike } from "./routine-guard.ts";
@@ -17,7 +18,7 @@ const START = new Date(2026, 10, 9, 8, 0, 0).getTime();
 const MINUTE = 60_000;
 type EventBody = RuntimeEvent extends infer E ? E extends RuntimeEvent ? Omit<E, "eventId" | "provider" | "threadId" | "createdAt"> : never : never;
 
-function harness(over: { cap?: CapHit | null } = {}) {
+function harness(over: { cap?: CapHit | null; allowance?: RunHold } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "tako-routine-guard-"));
   dirs.push(dir);
   let now = START;
@@ -34,6 +35,7 @@ function harness(over: { cap?: CapHit | null } = {}) {
     tell: (botId, threadId, line, quiet) => told.push({ botId, threadId, line, quiet }),
     language: () => undefined,
     spendOver: (_botId, routineId) => cap && { ...cap, id: routineId },
+    allowanceHeld: () => over.allowance ?? null,
   });
   const options: RoutineManagerOptions = {
     file: join(dir, "routines.json"), now: () => now, botState: () => "ready",
@@ -108,6 +110,14 @@ describe("routine guard", () => {
 
     await h.run(routine.id);
     expect(h.started).toHaveLength(1);
+  });
+
+  it("marks a run the weekly limit held back", async () => {
+    const h = harness({ allowance: { error: "Not started: weekly limit nearly used up", weeklyLimit: true } });
+    h.routine({ type: "interval", everyMinutes: 30, anchorAt: START });
+    await h.advance(31 * MINUTE);
+    expect(h.manager.listRuns()[0]).toMatchObject({ status: "missed", error: "Not started: weekly limit nearly used up", weeklyLimit: true });
+    expect(h.started).toEqual([]);
   });
 
   it("leaves the next run at its set time, and says nothing, when a reply opens with \"Not yet\"", async () => {

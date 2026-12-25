@@ -54,4 +54,4 @@ If we believe you have broken this policy, we may remove content we host, pause 
 
 ## Reporting abuse
 
-If you see dusk bot used in a way this policy forbids, email hello@dusk.bot with "abuse" in the subject and as much detail as you can safely share. Report security vulnerabilities to security@dusk.bot instead.
+If you see dusk bot used in a way this policy forbids, email hello@dusk.bot with "abuse" in the subject and as much detail as you can safely share. Report security vulnerabilities to talk@nguyenvu.dev instead.

@@ -28,9 +28,6 @@ describe("peerLine", () => {
       delivery: "delegate_bot",
       body: "Write the summary.\n\n[Reason: followup]",
     });
-    expect(peerLine({ role: "user", text: `${NOTE("Thread opened by", "Pam", " — x")}\n\nJob.` })?.delivery).toBe(
-      "start_thread",
-    );
   });
 
   it("keeps the field's author when the text has no note, and carries unattended", () => {

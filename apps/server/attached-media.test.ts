@@ -45,6 +45,20 @@ describe("an attached iPhone photo", () => {
     expect((await read(tag(heic, "IMG_0042.HEIC"))).images[0]!.path).toBe(result.images[0]!.path);
   });
 
+  it.skipIf(process.platform === "win32")("becomes a picture in both chats that open it at the same time", async () => {
+    const heic = upload(".heic", Buffer.from("photo"));
+    const file = (name: string) => join(home, name);
+    const taking = (who: string) => heifAsJpeg(heic, cacheDir, [(input, output) => ["/bin/sh", ["-c", 'cp "$1" "$2"; touch "$3"; until [ -e "$4" ]; do sleep 0.01; done', "sh", input, output, file(`${who}-started`), file(`${who}-may-end`)]]]);
+    const first = taking("first"), second = taking("second");
+    await expect.poll(() => existsSync(file("first-started")) && existsSync(file("second-started")), { timeout: 10_000 }).toBe(true);
+    writeFileSync(file("first-may-end"), "");
+    const quick = await first;
+    writeFileSync(file("second-may-end"), "");
+    const slow = await second;
+    expect(quick).not.toBeNull();
+    expect(slow).toBe(quick);
+  });
+
   it("says so plainly when nothing here can convert it, or the AI sees no pictures", async () => {
     const heic = upload(".heic", Buffer.from("not really a photo"));
     expect(await heifAsJpeg(heic, cacheDir, [() => null, (input, output) => ["/bin/sh", ["-c", "exit 1", input, output]]])).toBeNull();

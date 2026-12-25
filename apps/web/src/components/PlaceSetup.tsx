@@ -1,50 +1,27 @@
 import { useState, type FormEvent } from "react";
 import { Loader2 } from "../icons";
-import type { RailAddChoices } from "../../../desktop/cloud-rail.mjs";
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { pairingLink, serverInstallCommand } from "@/lib/place-setup";
-import { BackLink, Heading } from "./cloud-buy/parts";
+import { Heading } from "./cloud-buy/parts";
 import { Card, CopyRow, fieldRowCls, NoteRow } from "./ListRows";
 import { fieldLabelCls, textFieldCls } from "./ui/GrokDialog";
 import { SteadyLabel } from "./ui/SteadyLabel";
-import { Choice, RailSheet } from "./PlaceAddSheet";
+import { RailSheet } from "./PlaceAddSheet";
 import { message } from "./vps-link/parts";
-import { Icon } from "./Icon";
 import "../styles/place-setup.css";
-
-export type PlaceSetupView = "choose" | "server";
-type View = PlaceSetupView;
 
 const BODY = "flex flex-col gap-5 px-[30px] pb-[26px] pt-7";
 const INLINE = "flex flex-col gap-5";
-const depth = (view: View) => (view === "choose" ? 0 : 1);
-
-export function PlaceSetup({ onClose, start, choices, onServer, connect }: {
-  onClose: () => void; start?: PlaceSetupView; choices?: RailAddChoices; onServer?: () => void; connect?: string;
-}) {
-  const server = choices ? choices.link || choices.address === true : true;
-  const first = !server;
-  const [view, setViewNow] = useState<View>(start ?? (connect ? "server" : first ? "choose" : "server"));
-  // which side the step came from, so it slides in from there
-  const [from, setFrom] = useState<"next" | "back">("next");
-  const setView = (next: View) => { setFrom(depth(next) < depth(view) ? "back" : "next"); setViewNow(next); };
-  const back = (to: View) => () => setView(to);
-  return <RailSheet above focusKey={view} onClose={onClose}>
-    <div key={view} data-place-setup={view} data-from={from} className="place-step">
-      {view === "choose" && <div className={BODY}>
-        <Heading title={t("placeSetup.title")} />
-        <div className="flex flex-col gap-3 sm:flex-row">
-          {server && <Choice kind="server" art icon={<Icon name="server" size={24} className="text-ink-secondary" />} title={t("placeSetup.server")} sub={t("placeSetup.serverSub")} onClick={() => { if (onServer) { onClose(); onServer(); } else setView("server"); }} />}
-        </div>
-      </div>}
-      {view === "server" && <OwnServerSetup title={connect ? t("rail.connectTitle", { name: connect }) : undefined} onBack={first && !connect ? back("choose") : undefined} onClose={onClose} />}
+export function PlaceSetup({ onClose }: { onClose: () => void }) {
+  return <RailSheet onClose={onClose}>
+    <div data-place-setup="server" className="place-step">
+      <OwnServerSetup onClose={onClose} />
     </div>
   </RailSheet>;
 }
 
-/** A command on an inset strip, all of it shown, with its copy button: a short one on one line, a long one wrapped. */
 function CopyLine({ text, label }: { text: string; label: string }) {
   const { state, copy } = useCopyFeedback(text);
   const oneLine = text.length <= 64;
@@ -57,12 +34,11 @@ function CopyLine({ text, label }: { text: string; label: string }) {
   </div>;
 }
 
-export function OwnServerSetup({ inline, title, onBack, onClose }: { inline?: boolean; title?: string; onBack?: () => void; onClose: () => void }) {
+export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose: () => void }) {
   const [address, setAddress] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ field: "address" | "code" | null; text: string } | null>(null);
-  // a whole pairing link carries its code
   const linked = /#code=/.test(address);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -112,8 +88,7 @@ export function OwnServerSetup({ inline, title, onBack, onClose }: { inline?: bo
     </Card>
   </form>;
   return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={BODY}>
-    {onBack && <BackLink label={t("rail.back")} onClick={onBack} />}
-    <Heading title={title ?? t("vpsLink.add")} sub={t("placeSetup.own.sub")} />
+    <Heading title={t("vpsLink.add")} sub={t("placeSetup.own.sub")} />
     <ol data-setup-steps="" className="flex list-none flex-col gap-3 text-[13px] leading-[18px] text-ink-secondary">
       {steps.map((step, index) => <li key={index} className="flex flex-col gap-1.5">
         <span className="flex gap-2"><span aria-hidden="true" className="w-3 shrink-0 tabular-nums text-ink-tertiary">{index + 1}</span><span className="[text-wrap:pretty]">{step.text}</span></span>

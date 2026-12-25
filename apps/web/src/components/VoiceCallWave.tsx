@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useColorScheme } from "@/lib/color-scheme";
 import { barTargets, breath, ease, followLevel, mixRgb, parseRgb } from "@/lib/voice-call/meter";
 
 const BAR_W = 3;
@@ -33,6 +34,7 @@ export function VoiceCallWave({ source, bars = 26, height = 30, botColor, onFram
   const report = useRef(onFrame);
   report.current = onFrame;
   const width = bars * BAR_W + (bars - 1) * GAP;
+  const scheme = useColorScheme();
 
   useEffect(() => {
     const el = canvas.current;
@@ -86,7 +88,7 @@ export function VoiceCallWave({ source, bars = 26, height = 30, botColor, onFram
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [bars, height, width, botColor]);
+  }, [bars, height, width, botColor, scheme]);
 
   return <canvas ref={canvas} aria-hidden="true" className={className} style={{ width, height, color: botColor }} />;
 }

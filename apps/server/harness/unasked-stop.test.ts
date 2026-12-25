@@ -57,6 +57,17 @@ describe("an engine that ends a turn saying only that its request was aborted", 
     expect(lastError()).toBe(unaskedStopMessage("context canceled"));
   });
 
+  it("reads as a failure when the Stop came after the turn before it had ended", async () => {
+    const { decorated, emit, lastError } = engine();
+    emit("t1", { type: "turn.started" });
+    emit("t1", { type: "turn.completed", ok: true });
+    await decorated.adapter.interruptTurn("t1");
+    await decorated.adapter.sendTurn({ threadId: "t1" } as Parameters<ProviderInstance["adapter"]["sendTurn"]>[0]);
+    emit("t1", { type: "turn.started" });
+    emit("t1", { type: "runtime.error", message: "Request was aborted." });
+    expect(lastError()).toBe(unaskedStopMessage("Request was aborted."));
+  });
+
   it("stays a stop for every running turn when the engine is stopped as a whole", async () => {
     const { decorated, emit, lastError } = engine();
     emit("t1", { type: "turn.started" });

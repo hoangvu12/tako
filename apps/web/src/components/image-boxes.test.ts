@@ -14,12 +14,12 @@ afterEach(() => __resetImageCacheForTests());
 
 describe("pictures get their box before any byte loads", () => {
   it("reserves a lone picture its own shape from the message's stored size, not the 4:3 default", () => {
-    const html = renderToStaticMarkup(createElement(AttachmentGallery, { images: [path(wide)], media: { [wide]: { w: 1600, h: 900 } }, message: { threadId: "t", messageId: "m" } }));
+    const html = renderToStaticMarkup(createElement(AttachmentGallery, { images: [{ path: path(wide), name: "wide.png", private: true }], media: { [wide]: { w: 1600, h: 900 } }, message: { threadId: "t", messageId: "m" } }));
     expect(html).toContain("width:341px");
   });
 
   it("keeps an unknown lone picture in the default 4:3 box", () => {
-    const html = renderToStaticMarkup(createElement(AttachmentGallery, { images: [path(wide)], message: { threadId: "t", messageId: "m" } }));
+    const html = renderToStaticMarkup(createElement(AttachmentGallery, { images: [{ path: path(wide), name: "wide.png", private: true }], message: { threadId: "t", messageId: "m" } }));
     expect(html).toContain("width:256px");
   });
 

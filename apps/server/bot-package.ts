@@ -44,7 +44,7 @@ export function parseBotPackage(value: JsonValue | ParsedBotPackage): ParsedBotP
 }
 
 const list = (values: string[]) => values.map((value) => `- ${value}`).join("\n");
-const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function intervalScheduleText(
   schedule: Extract<NonNullable<BotPackageDefinition["routines"]>[number]["schedule"], { type: "interval" }>,
@@ -76,12 +76,12 @@ export function renderBotPackageMarkdown(document: ParsedBotPackage): string {
     `**Owner:** \`${routine.agent}\`  `,
     `**Schedule:** ${
       routine.schedule.type === "daily"
-        ? `${routine.schedule.time} on weekdays ${routine.schedule.weekdays.join(", ")}`
+        ? `${routine.schedule.time} on ${routine.schedule.weekdays.map((day) => WEEKDAY_NAMES[day]).join(", ")}`
         : routine.schedule.type === "cron"
           ? `${cronScheduleLabel(routine.schedule)} (\`${routine.schedule.expression}\`)`
         : routine.schedule.type === "interval"
           ? intervalScheduleText(routine.schedule)
-          : `once at ${routine.schedule.at}`
+          : `once at ${new Date(routine.schedule.at).toISOString()}`
     }  `,
     `**Run limit:** ${routine.timeoutMinutes === undefined ? "none" : `${routine.timeoutMinutes} minutes`}  `,
     `**While busy:** ${routine.overlap === "queue" ? "queue one scheduled run" : "skip scheduled occurrences"}  `,

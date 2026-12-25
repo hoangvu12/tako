@@ -16,23 +16,17 @@ import { stampClock, threadUpdatedLabel, useRelativeNow } from "./SidebarThreadR
 interface ConversationRowsProps {
   botId: string;
   conversations: readonly BotConversation[];
-  /** "menu" rows are the switcher's menu items; "list" rows sit in the bot panel. */
   kind: "menu" | "list";
   onOpen(threadId: string): void;
-  /** Absent for a person who can only read the bot. */
   onSetMain?: (threadId: string) => void;
-  /** Delete was picked in a row's menu; absent for a person who can only read the bot. */
   onDelete?: (conversation: BotConversation) => void;
-  /** A new title typed in place of a row's name; absent where rows are not renamed. */
   onRename?: (threadId: string, title: string) => void;
-  /** Archive was picked in a row's menu; absent where rows are not archived. */
   onArchive?: (threadId: string) => void;
   childMenu?: SwitcherMenu;
 }
 
 const ROW_MENU_WIDTH = 220;
 
-/** Asks before a conversation and its messages go; true once the person confirms. */
 export function confirmConversationDelete(ask: Ask, conversation: Pick<BotConversation, "main" | "title">): Promise<boolean> {
   return ask({
     title: t("chat.conversations.deleteConfirm"),
@@ -42,9 +36,6 @@ export function confirmConversationDelete(ask: Ask, conversation: Pick<BotConver
   });
 }
 
-/** One conversation per row, its title and how long ago it moved, the same in the header switcher and the bot panel. The
- * main chat wears a filled star; any other row offers that star to make it main. A row's ⋯ (a hold on a touch screen)
- * offers Rename and Archive where the list allows them, and Delete. */
 export function ConversationRows({ botId, conversations, kind, onOpen, onSetMain, onDelete, onRename, onArchive, childMenu }: ConversationRowsProps) {
   const now = useRelativeNow();
   return (

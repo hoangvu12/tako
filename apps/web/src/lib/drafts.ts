@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type SetStateAc
 import { attachmentUnsent, isAttachment, type Attachment } from "./composer-attachments.js";
 import { savedHereIfAllowed, type SavedStorage } from "./saved.js";
 import type { SavedName } from "./saved-names.js";
+import type { MessageRef } from "../../../../packages/shared/references.ts";
 
 const KEY = "tako-drafts";
 const ATTACHMENTS_KEY = "tako-draft-attachments";
@@ -29,7 +30,7 @@ export interface FailedComposerSend {
   /** Bot ids picked from the @ list. */
   mentions?: string[];
   /** Chats, documents, artifacts and files picked from the @ list. */
-  refs?: import("../../../../packages/shared/references.ts").MessageRef[];
+  refs?: MessageRef[];
   /** The files it carried, so Edit can hand them back to the composer. */
   attachments?: Attachment[];
 }
@@ -184,6 +185,15 @@ function durableAttachments(attachments: readonly Attachment[]): Attachment[] {
   });
 }
 
+function isMessageRef(value: unknown): value is MessageRef {
+  if (!value || typeof value !== "object") return false;
+  const ref = value as Record<string, unknown>;
+  if (typeof ref.label !== "string") return false;
+  if (ref.kind === "thread") return typeof ref.threadId === "string";
+  if (ref.kind === "document") return typeof ref.id === "string" && optionalString(ref.botId);
+  return ref.kind === "file" && typeof ref.path === "string";
+}
+
 const optionalString = (value: unknown) => value === undefined || typeof value === "string";
 
 function storedFailedSend(value: unknown): FailedComposerSend | null {
@@ -202,6 +212,7 @@ function storedFailedSend(value: unknown): FailedComposerSend | null {
     ...(send.replyToId !== undefined ? { replyToId: send.replyToId as string } : {}),
     ...(send.channelMode !== undefined ? { channelMode: send.channelMode as ChannelMode } : {}),
     ...(send.mentions !== undefined ? { mentions: send.mentions as string[] } : {}),
+    ...(Array.isArray(send.refs) ? { refs: send.refs.filter(isMessageRef) } : {}),
     ...(Array.isArray(send.attachments) ? { attachments: send.attachments.filter(isAttachment) } : {}),
   };
 }

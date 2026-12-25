@@ -26,7 +26,6 @@ export function ModelSelectRow({ bot, threadId, title, withThinking = false }: {
         threadId={threadId ?? bot.threadId}
         contained
         withThinking={withThinking}
-        size="sm"
         label={<span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink">{title ?? t("model.simple.model")}</span>}
       />
     </div>

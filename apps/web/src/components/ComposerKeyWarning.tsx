@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
 import { ApiError } from "@/state/api";
 import { keyIn, keyInSend, maskKey, offerToSecretCard, openSecretCard, storeInVault, suggestedName, withVaultRef, type KeyInSend } from "@/lib/composer-secret";
+import { pastedTextFile } from "@/lib/composer-attachments";
 import type { Message } from "@/state/store";
 import { vaultRef, vaultSecretName } from "../../../../packages/shared/vault-ref";
 import type { FollowUp } from "../../../../packages/shared/follow-up";
@@ -108,7 +109,6 @@ export function useKeyGate({ text, clearOnChange, messages, botName, bots, remov
   removeFromDraft: (key: string) => void;
   replaceInDraft: (key: string, replacement: string) => void;
   landPaste: (pasted: string, start: number, end: number) => void;
-  /** returns the caret to the field once the warning is gone, unless the key's Secrets card took it */
   focus: () => void;
 }) {
   const [holding, setHeld] = useState<Held | null>(null);
@@ -134,7 +134,8 @@ export function useKeyGate({ text, clearOnChange, messages, botName, bots, remov
     return key !== null;
   };
   const holdsPaste = (value: string, start: number, end: number): boolean => {
-    const key = openSecretCard(messages) ? null : keyIn(value, sendsAsIs.current);
+    const checkedOnSend = openSecretCard(messages) && !pastedTextFile(value);
+    const key = checkedOnSend ? null : keyIn(value, sendsAsIs.current);
     if (key) setHeld({ key, cardId: null, at: clearOnChange, followUp: undefined, pasted: { text: value, start, end } });
     return key !== null;
   };
