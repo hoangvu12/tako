@@ -11,7 +11,7 @@ import { STANDALONE_RELEASES } from "./standalone-releases.ts";
 import { scriptInstallerOf } from "./engine-script-install.ts";
 import { augmentedPath, findCliCandidates, registerPathDir, resetPathCache } from "./env-path.ts";
 import { execCli, killCliTree, spawnCli } from "./procs.ts";
-import { emptyPrefix, parseDryRun, treeBytes, unpackedTotal, watchFolder, type ProgressSink } from "./install-progress.ts";
+import { emptyPrefix, parseDryRun, treeBytes, unpackedTotal, watchFolder, type InstallProgress, type ProgressSink } from "./install-progress.ts";
 
 const MAX_OUTPUT = 64 * 1024;
 const DEFAULT_TIMEOUT_MS = 10 * 60_000;
@@ -96,17 +96,23 @@ interface InstallOptions {
 
 type NpmRunner = (args: string[], env: NodeJS.ProcessEnv, cwd: string, timeoutMs: number) => Promise<{ code: number | null; output: string }>;
 
-const running = new Map<string, Promise<void>>();
+const running = new Map<string, { done: Promise<void>; watchers: Set<ProgressSink> }>();
 
 /** Install or update one npm engine. Concurrent clicks share one npm run. */
 export function installNpmEngine(pkg: string, options: InstallOptions = {}): Promise<void> {
   const key = `${options.baseDir ?? DATA_DIR} ${pkg}`;
   const existing = running.get(key);
-  if (existing) return existing;
+  if (existing) {
+    if (options.onProgress) existing.watchers.add(options.onProgress);
+    return existing.done;
+  }
   if (options.version !== undefined && !/^\d+\.\d+\.\d+$/.test(options.version)) return Promise.reject(new Error(`Not a release version: ${options.version}`));
-  const run = installOnce(pkg, options).finally(() => running.delete(key));
-  running.set(key, run);
-  return run;
+  const watchers = new Set<ProgressSink>();
+  if (options.onProgress) watchers.add(options.onProgress);
+  const onProgress = options.onProgress && ((progress: InstallProgress) => { for (const watcher of watchers) watcher(progress); });
+  const done = installOnce(pkg, { ...options, onProgress }).finally(() => running.delete(key));
+  running.set(key, { done, watchers });
+  return done;
 }
 
 async function installOnce(pkg: string, options: InstallOptions): Promise<void> {

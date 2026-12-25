@@ -80,7 +80,7 @@ describe.skipIf(process.platform === "win32")("an npm install with progress", ()
     vi.stubGlobal("fetch", registry({ "fake-engine/1.0.0": 4_000, "fake-dep/2.0.0": 4_000 }));
     const base = mkdtempSync(join(tmpdir(), "tako-progress-"));
     try {
-      const seen: InstallProgress[] = [];
+      const seen: InstallProgress[] = [], alsoSeen: InstallProgress[] = [];
       const npm = async (args: string[]) => {
         if (args.includes("--dry-run")) return { code: 0, output: "add fake-engine 1.0.0\nadd fake-dep 2.0.0\n\nadded 2 packages in 1s\n" };
         const folder = join(npmModulesDir(args[args.indexOf("--prefix") + 1]!), "fake-engine");
@@ -91,7 +91,9 @@ describe.skipIf(process.platform === "win32")("an npm install with progress", ()
         }
         return { code: 0, output: "" };
       };
-      await installNpmEngine("fake-engine", { baseDir: base, env: { PATH: process.env.PATH, npm_config_registry: "https://registry.example/" }, onProgress: (progress) => seen.push(progress), npm });
+      const install = (into: InstallProgress[]) => installNpmEngine("fake-engine", { baseDir: base, env: { PATH: process.env.PATH, npm_config_registry: "https://registry.example/" }, onProgress: (progress) => into.push(progress), npm });
+      await Promise.all([install(seen), install(alsoSeen)]);
+      expect(alsoSeen, "a second account's install joins the first and is told the same").toEqual(seen);
       const downloads = seen.filter((progress) => progress.phase === "download");
       expect(downloads.length).toBeGreaterThan(0);
       for (const progress of downloads) expect(progress.total).toBe(8_000);
