@@ -30,3 +30,30 @@ it("reads the round button's colours only when the bar's buttons change, never o
     vi.useRealTimers();
   }
 });
+
+function SendOrStop({ isRunning }: { isRunning: boolean }) {
+  const ref = useSlotHandoff(true);
+  return createElement("div", { ref }, isRunning
+    ? createElement("button", { key: "stop", style: { backgroundColor: "rgb(200, 0, 0)", color: "rgb(255, 255, 255)" } }, "Stop")
+    : createElement("button", { key: "send", style: { backgroundColor: "rgb(0, 0, 200)", color: "rgb(255, 255, 255)" } }, "Send"));
+}
+
+it("fades the first Send into Stop, though the bar drew again before the page had painted", async () => {
+  vi.useFakeTimers();
+  const fades: Keyframe[][] = [];
+  const animate = HTMLElement.prototype.animate;
+  HTMLElement.prototype.animate = (frames) => { fades.push(frames as Keyframe[]); return {} as Animation; };
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  const draw = (isRunning: boolean) => act(async () => root.render(createElement(SendOrStop, { isRunning })));
+  try {
+    await draw(false);
+    await draw(false);
+    await act(async () => { vi.runAllTimers(); });
+    await draw(true);
+    expect(fades.map((frames) => frames.map((frame) => frame.backgroundColor))).toEqual([["rgb(0, 0, 200)", "rgb(200, 0, 0)"]]);
+  } finally {
+    act(() => root.unmount());
+    HTMLElement.prototype.animate = animate;
+    vi.useRealTimers();
+  }
+});
