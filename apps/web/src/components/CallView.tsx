@@ -3,16 +3,17 @@
 // silence; the helper ends the stream.
 import { Icon } from "./Icon";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { AudioLines, Check, ChevronDown, Loader2, Phone, PhoneOff } from "../icons";
+import { AudioLines, Loader2, Phone, PhoneOff } from "../icons";
 
 import { useStore, visibleMessages, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "./MenuMotion";
-import { currentCall, deferCallCleanup, endCall, startCall, takeCallAsk, useCallAsk, useOnCall } from "@/lib/call";
-import { CALL_MODES, callModeHint, effectiveCallMode, setCallMode, useCallMode, type CallMode } from "@/lib/call-mode";
+import { currentCall, deferCallCleanup, endCall, takeCallAsk, useCallAsk, useOnCall } from "@/lib/call";
+import { useCall } from "@/lib/call/link";
+import { pressCall } from "@/lib/call/press";
+import { liveCallEnabled } from "@/lib/feature-flags";
 import { NO, YES } from "../../../../packages/shared/call-consent";
 import { spokenProgressLine, spokenProgressOf } from "../../../../packages/shared/spoken-progress";
-import { dismissStartPrompt, hangUpLiveCall, isLiveCallRunning, startLiveCall, useLiveMedia } from "@/lib/live-call-media";
 import { activeLocale, t } from "@/lib/i18n";
 import { speaker } from "@/lib/tts";
 import { localSystemVoiceActive } from "@/lib/local-voice";
@@ -20,18 +21,14 @@ import { primeDeviceVoice, useDeviceVoiceAvailable } from "@/lib/device-voice";
 import { useSpeech } from "@/lib/tts/useSpeech";
 import { pushToTalkKeys, usePushToTalk } from "@/lib/push-to-talk";
 import { BotAvatar } from "./Avatar";
-import { navigateThreadMenu } from "./BotProjects";
-import { LiveKeyNeeded } from "./LiveKeyNeeded";
-import { liveLineHeldElsewhere } from "./LiveCallBar";
 import { isRoutineApproval, isSkillApproval, pendingApprovals, spokenApprovalPrompt } from "./PendingApproval";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
-import { callCapabilityHelp, type CallCapabilityHelp } from "@/lib/call-capability";
-import { browserListener, phoneListener, serverListeningReady, listensHere, speechBridge } from "@/lib/speech";
+import { callCapabilityHelp } from "@/lib/call-capability";
+import { browserListener, phoneListener, serverListeningReady, speechBridge } from "@/lib/speech";
 import { VoiceSetupDialog } from "./lazy-screens";
 import { useLocalVoiceCall } from "@/lib/voice-call/availability";
 import { progressWords } from "@/lib/voice-call/session";
 import { CALL_TONE, VoiceCall } from "./VoiceCallBar";
-import { MENU_SHEET } from "./menu-recipe";
 import { callLanguageFor } from "./bot-panel/voice-prefs";
 import { listenLocale } from "@/lib/voice-call/language";
 import { voicePrefs as voiceInputPrefs } from "@/lib/voice-input/prefs";
@@ -40,23 +37,15 @@ import { phoneVoice } from "@/lib/voice-input/device";
 type Phase = "listening" | "sending" | "working" | "speaking";
 const CALL_ENDPOINT_MS = 1_200;
 
-/** `panel`: the small round button beside the bot in its panel, with no chevron. */
 export type CallButtonPlacement = "composer" | "panel";
 
-/** `fill` (Simple composer): a round button in that colour with its glyph in `ink`, and no chevron; the bot's Voice chat
- * settings pick the call mode. */
 /** `inverse` (phone composer): one of the pill's own 32 px controls, a plain glyph in the quiet ink, like its mic. */
-/** `live`: offer a Live call beside the built-in voice. */
-export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff", inverse, live = true }: { bot: Bot; placement?: CallButtonPlacement; fill?: string; ink?: string; inverse?: boolean; live?: boolean }) {
+export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff", inverse, live = liveCallEnabled() }: { bot: Bot; placement?: CallButtonPlacement; fill?: string; ink?: string; inverse?: boolean; live?: boolean }) {
   const { state } = useStore();
   const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
-  const media = useLiveMedia();
-  // Check Live first: startCall also marks the target as on a call.
-  const liveRunning = isLiveCallRunning(media.phase);
-  const onLiveCall = live && liveRunning && media.botId === bot.id;
-  const liveElsewhere = liveRunning && media.botId !== bot.id;
-  const onCall = useOnCall() === bot.id;
-  const active = onCall || onLiveCall;
+  const call = useCall();
+  const elsewhere = call && call.phase !== "trouble" && call.botId !== bot.id ? call.botId : null;
+  const active = useOnCall() === bot.id;
   const capabilityHelp = phoneListener() || browserListener() ? null : capabilitiesReady
     ? callCapabilityHelp(capabilities, Boolean(speechBridge()?.speechStart), serverListeningReady(state.config))
     : null;
@@ -69,35 +58,24 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
   const voiceReady =
     localVoice ||
     (configured && Boolean(state.config?.tts?.ready || bot.voice));
-  const turnsHere = builtInVoice || !capabilitiesReady || listensHere(capabilities, state.config);
-  const mode = effectiveCallMode(useCallMode(), { turnsHere, canLive: live });
-  const liveMode = live && mode === "live";
   const turnsReady = builtInVoice || (capabilitiesReady && supported && voiceReady);
-  const unavailable = !active && !liveElsewhere && !liveMode && !turnsReady;
-  const lineHeldElsewhere = liveMode && !onCall && liveLineHeldElsewhere(media, state.liveCall);
+  const unavailable = !active && !live && !turnsReady;
+  const lineHeldElsewhere = live && !call && Boolean(state.liveCall && state.liveCall.status !== "ended");
   const voiceSetupRequired = capabilitiesReady && supported && !voiceReady;
   const [helpOpen, setHelpOpen] = useState(false);
   const [voiceSetupOpen, setVoiceSetupOpen] = useState(false);
   const helpMotion = useMenuMotion(Boolean(unavailable && helpOpen));
-  const [menuOpen, setMenuOpen] = useState(false);
-  const startPrompt = live && !active && media.needsKey && media.botId === bot.id;
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const chevronRef = useRef<HTMLButtonElement>(null);
-  const keyRef = useRef<HTMLDivElement>(null);
   const helpId = useId();
-  const menuId = useId();
-  const keyId = useId();
-  const elsewhereName = liveElsewhere ? state.bots.find((candidate) => candidate.id === media.botId)?.name : undefined;
+  const elsewhereName = elsewhere ? state.bots.find((candidate) => candidate.id === elsewhere)?.name : undefined;
   const composer = placement === "composer";
   const round = Boolean(fill) || Boolean(inverse) || placement === "panel";
   const label = active
     ? t("call.hangUpOn", { name: bot.name })
-    : liveElsewhere
-      ? elsewhereName ? t("call.live.pill", { name: elsewhereName }) : t("call.live.badge")
-      : liveMode
-      ? t("call.live.callWith", { name: bot.name })
-      : builtInVoice
+    : elsewhere
+      ? elsewhereName ? t("call.live.with", { name: elsewhereName }) : t("call.onCall")
+      : live || builtInVoice
       ? t("call.callWith", { name: bot.name })
       : !capabilitiesReady
       ? t("call.checking")
@@ -121,48 +99,30 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
             ? t("call.pickVoiceReason")
             : "";
 
-  const closePopovers = useCallback(() => {
+  const start = () => {
     setHelpOpen(false);
-    setMenuOpen(false);
-    dismissStartPrompt(bot.id);
-  }, [bot.id]);
-
-  useEffect(() => () => dismissStartPrompt(bot.id), [bot.id]);
-
-  const start = (next: CallMode) => {
-    setHelpOpen(false);
-    setMenuOpen(false);
-    if (next === "live" && live) {
-      void startLiveCall({ botId: bot.id, threadId: bot.threadId });
-      return;
-    }
-    if (!turnsReady) {
-      setHelpOpen(true);
-      return;
-    }
-    if (localVoice) primeDeviceVoice();
-    startCall(bot.id);
+    if (localVoice && !live) primeDeviceVoice();
+    pressCall(bot);
   };
 
   const callAsked = useCallAsk() === bot.id;
   const startRef = useRef(start);
   startRef.current = start;
   useEffect(() => {
-    if (!callAsked || !capabilitiesReady || active || liveElsewhere || !takeCallAsk(bot.id)) return;
+    if (!callAsked || !capabilitiesReady || active || elsewhere || !takeCallAsk(bot.id)) return;
     if (unavailable) setHelpOpen(true);
-    else startRef.current(liveMode ? "live" : "turns");
-  }, [callAsked, capabilitiesReady, active, liveElsewhere, unavailable, liveMode, bot.id]);
+    else startRef.current();
+  }, [callAsked, capabilitiesReady, active, elsewhere, unavailable, bot.id]);
 
-  const popoverOpen = helpOpen || menuOpen || startPrompt;
   useEffect(() => {
-    if (!popoverOpen) return;
+    if (!helpOpen) return;
     const closeOnOutsideClick = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) closePopovers();
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setHelpOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      closePopovers();
-      (menuOpen ? chevronRef : buttonRef).current?.focus();
+      setHelpOpen(false);
+      buttonRef.current?.focus();
     };
     document.addEventListener("pointerdown", closeOnOutsideClick);
     document.addEventListener("keydown", closeOnEscape);
@@ -170,40 +130,20 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
       document.removeEventListener("pointerdown", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [popoverOpen, menuOpen, closePopovers]);
-
-  const keyShown = useRef(startPrompt);
-  useEffect(() => {
-    const opened = startPrompt && !keyShown.current;
-    keyShown.current = startPrompt;
-    if (opened) keyRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-  }, [startPrompt]);
+  }, [helpOpen]);
 
   if (lineHeldElsewhere) return null;
   return (
     <div ref={rootRef} className="relative flex items-center gap-0.5">
       <button
         ref={buttonRef}
-        disabled={liveElsewhere || (onLiveCall && media.phase === "ending")}
+        disabled={elsewhere !== null}
         onClick={() => {
-          if (onLiveCall) {
-            void hangUpLiveCall();
-            return;
-          }
-          if (onCall) return endCall(bot.id);
-          if (startPrompt) {
-            closePopovers();
-            return;
-          }
-          if (unavailable) {
-            setMenuOpen(false);
-            setHelpOpen((open) => !open);
-            return;
-          }
-          start(liveMode ? "live" : "turns");
+          if (unavailable) setHelpOpen((open) => !open);
+          else start();
         }}
-        aria-expanded={unavailable ? helpOpen : startPrompt ? true : undefined}
-        aria-controls={unavailable ? helpId : startPrompt ? keyId : undefined}
+        aria-expanded={unavailable ? helpOpen : undefined}
+        aria-controls={unavailable ? helpId : undefined}
         aria-label={label}
         title={label}
         data-call-button={placement}
@@ -228,55 +168,6 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
           ? <PhoneOff size={15} />
           : composer ? fill ? <Icon name="waveform" variant="filled" size={16} className="composer-glyph" /> : <AudioLines size={16} aria-hidden="true" /> : <Phone size={15} />}
       </button>
-      {live && !round && (
-        <button
-          ref={chevronRef}
-          type="button"
-          disabled={active || liveElsewhere}
-          onClick={() => {
-            const opening = !menuOpen;
-            closePopovers();
-            setMenuOpen(opening);
-          }}
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          aria-controls={menuOpen ? menuId : undefined}
-          aria-label={t("call.mode.menu")}
-          title={t("call.mode.menu")}
-          className={cn(
-              "grid h-8 place-content-center",
-              "bg-control w-8 hover:bg-raised-hover text-ink-secondary hover:text-ink disabled:opacity-40 transition-colors",
-              "rounded-l-lg rounded-r-3xl active:rounded-3xl transition-[color,background,border-radius]",
-            )}
-        >
-          <ChevronDown size={13} className={cn("transition-transform", menuOpen && "rotate-180")} />
-        </button>
-      )}
-
-      {menuOpen && (
-        <CallModeMenu
-          id={menuId}
-          mode={mode}
-          turnsUnavailable={turnsHere ? null : capabilityHelp}
-          onClose={closePopovers}
-          onChoose={(next) => {
-            setCallMode(next);
-            start(next);
-          }}
-        />
-      )}
-
-      {startPrompt && (
-        <div
-          ref={keyRef}
-          id={keyId}
-          data-call-popover=""
-          className={cn("animate-pop-in absolute right-0 z-30 max-h-[calc(100dvh-80px)] w-[340px] max-w-[90vw] overflow-y-auto overscroll-contain rounded-xl shadow-2xl", composer ? "bottom-full mb-1.5" : "top-full mt-1.5")}
-        >
-          <LiveKeyNeeded />
-        </div>
-      )}
-
       {helpMotion.shown && (
         <div
           id={helpId}
@@ -287,19 +178,6 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
         >
           <div className="text-[13px] font-medium text-ink">{t("call.unavailable")}</div>
           <div className="mt-1 text-[12px] leading-[1.45] text-ink-secondary">{reason}</div>
-          {live && (
-            <button
-              type="button"
-              onClick={() => {
-                setCallMode("live");
-                start("live");
-              }}
-              className="mt-2.5 mr-2 rounded-lg border border-transparent px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-raised"
-              title={callModeHint("live")}
-            >
-              {t("call.live.startInstead")}
-            </button>
-          )}
           {voiceSetupRequired && (
             <button
               type="button"
@@ -326,7 +204,7 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
           onClose={() => setVoiceSetupOpen(false)}
           onStartCall={() => {
             setVoiceSetupOpen(false);
-            start("turns");
+            start();
           }}
         />
       )}
@@ -334,67 +212,11 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
   );
 }
 
-export function CallModeMenu({ id, mode, onChoose, onClose, turnsUnavailable = null }: {
-  id: string;
-  mode: CallMode;
-  turnsUnavailable?: CallCapabilityHelp | null;
-  onChoose: (mode: CallMode) => void;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    ref.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
-  }, []);
-  return (
-    <div
-      ref={ref}
-      id={id}
-      role="menu"
-      aria-label={t("call.mode.menu")}
-      onKeyDown={(event) => {
-        if (event.key === "Tab") onClose();
-        else navigateThreadMenu(event);
-      }}
-      className={cn("animate-pop-in absolute right-0 z-30 w-[280px] text-left", MENU_SHEET, "bottom-full mb-1.5")}
-    >
-      {CALL_MODES.map((entry) => {
-        const unavailable = entry.id === "turns" ? turnsUnavailable : null;
-        return (
-          <button
-            key={entry.id}
-            type="button"
-            role="menuitemradio"
-            aria-checked={mode === entry.id}
-            // aria-disabled, not disabled: arrow keys skip a disabled item, so its reason would never be read out.
-            aria-disabled={unavailable ? true : undefined}
-            onClick={() => {
-              if (!unavailable) onChoose(entry.id);
-            }}
-            className={cn(
-              "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-menu-hover aria-disabled:cursor-default aria-disabled:hover:bg-transparent",
-              mode === entry.id && "bg-menu-active",
-            )}
-          >
-            <span className="min-w-0 flex-1">
-              <span className={cn("block text-[14px] leading-[18px]", unavailable ? "text-ink-tertiary" : "text-ink")}>{t(entry.label)}</span>
-              <span className="mt-0.5 block text-[12px] leading-[1.4] text-ink-secondary">
-                {unavailable ? `${unavailable.label}. ${unavailable.reason}` : callModeHint(entry.id)}
-              </span>
-            </span>
-            {mode === entry.id && <Check size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export function CallOverlay({ bot }: { bot: Bot }) {
   const active = useOnCall() === bot.id;
-  const media = useLiveMedia();
+  const call = useCall();
   const builtInVoice = useLocalVoiceCall() === true;
-  const onLiveCall = media.botId === bot.id && isLiveCallRunning(media.phase);
-  if (!active || onLiveCall) return null;
+  if (!active || call?.botId === bot.id) return null;
   if (builtInVoice) return <VoiceCall key={bot.threadId} bot={bot} />;
   return <Call key="turns" bot={bot} />;
 }

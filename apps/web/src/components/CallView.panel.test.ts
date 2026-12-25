@@ -22,7 +22,6 @@ vi.mock("./DesktopCapabilities", () => ({
 
 const { CallButton } = await import("./CallView");
 const { currentCall, endCall } = await import("@/lib/call");
-const { setCallMode } = await import("@/lib/call-mode");
 
 const atlas: Bot = {
   id: "atlas", threadId: "thread-atlas", name: "Atlas", title: "", description: "", notifications: true, color: "green",
@@ -32,7 +31,6 @@ let root: Root;
 let host: HTMLDivElement;
 
 beforeEach(() => {
-  setCallMode("turns");
   window.takoDesktop = { speechStart: vi.fn(), speechStop: vi.fn(async () => {}) } as unknown as NonNullable<Window["takoDesktop"]>;
   host = document.createElement("div");
   document.body.append(host);
@@ -48,14 +46,13 @@ afterEach(() => {
 const panelButton = () => host.querySelector<HTMLButtonElement>('[data-call-button="panel"]')!;
 
 describe("the bot panel's Call button", () => {
-  it("is a small round phone button named for the bot, with no call-mode chevron beside it", () => {
+  it("is a small round phone button named for the bot", () => {
     flushSync(() => root.render(createElement(CallButton, { bot: atlas, placement: "panel" })));
     const button = panelButton();
     expect(button.getAttribute("aria-label")).toBe("Call Atlas");
     expect(button.className.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "size-8"]));
     expect(button.className).not.toContain("rounded-l-3xl");
     expect(button.querySelector("svg.gi-phone")).not.toBeNull();
-    expect(host.querySelector('[aria-label="Call mode"]')).toBeNull();
   });
 
   it("starts the call and then hangs it up, as the other call buttons do", () => {

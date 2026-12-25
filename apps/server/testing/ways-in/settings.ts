@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { CONFIG_SETTINGS, flat } from "../../../../packages/shared/app-settings-list.ts";
 import type { Action } from "../../action-catalog/action.ts";
-import { answers, each, no, person } from "./answers.ts";
+import { action, answers, each, no, person } from "./answers.ts";
 
 const objectIn = (field: z.ZodType): z.ZodObject | null => {
   if (field instanceof z.ZodOptional || field instanceof z.ZodNullable) return objectIn(field.unwrap() as z.ZodType);
@@ -33,10 +33,13 @@ export function settingsActionsChange<One extends Pick<Action, "input" | "path" 
 
 export const SETTING_ANSWERS = answers(
   [person({ place: "connections" }, "goes with a key the person types"), ["setting.anthropic.url"]],
-  [person({ place: "voice" }, "a key the person types"), each(`
-    setting.tts.assemblyAiKey
-    setting.tts.cartesiaKey
-    setting.tts.deepgramKey`)],
+  [person({ place: "voice" }, "goes with a key the person types"), ["setting.voice.ownServerModel", "setting.voice.ownServerUrl"]],
+  [action("live.settings"), each(`
+    setting.voice.callService
+    setting.voice.dictationService
+    setting.voice.idleMinutes
+    setting.voice.language
+    setting.voice.readTypedReplies`)],
   [no("a list with Actions of its own"), ["setting.instances", "setting.mcpServers"]],
   [no("changed at an address of its own, /api/settings/custom-domain"), ["setting.customDomain"]],
   [no("the server's copy of what tako.voice-input.v1 holds, which has its own lines"), ["setting.voiceInput"]],
