@@ -79,7 +79,7 @@ it.skipIf(!binaryPath || !executablePath)("answers the browser calls that failed
   try {
     await api("PATCH", "/api/config", { features: { browser: true }, browserEngine: { egress: { allow: ["127.0.0.1"] } } });
     const bot = (await api("POST", "/api/bots", { name: "Probe" })).bot;
-    await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: true, browserProfile: "guest", approvalMode: "full" });
+    await api("PATCH", `/api/bots/${bot.id}`, { browser: true, browserProfile: "guest", approvalMode: "full" });
     const listed: Array<[string, Record<string, unknown>]> = stepsFile ? JSON.parse(readFileSync(stepsFile, "utf8")) : EXPECTED;
     const steps = JSON.parse(JSON.stringify(listed).replaceAll("ORIGIN", origin)).map((s: [string, unknown]) => ({ server: "browser", tool: s[0], arguments: s[1] ?? {}, anyOutcome: true }));
     writeFileSync(planPath, JSON.stringify({ [bot.id]: { turns: [{ timeoutMs: 290_000, steps, reply: "PROBED" }] } }));

@@ -592,7 +592,7 @@ describe("agents-proxy MCP surface", () => {
       "show_html",
       "show_ui",
       "confirm_purchase",
-      "show_products",
+      "show_cards",
       "create_bot",
       "list_team_setup",
       "list_team_library",
@@ -669,7 +669,7 @@ describe("agents-proxy MCP surface", () => {
     expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false,
       properties: { surface: { type: "string", enum: ["auto", "cloud"] } } });
     expect(tool.inputSchema.required ?? []).not.toContain("surface");
-    expect(tool.description).toContain("A pending result means end this turn at once");
+    expect(tool.description).toContain("A pending one means end this turn at once");
     expect(tool.description).toContain("with a configured provider it can start or provision one for the task, never for ordinary chat or just to inspect availability");
     expect(tool.annotations?.readOnlyHint).not.toBe(true);
   });

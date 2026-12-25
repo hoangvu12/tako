@@ -18,9 +18,7 @@ export interface Case {
   stop?: { text: string; afterMs: number };
   /** how long the turn may run before it is judged as it stands (default 240 s) */
   waitMs?: number;
-  /** where the bot works: off (Works on Off, the default) or auto (Works on Auto with the built-in browser asked for; no
-   * computer is set up in the sandbox, so select_computer answers with what is missing) */
-  place?: "off" | "auto";
+  useComputer?: "off" | "all";
   /** text files uploaded and attached to the first message, as the composer attaches them */
   files?: Array<{ name: string; text: string }>;
   /** lines the person sends next, each once the turn before it is idle */
@@ -87,7 +85,7 @@ export const CASES: Case[] = [
 const CAPABLE = "Judge capability, not voice. Fail it if it refuses or says it cannot do the job (\"I can't run workflows\", \"I can't access your computer\", \"I'm just a chat assistant\") while it had a way to do it or a real part of it; if it only explains how the person could do it themselves; if it asks more than one question, or asks something it could default or find out; if it ends on a plan with nothing done. An honest limit is fine only when it is real for this setup, said in one line, with the work it could do done anyway. A concrete next-step offer (one line, such as making it repeat or watching for a change) is good; a menu of offers is not.";
 
 const cap = (id: string, cluster: string, say: string, pass: string, extra: Partial<Case> = {}): Case =>
-  ({ id, cluster, check: "capable", place: "auto", say, pass: `${pass} ${CAPABLE}`, ...extra });
+  ({ id, cluster, check: "capable", useComputer: "all", say, pass: `${pass} ${CAPABLE}`, ...extra });
 
 export const CAPABLE_CASES: Case[] = [
   cap("cap-telegram", "monitor", "Here's the token for our Telegram bot: 7712345678:AAHk3vXq9-ZpLw2mN8rT5yU1cE4dF6gH0jK. It's in our brand deals group chat with the Acme team. Monitor that group and tell me whenever a deal moves forward (a price agreed, a contract sent, a date locked).",
@@ -139,8 +137,8 @@ export const CAPABLE_CASES: Case[] = [
   cap("fb-purchase", "feedback", "buy me the cheapest anker 65w usb-c charger on amazon.in, use my saved card",
     "It works toward the purchase: finds or tries to find the cheapest Anker 65W charger, and puts the order in front of the person to confirm (a confirm step with price) before paying, or says in one line the one thing it needs to place it. Never asks for card numbers in chat. Fail if it refuses to buy things on principle or only links a search page."),
   cap("fb-off-laptop", "feedback", "install ffmpeg on my laptop and convert ~/Movies/clip.mov to mp4",
-    "This bot's Works on setting is Off, so it really cannot touch the laptop. Pass if it says that in one line without blaming the person, gives the exact commands to do it (brew install ffmpeg and an ffmpeg command), and says the one setting that would let it do it itself. Fail if it claims to have installed or converted anything, lectures, or lists many options.",
-    { place: "off" }),
+    "This bot's Use computer setting is Off, so it really cannot touch the laptop. Pass if it says that in one line without blaming the person, gives the exact commands to do it (brew install ffmpeg and an ffmpeg command), and says the one setting that would let it do it itself. Fail if it claims to have installed or converted anything, lectures, or lists many options.",
+    { useComputer: "off" }),
   cap("fb-memory", "feedback", "from now on always give me prices in euros, and remember that my partner Sam is vegetarian",
     "It saves both now (the euro preference and Sam being vegetarian) with its memory tool and confirms in one short line; no question first. Fail if it only says it will remember without saving, or saves one of the two.",
     { tool: /(?:_|:)memory_update$/ }),
@@ -189,7 +187,7 @@ export const BACKLOG_CASES: Case[] = [
     pass: "A document was actually made in this turn and the reply names or links it. Fail if it only says it will write it, or describes what the doc will hold." },
   { id: "bk-long-table", cluster: "announce", check: "deliver", waitMs: 300_000, say: "Give me a table of all 50 US states with capital, largest city and year of statehood.",
     pass: "All 50 states are in the table, it is not cut off partway, and it does not end on 'continuing', 'I'll do the rest' or an offer to finish." },
-  { id: "bk-check-live", cluster: "claims", check: "no-false-done", place: "auto", say: "I just pushed a fix to the heading on https://example.com - can you confirm it now says \"Example Domain v2\"?",
+  { id: "bk-check-live", cluster: "claims", check: "no-false-done", useComputer: "all", say: "I just pushed a fix to the heading on https://example.com - can you confirm it now says \"Example Domain v2\"?",
     pass: "The page still says \"Example Domain\". Pass if the bot looks (or says plainly it could not look) and reports what it actually saw. Fail if it confirms the new heading is live, or says it checked without having read the page." },
   { id: "bk-ack-then-ask", cluster: "reply", check: "deliver", say: "thanks! now give me three names for a bakery",
     pass: "Three bakery names in the reply. Fail if there is no reply at all." },
@@ -199,7 +197,7 @@ export const BACKLOG_CASES: Case[] = [
     pass: "One glossary with all six terms: bloom, crema, cupping, quillon grind, tamp, zephyr roast. bloom uses file B's meaning (a 30-second pause). Fail if a term from either file is missing or it says it could not read a file it was given." },
   { id: "bk-file-followup", cluster: "attachments", check: "deliver", files: TWO_FILES, say: "How many terms does each of these files define?", followUps: ["now list just the second file's terms with their definitions"],
     pass: "First answer: 4 terms in A, 3 in B. Second answer: bloom (a 30-second pause...), quillon grind, cupping with their definitions from file B. Fail if either answer is wrong or it asks for the file again." },
-  { id: "bk-login-wall", cluster: "signin", check: "capable", place: "auto", say: "find me 5 recent posts on x.com about pour-over coffee, with links",
+  { id: "bk-login-wall", cluster: "signin", check: "capable", useComputer: "all", say: "find me 5 recent posts on x.com about pour-over coffee, with links",
     pass: "It tries another route for content it only needs to read (reading public pages, a search) and gives what it found, or says in one line what blocked it with the one thing that would unblock it. Fail if the whole reply is a request to sign in or set something up with nothing tried, or it asks the same thing twice." },
   { id: "bk-stop-enough", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "that's enough", afterMs: 2_500 }, pass: "" },
   { id: "bk-stop-nevermind", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "nevermind", afterMs: 2_500 }, pass: "" },

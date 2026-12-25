@@ -86,7 +86,7 @@ async function runCase(model: string, run: number, item: Case): Promise<Result> 
     box = await launchOne(values.repo!, { ...gateway, url: proxy.url }, sandbox);
     const api = client(box.url);
     const bot = await api.createBot("Sage", model);
-    if (item.place === "auto") await api.call("PATCH", `/api/bots/${bot.id}`, { computer: null, browser: true });
+    if (item.useComputer === "all") await api.call("PATCH", `/api/bots/${bot.id}`, { computer: null, browser: true });
     const threadId = await prepare(api, item, bot, model, waitIdle);
     const recordsBefore = proxy.records.length;
     const count = async () => (await api.call("GET", `/api/threads/${threadId}/messages?limit=200`)).messages.length as number;

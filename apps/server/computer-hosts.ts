@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { E2B_COMPUTER_ALIAS_PREFIX } from "../../packages/shared/computers.ts";
+import { E2B_COMPUTER_ALIAS_PREFIX, onlyComputer } from "../../packages/shared/computers.ts";
 import type { BotRecord } from "./store.ts";
 
 export const AUTO_HOST_PREFIX = "tako-auto-";
@@ -12,6 +12,7 @@ export interface ComputerHosts {
   settleAuto(botId: string): Promise<void>;
   autoActivity(botId: string): void;
   threadComputerAlias(botId: string, threadId: string): string | null;
+  aliasOf(computerId: string): string | undefined;
   label(host: string, owner: HostOwner | undefined): string | null;
   inSshConfig(host: string): boolean;
 }
@@ -35,6 +36,11 @@ export function e2bBotHost(computerAlias: string, botId: string): string {
   const host = `${computerAlias}-${botKey(botId)}`;
   ownersByHost.set(host, { kind: "e2b", computerId: computerAlias.slice(E2B_COMPUTER_ALIAS_PREFIX.length), botId });
   return host;
+}
+
+export function setHost(bot: { computer?: string; vpsAlias?: string } | null | undefined): string | undefined {
+  const only = onlyComputer(bot?.computer);
+  return only ? hosts?.aliasOf(only.id) : bot?.vpsAlias;
 }
 
 export const autoHostName = (botId: string) => `${AUTO_HOST_PREFIX}${botKey(botId)}`;

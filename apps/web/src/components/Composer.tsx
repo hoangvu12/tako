@@ -1,10 +1,7 @@
-import { AnimatePresence } from "motion/react";
 import { cueMascot } from "./mascot-events";
-import { NoRecognizerNote, useComposerDictation } from "@/lib/use-composer-dictation";
-import { CARD_ACTION, ChatErrorCard } from "./ChatErrorBanner";
-import { OpenVoiceSettings } from "./OpenVoiceSettings";
-import { isValidElement, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
-import { Mic } from "../icons";
+import { useComposerDictation } from "@/lib/use-composer-dictation";
+import { useDictation } from "@/lib/dictation/use-dictation"; import { useDictationKeys } from "@/lib/dictation/use-dictation-keys";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { useStore, visibleMessages, currentTaskBot, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { usePhoneLayout } from "@/lib/use-media-query";
@@ -43,7 +40,6 @@ import { PointedChips } from "./app/PointedChips"; import { SetupRequestChip, se
 import { pointedChips, takePointedChips } from "@/lib/pointed-chips"; import { canvasInView } from "./designs/picks";
 import { approvalModeFor } from "../../../../packages/shared/approval-mode";
 import { useOnCall } from "@/lib/call";
-import { isLiveCallRunning, useLiveMedia } from "@/lib/live-call-media";
 import {
   appendPastedText,
   attachmentUnsent,
@@ -83,9 +79,8 @@ import { setSelectionQuote, useSelectionQuote, withSelectionQuote } from "@/lib/
 import { ComposerVoiceStrip } from "./ComposerVoiceStrip"; import { ComposerContextRing } from "./ComposerContextRing"; import { ComposerResendNotice } from "./ComposerResendNotice";
 import { useSendHold } from "./use-send-hold";
 import { useSlotHandoff } from "./use-slot-handoff";
-import { VoiceFirstRunSheet } from "./VoiceFirstRunSheet";
-import { voiceShortcut, voiceShortcutLabel } from "@/lib/voice-input/shortcut";
-import { openSettings } from "@/lib/open-settings";
+import { BoxCallButton } from "./voice/box/BoxCallButton"; import { BoxMic } from "./voice/box/BoxMic"; import { BoxTroubleLine } from "./voice/box/BoxTroubleLine";
+import { PhoneDictationError, PhoneMicControls, PhoneTidyingNote } from "./PhoneDictation";
 import { NotesWaitingLine, useNotesIntake } from "./NotesWaiting"; import { looksLikeNotes, notesInFiles } from "@/lib/assistant-notes";
 import { escapeCancelsReply } from "@/lib/replies";
 import { useKeyGate } from "./ComposerKeyWarning"; import { withoutKey } from "@/lib/composer-secret"; import { applyTextEdit, markdownKeyEdit, markdownKeyOf } from "@/lib/composer-markdown";
@@ -110,7 +105,7 @@ import {
 } from "@/lib/composer-commands";
 import { useSlashSkills } from "@/lib/use-slash-skills";
 import { botCommandText } from "@/lib/bot-button";
-import { useAskOnBotDevice } from "@/components/AskConfirm"; import { chatPane, isKeyForChat } from "@/lib/chat-pane";
+import { useAskOnBotDevice } from "@/components/AskConfirm";
 import { chatCommandRows, ranAsChatCommand, startChatOver } from "@/lib/composer-chat-commands";
 import { openCompactableChat } from "@/lib/thread-compaction";
 import { randomUuid } from "@/lib/random-uuid";
@@ -124,7 +119,7 @@ interface ComposerDraftSnapshot extends ComposerSendSnapshot {
   quote: string | null;
 }
 
-type SlotGlyph = "waveform" | "mic" | "arrow-up" | "stop";
+type SlotGlyph = "waveform" | "arrow-up" | "stop";
 export { SEND_HOLD_MAX_MS } from "./use-send-hold";
 
 function SlotGlyphGhost({ glyph, ink }: { glyph: SlotGlyph; ink: string }) {
@@ -229,6 +224,13 @@ export const Composer = memo(function Composer({
   );
   const dictation = useComposerDictation({ draftId, text, onText: editText });
   const { recording, ready: micReady, speechError, toggle: toggleMic, stop: stopDictation, discard: discardDictation } = dictation;
+  const phone = phoneApp(), onCall = useOnCall();
+  const take = useDictation({
+    draftId, text, service: state.config?.voice?.dictationService ?? null, blocked: phone || onCall !== null,
+    selection: () => { const input = inputRef.current; return input ? { start: input.selectionStart, end: input.selectionEnd } : { start: text.length, end: text.length }; },
+    onText: (next, at) => { editText(next); setCaret(at); requestAnimationFrame(() => inputRef.current?.setSelectionRange(at, at)); },
+  });
+  const dictating = take.phase !== "idle";
   // Send while talking: the heard words land first, then this render's successor sends them
   const [sendAfterVoice, setSendAfterVoice] = useState<{ followUp: FollowUp | undefined } | null>(null);
   const micButtonRef = useRef<HTMLButtonElement>(null);
@@ -258,7 +260,7 @@ export const Composer = memo(function Composer({
       input.setSelectionRange(input.value.length, input.value.length);
     });
   };
-  const multiline = simpleDock && (stacked || Boolean(replyTo) || Boolean(quote));
+  const multiline = simpleDock && (stacked || Boolean(replyTo) || Boolean(quote) || Boolean(take.problem));
   const [composing, setComposing] = useState(false);
   const pillContentRef = useRef<HTMLDivElement>(null);
   const pillHeight = usePillHeight(shellRef, pillContentRef, simpleDock, multiline, composing || resizing), joinedPanel = useStartedWorkJoined(threadId);
@@ -541,20 +543,17 @@ export const Composer = memo(function Composer({
   const { sendHeld, holdSend } = useSendHold(busy, singleRow, `${threadId}|${bot?.id}`);
   const held = Boolean(sendHeld) && !hasContent && !locked;
   const filled = hasContent || held;
-  const onCall = useOnCall();
-  const media = useLiveMedia();
   const callTarget = bot?.id;
-  const calling = callTarget !== undefined && (onCall === callTarget || (isLiveCallRunning(media.phase) && media.botId === callTarget));
+  const calling = callTarget !== undefined && onCall === callTarget;
   // a Stop pressed here takes the button away at once: the turn reads as over before the server says so
   const stopPressed = Boolean(useStopPress(threadId || undefined));
   const stoppable = (busy || Boolean(bot?.waitingForTeammates && !bot.waitingOnStarted)) && !stopPressed;
   const live = liveCallEnabled() || voiceCallsEnabled();
   // the composer never shows Stop (the owner's rule): only send and voice, even while the bot works
   const stopInSlot = false;
-  const callShown = !filled;
-  const stopShown = stoppable && !locked && callShown && !recording && composerStopEnabled(state.config), stopForMic = stopShown && !(live && bot);
-  // with live calls off the mic takes the call's place: the one round button at rest
-  const micInSlot = !live && callShown && !locked && !recording;
+  const callShown = !filled && !dictating;
+  const stopShown = stoppable && !locked && callShown && !recording && composerStopEnabled(state.config), stopForMic = phone && stopShown && !(live && bot);
+  const micInSlot = phone && !live && callShown && !locked && !recording;
   // the round button's glyph pops in only when it swaps here (call, send, stop); a fresh composer, as on a chat
   // switch, shows it at rest like grok's
   const glyphShape = `${filled}|${held}|${stopInSlot}|${callShown}`;
@@ -563,24 +562,19 @@ export const Composer = memo(function Composer({
   // A one-to-one bot at work: Enter does the chosen follow-up and Ctrl/⌘ with it the other one.
   const followUpFor = (alternate: boolean) => sentFollowUp({ running: busy && Boolean(bot), alternate, preferred: followUpDefault }) ?? undefined;
   const steersNow = followUpFor(false) === "steer";
-  const sendNames = sendLabels({ busy, canSteer: steersNow, name: busyName, sendLabel }); const followUpHintId = useId(), followUpHinted = busy && Boolean(bot) && !singleRow && !phoneApp() && filled && !locked && !recording && !held;
+  const sendNames = sendLabels({ busy, canSteer: steersNow, name: busyName, sendLabel }); const followUpHintId = useId(), followUpHinted = busy && Boolean(bot) && !singleRow && !phoneApp() && filled && !locked && !recording && !dictating && !held;
   // grok's round button keeps one glyph stack and crossfades it; ours swaps the button, so the glyph it showed fades
   // out over the new one's
   const slotGlyph: SlotGlyph | null = !simpleDock || calling || locked ? null
     : held ? "arrow-up"
     : hasContent ? (busy && !steersNow ? null : "arrow-up")
     : stopInSlot ? "stop"
-    : callShown ? (live ? (bot ? "waveform" : null) : "mic") : null;
+    : callShown && live && bot ? "waveform" : null;
   const [glyphs, setGlyphs] = useState({ shape: glyphShape, swapped: false, glyph: slotGlyph, from: null as SlotGlyph | null, swaps: 0, held, fromHeld: false });
-  // the mic is its own button that only changes colour beside Send, so a swap to or from it lands at once: no pop, no
-  // fading ghost of it over Send
-  // ...except after Stop: the square fades out over the mic coming back, as Send's arrow does
-  // ...and after a held send lets go, the arrow fades out over whatever comes back; the press itself changes no glyph
-  // ...and the mic turns into Stop in place: the round button holds its spot and only its glyph changes
   if (glyphs.shape !== glyphShape) {
     setGlyphs(slotGlyph === glyphs.glyph
       ? { ...glyphs, shape: glyphShape, held }
-      : { shape: glyphShape, swapped: (slotGlyph !== "mic" && glyphs.glyph !== "mic") || glyphs.glyph === "stop" || slotGlyph === "stop" || glyphs.held, glyph: slotGlyph, from: glyphs.glyph, swaps: glyphs.swaps + 1, held, fromHeld: glyphs.held });
+      : { shape: glyphShape, swapped: true, glyph: slotGlyph, from: glyphs.glyph, swaps: glyphs.swaps + 1, held, fromHeld: glyphs.held });
   }
   // the mic at the end of the bar and the small one beside Send are two buttons, so neither slides across when the field
   // fills or empties (only Send or the reserved spot takes a place); focus on the old one carries to the new
@@ -649,17 +643,17 @@ export const Composer = memo(function Composer({
       dispatch({ type: "error", message: t("composer.error.noImages"), threadId });
       return;
     }
-    if (recording && dictation.takeForSend()) {
+    if (dictating ? (take.finish(), true) : recording && dictation.takeForSend()) {
       setSendAfterVoice({ followUp });
       return;
     }
     if (!attachments.length && !replyTo && !quote && !pointedChips(threadId).length && effectiveChannelMode === "chat" && typedYesAllows()) {
-      stopDictation(); setText(""); refocusInput();
+      stopDictation(); take.stop(); setText(""); refocusInput();
       return;
     }
     const composed = composeMessage(serializeThreadRefs(effectiveText, threads, currentBotId), attachments);
     if (!composed) return;
-    stopDictation();
+    stopDictation(); take.stop();
     const body = restoredRequestText(draftId) ?? withSelectionQuote(quote, composed);
     if (keyGate.holds(body, followUp)) return;
     const sentDraft: ComposerDraftSnapshot = {
@@ -695,59 +689,30 @@ export const Composer = memo(function Composer({
     if (!window.matchMedia?.("(hover: none) and (pointer: coarse)").matches) refocusInput();
   };
   useLayoutEffect(() => {
-    if (!sendAfterVoice || recording) return;
+    if (!sendAfterVoice || recording || dictating) return;
     setSendAfterVoice(null);
-    send(sendAfterVoice.followUp);
+    if (!take.problem) send(sendAfterVoice.followUp);
   });
-  // voice input from anywhere in the chat: the shortcut starts and ends it, Esc cancels, the send key sends what was heard
-  const voiceKeys = useRef({ toggle: toggleMic, discard: discardDictation, send: () => send(followUpFor(false)), recording, sendKey });
-  voiceKeys.current = { toggle: toggleMic, discard: discardDictation, send: () => send(followUpFor(false)), recording, sendKey };
-  const voiceKeysOn = micReady && !locked;
-  useEffect(() => {
-    if (!voiceKeysOn) return;
-    const onKey = (event: KeyboardEvent) => {
-      const shell = shellRef.current;
-      if (event.defaultPrevented || !shell || shell.getClientRects().length === 0) return;
-      const keys = voiceKeys.current;
-      if (voiceShortcut(event)) {
-        if (!isKeyForChat(chatPane(shell), event.target)) return;
-        // another field (a search, a dialog) keeps its own keys
-        const active = document.activeElement;
-        const typingElsewhere = active instanceof HTMLElement && !shell.contains(active) && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));
-        if (typingElsewhere || document.querySelector('[aria-modal="true"]')) return;
-        event.preventDefault();
-        keys.toggle();
-        return;
-      }
-      if (!keys.recording || imeComposing(event)) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        keys.discard();
-      } else if (sendsMessage(event, keys.sendKey)) {
-        event.preventDefault();
-        keys.send();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [voiceKeysOn]);
-  // the field hides while voice listens: focus waits on the mic's Done button, then returns to the words
+  useDictationKeys((phone ? micReady : true) && !locked, shellRef, {
+    takeRunning: recording || dictating, sendKey, toggle: phone ? toggleMic : take.toggle, finish: phone ? dictation.finish : take.finish,
+    cancel: phone ? discardDictation : take.cancel, send: () => send(followUpFor(false)),
+  });
   const voiceWasOn = useRef(false);
   useEffect(() => {
     const was = voiceWasOn.current;
-    voiceWasOn.current = recording;
+    voiceWasOn.current = recording || dictating;
     if (recording && !was) {
       const active = document.activeElement;
       if (!active || active === document.body || active === inputRef.current) micButtonRef.current?.focus({ preventScroll: true });
-    } else if (!recording && was && document.activeElement === micButtonRef.current && !window.matchMedia?.("(hover: none) and (pointer: coarse)").matches) {
+    } else if (!voiceWasOn.current && was && document.activeElement === micButtonRef.current && !window.matchMedia?.("(hover: none) and (pointer: coarse)").matches) {
       requestAnimationFrame(() => {
         const input = inputRef.current;
         if (!input || input.disabled) return;
         input.focus({ preventScroll: true });
-        input.setSelectionRange(input.value.length, input.value.length);
+        if (phone) input.setSelectionRange(input.value.length, input.value.length);
       });
     }
-  }, [recording]);
+  }, [recording, dictating, phone]);
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const copiedFiles = Array.from(e.clipboardData.files ?? []);
@@ -850,42 +815,10 @@ export const Composer = memo(function Composer({
 
   return (
     <div className={cn("pointer-events-none relative px-5", simpleDock ? "pb-4" : "pb-3")}>
-      {speechError && (
-        // any settings button on it is a way out of it too
-        <div className="pointer-events-auto mb-2 w-full" data-speech-note=""
-          onClickCapture={(event) => { if ((event.target as Element).closest?.("[data-open-voice-settings],[data-open-system-settings]")) dictation.dismissError(); }}>
-          {isValidElement(speechError) && speechError.type === NoRecognizerNote ? (
-            <ChatErrorCard tone="warning" icon="mic" title={t("composer.voice.unavailableTitle")} onDismiss={dictation.dismissError}
-              actions={<OpenVoiceSettings labelKey="composer.voice.chooseService" className={CARD_ACTION} />}>
-              <p dir="auto" className="text-ink-secondary">{speechError}</p>
-            </ChatErrorCard>
-          ) : (
-            <ChatErrorCard tone="warning" icon="mic" title={speechError} onDismiss={dictation.dismissError} />
-          )}
-        </div>
-      )}
+      {speechError && <PhoneDictationError error={speechError} onDismiss={dictation.dismissError} />}
       {pickers.problem && <PickProblemCard pickers={pickers} />}{attachmentNotice && <AttachNoticeCard notice={attachmentNotice} onDismiss={() => setAttachmentNotice(null)} onPick={pickers.files} />}
       {bot && compactableTask && !locked && <ComposerResendNotice botId={bot.id} task={compactableTask} busy={busy} draft={text} />}
-      {dictation.tidying && !speechError && (
-        <div role="status" data-voice-tidying="" className={cn("pointer-events-auto mb-2 w-fit rounded-full px-2.5 py-1.5 text-[12px] leading-4 text-ink/56", ELEVATED_FLOAT)}>
-          {t("composer.voice.tidying")}
-        </div>
-      )}
-      {/* portalled over the window, so it adds nothing to the bar's height */}
-      <AnimatePresence>
-        {dictation.firstRun.open && (
-          <VoiceFirstRunSheet
-            key="voice-first-run"
-            where={dictation.firstRun.where}
-            onContinue={dictation.firstRun.accept}
-            onClose={dictation.firstRun.dismiss}
-            onSetUp={() => {
-              dictation.firstRun.dismiss();
-              dispatch(openSettings("voice"));
-            }}
-          />
-        )}
-      </AnimatePresence>
+      {dictation.tidying && !speechError && <PhoneTidyingNote />}
       <div className="group/dock pointer-events-auto relative w-full">
         {keyGate.warning(send)}
         <ComposerFailedSends sends={failedSends} onRetry={retryFailedSend} onEdit={editFailedSend} onDismiss={(failed) => forgetFailedComposerSend(draftId, failed.id)} />
@@ -933,6 +866,7 @@ export const Composer = memo(function Composer({
         <div ref={pillContentRef} className={singleRow ? cn("flex min-h-[48px] min-w-0 flex-1 flex-col justify-center rounded-[24px] p-2", ELEVATED_FLOAT) : simpleDock ? "flex shrink-0 flex-col" : "contents"}>
         {replyTo && <ComposerReplyStrip message={replyTo} fallbackName={bot?.name} onClear={onClearReply} />}
         {quote && <ComposerSelectionQuote quote={quote} onClear={clearQuote} />}<SelectionAskPill enabled={!singleRow && !locked} onAsk={askAboutSelection} /><ComposerAttachmentStrip items={attachments} onRemove={removeAttachment} onRetry={retryUpload} onDisplayInChatBox={displayPasteInChatBox} onNotice={setAttachmentNotice} flash={attachmentFlash} />
+        {take.problem && <BoxTroubleLine problem={take.problem} onLeave={take.dismissProblem} />}
         <div data-composer-row data-glyph-swap={glyphs.swapped ? "" : undefined} data-glyph-from-held={glyphs.swapped && glyphs.fromHeld ? "" : undefined} style={simpleDock ? slot.vars : undefined} className={cn("flex items-end", simpleDock ? cn("gap-2", stacked && "gap-y-2") : "gap-1", !singleRow && !simpleDock && "@max-[30rem]/composer:flex-wrap", stacked && "flex-wrap")}>
           {pickers.inputs}
           {/* the phone's + is the pill's first control, at its left edge, the size of the others */}
@@ -947,7 +881,8 @@ export const Composer = memo(function Composer({
           )}
           <MentionTextarea
           // grok keeps 80px clear at the field's end for its mic and voice buttons, whether or not the mic shows
-          wrapperClassName={cn(singleRow ? "px-1.5" : simpleDock ? cn(stacked ? "order-first basis-full" : locked && "me-9") : cn("@max-[30rem]/composer:order-first @max-[30rem]/composer:basis-full", stacked && "order-first basis-full"), recording && "hidden")}
+          wrapperClassName={cn(singleRow ? "px-1.5" : simpleDock ? cn(stacked ? "order-first basis-full" : locked && "me-9") : cn("@max-[30rem]/composer:order-first @max-[30rem]/composer:basis-full", stacked && "order-first basis-full"), recording && "hidden", take.phase === "listening" && !stacked && (compactableTask && !locked ? "me-12" : "me-[74px]"))}
+          unsettledWords={take.loose}
           inputRef={inputRef}
           peers={[...state.bots.filter((member) => member.id !== bot?.id), ...refLabels.map((name) => ({ name }))]}
           dir="auto"
@@ -1011,7 +946,7 @@ export const Composer = memo(function Composer({
                 return;
               }
             }
-            if (onClearReply && escapeCancelsReply(e.nativeEvent, { replying: Boolean(replyTo), recording })) {
+            if (onClearReply && escapeCancelsReply(e.nativeEvent, { replying: Boolean(replyTo), recording: recording || dictating })) {
               e.preventDefault();
               onClearReply();
               return;
@@ -1037,7 +972,7 @@ export const Composer = memo(function Composer({
           style={fieldHeightStyle(fieldHeight)}
           aria-busy={bot?.awaitingThreadSnapshot || undefined}
           placeholder={composerPlaceholder({
-            approval: blocking || Boolean(asks.inChat), attaching: attachmentPending, attached: attachments.length > 0, listening: recording,
+            approval: blocking || Boolean(asks.inChat), attaching: attachmentPending, attached: attachments.length > 0, listening: recording || take.phase === "starting" || take.phase === "listening", transcribing: take.phase === "finishing",
             replying: Boolean(replyTo), busy, goal: channelMode === "goal", botName: bot?.name ?? "", invitation,
             setupHint: setupRequestPlaceholder(bot, threadId),
             question: pendingQuestion(bot?.messages), narrow: phoneApp(),
@@ -1063,64 +998,18 @@ export const Composer = memo(function Composer({
               className={singleRow ? "flex-1 py-1.5" : "mb-px mt-[3px] flex-1"}
             />
           )}
-          <div ref={actionsRef} data-composer-actions className={cn("flex items-center", simpleDock ? "relative gap-2" : cn("gap-1", singleRow && "relative"), !singleRow && !simpleDock && "@max-[30rem]/composer:ml-auto", stacked && "ml-auto")}>{followUpHinted && <FollowUpKeyHint id={followUpHintId} enter={steersNow ? "steer" : "queue"} sendKey={sendKey} />}{!locked && compactableTask && <ComposerContextRing key={compactableTask.threadId} threadId={compactableTask.threadId} usage={compactableTask.usage} />}
-        {!locked && recording && (
-          <button
-            type="button"
-            onClick={discardDictation}
-            data-composer-discard=""
-            aria-label={t("composer.dictation.discard")}
-            title={t("composer.voice.cancelHint")}
-            className={cn(
-              "flex shrink-0 items-center justify-center rounded-full",
-              simpleDock ? "size-7" : "size-8",
-              singleRow ? "text-ink-secondary hover:bg-raised hover:text-ink" : SIMPLE_CONTROL,
-              phoneVoice && cn("composer-press", listenedFrom.empty && "composer-mic-in"),
-            )}
-          >
-            <Icon name="close" size={phoneVoice ? 16 : 14} />
-          </button>
-        )}
-        {/* the mic in the round button's place keeps the small control's place beside it, so Send or Discard takes
-            that spot and nothing in the bar moves when the field fills, empties or starts listening */}
-        {micInSlot && !stoppable && <span aria-hidden="true" data-mic-spacer="" className={cn("shrink-0", simpleDock ? "size-7" : "size-8")} />}
-        {stopForMic && <ComposerStopButton onStop={interruptTurn} accent={micInSlot} inverse={singleRow && micInSlot} fill={slot.fill} ink={slot.ink} plain={singleRow && !micInSlot} compact={simpleDock} />}
-        {!locked && !stopForMic && (
-          <button
-            key={micPlace}
-            ref={micButtonRef}
-            type="button"
-            onFocus={() => { micFocused.current = true; }}
-            onBlur={() => { micFocused.current = false; }}
-            // on a phone the button that ends listening sends what was heard: one tap from speaking to sent
-            onClick={toggleMic}
-            data-voice-mic={recording ? "done" : "start"}
-            disabled={dictation.phase === "finishing"}
-            aria-label={recording ? t("composer.dictation.stop") : t("composer.dictation.start")}
-            className={cn(
-              "flex shrink-0 items-center justify-center rounded-full",
-              simpleDock ? "size-7" : "size-8",
-              (micPlace === "stop" || micOut) && "composer-mic-in",
-              micBack && "composer-mic-back",
-              phoneVoice ? cn("composer-press", slot.button.className)
-              : recording
-                ? "composer-press bg-ink text-app hover:bg-[color-mix(in_srgb,var(--color-ink)_88.5%,var(--color-menu))] disabled:opacity-40"
-                : micInSlot ? singleRow ? "composer-press bg-ink text-app hover:opacity-90" : "composer-press hover:brightness-[0.88]"
-                : singleRow ? "text-ink-secondary hover:bg-raised hover:text-ink" : SIMPLE_CONTROL,
-            )}
-            style={phoneVoice ? slot.button.style : micInSlot && !singleRow ? { backgroundColor: slot.fill, color: slot.ink } : undefined}
-            title={recording ? t("composer.voice.stopHint", { key: voiceShortcutLabel() }) : t("composer.voice.hint", { key: voiceShortcutLabel() })}
-          >
-            {recording ? <Icon name="check" size={phoneVoice ? 16 : 14} />
-              : simpleDock ? <Icon name="mic" variant="filled" size={16} className={micInSlot ? "composer-glyph" : undefined} /> : <Mic size={16} strokeWidth={1.75} absoluteStrokeWidth className="[&_rect]:fill-current" />}
-          </button>
-        )}
-        {live && callShown && bot && (stopShown
+          <div ref={actionsRef} data-composer-actions className={cn("flex items-center", simpleDock ? "relative gap-2" : cn("gap-1", singleRow && "relative"), !singleRow && !simpleDock && "@max-[30rem]/composer:ml-auto", stacked && "ml-auto")}>{followUpHinted && <FollowUpKeyHint id={followUpHintId} enter={steersNow ? "steer" : "queue"} sendKey={sendKey} />}{!locked && compactableTask && <ComposerContextRing key={compactableTask.threadId} threadId={compactableTask.threadId} usage={compactableTask.usage} hiddenUnderDictation={take.phase === "listening"} />}
+        {phone ? !locked && (
+          <PhoneMicControls recording={recording} phase={dictation.phase} micTakesCallButtonPlace={micInSlot} micPlace={micPlace} springsIn={micPlace === "stop" || micOut} comesBack={micBack} startedWithEmptyDraft={listenedFrom.empty}
+            stoppable={stoppable} stopForMic={stopForMic} look={slot.button} slotFill={slot.fill} slotInk={slot.ink} buttonRef={micButtonRef} focused={micFocused} onToggle={toggleMic} onDiscard={discardDictation} onStop={interruptTurn} />
+        ) : !locked && <BoxMic phase={take.phase} startedAt={take.startedAt} levels={take.levels} onCall={onCall !== null} narrowLayout={singleRow} buttonRef={micButtonRef} onPress={take.toggle} />}
+        {callShown && (live && bot ? (stopShown
           ? <ComposerStopButton onStop={interruptTurn} accent fill={slot.fill} ink={slot.ink} plain={singleRow} compact={!singleRow} />
-          : <CallButton bot={bot} fill={singleRow ? undefined : slot.fill} ink={slot.ink} inverse={singleRow} live={liveCallEnabled()} />)}
-        {filled && !locked && !phoneVoice && (
+          : phone ? <CallButton bot={bot} ink={slot.ink} inverse live={liveCallEnabled()} /> : <BoxCallButton bot={bot} fill={slot.fill} ink={slot.ink} plain={singleRow} onCall={calling} />)
+          : !phone && (stopShown ? <ComposerStopButton onStop={interruptTurn} accent fill={slot.fill} ink={slot.ink} plain={singleRow} compact={!singleRow} /> : <span aria-hidden="true" data-round-spacer="" className={singleRow ? "size-8 shrink-0" : "size-7 shrink-0"} />))}
+        {(filled || dictating) && !locked && !phoneVoice && (
           <ComposerSendButton compact={simpleDock} waits={!held && busy && !steersNow && !phoneApp()} label={sendNames.label} title={sendNames.title} look={slot.button}
-            disabled={(held && !singleRow) || attachmentPending || unsentUpload} onSend={(alternate) => { if (!held) send(followUpFor(alternate)); }} onChoose={send} holdAlternate={busy && Boolean(bot) && (singleRow || phoneApp())}
+            disabled={(held && !singleRow) || attachmentPending || unsentUpload || !filled} onSend={(alternate) => { if (!held) send(followUpFor(alternate)); }} onChoose={send} holdAlternate={busy && Boolean(bot) && (singleRow || phoneApp())}
             menu={undefined} />
           )}
           {ghostGlyph && <SlotGlyphGhost key={glyphs.swaps} glyph={ghostGlyph} ink={slot.ink} />}

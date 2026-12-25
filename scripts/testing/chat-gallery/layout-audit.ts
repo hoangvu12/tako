@@ -77,6 +77,7 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
     const position = getComputedStyle(element).position;
     return position !== "absolute" && position !== "fixed";
   };
+  const coversWhatScrollsUnderIt = (element: Element) => getComputedStyle(element).position === "sticky";
   // what a row paints: its box plus anything inside that escapes it and is not clipped on the way out
   const inkRect = (element: Element) => {
     const rect = element.getBoundingClientRect();
@@ -149,7 +150,7 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
     // 2. in-flow siblings inside a card never sit on one another
     if (element.children.length > 1 && style.display !== "contents" && !element.matches(rowsSelector)) {
       // inline runs wrap: their boxes span lines and say nothing about overlap
-      const kids = flowChildren(element).filter((kid) => inFlow(kid) && visible(kid) && !kid.matches("svg, svg *, colgroup") && getComputedStyle(kid).display !== "inline");
+      const kids = flowChildren(element).filter((kid) => inFlow(kid) && !coversWhatScrollsUnderIt(kid) && visible(kid) && !kid.matches("svg, svg *, colgroup") && getComputedStyle(kid).display !== "inline");
       for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
         // what each sibling paints, so a control spilling out of its own capped box is caught where it lands
         const a = inkRect(kids[i]!), b = inkRect(kids[j]!);

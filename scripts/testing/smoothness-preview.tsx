@@ -2,11 +2,10 @@ import { useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatView } from "../../apps/web/src/components/ChatView";
 import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
-import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
+import { standInDictation } from "../../apps/web/src/lib/dictation/stand-in";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
-import { DEFAULT_VOICE_PREFS, setVoicePrefs } from "../../apps/web/src/lib/voice-input/prefs";
 import { StoreProvider, useStore, type Message } from "../../apps/web/src/state/store";
 import "../../apps/web/src/styles.css";
 import "../../apps/web/src/styles/overlays.css";
@@ -16,11 +15,11 @@ setLocale("en");
 setEmailGateDone("skipped");
 const params = new URLSearchParams(location.search);
 applySkin(SKINS.find((one) => one.id === params.get("skin"))?.id ?? "grok");
-setVoicePrefs({ ...DEFAULT_VOICE_PREFS, firstRunSeen: !params.has("firstRun") });
 
 const shifts: Array<{ value: number; input: boolean; at: number; sources: string[] }> = [];
-new PerformanceObserver((list) => {
-  for (const entry of list.getEntries() as Array<PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: Array<{ node?: Node | null }> }>) {
+type ShiftEntry = PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: Array<{ node?: Node | null }> };
+function note(entries: PerformanceEntryList) {
+  for (const entry of entries as ShiftEntry[]) {
     shifts.push({
       value: entry.value,
       input: entry.hadRecentInput,
@@ -33,20 +32,9 @@ new PerformanceObserver((list) => {
       }),
     });
   }
-}).observe({ type: "layout-shift", buffered: true });
-
-let timer: ReturnType<typeof setInterval> | null = null;
-const levels = new Set<(level: number) => void>();
-window.takoDesktop = {
-  platform: "darwin",
-  getCapabilities: async () => initialDesktopCapabilities(),
-  speechStart: async () => { timer ??= setInterval(() => levels.forEach((cb) => cb(0.4 + Math.random() * 0.4)), 40); },
-  speechStop: async () => { if (timer) clearInterval(timer); timer = null; },
-  speechFinish: async () => { if (timer) clearInterval(timer); timer = null; },
-  onSpeechTranscript: () => () => undefined,
-  onSpeechEnd: () => () => undefined,
-  onSpeechLevel: (cb: (level: number) => void) => { levels.add(cb); return () => levels.delete(cb); },
-} as unknown as typeof window.takoDesktop;
+}
+const shiftWatcher = new PerformanceObserver((list) => note(list.getEntries()));
+shiftWatcher.observe({ type: "layout-shift", buffered: true });
 
 let watching: { spec: Record<string, string>; places: Record<string, Set<string>> } | null = null;
 function look() {
@@ -58,14 +46,18 @@ function look() {
   requestAnimationFrame(look);
 }
 Object.assign(window, {
+  dictation: standInDictation(),
   __watch: (spec: Record<string, string>) => {
+    shiftWatcher.takeRecords();
     shifts.length = 0;
     watching = { spec, places: Object.fromEntries(Object.keys(spec).map((what) => [what, new Set<string>()])) };
     look();
   },
-  __watched: () => {
+  __watched: async () => {
+    await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
     const places = Object.fromEntries(Object.entries(watching!.places).map(([what, seen]) => [what, [...seen]]));
     watching = null;
+    note(shiftWatcher.takeRecords());
     return { places, shifts: [...shifts] };
   },
 });
@@ -86,7 +78,10 @@ function Fixture() {
   const messages = useMemo(() => base ? LINES.map((line, index): Message => ({
     id: `m-${index}`, kind: "text", at: at + index * 30_000, parentId: index ? `m-${index - 1}` : null, ...(line.role === "bot" ? { turnTerminal: true } : {}), ...line,
   })) : [], [base?.id]);
-  const bot = useMemo(() => base && { ...base, messages, hasMore: false, transcriptLoaded: true, busy: false }, [base, messages]);
+  const bot = useMemo(() => base && {
+    ...base, messages, hasMore: false, transcriptLoaded: true, busy: false,
+    tasks: [{ threadId: base.threadId, title: "Setup", createdAt: at, usage: { input: 0, output: 0, costUsd: null, turns: 2, context: { tokens: 48_000, window: 200_000 } } }],
+  }, [base, messages]);
   if (!bot) return null;
   return <div className="flex h-dvh flex-col bg-app text-ink"><div className="min-h-0 flex-1"><ChatView bot={bot} /></div></div>;
 }

@@ -195,7 +195,8 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     const act = (body: Record<string, unknown>) => live.action({ viewerId, botId: "bot-e2e", owner: "local-owner", body });
     const offered = () => view.events.filter((event) => event.type === "history").at(-1)?.data;
     const shows = async (title: string, canGoBack: boolean, canGoForward: boolean) => {
-      await until(async () => ({ title: await page<string>("document.title"), ...offered() }), same({ title, canGoBack, canGoForward }));
+      await until(async () => ({ title: await page<string>("document.title"), ...offered() }), same({ title, canGoBack, canGoForward, loading: false }));
+      console.log(`${title}: Back ${canGoBack ? "offered" : "greyed out"}, Forward ${canGoForward ? "offered" : "greyed out"}`);
     };
     await act({ type: "tab-new", url: `${base}/a` });
     await shows("Page A", false, false);

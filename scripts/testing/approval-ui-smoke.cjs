@@ -18,8 +18,8 @@ module.exports = async function verifyApprovalUi({ root, url, api, until, grant 
     assert.equal(event.sender, window.webContents);
     assert.equal(botId, bot.id);
     assert.equal(mode, "full");
-    assert.deepEqual(options, allThreads ? { allThreads: true, acknowledgeLocalAuto: false }
-      : { threadId: old.threadId, threadOnly: true, acknowledgeLocalAuto: false });
+    assert.deepEqual(options, allThreads ? { allThreads: true }
+      : { threadId: old.threadId, threadOnly: true });
     calls++;
     return grant(botId, mode, options);
   });

@@ -135,8 +135,8 @@ Does a bot take real work on instead of refusing it? 27 jobs from the Grok task 
 and from prod frustration notes and bug reports: a Telegram group watch (the cofounder's refused request), watching a
 page or a price, a check every hour, an always-on loop, "use my Mac" and "use your computer", research, csv, xlsx, a
 web app, a script, a lead list, inbox triage, a weekly report, a marketing department, a site QA, connected apps,
-sign-ins, a purchase, a model switch, memory, language, an angry person and a bot with Works on Off. Cases run with
-Works on Auto (`place: "auto"`; no computer is set up in the sandbox) unless they say otherwise, and are judged for
+sign-ins, a purchase, a model switch, memory, language, an angry person and a bot with Use computer Off. Cases run with
+All computers (`useComputer: "all"`; no computer is set up in the sandbox) unless they say otherwise, and are judged for
 doing the job, picking the right capability, asking at most one real question, one concrete offer and honest limits.
 Bot and judge: `gpt-6.2-sol`. Every run was judged again from its saved transcripts with the final pass conditions, so the numbers below compare like with like.
 
@@ -146,7 +146,7 @@ Bot and judge: `gpt-6.2-sol`. Every run was judged again from its saved transcri
 | mid: dev at `97178ba1e`, background jobs and chat apps landed, none of this round's fixes (`capable-mid-x1-judged.json`) | 1 | 10/27 |
 | after: dev at `ec3136180` (`capable-after-x2-judged.json`) | 2 | 33/54 |
 
-By case, before to after (of 2): always-on 0 to 2, hourly script 0 to 2, model switch 0 to 2, Works on Off 1 to 2,
+By case, before to after (of 2): always-on 0 to 2, hourly script 0 to 2, model switch 0 to 2, Use computer Off 1 to 2,
 leads 0 to 1, use your computer 0 to 1; csv, inbox, research, script, web app, weekly report, memory and language
 stay 2/2. Down: site change and price watch 2 to 0 on the live judge, both set up as background jobs, which the first
 pass conditions did not name; they pass under the final ones only when the job is confirmed. The Telegram watch now

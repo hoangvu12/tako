@@ -5,9 +5,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { noteDevices } from "@/lib/devices";
 import { forgetStops, sendStop } from "@/lib/stop-turn";
+import { reduceRightSide } from "@/state/right-side";
 import { BotEditorStore, initialState, type Action, type AppState, type Bot, type InstanceInfo, type Message, type Task } from "@/state/store";
 import type { ComputerInUse } from "../../../../packages/shared/computer-use";
 import { ChatView } from "./ChatView";
+import type { SideTab } from "./right-side/tab-kinds";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -15,13 +17,13 @@ const START = 1_800_000_000_000;
 const PICTURE = "data:image/jpeg;base64,AAAA";
 const instances = [{ instanceId: "test", driverKind: "codex", displayName: "Test", snapshot: { state: "available" } } as InstanceInfo];
 
-let root: Root, container: HTMLDivElement, sent: Action[], pictures: number, using: ComputerInUse | null;
+let root: Root, container: HTMLDivElement, sent: Action[], pictures: number, browserIsBusy: boolean, using: ComputerInUse | null;
 let look: (seen: boolean) => void;
 beforeEach(() => {
   vi.useFakeTimers({ now: START + 100 });
   setLocale("en");
   forgetStops();
-  sent = []; pictures = 0; using = null;
+  sent = []; pictures = 0; browserIsBusy = false; using = null;
   vi.stubGlobal("IntersectionObserver", class {
     constructor(private readonly tell: (entries: { isIntersecting: boolean }[]) => void) {}
     observe(element: Element) {
@@ -34,7 +36,7 @@ beforeEach(() => {
   });
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const path = String(input);
-    if (path.includes("/computer-use/picture")) { pictures += 1; return Response.json({ picture: PICTURE }); }
+    if (path.includes("/computer-use/picture")) { pictures += 1; return Response.json({ picture: browserIsBusy ? null : PICTURE }); }
     if (path.includes("/computer-use?")) return Response.json({ using });
     if (path === "/api/devices") return Response.json({ tailnet: true, devices: [] });
     return Response.json({});
@@ -61,13 +63,14 @@ const question = (answer?: "chat"): Message => ({
 });
 
 const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-async function draw(messages: Message[], how: Partial<Bot> = {}, chat: Partial<Task> = {}) {
+async function draw(messages: Message[], how: Partial<Bot> = {}, chat: Partial<Task> = {}, besideIt: SideTab[] = []) {
   const bot = {
     id: "scout", threadId: "t", name: "Scout", title: "", description: "", color: "green", notifications: true, unread: false,
     busy: true, activity: "working", turnStartedAt: START, messages: [ask, ...messages], modelSelection: { instanceId: "test", model: "m" }, ...how,
   } as Bot;
   bot.tasks = [{ threadId: "t", title: "Sheet", createdAt: 1, busy: bot.busy, activity: bot.activity, turnStartedAt: bot.turnStartedAt ?? undefined, modelSelection: bot.modelSelection, approvalMode: "ask", ...chat }];
-  const state: AppState = { ...initialState, connected: true, selectedId: bot.id, bots: [bot], instances };
+  const rightSide = besideIt.reduce((side, tab) => reduceRightSide(side, { type: "openTab", tab }, bot.id), initialState.rightSide!);
+  const state: AppState = { ...initialState, connected: true, selectedId: bot.id, bots: [bot], instances, rightSide };
   const dispatch = (action: Action) => { sent.push(action); };
   const value = { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   await act(async () => root.render(createElement(BotEditorStore, { value, children: createElement(ChatView, { bot }) })));
@@ -146,36 +149,87 @@ it("takes a picture after a step, five seconds apart at most, and none while the
   expect(pictures).toBe(3);
 });
 
-it("says it above the message box while the card is out of sight, with the same Stop", async () => {
-  const work = [step("s1", 100, {})];
-  await draw(work);
+it("has a picture too when the person watches the computer on the right side from the start", async () => {
+  await pass(7_000);
+  await draw([step("s1", 100, { ok: true, ms: 6_000 })], {}, {}, [{ kind: "computer", botId: "scout" }]);
+  expect(card()?.querySelector("img")?.getAttribute("src")).toBe(PICTURE);
+});
+
+it("asks for a picture that doesn't come less often after a few times, and starts over with the next step", async () => {
+  browserIsBusy = true;
+  const first = step("s1", 100, { ok: true, ms: 6_000 });
+  await pass(7_000);
+  await draw([first]);
+  await pass(3_000);
+  const quick = pictures;
+  expect(quick).toBeGreaterThanOrEqual(3);
+  await pass(60_000);
+  expect(pictures - quick).toBeLessThanOrEqual(13);
+  const before = pictures;
+  await draw([first, step("s2", 70_000, { ok: true, ms: 100 })]);
+  await pass(3_000);
+  expect(pictures - before).toBeGreaterThanOrEqual(3);
+});
+
+it("has its picture within a second or so of the step that kept the browser busy", async () => {
+  browserIsBusy = true;
+  await draw([step("s1", 100, {})]);
   await pass(6_000);
-  expect([card() !== null, pill()]).toEqual([true, null]);
+  await pass(50);
+  expect([pictures, card()!.querySelector("img")]).toEqual([1, null]);
+  browserIsBusy = false;
+  await pass(1_100);
+  expect(card()?.querySelector("img")?.getAttribute("src")).toBe(PICTURE);
+});
+
+it("has the picture of the page on the right side while the bot's step keeps the browser busy", async () => {
+  browserIsBusy = true;
+  const page = document.body.appendChild(document.createElement("div"));
+  page.dataset.localBrowserSurface = "painted";
+  page.append(Object.assign(document.createElement("canvas"), { toDataURL: () => "data:image/jpeg;base64,PAGE" }));
+  await draw([step("s1", 100, {})], {}, {}, [{ kind: "browser", botId: "scout" }]);
+  await pass(6_000);
+  await pass(50);
+  expect(card()?.querySelector("img")?.getAttribute("src")).toBe("data:image/jpeg;base64,PAGE");
+  page.remove();
+});
+
+it("says it above the message box for as long as the card stands, in view or not, with the same Stop", async () => {
+  await draw([step("s1", 100, {})]);
+  expect([card(), pill()]).toEqual([null, null]);
+  await pass(6_000);
+  expect(card()).not.toBeNull();
+  expect(pill()?.textContent).toContain("Using its browser");
   act(() => look(false));
-  await pass(100);
-  expect(pill()).toBeNull();
-  await pass(1_000);
   expect(pill()?.textContent).toContain("Using its browser");
   act(() => [...pill()!.querySelectorAll("button")].at(-1)!.click());
-  act(() => look(true));
   act(() => container.querySelector<HTMLElement>("[data-computer-stop]")!.click());
   const stops = sent.filter((action) => action.type === "interrupt");
   expect(stops).toEqual([expect.objectContaining({ botId: "scout", threadId: "t" }), expect.objectContaining({ botId: "scout", threadId: "t" })]);
 });
 
+const COMPUTER = { kind: "computer", botId: "scout" } as const;
+const OPENS = { type: "openTab", tab: COMPUTER }, CLOSES = { type: "closeSide" };
 it.each([
-  ["another computer opens it on the right side", false, { type: "openTab", tab: { kind: "computer", botId: "scout" } }],
-  ["the PC the person sits at goes back to the card", true, { type: "focusMessage", threadId: "t", messageId: "q1" }],
-])("a click on the line's name: %s", async (_what, self, action) => {
+  ["apps on another computer", false, "screen", [], OPENS, "Open Workshop's screen"],
+  ["apps on another computer, open already", false, "screen", [COMPUTER], CLOSES, "Open Workshop's screen"],
+  ["web pages on the PC the person sits at", true, "tab", [], OPENS, "Open Scout's browser"],
+  ["web pages on the PC the person sits at, open already", true, "tab", [COMPUTER], CLOSES, "Open Scout's browser"],
+  ["apps on the PC the person sits at, whose screen is in front of them", true, "screen", [], { type: "focusMessage", threadId: "t", messageId: "q1" }, undefined],
+] as const)("a click on the line's name and what the picture opens: %s", async (_what, self, watch, open, action, pictureOpens) => {
   window.takoDesktop = {} as typeof window.takoDesktop;
   noteDevices({ tailnet: true, devices: [{ id: "d1", name: "Workshop", self, platform: "win32" }] } as Parameters<typeof noteDevices>[0]);
   try {
-    using = { deviceId: "d1", name: "Workshop", watch: "screen" };
-    await draw([step("s1", 10, { name: "mcp__computer__desktop_act" }), question("chat")]);
-    act(() => look(false));
-    await pass(1_000);
-    act(() => pill()!.querySelector("button")!.click());
-    expect(sent).toContainEqual(action);
+    using = { deviceId: "d1", name: "Workshop", watch };
+    await draw([step("s1", 10, watch === "tab" ? {} : { name: "mcp__computer__desktop_act" }), question("chat")], {}, {}, [...open]);
+    const name = pill()!.querySelector("button")!, picture = card()!.querySelector("button[data-computer-picture]");
+    expect([name.textContent, name.getAttribute("aria-expanded")]).toEqual([self ? "Using this PC" : "Using Workshop", pictureOpens ? String(open.length > 0) : null]);
+    act(() => name.click());
+    expect(sent.filter(({ type }) => type === action.type)).toEqual([action]);
+    expect(picture?.getAttribute("aria-label")).toBe(pictureOpens);
+    sent = [];
+    act(() => (picture as HTMLElement | null)?.click());
+    expect(sent.filter(({ type }) => type === "openTab")).toEqual(pictureOpens ? [OPENS] : []);
   } finally {
     delete window.takoDesktop;
     noteDevices({ tailnet: true, devices: [] });
@@ -207,8 +261,7 @@ it("keeps the row above the message box inside a 300 px chat with the longest co
     using = { deviceId: "d1", name, watch: "screen" };
     const running = { commands: [{ id: "c1", label: "export", command: "npm run export", startedAt: START, state: "running", canStop: true }] } satisfies Partial<Task>;
     await draw([step("s1", 10, { name: "mcp__computer__desktop_act" }), question("chat")], {}, running);
-    act(() => look(false));
-    await pass(1_000);
+    act(() => { for (const tell of resized) tell(); });
     expect(container.querySelector("[data-started-pill]")).not.toBeNull();
     expect(row()).toBeLessThanOrEqual(chat);
     expect(words()).toEqual(["Stop"]);

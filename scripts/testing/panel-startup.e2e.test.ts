@@ -21,7 +21,7 @@ it.skipIf(!enabled)("paints the saved panel mascot with the first chat while eng
     const api = fixtureApi(fixture.info.url);
     const pepper = (await api("GET", "/api/bots")).bots.find((bot: { name: string }) => bot.name === "Pepper");
     await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
-    await api("PATCH", `/api/bots/${pepper.id}`, { computer: "cloud" });
+    await api("PATCH", `/api/bots/${pepper.id}/tasks/${pepper.threadId}`, { surface: "cloud" });
     preview = await mountPreview(fixture, { entry: "/scripts/testing/panel-startup-preview.tsx", route: "/__panel-startup.html", title: "Isolated panel startup", logLevel: "error", hmr: false, extraRoutes: [
       // GET /api/boot carries the engine status inside the chat's own reply, so it can't be held apart; a 404 here is
       // a server without that route, where the app reads the chat and the engine status separately

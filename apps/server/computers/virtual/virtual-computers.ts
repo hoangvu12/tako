@@ -19,6 +19,7 @@ export interface AwakeComputer {
 }
 
 export interface VirtualTurn {
+  host: string;
   awake(): AwakeComputer | null;
   wake(): Promise<AwakeComputer>;
   pointed(pointer: BotPointer): void;
@@ -138,6 +139,7 @@ export function createVirtualComputers({ budgetMs = HARNESS_CALL_BUDGET_MS }: { 
     close(owner: TurnOwner): void {
       if (turnOf(owner)) turns.delete(owner.threadId);
     },
+    host: (owner: TurnOwner): string | null => turnOf(owner)?.turn.host ?? null,
     asleep(owner: TurnOwner): boolean {
       return turnOf(owner)?.turn.awake() === null;
     },

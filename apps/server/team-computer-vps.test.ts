@@ -21,11 +21,11 @@ const fixture = () => {
 };
 
 describe("shared VPS computer routing", () => {
-  it("grants only Auto members the shared desktop, regardless of their legacy provider selection", () => {
+  it("grants only members that may use all computers the shared desktop, regardless of their legacy provider selection", () => {
     const { registry, computer } = fixture();
     expect(registry.forBot({ section: "Research", cloudBackend: "vps" })?.id).toBe(computer.id);
     expect(registry.forBot({ section: "Other", cloudBackend: "vps" })).toBeUndefined();
-    for (const destination of ["off", "cloud", "local", "vm"]) expect(registry.forBot({ section: "Research", computer: destination })).toBeUndefined();
+    for (const setting of ["off", randomUUID()]) expect(registry.forBot({ section: "Research", computer: setting })).toBeUndefined();
     registry.assign(computer.id, null);
     expect(registry.forBot({ section: "Research" })).toBeUndefined();
   });

@@ -4,14 +4,15 @@ import { ADVANCED_FEATURES, advancedFeatureOn } from "../../../packages/shared/a
 import { appSetting, CONFIG_SETTINGS, type DESKTOP_SETTINGS, type ListOf } from "../../../packages/shared/app-settings-list.ts";
 import { TAKO_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import { ON_DEVICE_PARAM } from "../../../packages/shared/device-link.ts";
-import { settingGroup, settingLabel, settingValue, changedLines, isLongSetting, type SettingChange, type SettingsChange, type SettingWords } from "../../../packages/shared/settings-change.ts";
+import { settingGroup, settingInTitle, settingLabel, settingValue, changedLines, isLongSetting, type SettingChange, type SettingsChange, type SettingWords } from "../../../packages/shared/settings-change.ts";
 import type { OptionCardData, WireBot } from "../../../packages/shared/wire.ts";
 import type { Action } from "../action-catalog/action.ts";
 import type { AppConfig } from "../config.ts";
 import { DESKTOP_APP_COMMANDS } from "../desktop-app.ts";
 import { DESKTOP, SCREEN_PATH, SETTINGS_BY_PATH, writesOf } from "../action-catalog/settings-at.ts";
 import { OWNER, type RouteAnswer, type RouteCall } from "../answer-as.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { allowsMoreComputers } from "../../../packages/shared/computers.ts";
+import { allowedByPerson, type RequestAuth } from "../request-auth.ts";
 import { serverLine } from "../server-lines.ts";
 
 export interface SettingStep { action: Action; input: Record<string, unknown>; device?: { id: string; name: string } }
@@ -31,7 +32,7 @@ export interface SettingsCardsDeps {
 }
 
 const BOTS = "/api/bots?messages=0";
-const NOT_A_VALUE = new Set(["id", "botId", "keepThreadModels", "nextTurn", "applyToAllThreads", "acknowledgeLocalAuto", "acknowledgePeerScope"]);
+const NOT_A_VALUE = new Set(["id", "botId", "keepThreadModels", "nextTurn", "applyToAllThreads", "acknowledgePeerScope"]);
 const MOVES = new Set(["home.home", "bot-device.deviceId"]);
 const finishesAfterItsAnswer = (row: Pick<SettingChange, "setting">) => MOVES.has(row.setting);
 export const finishingAfterTheirAnswerLast = <Item>(items: readonly Item[], rowOf: (item: Item) => SettingChange): Item[] =>
@@ -71,6 +72,11 @@ function settingsOf({ action, input }: SettingStep): Array<Pick<SettingChange, "
 export const isAlreadySo = (row: SettingChange): boolean => !row.everyChat && same(row.from, row.to);
 
 export const changesWhatTheBotMayDo = (rows: readonly SettingChange[]): boolean => rows.some((row) => appSetting(row.setting)?.alwaysAsks);
+export const allowMoreComputers = (rows: readonly SettingChange[]): boolean =>
+  rows.some(({ setting, from, to }) => setting === "bot.computer" && allowsMoreComputers(from as string | null | undefined, to as string | null));
+const thatWentThrough = (rows: readonly SettingChange[]) => rows.filter((row) => !row.failure);
+export const putBackRows = (rows: readonly SettingChange[]): SettingChange[] =>
+  thatWentThrough(rows).map(({ from, to, fromName, toName, ...row }) => ({ ...row, from: to, to: from, ...(toName ? { fromName: toName } : {}), ...(fromName ? { toName: fromName } : {}) }));
 
 export function createSettingsCards(deps: SettingsCardsDeps) {
   function reader(auth: RequestAuth) {
@@ -154,8 +160,8 @@ export function createSettingsCards(deps: SettingsCardsDeps) {
   }
 
   let lastUndo: Promise<unknown> = Promise.resolve();
-  function undo(change: SettingsChange): Promise<Refused | null> {
-    const mine = lastUndo.then(() => putBack(change)).catch((error: unknown) => {
+  function undo(change: SettingsChange, byPerson: boolean): Promise<Refused | null> {
+    const mine = lastUndo.then(() => putBack(change, byPerson ? allowedByPerson(OWNER) : OWNER)).catch((error: unknown) => {
       if (error instanceof SettingUnread) return { error: error.message };
       throw error;
     });
@@ -163,15 +169,15 @@ export function createSettingsCards(deps: SettingsCardsDeps) {
     return mine;
   }
 
-  async function putBack(change: SettingsChange): Promise<Refused | null> {
-    const { valueOf } = reader(OWNER);
-    const rows = change.rows.filter((row) => !row.failure);
+  async function putBack(change: SettingsChange, auth: RequestAuth): Promise<Refused | null> {
+    const { valueOf } = reader(auth);
+    const rows = thatWentThrough(change.rows);
     const now = await Promise.all(rows.map(valueOf));
     const left = rows.filter((row, index) => finishesAfterItsAnswer(row) || !same(now[index], row.from));
     if (left.some((row) => !same(now[rows.indexOf(row)], row.to))) return { error: "It changed since, so it can't be undone here.", stale: true };
     const writes = finishingAfterTheirAnswerLast(left, (row) => row).flatMap((row) => writesOf(row).map((write) => ({ row, ...write })));
     for (const { row, path, method, body } of writes) {
-      const answer = await deps.answer(OWNER, { method, path: row.otherDevice ? `${path}?${ON_DEVICE_PARAM}=${encodeURIComponent(row.otherDevice.id)}` : path, body: { bytes: Buffer.from(JSON.stringify(body)), type: "application/json" } });
+      const answer = await deps.answer(auth, { method, path: row.otherDevice ? `${path}?${ON_DEVICE_PARAM}=${encodeURIComponent(row.otherDevice.id)}` : path, body: { bytes: Buffer.from(JSON.stringify(body)), type: "application/json" } });
       if (answer.status < 200 || answer.status >= 300) return { error: String((answer.body as { error?: unknown } | null)?.error ?? `It answered ${answer.status}.`) };
     }
     return null;
@@ -196,7 +202,7 @@ const CHANGED = { one: "server.settings.changed.one", many: "server.settings.cha
 
 export function settingsInWords(change: SettingsChange, language: string | undefined): { title: string; subtitle: string } {
   const words = wordsIn(language), only = change.rows.length === 1 ? change.rows[0]! : undefined, titles = change.applied ? CHANGED : TO_CHANGE;
-  const title = only ? serverLine(language, titles.one, { setting: settingLabel(only, words) }) : serverLine(language, titles.many, { count: change.rows.length });
+  const title = only ? serverLine(language, titles.one, { setting: settingInTitle(only, words) ?? settingLabel(only, words) }) : serverLine(language, titles.many, { count: change.rows.length });
   const lines = change.rows.flatMap((row, index) => {
     const group = settingGroup(row, words), above = index ? settingGroup(change.rows[index - 1]!, words) : "";
     return [...(group && group !== above ? [group] : []), rowInWords(row, language)];
