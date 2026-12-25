@@ -227,6 +227,9 @@ export function updateTrackedTasks(context: LedgerContext, input: unknown): Ledg
   if (!Array.isArray(input) || !input.length) return { ok: false, errors: ["updates must be a non-empty list"] };
   const errors: string[] = [];
   const updates = input.map((entry, index) => parseUpdate(entry, index, context, errors));
+  updates.forEach((update, index) => {
+    if (update && updates.findIndex((other) => other?.key === update.key) < index) errors.push(`updates[${index}]: ${update.key} is already in this call; put all its changes in one entry`);
+  });
   if (errors.length) return { ok: false, errors };
   return transaction(() => {
     const conflicts: TrackedTask[] = [];
