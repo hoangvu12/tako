@@ -4,6 +4,7 @@ import { Check, ChevronRight, Copy, type GlyphIcon } from "../icons";
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
+import { reducedMotion } from "@/lib/onboarding";
 import { plainDialogText, systemDialogs, type SystemFormOptions } from "@/lib/system-dialog";
 import { BAR_RANK, useChrome, useNativeBar, useSheetPushDepth } from "@/mobile/chrome";
 import { useNativeTrail } from "@/mobile/native-push";
@@ -144,7 +145,6 @@ export function NavRow({ title, hint, value, icon, leading, onClick, drill = tru
   "aria-expanded"?: boolean;
   "data-panel-row"?: string;
   "data-panel-page"?: string;
-  "data-panel-gear"?: boolean;
   "data-settings-open"?: string;
   "data-settings-advanced"?: string;
   "data-sheet-row"?: string;
@@ -383,7 +383,6 @@ export function useSubPage(): SubPageNav {
 }
 
 export const WIPE_MS = 200;
-export const reducedMotion = () => document.documentElement.dataset.reducedMotion === "true" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 export function snapshotLayer(layer: HTMLElement | null): DocumentFragment | null {
   if (!layer) return null;
@@ -393,7 +392,7 @@ export function snapshotLayer(layer: HTMLElement | null): DocumentFragment | nul
   return copy;
 }
 
-export function WipeStack({ at, depth, group, layer }: { at: string; depth: number; group: string; layer: (at: string, live: boolean) => ReactNode }) {
+export function WipeStack({ at, depth, group, layer }: { at: string; depth: number; group: string; layer: (at: string) => ReactNode }) {
   const [shown, setShown] = useState({ at, depth, group });
   const [wipe, setWipe] = useState<{ direction: "push" | "pop" | "fade"; from: string; scrollTop: number; id: number } | null>(null);
   const live = useRef<HTMLDivElement>(null);
@@ -424,7 +423,7 @@ export function WipeStack({ at, depth, group, layer }: { at: string; depth: numb
   }, [wipe]);
   return (
     <div className="settings-wipe">
-      <div ref={live} className="settings-wipe-layer" data-wipe={wipe?.direction}>{layer(at, true)}</div>
+      <div ref={live} className="settings-wipe-layer" data-wipe={wipe?.direction}>{layer(at)}</div>
       {wipe && (
         <div
           key={`out:${wipe.id}`}
@@ -438,10 +437,7 @@ export function WipeStack({ at, depth, group, layer }: { at: string; depth: numb
             const scroller = element?.querySelector<HTMLElement>("[data-wipe-scroll]");
             if (scroller) scroller.scrollTop = wipe.scrollTop;
           }}
-          onAnimationEnd={(event) => { if (event.target === event.currentTarget) setWipe((current) => (current?.id === wipe.id ? null : current)); }}
-        >
-          {still.current?.id === wipe.id ? null : layer(wipe.from, false)}
-        </div>
+        />
       )}
     </div>
   );
@@ -561,7 +557,7 @@ function WebOwnSheetPane({ title, footer, children, ...rest }: { title: string; 
   const [stack, setStack] = useState<SubPage[]>([]);
   const titleId = useId();
   const at = JSON.stringify(stack);
-  const layer = (key: string, live: boolean) => {
+  const layer = (key: string) => {
     const pages = JSON.parse(key) as SubPage[];
     const top = pages.at(-1);
     const nav: SubPageNav = {
@@ -571,7 +567,7 @@ function WebOwnSheetPane({ title, footer, children, ...rest }: { title: string; 
     };
     return (
       <>
-        <PaneHeader title={top?.title ?? title} headingId={live ? titleId : undefined} onBack={top ? nav.back : undefined} />
+        <PaneHeader title={top?.title ?? title} headingId={titleId} onBack={top ? nav.back : undefined} />
         <div data-wipe-scroll="" className="settings-scroll">
           <div className="settings-pane">
             <SubPageContext.Provider value={nav}>
@@ -590,6 +586,8 @@ function WebOwnSheetPane({ title, footer, children, ...rest }: { title: string; 
   );
 }
 
+type NativeForm = Omit<SystemFormOptions, "title" | "description" | "saveLabel" | "cancelLabel"> & { onSaved?: (values: Record<string, string>) => void };
+
 export function FormDialog({ title, description, saveLabel = t("common.save"), busyLabel = saveLabel, cancelLabel, canSave = true, busy = false, error, width = 400, onSave, onClose, nativeForm, children, ...rest }: {
   title: ReactNode;
   description?: ReactNode;
@@ -602,9 +600,7 @@ export function FormDialog({ title, description, saveLabel = t("common.save"), b
   width?: number;
   onSave?: () => void | Promise<unknown>;
   onClose: () => void;
-  nativeForm?: Omit<SystemFormOptions, "title" | "description" | "saveLabel" | "cancelLabel"> & {
-    onSaved?: (values: Record<string, string>) => void;
-  };
+  nativeForm?: NativeForm;
   children: ReactNode;
   "data-panel-modal"?: string;
 }) {
@@ -668,9 +664,7 @@ function NativeFormDialog({ title, description, saveLabel, cancelLabel, nativeFo
   description?: string;
   saveLabel?: string;
   cancelLabel?: string;
-  nativeForm: Omit<SystemFormOptions, "title" | "description" | "saveLabel" | "cancelLabel"> & {
-    onSaved?: (values: Record<string, string>) => void;
-  };
+  nativeForm: NativeForm;
   onClose: () => void;
 }) {
   const offReason = useOffReason();

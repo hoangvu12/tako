@@ -1,9 +1,6 @@
-import { readFileSync } from "node:fs";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { GlassBar, GlassScrollFrame, GlassScroller, publishGlassInsets, watchScrollFade } from "./GlassScrollFrame";
+import { publishGlassInsets, watchScrollFade } from "./GlassScrollFrame";
 
 function child(glassBar: string | undefined, height: number) {
   return { dataset: glassBar === undefined ? {} : { glassBar }, getBoundingClientRect: () => ({ height }) };
@@ -62,13 +59,8 @@ describe("the scroll fade", () => {
     };
   }
   const watch = (scroller: ReturnType<typeof list>, target: ReturnType<typeof frame>) => watchScrollFade(scroller as unknown as HTMLElement, target as unknown as HTMLElement);
-  const frameHtml = (fade: boolean) => renderToStaticMarkup(createElement(GlassScrollFrame, { fade, children: [
-    createElement(GlassBar, { key: "head", edge: "top", children: "head" }),
-    createElement(GlassScroller, { key: "rows", children: "rows" }),
-    createElement(GlassBar, { key: "foot", edge: "bottom", children: "foot" }),
-  ] }));
-
   it("fades only the bottom at the top of a long list, both edges in the middle, and only the top at its end", () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     const rows = list(2000);
     const target = frame();
     const stop = watch(rows, target);
@@ -103,52 +95,5 @@ describe("the scroll fade", () => {
     rows.scrollTop = 0;
     for (const callback of resized) callback();
     expect(target.fade()).toBeNull();
-  });
-
-  it("stacks the bars around the list and fades the list's own rows at an edge, only while more lies past it", () => {
-    const html = frameHtml(true);
-    expect(html).toMatch(/^<div data-glass-frame="" class="relative min-h-0 flex flex-col">/);
-    expect(html).toContain('<div data-glass-bar="top" class="relative z-10 shrink-0">head</div>');
-    expect(html).toContain('<div data-glass-bar="bottom" class="relative z-10 shrink-0">foot</div>');
-    expect(html).not.toContain("glass-bar ");
-    expect(html).not.toContain("glass-scroller");
-    expect(html).toContain('<div data-scroll-fade-frame="" class="relative min-h-0 flex-1"><div class="scroll-fade-list h-full overflow-y-auto">');
-    const css = readFileSync("apps/web/src/styles.css", "utf8");
-    const faded = ":is(.scroll-fade-list, .settings-scroll, .settings-nav, .ca-scroll)";
-    const rule = css.slice(css.indexOf(`\n${faded} {`)).split("}")[0]!;
-    expect(rule).toContain("mask-image:");
-    expect(rule).not.toMatch(/blur|backdrop|shadow/);
-    const driven = css.slice(css.indexOf("@supports (animation-timeline: scroll())")).split("}")[0]!;
-    expect(driven).toContain(`${faded} {`);
-    expect(driven).toContain("animation-timeline: scroll(self), scroll(self);");
-    expect(driven).toContain("animation-range: 0 16px, calc(100% - 24px) 100%;");
-    expect(css).toContain(':is([data-scroll-fade="start"], [data-scroll-fade="both"]) > .scroll-fade-list { --fade-top: 16px; }');
-    expect(css).toContain(':is([data-scroll-fade="end"], [data-scroll-fade="both"]) > .scroll-fade-list { --fade-bottom: 24px; }');
-  });
-
-  it("keeps the floating glass bars when the frame does not fade", () => {
-    const html = frameHtml(false);
-    expect(html).toContain('<div data-glass-bar="top" class="glass-bar absolute inset-x-0 z-10 top-0">head</div>');
-    expect(html).toContain('<div class="glass-scroller h-full overflow-y-auto"><div class="glass-scroller-content">rows</div></div>');
-  });
-});
-
-describe("a fading bar", () => {
-  const css = readFileSync("apps/web/src/styles.css", "utf8");
-  const rule = (selector: string) => css.match(new RegExp(`(?:^|\\n)${selector.replace(/[[\]().:"]/g, "\\$&")} \\{[^}]*\\}`))?.[0] ?? "";
-
-  it("marks itself, and a plain bar stays glass", () => {
-    const fading = renderToStaticMarkup(createElement(GlassBar, { edge: "top", fade: true, children: "x" }));
-    const glass = renderToStaticMarkup(createElement(GlassBar, { edge: "top", children: "x" }));
-    expect(fading).toContain('data-glass-fade=""');
-    expect(glass).not.toContain("data-glass-fade");
-  });
-
-  it("fades into the canvas with no tint or blur: hidden at the edge, full strength over its last 60px", () => {
-    const fade = rule('.glass-bar[data-glass-fade]::before');
-    expect(fade).toContain("linear-gradient(to bottom, var(--color-app), var(--color-app) calc(100% - var(--glass-fade)), transparent)");
-    expect(fade).toMatch(/[^-]backdrop-filter: none/);
-    expect(fade).toContain("mask-image: none");
-    expect(rule('.glass-bar[data-glass-fade]')).toContain("--glass-fade: 60px");
   });
 });

@@ -42,12 +42,12 @@ export function watchScrollFade(list: HTMLElement, frame: HTMLElement): () => vo
   };
   update();
   list.addEventListener("scroll", update, { passive: true });
-  const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-  resize?.observe(list);
-  for (const child of Array.from(list.children)) resize?.observe(child);
+  const resize = new ResizeObserver(update);
+  resize.observe(list);
+  for (const child of Array.from(list.children)) resize.observe(child);
   return () => {
     list.removeEventListener("scroll", update);
-    resize?.disconnect();
+    resize.disconnect();
     frame.removeAttribute("data-scroll-fade");
   };
 }
@@ -102,17 +102,17 @@ const PointerScrollbar = memo(function PointerScrollbar({ scroller, style }: { s
     scroller.addEventListener("scroll", measure, { passive: true });
     scroller.addEventListener("pointerenter", enter);
     scroller.addEventListener("pointerleave", leave);
-    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    resize?.observe(scroller);
-    if (scroller.firstElementChild) resize?.observe(scroller.firstElementChild);
-    if (track.current) resize?.observe(track.current);
+    const resize = new ResizeObserver(measure);
+    resize.observe(scroller);
+    if (scroller.firstElementChild) resize.observe(scroller.firstElementChild);
+    if (track.current) resize.observe(track.current);
     return () => {
       cancelAnimationFrame(frame);
       scroller.classList.remove(...NO_NATIVE_BAR);
       scroller.removeEventListener("scroll", measure);
       scroller.removeEventListener("pointerenter", enter);
       scroller.removeEventListener("pointerleave", leave);
-      resize?.disconnect();
+      resize.disconnect();
     };
   }, [scroller]);
   const placeThumb = (el: HTMLDivElement | null) => {

@@ -204,7 +204,7 @@ const __APP_VERSION__: string;
         wakeState(): Promise<DesktopRoutineWake>;
         keepAwake(enabled: boolean): Promise<DesktopRoutineWake>;
         /** Hold this computer awake whenever a routine is enabled here, on AC power only. */
-        keepAwakePluggedIn?(enabled: boolean): Promise<DesktopRoutineWake>;
+        keepAwakePluggedIn(enabled: boolean): Promise<DesktopRoutineWake>;
       };
       /** Local-shell-only bridge for trusted approval-mode transitions. It is
        * absent on remote server pages and in older desktop builds. */

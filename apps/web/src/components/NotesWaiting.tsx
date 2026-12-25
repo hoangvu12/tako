@@ -16,7 +16,6 @@ export function useNotesIntake() {
   const { state, dispatch } = useStore();
   const firstBotId = myDefaultBot(state.bots)?.id ?? null;
   return useCallback((text: string, say?: NotesSay, via: NotesVia = "paste", chatBot?: string | null) => {
-    // the chat it was pasted or dropped into; a group's or none is the first bot's
     const here = (chatBot && state.bots.some((bot) => bot.id === chatBot) ? chatBot : null) ?? firstBotId;
     if (isNotesPrompt(text)) {
       if (say) say(t("composer.notes.error.prompt"), "failed");

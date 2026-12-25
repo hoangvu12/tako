@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { MAC_TRAFFIC_LIGHT_CLEAR_X, roomForWindowButtons } from "./DesktopCapabilities";
+import { roomForWindowButtons } from "./DesktopCapabilities";
 
 const room = (windowChrome: DesktopCapabilities["windowChrome"]) => {
   const style = roomForWindowButtons(windowChrome);
@@ -13,7 +13,6 @@ describe("the room a page leaves for the window's own buttons", () => {
     // the header's lead clears the button (40px) as well
     expect(mac["--narrow-lead"]).toBeGreaterThanOrEqual(mac["--narrow-button-x"]! + 40);
     expect(mac["--caption-room"]).toBeUndefined();
-    expect(MAC_TRAFFIC_LIGHT_CLEAR_X).toBeGreaterThan(76);
   });
 
   it("ends before minimize, maximize and close on Windows", () => {

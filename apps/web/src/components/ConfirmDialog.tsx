@@ -42,7 +42,7 @@ function useOffFor(of: ConfirmDialogProps["offWithDeviceOf"]): { off: boolean; r
 
 export const ConfirmDialog = memo(function ConfirmDialog(props: ConfirmDialogProps) {
   const nativeBody = systemDialogs() ? plainDialogText(props.body) : null;
-  if (nativeBody !== null && systemDialogs()) {
+  if (nativeBody !== null) {
     return <NativeConfirmDialog {...props} message={nativeBody} />;
   }
   return <WebConfirmDialog {...props} />;
@@ -108,7 +108,6 @@ function ConfirmDialogInner(props: ConfirmDialogProps) {
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    opensOn.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -156,7 +155,7 @@ function ConfirmDialogInner(props: ConfirmDialogProps) {
     <AnimatePresence onExitComplete={() => { setOpened(false); if (phone) void flushSystemControls(); else wakeSystemControls(); props.onClosed?.(); }}>
       {open && (
         <ConfirmLayer key="confirm" phone={phone} layer={props.layer} pending={props.pending} onCancel={onCancel} scrim={motion.scrim}>
-          <ConfirmDialogCard ref={dialogRef} confirmRef={opensOnCancel ? undefined : opensOn} cancelRef={opensOnCancel ? opensOn : undefined} animated enter={motion.sheet} {...props} />
+          <ConfirmDialogCard ref={dialogRef} confirmRef={opensOnCancel ? undefined : opensOn} cancelRef={opensOnCancel ? opensOn : undefined} enter={motion.sheet} {...props} />
         </ConfirmLayer>
       )}
     </AnimatePresence>,
@@ -164,7 +163,7 @@ function ConfirmDialogInner(props: ConfirmDialogProps) {
   );
 }
 
-export const DESKTOP_LAYER = "z-[90]";
+const DESKTOP_LAYER = "z-[90]";
 
 function ConfirmLayer({ phone, layer, pending, onCancel, scrim, children }: { phone: boolean; layer?: string; pending?: boolean; onCancel: () => void; scrim: HTMLMotionProps<"div">; children: ReactNode }) {
   const leaving = !useIsPresent();
@@ -204,7 +203,6 @@ export function ConfirmDialogCard({
   onConfirm,
   alternative,
   pending = false,
-  animated = false,
   enter,
   art,
   offWithDeviceOf,
@@ -212,15 +210,13 @@ export function ConfirmDialogCard({
   ref?: React.Ref<HTMLDivElement>;
   confirmRef?: React.Ref<HTMLButtonElement>;
   cancelRef?: React.Ref<HTMLButtonElement>;
-  animated?: boolean;
   enter?: HTMLMotionProps<"div">;
 }) {
   const { off, reason } = useOffFor(offWithDeviceOf);
   const danger = tone === "danger";
-  const Root = animated ? SheetMotion : "div";
-  const played = animated && enter ? { ...enter, "data-raw-dialog": "" } : {};
+  const played = enter ? { ...enter, "data-raw-dialog": "" } : {};
   return (
-    <Root
+    <SheetMotion
       {...played}
       ref={ref}
       role="alertdialog"
@@ -255,7 +251,7 @@ export function ConfirmDialogCard({
           {confirmLabel}
         </button>
       </div>
-    </Root>
+    </SheetMotion>
   );
 }
 
@@ -275,7 +271,6 @@ export function askConfirm(request: ConfirmRequest): Promise<boolean> {
       }).then((outcome) => outcome === "confirm");
     }
   }
-  if (typeof document === "undefined") return Promise.resolve(false);
   return new Promise((resolve) => {
     const host = document.createElement("div");
     document.body.append(host);

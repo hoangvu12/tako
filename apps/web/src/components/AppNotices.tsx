@@ -29,7 +29,7 @@ export function AppNotices({ quiet = false, viewer = null }: { quiet?: boolean; 
   const record = state.config?.onboarding;
   const waits = cornerPopupWaits(state, { quiet, idle: true, viewer, duringFirstChat: true }) || welcomeCovers;
   const sleepOpen = local && !noticeSeen(record, ROUTINE_SLEEP_NOTICE);
-  const routinesBridge = sleepOpen && window.takoDesktop?.routines?.keepAwakePluggedIn ? window.takoDesktop.routines : undefined;
+  const routinesBridge = sleepOpen ? window.takoDesktop?.routines : undefined;
   const [wake] = useRoutineWake(routinesBridge);
   const runsHere = <T extends { botId: string }>(rows: readonly T[]) => rows.filter((row) => !state.bots.find((bot) => bot.id === row.botId)?.device);
   const sleep = sleepOpen && routinesBridge ? routineSleep(wake, runsHere(state.routines ?? []), runsHere(state.routineRuns ?? []), Date.now()) : null;
@@ -65,7 +65,7 @@ export function AppNotices({ quiet = false, viewer = null }: { quiet?: boolean; 
   if (notice === ROUTINE_SLEEP_NOTICE && sleep) {
     const done = () => { close(); save(ROUTINE_SLEEP_NOTICE); };
     return <RoutineSleepCard sleep={sleep}
-      onKeepAwake={() => { done(); void routinesBridge?.keepAwakePluggedIn?.(true).catch(() => {}); }}
+      onKeepAwake={() => { done(); void routinesBridge?.keepAwakePluggedIn(true).catch(() => {}); }}
       onDismiss={done} />;
   }
   if (notice === BRING_NOTICE && bring.find) {
