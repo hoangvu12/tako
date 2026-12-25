@@ -542,6 +542,53 @@ describe("VPS computer", () => {
     expect(fake.calls.filter(({ args }) => creates(args))).toHaveLength(1);
   });
 
+  it("finishes a shared start for the second bot when the first is stopped, and tells the second it is starting", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const fake = fixture({ image: false, container: false });
+    const pulling = vi.fn();
+    const runner: VpsCommandRunner = async (args, options) => {
+      if (args[2] === "pull") { pulling(); await gate; }
+      return fake.runner(args, options);
+    };
+    let firstRuns = true;
+    const starting = vi.fn();
+    const first = vpsComputerAction("provision", CONFIG, BOT_ID, runner, { stillAllowed: () => firstRuns }).catch(() => null);
+    await vi.waitFor(() => expect(pulling).toHaveBeenCalled());
+    const second = vpsComputerAction("provision", CONFIG, BOT_ID, runner, { stillAllowed: () => true, onStarting: starting });
+    await new Promise((resolve) => setImmediate(resolve));
+    firstRuns = false;
+    release();
+    expect((await second).ready).toBe(true);
+    expect(starting).toHaveBeenCalledOnce();
+    await first;
+  });
+
+  it("tells a bot that joins while the computer's image is being built that it is being built", async () => {
+    let finishBuild!: () => void;
+    const built = new Promise<void>((resolve) => { finishBuild = resolve; });
+    let reachBuild!: () => void;
+    const building = new Promise<void>((resolve) => { reachBuild = resolve; });
+    const fake = fixture({ image: false, container: false });
+    const runner: VpsCommandRunner = async (args, options) => {
+      if (args[2] === "pull") throw new Error("registry unreachable");
+      if (args[2] !== "build") return fake.runner(args, options);
+      reachBuild();
+      await built;
+      return fake.runner(args.with(2, "pull"), options);
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const first = vpsComputerAction("provision", CONFIG, BOT_ID, runner);
+    await building;
+    const told: string[] = [];
+    const second = vpsComputerAction("provision", CONFIG, BOT_ID, runner, { onProgress: (step) => told.push(step) });
+    finishBuild();
+    expect((await second).ready).toBe(true);
+    expect(told).toEqual(["building"]);
+    await first;
+    warn.mockRestore();
+  });
+
   it("returns an already-ready provision after one fresh inspection", async () => {
     const fake = fixture();
     expect((await vpsComputerAction("provision", CONFIG, BOT_ID, fake.runner)).ready).toBe(true);
@@ -1190,7 +1237,7 @@ describe("VPS computer", () => {
   });
 
   it("names the one way on that fits what Auto's VPS check found", () => {
-    const connection = "Check the VPS connection in Settings → Models → API keys.";
+    const connection = "Check the VPS connection in Settings → Computer.";
     expect(vpsUnavailableHint({ reachable: true })).toBe("To wake it, set where this bot works to Cloud desktop in its settings.");
     expect(vpsUnavailableHint({ reachable: false })).toBe(connection);
     expect(vpsUnavailableHint({ autoStartVps: true, reachable: true })).toBe(connection);
