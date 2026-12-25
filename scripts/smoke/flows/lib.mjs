@@ -23,6 +23,7 @@ export function createFlow({ name, title, root, out, profile, env = {} }) {
   mkdirSync(out, { recursive: true });
   const t0 = Date.now();
   let shots = 0;
+  const results = [], frictions = [], facts = {};
   const flow = {
     name, root, out, profile, facts, app: null,
     log: (line) => console.log(`[${name} ${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s] ${line}`),
