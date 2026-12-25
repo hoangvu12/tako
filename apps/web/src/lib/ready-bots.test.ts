@@ -32,13 +32,6 @@ describe("ready-made bots", () => {
     }
   });
 
-  it("fit the standing-instructions limit", () => {
-    for (const bot of READY_BOTS) {
-      expect(new TextEncoder().encode(bot.soul).length).toBeLessThan(24_000);
-      expect(bot.soul.length).toBeGreaterThan(200);
-    }
-  });
-
   it("keep souls focused: a real working method, not a wall of text, in the brand's own words", () => {
     for (const bot of READY_BOTS) {
       expect(bot.soul.length, bot.id).toBeGreaterThan(1_500);

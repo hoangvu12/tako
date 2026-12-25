@@ -66,18 +66,6 @@ export function proseOnly(text: string): string {
   return maskFences(text).replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, (code) => code.replace(/[^\n]/g, " "));
 }
 
-function excerptAround(text: string, hit: { start: number; end: number }): string {
-  const lineStart = text.lastIndexOf("\n", hit.start) + 1;
-  const lineEnd = text.indexOf("\n", hit.end);
-  const line = text.slice(lineStart, lineEnd === -1 ? undefined : lineEnd).trim();
-  const withoutTag = line.replace(text.slice(hit.start, hit.end), "").replace(/[\s\p{P}]+/gu, "");
-  if (withoutTag.length >= 12) return line;
-  const before = text.slice(0, hit.start).search(/\n\s*\n(?![\s\S]*\n\s*\n)/);
-  const paraStart = before === -1 ? 0 : before;
-  const after = text.slice(hit.end).search(/\n\s*\n/);
-  return text.slice(paraStart, after === -1 ? undefined : hit.end + after).trim();
-}
-
 /** A teammate on a Team Cloud as a tag can name them: `key` is their person key. */
 export interface MentionablePerson { key: string; names: readonly string[] }
 
@@ -97,25 +85,4 @@ export function mentionablePeople(people: ReadonlyArray<{ key: string; name: str
     const names = [whole, ...(short !== whole && sharing.get(short.toLowerCase()) === 1 ? [short] : [])].filter(usable);
     return { key: person.key, names };
   }).filter((person) => person.names.length > 0);
-}
-
-/** The teammates a text tags, in prose only (never inside code), each once with the line or paragraph that tags them.
- * Only a longer bot name wins; a tie is the teammate's, as for the person's own tag. */
-export function teammateMentions(text: string, people: readonly MentionablePerson[], botNames: readonly string[] = []): Array<{ key: string; excerpt: string }> {
-  const prose = proseOnly(text);
-  const found = new Map<string, string>();
-  let at = -1;
-  while ((at = prose.indexOf("@", at + 1)) !== -1) {
-    if (!isMentionBoundary(prose, at)) continue;
-    const rest = prose.slice(at + 1);
-    let best: { key: string; length: number } | null = null;
-    for (const person of people) {
-      const length = personTagAt(rest, person.names, botNames);
-      if (length !== undefined && (!best || length > best.length)) best = { key: person.key, length };
-    }
-    if (!best) continue;
-    if (!found.has(best.key)) found.set(best.key, excerptAround(text, { start: at, end: at + best.length + 1 }));
-    at += best.length;
-  }
-  return [...found].map(([key, excerpt]) => ({ key, excerpt }));
 }

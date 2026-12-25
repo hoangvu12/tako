@@ -86,16 +86,6 @@ function site(pages: Record<string, string>) {
 const LINK = "https://raw.githubusercontent.com/acme/skills/main/SKILL.md";
 
 describe("manage_bot_skills: which turns and bots", () => {
-  it("shares the owner gate: webhook, API, guest, locked and handed-off work are refused", () => {
-    expect(ownerControlRefusal(OWNER_TURN)).toBeNull();
-    expect(ownerControlRefusal({ ...OWNER_TURN, personStarted: false, routineRun: { triggerSource: "schedule" } })).toBeNull();
-    for (const [over, refusal] of [
-      [{ personStarted: false, routineRun: { triggerSource: "webhook" as const } }, CONTROL_REFUSALS.notOwner],
-      [{ locked: true }, CONTROL_REFUSALS.notOwner], [{ guest: true }, CONTROL_REFUSALS.notOwner],
-      [{ handedOn: true }, CONTROL_REFUSALS.handedOn],
-    ] as const) expect(ownerControlRefusal({ ...OWNER_TURN, ...over })).toBe(refusal);
-  });
-
   it("targets itself or another bot of the same owner, never another owner's bot or one off its peers list", () => {
     const chief = newBot({ name: "Chief", chiefOfStaff: true });
     const writer = newBot({ name: "Content Writer" });

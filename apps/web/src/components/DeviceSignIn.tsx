@@ -198,7 +198,7 @@ export function DeviceSignIn({ instanceId, browserPkce = false, provider = "code
 
   // The sign-in already succeeded: a failed catalog refresh must not read as a failed sign-in.
   const refresh = async () => {
-    try { await refreshInstances(); } catch {}
+    try { await refreshInstances({ onlyEngine: instanceId }); } catch {}
     try { await refreshModels(instanceId); } catch {}
     onDone?.(true);
   };

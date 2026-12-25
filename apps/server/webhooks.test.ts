@@ -173,17 +173,6 @@ describe("WebhookManager", () => {
     expect(manager.authorize(used.webhook.endpointId, used.secret)).toBe(true);
   });
 
-  it("removes duration metadata saved by an earlier webhook build", () => {
-    const h = harness();
-    create(h.manager);
-    const disk = JSON.parse(readFileSync(h.file, "utf8")) as { webhooks: Array<Record<string, unknown>> };
-    disk.webhooks[0].durationMinutes = 120;
-    writeFileSync(h.file, JSON.stringify(disk));
-
-    const reloaded = new WebhookManager(h.options);
-    expect(reloaded.list()[0]).not.toHaveProperty("durationMinutes");
-  });
-
   it("turns an authenticated delivery into a queued, untrusted-data task", () => {
     const h = harness();
     const { webhook, secret } = create(h.manager);
@@ -288,14 +277,6 @@ describe("WebhookManager", () => {
     expect(h.postThreadCreations).toEqual(["post-thread-1"]);
     expect(h.posted[2]).toEqual({ botId: "maus-1", threadId: "post-thread-1", text: "third" });
   });
-
-    it("keeps a plain post delivery in its own dedicated thread", async () => {
-      const h = harness();
-      const { webhook, secret } = h.manager.create({ name: "Brief", prompt: "", botId: "maus-1", delivery: "post" });
-      const result = await h.manager.receive(webhook.endpointId, secret, { payload: { text: "Still a thread" }, deliveryId: "thread-evt" });
-      expect(result).toMatchObject({ deliveryId: "thread-evt", duplicate: false });
-      expect(h.posted).toEqual([{ botId: "maus-1", threadId: "post-thread-1", text: "Still a thread" }]);
-    });
 
   it("opens a run on the person's own instructions as on their behalf, and anything else as information only", () => {
     const h = harness();

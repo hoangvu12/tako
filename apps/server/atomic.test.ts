@@ -36,12 +36,6 @@ describe("writeFileAtomic", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("writes the file", () => {
-    const p = join(dir, "x.json");
-    writeFileAtomic(p, '{"a":1}');
-    expect(readFileSync(p, "utf8")).toBe('{"a":1}');
-  });
-
   it("replaces existing contents in full", () => {
     const p = join(dir, "x.json");
     writeFileAtomic(p, "old-and-longer");

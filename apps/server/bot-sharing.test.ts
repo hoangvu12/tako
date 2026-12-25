@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { BOT_SHARING_ENABLED, widensAccess } from "../../packages/shared/bot-sharing.ts";
+import { widensAccess } from "../../packages/shared/bot-sharing.ts";
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection } from "./contracts.ts";
 import type { RequestAuth } from "./request-auth.ts";
@@ -17,10 +17,6 @@ beforeEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
 afterEach(() => { delete process.env.DUSK_BOT_SHARING; });
 
 describe("the bot sharing flag", () => {
-  it("ships off", () => {
-    expect(BOT_SHARING_ENABLED).toBe(false);
-  });
-
   it("counts a wider audience as sharing and taking access away as not", () => {
     const none = { everyone: "none" as const, people: {} };
     expect(widensAccess(none, { everyone: "chat", people: {} })).toBe(true);

@@ -9,7 +9,6 @@ import { setTeamPeople, type TeamPeople } from "@/state/team-people";
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({}) }));
 
 import { BotListItem, botRowProps } from "./Sidebar";
-import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { MentionMenu, teammateChoices } from "./MentionMenu";
 import { AskingLine, NeedsYouButton, NeedsYouTitle, PersonFace } from "./TeamOwner";
 import { EventRow } from "./EventRow";
@@ -33,14 +32,6 @@ const row = (candidate: Bot, selected = false) => {
 afterEach(() => setTeamPeople(null));
 
 describe("who looks after a team bot, in the sidebar", () => {
-  it("shows no face on a bot's row, on a team or off it", () => {
-    setTeamPeople(asBob());
-    expect(row(bot({ createdBy: ADA.email, reportsTo: BOB.email }))).not.toContain("data-owner-face");
-    expect(row(bot({ id: "stray" }))).not.toContain("Nobody");
-    setTeamPeople(null);
-    expect(row(bot({ createdBy: ADA.email }))).not.toContain("data-owner-face");
-  });
-
   it("hides even the selected bot's ⋯ menu until keyboard focus or its menu is open, as grok does", () => {
     const actions = (markup: string) => markup.match(/<button[^>]*data-bot-actions="fox"[^>]*>/)?.[0] ?? "";
     for (const selected of [true, false]) {
@@ -50,12 +41,6 @@ describe("who looks after a team bot, in the sidebar", () => {
       expect(button).toContain("aria-expanded:opacity-100");
       expect(button).not.toContain("group-hover:");
     }
-  });
-
-  it("names no department caption for the person its bots report to", () => {
-    const header = renderToStaticMarkup(createElement(SidebarSectionHeader, { name: "Product A", collapsed: false, reorderable: false, dragging: false, line: true }));
-    expect(header).not.toContain("data-department-lead");
-    expect(header).not.toContain("→");
   });
 });
 

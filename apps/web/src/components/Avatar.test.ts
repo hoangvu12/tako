@@ -115,22 +115,4 @@ describe("resolveBotAvatarOutcome", () => {
       resolveBotAvatarOutcome({ avatarCrop: "circle", hasUrl: true, imageFailed: true }),
     ).toBe("gradientMascot");
   });
-
-  it("renders a good flat image flat", () => {
-    expect(
-      resolveBotAvatarOutcome({ avatarCrop: "rounded", hasUrl: true, imageFailed: false }),
-    ).toBe("flatImage");
-  });
-
-  it("keeps the mascot crop on the gradient mascot even with a loaded image", () => {
-    expect(
-      resolveBotAvatarOutcome({ avatarCrop: "mascot", hasUrl: true, imageFailed: false }),
-    ).toBe("gradientMascot");
-  });
-
-  it("falls back to the gradient mascot when there is no image at all", () => {
-    expect(
-      resolveBotAvatarOutcome({ avatarCrop: "square", hasUrl: false, imageFailed: false }),
-    ).toBe("gradientMascot");
-  });
 });

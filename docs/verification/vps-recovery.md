@@ -78,7 +78,7 @@ at a guessed local port gets no private desktop bridge until the server confirms
 ## Sleeping and waking an idle VPS computer
 
 ```sh
-pnpm exec vp test run apps/server/vps-idle.test.ts apps/server/vps-idle.e2e.test.ts scripts/control-dusk.test.ts
+pnpm exec vp test run apps/server/vps-lifecycle.test.ts apps/server/vps-idle.e2e.test.ts scripts/control-dusk.test.ts
 ```
 
 The default idle window is ten minutes. Settings may select five, ten or thirty

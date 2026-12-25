@@ -1,9 +1,8 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { isAbsolute } from "node:path";
 
-import { tailscaleCandidates, tailscaleEnvironment } from "./network-addresses.ts";
-import { throwawayWorkspace } from "../env-path.ts";
+import { searchPath, tailscaleCandidates, tailscaleEnvironment } from "./network-addresses.ts";
+import { findCliCandidates, throwawayWorkspace } from "../env-path.ts";
 
 export interface TailnetNode {
   userId: number;
@@ -23,12 +22,13 @@ export function tailscaleCli(dataDir: string): string | null {
   const named = process.env.DUSK_TAILSCALE_CLI?.trim();
   if (named) return named;
   if (throwawayWorkspace(dataDir)) return null;
-  return tailscaleCandidates().find((cli) => !isAbsolute(cli) || existsSync(cli)) ?? null;
+  return tailscaleCandidates().find((cli) => existsSync(cli)) ?? "tailscale";
 }
 
 export const cliCommand = (cli: string, args: string[]): [file: string, args: string[]] => /\.(?:ts|mjs|js)$/.test(cli) ? [process.execPath, [cli, ...args]] : [cli, args];
 
 function runJson(cli: string, args: string[]): Promise<unknown> {
+  if (findCliCandidates(cli, searchPath()).length === 0) return Promise.resolve(NO_ANSWER);
   const [file, argv] = cliCommand(cli, args);
   return new Promise((resolve) => {
     execFile(file, argv, { timeout: 5_000, killSignal: "SIGKILL", windowsHide: true, maxBuffer: 16 * 1024 * 1024, env: tailscaleEnvironment() }, (error, stdout) => {

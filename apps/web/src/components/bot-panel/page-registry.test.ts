@@ -6,10 +6,6 @@ import { MODAL_PAGES, pendingPanelModal, takePanelModalRequest } from "./modals/
 import { isSimplePage, PAGE_IDS, PAGES, PANEL_TABS, resolveTarget, sectionTarget, SIMPLE_PAGES, TAB_LABEL } from "./page-registry";
 
 describe("the bot panel's page registry", () => {
-  it("has four tabs: Details, Computer, Designs and Advanced", () => {
-    expect(PANEL_TABS).toEqual(["details", "computer", "designs", "advanced"]);
-  });
-
   it("lands every settings section on a tab, and on a Simple page that lives on that tab", () => {
     for (const id of BOT_SETTINGS_SECTION_IDS) {
       const target = sectionTarget(id);

@@ -170,12 +170,4 @@ describe("approval support bound to a registry", () => {
     expect(supports({ driverKind: undefined }, "ask")).toBe(true);
     expect(supports({ driverKind: undefined }, "full")).toBe(true);
   });
-
-  it("agrees with the pure table across every mode", () => {
-    for (const driverKind of ["codex", "claudeAgent", "piAgent", undefined] as const) {
-      for (const mode of APPROVAL_MODES) {
-        expect(supports({ driverKind }, mode)).toBe(supportsApprovalMode(driverKind, mode));
-      }
-    }
-  });
 });

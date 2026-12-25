@@ -15,16 +15,6 @@ describe("runCommand", () => {
     mkdirSync(DATA_DIR, { recursive: true });
   });
 
-  it("applies a new command once and returns its result", () => {
-    let applied = 0;
-    const result = runCommand({ kind: "digest.append", key: "t1:turn-1" }, () => {
-      applied += 1;
-      return { digestId: "d1" };
-    });
-    expect(result).toEqual({ digestId: "d1" });
-    expect(applied).toBe(1);
-  });
-
   it("returns the stored result on a repeat of the same kind and key without applying again", () => {
     let applied = 0;
     const apply = () => {

@@ -51,7 +51,7 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
         if (!allowLocalAuto) { ask(id); return; }
         draft.consent.acknowledgeLocalAuto = true;
       }
-      const { bot, warnings } = await createConfiguredBot(draft, undefined, undefined, undefined, undefined,
+      const { bot, warnings } = await createConfiguredBot(draft, undefined, undefined, undefined,
         team ? reportsToFor(null, draft.bot.section, state.bots, team) ?? undefined : undefined);
       announceNewBot(dispatch, bot, warnings, { template: ready.id });
       onAdded(bot);

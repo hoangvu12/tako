@@ -3,6 +3,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Rea
 import { useRereadOn } from "@/lib/list-changes";
 import { configWithOwnChoices, noteDeviceFacts, THIS_DEVICE, useDeviceFacts } from "@/lib/device-facts";
 import { apiOf, readDeviceInstances } from "@/lib/device-api";
+import type { EngineListRead } from "@/lib/engine-list-path";
 import { t } from "@/lib/i18n";
 import { OtherDeviceContext, type OtherDevice } from "@/lib/other-device";
 import { api, StoreContext, useStore, type Action, type AppState, type Bot } from "@/state/store";
@@ -41,8 +42,8 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot, "id" | "device" | 
   }
   const request = apiOf(id ?? THIS_DEVICE);
 
-  const refreshInstances = useCallback(async (options?: { reportErrors?: boolean; cached?: boolean }) => {
-    await readDeviceInstances(id ?? THIS_DEVICE, { fresh: !options?.cached }).catch((error) => { if (options?.reportErrors) throw error; });
+  const refreshInstances = useCallback(async (options?: { reportErrors?: boolean } & EngineListRead) => {
+    await readDeviceInstances(id ?? THIS_DEVICE, options ?? {}).catch((error) => { if (options?.reportErrors) throw error; });
   }, [id]);
   const refreshModels = useCallback(async (instanceId: string) => {
     const { instances } = await request(`/api/instances/${encodeURIComponent(instanceId)}/refresh-models`, { method: "POST" });

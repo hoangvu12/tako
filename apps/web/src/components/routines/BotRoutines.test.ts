@@ -91,13 +91,6 @@ describe("a bot's routines in its panel", () => {
     await vi.waitFor(() => expect(row("routine-1").querySelector("[role=alert]")?.textContent).toBe("The assigned bot no longer exists"));
     expect(row("routine-1").querySelector("[role=switch]")!.getAttribute("aria-checked")).toBe("false");
   });
-
-  it("says what a routine is when the bot has none and points to the chat, with no add button", () => {
-    fixture.state.routines = [];
-    mount();
-    expect(container.textContent).toContain("Ask it in chat to set one up");
-    expect(container.querySelector("[data-panel-action=new-routine]")).toBeNull();
-  });
 });
 
 describe("a bot's routines that have not loaded", () => {

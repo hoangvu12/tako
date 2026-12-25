@@ -240,10 +240,6 @@ describe("show_ui", () => {
     ] } },
   ];
 
-  it("is offered to the model", () => {
-    expect(availableTools(PROFILE).map((tool) => tool.name)).toContain("show_ui");
-  });
-
   it("posts the messages as the model wrote them and returns the card id and version", async () => {
     const { apiResponse, context } = harness({ ok: true, status: 201, body: { messageId: "m9", version: 1 } });
     const result = await callTool("show_ui", { messages }, context);

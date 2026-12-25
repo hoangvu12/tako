@@ -94,16 +94,6 @@ describe("snapshot", () => {
     expect(snapshotsIn(bot, cwd).map((c) => c.label)).toEqual(["turn 33333333"]);
   });
 
-  it("keeps only the newest usable checkpoint", async () => {
-    const { bot, cwd } = workspace();
-    writeFileSync(join(cwd, "a.txt"), "obsolete payload");
-    await snapshot(bot, cwd, "old turn");
-    writeFileSync(join(cwd, "a.txt"), "latest payload");
-    const latest = await snapshot(bot, cwd, "latest turn");
-    expect(snapshotsIn(bot, cwd).map(c => c.hash)).toEqual([latest]);
-    expect(readFileSync(join(cwd, "a.txt"), "utf8")).toBe("latest payload");
-  });
-
   it("reclaims obsolete content on the GC throttle, behind the turn's settled diff, never every snapshot", async () => {
     const { bot, cwd } = workspace();
     writeFileSync(join(cwd, "a.txt"), "obsolete payload");

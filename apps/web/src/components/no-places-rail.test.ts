@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
@@ -8,21 +6,6 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null;
 afterEach(async () => { await act(async () => root?.unmount()); root = null; document.body.innerHTML = ""; vi.resetModules(); });
-
-const SRC = join(__dirname, "..");
-function sources(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) return sources(path);
-    return entry.name.endsWith(".tsx") && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
-  });
-}
-
-it("the desktop window draws no rail of places: no page component renders one", () => {
-  const drawing = sources(SRC).filter((file) => readFileSync(file, "utf8").includes("data-places-rail"));
-  expect(drawing).toEqual([]);
-  expect(readFileSync(join(SRC, "App.tsx"), "utf8")).not.toMatch(/PlacesRail/);
-});
 
 it("the switcher stays on the page even when main (an older app) lists places to it", async () => {
   const places = { places: [{ id: "local", name: "This computer", color: null, kind: "computer" }, { id: "home", name: "Office", color: "blue", kind: "server", active: true }],

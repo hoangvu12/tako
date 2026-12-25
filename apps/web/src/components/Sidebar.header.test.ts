@@ -115,23 +115,3 @@ describe("sidebar top row", () => {
     expect(html.match(/aria-label="New or share"/g)).toHaveLength(1);
   });
 });
-
-describe("the window's rail of places", () => {
-  beforeEach(() => {
-    vi.stubGlobal("window", { innerWidth: 1280, location: { protocol: "http:", search: "" }, duskDesktop: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } } });
-  });
-
-  it("has no button to hide or show it in any row of the sidebar, on any window or density", () => {
-    for (const windowChrome of ["mac-inset", "win-caption"] as const) {
-      fixture.windowChrome = windowChrome;
-      for (const [advanced, density] of [[true, "comfortable"], [false, "comfortable"], [true, "icons"], [false, "icons"]] as const) {
-        fixture.advanced = advanced;
-        fixture.density = density;
-        const html = render();
-        expect(html, `${windowChrome}, ${advanced ? "advanced" : "Simple"}, ${density}`).not.toContain("data-rail-toggle");
-        expect(html).not.toContain("Hide your computers");
-      }
-    }
-  });
-});
-

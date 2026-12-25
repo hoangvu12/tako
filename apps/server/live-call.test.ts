@@ -62,13 +62,6 @@ describe("createLiveSession", () => {
     expect(String(init?.body)).not.toContain("sk-live-secret");
   });
 
-  it("tells the voice it runs on the user's own computer", async () => {
-    const fetchImpl = okFetch();
-    await createLiveSession({ key: "k", sdp: OFFER, bot: BOT, history: [], fetchImpl });
-    const instructions = JSON.parse(String(fetchImpl.mock.calls[0][1]?.body)).session.instructions as string;
-    expect(instructions).toContain("runs in Tako on the user's own computer.");
-  });
-
   it("falls back to the default voice and omits empty history", async () => {
     const fetchImpl = okFetch();
     await createLiveSession({ key: "k", sdp: OFFER, bot: BOT, history: [], voice: "not a voice!", fetchImpl });

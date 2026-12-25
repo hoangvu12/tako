@@ -83,23 +83,3 @@ export async function runPhoneSetup(
     }
   }
 }
-
-/** The URL is an origin, never the invitation carrying its one-time credential. */
-export function phonePairingInstructions(
-  phone: PhoneKind,
-  input: { origin: string | null; ready: boolean },
-): string[] {
-  const origin = input.origin ? normalizePhoneOrigin(input.origin) : null;
-  if (!input.ready || !origin) {
-    return ["Phone access is not ready yet. No phone QR should be shown until the HTTPS connection is verified.",
-      "Your local Tako can still be used on this computer."];
-  }
-  return [
-    phone === "ios"
-      ? "On iPhone or iPad, scan the QR with Camera to open Safari. If you already have the Tako iOS app, use its pairing scanner or paste the full pairing link there."
-      : "On Android, open the Tako app and scan the QR with its pairing scanner. The QR is an app link, so Camera will not open it in a browser.",
-    `Or open ${origin}/pair on your phone and enter the code.`,
-    "Choose Connect on the phone. Scanning a QR does not mean the phone is paired.",
-    "The code works once and expires after five minutes. This phone receives client access: chat and approvals, not settings or pairing administration.",
-  ];
-}

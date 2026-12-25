@@ -10,7 +10,7 @@ export interface ExportTranscriptOptions {
   includeTools?: boolean;
 }
 
-export function formatExportDate(date: Date): string {
+function formatExportDate(date: Date): string {
   try {
     return date.toLocaleString("en-US", {
       dateStyle: "long",
@@ -21,7 +21,7 @@ export function formatExportDate(date: Date): string {
   }
 }
 
-export function formatMessageTime(timestamp: number): string {
+function formatMessageTime(timestamp: number): string {
   try {
     return new Date(timestamp).toLocaleTimeString("en-US", {
       hour: "numeric",
