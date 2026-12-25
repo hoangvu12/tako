@@ -38,7 +38,7 @@ export function installMessageTimes(chat: HTMLElement): () => void {
 
   const reset = () => { start = null; mode = null; offset = 0; };
   const onStart = (event: TouchEvent) => {
-    reset();
+    onEnd();
     if (event.touches.length !== 1) return;
     const touch = event.touches[0]!;
     const target = event.target instanceof Element ? event.target : null;

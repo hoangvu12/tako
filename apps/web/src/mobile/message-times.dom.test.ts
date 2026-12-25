@@ -47,6 +47,23 @@ describe("dragging the chat to see each message's time", () => {
     stop();
   });
 
+  it("puts the transcript back when a second finger lands during the drag", () => {
+    document.body.innerHTML = `<div id="chat"><div role="log"><div data-message-row data-sent-at="1"><p id="text">hi</p></div></div></div>`;
+    const chat = document.getElementById("chat")!;
+    const stop = installMessageTimes(chat);
+    const fire = (type: string, touches: Array<{ clientX: number; clientY: number }>) =>
+      document.getElementById("text")!.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches }));
+    const log = chat.querySelector<HTMLElement>("[role='log']")!;
+    fire("touchstart", [{ clientX: 200, clientY: 300 }]);
+    fire("touchmove", [{ clientX: 150, clientY: 300 }]);
+    expect(log.style.transform).toBe("translateX(-50px)");
+    fire("touchstart", [{ clientX: 150, clientY: 300 }, { clientX: 250, clientY: 300 }]);
+    expect(log.style.transform).toBe("");
+    fire("touchend", []);
+    expect(log.style.transform).toBe("");
+    stop();
+  });
+
   it("leaves a drag from the left edge to the page's swipe back", () => {
     document.body.innerHTML = `<div id="chat"><div role="log"><div data-message-row data-sent-at="1"><p id="text">hi</p></div></div></div>`;
     const chat = document.getElementById("chat")!;
