@@ -238,7 +238,6 @@
 .settings-scrollbar > div:hover,
 .settings-scrollbar > div:active { background: color-mix(in srgb, var(--color-ink) 12%, transparent); }
 
-/* Native selects left inside a pane's own panel take the select pill's frame, so they sit in a row like Grok's. */
 .settings-dialog :is([role="combobox"], [role="switch"], [role="radio"], .ui-button, [data-settings-account] button, [data-settings-back]):focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
