@@ -6,6 +6,8 @@ const MAX_FILES = 30;
 const MAX_FILE_BYTES = SKILL_FILE_MAX_BYTES;
 const API = "https://api.github.com";
 class ImportLimitError extends Error {}
+/** A folder or file that isn't there, or a file too big to import: the walk goes on without it. */
+class SkippedError extends Error {}
 
 // One budget for the whole import, enforced while reading the stream.
 function boundedImportFetch(fetcher: typeof fetch): typeof fetch {
@@ -109,7 +111,7 @@ async function fetchListing(url: string, fetcher: typeof fetch): Promise<Content
   const response = await fetcher(url, {
     headers: { accept: "application/vnd.github+json", "user-agent": "Tako-skills" },
   });
-  if (!response.ok) throw new Error(`GitHub API ${response.status} for ${url}`);
+  if (!response.ok) throw new (response.status === 404 ? SkippedError : Error)(`GitHub API ${response.status} for ${url}`);
   return asEntries(CONTENT_LISTING.parse(await response.json()));
 }
 
@@ -130,10 +132,10 @@ async function fetchText(url: string, fetcher: typeof fetch): Promise<string> {
   assertPinnedRawUrl(url);
   // The raw host never redirects: error rather than follow one to an arbitrary host.
   const response = await fetcher(url, { headers: { "user-agent": "Tako-skills" }, redirect: "error" });
-  if (!response.ok) throw new Error(`download failed (${response.status})`);
+  if (!response.ok) throw new (response.status === 404 ? SkippedError : Error)(`download failed (${response.status})`);
   const text = await response.text();
   if (Buffer.byteLength(text, "utf8") > MAX_FILE_BYTES) {
-    throw new Error(`file is larger than the ${MAX_FILE_BYTES / 1024}KB import cap`);
+    throw new SkippedError(`file is larger than the ${MAX_FILE_BYTES / 1024}KB import cap`);
   }
   return text;
 }
@@ -159,7 +161,7 @@ async function skillNameFrom(entries: ContentEntry[], fetcher: typeof fetch): Pr
     const text = await fetchText(skillMd.download_url!, fetcher);
     return text.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1]?.match(/^name:\s*(.+)$/m)?.[1]?.trim();
   } catch (error) {
-    if (error instanceof ImportLimitError || (error instanceof Error && error.name === "TimeoutError")) throw error;
+    if (!(error instanceof SkippedError)) throw error;
     return undefined;
   }
 }
@@ -191,7 +193,7 @@ export async function discoverSkillDirs(target: Target, fetcher: typeof fetch): 
     try {
       children = await listDir(target, base, fetcher);
     } catch (error) {
-      if (error instanceof ImportLimitError || (error instanceof Error && error.name === "TimeoutError")) throw error;
+      if (!(error instanceof SkippedError)) throw error;
       continue;
     }
     if (children.some((entry) => entry.type === "file" && entry.name === "SKILL.md")) {
@@ -209,7 +211,7 @@ export async function discoverSkillDirs(target: Target, fetcher: typeof fetch): 
         const inner = await listDir(target, child.path, fetcher);
         if (inner.some((entry) => entry.type === "file" && entry.name === "SKILL.md") && (await isWanted(child.path, inner))) found.push(child.path);
       } catch (error) {
-        if (error instanceof ImportLimitError || (error instanceof Error && error.name === "TimeoutError")) throw error;
+        if (!(error instanceof SkippedError)) throw error;
       }
     }
   }
