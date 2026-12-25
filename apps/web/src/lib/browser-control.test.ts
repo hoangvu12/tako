@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { BROWSER_HAND_BACK_MS, BROWSER_TAKE_NOTICE_MS, createBrowserControl } from "./browser-control";
+import { BROWSER_HAND_BACK_MS, createBrowserControl } from "./browser-control";
 import type { PreviewStreamInput } from "./browser-stream-client";
 
 const deferred = () => {
@@ -31,7 +31,6 @@ function harness() {
   const options = {
     transport,
     owned: () => server.owned,
-    onTakeStatus: vi.fn(),
     onError: vi.fn(),
     onHalted: vi.fn(),
   };
@@ -79,7 +78,6 @@ describe("taking browser control implicitly", () => {
     await settle();
     expect(h.transport.take).not.toHaveBeenCalled();
     expect(h.transport.send).not.toHaveBeenCalled();
-    expect(h.options.onTakeStatus).not.toHaveBeenCalled();
   });
 
   it.each<[string, PreviewStreamInput]>([
@@ -103,31 +101,11 @@ describe("taking browser control implicitly", () => {
     await settle();
     expect(h.options.onError).toHaveBeenLastCalledWith(refused);
     expect(h.sent).toEqual([]);
-    expect(h.options.onTakeStatus).toHaveBeenLastCalledWith("");
     h.interact(lift); await settle();
     expect(h.transport.take).toHaveBeenCalledOnce();
     h.interact(press); await settle();
     expect(h.transport.take).toHaveBeenCalledTimes(2);
     expect(h.sent).toEqual([press]);
-  });
-
-  it("shows the waiting status only when the take outlasts 300ms", async () => {
-    vi.useFakeTimers();
-    const h = harness();
-    const take = deferred();
-    h.transport.take.mockImplementationOnce(() => take.promise);
-    h.interact(press);
-    expect(h.options.onTakeStatus).toHaveBeenLastCalledWith("pending");
-    vi.advanceTimersByTime(BROWSER_TAKE_NOTICE_MS - 1);
-    expect(h.options.onTakeStatus).not.toHaveBeenCalledWith("slow");
-    vi.advanceTimersByTime(1);
-    expect(h.options.onTakeStatus).toHaveBeenLastCalledWith("slow");
-    take.resolve(); await settle();
-    expect(h.options.onTakeStatus).toHaveBeenLastCalledWith("");
-    const quick = harness();
-    quick.interact(press); await settle();
-    vi.advanceTimersByTime(1_000);
-    expect(quick.options.onTakeStatus.mock.calls.map(([status]) => status)).toEqual(["pending", ""]);
   });
 
   it("drops what the person aimed at the page when the grant waited for the bot's own action", async () => {
@@ -138,12 +116,10 @@ describe("taking browser control implicitly", () => {
     h.interact(press, lift, key("keyDown"), navigate);
     take.resolve(); await settle();
     expect(h.sent).toEqual([navigate]);
-    expect(h.options.onTakeStatus).toHaveBeenLastCalledWith("stale");
     h.interact(key("keyUp"));
     expect(h.transport.send).toHaveBeenCalledOnce();
     h.interact(press);
     expect(h.transport.send).toHaveBeenLastCalledWith(press);
-    expect(h.options.onTakeStatus).toHaveBeenLastCalledWith("");
     expect(h.transport.take).toHaveBeenCalledOnce();
   });
 
@@ -152,12 +128,10 @@ describe("taking browser control implicitly", () => {
     h.transport.take.mockResolvedValueOnce({ waited: true });
     h.interact(back); await settle();
     expect(h.sent).toEqual([]);
-    expect(h.options.onTakeStatus).toHaveBeenLastCalledWith("stale");
     const quiet = harness();
     quiet.transport.take.mockResolvedValueOnce({ waited: true });
     quiet.interact({ type: "tabNew" }, hover); await settle();
     expect(quiet.sent).toEqual([{ type: "tabNew" }]);
-    expect(quiet.options.onTakeStatus).toHaveBeenLastCalledWith("");
   });
 
   it("keeps one toolbar action while a take waits, so repeated clicks do not pile up", async () => {
@@ -353,7 +327,6 @@ describe("handing browser control back", () => {
     vi.advanceTimersByTime(60_000); await settle();
     expect(h.transport.send).not.toHaveBeenCalled();
     expect(h.transport.release).not.toHaveBeenCalled();
-    expect(h.options.onTakeStatus.mock.calls.map(([status]) => status)).toEqual(["pending"]);
     h.interact(press); await settle();
     expect(h.transport.take).toHaveBeenCalledOnce();
   });

@@ -174,7 +174,6 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
         transport: client.transport,
         owned: () => controlRef.current?.controller === "you",
         mine: () => controlRef.current?.owned === true,
-        onTakeStatus: () => {},
         onError: setError,
         onHalted: () => setError(t("browser.input.tooSlow")),
       });

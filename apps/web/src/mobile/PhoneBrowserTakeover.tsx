@@ -163,7 +163,6 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
         transport: client.transport,
         owned: () => controlRef.current?.controller === "you",
         mine: () => controlRef.current?.owned === true,
-        onTakeStatus: () => {},
         onError: setError,
         onHalted: () => setError(t("browser.input.tooSlow")),
       });
