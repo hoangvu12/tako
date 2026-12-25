@@ -66,7 +66,7 @@ describe("a document as a file", () => {
   });
 
   it("keeps a web page's table a table, in a Word file and as a spreadsheet", async () => {
-    const page = { title: "Prices", kind: "html" as const, content: `<h1>Prices</h1><p>Per month.</p><table class="t"><caption>In euro</caption><thead><tr><th>Plan</th><th>Seats | places</th></tr></thead>
+    const page = { title: "Prices", kind: "html" as const, content: `<h1>Prices</h1><p>Per month.</p><table id="t"><caption>In euro</caption><thead><tr><th>Plan</th><th>Seats | places</th></tr></thead>
       <tbody><tr><td><b>Small</b></td><td>12</td></tr><tr><td>Large<br>team</td><td>30</td></tr></tbody></table><p>Ask us for more.</p>` };
     const word = await renderDocument(page, "docx", PRINTER);
     if ("error" in word) throw new Error(word.error);
