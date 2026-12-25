@@ -710,7 +710,7 @@ export function ModelPicker({
   );
 
   return (
-    <div ref={rootRef} className={cn(contained ? "w-full" : "relative", className)}>
+    <div ref={rootRef} aria-owns={open && !asRow ? menuId : undefined} className={cn(contained ? "w-full" : "relative", className)}>
       {rowTrigger ? rowTrigger : contained ? (
         <div className="flex items-center justify-between gap-4">
           {backup ? (
