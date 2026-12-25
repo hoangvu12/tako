@@ -1,7 +1,7 @@
 // bots.json is the only index of a person's bots: an empty list there reads as a fresh install, and the
 // first save (seeding Tako) would write over whatever was unreadable. So a good read leaves a copy beside the file,
 // and a bad one sets the file aside and comes back from that copy.
-import { chmodSync, copyFileSync, readFileSync } from "node:fs";
+import { chmodSync, copyFileSync, readFileSync, statSync } from "node:fs";
 import { basename } from "node:path";
 
 import { writeFileAtomicIfChanged } from "./atomic.ts";
@@ -21,6 +21,16 @@ export function setAsideUnreadable(file: string, now = Date.now): string | undef
     return aside;
   } catch {
     return undefined;
+  }
+}
+
+/** `existsSync` also answers false for a file behind a folder this process may not enter. */
+export function mayExist(file: string): boolean {
+  try {
+    statSync(file);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== "ENOENT";
   }
 }
 

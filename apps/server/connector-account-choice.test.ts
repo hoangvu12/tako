@@ -1,11 +1,11 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ConnectedAccount } from "../../packages/shared/connected-apps.ts";
 import { changeDefaultKeepingBots, type DefaultAccountDeps } from "./app-default-account.ts";
-import { createAccountChoiceRoutes, keepDefaultAccount, readAccountChoices, replaceBotAccounts, setAccountChoice } from "./connector-account-choice.ts";
+import { accountChoicesOrThrow, createAccountChoiceRoutes, keepDefaultAccount, readAccountChoices, replaceBotAccounts, setAccountChoice } from "./connector-account-choice.ts";
 import { PASS } from "./routes/table.ts";
 
 const dirs: string[] = [];
@@ -31,6 +31,13 @@ describe("account choices", () => {
     expect(aside.map((name) => readFileSync(join(dir, name), "utf8"))).toEqual([damaged]);
     expect(JSON.stringify(readAccountChoices(dir))).toContain("home");
     quiet.mockRestore();
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("does not take choices it is not allowed to read for none", () => {
+    const dir = fresh();
+    setAccountChoice({ slug: "gmail", accountId: "ca_work" }, dir);
+    chmodSync(dir, 0);
+    try { expect(() => accountChoicesOrThrow(dir)).toThrow("EACCES"); } finally { chmodSync(dir, 0o700); }
   });
 
   it("clearing a bot's pick leaves the app's default", () => {

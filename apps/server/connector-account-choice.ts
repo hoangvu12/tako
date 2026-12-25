@@ -1,13 +1,13 @@
 // Which connected account each app uses when it has more than one: a default per app, and a bot's own pick over it,
 // kept in the person's own data folder beside config.json.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
 import { listChanged } from "./list-changes.ts";
 import type { ConnectedAccount } from "../../packages/shared/connected-apps.ts";
 import { DATA_DIR } from "./config.ts";
-import { setAsideOrRefuse } from "./registry-file.ts";
+import { mayExist, setAsideOrRefuse } from "./registry-file.ts";
 import { PASS, type RouteHandler } from "./routes/table.ts";
 
 const BOT_ID = /^[\w-]{1,80}$/;
@@ -23,7 +23,7 @@ export type AccountChoices = z.infer<typeof choicesSchema>;
 const file = (dir: string) => join(dir, "connector-accounts.json");
 
 export function accountChoicesOrThrow(dir = DATA_DIR): AccountChoices {
-  if (!existsSync(file(dir))) return { defaults: {}, bots: {} };
+  if (!mayExist(file(dir))) return { defaults: {}, bots: {} };
   return choicesSchema.parse(JSON.parse(readFileSync(file(dir), "utf8")));
 }
 

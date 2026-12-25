@@ -1,11 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { z } from "zod";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "./browser-sites.ts";
-import { setAsideOrRefuse } from "./registry-file.ts";
+import { mayExist, setAsideOrRefuse } from "./registry-file.ts";
 
 function keyIn(file: string): string | null {
   try {
@@ -45,7 +45,7 @@ export class SealedFile<T> {
   }
 
   exists(): boolean {
-    return existsSync(this.file);
+    return mayExist(this.file);
   }
 
   read(): T {
@@ -68,7 +68,7 @@ export class SealedFile<T> {
     if (!this.cache && !this.unreadable) this.read();
     if (!this.unreadable) return;
     if (this.exists()) setAsideOrRefuse(this.file);
-    if (typeof this.key === "string" && existsSync(this.key)) setAsideOrRefuse(this.key);
+    if (typeof this.key === "string" && mayExist(this.key)) setAsideOrRefuse(this.key);
     this.unreadable = false;
   }
 

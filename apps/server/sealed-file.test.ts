@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
@@ -32,6 +32,18 @@ it.each([
   writeFileSync(join(dir, "notes-key"), key!);
   renameSync(join(dir, aside), join(dir, "notes.enc"));
   expect(open().read()).toEqual(["old"]);
+});
+
+it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("keeps a file it was not allowed to read, and its key, when it saves after access is back", () => {
+  open().write(["old"]);
+  const [sealed, key] = ["notes.enc", "notes-key"].map((name) => readFileSync(join(dir, name)));
+  const file = open();
+  chmodSync(dir, 0);
+  try { expect(file.read()).toEqual([]); } finally { chmodSync(dir, 0o700); }
+  file.write(["new"]);
+  const aside = readdirSync(dir).filter((name) => name.includes(".unreadable-")).sort();
+  expect(aside).toEqual([expect.stringMatching(/^notes-key\./), expect.stringMatching(/^notes\.enc\./)]);
+  expect(aside.map((name) => readFileSync(join(dir, name)))).toEqual([key, sealed]);
 });
 
 it("reads the file again once what stopped it has passed", () => {

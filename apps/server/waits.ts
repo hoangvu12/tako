@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { z } from "zod";
@@ -9,7 +9,7 @@ import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { startDueTimer, type DueTimer } from "./due-timer.ts";
 import { localIso } from "./local-time.ts";
-import { setAsideOrRefuse } from "./registry-file.ts";
+import { mayExist, setAsideOrRefuse } from "./registry-file.ts";
 import {
   expandHome,
   fetchPageText,
@@ -180,7 +180,7 @@ export class WaitManager {
       processes: () => listProcesses(),
       ...options.probes,
     };
-    if (existsSync(this.file)) this.load();
+    if (mayExist(this.file)) this.load();
     this.savedOpen = openWaitIds(this.waits);
   }
 
@@ -472,7 +472,7 @@ export class WaitManager {
   }
 
   private save(): void {
-    if (this.unreadable && existsSync(this.file)) setAsideOrRefuse(this.file);
+    if (this.unreadable && mayExist(this.file)) setAsideOrRefuse(this.file);
     this.unreadable = false;
     mkdirSync(dirname(this.file), { recursive: true });
     writeFileAtomic(this.file, JSON.stringify({ version: 1, waits: this.waits }, null, 2), { mode: 0o600 });

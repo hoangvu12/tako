@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -114,6 +114,19 @@ describe("WaitManager", () => {
     await h.create({ kind: "file_exists", path: "/x/c" }, { label: "the photo" });
     const aside = readdirSync(dirname(h.file)).filter((name) => name.startsWith("waits.json.unreadable-"));
     expect(aside.map((name) => readFileSync(join(dirname(h.file), name), "utf8"))).toEqual([damaged]);
+    said.mockRestore();
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("keeps the file aside when it was not allowed to read it", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const h = harness();
+    await h.create({ kind: "file_exists", path: "/x/a" });
+    const saved = readFileSync(h.file, "utf8");
+    chmodSync(dirname(h.file), 0);
+    try { h.reload(); } finally { chmodSync(dirname(h.file), 0o700); }
+    await h.create({ kind: "file_exists", path: "/x/b" }, { label: "the invoice" });
+    const aside = readdirSync(dirname(h.file)).filter((name) => name.startsWith("waits.json.unreadable-"));
+    expect(aside.map((name) => readFileSync(join(dirname(h.file), name), "utf8"))).toEqual([saved]);
     said.mockRestore();
   });
 
