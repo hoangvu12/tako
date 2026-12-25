@@ -12,7 +12,7 @@ const SEARCH = readFileSync(join(import.meta.dirname, "fixtures", "session-searc
 const call: XCall = { botId: "bot-1", threadId: "t-1", credential: null };
 const TARGET = { key: "bot:bot-1", session: "bot-bot-1" };
 const dirs: string[] = [];
-afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => { vi.useRealTimers(); for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 function setup(options: { page?: (url: string) => { url: string; responses: Array<{ name: string; status: number; body: string }> }; use?: "on" | "off"; answer?: "allow" | "deny" | "timeout" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "x-session-"));
@@ -85,8 +85,12 @@ describe("X sign-in route", () => {
     read.mockImplementationOnce((_target, request) => new Promise((resolve) => {
       finishFirst = () => resolve({ url: request.url, responses: [{ name: "SearchTimeline", status: 200, body: SEARCH }] });
     }));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const client = new XRouter({ providers: [], session: provider, timeoutMs: { session: 20 } }).client(call);
-    await Promise.all(["first", "waiting"].map((query) => expect(client.search({ query, sort: "latest", limit: 5 })).rejects.toMatchObject({ code: "unavailable" })));
+    const givenUp = Promise.all(["first", "waiting"].map((query) => expect(client.search({ query, sort: "latest", limit: 5 })).rejects.toMatchObject({ code: "unavailable" })));
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(20);
+    await givenUp;
     finishFirst();
     await provider.search!({ query: "next", sort: "latest", limit: 5 }, call);
     expect(read.mock.calls.map(([, request]) => new URL(request.url).searchParams.get("q"))).toEqual(["first", "next"]);
