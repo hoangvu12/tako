@@ -230,6 +230,11 @@ describe("Settings → Logins", () => {
     await click("Connect 1Password");
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(document.body.querySelector('[data-panel-modal="onepassword"] [role=alert]')!.textContent).toBe("1Password did not accept the token.");
+    await click("Cancel");
+    await openOnePassword();
+    const reopened = [...document.body.querySelectorAll('[data-panel-modal="onepassword"]')].find((dialog) => !dialog.closest("[data-leaving]"))!;
+    expect(reopened.querySelector<HTMLInputElement>('input[name="onePasswordToken"]')!.value).toBe("");
+    expect(reopened.querySelector("[role=alert]")).toBeNull();
   });
 
   it("says the logins couldn't be loaded while the server doesn't answer, and shows them on Try again", async () => {

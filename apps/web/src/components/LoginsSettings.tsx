@@ -506,7 +506,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
   const [error, setError] = useState<string | null>(null);
   // New item → 1Password opens the token dialog; nothing about 1Password shows until it is connected.
   const [seenNonce, setSeenNonce] = useState(openNonce);
-  if (openNonce !== seenNonce) { setSeenNonce(openNonce); setConnecting(true); }
+  if (openNonce !== seenNonce) { setSeenNonce(openNonce); setToken(""); setError(null); setConnecting(true); }
   const run = async (kind: NonNullable<typeof busy>, work: () => Promise<OnePasswordStatus>) => {
     if (busy) return;
     setBusy(kind);
