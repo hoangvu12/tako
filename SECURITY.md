@@ -2,7 +2,8 @@
 
 ## Report a vulnerability
 
-Email **security@dusk.bot**. Please do not open a public issue, pull request or discussion for a security problem.
+Report it privately on GitHub: [Report a vulnerability](https://github.com/hoangvu12/tako/security/advisories/new). Please
+do not open a public issue or pull request for a security problem.
 
 Include:
 
@@ -20,8 +21,5 @@ public disclosure with us. There is no bug bounty yet.
 
 ## Scope
 
-dusk.bot (including the dashboard and API) and the Tako desktop and phone apps.
+The Tako desktop and phone apps, the server and the CLI.
 Denial of service, social engineering and third-party providers are out of scope.
-
-The full policy, including safe harbour for good-faith research, is at [dusk.bot/security](https://dusk.bot/security)
-([source](docs/legal/security.md)). Machine-readable contact details: [security.txt](https://dusk.bot/.well-known/security.txt).
