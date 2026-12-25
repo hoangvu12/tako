@@ -13,8 +13,6 @@ export interface ConfigStatus {
   /** config.json could not be read: `lastGood` says its last good copy is in use, otherwise the defaults are. Absent or
    * null while it reads fine. */
   configFile?: { file: string; reason: string; lastGood: boolean } | null;
-  /** The workspace's banner picture (GET /api/workspace/banner), by a version that changes with it; null without one. */
-  workspaceBanner?: import("@/lib/place-banner").BannerSummary | null;
   /** The server reads chats, documents and files a message points at with @; absent on an older server.
    * `files`: this person may point at the bot's files (the owner or an admin). */
   references?: { files: boolean };
@@ -49,8 +47,7 @@ export interface ConfigStatus {
     idleTimeoutMinutes?: 0 | 5 | 10 | 30;
     workspaceShared?: boolean;
   };
-  /** Per-call ceiling (minutes) for a bot's MCP tools. Absent from servers
-   * older than the setting; read it with mcpCallTimeoutMinutes(). */
+  /** Per-call ceiling (minutes) for a bot's MCP tools. Absent from servers older than the setting. */
   mcp?: { callTimeoutMinutes: number };
   /** Workspace defaults for new bots; absent effort = no level is sent. */
   newBots?: { effort?: EffortLevel };
@@ -110,9 +107,6 @@ export interface ConfigStatus {
   /** Named browser sessions any bot can be pointed at. */
   browserProfiles?: BrowserProfile[];
   offersThisComputer?: boolean;
-  /** A Team Cloud: the team this server is the home of, and the Plan page (Tako cloud) where its people and plan
-   * are managed. Absent everywhere else. */
-  team?: { id: string; name: string; cloudPage?: string };
 }
 
 export interface BrowserEngineSummary {
@@ -166,6 +160,6 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     onboarding: frame.onboarding,
     browserEngine: frame.browserEngine,
     browserProfiles: frame.browserProfiles,
-    ...(frame.configFile ? { configFile: frame.configFile } : {}), ...(frame.team ? { team: frame.team } : {}), ...(frame.workspaceBanner ? { workspaceBanner: frame.workspaceBanner } : {}),
+    ...(frame.configFile ? { configFile: frame.configFile } : {}),
   };
 }

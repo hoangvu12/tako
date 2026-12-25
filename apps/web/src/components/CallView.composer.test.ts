@@ -125,7 +125,6 @@ describe("composer call button", () => {
     expect(button.props["aria-controls"]).toBeTruthy();
     expect(html).toContain("Call unavailable");
     expect(html).toContain("Set up voice");
-    expect(html).not.toContain("open agent settings");
     expect(html).toMatch(/role="group" data-call-popover="" aria-label="Call unavailable" class="[^"]*\bbottom-full\b/);
     button.props.onClick!();
     expect(fixture.startCall).not.toHaveBeenCalled();

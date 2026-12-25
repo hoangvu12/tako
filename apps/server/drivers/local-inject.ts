@@ -107,10 +107,6 @@ export function localHost(id: string): LocalHost | undefined {
   return HOST_BY_ID.get(id);
 }
 
-export function injectedApiModel(id: string | null | undefined): string | null {
-  return decodeInjectId(id)?.model ?? null;
-}
-
 /** Claude Code's settings.model is its last slug and not host-encoded, so a Custom pick of it maps
  * here instead of demanding /login. */
 export function resolveInjectId(

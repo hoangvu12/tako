@@ -269,10 +269,3 @@ export const OPENED_THREAD_PROMPT =
 export function workspacePrompt(chief: boolean): string {
   return chief ? " As a Chief you also make bots (create_bot, from a ready-made template in list_team_library or written fresh) and delete them (propose_bot_deletion)." : "";
 }
-
-export function mentionPrompt(tagged: ReadonlyArray<{ id: string; name: string }>): string {
-  if (!tagged.length) return "";
-  return ` The user tagged ${tagged
-    .map((t) => `@${t.name} (bot_id ${t.id})`)
-    .join(" and ")} in their message. If they assigned independent work, use coordinate_bots; each bot's answer wakes you. For a quick question, use coordinate_bots with consult: true, and mode "wait" if this turn needs the answer.`;
-}

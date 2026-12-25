@@ -4,11 +4,13 @@ import type { DeviceLink } from "../device-link/link.ts";
 import { startHomeIndex } from "./device.ts";
 import type { IndexView } from "./rows.ts";
 
+type Answer = IndexView | { unchanged: true };
+
 const SCOUT_ON_LAPTOP: IndexView = {
   version: 1, devices: [{ id: "self", name: "Self", alwaysOn: true }], bots: [{ id: "scout", owner: "laptop", name: "Scout" }], threads: [], order: [], sections: [],
 };
 
-function indexWith(home: () => string, readFrom: (home: string) => Promise<IndexView>, { online = [], laterFrom = () => new Promise<IndexView>(() => {}) }: { online?: string[]; laterFrom?: () => Promise<IndexView> } = {}) {
+function indexWith(home: () => string, readFrom: (home: string) => Promise<IndexView>, { online = [], laterFrom = () => new Promise<Answer>(() => {}) }: { online?: string[]; laterFrom?: () => Promise<Answer> } = {}) {
   const link = {
     id: "self", devices: () => online.map((id) => ({ id, online: true, self: false })), hasLeft: () => false, onLeftChanged: () => {},
     call: (from: string, _route: unknown, { after }: { after: number }) => (after ? laterFrom() : readFrom(from)),
@@ -63,5 +65,26 @@ describe("reading Home's list at once", () => {
     expect(done).toBe(false);
     await vi.advanceTimersByTimeAsync(200);
     expect(done).toBe(true);
+  });
+
+  it("does not take a first Home's late \"unchanged\" for the list a second Home sent since", async () => {
+    let home = "first";
+    const waiting: Array<(answer: Answer) => void> = [];
+    let firstAnswers = true;
+    const index = indexWith(() => home, async (from) => {
+      if (from === "first" && !firstAnswers) return new Promise<IndexView>(() => {});
+      return { ...SCOUT_ON_LAPTOP, bots: [{ id: from, owner: "laptop", name: from }] };
+    }, { laterFrom: () => new Promise((resolve) => { waiting.push(resolve); }) });
+    await vi.advanceTimersByTimeAsync(0);
+    home = "second";
+    await vi.advanceTimersByTimeAsync(300);
+    expect(index.lastRead()?.bots[0]).toMatchObject({ id: "second" });
+    firstAnswers = false;
+    home = "first";
+    await vi.advanceTimersByTimeAsync(300);
+
+    waiting[0]!({ unchanged: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(index.gap()).toBe("home-unreachable");
   });
 });

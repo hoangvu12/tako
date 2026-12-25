@@ -1,9 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
-import { defaultModelDir, groupOf, isHearModel, MODEL_FILES, ModelStore, PARAKEET_FILES, TOTAL_BYTES, type ModelFile } from "./models.ts";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { defaultModelDir, groupOf, isHearModel, MODEL_FILES, ModelStore, PARAKEET_FILES, RUNTIME_FILES, TOTAL_BYTES, type ModelFile } from "./models.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -37,11 +38,12 @@ function server(opts: { honourRange?: boolean; corrupt?: boolean } = {}) {
 describe("ModelStore", () => {
   it("pins every file to a revision and a hash", () => {
     for (const entry of MODEL_FILES) {
-      expect(entry.url).toMatch(/\/(?:resolve|[0-9a-f]{40})\/|\/[0-9a-f]{40}\//);
+      if (groupOf(entry) === "runtime") expect(entry.url).toContain("1.31.1");
+      else expect(entry.url).toMatch(/\/[0-9a-f]{40}\//);
       expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/);
       expect(entry.bytes).toBeGreaterThan(0);
     }
-    expect(TOTAL_BYTES).toBeLessThan(180 * 1024 * 1024);
+    expect(TOTAL_BYTES).toBeLessThan(200 * 1024 * 1024);
   });
 
   it("downloads, verifies and reports ready", async () => {
@@ -82,23 +84,71 @@ describe("ModelStore", () => {
     const { fetchImpl } = server({ corrupt: true });
     const store = new ModelStore({ dir, fetchImpl, files: [file] });
     await expect(store.ensure()).rejects.toThrow(/did not match/);
-    expect(store.status()).toMatchObject({ phase: "failed" });
+    expect(store.status()).toMatchObject({ phase: "failed", offline: false });
     expect(store.has(file.path)).toBe(false);
   }, 20_000);
 
-  it("keeps the multilingual hearing model out of the built-in set and its background prefetch", () => {
+  it("keeps the multilingual hearing model out of the built-in set", () => {
     const builtIn = new Set(MODEL_FILES.map((entry) => entry.path));
-    for (const entry of PARAKEET_FILES) {
+    const own = PARAKEET_FILES.filter((entry) => !RUNTIME_FILES.includes(entry));
+    for (const entry of own) {
       expect(builtIn.has(entry.path)).toBe(false);
       expect(groupOf(entry)).toBe("hear");
       expect(entry.url).toMatch(/\/resolve\/[0-9a-f]{40}\//);
       expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/);
     }
-    expect(PARAKEET_FILES.map((entry) => path.basename(entry.path)).sort()).toEqual(["decoder_joint-model.int8.onnx", "encoder-model.int8.onnx", "nemo128.onnx", "vocab.txt"]);
+    expect(own.map((entry) => path.basename(entry.path)).sort()).toEqual(["decoder_joint-model.int8.onnx", "encoder-model.int8.onnx", "nemo128.onnx", "vocab.txt"]);
     expect(TOTAL_BYTES).toBe(MODEL_FILES.reduce((sum, entry) => sum + entry.bytes, 0));
-    expect(TOTAL_BYTES).toBeLessThan(180 * 1024 * 1024);
     expect(isHearModel("parakeet-v3")).toBe(true);
     expect(isHearModel("whisper")).toBe(false);
+  });
+
+  it("keeps the one file it needs from an archive, and counts the archive's own bytes", async () => {
+    const dir = scratch();
+    const library = Buffer.from("a native library ".repeat(500));
+    mkdirSync(path.join(dir, "release", "lib"), { recursive: true });
+    writeFileSync(path.join(dir, "release", "lib", "lib.so.1.31.1"), library);
+    writeFileSync(path.join(dir, "release", "readme"), "not kept");
+    execFileSync("tar", ["-czf", path.join(dir, "release.tgz"), "-C", dir, "release"]);
+    const archive = readFileSync(path.join(dir, "release.tgz"));
+    const packed: ModelFile = { path: "runtime/lib.so.1", url: "https://models.example/release.tgz", bytes: archive.length, sha256: createHash("sha256").update(archive).digest("hex"), tarGz: { keep: "release/lib/lib.so.1.31.1", keptBytes: library.length } };
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const store = new ModelStore({ dir, files: [packed, file], fetchImpl: async (url) => {
+      if (url === packed.url) return new Response(archive, { status: 200 });
+      await held;
+      return new Response(body, { status: 200 });
+    } });
+    expect(store.ready("speak")).toBe(false);
+    const running = store.ensure();
+    await vi.waitFor(() => expect(store.status()).toMatchObject({ phase: "downloading", received: archive.length, total: archive.length + body.length }));
+    release();
+    await running;
+    expect(readFileSync(path.join(dir, "runtime", "lib.so.1"))).toEqual(library);
+    expect(readdirSync(path.join(dir, "runtime"))).toEqual(["lib.so.1"]);
+    expect(new ModelStore({ dir, files: [packed, file] }).status().phase).toBe("ready");
+  });
+
+  it("says when there is no connection, and gives up one that goes quiet", async () => {
+    const unplugged = new ModelStore({ dir: scratch(), files: [file], fetchImpl: async () => { throw new TypeError("fetch failed"); } });
+    const quiet = new ModelStore({ dir: scratch(), files: [file], abortAfterSilentMs: 50, fetchImpl: async () => new Response(new ReadableStream({ start: (stream) => stream.enqueue(body.subarray(0, 100)) }), { status: 200 }) });
+    await Promise.all([unplugged, quiet].map((store) => expect(store.ensure()).rejects.toThrow(/no connection/)));
+    for (const store of [unplugged, quiet]) expect(store.status()).toMatchObject({ phase: "failed", offline: true });
+  }, 20_000);
+
+  it("downloads the runtime once when both hearing models are asked for together, and leaves it when one is removed", async () => {
+    const dir = scratch();
+    const shared: ModelFile = { ...file, path: "runtime/shared.bin" };
+    const { fetchImpl, calls } = server();
+    const one = new ModelStore({ dir, fetchImpl, files: [shared, { ...file, path: "moonshine/a.bin" }] });
+    const other = new ModelStore({ dir, fetchImpl, files: [shared, { ...file, path: "parakeet/b.bin" }] });
+    await Promise.all([one.ensure(), other.ensure()]);
+    expect(calls).toHaveLength(3);
+    other.removeModelsKeepingRuntime();
+    expect(other.ready("hear")).toBe(false);
+    expect(one.ready("hear")).toBe(true);
+    rmSync(path.join(dir, shared.path));
+    expect(one.status()).toMatchObject({ phase: "missing", hear: false });
   });
 
   it("removes a store's files, part files included, but not while it downloads", async () => {
@@ -109,14 +159,14 @@ describe("ModelStore", () => {
     await store.ensure();
     expect(store.ready("hear")).toBe(true);
     writeFileSync(path.join(dir, `${hearing.path}.part`), "x");
-    store.remove();
+    store.removeModelsKeepingRuntime();
     expect(store.ready("hear")).toBe(false);
     expect(store.has(`${hearing.path}.part`)).toBe(false);
     expect(store.status()).toEqual({ phase: "missing", hear: false, speak: true });
     let release: (value: Response) => void = () => {};
     const slow = new ModelStore({ dir, files: [hearing], fetchImpl: () => new Promise<Response>((resolve) => { release = resolve; }) });
     const running = slow.ensure();
-    expect(() => slow.remove()).toThrow(/still running/);
+    expect(() => slow.removeModelsKeepingRuntime()).toThrow(/still running/);
     release(new Response(body, { status: 200 }));
     await running;
   });

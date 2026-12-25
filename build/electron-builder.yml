@@ -174,10 +174,8 @@ win:
     signingHashAlgorithms: [sha256]
 
 nsis:
-  # the app archive inside the installer is packed non-solid with a 1 MB dictionary (app-builder-lib 26
-  # configureDifferentialAwareArchiveOptions), so files that did not change keep their bytes and an update fetches only
-  # what changed.
-  differentialPackage: true
+  # true makes app-builder-lib 26 pack the app archive non-solid with a 1 MB dictionary (configureDifferentialAwareArchiveOptions)
+  differentialPackage: false
   # build/installerSidebar.bmp, uninstallerSidebar.bmp and installerHeader.bmp are picked up
   # by name, but electron-builder 26 shows them only on the assisted installer's pages; oneClick never draws them
   oneClick: true
@@ -222,9 +220,19 @@ linux:
 deb:
   packageCategory: utils
   priority: optional
-  # Add the narrow browser policy's parser without replacing Electron's
-  # default shared-library dependencies.
-  fpm: ["--depends", "apparmor"]
+  # This list replaces electron-builder's default one, which lacks libgbm1 and libasound2. Debian 13 and Ubuntu 24.04 have
+  # libasound2 as libasound2t64; it comes first because on Ubuntu 24.04 liboss4-salsa-asound2 also answers to libasound2.
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - xdg-utils
+    - libatspi2.0-0
+    - libsecret-1-0
+    - libgbm1
+    - libasound2t64 | libasound2
+    - apparmor
+  fpm: ["--deb-compression-level", "6"]
   # dpkg can preserve legacy directory modes during an upgrade.
   afterInstall: build/linux-after-install.sh
   afterRemove: build/linux-after-remove.sh

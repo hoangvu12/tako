@@ -86,7 +86,6 @@ describe("bot-first sidebar", () => {
         ? `width="${size}" height="${size}"`
         : `width:${size}px;height:${size}px`);
       // Simple draws its mascot at the 36px it takes in the row, as grok does.
-      if (!advanced && density === "comfortable") expect(markup).not.toContain("-m-[3px]");
     }
   });
 
@@ -175,7 +174,6 @@ describe("bot-first sidebar", () => {
     noteTurnEvent({ eventId: "e1", provider: "claudeAgent", threadId: "leads", createdAt: "2026-10-28T12:00:00.000Z", turnId: "t1",
       type: "turn.progress", activity: "command", itemId: "c1", target: "scrape.py", quiet: { kind: "busy" } } as RuntimeEvent);
     const working = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)));
-    expect(working, "the row's second line keeps its height: no taller dots").not.toContain("h-[1.5em]");
     expect(working, "the row says the step alone, not how it is doing").not.toContain("Busy, no output yet");
     if (!advanced) {
       // grok's working row keeps its last words; the mascot is what works
@@ -207,11 +205,9 @@ describe("bot-first sidebar", () => {
   it("rings a focused row inside its edge in both modes", () => {
     const simple = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [] })));
     expect(simple.match(/focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-focus/g)).toHaveLength(1);
-    expect(simple).not.toContain("focus-visible:ring-accent/60");
     fixture.advanced = true;
     const advanced = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [] })));
     expect(advanced).toContain("focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-focus");
-    expect(advanced).not.toContain("focus-visible:ring-accent/60");
   });
 
   it("hides even the selected Simple row's actions until keyboard focus or touch, where Advanced keeps them shown", () => {

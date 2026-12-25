@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { AVATAR_SKINS, AVATAR_TILES, avatarDistance, avatarLightness, avatarReadable, drawUserAvatar, newAvatarSeed, parseUserAvatarChoice, seededRandom, userAvatarFace } from "./user-avatar";
+import { AVATAR_SKINS, AVATAR_TILES, avatarDistance, avatarLightness, avatarReadable, drawUserAvatar, parseUserAvatarChoice, userAvatarFace } from "./user-avatar";
 
 describe("user avatars", () => {
   it("draw the same head for the same seed, and thousands of different heads", () => {
@@ -44,8 +44,6 @@ describe("user avatars", () => {
     expect(parseUserAvatarChoice("drawn")).toBe("drawn");
     expect(parseUserAvatarChoice("g:k3x9a0bz")).toBe("g:k3x9a0bz");
     for (const bad of ["", "g:", "g:UP", "g:a/b", `g:${"a".repeat(17)}`, "https://example.test/a.png", 7, null]) expect(parseUserAvatarChoice(bad)).toBeNull();
-    const seed = newAvatarSeed(seededRandom("x"));
-    expect(parseUserAvatarChoice(`g:${seed}`)).toBe(`g:${seed}`);
   });
 
   it("show the sign-in photo by default, a picked drawing over it, and the account id's drawing only without a photo or by choice", () => {

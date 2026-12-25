@@ -150,7 +150,6 @@ describe("engines set up with a key in Settings", () => {
     expect(markup).toContain('data-key-row="openaiCompat"');
     expect(markup).not.toContain("Open API keys");
     expect(markup).not.toContain("settings → API keys");
-    expect(markup).not.toContain("Open install in Terminal");
     expect(markup).not.toContain("config.json");
   });
 
@@ -259,18 +258,15 @@ describe("install from Settings on the server", () => {
     });
     const standalone = render(opencode({ standalone: { version: "1.19.4", downloadBytes: 79_667_571 } }));
     expect(standalone).toContain("Install OpenCode here");
-    expect(standalone).not.toContain("Requires Node.js");
     // No npm on the server, so no npm command to paste into a terminal.
     expect(standalone).not.toContain("npm install -g opencode-ai");
     // Decimal megabytes, as macOS and Windows show file sizes: 79,667,571 bytes is about 80 MB.
     expect(standalone).toContain("About 80 MB download");
     expect(render(opencode({ standalone: { version: "1.19.4", downloadBytes: 64_291_659 } }))).toContain("About 64 MB download");
     const withNpm = render(opencode({ standalone: { version: "1.19.4", downloadBytes: 79_667_571 }, package: "opencode-ai" }));
-    expect(withNpm).not.toContain("Prefer a terminal?");
     expect(withNpm).not.toContain("npm install -g opencode-ai");
     const neither = render(opencode());
     expect(neither).not.toContain("Install OpenCode here");
-    expect(neither).not.toContain("Requires Node.js");
   });
 
   it("finishes the app's own signed-out copy in the app, never in a terminal", () => {
@@ -310,7 +306,6 @@ describe("install from Settings on the server", () => {
     vi.stubGlobal("window", { takoDesktop: { platform: "linux" } });
     const withServer = renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineUpdateNotice, { update, instance: npmEngine({ state: "available", authenticated: true }) })));
     expect(withServer).toContain("Update Kimi here");
-    expect(withServer).not.toContain("Prefer a terminal?");
     const without = renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineUpdateNotice, { update, instance: npmEngine({ state: "available", authenticated: true }, false) })));
     expect(without).not.toContain("Update Kimi here");
     expect(without).toContain("npm install -g kimi-fixture@latest");

@@ -176,10 +176,10 @@ function watching(key: string, ambient: AmbientBot, watch: Watch, viewed: boolea
   return watch.watched.get(id) === key ? { ...ambient, quiet: true } : ambient;
 }
 
-export function ambientSnapshot(bots: Bot[], instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, lang: string, watch?: Watch, viewing?: AmbientViewing | null, welcoming?: string | null): AmbientSnapshot {
+export function ambientSnapshot(bots: Bot[], instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, lang: string, watch?: Watch, viewing?: AmbientViewing | null): AmbientSnapshot {
   const shown = bots.filter((bot) => !bot.hidden && !bot.movedTo);
   const viewedOf = (id: string) => (viewing?.botId === id ? viewing.limit : 0);
-  const listed = shown.filter((bot) => !bot.sidebarHidden && bot.id !== welcoming);
+  const listed = shown.filter((bot) => !bot.sidebarHidden);
   const own = myDefaultBot(listed);
   const main = chiefFor(listed) ?? own ?? listed[0];
   return {
