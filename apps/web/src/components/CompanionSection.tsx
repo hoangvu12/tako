@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { t } from "@/lib/i18n";
 import {
   PhoneSetupFlowView,
@@ -57,6 +57,11 @@ export function CompanionSection() {
   const pairingFlow = useRef<HTMLDivElement>(null);
   const sub = useSubPage();
   const advancedPage = sub.at === PHONE_ADVANCED_PAGE;
+  useEffect(() => {
+    if (!advancedPage || !(c.localFallback || c.tailscaleFallback)) return;
+    pairingFlow.current?.scrollIntoView({ block: "start" });
+    pairingFlow.current?.focus({ preventScroll: true });
+  }, [advancedPage, c.localFallback, c.tailscaleFallback]);
   const phones = (
     <div hidden={advancedPage} className={advancedPage ? undefined : "contents"}><MobilePairingCard thisComputer={c} /></div>
   );
@@ -107,13 +112,7 @@ export function CompanionSection() {
               <button
                 type="button"
                 disabled={c.busy}
-                onClick={() => {
-                  c.useTailscale();
-                  window.requestAnimationFrame(() => {
-                    pairingFlow.current?.scrollIntoView({ block: "start" });
-                    pairingFlow.current?.focus({ preventScroll: true });
-                  });
-                }}
+                onClick={c.useTailscale}
                 className="ui-button"
               >
                 {t("settings.w6.phone.pair")}

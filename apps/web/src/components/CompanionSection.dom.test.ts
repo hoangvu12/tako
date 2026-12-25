@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
 import { CompanionSection } from "./CompanionSection";
+import { SubPageContext } from "./ListRows";
+import { PHONE_ADVANCED_PAGE } from "./settings-page-ids";
 import type { CompanionState } from "./PhoneSetupFlow";
 
 const linked = (id: string, name: string) => ({ id, name, platform: "android", createdAt: 1, lastSeenAt: Date.now(), expiresAt: Date.now() + 86_400_000, push: null });
@@ -82,4 +84,28 @@ it("still lists a phone paired only with this computer, to change or remove", as
   expect(on("Browser control access for Old phone")).toEqual(["true"]);
   await press("Remove Old phone");
   expect(named("Remove Old phone")).toEqual([]);
+});
+
+describe("pairing from the connection's own page", () => {
+  const pairButtons = () => [...container.querySelectorAll<HTMLButtonElement>("button")].filter((button) => button.textContent === "Pair");
+  const steps = () => container.querySelector<HTMLElement>("[data-phone-pairing=computer]");
+  async function showAdvanced() {
+    phones = [];
+    computer = { enabled: true, keepAwake: false, port: 8810, devices: [], pairing: null, lan: "192.168.1.34", endpoints: [] } as CompanionState;
+    const { takoDesktop } = globalThis as unknown as { takoDesktop: { companion: Record<string, unknown> } };
+    takoDesktop.companion.pairing = async (open: boolean) => (computer = { ...computer, pairing: open ? { code: "123456", token: `tako_pair_${"a".repeat(43)}`, expiresAt: Date.now() + 120_000 } : null });
+    root = createRoot(container);
+    await act(async () => { root.render(createElement(SubPageContext, { value: { at: PHONE_ADVANCED_PAGE, open: () => {}, back: () => {} } as never }, createElement(CompanionSection))); });
+  }
+  const waitFor = (check: () => void, timeout = 1_000) => vi.waitFor(async () => { await act(async () => {}); check(); }, { timeout });
+
+  it("Pair over Wi-Fi brings the steps into view and moves the focus there", async () => {
+    const seen = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
+    await showAdvanced();
+    await act(async () => { pairButtons().at(-1)!.click(); });
+    await waitFor(() => expect(steps()).not.toBeNull());
+    expect(document.activeElement).toBe(steps());
+    expect(seen.mock.contexts).toContain(steps());
+    seen.mockRestore();
+  });
 });
