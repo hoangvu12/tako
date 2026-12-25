@@ -24,9 +24,7 @@ export function LiveKeySetup({ onSaved, compact = false }: { onSaved: () => void
     setSaving(true);
     setError(null);
     try {
-      const status: ConfigStatus = window.duskDesktop?.setCredential
-        ? await window.duskDesktop.setCredential("openaiLiveKey", value)
-        : await putConfig({ live: { key: value } });
+      const status: ConfigStatus = await putConfig({ live: { key: value } });
       dispatch({ type: "configStatus", config: status });
       // The save may finish after the prompt was dismissed; never turn it into a call the user already cancelled.
       if (!mounted.current) return;

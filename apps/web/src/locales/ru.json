@@ -4338,5 +4338,10 @@
   "kept.version": "Другая версия с {device}, сохранена {date}",
   "kept.version.undated": "Другая версия с {device}",
   "kept.use": "Использовать это",
-  "kept.remove": "Удалить"
+  "kept.remove": "Удалить",
+  "server.queued.homeOffline": "Home не в сети, а ключ API этого бота хранится там. Сообщение отправится само, когда Home вернётся.",
+  "keys.onlyHere": "Только это устройство",
+  "keys.homeOffline": "Home не в сети. Добавить или изменить ключи API можно будет, когда он вернётся.",
+  "kept.key": "Другой ключ с {device}, сохранён {date}",
+  "kept.key.undated": "Другой ключ с {device}"
 }

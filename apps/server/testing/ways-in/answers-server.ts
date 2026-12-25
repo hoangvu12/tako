@@ -92,10 +92,6 @@ export const API_ANSWERS = answers(
     PUT /api/time-zone
     GET /api/routines/wake
     POST /api/routines/wake
-    GET /api/settings-sync
-    POST /api/settings-sync/stamp
-    POST /api/settings-sync/values
-    PUT /api/settings-sync/values
     POST /api/instances/refresh-models`)],
   [no("two devices talking to each other while a bot moves or a sign-in is lent; the person starts it with an Action of its own"), each(String.raw`
     ANY /api/cloud-send/chats/attachment/

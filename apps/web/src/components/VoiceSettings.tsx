@@ -47,7 +47,7 @@ export function VoiceSettings({
   onPatch: (patch: Partial<Pick<Bot, "voice" | "speakReplies" | "voiceNotes">>) => void;
 }) {
   const { state, dispatch } = useStore();
-  const { save: saveConfig, saveKey: saveConfigKey } = useOwnConfigSaver(dispatch);
+  const saveConfig = useOwnConfigSaver(dispatch);
   const other = useOtherDevice();
   const tts = state.config?.tts;
 
@@ -78,19 +78,19 @@ export function VoiceSettings({
   const voiceSearch = searchable && !fixedVoices ? searchedQuery : "";
   const pickedVoice = searchable && !fixedVoices ? (bot.voice ?? "") : "";
   const cloudProvider = provider === "deepgram"
-    ? { id: "deepgram" as const, name: "Deepgram", credential: "deepgramKey" as const, configField: "deepgramKey" as const,
+    ? { id: "deepgram" as const, name: "Deepgram", configField: "deepgramKey" as const,
         placeholder: t("voice.deepgram.keyPlaceholder"), keyUrl: "https://console.deepgram.com/" }
     : provider === "cartesia"
-    ? { id: "cartesia" as const, name: "Cartesia", credential: "cartesiaKey" as const, configField: "cartesiaKey" as const,
+    ? { id: "cartesia" as const, name: "Cartesia", configField: "cartesiaKey" as const,
         placeholder: t("voice.cartesia.keyPlaceholder"), keyUrl: "https://play.cartesia.ai/keys" }
     : provider === "gemini"
-    ? { id: "gemini" as const, name: "Gemini", credential: "geminiTtsKey" as const, configField: "geminiKey" as const,
+    ? { id: "gemini" as const, name: "Gemini", configField: "geminiKey" as const,
         placeholder: t("voice.gemini.keyPlaceholder"), keyUrl: "https://aistudio.google.com/api-keys" }
     : provider === "fish"
     ? {
         id: "fish" as const,
         name: "Fish Audio",
-        credential: "fishAudioKey" as const,
+       
         configField: "fishKey" as const,
         placeholder: t("voice.fish.keyPlaceholder"),
         keyUrl: "https://fish.audio/app/api-keys/",
@@ -99,7 +99,7 @@ export function VoiceSettings({
       ? {
           id: "elevenlabs" as const,
           name: "ElevenLabs",
-          credential: "ttsKey" as const,
+         
           configField: "key" as const,
           placeholder: t("voice.elevenlabs.keyPlaceholder"),
           keyUrl: "https://elevenlabs.io/app/settings/api-keys",
@@ -203,7 +203,7 @@ export function VoiceSettings({
     if (!nextKey || !cloudProvider || keyDraft.provider !== cloudProvider.id) return Promise.resolve();
     setSaving(true);
     setError(null);
-    return saveConfigKey(cloudProvider.credential, nextKey, { tts: { [cloudProvider.configField]: nextKey } })
+    return saveConfig({ tts: { [cloudProvider.configField]: nextKey } })
       .then(() => setKeyDraft({ provider: null, value: "" }))
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setSaving(false));

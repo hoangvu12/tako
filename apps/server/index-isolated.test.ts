@@ -682,7 +682,7 @@ describe("harness HTTP API", () => {
           on(event, callback) {
             if (event !== "message") return;
             messages.on(event, callback);
-            queueMicrotask(() => callback({ data: identity }));
+            queueMicrotask(() => { callback({ data: identity }); callback({ data: { type: "duskbot:saved-secrets-key", key: "a".repeat(64) } }); });
           },
           postMessage(message) {
             if (message?.type !== "duskbot:phone-secret-save") return;
@@ -695,7 +695,7 @@ describe("harness HTTP API", () => {
                   : null;
                 if (!patch) throw new Error("unsupported test credential target");
                 const response = await fetch(
-                  "http://127.0.0.1:" + process.env.DUSK_PORT + "/api/config?secretStorage=external",
+                  "http://127.0.0.1:" + process.env.DUSK_PORT + "/api/config",
                   {
                     method: "PUT",
                     headers: { "content-type": "application/json" },

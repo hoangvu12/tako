@@ -3770,5 +3770,10 @@
   "kept.version": "Phiên bản khác từ {device}, lưu {date}",
   "kept.version.undated": "Phiên bản khác từ {device}",
   "kept.use": "Dùng cái này",
-  "kept.remove": "Xóa"
+  "kept.remove": "Xóa",
+  "server.queued.homeOffline": "Home đang ngoại tuyến và giữ khóa API của bot này. Tin nhắn sẽ tự gửi khi Home hoạt động lại.",
+  "keys.onlyHere": "Chỉ thiết bị này",
+  "keys.homeOffline": "Home đang ngoại tuyến. Chưa thể thêm hay đổi khóa API cho đến khi Home hoạt động lại.",
+  "kept.key": "Khóa khác từ {device}, lưu {date}",
+  "kept.key.undated": "Khóa khác từ {device}"
 }

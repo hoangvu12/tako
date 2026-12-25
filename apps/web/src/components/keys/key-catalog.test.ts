@@ -1,9 +1,8 @@
-import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale, t } from "@/lib/i18n";
 import type { ConfigStatus } from "@/state/store";
 import { WORKSPACE_CREDENTIAL_ENV } from "../../../../server/credential-env.ts";
-import { CREDENTIAL_TARGETS, credentialConfigPatch, desktopCredentialSlot, isConfigCredentialTarget } from "../../../../../packages/shared/credential-request";
+import { CREDENTIAL_TARGETS, credentialConfigPatch, isConfigCredentialTarget } from "../../../../../packages/shared/credential-request";
 import { KEY_CATALOG, KEY_SECTIONS, keyEntry, keyForInstance, keyMatches, looksLikeOtherKey, savedState, shownKeyEntry, type KeyId } from "./key-catalog";
 
 const NOT_A_PERSONS_KEY: Record<string, string> = {
@@ -16,8 +15,6 @@ const NOT_A_PERSONS_KEY: Record<string, string> = {
   DUSK_WORKERS_AI_TOKEN: "one saved earlier keeps working, and none can be added",
   DUSK_USER_DATA: "the app's own data folder, not a credential",
 };
-
-const electron = (file: string) => readFileSync(new URL(`../../../../desktop/${file}`, import.meta.url), "utf8");
 
 beforeEach(() => setLocale("en"));
 
@@ -32,22 +29,6 @@ describe("every credential has one home on the keys page", () => {
     expect(new Set(KEY_CATALOG.map((entry) => entry.id)).size).toBe(KEY_CATALOG.length);
   });
 
-  it("covers every key the desktop keeps in its encrypted store, saving the ones with a row through that store", () => {
-    const stored = [...electron("workspace-credentials.mjs").matchAll(/name: "(\w+)", env: "(\w+)"/g)].map(([, name, env]) => ({ name: name!, env: env! }));
-    const patched = [...electron("credential-patch.mjs").matchAll(/^ {2}(\w+): \(value\) =>/gm)].map(([, name]) => name!);
-    expect(stored.length).toBeGreaterThan(5);
-    for (const { name, env } of stored) {
-      if (env in NOT_A_PERSONS_KEY) continue;
-      const home = KEY_CATALOG.find((entry) => entry.env.includes(env));
-      expect(home, name).toBeDefined();
-      if (home?.target) expect(home.target.slot, name).toBe(name);
-    }
-    const homed = (name: string) => KEY_CATALOG.some((entry) => entry.target?.slot === name)
-      || stored.some((row) => row.name === name && (row.env in NOT_A_PERSONS_KEY || KEY_CATALOG.some((entry) => entry.env.includes(row.env))));
-    for (const name of patched) expect(homed(name), name).toBe(true);
-  });
-
-  // A key saved from a bot's card lands exactly where its Settings row puts it: the same desktop slot, or the same config.
   it("covers every credential a bot can ask for in a chat, saved where Settings saves it", () => {
     const homes: Record<keyof typeof CREDENTIAL_TARGETS, KeyId> = {
       xaiApiKey: "xai", opencodeGoApiKey: "opencodeGo", ttsKey: "elevenlabs", fishAudioKey: "fishAudio", geminiTtsKey: "geminiTts",
@@ -60,10 +41,8 @@ describe("every credential has one home on the keys page", () => {
       const entry = keyEntry(id);
       if (!entry.target) {
         expect(entry.opens, name).toBe("logins");
-        expect(desktopCredentialSlot(name), name).toBeNull();
         continue;
       }
-      expect(desktopCredentialSlot(name), name).toBe(entry.target.slot ?? null);
       if (isConfigCredentialTarget(name)) expect(credentialConfigPatch(name, "k"), name).toEqual(entry.target.patch("k", true));
     }
   });
@@ -108,7 +87,6 @@ describe("every credential has one home on the keys page", () => {
       const entry = keyEntry(id);
       expect(entry.section, id).toBe("voice");
       expect(entry.target?.verifiedOnSave, id).toBe(true);
-      expect(entry.target?.slot, id).toBe(`${id}Key`);
     }
     expect(t(keyEntry("deepgram").purposeKey)).toMatch(/^Listens and speaks/);
     expect(t(keyEntry("cartesia").purposeKey)).toMatch(/^Listens and speaks/);

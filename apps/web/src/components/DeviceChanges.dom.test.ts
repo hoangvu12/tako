@@ -9,7 +9,7 @@ import type { Routine } from "@/lib/routines";
 import { RoutinesSheet } from "@/mobile/sheets/RoutinesSheet";
 import { BotEditorStore, initialState, StoreProvider, useStore, type Action, type AppState, type Bot, type Message } from "@/state/store";
 import { configSecrets, sealKeySigningInput, type CardSealKey } from "../../../../packages/shared/saved-secrets";
-import { CREDENTIAL_TARGETS, credentialSaveRequest, desktopCredentialSlot, type CredentialTargetId } from "../../../../packages/shared/credential-request";
+import { CREDENTIAL_TARGETS, credentialSaveRequest, type CredentialTargetId } from "../../../../packages/shared/credential-request";
 import { ArchivedBotsPanel, botConfirmProps } from "./ArchivedBotsPanel";
 import { useAskOnBotDevice } from "./AskConfirm";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -100,7 +100,7 @@ describe("settings saved from a bot's screen", () => {
     answers["PUT /api/config"] = { tts: { provider: "fish" }, talkingStyle: "casual" };
     function Voice() {
       const { state, dispatch } = useStore();
-      const { save } = useOwnConfigSaver(dispatch);
+      const save = useOwnConfigSaver(dispatch);
       return createElement("button", { onClick: () => void save({ tts: { provider: "fish" } }) }, state.config?.talkingStyle ?? "unread");
     }
     await show(inScreen(createElement(Voice)), { config: { tts: { provider: "openai" } } as AppState["config"] });
@@ -340,13 +340,13 @@ describe("a key a bot asks for in chat", () => {
     return { ...key, identity, signature: Buffer.from(signature).toString("base64url") };
   }
   const targets = Object.keys(CREDENTIAL_TARGETS) as CredentialTargetId[];
-  let kept: Record<Place | "desktop", string[][]>;
+  let kept: Record<Place, string[][]>;
   let provided: string[];
   let logins: string[];
   let refuses: Place | undefined;
 
   beforeEach(() => {
-    kept = { here: [], "laptop-c": [], desktop: [] };
+    kept = { here: [], "laptop-c": [] };
     provided = [];
     logins = [];
     refuses = undefined;
@@ -376,28 +376,21 @@ describe("a key a bot asks for in chat", () => {
     await type(document.querySelector<HTMLInputElement>("input[type=password]")!, `fake-${target}`);
     await press("Save securely");
   }
-  const withDesktop = () => {
-    window.duskDesktop = { setCredential: async (slot: string, value: string) => { kept.desktop.push([slot, value]); return {}; } } as unknown as typeof window.duskDesktop;
-  };
   const sent = (target: CredentialTargetId, place: Place) => {
     const { path, body } = credentialSaveRequest(target, `fake-${target}`);
     return [`sealed for ${place}`, path, ...configSecrets(body).keys()];
   };
 
   for (const target of targets) {
-    for (const app of ["the desktop app", "a browser"]) {
-      it(`${target} goes to the device of the bot that asked, from ${app}`, async () => {
-        if (app === "the desktop app") withDesktop();
-        await answer(juniper, target);
-        await vi.waitFor(async () => { await settle(); expect(provided).toEqual([`/api/bots/juniper/secret-cards/ask-${target}/provided`]); });
-        expect(kept).toEqual({ here: [], "laptop-c": [sent(target, "laptop-c")], desktop: [] });
+    it(`${target} goes to the device of the bot that asked`, async () => {
+      await answer(juniper, target);
+      await vi.waitFor(async () => { await settle(); expect(provided).toEqual([`/api/bots/juniper/secret-cards/ask-${target}/provided`]); });
+      expect(kept).toEqual({ here: [], "laptop-c": [sent(target, "laptop-c")] });
 
-        await answer(atlas, target);
-        await vi.waitFor(async () => { await settle(); expect(provided).toHaveLength(2); });
-        const slot = app === "the desktop app" ? desktopCredentialSlot(target) : null;
-        expect(kept).toEqual({ here: slot ? [] : [sent(target, "here")], "laptop-c": [sent(target, "laptop-c")], desktop: slot ? [[slot, `fake-${target}`]] : [] });
-      });
-    }
+      await answer(atlas, target);
+      await vi.waitFor(async () => { await settle(); expect(provided).toHaveLength(2); });
+      expect(kept).toEqual({ here: [sent(target, "here")], "laptop-c": [sent(target, "laptop-c")] });
+    });
   }
 
   it.each(["chat", "inbox"])("a login saved from a sign-in card in the %s is sealed for the bot's device at the first try, there and then here", async (place) => {
@@ -420,18 +413,16 @@ describe("a key a bot asks for in chat", () => {
   });
 
   it("goes to that device from the inbox too", async () => {
-    withDesktop();
     const secret = { target: "ttsKey", ...CREDENTIAL_TARGETS.ttsKey, requestKey: "k" };
     const row = { id: "ask-inbox", kind: "ask", tab: "needs-you", unread: true, at: 1, text: "", secret, from: { name: juniper.name, botId: juniper.id }, origin: { botId: juniper.id, threadId: juniper.threadId, title: "", messageId: "ask-inbox" } } as unknown as InboxRow;
     await show(createElement(InboxAnswer, { kind: "password", row, asker: juniper }));
     await type(document.querySelector<HTMLInputElement>("input[type=password]")!, "fake-ttsKey");
     await press("Save securely");
     await vi.waitFor(async () => { await settle(); expect(provided).toHaveLength(1); });
-    expect(kept).toEqual({ here: [], "laptop-c": [sent("ttsKey", "laptop-c")], desktop: [] });
+    expect(kept).toEqual({ here: [], "laptop-c": [sent("ttsKey", "laptop-c")] });
   });
 
   it("isn't reported as provided when the bot's device refused it, and can be sent again", async () => {
-    withDesktop();
     refuses = "laptop-c";
     await answer(juniper, "ttsKey");
     await vi.waitFor(async () => { await settle(); expect(document.querySelector("[role=alert]")).not.toBeNull(); });
@@ -439,7 +430,7 @@ describe("a key a bot asks for in chat", () => {
     refuses = undefined;
     await press("Save securely");
     await vi.waitFor(async () => { await settle(); expect(provided).toHaveLength(1); });
-    expect(kept).toEqual({ here: [], "laptop-c": [sent("ttsKey", "laptop-c")], desktop: [] });
+    expect(kept).toEqual({ here: [], "laptop-c": [sent("ttsKey", "laptop-c")] });
   });
 });
 

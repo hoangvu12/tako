@@ -4321,5 +4321,10 @@
   "kept.version": "{device} 上的另一個版本，儲存於 {date}",
   "kept.version.undated": "{device} 上的另一個版本",
   "kept.use": "使用這個",
-  "kept.remove": "移除"
+  "kept.remove": "移除",
+  "server.queued.homeOffline": "Home 目前離線，這個機器人的 API 金鑰存放在 Home 上。Home 恢復後會自動傳送。",
+  "keys.onlyHere": "僅限這部裝置",
+  "keys.homeOffline": "Home 目前離線。恢復之前無法新增或變更 API 金鑰。",
+  "kept.key": "{device} 上的另一個金鑰，儲存於 {date}",
+  "kept.key.undated": "{device} 上的另一個金鑰"
 }

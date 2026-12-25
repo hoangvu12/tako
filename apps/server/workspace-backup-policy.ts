@@ -36,7 +36,7 @@ export function excludedWorkspaceAuthPath(path: string): boolean {
   // Saved website logins and their key never leave the computer they were saved on, nor does the key sealing webhook secrets.
   if (/^(?:logins\.json\.enc|logins-key|webhook-key)(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   // Secrets saved to the Vault from a bot's card stay sealed on the computer they were saved on (their key is not in this folder either).
-  if (/^saved-secrets\.json\.enc(?:$|\.unreadable-\d+$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
+  if (/^(?:saved-secrets|api-keys|api-keys-of-this-device)\.json\.enc(?:$|\.unreadable-\d+$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   // Slack credentials and conversation links stay with the installation that connected them.
   if (/^(?:slack-secrets\.json\.enc(?:$|\.unreadable-\d+$|\.\d+\.[0-9a-f-]+\.tmp$)|slack-threads\.json(?:$|\.unreadable-\d+$|\.\d+\.[0-9a-f-]+\.tmp$))/.test(path)) return true;
   // The server's identity key stays with this installation: a linked app pins it, and a copy would let another server pass as this one.

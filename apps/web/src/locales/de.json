@@ -6730,5 +6730,10 @@
   "kept.version": "Andere Version von {device}, gespeichert {date}",
   "kept.version.undated": "Andere Version von {device}",
   "kept.use": "Diese verwenden",
-  "kept.remove": "Entfernen"
+  "kept.remove": "Entfernen",
+  "server.queued.homeOffline": "Home ist offline und hat den API-Schlüssel dieses Bots. Das wird von selbst gesendet, sobald Home zurück ist.",
+  "keys.onlyHere": "Nur dieses Gerät",
+  "keys.homeOffline": "Home ist offline. API-Schlüssel lassen sich erst wieder hinzufügen oder ändern, wenn es zurück ist.",
+  "kept.key": "Anderer Schlüssel von {device}, gespeichert {date}",
+  "kept.key.undated": "Anderer Schlüssel von {device}"
 }

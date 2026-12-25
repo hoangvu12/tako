@@ -4224,5 +4224,10 @@
   "kept.version": "Altra versione da {device}, salvata {date}",
   "kept.version.undated": "Altra versione da {device}",
   "kept.use": "Usa questa",
-  "kept.remove": "Rimuovi"
+  "kept.remove": "Rimuovi",
+  "server.queued.homeOffline": "Home è offline e ha la chiave API di questo bot. Verrà inviato da solo quando Home torna.",
+  "keys.onlyHere": "Solo questo dispositivo",
+  "keys.homeOffline": "Home è offline. Le chiavi API non si possono aggiungere o modificare finché non torna.",
+  "kept.key": "Un'altra chiave da {device}, salvata il {date}",
+  "kept.key.undated": "Un'altra chiave da {device}"
 }
