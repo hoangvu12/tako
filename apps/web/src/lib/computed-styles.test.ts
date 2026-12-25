@@ -8,13 +8,17 @@ import { expect, it } from "vite-plus/test";
 const src = join(dirname(fileURLToPath(import.meta.url)), "..");
 const css = ["styles.css", "styles/motion.css", "styles/connect.css"].map((file) => readFileSync(join(src, file), "utf8")).join("\n");
 
-function computedInChrome(body: string, readInPage: string, ...flags: string[]): Record<string, Record<string, string>> {
+function computedInChrome(tag: "div" | "button", styleNames: string[], readInPage: string, ...flags: string[]): Record<string, Record<string, string>> {
   const folder = mkdtempSync(join(tmpdir(), "tako-styles-"));
   try {
     const page = join(folder, "page.html");
-    writeFileSync(page, `<!doctype html><style>${css}</style><body>${body}<script>
+    writeFileSync(page, `<!doctype html><style>${css}</style><body><script>
       const found = {};
-      for (const element of document.querySelectorAll("body [class]")) { element.focus(); const style = getComputedStyle(element); found[element.className] = ${readInPage}; }
+      for (const name of ${JSON.stringify(styleNames)}) {
+        const element = document.body.appendChild(document.createElement("${tag}"));
+        element.className = name; element.textContent = "x"; element.focus();
+        const style = getComputedStyle(element); found[name] = ${readInPage};
+      }
       document.body.innerHTML = "<pre></pre>"; document.querySelector("pre").textContent = JSON.stringify(found);
     </script>`);
     const html = execFileSync("google-chrome", ["--headless", "--no-sandbox", "--disable-gpu", `--user-data-dir=${join(folder, "profile")}`, ...flags, "--dump-dom", `file://${page}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
@@ -23,7 +27,7 @@ function computedInChrome(body: string, readInPage: string, ...flags: string[]):
 }
 
 it("fades Connect an AI in and out under reduced motion, without moving anything", () => {
-  const style = computedInChrome(["connect-stage-in", "connect-check-in", "connect-label-in", "connect-stage-out", "connect-reveal"].map((name) => `<div class="${name}"></div>`).join(""),
+  const style = computedInChrome("div", ["connect-stage-in", "connect-check-in", "connect-label-in", "connect-stage-out", "connect-reveal"],
     "{ animation: style.animationName + ' ' + style.animationDuration, transition: style.transitionProperty + ' ' + style.transitionDuration }", "--force-prefers-reduced-motion");
   const fadeIn = { animation: "tako-fade-in 0.2s" };
   expect(style).toMatchObject({
@@ -33,6 +37,6 @@ it("fades Connect an AI in and out under reduced motion, without moving anything
 }, 60_000);
 
 it.each(["table-action", "turn-now-toggle"])("leaves a focused %s the outline that high contrast mode draws", (name) => {
-  const style = computedInChrome(`<button class="${name}">x</button>`, "{ focused: String(element.matches(':focus-visible')), outline: style.outlineStyle }");
+  const style = computedInChrome("button", [name], "{ focused: String(element.matches(':focus-visible')), outline: style.outlineStyle }");
   expect(style[name]).toEqual({ focused: "true", outline: "auto" });
 }, 60_000);
