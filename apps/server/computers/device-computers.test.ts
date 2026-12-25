@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ComputerAnswer, ComputerMay } from "../../../packages/shared/computer-use.ts";
+import { TAB_ADDRESSES_TOOL } from "../browser/open-browser/tab-addresses.ts";
 import { CONTROL_WAIT_MS } from "../control-client.ts";
 import type { ToolResult } from "./code-mode/script-tool.ts";
 import { createDeviceComputers, type ComputerRefusal, type DeviceAnswer, type DeviceCall } from "./device-computers.ts";
@@ -172,6 +173,12 @@ describe("a bot on one of the person's own computers", () => {
     expect(pc.computers.target(TURN)).toBeNull();
     expect(pc.told).toEqual([{ deviceId: "pc", name: "Studio PC", watch: "tab" }, { deviceId: "pc", name: "Studio PC", watch: "screen" }, null]);
     expect(pc.over).toEqual([["pc", { chat: "chat", turn: "one", stopped: false }]]);
+  });
+
+  it("doesn't show the bot there while Tako only looks where its tabs are", async () => {
+    const pc = studioPc(["chat"]);
+    await pc.use(TAB_ADDRESSES_TOOL);
+    expect(pc.computers.inUse("chat")).toBeNull();
   });
 
   it("shows the bot there while a long first call still runs, and never after its turn", async () => {

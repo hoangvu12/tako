@@ -24,6 +24,8 @@ const UNREAD_CHECKOUT: Page = { address: "/checkout", refs: new Map() };
 const ENTER = /(?:^|\+)(?:numpad)?(?:enter|return)$/iu;
 const SUBMITTING_TOOLS: ReadonlySet<string> = new Set(["click", "press", "fill", "type"].map((name) => `agent_browser_${name}`));
 
+const pageAfter = (seen: string, address: string | undefined, title = "") => !address || seen.startsWith(`${address} `) && !title ? seen : `${address} ${title}`;
+
 const record = (value: unknown): Args => (value && typeof value === "object" && !Array.isArray(value) ? value as Args : {});
 
 function resultText(result: unknown): string {
@@ -145,8 +147,14 @@ export class PurchaseGate {
     const refs = new Map<string, string>();
     for (const match of text.matchAll(REF_LINE)) refs.set(match[2]!, match[1]!.replace(/\\"/gu, "\""));
     const page = this.#page(session);
-    const samePage = !address || page.address.startsWith(`${address} `) && !title;
-    this.#pages.set(session, { address: samePage ? page.address : `${address} ${title}`, refs: refs.size ? refs : page.refs });
+    this.#pages.set(session, { address: pageAfter(page.address, address, title), refs: refs.size ? refs : page.refs });
+  }
+
+  seeTabs(session: string, shownOrPending: string[]): void {
+    const { address: seen, refs } = this.#page(session);
+    const pages = shownOrPending.map((address) => pageAfter(seen, PAGE_LINE.exec(address)?.[0]));
+    const checkout = pages.find((page) => CHECKOUT_PAGE.test(page));
+    this.#pages.set(session, { address: checkout ?? pages[0] ?? seen, refs });
   }
 
   hasObserved(session: string): boolean {

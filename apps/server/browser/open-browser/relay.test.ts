@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,9 +9,12 @@ import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vite-plus/test";
 import WebSocket from "ws";
 
+import { purchaseGate } from "../../purchase-gate.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
-import { botAddress, endRelay, openBrowsers } from "./address.ts";
+import { botAddress, endRelay, openBrowsers, saveAddress } from "./address.ts";
+import { createDeviceBrowser } from "./device-browser.ts";
 import { NativeMessages } from "./native-messages.ts";
+import { seeTabsOrSayWhyNot } from "./tab-addresses.ts";
 
 const RELAY = fileURLToPath(new URL("./relay.ts", import.meta.url));
 const BUILD = "a1b2c3";
@@ -38,12 +42,13 @@ const answerAboutTabs = async ({ method, params, bot }: Command): Promise<object
 /** The person's browser with one open tab of each bot, as its extension answers for it. */
 async function openBrowserIn(folder: string, answer = answerAboutTabs) {
   const relay = startRelay(folder);
-  const received: Command[] = [];
+  const received: Command[] = [], ended: unknown[] = [];
   const extension = new NativeMessages(relay.stdout, relay.stdin, async (message) => {
+    if (message.close) ended.push(message.c);
     const command = message.m as Command | undefined;
     if (!command) return;
     received.push(command);
-    const said = await answer(command).then((result) => ({ result }), ({ message }: Error) => ({ error: { code: -32000, message } }));
+    const said = await answer(command).then((result) => ({ result }), ({ message, code = -32000 }: Error & { code?: number }) => ({ error: { code, message } }));
     extension.send({ to: [message.c], m: { id: command.id, ...said } });
   });
   const close = async () => {
@@ -54,7 +59,7 @@ async function openBrowserIn(folder: string, answer = answerAboutTabs) {
   cleanups.push(close);
   extension.send(hello(BUILD));
   while (!openBrowsers(folder).length) await sleep(20);
-  return { address: openBrowsers(folder)[0]!, received, tell: (message: object) => extension.send({ to: [1], m: message }), close };
+  return { address: openBrowsers(folder)[0]!, received, ended, tell: (message: object) => extension.send({ to: [1], m: message }), close };
 }
 
 async function connect(address: string) {
@@ -248,4 +253,58 @@ it("ends when the app says so, and for nobody without the key", async () => {
   expect(openBrowsers(folder)).toHaveLength(1);
   await endRelay(address);
   await expect.poll(() => openBrowsers(folder)).toEqual([]);
+});
+
+const SHOP = "https://shop.example/kettle", CHECKOUT = "https://shop.example/checkout";
+
+async function purchaseCheckAfterLooking(folder: string, lastSeenAt: string) {
+  const { setupFor, call } = createDeviceBrowser({
+    dataDir: folder, takosAddresses: () => ({ ports: [], hosts: [] }), remember() {},
+    personsBrowser: { connected: async () => openBrowsers(folder)[0] ?? null, setUp: () => Promise.reject(new Error("not asked for")) },
+  });
+  const session = randomUUID();
+  purchaseGate.observe(session, { content: [{ type: "text", text: lastSeenAt }] });
+  const unread = await seeTabsOrSayWhyNot(session, {
+    async call(tool, args, signal) {
+      await setupFor(PAINTER.id, tool, { open: () => { throw new Error("not asked for"); }, defaultBrowser: async () => null });
+      return call({ bot: { ...PAINTER, color: "#c4a1ff" }, chat: PAINTER.id, turn: "turn-1" }, tool, args, signal);
+    },
+  }, new AbortController().signal);
+  return { unread, atCheckout: purchaseGate.atCheckout(session) };
+}
+
+const tabsAt = (...addresses: unknown[]) => async ({ method }: Command) => method === "Target.getTargets" ? { targetInfos: addresses.map((at, i) => ({ targetId: `tab ${i}`, type: "page", addresses: at })) } : {};
+
+it("tells the purchase check where a bot's tabs are now, attaches to none of them and leaves the browser", async () => {
+  const folder = folderForAddresses();
+  const { received, ended } = await openBrowserIn(folder, tabsAt([SHOP], [SHOP, CHECKOUT]));
+  expect(await purchaseCheckAfterLooking(folder, SHOP)).toEqual({ unread: null, atCheckout: true });
+  expect(received.map(({ method }) => method)).toEqual(["Target.getTargets"]);
+  await expect.poll(() => ended).toEqual([1]);
+});
+
+it.each([
+  ["the extension fails", () => Promise.reject(new Error("The browser opened a tab that never became ready."))],
+  ["the extension names no address", tabsAt(undefined)],
+  ["a tab has none to give", tabsAt([SHOP], null)],
+])("says that the address couldn't be read, not that it is no checkout, when %s", async (_why, answer) => {
+  const folder = folderForAddresses();
+  await openBrowserIn(folder, answer);
+  expect(await purchaseCheckAfterLooking(folder, SHOP)).toEqual({ unread: "The address of the page in your browser couldn't be read, so nothing ran. Try again.", atCheckout: false });
+});
+
+it.each([
+  ["the bot has no tab left", async (folder: string) => { await openBrowserIn(folder, tabsAt()); }],
+  ["the person turned Tako off in the browser", async (folder: string) => { await openBrowserIn(folder, () => Promise.reject(Object.assign(new Error("The person turned Tako off in this browser."), { code: -32011 }))); }],
+  ["the browser is closed", async (folder: string) => { await (await openBrowserIn(folder)).close(); }],
+  ["the browser crashed and another program has its process id", async (folder: string) => {
+    const { address, close } = await openBrowserIn(folder);
+    await close();
+    saveAddress(folder, { ...address, pid: process.pid });
+  }],
+])("leaves the purchase check with the page the bot last saw when %s", async (_why, prepare) => {
+  const folder = folderForAddresses();
+  await prepare(folder);
+  expect(await purchaseCheckAfterLooking(folder, SHOP)).toEqual({ unread: null, atCheckout: false });
+  expect(await purchaseCheckAfterLooking(folder, CHECKOUT)).toEqual({ unread: null, atCheckout: true });
 });

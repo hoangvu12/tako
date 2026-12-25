@@ -5,6 +5,7 @@ import { z } from "zod";
 import { COMPUTER_MAY, COMPUTER_STOPS, type ComputerStop, type ComputerUseView } from "../../../../packages/shared/computer-use.ts";
 import type { PersonsDesktop } from "../../browser/extension-setup/extension-setup.ts";
 import { deviceUploads } from "../../browser/open-browser/device-uploads.ts";
+import { TAB_ADDRESSES_TOOL } from "../../browser/open-browser/tab-addresses.ts";
 import { scrubBrowserResult } from "../../browser-tool-shape.ts";
 import { isBrowserTool } from "../../browser/tools.ts";
 import { whyNotOnline, type DeviceLink } from "../../device-link/link.ts";
@@ -287,7 +288,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     const refused = setUp && await guarded({ ...call, id: `${call.id}:setup` }, { real: true, stays: false }, (_use, signal) => setUp(signal));
     if (refused) return refused;
     return guarded(call, { real: false, stays: false }, (use, signal) => {
-      use.shows = { in: "browser" };
+      if (call.tool !== TAB_ADDRESSES_TOOL) use.shows = { in: "browser" };
       return browser.call(call, call.tool, call.arguments, signal);
     });
   }
