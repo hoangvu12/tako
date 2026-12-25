@@ -7,7 +7,7 @@ import type { RuntimeEvent } from "./contracts.ts";
 import { OwnedFile } from "./atomic.ts"; import { saveSoon } from "./save-batch.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { withoutEchoedPrompt } from "../../packages/shared/failed-turn.ts"; import type { RoutineFailedFor } from "../../packages/shared/usage-signals.ts";
-import { activeRunsOf, catchUpMsOf, enabledHereOf, missedError, schedulerDueOf, wakeHoldOf } from "./routine-due.ts"; import { dropQuietFields, quietPatch, recordCheck, stripOf } from "./routine-quiet.ts";
+import { activeRunsOf, catchUpMsOf, enabledHereOf, missedError, schedulerDueOf, wakeHoldOf } from "./routine-due.ts"; import { dropQuietFields, dueMovesOnlyTimes, quietPatch, recordCheck, recordTimesOnlyInMemory, stripOf } from "./routine-quiet.ts";
 import { startDueTimer, type DueTimer } from "./due-timer.ts";
 import type { GroupGoalRunStatus } from "../../packages/shared/group-goal-run.ts";
 import { latestIntervalOccurrence } from "./routine-intervals.ts";
@@ -982,51 +982,51 @@ export class RoutineManager {
       const scheduledRuns: RoutineRun[] = [];
       const allocations: ResultsThreadAllocation[] = [];
       const checks: Array<{ id: string; hold?: CheckHold; scheduled: boolean }> = [];
-      if (dueRoutines.length > 0) {
-        this.commitMutation(() => {
-          for (const routine of dueRoutines) {
-            // A routine with checks never misses: however late, one check reads everything since the last.
-            if (routine.checks) {
-              if (!this.checking.has(routine.id)) checks.push({ id: routine.id, hold: checkHold(this.runs, routine.id, now), scheduled: routine.nextRunAt != null && routine.nextRunAt <= now });
-              if (routine.nextRunAt != null && routine.nextRunAt <= now) this.advancePastOccurrence(routine, now, routine.nextRunAt);
-              delete routine.wakeAt;
-              continue;
-            }
-            const pendingAt = routine.nextRunAt!;
-            const late = now - pendingAt, catchUpMs = catchUpMsOf(routine);
-            const scheduledFor = routine.schedule.type === "interval" && late <= catchUpMs
-              ? latestIntervalOccurrence(routine.schedule, now) ?? pendingAt
-              : pendingAt;
-            const overlapping = !runsOnce(routine.schedule) && this.runs.some(
-              (run) => run.routineId === routine.id && ["queued", "running", "waiting"].includes(run.status) && !(run.againOf && (run.retryAt ?? 0) > now),
-            );
-            const scheduledQueued = this.runs.some(run => run.routineId === routine.id && run.status === "queued" && !run.againOf &&
-              (run.triggerSource ?? (run.manual ? "manual" : "schedule")) === "schedule");
-            if (!overlapping || (routine.overlap === "queue" && !scheduledQueued)) {
-              const run = this.newRun(routine, scheduledFor, false, allocations);
-              // A reset is a state, not a moment: it still holds however late the computer wakes.
-              if (late > catchUpMs && routine.schedule.type !== "limit_reset") {
-                Object.assign(run, { status: "missed", finishedAt: now, error: missedError(routine), failedFor: "missed" } satisfies Partial<RoutineRun>);
-              }
-              scheduledRuns.push(run);
-            } else {
-              const waiting = this.runs.find((run) => run.routineId === routine.id && run.status === "waiting" && run.waitingSince !== undefined);
-              // Once per wait, an occurrence skipped behind it leaves a missed receipt, so the owner is told.
-              if (waiting && skipNeedsNotice(scheduledFor, waiting.waitingSince!, routine.lastSkippedAt)) {
-                const missed = this.newRun(routine, scheduledFor, false, allocations);
-                missed.status = "missed";
-                missed.finishedAt = now;
-                Object.assign(missed, { error: ROUTINE_SKIPPED_WHILE_WAITING, failedFor: "unanswered" });
-                scheduledRuns.push(missed);
-              }
-              routine.skippedRuns = Math.min(Number.MAX_SAFE_INTEGER, (routine.skippedRuns ?? 0) + 1);
-              routine.lastSkippedAt = scheduledFor;
-            }
-            this.advancePastOccurrence(routine, now, scheduledFor);
+      const takeDue = () => {
+        for (const routine of dueRoutines) {
+          // A routine with checks never misses: however late, one check reads everything since the last.
+          if (routine.checks) {
+            if (!this.checking.has(routine.id)) checks.push({ id: routine.id, hold: checkHold(this.runs, routine.id, now), scheduled: routine.nextRunAt != null && routine.nextRunAt <= now });
+            if (routine.nextRunAt != null && routine.nextRunAt <= now) this.advancePastOccurrence(routine, now, routine.nextRunAt);
+            delete routine.wakeAt;
+            continue;
           }
-        }, () => this.discardResultsThreads(allocations));
-      }
-      // Publish only after the scheduler batch is durable: reporting may persist transcript cards.
+          const pendingAt = routine.nextRunAt!;
+          const late = now - pendingAt, catchUpMs = catchUpMsOf(routine);
+          const scheduledFor = routine.schedule.type === "interval" && late <= catchUpMs
+            ? latestIntervalOccurrence(routine.schedule, now) ?? pendingAt
+            : pendingAt;
+          const overlapping = !runsOnce(routine.schedule) && this.runs.some(
+            (run) => run.routineId === routine.id && ["queued", "running", "waiting"].includes(run.status) && !(run.againOf && (run.retryAt ?? 0) > now),
+          );
+          const scheduledQueued = this.runs.some(run => run.routineId === routine.id && run.status === "queued" && !run.againOf &&
+            (run.triggerSource ?? (run.manual ? "manual" : "schedule")) === "schedule");
+          if (!overlapping || (routine.overlap === "queue" && !scheduledQueued)) {
+            const run = this.newRun(routine, scheduledFor, false, allocations);
+            // A reset is a state, not a moment: it still holds however late the computer wakes.
+            if (late > catchUpMs && routine.schedule.type !== "limit_reset") {
+              Object.assign(run, { status: "missed", finishedAt: now, error: missedError(routine), failedFor: "missed" } satisfies Partial<RoutineRun>);
+            }
+            scheduledRuns.push(run);
+          } else {
+            const waiting = this.runs.find((run) => run.routineId === routine.id && run.status === "waiting" && run.waitingSince !== undefined);
+            // Once per wait, an occurrence skipped behind it leaves a missed receipt, so the owner is told.
+            if (waiting && skipNeedsNotice(scheduledFor, waiting.waitingSince!, routine.lastSkippedAt)) {
+              const missed = this.newRun(routine, scheduledFor, false, allocations);
+              missed.status = "missed";
+              missed.finishedAt = now;
+              Object.assign(missed, { error: ROUTINE_SKIPPED_WHILE_WAITING, failedFor: "unanswered" });
+              scheduledRuns.push(missed);
+            }
+            routine.skippedRuns = Math.min(Number.MAX_SAFE_INTEGER, (routine.skippedRuns ?? 0) + 1);
+            routine.lastSkippedAt = scheduledFor;
+          }
+          this.advancePastOccurrence(routine, now, scheduledFor);
+        }
+      };
+      if (dueRoutines.every(dueMovesOnlyTimes)) takeDue();
+      else this.commitMutation(takeDue, () => this.discardResultsThreads(allocations));
+      // Publish only after new runs are durable: reporting may persist transcript cards.
       for (const routine of dueRoutines) this.emitRoutine(routine);
       for (const run of scheduledRuns) this.emitRun(run);
       for (const run of scheduledRuns) {
@@ -1147,6 +1147,7 @@ export class RoutineManager {
       if (result.run) hook.release(result.run.key);
       return this.runChecks(routineId, hold, manual, scheduled);
     }
+    if (!queued && recordTimesOnlyInMemory(current, result, this.now())) return this.emitRoutine(current);
     const allocations: ResultsThreadAllocation[] = [];
     let run: RoutineRun | undefined;
     try {
@@ -1353,7 +1354,6 @@ export class RoutineManager {
     }
     return this.options.botState(target.botId);
   }
-
 
   private newRun(
     routine: Routine,

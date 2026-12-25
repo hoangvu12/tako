@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { callTool, type ToolCallContext } from "./drivers/agents-call.ts";
-import { createEventWorld } from "./testing/event-world.ts";
+import { createEventWorld, MINUTE } from "./testing/event-world.ts";
 import { startStandInApp, type StandInApp } from "./testing/stand-in-app.ts";
 import { wakeHoldOf } from "./routine-due.ts";
 import "./server-line-packs.ts";
@@ -64,6 +67,38 @@ describe("a routine that starts on an app's event", () => {
     expect(world.manager.listRoutines()[0]!.checkTrouble).toContain("Couldn't check Stand-in");
     app.acceptOnlyToken(app.key.token);
     expect(await world.afterMinutes(20)).toContain("While signed out");
+  });
+
+  it("leaves the saved automations alone while nothing is new, and still starts once for what comes after a restart", async () => {
+    await world.save(NEW_NOTE);
+    const saved = () => readFileSync(join(world.dataDir, "routines.json"), "utf8"), before = saved();
+    expect(await world.afterMinutes(12)).toBeNull();
+    expect(saved()).toBe(before);
+    world.restart();
+    expect(await world.afterMinutes(2)).toBeNull();
+    world.addNote("Rosa ordered 24 mugs");
+    expect(await world.afterMinutes(1)).toContain("Rosa ordered 24 mugs");
+    expect(await world.afterMinutes(6)).toBeNull();
+  });
+
+  it("still says after a restart that the app can't be read, and that it can again", async () => {
+    await world.save(NEW_NOTE);
+    app.acceptOnlyToken("another");
+    await world.afterMinutes(1);
+    world.restart();
+    expect(world.manager.listRoutines()[0]!.checkTrouble).toContain("Couldn't check Stand-in");
+    app.acceptOnlyToken(app.key.token);
+    await world.afterMinutes(1);
+    world.restart();
+    expect(world.manager.listRoutines()[0]!.checkTrouble).toBeUndefined();
+  });
+
+  it("stays off after a restart once its last day has passed", async () => {
+    const id = await world.save(NEW_NOTE), { nextRunAt } = world.manager.listRoutines()[0]!;
+    world.manager.update(id, { schedule: { type: "interval", everyMinutes: 5, endsAt: nextRunAt! + 10 * MINUTE } });
+    await world.afterMinutes(20);
+    world.restart();
+    expect(world.manager.listRoutines()[0]!.enabled).toBe(false);
   });
 
   it("doesn't keep the computer awake", async () => {

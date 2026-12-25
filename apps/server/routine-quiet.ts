@@ -123,13 +123,25 @@ function nextTicks(routine: Pick<Routine, "ticks">, result: { run?: unknown; tro
   return [...(routine.ticks ?? []), { at, outcome: result.trouble ? "failed" as const : "quiet" as const }].slice(-STRIP_RUNS);
 }
 
+const troubleOf = (result: RoutineCheckResult): string | undefined => result.trouble?.slice(0, 300);
+
 export function recordCheck(routine: Routine, result: RoutineCheckResult, at: number, manual: boolean): void {
   delete routine.wakeAt;
   delete routine.checkTrouble;
+  const trouble = troubleOf(result);
   if (result.wakeAt !== undefined) routine.wakeAt = result.wakeAt;
-  if (result.trouble) routine.checkTrouble = result.trouble.slice(0, 300);
-  if (!result.trouble && !result.run) routine.checkedAt = at;
+  if (trouble) routine.checkTrouble = trouble;
+  if (!trouble && !result.run) routine.checkedAt = at;
   if (!manual) routine.ticks = nextTicks(routine, result, at);
+}
+
+export const dueMovesOnlyTimes = ({ probe, schedule }: Pick<Routine, "probe" | "schedule">): boolean =>
+  probe?.kind === "event" && schedule.type === "interval" && schedule.endsAt === undefined;
+
+export function recordTimesOnlyInMemory(routine: Routine, result: RoutineCheckResult, at: number): boolean {
+  if (routine.probe?.kind !== "event" || !result.held || result.run || troubleOf(result) !== routine.checkTrouble) return false;
+  recordCheck(routine, result, at, false);
+  return true;
 }
 
 export function loadTicks(value: unknown): RoutineCheckTick[] | undefined {
