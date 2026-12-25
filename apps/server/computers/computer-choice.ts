@@ -29,7 +29,7 @@ export interface ComputerChoiceContext {
   botId: string;
   threadId: string;
   readBody: () => Promise<unknown>;
-  whyNoComputer: string | undefined;
+  whyNoComputer(): string | undefined;
   hasTools: boolean;
   moveNow(surface: "local" | "cloud"): Promise<string | null>;
   moveAfterTurn(surface: Surface): boolean;
@@ -106,13 +106,14 @@ export function createComputerChoice(deps: ComputerChoiceDeps) {
     },
     async route(ctx: ComputerChoiceContext): Promise<typeof PASS | void> {
       if (ctx.path !== CHOICE) return PASS;
+      const none = ctx.whyNoComputer();
       if (ctx.method === "GET") {
-        if (ctx.whyNoComputer) return void ctx.json(ctx.res, 200, { computers: [], chosen: null });
+        if (none) return void ctx.json(ctx.res, 200, { computers: [], chosen: null });
         return void ctx.json(ctx.res, 200, { computers: await listed(ctx.botId, ctx.threadId),
           chosen: nameOf(picked(ctx.botId, ctx.threadId) ?? null) ?? null });
       }
       if (ctx.method !== "POST") return void ctx.json(ctx.res, 405, { error: "method not allowed" });
-      if (ctx.whyNoComputer) return void ctx.json(ctx.res, 403, { error: ctx.whyNoComputer });
+      if (none) return void ctx.json(ctx.res, 403, { error: none });
       const body = await ctx.readBody().catch(() => null) as { name?: unknown } | null;
       const name = typeof body?.name === "string" ? body.name.trim().toLowerCase() : "";
       const named = <T extends { name: string }>(all: T[]) => all.find((one) => one.name.toLowerCase() === name);

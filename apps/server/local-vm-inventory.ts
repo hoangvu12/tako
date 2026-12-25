@@ -5,9 +5,7 @@ import {
   type LocalVmTarget,
   type Runtime,
 } from "./container-computer.ts";
-import { destinationOf } from "./surface.ts";
-
-export type LocalVmDestination = "auto" | "cloud" | "vm" | "local" | "browser" | "off";
+import { destinationOf, type Destination } from "./surface.ts";
 
 export interface LocalVmInventoryBot {
   id: string;
@@ -23,7 +21,7 @@ export interface ExistingPerBotLocalVm {
 export interface LocalVmInventoryEntry {
   botId: string;
   name: string;
-  destination: LocalVmDestination;
+  destination: NonNullable<Destination> | "auto";
   container: "running" | "stopped";
   managed: boolean;
   ready: boolean;

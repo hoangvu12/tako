@@ -256,8 +256,7 @@ export function startComputers(deps: ComputersDeps) {
     const bot = deps.store.bot(botId);
     if (!bot) return deps.movedAway(botId) ? "leave" : "remove";
     if (bot.movedTo) return "leave";
-    const onCloud = bot.computer === undefined || bot.computer === "cloud";
-    const onThisE2b = bot.computer === computerId || (onCloud && (!bot.vpsAlias || bot.vpsAlias === aliasOf({ id: computerId, kind: "e2b" })));
+    const onThisE2b = bot.computer === computerId || (bot.computer === undefined && (!bot.vpsAlias || bot.vpsAlias === aliasOf({ id: computerId, kind: "e2b" })));
     return onThisE2b || choice.chosenByThreadsOf(botId).has(computerId) ? "keep" : "pause";
   };
 

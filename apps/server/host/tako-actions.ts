@@ -33,6 +33,10 @@ const IN_THE_ASKING_CHAT: ReadonlySet<string> = new Set(["backup.make"]);
 const MAKES_BOTS: ReadonlySet<string> = new Set(["bot.create", "bot.create-on-device", "team.import-library", "team.import-file", "team.import-project"]);
 const PLAN_SHOWN_FIRST: Readonly<Record<string, string>> = { "device-move.start": "device-move.plan", "home.set": "home.plan" };
 
+const PUTS_A_BOT_ON_A_DEVICE: Readonly<Record<string, { bot?: string; device: string }>> = {
+  "device-thread.start": { bot: "id", device: "device" }, "device-move.start": { bot: "botId", device: "deviceId" }, "bot.create-on-device": { device: "onDevice" },
+};
+
 const callSchema = z.strictObject({ action: z.string().min(1).max(80), input: z.record(z.string(), z.unknown()).default({}), device: z.string().min(1).max(128).optional() });
 const bodySchema = z.union([
   z.strictObject({ search: z.string().min(1).max(200) }),
@@ -56,6 +60,7 @@ export interface TakoActionsDeps {
   decided(row: ActionDecision): void;
   card(threadId: string, requestId: string): OptionCardData | undefined;
   computerSetting(botId: string, threadId: string): string | undefined;
+  computerRefusal(botId: string, threadId: string, deviceId: string): string | null;
   settings: Pick<SettingsCards, "rowsOf" | "rowsAsSavedNow">;
   continueWithComputers(turn: { threadId: string; generation: string }): boolean;
   showChangedSettings(bot: { id: string; name: string }, threadId: string, cardRequestId: string, change: SettingsChange): void;
@@ -96,6 +101,9 @@ export function createTakoActions(deps: TakoActionsDeps) {
     if (call.device !== undefined && !device) return { status: 404, error: `No device "${call.device}": list them with the device.list Action.` };
     const refused = deps.refusal(ctx.bot.id, ctx.threadId, action.writesInstructions(input.data), acting.person);
     if (refused) return { status: 403, error: refused };
+    const put = PUTS_A_BOT_ON_A_DEVICE[action.id], onto = put ? deps.device(String(input.data[put.device])) : MAKES_BOTS.has(action.id) ? device : undefined;
+    const keptOff = onto && deps.computerRefusal(put?.bot ? String(input.data[put.bot]) : ctx.bot.id, String(input.data.threadId ?? ctx.threadId), onto.id);
+    if (keptOff) return { status: 403, error: keptOff };
     if (action.id === "bot.set-avatar") {
       try {
         input.data = await ctx.withStoredAvatar(acting.auth, input.data);

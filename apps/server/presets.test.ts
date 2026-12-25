@@ -165,7 +165,7 @@ describe("preset store", () => {
       skills: [{ name: "objection-handling", description: "Answer common objections." }], playbooks: [], notes: [] });
 
     const stored = JSON.parse(readFileSync(app.presetFile, "utf8"));
-    Object.assign(stored.presets[0].bot, { approvalMode: "full", modelSelection: { instanceId: "x", model: "y" }, cwd: "/", computer: "local" });
+    Object.assign(stored.presets[0].bot, { approvalMode: "full", modelSelection: { instanceId: "x", model: "y" }, cwd: "/", computer: "off" });
     stored.presets[1].seed = { memory: { "memory/log/2026-09-24.md": "chat" } };
     writeFileSync(app.presetFile, JSON.stringify(stored));
     const after = app.presets.listBotPresets(app.presetStore);

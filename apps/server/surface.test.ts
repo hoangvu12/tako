@@ -26,10 +26,9 @@ const OFF = { destination: "off", browserOn: hasOwnBrowser({ computer: "off" }) 
 
 describe("browserIsThePlace", () => {
   it("is true only where the conversation works on the built-in browser", () => {
-    expect(browserIsThePlace(resolveSurface({ destination: "browser", browserOn: true }))).toBe(true);
     expect(browserIsThePlace(resolveSurface({ destination: undefined, pinnedSurface: "browser", browserOn: true }))).toBe(true);
     expect(browserIsThePlace(resolveSurface({ destination: undefined, browserOn: true }))).toBe(false);
-    expect(browserIsThePlace(resolveSurface({ destination: "browser", browserOn: false }))).toBe(false);
+    expect(browserIsThePlace(resolveSurface({ destination: undefined, pinnedSurface: "browser", browserOn: false }))).toBe(false);
     expect(browserIsThePlace(resolveSurface({ destination: "local", browserOn: true }))).toBe(false);
     expect(browserIsThePlace(resolveSurface(OFF))).toBe(false);
   });
@@ -48,7 +47,7 @@ describe("pinSource", () => {
   it("counts a turn's own pin to the place the bot is set to as the setting's own, so this computer is not asked for again", () => {
     expect(pinSource("local", { surfaceSource: "auto" }, "local")).toBe("works-on");
     expect(pinSource("local", { surfaceSource: "auto" }, undefined)).toBe("auto-pin");
-    expect(pinSource("local", { surfaceSource: "auto" }, "vm")).toBe("auto-pin");
+    expect(pinSource("local", { surfaceSource: "auto" }, "cloud")).toBe("auto-pin");
     expect(pinSource("local", { surfaceSource: "user" }, "local")).toBe("pin");
     expect(pinSource("local", {}, undefined)).toBe("pin");
     expect(pinSource("local", undefined, "cloud")).toBe("pin");
@@ -67,7 +66,7 @@ describe("followedPin", () => {
   it("keeps every other pin as it is", () => {
     expect(followedPin(browserAuto, undefined, false)).toBe("browser");
     expect(followedPin({ surface: "browser", surfaceSource: "user" }, undefined, true)).toBe("browser");
-    expect(followedPin(browserAuto, "browser", true)).toBe("browser");
+    expect(followedPin(browserAuto, "local", true)).toBe("browser");
     expect(followedPin({ surface: "cloud", surfaceSource: "auto" }, undefined, true)).toBe("cloud");
     expect(followedPin({ surface: "vm", surfaceSource: "auto" }, undefined, true)).toBe("vm");
     expect(followedPin(undefined, undefined, true)).toBeUndefined();
@@ -77,8 +76,8 @@ describe("followedPin", () => {
 describe("chosenPin", () => {
   // The browser's tools are loaded up front where the browser is the chosen place: decided on that alone, the turn that
   // pinned the browser on its own hands the next turn the browser exactly as it was handed itself.
-  const preloads = (destination: "browser" | undefined, task?: { surface?: "browser" | "local"; surfaceSource?: "user" | "auto" }) =>
-    browserIsThePlace(resolveSurface({ destination, pinnedSurface: chosenPin(task), browserOn: true }));
+  const preloads = (task?: { surface?: "browser" | "local"; surfaceSource?: "user" | "auto" }) =>
+    browserIsThePlace(resolveSurface({ destination: undefined, pinnedSurface: chosenPin(task), browserOn: true }));
 
   it("leaves out a pin a turn made on its own, and keeps the person's", () => {
     expect(chosenPin(undefined)).toBeUndefined();
@@ -88,41 +87,22 @@ describe("chosenPin", () => {
   });
 
   it("hands an Auto conversation's browser the same way before and after a turn pinned it", () => {
-    expect(preloads(undefined)).toBe(false);
-    expect(preloads(undefined, { surface: "browser", surfaceSource: "auto" })).toBe(false);
-    expect(preloads("browser")).toBe(true);
-    expect(preloads("browser", { surface: "browser", surfaceSource: "auto" })).toBe(true);
-    expect(preloads(undefined, { surface: "browser", surfaceSource: "user" })).toBe(true);
+    expect(preloads()).toBe(false);
+    expect(preloads({ surface: "browser", surfaceSource: "auto" })).toBe(false);
+    expect(preloads({ surface: "browser", surfaceSource: "user" })).toBe(true);
   });
 });
 
 describe("resolveSurface", () => {
-  it("browser destination mounts only the built-in browser", () => {
-    expect(resolveSurface({ destination: "browser", browserOn: true })).toEqual({
-      computer: "off",
-      browser: true,
-      pinned: null,
-      note: "",
-    });
-  });
-
-  it("browser destination with the browser switched off mounts nothing and says so", () => {
-    const plan = resolveSurface({ destination: "browser", browserOn: false });
-    expect(plan.computer).toBe("off");
-    expect(plan.browser).toBe(false);
-    expect(plan.note).toMatch(/switched off in App Settings/);
-    expect(plan.note).toMatch(/no browser and no computer/);
-  });
-
   it("a computer destination mounts only that computer: one place per turn", () => {
-    for (const destination of ["cloud", "vm", "local"] as const) {
+    for (const destination of ["cloud", "local"] as const) {
       expect(resolveSurface({ destination, browserOn: true })).toEqual({ computer: destination, browser: false, pinned: null, note: "" });
       expect(resolveSurface({ destination, browserOn: false })).toMatchObject({ computer: destination, browser: false });
     }
   });
 
   it("a thread a bot opened mounts the built-in browser beside any computer, since no person watches it", () => {
-    for (const destination of ["cloud", "vm", "local"] as const) {
+    for (const destination of ["cloud", "local"] as const) {
       expect(resolveSurface({ destination, browserOn: true, botOpened: true })).toEqual({ computer: destination, browser: true, pinned: null, note: "", botOpened: true });
       expect(resolveSurface({ destination, browserOn: false, botOpened: true })).toMatchObject({ computer: destination, browser: false });
     }
@@ -132,7 +112,7 @@ describe("resolveSurface", () => {
   });
 
   it("a chat on a computer has that computer's browser even where this server offers none of its own", () => {
-    for (const destination of ["cloud", "vm", "local", undefined] as const) {
+    for (const destination of ["cloud", "local", undefined] as const) {
       const plan = resolveSurface({ destination, browserOn: false });
       expect(mountsBrowser(plan, destination ?? "cloud")).toBe(true);
       expect(mountsBrowser(plan, null)).toBe(false);
@@ -141,7 +121,7 @@ describe("resolveSurface", () => {
 
   it("a chat on no computer has this server's own browser where it offers one", () => {
     expect(mountsBrowser(resolveSurface({ destination: undefined, browserOn: true }), null)).toBe(true);
-    expect(mountsBrowser(resolveSurface({ destination: "browser", browserOn: true }), null)).toBe(true);
+    expect(mountsBrowser(resolveSurface({ destination: undefined, pinnedSurface: "browser", browserOn: true }), null)).toBe(true);
   });
 
   it("has a bot on Off ask for a computer instead of sending the person to a page, and says what still works", () => {
@@ -173,16 +153,14 @@ describe("resolveSurface", () => {
   it("a conversation pin wins over the bot's default, whatever that default is", () => {
     expect(resolveSurface({ destination: "cloud", pinnedSurface: "browser", browserOn: true }))
       .toEqual({ computer: "off", browser: true, pinned: "browser", note: "" });
-    for (const destination of ["browser", undefined] as const) {
-      for (const pin of ["cloud", "vm", "local"] as const) {
-        expect(resolveSurface({ destination, pinnedSurface: pin, browserOn: true }))
-          .toEqual({ computer: pin, browser: false, pinned: pin, note: "" });
-      }
+    for (const pin of ["cloud", "vm", "local"] as const) {
+      expect(resolveSurface({ destination: undefined, pinnedSurface: pin, browserOn: true }))
+        .toEqual({ computer: pin, browser: false, pinned: pin, note: "" });
     }
   });
 
   it("keeps an unavailable browser pin instead of silently moving to another computer", () => {
-    for (const destination of [undefined, "local", "vm", "cloud", "browser"] as const) {
+    for (const destination of [undefined, "local", "cloud"] as const) {
       expect(resolveSurface({ destination, pinnedSurface: "browser", browserOn: false }))
         .toMatchObject({ computer: "off", browser: false, pinned: "browser",
           note: expect.stringMatching(/No computer is mounted instead/) });
@@ -295,7 +273,7 @@ describe("destinationOf", () => {
     expect(destinationOf(DEVICE)).toBe("local");
     expect(destinationOf(CONNECTED)).toBe("cloud");
     expect(destinationOf(undefined)).toBeUndefined();
-    expect(destinationOf("nonsense")).toBeUndefined();
+    for (const place of ["cloud", "vm", "local", "browser"]) expect(destinationOf(place)).toBeUndefined();
   });
 });
 

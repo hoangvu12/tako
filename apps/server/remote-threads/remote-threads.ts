@@ -23,7 +23,7 @@ import { openedFrom } from "../host/opened-from.ts";
 import type { ThreadStart } from "../host/thread-start.ts";
 import { jobFilesSchema, stoppedBySchema } from "../runtime/store.ts";
 import { workOrigin, workOriginSchema, type WorkOrigin } from "../peer-provenance.ts";
-import { ownerOrAdmin } from "../request-auth.ts";
+import { ownerOrAdmin, pressedByPerson } from "../request-auth.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import { hasQueuedSteeredMessages, queuedThreadPosition } from "../steer-queue.ts";
 import { savedTask, threadTitleFrom, type BotRecord, type Message, type Store, type TaskRecord } from "../store.ts";
@@ -104,6 +104,8 @@ export interface RemoteThreadsDeps {
   mcp: PersonasDeps["mcp"];
   threadStart: ThreadStart;
   staysHere(mcpServer: string): boolean;
+  computerRefusal(botId: string, threadId: string, deviceId: string): string | null;
+  desktopManaged: boolean;
   returned(threadId: string): void;
   indexedTitle(threadId: string): string | undefined;
   openThread(botId: string, threadId: string, text: string, origin: WorkOrigin, asker: { botId: string; name: string }, passedOn: Message["passedOn"]): Promise<Opened>;
@@ -213,6 +215,11 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const hosted = new Map(saved.hosted.filter((record) => !store.ownBot(record.bot.botId)).map((record) => [record.threadId, record]));
   const hostedFor = (threadId: string) => hosted.get(threadId)?.bot ?? saved.kept.find((record) => record.threadId === threadId)?.bot;
   const hostedAbove = (threadId: string) => hosted.get(threadId) ?? [...openedFrom(store, threadId)].map((task) => hosted.get(task.threadId)).find(Boolean);
+
+  /** Security: the setting holds for every way onto a device except the one the bot lives on and the one its thread already runs on. */
+  const whyNotOn = (botId: string, threadId: string, deviceId: string): string | null =>
+    [link.id, hostedFor(threadId)?.ownerDeviceId].includes(deviceId) ? null : deps.computerRefusal(botId, threadId, deviceId);
+  const whyNotAgainHere = (botId: string, threadId: string) => (hostedFor(threadId) ? deps.computerRefusal(botId, threadId, link.id) : null);
 
   store.hostThreads({
     bot: (id) => asBots.get(id),
@@ -490,7 +497,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     return deps.threadStart.check(from, fromThreadId, body);
   }
 
-  async function start(from: BotRecord, fromThreadId: string, origin: WorkOrigin, body: Record<string, unknown>, scope?: { ask(request: AskFirstRequest): Promise<AskFirstOutcome>; startRefusal(): string | null; personWords: PersonWords; jobId?: string }): Promise<{ status: number; body: Record<string, unknown> }> {
+  async function start(from: BotRecord, fromThreadId: string, origin: WorkOrigin, body: Record<string, unknown>, startRefusal: (deviceId: string) => string | null, scope?: { ask(request: AskFirstRequest): Promise<AskFirstOutcome>; personWords: PersonWords; jobId?: string }): Promise<{ status: number; body: Record<string, unknown> }> {
     const wanted = typeof body.device === "string" ? body.device : "";
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -499,7 +506,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     const device = onlineDevice(link, wanted);
     if (device instanceof DeviceLinkError) return { status: device.status, body: { error: device.message } };
     if (device.self) return { status: 200, body: { here: true, device: device.name } };
-    const refused = scope?.startRefusal();
+    const refused = startRefusal(device.id);
     if (refused) return { status: 403, body: { error: refused } };
     const fields = checkFields(from, fromThreadId, body, device.name);
     if ("error" in fields) return { status: 400, body: fields };
@@ -570,8 +577,8 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     });
   }
 
-  const messages = createThreadMessages({ ...deps, families: saved });
-  const workers = createWorkerThreads({ ...deps.workers, link, store, families: saved, outside: deps.outside, stopOwed(threadId, by) {
+  const messages = createThreadMessages({ ...deps, families: saved, whyNotAgainHere });
+  const workers = createWorkerThreads({ ...deps.workers, link, store, families: saved, whyNotAgainHere, outside: deps.outside, stopOwed(threadId, by) {
     saved.started.find((record) => record.threadId === threadId)!.stopOwed = by;
     save();
   } });
@@ -614,7 +621,8 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
       }
       if (method === "GET") return json(res, 200, { threads: await list(scope.from) });
       if (method !== "POST") return PASS;
-      const started = await start(scope.from, scope.fromThreadId, scope.origin(), await readBody(req, 200_000), scope);
+      const started = await start(scope.from, scope.fromThreadId, scope.origin(), await readBody(req, 200_000),
+        (deviceId) => whyNotOn(scope.from.id, scope.fromThreadId, deviceId) ?? scope.startRefusal(), scope);
       return json(res, started.status, started.body);
     };
 
@@ -629,7 +637,8 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     if (!store.taskByThread(bot.id, threadId) && bot.threadId !== threadId) return json(res, 404, { error: "That conversation is not this bot's." });
     const message = typeof body.message === "string" ? body.message.trim() : "";
     const started = await start(bot, threadId, workOrigin({ role: "user", kind: "text", text: message }),
-      { device: body.device, title: message.split("\n", 1)[0]!.trim().slice(0, 80), message });
+      { device: body.device, title: message.split("\n", 1)[0]!.trim().slice(0, 80), message },
+      (deviceId) => (pressedByPerson(auth, req, deps.desktopManaged) ? null : whyNotOn(bot.id, threadId, deviceId)));
     return json(res, started.status, started.body);
   };
 
@@ -659,5 +668,5 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     return record && { title: deps.indexedTitle(threadId) ?? record.title, state: record.state };
   };
   const startedLive = (threadId: string) => ["running", "queued", "waiting-on-you"].includes(startedThread(threadId)?.state ?? "");
-  return { startedThread, startedLive, internalRoutes, personas, readToOpen, queueWaitsForRead, routes, slotOwner, limitsOf, hostedFor, hostedDepth, levelHandedOnHere, hosts, hostedBots, keepOpened, keepUnder, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
+  return { whyNotOn, startedThread, startedLive, internalRoutes, personas, readToOpen, queueWaitsForRead, routes, slotOwner, limitsOf, hostedFor, hostedDepth, levelHandedOnHere, hosts, hostedBots, keepOpened, keepUnder, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
 }

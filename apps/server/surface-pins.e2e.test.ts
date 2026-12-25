@@ -213,7 +213,6 @@ describe("surface pin provenance against the real server", () => {
     await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { surface: "local" });
     await stop();
     editSavedBot(bot.id, saved => {
-      saved.computer = "vm";
       const target = saved.tasks.find((entry: any) => entry.threadId === task.threadId);
       target.surface = "local";
       delete target.surfaceSource;

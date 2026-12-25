@@ -5,8 +5,8 @@ import { canUseMcpServer } from "../../packages/shared/tool-scope.ts";
 import { placeRowText, type PlaceRow, type PlaceSource } from "../../packages/shared/place-view.ts";
 export type { Surface, PlaceSource };
 
-export type Destination = Surface | "off" | undefined;
-export const destinationOf = (setting: string | undefined): Destination => setting === "off" ? "off" : onlyComputer(setting)?.place ?? parseSurface(setting);
+export type Destination = "cloud" | "local" | "off" | undefined;
+export const destinationOf = (setting: string | undefined): Destination => setting === "off" ? "off" : onlyComputer(setting)?.place;
 
 export type ComputerWant = "cloud" | "vm" | "local" | "off" | undefined;
 
@@ -44,9 +44,6 @@ export function computerKindForResource(resource: string): ComputerKind | undefi
   if (resource.startsWith("computer:box:") || resource.startsWith("computer:box-bot:")) return "box";
   if (resource.startsWith("computer:vps:")) return "vps";
 }
-
-const NO_BROWSER_NOTE =
-  " This bot is set to work in the built-in browser, but the built-in browser is switched off in App Settings, so you have no browser and no computer this turn: say so instead of guessing.";
 
 export const offNote = (botId: string, engineShell: boolean) =>
   ` Your "Use computer" setting is Off, so no computer is mounted this turn. ${engineShell
@@ -88,11 +85,6 @@ function placeOf(input: { destination: Destination; pinnedSurface?: Surface | nu
       note: " This conversation is pinned to the built-in browser, but its tools are unavailable this turn. No computer is mounted instead. Do not claim to have used it; a different place must be selected before acting there." };
   }
   if (pin) return { computer: pin, browser: beside, pinned: pin, note: "" };
-  if (destination === "browser") {
-    return browserOn
-      ? { computer: "off", browser: true, pinned: null, note: "" }
-      : { computer: "off", browser: false, pinned: null, note: NO_BROWSER_NOTE };
-  }
   if (destination !== undefined) {
     return { computer: destination, browser: beside, pinned: null, note: "" };
   }

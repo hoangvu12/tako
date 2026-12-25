@@ -229,7 +229,8 @@ describe("a bot's thread on another device", () => {
     const { bot } = await created.json() as { bot: Bot };
     if (patch) expect((await fetch(`${desktopD.url}/api/bots/${bot.id}`, { method: "PATCH", ...json(patch) })).status).toBe(200);
     writeFileSync(join(scratch, "server-a-tools.json"), JSON.stringify(calls));
-    const started = await fetch(`${desktopD.url}/api/bots/${bot.id}/device-threads`, { method: "POST", ...json({ device: serverA.id, threadId: bot.threadId, message: `Do ${name}.` }) });
+    const asked = json({ device: serverA.id, threadId: bot.threadId, message: `Do ${name}.` });
+    const started = await fetch(`${desktopD.url}/api/bots/${bot.id}/device-threads`, { method: "POST", ...asked, headers: { ...asked.headers, ...await signInAsPerson(desktopD.url) } });
     const { threadId } = await started.json() as { threadId: string };
     await dumpOf(name);
     return { bot, threadId };

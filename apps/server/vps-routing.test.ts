@@ -437,12 +437,11 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     expect(readFileSync(dockerLog, "utf8").slice(offset)).not.toMatch(/ssh:\/\/production-vps (?:stop|rm|kill|pause) /);
   }, hostTimeout(15_000));
 
-  it.each(["cloud", null] as const)("answers a %s turn during a slow preview without waiting on it, with the computer's tools offered", async computer => {
+  it.each(["pinned to its cloud desktop", "free to pick"])("answers a turn %s during a slow preview without waiting on it, with the computer's tools offered", async place => {
     expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps", mode: "per-bot" } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots")).body.bot;
-    await api("PATCH", `/api/bots/${bot.id}`, {
-      computer, cloudBackend: "vps", modelSelection: { instanceId: "vps", model: "fake-model" },
-    });
+    expect((await api("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "vps", modelSelection: { instanceId: "vps", model: "fake-model" } })).status).toBe(200);
+    if (place !== "free to pick") expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" })).status).toBe(200);
     const fixtureDir = dirname(dockerLog);
     const hold = join(fixtureDir, "hold-capture");
     const started = join(fixtureDir, "capture-started");
@@ -639,6 +638,23 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       writeFileSync(template, original);
       await api("PUT", "/api/config", { vps: { autoStart: true } });
     }
+  }, hostTimeout(30_000));
+
+  it("runs nothing of a cloud routine once its bot may not use its cloud computer, and says why", async () => {
+    expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps", mode: "per-bot" } })).status).toBe(200);
+    const bot = (await api("POST", "/api/bots")).body.bot;
+    await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "vps", model: "fake-model" } });
+    const { body: { routine: { id } } } = await api("POST", "/api/routines", {
+      botId: bot.id, name: "Night check", prompt: "Check the VPS desktop.", enabled: false, runOn: "cloud",
+      schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 3_600_000 },
+    });
+    expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
+    const offset = readFileSync(dockerLog, "utf8").length;
+    const { body: { run } } = await api("POST", `/api/routines/${id}/run`);
+    let ended: any;
+    await until(async () => { ended = (await api("GET", "/api/routines")).body.runs.find((one: any) => one.id === run.id); return ["completed", "failed"].includes(ended?.status); }, "the routine of a bot that is Off");
+    expect(ended).toMatchObject({ status: "failed", error: expect.stringContaining("setting doesn't allow its cloud computer") });
+    expect(readFileSync(dockerLog, "utf8").slice(offset)).not.toMatch(/ssh:\/\/production-vps (?:start|run|exec) /);
   }, hostTimeout(30_000));
 
   it("runs an explicitly cloud-targeted routine on the user's VPS without a provider account", async () => {
