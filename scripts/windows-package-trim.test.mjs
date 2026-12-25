@@ -15,7 +15,7 @@ function windowsApp() {
   temporaryDirectories.push(appOutDir);
   const resources = path.join(appOutDir, "resources");
   const files = [
-    "duckdb/node_modules/@resvg/resvg-js/package.json",
+    "native-modules/node_modules/@resvg/resvg-js/package.json",
     "server/index.js",
     "server/drivers/agents-proxy.js",
   ];
@@ -34,7 +34,7 @@ const tree = (directory) => fs.readdirSync(directory, { recursive: true, withFil
 describe("Windows package trim", () => {
   it("runs as the Windows afterPack step", async () => {
     const { appOutDir, resources } = windowsApp();
-    fs.rmSync(path.join(resources, "duckdb"), { recursive: true });
+    fs.rmSync(path.join(resources, "native-modules"), { recursive: true });
     await afterPack({ electronPlatformName: "win32", arch: 1, appOutDir });
     expect(tree(resources)).toEqual(["server/drivers/agents-proxy.js", "server/index.js"]);
   });
