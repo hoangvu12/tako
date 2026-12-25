@@ -47,7 +47,7 @@ describe("a document as a file", () => {
     const made = await renderDocument({ title: "Expenses", kind: "sheet", content: 'vendor,amount\n"=HYPERLINK(""https://example.com"")",-12.50\n"Smith, Ana",@SUM(1)' }, format, PRINTER);
     if ("error" in made) throw new Error(made.error);
     expect(made.extension).toBe("csv");
-    expect(made.bytes.toString("utf8")).toBe(`vendor,amount\r\n"'=HYPERLINK(""https://example.com"")",-12.50\r\n"Smith, Ana",'@SUM(1)`);
+    expect(made.bytes.toString("utf8")).toBe(`vendor,amount\r\n"'=HYPERLINK(""https://example.com"")",-12.50\r\n"Smith, Ana","'@SUM(1)"`);
   });
 
   it("makes a Word file with the headings, items and table", async () => {
