@@ -95,7 +95,7 @@ it("a scan of the desktop's App Store qr says so, and the screen after a failed 
 });
 
 describe("linking can always be left", () => {
-  const payload = { v: 1, transport: "https", origin: "https://mac.example.org", credential: `omb_pair_${"a".repeat(43)}`, name: "Studio Mac" } as const;
+  const payload = { v: 1, transport: "https", origin: "https://mac.example.org", credential: `dusk_pair_${"a".repeat(43)}`, name: "Studio Mac" } as const;
   it("Cancel works while it links, stops the attempt, and a late answer is dropped", async () => {
     let finish: (value: unknown) => void = () => {};
     let seen: AbortSignal | undefined;
@@ -146,7 +146,7 @@ describe("the camera question comes up in place", () => {
 });
 
 describe("linking always ends within its deadline", () => {
-  const payload = { v: 1, transport: "https", origin: "https://mac.example.org", credential: `omb_pair_${"a".repeat(43)}`, name: "Studio Mac" } as const;
+  const payload = { v: 1, transport: "https", origin: "https://mac.example.org", credential: `dusk_pair_${"a".repeat(43)}`, name: "Studio Mac" } as const;
   const linkButton = () => [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Link" || button.textContent === "Try again");
 
   it("a computer that never answers ends at 15 s with can't reach and Try again", async () => {

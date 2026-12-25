@@ -1,7 +1,7 @@
 import nodeFs from "node:fs";
 import path from "node:path";
 
-import { SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "./legacy-names.mjs";
+import { SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "./app-names.mjs";
 
 export const CONFIRM_PHRASE = "start fresh";
 export const confirmed = (typed) => typeof typed === "string" && typed.trim().toLowerCase() === CONFIRM_PHRASE;

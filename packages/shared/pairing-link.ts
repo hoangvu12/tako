@@ -147,7 +147,7 @@ export function phonePairingLink({
   secretPublicKey,
 }: PhonePairingLinkOptions): string | null {
   const dial = linkAddress(address, port);
-  if (!dial || !/^(?:dusk|omb)_pair_[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  if (!dial || !/^dusk_pair_[A-Za-z0-9_-]{43}$/.test(token)) return null;
   if (code !== undefined && !/^\d{6}$/.test(code)) return null;
 
   const fields: Array<[string, string]> = [["address", dial], ["token", token]];

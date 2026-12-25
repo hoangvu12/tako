@@ -25,11 +25,6 @@ apsOnly.threadIdentifier = "t3"
 check(NotificationPresentation.threadId(of: apsOnly) == "t3", "else the APNs thread-id")
 check(NotificationPresentation.threadId(of: UNMutableNotificationContent()) == nil, "none at all is nil")
 
-let fromOlderRelay = UNMutableNotificationContent()
-fromOlderRelay.threadIdentifier = "aps-thread"
-fromOlderRelay.userInfo = ["omb": ["threadId": "t7", "id": "n2", "botId": "b1"]]
-check(NotificationPresentation.threadId(of: fromOlderRelay) == "t7", "an older relay's omb block gives the thread")
-check(NotificationPresentation.field("id", of: fromOlderRelay.userInfo) == "n2", "and the notification id")
 check(NotificationPresentation.field("botId", of: ["dusk": ["botId": ""]]) == nil, "an empty field is nil")
 
 let delivered: [(identifier: String, threadId: String?, id: String?)] = [

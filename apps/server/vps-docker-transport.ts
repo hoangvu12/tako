@@ -50,24 +50,9 @@ export function dockerUnreachableProblem(
   return `Docker on ${box} can't be reached over SSH right now. Check that ${box} is online and Docker is running on it, then try again.`;
 }
 
-const GATE_SOCKET = /^unix:\/\/\/run\/(duskbot|openmausbot)-docker\/docker\.sock$/;
-
-/**
- * DOCKER_HOST with the docker gate's socket under whichever name this server has: an install from before the rename
- * listens under /run/openmausbot-docker, a newer one under /run/duskbot-docker, and a server unit can carry either.
- */
-export function gateDockerHost(host: string | undefined, socketExists: (path: string) => boolean = existsSync): string | undefined {
-  const match = host ? GATE_SOCKET.exec(host.trim()) : null;
-  if (!match) return host;
-  const path = host!.trim().slice("unix://".length);
-  if (socketExists(path)) return host;
-  const other = `/run/${match[1] === "duskbot" ? "openmausbot" : "duskbot"}-docker/docker.sock`;
-  return socketExists(other) ? `unix://${other}` : host;
-}
-
-/** Whether DOCKER_HOST is a docker gate's socket, under either name. */
+/** Whether DOCKER_HOST is a docker gate's socket. */
 export function isGateSocket(host: string | undefined): boolean {
-  return /\/(?:duskbot|openmausbot)-docker\/docker\.sock$/.test(host?.trim() ?? "");
+  return Boolean(host?.trim().endsWith("/duskbot-docker/docker.sock"));
 }
 
 export const REMOTE_EXEC_TEARDOWN_MS = 5_000;
@@ -97,7 +82,7 @@ function tailCollector() {
 export const cancelledCommand = () => Object.assign(new Error("Docker-over-SSH command cancelled"), { name: "AbortError", status: 499 });
 
 export const dockerEnv = (): NodeJS.ProcessEnv =>
-  ({ ...process.env, PATH: augmentedPath(), ...(process.env.DOCKER_HOST ? { DOCKER_HOST: gateDockerHost(process.env.DOCKER_HOST) } : {}) });
+  ({ ...process.env, PATH: augmentedPath(), ...(process.env.DOCKER_HOST ? { DOCKER_HOST: process.env.DOCKER_HOST } : {}) });
 
 export function runDocker(docker: { command: string; args: string[] }, options: VpsCommandOptions): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {

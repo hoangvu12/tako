@@ -32,7 +32,7 @@ export function menuEntryText({ appImage, icon }) {
   if (!exec || CONTROL.test(icon)) return null;
   return ["[Desktop Entry]", "Type=Application", "Name=Tako", "Comment=Your own team of AI bots, in a chat app", `Exec=${exec} %U`,
     `Icon=${icon}`, "Terminal=false", "Categories=Utility;", "Keywords=AI;Agents;Chat;Productivity;", "StartupWMClass=bot.dusk.app",
-    "MimeType=x-scheme-handler/duskbot;x-scheme-handler/openmausbot;", MARK, ""].join("\n");
+    "MimeType=x-scheme-handler/duskbot;", MARK, ""].join("\n");
 }
 
 const readOr = (file, fallback = null) => { try { return fs.readFileSync(file, "utf8"); } catch { return fallback; } };

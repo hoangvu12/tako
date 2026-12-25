@@ -176,7 +176,7 @@ test("a forged manifest, sums that don't match it, or a zip that doesn't match i
   }
   assert.deepEqual(forged.failures.map((f) => [f.stage, f.reason]), [["manifest", "not_signed"]]);
   assert.deepEqual(swapped.failures.map((f) => [f.stage, f.reason]), [["checksum", "checksum"]]);
-  assert.equal(swapped.fetched.filter((u) => u === zipUrl("1.1.0", "DuskBot-1.1.0-arm64.zip")).length, 2, "a mismatch is fetched once more from scratch, then given up");
+  assert.equal(swapped.fetched.filter((u) => u === zipUrl("1.1.0", "Tako-1.1.0-arm64.zip")).length, 2, "a mismatch is fetched once more from scratch, then given up");
   for (const w of [forged, swapped]) done(w);
 });
 
@@ -195,7 +195,7 @@ test("nothing newer, nothing done; an installer that fails falls back to the not
   assert.equal(broken.failures[0].stage, "install");
   assert.equal(broken.failures[0].reason, "install_could_not_get_code_signature_for");
   done(broken);
-  const unpublished = world({ drop: [zipUrl("1.1.0", "DuskBot-1.1.0-arm64.zip")] });
+  const unpublished = world({ drop: [zipUrl("1.1.0", "Tako-1.1.0-arm64.zip")] });
   assert.equal(await unpublished.updater.check(), null);
   assert.equal(unpublished.told, 1);
   assert.deepEqual([unpublished.failures[0].stage, unpublished.failures[0].reason], ["download", "http_404"]);
@@ -222,7 +222,7 @@ test("the download's progress reaches the window in whole percents, and a failed
 
 test("a dropped download resumes from its .part with a Range request instead of starting over", async () => {
   const zip = Buffer.alloc(64 * 1024, 3);
-  const url = zipUrl("1.1.0", "DuskBot-1.1.0-arm64.zip");
+  const url = zipUrl("1.1.0", "Tako-1.1.0-arm64.zip");
   const asked = [];
   let tries = 0;
   const w = world({ zip, extra: { [url]: (init) => { asked.push(init?.headers?.range ?? null); tries += 1; return tries === 1 ? breaks(zip.subarray(0, 20_000), "drop", zip.length) : served(zip, init); } } });
@@ -325,7 +325,7 @@ test("a link that keeps stalling but keeps moving finishes in one check, on eith
 
 test("a mac that wakes mid-download goes on at once from where it got", async () => {
   const zip = Buffer.alloc(30_000, 5);
-  const url = zipUrl("1.1.0", "DuskBot-1.1.0-arm64.zip");
+  const url = zipUrl("1.1.0", "Tako-1.1.0-arm64.zip");
   let tries = 0;
   const w = world({ zip, download: { stallMs: 60_000, wait: async (ms) => { assert.equal(ms, 0, "a wake waits for nothing"); } }, extra: { [url]: (init) => (++tries === 1 ? breaks(zip.subarray(0, 1000), "stall", zip.length) : served(zip, init)) } });
   const checking = w.updater.check();
@@ -391,7 +391,7 @@ test("a translocated or disk-image copy is asked to move, an unwritable folder d
 });
 
 test("Windows and Linux are given their own installer, or the releases page", async () => {
-  const exe = zipUrl("1.1.0", "DuskBot-1.1.0-setup.exe");
+  const exe = zipUrl("1.1.0", "Tako-1.1.0-setup.exe");
   const win = world({ installs: false, platform: "win32", extra: { [exe]: "exe" } });
   assert.equal(await win.updater.check(), null);
   assert.deepEqual(win.updater.state(), { ...IDLE, available: "1.1.0", manual: { version: "1.1.0", url: exe } });
@@ -402,17 +402,15 @@ test("Windows and Linux are given their own installer, or the releases page", as
   await linux.updater.check();
   assert.equal(linux.updater.state().manual.url, DOWNLOAD_PAGE);
   done(linux);
-  assert.equal(installerIn(`${"a".repeat(64)}  DuskBot-1.1.0-x86_64.AppImage\n`, "1.1.0", "linux", { appImage: true }), "DuskBot-1.1.0-x86_64.AppImage");
-  assert.equal(installerIn(`${"a".repeat(64)}  DuskBot-1.1.0-amd64.deb\n`, "1.1.0", "linux", { appImage: true }), null);
+  assert.equal(installerIn(`${"a".repeat(64)}  Tako-1.1.0-x86_64.AppImage\n`, "1.1.0", "linux", { appImage: true }), "Tako-1.1.0-x86_64.AppImage");
+  assert.equal(installerIn(`${"a".repeat(64)}  Tako-1.1.0-amd64.deb\n`, "1.1.0", "linux", { appImage: true }), null);
   assert.equal(await installerUrl("1.1.0", null), DOWNLOAD_PAGE);
 });
 
-test("a release names its files Tako, and one from before either rename still reads under its old name", () => {
-  const both = `${"a".repeat(64)}  DuskBot-2.0.0-setup.exe\n${"b".repeat(64)}  Takodachi-2.0.0-setup.exe\n${"d".repeat(64)}  Tako-2.0.0-setup.exe\n${"c".repeat(64)}  Tako-2.0.0-x86_64.AppImage\n`;
+test("a release's own files are found by their name", () => {
+  const both = `${"d".repeat(64)}  Tako-2.0.0-setup.exe\n${"c".repeat(64)}  Tako-2.0.0-x86_64.AppImage\n`;
   assert.deepEqual(setupIn(both, "2.0.0"), { name: "Tako-2.0.0-setup.exe", sha256: "d".repeat(64) });
   assert.equal(installerIn(both, "2.0.0", "linux", { appImage: true }), "Tako-2.0.0-x86_64.AppImage");
-  assert.deepEqual(setupIn(`${"b".repeat(64)}  Takodachi-1.9.5-setup.exe\n`, "1.9.5"), { name: "Takodachi-1.9.5-setup.exe", sha256: "b".repeat(64) });
-  assert.deepEqual(setupIn(`${"a".repeat(64)}  DuskBot-1.9.0-setup.exe\n`, "1.9.0"), { name: "DuskBot-1.9.0-setup.exe", sha256: "a".repeat(64) });
   assert.equal(setupIn(`${"a".repeat(64)}  Other-2.0.0-setup.exe\n`, "2.0.0"), null);
 });
 
@@ -496,7 +494,7 @@ test("Squirrel.Mac gets the verified zip from a feed on 127.0.0.1 at an unguessa
   const { squirrelInstaller } = await import("./app-update.mjs");
   const { writeFileSync } = await import("node:fs");
   const dir = mkdtempSync(join(tmpdir(), "dusk-squirrel-"));
-  const file = join(dir, "DuskBot-1.1.0-arm64.zip");
+  const file = join(dir, "Tako-1.1.0-arm64.zip");
   writeFileSync(file, "the zip");
   const updater = Object.assign(new EventEmitter(), {
     feed: null, quit: 0, got: null, guessed: null,
@@ -538,7 +536,7 @@ function fakeSquirrel({ take = "all" } = {}) {
     quitAndInstall() {},
   }));
 }
-const zipFile = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-squirrel-")); const file = join(dir, "DuskBot-1.1.0-arm64.zip"); writeFileSync(file, Buffer.alloc(200_000, 1)); return { dir, file }; };
+const zipFile = () => { const dir = mkdtempSync(join(tmpdir(), "dusk-squirrel-")); const file = join(dir, "Tako-1.1.0-arm64.zip"); writeFileSync(file, Buffer.alloc(200_000, 1)); return { dir, file }; };
 const until = async (check) => { while (!check()) await new Promise((resolve) => setTimeout(resolve, 5)); };
 
 test("a slow disk is waited on while Squirrel.Mac's folder keeps growing, past the time it may sit still", async () => {
@@ -638,8 +636,8 @@ test("a release with a block map is fetched as a delta from the update this app 
   writeFileSync(join(scratch, "z"), zip);
   const map = await blockMap(join(scratch, "z"));
   rmSync(scratch, { recursive: true, force: true });
-  const name = "DuskBot-1.1.0-arm64.zip.blocks", ranges = [], logs = [];
-  const zipAt = zipUrl("1.1.0", "DuskBot-1.1.0-arm64.zip");
+  const name = "Tako-1.1.0-arm64.zip.blocks", ranges = [], logs = [];
+  const zipAt = zipUrl("1.1.0", "Tako-1.1.0-arm64.zip");
   const w = world({ zip, moreSums: `${sha(map)}  ${name}\n`, extra: {
     [blocksSources("1.1.0", name)[0]]: map,
     [zipAt]: (init) => { ranges.push(init?.headers?.range ?? "whole"); return served(zip, init); },
@@ -650,13 +648,13 @@ test("a release with a block map is fetched as a delta from the update this app 
   assert.deepEqual(w.prepared[0].bytes, zip);
   assert.ok(ranges.length > 0 && ranges.every((r) => /^bytes=\d+-\d+$/.test(r)), ranges.join(" "));
   assert.ok(logs.some((line) => /delta fetched \d+ KB/.test(line)), logs.join(" | "));
-  assert.deepEqual(readdirSync(w.dir).sort(), ["DuskBot-1.1.0-arm64.zip"]);
+  assert.deepEqual(readdirSync(w.dir).sort(), ["Tako-1.1.0-arm64.zip"]);
   done(w);
 
   const plain = world({ zip });
   writeFileSync(join(plain.dir, "DuskBot-1.0.0-arm64.zip"), old);
   assert.equal(await plain.updater.check(), "1.1.0");
   assert.ok(!plain.fetched.some((url) => url.endsWith(".blocks")));
-  assert.deepEqual(readdirSync(plain.dir).sort(), ["DuskBot-1.1.0-arm64.zip"]);
+  assert.deepEqual(readdirSync(plain.dir).sort(), ["Tako-1.1.0-arm64.zip"]);
   done(plain);
 });

@@ -29,11 +29,8 @@ export function groupGoalCompletionTurnId(
 const bounded = (value: unknown, max: number): string =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
 
-/** a coordinator reply saved before the rename still carries the old tag names */
-const currentTags = (text: string): string => text.replaceAll("<openmaus-goal>", GROUP_GOAL_CONTROL_OPEN).replaceAll("</openmaus-goal>", GROUP_GOAL_CONTROL_CLOSE);
-
 function visibleCoordinatorText(text: string): string {
-  let visible = currentTags(text);
+  let visible = text;
   for (;;) {
     const closeAt = visible.indexOf(GROUP_GOAL_CONTROL_CLOSE);
     if (closeAt < 0) break;
@@ -52,7 +49,6 @@ function visibleCoordinatorText(text: string): string {
 
 /** The last complete envelope wins, so a quoted example earlier in the reply cannot steer the run. */
 export function parseGroupGoalDecision(text: string): ParsedGroupGoalDecision {
-  text = currentTags(text);
   const closeAt = text.lastIndexOf(GROUP_GOAL_CONTROL_CLOSE);
   const openAt = closeAt < 0 ? -1 : text.lastIndexOf(GROUP_GOAL_CONTROL_OPEN, closeAt);
   if (openAt < 0 || closeAt < 0) return { visibleText: visibleCoordinatorText(text), decision: null };

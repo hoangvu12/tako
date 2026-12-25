@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { SERVER_LEASE_NAME } from "../desktop/legacy-names.mjs";
+import { SERVER_LEASE_NAME } from "../desktop/app-names.mjs";
 import type { RequestAuth } from "./request-auth.ts";
 import { applyPendingStartFresh, createStartFreshRoutes, requestStartFresh, START_FRESH_MARKER } from "./start-fresh.ts";
 import { PASS } from "./routes/table.ts";

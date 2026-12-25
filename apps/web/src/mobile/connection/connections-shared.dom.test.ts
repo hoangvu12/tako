@@ -20,7 +20,7 @@ beforeEach(() => {
   reads = 0;
   const slow = async <T,>(value: T) => { reads += 1; await new Promise((done) => setTimeout(done, 15)); return value; };
   platform = { ...webPlatform(), native: true, kind: "ios",
-    prefs: { get: (key) => slow(prefs.get(key) ?? null), set: async (key, value) => { prefs.set(key, value); }, remove: async (key) => { prefs.delete(key); }, keys: async () => [...prefs.keys()] } };
+    prefs: { get: (key) => slow(prefs.get(key) ?? null), set: async (key, value) => { prefs.set(key, value); }, remove: async (key) => { prefs.delete(key); } } };
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 

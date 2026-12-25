@@ -1,4 +1,4 @@
-import { dataDirFor } from "../../desktop/legacy-names.mjs";
+import { dataDirFor } from "../../desktop/app-names.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";

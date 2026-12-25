@@ -1,4 +1,4 @@
-import { carryLegacySafeStorageKey, dataDirFor, devAppName, fromLegacyLink, LEGACY } from "./legacy-names.mjs";
+import { dataDirFor, devAppName } from "./app-names.mjs";
 import { app, autoUpdater, BrowserWindow, Tray, WebContentsView, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, powerSaveBlocker, safeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
 import { createRequire } from "node:module";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -68,7 +68,7 @@ import { createCredentialFile, dropRetiredCredentials } from "./secure-credentia
 import capabilitiesModule from "./capabilities.cjs";
 import environmentsModule from "./environments.cjs";
 import localOriginModule from "./local-origin.cjs"; import { createLocalOriginAnswer } from "./local-origin-answer.mjs";
-import { aboutPanelOptions, buildApplicationMenu } from "./menu.mjs"; import { installDesktopBots } from "./desktop-bots.mjs"; import { installReloadKeys } from "./reload-keys.mjs"; import { createUpdateNotice } from "./update-notice.mjs"; import { createAppUpdater, createPolicyGuard, storedBucket, developerIdSigned, macBundleId, quietNow, squirrelBytes, squirrelInstaller, justUpdated, updatePlace, setupIn, setupSources, DOWNLOAD_PAGE, releaseLinkOrDownloadPage, releaseFileNames } from "./app-update.mjs"; import { nsisInstaller, startAfterWindowsInstall, TRIED, windowsPlace } from "./app-update-windows.mjs"; import { appImageUpdates, swappedVersion } from "./app-update-linux.mjs"; import { createAppImageMenuEntry, installAppImageMenuEntry } from "./appimage-menu-entry.mjs"; import { quietSignals } from "./update-when-quiet-main.mjs"; import { createDemoUpdater, demoUpdateFlag } from "./app-update-demo.mjs";
+import { aboutPanelOptions, buildApplicationMenu } from "./menu.mjs"; import { installDesktopBots } from "./desktop-bots.mjs"; import { installReloadKeys } from "./reload-keys.mjs"; import { createUpdateNotice } from "./update-notice.mjs"; import { createAppUpdater, createPolicyGuard, storedBucket, developerIdSigned, macBundleId, quietNow, squirrelBytes, squirrelInstaller, justUpdated, updatePlace, setupIn, setupSources, DOWNLOAD_PAGE, releaseLinkOrDownloadPage, releaseFileName } from "./app-update.mjs"; import { nsisInstaller, startAfterWindowsInstall, TRIED, windowsPlace } from "./app-update-windows.mjs"; import { appImageUpdates, swappedVersion } from "./app-update-linux.mjs"; import { createAppImageMenuEntry, installAppImageMenuEntry } from "./appimage-menu-entry.mjs"; import { quietSignals } from "./update-when-quiet-main.mjs"; import { createDemoUpdater, demoUpdateFlag } from "./app-update-demo.mjs";
 import { acquireDataDirLease } from "./data-dir-lease.mjs";
 import { offerMoveToApplications } from "./move-to-applications.mjs";
 import { UTILITY_NAMES } from "./utility-names.mjs"; import { createStderrTail, exitCodeText } from "./process-exit.mjs";
@@ -120,8 +120,6 @@ let desktopViewerOwner = null;
 let desktopViewerContextId = null;
 let desktopWorkspaceManager = null;
 let desktopWorkspaceOwner = null;
-// a link with the old scheme opens like a new one
-process.argv.splice(0, process.argv.length, ...process.argv.map(fromLegacyLink));
 function appWindows() {
   return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !isAmbientWindow(win) && !isPointWindow(win) && !isInUseBar(win));
 }
@@ -160,19 +158,12 @@ installGpuCrashFallback({ app, file: path.join(app.getPath("userData"), "gpu-cra
 
 // macOS dev app: its own keychain key. electron names the key "<app.name> Safe Storage" once this file has run
 // (electron_browser_main_parts.cc PostCreateMainMessageLoop), and the packaged app is "duskbot" too, so a key the dev
-// build made had the packaged app ask for the login password. its folders stay where they are; on the first run the
-// key it used so far is copied (macOS may ask once to let `security` read it), so what it sealed still opens
+// build made had the packaged app ask for the login password. its folders stay where they are
 if (!app.isPackaged && process.platform === "darwin") {
   const userData = app.getPath("userData"), logs = app.getPath("logs");
-  const shared = app.getName();
-  app.setName(devAppName(shared));
+  app.setName(devAppName(app.getName()));
   app.setPath("userData", userData);
   app.setPath("logs", logs);
-  // a test run with its own folder or a mock keychain never reads the real one
-  if (!app.commandLine.hasSwitch("user-data-dir") && !app.commandLine.hasSwitch("use-mock-keychain")) {
-    const carried = carryLegacySafeStorageKey({ name: app.getName(), packaged: false, from: [shared, LEGACY.devName, LEGACY.product], trust: process.execPath });
-    if (carried !== "present") console.log(`[desktop] dev keychain key: ${carried}`);
-  }
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -252,14 +243,12 @@ function queueChatLink(rawLink) {
   return true;
 }
 
-app.on("open-url", (event, rawUrl) => {
-  const url = fromLegacyLink(rawUrl);
+app.on("open-url", (event, url) => {
   if (!queuePackageInstall(url) && !queueChatLink(url)) return;
   event.preventDefault();
 });
 
-app.on("second-instance", (_event, rawCommandLine) => {
-  const commandLine = rawCommandLine.map(fromLegacyLink);
+app.on("second-instance", (_event, commandLine) => {
   const packageUrl = packageUrlFromCommandLine(commandLine);
   if (packageUrl) pendingPackageInstallUrl = packageUrl;
   const chatLink = chatLinkFromCommandLine(commandLine);
@@ -323,7 +312,7 @@ const serverSupervisor = createServerSupervisor({
 
 function desktopDataDir() {
   // An empty DUSK_DATA_DIR falls back here too; apps/server/config.ts would not, so the child gets this path.
-  return dataDirFor(process.env.DUSK_DATA_DIR, app.getPath("home"), { log: line => slog(line) });
+  return dataDirFor(process.env.DUSK_DATA_DIR, app.getPath("home"));
 }
 
 async function stopUtilityServer(proc, timeoutMs = UTILITY_SERVER_STOP_TIMEOUT_MS) {
@@ -1889,7 +1878,7 @@ app.whenReady().then(async () => {
     ownerToken: () => (!app.isPackaged || serverReady ? desktopMutationToken : null),
     // in development the page is Vite's, which proxies /api to the server child that holds this same token
     uiPort: () => (app.isPackaged ? null : Number(new URL(DEV_URL).port) || null) }); installOwnerResync({ ipcMain, localOnly, requireMainWindowSender, ready: () => (serverReady && serverProc ? serverProc : null), resync: syncDesktopMutationToken, log: slog });
-  if (app.isPackaged) for (const scheme of ["duskbot", LEGACY.protocol]) app.setAsDefaultProtocolClient(scheme);
+  if (app.isPackaged) app.setAsDefaultProtocolClient("duskbot");
   // a packaged app keeps its bundle icon in the Dock, which macOS 26+ redraws for the dark, tinted and clear icon styles
   if (process.platform === "darwin" && !app.isPackaged) app.dock.setIcon(APP_ICON);
   if (!credentialFile.unavailable()) secureCredentials = await dropRetiredCredentials({ credentials: secureCredentials, save: saveSecureCredentials, log: slog });
@@ -1987,7 +1976,7 @@ function startDemoUpdates() {
 function noticePolicy() { return createPolicyGuard({ bucket: () => storedBucket(path.join(app.getPath("userData"), "update-bucket.json")) }); }
 function startAppUpdates(notice) {
   const updateDir = path.join(app.getPath("userData"), "app-update");
-  const installedHere = () => (process.env.APPIMAGE ? swappedVersion(updateDir) === app.getVersion() : releaseFileNames(process.platform === "win32" ? `${app.getVersion()}-setup.exe` : `${app.getVersion()}-${process.arch}.zip`).some((name) => fs.existsSync(path.join(updateDir, name))));
+  const installedHere = () => (process.env.APPIMAGE ? swappedVersion(updateDir) === app.getVersion() : fs.existsSync(path.join(updateDir, releaseFileName(process.platform === "win32" ? `${app.getVersion()}-setup.exe` : `${app.getVersion()}-${process.arch}.zip`))));
   if (justUpdated(jsonFile(path.join(app.getPath("userData"), "app-version.json")), app.getVersion(), installedHere)) {
     appUpdatedTo = app.getVersion();
   }

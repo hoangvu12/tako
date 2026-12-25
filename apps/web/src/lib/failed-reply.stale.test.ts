@@ -6,7 +6,7 @@ const NOW = Date.UTC(2026, 10, 13);
 const user = (at: number): Message => ({ id: `u${at}`, role: "user", kind: "text", text: "hi", at } as Message);
 const failed = (at: number, tool: Partial<NonNullable<Message["tool"]>> = {}): Message => ({
   id: `f${at}`, role: "bot", kind: "activity", at,
-  tool: { name: "error: The VPS container uses an incompatible or untrusted OpenMausBot image. Check it in the Screen panel.", ok: false, ...tool },
+  tool: { name: "error: The VPS container uses an incompatible or untrusted Tako image. Check it in the Screen panel.", ok: false, ...tool },
 } as Message);
 
 describe("stale failed replies", () => {
@@ -25,14 +25,8 @@ describe("stale failed replies", () => {
 
 describe("old error words", () => {
   it("says the old incompatible image error in plain current words", () => {
-    const line = currentFailureWords("The VPS container uses an incompatible or untrusted OpenMausBot image. This conversation is back on Auto.");
+    const line = currentFailureWords("The VPS container uses an incompatible or untrusted Tako image. This conversation is back on Auto.");
     expect(line).toBe("This bot's computer was on an older version. Waking it brings it up to date.");
-  });
-
-  it("never shows an old app name", () => {
-    const line = currentFailureWords("OpenMausBot can't use this computer yet: no running desktop. MausBot and Maus Bot too.");
-    expect(line).not.toMatch(/maus/i);
-    expect(line).toContain("Tako can't use this computer yet");
   });
 
   it("leaves current words alone", () => {

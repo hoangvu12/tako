@@ -1,4 +1,4 @@
-import { DOCKER_NAMES, LEGACY, isOwnAppId } from "../desktop/legacy-names.mjs";
+import { DOCKER_NAMES } from "../desktop/app-names.mjs";
 import { execFile } from "node:child_process";
 import { statfs } from "node:fs/promises";
 import { freemem, loadavg, totalmem, uptime } from "node:os";
@@ -139,10 +139,7 @@ async function hostResources(dataDir: string): Promise<VpsOpsReport["host"]> {
 }
 
 async function serviceStatus(service: ServiceName, command: typeof runOpsCommand): Promise<ServiceStatus> {
-  const status = await unitStatus(SERVICES[service], command);
-  // an install from before the rename runs these under their old names until its installer runs again
-  const old = (LEGACY.vpsUnits as Record<string, string>)[service];
-  return status.state === "not-installed" && old ? unitStatus(old, command) : status;
+  return unitStatus(SERVICES[service], command);
 }
 
 async function unitStatus(unit: string, command: typeof runOpsCommand): Promise<ServiceStatus> {
@@ -198,7 +195,7 @@ async function httpHealth(port: number, request: typeof fetch): Promise<VpsOpsRe
       chunks.push(chunk.value);
     }
     const body: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    return body !== null && typeof body === "object" && isOwnAppId(Reflect.get(body, "app"))
+    return body !== null && typeof body === "object" && Reflect.get(body, "app") === "duskbot"
       ? { url, ready: true }
       : { url, ready: false, error: "a different service answered" };
   } catch { return { url, ready: false, error: "server unavailable or health check timed out" }; }

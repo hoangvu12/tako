@@ -1,4 +1,3 @@
-import { LEGACY } from "../desktop/legacy-names.mjs";
 import { homedir, userInfo } from "node:os";
 import { posix } from "node:path";
 
@@ -144,16 +143,14 @@ export type SentinelServiceSpec = Pick<ServiceSpec, "node" | "script" | "dataDir
   electronRunAsNode?: boolean;
 };
 
-const MAC_APP_NAMES = ["Tako", "Takodachi", "Dusk Bot"];
-
 /** The app's executable run as Node (ELECTRON_RUN_AS_NODE) survives app updates and Node upgrades; null for an app predating Sentinel. */
 export function shippedSentinelCli(
   platform: NodeJS.Platform, home: string, exists: (path: string) => boolean, hasSentinel: (script: string) => boolean = () => true,
 ): { node: string; script: string } | null {
   const candidates = platform === "darwin"
-    ? MAC_APP_NAMES.flatMap((bundle) => ["/Applications", join(home, "Applications")].flatMap((folder) => [bundle, ...MAC_APP_NAMES.filter((name) => name !== bundle)].map((exe) => ({
-      node: join(folder, `${bundle}.app`, "Contents", "MacOS", exe), script: join(folder, `${bundle}.app`, "Contents", "Resources", "server", "duskbot.js"),
-    }))))
+    ? ["/Applications", join(home, "Applications")].map((folder) => ({
+      node: join(folder, "Tako.app", "Contents", "MacOS", "Tako"), script: join(folder, "Tako.app", "Contents", "Resources", "server", "duskbot.js"),
+    }))
     : platform === "linux" ? [{ node: "/opt/dusk-bot/duskbot", script: "/opt/dusk-bot/resources/server/duskbot.js" }] : [];
   return candidates.find((cli) => exists(cli.node) && exists(cli.script) && hasSentinel(cli.script)) ?? null;
 }
@@ -268,25 +265,6 @@ export function sentinelServicePlan(platform: NodeJS.Platform, out: string, home
       activate: [`mkdir -p ${shellArg(dirname(installed))} && cp ${shellArg(join(out, name))} ${shellArg(installed)}`, `launchctl bootstrap gui/$(id -u) ${shellArg(installed)}`],
       deactivate: [`launchctl bootout gui/$(id -u)/${SENTINEL_LAUNCHD_LABEL}`, `rm ${shellArg(installed)}`],
     };
-  }
-  return null;
-}
-
-/** a service or Sentinel schedule installed before the rename, and how to remove it, so two never run at once */
-export function legacyServicePlan(platform: NodeJS.Platform, kind: "serve" | "sentinel", home = homedir()): { installed: string[]; deactivate: string[] } | null {
-  if (platform === "linux" && kind === "serve") {
-    const unit = LEGACY.vpsUnits.server, installed = `/etc/systemd/system/${unit}`;
-    return { installed: [installed], deactivate: [`sudo systemctl disable --now ${basename(unit, ".service")}`, `sudo rm ${installed}`, "sudo systemctl daemon-reload"] };
-  }
-  if (platform === "linux") {
-    const dir = join(home, ".config", "systemd", "user");
-    const installed = [`${LEGACY.sentinelUnit}.service`, `${LEGACY.sentinelUnit}.timer`].map((name) => join(dir, name));
-    return { installed, deactivate: [`systemctl --user disable --now ${LEGACY.sentinelUnit}.timer`, `rm ${installed.map(shellArg).join(" ")}`, "systemctl --user daemon-reload"] };
-  }
-  if (platform === "darwin") {
-    const label = kind === "serve" ? LEGACY.serveLabel : LEGACY.sentinelLabel;
-    const installed = join(home, "Library", "LaunchAgents", `${label}.plist`);
-    return { installed: [installed], deactivate: [`launchctl bootout gui/$(id -u)/${label}`, `rm ${shellArg(installed)}`] };
   }
   return null;
 }

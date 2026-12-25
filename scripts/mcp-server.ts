@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Model Context Protocol (MCP) server for dusk bot over JSON-RPC 2.0 stdio,
 // for external agents (Hermes, Claude Desktop, Cursor, etc.).
-import { isOwnAppId } from "../apps/desktop/legacy-names.mjs";
 import readline from "node:readline";
 import { isRecord, projectMessage } from "./mcp-message-projection.ts";
 
@@ -99,7 +98,7 @@ export async function probeBaseUrls(candidates: string[]): Promise<string> {
       const health = await fetchJson(`${candidate}/api/health`, {
         signal: AbortSignal.timeout(Math.min(requestTimeoutMs(), 2_000)),
       });
-      if (!isOwnAppId(health?.app)) {
+      if (health?.app !== "duskbot") {
         failures.push(`${candidate} answered, but it was not dusk bot`);
         continue;
       }
@@ -676,7 +675,7 @@ export async function handleToolCall(
   switch (name) {
     case "get_system_health": {
       const res = await fetcher("/api/health");
-      if (!isOwnAppId(res?.app)) throw new Error("The configured endpoint is not a dusk bot server");
+      if (res?.app !== "duskbot") throw new Error("The configured endpoint is not a dusk bot server");
       return {
         status: "connected",
         endpoint: discoveredBaseUrl ?? DUSK_BASE_URL,

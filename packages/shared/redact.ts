@@ -39,7 +39,7 @@ const KEY_SHAPES: Array<[RegExp, string]> = [
   [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "ACCESS_TOKEN"],
   [/\bdusk_sess_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "DUSK_SESSION"],
   [/\bdusk_tick_[A-Za-z0-9_-]{32}(?![A-Za-z0-9_-])/g, "DUSK_TICKET"],
-  [/\bomb_pair_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "DUSK_PAIRING_KEY"],
+  [/\bdusk_pair_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, "DUSK_PAIRING_KEY"],
 ];
 const KEY_PREFIX_TESTS = KEY_SHAPES.map(([re]) => new RegExp(re.source));
 const PRIVATE_KEY_BLOCK = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;

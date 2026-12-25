@@ -402,7 +402,7 @@
 }
 [data-settings-look] .settings-pane dd.text-\[20px\] { font-size: 17px; line-height: 24px; font-weight: var(--font-weight-normal, 425); }
 
-/* Settings in the voice of dusk.bot's docs index: each group is a small pixel prop over a big lowercase heading, then a
+/* Settings like a docs index: each group is a small pixel prop over a big lowercase heading, then a
    borderless list. Rows are a bold name and one plain line, the control on the right, and a soft rounded grey on hover,
    drawn at once with no transition. Controls are tonal (a filled chip or a segmented pill), never outlined. */
 :root .settings-dialog .settings-pane { letter-spacing: -0.08px; }

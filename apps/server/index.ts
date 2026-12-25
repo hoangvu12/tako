@@ -1,5 +1,5 @@
 // Import first: it reads a Cloud home's secrets off the launcher's pipe before any module can start a process.
-import "./engine-guard.ts"; import "./system-proxy.ts";import { aliasLegacyCookies, aliasLegacyHeaders, fromLegacyPath } from "../desktop/legacy-names.mjs";
+import "./engine-guard.ts"; import "./system-proxy.ts";
 import { wslPortShareWarning } from "./wsl-port-share.ts";
 import { resolveMentions } from "../../packages/shared/bot-mentions.ts";
 import { createGmailDrafts } from "./host/gmail-drafts.ts";
@@ -102,11 +102,10 @@ import type { TeamComputersPayload } from "../../packages/shared/team-computer.t
 import { liveDecisionRefusal } from "../../packages/shared/live-approval.ts"; import type { PersonWaitKind } from "../../packages/shared/person-wait.ts";
 import { vpsLeftBehindNotice } from "./cloud-backend.ts";
 import { createConnectedReads } from "./connected-reads.ts";
-import { chiefOfStaffSystemPrompt } from "./chief-of-staff.ts"; import { chiefLevel } from "./chief-level.ts"; import { defaultBotRefusal, ensureDefaultBot, renameLegacyDefaultBots } from "./default-bot.ts";
+import { chiefOfStaffSystemPrompt } from "./chief-of-staff.ts"; import { chiefLevel } from "./chief-level.ts"; import { defaultBotRefusal, ensureDefaultBot } from "./default-bot.ts";
 import { recallThreadIds } from "./recall.ts";
 import { aboutOwner } from "./memory-facts.ts";
 import { migrateMemory, repairBotWrittenLines } from "./memory-migrate.ts";
-import { migrateTakoNames } from "./tako-names.ts";
 import { keepLegacyWaitingImports } from "./import-distill.ts";
 import { ownersOwnAsk, personsOwnWords, readOutsideContent, saidByPerson, type WriteTrust } from "./memory-trust.ts"; import { skillAppliesNow, skillTrustWarnings } from "./skill-write-trust.ts";
 import { computerFailuresToResolve, RESOLVE_SCAN } from "./computer-failure-resolution.ts";
@@ -2415,7 +2414,7 @@ for (const pending of startupCatalogs) {
     broadcast({ kind: "config", ...configStatus() });
   }, () => {});
 }
-const joinedHome = homeElsewhere(savedHome(DATA_DIR), ENVIRONMENT_ID); renameLegacyDefaultBots(store); if (!joinedHome) testedAi.seed({ defaultBot: true }); if (!joinedHome) ensureDefaultBot(store, { dataDir: DATA_DIR });
+const joinedHome = homeElsewhere(savedHome(DATA_DIR), ENVIRONMENT_ID); if (!joinedHome) testedAi.seed({ defaultBot: true }); if (!joinedHome) ensureDefaultBot(store, { dataDir: DATA_DIR });
 try {
   moveOldSkills({ device: ENVIRONMENT_ID, bots: () => store.bots, save: (botId, patch) => { store.patchBot(botId, patch); }, engineOf: skillsHost.engineOf });
   forgetEarlierSkills();
@@ -6016,10 +6015,9 @@ function turnAnswers(threadId: string, opts?: {
 
 // Provider sessions only know their own turns' messages, so a harness-appended result marks the task for one replay; the unique suffix keeps a newer marker through a racing replay.
 const EXTERNAL_CONTEXT_MARKER_PREFIX = "__dusk_external_context__:";
-const EXTERNAL_CONTEXT_MARKER_BEFORE = "__openmaus_external_context__:";
 
 function isExternalContextMarker(value: string | undefined): boolean {
-  return Boolean(value?.startsWith(EXTERNAL_CONTEXT_MARKER_PREFIX) || value?.startsWith(EXTERNAL_CONTEXT_MARKER_BEFORE));
+  return Boolean(value?.startsWith(EXTERNAL_CONTEXT_MARKER_PREFIX));
 }
 
 function markTaskContextExternallyUpdated(bot: BotRecord, threadId: string): void {
@@ -10265,10 +10263,9 @@ const handleRequest = (req: IncomingMessage, res: ServerResponse) => withRequest
   return handleRequestInner(req, res);
 });
 const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => {
-  aliasLegacyHeaders(req.headers); aliasLegacyCookies(req.headers);
   let url: URL;
   try {
-    url = new URL(req.url = fromLegacyPath(req.url ?? "/"), `http://localhost:${PORT}`);
+    url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
   } catch {
     return json(res, 400, { error: "invalid request URL" });
   }
@@ -12088,7 +12085,7 @@ const firstSnapshot = whenFirstSnapshotServed(server); server.listen(PORT, "127.
   void wslPortShareWarning(PORT).then((warning) => { if (warning) console.warn(warning); }, () => {});
   startFreeBackupPreinstall(process.env, () => freeBackupInstalled(), {}, () => broadcast({ kind: "config", ...configStatus() }));
   settleOldCards({ store, cards: openAppAndKeyCards(), hasApp: (app) => appActions.apps().some((listing) => listing.id === app), releaseCardNode });
-  personWaits.boot(); chatBackup.boot(); browserSweep.start(); if (!sealedFixture()) browserPart.start(); autoInstallBrowserEngine();  void afterFirstEngineRead().then(() => { if (builtInBrowserEnabled(cfg)) chromeLauncher.start(); }); const updateSettled = Promise.resolve(updateState?.boot()).then((result) => { if (updateState) serverUpdates.settle(result ? result.ok : updateState.report().selfTest !== "failed"); }, (error) => console.warn("[update] self-test failed to run:", error)); if (updateState) routineHost.rerunFree(updateState.takeFreeReruns());
+  personWaits.boot(); chatBackup.boot(); browserSweep.start(); if (!sealedFixture()) browserPart.start(); autoInstallBrowserEngine();  void afterFirstEngineRead().then(() => { if (builtInBrowserEnabled(cfg)) chromeLauncher.start(); }); void Promise.resolve(updateState?.boot()).then((result) => { if (updateState) serverUpdates.settle(result ? result.ok : updateState.report().selfTest !== "failed"); }, (error) => console.warn("[update] self-test failed to run:", error)); if (updateState) routineHost.rerunFree(updateState.takeFreeReruns());
   followupsReady = true;
   drainQueuedSends();
   try { const hidden = hideBotMadeChats(store, botMainThread); if (hidden) console.log(`[chats] hid ${hidden} chat(s) a bot made by itself`); } catch (error) { console.warn("[chats] hiding the chats bots made failed:", error); }
@@ -12117,17 +12114,6 @@ const firstSnapshot = whenFirstSnapshotServed(server); server.listen(PORT, "127.
   } catch (error) {
     console.warn(`memory: could not move memory into the library now: ${(error as Error).message}`);
   }
-  void updateSettled.then(() => {
-    if (companyShutdown) return;
-    try {
-      const renamed = migrateTakoNames({ dataDir: DATA_DIR, version: serverVersion(), store, routines: routines!, webhooks, commandAllowlist, reloadConfig: () => Object.assign(cfg, loadConfig()) });
-      if (renamed?.changed.length) console.log(`tako names: renamed old tool and command names in ${renamed.changed.length} place(s); the originals are kept in ${renamed.backup}`);
-      for (const left of renamed?.left ?? []) console.log(`tako names: kept as it is: ${left}`);
-      for (const failed of renamed?.failed ?? []) console.warn(`tako names: not done, the next start tries again: ${failed}`);
-    } catch (error) {
-      console.warn(`tako names: could not rename the old tool and command names: ${(error as Error).message}`);
-    }
-  });
   void afterFirstPaint([
     () => startUpkeep({ bots: () => store.bots, retentionDays: () => threadEventLogRetentionDays(cfg), maxLogBytes: () => threadEventLogMaxBytes(cfg), busy: threadBusy, openDirectHandoff: (threadId) => coordinator.activeDirect(threadId) }),
     () => { routines!.start(); botWaits.start(); proactive.start(); awayGuard.start(); runApprovals.start(); },

@@ -1,7 +1,6 @@
-import { DOCKER_NAMES } from "../desktop/legacy-names.mjs";
+import { DOCKER_NAMES } from "../desktop/app-names.mjs";
 import { independentScreenTarget } from "./shared-desktop-screens.ts";
 import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
-import { gateDockerHost } from "./vps-docker-transport.ts";
 import { EventEmitter } from "node:events";
 import { PassThrough, Writable } from "node:stream";
 import { createServer, type Server } from "node:net";
@@ -668,7 +667,7 @@ describe("VPS computer", () => {
     try {
       const { program } = vpsDesktop(THIS_SERVER_VPS, { containerId: CONTAINER_ID }, null);
       expect([program.command, program.args[0]]).toEqual(["docker", "exec"]);
-      expect(program.env.DOCKER_HOST).toBe(gateDockerHost("unix:///run/duskbot-docker/docker.sock"));
+      expect(program.env.DOCKER_HOST).toBe("unix:///run/duskbot-docker/docker.sock");
     } finally { vi.unstubAllEnvs(); }
   });
 
@@ -952,7 +951,7 @@ describe("VPS computer", () => {
     expect(imageStatus.problem).toBe("Docker on production-vps can't be reached over SSH right now. Check that production-vps is online and Docker is running on it, then try again.");
   });
 
-  const GATE_EOF = 'error during connect: Get "http://%2Frun%2Fopenmausbot-docker%2Fdocker.sock/v1.56/images/ghcr.io/duskbotai/dusk-desktop:v6/json": EOF';
+  const GATE_EOF = 'error during connect: Get "http://%2Frun%2Fduskbot-docker%2Fdocker.sock/v1.56/images/ghcr.io/hoangvu12/dusk-desktop:v6/json": EOF';
 
   it("rides out a docker gate that drops the connection (EOF) twice, then answers", async () => {
     const fake = fixture();
@@ -975,7 +974,7 @@ describe("VPS computer", () => {
     };
     const status = await vpsComputerStatus(CONFIG, BOT_ID, runner);
     expect(status.daemonUp).toBe(false);
-    expect(status.problem).not.toMatch(/%2F|docker\.sock|EOF|error during connect|openmausbot/);
+    expect(status.problem).not.toMatch(/%2F|docker\.sock|EOF|error during connect/);
     expect(status.problem).toMatch(/^Docker on production-vps can't be reached/);
   });
 

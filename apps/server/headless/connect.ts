@@ -1,5 +1,4 @@
 // The token is written to a file only you can read and never printed: pass the file to other verbs with --token-file.
-import { toLegacyPath } from "../../desktop/legacy-names.mjs";
 import { closeSync, existsSync, fchmodSync, fstatSync, openSync, writeSync } from "node:fs";
 import { isatty } from "node:tty";
 
@@ -49,9 +48,7 @@ export async function connectVerb(ctx: VerbContext): Promise<VerbOutcome> {
   if (!code && !isLoopback(origin)) throw usageError("a workspace elsewhere needs a pairing code", "open Settings → Computer → Advanced → Use in a browser there, then pass --code CODE");
   const unreachable = () => new HeadlessError(`no Tako server answers at ${origin}`, EXIT.unreachable, "check the address, and that the server is running");
   const describe = (path: string) => call(origin, path).catch(() => { throw unreachable(); });
-  // a server from before the rename answers only under the old path
-  let described = await describe("/.well-known/duskbot/environment");
-  if (described.status === 404) described = await describe(toLegacyPath("/.well-known/duskbot/environment"));
+  const described = await describe("/.well-known/duskbot/environment");
   if (described.status !== 200 || typeof described.body.environmentId !== "string") throw unreachable();
   const label = flag(ctx.flags, "label")?.trim() || "tako CLI";
   if (!code) {

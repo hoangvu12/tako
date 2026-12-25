@@ -15,7 +15,7 @@ describe("the update report's runs", () => {
     const host = createUpdateHost({ dataDir, version: "1.0.0", health: () => true, browser: async () => null, reads: async () => null, log: () => {},
       runs: () => [
         { id: "a", status: "failed", finishedAt: Date.now() + 1, error: COMPUTER_UNREACHABLE },
-        { id: "b", status: "failed", finishedAt: Date.now() + 2, error: 'error during connect: Get "http://%2Frun%2Fopenmausbot-docker%2Fdocker.sock/v1.56/containers/json": EOF' },
+        { id: "b", status: "failed", finishedAt: Date.now() + 2, error: 'error during connect: Get "http://%2Frun%2Fduskbot-docker%2Fdocker.sock/v1.56/containers/json": EOF' },
         { id: "c", status: "failed", finishedAt: Date.now() + 3, error: "The model refused." },
         { id: "d", status: "completed", finishedAt: Date.now() + 4 },
       ] });

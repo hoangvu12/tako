@@ -5,7 +5,7 @@ on their own computer. Bots drive its windows with agent-desktop and its Chromiu
 through noVNC when they take control.
 
 Image: `ghcr.io/hoangvu12/dusk-desktop:v7` (`BOT_DESKTOP_IMAGE` in `packages/shared/bot-desktop.ts`). linux/arm64 and
-linux/amd64, pushed with `deploy/bot-desktop/build.sh --push` and pulled anonymously, so the package is public. Earlier builds were tagged `ghcr.io/sidddevz/omb-bot-desktop` (up to v5) and `ghcr.io/duskbotai/bot-desktop` (v5); desktops made from those keep running.
+linux/amd64, pushed with `deploy/bot-desktop/build.sh --push` and pulled anonymously, so the package is public.
 
 ## What is inside
 
@@ -54,7 +54,7 @@ are not recorded here, so confirm the right to ship it before publishing the ima
 
 ## Two modes
 
-The harness picks one at creation and labels the container with the mode label (`DOCKER_NAMES.label("bot-desktop-mode")` in `apps/desktop/legacy-names.mjs`).
+The harness picks one at creation and labels the container with the mode label (`DOCKER_NAMES.label("bot-desktop-mode")` in `apps/desktop/app-names.mjs`).
 
 **free** (the goal): the bot may do anything inside its box. `sudo` without a password, a writable root filesystem
 that keeps what is installed across restarts (recreating the box from the image is the reset), any program or server
@@ -78,7 +78,7 @@ makes `sudo` inert. Read-only root filesystem; same network rules plus the host'
 
 `apps/server/bot-desktop.ts` (`provisionBotDesktop`), over `docker -H ssh://<alias>`:
 
-The placeholders below use `apps/desktop/legacy-names.mjs`: `<name>` uses `DOCKER_NAMES.vpsPrefix`,
+The placeholders below use `apps/desktop/app-names.mjs`: `<name>` uses `DOCKER_NAMES.vpsPrefix`,
 `<desktop-network>` is `DOCKER_NAMES.desktopNetwork`, and each `<...-label>` is `DOCKER_NAMES.label("...")`.
 
 1. `docker pull ghcr.io/hoangvu12/dusk-desktop:v7` unless present. If the pull fails (not published, private

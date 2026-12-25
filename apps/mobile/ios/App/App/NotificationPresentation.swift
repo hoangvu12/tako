@@ -11,7 +11,7 @@ enum NotificationPresentation {
 
     /// One field of the bot host's block on a push: `dusk`, or `omb` from older relays.
     static func field(_ name: String, of userInfo: [AnyHashable: Any]) -> String? {
-        let block = (userInfo["dusk"] as? [AnyHashable: Any]) ?? (userInfo["omb"] as? [AnyHashable: Any])
+        let block = (userInfo["dusk"] as? [AnyHashable: Any])
         guard let value = block?[name] as? String, !value.isEmpty else { return nil }
         return value
     }

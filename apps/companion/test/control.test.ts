@@ -1,4 +1,4 @@
-import { MDNS_HOST_PREFIX } from "../../desktop/legacy-names.mjs";
+import { MDNS_HOST_PREFIX } from "../../desktop/app-names.mjs";
 import { request, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
@@ -74,7 +74,7 @@ describe("the per-launch control token", () => {
     for (const [method, path] of [["POST", "/pairing"], ["GET", "/state"], ["DELETE", "/pairing"], ["POST", "/tailscale/refresh"], ["POST", "/devices/x/browser-control"], ["DELETE", "/devices/x"]]) {
       const tokenless = await ask(method, path, { origin: `http://127.0.0.1:${port}` }, undefined, {});
       expect(tokenless.status, `${method} ${path}`).toBe(403);
-      expect(JSON.stringify(tokenless.body)).not.toMatch(/omb_pair_|"code"/);
+      expect(JSON.stringify(tokenless.body)).not.toMatch(/dusk_pair_|"code"/);
     }
     expect((await ask("POST", "/pairing", {}, undefined, { "x-dusk-control-token": "d".repeat(43) })).status).toBe(403);
     expect((await ask("POST", "/pairing", {}, undefined, { "x-dusk-control-token": CONTROL_TOKEN.slice(1) })).status).toBe(403);

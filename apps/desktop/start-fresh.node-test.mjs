@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { applyPendingDesktopStartFresh, CONFIRM_PHRASE, confirmed, createStartFresh, DESKTOP_MARKER, markDesktopStartFresh } from "./start-fresh.mjs";
-import { SERVER_LEASE_NAME } from "./legacy-names.mjs";
+import { SERVER_LEASE_NAME } from "./app-names.mjs";
 
 function harness({ fail = {} } = {}) {
   const calls = [];

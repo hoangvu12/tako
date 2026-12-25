@@ -22,7 +22,6 @@ import { installSystemDialogs } from "@/lib/system-dialog";
 import { phoneControlCover } from "./control-cover";
 import { followSystemTextSize } from "./text-scale";
 import { PlatformContext, type MobilePlatform } from "./platform";
-import { moveLegacyStorage } from "./legacy-storage";
 import { ConnectionGate } from "./connection/ConnectionGate";
 import { MobileApp } from "./MobileApp";
 import { installNativeAbort } from "./transport/native-abort";
@@ -79,8 +78,7 @@ export function mountMobile(platform: MobilePlatform, firstPaint?: () => void | 
   if (!firstPaint) noteLaunchScreenGone();
   // the splash's own safety timer (3s) hides it even when nothing paints
   else setTimeout(noteLaunchScreenGone, 3_000 + LAUNCH_FADE_MS);
-  const storage = platform.native ? moveLegacyStorage(platform).catch(() => {}) : null;
-  void Promise.all([storage, loadPageLanguage(), installHaptics(platform), installLiveActivitySetting(platform)]).then(() => {
+  void Promise.all([loadPageLanguage(), installHaptics(platform), installLiveActivitySetting(platform)]).then(() => {
     createRoot(document.getElementById("root")!).render(
       <StrictMode>
         {firstPaint ? <FirstPaint done={launchLeaves} /> : null}

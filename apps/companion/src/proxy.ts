@@ -24,7 +24,7 @@ import {
 import { sendTunnelJson } from "./tunnel-gzip.ts";
 import { CompanionViewerRelay, requestTarget } from "./viewer-relay.ts";
 import { createSseScrubber, isJson, scrub } from "./wire.ts";
-import { hasTokenPrefix } from "../../desktop/legacy-names.mjs";
+import { hasTokenPrefix } from "../../desktop/app-names.mjs";
 
 export interface ProxyOptions {
   harnessPort: number;

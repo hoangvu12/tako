@@ -7,7 +7,7 @@ import {
 } from "./companion-pairing";
 
 describe("companionPairingRoute", () => {
-  const token = `omb_pair_${"a".repeat(43)}`;
+  const token = `dusk_pair_${"a".repeat(43)}`;
 
   const decodedEndpoints = (link: string) => {
     const encoded = new URL(link).searchParams.get("endpoints");

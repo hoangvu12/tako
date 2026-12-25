@@ -87,7 +87,7 @@ describe.skipIf(process.platform === "win32")("the desktop's scratch script", ()
     const old = file(join(home, "scratch", "old.png"), DAY_MS + 5 * 60_000);
     const fresh = file(join(home, "scratch", "fresh.png"));
     const oldDump = file(join(home, ".config", "chromium", "Crash Reports", "old.dmp"), DAY_MS + 5 * 60_000);
-    const screenDump = file(join(home, ".config", "omb", "screens", "a".repeat(64), "chromium", "Crash Reports", "old.dmp"), DAY_MS + 5 * 60_000);
+    const screenDump = file(join(home, ".config", "dusk", "screens", "a".repeat(64), "chromium", "Crash Reports", "old.dmp"), DAY_MS + 5 * 60_000);
     const report = file(join(home, "workspace", "old-report.pdf"), 30 * DAY_MS);
     run(home, "sweep");
     expect(existsSync(old)).toBe(false);

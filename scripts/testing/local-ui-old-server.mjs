@@ -43,7 +43,7 @@ const args = params.map((name) => (name === "parentEnv" ? env : name === "static
 if (!params.includes("staticDir")) throw new Error("the old launcher cannot serve a built UI");
 const fixture = await launcher.launchVerificationServer(...args);
 const server = fixture.info.url;
-const described = await Promise.any(["duskbot", "openmausbot"].map(async (name) => { const response = await fetch(`${server}/.well-known/${name}/environment`); if (!response.ok) throw new Error(); return response.json(); })).catch(() => ({}));
+const described = await fetch(`${server}/.well-known/duskbot/environment`).then((response) => (response.ok ? response.json() : {}), () => ({}));
 console.log(`old server ${server} version ${described.version} data ${fixture.info.dataDir}`);
 const api = async (method, route, body) => {
   const response = await fetch(`${server}${route}`, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });

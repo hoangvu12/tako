@@ -11,7 +11,6 @@ import { t } from "@/lib/i18n";
 import { waitLabel } from "@/lib/started-work";
 import { appActionLine } from "@/lib/app-action";
 import { sidebarConnectorPreview } from "@/lib/sidebar-layout";
-import { withoutCitationMarkers } from "@/lib/citations";
 import { plainPreviewText } from "@/lib/plain-preview";
 import { isAutoApprovalChip } from "../../../../packages/shared/auto-approval";
 import { isClientCancellation, isStoppedTurnName } from "../../../../packages/shared/client-cancel";
@@ -136,7 +135,7 @@ export function lastLine(bot: Bot, visible: Message[], instances: InstanceInfo[]
   const peer = peerLine(last);
   if (peer) return `${peer.name}: ${plainPreviewText(peer.body)}`;
   if (last.role !== "user" && isClientCancellation(last.text ?? "")) return t("chat.turnStopped");
-  return plainPreviewText(withoutCitationMarkers(last.text ?? "")) || sentPreview(last.attachments);
+  return plainPreviewText(last.text ?? "") || sentPreview(last.attachments);
 }
 
 type SentKind = "pdf" | "spreadsheet" | "video" | "image" | "audio" | "document" | "file";

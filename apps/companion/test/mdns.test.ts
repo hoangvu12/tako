@@ -1,4 +1,4 @@
-import { MDNS_HOST_PREFIX } from "../../desktop/legacy-names.mjs";
+import { MDNS_HOST_PREFIX } from "../../desktop/app-names.mjs";
 // Packets are built and read by hand, so the wire format is tested against the
 // format rather than against our own encoder.
 import { createSocket } from "node:dgram";

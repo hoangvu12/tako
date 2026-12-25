@@ -66,16 +66,6 @@ describe("QueuedComposerMessages", () => {
     expect(markup).toContain('aria-label="Delete queued message 1 of 1"');
   });
 
-  it("shows an old cited message's words instead of transport metadata", () => {
-    const markup = renderToStaticMarkup(createElement(QueuedComposerMessages, {
-      items: [{ queueId: "citation", text: "<!--omb-citation-v1:eyJraW5kIjoiY2l0YXRpb24ifQ-->\n> Quoted message:\n> selected 🐭 code\n\nComment:\nexplain it" }],
-      onCancel: () => undefined,
-    }));
-    expect(markup).toContain("selected 🐭 code");
-    expect(markup).toContain("explain it");
-    expect(markup).not.toContain("omb-citation-v1");
-  });
-
   it("offers Edit on every queued row only when the composer can take the words back", () => {
     const items = [
       { queueId: "q1", text: "first" },

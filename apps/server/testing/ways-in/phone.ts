@@ -36,8 +36,7 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
   ...each("MobilePlatform", { notAPersons: "the page asks the phone something and changes nothing" }, "deviceName", "launchOpens", "camera.permission",
     "pushPermission", "pushPreviewKey", "deliveredNotifications", "turnActivity.list", "turnActivity.lineKey"),
 
-  ...each("MobilePlatform", SAVED, "prefs.get", "prefs.set", "prefs.remove", "prefs.keys", "secrets.get", "secrets.set", "secrets.remove"),
-  ...each("MobilePlatform.legacySecrets", { notAPersons: "the start moves sign-ins kept under the app's first name, once" }, "keys", "get", "remove"),
+  ...each("MobilePlatform", SAVED, "prefs.get", "prefs.set", "prefs.remove", "secrets.get", "secrets.set", "secrets.remove"),
   ...each("PhoneVoice", SAVED, "secrets.get", "secrets.set", "secrets.remove", "prefs.get", "prefs.set"),
 
   ...each("MobilePlatform", { notAPersons: "the page keeps notifications in step with what was read" }, "setViewingThread", "removeDeliveredNotifications", "setBadge"),

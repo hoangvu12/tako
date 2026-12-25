@@ -43,8 +43,8 @@ describe("a page on an older server", () => {
     expect(serverBehind(currentServerCompat())).toBe(true);
   });
 
-  it("a server from before levels (and before the rename) is asked, and a missing route hides that part only", async () => {
-    const fetch = server({ "/.well-known/openmausbot/environment": { version: "0.1.141", capabilities: { remoteSessions: true } } });
+  it("a server from before levels is asked, and a missing route hides that part only", async () => {
+    const fetch = server({ "/.well-known/duskbot/environment": { version: "0.1.141", capabilities: { remoteSessions: true } } });
     expect(await readServerCompat(fetch)).toEqual({ level: null, version: "0.1.141", missing: [] });
     expect(serverBehind(currentServerCompat())).toBe(false);
 

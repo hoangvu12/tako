@@ -12,7 +12,7 @@ const SAFE_INSTANCE_ID = /^[\w.-]+$/;
  * is read again in the background. A sleeping Cloud wakes many times an hour, and each read can start the engine's CLI. */
 export const STARTUP_MODEL_CACHE_FRESH_MS = 10 * 60_000;
 /** While the server runs, a list that is one HTTP request (a provider's `/models`) is read again about this often (each
- * dusk.bot catalog check, ~5 min), so a model new upstream shows within ~10 minutes. */
+ * catalog check, ~5 min), so a model new upstream shows within ~10 minutes. */
 export const ENGINE_LIST_REFRESH_MS = 4 * 60_000;
 /** A list that starts the engine's CLI is read again in the background this often; opening the picker reads it sooner. */
 export const CLI_ENGINE_LIST_REFRESH_MS = 29 * 60_000;

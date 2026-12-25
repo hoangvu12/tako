@@ -5,7 +5,7 @@ import { dirname } from "node:path";
 import { z } from "zod";
 import { listChanged } from "./list-changes.ts";
 import { writeFileAtomic } from "./atomic.ts";
-import { hasTokenPrefix } from "../desktop/legacy-names.mjs";
+import { hasTokenPrefix } from "../desktop/app-names.mjs";
 
 export type Scope = "admin" | "client";
 export const SCOPES: readonly Scope[] = ["admin", "client"];
@@ -127,9 +127,8 @@ export function generatePairingCode(length = PAIRING_CODE_LENGTH): string {
 }
 
 /** A credential is matched byte for byte; only a typed code is normalized. */
-export const PAIRING_CREDENTIAL_PREFIX = "omb_pair_";
+export const PAIRING_CREDENTIAL_PREFIX = "dusk_pair_";
 
-/** 9 + 43 characters: the Android companion checks that length exactly. */
 export function generatePairingCredential(): string {
   return `${PAIRING_CREDENTIAL_PREFIX}${randomBytes(32).toString("base64url")}`;
 }

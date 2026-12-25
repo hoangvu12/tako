@@ -62,7 +62,7 @@ test("the export scrubber takes out emails, names, IPs, home paths and the perso
     ev: "link.path", ts: "2026-11-14T10:00:00.000Z", from: "relay", to: "direct", via: "ssh",
     host: "sidds-mac-mini", origin: "https://vps.siddz.example:8443", node: "eu-1.dusk.bot",
     name: "Ananya", botName: "Research Bot", email: "sidd@example.com", account: "acct_123",
-    msg: "connect ECONNREFUSED 169.58.211.160:22 from 192.168.1.4 via fe80::1ff:fe23:4567:890a for meenasiddarth72@gmail.com at /Users/siddharth/Desktop/code/OpenMausBot/electron/main.mjs and /home/agent/x and C:\\Users\\Sidd\\AppData; host vps.siddz.example said no",
+    msg: "connect ECONNREFUSED 169.58.211.160:22 from 192.168.1.4 via fe80::1ff:fe23:4567:890a for meenasiddarth72@gmail.com at /Users/siddharth/Desktop/code/duskbot/electron/main.mjs and /home/agent/x and C:\\Users\\Sidd\\AppData; host vps.siddz.example said no",
     stack: "at fn (/Users/siddharth/x.mjs:1:2)",
     path: "/api/bots/b_1/computer/control",
     list: ["direct", "10.0.0.8"],
@@ -81,7 +81,7 @@ test("the export scrubber takes out emails, names, IPs, home paths and the perso
   assert.match(out.host, /^h-[0-9a-f]{10}$/);
   // the same server hashes the same way, so one export still follows it
   assert.ok(out.msg.includes(scrubForExport({ ev: "x", host: "vps.siddz.example" }, { salt: "s" }).host));
-  assert.match(out.msg, /~\/Desktop\/code\/OpenMausBot\/electron\/main\.mjs/);
+  assert.match(out.msg, /~\/Desktop\/code\/duskbot\/electron\/main\.mjs/);
 });
 
 test("a tool field keeps only a tool's name, even in a trail written before names were checked", () => {

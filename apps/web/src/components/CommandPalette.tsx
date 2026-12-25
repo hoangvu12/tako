@@ -10,7 +10,6 @@ import { applySkinChoice, THEME_SKINS } from "@/lib/skins";
 import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
 import { MissingDevicesLine } from "./MissingDevicesLine";
 import { t } from "@/lib/i18n";
-import { withoutCitationTraces } from "@/lib/citations";
 import { BotAvatar } from "./Avatar";
 import { openCreateBot } from "./CreateBotDialog";
 import { Icon, type IconName } from "./Icon";
@@ -346,9 +345,9 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
                 }
                 if (entry.kind === "message") {
                   const { hit } = entry;
-                  const before = withoutCitationTraces(hit.snippet.slice(0, hit.matchStart));
+                  const before = hit.snippet.slice(0, hit.matchStart);
                   const match = hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength);
-                  const after = withoutCitationTraces(hit.snippet.slice(hit.matchStart + hit.matchLength));
+                  const after = hit.snippet.slice(hit.matchStart + hit.matchLength);
                   return row(`msg:${hit.threadId}:${hit.messageId}`, index, entry, tile("chat-bubbles"),
                     <>{hit.name}{conversationOf(hit) && <span className="text-ink-secondary"> · {conversationOf(hit)}</span>}</>,
                     <>{before}<span className="font-semibold text-ink">{match}</span>{after}</>, t("inbox.subject.message"));

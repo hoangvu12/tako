@@ -6,7 +6,7 @@ import { MOVE_BOT_FIELDS, moveKindsRoute, type MoveKindsDeps } from "./cloud-sen
 import { chiefLevel } from "./chief-level.ts";
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection } from "./contracts.ts";
-import { defaultBotPatchRefusal, ensureDefaultBot, helperIntroMessage, renameLegacyDefaultBots } from "./default-bot.ts";
+import { defaultBotPatchRefusal, ensureDefaultBot } from "./default-bot.ts";
 import * as mdb from "./message-db.ts";
 import { Store, type BotRecord } from "./store.ts";
 import { createBrief } from "./host/brief.ts";
@@ -29,52 +29,6 @@ function seededBefore(store: Store): BotRecord {
 describe("Dusk, every person's helper", () => {
   beforeEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
 
-  it("renames a Dusk still called MausBot and rewrites its seeded intro, card and all", () => {
-    const store = new Store(selection);
-    store.seedIfEmpty();
-    const dusk = boot(store)!;
-    store.patchBot(dusk.id, { name: "MausBot" });
-    const intro = store.messagesFor(dusk.threadId).find((message) => message.helperIntro)!;
-    const legacy = helperIntroMessage({ name: "MausBot", chiefOfStaff: true });
-    store.patchMessage(dusk.threadId, intro.id, { text: legacy.text, card: legacy.card });
-    const typed = store.appendMessage(dusk.threadId, { role: "user", kind: "text", text: "is MausBot your old name?" });
-    expect(renameLegacyDefaultBots(store)).toBe(1);
-    expect(store.bot(dusk.id)?.name).toBe("tako");
-    const after = store.messagesFor(dusk.threadId);
-    const rewritten = after.find((message) => message.id === intro.id)!;
-    expect(rewritten.text).toBe(helperIntroMessage({ name: "tako", chiefOfStaff: true }).text);
-    expect(rewritten.card?.title).toBe("Hi! I'm tako. Hand me one real job and I'll get it done.");
-    expect(after.find((message) => message.id === typed.id)?.text).toBe("is MausBot your old name?");
-    expect(renameLegacyDefaultBots(store)).toBe(0);
-  });
-
-  it("renames a helper still called Dusk to tako, intro included, and leaves a bot someone else named Dusk alone", () => {
-    const store = new Store(selection);
-    store.seedIfEmpty();
-    const dusk = boot(store)!;
-    store.patchBot(dusk.id, { name: "Dusk" });
-    const intro = store.messagesFor(dusk.threadId).find((message) => message.helperIntro)!;
-    const old = helperIntroMessage({ name: "Dusk", chiefOfStaff: true });
-    store.patchMessage(dusk.threadId, intro.id, { text: old.text, card: old.card });
-    const later = store.createBot({ name: "Dusk" });
-    expect(renameLegacyDefaultBots(store)).toBe(1);
-    expect(store.bot(dusk.id)?.name).toBe("tako");
-    expect(store.bot(later.id)?.name).toBe("Dusk");
-    const rewritten = store.messagesFor(dusk.threadId).find((message) => message.id === intro.id)!;
-    expect(rewritten.text).toBe(helperIntroMessage({ name: "tako", chiefOfStaff: true }).text);
-    expect(rewritten.card?.title).toBe("Hi! I'm tako. Hand me one real job and I'll get it done.");
-  });
-
-  it("renames an unmarked first bot still called MausBot, so the next start adopts it, but not a later bot someone named so", () => {
-    const store = new Store(selection);
-    const first = store.createBot({ name: "MausBot", color: "silver" });
-    const later = store.createBot({ name: "MausBot" });
-    expect(renameLegacyDefaultBots(store)).toBe(1);
-    expect(store.bot(first.id)?.name).toBe("tako");
-    expect(store.bot(later.id)?.name).toBe("MausBot");
-    expect(boot(store)?.id).toBe(first.id);
-  });
-
   it("leaves an existing install's dusk bot and every other bot as they were on update, and makes no tako beside them", () => {
     const store = new Store(selection);
     const helper = store.createBot({ name: "dusk bot", color: "chrome" });
@@ -83,23 +37,12 @@ describe("Dusk, every person's helper", () => {
     const named = ["Writer", "Researcher", "dusk bot", "Dusk"].map((name) => store.createBot({ name }));
     const before = store.bots.map((bot) => [bot.id, bot.name]);
     const helperIntro = store.messagesFor(helper.threadId).map((message) => message.text);
-    expect(renameLegacyDefaultBots(store)).toBe(0);
     expect(boot(store)?.id).toBe(helper.id);
     const restarted = new Store(selection);
-    expect(renameLegacyDefaultBots(restarted)).toBe(0);
     expect(boot(restarted)?.id).toBe(helper.id);
     expect(restarted.bots.map((bot) => [bot.id, bot.name])).toEqual(before);
     expect(restarted.messagesFor(helper.threadId).map((message) => message.text)).toEqual(helperIntro);
     expect(named.map((bot) => restarted.bot(bot.id)?.defaultBot)).toEqual([undefined, undefined, undefined, undefined]);
-  });
-
-  it("adopts an unmarked first bot a new install named dusk bot, keeping its name", () => {
-    const store = new Store(selection);
-    const first = store.createBot({ name: "dusk bot", color: "chrome" });
-    store.createBot({ name: "Writer" });
-    expect(renameLegacyDefaultBots(store)).toBe(0);
-    expect(boot(store)).toMatchObject({ id: first.id, name: "dusk bot", defaultBot: {} });
-    expect(store.bots.map((bot) => bot.name).sort()).toEqual(["Writer", "dusk bot"]);
   });
 
   it("gives a fresh install one Dusk, its Chief, in chrome, introduced once", () => {
