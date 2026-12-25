@@ -20,7 +20,7 @@ const { values: opts } = parseArgs({ options: { real: { type: "boolean", default
 const LINES: Array<{ at: number; words: string; reaction: Reaction }> = [
   { at: 3, words: "Hi, can you hear me?", reaction: { say: "Yes, I can hear you." } },
   { at: 9, words: "Find three laptops under one kilo and write me a short comparison.", reaction: { delegate: "Find three laptops under one kilo and compare them" } },
-  { at: 19, words: "What's eighteen percent of two hundred and forty?", reaction: { say: "Forty-three point two." } },
+  { at: 19, words: "What's eighteen percent of two hundred and forty?", reaction: { say: "Forty-three point two.", seconds: 4.1 } },
   { at: 27, words: "Tell me a long story about the sea.", reaction: { say: "Once upon a time there was a sea.", seconds: 25 } },
   { at: 37, words: "Okay, that's enough, thank you.", reaction: { say: "All right." } },
 ];
@@ -147,16 +147,19 @@ function describe(mark: CallMark): string {
   }
 }
 
-function cuts(marks: CallMark[]) {
+function heardTurns(marks: CallMark[]) {
   return marks.flatMap((heard) => {
     if (heard.what !== "heard") return [];
-    const frame = (type: string) => marks.find((mark) => mark.what === "frame" && mark.type === type && mark.turn === heard.turn)!;
-    const began = frame("voice"), stop = frame("stop");
+    const frame = (type: string) => marks.find((mark) => mark.what === "frame" && mark.type === type && mark.turn === heard.turn);
+    const began = frame("voice")!, stop = frame("stop");
     const audible = marks.filter((mark) => mark.what === "voice").filter((mark) => mark.at >= began.at && mark.at < heard.at);
-    const person = marks.findLast((mark) => mark.what === "person" && mark.loud && mark.at <= stop.at);
-    if (!audible.length || !person) return [];
+    if (!audible.length) return [];
     const { until } = audible.at(-1)!;
-    return [{ afterPerson: Math.round(until - person.at), afterStop: Math.round(until - stop.at), told: heard.ms, audible: Math.round(until - audible[0]!.at) }];
+    const person = stop && marks.findLast((mark) => mark.what === "person" && mark.loud && mark.at <= stop.at);
+    return [{
+      told: heard.ms, audible: Math.round(until - audible[0]!.at), stoppedAfterItsEnd: Boolean(stop && stop.at > heard.at),
+      ...(stop && person ? { cut: { afterPerson: Math.round(until - person.at), afterStop: Math.round(until - stop.at) } } : {}),
+    }];
   });
 }
 
@@ -173,14 +176,15 @@ try {
   console.log("\nThe page, from the microphone opening");
   for (const mark of marks) console.log(`+${Math.round(mark.at - opened)} ms ${describe(mark)}`);
 
-  const cutOff = cuts(marks);
+  const heard = heardTurns(marks);
   const checks: Array<[string, boolean]> = [
     ["the request is in the chat", chat.some(({ via }) => via === "call")],
     ["the bot's answer is in the chat", chat.some(({ role, kind }) => role === "bot" && kind === "text")],
     ["the call left its line in the chat", chat.some(({ call }) => call)],
-    ["the voice was talked over", cutOff.length > 0],
-    ...cutOff.flatMap(({ afterPerson, afterStop, told, audible }): Array<[string, boolean]> => [
-      [`silent ${afterPerson} ms after the person began, ${afterStop} ms after the server said stop`, afterStop <= MAX_SILENCE_MS],
+    ["the voice was talked over", heard.some(({ cut }) => cut)],
+    ["no voice was stopped after its end", !heard.some(({ stoppedAfterItsEnd }) => stoppedAfterItsEnd)],
+    ...heard.flatMap(({ cut, told, audible }): Array<[string, boolean]> => [
+      ...(cut ? [[`silent ${cut.afterPerson} ms after the person began, ${cut.afterStop} ms after the server said stop`, cut.afterStop <= MAX_SILENCE_MS] as [string, boolean]] : []),
       [`${told} ms told as heard, ${audible} ms audible`, Math.abs(told - audible) <= MAX_HEARD_ERROR_MS],
     ]),
   ];

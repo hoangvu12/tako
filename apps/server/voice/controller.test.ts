@@ -346,6 +346,57 @@ describe("what the page gets", () => {
     expect(t.kept).toEqual([{ who: "bot", text: "one two three four" }]);
   });
 
+  it("leaves alone a voice the page has played to its end, however soon after it the person speaks", async () => {
+    const t = await onCall();
+    t.speak("v1", "All of it.", 1);
+    t.line().tell({ type: "voice-stopped", turnId: "v1" });
+    await vi.advanceTimersByTimeAsync(1_000);
+    t.page.call.heard("v1", 1_000);
+    t.line().tell({ type: "person-started" });
+    expect(t.page.frames.some((frame) => frame.type === "stop")).toBe(false);
+    expect(t.line().heardMs).toEqual([]);
+    t.controller.shutdown();
+    expect(t.kept).toEqual([{ who: "bot", text: "All of it." }]);
+  });
+
+  it("keeps every word of a voice that ended while the stop was on its way, its length rounded to a millisecond", async () => {
+    const t = await onCall();
+    t.speak("v1", "All of it.", 1.0004);
+    t.line().tell({ type: "voice-stopped", turnId: "v1" });
+    await vi.advanceTimersByTimeAsync(990);
+    t.line().tell({ type: "person-started" });
+    t.page.call.heard("v1", 1_000);
+    expect(t.kept).toEqual([{ who: "bot", text: "All of it." }]);
+  });
+
+  it("keeps of two voices in a row only what was heard of each when the person talks over the first", async () => {
+    const t = await onCall();
+    t.speak("v1", "one two three four five six seven eight nine ten", 10);
+    t.line().tell({ type: "voice-stopped", turnId: "v1" });
+    t.speak("v2", "The result is in.", 2);
+    t.line().tell({ type: "voice-stopped", turnId: "v2" });
+    await vi.advanceTimersByTimeAsync(4_000);
+    t.line().tell({ type: "person-started" });
+    t.page.call.heard("v1", 4_000);
+    t.page.call.heard("v2", 0);
+    expect(t.line().heardMs).toEqual([["v1", 4_000], ["v2", 0]]);
+    t.controller.shutdown();
+    expect(t.kept).toEqual([{ who: "bot", text: "one two three four" }]);
+  });
+
+  it("keeps the whole of a voice that ended before the next one was talked over", async () => {
+    const t = await onCall();
+    t.speak("v1", "All of it.", 1);
+    t.line().tell({ type: "voice-stopped", turnId: "v1" });
+    t.speak("v2", "one two three four", 4);
+    await vi.advanceTimersByTimeAsync(2_000);
+    t.page.call.heard("v1", 1_000);
+    t.line().tell({ type: "person-started" });
+    t.page.call.heard("v2", 1_000);
+    t.controller.shutdown();
+    expect(t.kept).toEqual([{ who: "bot", text: "All of it." }, { who: "bot", text: "one" }]);
+  });
+
   it("does not stop a voice that has long been heard to its end", async () => {
     const t = await onCall();
     t.speak("v1", "All of it.", 1);
@@ -631,6 +682,22 @@ describe("the bot's questions", () => {
     await vi.advanceTimersByTimeAsync(2_000);
     t.hear("no");
     await t.ask("j1");
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "deny" })]]);
+  });
+
+  it("still takes them for its own when the service says twice that the person started", async () => {
+    const t = await asked(approval());
+    t.speak("v1", "Yes, I need your okay to run a command. May I?", 4);
+    await vi.advanceTimersByTimeAsync(1_000);
+    t.line().tell({ type: "person-started" });
+    await vi.advanceTimersByTimeAsync(1_200);
+    t.line().tell({ type: "person-started" });
+    t.hear("yes");
+    await vi.advanceTimersByTimeAsync(CONSENT_SETTLE_MS + 1);
+    await t.ask("j1");
+    expect(t.respond).not.toHaveBeenCalled();
+    t.hear("no");
+    await t.ask("j2");
     expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "deny" })]]);
   });
 

@@ -3,7 +3,8 @@ import type { AddressInfo } from "node:net";
 import { WebSocket, WebSocketServer } from "ws";
 
 /** Speaks the messages of Deepgram's Voice Agent API (https://developers.deepgram.com/docs/voice-agent-message-flow) from a
- * script instead of a model, with a tone for a voice. */
+ * script instead of a model, with a tone for a voice. Which messages come, and in what order, is as the service sent them on
+ * 2026-12-25; its docs leave out `EndOfTurn` and the echoed `FunctionCallResponse`. */
 export interface DeepgramStandIn {
   agentUrl: string;
   apiUrl: string;
@@ -28,6 +29,7 @@ const TALKING_MS = 120;
 const QUIET_MS = 700;
 const MS_PER_WORD = 300;
 const TIMES_REAL_TIME = 4;
+const LATENCY_REPORT_MS = 240;
 
 type Message = { type: string } & Record<string, any>;
 
@@ -40,10 +42,11 @@ export class StandInCall {
   private readonly script: ScriptedTurn[];
   private readonly watchers = new Set<() => void>();
   private readonly spokenNext: Array<{ text: string; seconds?: number }> = [];
+  private readonly asked = new Map<string, object>();
   private speaking: ReturnType<typeof setInterval> | null = null;
+  private latencyReports: ReturnType<typeof setInterval> | undefined;
   private loudMs = 0;
   private quietMs = 0;
-  private asked = 0;
 
   constructor(ws: WebSocket, script: readonly ScriptedTurn[]) {
     this.ws = ws;
@@ -53,6 +56,7 @@ export class StandInCall {
       else this.take(JSON.parse(String(data)) as Message);
     });
     ws.on("close", () => {
+      clearInterval(this.latencyReports);
       this.hush();
       this.changed();
     });
@@ -91,9 +95,11 @@ export class StandInCall {
   }
 
   startTalking(): void {
+    const cut = this.speaking !== null;
     this.personTalking = true;
     this.hush();
     this.tell({ type: "UserStartedSpeaking" });
+    if (cut) this.tell({ type: "AgentAudioDone" });
   }
 
   person(words: string, then?: Reaction): void {
@@ -103,10 +109,13 @@ export class StandInCall {
 
   finishTalking(words: string, then?: Reaction): void {
     this.personTalking = false;
+    this.tell({ type: "UserStartedSpeaking" });
     this.tell({ type: "ConversationText", role: "user", content: words, languages: ["en"] });
+    this.tell({ type: "History", role: "user", content: words });
     if (then === "hang-up") this.asks("end_call", {});
     else if (then && "delegate" in then) this.asks("delegate", { request: then.delegate });
-    else if (then) this.say(then.say, then.seconds);
+    this.tell({ type: "EndOfTurn" });
+    if (then && typeof then === "object" && "say" in then) this.say(then.say, then.seconds);
   }
 
   say(text: string, seconds = text.split(/\s+/).length * MS_PER_WORD / 1000): void {
@@ -114,12 +123,17 @@ export class StandInCall {
       this.spokenNext.push({ text, seconds });
       return;
     }
-    this.tell({ type: "ConversationText", role: "assistant", content: text });
-    let left = Math.round(seconds * 1000 / CHUNK_MS), at = 0;
+    const sentences = text.split(/(?<=[.!?])\s+/), chunks = Math.round(seconds * 1000 / CHUNK_MS);
+    let sent = 0, told = 0, at = 0;
     const chunk = VOICE_RATE * CHUNK_MS / 1000;
     this.speaking = setInterval(() => {
-      if (left-- > 0) {
+      if (sent < chunks) {
         this.ws.send(Buffer.from(Int16Array.from({ length: chunk }, () => Math.sin(at++ / VOICE_RATE * 2 * Math.PI * TONE_HZ) * 9_000).buffer), { binary: true });
+        for (; told < sentences.length && sent >= told * chunks / sentences.length; told += 1) {
+          this.tell({ type: "ConversationText", role: "assistant", content: sentences[told] });
+          this.tell({ type: "History", role: "assistant", content: sentences[told] });
+        }
+        sent += 1;
         return;
       }
       this.stopSpeaking();
@@ -138,7 +152,9 @@ export class StandInCall {
   }
 
   private asks(name: string, args: object): void {
-    this.tell({ type: "FunctionCallRequest", functions: [{ id: `fc_${++this.asked}`, name, arguments: JSON.stringify(args), client_side: true }] });
+    const call = { id: `fc_${this.asked.size + 1}`, name, arguments: JSON.stringify(args), client_side: true };
+    this.asked.set(call.id, call);
+    this.tell({ type: "FunctionCallRequest", functions: [call] });
   }
 
   private stopSpeaking(): void {
@@ -163,9 +179,12 @@ export class StandInCall {
         else {
           this.settings = message;
           this.tell({ type: "SettingsApplied" });
+          this.latencyReports = setInterval(() => this.tell({ type: "LatencyReport", stt_latency: 0.04 }), LATENCY_REPORT_MS);
         }
         break;
       case "FunctionCallResponse":
+        this.tell(message);
+        this.tell({ type: "History", function_calls: [{ ...this.asked.get(message.id), response: message.content }] });
         if (message.name === "delegate") this.say("I'm on it.");
         break;
       case "InjectAgentMessage":
