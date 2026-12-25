@@ -1,18 +1,13 @@
 import type { BotVisibility, WireBot } from "../../../packages/shared/wire.ts";
-import { BOT_SHARING_OFF_ERROR } from "../../../packages/shared/bot-sharing.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
-import { botSharingOn } from "../bot-sharing.ts";
 import { fetchBotDirectory, matchDirectoryBots, type MatchedDirectoryBot } from "../bot-directory.ts";
 import { MAX_TEAM_FILE_BYTES } from "../../../packages/shared/package-format.ts";
-import { isBotPackage, packageSummary, parsePackageDocument, renderBotPackageMarkdown, type PackageDocument } from "../bot-package.ts";
+import { isBotPackage, parsePackageDocument, renderBotPackageMarkdown, type PackageDocument } from "../bot-package.ts";
 import { parseVisibility } from "../bot-visibility.ts";
 import type { ModelSelection } from "../contracts.ts";
 import {
-  TeamExportError,
   createBotPackageExport,
-  createLibraryPackageExport,
   type ExportablePackageSkill,
-  type TeamExportSkip,
 } from "../package-export.ts";
 import {
   PackageImportError,
@@ -21,7 +16,6 @@ import {
   type PackageImportDeps,
   type PackageImportResult,
 } from "../package-import.ts";
-import { readPublishedLibrary, writePublishedLibrary, type DefaultsPreset } from "../presets.ts";
 import { scoutProject, suggestTeam } from "../project-scout.ts";
 import type { RoutineManager } from "../routines.ts";
 import type { BotRecord, Store } from "../store.ts";
@@ -42,7 +36,6 @@ export interface TeamRouteDeps {
   broadcast(payload: Record<string, unknown>): void;
   publicBot(bot: BotRecord): WireBot;
   defaultSelection(): Promise<ModelSelection>;
-  defaultsPresetFor(body: Record<string, unknown>, includeNotes: boolean): { preset: DefaultsPreset | null; skipped: TeamExportSkip[] };
   packageImportDeps(selection: ModelSelection): PackageImportDeps;
   checkedExportSkillNames(value: unknown, bots: readonly BotRecord[]): { ok: true; names: string[] } | { ok: false; error: string };
   collectExportSkills(bots: readonly BotRecord[], names: readonly string[]): ReadonlyMap<string, readonly ExportablePackageSkill[]>;
@@ -52,7 +45,7 @@ export interface TeamRouteDeps {
 
 export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
   const {
-    store, broadcast, publicBot, defaultSelection, defaultsPresetFor,
+    store, broadcast, publicBot, defaultSelection,
     packageImportDeps, checkedExportSkillNames, collectExportSkills,
   } = deps;
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
@@ -62,35 +55,6 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
       const body = await readBody(req, 8 * 1024 * 1024);
       if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "Send what to export as a JSON object" });
       const profileName = deps.authorName(auth);
-      if (body.format === "package" && body.version === 2 && body.kind === "library") {
-        if (!botSharingOn()) return json(res, 403, { error: BOT_SHARING_OFF_ERROR, code: "bot_sharing_off" });
-        const optional = (value: unknown) => (typeof value === "string" ? value : undefined);
-        const built = defaultsPresetFor(body, body.includeMemory === true);
-        try {
-          const exported = createLibraryPackageExport({
-            name: optional(body.name),
-            tagline: optional(body.tagline),
-            summary: optional(body.summary),
-            release: optional(body.release),
-            notes: optional(body.notes),
-            authorName: profileName,
-            published: readPublishedLibrary(),
-            preset: built.preset,
-            skipped: built.skipped,
-          });
-          if (body.dryRun !== true) writePublishedLibrary(exported.published);
-          return json(res, 200, {
-            document: exported.document,
-            filename: exported.filename,
-            redacted: exported.redacted,
-            skipped: exported.skipped,
-            summary: packageSummary(exported.document),
-          });
-        } catch (error) {
-          if (error instanceof TeamExportError) return json(res, error.status, { error: error.message });
-          throw error;
-        }
-      }
       if (body.format === "package" && body.version === 2) return json(res, 410, { error: "Sharing a section is no longer available." });
       const name =
         typeof body.name === "string" && body.name.trim()

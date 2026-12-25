@@ -211,7 +211,7 @@ describe("importing a team backup an older version saved", () => {
     expect(restored.find((task) => task.title === "First conversation")).not.toHaveProperty("outside");
   });
 
-  it("keeps a chat-app group's conversation and a Bot API thread locked, with who wrote each line there", () => {
+  it("keeps a chat-app group's conversation locked, with who wrote each line there", () => {
     const { store, routines } = fixture();
     const backup = JSON.parse(JSON.stringify(file()));
     backup.bots[0].tasks.push(
@@ -221,13 +221,11 @@ describe("importing a team backup an older version saved", () => {
         line("gone", "bot", "From an app that is gone.", "answered", { via: "slack" as never }),
         line("nameless", "user", "me too", "gone", { via: "telegram", relayed: true, writer: "\uFEFF" }),
       ], { outside: true, chatGroup: { app: "telegram", chatId: "-100200" } }),
-      chat("api", "From the API", [], { outside: true, botApi: true }),
     );
     const restored = importTeamBackup(store, routines, backup, selection());
     const tasks = store.tasks(restored.bots.find((bot) => bot.name === "Mira 2")!.id);
     const club = tasks.find((task) => task.title === "Book club")!;
     expect(club).toMatchObject({ outside: true, chatGroup: { app: "telegram", chatId: "-100200" } });
-    expect(tasks.find((task) => task.title === "From the API")).toMatchObject({ outside: true, botApi: true });
     const [asked, answered, gone, nameless] = store.messagesFor(club.threadId);
     expect(asked).toMatchObject({ via: "telegram", relayed: true, sender: { name: "Robin" } });
     expect(answered).toMatchObject({ via: "telegram" });

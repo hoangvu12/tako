@@ -113,7 +113,7 @@ describe.skipIf(process.platform === "win32")("a bot restored under its id befor
     }
   }, 180_000);
 
-  it("keeps its API key, saved commands and webhooks on the device it once left when it was restored there", async () => {
+  it("keeps its saved commands and webhooks on the device it once left when it was restored there", async () => {
     const dunlin = await made(laptopC, "Dunlin"), gone = await made(laptopC, "Knot");
     for (const id of [dunlin, gone]) {
       await own(laptopC, "POST", "/api/webhooks", { name: "Form", prompt: "Read it.", botId: id });
@@ -122,12 +122,10 @@ describe.skipIf(process.platform === "win32")("a bot restored under its id befor
     await laptopC.unlink();
     for (const id of [dunlin, gone]) await own(home, "DELETE", `/api/bots/${id}`);
     await made(laptopC, "Dunlin", dunlin);
-    await own(laptopC, "POST", `/api/bots/${dunlin}/bot-api`, { enabled: true });
     await own(laptopC, "POST", `/api/bots/${dunlin}/command-allowlist`, { command: "make deploy", cwd: "/tmp", providerInstanceId: "claude" });
     laptopC.relink();
     await expect.poll(() => hooksOnLaptop(gone), POLL).toBe(0);
     expect(await hooksOnLaptop(dunlin)).toBe(1);
-    expect(await own(laptopC, "GET", `/api/bots/${dunlin}/bot-api`)).toMatchObject({ enabled: true });
     expect((await own(laptopC, "GET", `/api/bots/${dunlin}/command-allowlist`)).rules).toMatchObject([{ command: "make deploy" }]);
   }, 180_000);
 });

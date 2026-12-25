@@ -660,7 +660,7 @@ export class LiveCallController {
   }
 
   private typedByCaller(call: Call, message: Message): boolean {
-    if (message.peerAsk || message.aside || message.relayed || message.via === "api" || !message.sendId) return false;
+    if (message.peerAsk || message.aside || message.relayed || !message.sendId) return false;
     return message.sender?.id === call.personKey;
   }
 

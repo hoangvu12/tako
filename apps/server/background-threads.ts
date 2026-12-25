@@ -26,8 +26,7 @@ type Held = { kind: "reply" | "card"; threadId: string; messageId: string };
 
 const said = (message: Message) => message.role === "bot" && message.kind === "text" && Boolean(message.text?.trim() || message.attachments?.length);
 
-export function backgroundTrigger(task: Pick<TaskRecord, "botApi" | "openedBy">, botId: string): AutomationLine["trigger"] {
-  if (task.botApi) return "api";
+export function backgroundTrigger(task: Pick<TaskRecord, "openedBy">, botId: string): AutomationLine["trigger"] {
   if (!task.openedBy) return "post";
   return task.openedBy.botId === botId ? "thread" : "teammate";
 }
@@ -118,11 +117,11 @@ export function createBackgroundReports(deps: BackgroundReportDeps) {
 
 const BOT_MADE_TITLE = /^(?:Updates|What .+ can do|.+ · Results)$/u;
 
-/** A chat a bot made by itself before only the person made chats: one a bot opened, one a Bot API caller opened, and the
+/** A chat a bot made by itself before only the person made chats: one a bot opened, and the
  * automatic results, updates and intro chats. Hidden only while the person never wrote there; nothing is deleted. */
 export function botMadeChat(task: TaskRecord): boolean {
   if (task.openedBy?.kind === "pair" || task.background || task.routineRunId || task.askedAt !== undefined || task.pinned || task.sharedChat || task.private) return false;
-  return Boolean(task.openedBy || task.botApi || BOT_MADE_TITLE.test(task.title));
+  return Boolean(task.openedBy || BOT_MADE_TITLE.test(task.title));
 }
 
 export function hideBotMadeChats(store: Pick<Store, "bots" | "patchTask">, mainThread: (botId: string) => string | undefined): number {

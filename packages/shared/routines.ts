@@ -70,8 +70,8 @@ export interface RoutineContextAttachment {
   size: number;
 }
 
-/** "api": an outside caller through the bot's API; "webhook": an outside event. Both run as nobody's work. */
-export type RoutineRunTrigger = "schedule" | "manual" | "webhook" | "startup" | "api";
+/** "webhook": an outside event, which runs as nobody's work. */
+export type RoutineRunTrigger = "schedule" | "manual" | "webhook" | "startup";
 
 /** A check a routine runs on each tick before any AI turn, in plain code: `calendar` reads the next 36 hours, `mail`
  * new inbox mail since the last check, `runs` other routines' finished runs, `probe` one public page, feed or price, or

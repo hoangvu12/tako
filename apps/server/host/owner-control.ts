@@ -1,6 +1,6 @@
 // Security invariant: a bot changes dusk itself (its own or another bot's setup, the app's settings, another bot's
 // automations) only on a turn its owner drove: a line the owner typed in a one-to-one chat with the bot, with nothing
-// from outside read since, or a scheduled, startup or by-hand run of an automation. Webhooks, API callers, app events,
+// from outside read since, or a scheduled, startup or by-hand run of an automation. Webhooks, app events,
 // Cloud guests, chat app groups (anyone can write there) and work another bot handed on never do:
 // their words are not the owner's. A page, mail or tool result read since the owner's line holds only a change that
 // writes standing instructions (a SOUL, a skill), which outside text could plant to steer every later turn.

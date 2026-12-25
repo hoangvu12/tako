@@ -74,7 +74,7 @@ export type PersonLine = PathMessage & {
 const PERSON_LINES = 60;
 
 export const typedByPerson = (message: PersonLine): boolean => message.role === "user" && message.kind === "text" && typeof message.text === "string"
-  && !message.peerAsk && !message.webhookPost && message.via !== "api" && !message.relayed && !message.relay
+  && !message.peerAsk && !message.webhookPost && !message.relayed && !message.relay
   && !message.inbox && !message.from;
 
 export const typedInThisChat = (message: PersonLine): boolean => typedByPerson(message) && !message.fromApp && !routineStartOf(message);

@@ -3,12 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { NewBotDefaults } from "./new-bot-defaults.ts";
-
 const FIXTURES = join(import.meta.dirname, "..", "..", "packages", "shared", "package-fixtures");
 const fixture = (name: string): any => JSON.parse(readFileSync(join(FIXTURES, name), "utf8"));
-const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
-const skillText = (name: string, body = "Do it well.") => `---\nname: ${name}\ndescription: ${name} steps.\n---\n\n# ${name}\n\n${body}\n`;
 let home: string;
 
 async function installation() {
@@ -23,7 +19,6 @@ async function installation() {
   const workspace = await import("./workspace.ts");
   const presets = await import("./presets.ts");
   const importer = await import("./package-import.ts");
-  const exporter = await import("./package-export.ts");
   const parts = await import("./package-parts.ts");
   const { parsePackageDocument } = await import("../../packages/shared/package-format.ts");
   const store = new Store(() => ({ instanceId: "claude", model: "default-model" }));
@@ -59,7 +54,7 @@ async function installation() {
     document.package.publisher = { organization: "acme", name: "Acme Partners" };
     return document;
   };
-  return { store, list, skills, workspace, presets, importer, exporter, parts, parsePackageDocument, presetStore, presetFile, deps, applyDeps, org, orgDocument };
+  return { store, list, skills, workspace, presets, importer, parts, parsePackageDocument, presetStore, presetFile, deps, applyDeps, org, orgDocument };
 }
 
 afterEach(async () => {
@@ -223,71 +218,5 @@ describe("creating a bot from a preset", () => {
     expect(JSON.stringify(app.skills.listBotSkills(bot))).not.toMatch(/"via"|"package"/);
     expect(app.store.bot(bot.id)!.installedPackage).toEqual({ id: "sales-skills", name: "Sales skills", release: "2.0.1", requiredApps: [],
       source: "org", installId: org.installId, presetKey: "support", publisher: org.publisher, ref: "acme/sales-skills", sha256: org.sha256 });
-  });
-});
-
-describe("sharing my New bot defaults as a preset", () => {
-  const defaults = (overrides: Partial<NewBotDefaults> = {}): NewBotDefaults => ({
-    profile: {
-      name: "Sky", title: "Support", description: "Answers customers.", soul: "Be kind.\n", color: "blue", mascotExpression: "happy",
-      modelSelection: { instanceId: "claude", model: "opus" }, computer: "local", cwd: "/Users/me/secret", approvalMode: "full",
-      alwaysAllow: ["Bash(*)"], chiefOfStaff: true, peers: ["x"], composio: true, browser: true,
-      browserProfile: "work", mcpServers: ["crm"], section: "Support", approvePeerComms: true, parkDirectMessages: true, avatarCrop: "rounded",
-    },
-    memory: { "MEMORY.md": "- Customers first.\n", "memory/tone.md": "Warm.\n" },
-    skills: [{ name: "follow-up", description: "follow-up steps.", source: "https://github.com/acme/skills", text: skillText("follow-up"), enabled: true, warnings: [] }],
-    routines: [{ name: "Daily", prompt: "Check the inbox.", schedule: { type: "daily", time: "09:00", weekdays: [1] } }],
-    ...overrides,
-  });
-
-  it("keeps only the allowlist: name, look, instructions, skills and (when asked) starter notes", async () => {
-    const app = await installation();
-    const built = app.presets.presetFromDefaults(defaults(), { name: "Support agent", description: "Kind and precise.", includeNotes: true,
-      avatar: { mime: "image/png", data: PNG } });
-    expect(built.skipped).toEqual([]);
-    expect(built.value!.preset).toEqual({
-      key: "new-bot-defaults", name: "Support agent", description: "Kind and precise.",
-      bot: { name: "Sky", title: "Support", description: "Answers customers.", soul: "Be kind.\n",
-        appearance: { color: "blue", mascotExpression: "happy", avatar: { mime: "image/png", data: PNG, crop: "rounded" } } },
-      skills: ["follow-up"],
-      seed: { memory: { "MEMORY.md": "- Customers first.\n", "memory/tone.md": "Warm.\n" } },
-    });
-    expect(JSON.stringify(built.value)).not.toMatch(/opus|secret|full|Bash|crm|work|Ops|Daily/);
-    expect(app.presets.presetFromDefaults(defaults(), { includeNotes: false }).value!.preset).not.toHaveProperty("seed");
-    const empty = app.presets.presetFromDefaults({ profile: { approvalMode: "auto", computer: "local" }, memory: {}, skills: [], routines: [] }, { includeNotes: true });
-    expect(empty).toEqual({ value: null, skipped: [{ part: "presets[new-bot-defaults]", reason: "preset_empty" }] });
-  });
-
-  it("saves a library file of the preset and its skills, redacted, with a stable id and the next release", async () => {
-    const app = await installation();
-    const built = app.presets.presetFromDefaults(defaults({ profile: { name: "Sky", soul: "Use password=Hunter2-Secret-99 for the portal.\n" } }), { name: "Support agent", includeNotes: true });
-    const first = app.exporter.createLibraryPackageExport({ published: null, preset: built.value, authorName: "Mira" });
-    expect(first.filename).toBe("support-agent-1.0.0.dusk.json");
-    expect(first.redacted).toEqual(["presets[new-bot-defaults].bot.soul"]);
-    expect(JSON.stringify(first.document)).not.toContain("Hunter2-Secret-99");
-    expect(first.document.package).toMatchObject({ id: "support-agent", agents: [], author: { name: "Mira" }, presets: [expect.objectContaining({ skills: ["follow-up"] })] });
-    expect(first.document.package).not.toHaveProperty("team");
-    expect(() => app.parsePackageDocument(first.document)).not.toThrow();
-    const second = app.exporter.createLibraryPackageExport({ published: first.published, preset: built.value, name: "Renamed" });
-    expect(second.document.package).toMatchObject({ id: "support-agent", release: "1.0.1", name: "Renamed" });
-    expect(() => app.exporter.createLibraryPackageExport({ published: null, preset: null })).toThrow("Your New bot defaults are empty");
-    expect(() => app.exporter.createLibraryPackageExport({ published: null, preset: built.value, release: "one" })).toThrow("Use a version like 1.2.3.");
-
-    const imported = app.importer.importPackageDocument(app.parsePackageDocument(JSON.parse(JSON.stringify(first.document))), { trust: "file", mode: "add" }, app.deps);
-    if (imported.alreadyAdded) throw new Error("unexpected");
-    const bot = app.store.createBot({ name: "Sky", modelSelection: { instanceId: "claude", model: "default-model" } });
-    app.presets.applyPresetToBot(bot, app.presetStore.resolve(imported.presets![0]!.id)!, app.applyDeps);
-    expect(app.skills.everySkill(bot)).toEqual([expect.objectContaining({ name: "follow-up", enabled: false })]);
-    expect(app.workspace.readMemoryTopic(bot.id, "tone.md")).toBe("Warm.\n");
-  });
-
-  it("records what was last shared and starts over from an unreadable record", async () => {
-    const app = await installation();
-    const file = join(home, "published-library.json");
-    expect(app.presets.readPublishedLibrary(file)).toBeNull();
-    app.presets.writePublishedLibrary({ packageId: "support-agent", lastRelease: "1.0.4" }, file);
-    expect(app.presets.readPublishedLibrary(file)).toEqual({ packageId: "support-agent", lastRelease: "1.0.4" });
-    writeFileSync(file, "{");
-    expect(app.presets.readPublishedLibrary(file)).toBeNull();
   });
 });

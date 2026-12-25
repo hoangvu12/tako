@@ -45,7 +45,7 @@ export function recoveredText(name: string, at: number, language?: string): stri
 
 /** How the chat's own session reads an automation's line: as its own report, named and dated. */
 const APART_WHO: Partial<Record<AutomationLine["trigger"], (name: string) => string>> = {
-  teammate: (name) => `your work for ${botWho(name)}`, api: () => "a Bot API caller's ask", post: (name) => webhookWho(name), thread: (name) => `your own thread ${JSON.stringify(name)}`,
+  teammate: (name) => `your work for ${botWho(name)}`, post: (name) => webhookWho(name), thread: (name) => `your own thread ${JSON.stringify(name)}`,
 };
 
 export function automationContextText(line: AutomationLine, at: number, text: string): string {

@@ -7,7 +7,6 @@ import { t } from "@/lib/i18n";
 import type { CardResponse } from "@/lib/card-answer";
 import { useAnswerWords } from "@/state/inbox";
 import { askPrimary, ASK_ICON_SHAPE, type Asker } from "../AskCard";
-import { cardAnswerFor } from "../bot-access/access-card";
 import { recommendedOf } from "./inbox-answer";
 import { closeResponse } from "./inbox-view";
 
@@ -20,7 +19,7 @@ export function questionResponse(row: InboxRow, question: AskQuestion, picked: r
     const message = formatQuestionAnswers([question], [[...picked, ...(words ? [words] : [])]]);
     return message ? { behavior: "answer", message } : null;
   }
-  const chosen = picked.map((label) => cardAnswerFor(row.card, label)).join(", ");
+  const chosen = picked.join(", ");
   return { behavior: "answer", message: chosen && words ? `${chosen}\n\n${words}` : chosen || words };
 }
 
