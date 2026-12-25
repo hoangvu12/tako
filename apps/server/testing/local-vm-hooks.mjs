@@ -7,6 +7,10 @@ const atomic = new URL('../atomic.ts', import.meta.url).href;
 const mock = new URL('./local-vm-mock.mjs', import.meta.url).href;
 const vpsMock = new URL('./local-vps-mock.mjs', import.meta.url).href;
 const fakeDesktop = fileURLToPath(new URL('./fake-agent-desktop.ts', import.meta.url));
+function swapped(source, from, to) {
+  if (!source.includes(from)) throw new Error(`The VM fixture no longer finds this code to change: ${from}`);
+  return source.replaceAll(from, () => to);
+}
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.endsWith('/container-computer.ts')) return { url: mock, shortCircuit: true };
@@ -82,26 +86,26 @@ registerHooks({
     const result = nextLoad(url, context);
     if (url.endsWith('/computer-idle.ts')) {
       return { ...result, source: `import { readFileSync as readVmIdle } from 'node:fs';\n` +
-        String(result.source).replaceAll('checkedIdleMs(idleMs)', `(JSON.parse(readVmIdle(${JSON.stringify(state)}, 'utf8')).idleMs ?? checkedIdleMs(idleMs))`) };
+        swapped(String(result.source), 'checkedIdleMs(idleMs)', `(JSON.parse(readVmIdle(${JSON.stringify(state)}, 'utf8')).idleMs ?? checkedIdleMs(idleMs))`) };
     }
     if (url.endsWith('/local-vm-lease.ts')) {
       return { ...result, source: `import { readFileSync as readVmClock } from 'node:fs';\n` +
-        String(result.source).replaceAll('Date.now()', `(Date.now() + (JSON.parse(readVmClock(${JSON.stringify(state)}, 'utf8')).clockOffset || 0))`) };
+        swapped(String(result.source), 'Date.now()', `(Date.now() + (JSON.parse(readVmClock(${JSON.stringify(state)}, 'utf8')).clockOffset || 0))`) };
     }
     if (url.endsWith('/drivers/claude.ts')) {
       return { ...result, source: `import { existsSync as existsVmRelease, readFileSync as readVmEvents, writeFileSync as writeVmEvent } from 'node:fs';\n` +
-        String(result.source).replace('for (const l of Array.from(listeners)) l(event);',
+        swapped(String(result.source), 'for (const l of Array.from(listeners)) l(event);',
           `if (event.type === 'turn.completed') {\n        const fixture = JSON.parse(readVmEvents(${JSON.stringify(state)}, 'utf8'));\n        if (fixture.dropCompletion) return;\n        if (fixture.holdCompletion) { writeVmEvent(${JSON.stringify(state)} + '.completionheld', event.turnId ?? ''); const timer = setInterval(() => { if (!existsVmRelease(${JSON.stringify(state)} + '.releasecompletion')) return; clearInterval(timer); writeVmEvent(${JSON.stringify(state)} + '.latecompleted', event.turnId ?? ''); for (const l of Array.from(listeners)) l(event); }, 10); return; }\n      }\n      for (const l of Array.from(listeners)) l(event);`) };
     }
     if (url.endsWith('/turn-watchdog.ts')) {
       return { ...result, source: `import { readFileSync as readVmWatch } from 'node:fs';\n` +
-        String(result.source).replace('this.opts = opts;', 'this.opts = { ...opts, checkMs: 30 };')
-          .replace('at - turn.lastEventAt < silentMs', `at - turn.lastEventAt < (JSON.parse(readVmWatch(${JSON.stringify(state)}, 'utf8')).stall ? 0 : JSON.parse(readVmWatch(${JSON.stringify(state)}, 'utf8')).stallThread === turn.threadId ? 100 : silentMs)`) };
+        swapped(swapped(String(result.source), 'this.opts = opts;', 'this.opts = { ...opts, checkMs: 30 };'),
+          'at - turn.lastEventAt < silentMs', `at - turn.lastEventAt < (JSON.parse(readVmWatch(${JSON.stringify(state)}, 'utf8')).stall ? 0 : JSON.parse(readVmWatch(${JSON.stringify(state)}, 'utf8')).stallThread === turn.threadId ? 100 : silentMs)`) };
     }
     if (url.endsWith('/turn-dispatch-guard.ts')) {
       // wedgeClear parks a turn inside waitForClear; the clearwait marker proves it got there.
       return { ...result, source: `import { readFileSync as readVmClear, writeFileSync as writeVmClear } from 'node:fs';\n` +
-        String(result.source).replace('async waitForClear(threadId: string): Promise<void> {',
+        swapped(String(result.source), 'async waitForClear(threadId: string): Promise<void> {',
           `async waitForClear(threadId: string): Promise<void> {\n      writeVmClear(${JSON.stringify(state)} + '.clearwait', '1');\n      while (JSON.parse(readVmClear(${JSON.stringify(state)}, 'utf8')).wedgeClear) await new Promise((resolve) => setTimeout(resolve, 20));`) };
     }
     return result;

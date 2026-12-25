@@ -10,8 +10,8 @@ const CHECK_MAX_BYTES = 512 * 1024 * 1024;
 const CHUNK = 500;
 /** How far past a damaged range the copy looks for the rows after it: past this, the rest of the table is unreadable. */
 const SKIP_LIMIT = 2 ** 50;
-/** Rows looked up one by one at the start of a damaged range, to keep those that sit around the bad page. */
-const POINT_LOOKUPS = 4_096;
+const CHUNK_BY_CHUNK_ROWS = 1_000_000;
+const MAX_UNREADABLE_IN_A_ROW = 50_000;
 const SIDE_FILES = ["-wal", "-shm"];
 
 export interface MessageDbRecovery { movedTo: string; rows: number }
@@ -109,10 +109,21 @@ function salvage(from: string, into: DatabaseSync): number {
             // a damaged range: find where readable rows start again, then keep the rows before that one by one
             let skip = CHUNK, resumed = false;
             while (skip < SKIP_LIMIT) {
-              try { after.all(at + skip); resumed = true; break; } catch { skip *= 2; }
+              try { after.all(at + skip); resumed = true; break; } catch { skip += skip < CHUNK_BY_CHUNK_ROWS ? CHUNK : skip; }
             }
-            for (let id = at + 1; id <= at + Math.min(resumed ? skip : CHUNK, POINT_LOOKUPS); id++) {
-              try { const row = one.get(id) as Record<string, never> | undefined; if (row) put(row); } catch {}
+            let unreadable = 0;
+            while (resumed && skip - unreadable > 1) {
+              const middle = Math.floor((unreadable + skip) / 2);
+              try { after.all(at + middle); skip = middle; } catch { unreadable = middle; }
+            }
+            console.warn(`[messages] ${table.name}: rows after ${at} are damaged, ${resumed ? `reading on after ${at + skip}` : "nothing after them can be read"}`);
+            let unreadableInARow = 0;
+            for (let id = at + 1; id <= at + skip && unreadableInARow < MAX_UNREADABLE_IN_A_ROW; id++) {
+              unreadableInARow++;
+              try {
+                const row = one.get(id) as Record<string, never> | undefined;
+                if (row) { put(row); unreadableInARow = 0; }
+              } catch {}
             }
             if (!resumed) break;
             at += skip;

@@ -72,7 +72,7 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
     ...(input.label ? { label: input.label } : {}),
   };
   const rendered = platform === "darwin" ? launchdPlist(spec) : systemdUnit(spec);
-  mkdirSync(input.dataDir, { recursive: true, mode: 0o700 });
+  mkdirSync(platform === "darwin" ? join(input.dataDir, "logs") : input.dataDir, { recursive: true, mode: 0o700 });
   writeFileSync(plan.file, rendered, { mode: 0o644 });
   io.log(`wrote ${plan.file}`);
   io.log("");

@@ -42,6 +42,7 @@ describe("tako service", () => {
   it("writes a launchd agent on macOS and explains uninstall on both", () => {
     expect(runServiceCommand({ action: "install", dataDir: dir, port: 8799, tailscale: true, script: "/opt/homebrew/lib/node_modules/tako/cli.js", node: "/opt/homebrew/bin/node", platform: "darwin", home: "/Users/milo" }, io)).toBe(0);
     expect(readFileSync(join(dir, "io.github.hoangvu12.tako.serve.plist"), "utf8")).toContain("<string>--tailscale</string>");
+    expect(existsSync(join(dir, "logs"))).toBe(true);
     expect(out.join("\n")).toContain("launchctl bootstrap");
     out.length = 0;
     expect(runServiceCommand({ action: "uninstall", dataDir: dir, port: 8799, script: "/x", node: "/n", platform: "linux" }, io)).toBe(0);
