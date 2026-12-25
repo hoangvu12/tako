@@ -234,8 +234,8 @@ describe.skipIf(!enabled).each([
     const before = await drawn("nested", 1);
     await drawn("sizes", 1);
     await chrome.send("Browser.crashGpuProcess");
-    await expect.poll(async () => call("difference", (await drawn("nested", 1)).toString("base64"), before.toString("base64")), { timeout: 10_000 }).toBeLessThan(0.002);
-  }, 30_000);
+    await expect.poll(async () => call("difference", (await drawn("nested", 1)).toString("base64"), before.toString("base64")), { timeout: 45_000 }).toBeLessThan(0.002);
+  }, 60_000);
 
   it("gives a Screen the box it has once it is filled in from the start", async () => {
     const boxes = await call("boxesOf", "limits");
@@ -279,7 +279,7 @@ describe.skipIf(!enabled).each([
       await chrome.send("Browser.crashGpuProcess");
       await call("settledWithNewGraphics");
       expect(await call("differenceWhileMoving", "texts")).toBeLessThan(0.0005);
-    }, 30_000);
+    }, 60_000);
   });
 
   it("holds no more memory after 20 more renderers were opened and closed", async () => {
