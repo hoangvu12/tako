@@ -1485,6 +1485,25 @@ describe("ACP turns (fake CLI)", () => {
     }
   });
 
+  it.each([
+    { asked: "permission request", toolCall: { kind: "execute", rawInput: { command: "echo hi" } }, outcome: "it was turned down" },
+    { asked: "question", toolCall: { toolCallId: "interaction_color", title: "Which color?" }, outcome: "it was closed and the turn stopped" },
+  ])("tells the person what became of a $asked nobody answered", async ({ asked, toolCall, outcome }) => {
+    process.env.FAKE_ACP_PERMISSION_TOOL_CALL = JSON.stringify(toolCall);
+    await create(GrokAgentDriver, "permission");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await instance.adapter.sendTurn({ threadId: "t-unanswered", text: "go", cwd: scratch, approvalMode: "ask" });
+      await recorder.until((e) => e.type === "request.opened");
+      await vi.advanceTimersByTimeAsync(15 * 60_000);
+      await recorder.until((e) => e.type === "request.resolved");
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(recorder.events.filter((e) => e.type === "runtime.error").map((e) => (e as { message: string }).message))
+      .toEqual([`Nobody answered this ${asked} in time, so ${outcome}.`]);
+  });
+
   it("surfaces a permission ask as request.opened and completes once allowed", async () => {
     await create(GrokAgentDriver, "permission");
     await instance.adapter.sendTurn({ threadId: "t-perm", text: "go", cwd: scratch });
