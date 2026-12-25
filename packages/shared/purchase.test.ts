@@ -9,7 +9,7 @@ import { parseProductsCard } from "./products.ts";
 describe("app tools that buy", () => {
   it.each([
     "SHOPIFY_CREATE_ORDER", "STRIPE_CREATE_PAYMENT_INTENT", "PAYPAL_CREATE_PAYMENT", "AMAZON_PLACE_ORDER", "CALENDLY_BOOK_MEETING_SLOT",
-    "STRIPE_CREATE_SUBSCRIPTION", "WISE_CREATE_TRANSFER", "SQUARE_CREATE_PAYMENT", "SHOPIFY_CHECK_OUT", "mcp__shop__check_out", "mcp__shop__checkOutCart",
+    "STRIPE_CREATE_SUBSCRIPTION", "WISE_CREATE_TRANSFER", "SQUARE_CREATE_PAYMENT", "SHOPIFY_CHECK_OUT", "CHECK_OUT", "CHECK_OUT_CART", "mcp__shop__check_out", "mcp__shop__checkOutCart",
   ])("%s waits on Confirm purchase and counts as outbound", (slug) => {
     expect(isPurchaseTool(slug)).toBe(true);
     expect(isOutboundTool(slug)).toBe(true);

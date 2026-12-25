@@ -98,10 +98,14 @@ const CHECK_OUT = /(?<![A-Z0-9])CHECK[^A-Z0-9]+OUT(?![A-Z0-9]|[^A-Z0-9]+OF(?![A-
 export const toolNameWords = (name: string): string[] =>
   name.replace(/([a-z0-9])([A-Z])/gu, "$1_$2").toUpperCase().replace(CHECK_OUT, "CHECKOUT").split(/[^A-Z0-9]+/u).filter(Boolean);
 
+const APP_PREFIXED_NAME = /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/u;
+const BARE_CHECK_OUT = /^CHECK_OUT(?:_|$)/u;
+export const withoutAppPrefix = (name: string): string =>
+  APP_PREFIXED_NAME.test(name) && !BARE_CHECK_OUT.test(name) ? name.slice(name.indexOf("_") + 1) : name;
+
 /** Does this app tool buy, book, subscribe or send money? Reads, refunds and cancellations do not. */
 export function isPurchaseTool(slug: string): boolean {
-  const action = /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/u.test(slug) ? slug.slice(slug.indexOf("_") + 1) : slug;
-  const tokens = toolNameWords(action);
+  const tokens = toolNameWords(withoutAppPrefix(slug));
   if (!tokens.length || MONEY_READS.has(tokens[0]!)) return false;
   return tokens.some((token) => MONEY_WORDS.has(token)) && tokens.some((token) => CREATES.has(token));
 }
