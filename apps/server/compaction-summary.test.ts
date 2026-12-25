@@ -239,7 +239,7 @@ describe("a long folded part", () => {
 
   it.each(["y", '"'])("is read whole when parts are full beside a long checkpoint of %s, and when one message is longer than a call takes", async (letter) => {
     const words = (from: number, count: number) => Array.from({ length: count }, (_, at) => `w${from + at}`).join(" ");
-    const history: ReplayEntry[] = [...Array.from({ length: 400 }, (_, at) => ({ id: `s${at}`, role: "user" as const, text: words(at * 100, 100) })), { id: "long", role: "assistant", text: words(100_000, 50_000) }];
+    const history: ReplayEntry[] = [...Array.from({ length: 900 }, (_, at) => ({ id: `s${at}`, role: "user" as const, text: words(at * 100, 100) })), { id: "long", role: "assistant", text: words(100_000, 50_000) }];
     const prompts: string[] = [];
     const generateText = async (prompt: string) => { prompts.push(prompt); return `## Goal\n${letter.repeat(4_800)}`; };
     await draftSummary(history, { signal: new AbortController().signal, generateText });
