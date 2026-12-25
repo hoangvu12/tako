@@ -2315,12 +2315,6 @@ describe("live config frames", () => {
     expect(configStatusFromFrame({ ...baseFrame, automaticRecovery: { enabled: false } }).automaticRecovery).toEqual({ enabled: false });
   });
 
-  it("keeps a Team Cloud's team through live config refreshes", () => {
-    const team = { id: "team-acme", name: "Acme", cloudPage: "https://cloud.example.test/cloud" };
-    expect(configStatusFromFrame({ ...baseFrame, team }).team).toEqual(team);
-    expect(configStatusFromFrame(baseFrame)).not.toHaveProperty("team");
-  });
-
   it("keeps saved provider keys after a config SSE frame lands after a save's own response", () => {
     const saved = reducer(initialState, {
       type: "configStatus",

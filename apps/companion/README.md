@@ -19,10 +19,10 @@ carried across every release, and it is the patch that broke the first time
 upstream hardened its loopback gate.
 
 ```text
-  phone ──HTTPS/LAN/tailnet──▶ companion :8810 ──loopback──▶ harness :8799
-                          ▲                             ▲
-                          │ token, allowlist,           │ unmodified,
-                          │ Origin refused              │ loopback-only
+  phone ──LAN/tailnet──▶ companion :8810 ──loopback──▶ harness :8799
+                    ▲                             ▲
+                    │ token, allowlist,           │ unmodified,
+                    │ Origin refused              │ loopback-only
 ```
 
 ## What it is responsible for
@@ -38,14 +38,10 @@ upstream hardened its loopback gate.
 
 ## Transport security
 
-The optional hosted route uses certificate-validated HTTPS. Direct routes use
-plain HTTP, and the device token travels in a header on every request. Where a
-direct route is safe depends on how the phone reaches the computer:
+Routes use plain HTTP, and the device token travels in a header on every
+request. Where a route is safe depends on how the phone reaches the computer:
 
-- **Over hosted HTTPS**, the recommended remote route, TLS encrypts and
-  authenticates the connection through the outbound desktop connector.
-
-- **Over a tailnet**, the recommended direct route away from home, every
+- **Over a tailnet**, the recommended route away from home, every
   packet is inside WireGuard before it touches a network, so
   the connection is encrypted and authenticated end to end despite the `http`
   in the URL.
@@ -54,7 +50,7 @@ direct route is safe depends on how the phone reaches the computer:
   Pair over the tailnet there instead.
 
 The phone never submits credential envelopes over LAN or Bonjour HTTP. That
-operation requires hosted HTTPS or Tailscale so its reusable device token is
+operation requires HTTPS or Tailscale so its reusable device token is
 protected as well as the HPKE-encrypted value. Ordinary local chat and approval
 traffic keep the documented trusted-network behavior above.
 

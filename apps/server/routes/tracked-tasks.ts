@@ -37,7 +37,7 @@ export function createTrackedTaskRoute(deps: TrackedTaskRouteDeps): RouteHandler
         cursor !== undefined ? `More closed tasks: list again with cursor ${cursor}.` : "",
         `Members: ${[`${deps.from.name} [id: ${deps.from.id}] (you)`, ...members.map((member) => `${member.name} [id: ${member.id}]`)].join(", ")}`,
       ];
-      return json(res, 200, { text: lines.filter(Boolean).join("\n\n") });
+      return json(res, 200, { text: lines.filter(Boolean).join("\n\n"), data: { open, closed, cursor, members: [{ id: deps.from.id, name: deps.from.name, you: true }, ...members] } });
     }
     const result = args.action === "create" ? createTrackedTasks(context, args.tasks) : args.action === "update" ? updateTrackedTasks(context, args.updates) : undefined;
     if (!result) return json(res, 400, { error: "action must be create, update or list" });

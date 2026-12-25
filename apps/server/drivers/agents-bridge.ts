@@ -7,6 +7,7 @@ import { READ_ONLY_ANNOTATIONS } from "../agent-tool-policy.ts";
 import { bm25Ranker } from "../mcp-directory.ts";
 import { AGENTS_TOOL_ALIASES } from "../../../packages/shared/agents-tool-names.ts";
 import type { Json } from "./agents-client.ts";
+import { TAKO_SCRIPT_TOOL } from "./agents-script-tool.ts";
 
 /** The proxy's switch: "1" lists through the bridge, anything else lists the whole catalog. */
 export const TOOL_BRIDGE_ENV = "TAKO_AGENTS_TOOL_BRIDGE";
@@ -33,7 +34,7 @@ export type BridgeRoute = { name: string; arguments: Json; writeToFile?: true } 
 const EVERY_TURN_TOOLS = ["set_status", "send_message"];
 const SECRET_TOOLS = ["request_credential", "use_secret"];
 const FACT_READ_TOOLS = ["list_bots", "list_devices", "assignment_status", "list_threads"];
-export const BRIDGE_HOT_TOOL_NAMES: ReadonlySet<string> = new Set([...EVERY_TURN_TOOLS, ...SECRET_TOOLS, ...FACT_READ_TOOLS]);
+export const BRIDGE_HOT_TOOL_NAMES: ReadonlySet<string> = new Set([...EVERY_TURN_TOOLS, ...SECRET_TOOLS, ...FACT_READ_TOOLS, TAKO_SCRIPT_TOOL]);
 
 /** A listed tool bigger than this goes in short: the lead of its description and of each field's, with every type,
  * enum, limit and required field kept; find_tool gives the whole of it. */

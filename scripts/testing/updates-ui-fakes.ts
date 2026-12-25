@@ -19,7 +19,7 @@ export const SAMPLE_CHANGELOG = {
     ] },
     { version: "0.2.30", date: "2026-11-21", items: [
       { text: "The model picker remembers your last pick per bot", area: "desktop" },
-      { text: "Docker servers can update themselves from Settings", area: "server" },
+      { text: "Servers install new versions themselves while no bot is working", area: "server" },
     ] },
   ],
 };
@@ -28,8 +28,8 @@ export function installUpdateFakes(params: URLSearchParams, own = "0.2.31") {
   const server = params.get("server") ?? "current";
   const check = server === "desktop" ? { current: own, install: "desktop", available: false }
     : server === "newer" ? { current: "0.2.32", install: "npm", available: false, latest: "0.2.32" }
-    : server === "behind" ? { current: "0.2.29", install: "docker", available: true, latest: own, releaseUrl: `https://github.com/hoangvu12/tako/releases/tag/v${own}`, command: "docker compose pull tako && docker compose up -d" }
-    : { current: own, install: "docker", available: false, latest: own, releaseUrl: `https://github.com/hoangvu12/tako/releases/tag/v${own}`, command: "docker compose pull tako && docker compose up -d" };
+    : server === "behind" ? { current: "0.2.29", install: "npm", available: true, latest: own, releaseUrl: `https://github.com/hoangvu12/tako/releases/tag/v${own}`, command: "tako update", restart: true, automatic: true }
+    : { current: own, install: "npm", available: false, latest: own, automatic: true };
   const changelog = params.get("changelog") === "0" ? null : SAMPLE_CHANGELOG;
   const feed = params.get("feed") ?? "behind";
   const latest = { v: 1, version: own, ...(feed === "missing" ? {} : { android: { version: feed === "behind" ? "1.2.12" : "1.2.9", code: feed === "behind" ? 13 : 10, url: "https://github.com/someone/else/releases/download/v0.2.31/Tako.apk" } }) };

@@ -34,7 +34,6 @@ A phone cannot connect to this computer's `localhost` address. The harness also 
 
 Choose one connection method:
 
-- **Managed HTTPS address:** setup asks explicit permission for a public endpoint through Cloudflare and a possible connector download. Device pairing protects chat and settings; the pairing page and basic server identity remain publicly reachable. Sign in to a **Tako account** using an emailed code, or reuse this machine's saved account. This account is separate from ChatGPT, Claude, or an API-provider account. The connection stays active while Tako runs. Setup offers this option only when the secure access service answers, and dusk.bot does not run it today, so it is hidden; for a server, use Tailscale or your own domain instead ([self-hosting](self-hosting.md#your-own-server-linked-to-the-app)).
 - **Existing Tailscale:** both computer and phone must already be signed in to the same tailnet, with HTTPS certificates enabled. Setup asks before enabling HTTPS serving to that tailnet; it does not install or sign in to Tailscale for you.
 - **Existing HTTPS address (advanced):** supply the origin of a reverse proxy you already configured, such as `https://tako.example.com`. Do not paste a password, path, query, or pairing code. Entering an address does not create the proxy or open a LAN listener.
 
@@ -45,7 +44,7 @@ After the connection is ready:
 
 Choose **Connect** on the phone. Scanning alone is not a successful pairing. The code is private, single-use, and expires after five minutes. Guided phone pairing grants client access for chat and approvals, not settings or pairing administration.
 
-If the workspace starts but its HTTPS check fails, the local workspace remains usable and no phone code is created. Fix the connection and run `tako pair` in another terminal to try again. A missing account, connector, or Tailscale prerequisite can prevent startup; follow the printed error, or use `tako --local`. To add phone access after skipping it, stop the server, run `tako setup`, then start it again.
+If the workspace starts but its HTTPS check fails, the local workspace remains usable and no phone code is created. Fix the connection and run `tako pair` in another terminal to try again. A missing Tailscale prerequisite can prevent startup; follow the printed error, or use `tako --local`. To add phone access after skipping it, stop the server, run `tako setup`, then start it again.
 
 ## Commands
 
@@ -63,7 +62,6 @@ The examples below assume a global install; prefix them with `npx` otherwise.
 | `tako push` / `tako push test` | List paired phones and whether each registered for notifications; `test` sends each one a test notification and prints what the push service answered. |
 | `tako sessions` | List paired devices; `tako sessions revoke ID` signs one out. |
 | `tako serve` | Start without onboarding prompts or automatic browser opening; specify remote-access flags explicitly for a service. |
-| `tako login` | Sign in to a Tako account for `--tunnel`; this does not sign in to an AI provider or start the tunnel. dusk.bot does not run the service behind it today, so it says so and points to the app's one line, `--tailscale` or `--domain`. |
 
 `start` accepts the same server options as `serve`, including `--port`, `--data-dir`, `--tailscale`, `--domain`, and `--public-url`. Keep using your custom data directory and port when starting or pairing:
 
@@ -76,8 +74,8 @@ Setup needs an interactive terminal. Later starts can run without one once setup
 
 ## Credentials and cancellation
 
-API keys are hidden while typed or pasted. New API connections save their key in the data directory's `config.json` as **plaintext, not encrypted**, with owner-only permissions (`0600`) on Unix. Managed-access account credentials in `tunnel-account.json` are also plaintext with `0600` permissions on Unix. Keep these files and backups private. Native provider sign-in credentials are managed by the provider's own CLI.
+API keys are hidden while typed or pasted. New API connections save their key in the data directory's `config.json` as **plaintext, not encrypted**, with owner-only permissions (`0600`) on Unix. Keep this file and its backups private. Native provider sign-in credentials are managed by the provider's own CLI.
 
-Ctrl-C during AI setup leaves unsaved Tako changes unapplied. Installations and provider sign-ins already completed remain available. Ctrl-C during the later phone step keeps the AI setup you already saved, exits without starting a server, and does not undo an account sign-in already completed. Run `tako setup` to continue; no destructive reset is needed.
+Ctrl-C during AI setup leaves unsaved Tako changes unapplied. Installations and provider sign-ins already completed remain available. Ctrl-C during the later phone step keeps the AI setup you already saved and exits without starting a server. Run `tako setup` to continue; no destructive reset is needed.
 
 For remote access and background deployment options, see [self-hosting](self-hosting.md) and [the VPS guide](deploy-vps.md).

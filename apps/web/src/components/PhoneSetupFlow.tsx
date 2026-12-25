@@ -481,7 +481,7 @@ export function usePhoneSetupController(): PhoneSetupController {
     setProvisioning(false);
     setSetupTimedOut(false);
     setError(tokenMatches
-      ? t("phone.error.protectedUnavailable")
+      ? t("phone.error.tailscaleUnavailable")
       : t("phone.error.codeChanged"));
     dispatchFlow({ type: "reset" });
 

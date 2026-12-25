@@ -1,5 +1,5 @@
 const flag = (on: boolean) => (on ? "1" : "0");
-const DIRECT_CHAT_THAT_PICKS_ITS_COMPUTER = { TAKO_COMPUTER_SELECTION: "1" };
+const DIRECT_CHAT_THAT_PICKS_ITS_COMPUTER = { TAKO_COMPUTER_SELECTION: "1", TAKO_SCRIPTS: "1" };
 
 export function agentsCatalogProfiles(): Record<string, Record<string, string>> {
   const all: Record<string, Record<string, string>> = {};
