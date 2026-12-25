@@ -170,10 +170,11 @@ it("attaches a bot's tabs, open ones and new ones, to a connection that asks for
   await expect.poll(attached).toEqual(["tab of bot-1", "new tab"]);
 });
 
-it("starts a view's picture although a photo of the bot's tab is being taken", async () => {
+/** A tab whose photo is answered when the test says so, in a browser that takes one screencast of it at a time. */
+async function photographedTab() {
   let screencast: Command["params"] | undefined;
-  let photoIsReady = () => {};
-  const photo = new Promise<object>((resolve) => { photoIsReady = () => resolve({ data: "photo" }); });
+  let answerPhoto = () => {};
+  const photo = new Promise<object>((resolve) => { answerPhoto = () => resolve({ data: "photo" }); });
   const { address } = await openBrowserIn(folderForAddresses(), async (command) => {
     const { method, params } = command;
     if (method === "Page.startScreencast") {
@@ -185,15 +186,28 @@ it("starts a view's picture although a photo of the bot's tab is being taken", a
   });
   const { call } = await connect(botAddress(address, PAINTER));
   const { sessionId } = (await call("Target.attachToTarget", { targetId: "tab of bot-1" })).result as { sessionId: string };
+  return { ask: (method: string, params = {}) => call(method, params, sessionId), answerPhoto, screencast: () => screencast };
+}
 
-  const taken = call("Page.captureScreenshot", {}, sessionId);
-  const started = call("Page.startScreencast", { quality: 80 }, sessionId);
-  await call("Page.getFrameTree", {}, sessionId);
-  photoIsReady();
+it("shows a view the bot's tab while a photo of it is still unanswered, and after it", async () => {
+  const { ask, answerPhoto, screencast } = await photographedTab();
+  const photo = ask("Page.captureScreenshot");
+  expect((await ask("Page.startScreencast", { quality: 80 })).error).toBeUndefined();
+  expect(screencast()).toEqual({ quality: 80 });
+  answerPhoto();
+  expect((await photo).result).toEqual({ data: "photo" });
+  expect(screencast()).toEqual({ quality: 80 });
+});
 
-  expect((await taken).result).toEqual({ data: "photo" });
-  expect((await started).error).toBeUndefined();
-  expect(screencast).toEqual({ quality: 80 });
+it("lets a photo have its frame when the view of the tab closes meanwhile", async () => {
+  const { ask, answerPhoto, screencast } = await photographedTab();
+  await ask("Page.startScreencast", { quality: 80 });
+  const photo = ask("Page.captureScreenshot");
+  await ask("Page.stopScreencast");
+  expect(screencast()).toBeDefined();
+  answerPhoto();
+  expect((await photo).result).toEqual({ data: "photo" });
+  expect(screencast()).toBeUndefined();
 });
 
 it("lets nobody in without the bot's own key, nor any web page", async () => {

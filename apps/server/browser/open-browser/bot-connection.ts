@@ -54,7 +54,7 @@ export class BotConnection {
   readonly #deps: BotConnectionDeps;
   readonly #sessions = new Set<string>();
   readonly #pictured = new Set<string>();
-  readonly #hiddenTabPhotos = new Map<string, Promise<Fields>>();
+  readonly #photosUnderWay = new Map<string, number>();
   readonly #waiting = new Map<number, (answer: BrowserAnswer) => void>();
   readonly #downloads: OwnDownloads;
   #attachesNewTabs = false;
@@ -102,7 +102,6 @@ export class BotConnection {
     if (event.method === "Target.detachedFromTarget") {
       this.#sessions.delete(String(event.params.sessionId));
       this.#pictured.delete(String(event.params.sessionId));
-      this.#hiddenTabPhotos.delete(String(event.params.sessionId));
     }
     this.#deps.toBot(event);
   }
@@ -182,27 +181,37 @@ export class BotConnection {
     if (method === "Page.bringToFront") return {};
     if (!PAGE_METHODS.has(method)) throw new Refusal(`${method} is not available in the person's browser`);
     if (method === "Page.navigate") onlyWeb(params.url);
-    if (method === "Page.captureScreenshot" && !this.#pictured.has(sessionId)) {
-      const photo = this.#captureHiddenTab(params, sessionId);
-      this.#hiddenTabPhotos.set(sessionId, photo);
-      return photo;
+    if (method === "Page.captureScreenshot") return this.#photograph(params, sessionId);
+    if (method === "Page.startScreencast") return this.#showToView(params, sessionId);
+    if (method === "Page.stopScreencast") {
+      this.#pictured.delete(sessionId);
+      if (this.#photosUnderWay.has(sessionId)) return {};
     }
-    if (method === "Page.startScreencast") {
-      // Chrome refuses a second screencast on a page.
-      await this.#hiddenTabPhotos.get(sessionId)?.catch(() => {});
-      this.#pictured.add(sessionId);
-    }
-    if (method === "Page.stopScreencast") this.#pictured.delete(sessionId);
     return this.#ask(method, params, sessionId);
   }
 
+  async #showToView(params: Fields, sessionId: string): Promise<Fields> {
+    const photosScreencastRuns = this.#photosUnderWay.has(sessionId) && !this.#pictured.has(sessionId);
+    this.#pictured.add(sessionId);
+    // Chrome refuses a second screencast on a page. The photo gets its frame from the view's.
+    const [, started] = await Promise.all([photosScreencastRuns && this.#ask("Page.stopScreencast", {}, sessionId), this.#ask("Page.startScreencast", params, sessionId)]);
+    return started;
+  }
+
   // Chrome on Windows (159) gives a hidden tab no new frame to capture unless a screencast asks for one.
-  async #captureHiddenTab(params: Fields, sessionId: string): Promise<Fields> {
-    await this.#ask("Page.startScreencast", { format: "jpeg", quality: 1 }, sessionId);
+  async #photograph(params: Fields, sessionId: string): Promise<Fields> {
+    const othersUnderWay = this.#photosUnderWay.get(sessionId) ?? 0;
+    this.#photosUnderWay.set(sessionId, othersUnderWay + 1);
     try {
+      if (!othersUnderWay && !this.#pictured.has(sessionId)) await this.#ask("Page.startScreencast", { format: "jpeg", quality: 1 }, sessionId);
       return await this.#ask("Page.captureScreenshot", params, sessionId);
     } finally {
-      await this.#ask("Page.stopScreencast", {}, sessionId);
+      const left = this.#photosUnderWay.get(sessionId)! - 1;
+      if (left) this.#photosUnderWay.set(sessionId, left);
+      else {
+        this.#photosUnderWay.delete(sessionId);
+        if (!this.#pictured.has(sessionId)) await this.#ask("Page.stopScreencast", {}, sessionId);
+      }
     }
   }
 }
