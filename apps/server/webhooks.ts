@@ -380,11 +380,15 @@ export class WebhookManager {
 
   private sealKey(create: boolean): Buffer | null {
     const path = join(dirname(this.file), WEBHOOK_KEY_FILE);
+    let kept: string | null = null;
     try {
-      const key = readFileSync(path, "utf8").trim();
-      if (/^[a-f0-9]{64}$/u.test(key)) return Buffer.from(key, "hex");
+      kept = readFileSync(path, "utf8").trim();
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") fail(503, "The key that opens webhook secrets could not be read. Try again in a moment.");
+    }
+    if (kept !== null) {
+      if (!/^[a-f0-9]{64}$/u.test(kept)) fail(503, `The file ${WEBHOOK_KEY_FILE} in Tako's data folder, which opens webhook secrets, is damaged. Put it back from a backup. Without one, delete it: addresses already in use keep working but can't be shown again, and signing secrets must be set again.`);
+      return Buffer.from(kept, "hex");
     }
     if (!create) return null;
     const key = randomBytes(32);

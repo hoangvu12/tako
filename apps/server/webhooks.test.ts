@@ -203,6 +203,26 @@ describe("WebhookManager", () => {
     expect(h.manager.currentSecret(kept.webhook.id, false)?.secret).toBe(kept.secret);
   });
 
+  it.each([["empty", () => ""], ["cut off", (key: string) => key.slice(0, 40)], ["malformed", (key: string) => `?${key}`]])("leaves a key file that is %s as it is, says how to go on, and keeps every address", (_, damage) => {
+    const h = harness();
+    const kept = create(h.manager);
+    h.manager.setSigning(kept.webhook.id, { scheme: "github" });
+    const keyFile = join(h.file, "..", WEBHOOK_KEY_FILE);
+    const key = readFileSync(keyFile, "utf8");
+    writeFileSync(keyFile, damage(key));
+    expect(() => create(h.manager)).toThrow(/webhook-key .* is damaged.*backup.*delete it/);
+    expect(() => h.manager.currentSecret(kept.webhook.id, true)).toThrow("is damaged");
+    expect(readFileSync(keyFile, "utf8")).toBe(damage(key));
+    expect(h.manager.authorize(kept.webhook.endpointId, kept.secret)).toBe(true);
+    writeFileSync(keyFile, key);
+    expect(h.manager.list()).toHaveLength(1);
+    expect(h.manager.currentSecret(kept.webhook.id, false)?.secret).toBe(kept.secret);
+    rmSync(keyFile);
+    const made = create(h.manager);
+    expect(h.manager.currentSecret(made.webhook.id, false)?.secret).toBe(made.secret);
+    expect(h.manager.authorize(kept.webhook.endpointId, kept.secret)).toBe(true);
+  });
+
   it("turns an authenticated delivery into a queued, untrusted-data task", () => {
     const h = harness();
     const { webhook, secret } = create(h.manager);
