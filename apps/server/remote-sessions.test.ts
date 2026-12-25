@@ -505,10 +505,10 @@ describe("pairing", () => {
       return opened;
     }
     expect((await call("/api/config", { method: "PUT", body: JSON.stringify({ opencodeGo: { providerKeys: { VENICE_API_KEY: "venice-fixture-key" } } }) })).status).toBe(200);
-    expect((await call("/api/config", { method: "PUT", body: JSON.stringify({ openai: { key: "sk-proj-fixture-hint-a1b2" }, live: { key: "sk-proj-fixture-live-b2c3" } }) })).status).toBe(200);
+    expect((await call("/api/config", { method: "PUT", body: JSON.stringify({ openai: { key: "sk-proj-fixture-hint-a1b2" }, voice: { sonioxKey: "fixture-soniox-b2c3" } }) })).status).toBe(200);
     function expectClientConfig(config: any) {
       expect(config.openai).toEqual({ configured: true });
-      expect(config.savedKeys.openaiLiveKey).toEqual({ configured: true });
+      expect(config.savedKeys.sonioxKey).toEqual({ configured: true });
       expect(JSON.stringify(config)).not.toContain("last4");
       expect(config.opencodeGo).toEqual({ configured: false, providerKeys: [] });
       expect(config.profile).toEqual({ name: "Updated fixture", email: "" });
@@ -517,7 +517,7 @@ describe("pairing", () => {
     }
     function expectAdminConfig(config: any) {
       expect(config.openai).toEqual({ configured: true, last4: "a1b2" });
-      expect(config.savedKeys.openaiLiveKey).toEqual({ configured: true, last4: "b2c3" });
+      expect(config.savedKeys.sonioxKey).toEqual({ configured: true, last4: "b2c3" });
       expect(config.opencodeGo).toEqual({ configured: false, providerKeys: ["VENICE_API_KEY"] });
       expect(config.profile).toEqual({ name: "Updated fixture", email: "updated-private@example.invalid", aboutMe: "" });
       // the admin also reads the VPS settings themselves; the private alias is the part a client must not see

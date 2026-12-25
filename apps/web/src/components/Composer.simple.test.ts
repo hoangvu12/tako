@@ -8,7 +8,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot } from "@/state/store";
 import { restoreComposerDraft } from "@/lib/drafts";
-import { setCallMode } from "@/lib/call-mode";
 import { BOT_BUTTON, botButtonTone } from "@/lib/bot-button";
 
 const fixture = vi.hoisted(() => ({
@@ -69,7 +68,6 @@ const sendButton = () => container.querySelector<HTMLButtonElement>('button[aria
 beforeEach(() => {
   fixture.agentsMcp = true;
   fixture.liveCall = null;
-  setCallMode("turns");
   fixture.call = null;
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
