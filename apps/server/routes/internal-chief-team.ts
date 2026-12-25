@@ -1,6 +1,5 @@
 import { peerAllowed } from "../peer-roster.ts"; import { chiefLevel } from "../chief-level.ts";
 import type { BotRecord } from "../store.ts";
-import { libraryTeamRoles } from "../team-library.ts";
 import { readyBotSummaries } from "../ready-bot-templates.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -23,7 +22,6 @@ export function createInternalChiefTeamRoutes(deps: {
   teams(): string[];
   bots(): readonly BotRecord[];
   instances(): Promise<readonly CatalogInstance[]>;
-  library?: typeof libraryTeamRoles;
 }): RouteHandler {
   const chief = () => {
     const bot = deps.bot();
@@ -31,25 +29,11 @@ export function createInternalChiefTeamRoutes(deps: {
   };
   return async ({ res, path, method, json }) => {
     if (method !== "GET" || (path !== "/api/internal/team-setup-catalog" && path !== "/api/internal/team-library")) return PASS;
-    if (path === "/api/internal/team-library" && !chief()) {
-      // any bot may read the ready-made bots it can make for its person; the teams are a Chief's
+    if (path === "/api/internal/team-library") {
       const bot = deps.bot();
-      return bot && !bot.hidden ? json(res, 200, { bots: readyBotSummaries() }) : json(res, 403, { error: NOT_CHIEF });
+      return bot && !bot.hidden ? json(res, 200, { bots: readyBotSummaries() }) : json(res, 403, { error: "An archived bot can't read the ready-made bots" });
     }
     if (!chief()) return json(res, 403, { error: NOT_CHIEF });
-    if (path === "/api/internal/team-library") {
-      // single bots ship with the app, so they answer even when the online team library does not
-      const bots = readyBotSummaries();
-      let teams: Awaited<ReturnType<typeof libraryTeamRoles>> | undefined;
-      try {
-        teams = await (deps.library ?? libraryTeamRoles)();
-      } catch {
-        teams = undefined;
-      }
-      deps.requireActive();
-      if (!chief()) return json(res, 403, { error: NOT_CHIEF });
-      return json(res, 200, teams ? { bots, teams } : { bots, teams: [], note: "The online team library can't be reached right now; the single bots above still work." });
-    }
     const instances = await deps.instances();
     deps.requireActive();
     const current = chief();

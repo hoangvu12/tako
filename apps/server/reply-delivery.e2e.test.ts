@@ -113,8 +113,11 @@ it("ends a turn on a send without text: no bubble, no resume, no failure and no 
   }
 }, 90_000);
 
-it("lets a bot react to a thanks and send nothing, without a resume, a notification or an unread mark", async () => {
-  const c = await chat({ FAKE_CLAUDE_MCP_TOOLS: JSON.stringify([{ tool: "react", arguments: { emoji: "❤️" } }]), FAKE_CLAUDE_REPLIES: JSON.stringify([""]) });
+it("lets a reaction to a thanks be the whole reply: on their message, with no bubble, resume, notification or unread mark", async () => {
+  const c = await chat({
+    FAKE_CLAUDE_MCP_TOOLS: JSON.stringify([{ tool: "react", arguments: { emoji: "❤️", end_turn: true } }]),
+    FAKE_CLAUDE_PLAIN_TEXT: "1", FAKE_CLAUDE_REPLIES: JSON.stringify(["They said thanks, so a heart is enough."]),
+  });
   try {
     await c.api("PATCH", `/api/bots/${c.bot.id}`, { unread: false });
     const before = c.stream.frames.length;

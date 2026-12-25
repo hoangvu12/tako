@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { ChatDocumentCard } from "../../../packages/shared/documents.ts";
@@ -116,6 +116,16 @@ describe("a document as a file and the person's manual, through the tools", () =
     expect(readFileSync(String(pdfMade.body.path)).subarray(0, 5).toString()).toBe("%PDF-");
     expect(await tool({ action: "list", id: report.body.id, export_as: "xlsx" })).toMatchObject({ status: 400, body: { error: expect.stringContaining("no table") } });
     expect(await tool({ action: "list", id: report.body.id, export_as: "exe" })).toMatchObject({ status: 400 });
+  });
+
+  it("names the exported file with the title's own letters", async () => {
+    const { tool } = harness();
+    for (const title of ["Báo cáo quán cà phê tháng Ba – Đà Nẵng", "三月の売上報告"]) {
+      const document = await tool({ action: "create", title, kind: "markdown", content: "x" }) as Answer;
+      const made = await tool({ action: "list", id: document.body.id, export_as: "docx" }) as Answer;
+      expect(basename(String(made.body.path))).toBe(`${title}.docx`);
+      expect(readFileSync(String(made.body.path)).subarray(0, 2).toString()).toBe("PK");
+    }
   });
 
   it("saves a manual the bot then cannot change, and lists it as one", async () => {

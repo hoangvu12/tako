@@ -309,10 +309,9 @@ by the bot during a turn, and by the person in the panel.
 
 ## What to tell me about
 
-The memory of the bot that writes the person's brief also holds `memory/proactive.md`, "What to tell me about": lines
-under Tell me about and Never tell me about, and one Quiet hours line (`21:30 to 08:00`). The day watch makes no
-proactive check in quiet hours, new frequent routines are shaped to the hours outside them, and every routine run reads
-the file's lines. Bots write it with `tell_me_about` (rule tell, never or quiet) from the person's own words; Stop
+The memory of the place's Tako (its main Chief where there is no Tako) also holds `memory/proactive.md`, "What to tell me about": lines
+under Tell me about and Never tell me about, and one Quiet hours line (`21:30 to 08:00`). A routine that
+finishes in quiet hours sends no notification, and every routine run reads the file's lines. Bots write it with `tell_me_about` (rule tell, never or quiet) from the person's own words; Stop
 sending me these on a routine's message pauses that routine and adds its name under Never (`POST /api/proactive/stop`).
 
 ## Moving in from the older file format

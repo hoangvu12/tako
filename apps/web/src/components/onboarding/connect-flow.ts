@@ -565,7 +565,6 @@ export class ConnectFlow {
     const polling = new AbortController();
     const stopPolling = () => polling.abort();
     signal.addEventListener("abort", stopPolling, { once: true });
-    const waiting = this.state;
     try {
       const byItself = this.poll(run, polling.signal, base, flowId, kind === "redirect" ? "callback" : "paste", provider, target, { relaying: false }).then(() => null);
       byItself.catch(() => {});
@@ -577,6 +576,7 @@ export class ConnectFlow {
         const value = await Promise.race([typed, byItself]);
         this.pasteDone = null;
         if (value === null) return;
+        const waiting = this.state;
         this.set({ stage: "confirming", since: this.now() }, run);
         const body = kind === "redirect" ? { flowId, callbackUrl: value } : { flowId, code: value };
         try {
