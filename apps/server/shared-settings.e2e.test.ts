@@ -130,7 +130,7 @@ describe("a default account chosen on another device reaches Laptop C", () => {
 });
 
 describe("the person's own things are the same on every device", () => {
-  it("a language, a look, a contact and the profile picture chosen on Laptop C show on Server A at once", async () => {
+  it("a language, a look, a contact and the profile picture chosen on Laptop C show on Server A at once, and stay there while Laptop C is off", async () => {
     const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
     const uploaded = await fetch(`${laptopC.url}/api/attachments`, { method: "POST", headers: { "content-type": "image/png" }, body: Buffer.from(png, "base64") });
     const picture = `/api/attachments/${(await uploaded.json() as { path: string }).path.split(/[\\/]/).pop()}`;
@@ -141,7 +141,12 @@ describe("the person's own things are the same on every device", () => {
       const [{ body: config }, { body: vault }, ui] = await Promise.all([api(serverA, "/api/config"), api(serverA, "/api/vault/contacts"), prefs(serverA)]);
       return [config.language, config.profile.name, config.profile.avatarUrl, ui["dusk-skin"]?.value, vault.contacts.map(({ name }: { name: string }) => name)];
     }, SHOWS).toEqual(["de", "Alex", picture, "midnight", ["Mira"]]);
-    expect(Buffer.from(await (await fetch(`${serverA.url}${picture}`)).arrayBuffer()).toString("base64")).toBe(png);
+    await laptopC.stop();
+    try {
+      expect(Buffer.from(await (await fetch(`${serverA.url}${picture}`)).arrayBuffer()).toString("base64")).toBe(png);
+    } finally {
+      await laptopC.start();
+    }
   }, 60_000);
 
   it("what is changed on two devices while Home is away is offered on both afterwards, and either choice settles it everywhere", async () => {
