@@ -3,7 +3,6 @@
 ```sh
 pnpm exec vp test run apps/server/setup-mode.test.ts apps/server/bot-setup.e2e.test.ts apps/server/bot-continuity.e2e.test.ts apps/server/independent-threads-api.test.ts
 TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/control-tako-ui.e2e.test.ts
-pnpm exec electron scripts/smoke-approval-modes.cjs --model-ui-only
 ```
 
 The server recipe launches the real app in a temporary home with only the
