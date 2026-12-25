@@ -1,4 +1,7 @@
+import { LOGO_ART } from "./logo-art.mjs";
+
 export const PLUM = "#604878";
+export const GOLD = "#f6d38a";
 export const INK = "#ffffff";
 
 const BODY_START = [34, 22];
@@ -7,8 +10,6 @@ const DOME = [[-41, -8, -25, -31, 0, -31], [25, -31, 41, -8, 34, 22]];
 const EARS = [-1, 1].map((side) => ({ cx: side * 25, cy: -25, rx: 13.5, ry: 8.5, tilt: -side * 32 }));
 const SOFT_EYE = { reach: 4.5, rise: 1.1, width: 4.2 };
 const CAT_MOUTH = { half: 5, sag: 2.25, width: 3.6 };
-const LOGO_FACE = { x: 69, y: 71, scale: 1.55, rotate: -9.5, eyeX: 23.5, eye: 1.15, slant: 1.15, eyeStroke: 1.15, mouth: 1.15, mouthStroke: 1.15, mouthY: 0.345 };
-const SMALL_LOGO_FACE = { ...LOGO_FACE, y: 67, eyeX: 25, eye: 1.8, slant: 1.8, eyeStroke: 1.9, mouth: 1.5, mouthStroke: 1.9, mouthY: 9 };
 const MARK_FACE = { y: -3, eyeX: 18.8, eye: 1.25, slant: 1.25, eyeStroke: 1.25, mouth: 1.25, mouthStroke: 1.25, mouthY: 0.375 };
 const SMALL_MARK_FACE = { y: -7, eyeX: 19.5, eye: 1.6, slant: 0.8, eyeStroke: 1.9, mouth: 1.8, mouthStroke: 1.5, mouthY: 8.5 };
 
@@ -66,16 +67,14 @@ function catMouth({ at, arc }, { mouth, mouthStroke, mouthY }) {
 
 const facePath = ({ eyeX, eye, slant, eyeStroke, mouth, mouthStroke, mouthY, ...place }) => closedEyes(placer(place), { eyeX, eye, slant, eyeStroke }) + catMouth(placer(place), { mouth, mouthStroke, mouthY });
 
-const TILE = { x: 66, y: 88, scale: 2.05, rotate: -9 };
-const scaled = ({ x, y, scale, ...rest }, unit) => ({ ...rest, x: x * unit, y: y * unit, scale: scale * unit });
-
-export function logoTako({ unit = 1, small = false } = {}) {
-  return takoPath(scaled(TILE, unit)) + facePath(scaled(small ? SMALL_LOGO_FACE : LOGO_FACE, unit));
+/** The tako alone, its 600 frame drawn `size` wide with its corner at x, y. */
+export function logoTako({ size = 1024, x = 0, y = 0 } = {}) {
+  return `<g transform="translate(${n(x)} ${n(y)}) scale(${n(size / 600)})">${LOGO_ART}</g>`;
 }
 
-export function logoTile({ size = 1024, x = 0, y = 0, radius = 0, small = false, id = "logo-tile" } = {}) {
+export function logoTile({ size = 1024, x = 0, y = 0, radius = 0, id = "logo-tile" } = {}) {
   return `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${radius}"/></clipPath>`
-    + `<g clip-path="url(#${id})"><g transform="translate(${x} ${y}) scale(${n(size / 128)})"><rect width="128" height="128" fill="${PLUM}"/><path fill="${INK}" d="${logoTako({ small })}"/></g></g>`;
+    + `<g clip-path="url(#${id})"><rect x="${x}" y="${y}" width="${size}" height="${size}" fill="${GOLD}"/>${logoTako({ size, x, y })}</g>`;
 }
 
 const MARK_LEFT = -37.31, MARK_TOP = -35.16, MARK_BOTTOM = 28;

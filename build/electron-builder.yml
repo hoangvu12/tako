@@ -71,7 +71,7 @@ extraResources:
   - from: third_party/activepieces/LICENSE
     to: licenses/activepieces-LICENSE.txt
   # The 1Password SDK and its WebAssembly core (MIT; saved logins from
-  # 1Password, staged in the duckdb resource tree). Neither npm package
+  # 1Password, staged in the native-modules folder). Neither npm package
   # carries its license text, so the upstream file travels here.
   - from: third_party/onepassword-sdk/LICENSE
     to: licenses/1password-sdk-LICENSE.txt
@@ -111,8 +111,8 @@ mac:
       to: parts.json
     # electron-builder's resource filter drops a root-level
     # node_modules entry of any tree it copies (app-builder-lib util/filter).
-    - from: dist-native/duckdb/darwin-${arch}/node_modules
-      to: duckdb/node_modules
+    - from: dist-native/native-modules/darwin-${arch}/node_modules
+      to: native-modules/node_modules
   extendInfo:
     NSMicrophoneUsageDescription: The microphone is used for voice dictation into the composer.
     NSSpeechRecognitionUsageDescription: Your voice is transcribed on this Mac to type messages for you.
@@ -167,8 +167,8 @@ win:
       to: agent-desktop.exe
     - from: third_party/agent-desktop/LICENSE
       to: licenses/agent-desktop-LICENSE.txt
-    - from: dist-native/duckdb/win32-x64/node_modules
-      to: duckdb/node_modules
+    - from: dist-native/native-modules/win32-x64/node_modules
+      to: native-modules/node_modules
   # sha1 dual-signing is obsolete since Windows 7 SHA-2 support; Azure Artifact Signing ignores this list.
   signtoolOptions:
     signingHashAlgorithms: [sha256]
@@ -200,8 +200,8 @@ linux:
   vendor: Tako
   syncDesktopName: true
   extraResources:
-    - from: dist-native/duckdb/linux-x64/node_modules
-      to: duckdb/node_modules
+    - from: dist-native/native-modules/linux-x64/node_modules
+      to: native-modules/node_modules
     - from: dist-native/agent-browser/agent-browser
       to: agent-browser
     - from: third_party/browser/agent-browser-LICENSE.txt

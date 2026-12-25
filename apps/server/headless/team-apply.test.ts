@@ -18,7 +18,6 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
   const state = {
     bots: (seed.bots ?? []).map((bot) => ({ busy: false, title: "", description: "", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, ...bot })) as Rec[],
     sections: seed.sections ?? [],
-    briefs: {} as Record<string, string>,
     skills: {} as Record<string, Record<string, { text: string; enabled: boolean }>>,
     config: seed.config ?? { anthropic: { configured: false, everyClaudeBot: true } },
   };
@@ -39,11 +38,6 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
     if (url.pathname === "/api/sidebar-sections") {
       if (method === "POST") state.sections.push(body.name);
       return { sections: state.sections };
-    }
-    if (url.pathname === "/api/section-context") {
-      const section = url.searchParams.get("section")!;
-      if (method === "PUT") state.briefs[section] = body.text;
-      return { text: state.briefs[section] ?? "" };
     }
     if (url.pathname === "/api/bots" && method === "GET") return { bots: state.bots };
     if (url.pathname === "/api/bots" && method === "POST") {
@@ -91,7 +85,7 @@ const priya: DesiredBot = { name: "Priya", team: "Launch Room", manages: [], tit
   browser: { enabled: true, profile: "guest" }, tools: { deny: ["mcp:mail:*"] }, skills: [] };
 const file = (patch: Partial<TeamFile> = {}): TeamFile => ({
   path: "/files/launch-room.yaml", engines: [], warnings: [],
-  teams: [{ name: "Launch Room", brief: "We rehearse a launch.", prune: true }],
+  teams: [{ name: "Launch Room", prune: true }],
   bots: [lead, priya],
   ...patch,
 });
@@ -125,6 +119,15 @@ describe("team apply", () => {
     const second = await reconcile(client, file(), options());
     expect(second).toMatchObject({ lines: [], created: 0, changed: 0, deleted: 0, writes: 0 });
     expect(writes).toEqual([]);
+  });
+
+  it("leaves which Claude bots use the key as it is when the file does not say", async () => {
+    const claude = { kind: "claude", key: { env: "ANTHROPIC_API_KEY" } };
+    const { client, writes, state } = workspace({ config: { anthropic: { configured: true, everyClaudeBot: false } } });
+    await reconcile(client, file({ engines: [claude], teams: [], bots: [] }), options());
+    expect(writes).toEqual([]);
+    await reconcile(client, file({ engines: [{ ...claude, everyClaudeBot: true }], teams: [], bots: [] }), options());
+    expect(state.config.anthropic.everyClaudeBot).toBe(true);
   });
 
   it("starts a bot the file gives no computer on the person's New bot default", async () => {
@@ -322,6 +325,24 @@ describe("team export", () => {
     }
   });
 
+  it("carries which Claude bots use the key into a workspace set the other way", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tako-team-export-"));
+    try {
+      for (const everyClaudeBot of [true, false]) {
+        const from = workspace({ bots: [{ id: "bot-a", name: "Dev" }], config: { anthropic: { configured: true, everyClaudeBot } } });
+        const to = workspace({ config: { anthropic: { configured: true, everyClaudeBot: !everyClaudeBot } } });
+        const out = join(dir, `${everyClaudeBot}.yaml`);
+        const io = { out: () => undefined, err: () => undefined, readStdin: async () => "" };
+        await teamExportVerb({ verb: "team export", flags: { out }, positionals: [], env: {}, io, output: new Output(io, {}), client: async () => from.client,
+          signal: new AbortController().signal, defaultWaitMs: 1_000 } as VerbContext);
+        await reconcile(to.client, loadTeamFile(out), options());
+        expect(to.state.config.anthropic.everyClaudeBot).toBe(everyClaudeBot);
+      }
+    } finally {
+      await removeTempDir(dir);
+    }
+  });
+
   it("takes a key written into a soul or a skill out of the file, and apply leaves those as they are", async () => {
     const KEY = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
     const { client, writes, state } = workspace();
@@ -342,7 +363,6 @@ describe("team export", () => {
       const back = loadTeamFile(out);
       expect(back.bots.find((bot) => bot.name === "Room Lead")).not.toHaveProperty("soul");
       expect(back.bots.find((bot) => bot.name === "Room Lead")!.skills).toEqual([]);
-      expect(back.teams[0]).not.toHaveProperty("brief");
       expect(back.warnings).toEqual(expect.arrayContaining(['bot "Room Lead": its soul has a secret taken out («redacted …»), so it is left as it is']));
       writes.length = 0;
       expect(await reconcile(client, back, options())).toMatchObject({ created: 0, changed: 0, deleted: 0, writes: 0 });

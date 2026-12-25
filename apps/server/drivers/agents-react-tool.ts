@@ -23,6 +23,7 @@ export const REACT_TOOL_DEFINITION = {
     properties: {
       emoji: { type: "string", enum: [...BOT_REACTIONS] },
       message_id: { type: "string", description: "Omit for their latest message; else an id from a session_search hit in this chat. Other ids are refused." },
+      end_turn: { type: "boolean", description: "true when the reaction is your whole reply: it ends the turn right there." },
     },
     required: ["emoji"],
   },

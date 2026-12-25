@@ -2,7 +2,6 @@ export const GLIDE_MS = 340;
 const SPRING_RESPONSE_MS = 300;
 const SPRING_RATE = (2 * Math.PI) / SPRING_RESPONSE_MS;
 const criticallyDamped = (ms: number) => 1 - (1 + ms * SPRING_RATE) * Math.exp(-ms * SPRING_RATE);
-export const GLIDE_TOP_SPEED_PER_MS = SPRING_RATE / Math.E;
 const CURVE_STEPS = 34;
 export const GLIDE_EASING = `linear(${Array.from({ length: CURVE_STEPS + 1 }, (_, step) => (step === CURVE_STEPS ? 1 : +criticallyDamped((step / CURVE_STEPS) * GLIDE_MS).toFixed(4))).join(", ")})`;
 export const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
