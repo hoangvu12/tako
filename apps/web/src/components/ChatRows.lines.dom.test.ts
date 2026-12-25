@@ -76,6 +76,24 @@ describe("a reply after a long stretch of hidden work", () => {
     linesOf([row({ at: start, text: "On it." }), step(minutes(2)), row({ at: minutes(4), text: "Done.", turnTerminal: true })]);
     expect(stampsAt(minutes(4))).toBe(0);
   });
+
+  it("counts from the line you see, not from a later one folded into it", () => {
+    const opened = (at: number, n: number) => row({ at, kind: "activity", opened: { botId: "otto", threadId: `sub-${n}`, title: `Part ${n}`, state: "finished" } });
+    const lines = linesOf([row({ at: start, text: "On it." }), opened(minutes(1), 1), opened(minutes(18), 2), row({ at: minutes(19), text: "Both are back.", turnTerminal: true })]);
+    expect(lines).toHaveLength(1);
+    expect(stampsAt(minutes(19))).toBe(1);
+  });
+
+  it("counts past a notice that only the card above the message box shows", () => {
+    const signedOut = row({ at: minutes(14), kind: "activity", tool: { name: "notice: Claude is signed out on this computer.", ok: true, setup: true } });
+    linesOf([row({ at: start, text: "On it." }), signedOut, row({ at: minutes(16), text: "Done.", turnTerminal: true })]);
+    expect(stampsAt(minutes(16))).toBe(1);
+  });
+
+  it("dates the first message you see, whether or not hidden steps come before it", () => {
+    linesOf([step(start), step(minutes(1)), row({ at: minutes(2), text: "Done.", turnTerminal: true })]);
+    expect(stampsAt(minutes(2))).toBe(1);
+  });
 });
 
 describe("a notice about an AI that is signed out", () => {

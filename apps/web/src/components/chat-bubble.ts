@@ -146,7 +146,6 @@ export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showT
   const dividerAt = unreadIds ? items.findIndex((item) => rowsOf(item).some((row) => unreadIds.has(row.id))) : -1;
   const stampsCompareWith: (Message | undefined)[] = [];
   let timedFrom: Message | undefined;
-  let anyDrawn = false;
   const slotOf = (item: TranscriptItem, i: number): TranscriptSlot => {
     const stamped = timedFrom !== undefined && needsStamp(timedFrom, rowsOf(item)[0]!) || i === dividerAt;
     if (computerCardUnderId && rowsOf(item).some(({ id }) => id === computerCardUnderId)) return { group: null, hidden: false, breakBefore: stamped || i === 0, breakAfter: false, stamped };
@@ -160,8 +159,7 @@ export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showT
   const slots = items.map((item, i) => {
     stampsCompareWith.push(timedFrom);
     const slot = slotOf(item, i);
-    anyDrawn ||= !slot.hidden;
-    if (!slot.hidden || !anyDrawn) timedFrom = rowsOf(item).at(-1);
+    if (!slot.hidden) timedFrom = rowsOf(item).at(-1);
     return slot;
   });
   return { joins: bubbleJoins(slots), tucks: cardTucks(slots), stampsCompareWith };
