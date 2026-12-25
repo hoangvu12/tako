@@ -55,7 +55,6 @@ const ENTRY_POINTS = [
   "hooks/tako-hook.ts",
   "hooks/own-hook.ts",
   "secret-run.ts",
-  "tako-cli.ts",
   "e2b-ssh-bridge.ts",
   "mcp-gate.ts",
   "dry-run-mcp.ts",
