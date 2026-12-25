@@ -83,7 +83,7 @@ export interface RoutineMemory { reports: RoutineContinuityCarry[]; notes?: stri
 
 export function routineMemory(run: RoutineRun, routines: readonly Pick<Routine, "id" | "continuity" | "notes">[], runs: readonly RoutineRun[]): RoutineMemory | null {
   const routine = routines.find((candidate) => candidate.id === run.routineId);
-  if (!routine || run.target !== "bot" || run.triggerSource === "webhook" || run.deliver === "brief" || run.dryRun) return null;
+  if (!routine || run.target !== "bot" || run.triggerSource === "webhook" || run.dryRun) return null;
   const reports = routine.continuity ? [] : runs
     .filter((candidate) => candidate.routineId === run.routineId && candidate.id !== run.id && candidate.botId === run.botId && candidate.target === run.target
       && candidate.runOn === run.runOn && candidate.status === "completed" && !candidate.dryRun && candidate.output?.trim() && candidate.report?.state !== "quiet" && Number.isFinite(finishedOrder(candidate)))

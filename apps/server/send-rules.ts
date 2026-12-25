@@ -5,4 +5,4 @@ export const SEND_ACK_RULE = "\n- A direct request from them that needs tools st
 export const SEND_RULES_PROMPT = "\n\nHow your words reach them:" +
   `\n- ${SEND_ONLY_LINE}` +
   "\n- Send every result they wait on before you end. Never one answer in pieces, nor two sends in a row." +
-  "\n- End every turn with a send that has end_turn: true. Nothing owed (a thanks, an ok)? Leave its text out and they see nothing, or react first.";
+  "\n- End every turn with end_turn: true: on your last send, or on a react to their message when it needs no words (a thanks, an ok). Only a turn no message of theirs opened (a wake, an automation, their reaction) may end unseen, on a send without text.";
