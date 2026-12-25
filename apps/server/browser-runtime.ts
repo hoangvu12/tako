@@ -14,7 +14,7 @@ import { HARNESS_CALL_BUDGET_MS } from "./harness-budget.ts";
 import { launchSettingsKey } from "./browser-launch-key.ts";
 import { agentBrowserStep, planAgentBrowserBatch, PROBE_SCRIPT, probeOfEval, SETTLED_READS, type AgentBrowserCall } from "./browser/agent-browser-batch.ts";
 import { runSteps } from "./browser/batch.ts";
-import { BotDialogs, localDevToolsUrl, stoppedLoad, withoutDialogAnswer } from "./browser-dialogs.ts";
+import { BotDialogs, localDevToolsUrl, stoppedLoad, withoutInlineDialogAnswer } from "./browser-dialogs.ts";
 import { answerMisses, plainWait } from "./browser/agent-browser-misses.ts";
 import { settleNote, settlePage, type PageReader } from "./browser/cdp/settle.ts";
 
@@ -553,7 +553,7 @@ export class BrowserRuntime {
         if (toolName === "agent_browser_eval" && await this.holds.refuses(session, pageUrl)) return { isError: true, content: [{ type: "text", text: heldNote ?? SECRET_ON_PAGE }] };
         if (toolName === "agent_browser_screenshot" && await this.holds.hidesPage(session)) return { isError: true, content: [{ type: "text", text: NO_PICTURE }] };
         // Launch and session parameters Tako owns never reach the engine from a call.
-        const stripped = method === "tools/call" ? stripHarnessOwnedArguments(withAgentBrowserArguments(withoutDialogAnswer(params))) : params;
+        const stripped = method === "tools/call" ? stripHarnessOwnedArguments(withAgentBrowserArguments(withoutInlineDialogAnswer(params))) : params;
         const labelled = toolName === "agent_browser_tab_new" && ctx
           ? { ...stripped as object, arguments: this.threadTabs.labelNewTab(ctx.threadId, ((stripped as { arguments?: Record<string, unknown> }).arguments) ?? {}) } : stripped;
         const prepared = method === "tools/call" ? this.pageSizes.callArguments(session, ctx ? this.threadTabs.refs.carry(session, ctx.threadId, labelled) : labelled) : params;

@@ -1,5 +1,4 @@
-// `tako update` and `tako version [--check]`: is there a newer server, and the one right way
-// to update this install. The version comes from the signed release manifest (latest.json); the npm package is
+// The version comes from the signed release manifest (latest.json); the npm package is
 // installed only after its sha256 matches the release's SHA256SUMS, whose own sha256 the signature vouches for.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";

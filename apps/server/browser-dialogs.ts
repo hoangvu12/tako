@@ -151,8 +151,7 @@ export function dialogAnswerOf(params: unknown): DialogAnswer {
   return { accept, ...(accept && typeof args?.promptText === "string" ? { promptText: args.promptText.slice(0, MESSAGE_LIMIT) } : {}) };
 }
 
-/** The call's params without the dialog answer, which is Tako's and never reaches the engine. */
-export function withoutDialogAnswer(params: unknown): unknown {
+export function withoutInlineDialogAnswer(params: unknown): unknown {
   const record = params as { name?: unknown; arguments?: unknown } | null;
   const args = record?.arguments;
   if (record?.name === BROWSER_DIALOG_TOOL || !args || typeof args !== "object" || Array.isArray(args) || !("dialog" in args || "promptText" in args)) return params;

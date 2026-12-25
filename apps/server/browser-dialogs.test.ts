@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { BotDialogs, dialogAnswerOf, dialogNote, PageWatch, localDevToolsUrl, stoppedLoad, withoutDialogAnswer, withoutDialogWarning } from "./browser-dialogs.ts";
+import { BotDialogs, dialogAnswerOf, dialogNote, PageWatch, localDevToolsUrl, stoppedLoad, withoutInlineDialogAnswer, withoutDialogWarning } from "./browser-dialogs.ts";
 import type { Cdp, CdpListeners } from "./browser-sites.ts";
 
 async function watching(options?: { closesAlerts: boolean }) {
@@ -72,7 +72,7 @@ describe("a page question a bot call brought up", () => {
   it("is answered Cancel unless the call said accept, and the answer never reaches the engine", () => {
     expect(dialogAnswerOf({ name: "agent_browser_click", arguments: { selector: "#delete" } })).toEqual({ accept: false });
     expect(dialogAnswerOf({ arguments: { selector: "#name", dialog: "accept", promptText: "Ada" } })).toEqual({ accept: true, promptText: "Ada" });
-    expect(withoutDialogAnswer({ name: "agent_browser_click", arguments: { selector: "#c", dialog: "accept" } })).toEqual({ name: "agent_browser_click", arguments: { selector: "#c" } });
+    expect(withoutInlineDialogAnswer({ name: "agent_browser_click", arguments: { selector: "#c", dialog: "accept" } })).toEqual({ name: "agent_browser_click", arguments: { selector: "#c" } });
   });
 
   function page() {
@@ -98,7 +98,7 @@ describe("a page question a bot call brought up", () => {
     const answer = { name: "agent_browser_dialog", arguments: { accept: true, promptText: "Ada" } };
     await expect(dialogs.during("s", answer, devTools, async () => done)).resolves.toBe(done);
     expect(sent).not.toContain("Page.handleJavaScriptDialog");
-    expect(withoutDialogAnswer(answer)).toEqual(answer);
+    expect(withoutInlineDialogAnswer(answer)).toEqual(answer);
   });
 
   it("is told to the bot for each question one click brought up", async () => {
