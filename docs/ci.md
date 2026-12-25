@@ -112,6 +112,16 @@ only after one is a real ordering dependency between test files.
 installed Google Chrome; without either they skip. `TAKO_CDP_TEST_TMP` moves
 the throwaway profiles.
 
+## App-in-a-browser suites
+
+The suites that read `TAKO_UI_E2E`, such as `scripts/testing/right-side.e2e.test.ts`, open the real app in a browser.
+No workflow sets it, so a green `ready.yml` or `main.yml` says nothing about them: they skip, unless a suite
+finds a browser already installed. Run the ones around a change by hand, on GitHub:
+
+```sh
+gh workflow run check.yml -f ref=<branch> -f command='TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/right-side.e2e.test.ts'
+```
+
 ## Flaky tests and Windows timeouts
 
 Known flaky tests are listed in `scripts/testing/ci-retry-list.json`: file,
