@@ -26,33 +26,6 @@ export function localComputerDisabledReason({
   return capabilities.host.label === "browser" ? t("computer.problem.localNeedsApp") : null;
 }
 
-/** A stale ready phase can survive one render, so preview POSTs also need the durable, explicit Cloud choice. */
-export function shouldPollCloudPreview(
-  {
-    computer,
-    cloudBackend,
-    phase,
-    botId,
-    resolvedBotId,
-    resolvedComputer,
-    resolvedCloudBackend,
-  }: {
-    computer: Bot["computer"];
-    cloudBackend: NonNullable<Bot["cloudBackend"]>;
-    phase: string;
-    botId: string;
-    resolvedBotId: string | null;
-    resolvedComputer: Bot["computer"] | null;
-    resolvedCloudBackend: Bot["cloudBackend"] | null;
-  },
-): boolean {
-  return computer === "cloud"
-    && phase === "ready"
-    && resolvedBotId === botId
-    && resolvedComputer === "cloud"
-    && resolvedCloudBackend === cloudBackend;
-}
-
 export function persistedComputerSelectionMatches({
   computer,
   cloudBackend,
@@ -63,5 +36,5 @@ export function persistedComputerSelectionMatches({
   persistedBot: Pick<Bot, "computer" | "cloudBackend">;
 }): boolean {
   return persistedBot.computer === computer
-    && (persistedBot.cloudBackend === "box" ? "vps" : persistedBot.cloudBackend ?? "vps") === cloudBackend;
+    && (persistedBot.cloudBackend ?? "vps") === cloudBackend;
 }

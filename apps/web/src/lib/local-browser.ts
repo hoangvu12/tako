@@ -16,7 +16,6 @@ export interface LocalBrowserState {
 }
 
 const POLL_MS = 5_000;
-const RETRY_MS = 1_000;
 const NONE: LocalBrowserState = { open: false, closed: null };
 
 export type LocalBrowserFixture = LocalBrowserState & { tabs?: ClosedTabView[]; working?: boolean };
@@ -41,20 +40,6 @@ export function parseLocalBrowser(value: unknown, botId: string, threadId: strin
   } : null;
   return { open: reply?.open === true, closed };
 }
-
-/** The server's answer; a failed ask is tried once more before the panel counts it as nothing open. */
-export async function askLocalBrowser(ask: () => Promise<unknown>, wait: (ms: number) => Promise<void>, signal: AbortSignal): Promise<unknown> {
-  try {
-    return await ask();
-  } catch (error) {
-    if (signal.aborted) throw error;
-    await wait(RETRY_MS);
-    if (signal.aborted) throw error;
-    return ask();
-  }
-}
-
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export interface KeptView {
   state?: LocalBrowserState;
@@ -83,7 +68,7 @@ export function useLocalBrowser(botId: string, threadId: string | undefined, ena
     let failing = false;
     const ask = async () => {
       try {
-        const answer = await askLocalBrowser(() => api(recentPath(botId, threadId), { background: true, signal: controller.signal }), pause, controller.signal);
+        const answer = await api(recentPath(botId, threadId), { background: true, signal: controller.signal });
         const next = parseLocalBrowser(answer, botId, threadId);
         if (controller.signal.aborted) return;
         failing = false;
@@ -93,7 +78,6 @@ export function useLocalBrowser(botId: string, threadId: string | undefined, ena
         if (controller.signal.aborted) return;
         if (!failing) trailError("local-browser.poll", error, { bot: botId, status: error instanceof ApiError ? error.status : null });
         failing = true;
-        // an older server without the route, or a blip: the panel keeps what it showed, and counts as answered
         setHeld((current) => current.key === key && current.state ? current : { key, state: NONE });
       } finally {
         if (!controller.signal.aborted) timer = setTimeout(() => void ask(), POLL_MS);

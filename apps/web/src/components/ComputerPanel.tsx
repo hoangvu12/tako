@@ -22,10 +22,7 @@ import { isRemoteScreenshotContention } from "@/lib/remote-desktop";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { parseComputerHelp, type ComputerControlAction } from "@/lib/computer-control";
 import { useComputerTakeover } from "./computer-takeover";
-import {
-  persistedComputerSelectionMatches,
-  shouldPollCloudPreview,
-} from "@/lib/local-computer";
+import { persistedComputerSelectionMatches } from "@/lib/local-computer";
 import { placeBlocked, placeFacts, placeViewFor, usePlaceSeat } from "@/lib/place-view";
 import { t } from "@/lib/i18n";
 import { LocalizedPanelError, panelErrorText } from "@/lib/computer-messages";
@@ -154,15 +151,7 @@ export function ComputerPanel({
       && resolvedComputerSelection.computer === bot.computer
       && resolvedComputerSelection.cloudBackend === cloudBackend,
   );
-  const cloudPreviewReady = computerStatusCurrent && shouldPollCloudPreview({
-    computer: bot.computer,
-    cloudBackend,
-    phase,
-    botId: bot.id,
-    resolvedBotId: resolvedComputerSelection?.botId ?? null,
-    resolvedComputer: resolvedComputerSelection?.computer ?? null,
-    resolvedCloudBackend: resolvedComputerSelection?.cloudBackend ?? null,
-  });
+  const cloudPreviewReady = computerStatusCurrent && bot.computer === "cloud" && phase === "ready";
   const chooseItsComputer = useCallback(() => {
     // Clear in the same render as the optimistic profile change; the resolving effect waits for its PATCH.
     setResolvedComputerSelection(null);
@@ -771,7 +760,7 @@ export function ComputerPanel({
     const lifecyclePath = vmStatus?.mode === "per-bot" ? `/api/bots/${bot.id}/local-computer/start` : "/api/local-computer/start";
     const statusPath = threadPath("local-computer");
     void followVm(startComputerWake(wakeKey, "vm-start", viewerConnectionKey, async () =>
-      waitForLocalVmReady(await api(lifecyclePath, { method: "POST", body: "{}" }), () => api(statusPath), new AbortController().signal)), new AbortController());
+      waitForLocalVmReady(await api(lifecyclePath, { method: "POST", body: "{}" }), () => api(statusPath))), new AbortController());
   };
 
   const followVm = async (request: Promise<LocalVmStatus>, controller: AbortController) => {
