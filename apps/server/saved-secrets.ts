@@ -39,6 +39,7 @@ type SavedRecord = z.infer<typeof recordSchema>;
 type SavedFile = z.infer<typeof fileSchema>;
 
 export class SavedSecretsUnavailable extends Error {
+  readonly status = 503;
   constructor() {
     super("Saved secrets are not ready on this computer yet. Try again in a moment.");
     this.name = "SavedSecretsUnavailable";

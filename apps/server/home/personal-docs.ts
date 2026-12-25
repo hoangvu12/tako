@@ -71,7 +71,7 @@ const WORKING_FIRST = 1e15;
 
 function mailboxesDoc({ dataDir, self, mailboxes }: PersonalDocsDeps): SharedDoc {
   const byAddress = (list: readonly EmailAccount[]): Entries<EmailAccount> => list.map((account) => [account.address.toLowerCase(), account]);
-  const reachedOnlyHere = (account: EmailAccount) => addressHere(`imap://${account.imap.host}`);
+  const onlyThisDeviceReaches = (account: EmailAccount) => addressHere(`imap://${account.imap.host}`);
   const signIn = ({ username, password, imap, smtp }: EmailAccount) => JSON.stringify([username, password, imap, smtp]);
   const versions = {
     version: (account: EmailAccount) => `${account.connectedAt}:${account.problem ?? ""}`,
@@ -85,10 +85,10 @@ function mailboxesDoc({ dataDir, self, mailboxes }: PersonalDocsDeps): SharedDoc
     },
     read() {
       const file = mailboxes.exportAll();
-      return { ...file, accounts: file.accounts.filter((account) => !reachedOnlyHere(account)).map((account) => ({ ...account, connectedOn: account.connectedOn ?? self() })) };
+      return { ...file, accounts: file.accounts.filter((account) => !onlyThisDeviceReaches(account)).map((account) => ({ ...account, connectedOn: account.connectedOn ?? self() })) };
     },
     write(value) {
-      const own = mailboxes.exportAll().accounts.filter(reachedOnlyHere);
+      const own = mailboxes.exportAll().accounts.filter(onlyThisDeviceReaches);
       const shared = mailboxesFile.parse(value);
       mailboxes.importAll({ ...shared, accounts: [...shared.accounts, ...own] });
     },

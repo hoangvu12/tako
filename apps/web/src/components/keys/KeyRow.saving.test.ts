@@ -94,27 +94,10 @@ describe("a key saved in Settings → API keys", () => {
     expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test", "/api/config"]);
   });
 
-  it("hands a provider key to the desktop bridge only, even when it refuses it", async () => {
-    const setCredential = vi.fn().mockRejectedValue(new Error(`Error invoking remote method 'credential:set': KeyRejected: That doesn't look like an API key: ${KEY.slice(0, 12)}`));
-    vi.stubGlobal("window", { duskDesktop: { setCredential } });
-    await enterKey({ id: "opencodeGo" });
-    expect(setCredential).toHaveBeenCalledWith("opencodeGoApiKey", KEY);
-    expect(fixture.api).not.toHaveBeenCalled();
-  });
-
   it("saves a provider key the server checks itself without testing it first", async () => {
     fixture.api.mockResolvedValueOnce({ opencodeGo: { configured: true } });
     await enterKey({ id: "opencodeGo" });
     expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/config"]);
-  });
-
-  it("saves an xAI key through the desktop's encrypted store, so Remove clears the stored copy too", async () => {
-    const setCredential = vi.fn().mockResolvedValue({ xai: { configured: true } });
-    vi.stubGlobal("window", { duskDesktop: { setCredential } });
-    fixture.api.mockResolvedValue({ ok: true });
-    await enterKey({ id: "xai" });
-    expect(setCredential).toHaveBeenCalledWith("xaiApiKey", KEY);
-    expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test"]);
   });
 
   it("removes a key once, after a failed try", async () => {

@@ -31,7 +31,6 @@ export const DESKTOP_ANSWERS = answers(
   [tool("run_command"), ["saveFile", "revealInFolder", "openHtmlInBrowser"]],
   [person({ place: "texting" }, "the code has to be scanned with the phone"), ["companion.pairing"]],
   [person({ place: "voice" }, "a key the person types"), ["voiceInput.keys.set"]],
-  [person({ place: "connections" }, "a key the person types"), ["setCredential"]],
   [person({ place: "copy-vault" }, "it hands over every login in the Vault"), ["vaultCopy.run"]],
   [person({ spot: "message-box" }, "it needs the person's voice or their pointer"), each(`
     point.start

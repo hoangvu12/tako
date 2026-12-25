@@ -1,45 +1,28 @@
-export const WORKSPACE_CREDENTIALS = [
-  { section: "xai", field: "key", name: "xaiApiKey", env: "XAI_API_KEY" },
-  { section: "tts", field: "key", name: "ttsKey", env: "DUSK_TTS_KEY" },
-  { section: "tts", field: "fishKey", name: "fishAudioKey", env: "DUSK_FISH_AUDIO_API_KEY" },
-  { section: "tts", field: "geminiKey", name: "geminiTtsKey", env: "DUSK_GEMINI_API_KEY" },
-  { section: "tts", field: "deepgramKey", name: "deepgramKey", env: "DUSK_DEEPGRAM_API_KEY" },
-  { section: "tts", field: "cartesiaKey", name: "cartesiaKey", env: "DUSK_CARTESIA_API_KEY" },
-  { section: "tts", field: "assemblyAiKey", name: "assemblyAiKey", env: "DUSK_ASSEMBLYAI_API_KEY" },
-  { section: "live", field: "key", name: "openaiLiveKey", env: "DUSK_OPENAI_LIVE_KEY" },
-  { section: "treg", field: "key", name: "tregApiKey", env: "DUSK_TREG_KEY" },
-  { section: "opencodeGo", field: "apiKey", name: "opencodeGoApiKey", env: "OPENCODE_API_KEY" },
-];
+export const API_KEYS_TO_SEAL_MESSAGE = "duskbot:api-keys-to-seal";
+export const API_KEYS_SEALED_MESSAGE = "duskbot:api-keys-sealed";
 
-/** Moves plaintext secrets into the store and deletes the field. "" never drops a stored secret: every packaged
- * credential save writes an empty tombstone to config.json. The caller persists credentials before config. */
-export function migrateWorkspaceCredentials(config, credentials) {
-  const nextConfig = structuredClone(config ?? {});
-  const nextCredentials = { ...credentials };
-  let configChanged = false;
-  let credentialsChanged = false;
-  for (const { section, field, name } of WORKSPACE_CREDENTIALS) {
-    const home = nextConfig?.[section];
-    if (!home || typeof home !== "object" || Array.isArray(home)) continue;
-    if (!Object.hasOwn(home, field)) continue;
-    const value = home[field];
-    if (typeof value !== "string") continue;
-    const secret = value.trim();
-    if (secret && nextCredentials[name] !== secret) {
-      nextCredentials[name] = secret;
-      credentialsChanged = true;
-    }
-    delete home[field];
-    configChanged = true;
-  }
-  return { config: nextConfig, credentials: nextCredentials, configChanged, credentialsChanged };
+const SETTING_BY_CREDENTIAL = {
+  xaiApiKey: "xai.key",
+  ttsKey: "tts.key",
+  fishAudioKey: "tts.fishKey",
+  geminiTtsKey: "tts.geminiKey",
+  deepgramKey: "tts.deepgramKey",
+  cartesiaKey: "tts.cartesiaKey",
+  assemblyAiKey: "tts.assemblyAiKey",
+  openaiLiveKey: "live.key",
+  tregApiKey: "treg.key",
+  opencodeGoApiKey: "opencodeGo.apiKey",
+};
+
+export function sealMessageFor(credentials) {
+  const keys = Object.fromEntries(Object.entries(SETTING_BY_CREDENTIAL).flatMap(([name, setting]) => (credentials?.[name] ? [[setting, credentials[name]]] : [])));
+  return Object.keys(keys).length ? { type: API_KEYS_TO_SEAL_MESSAGE, keys } : null;
 }
 
-export function workspaceCredentialEnv(credentials) {
-  const env = {};
-  for (const { name, env: envName } of WORKSPACE_CREDENTIALS) {
-    const value = credentials?.[name];
-    if (typeof value === "string" && value) env[envName] = value;
-  }
-  return env;
-}
+export const withoutApiKeys = (credentials) => Object.fromEntries(Object.entries(credentials).filter(([name]) => !Object.hasOwn(SETTING_BY_CREDENTIAL, name)));
+
+export const apiKeyPatch = (name, value) => {
+  if (!Object.hasOwn(SETTING_BY_CREDENTIAL, name)) throw new Error("Unsupported credential");
+  const [section, field] = SETTING_BY_CREDENTIAL[name].split(".");
+  return { [section]: { [field]: value } };
+};

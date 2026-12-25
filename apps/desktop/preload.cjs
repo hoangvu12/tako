@@ -430,7 +430,6 @@ const bridge = {
     state: () => ipcRenderer.invoke("app-menu-entry:state"),
     set: on => ipcRenderer.invoke("app-menu-entry:set", on === true),
   },
-  setCredential: (name, value) => ipcRenderer.invoke("credential:set", name, value),
 
   /** A remote page may read the list but never change where this window goes. */
   environments: {

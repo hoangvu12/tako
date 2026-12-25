@@ -892,8 +892,8 @@ export interface ComputerHelpRef {
  * `/api/bots/:id/computer/control`; the server hands back a lease hold it has not heard from in about a minute. */
 export const COMPUTER_CONTROL_HEARTBEAT_MS = 20_000;
 
-/** Why a steer-queue entry waits: a shared thread slot. */
-export type SteerQueueReason = "capacity";
+/** Why a steer-queue entry waits: a shared thread slot, or the API keys only Home can give out. */
+export type SteerQueueReason = "capacity" | "home-offline";
 
 /** Pending steer-queue chips, as `queuedSteerSnapshot` emits them and the
  * `bot.queued` frame carries them: threadId → queued items. */

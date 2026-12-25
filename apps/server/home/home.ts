@@ -26,7 +26,7 @@ const choice = z.object({ home: z.string().nullable(), at: z.number(), approval:
 const homeWhich = linkRoute("home-which", z.object({}), choice);
 const homeSet = linkRoute("home-set", choice.extend({ home: z.string().min(1) }), choice);
 export const homePull = linkRoute("home-pull", z.object({ key: z.string(), versions: z.record(z.string(), z.number()) }),
-  choice.extend({ key: z.string(), docs: z.record(z.string(), z.object({ version: z.number(), sealed: z.string() })), timesLost: z.record(z.string(), z.number()).default({}) }));
+  choice.extend({ key: z.string(), docs: z.record(z.string(), z.object({ version: z.number(), sealed: z.string() })), timesLost: z.record(z.string(), z.number()).default({}), handed: z.record(z.string(), z.number()).default({}) }));
 const homeNews = linkRoute("home-news", z.object({}), z.object({}));
 const seenSchema = z.record(z.string(), z.string());
 const homePush = linkRoute("home-push",
@@ -53,13 +53,14 @@ export const savedHome = (dataDir: string): string | null => load(join(dataDir, 
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export function startHome(deps: { dataDir: string; link: DeviceLink; docs: SharedDoc[]; planFor(home: string): Promise<PlannedHome>; now?(): number }): { routes: RouteHandler; state(): HomeState; home(): string | null; chosenAt(): number; approval(): Approval; holdsForHome(): boolean; soon(): void } {
+export function startHome(deps: { dataDir: string; link: DeviceLink; docs: SharedDoc[]; planFor(home: string): Promise<PlannedHome>; synced?(): void; now?(): number }): { routes: RouteHandler; state(): HomeState; reachable(): boolean; versionOnHome(name: string): number | undefined; home(): string | null; chosenAt(): number; approval(): Approval; holdsForHome(): boolean; soon(): void } {
   const { link, docs } = deps;
   const now = deps.now ?? Date.now;
   const file = join(deps.dataDir, "home.json");
   const state = load(file);
   const sealer = createSealer();
   let reachable = false;
+  let handed: Record<string, number> = {};
   const refused = new Map<string, { stamp: string; at: number }>();
 
   const save = () => writeFileAtomicIfChanged(file, `${JSON.stringify(state, null, 2)}\n`);
@@ -104,6 +105,7 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
     if (at <= state.at || home === state.home) return false;
     Object.assign(state, { home, at, versions: {}, agreed: {}, seen: {}, pending: {}, joinedHome: [], unreadable: [], timesLost: {}, approval: NOTHING_APPROVED });
     reachable = false;
+    handed = {};
     save();
     return true;
   }
@@ -151,6 +153,7 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
     if (!answer || state.home !== home) return;
     if (answer.home) await choose(answer.home, answer.at, answer.approval);
     if (answer.home !== home) return;
+    handed = answer.handed;
     for (const { name } of docs) {
       const times = answer.timesLost[name] ?? 0;
       if (times === (state.timesLost[name] ?? 0)) continue;
@@ -237,7 +240,8 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
         if (own) out[doc.name] = { version, sealed: sealer.seal(own.value, key) };
       }
     }
-    return { home: state.home, at: state.at, approval: state.approval, key: sealer.publicKey, docs: out, timesLost: isHome() ? state.timesLost : {} };
+    return { home: state.home, at: state.at, approval: state.approval, key: sealer.publicKey, docs: out, timesLost: isHome() ? state.timesLost : {},
+      handed: isHome() ? Object.fromEntries(docs.filter((doc) => doc.handToHome).map((doc) => [doc.name, state.versions[doc.name] ?? 0])) : {} };
   });
   link.handle(homePush, async ({ key, docs: sent }) => {
     if (!isHome()) throw new DeviceLinkError(409, "This device is not Home.");
@@ -287,18 +291,22 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
     again = false;
     await tick().catch((error: unknown) => console.warn(`home: sync failed: ${(error as Error).message}`));
     running = false;
+    deps.synced?.();
     next = setTimeout(() => void loop(), again ? 0 : SYNC_MS).unref();
   }
   soon();
 
+  const homeReachable = () => isHome() || (state.home !== null && reachable);
   const view = (): HomeView => ({
     home: state.home,
-    reachable: isHome() || (state.home !== null && reachable),
+    reachable: homeReachable(),
     devices: link.devices(),
   });
 
   return {
     state: () => ({ home: state.home, isHome: isHome() }),
+    reachable: homeReachable,
+    versionOnHome: (name) => (isHome() ? state.versions : handed)[name],
     home: () => state.home,
     chosenAt: () => state.at,
     approval: () => state.approval,

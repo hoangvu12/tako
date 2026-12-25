@@ -3,7 +3,6 @@
 // Nothing here is an HTTP answer, a log line or a chat message, and nothing is kept.
 import type { LoginBots } from "../../packages/shared/logins.ts";
 import { parseConnectorHandoff, type ConnectorHandoffWhat } from "./connector-sync.ts";
-import { parseSettingsHandoff, type SettingsHandoffWhat } from "./settings-sync.ts";
 import type { LoginStore } from "./login-store.ts";
 import { ONE_PASSWORD_MALFORMED, ONE_PASSWORD_REFUSED } from "./onepassword.ts";
 import type { TotpKey } from "./totp.ts";
@@ -16,12 +15,9 @@ export type LoginHandoffWhat = { kind: "1password" } | { kind: "login"; id: stri
 export type ConnectionHandoffWhat =
   | { kind: "vault" }
   /** Connector sync (connector-sync.ts): a sign-in lent, a server's definition, a sign-in taken or let go of. */
-  | ConnectorHandoffWhat
-  /** Settings sync (settings-sync.ts): the values of the person's settings, keys with them. */
-  | SettingsHandoffWhat;
+  | ConnectorHandoffWhat;
 export type ConnectionHandoffAnswer =
   | { ok: true; connector: Record<string, unknown> }
-  | { ok: true; settings: Record<string, unknown> }
   | { ok: true; vault: { secrets: HandedVaultSecret[] } }
   | { ok: false; error: string };
 
@@ -61,8 +57,6 @@ function parse(raw: unknown): { requestId: string; what: Ask } | null {
   if (what?.kind === "login" && typeof what.id === "string" && LOGIN_ID.test(what.id)) return { requestId: message.requestId, what: { kind: "login", id: what.id } };
   const connector = parseConnectorHandoff(what);
   if (connector) return { requestId: message.requestId, what: connector };
-  const settings = parseSettingsHandoff(what);
-  if (settings) return { requestId: message.requestId, what: settings };
   return null;
 }
 
@@ -94,7 +88,7 @@ export function receiveLoginHandoff(raw: unknown, store: HandoffStore, post: (me
   const ask = parse(raw);
   if (!ask) return true;
   const { requestId, what } = ask;
-  if (what.kind === "connector" || what.kind === "settings" || what.kind === "vault") {
+  if (what.kind === "connector" || what.kind === "vault") {
     const refused: ConnectionHandoffAnswer = { ok: false, error: "This connection could not be read on this computer." };
     const answer = connections ? connections(what).catch((): ConnectionHandoffAnswer => refused) : Promise.resolve(refused);
     void answer.then((answered) => post({ type: LOGIN_HANDOFF_RESULT, requestId, ...answered }));

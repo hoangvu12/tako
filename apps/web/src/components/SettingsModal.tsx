@@ -105,7 +105,7 @@ function useScrollThumb(scroller: RefObject<HTMLDivElement | null>, key: string)
   return thumb;
 }
 
-const ofOneDevice = (pane: SettingsPane, page: AdvancedPage | undefined) => pane === "models" || page !== undefined;
+const ofOneDevice = (pane: SettingsPane, page: AdvancedPage | undefined, subPage: string | undefined) => (pane === "models" && subPage !== "keys") || page !== undefined;
 
 export function SettingsModal() {
   const { state, dispatch } = useStore();
@@ -285,12 +285,12 @@ export function SettingsModal() {
           backLabel={!top && at ? t("settings.advanced.back") : !top && phone ? t("settings.title") : undefined}
         >
           {pane === "vault" && !top && <div data-settings-header-actions=""><VaultNewItem /></div>}
-          {ofOneDevice(pane, at ?? undefined) && <SettingsDevicePicker picked={device.picked} onPick={(picked) => setDevice({ ...device, picked })} />}
+          {ofOneDevice(pane, at ?? undefined, top?.id) && <SettingsDevicePicker picked={device.picked} onPick={(picked) => setDevice({ ...device, picked })} />}
         </PaneHeader>
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <div ref={live ? scrollRef : undefined} data-wipe-scroll="" data-settings-scroll={live ? "" : undefined} className="settings-scroll">
             <div className={cn("settings-pane", SIMPLE_BUTTONS, "[&_.uppercase]:normal-case [&_.uppercase]:tracking-normal")}>
-              <SubPageContext.Provider value={nav}><PanelSections className="contents">{ofOneDevice(pane, at ?? undefined) ? <OnSettingsDevice picked={device.picked}>{renderBody(at ?? undefined)}</OnSettingsDevice> : renderBody(at ?? undefined)}</PanelSections></SubPageContext.Provider>
+              <SubPageContext.Provider value={nav}><PanelSections className="contents">{ofOneDevice(pane, at ?? undefined, top?.id) ? <OnSettingsDevice picked={device.picked}>{renderBody(at ?? undefined)}</OnSettingsDevice> : renderBody(at ?? undefined)}</PanelSections></SubPageContext.Provider>
             </div>
           </div>
           {live && <ScrollThumb scroller={scrollRef} watch={`${paneKey}:${pages.length}`} />}

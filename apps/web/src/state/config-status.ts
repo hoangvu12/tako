@@ -88,6 +88,7 @@ export interface ConfigStatus {
   /** Live calls (OpenAI GPT-Live): configured-or-not, never the key. */
   live?: LiveSettings;
   savedKeys?: Partial<Record<NestedKeyName, SavedKey>>;
+  apiKeys?: import("../../../../packages/shared/api-keys").ApiKeysStatus;
   /** who's using the app, collected in onboarding, shown in the sidebar */
   profile?: { name: string; email: string; aboutMe?: string; avatarUrl?: string; accountName?: string; accountFace?: import("../../../../packages/shared/user-avatar").SyncedAccountFace };
   /** UI language override; "" (or absent) follows the system language. */
@@ -158,7 +159,7 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     localVm: frame.localVm,
     opencodeGo: frame.opencodeGo,
     tts: frame.tts,
-    live: frame.live, savedKeys: frame.savedKeys,
+    live: frame.live, savedKeys: frame.savedKeys, apiKeys: frame.apiKeys,
     profile: frame.profile,
     language: frame.language,
     talkingStyle: frame.talkingStyle, spokenProgress: frame.spokenProgress, voiceInput: frame.voiceInput, newBots: frame.newBots,

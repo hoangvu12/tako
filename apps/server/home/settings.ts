@@ -26,6 +26,7 @@ export const SHARED_SETTINGS = [
   "profile.name", "profile.email", "profile.aboutMe", PICTURE,
   ...FEATURES.map((name) => `features.${name}`),
   "onboarding.hintsSeen", "onboarding.reelSeen",
+  "anthropic.everyClaudeBot", "tts.provider", "tts.voice", "tts.model", "tts.fishModel", "live.voice", "live.readTypedReplies", "live.idleMinutes",
 ] as const;
 const NEVER_OFFERED_BACK = new Set(["onboarding.hintsSeen", "onboarding.reelSeen", "ui.duskbot.sidebarCollapsedSections.v1"]);
 const APP_ACCOUNT = /^app\.([a-z0-9_-]{1,80})\.account$/u;
@@ -120,7 +121,12 @@ export function createSharedSettings(deps: SharedSettingsDeps) {
     const slug = APP_ACCOUNT.exec(key)?.[1];
     if (slug) return deps.appAccounts.set(slug, typeof value === "string" ? value : null).then(() => true, () => false);
     if (key === PICTURE && typeof value === "string" && !await deps.fetchPicture(value)) return false;
-    return (await deps.saveConfig(patchFor(key, value))).ok;
+    return (await deps.saveConfig(key === "tts.provider" ? withItsVoice(value) : patchFor(key, value))).ok;
+  }
+
+  function withItsVoice(provider: Setting["value"]): Record<string, unknown> {
+    const { settings } = load(), text = (key: string) => settings[key]?.value ?? CLEARED;
+    return { tts: { ...(provider === null ? {} : { provider }), voice: text("tts.voice"), model: text("tts.model") } };
   }
 
   let applying: Promise<void> | null = null, again = false, retry: NodeJS.Timeout | undefined;

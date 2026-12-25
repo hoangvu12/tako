@@ -88,7 +88,7 @@ it("saving and replacing a workspace key reaches an existing bot's next request 
     await send("fixture reply 2");
     expect(received).toEqual(["Bearer fixture-first-key", "Bearer fixture-replacement-key"]);
     const disk = JSON.parse(readFileSync(join(fixture.info.dataDir, "config.json"), "utf8"));
-    expect(disk.openaiCompat.key).toBe("fixture-replacement-key");
+    expect(JSON.stringify(disk)).not.toContain("fixture-replacement-key");
     const cleared = await api("PUT", "/api/config", { openaiCompat: { key: "" } });
     expect(cleared.openaiCompat.configured).toBe(false);
     const { instances } = await api("GET", "/api/instances");

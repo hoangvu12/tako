@@ -3828,5 +3828,10 @@
   "kept.version": "{device} cihazındaki başka sürüm, kaydedildi: {date}",
   "kept.version.undated": "{device} cihazındaki başka sürüm",
   "kept.use": "Bunu kullan",
-  "kept.remove": "Kaldır"
+  "kept.remove": "Kaldır",
+  "server.queued.homeOffline": "Home çevrimdışı ve bu botun API anahtarı onda. Home geri gelince bu kendiliğinden gönderilir.",
+  "keys.onlyHere": "Yalnızca bu cihaz",
+  "keys.homeOffline": "Home çevrimdışı. Geri gelene kadar API anahtarı eklenemez veya değiştirilemez.",
+  "kept.key": "{device} cihazından başka bir anahtar, {date} kaydedildi",
+  "kept.key.undated": "{device} cihazından başka bir anahtar"
 }

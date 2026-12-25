@@ -17,7 +17,7 @@ const TREG = keyEntry("treg").target!;
 export function XCard() {
   const { state, dispatch } = useStore();
   const request = useDeviceApi();
-  const { saveKey } = useBotDeviceConfigSaver(dispatch);
+  const saveConfig = useBotDeviceConfigSaver(dispatch);
   const [busy, setBusy] = useState<"save" | "test" | null>(null);
   const [key, setKey] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function XCard() {
     setError(null);
     setVerdict(null);
     try {
-      await saveKey(TREG.slot, value, TREG.patch(value, !ownConfigured));
+      await saveConfig(TREG.patch(value, !ownConfigured));
       if (!mounted.current) return;
       setKey("");
       await test();
@@ -63,7 +63,7 @@ export function XCard() {
 
   const remove = async () => {
     setVerdict(null);
-    await saveKey(TREG.slot, "", TREG.patch("", false));
+    await saveConfig(TREG.patch("", false));
   };
 
   useEffect(() => {

@@ -90,7 +90,7 @@ it("Mistral keys persist, rotate, clear and reach real HTTP turns without leakin
     await send("fixture reply 2");
     expect(received).toEqual(["Bearer fixture-first-key", "Bearer fixture-replacement-key"]);
     const disk = JSON.parse(readFileSync(join(fixture.info.dataDir, "config.json"), "utf8"));
-    expect(disk.mistral.key).toBe("fixture-replacement-key");
+    expect(JSON.stringify(disk)).not.toContain("fixture-replacement-key");
     const cleared = await api("PUT", "/api/config", { mistral: { key: "" } });
     expect(cleared.mistral.configured).toBe(false);
     const { instances } = await api("GET", "/api/instances");

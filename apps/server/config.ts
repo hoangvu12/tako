@@ -31,6 +31,7 @@ import { moveComputerNameToDevices } from "./computer-name-moved.ts";
 import { settledFileStamp } from "./settled-file.ts";
 import { isRemoteMcpServer, mcpServerServes, parseStoredMcpServer } from "./mcp-registry.ts";
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
+import { connectionId, isConnection, withKeys, withoutKeys, type KeyItem } from "./key-items.ts";
 import { liveConfigSchema, liveConfigWithEnv, liveSettingEnv, type LiveConfig } from "./live-config.ts";
 import { browserEngineConfigSchema, type BrowserEngineConfig } from "./browser/config.ts";
 import { MAX_LOCAL_VM_IDLE_TIMEOUT_MINUTES, MAX_LOCAL_VM_MAX_INSTANCES, MIN_LOCAL_VM_IDLE_TIMEOUT_MINUTES, MIN_LOCAL_VM_MAX_INSTANCES } from "./local-vm-settings.ts";
@@ -641,9 +642,14 @@ const storedConfig = configFile(() => join(DATA_DIR, "config.json"), parseStored
 
 export const configFileProblem = storedConfig.problem;
 
+export const configFromFile = (): AppConfig => structuredClone(storedConfig.read() ?? {});
+
+let sealedKeys: readonly KeyItem[] = [];
+
 export function loadConfig(): AppConfig {
-  const cfg: AppConfig = structuredClone(storedConfig.read() ?? {});
-  // Env wins over the file for every credential: the desktop shell injects them as env at spawn.
+  const file: AppConfig = structuredClone(storedConfig.read() ?? {});
+  if (sealedKeys.some(({ id }) => isConnection(id)) && !Object.keys(file.instances ?? {}).length) file.instances = persistableInstanceConfigs({});
+  const cfg = withKeys(file, sealedKeys);
   for (const [name, env] of [["mistral", "MISTRAL_API_KEY"], ["cerebras", "CEREBRAS_API_KEY"], ["groq", "DUSK_GROQ_API_KEY"], ["meta", "DUSK_META_API_KEY"],
     ["deepseek", "DUSK_DEEPSEEK_API_KEY"], ["greenference", "DUSK_GREENFERENCE_API_KEY"], ["xai", "XAI_API_KEY"]] as const) {
     cfg[name] = { ...cfg[name], ...(process.env[env] !== undefined ? { key: process.env[env] } : {}) };
@@ -691,7 +697,32 @@ export function cacheUntilConfigChanges<T>(derive: (config: AppConfig) => T): ()
 
 /** Keeps process.env in step with a saved credential ("" drops the var), because loadConfig() prefers env. */
 export function syncCredentialEnv(patch: Partial<Omit<AppConfig, "threads" | "newBots">>): void {
-  const secrets: Array<[value: string | undefined, name: string]> = [
+  for (const [value, name] of credentialEnv(patch)) {
+    if (value === undefined) continue;
+    setByOperator?.delete(name);
+    if (value) process.env[name] = value;
+    else delete process.env[name];
+  }
+}
+
+let setByOperator: Set<string> | null = null;
+
+export function useSealedKeys(items: readonly KeyItem[]): void {
+  setByOperator ??= new Set(credentialEnv({}).flatMap(([, name]) => (process.env[name] === undefined ? [] : [name])));
+  const before = credentialEnv(withKeys({}, sealedKeys)), after = credentialEnv(withKeys({}, items));
+  sealedKeys = items;
+  after.forEach(([value, name], index) => {
+    if (setByOperator!.has(name) || (value === undefined && before[index]![0] === undefined)) return;
+    if (value) process.env[name] = value;
+    else delete process.env[name];
+  });
+}
+
+export const isSetByOperatorEnv = (item: KeyItem): boolean =>
+  credentialEnv(withKeys({}, [item])).some(([value, name]) => value !== undefined && setByOperator?.has(name));
+
+function credentialEnv(patch: Partial<Omit<AppConfig, "threads" | "newBots">>): Array<[value: string | undefined, name: string]> {
+  return [
     [patch.xai?.key, "XAI_API_KEY"],
     [patch.mistral?.key, "MISTRAL_API_KEY"],
     [patch.cerebras?.key, "CEREBRAS_API_KEY"], [patch.treg?.key, "DUSK_TREG_KEY"],
@@ -711,24 +742,12 @@ export function syncCredentialEnv(patch: Partial<Omit<AppConfig, "threads" | "ne
     [patch.tts?.cartesiaKey, "DUSK_CARTESIA_API_KEY"],
     [patch.tts?.assemblyAiKey, "DUSK_ASSEMBLYAI_API_KEY"],
     [patch.live?.key, "DUSK_OPENAI_LIVE_KEY"],
-  ];
-  for (const [value, name] of secrets) {
-    if (value === undefined) continue;
-    if (value) process.env[name] = value;
-    else delete process.env[name];
-  }
-  const settings: Array<[value: string | undefined, name: string]> = [
     [patch.openaiCompat?.url, "OPENAI_COMPAT_URL"],
     [patch.anthropic?.url, "DUSK_ANTHROPIC_API_URL"],
     [patch.openaiCompat?.model, "OPENAI_COMPAT_MODEL"],
     [patch.openaiCompat?.provider, "OPENAI_COMPAT_PROVIDER"],
     ...liveSettingEnv(patch.live),
   ];
-  for (const [value, name] of settings) {
-    if (value === undefined) continue;
-    if (value) process.env[name] = value;
-    else delete process.env[name];
-  }
 }
 
 import { WORKSPACE_CREDENTIAL_ENV, CONTROL_PLANE_ENV, CONTROL_PLANE_ENV_PREFIX, stripControlPlaneEnv, stripWorkspaceCredentialEnv, PROVIDER_CREDENTIAL_ENV, OPENCODE_PROVIDER_ENV } from "./credential-env.ts";
@@ -788,13 +807,21 @@ export function onConfigSaved(listener: (before: JsonObject, after: JsonObject) 
   return () => { configSaveListeners.delete(listener); };
 }
 
+export function forgetKeysInFile(): void {
+  const { file, disk } = storedConfig.saveTarget(), kept = withoutKeys(disk);
+  if (isDeepStrictEqual(kept, disk)) return;
+  writeFileAtomic(file, JSON.stringify(kept, null, 2), { mode: 0o600 });
+  storedConfig.forget();
+  storedConfig.read();
+}
+
 /** Secrets are never echoed back; callers report configured-or-not only. */
 export function saveConfig(
   patch: Partial<Omit<AppConfig, "threads" | "newBots">> & {
     threads?: z.output<typeof threadsPatchSchema>;
     newBots?: z.output<typeof newBotsPatchSchema>;
   },
-  options: { replaceInstances?: boolean } = {},
+  options: { replaceInstances?: boolean; sharedServerMoved?: boolean } = {},
 ): void {
   const { file: p, disk } = storedConfig.saveTarget();
   const checkedPatch = appConfigSchema.partial().extend({ threads: threadsPatchSchema.optional(), newBots: newBotsPatchSchema.optional() }).parse(patch);
@@ -873,6 +900,7 @@ export function saveConfig(
     const storedInstances: JsonObject = currentInstances.success ? currentInstances.data : {};
     const diskInstances: JsonObject = options.replaceInstances ? {} : storedInstances;
     for (const [instanceId, entry] of Object.entries(checkedPatch.instances)) {
+      if (!Object.hasOwn(storedInstances, instanceId) && sealedKeys.some(({ id }) => id === connectionId(instanceId))) continue;
       const current = jsonObjectSchema.safeParse(storedInstances[instanceId]);
       const merged: JsonObject = current.success ? { ...current.data } : {};
       // Shadow entries keep fields only a newer app or driver understands.
@@ -884,7 +912,7 @@ export function saveConfig(
     }
     disk.instances = diskInstances;
   }
-  if (checkedPatch.openaiCompat?.url !== undefined && checkedPatch.instances?.openaiCompat === undefined) {
+  if ((options.sharedServerMoved || checkedPatch.openaiCompat?.url !== undefined) && checkedPatch.instances?.openaiCompat === undefined) {
     const instances = jsonObjectSchema.safeParse(disk.instances);
     const entry = jsonObjectSchema.safeParse(instances.success ? instances.data.openaiCompat : undefined);
     const config = jsonObjectSchema.safeParse(entry.success ? entry.data.config : undefined);

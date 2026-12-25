@@ -12,6 +12,7 @@ import { keyEntry, keyForInstance, keyedInAllModels, looksLikeOtherKey, savedSta
 import { checkKey, cleanKey, looksLikeKey, saveKey } from "./key-save";
 import { keyCheckView, keyWorks, type KeyCheckAnswer } from "./key-check-view";
 import { KeyCheckNote } from "./KeyCheckNote";
+import { KeptVersions } from "../KeptRows";
 import { FormDialog, rowCls } from "../ListRows";
 import { fieldLabelCls, rowButtonCls, textFieldCls } from "../ui/GrokDialog";
 import { SteadyLabel } from "../ui/SteadyLabel";
@@ -535,6 +536,7 @@ export function KeyRow({
       setProblem(null);
     };
     const name = title ?? t(row.labelKey);
+    const onlyHere = state.config?.apiKeys?.onlyHere.includes(entry.id);
     const purposeLine = !quiet ? t(row.purposeKey) : null;
     const bad = (failure || checkedBad) && saved.configured && !dialog;
     const masked = saved.configured && <><span aria-hidden="true"> · </span><span data-key-masked className="font-mono text-[12px]">
@@ -543,7 +545,7 @@ export function KeyRow({
     </span></>;
     const stateLine = busy && !dialog ? <span className="inline-flex items-center gap-1"><Loader2 size={11} aria-hidden="true" className="animate-spin" />{status?.text}</span>
       : bad ? <><span className="inline-flex items-center gap-1 align-[-2px] text-danger"><CircleAlert size={12} aria-hidden="true" />{t("keys.row.didntWork")}</span>{masked}</>
-        : saved.configured ? <>{status?.text ?? t("keys.connected")}{masked}</>
+        : saved.configured ? <>{status?.text ?? t("keys.connected")}{masked}{onlyHere && ` · ${t("keys.onlyHere")}`}</>
           : t(keyedInAllModels(row.id, state.instances ?? []) ? "keys.row.inAllModels" : "keys.row.notConnected");
     const action = saved.configured ? t("keys.row.change") : setUp ? t("keys.row.setUp") : t("keys.row.add");
     const rowMessages = !dialog && (failure && saved.configured || verdict || (check && saved.configured) || (installCommand && missingEngine)) ? messages : null;
@@ -558,6 +560,7 @@ export function KeyRow({
             disabled={busy !== null && !dialog} onClick={openDialog} aria-label={`${action}: ${name}`}><KeyActionLabel>{action}</KeyActionLabel></button>
         </>}
       >
+        {!pointer && <KeptVersions of="key" entry={entry.id} insideRow />}
         {rowMessages && <div className="flex flex-col gap-1.5 ps-[calc(24px+var(--row-gap,8px))] pt-1">{rowMessages}</div>}
         <AnimatePresence>{dialog && (
           <FormDialog key="key"

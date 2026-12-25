@@ -17,11 +17,6 @@ export function addedConnection(instanceId: string, entry: InstanceConfig | unde
   return { provider: "anthropic", key, url, model };
 }
 
-export function setConnectionKey(entry: InstanceConfig, key: string): void {
-  if (entry.driver === "openai-compat") entry.config = { ...entry.config as Record<string, unknown>, key };
-  else entry.environment = { ...entry.environment, ANTHROPIC_API_KEY: key, ...(entry.environment?.ANTHROPIC_AUTH_TOKEN ? { ANTHROPIC_AUTH_TOKEN: key } : {}) };
-}
-
 type WithAddedConnection<T> = T & { url?: string; addedConnection?: { key: "saved" | "none" } };
 
 export function withAddedConnections<T extends { instanceId: string }>(described: readonly T[], configs: InstanceConfigMap): WithAddedConnection<T>[] {

@@ -363,11 +363,6 @@ const __APP_VERSION__: string;
       };
       /** An AppImage's entry in this computer's app menu. `available`: false anywhere else (and with the .deb installed). */
       appMenuEntry?: { state(): Promise<{ available: boolean; on: boolean }>; set(on: boolean): Promise<{ available: boolean; on: boolean }> };
-      /** Save a provider credential through Electron's OS-backed store. */
-      setCredential?(
-        name: "xaiApiKey" | "opencodeGoApiKey" | "ttsKey" | "fishAudioKey" | "geminiTtsKey" | "deepgramKey" | "cartesiaKey" | "assemblyAiKey" | "openaiLiveKey" | "tregApiKey",
-        value: string,
-      ): Promise<ConfigStatus>;
     };
   }
 }

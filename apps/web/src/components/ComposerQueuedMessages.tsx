@@ -58,6 +58,7 @@ export function QueuedComposerMessages({
 }) {
   if (!items.length) return null;
 
+  const reason = items.find((item) => item.reason)?.reason;
   const steerable = items.filter((item) => !item.runsAlone);
   const multiple = steerable.length > 1;
   const steerLabel = steering
@@ -83,9 +84,9 @@ export function QueuedComposerMessages({
       }
       aria-live="polite"
     >
-      {items.some((item) => item.reason === "capacity") && (
+      {reason && (
         <p className="px-3 pt-2 text-[12px] text-ink-secondary">
-          {t("composer.queued.capacity")}
+          {t(reason === "home-offline" ? "server.queued.homeOffline" : "composer.queued.capacity")}
         </p>
       )}
       <ul className="divide-y divide-hairline/25" aria-label={t("composer.queued.list")}>

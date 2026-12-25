@@ -7663,8 +7663,8 @@ describe("harness HTTP API", () => {
     expect((await api("PATCH", "/api/config", { vps: { sshAlias: "" } })).status).toBe(200);
   });
 
-  it("keeps externally stored secrets off disk", async () => {
-    const saved = await api("PUT", "/api/config?secretStorage=external", {
+  it("keeps API keys out of config.json", async () => {
+    const saved = await api("PUT", "/api/config", {
       opencodeGo: { apiKey: "opencode-external" },
       profile: { name: "External Store" },
     });
@@ -7673,7 +7673,6 @@ describe("harness HTTP API", () => {
     expect(saved.body.profile).toEqual({ name: "External Store", email: "", aboutMe: "" });
 
     const disk = JSON.parse(readFileSync(join(home, ".duskbot", "config.json"), "utf8"));
-    expect(disk.opencodeGo).toEqual({ apiKey: "" });
     expect(disk.profile).toEqual({ name: "External Store" });
     expect(JSON.stringify(disk)).not.toContain("opencode-external");
   });

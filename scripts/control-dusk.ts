@@ -4,7 +4,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, delimiter, dirname, isAbsolute, join, relative } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 
@@ -12,7 +12,7 @@ import { EXIT, HeadlessError } from "../apps/server/headless/args.ts";
 import { runHeadlessCommand } from "../apps/server/headless/main.ts";
 import type { handleToolCall, request } from "./mcp-server.ts";
 import { launchUi, runControlDuskUi } from "./testing/control-dusk-ui.ts";
-import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
+import { fixtureSealingKeyFile, removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { nodeOnlyFolder } from "../apps/server/testing/engine-free-path.ts";
 import { hostTimeout } from "../apps/server/testing/host-timeout.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
@@ -193,11 +193,8 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   // A Tailscale CLI in the temp folder only (a fake): a fixture never joins this machine's tailnet.
   if (isAbsolute(parentEnv.DUSK_TAILSCALE_CLI ?? "") && !relative(tmpdir(), parentEnv.DUSK_TAILSCALE_CLI!).startsWith("..")) childEnv.DUSK_TAILSCALE_CLI = parentEnv.DUSK_TAILSCALE_CLI;
   if (/^\d{1,5}$/.test(parentEnv.DUSK_LINK_PORT ?? "")) childEnv.DUSK_LINK_PORT = parentEnv.DUSK_LINK_PORT;
-  if (parentEnv.DUSK_APP_CATALOG_DIR) {
-    childEnv.DUSK_APP_CATALOG_DIR = parentEnv.DUSK_APP_CATALOG_DIR;
-    childEnv.DUSK_SAVED_SECRETS_KEY_FILE = join(parentEnv.DUSK_APP_CATALOG_DIR, `${basename(dataDir)}.key`);
-  }
-  // A Vault key file a test made outside the fixture's data folder (the default sits inside it there, so none is used).
+  if (parentEnv.DUSK_APP_CATALOG_DIR) childEnv.DUSK_APP_CATALOG_DIR = parentEnv.DUSK_APP_CATALOG_DIR;
+  childEnv.DUSK_SAVED_SECRETS_KEY_FILE = fixtureSealingKeyFile(dataDir);
   const keyFile = parentEnv.DUSK_SAVED_SECRETS_KEY_FILE?.trim() ?? "";
   if (isAbsolute(keyFile) && relative(dataDir, keyFile).startsWith("..")) childEnv.DUSK_SAVED_SECRETS_KEY_FILE = keyFile;
   // Routine probe checks may read this one loopback page server (apps/server/host/routine-quiet-host.ts), and nothing else local.
