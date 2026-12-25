@@ -166,6 +166,8 @@ export class VoiceCallSession {
       language?: string;
       /** A key on the server can turn speech into text. */
       serverHears?: boolean;
+      /** This computer's own recognizer can turn speech into text. */
+      systemHears?: boolean;
       /** A voice is set up in Settings. */
       accountVoice?: boolean;
       /** That voice is a voice service (ElevenLabs, Fish Audio…), not the computer's own. */
@@ -196,7 +198,7 @@ export class VoiceCallSession {
       },
       system ? { use: () => !this.speaksWithAccount() && !this.halves.speak, speak: (text, signal) => system.speak(text, signal) } : null,
     );
-    this.listener = this.io.systemListener((text) => this.heardBySystem(text), opts.language, vocabularyHints(this.vocabulary));
+    this.listener = opts.systemHears ? this.io.systemListener((text) => this.heardBySystem(text), opts.language, vocabularyHints(this.vocabulary)) : null;
   }
 
   subscribe(fn: () => void): () => void {

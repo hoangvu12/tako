@@ -11,7 +11,8 @@ import { ease } from "@/lib/voice-call/meter";
 import { ACCOUNT_VOICE, CALL_SPEEDS, CALL_VOICES, callPrefs, setCallPrefs, useCallPrefs, voiceForBot, type CallVoiceId } from "@/lib/voice-call/prefs";
 import { callLanguageFor, callSpeedFor } from "./bot-panel/voice-prefs";
 import { languageChoice } from "@/lib/language-preference";
-import { serverListeningReady } from "@/lib/speech";
+import { desktopCapabilitiesNow } from "@/lib/desktop";
+import { listensHere, serverListeningReady } from "@/lib/speech";
 import { callLanguage } from "@/lib/voice-call/language";
 import { voicePrefs as voiceInputPrefs } from "@/lib/voice-input/prefs";
 import { VoiceCallSession, type CallFacts, type CallSnapshot } from "@/lib/voice-call/session";
@@ -109,6 +110,7 @@ export function VoiceCall({ bot }: { bot: Bot }) {
         voice: voiceForBot(id), speed: callSpeedFor(botRef.current, callPrefs().speed), accountVoiceId: botRef.current.voice,
         language: callLanguage({ bot: callLanguageFor(botRef.current), voiceInput: voiceInputPrefs().language, app: languageChoice() ?? configRef.current?.language, device: globalThis.navigator?.language }),
         serverHears: voiceInputPrefs().engine !== "system" && serverListeningReady(configRef.current), accountVoice: configRef.current?.tts?.ready === true,
+        systemHears: listensHere(desktopCapabilitiesNow(), configRef.current),
         accountService: voiceServiceSpeaks(configRef.current?.tts),
         vocabulary: voiceVocabulary({ bots: botsRef.current, person: configRef.current?.profile?.name }),
       },
