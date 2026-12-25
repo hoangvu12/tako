@@ -443,7 +443,7 @@ describe("Store", () => {
     delete sibling.autoApprove;
     delete sibling.alwaysAllow;
     save.mockImplementationOnce(() => { throw new Error("disk full"); });
-    expect(() => store.switchTaskModel(bot.id, first.threadId, next, true, true)).toThrow("disk full");
+    expect(() => store.switchTaskModel(bot.id, first.threadId, next, true, true)).toThrow("Couldn't save the thread's AI");
     expect(bot).toMatchObject({ modelSelection: selection(), approvalMode: "full" });
     expect(sibling.modelSelection).toBeUndefined();
     store.switchTaskModel(bot.id, first.threadId, next, true, true);
