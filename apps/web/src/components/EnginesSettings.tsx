@@ -107,7 +107,6 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
       .finally(() => setProbing(false));
   };
 
-  // a failed test can still be kept: the dialog's Save becomes Save anyway, and editing the path clears the verdict
   const failed = probe !== null && !probe.ok;
   return (
     <FormDialog
@@ -158,7 +157,6 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
   );
 }
 
-/** The executable behind an engine: its path, Claude's self-update, and a reset to the default. */
 function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
   const api = useDeviceApi();
   const { refreshInstances } = useStore();
@@ -236,7 +234,6 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
   );
 }
 
-/** Remove drops an added account; Sign out forgets a signed-in account's Google sign-in, the first one too. */
 function AntigravityAccountAction({ instance, action }: { instance: InstanceInfo; action: "remove" | "signOut" }) {
   const api = useDeviceApi();
   const { state, dispatch, refreshInstances } = useStore();
@@ -275,7 +272,6 @@ function AntigravityAccountAction({ instance, action }: { instance: InstanceInfo
   </>;
 }
 
-/** A provider Tako found here by itself: it is offered, never used, until the person says so. */
 export function FoundProvider({ instance }: { instance: InstanceInfo }) {
   const api = useDeviceApi();
   const { refreshInstances } = useStore();
@@ -302,8 +298,6 @@ export function FoundProvider({ instance }: { instance: InstanceInfo }) {
   );
 }
 
-/** Out of every list and every automatic choice until Reconnect; bots on it move to another AI. Where Tako can sign
- * out of it, Disconnect does that too, so a signed-in app on this computer cannot bring it back; Keep sign-in only hides it. */
 export function DisconnectProvider({ instance }: { instance: InstanceInfo }) {
   const api = useDeviceApi();
   const { refreshInstances } = useStore();
@@ -360,7 +354,6 @@ function EngineRow({ instance, autoSignIn = false, onAutoSignIn, onAntigravityAd
       <FoundProvider instance={instance} />
       {!engineReady(instance) && <EngineSetup instance={instance} intent={instance.access === "custom" ? "inject" : "cloud"} unframed rows autoSignIn={autoSignIn} onAutoSignIn={onAutoSignIn} />}
       {engineReady(instance) && <ApiKeyEngineManage instance={instance} rows />}
-      {/* The setup panel that first said so is gone once the engine is Ready. */}
       {engineReady(instance) && <AppCopyNotice instance={instance} className="px-3.5" />}
       {(signedIn || instance.snapshot.update || instance.snapshot.warning) && (
         <RowsCard>
@@ -596,7 +589,6 @@ function listedEngines(instances: readonly InstanceInfo[]): InstanceInfo[] {
   return instances.filter((i) => i.cli !== undefined || i.cliDefault !== undefined || i.snapshot.state === "unavailable" || isApiKeyEngine(i));
 }
 
-/** The Settings page that shows `instance`: its account group's page (named after the group's first account), or its own. */
 export function enginePageOf(instances: readonly InstanceInfo[], instance: InstanceInfo): { page: string; title: string } {
   const group = accountGroupOf(instance);
   const row = (group && listedEngines(instances).find((each) => accountGroupOf(each) === group)) || instance;
@@ -607,10 +599,8 @@ export function EnginesSettings() {
   const { state } = useStore();
   const [autoSignInId, setAutoSignInId] = useState<string | null>(null);
   const { order: aiOrder } = useAiOrder();
-  // Leaving Settings ends the "now uses the copy Tako installed" lines.
   useEffect(() => forgetAppCopySwitches, []);
   const listed = listedEngines(state.instances);
-  // A provider's accounts share one card, which takes the place of its first account.
   const groups = new Map<AccountGroup, InstanceInfo[]>();
   for (const instance of listed) {
     const group = accountGroupOf(instance);

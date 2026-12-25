@@ -3,9 +3,7 @@ import { LoaderCircle } from "../icons";
 import { fileGone, requestMessageFile, type MessageAttachmentContext } from "./AttachmentPreview";
 import { t } from "@/lib/i18n";
 
-/** A preview limit, not a download limit. */
 export const PDF_PREVIEW_MAX_BYTES = 30 * 1024 * 1024;
-/** Pages drawn at first; the rest follow a page at a time as they scroll near. */
 const FIRST_PAGES = 2;
 
 type PdfDocument = { numPages: number; getPage(n: number): Promise<PdfPage> };
@@ -59,7 +57,6 @@ function PdfPageCanvas({ doc, number, width, eager }: { doc: PdfDocument; number
     className="block w-full rounded-[6px] bg-white shadow-[0_1px_4px_rgb(0_0_0/0.12)]" style={{ aspectRatio: String(1 / ratio) }} />;
 }
 
-/** A PDF a bot sent, its pages drawn one under another at the width of the preview. */
 export function PdfFileContent({ path, message }: { path: string; message: MessageAttachmentContext }) {
   const box = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PdfDocument | null>(null);

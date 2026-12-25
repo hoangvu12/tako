@@ -10,7 +10,6 @@ const LABEL = "min-w-0 flex-1 basis-48";
 const TITLE = "text-[13px] leading-[18px] tracking-[-0.08px] text-ink";
 const SECONDARY = "text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary";
 
-/** One Grok row: a label, an optional short line under it, and what sits on the right. */
 export function FlowRow({ title, detail, alert, icon, children }: { title: ReactNode; detail?: ReactNode; alert?: boolean; icon?: GlyphIcon; children?: ReactNode }) {
   return (
     <div className={ROW}>

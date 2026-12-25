@@ -1,7 +1,4 @@
 // @vitest-environment happy-dom
-// Simple mode's composer: one pill with a round + (attach, Work until done or Finish together, Teach a task), a chip for a
-// mode only while this conversation turns it on, and one round button in the bot's tone that calls, sends or stops.
-// Advanced keeps its row of buttons.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -35,7 +32,6 @@ vi.mock("./CallView", () => ({ CallButton: (props: Record<string, unknown>) => {
 
 import { Composer, SEND_HOLD_MAX_MS } from "./Composer";
 
-// these cover live calls, which ship behind a switch that is off
 vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
 
 const bot: Bot = {
@@ -55,7 +51,6 @@ const click = (element: Element | null) => {
   if (!element) throw new Error("nothing to click");
   flushSync(() => (element as HTMLElement).click());
 };
-/** The bot's own button: its bubble's fill and ink, with the darker hover and press steps. */
 function expectBotButton(button: HTMLElement | null, color: Bot["color"]) {
   const tone = botButtonTone(color);
   expect(button?.className.split(" ")).toContain(BOT_BUTTON);
@@ -137,7 +132,6 @@ describe("the Simple composer in a bot chat", () => {
     restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "and this", attachments: [] });
     render({ bot: { ...bot, busy: true } });
     expect(container.querySelector("textarea")!.getAttribute("placeholder")).toBe("Message Atlas");
-    // Enter steers by default while a bot works
     const send = container.querySelector<HTMLButtonElement>('button[aria-label="Add this to what Atlas is doing"]')!;
     expect(send.getAttribute("title")).toBe("Add this to what Atlas is doing");
   });
@@ -188,7 +182,6 @@ describe("the Simple composer in a bot chat", () => {
     flushSync(() => frames.splice(0).forEach((frame) => frame(0)));
     expect(container.querySelector("textarea")!.value).toBe("");
     expect(document.activeElement).toBe(container.querySelector("textarea"));
-    // the same button stays, disabled (the bot button's gray), with no glyph change and no follow-up menu
     expect(sendButton()).toBe(send);
     expect(send.disabled).toBe(true);
     expect(container.querySelector("[data-composer-glyph-ghost]")).toBeNull();
@@ -308,7 +301,6 @@ describe("the composer", () => {
     };
     const classes = (selector: string) => container.querySelector(selector)!.className.split(" ");
     const stacked = () => classes(".mention-editor").includes("basis-full");
-    /** A field 20 characters wide: longer text wraps onto a second 24px line. */
     const wrapPast20 = () => vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get")
       .mockImplementation(function (this: HTMLTextAreaElement) { return this.value.length > 20 ? 48 : 24; });
 
@@ -318,7 +310,6 @@ describe("the composer", () => {
       type("a".repeat(25));
       expect(stacked()).toBe(true);
       type("");
-      // Wider now: 30 characters fit on the one row.
       wrap.mockImplementation(function (this: HTMLTextAreaElement) { return this.value.length > 40 ? 48 : 24; });
       type("a".repeat(30));
       expect(stacked()).toBe(false);
@@ -337,7 +328,6 @@ describe("the composer", () => {
       expect(stacked()).toBe(true);
       expect(classes("[data-composer-row]")).toContain("flex-wrap");
       expect(classes("textarea")).toEqual(expect.arrayContaining(["px-1", "pt-1", "pb-0"]));
-      // grok's composer stays open while any text is left, and closes to one row only once the field is empty
       type("short");
       expect(stacked()).toBe(true);
       expect(container.querySelector('[data-tour="composer"]')!.className.split(" ")).toContain("rounded-[18px]");

@@ -60,7 +60,6 @@ let host: HTMLDivElement;
 let root: Root;
 const render = (shown: Bot) => act(() => root.render(createElement(ChatView, { bot: shown })));
 const line = () => host.querySelector(".turn-presence");
-/** The line as it reads: the phrase fading out is not part of it. */
 const statusLine = () => {
   const line = host.querySelector("[data-turn-status]")?.cloneNode(true) as HTMLElement | undefined;
   line?.querySelectorAll("[data-word-out]").forEach((node) => node.remove());
@@ -138,7 +137,6 @@ describe("the working line", () => {
     expect(statusLine(), "words all along").not.toBe("");
   });
 
-  // the owner's "hi": the server answered the send 6.9 s after Enter, and the bot showed nothing until then
   it("shows within 100 ms of a send from this window, and stays put when the server's turn arrives seconds later", () => {
     vi.setSystemTime(started);
     const sentAsk: Message = { ...ask, id: "optimistic-s1", sendId: "s1" };
@@ -303,7 +301,6 @@ describe("each bubble's typing beat", () => {
 
 describe.each(["desktop", "phone"] as const)("the reply landing where the line was, on the %s", (layout) => {
   const fresh = (id: string, text: string): Message => ({ id, role: "bot", kind: "text", at: Date.now(), text, turnId: "t1" });
-  /** The transcript's rows and the line's slot, top to bottom. */
   const order = () => [...host.querySelectorAll("[data-mid], .turn-status-slot")].map((el) =>
     el.classList.contains("turn-status-slot") ? (el.querySelector("[data-turn-status]") ? "line" : "slot") : el.getAttribute("data-mid"));
   beforeEach(() => { if (layout === "phone") document.documentElement.dataset.mobileApp = "ios"; });
@@ -351,7 +348,6 @@ describe("the line after a reply has taken its place, on the phone", () => {
     render(busyBot([ask, reply]));
     act(() => void vi.advanceTimersByTime(TYPING_MIN_MS));
     expect(order()).toEqual(["ask", "reply", "slot"]);
-    // the reply's last words and the engine wrapping up arrive after it landed, while the turn has not ended here yet
     engine({ type: "content.delta", streamKind: "assistant_text", itemId: "m1", delta: "." } as Partial<RuntimeEvent>);
     for (let since = TYPING_MIN_MS + LINE_BACK_AFTER_REPLY_MS; since < PHONE_LINE_BACK_AFTER_REPLY_MS; since += LINE_BACK_AFTER_REPLY_MS) {
       act(() => void vi.advanceTimersByTime(LINE_BACK_AFTER_REPLY_MS));

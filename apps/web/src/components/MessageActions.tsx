@@ -24,14 +24,10 @@ export type MessageMenuItem = {
   onSelect: () => void;
   title?: string;
   disabled?: boolean;
-  /** A line under the label, such as why the item is off. */
   note?: string;
-  /** Offered only while the chat's turn is not running. */
   idleOnly?: boolean;
 };
 
-/** Whether the chat's turn is running, apart from the row values every message reads: a turn starting or ending
- * re-renders only the few rows that show it, not every message. */
 export const ChatBusyContext = createContext(false);
 
 export const MESSAGE_ROW = "data-message-row";
@@ -146,7 +142,6 @@ export function MessageActions({
     if (!menuOpen) return;
     place();
     menuRef.current?.querySelector<HTMLButtonElement>("[role=menuitem]:not(:disabled)")?.focus({ preventScroll: true });
-    // the window can shrink while the menu is open: it measures again so it never runs past an edge
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
   }, [menuOpen]);
@@ -154,14 +149,12 @@ export function MessageActions({
   function place() {
     const menuBox = menuRef.current?.getBoundingClientRect();
     const more = moreRef.current?.getBoundingClientRect();
-    // the composer floats over the transcript's bottom: a menu that would run under it opens upward
     const column = rootRef.current?.closest("main");
     const floor = column?.querySelector("[data-grok-inset]")?.getBoundingClientRect().top ?? window.innerHeight;
     if (menuBox && more) setMenuAbove(more.bottom + 4 + menuBox.height > Math.min(floor, window.innerHeight) - 8 && more.top - 4 - menuBox.height > 8);
     const rowBox = rootRef.current?.getBoundingClientRect();
     if (menuBox && rowBox) {
       const rtl = getComputedStyle(rootRef.current!).direction === "rtl";
-      // the chat column's sides, not the window's: the sidebar and the bot panel beside it cover what runs past them
       const sides = column?.getBoundingClientRect();
       const right = Math.min(window.innerWidth, sides?.width ? sides.right : window.innerWidth), left = Math.max(0, sides?.width ? sides.left : 0);
       const fitsRight = rowBox.left + menuBox.width <= right - 8;
@@ -288,8 +281,6 @@ export function CopyButton({ text, className }: { text: string; className?: stri
   );
 }
 
-/** The copy glyph turns away as the check (or the cross) pops in on the pop spring; coming back, the copy glyph fades
- * up from a little smaller. Reduced motion keeps only the crossfade. */
 export function CopyGlyph({ state }: { state: "idle" | "copied" | "failed" }) {
   const reduced = useMotionReduced();
   const still = { opacity: 0 };

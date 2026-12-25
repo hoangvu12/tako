@@ -16,7 +16,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
     },
   }),
 }));
-// the screen viewer's code never arrives, as when a dev server re-bundles under a running window
 vi.mock("./LiveDesktop", () => { throw new TypeError("Failed to fetch dynamically imported module: /src/components/LiveDesktop.tsx"); });
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),

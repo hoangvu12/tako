@@ -23,7 +23,6 @@ function RefGlyph({ choice }: { choice: RefChoice }) {
 
 const refKind = (choice: RefChoice) => t(choice.value.kind === "document" ? "composer.mention.document" : choice.value.kind === "thread" ? "composer.mention.chat" : "composer.mention.file");
 
-/** The composer's @ list, shared by every composer that tags bots. */
 export function MentionMenu({ listRef, motion, choices, highlight, onPick, onHighlight, className }: {
   listRef: RefObject<HTMLDivElement | null>;
   motion: MenuMotion;

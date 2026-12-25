@@ -114,7 +114,6 @@ function ArchivedRow({ bot, selected, ago, onMenu, onUnarchive }: {
   );
 }
 
-/** Archived bots, folded at the foot of the open sidebar; each opens its chat, and Unarchive puts it back in the list. */
 export function SidebarArchivedSection({ bots }: { bots: readonly Bot[] }) {
   const { state } = useStore();
   const [open, setOpen] = useState(loadOpen);

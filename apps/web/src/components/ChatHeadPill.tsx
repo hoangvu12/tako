@@ -19,10 +19,8 @@ import { useMenuMotion } from "./MenuMotion";
 
 export const HEAD_COLUMNS = "grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]";
 
-/** The factory title a new conversation starts with. */
 const UNTITLED = "New thread";
 
-// grok's pill: a half-pixel ink/8 edge; under the pointer or keyboard a 3.5% ink tint, at once
 const CHAT_HEAD_PILL = "chat-head-pill group relative isolate flex min-w-0 max-w-full items-center gap-2 rounded-full border-[0.5px] border-transparent bg-composer py-[7.5px] pl-[7.5px] pr-[13.5px] text-ink shadow-(--shadow-float) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-ink/[0.035] before:opacity-0 before:content-[''] hover:before:opacity-100 focus-visible:before:opacity-100";
 
 interface ChatHeadPillProps {
@@ -40,7 +38,6 @@ export function ChatHeadPill({ bot, avatar, onToggle }: ChatHeadPillProps) {
   const open = panel.shown;
   const shown = bot?.tasks?.find((task) => task.threadId === bot.threadId);
   const title = shown?.title;
-  // Simple mode calls an untitled conversation what it is, never a "thread"; a teammate's work is never named as one.
   const conversation = !bot ? null : !awayFromMainThread(bot) || shown?.openedBy?.kind === "work" ? null
     : !title || title === UNTITLED ? t("task.untitledConversation") : localizedTaskTitle(title);
   const label = t("chat.openProfileAria", { name: bot?.name ?? "" });

@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Tako's first messages: one message, a starter card of three first jobs and the person's own words, and chips for only
-// what is still missing.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -70,7 +68,6 @@ const tick = async (ms: number) => {
 };
 
 beforeEach(() => {
-  // these runs offer the phone app; the hidden phone has its own case below
   vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
   setLocale("en");
   f.dispatch.mockReset();

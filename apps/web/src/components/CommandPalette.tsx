@@ -26,12 +26,10 @@ import { botPageCommands, settingsCommands } from "./palette-commands";
 
 const FORMER_PLACE_WORD = "workspace";
 
-/** A row's 49px and the 2px gap under it. */
 const ROW_STEP = 51;
 
 const DRAWN_PREVIEW_LETTERS = 500;
 
-/** What a row does once picked: what it opens, or what it changes. */
 type Command = { id: string; name: string; detail?: string; also?: string; icon: IconName; run: () => void };
 
 type PaletteEntry =
@@ -48,8 +46,6 @@ export function openCommandPalette() {
   window.dispatchEvent(new Event(OPEN_EVENT));
 }
 
-/** Grok Bot's search ranking, roughly: a name that starts with the query, then one with a word that does, then the query
- * anywhere in it, then its letters in order. Nothing that lacks them shows. */
 function matchRank(name: string, query: string): number {
   if (!query) return 0;
   const text = name.toLowerCase();
@@ -69,14 +65,12 @@ function ranked<T>(items: readonly T[], name: (item: T) => string, query: string
     .map((entry) => entry.item);
 }
 
-/** The query's letters where they run together in the name, in the weight Grok Bot marks them with. */
 function Marked({ text, query }: { text: string; query: string }) {
   const at = query ? text.toLowerCase().indexOf(query) : -1;
   if (at < 0) return <>{text}</>;
   return <>{text.slice(0, at)}<span className="font-semibold">{text.slice(at, at + query.length)}</span>{text.slice(at + query.length)}</>;
 }
 
-/** The conversation a message result is in, unless the message is the one that titled it and already says it. */
 function conversationOf(hit: SearchHit): string {
   const title = hit.task?.replace(/…$/, "").trim() ?? "";
   return title && !hit.snippet.replace(/^…/, "").startsWith(title) ? localizedTaskTitle(hit.task ?? "") : "";
@@ -127,7 +121,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     onOpenChange?.(open);
   }, [onOpenChange, open]);
 
-  // Tab keeps to the search field, as Grok Bot's does: the page behind is out of reach while it is up.
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -187,9 +180,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     { id: "theme-light", name: t("palette.theme", { theme: t("settings.theme.light") }), detail: appearance, also: t("palette.also.theme"), icon: "sun", run: () => applySkinChoice(THEME_SKINS.light) },
     ...(currentBot ? botPageCommands(currentBot.name).map(({ page, ...command }): Command => ({ ...command, run: () => openBotSettingsPage(dispatch, currentBot.id, page) })) : []),
   ];
-  // With nothing typed: the bots, those with news first, then grok's short list; the rest wait for a query.
   const shownCommands = q ? ranked(commands, (command) => (command.also ? `${command.name} ${command.also}` : command.name), q) : commands.filter((command) => IDLE_COMMANDS.has(command.id));
-  // The sidebar's order, as ⌘1 to ⌘9 count it, so each row names the shortcut that opens it from anywhere.
   const liveBots = shortcutBots(state.bots.filter((b) => !b.hidden), shownBotIds(document.querySelector("[data-sidebar-root]")));
   const slot = new Map(shortcutTargets(liveBots, shownBotIds(document.querySelector("[data-sidebar-root]")))
     .map((bot, index) => [bot.id, index + 1]));
@@ -230,7 +221,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (imeComposing(e.nativeEvent)) { e.stopPropagation(); return; }
-    // ⌘1 to ⌘9 open that bot from here too (the app's own shortcut); search steps aside for it.
     if ((e.metaKey || e.ctrlKey) && /^[1-9]$/.test(e.key)) { setOpen(false); return; }
     if (e.key === "Escape") {
       e.preventDefault();
@@ -284,7 +274,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   return (
     <div ref={exits.wrap} className="fixed inset-0 z-50" onKeyDown={onKeyDown}>
       <div aria-hidden className="palette-scrim absolute inset-0 bg-scrim" onMouseDown={() => setOpen(false)} />
-      {/* opened often, so it opens and closes raw, as grok's does */}
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
       <div
         data-raw-dialog=""
@@ -335,7 +324,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
                     <Marked text={bot.name} query={q} />, botPreview(bot, visibleMessages(bot), state.instances).slice(0, DRAWN_PREVIEW_LETTERS), t("botPanel.section.bot"),
                     <>
                       {unread && <span role="img" aria-label={t("sidebar.grok.unreadActivity")} className="flex size-2 shrink-0 items-center"><span className="size-2 rounded-full bg-accent-text" /></span>}
-                      {/* grok's rows carry no keycap; the shortcut stays, read out only */}
                       {key && <span className="sr-only">Command {key}</span>}
                     </>);
                 }

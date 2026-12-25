@@ -24,14 +24,12 @@ import { takeOfferedSecret, watchOfferedSecrets } from "@/lib/composer-secret";
 // Security: the value goes straight to the host's settings, never into the chat. A custom secret leaves this app only
 // sealed for the server that keeps it, so a relay between them (the VPS tunnel, a Cloud's proxy) never reads it.
 
-/** What a failed send says: the server's own plain words, never a stack, a module address or a crypto error. */
 export function secretErrorLine(error: unknown): string {
   if (error instanceof SealTrustError) return t("seal.untrusted");
   if (error instanceof ApiError) return friendlyError(error, t("secretCard.sendFailed"));
   return t("secretCard.sendFailed");
 }
 
-/** Grok's settled secret card: one row, the key in its tile, "Secrets", then one grey line with what happened. */
 export function SecretSettledRow({ label, status, tone = "done", title, action, detail }: {
   label: string;
   status: string;
@@ -46,7 +44,6 @@ export function SecretSettledRow({ label, status, tone = "done", title, action, 
   );
 }
 
-/** Takes a value the composer moved here instead of sending it, and puts the caret in the card's field. */
 function TakesOfferedSecret({ cardId, onTake }: { cardId: string; onTake: (value: string) => void }) {
   useEffect(() => {
     const take = () => {
@@ -98,7 +95,6 @@ function SecretRequestCardBody({
   const [address, setAddress] = useState(secret.address ?? "");
   const [server, setServer] = useState<EmailServerFields>({});
   const [needsServer, setNeedsServer] = useState(false);
-  // Grok's default: a custom secret is saved to the Vault so the bot can use it again; off, it is used once and forgotten.
   const [remember, setRemember] = useState(true);
   const endpoint = `/api/bots/${encodeURIComponent(botId)}/secret-cards/${encodeURIComponent(message.id)}`;
   const error = localError ?? (secret.error ? plainErrorLine(secret.error) ?? friendlyError(secret.error) : undefined);
@@ -164,7 +160,6 @@ function SecretRequestCardBody({
       try {
         await send(prepared.sealKey);
       } catch (error) {
-        // The server restarted between the two steps: seal once more for its new key.
         const fresh = (error as { body?: { sealKey?: CardSealKey } }).body?.sealKey;
         if (!fresh || fresh.keyId === prepared.sealKey.keyId) throw error;
         await send(fresh);
@@ -175,7 +170,6 @@ function SecretRequestCardBody({
       returnFocusToComposer();
     } catch (error) {
       if ((error as { body?: { needsServer?: unknown } }).body?.needsServer === true) setNeedsServer(true);
-      // what was typed stays in the fields, so trying again is one press
       notSent(error);
     } finally {
       setSaving(false);

@@ -47,7 +47,6 @@ interface VpsComputerStatus {
   viewerKey?: string;
   state?: "starting" | "ready" | "stopped";
   teamComputer?: { id: string; name: string; section?: string; scope?: "workspace" };
-  /** an older desktop: it runs as it is until its update is ready, then updates itself in the background */
   outdated?: boolean;
   updating?: boolean;
 }
@@ -87,7 +86,6 @@ interface LocalVmStatus {
   target_key: string;
 }
 
-/** Readiness checks while a cloud computer starts: twenty quick ones, then every two seconds, about half a minute. */
 const STARTING_POLLS = 33;
 const LIVE_RETRY_MS = [1500, 4000, 10_000, 30_000];
 
@@ -110,7 +108,6 @@ export function ComputerPanel({
   const { state, dispatch, flushBotPatches } = useStore();
   const liveTask = profileBot.tasks?.find((task) => task.threadId === profileBot.threadId);
   const livePin = personPin(liveTask);
-  // a place Auto picked for an earlier turn is not a pin: the panel still shows what Auto would use now
   const livePlace = effectivePlace(profileBot, livePin ? liveTask : null);
   const threadBot = currentTaskBot(profileBot);
   const connectionKey = `${profileBot.id}:${profileBot.threadId}:${livePlace}:vps:${threadBot.modelSelection.instanceId}:${profileBot.vpsAlias ?? ""}:${profileBot.section ?? ""}:${state.config?.vps?.sshAlias ?? ""}:${state.config?.vps?.mode ?? "shared"}:${state.config?.vps?.independentScreens ?? true}`;
@@ -164,7 +161,6 @@ export function ComputerPanel({
     resolvedCloudBackend: resolvedComputerSelection?.cloudBackend ?? null,
   });
   const chooseItsComputer = useCallback(() => {
-    // Clear in the same render as the optimistic profile change; the resolving effect waits for its PATCH.
     setResolvedComputerSelection(null);
     setPhase("checking");
     dispatch({ type: "updateBot", botId: bot.id, patch: { computer: null } });
@@ -202,15 +198,12 @@ export function ComputerPanel({
     "provision" | "replace" | "vm-start" | null
   >(null);
   const [controlPending, setControlPending] = useState(false);
-  // the person woke this computer: its picture is asked for beside the wake, keyed to the conversation it began in
   const [wakeViewer, setWakeViewer] = useState<string | null>(null);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [error, setError] = useState<Error | string | null>(null);
   const errorText = panelErrorText(error);
-  // the card wakes from its first frame: a click before the status (or this code) arrived waits here for it
   const wakeKey = `${profileBot.id}:${profileBot.threadId}`;
   const [queuedWake, setQueuedWake] = useState<string | null>(() => takeQueuedComputerWake(profileBot.id) ? wakeKey : null);
-  // the wake button leaves while a wake waits and a new one comes back if it never woke: the keyboard goes back onto it
   const refocusWake = useRef(false);
   const wakeButton = useCallback((node: HTMLButtonElement | null) => {
     if (!node || !refocusWake.current) return;
@@ -224,7 +217,6 @@ export function ComputerPanel({
   const desktopDecoded = decodedDesktop?.key === viewerConnectionKey && decodedDesktop.ready;
   const liveDesktopShown = useRef(desktopDecoded);
   liveDesktopShown.current = desktopDecoded;
-  // a dropped live watch comes back by itself, sooner after a blip and less often while it stays down
   const liveRetries = useRef(0);
   useEffect(() => { if (desktopDecoded) liveRetries.current = 0; }, [desktopDecoded]);
   useEffect(() => {
@@ -238,7 +230,6 @@ export function ComputerPanel({
   const vpsReadinessAttempts = useRef(0);
   const computerAction = useRef<AbortController | null>(null);
   useEffect(() => () => computerAction.current?.abort(), [connectionKey, profileBot.vpsAlias, profileBot.section]);
-  // Auto is the server's decision: never guess host-vs-cloud from desktop capabilities.
   useEffect(() => {
     if (livePlace !== "auto" || !computerSelectionPersisted) return;
     const controller = new AbortController();
@@ -318,7 +309,6 @@ export function ComputerPanel({
       setVpsStatus(null);
       setError(null);
     }
-    // The selection may be optimistic: never let it choose a provider until the PATCH confirms server state.
     if (!computerSelectionPersisted || !surfaceReady) return;
     if (livePlace === "auto" && autoSurfaceCurrent && autoSurface.revision !== retry) return;
     if (bot.computer === undefined) {
@@ -422,7 +412,6 @@ export function ComputerPanel({
           setPhase("ready");
           return;
         }
-        // an older computer updates itself in the background; until then it wakes and runs as it is
         if (status.updating) {
           setError(null);
           setPhase("starting");
@@ -453,12 +442,10 @@ export function ComputerPanel({
           vpsReadinessAttempts.current++;
           setError(null);
           setPhase("starting");
-          // computer-state frames usually say ready first; this only covers a missed one, briefly at first
           readinessTimer = window.setTimeout(() => setRetry(value => value + 1), vpsReadinessAttempts.current <= 20 ? 250 : 2000);
           return;
         }
         setContainerState(status.container ?? null);
-        // no computer yet, or one asleep: Wake makes or starts it, so the card says nothing more
         const wakeable = status.daemonUp && (status.container === "missing" || status.container === "stopped");
         setError(wakeable ? null : new LocalizedPanelError("computer.err.vpsProblem", status.problem, "computer.err.vpsNoContainer"));
         setPhase(status.container === "stopped" ? "vps-stopped" : "vps-unconfigured");
@@ -531,8 +518,6 @@ export function ComputerPanel({
       : cloudPreviewReady || wakingHere ? `vps/${bot.id}` : null;
   const windowVisible = usePageVisible();
   const pageVisible = windowVisible && visible;
-  // the viewer's code is fetched while the computer sleeps, so waking it never waits on a download; without it (a
-  // failed download) the screen is shown in pictures instead
   const viewerCode = useLiveDesktop(Boolean(liveTarget) || bot.computer === "cloud" || bot.computer === "vm");
   const viewerLoads = viewerCode.kind !== "failed";
   const livePreview = Boolean(liveTarget) && viewerLoads && livePreviewFailed !== viewerConnectionKey && pageVisible;
@@ -655,7 +640,6 @@ export function ComputerPanel({
       : cloudPreviewReady || (bot.computer === "cloud" && phase === "starting")
         ? polledFrame && `data:${polledFrame.mime};base64,${polledFrame.png}`
         : null;
-  // the phone shows an awake computer's last picture while its view comes back, and each new one only once it is decoded
   const phone = phoneApp();
   useEffect(() => { if (phone) rememberScreen(bot.id, bot.threadId, frameSrc); }, [phone, bot.id, bot.threadId, frameSrc]);
   const picture = frameSrc ?? (phone && computerStatusCurrent && (cloudPreviewReady || phase === "vm") ? lastScreen(bot.id, bot.threadId) : null);
@@ -747,7 +731,6 @@ export function ComputerPanel({
       });
   };
 
-  // a new computer from the current version: the old one goes, then provision makes it again on the bot's home volume
   const replaceComputer = async (keepsFiles: boolean) => {
     if (computerAction.current) return;
     if (!keepsFiles && !(await confirmWithSystem(t("computer.problem.replaceLoses", { name: bot.name }), t("common.ok"), { cancelLabel: t("common.cancel") }))) return;
@@ -819,7 +802,6 @@ export function ComputerPanel({
     : phase === "off" ? t("botPanel.ui.placeViewOffShort")
     : t("computer.phase.error");
 
-  // a wake still on its way from before this view (another tab, the panel closed and opened): it shows here again
   const wakeOnWay = useComputerWake(wakeKey);
   useEffect(() => {
     if (!wakeOnWay || wakeOnWay.settled) return;
@@ -841,7 +823,6 @@ export function ComputerPanel({
     else if (wakeVm) startVm();
   });
 
-  // a wake that updates the computer says so, rather than "waking up" for minutes
   const updatingComputer = Boolean(vpsStatus?.updating);
   const wakingView = (cover = false) => <ComputerWaking bot={bot} cover={cover} updating={updatingComputer} />;
   const LiveDesktop = viewerCode.kind === "ready" ? viewerCode.LiveDesktop : null;
@@ -925,7 +906,6 @@ function InlineReporter({ stage, detail, noComputer, onReport }: InlineReport & 
 
 const FIX_LABEL: Record<ComputerFix, LocaleKey> = { replace: "computer.problem.update", retry: "botPanel.ui.commonTryAgain", settings: "computer.problem.openSettings" };
 
-/** Under the screen: what is wrong in plain words (unless the screen already says it), and the one button that fixes it. */
 function ProblemLine({ problem, name, lineShown, disabled, onFix }: {
   problem: NonNullable<ReturnType<typeof computerProblem>>; name: string; lineShown: boolean; disabled: boolean; onFix: () => void;
 }) {

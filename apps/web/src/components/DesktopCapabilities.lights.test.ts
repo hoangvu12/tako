@@ -6,7 +6,6 @@ const room = (windowChrome: DesktopCapabilities["windowChrome"]) => {
   return Object.fromEntries(Object.entries(style).map(([name, px]) => [name, parseInt(px, 10)]));
 };
 
-// #81: a narrow Mac window put the bot list's button under the traffic lights
 describe("the room a page leaves for the window's own buttons", () => {
   it("starts past the traffic lights on a Mac", () => {
     const mac = room("mac-inset");

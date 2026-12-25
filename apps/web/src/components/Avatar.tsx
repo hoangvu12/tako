@@ -26,16 +26,13 @@ const MOTION_BEAT: Partial<Record<Exclude<TakoMotion, "none">, "blink" | "spin" 
   surprise: "blink",
 };
 
-// a mark is one flat paint, no shading; a gradient paints with its middle stop
 const inkFor = (color: TakoColor, gradient?: [string, string, string]): string => gradient?.[1] ?? MASCOT_INK[color] ?? MASCOT_INK.green;
 
 export type TakoAvatarHandle = Pick<TakoMarkHandle, "blink" | "spin" | "setExpression"> & Partial<Pick<TakoMarkHandle, "greet" | "react">>;
 
 export type TakoAvatarProps = {
   color: TakoColor;
-  /** Any mark state: idle rests, working and the other busy states move. */
   state?: TakoState;
-  /** CSS paint for the eyes, over the bot's face colour. */
   eyeInk?: string;
   expression?: number;
   size?: number;
@@ -95,7 +92,6 @@ function TakoAvatarComponent(
     if (beat) inner.current?.[beat]();
   }, [motion, motionKey]);
 
-  // the mark turns toward a pointer on it
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const tracking = trackPointer && animated;
   if (!tracking && pointer !== null) setPointer(null);
@@ -154,7 +150,6 @@ export type BotAvatarProps = Omit<TakoAvatarProps, "color" | "gradient"> & {
 
 export type BotAvatarOutcome = "flatImage" | "gradientMascot";
 
-/** Mirrored name for name by resolveBotAvatarOutcome in ios/Sources/CompanionCore/BotAvatarRendering.swift. */
 export function resolveBotAvatarOutcome(params: {
   avatarCrop: BotAvatarCrop;
   hasUrl: boolean;
@@ -236,11 +231,9 @@ export function InitialsAvatar({
   avatarUrl?: string;
   size?: number;
   className?: string;
-  /** drawn instead of the initials, for a person with no name or email to take them from */
   fallback?: ReactNode;
   fontSize?: number;
 }) {
-  // A picture that is gone (a restored backup carries the address, not the file) falls back to the initials.
   const [failed, setFailed] = useState<string | null>(null);
   if (avatarUrl && failed !== avatarUrl) {
     return <img src={avatarUrl} alt="" onError={() => setFailed(avatarUrl)} className={cn("shrink-0 rounded-full object-cover", className)} style={{ width: size, height: size }} />;

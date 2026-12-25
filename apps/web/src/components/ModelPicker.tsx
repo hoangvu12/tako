@@ -163,16 +163,13 @@ export function ModelPicker({
   contained?: boolean;
   label?: ReactNode;
   size?: "sm" | "md";
-  /** A settings row (label left, model right, a chevron) whose menu the caller presents, in a sheet of its own. */
   asRow?: { className: string; present: (menu: { open: boolean; close: () => void; content: ReactNode }) => ReactNode };
-  /** A contained picker whose place has no thinking control of its own: its menu sets the level too. */
   withThinking?: boolean;
 }) {
   const ownThinking = !contained || withThinking;
   const { state, dispatch, refreshInstances, refreshModels: refreshInstanceModels } = useStore();
   const [open, setOpen] = useState(false);
   const motion = useMenuMotion(open);
-  // a pick while the reply streams lands for the next message; the running turn keeps the model it started on
   const working = Boolean(bot.busy);
   const [query, setQuery] = useState("");
   const [loadingInstances, setLoadingInstances] = useState(false);
@@ -184,11 +181,9 @@ export function ModelPicker({
   // A guest changes only their own conversation's model, never the shared bot's default; thread-only until authority loads.
   const mayChangeBot = ownerOrAdmin === true;
   const [scope, setScope] = useState<PickerScope>("bot");
-  // the owner's pick is the bot's model; a guest's stays in their own conversation
   const updatesBotDefault = !threadId || mayChangeBot;
   const [pendingSwitch, setPendingSwitch] = useState<{ botId: string; threadId: string;
     selection: ModelSelection; updateBotDefault: boolean; name: string; toast?: string;
-    /** every bot at once: the pick, applied to each when confirmed */
     all?: ModelPick } | null>(null);
   const request = useDeviceApi();
   const otherDevices = JSON.stringify(onlineDevicesBeside(bot, state.bots));
@@ -268,13 +263,11 @@ export function ModelPicker({
   const selection = threadId ? answeringModel(state.bots.find((candidate) => candidate.id === bot.id) ?? bot, threadId, bot.modelSelection) : bot.modelSelection;
   const refocusAfterPick = useRefocusAfterPick(menuRef, open, selection, query);
   useEffect(() => setRefreshFailedId(null), [state.instances]);
-  // the bot's own engine stays in view whatever it is, so its model never reads as missing
   const offered = state.instances.filter((instance) => instance.instanceId === selection.instanceId || !signInRefusedHere(instance));
   const instances = withTypedModels(offered, selection, query);
   const active = instances.find((instance) => instance.instanceId === selection.instanceId);
   const connectedBefore = useConnectedBefore();
   const configured = configuredModelInstances(instances, selection.instanceId);
-  // an AI connected here before keeps its place in the list while it is disconnected
   const pickerInstances = instances.filter((instance) => configured.includes(instance) || disconnectedAi(instance, connectedBefore));
   const selectedVariantLabel = selection.variant === undefined ? undefined : variantLabel(
     active?.models.options.find((option) => option.id === selection.model)?.variants?.find((option) => option.id === selection.variant)
@@ -308,7 +301,6 @@ export function ModelPicker({
       });
   };
 
-  // An engine with no models listed yet, or only a list it never confirmed, is asked for them, then they are shown.
   useEffect(() => {
     if (!open) return;
     nudgeModelLists(request);
@@ -442,7 +434,6 @@ export function ModelPicker({
     const updateBotDefault = updatesBotDefault;
     const targets = [currentTaskBot(profile, threadId ?? bot.threadId), ...(updateBotDefault ? [profile] : [])];
     if (targets.some((target) => asksFor(target, instance))) {
-      // a switch that resets approvals waits for the reply to end
       if (working) {
         setToast({ text: t("model.picker.stopFirst", { model: modelName(instance, model) }), tone: "error" });
         return done("asked");
@@ -467,16 +458,11 @@ export function ModelPicker({
     });
   };
 
-  /** A Not connected row: Connect an AI opens on that provider with its connect started; one with no card there goes to
-   * Settings > Models. */
   const connect = (row: NotConnectedRow) => {
     if (!row.tile) return openModelSettings();
     close(false);
     setHandoff({ tile: row.tile, scope });
   };
-  /** The handed-over connect finished: its suggested model becomes this bot's (or every bot's), with a short toast. A bot
-   * that is replying keeps its AI: a sign-in is not a pick, so the reply and its queued follow-ups stay where they were
-   * and the person picks the new AI from the menu when they want it. */
   const connected = (tileId: AiTileId) => {
     const to = handoff?.scope ?? "bot";
     setHandoff(null);
@@ -609,7 +595,6 @@ export function ModelPicker({
     connectedBefore,
   });
 
-  // only the owner connects a provider; the rows stay out of a search, which looks through the models there are
   const connectRows = mayChangeBot && !simpleMenu.query
     ? notConnectedRows(offered, simpleMenu.connect, simpleMenu.groups).filter((row) => row.tile || !phoneApp()) : [];
   const connectInstance = (instance: InstanceInfo) => {

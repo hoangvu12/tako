@@ -4,10 +4,6 @@ import { UNREAD_DIVIDER_FADE_MS } from "@/lib/unread-divider";
 import { cn } from "@/lib/cn";
 import { phoneApp } from "@/lib/store-app";
 
-/**
- * grok's "New" line: 1px rules in the accent at 20%, the word in the accent. `tint` is the bot's colour, when the chat
- * wears it; on the grok skins `grokTint`, grok's own text colour for the bot's hue, wins as it does in grok.
- */
 export function NewMessagesDivider({ fading, tint, grokTint }: { fading: boolean; tint?: string; grokTint?: string }) {
   return (
     <div

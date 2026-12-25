@@ -17,14 +17,11 @@ const fixture = vi.hoisted(() => ({
   looks: 0,
   owner: true,
   instancesLoaded: true,
-  /** Holds the wake open until the test lets it finish. */
   provisionGate: null as Promise<void> | null,
   outdated: false,
   updating: false,
   daemonUp: false,
-  /** Holds the first picture back until the test lets it come. */
   screenshotGate: null as Promise<void> | null,
-  /** The live screen cannot be reached. */
   unreachable: false,
 }));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
@@ -38,7 +35,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
     },
   }),
 }));
-// The owner: starting a cloud computer early is an Admin's shortcut.
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.owner }));
 vi.mock("./LiveDesktop", async () => {
   const { useEffect } = await import("react");
@@ -244,7 +240,6 @@ describe("VPS computer preparation", () => {
     await open(makeBot({ computer: "cloud" }));
     flushSync(() => document.querySelector<HTMLButtonElement>("[data-panel-screen] button")!.click());
     await settle();
-    // the viewer is already connecting while the wake is still running
     await expect.poll(() => document.querySelector("[data-live-screen]")?.getAttribute("data-wake")).toBe("true");
     const waking = document.querySelector("[data-computer-waking]");
     expect(waking).not.toBeNull();
@@ -252,7 +247,6 @@ describe("VPS computer preparation", () => {
     await expect.poll(() => fixture.container).toBe("running");
     await settle();
     expect(document.querySelectorAll("[data-live-screen]")).toHaveLength(1);
-    // the same element throughout: its animation never restarts
     expect(document.querySelector("[data-computer-waking]")).toBe(waking);
   });
 
@@ -315,10 +309,8 @@ describe("VPS computer preparation", () => {
     expect(reports.at(-1)?.detail ?? null).toBeNull();
     flushSync(() => document.querySelector<HTMLButtonElement>("[data-panel-screen] button")!.click());
     await settle();
-    // the wake starts it as it is unless its update is already on the host: never "updating" for a download
     expect(text()).not.toContain("Updating Scout's computer…");
     expect(text()).toContain("Scout is waking up");
-    // one wake: the server updates it on its home volume, nothing is removed from here
     expect(fixture.posts).toEqual(["/api/bots/scout/computer/provision"]);
     release();
     await settle();
@@ -410,7 +402,6 @@ describe("VPS computer preparation", () => {
     flushSync(() => document.querySelector<HTMLButtonElement>("[data-panel-screen] button")!.click());
     await settle();
     expect(document.querySelector("[data-computer-waking]")).not.toBeNull();
-    // another tab: the computer view goes away mid-wake
     root!.unmount();
     root = null;
     document.body.innerHTML = "";
@@ -421,7 +412,6 @@ describe("VPS computer preparation", () => {
     expect(document.querySelector("[data-asleep-mascot]")).toBeNull();
     finish();
     await expect.poll(() => document.querySelector("[data-live-screen]")).not.toBeNull();
-    // one wake, never a second one for coming back
     expect(fixture.posts.filter((path) => path.endsWith("/provision"))).toHaveLength(1);
   });
 
@@ -448,7 +438,6 @@ describe("VPS computer preparation", () => {
       root!.unmount();
       root = null;
       document.body.innerHTML = "";
-      // the next picture holds back: the view must not wait on it, or blink empty, to show the screen
       fixture.screenshotGate = new Promise(() => {});
       await open(makeBot({ computer: "cloud" }));
       await expect.poll(() => document.querySelector("[data-inline-computer]")?.getAttribute("data-stage")).toBe("screen");

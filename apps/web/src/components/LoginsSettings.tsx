@@ -46,7 +46,6 @@ function requestVault(kind: VaultRequest["kind"]) {
   for (const watch of Array.from(vaultWatchers)) watch();
 }
 
-/** Grok's black New item pill in the Vault's header, and its menu: a login, or a 1Password vault. */
 export function VaultNewItem() {
   const spot = useSpot(t("settings.vault.newItem"));
   const [open, setOpen] = useState(false);
@@ -79,7 +78,6 @@ export function VaultNewItem() {
 
 type VaultTab = "all" | "saved" | "secrets" | "onepassword";
 
-/** Remove beside a Vault item a bot's last use may have found wrong: a second press removes it for good. */
 function CheckRemove({ label, confirming, disabled, onPress }: { label: string; confirming: boolean; disabled?: boolean; onPress: () => void }) {
   return (
     <button type="button" data-vault-remove="" disabled={disabled} onClick={onPress}
@@ -91,15 +89,12 @@ function CheckRemove({ label, confirming, disabled, onPress }: { label: string; 
   );
 }
 
-/** "needs checking", after a hint, for an item a bot's last use may have found wrong. */
 const checkTag = (marked: number | undefined) => marked === undefined ? null : <span className="text-danger" data-vault-needs-check=""> · {t("settings.vault.needsCheck")}</span>;
 
 function KeyTile() {
   return <span className="flex size-6 items-center justify-center rounded-md border border-transparent bg-app text-ink/[0.68]"><Icon name="key" size={14} /></span>;
 }
 
-/** A login's site as Grok's rounded tile: the site's own icon once it loads, its first letter on a faint fill until
- * then or when the site has none. */
 function SiteTile({ site }: { site: string }) {
   const icon = siteIconUrl(site.replace(/^www\./, ""));
   const [loaded, setLoaded] = useState<string | null>(null);
@@ -215,7 +210,6 @@ export function LoginsSettings() {
   const nothing = ready && logins !== null && logins.length === 0 && secrets.length === 0;
   const secretHint = (secret: SavedSecretSummary) => [botNames(secret.bots),
     secret.lastUsedAt ? t("settings.logins.used", { when: relativeTime(secret.lastUsedAt) }) : t("settings.logins.neverUsed")].join(" · ");
-  // nothing until the list is in: a frame that fills a moment later reads as "empty" first
   if (!ready) return null;
 
   return (
@@ -321,7 +315,6 @@ export function LoginsSettings() {
 
 type VaultCopyPlace = { key: string; kind: string; label: string };
 
-/** The person's other places this page's Vault can copy to; null until known, or without this app's bridge. */
 function useVaultCopyPlaces(allowed: boolean): VaultCopyPlace[] | null {
   const [places, setPlaces] = useState<VaultCopyPlace[] | null>(null);
   useEffect(() => {
@@ -446,7 +439,6 @@ function VaultCopyDialog({
   );
 }
 
-/** Where a login signs in beyond its site's own pages, or that it is kept to those hosts. */
 function signInHostsLine(login: LoginSummary): string | null {
   if (login.exactHost) return t("settings.logins.onlyOn", { hosts: login.hosts.join(", ") });
   const elsewhere = login.hosts.filter((host) => host !== login.site);
@@ -502,7 +494,6 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
   const [busy, setBusy] = useState<"connect" | "refresh" | "disconnect" | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // New item → 1Password opens the token dialog; nothing about 1Password shows until it is connected.
   const [seenNonce, setSeenNonce] = useState(openNonce);
   if (openNonce !== seenNonce) { setSeenNonce(openNonce); setConnecting(true); }
   const run = async (kind: NonNullable<typeof busy>, work: () => Promise<OnePasswordStatus>) => {

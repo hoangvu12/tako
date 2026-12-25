@@ -1,5 +1,3 @@
-// Buttons are pressed by calling handlers off the rendered tree; the calls are observed through the call and Live media
-// modules.
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";

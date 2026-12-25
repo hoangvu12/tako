@@ -5,8 +5,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AppState, Bot, InstanceInfo } from "@/state/store";
 import type { EffortLevel } from "../../../../packages/shared/wire";
 
-// The store module touches window and localStorage at import time, so it is stubbed to render under the node
-// environment.
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
@@ -22,7 +20,6 @@ vi.mock("@/state/store", async (importOriginal) => ({
   }),
 }));
 
-// The effort and variant rows, and the picker's chip; the menu has its own files.
 
 const { effortLabel, ModelPicker, ModelVariantRow } = await import("./ModelPicker");
 const { modelSelectionForPick } = await import("@/lib/model-choices");

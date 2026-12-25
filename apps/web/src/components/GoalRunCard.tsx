@@ -15,7 +15,6 @@ import type { GroupGoalRunCardData } from "../../../../packages/shared/group-goa
 
 const DETAIL_LIMIT = 280;
 
-// a status word in its semantic colour beside its icon; working and stopped stay neutral
 const COPY = {
   working: { label: "chat.activity.working", tone: "text-ink-secondary" },
   completed: { label: "routines.goal.completed", tone: "text-success" },
@@ -55,7 +54,6 @@ function StatusIcon({ status }: { status: GroupGoalRunCardData["status"] }) {
   }
 }
 
-/** `solo` is a one-on-one chat's run, where the bot works alone; `onStop` ends a working run from the card. */
 export function GoalRunCard({ message, solo = false, onStop }: { message: Message; solo?: boolean; onStop?: () => void }) {
   const run = message.goalRun;
   if (!run) {

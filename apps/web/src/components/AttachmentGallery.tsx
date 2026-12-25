@@ -79,7 +79,6 @@ export function isAudioAttachment(path: string): boolean {
 type MessageAttachmentEntry = { path: string; kind?: string; name?: string; bytes?: number };
 const NO_GENERATED_ATTACHMENTS: readonly MessageAttachmentEntry[] = [];
 
-/** `pictures` are `images` with the names they were sent under, for the gallery to show and share them by. */
 export function splitMessageAttachments(attachments: readonly MessageAttachmentEntry[] = NO_GENERATED_ATTACHMENTS): { images: string[]; pictures: TranscriptImageAttachment[]; files: GalleryFile[] } {
   const images: string[] = [];
   const pictures: TranscriptImageAttachment[] = [];
@@ -400,7 +399,6 @@ export function AttachmentGallery({ images = [], files = [], message, media, eag
   images?: Array<string | TranscriptImageAttachment>;
   files?: GalleryFile[];
   message?: MessageAttachmentContext;
-  /** The message's picture sizes (WireMessage.media), so every tile's box is reserved before it loads. */
   media?: Readonly<Record<string, MediaSize>>;
   eager?: boolean;
   beneath?: boolean;

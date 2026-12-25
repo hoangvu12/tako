@@ -26,9 +26,7 @@ export function AskCard({
   onKeyDown,
   quiet = false,
 }: {
-  /** Grok's titlebar: where the ask comes from, an icon in a small tile and a name, above the title. */
   source?: { icon: ReactNode; label: ReactNode };
-  /** Edge to edge under the title, as grok's computer screen: only with a source. */
   media?: ReactNode;
   icon?: ReactNode;
   title: ReactNode;
@@ -41,7 +39,6 @@ export function AskCard({
   children?: ReactNode;
   footer?: ReactNode;
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
-  /** The explanation is a short aside: a size down, muted, two lines at most (the whole of it in its tooltip). */
   quiet?: boolean;
 }) {
   const dismiss = onDismiss && dismissLabel ? (
@@ -59,7 +56,6 @@ export function AskCard({
       <X size={source ? 14 : 15} />
     </button>
   ) : null;
-  // in the chat's flow like any message: a pinned card rode over the messages above it
   const frame = cn("w-full max-w-[560px] rounded-[24px] text-start", ASK_CARD_RING, ASK_CARD_LIFT);
   const aside = quiet && typeof explanation === "string" ? explanation : undefined;
   if (source) {
@@ -100,7 +96,6 @@ export function AskCard({
   );
 }
 
-/** Grok's card titlebar: the source's icon in a 20px tile, its name in medium 13px, anything else at the end. */
 export function CardTitlebar({ icon, label, trailing }: { icon: ReactNode; label: ReactNode; trailing?: ReactNode }) {
   return (
     <div className="flex min-h-[52px] min-w-0 items-center gap-2 px-4 py-3.5">
@@ -119,23 +114,16 @@ export function CardSourceIcon({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * Grok's settled card: the same raised frame folded to one 52px row, the source then one grey line of what happened.
- * With more to say it opens in place to a title and that detail.
- */
 export function CardSettledRow({ icon, label, summary, tone = "done", title, detail, action, ariaLabel }: {
   icon: ReactNode;
   label: ReactNode;
   summary: ReactNode;
   tone?: AskSettledTone | "failed";
-  /** The opened card's heading; with detail, the row opens to show both. */
   title?: ReactNode;
   detail?: ReactNode;
-  /** A retry beside the summary, outside the toggle. */
   action?: ReactNode;
   ariaLabel?: string;
 }) {
-  // a failure stays open, so what went wrong is read without a click
   const [open, setOpen] = useState(tone === "failed");
   const opens = Boolean(title || detail);
   const row = (
@@ -173,7 +161,6 @@ export function CardSettledRow({ icon, label, summary, tone = "done", title, det
   );
 }
 
-/** A command, a link or a quoted message beside the question: a quiet block that folds after three lines. */
 export function AskDetail({ text, mono = false, label }: { text: string; mono?: boolean; label?: string }) {
   const [open, setOpen] = useState(() => mono && hasHiddenCharacters(text));
   const long = text.length > 180 || text.split("\n").length > 3;
@@ -202,12 +189,9 @@ export function AskDetail({ text, mono = false, label }: { text: string; mono?: 
 
 export type AskChoice = { label: string; description?: string };
 
-/** No lift in the app's skins (--card-lift is transparent); only pop's sticker card keeps one. */
 export const ASK_CARD_LIFT = "shadow-[0_2px_8px_var(--card-lift)]";
-/** Every chat card's surface: the --chat-card tone, set apart by tone alone, its 0.5px ring kept transparent. */
 export const ASK_CARD_RING = "bg-(--chat-card) ring-[0.5px] ring-transparent";
 
-/** The letter that names a choice, A to Z, then none: a long list reads by its labels. */
 export const choiceLetter = (index: number): string | null => index < 26 ? String.fromCharCode(65 + index) : null;
 
 export function ChoiceLetter({ letter, quiet = false, fill }: { letter: string | null; quiet?: boolean; fill?: string }) {
@@ -218,20 +202,15 @@ export function ChoiceLetter({ letter, quiet = false, fill }: { letter: string |
   );
 }
 
-/** The answers a question offers, one button each, stacked so a long label wraps instead of being cut. */
 export function AskChoices({ choices, label, onPick, sending = null, picked = [], multi = false, disabled = false, quiet = false, tag }: {
   choices: readonly AskChoice[];
-  /** The question, for screen readers. */
   label: string;
   onPick(label: string): void;
-  /** The choice on its way: it shows that it is being sent, and the others wait. */
   sending?: string | null;
   picked?: readonly string[];
   multi?: boolean;
   disabled?: boolean;
-  /** The person has written past this card: its choices recede but still answer. */
   quiet?: boolean;
-  /** A data attribute each choice carries with its label, for the surface that shows it. */
   tag?: `data-${string}`;
 }) {
   return (
@@ -266,7 +245,6 @@ export function AskChoices({ choices, label, onPick, sending = null, picked = []
   );
 }
 
-/** The person's own words: a field and a send button in the asking bot's colour. */
 export function AskReply({ label, placeholder, color, onSend, sending = false, value, onChange, maxLength, multiline = false, letter }: {
   label: string;
   placeholder: string;
@@ -277,7 +255,6 @@ export function AskReply({ label, placeholder, color, onSend, sending = false, v
   onChange(text: string): void;
   maxLength?: number;
   multiline?: boolean;
-  /** The field closes a list of choices: it is the next lettered row, and its send button shows once there are words. */
   letter?: string | null;
 }) {
   const ready = value.trim().length > 0 && !sending;
@@ -288,8 +265,6 @@ export function AskReply({ label, placeholder, color, onSend, sending = false, v
   };
   const button = askPrimary(color, row ? ASK_ROW_SEND_SHAPE : ASK_ICON_SHAPE);
   return (
-    // no `border` class: styles.css paints any bordered box holding a field as a page field, a heavy grey slab in a card.
-    // The lettered row is a choice row that tints under the pointer and the caret; the free reply is a card field.
     <form onSubmit={send} className={row
       ? "-mx-2 flex min-h-10 items-center gap-2.5 rounded-[16px] p-2 transition-[background-color] duration-[140ms] ease-[cubic-bezier(.16,1,.3,1)] hover:bg-ink/[0.06] focus-within:bg-ink/[0.06]"
       : "flex items-end gap-2 rounded-[12px] bg-ink/[0.04] py-1 pe-1 ps-3 transition-[background-color] duration-150 ease-[ease] hover:bg-ink/[0.06] focus-within:bg-ink/[0.07]"}>
@@ -318,7 +293,6 @@ export function AskReply({ label, placeholder, color, onSend, sending = false, v
   );
 }
 
-/** Why an answer did not go, under the card, until the next try. */
 export function AskError({ children }: { children: ReactNode }) {
   return <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{children}</p>;
 }
@@ -367,7 +341,6 @@ export function AskSettledLine({
   );
 }
 
-/** "You chose: …" when the answer is one of the choices, "You answered: …" for the person's own words. */
 export function settledAnswer(answer: string, choices: readonly string[]): ReactNode {
   const label = t(choices.includes(answer) ? "ask.settled.chose" : "ask.settled.answered");
   return <><span>{label}</span> <span className="text-ink-secondary">{answer}</span></>;
@@ -379,7 +352,6 @@ export function settledAnswer(answer: string, choices: readonly string[]): React
  */
 const ASK_SHAPE =
   "tako-press inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium leading-5 [&>svg]:shrink-0 disabled:cursor-not-allowed pointer-coarse:h-9";
-/** A card's answers: at least 36px tall, 44 on a touch screen, and a label that wraps rather than being cut. */
 export const ASK_BUTTON_SHAPE =
   "tako-press inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-center text-[14px] font-medium leading-5 [&>svg]:shrink-0 disabled:cursor-not-allowed pointer-coarse:min-h-11";
 const ASK_ROW_SEND_SHAPE = "inline-flex size-6 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed pointer-coarse:size-9";
@@ -390,15 +362,10 @@ const ASK_PRIMARY_LOOK = `${ASK_LOOK} ui-button-primary bg-accent text-accent-in
 
 export const ASK_PRIMARY_BUTTON = `${ASK_SHAPE} ${ASK_PRIMARY_LOOK}`;
 
-/** The answer a card waits for: grok's ink pill whoever asks; a bot's colour stays in its face and its answered letter. */
 export function askPrimary(_color: TakoColor | undefined, shape = ASK_BUTTON_SHAPE): BotButton {
   return botButton(undefined, shape, ASK_PRIMARY_LOOK);
 }
 
-/**
- * Grok's card buttons: 36px for a card's own answer (I'm done, Submit), 32px for a permission's three (Allow once, Always
- * allow, Never), 44 on a touch screen. Primary ink, secondary a 6% ink fill, tertiary bare regular text.
- */
 const CARD_BUTTON = "tako-press inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full text-[14px] leading-5 [&>svg]:shrink-0 disabled:cursor-not-allowed pointer-coarse:h-11";
 export const CARD_BUTTON_LG = `${CARD_BUTTON} h-9 px-4`;
 export const CARD_BUTTON_MD = `${CARD_BUTTON} h-8 px-3.5`;
@@ -406,12 +373,9 @@ export const cardPrimary = (size: string = CARD_BUTTON_LG): BotButton => botButt
 export const cardSecondary = (size: string = CARD_BUTTON_LG) => `${size} ${ASK_LOOK} font-medium bg-(--card-fill) text-ink enabled:hover:bg-ink/[0.1] enabled:active:bg-ink/[0.14]`;
 export const cardTertiary = (size: string = CARD_BUTTON_LG) => `${size} ${ASK_LOOK} font-normal text-ink-secondary enabled:hover:bg-ink/[0.06] enabled:hover:text-ink enabled:active:bg-ink/[0.1]`;
 
-/** A card's other answers: Deny, Cancel, Not now. */
 export const ASK_SECONDARY_BUTTON = `${ASK_BUTTON_SHAPE} ${ASK_LOOK} bg-ink/[0.07] text-ink enabled:hover:bg-ink/[0.11] enabled:active:bg-ink/[0.15]`;
-/** An extra option that should not compete with the answer: Always allow, Details. Grok's Discard: regular weight beside the medium primary. */
 export const ASK_QUIET_ANSWER = `${ASK_BUTTON_SHAPE.replace("font-medium", "font-normal")} ${ASK_LOOK} text-ink-secondary enabled:hover:bg-ink/[0.06] enabled:hover:text-ink enabled:active:bg-ink/[0.1]`;
 
-/** Grok's option row: 40 tall, a 1px clear edge, its fill and edge easing in over 140ms. */
 export const ASK_CHOICE = `tako-press-soft flex min-h-10 w-full items-center gap-2.5 rounded-[16px] border border-transparent p-[7px] pe-3 text-start text-[14px] leading-5 text-ink ${ASK_LOOK} disabled:cursor-default pointer-coarse:min-h-11`;
 
 export const ASK_CHIP = `${ASK_CONTROL} max-w-full border`;
@@ -421,11 +385,7 @@ export const ASK_CHIP_PICKED = "border-accent bg-accent/15 text-ink";
 export const ASK_SMALL_PILL = ASK_CONTROL;
 export const ASK_QUIET_BUTTON = `${ASK_SMALL_PILL} -my-1 text-ink-tertiary hover:bg-ink/[0.07] hover:text-ink-secondary`;
 
-/**
- * A card field: no line, a light tonal fill a step under the page's 8% fields (a card is already a raised surface), 48 tall
- * 40px with 14px text on desktop, 48px with 16px text on touch (a phone never zooms into it), 10px corners. Hover and focus deepen the fill a little, beside the caret. No `border` class, so the app-wide field fill
- * (styles.css) leaves it alone.
- */
+/** iOS zooms the page into a focused field with text under 16px. */
 export const CARD_FIELD =
   "h-10 rounded-[10px] bg-ink/[0.04] px-3.5 text-[14px] leading-5 pointer-coarse:h-12 pointer-coarse:text-[16px] text-ink outline-none transition-[background-color] duration-150 ease-[ease] placeholder:text-ink-tertiary hover:bg-ink/[0.06] focus:bg-ink/[0.07] disabled:opacity-60";
 
@@ -434,8 +394,6 @@ export function returnFocusToComposer(): void {
   requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-tour="composer"] textarea')?.focus());
 }
 
-/** The composer once it is drawn (the chat behind a closing screen can mount a few frames later), unless the person has
- * moved on to another field or dialog; never on a touch screen, where focus pops the keyboard over the chat. */
 export function focusComposerWhenShown(frames = 60): void {
   if (typeof requestAnimationFrame !== "function" || window.matchMedia?.("(hover: none) and (pointer: coarse)").matches) return;
   const attempt = (left: number) => requestAnimationFrame(() => {

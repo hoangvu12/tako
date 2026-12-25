@@ -9,7 +9,6 @@ import { friendlyError } from "@/lib/plain-error";
 
 // Security: nothing here ever holds a value, which no route returns. A saved secret is only ever removed.
 
-/** The Vault's saved secrets, by label and the bots that may use them. */
 export function useSavedSecrets() {
   const [secrets, setSecrets] = useState<SavedSecretSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +33,6 @@ export function useSavedSecrets() {
   return { secrets, error, load, remove };
 }
 
-/** A saved secret opened from the Vault: what it is, who may use it, and Remove (twice, like a login's Delete). */
 export function SavedSecretDialog({ secret, hint, onClose, onRemove }: { secret: SavedSecretSummary; hint: string; onClose: () => void; onRemove: () => Promise<void> }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);

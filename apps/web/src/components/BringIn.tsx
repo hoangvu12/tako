@@ -1,6 +1,3 @@
-// "Bring what you already use": what this computer holds (the one app that knows this person, then the rest), each with
-// its own Bring in, and the prompt for AIs online below it (BringPrompt): copy it, paste it there, and its answer comes in
-// when it is pasted or dropped into any chat, or saved to Downloads.
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Check, CircleAlert, Copy, ChevronDown, Laptop } from "../icons";
 import { cn } from "@/lib/cn";
@@ -29,7 +26,6 @@ const listFormat = (parts: string[]) => new Intl.ListFormat(activeLocale(), { st
 
 type RowState = "idle" | "working" | "done";
 
-/** "18 notes about you and 12 skills. Used on 4 of the last 30 days.": what it holds and how much it is really used. */
 function lineFor(find: LocalFind): string {
   const summary = amountLine(find.amount, 2);
   return find.activeDays ? t("bring.summaryDays", { summary, count: Math.min(find.activeDays, 30) }) : `${summary}.`;
@@ -74,7 +70,6 @@ function Imported() {
   );
 }
 
-/** Anything else this computer holds (Settings only): its mark, what it holds, and its own quiet Bring in. */
 function FindRow({ find, state, busy, onImport }: { find: LocalFind; state: RowState; busy: boolean; onImport: () => void }) {
   return (
     <li data-bring-find={find.id} data-bring-state={state} className="flex min-w-0 items-center gap-3 rounded-[14px] px-3 py-2.5 text-start in-data-[import-section=bring]:gap-4 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4">
@@ -93,7 +88,6 @@ function FindRow({ find, state, busy, onImport }: { find: LocalFind; state: RowS
   );
 }
 
-/** A quiet status line: a slow breath while it works, then what came in, or what went wrong. */
 function StatusLine({ state, line, ...rest }: { state: "working" | "done" | "failed"; line: string; "data-bring-run"?: string; "data-bring-notes"?: string }) {
   return (
     <p role="status" aria-live="polite" {...rest} className="place-reveal m-0 mt-3 flex items-start gap-2 px-1 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-start text-[13px] leading-[18px] text-ink-secondary">
@@ -107,27 +101,22 @@ function StatusLine({ state, line, ...rest }: { state: "working" | "done" | "fai
   );
 }
 
-/** How the bringing in is going, under what was chosen. */
 function RunLine({ run }: { run: BringRun }) {
   if (run.kind === "idle") return null;
   return <StatusLine data-bring-run={run.kind} state={run.kind === "working" ? "working" : run.failed ? "failed" : "done"} line={run.kind === "working" ? t("bring.working") : run.line} />;
 }
 
-/** The one memory source, and (for Settings) everything else here. The source the bring card named leads when it
- * still qualifies, so the page answers the card. */
 export function useBringChoice(finds: readonly LocalFind[] | null) {
   return useMemo(() => {
     const rows = finds ?? [];
     const named = rows.find((find) => find.id === bringFocus());
     const source = (named && memorySource([named])) ?? memorySource(rows);
-    // the rest by how much each is really used, then by how much it holds
     const others = rows.filter((find) => find !== source).sort((a, b) => (b.activeDays ?? 0) - (a.activeDays ?? 0) || b.score - a.score);
     return { rows, source, others, found: rows.length > 0 };
   }, [finds]);
 }
 export type BringChoice = ReturnType<typeof useBringChoice>;
 
-/** One of the three steps, its number on a soft tonal disc. */
 function How({ n, children }: { n: number; children: ReactNode }) {
   return (
     <li className="flex items-start gap-3 in-data-[import-section=bring]:gap-4">
@@ -137,9 +126,6 @@ function How({ n, children }: { n: number; children: ReactNode }) {
   );
 }
 
-/** For AIs that live online (Grok bot, ChatGPT, Claude, Gemini): three steps around a prompt to copy. Its answer comes
- * in when it is pasted or dropped here or into any chat, or saved to Downloads; the first bot's chat waits for it.
- * `folded`: below this computer's finds (Settings), it is one quiet line until asked for. */
 export function BringPrompt({ grokWaiting, folded = false, titled = false }: { grokWaiting: readonly string[]; folded?: boolean; titled?: boolean }) {
   const promptId = useId();
   const notes = useNotesHere();
@@ -208,8 +194,6 @@ export function BringPrompt({ grokWaiting, folded = false, titled = false }: { g
   );
 }
 
-/** Notes from another AI, pasted or dropped while this is open, come in here and say how it went here. Nothing behind
- * sees them: the chat box would otherwise attach a dropped file, and one Send would hand it to its model. */
 function useNotesHere(): { said: { line: string; state: "working" | "done" | "failed" } | null; over: boolean } {
   const takeNotes = useNotesIntake();
   const [said, setSaid] = useState<{ line: string; state: "working" | "done" | "failed" } | null>(null);
@@ -262,18 +246,11 @@ function upFront(others: readonly LocalFind[], source: LocalFind | null): LocalF
   return strong.length || source ? strong : others.slice(0, STEP_SHOWN);
 }
 
-/** What this computer holds, each with its own Bring in, and the prompt for AIs online below. `step`: the first run's
- * bring step, where only the strongest finds show until Show more and the prompt stays open under its own label;
- * Settings lists every find and folds the prompt to one line. */
 export function BringIn({ finds, choice, grokWaiting, run, onImport, step = false }: {
-  /** null while still looking. */
   finds: readonly LocalFind[] | null;
   choice: BringChoice;
-  /** Grok bot's bots on this computer with nothing saved yet, by name: they move through the prompt, like an AI online. */
   grokWaiting: readonly string[];
-  /** The bringing in, once started (useBringRun). */
   run: BringRun;
-  /** One app's own Bring in. */
   onImport?: (find: LocalFind) => void;
   step?: boolean;
 }) {
@@ -284,7 +261,6 @@ export function BringIn({ finds, choice, grokWaiting, run, onImport, step = fals
   const [all, setAll] = useState(!step);
   const front = all ? others : upFront(others, source);
   const hidden = others.length - front.length;
-  // the last bringing in was the source's own: it says how it went where the person is looking
   const [sourceLast, setSourceLast] = useState(false);
   const said = run.kind === "done" && sourceLast
     ? (run.known ? (run.known === 1 ? t("bring.knowDoneOne") : t("bring.knowDone", { count: run.known })) : run.line)

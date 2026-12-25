@@ -117,7 +117,6 @@ import {
 import { cn } from "../lib/cn";
 import "../styles/icon.css";
 
-/** The app's named icons. Names stay stable so callers and stored ids never change. */
 export const ICONS = {
   "alarm-clock": AlarmClock,
   archive: Archive,

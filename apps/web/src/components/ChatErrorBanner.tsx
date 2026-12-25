@@ -13,7 +13,6 @@ import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { Icon, type IconName } from "./Icon";
 import { NoticeGlyph } from "./ui/Notice";
 
-// a prompt notice: one 12/16 line above the message box on the notice tone (--color-notice), as every banner there is
 export const NOTICE_LINE = "flex items-start gap-1.5 rounded-[12px] bg-(--color-notice) px-3 py-2 text-[12px] leading-4";
 
 export function ChatNotice({ notice }: { notice: AppState["notice"] }) {
@@ -33,7 +32,6 @@ export function ChatNotice({ notice }: { notice: AppState["notice"] }) {
   );
 }
 
-/** Opens the connect flow for a send no AI could take; the note clears once one is connected, and they send again. */
 function ConnectAiButton() {
   const { dispatch } = useStore();
   const [open, setOpen] = useState(false);
@@ -46,7 +44,6 @@ function ConnectAiButton() {
   </>;
 }
 
-/** Turns on an AI the person's send found waiting, then clears the note; they send again. */
 function UseFoundAi({ found }: { found: { instanceId: string; name: string } }) {
   const { dispatch, refreshInstances } = useStore();
   const api = useDeviceApi();
@@ -65,7 +62,6 @@ function UseFoundAi({ found }: { found: { instanceId: string; name: string } }) 
   );
 }
 
-// the error tray: one coloured glyph, a 14/20 title, quiet words and ink pill actions on the notice tone, no line
 const CARD = "flex items-start gap-2.5 rounded-[14px] border border-transparent bg-(--color-notice) px-3 py-2.5 text-[13px] leading-[18px] text-ink";
 export const CARD_ACTION = "ui-button ui-button-sm ui-button-pill border-transparent bg-ink/[0.06] text-ink hover:bg-ink/[0.1]";
 
@@ -119,7 +115,6 @@ export function ChatErrorBanner({ message, onDismiss, botId }: { message: string
 
 function RefusedSendCard({ reason, botId, onDismiss }: { reason: FailedReplyReason; botId?: string; onDismiss: () => void }) {
   const { state, dispatch } = useStore();
-  // it was about this chat's bot as it was set: another chat, or a model picked since, leaves nothing to fix here
   const selection = state.bots.find((bot) => bot.id === botId)?.modelSelection;
   const setAs = `${botId ?? ""}/${selection?.instanceId ?? ""}/${selection?.model ?? ""}`;
   const shownFor = useRef(setAs);

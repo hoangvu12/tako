@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// Pages get the bridge the real preload builds for them and the capabilities the real builder reports.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -70,7 +69,6 @@ function desktopApp(platform: Platform, page: "this-computer" | "a-server"): { b
   const capabilities = desktopCapabilities({ platform, remote: page === "a-server", env: {}, homeDir: "/Users/ada" });
   return { bridge: bridge!, desktop: { capabilities, ready: true } };
 }
-/** Another server the person chose, open as the window's server: main answers place:page for it. */
 function chosenServer(platform: Platform) {
   let bridge: Bridge | undefined;
   const heard = new Set<(event: unknown, line: unknown) => void>();
@@ -278,7 +276,6 @@ describe("calling a bot off the Mac", () => {
     await firstLiveCall();
   });
 
-  // Windows listens on its own speech engine since 92025211a; Fish Audio is how Linux listens
   it("on This computer in the win32 app with no Fish Audio key, Take turns is on and listening stays on this computer", () => {
     open(desktopApp("win32", "this-computer"));
     chat(THIS_COMPUTER);

@@ -123,8 +123,6 @@ export function codexDeviceLink(value: string | null): string | null {
 
 const chatgptButton = "flex w-full items-center justify-center gap-2 rounded-lg border border-black/20 bg-white px-3 py-2 text-[13px] font-semibold text-black hover:opacity-85 disabled:opacity-50";
 
-/** `opened`: false when the page this sign-in opened by itself was blocked (a plain browser tab); `onOpen` hears the
- * person open it from here. */
 export function DeviceSignInProgress({ auth, browserPkce = false, provider = "codex", opened = true, onOpen }: { auth: DeviceSignInStatus; browserPkce?: boolean; provider?: DeviceSignInProvider;
   opened?: boolean; onOpen?: () => void }) {
   const { state: codeCopy, copy: copyCode } = useCopyFeedback(auth.userCode ?? "");
@@ -178,7 +176,6 @@ export function DeviceSignInProgress({ auth, browserPkce = false, provider = "co
   );
 }
 
-/** `autoStart` begins at once; `onDone` hears the outcome so an account list can close the panel. */
 export function DeviceSignIn({ instanceId, browserPkce = false, provider = "codex", autoStart = false, onDone }: {
   instanceId: string;
   browserPkce?: boolean;

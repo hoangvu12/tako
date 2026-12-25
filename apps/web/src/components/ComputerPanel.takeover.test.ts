@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// Take control where the person watches: the real panel, its real control requests, a stand-in for the live desktop.
 import { createElement, useEffect, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -9,7 +8,6 @@ import type { Action, AppState, Bot, InstanceInfo } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
   held: false,
-  /** Whether a take with a lease gets it: false plays a hold someone else already has. */
   owned: true,
   controls: [] as Array<{ action?: string; controlLeaseId?: string }>,
   posts: [] as string[],
@@ -19,7 +17,6 @@ const fixture = vi.hoisted(() => ({
   onReport: undefined as undefined | ((report: unknown) => void),
   cloudState: "running" as "running" | "stopped",
   statusReads: 0,
-  /** holds the status reply back, as a slow first status does */
   statusGate: null as null | Promise<void>,
   surface: "cloud" as "cloud" | "browser",
   live: null as null | { target: string; expanded: boolean; onUnreachable: () => void; viewOnly?: boolean; onReadyChange?: (ready: boolean) => void; onTakeControl?: () => void; onOpenPreview?: () => void; onHandBack?: () => void },
@@ -37,7 +34,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 }));
 vi.mock("./LiveDesktop", () => ({
   LiveDesktop: (props: { target: string; expanded: boolean; onUnreachable: () => void; viewOnly?: boolean; onReadyChange?: (ready: boolean) => void; onTakeControl?: () => void; onOpenPreview?: () => void; onHandBack?: () => void; waking?: (expanded: boolean) => ReactNode }) => {
-    // like the real one, it shows the panel's waking view until its first frame
     const [ready, setReady] = useState(fixture.ready);
     const report = (value: boolean) => { setReady(value); props.onReadyChange?.(value); };
     fixture.live = { ...props, onReadyChange: report };
@@ -144,7 +140,6 @@ const enlarge = async () => {
 };
 const liveDesktop = () => document.querySelector<HTMLElement>("[data-live-desktop]");
 const shownLive = () => vi.waitFor(() => expect(liveDesktop(), "the live desktop must replace the picture, here").not.toBeNull());
-/** What the server's broadcast does to every open view. */
 const heldElsewhere = (held: boolean) => {
   state = { ...state, computerControl: { ...state.computerControl, scout: { held, helpReason: null } } };
   if (root) draw();
@@ -351,7 +346,6 @@ describe("taking control of other computers", () => {
     fixture.cloudState = "stopped";
     let release!: () => void;
     fixture.statusGate = new Promise((resolve) => { release = resolve; });
-    // Auto, the place the server resolves to the bot's own cloud computer
     await open(makeBot({ busy: false }));
     expect(fixture.statusReads).toBe(1);
     const card = document.querySelector<HTMLButtonElement>("[data-inline-computer] button[aria-label='Wake computer']");
@@ -360,7 +354,6 @@ describe("taking control of other computers", () => {
     expect(document.body.textContent).not.toMatch(/browser only|Checking/);
     flushSync(() => card!.click());
     await settle();
-    // the waking mascot shows at once, and nothing is asked of the server before it knows the place
     expect(document.querySelector("[data-computer-waking]")).not.toBeNull();
     expect(fixture.posts).toEqual([]);
     release();

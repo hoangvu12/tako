@@ -39,7 +39,6 @@ export interface PreviewImage {
   downloadName?: string;
   openUrl?: string;
   path?: string;
-  /** The picture's own size when known before it loads; its box is reserved from this. */
   size?: MediaSize;
 }
 
@@ -127,7 +126,6 @@ export async function requestMessageFile(
   return response;
 }
 
-/** The error code a message file request fails with when the file or its message is no longer there. */
 export const FILE_GONE = "gone";
 export const fileGone = (reason: unknown) => (reason as { code?: unknown } | null)?.code === FILE_GONE;
 
@@ -374,9 +372,7 @@ export function AttachmentThumbnail({
   label?: string;
   onSize?: (size: { width: number; height: number }) => void;
   onLoaded?: (loaded: boolean) => void;
-  /** A caller that sized the box itself says how the picture fills it; otherwise unknown sizes letterbox. */
   fit?: "cover" | "contain";
-  /** A box the caller reserved itself (it wins over the thumbnail's own). */
   style?: React.CSSProperties;
 }) {
   // Callers key this by src: resetting in an effect races a cached image's onLoad, which can fire before the effect
@@ -385,7 +381,6 @@ export function AttachmentThumbnail({
   const [state, setState] = useState<"loading" | "ready" | "failed">(warm ? "ready" : "loading");
   const [attempt, setAttempt] = useState(0);
   const [outsideWorkspace, setOutsideWorkspace] = useState(false);
-  // decided once, before any byte: a size learned on load never reshapes a box already on screen
   const [box] = useState(() => reservedAspect(image.size ?? knownImageSize(image.src)));
 
   return (
@@ -513,10 +508,8 @@ export function AttachedImageGallery({
   );
 }
 
-/** grok's single inline image: as wide as the picture up to 560px, never taller than 200px. */
 export const MARKDOWN_IMAGE = { maxWidth: 560, maxHeight: 200 } as const;
 
-/** The box an inline image keeps from first paint to load: its own shape when known, else 560 by at most 200, letterboxed. */
 export function markdownImageBox(size: MediaSize | undefined): { width: string; aspectRatio: string; maxHeight: number; known: boolean } {
   const { ratio, known } = reservedAspect(size, 4 / 3, [0.2, 5]);
   const width = known ? Math.min(size!.w, MARKDOWN_IMAGE.maxWidth, Math.round(MARKDOWN_IMAGE.maxHeight * ratio)) : MARKDOWN_IMAGE.maxWidth;
@@ -649,7 +642,6 @@ export function MarkdownImagePreview({
   );
 }
 
-/** The coloured band at the foot of grok's file glyph, by the kind of document. */
 function fileBand(name: string): string {
   const ext = name.split(".").at(-1)?.toLowerCase() ?? "";
   if (ext === "pdf") return "#fb2b3e";
@@ -671,7 +663,6 @@ export function FileGlyph({ name }: { name: string }) {
   );
 }
 
-/** Grok's file card: a white 72px card with a small paper glyph, the name with its extension kept, and a round action. */
 function FileCard({ file, message, save, preview, retryable, className }: {
   file: TranscriptFileAttachment;
   message: MessageAttachmentContext;
@@ -709,7 +700,6 @@ export function AttachedFileChip({ file, message, linked = false, compact = fals
   message?: MessageAttachmentContext;
   linked?: boolean;
   compact?: boolean;
-  /** Simple mode's transcript: grok's white file card. */
   card?: boolean;
   className?: string;
 }) {

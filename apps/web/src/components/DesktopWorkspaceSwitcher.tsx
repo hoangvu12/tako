@@ -23,7 +23,6 @@ export function useWorkspacePlace() {
     let alive = true;
     const read = () => void bridge?.state().then((state) => { if (alive) setCurrent(state); }).catch(() => {});
     read();
-    // Main's word that a place changed (its colour, say): the switcher's dot follows.
     const off = bridge?.onChanged?.(read);
     return () => { alive = false; off?.(); };
   }, [bridge]);

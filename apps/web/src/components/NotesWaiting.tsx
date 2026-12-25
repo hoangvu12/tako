@@ -1,7 +1,3 @@
-// Notes from another AI, as the chat takes them: pasted or dropped into any chat, and one quiet card above the first
-// bot's message box while they are on their way. When they come (from Downloads, a drop or a paste) that card says so
-// for a few seconds and goes; the first bot says it got them, works through them on its working row, and ends with its
-// summary. Nothing about the import is ever said inside the message box.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleAlert, X } from "../icons";
 import type { LocaleKey } from "@/locales";
@@ -16,8 +12,6 @@ import { ELEVATED_FLOAT } from "./elevated";
 
 export type NotesSay = (line: string, state: "working" | "done" | "failed") => void;
 
-/** Takes a pasted or dropped block. A chat passes no `say`: the card above its message box and the first bot's chat
- * say how it goes. A screen of its own (the bring step) passes `say` to hear "bringing in…", then the outcome. */
 export function useNotesIntake() {
   const { state, dispatch } = useStore();
   const firstBotId = myDefaultBot(state.bots)?.id ?? null;
@@ -31,7 +25,6 @@ export function useNotesIntake() {
     }
     if (say) say(t("composer.notes.working"), "working");
     else noteArrival(via, here);
-    // in a chat, that chat's bot says how it goes; a screen of its own leaves it to the first bot
     const chatBotId = say ? null : here;
     void importNotes(text, { bots: state.bots, aboutMe: state.config?.profile?.aboutMe ?? "", firstBotId, chatBotId, dispatch }, { via })
       .then((outcome) => say?.(notesOutcomeLine(outcome), outcome.failed.length || outcome.lost?.length ? "failed" : "done"),
@@ -39,9 +32,6 @@ export function useNotesIntake() {
   }, [state.bots, state.config?.profile?.aboutMe, firstBotId, dispatch]);
 }
 
-/** While the prompt's answer may still come, Downloads is checked every few seconds for the tako-notes.md it
- * asks for, and a new one comes in by itself, with the first bot's note saying so. Only on the desktop app's own
- * computer; never before the prompt was copied. Paste and drop still work the whole time. */
 export function useNotesFromDownloads() {
   const { state, dispatch } = useStore();
   const firstBotId = myDefaultBot(state.bots)?.id ?? null;
@@ -61,8 +51,6 @@ export function useNotesFromDownloads() {
   }, [local]);
 }
 
-/** One reminder 15 minutes after the prompt was copied, while its answer hasn't come: a system notification that opens
- * the first bot's chat. Without permission for one, the waiting line in that chat is the reminder. */
 export function useNotesReminder() {
   const { state, dispatch } = useStore();
   const waiting = useNotesWaiting();
@@ -86,16 +74,12 @@ const GOT: Record<NotesVia, LocaleKey> = { downloads: "composer.notes.got.downlo
 const cardClass = cn("mb-2 flex items-center gap-2 rounded-[14px] py-1.5 pe-1.5 ps-3 text-[13px] leading-[18px] text-ink-secondary", ELEVATED_FLOAT);
 const xClass = "grid size-7 shrink-0 place-items-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
 
-/** Above the message box: while notes are on their way (first bot's chat only), "waiting" with the prompt again and a
- * way to stop; a notes file already in Downloads before the prompt was copied, offered; once they come into this chat,
- * that they came, for a few seconds, then nothing. */
 export function NotesWaitingLine({ botId }: { botId: string | undefined }) {
   const { state, dispatch } = useStore();
   const waiting = useNotesWaiting();
   const arrival = useNotesArrival();
   const offered = useNotesOffer();
   const first = myDefaultBot(state.bots);
-  // while the first bot works through them, its chat says how it goes: no waiting card under that
   const working = useNotesWork(first?.id);
   const [copied, setCopied] = useState(false);
   useEffect(() => {

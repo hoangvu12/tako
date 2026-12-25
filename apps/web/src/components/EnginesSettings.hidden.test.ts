@@ -101,7 +101,6 @@ describe("disconnecting a provider", () => {
   it("asks first, then leaves it out of every list", async () => {
     flushSync(() => root.render(createElement(DisconnectProvider, { instance: instance({}) })));
     const button = host.querySelector<HTMLButtonElement>('[data-disconnect-engine="grok"]')!;
-    // two keys of one provider each have a Disconnect a screen reader tells apart
     expect(button.getAttribute("aria-label")).toBe("Disconnect Grok");
     flushSync(() => button.click());
     expect(fixture.calls).toEqual([]);
@@ -228,7 +227,6 @@ describe("a provider's own page in Settings", () => {
       });
       expect(opened).toEqual([{ id: "engine:antigravity-college", title: "College" }]);
 
-      // Re-render on the navigated page and verify Google paste-code sign-in starts automatically.
       flushSync(() => root.render(renderAt()));
       await settle();
 

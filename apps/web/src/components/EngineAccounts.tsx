@@ -18,7 +18,6 @@ import { Card as RowsCard, FormDialog, FormField, NavRow, RowMark, rowCls } from
 import { textFieldCls } from "./ui/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 
-/** Providers whose accounts are listed together on one card, each signed in on its own. */
 export type AccountGroup = "claude" | "chatgpt";
 
 export function accountGroupOf(instance: InstanceInfo): AccountGroup | null {
@@ -38,7 +37,6 @@ function accountState(instance: InstanceInfo): AccountState {
 
 const ADD_ACCOUNT: Record<AccountGroup, LocaleKey> = { claude: "accounts.addClaude", chatgpt: "accounts.addChatgpt" };
 
-/** What an account's menu offers. Only accounts added here can be removed; each provider's first account stays. */
 export function accountActions(group: AccountGroup, instance: InstanceInfo): { signOut: boolean; remove: boolean } {
   return {
     signOut: accountState(instance) === "signedIn" && instance.authentication?.signOut === true && instance.snapshot.account?.method !== "api-key",
@@ -46,7 +44,6 @@ export function accountActions(group: AccountGroup, instance: InstanceInfo): { s
   };
 }
 
-/** Why the account can't be removed yet: bots run on it, or new bots start on it. Null when nothing does. */
 export function accountInUse(
   instance: Pick<InstanceInfo, "instanceId">,
   bots: ReadonlyArray<{ modelSelection: { instanceId: string } }>,
@@ -57,7 +54,6 @@ export function accountInUse(
   return defaultModel?.instanceId === instance.instanceId ? t("accounts.newBotModel") : null;
 }
 
-/** Ready while any account can run a turn: the same rule a single provider card uses. */
 export function accountsReady(accounts: InstanceInfo[]): boolean {
   return accounts.some(engineReady);
 }
@@ -95,7 +91,6 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
     try {
       const path = `/api/instances/${encodeURIComponent(instance.instanceId)}${action === "signOut" ? "/auth/sign-out" : ""}`;
       const { instances } = await api(path, action === "signOut" ? { method: "POST" } : { method: "DELETE" });
-      // The response is the confirmed state: a second request could fail and leave a stale row.
       if (Array.isArray(instances)) dispatch({ type: "instances", instances });
       else await refreshInstances().catch(() => {});
     } catch (cause) {
@@ -220,7 +215,6 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
           {group === "claude"
             ? <>
               <ClaudeSignIn instanceId={instance.instanceId} autoStart onDone={onSignInDone} />
-              {/* the terminal way, as one row: the command with copy (and open, where a terminal can be) */}
               {instance.claudeAccount?.signInCommand && <CommandRow command={instance.claudeAccount.signInCommand} actionLabel={t("engineSetup.openSignIn")} compact />}
             </>
             : <DeviceSignIn instanceId={instance.instanceId} provider="codex" browserPkce={instance.authentication?.method === "browser-pkce"} autoStart onDone={onSignInDone} />}
@@ -233,7 +227,6 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
   );
 }
 
-/** Names a new account and hands its id back, so the caller can start its sign-in at once. */
 export function AddAccount({ label, endpoint, extra, folder: offerFolder = false, onAdded }: {
   label: string;
   endpoint: string;
@@ -298,7 +291,6 @@ export function AddAccount({ label, endpoint, extra, folder: offerFolder = false
   );
 }
 
-/** One card for a provider's accounts: who is signed in, one button for whoever is not, and one way to add another. */
 export function AccountsCard({ group, accounts, advanced }: { group: AccountGroup; accounts: InstanceInfo[]; advanced?: ReactNode }) {
   const [signingIn, setSigningIn] = useState<string | null>(null);
   const primary = accounts[0]!;

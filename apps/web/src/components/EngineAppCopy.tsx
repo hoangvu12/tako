@@ -1,5 +1,4 @@
 // An engine whose CLI runs the copy Tako installed: the person's terminal does not reach it, so it is
-// finished here, never with a terminal step.
 import { Check, KeyRound, X } from "../icons";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { dismissAppCopySwitch, useAppCopySwitch } from "@/state/engine-install";
@@ -10,7 +9,6 @@ import { SetupFrame, SetupHead } from "./EngineSetupFrame";
 import { keyForInstance } from "./keys/key-catalog";
 import { openKeySettings } from "./keys/key-focus";
 
-/** After an install pointed this engine at the app's own copy: says so on its card, Ready or not, until dismissed. */
 export function AppCopyNotice({ instance, className }: { instance: InstanceInfo; className?: string }) {
   if (!useAppCopySwitch(instance.instanceId)) return null;
   return (
@@ -30,7 +28,7 @@ export function AppCopyNotice({ instance, className }: { instance: InstanceInfo;
   );
 }
 
-/** Installed but not signed in. Only OpenCode ships such a build today, and its free models need no account. */
+/** Only OpenCode ships such a build today, and its free models need no account. */
 export function AppCopySetup({ instance, className, unframed, rows }: { instance: InstanceInfo; className?: string; unframed: boolean; rows: boolean }) {
   const { dispatch } = useStore();
   return (

@@ -27,7 +27,6 @@ export function PlaceSetup({ onClose, start, choices, onServer, connect }: {
   const server = choices ? choices.link || choices.address === true : true;
   const first = !server;
   const [view, setViewNow] = useState<View>(start ?? (connect ? "server" : first ? "choose" : "server"));
-  // which side the step came from, so it slides in from there
   const [from, setFrom] = useState<"next" | "back">("next");
   const setView = (next: View) => { setFrom(depth(next) < depth(view) ? "back" : "next"); setViewNow(next); };
   const back = (to: View) => () => setView(to);
@@ -44,7 +43,6 @@ export function PlaceSetup({ onClose, start, choices, onServer, connect }: {
   </RailSheet>;
 }
 
-/** A command on an inset strip, all of it shown, with its copy button: a short one on one line, a long one wrapped. */
 function CopyLine({ text, label }: { text: string; label: string }) {
   const { state, copy } = useCopyFeedback(text);
   const oneLine = text.length <= 64;
@@ -62,7 +60,6 @@ export function OwnServerSetup({ inline, title, onBack, onClose }: { inline?: bo
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ field: "address" | "code" | null; text: string } | null>(null);
-  // a whole pairing link carries its code
   const linked = /#code=/.test(address);
   const submit = async (event: FormEvent) => {
     event.preventDefault();

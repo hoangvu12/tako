@@ -21,7 +21,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 const { FailedReplyCard } = await import("./FailedReplyCard");
 const { trailingRows } = await import("@/lib/failed-reply");
 
-// failures older than a day leave the card, so these rows are recent
 const T0 = Date.now();
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

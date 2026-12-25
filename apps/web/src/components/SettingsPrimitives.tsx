@@ -8,7 +8,6 @@ import { KeptChoices } from "./KeptRows";
 import { rowCls, rowEndCls, RowMark, RowText } from "./ListRows";
 import { useSpot } from "./settings-spot";
 
-/** The panel's card: white, 12px corners on a half-pixel edge, 4px in, its rows drawing their own hover pill. */
 export const SIMPLE_CARD = "flex flex-col rounded-[12px] border-[0.5px] border-transparent bg-composer p-1";
 export const SIMPLE_BUTTONS = cn(
   "[&_.ui-button]:h-8 [&_.ui-button]:gap-1 [&_.ui-button]:rounded-full [&_.ui-button]:border-0 [&_.ui-button]:px-3 [&_.ui-button]:py-1.5 [&_.ui-button]:text-[13px] [&_.ui-button]:leading-[18px] [&_.ui-button]:tracking-[0.015em] [&_.ui-button]:font-normal [&_.ui-button]:whitespace-nowrap [&_.ui-button]:transition-[background-color,color] [&_.ui-button]:duration-[120ms] [&_.ui-button]:ease-[ease-out]",
@@ -27,7 +26,6 @@ export function Switch({
 }: Omit<ComponentProps<"button">, "children" | "role" | "aria-checked"> & { checked: boolean }) {
   const { checked, disabled, busy, onClick } = useOptimisticSwitch(owned, ownedDisabled, ownedClick);
   const room = useRef<HTMLButtonElement>(null);
-  // where the device draws its own switch, this button is its room: unseen, and pressed for it so every owner's click runs
   const system = useSystemControl(room, { kind: "switch", on: checked, disabled, label: props["aria-label"] }, (on) => { if (on !== checked) room.current?.click(); });
   return (
     <button
@@ -43,7 +41,6 @@ export function Switch({
       data-ui-toggle=""
       className={cn(
         "group/switch relative cursor-pointer h-6 w-11 shrink-0 rounded-full transition-colors enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none",
-        // a thumb's target on touch: 44px tall around the track, without moving anything
         "pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1.5 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-['']",
         "in-data-[settings-look=simple]:h-5 in-data-[settings-look=simple]:w-8 in-data-[settings-look=simple]:transition-[background-color] in-data-[settings-look=simple]:duration-[120ms] in-data-[settings-look=simple]:ease-[ease] in-data-[settings-look=simple]:enabled:hover:brightness-100",
         "in-data-[settings-look=simple]:shadow-none in-data-[settings-look=simple]:outline-none in-data-[settings-look=simple]:focus-visible:outline-2 in-data-[settings-look=simple]:focus-visible:outline-offset-1 in-data-[settings-look=simple]:focus-visible:outline-focus",
@@ -65,8 +62,6 @@ export function Switch({
   );
 }
 
-/** Outside Settings, a padded card with its title inside. In Settings (data-settings-look=simple), Grok's anatomy: the title
- * becomes the small group label over a white card that holds the rest. */
 export function Card({
   title,
   subtitle,

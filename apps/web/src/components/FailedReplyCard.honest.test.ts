@@ -28,7 +28,6 @@ fixture.instances = [{ instanceId: "claude", driverKind: "claudeAgent", displayN
   models: { default: "sonnet", options: [{ id: "sonnet", label: "Sonnet" }] } } as InstanceInfo];
 fixture.bots = [{ id: "echo", name: "Echo", modelSelection: { instanceId: "claude", model: "sonnet" } } as Bot];
 
-// no_ai closes by itself once the bot answers on an AI of its own, as here; its card has its own test
 const REASONS: Array<FailedReplyReason | undefined> = [undefined, "signed_out", "credits", "usage_limit", "rate_limit", "overloaded", "timeout",
   "model_not_found", "bad_request", "context", "provider_down", "cli_missing", "cli_exit"];
 const RAW_CAUSES = [
@@ -72,7 +71,6 @@ describe("a failure card, whatever the engine said", () => {
             const { card, title, plain, buttons } = await show(cause, reason, group, onRetry);
             const at = `${reason ?? "no reason"} / ${group ? "group" : "direct"} / ${onRetry ? "retry" : "no retry"} / ${cause.slice(0, 40)}`;
             if (!card) { problems.push(`${at}: no card`); continue; }
-            // a usage limit is a calm notice that says until when, never an error
             const limit = reason === "usage_limit";
             if (card.getAttribute("role") !== (limit ? "status" : "alert")) problems.push(`${at}: ${limit ? "not a notice" : "not an error card"}`);
             if (!(limit ? /^Claude hit its limit/ : /failed to respond|couldn't respond/).test(title)) problems.push(`${at}: title "${title}"`);

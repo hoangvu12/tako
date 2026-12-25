@@ -1,4 +1,3 @@
-// The add-a-place sheet's frame and its choice cards (the sheet itself is PlaceSetup.tsx).
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import { cn } from "@/lib/cn";
@@ -21,8 +20,6 @@ export function Choice({ icon, title, sub, onClick, kind, tag, art = false }: { 
 
 const FOCUSABLE = "button:not([disabled]):not([tabindex='-1']), input:not([disabled]):not([tabindex='-1']), [href], [tabindex='0']";
 
-/** The sheet over the app, like the buying sheet's: Escape and Close close it, Tab stays in it, focus goes back after. */
-/** `above`: over the full-screen places picker (z-[60]), which stays up behind it so closing returns there */
 export function RailSheet({ above = false, focusKey, onClose, children }: { above?: boolean; focusKey: string; onClose: () => void; children: ReactNode }) {
   const sheet = useRef<HTMLDivElement>(null);
   useEffect(() => {

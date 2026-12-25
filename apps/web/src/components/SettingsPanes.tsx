@@ -66,7 +66,6 @@ import {
 export type Has = (id: AppSettingsSection) => boolean;
 export type RemoteAccessCards = Record<"phones" | "elsewhere", ReactNode>;
 
-/** A row that opens one of its pane's pages. */
 function PageRow({ page, title, value, hint, ...rest }: { page: string; title: string; value?: ReactNode; hint?: ReactNode; "data-settings-open"?: string }) {
   const sub = useSubPage();
   return <NavRow {...rest} data-panel-page={page} title={title} value={value} hint={hint} onClick={() => sub.open(page, title)} />;
@@ -96,7 +95,6 @@ export function AccountRows() {
   );
 }
 
-/** Grok's Accent select. Here it decides whether your messages wear the bot's colour. */
 export function AccentRow() {
   const bot = useColorUserBubbles();
   return (
@@ -112,7 +110,6 @@ export function AccentRow() {
   );
 }
 
-/** The Halloween look's bats and hats, while that look is on. */
 function DressUpRow() {
   const dressed = useDressUp();
   if (resolveSkin(useSkinChoice()) !== "halloween") return null;
@@ -179,7 +176,6 @@ export function GeneralPane({ has }: { has: Has }) {
   );
 }
 
-/** Grok's Import row: what it brings and Start Import, which opens the import page. */
 function ImportRow() {
   const sub = useSubPage();
   return (
@@ -189,7 +185,6 @@ function ImportRow() {
   );
 }
 
-/** Phone pairing and the paired devices' access, all on the pane: the code to scan or type first, then the phones. */
 export function TextingPane({ has, remoteAccess }: { has: Has; remoteAccess: RemoteAccessCards }) {
   const { at } = useSubPage();
   const advanced = at === PHONE_ADVANCED_PAGE;
@@ -197,8 +192,6 @@ export function TextingPane({ has, remoteAccess }: { has: Has; remoteAccess: Rem
   return <PhonePaneBody advanced={advanced}>{remoteAccess.phones}</PhonePaneBody>;
 }
 
-/** The phone pane's parts (the code, the phones, the computer's own link) each load on their own: the pane shows once
- * they have, so nothing appears and moves the rows under it on open. */
 function PhonePaneBody({ advanced, children }: { advanced: boolean; children: ReactNode }) {
   const block = useRef<HTMLDivElement>(null);
   const shown = useSettledReveal(block);
@@ -233,7 +226,6 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
   );
 }
 
-/** Grok's Vault: the logins bots sign in with, and 1Password. */
 export function VaultPane() {
   return <>
     <LoginsSettings />
@@ -250,7 +242,6 @@ function ServerUpdatesRow() {
   const action = entry.phase === "available" ? t("settings.simple.updates.seeRelease")
     : entry.phase === "reload" ? t("settings.simple.updates.reload")
       : entry.phase === "checking" ? t("common.checking") : t("settings.updates.check");
-  // beside this app's own row (another server's page) it is named as the server, so the two never read alike
   const other = showsOtherServer();
   const title = entry.check && other ? t("settings.updates.serverVersion", { version: entry.check.current })
     : other ? t("settings.updates.server") : versionTitle();
@@ -307,8 +298,6 @@ const ADVANCED_HINTS: Record<AdvancedPage, LocaleKey> = {
   backups: "settings.hint.backups",
 };
 
-/** The first screen of Advanced: its switches (off is normal mode), then the rarer pages and the archived bots while
- * there are any. */
 export function AdvancedIndex({ pages, onOpen }: { pages: readonly AdvancedPage[]; onOpen: (page: AdvancedPage) => void }) {
   const { state } = useStore();
   const [archivedOpen, setArchivedOpen] = useState(false);
@@ -359,7 +348,6 @@ export function UsagePane({ has }: { has: Has }) {
     <>
       <ProviderSummary limits={limits} />
       {has("usage") && <AdminOnly note="settings.adminOnly.usage"><BatteryCard version={0} /><UsageGraph /></AdminOnly>}
-      {/* no limits yet: one quiet line in the same card as the breakdown, never a greyed-out row */}
       <RowsCard label={t("settings.docs.usageMore")} data-settings-block={showsFigures ? undefined : "usage"}>
         {showsFigures ? <UsageDisplayRow /> : <ItemRow title={t("settings.usage.empty.title")} hint={t("settings.s2.usage.emptyHint")} />}
         {has("usage") && <PageRow page="breakdown" title={t("settings.usage.breakdown")} hint={t("settings.hint.breakdown")} />}
@@ -372,7 +360,6 @@ function BackupsPage() {
   return <div data-settings-block="backups" className="flex flex-col gap-5"><AdminOnly><WorkspaceBackupSettings /></AdminOnly></div>;
 }
 
-/** Model providers and their sign-ins and API keys: what every bot's model picker draws from. */
 export function ModelsPane({ has, connections }: { has: Has; connections: ReactNode }) {
   const { at } = useSubPage();
   if (at === "keys") return <div data-settings-block="connections" className="contents"><AdminOnly>{connections}</AdminOnly></div>;

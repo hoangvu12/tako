@@ -83,7 +83,6 @@ export function CompanionSection() {
   ].filter((route): route is { label: string; value: string } => Boolean(route));
   const problem = c.error ?? state.error;
 
-  // the connection's own page: Pair over Tailscale or Wi-Fi draws the pairing flow here, above the rows, and goes to it
   if (advancedPage) {
     return (
       <>

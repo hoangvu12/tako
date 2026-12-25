@@ -53,7 +53,6 @@ export function crossBotAttentionThreads(bots: Bot[], queued: Record<string, unk
   return orderedSidebarThreads(flat, "").map(({ botId, botName, ...task }): AttentionThread => ({ botId, botName, task }));
 }
 
-/** One row per bot: entries arrive most urgent first, so each bot keeps its most urgent conversation. */
 export function attentionByOwner(entries: readonly AttentionThread[]): AttentionThread[] {
   const seen = new Set<string>();
   return entries.filter((entry) => !seen.has(entry.botId) && Boolean(seen.add(entry.botId)));

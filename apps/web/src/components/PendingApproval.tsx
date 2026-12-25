@@ -136,12 +136,10 @@ function label(pending: Pending): string {
 
 const COMMAND_TOOLS = new Set(["Bash", "shell", RUN_COMMAND_TOOL]);
 
-/** The card's question without the asker's name, which its titlebar already shows: "Wants to send an email". */
 export function questionUnderName(line: string, name: string | undefined): string {
   return name && line.startsWith(`${name} `) ? upperFirst(line.slice(name.length + 1)) : line;
 }
 
-/** A command or structured input reads in mono; a message, an email or a note reads as prose. */
 function readsAsCode(tool: string, text: string): boolean {
   return COMMAND_TOOLS.has(tool) || /^\s*[[{]/.test(text);
 }
@@ -160,8 +158,6 @@ function macReason(tool: string, detail: string): { what: string; reason: string
   return { what: lines.slice(0, -1).join("\n"), reason: lines.at(-1)! };
 }
 
-/** What will happen, in plain words; the command shown whole when it is what will run, and everything the card holds
- * behind Details. */
 function approvalWords(pending: Pending, botName?: string): { line: string; summary?: string; inline?: string; detail: string } {
   const card = pending.message.card;
   const outbound = card ? outboundSummary(card) : undefined;
@@ -177,7 +173,6 @@ function approvalWords(pending: Pending, botName?: string): { line: string; summ
   if (card?.settingsChange) return { line: settingsTitle(card.settingsChange, settingWords([])), detail: "" };
   const askLine = askFirstLine(card, botName ?? t("approval.someone"));
   if (askLine) return { line: askLine, inline: detail, detail };
-  // a connected app's call reads as what it does; its raw input folds behind Details
   const appLine = appActionLine(card);
   if (appLine) return { line: appLine, detail };
   if (card?.mcpRequest) return { line: card.title, inline: detail, detail };
@@ -188,7 +183,6 @@ function approvalWords(pending: Pending, botName?: string): { line: string; summ
   return { line: botName ? t("approval.card.namedWantsTo", { name: botName, action: lowerFirst(action) }) : label(pending), inline: detail, detail };
 }
 
-/** Grok's permission card: who asks in the titlebar, the question, the command in a quiet block, three answers. */
 export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   pending,
   pager,
@@ -203,7 +197,6 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   bot?: Bot;
   pager?: ReactNode;
   botName?: string;
-  /** The bot that asks, whose face leads the card. */
   asker?: Asker;
   askerNamedAbove?: boolean;
   actions?: ReactNode;
@@ -328,7 +321,6 @@ export function PendingApprovalActions({
   bot?: Bot;
   onCancelTurn: () => void;
   part?: "primary" | "more";
-  /** Marks each answer for the surface that shows it, as data-<tag>-action. */
   tag?: string;
   allowAll?: AllowAll;
   arrowSpace?: "inside" | "beside";
@@ -367,7 +359,6 @@ export function PendingApprovalActions({
       onError: (_, showBanner) => answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner),
     });
 
-  // grok's permission answers: Allow once in ink, Always allow a quiet fill, Deny bare text, all 32px
   const allow = cardPrimary(CARD_BUTTON_MD);
   const marked = (action: string) => (tag ? { [`data-${tag}-action`]: action } : {});
   const showPrimary = part !== "more";

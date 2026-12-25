@@ -14,19 +14,13 @@ import { Icon } from "./Icon";
 import { useDialogKeys } from "./ui/GrokDialog";
 import "./computer-fullscreen.css";
 
-/** The pill under the screen, as grok's control bar: watching with Take control; in control with I'm done when the bot
- * asked for the person's hands (`asked`), else Stop. A screen that can only be watched shows the status alone. */
 export type ScreenControl =
   | { held: false; onTake?: () => void; busy?: boolean; /** Take control is on its way: a spinner holds the label's place. */ pending?: boolean }
   | { held: true; onDone: () => void; asked?: boolean; busy?: boolean };
 
-// grok's control row under the frame
 const BAR = 52;
-// grok's computer-watch-hint: how long a click on a watched screen keeps pointing at Take control
 export const WATCH_HINT_MS = 2500;
 
-/** A click on a screen being watched pulses Take control and says so to screen readers, until WATCH_HINT_MS after the
- * last click. */
 function useWatchHint(active: boolean) {
   const [hint, setHint] = useState<{ count: number; shown: boolean }>({ count: 0, shown: false });
   useEffect(() => {
@@ -38,8 +32,6 @@ function useWatchHint(active: boolean) {
   return { count: hint.count, shown, bump: () => setHint((previous) => ({ count: previous.count + 1, shown: true })) };
 }
 
-/** Grok's full computer view: the bot's screen on a dark cover, Exit fullscreen in the top right, and the control pill
- * under the frame. Without a frame it shows `note` (waking up, connecting, or what is in the way). */
 export function ComputerFullscreen({
   label,
   bot,
@@ -65,7 +57,6 @@ export function ComputerFullscreen({
   label: string;
   bot?: BotAvatarProps["bot"];
   name?: string;
-  /** The screen's width over its height, so the frame meets it edge to edge; bot desktops are 16:10. */
   aspect?: number;
   onExit: () => void;
   frame: ReactNode;
@@ -75,7 +66,6 @@ export function ComputerFullscreen({
   control: ScreenControl | null;
   alert?: string | null;
   toast?: string | null;
-  /** On a phone: opens the phone's keyboard to type on the screen. */
   onKeyboard?: () => void;
   trackpadMode?: boolean;
   onToggleTrackpad?: () => void;
@@ -85,7 +75,6 @@ export function ComputerFullscreen({
   embedded?: boolean;
   expanded?: boolean;
 }) {
-  // an embedded screen grows out of its place in the window and shrinks back into it, rather than jumping
   const [lastExpanded, setLastExpanded] = useState(expanded);
   const [closing, setClosing] = useState(false);
   if (embedded && lastExpanded !== expanded) {
@@ -125,7 +114,6 @@ export function ComputerFullscreen({
   const platform = useContext(PlatformContext);
   const phone = platform && !inline ? platform : null;
   const landscape = useSyncExternalStore(subscribeLandscape, isLandscape, () => false);
-  // a sideways phone's picture fills the height: the pill moves out of it into the side column with the buttons
   const sideControl = Boolean(phone && landscape && control);
 
   const content = phone ? (
@@ -218,8 +206,6 @@ const isLandscape = () => landscapeQuery()?.matches ?? false;
 
 export const SCREEN_GROW_MS = 240;
 
-/** The full view opening out of (or closing back into) the screen's place in the window: its edges travel between that
- * box and the window's, as a clip, so nothing inside rescales or reflows. Reduced motion fades instead. */
 function growFromPlace(node: HTMLElement, place: HTMLElement | null, closing: boolean): Animation {
   const timing: KeyframeAnimationOptions = { duration: SCREEN_GROW_MS, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" };
   const rect = place?.getBoundingClientRect();

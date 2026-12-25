@@ -6,7 +6,6 @@ import { openBot } from "@/state/thread-navigation";
 import { StoreRefContext } from "@/state/store-ref-context";
 import { BotAvatar } from "./Avatar";
 
-/** A bot mention as a chip: the bot's face and name in its colour. With `opens`, a click opens that bot's chat. */
 export function MentionChip({ bot, opens = true }: { bot: MentionBot; opens?: boolean }) {
   const store = useContext(StoreRefContext);
   const className = "mention-highlight bot-identity mention-chip";
@@ -33,21 +32,13 @@ function MentionAt({ bot }: { bot: MentionBot }) {
   );
 }
 
-/**
- * `links` marks web addresses as link pills: "highlight" paints them only (the composer's mirror, which sits under the
- * real field and must never change the text's layout), "open" makes each one a link with its site's mark and hover card.
- * `hoverStart` is where the address under the pointer starts, so the composer can show its box.
- */
 export function MentionText({ text, peers, person, links, hoverStart, command, chips = true }: {
   text: string; peers: readonly MentionPeer[]; person?: MentionPerson; links?: "highlight" | "open";
   hoverStart?: number | null;
-  /** The composer's slash command at the start of the text: painted in `color`, the text itself unchanged. */
   command?: { end: number; color: string };
-  /** Bot mentions as chips. The composer's mirror draws each one's face over its "@" instead, keeping every glyph under the field's caret. */
   chips?: boolean;
 }) {
   const addresses = links ? linkRanges(text) : [];
-  // a name inside an address is part of the address, not a mention
   const mentions = mentionRanges(text, peers, person)
     .filter((range) => !addresses.some((link) => range.start < link.end && link.start < range.end));
   const ranges = [

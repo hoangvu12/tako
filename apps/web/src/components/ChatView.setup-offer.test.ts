@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// The setup card is drawn under a new bot's greeting in the chat itself, and settles once the person has answered.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";

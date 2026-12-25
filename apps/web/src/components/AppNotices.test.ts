@@ -41,12 +41,10 @@ type Page = "local" | "server";
 type Handler = (event: { page: Page; returnValue?: unknown }, ...args: unknown[]) => unknown;
 interface Desktop {
   handlers: Map<string, Handler>; listeners: Map<string, Handler>; saved: { seen?: string[] } | null;
-  /** This computer's own workspace config.json, as main reads it. */
   config: unknown;
 }
 let desk: Desktop;
 
-// Main's own record for this one desktop, behind its real IPC.
 function desktopMachine(): Desktop {
   const machine: Desktop = { handlers: new Map(), listeners: new Map(), saved: null,
     config: { onboarding: { completedAt: "2026-09-01", version: 1, hintsSeen: [] } } };
@@ -92,7 +90,6 @@ const press = (label: string) => {
   const button = tree().find(node => node.type === "button" && (renderToStaticMarkup(node).includes(`>${label}<`) || node.props["aria-label"] === label));
   expect(button, label).toBeTruthy(); button!.props.onClick();
 };
-/** A bot has answered once, in this launch: what a new install has after its first chat. */
 const FIRST_REPLY = [{ tasks: [{ threadId: "first", usage: { turns: 1 } }] }];
 let session: Map<string, string>;
 const returning = () => { f.state.bots = [{ tasks: [{ threadId: "t", createdAt: 1, usage: { turns: 50 } }] }]; };

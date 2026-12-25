@@ -22,7 +22,6 @@ const dangerPillCls = "ui-button text-danger! enabled:hover:bg-danger/10!";
 
 export type BotConfirmKind = "archive" | "delete";
 
-/** `chief`: deleting a Chief of Staff, whose chats hold the team's whole setup, which archiving it would keep. */
 export function botConfirmCopy(kind: BotConfirmKind, name: string, chief = false) {
   return kind === "archive"
     ? {
@@ -34,7 +33,6 @@ export function botConfirmCopy(kind: BotConfirmKind, name: string, chief = false
       }
     : {
         title: t("sidebar.confirm.deleteTitle", { name }),
-        // a Chief's own line suggests archiving; it still says what deleting takes with it
         body: chief ? `${t("confirm.botDeleteChief")} ${t("confirm.botDelete")}` : t("confirm.botDelete"),
         confirmLabel: t("common.delete"),
         tone: "danger" as const,
@@ -42,7 +40,6 @@ export function botConfirmCopy(kind: BotConfirmKind, name: string, chief = false
       };
 }
 
-/** The dialog that asks before a bot is archived or deleted; deleting a Chief of Staff offers to archive it instead. */
 export function botConfirmProps(confirm: { kind: BotConfirmKind; bot: Bot } | null, bots: readonly Bot[], act: {
   archive: (bot: Bot) => void;
   remove: (bot: Bot) => void;

@@ -94,7 +94,6 @@ export type CompanionBridge = {
   revoke: (deviceId: string) => Promise<CompanionState>;
 };
 
-// Functions, not constants: a message resolved at import time would keep the language the app booted in.
 const directPairingUnavailable = () => t("phone.error.directUnavailable");
 
 interface OwnedCompanionPairingRoutePin extends CompanionPairingRoutePin {

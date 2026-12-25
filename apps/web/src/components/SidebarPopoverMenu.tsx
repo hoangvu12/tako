@@ -18,7 +18,6 @@ export interface SidebarMenuItem {
   note?: string;
   icon?: React.ReactNode;
   active?: boolean;
-  /** one choice of several: announced as chosen or not; the row draws its own mark */
   checked?: boolean;
   attention?: boolean;
   attentionTone?: "danger" | "accent";
@@ -34,7 +33,6 @@ export interface SidebarMenuItem {
   wrap?: boolean;
   /** the account's own row: a 32px face, the label over its subtitle */
   large?: boolean;
-  /** the row's tooltip, for what its one line leaves out */
   title?: string;
   onSelect: () => void;
   tourId?: string;
@@ -51,8 +49,6 @@ const ANCHOR_GAP = 6;
 type Box = { left: number; right: number; top: number; bottom: number };
 type Size = { width: number; height: number };
 
-/** Where an anchored menu grows from: the trigger's centre on the near edge, so it scales out of the trigger; and the
- * side it travels in from, up when it opens below the trigger and down when it opens above. */
 export function menuOrigin(anchor: Box, place: { left: number; top: number }, menu: Size): { transformOrigin: string; "--menu-shift": string } {
   const x = Math.min(Math.max((anchor.left + anchor.right) / 2 - place.left, 0), menu.width);
   const above = place.top + menu.height <= anchor.top + 1;
@@ -73,8 +69,6 @@ export function anchoredMenuPosition(anchor: Box, menu: Size, viewport: Size, rt
   return { left, top: Math.min(Math.max(top, EDGE_MARGIN), maxTop) };
 }
 
-/** A submenu: 4px clear of its menu's edge, its top on the row's; it opens on the other side when the window has no room,
- * and on the roomier side when neither fits, so it never covers the menu it came from. */
 export function submenuPosition(menu: Box, row: Box, submenu: Size, viewport: Size, rtl = false): { left: number; top: number } {
   const gap = 4;
   const after = rtl ? menu.left - gap - submenu.width : menu.right + gap;
@@ -116,7 +110,6 @@ export function MenuRows({
   onRowLeave,
   grok = false,
 }: {
-  /** grok's rows: an 18px slot for a 14px glyph, 6px before the label */
   grok?: boolean;
   items: SidebarMenuItem[];
   openSubmenu?: string | null;
@@ -221,7 +214,6 @@ export function SidebarPopoverMenu({
   openOnHover?: boolean;
   triggerClassName?: string;
   triggerTitle?: string;
-  /** the trigger's own name, when it says more than the menu's */
   triggerLabel?: string;
   triggerTour?: string;
   onOpenChange?: (open: boolean) => void;
@@ -373,7 +365,6 @@ export function SidebarPopoverMenu({
       event.preventDefault();
       openSub(item, focused, true);
     } else if (inSubmenu && (event.key === back || event.key === "Escape")) {
-      // preventDefault tells the window's Escape handler this press is handled.
       event.preventDefault();
       event.stopPropagation();
       closeSub(true);
@@ -515,7 +506,6 @@ export function SidebarPopoverMenu({
         }}
         onKeyDown={(event) => {
           if (open && closesOnEscape(event)) {
-            // A menu opened with the mouse leaves focus here; Escape closes it before anything around it.
             event.preventDefault();
             event.stopPropagation();
             close(true);

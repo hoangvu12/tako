@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import type { ServerUpdateCheck } from "@/lib/server-update";
 
-// React's hooks are replayed by hand.
 const f = vi.hoisted(() => ({ values: [] as unknown[], index: 0, effects: [] as EffectCallback[], check: null as unknown }));
 vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
@@ -14,7 +13,6 @@ vi.mock("@/state/store", () => ({ api: vi.fn(async () => f.check), useStore: () 
 import { api } from "@/state/store";
 import { useServerUpdateItem } from "./SidebarProfileMenu";
 
-// The server the window shows, on 0.1.116 from npm, while 0.1.127 is out.
 const npmServer: ServerUpdateCheck = {
   current: "0.1.116", install: "npm", latest: "0.1.127", available: true, command: "tako update", restart: true,
 };

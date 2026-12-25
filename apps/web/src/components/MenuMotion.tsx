@@ -33,8 +33,6 @@ export function useMenuMotion(open: boolean): MenuMotion {
     return () => window.clearTimeout(timer);
   }, [open, mounted]);
 
-  // Read `open` itself, not only the trailing state, so the menu shows on the render its trigger flips and goes inert
-  // on the render it closes.
   const closing = !open && mounted;
   return {
     shown: open || mounted,

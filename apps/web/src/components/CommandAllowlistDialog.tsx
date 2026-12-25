@@ -17,10 +17,6 @@ import { StaysOff } from "./OfflineDevice";
 // clicks on top of it.
 const overlayStyle = { WebkitAppRegion: "no-drag" } as CSSProperties;
 
-/**
- * Mounted for one captured bot and thread, so switching conversations cannot redirect an in-flight save or reuse
- * another bot's folder.
- */
 export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
   botId: string;
   botName: string;

@@ -60,7 +60,6 @@ export function roomForWindowButtons(windowChrome: DesktopCapabilities["windowCh
   return {};
 }
 
-/** A window with no title bar of its own: the page's headers drag it. */
 export function captionChrome(windowChrome: DesktopCapabilities["windowChrome"] | undefined) {
   const windowsCaption = windowChrome === "win-caption";
   const draggable = windowsCaption || windowChrome === "mac-inset";

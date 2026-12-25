@@ -7,8 +7,6 @@ import type { Routine } from "@/lib/routines";
 import type { Bot, BotSettingsSection, InstanceInfo } from "@/state/store";
 import { LookGrid, lookName } from "./LookGrid";
 
-// Hook-by-call-order harness: component state survives between renders, effects never run, and handlers are read off
-// the element tree.
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", { confirm: () => true });
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
@@ -165,7 +163,6 @@ const connected = (instanceId: string, driverKind: string, model: string) =>
   ({ instanceId, driverKind, displayName: instanceId, snapshot: { state: "available", authenticated: true }, models: { default: model, options: [{ id: model, label: model }] } });
 const settingsPage = (bot: Bot) =>
   capture(() => SettingsPage({ bot, derived: derived(), onOpen }));
-/** The dialog a link asked the Advanced tab to open, cleared as it is read. */
 const askedModal = () => {
   const request = pendingPanelModal();
   if (request) takePanelModalRequest(request);
@@ -195,7 +192,6 @@ const shown = (rendered: Rendered) => ({
   page: rendered.nodes.find((node) => node.type === PanelPageBody)?.props.page,
 });
 const selectTab = (rendered: Rendered, tab: string) => (ofType(rendered, SegmentedTabs)!.props.onChange as (tab: string) => void)(tab);
-// Bot settings is an alias of the Advanced tab now, as Grok keeps only Share and Close on top.
 const openSettings = (bot: Bot) => {
   selectTab(panel(bot), "details");
   (ofType(panel(bot), DetailsTab)!.props.onOpen as (page: string) => void)("settings");
@@ -285,11 +281,9 @@ describe("the bot panel in Simple mode", () => {
     const order = ['data-panel-card="library"', 'data-panel-card="call"', 'data-panel-card="uses"', 'data-panel-card="access"', 'data-panel-card="actions"'].map((marker) => rendered.html.indexOf(marker));
     expect(order.every((at, index) => at > 0 && (index === 0 || at > order[index - 1]!))).toBe(true);
     expect(rendered.html).not.toContain('data-panel-card="model"');
-    // nothing is folded away
     expect(rendered.html).not.toContain("<details");
     expect(rendered.html).not.toContain(">More settings<");
     for (const label of ["Voice chat", "This bot", "Actions"]) expect(rendered.html).toContain(`>${label}<`);
-    // an empty library is grok's centred line, with no heading or card over it
     expect(rendered.html).not.toContain(">Library<");
     expect(rendered.html).not.toContain("advanced-features");
     expect(rendered.html).not.toContain(">Advanced features<");
@@ -359,12 +353,10 @@ describe("the bot panel in Simple mode", () => {
     expect([sectionTarget(section).tab, sectionTarget(section).page]).toEqual([tab, page]);
     askedModal();
     const rendered = panel(makeBot(), section);
-    // a page that is a dialog now opens over the Advanced tab, which holds its row
     if (isModalPage(page)) {
       expect(shown(rendered)).toEqual({ tab: "advanced", page: undefined });
       expect(askedModal()).toBe(page);
     } else if (sectionTarget(section).sheet) {
-      // the bot's identity, Slack and permissions open their page of the settings sheet over the Advanced tab
       expect(shown(rendered)).toEqual({ tab: "advanced", page: undefined });
       expect(askedModal()).toBe(sectionTarget(section).sheet);
     } else if (page) expect(shown(rendered).page).toBe(page);
@@ -392,7 +384,6 @@ describe("the bot panel in Simple mode", () => {
         expect(askedModal()).toBe(landing);
       } else expect(rendered).toEqual({ tab: undefined, page: landing });
     } finally {
-      // A link without a page lands where the section does: later tests see no trace of this one.
       openBotSettings(vi.fn(), "access");
     }
     fresh();
@@ -592,7 +583,6 @@ describe("the Bot settings page", () => {
     expect(row("memory").value).toBe("Off");
     expect(row("backups").value).toBe("Automatic");
     for (const page of ["instructions", "memory", "skills", "folder", "backups"]) expect(row(page).hint, page).toBeUndefined();
-    // instructions already written need no value; an empty one says None
     expect(row("instructions").value).toBeUndefined();
     expect(find(settingsPage(makeBot({ soul: "" })), "data-panel-page", "instructions").props.value).toBe("None");
   });
@@ -645,7 +635,6 @@ describe("the Library", () => {
 });
 
 describe("the phone's Computer tab", () => {
-  // a screen belongs to a bot whose computer is a VPS or the cloud; one on this computer has none to show
   beforeEach(() => { fixture.otherServer = "Studio VPS"; fixture.storeState = { ...fixture.storeState, config: { features: { browser: true } } }; });
   const cloudBot = (extra: Partial<Bot> = {}) => makeBot({ computer: "cloud", ...extra });
 
@@ -880,7 +869,6 @@ describe("the drill-in pages", () => {
   const PAGE = {
     settings: SettingsPage, routines: RoutinesPage, memory: MemoryPage, folder: FolderPage,
   } as const;
-  // The walker reads only what a component returns, so each page is called as the function PageBody picks.
   const body = (page: keyof typeof PAGE, bot = makeBot()) => capture(() => PAGE[page]({ bot, derived: derived() }) as ReactNode);
 
   it("draws one component per Simple page", () => {

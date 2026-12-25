@@ -259,7 +259,6 @@ describe("SecretRequestCard key analytics", () => {
     await submit("customSecret", "sk_live_ZZtestSECRET0123456789", extra);
     expect(alert()).toBe("Couldn't send that securely. Try again.");
     expect(field().value, "what was typed stays for the retry").toBe("sk_live_ZZtestSECRET0123456789");
-    // the server's own plain words still say what went wrong
     fixture.api.mockRejectedValueOnce(new ApiError("That key was refused.", 400, { error: "That key was refused." }));
     await press();
     expect(alert()).toBe("That key was refused.");

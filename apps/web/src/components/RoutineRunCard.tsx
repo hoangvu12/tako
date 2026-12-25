@@ -123,7 +123,6 @@ export function RoutineRunCard({
   );
 }
 
-/** A bot's chat says nothing of a routine running: its turns there read as any other. Only a goal's outcome stays a card. */
 export function shownInBotChat(message: Pick<Message, "routineRun">): boolean {
   return Boolean(message.routineRun?.goalStatus);
 }

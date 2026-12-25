@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// The live desktop's own lifecycle, with the connection played by the test.
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
@@ -156,7 +155,6 @@ describe("the live desktop", () => {
   it("opens on click the moment the screen shows, before its first frame, and spins Take control while it is asked", () => {
     const open = vi.fn();
     draw({ viewOnly: true, onOpenPreview: open, onTakeControl: vi.fn() });
-    // still connecting: the screen is clickable already
     expect(button("Open")!.disabled).toBe(false);
     flushSync(() => button("Open")!.click());
     expect(open).toHaveBeenCalledTimes(1);

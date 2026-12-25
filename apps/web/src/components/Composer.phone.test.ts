@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// The phone composer: a round + beside one pill, in Simple and Advanced mode. The buttons Advanced shows in a row
-// (attach, approval level, where the bot works, Finish together) are entries of that +, and the call button is inverse.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -77,7 +75,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// these cover live calls, which ship behind a switch that is off
 vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
 
 describe("the phone composer", () => {

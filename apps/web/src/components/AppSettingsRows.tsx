@@ -63,11 +63,9 @@ export function NewBotEffortRow() {
   );
 }
 
-/** How every bot talks, the choice the first run offers: casual, warm (the default) or native. */
 export function TalkingStyleRow() {
   const { state, dispatch } = useStore();
   const [saving, setSaving] = useState(false);
-  // the pick shows at once and holds while it saves; the control never dims, so a click is one pill slide with no blink
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
   const save = async (value: string) => {
@@ -85,7 +83,6 @@ export function TalkingStyleRow() {
       setSaving(false);
     }
   };
-  // the pick lets go once the saved config shows it, so the pill never steps back for a render in between
   const saved = talkingStyleOf(state.config?.talkingStyle);
   useEffect(() => { if (pending === saved) setPending(null); }, [pending, saved]);
   return (
@@ -222,7 +219,6 @@ export function SendKeyRow({ simple = false }: { simple?: boolean }) {
   );
 }
 
-/** Bots by their newest activity, or in the order the person dragged them into. */
 export function BotOrderRow() {
   const order = useSidebarBotOrder();
   return (
@@ -245,7 +241,6 @@ export function NeedsYouTopRow() {
   );
 }
 
-/** What Enter does with a message sent while a bot works. A setting, not a smart default: both are right, for different people. */
 export function FollowUpRow({ simple = false }: { simple?: boolean }) {
   const followUp = useFollowUpDefault();
   const key = alternateSendLabel(useSendKey());

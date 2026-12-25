@@ -176,7 +176,6 @@ describe("engines set up with a key in Settings", () => {
     expect(keyless).toContain("DeepSeek Harness needs an API key");
     expect(keyless).toContain('data-key-row="deepseek"');
     expect(keyless).not.toContain("Terminal");
-    // No key is saved, so nothing was rejected.
     expect(keyless).not.toContain("rejected the saved key");
   });
 });
@@ -258,7 +257,6 @@ describe("install from Settings on the server", () => {
     });
     const standalone = render(opencode({ standalone: { version: "1.19.4", downloadBytes: 79_667_571 } }));
     expect(standalone).toContain("Install OpenCode here");
-    // No npm on the server, so no npm command to paste into a terminal.
     expect(standalone).not.toContain("npm install -g opencode-ai");
     // Decimal megabytes, as macOS and Windows show file sizes: 79,667,571 bytes is about 80 MB.
     expect(standalone).toContain("About 80 MB download");
@@ -291,7 +289,6 @@ describe("install from Settings on the server", () => {
     for (const line of ["Terminal", "terminal", "one-line installer", "npm install", "Install and sign in on the computer", "sign in to OpenCode"]) {
       expect(markup).not.toContain(line);
     }
-    // Missing or broken, the app's copy is installed again from here.
     expect(render(appCopy({ state: "unavailable", reason: "`opencode` version check failed." }))).toContain("Install OpenCode here");
   });
 

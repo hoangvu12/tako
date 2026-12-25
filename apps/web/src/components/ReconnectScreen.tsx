@@ -3,24 +3,17 @@ import { activeLocale, t } from "@/lib/i18n";
 import type { ReconnectBridge, ReconnectView } from "../../../desktop/workspace-reconnect.mjs";
 import { deviceHourCycle } from "@/lib/format-time";
 
-/** Whole seconds until the next look, never below zero; null while a look is under way or none is planned. */
 export function secondsLeft(view: ReconnectView | null, now = Date.now()): number | null {
   if (!view || view.checking || view.nextAt === null) return null;
   return Math.max(0, Math.ceil((view.nextAt - now) / 1000));
 }
 
-/** The page's lines: who it waits on and when it looks again. */
 export function reconnectText(view: ReconnectView | null, now = Date.now()): { title: string; next: string | null } {
   if (!view) return { title: t("reconnect.opening"), next: null };
   const seconds = secondsLeft(view, now);
   return { title: t(view.neverConnected ? "reconnect.notYet" : "reconnect.title", { name: view.name }), next: seconds === null ? t("reconnect.checking") : t("reconnect.next", { seconds: String(seconds) }) };
 }
 
-/**
- * This computer's own page while the chosen server isn't answering: its place stays chosen, its chats as last seen show
- * read only (nothing here asks it for anything), and the next look counts down. Main looks again by itself; this page
- * asks sooner when the network comes back or the window comes to the front, and the person may open another workspace.
- */
 export function ReconnectScreen({ bridge }: { bridge: ReconnectBridge }) {
   const [view, setView] = useState<ReconnectView | null>(null);
   const [now, setNow] = useState(() => Date.now());

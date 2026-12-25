@@ -252,7 +252,6 @@ describe("LinkPreviewCard", () => {
     expect(html).not.toContain("/api/site-icon?domain=login.evil.example.net");
     expect(html).not.toContain("/phish");
     expect(html).toContain("Via login.evil.example.net");
-    // a redirect that stays on the link's own site adds nothing
     const same = renderToStaticMarkup(createElement(LinkPreviewCard, { href, preview: { ...landed, url: "https://www.docs.example.com/guide/start/" } }));
     expect(same).not.toContain("data-link-preview-via");
   });

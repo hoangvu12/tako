@@ -50,10 +50,6 @@ function render(x = 990, y = 795) {
     menu: { botId: bot.id, x, y }, onClose: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn(),
   }));
 }
-/**
- * Runs this render's layout effects in order, as React does after a commit: the pop motion registers one ahead of
- * placement.
- */
 function layoutEffects() {
   const cleanups = fixture.effects.map((effect) => effect());
   return () => cleanups.forEach((cleanup) => cleanup?.());

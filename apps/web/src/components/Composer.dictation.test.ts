@@ -21,8 +21,6 @@ vi.mock("@/state/store", async (importOriginal) => {
 vi.mock("@/lib/use-slash-skills", () => ({ useSlashSkills: () => [] }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => false }));
 vi.mock("./CallView", () => ({ CallButton: () => null }));
-// A whole capabilities object: Advanced mode (on whenever a saved draft exists) renders the place chip, which reads
-// host.platform.
 vi.mock("./DesktopCapabilities", async () => {
   const { initialDesktopCapabilities } = await import("@/lib/desktop");
   const capabilities = { ...initialDesktopCapabilities(), dictation: { available: true, engine: "apple-speech", onDevice: true } };
@@ -277,7 +275,6 @@ describe("the first tap on the mic", () => {
 
   const tapMic = () => flushSync(() => container.querySelector<HTMLButtonElement>(`button[aria-label="${t("composer.dictation.start")}"]`)!.click());
 
-  // the sheet eases out: it takes no more presses the moment it is answered, and is gone once it has faded
   const leaves = async () => {
     expect(dialog()?.closest("[data-leaving]")?.hasAttribute("inert")).toBe(true);
     await vi.waitFor(() => expect(dialog()).toBeNull());
@@ -289,7 +286,6 @@ describe("the first tap on the mic", () => {
     expect(speechStart).not.toHaveBeenCalled();
     const go = [...dialog()!.querySelectorAll("button")].find((b) => b.textContent === t("composer.voice.firstRun.continue"))!;
     flushSync(() => go.click());
-    // listening starts at once, under the leaving sheet; a second press on it does nothing
     expect(speechStart).toHaveBeenCalledOnce();
     flushSync(() => go.click());
     expect(speechStart).toHaveBeenCalledOnce();

@@ -34,8 +34,6 @@ export function menuKeyDown(event: KeyboardEvent<HTMLDivElement>, onClose: (rest
   items[next]!.focus();
 }
 
-/** The small menu under a header crumb: the bot's conversations, main first, and New conversation at the bottom. `anchor`
- * holds the crumb and the menu, so a press outside it closes the menu and one on the crumb does not reopen it. */
 export function ConversationSwitcher({ bot, open, onClose, anchor }: {
   bot: Bot;
   open: boolean;

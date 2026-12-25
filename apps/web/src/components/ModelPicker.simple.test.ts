@@ -8,8 +8,6 @@ import type { MenuGroup, SimpleMenu } from "@/lib/simple-model-menu";
 import type { SimpleThinking } from "./SimpleModelMenu";
 import { Select } from "./Select";
 
-// Hook-by-call-order harness: the picker's own state survives between renders, effects never run, and handlers are read
-// off the element tree.
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
@@ -38,7 +36,6 @@ vi.mock("react", async (original) => ({
   },
   useEffect: () => {},
 }));
-// Connect an AI and the toast draw in <body>; here they are markers the tests read the props of
 vi.mock("./onboarding/ConnectAi", () => ({
   ConnectAiDialog: (props: { start?: string }) => createElement("div", { "data-connect-ai-dialog": props.start ?? "" }),
 }));
@@ -191,7 +188,6 @@ describe("the model picker in Simple mode", () => {
     expect(bottom).toContain(">Use this model for</span>");
     expect(bottom).toMatch(/aria-pressed="true"[^>]*>This bot<\/button>/);
     expect(bottom).toContain(">All bots</button>");
-    // more providers is the list's last row now, not pinned in the foot
     expect(bottom).not.toContain("More providers or use an API key");
     expect(html).toContain("More providers or use an API key");
     expect(html).not.toContain("Manage AI accounts");
@@ -995,7 +991,6 @@ describe("every capability of the picker stays reachable", () => {
     props.onToggle(local);
     expect(labels(render(forBot), "pi").length).toBeGreaterThan(labels(opened, "pi").length);
     props.onSetUp!(signedOutWork);
-    // an account no Connect an AI card stands for is set up in the model directory
     expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "toggleAppSettings", open: true, section: "engines" });
 
     fixture.values = [];

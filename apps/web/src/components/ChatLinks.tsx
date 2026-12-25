@@ -15,7 +15,6 @@ export function UseMyComputerLink({ children }: { children?: ReactNode }) {
   return <span className="break-words">{children}</span>;
 }
 
-/** A public site's host, the only kind whose mark is worth asking for: never a bare name, an address or a local one. */
 export function faviconHost(href: string): string | null {
   let host: string;
   try {
@@ -46,7 +45,6 @@ export function LinkWithFavicon({ href, mark, words, children }: { href: string;
   );
 }
 
-/** A web address in a person's own message: the site's mark before it and the hover card, its words as typed. */
 export function WebLink({ href, children }: { href: string; children?: ReactNode }) {
   return (
     <LinkHoverCard href={href}>

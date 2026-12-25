@@ -54,7 +54,6 @@ import {
 import { phoneAppEnabled } from "@/lib/feature-flags";
 import { friendlyError } from "@/lib/plain-error";
 
-/** What `UserFace` draws for a person: an id to seed the drawn head, and the photo and choice that may stand in for it. */
 export type PersonFace = { id: string; avatarUrl?: string; avatar?: string };
 
 export function personFace(profile: { name?: string; email?: string; avatarUrl?: string; accountFace?: SyncedAccountFace | null } | undefined): PersonFace | null {
@@ -68,7 +67,6 @@ export function personFace(profile: { name?: string; email?: string; avatarUrl?:
   return seed ? { id: seed, ...(profile?.avatarUrl ? { avatarUrl: profile.avatarUrl, avatar: "photo" } : {}) } : null;
 }
 
-/** The person's face in the sidebar: their photo or drawn head; initials only for a computer's name, an icon for nobody. */
 export function ProfileFace({ face, initials, size, fallback, fontSize, className }: { face: PersonFace | null; initials: string; size: number; fallback?: ReactNode; fontSize?: number; className?: string }) {
   if (face) return <UserFace account={face} size={size} className="inset-ring inset-ring-ink/[0.08]" />;
   const nameless = initials === "?" ? <UserRound size={Math.round(size * 0.5)} strokeWidth={1.75} aria-hidden /> : undefined;
@@ -88,7 +86,6 @@ export function profileInitials(profile?: { name?: string; email?: string }): st
   return email ? email[0]!.toUpperCase() : "?";
 }
 
-/** This computer's account name for a profile with neither a name nor an email: its full name, else its login. */
 export function useComputerName(enabled: boolean): string | null {
   const [name, setName] = useState<string | null>(null);
   useEffect(() => {
@@ -139,10 +136,6 @@ export function simpleUpdateTop(entry: Pick<UpdateEntry, "phase" | "source"> | n
   return null;
 }
 
-/**
- * this app's own updater when it installs its own updates and the page is this computer's own: the server's check would
- * point at the download page, ignoring the staged rollout that updater follows
- */
 async function ownAppUpdater(): Promise<AppUpdateBridge | null> {
   const bridge = window.takoDesktop?.appUpdate;
   if (!bridge?.download || showsOtherServer()) return null;
@@ -383,9 +376,7 @@ function devItems(icon: ReactNode): SidebarMenuItem[] {
 }
 
 export function grokProfileMenuItems({ onGetApp, onShortcuts, onAbout, onSettings, onNeedsYou, places }: {
-  /** the avatar's red dot for an automation that needs the person: a first row that opens it in its bot's panel */
   onNeedsYou?: () => void;
-  /** absent while the phone app is hidden (phoneAppEnabled) */
   onGetApp?: () => void;
   onShortcuts: () => void;
   onAbout: () => void;
@@ -415,7 +406,6 @@ export interface ArchivedBots {
 export interface SimpleAccount {
   place: WorkspacePlace;
   automationsNeedYou: boolean;
-  /** the automation the dot is raised for, which the menu's first row opens */
   needsYou?: AutomationNeedingYou | null;
   archived?: ArchivedBots;
 }
@@ -425,11 +415,8 @@ export function useSimpleAccount(place: WorkspacePlace, archived?: ArchivedBots)
   return { place, automationsNeedYou: needsYou !== null, needsYou, archived };
 }
 
-/** `circle` is the phone's round avatar button at the top of the bot list. */
 export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = false, simple: account, named = false, nameHidden = false }: {
-  /** `named`: Simple's avatar with the person's name beside it, when the footer has the room. */
   iconOnly?: boolean; rail?: boolean; circle?: boolean; simple?: SimpleAccount; named?: boolean;
-  /** grok folds the name away while the Connect apps pill widens beside it */
   nameHidden?: boolean;
 } = {}) {
   const { state, dispatch } = useStore();
@@ -455,12 +442,10 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
 
   const profile = profileForSession(state.config?.profile, session);
   const face = personFace(profile);
-  // grok's footer falls back to the computer's account: its initial in the grey circle, its name beside it
   const computer = useComputerName(simple && !profile?.name?.trim() && !profile?.email?.trim());
   const name = computer ?? profileLabel(profile);
   const phoneApp = phoneAppEnabled();
 
-  // a team's place pairs from Settings, where its policy is said; anywhere else the dialog shows the code at once
   const getApp = () => {
     if (connectPhone) setPhoneAppOpen(true);
     else dispatch(phonePairingSettingsAction());

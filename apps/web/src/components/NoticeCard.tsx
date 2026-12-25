@@ -47,7 +47,6 @@ export function NotNowButton({ onClick, label = t("notice.notNow") }: { onClick:
 
 const DISMISS = "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink/68 transition-[background-color,color] duration-[120ms] ease-[ease] hover:bg-ink/6 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
-/** A passing line, Grok's bot-action toast: a glyph, the words, an optional Undo and a close. */
 export function NoticeToast({ text, onDone, tone, action }: { text: string; onDone: () => void; tone?: NoticeTone; action?: { label: string; onClick: () => void } }) {
   return <Toast data-notice-toast="" text={text} onDone={onDone} tone={tone === "danger" || tone === "warning" ? "error" : "done"}
     action={action && { label: action.label, onClick: () => { action.onClick(); onDone(); } }} />;

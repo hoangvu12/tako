@@ -12,7 +12,6 @@ vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({ state: { ...original.initialState, config: {}, instances: fixture.instances, bots: fixture.bots }, dispatch: fixture.dispatch }) };
 });
-// this Mac's desktop says all it can: the card and the grid still read only the workspace's own engines
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "darwin" } }, ready: true }),
@@ -45,7 +44,6 @@ const mount = async (element: ReturnType<typeof createElement>) => {
 
 beforeEach(() => {
   fixture.dispatch.mockClear();
-  // the Mac's own desktop bridge is there and local; it is never asked about the workspace's AIs
   vi.stubGlobal("window", Object.assign(window, { takoDesktop: { platform: "darwin" } }));
   fixture.bots = [{ id: "tako", name: "Tako", modelSelection: { instanceId: "githubCopilot", model: "auto" } } as Bot];
 });
@@ -69,7 +67,6 @@ describe("a signed-out AI reads signed out everywhere, from the workspace's own 
     await act(async () => buttons[0]!.click());
     expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings" }));
     expect(document.querySelector("[data-ai-cards]")).not.toBeNull();
-    // the person presses the card to sign in: it only takes the focus
     const copilotCard = document.querySelector<HTMLButtonElement>('button[data-funnel-ai="copilot"]')!;
     expect(copilotCard.getAttribute("aria-pressed")).toBe("false");
     expect(document.activeElement).toBe(copilotCard);
@@ -90,7 +87,6 @@ describe("a bot on the signed-out ChatGPT account while the other one is signed 
     install: { command: { darwin: "npm install -g @openai/codex" }, docsUrl: "https://github.com/openai/codex", signInCommand: "codex login" },
     models: { default: options[0]?.id ?? "", options },
   } as unknown as InstanceInfo);
-  // a card is closed for good once the bot's AI changes, so each case fails a turn of its own
   let turn = 0;
   const signedOut = (): Message => ({ id: `signed-out-${++turn}`, role: "bot", kind: "activity", at: T0 + 2,
     tool: { name: "error: ChatGPT needs you to sign in again.", ok: false, setup: true } });

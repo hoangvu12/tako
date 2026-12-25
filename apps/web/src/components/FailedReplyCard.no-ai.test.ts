@@ -35,7 +35,6 @@ const noReply: Message = {
 };
 
 let root: ReturnType<typeof createRoot> | null = null;
-// the owner's 75 s wait: the turn ended on the reply watchdog, with nothing that says the free backup was the cause
 const timedOut: Message = {
   id: "timed-out", role: "bot", kind: "activity", at: T0 + 2,
   tool: { name: "error: The reply timed out.", ok: false, reason: "timeout" },

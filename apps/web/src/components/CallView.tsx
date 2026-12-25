@@ -43,15 +43,10 @@ const CALL_ENDPOINT_MS = 1_200;
 /** `panel`: the small round button beside the bot in its panel, with no chevron. */
 export type CallButtonPlacement = "composer" | "panel";
 
-/** `fill` (Simple composer): a round button in that colour with its glyph in `ink`, and no chevron; the bot's Voice chat
- * settings pick the call mode. */
-/** `inverse` (phone composer): one of the pill's own 32 px controls, a plain glyph in the quiet ink, like its mic. */
-/** `live`: offer a Live call beside the built-in voice. */
 export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff", inverse, live = true }: { bot: Bot; placement?: CallButtonPlacement; fill?: string; ink?: string; inverse?: boolean; live?: boolean }) {
   const { state } = useStore();
   const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
   const media = useLiveMedia();
-  // Check Live first: startCall also marks the target as on a call.
   const liveRunning = isLiveCallRunning(media.phase);
   const onLiveCall = live && liveRunning && media.botId === bot.id;
   const liveElsewhere = liveRunning && media.botId !== bot.id;
@@ -63,7 +58,6 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
   const builtInVoice = useLocalVoiceCall() === true;
   const supported = builtInVoice || (capabilitiesReady && !capabilityHelp);
   useDeviceVoiceAvailable();
-  // a provider picked without its key, or a server with no voice (a Tako cloud, a Windows PC): this device's voice speaks
   const localVoice = builtInVoice || state.config?.tts?.standIn === "system" || localSystemVoiceActive(state.config?.tts, bot.voice);
   const configured = localVoice || Boolean(state.config?.tts?.configured);
   const voiceReady =
@@ -608,7 +602,6 @@ function Call({ bot }: { bot: Bot }) {
   }, [bot.id, bot.threadId, dispatch, hush, listen, move, sayThenListen]);
 
   useEffect(() => {
-    // The card may be resolved elsewhere (the approval UI, another client) while this call is open.
     let resumeAfterRoutine = false;
     if (askedApproval.current && approval?.requestId !== askedApproval.current.requestId) {
       resumeAfterRoutine = askedApproval.current.routine && askedApproval.current.submitted;
@@ -676,7 +669,6 @@ function Call({ bot }: { bot: Bot }) {
 
   useEffect(() => {
     if (bot.busy) {
-      // An open approval keeps the mic live for yes/no; every other busy phase is half-duplex and must close capture.
       if (phaseRef.current !== "speaking" && !askedApproval.current && !askedQuestion.current) {
         move("working");
         hush();

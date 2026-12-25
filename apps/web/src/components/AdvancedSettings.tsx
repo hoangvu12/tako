@@ -27,7 +27,6 @@ const ROWS: Partial<Record<AdvancedFeatureKey, { icon: IconName; title: LocaleKe
   acpPlanLines: { icon: "chat-bubbles", title: "settings.advancedTab.plans", hint: "settings.advancedTab.plans.hint" },
 };
 
-/** The Advanced switches' state and saving, shared by the desktop's tab and the phone's page. */
 export function useAdvancedSwitches() {
   const { state, dispatch } = useStore();
   const [error, setError] = useState("");
@@ -53,7 +52,6 @@ export function useAdvancedSwitches() {
       if (!row) return [];
       const on = advancedFeature(config, feature.key);
       const needed = feature.needs && ROWS[feature.needs];
-      // a piece that shows alongside another turns that one on with it
       return [{
         key: feature.key, icon: row.icon, title: t(row.title), on,
         hint: needed ? `${t(row.hint)} ${t("settings.advancedTab.needs", { name: t(needed.title) })}` : t(row.hint),
@@ -87,7 +85,6 @@ function FrameSettings() {
   </SettingRow>;
 }
 
-/** Settings > Advanced: the top switch that turns on the usual set, then each piece on its own. Off is normal mode. */
 export function AdvancedSwitches() {
   const { error, master, toggleMaster, groups } = useAdvancedSwitches();
   const [developer, setDeveloper] = useState(false);

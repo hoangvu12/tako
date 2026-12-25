@@ -113,13 +113,11 @@ describe("the scroll fade", () => {
     expect(html).not.toContain("glass-bar ");
     expect(html).not.toContain("glass-scroller");
     expect(html).toContain('<div data-scroll-fade-frame="" class="relative min-h-0 flex-1"><div class="scroll-fade-list h-full overflow-y-auto">');
-    // no band of colour over the rows: a selected or hovered row would show it as a tinted, smeared strip
     const css = readFileSync("apps/web/src/styles.css", "utf8");
     const faded = ":is(.scroll-fade-list, .settings-scroll, .settings-nav, .ca-scroll)";
     const rule = css.slice(css.indexOf(`\n${faded} {`)).split("}")[0]!;
     expect(rule).toContain("mask-image:");
     expect(rule).not.toMatch(/blur|backdrop|shadow/);
-    // where the engine has scroll timelines, the edges follow the scroll position with no script
     const driven = css.slice(css.indexOf("@supports (animation-timeline: scroll())")).split("}")[0]!;
     expect(driven).toContain(`${faded} {`);
     expect(driven).toContain("animation-timeline: scroll(self), scroll(self);");

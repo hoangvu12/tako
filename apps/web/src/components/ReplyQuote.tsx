@@ -114,7 +114,6 @@ export function ComposerSelectionQuote({ quote, onClear }: { quote: string; onCl
         onClick={onClear}
         aria-label={t("chat.selection.remove")}
         title={t("chat.selection.remove")}
-        // -my-0.5: the 24px button never makes the row taller than the 20px text line, so the block stays even top and bottom
         className="-my-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         <X size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -129,7 +128,6 @@ export function QuotedText({ text, render }: { text: string; render: (rest: stri
   return <><SentSelectionQuote quote={split.quote} />{split.rest && render(split.rest)}</>;
 }
 
-/** The quoted words at the top of a sent message, tinted from the bubble's own text colour so it reads on any bubble. */
 export function SentSelectionQuote({ quote }: { quote: string }) {
   return (
     <div data-sent-selection-quote="" className="mb-1.5 flex min-w-0 items-start gap-1.5 rounded-xl bg-[color-mix(in_srgb,currentColor_10%,transparent)] px-2.5 py-1 text-[13px] leading-5 opacity-80">

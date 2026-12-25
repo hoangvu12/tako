@@ -11,13 +11,11 @@ const PILL_HEIGHT = 32;
 const GAP = 8;
 const EDGE = 8;
 
-/** ⌘L on a Mac, Ctrl+L elsewhere, with no other modifier. */
 export function asksAboutSelection(event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey">, mac: boolean = isMacPlatform()): boolean {
   if (event.key.toLowerCase() !== "l" || event.shiftKey || event.altKey) return false;
   return mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 }
 
-/** Where the pill sits: above the selection's first line, or below it when there is no room above. */
 export function pillPlace(
   selection: Pick<DOMRect, "top" | "bottom" | "left" | "right">,
   viewport: { width: number; height: number },

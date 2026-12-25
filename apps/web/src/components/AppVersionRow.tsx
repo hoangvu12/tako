@@ -23,16 +23,10 @@ function ownBridge() {
   return window.takoDesktop?.appUpdate;
 }
 
-/** the page shows a server other than this app's own: the app's row is named as the app, and the server keeps its own row */
 export function showsOtherServer(): boolean {
   return window.takoDesktop?.app?.ownPage === false;
 }
 
-/**
- * Settings > Version on this app's own page (apps/desktop/app-update.mjs). A mac or Windows app that installs its own updates
- * (or a Linux AppImage) checks, downloads and restarts here, and always says how a check went; a source checkout says it is a dev build.
- * Anything else (a .deb, a server's page, the browser) keeps `fallback`, the server's check.
- */
 export function AppVersionRow({ fallback, bridge = ownBridge(), other = showsOtherServer() }: { fallback: ReactNode; bridge?: AppUpdateBridge; other?: boolean }) {
   const [update, setUpdate] = useState<AppUpdateState | null>(bridge ? null : { ready: null, mode: "notice" });
   useEffect(() => {
@@ -66,7 +60,6 @@ function OwnAppRow({ bridge, update, other }: { bridge: AppUpdateBridge; update:
     };
     return <UpdateRow data-settings-open="app-update" title={title} hint={t("appUpdate.ready", { version: ready })} action={restarting ? t("settings.updates.restartingShort") : t("appUpdate.restart")} disabled={restarting} onClick={restart} />;
   }
-  // an update this app can't install by itself says what to do, as the sidebar does, never "the latest version"
   if (update.available && update.blocked === "move") {
     return <UpdateRow data-settings-open="app-update" title={title} hint={t("appUpdate.moveHint", { app: productName() })} action={t("appUpdate.move")} onClick={() => void bridge.move?.()} />;
   }

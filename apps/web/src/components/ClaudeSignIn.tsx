@@ -28,7 +28,6 @@ function ended(phase: "expired" | "failed", message?: string): DeviceSignInStatu
   return { phase, flowId: null, authorizationUrl: null, expiresAt: null, ...(message ? { message } : {}) };
 }
 
-/** `autoStart` begins at once and opens Anthropic's page; `onDone` hears the outcome so an account list can close it. */
 export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
   instanceId: string;
   autoStart?: boolean;
@@ -47,7 +46,6 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
   const succeeded = async () => {
     setAuth({ phase: "succeeded", flowId: null, authorizationUrl: null, expiresAt: null });
     setCode("");
-    // The sign-in already succeeded: a failed catalog refresh must not read as a failed sign-in.
     try { await refreshInstances({ onlyEngine: instanceId }); } catch {}
     try { await refreshModels(instanceId); } catch {}
     onDone?.(true);
@@ -84,7 +82,6 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
     void start();
   }, [autoStart]);
 
-  // The server ends the flow once Claude Code accepts the code, so a 200 here is the sign-in itself.
   const finish = async () => {
     if (!auth?.flowId) return;
     setBusy("finish");
@@ -98,7 +95,6 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
         setAuth(ended("expired"));
         return;
       }
-      // A code Claude Code refused ends the flow; one it never took (a typo) leaves it open to try again.
       const still = await api(`${base}/status?flowId=${encodeURIComponent(auth.flowId)}`)
         .then(({ auth: next }: { auth: DeviceSignInStatus }) => next.phase === "waiting")
         .catch(() => false);

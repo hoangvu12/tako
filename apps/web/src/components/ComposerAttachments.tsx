@@ -29,7 +29,6 @@ export function pathForFile(file: File): string {
   return window.takoDesktop?.getPathForFile?.(file) ?? "";
 }
 
-/** Drag and drop onto the window: grok's drop overlay over the chat pane, and the files go to the composer. */
 export function ComposerAttachments({
   items,
   onAdd,
@@ -45,7 +44,6 @@ export function ComposerAttachments({
   onAdd: (attachments: Attachment[]) => void;
   allowImages?: boolean;
   onNotice: (notice: AttachNotice | null) => void;
-  /** A dropped file of notes another AI wrote: brought in, not attached. */
   onNotes?: (text: string) => void;
   onPendingChange?: (pending: boolean) => void;
   onDraggingChange?: (dragging: boolean) => void;
@@ -55,7 +53,6 @@ export function ComposerAttachments({
   const [dragging, setDragging] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   const [pane, setPane] = useState<DOMRect | null>(null);
-  // A drop past the images the message can still take is left out with a notice.
   const imageSlots = imageSlotsLeft(items);
   const imageBytes = imageBytesLeft(items);
   const callbacks = useRef({ onAdd, onNotice, onNotes, onPendingChange, allowImages, imageSlots, imageBytes, uploadImage, uploadFile });
@@ -150,7 +147,6 @@ function attachmentLabel(attachment: Attachment): string {
   return attachment.kind === "paste" ? t("composer.pastedText") : attachment.name;
 }
 
-/** A ring that lights up over a tile and fades out; a transition, so lighting it again mid-fade picks up from there. */
 function AttachmentGlow({ lit }: { lit: boolean }) {
   return (
     <span aria-hidden="true" data-attachment-glow={lit ? "" : undefined}
@@ -159,8 +155,6 @@ function AttachmentGlow({ lit }: { lit: boolean }) {
   );
 }
 
-/** The attachments just added (or asked for again by `flash`): each scrolls into view and lights up for a moment, so a
- * paste or drop that lands past the visible end of the row is never silent. `added` names the newest for a status line. */
 function useLitAttachments(items: readonly Attachment[], flash: { id: string; at: number } | null | undefined, row: RefObject<HTMLDivElement | null>): { ids: ReadonlySet<string>; added: string | null } {
   const known = useRef<Set<string> | null>(null);
   const [lit, setLit] = useState<{ ids: ReadonlySet<string>; added: string | null }>({ ids: new Set(), added: null });
@@ -179,7 +173,6 @@ function useLitAttachments(items: readonly Attachment[], flash: { id: string; at
     const ids = items.map((a) => a.id);
     const before = known.current;
     known.current = new Set(ids);
-    // the draft's attachments as they were when the composer opened are not news
     if (!before) return;
     const fresh = ids.filter((id) => !before.has(id));
     if (fresh.length) light.current(fresh, fresh.at(-1)!);
@@ -190,7 +183,6 @@ function useLitAttachments(items: readonly Attachment[], flash: { id: string; at
   return lit;
 }
 
-/** The row holds more tiles than it shows, and on which sides tiles are hidden. */
 function useOverflows(row: RefObject<HTMLDivElement | null>, count: number): { overflows: boolean; start: boolean; end: boolean } {
   const [edges, setEdges] = useState({ overflows: false, start: false, end: false });
   useLayoutEffect(() => {
@@ -211,7 +203,6 @@ function useOverflows(row: RefObject<HTMLDivElement | null>, count: number): { o
   return edges;
 }
 
-/** Fades the row out at a side that hides tiles, so a cut-off card reads as more to scroll to. */
 function edgeFade(edges: { start: boolean; end: boolean }): CSSProperties | undefined {
   if (!edges.start && !edges.end) return undefined;
   const mask = `linear-gradient(to right, ${edges.start ? "transparent, #000 32px" : "#000"}, ${edges.end ? "#000 calc(100% - 32px), transparent" : "#000"})`;
@@ -221,18 +212,12 @@ function edgeFade(edges: { start: boolean; end: boolean }): CSSProperties | unde
 const TILE_REMOVE = "opacity-0 transition-[opacity,background-color] duration-[120ms] ease-[ease] group-hover/tile:opacity-100 focus-visible:opacity-100 touch:opacity-100";
 const CARD = "group/tile relative flex h-14 w-[calc(50%-4px)] min-w-[220px] max-w-[354px] shrink-0 items-center gap-2 rounded-[10px] bg-composer p-2 shadow-[0_0_0_0.5px_rgb(28_28_28/0.08),0_1px_4px_rgb(28_28_28/0.07),0_6px_12px_rgb(28_28_28/0.035)]";
 
-/**
- * grok's attachments inside the composer: 56px tiles 8px apart in one scrolling row above the field, files as
- * cards, and a one-line notice above them. The row rides the pill's top edge while the pill opens.
- */
 export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInChatBox, onNotice, flash }: {
   items: Attachment[];
-  /** An attachment to show again, as when the same text is pasted twice: it scrolls into view and lights up. */
   flash?: { id: string; at: number } | null;
   onRemove: (id: string) => void;
   onRetry: (id: string) => void;
   onDisplayInChatBox: (attachment: PasteAttachment) => void;
-  /** Clears the composer's attach notice once the person acts on a tile. */
   onNotice: (notice: AttachNotice | null) => void;
 }) {
   const [preview, setPreview] = useState<{ images: ViewerImage[]; index: number } | null>(null);

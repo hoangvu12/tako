@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Notes from another AI pasted or dropped into a chat: nothing about bringing them in is said inside the message box.
-// The card above it says they came; the first bot's chat says the rest.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -83,7 +81,6 @@ describe("notes pasted into a chat", () => {
     const rest = (container.textContent ?? "").replace(card?.textContent ?? "", "");
     expect(rest, "no import words inside the message box").not.toMatch(/bringing|brought|notes/i);
     expect([...container.querySelectorAll("[role=status]")].filter((node) => node !== card && node.textContent), "no status line in the box").toEqual([]);
-    // Atlas is not the first bot: it is the chat the notes went into, so it is the one that says it got them
     expect(fixture.api).toHaveBeenCalledWith("/api/bots/atlas/import-note", expect.objectContaining({ body: JSON.stringify({ from: ["ChatGPT"], start: true }) }));
     expect(fixture.api).not.toHaveBeenCalledWith("/api/bots/juniper/import-note", expect.anything());
   });

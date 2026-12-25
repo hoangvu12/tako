@@ -38,7 +38,6 @@ beforeEach(() => {
   fixture.config = { features: { browser: false }, browserEngine: { kind: "bundled", installable: true } };
   fixture.ownerOrAdmin = null;
   fixture.advancedMode = false;
-  // these drawings are of the phone app offered; one test hides it
   vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
   vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), takoDesktop: { environments: {} } });
   vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn(), documentElement: { dataset: {} } });
@@ -70,7 +69,6 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(groups(html)).toEqual(["Bring your stuff", "You", "How it looks", "How your bots behave", "Typing and sending", "Notifications", "This computer"]);
     expect(html).not.toContain("data-settings-fold");
     expect(html).toContain("Bring in from other apps");
-    // the import row names the apps it brings bots from; the Grok move itself lives on the import page
     expect(markers(html)).toEqual([]);
     expect(html).toContain('data-panel-page="import"');
     expect(markers(open("import"))).toEqual(["import"]);
@@ -156,7 +154,6 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(panes(open("companion"))).not.toContain("texting");
     expect(current(open("companion"))).toBe("general");
     expect(current(open("texting"))).toBe("general");
-    // a build that offers the phone app keeps Phone
     vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
     expect(panes(open("general"))).toEqual(["general", "voice", "computer", "texting", "vault", "models", "skills", "usage", "storage", "updates", "advanced"]);
     expect(current(open("companion"))).toBe("texting");

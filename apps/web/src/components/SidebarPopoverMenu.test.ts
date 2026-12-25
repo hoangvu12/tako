@@ -2,12 +2,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";
 
-// Drawn open: the menu's own motion and dismissal are not what is tested here.
 vi.mock("./MenuMotion", () => ({ useMenuMotion: () => ({ shown: true, exitProps: {}, className: "" }) }));
 vi.mock("@/hooks/use-popover-dismiss", () => ({ usePopoverDismiss: () => {} }));
 import { SidebarPopoverMenu } from "./SidebarPopoverMenu";
 
-// The inline "below" sheet; the anchored "above" one renders in a portal and is driven in a DOM elsewhere.
 const render = (items: Parameters<typeof SidebarPopoverMenu>[0]["items"]) =>
   renderToStaticMarkup(createElement(SidebarPopoverMenu, { items, ariaLabel: "Menu", placement: "below", renderTrigger: () => "trigger" }));
 

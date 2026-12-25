@@ -53,7 +53,6 @@ const SKILL_SETTLED_LABEL = {
  * A script check is the exception, its card waits on the person. */
 const staleRoutineCard = (card: OptionCardData) => Boolean(card.routineRequest && !card.answered && !routineSetsScript(card.routineRequest.operation));
 
-/** The card brings its own question and answer words (its title and first option): team setup and MCP server changes. */
 export const titledCard = (card: OptionCardData | undefined) => Boolean(card?.teamSetupRequest || card?.mcpRequest);
 
 export function approvalCardOutcome(card: OptionCardData): string | undefined {
@@ -246,7 +245,6 @@ export function SettledChangeEvent({ message, threadId }: { message: Message; th
   return <AppliedChangeLine card={card} threadId={threadId} />;
 }
 
-/** The app a card's tool belongs to, as its tile: the brand mark we keep, else its site's icon. */
 export function AppActionLogo({ card, size = 20 }: { card: Pick<OptionCardData, "appAction">; size?: number }) {
   const action = card.appAction;
   if (!action) return null;
@@ -264,7 +262,6 @@ export const APPROVAL_CODE_CHIP =
 const TEXT_ACTION =
   "inline-flex h-6 items-center rounded-full px-2 hover:bg-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
-/** What an allowed step did, said the way grok's steps read: plain words, the command itself only behind Details. */
 const DONE_STEP: Partial<Record<string, LocaleKey>> = {
   Bash: "chat.now.ranCommand", shell: "chat.now.ranCommand",
   Read: "chat.now.readFile", read: "chat.now.readFile",

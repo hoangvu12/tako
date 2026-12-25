@@ -31,7 +31,6 @@ function withOwn(message: Message, entry: Entry | null | undefined): Message {
   return { ...message, reactions: reactions.length ? reactions : undefined };
 }
 
-/** The newest tap on each message, from any of its controls: the server's answer to an older tap is out of date. */
 const newestTap = new Map<string, number>();
 let taps = 0;
 
@@ -162,7 +161,6 @@ export function ReactAction({ threadId, message }: { threadId: string; message: 
   );
 }
 
-/** `float`: grok's tapbacks, white pills riding the bubble's top corner instead of a row under it. */
 type ChipProps = { threadId: string; message: Message; bots?: readonly Bot[]; align?: "start" | "end"; canReact?: boolean; float?: boolean };
 
 export function ReactionChips(props: ChipProps) {

@@ -21,21 +21,16 @@ export interface ConfirmDialogProps {
   title: string;
   body?: ReactNode;
   confirmLabel: string;
-  /** The way out, "Cancel" unless given. */
   cancelLabel?: string;
   tone?: ConfirmTone;
   onCancel: () => void;
   onConfirm: () => void;
-  /** A gentler way to the same end, offered beside the confirm button ("Archive instead"). */
   alternative?: { label: string; onClick: () => void };
   pending?: boolean;
   offWithDeviceOf?: Pick<Bot, "device" | "deviceOffline">;
   returnFocusRef?: RefObject<HTMLElement | null>;
-  /** Where it sits among open dialogs, when another one above the usual layer asked it. */
   layer?: string;
-  /** A small pixel picture over the title. */
   art?: ReactNode;
-  /** Its way out has finished playing after `open` turned false. */
   onClosed?: () => void;
 }
 
@@ -45,12 +40,6 @@ function useOffFor(of: ConfirmDialogProps["offWithDeviceOf"]): { off: boolean; r
   return of?.deviceOffline ? { off: true, reason: t("otherDevice.offline.row", { device: of.device?.name ?? "" }) } : { off: around, reason };
 }
 
-/**
- * Grok's confirmation modal: Escape cancels and Tab stays inside it. A danger confirm opens on Cancel, so a stray Enter
- * cannot destroy anything; a neutral one opens on its confirm button. While pending, focus parks on the dialog and
- * neither Escape nor a click outside cancels. Portalled to <body>: the sidebar's translate below md would become the
- * containing block.
- */
 export const ConfirmDialog = memo(function ConfirmDialog(props: ConfirmDialogProps) {
   const nativeBody = systemDialogs() ? plainDialogText(props.body) : null;
   if (nativeBody !== null && systemDialogs()) {
@@ -148,7 +137,6 @@ function ConfirmDialogInner(props: ConfirmDialogProps) {
     };
   }, [open, returnFocusRef]);
 
-  // Capture the opener above before moving focus on open or pending changes.
   useEffect(() => {
     if (!open) return;
     if (props.pending || off) dialogRef.current?.focus();
@@ -163,6 +151,7 @@ function ConfirmDialogInner(props: ConfirmDialogProps) {
   useEffect(() => (phone && open ? closesOnBack(() => cancelAction.current()) : undefined), [phone, open]);
   if ((!open && !opened) || typeof document === "undefined" || !document.body) return null;
   const portalRoot = phone ? (document.querySelector(".tako-mobile") ?? document.body) : document.body;
+  // A transformed ancestor becomes the containing block of a fixed element, and the sidebar is transformed on a phone.
   return createPortal(
     <AnimatePresence onExitComplete={() => { setOpened(false); if (phone) void flushSystemControls(); else wakeSystemControls(); props.onClosed?.(); }}>
       {open && (
@@ -175,10 +164,8 @@ function ConfirmDialogInner(props: ConfirmDialogProps) {
   );
 }
 
-/** Above every desktop sheet a confirm can be asked from (Settings, Connect apps, share and limit dialogs). */
 export const DESKTOP_LAYER = "z-[90]";
 
-/** The dialog's layer, still drawn while it leaves but no longer taking presses or focus. */
 function ConfirmLayer({ phone, layer, pending, onCancel, scrim, children }: { phone: boolean; layer?: string; pending?: boolean; onCancel: () => void; scrim: HTMLMotionProps<"div">; children: ReactNode }) {
   const leaving = !useIsPresent();
   useEffect(() => {
@@ -225,9 +212,7 @@ export function ConfirmDialogCard({
   ref?: React.Ref<HTMLDivElement>;
   confirmRef?: React.Ref<HTMLButtonElement>;
   cancelRef?: React.Ref<HTMLButtonElement>;
-  /** eases in as bencho's modal does; a card drawn inside another surface stays put */
   animated?: boolean;
-  /** the way in and out it plays, in place of the stylesheet's way in */
   enter?: HTMLMotionProps<"div">;
 }) {
   const { off, reason } = useOffFor(offWithDeviceOf);
@@ -276,8 +261,6 @@ export function ConfirmDialogCard({
 
 export type ConfirmRequest = Pick<ConfirmDialogProps, "title" | "body" | "confirmLabel" | "cancelLabel" | "tone" | "art" | "layer">;
 
-/** The same dialog asked from an event handler, in place of `window.confirm`: true once confirmed, false on Cancel or
- * Escape. Mounts its own root on <body> and removes it when answered. */
 export function askConfirm(request: ConfirmRequest): Promise<boolean> {
   const dialogs = systemDialogs();
   if (dialogs) {

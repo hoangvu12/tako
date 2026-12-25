@@ -68,7 +68,7 @@ describe("file chip preview button", () => {
   });
 });
 
-describe("HTML file chip (#4406)", () => {
+describe("HTML file chip", () => {
   it("opens the preview from the file name and keeps saving on its own button", () => {
     const html = chip("report.html");
     expect(html).toMatch(/aria-label="Preview page: report.html"[^>]*>[^]*report\.html/);

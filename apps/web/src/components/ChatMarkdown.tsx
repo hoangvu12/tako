@@ -105,7 +105,6 @@ const normalizationParseOptions: MarkdownParseOptions = {
   mdastExtensions: [...(gfmParseData.fromMarkdownExtensions ?? []), windowsPathDestinations],
 };
 
-/** A single line break in a reply is a line break, as chat apps show it, not a space. */
 function remarkSoftBreaks() {
   return (tree: { children?: any[] }) => {
     const visit = (node: { children?: any[] }) => {
@@ -673,7 +672,6 @@ function MarkdownImageRun({ node }: ExtraProps) {
   );
 }
 
-/** A bare address reads as grok shows it: host and path, without the scheme, query or a trailing slash. */
 export function bareUrlLabel(href: string, children: ReactNode): ReactNode {
   const text = typeof children === "string" ? children : Array.isArray(children) && children.length === 1 && typeof children[0] === "string" ? children[0] : null;
   if (text === null || text.replace(/\/$/, "") !== href.replace(/\/$/, "")) return children;
@@ -810,12 +808,9 @@ const MARKDOWN_COMPONENTS: Components = {
   },
 };
 
-// A thread link is "#" directly before a title, or an app link. A heading's "## " never reaches the plugin as text.
 const MAY_LINK_THREAD = /#[^\s#]|tako/i;
 const NO_THREAD_REFS: ThreadRefsValue = { threads: [] };
 
-// One plugin list for everything every message shares; a message adds mentions only when it has an "@" and thread
-// links only when it may name one, so most messages render the same way whatever the bot list holds.
 const BASE_REMARK_PLUGINS: NonNullable<MarkdownOptions["remarkPlugins"]> = [[remarkGfm, GFM_OPTIONS], remarkMath, remarkWindowsPathDestinations, unwrapLinkedImages, remarkSoftBreaks, remarkImageRuns, remarkGithubRefs];
 const NO_REHYPE_PLUGINS: NonNullable<MarkdownOptions["rehypePlugins"]> = [];
 let katexPlugins: { plugin: KatexPlugin; list: NonNullable<MarkdownOptions["rehypePlugins"]> } | null = null;
@@ -835,7 +830,6 @@ const peerSignature = (peers: readonly MentionPeer[]) => {
   }
   return signature;
 };
-// The thread list keeps its identity while its contents hold (ThreadRefsProvider), so a number per list stands for it.
 const threadListIds = new WeakMap<object, number>();
 let threadListCount = 0;
 const threadListId = (threads: object) => {
@@ -844,10 +838,8 @@ const threadListId = (threads: object) => {
   return id;
 };
 
-/** Test seam: drops every cached message. */
 const COPY_REMARK_PLUGINS: NonNullable<MarkdownOptions["remarkPlugins"]> = [[remarkGfm, GFM_OPTIONS], remarkMath, remarkSoftBreaks];
 
-/** A message as plain HTML elements for the clipboard: no app components or styles, math left as its TeX. */
 export function plainMarkdownElements(text: string): ReactNode {
   return Markdown({ children: normalizeMessageMarkdown(text).source, remarkPlugins: COPY_REMARK_PLUGINS, urlTransform: defaultUrlTransform });
 }

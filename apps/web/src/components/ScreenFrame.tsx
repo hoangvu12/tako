@@ -17,7 +17,6 @@ export function screenFramePreview(message: MessageAttachmentContext, mime = "im
   };
 }
 
-/** A bot's computer screen as one row tile: never taller than the image row, its box reserved before it loads. */
 export function ScreenFrame({ threadId, message }: { threadId: string; message: Message }) {
   const [open, setOpen] = useState(false);
   if (!message.hasImage && !message.png) return null;

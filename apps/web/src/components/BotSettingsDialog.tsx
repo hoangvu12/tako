@@ -13,7 +13,6 @@ import { OnBotDevice } from "./OnBotDevice";
 import { Icon } from "./Icon";
 import { roundButtonCls } from "./bot-panel/rows";
 
-/** What the panel that just unmounted would have handed focus back to, taken by the next bot's panel when it mounts. */
 let focusHandoff: HTMLElement | null = null;
 
 export function BotSettingsDialog({ bot }: { bot: Bot }) {
@@ -47,15 +46,11 @@ function BotSettingsPanel({ bot }: { bot: Bot }) {
       if (dialog?.closest("[inert]")) return;
       const nested = dialog?.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]');
       if (nested && nested.getClientRects().length > 0) return;
-      // focus outside the panel: a dialog portalled to document.body, a field or a menu keeps the key; an Escape on the
-      // conversation or a plain button still closes the panel
       if (dialog && event.target instanceof Node && !dialog.contains(event.target)) {
         const page = event.target === document.body || event.target === document.documentElement;
-        // the chat box under a panel that covers the whole chat (a narrow window), or an empty one, has no use for it
         const covered = event.target instanceof Element && !page && (underPanel(event.target) || emptyComposerField(event.target));
         if (event.key !== "Escape" || !(covered || escapeIsUnclaimed(event.target as Element, page))) return;
       }
-      // A popover or field inside that already handled this Escape keeps the panel open.
       if (event.key === "Escape" && !event.defaultPrevented) {
         event.preventDefault();
         dispatch({ type: "toggleSettings", open: false });
@@ -65,8 +60,6 @@ function BotSettingsPanel({ bot }: { bot: Bot }) {
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      // swapped for the next bot's panel, it hands its return target on; a close returns focus only if it left with the
-      // panel, since refocusing a row the person clicked away from scrolls the sidebar back to it
       focusHandoff = previousFocus;
       queueMicrotask(() => {
         if (focusHandoff !== previousFocus) return;

@@ -22,7 +22,6 @@ export function modelIds(text: string): string[] {
 }
 
 const INPUT = cn(KEY_FIELD, "font-sans");
-/** A slow computer can take minutes before a local model's first words, so the wait is the person's call. */
 export const REPLY_WAIT_CHOICES = [5, 10, 20, 30, 60] as const;
 /** Google's Gemini API speaks the OpenAI protocol here; the key comes from Google AI Studio. */
 export const GEMINI_PRESET = { name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai" } as const;
@@ -49,7 +48,6 @@ function ReplyWaitSelect({ server, disabled, onPick }: { server: InstanceInfo; d
   );
 }
 
-/** The built-in server whose base URL is set above, often a local Ollama: the same wait as an added server. */
 export function BuiltInReplyWait() {
   const api = useDeviceApi();
   const { state, dispatch, refreshInstances } = useStore();
@@ -115,7 +113,6 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
     run("other", () => api(`/api/instances/${encodeURIComponent(server.instanceId)}`, { method: "DELETE" }));
   };
 
-  /** One provider call with the key and first model as typed; an address it may not send a key to is left as before. */
   const verify = async (): Promise<KeyCheckView | null> => {
     setBusy("add");
     setError(null);

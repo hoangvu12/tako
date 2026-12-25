@@ -45,7 +45,6 @@ interface Draft {
 const EMPTY: Draft = { picked: [], custom: "" };
 const TITLE_MAX = 160;
 
-/** The questions a card asks: a provider's structured set, or one question with the card's own choices. */
 export function cardQuestions(card: NonNullable<Message["card"]>): AskQuestion[] {
   if (card.questionRequest?.questions.length) return card.questionRequest.questions;
   if (!card.subtitle && !card.title) return [];
@@ -96,7 +95,6 @@ export function QuestionCard({
   threadId: string;
   asker?: Asker;
   message: Message;
-  /** The person has written in the chat since: the choices recede, and still answer. */
   typedPast?: boolean;
 }) {
   const { dispatch } = useStore();
@@ -272,7 +270,6 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
   );
 }
 
-/** Grok keeps an answered question in place: its title greys and only the answer stays, its letter in the bot's colour. */
 export function AnsweredQuestion({ question, answer, letter, color, own }: { question: string; answer: string; letter: string | null; color?: TakoColor; own: boolean }) {
   const fill = color ? GROK_BOT_FILLS[color]?.button ?? botButtonTone(color).fill : undefined;
   return (
@@ -287,7 +284,6 @@ export function AnsweredQuestion({ question, answer, letter, color, own }: { que
   );
 }
 
-/** Grok's dismissed question stays too: its title and every choice grey, nothing left to press. */
 function DismissedQuestion({ question, choices }: { question: string; choices: readonly string[] }) {
   return (
     <div role="group" aria-label={t("question.aria.card")} data-ask-card="dismissed" className={cn("w-full max-w-[560px] rounded-[24px] px-4 pb-2 pt-3.5 text-start", ASK_CARD_RING, ASK_CARD_LIFT)}>
@@ -343,7 +339,6 @@ function SettledQuestion({ card, questions, asker }: { card: NonNullable<Message
   );
 }
 
-/** Why an answer did not land: a question nobody is waiting on any more says so; anything else asks to try again. */
 function answerFailure(reason: string): string {
   return reason === t("ask.unavailable") ? reason : t("ask.error");
 }

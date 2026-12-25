@@ -240,7 +240,6 @@ describe("the anchored menu in a document", () => {
       expect(document.activeElement).toBe(trigger());
       expect(outer).not.toHaveBeenCalled();
       expect(onWindow).not.toHaveBeenCalled();
-      // With the menu closed, the next Escape is the panel's again.
       await escape(trigger());
       expect(outer).toHaveBeenCalledWith("Escape");
     });
@@ -292,7 +291,6 @@ describe("a menu opening below its trigger", () => {
     const sub = document.querySelector<HTMLElement>("[data-sidebar-popover-submenu]")!;
     expect(sub).not.toBeNull();
     expect(sub.style.visibility).not.toBe("hidden");
-    // The submenu sits outside the menu's own box, so pressing on it must not count as a press outside the menu.
     const pick = sub.querySelector<HTMLElement>('[role="menuitem"]')!;
     await act(async () => { pick.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); });
     await act(async () => pick.click());

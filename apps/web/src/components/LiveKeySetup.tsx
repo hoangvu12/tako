@@ -26,7 +26,6 @@ export function LiveKeySetup({ onSaved, compact = false }: { onSaved: () => void
     try {
       const status: ConfigStatus = await putConfig({ live: { key: value } });
       dispatch({ type: "configStatus", config: status });
-      // The save may finish after the prompt was dismissed; never turn it into a call the user already cancelled.
       if (!mounted.current) return;
       setKey("");
       onSaved();

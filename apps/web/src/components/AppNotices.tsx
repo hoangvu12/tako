@@ -21,13 +21,9 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   const local = localDesktopPage();
   const [closed, setClosed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  // only a server install (a Cloud home, a VPS) has a line: the desktop app's own server never updates itself
   const digest = useUpdateDigest();
-  // the weekly allowance at 80% and at 100%: one quiet line each, never in a chat, the amounts left to Usage
   const allowance = useAllowanceNotice();
-  // this app's page on an older server: what it hides, said once
   const behind = useServerBehindHint();
-  // other AI tools here with memory or skills never brought in: the import, offered once
   const bring = useBringNotice();
   const welcomeCovers = useWelcomeOnScreen();
   const firewall = useFirewallBlock(local && window.takoDesktop?.platform === "win32");

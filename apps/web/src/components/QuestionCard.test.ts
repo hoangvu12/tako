@@ -63,7 +63,6 @@ function message(card: Partial<NonNullable<Message["card"]>> = {}, extra: Partia
   } as unknown as Message;
 }
 
-/** ask_user's own shape: one question, the bot's own choices as the card's options. */
 const asked = (card: Partial<NonNullable<Message["card"]>> = {}, extra: Partial<Message> = {}) =>
   message({ subtitle: "Should I apply the fix to the pricing page?", options: CHOICES, questionRequest: undefined, ...card }, extra);
 

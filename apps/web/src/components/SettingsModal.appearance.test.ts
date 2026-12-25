@@ -22,7 +22,6 @@ const fixture = vi.hoisted(() => ({
   dispatch: vi.fn(),
   switches: [] as ComponentProps<typeof Switch>[],
 }));
-// The Cloud account card reads the host platform (what a saved sign-in still locked asks for).
 vi.mock("./DesktopCapabilities", async (original) => ({ ...await original<typeof import("./DesktopCapabilities")>(), useDesktopCapabilities: () => ({ capabilities: { host: { platform: "darwin" } } }) }));
 
 vi.mock("@/state/store", async (importOriginal) => ({
@@ -75,7 +74,6 @@ afterEach(() => {
 
 const render = () => renderToStaticMarkup(createElement(SettingsModal));
 
-// a select's shown value: a chip's label, or the checked segment of a segmented pill
 const trigger = (html: string, label: string) => html.match(new RegExp(`role="combobox" aria-label="${label}"[^>]*>(?:<[^>]+>)*([^<]+)<`))?.[1]
   ?? html.match(new RegExp(`role="radiogroup" aria-label="${label}".*?role="radio" aria-checked="true"[^>]*>([^<]+)<`))?.[1];
 

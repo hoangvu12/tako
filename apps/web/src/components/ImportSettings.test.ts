@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// Settings → general → bring in from other apps: what this computer holds (BringIn), then the first run's prompt for AIs online.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";

@@ -73,7 +73,6 @@ describe("conversational replies", () => {
     expect(bubbles).toHaveLength(3);
     expect(bubbles.every((el) => !el.classList.contains("reply-bubble-in"))).toBe(true);
     for (const el of bubbles) expect([...el.classList]).toEqual(expect.arrayContaining(["chat-bubble-bot", "rounded-[18px]", "px-3", "text-[15px]", "leading-5", "min-w-9"]));
-    // grok's tail: only the group's last bubble tightens its bottom corner on the bot's side
     expect(bubbles.map((el) => el.classList.contains("rounded-es-[6px]"))).toEqual([false, false, true]);
     expect(document.querySelector("[data-conversational-reply]")!.classList).toContain("gap-1");
   });

@@ -47,7 +47,6 @@ export function BotContextMenu({
   onArchive: (bot: Bot) => void;
   onDelete: (bot: Bot) => void;
   onRename?: (botId: string) => void;
-  /** Simple: "New department…" names a department in the sidebar, with this bot in it. */
   onNewSection?: (botId: string) => void;
 }) {
   const motion = useHeldMenuMotion(menu);
@@ -119,8 +118,6 @@ export function BotContextMenu({
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
   });
-  // Kept apart from the listeners: onClose is fresh every render, and re-running this would pull focus back to the
-  // first item.
   useEffect(() => {
     if (!menu) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;

@@ -95,7 +95,6 @@ describe("dictation while the bot works", () => {
     expect(button(t("composer.dictation.discard"))).toBeNull();
     click(t("composer.dictation.start"));
     hear("then said this");
-    // the words wait on the voice line until they are done; the draft stays as typed
     expect(input().value).toBe("typed first");
     expect(container.querySelector("[data-voice-preview]")?.textContent).toBe("then said this");
     click(t("composer.dictation.discard"));

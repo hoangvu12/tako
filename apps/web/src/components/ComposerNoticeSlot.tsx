@@ -2,9 +2,6 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { reducedMotion } from "@/lib/onboarding";
 import { cssBezier, MOTION, pacedMs } from "@/lib/motion-speed";
 
-/** How a card above the composer comes and goes, so the composer and the chat never jump. It comes in with a fade and a
- * short rise, the slot's height following; it leaves by fading where it is while the slot's height collapses under it,
- * on an ease-in-out, and the chat rides that collapse. */
 export const NOTICE_MOTION = {
   enterMs: pacedMs(220),
   fadeOutMs: pacedMs(140),
@@ -16,8 +13,6 @@ export const NOTICE_MOTION = {
 
 const canAnimate = (node: Element) => typeof (node as HTMLElement).animate === "function";
 
-/** Every card above the composer sits in one of this slot's rows (a direct child that stays mounted); a card a row stops
- * rendering is kept, out of React's tree, until its exit has played. */
 export function ComposerNoticeSlot({ children, className }: { children: ReactNode; className?: string }) {
   const outer = useRef<HTMLDivElement | null>(null);
   const inner = useRef<HTMLDivElement | null>(null);
@@ -41,7 +36,6 @@ export function ComposerNoticeSlot({ children, className }: { children: ReactNod
     const observer = new MutationObserver((records) => {
       const reduced = reducedMotion();
       for (const record of records) {
-        // only a card's own root, the direct child of a row
         if (!(record.target instanceof HTMLElement) || record.target.parentElement !== rows) continue;
         const swapped = [...record.addedNodes].some((node) => node instanceof HTMLElement);
         for (const node of record.addedNodes) {
@@ -50,7 +44,6 @@ export function ComposerNoticeSlot({ children, className }: { children: ReactNod
             : [{ opacity: 0, transform: `translateY(${NOTICE_MOTION.rise}px)` }, { opacity: 1, transform: "none" }],
           { duration: NOTICE_MOTION.enterMs, easing: NOTICE_MOTION.ease });
         }
-        // a card swapped for another in the same row only crossfades: the new one's entrance covers it
         if (swapped) continue;
         for (const node of record.removedNodes) {
           if (!(node instanceof HTMLElement) || !canAnimate(node)) continue;

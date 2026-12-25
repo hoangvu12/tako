@@ -27,7 +27,6 @@ export function canDismissOptionCard(card: NonNullable<Message["card"]>): boolea
   return true;
 }
 
-/** A card of choices that is not a bot's own question: a first-run quiz, an offer to switch engines, a watcher's note. */
 export function OptionCard({
   botId,
   threadId,
@@ -43,7 +42,6 @@ export function OptionCard({
   const card = message.card;
   const bot = state.bots.find((candidate) => candidate.id === botId);
   const transcript = bot ? visibleMessages(bot) : [];
-  // Full thread, not the mounted window: a search-focus slice can omit the later message that hides this quiz.
   if (!card || shouldHideOnboardingCard(message, transcript) || (card.requestId && card.dismissed && card.answered)) return null;
 
   const options = parseChoices(card.options, MAX_CHOICES) ?? [];

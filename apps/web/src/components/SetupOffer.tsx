@@ -1,9 +1,4 @@
-// The setup card under a new bot's greeting (apps/server/setup-request.ts): "What should I help you with first?" with a few
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
-// answers, then Something else. A pick sends its words, which the server runs as setup at once; Something else is
-// answered by the bot's own line, and the next thing the person types is what the bot sets itself up for. While it
-// waits, a chip above the message box says so and its x stops it. Once answered, the card stays, quiet, with the answer.
-// While its answers are written, at first or after the bot is renamed, it takes no pick.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Sparkles, X } from "../icons";
 
@@ -20,15 +15,10 @@ const LETTERS = "ABCDEFGH";
 const FALLBACK_CHOICES: LocaleKey[] = [
   "chat.setupCard.research", "chat.setupCard.watch", "chat.setupCard.inbox", "chat.setupCard.errands", "chat.setupCard.data",
 ];
-/** How long the card waits for answers being written after it first sees the wait, and how old a wait can be before it
- * is one a restart left behind: the server ends a wait within 7 s. */
 const PENDING_GRACE_MS = 8_000;
 const STALE_WAIT_MS = 20_000;
 const PLACEHOLDER_WIDTHS = ["62%", "48%", "56%", "44%", "58%", "30%"];
 
-/** The server closes the card once the bot is given instructions or the card is closed; the bot's own fields and the
- * transcript cover the moments before that reaches this screen. The conversation's AI must have the tools a bot sets
- * itself up with. */
 export function SetupOffer({ botId, threadId, message, transcript }: { botId: string; threadId: string; message: Message; transcript: Message[] }) {
   const { state, dispatch } = useStore();
   const [busy, setBusy] = useState(false);
@@ -39,7 +29,6 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
   const [rewriteWaitedOut, setRewriteWaitedOut] = useState<number | null>(null);
   // A double click lands before the disabled buttons are drawn.
   const sending = useRef(false);
-  // The list on screen changes only when a wait the card showed ends, so a letter key always picks a job on screen.
   const shown = useRef<{ id: string; choices: string[] } | null>(null);
   const showedWait = useRef(false);
   const waitedOnce = useRef(false);
@@ -61,9 +50,7 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
   const selection = bot.tasks?.find((task) => task.threadId === threadId)?.modelSelection ?? bot.modelSelection;
   const listArrived = state.instances.length > 0;
   const capable = !listArrived || state.instances.find((instance) => instance.instanceId === selection?.instanceId)?.capabilities?.agentsMcp === true;
-  // The first line written here settles the card; it is the card's answer when it set the bot up.
   const first = transcript.find((line) => line.role === "user");
-  // a phone has no room for a card the person skipped by writing something else
   if (first ? !first.setupRequest && (phone || !capable) : !(blank(bot) && capable)) return null;
   const settled = first !== undefined;
   const answer = first?.setupRequest ? first : undefined;
@@ -114,7 +101,6 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
     <section data-setup-card={message.id} data-ask-card={settled ? "settled" : "pending"} aria-label={title} aria-busy={busy || pending || updating || undefined}
       onKeyDown={quiet || pending ? undefined : byLetter}
       className={cn("w-full max-w-[min(560px,var(--chat-bubble-pct))] rounded-[24px] px-4 pb-2 pt-3.5 text-start", ASK_CARD_RING, ASK_CARD_LIFT)}>
-      {/* grok's question card: a 15/22 title, then its lettered rows 8px in from the card's edge */}
       <div className="flex min-w-0 items-start gap-2">
         <h3 dir="auto" className={cn("min-w-0 flex-1 break-words text-[15px] font-semibold leading-[22px]", settled ? "text-ink/[0.56]" : "text-ink")}>{title}</h3>
         {!settled && <button type="button" onClick={close} aria-label={t("chat.setupCard.close")} title={t("chat.setupCard.close")}

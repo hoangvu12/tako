@@ -25,7 +25,6 @@ import { openExternalLink } from "@/lib/app-links";
 import { friendlyError } from "@/lib/plain-error";
 import { apiKeySetup, isApiKeyEngine, needsCli, needsSignIn } from "@/lib/engine-needs";
 
-/** An AI app that simply isn't installed yet: the setup card says so, so the probe's own line is only news after a check. */
 export function notInstalledYet(reason: string | undefined): boolean {
   return Boolean(reason && /CLI not found$|isn't installed, or isn't on this app's PATH/.test(reason));
 }
@@ -227,7 +226,6 @@ function ServerEngineInstall({ instance, mode, quiet = false, rows }: { instance
   );
 }
 
-/** `quiet` keeps an optional update from competing with a card's main action (Sign in). */
 export function EngineUpdateNotice({
   update,
   instance,
@@ -398,7 +396,6 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
       method: "POST",
       body: JSON.stringify(pasteCode ? { flowId: flow.flowId, code: callbackUrl } : { flowId: flow.flowId, callbackUrl }),
     }).catch((cause: unknown) => {
-      // only a 400 (turned away before use) or 409 (still finishing) leaves this sign-in open; anything else ended it
       const status = (cause as { status?: number }).status;
       if (status !== 400 && status !== 409) { setFlow(null); setCallbackUrl(""); }
       throw cause;
@@ -603,8 +600,6 @@ function ApiKeyEngineSetup({ instance, className, unframed, rows, configured = f
   return (
     <SetupFrame data-engine-setup-api-key={configured ? "configured" : ""} rows={rows} unframed={unframed} className={className}>
       <SetupHead rows={rows} icon={KeyRound} title={t(copy.title, { name: instance.displayName })} description={copy.description && t(copy.description)} />
-      {/* An API-only engine is available only with a saved key, so unauthenticated means rejected.
-          A key engine with its own CLI (DeepSeek Harness) is unauthenticated simply when no key is saved yet. */}
       {!inline && isApiKeyEngine(instance) && needsSignIn(instance) && (
         <p role="alert" className="mt-2 text-[12px] leading-relaxed text-danger">{t("engineSetup.apiKey.rejected")}</p>
       )}
@@ -715,7 +710,6 @@ export function EngineSetup({
     return plain(t("engineSetup.notReady", { name: instance.displayName }), instance.snapshot.authenticationUnavailableReason ?? instance.snapshot.reason ?? t("engineSetup.noReason"));
   }
 
-  // The app's own copy is out of reach of the person's terminal, so its sign-in is finished here.
   if (signInOnly && install.appCopy && !deviceSignIn && !browserSignIn && !pasteSignIn) {
     return <AppCopySetup instance={instance} className={className} unframed={unframed} rows={rows} />;
   }
@@ -772,8 +766,6 @@ export function EngineSetup({
   );
 }
 
-/** An engine's install or terminal sign-in as rows of one Settings card: what it needs in a line and its one action as a
- * pill (install here); a terminal sign-in adds its command to copy, Check again and the guide. */
 function EngineSetupRows({ instance, title, description, command, signInOnly }: {
   instance: InstanceInfo;
   title: string;

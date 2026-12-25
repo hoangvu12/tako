@@ -9,7 +9,6 @@ import { nativeAttach, onAttachToComposer, PickProblem } from "@/lib/native-atta
 import { CARD_ACTION, ChatErrorCard } from "./ChatErrorBanner";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 
-/** A phone-width window or a touch-first screen. */
 export const TOUCH_ATTACH = `${PHONE_LAYOUT}, (hover: none) and (pointer: coarse)`;
 
 export interface AttachChoices { photos: () => void; camera: () => void }
@@ -57,14 +56,12 @@ export function useComposerFilePickers(onPick: (files: ArrayLike<File> | null) =
       photos: pickPhotos,
       camera: native?.camera ? pickNative(() => native.camera!()) : () => camera.current?.click(),
     } satisfies AttachChoices : undefined,
-    /** What the last photo pick left out, for the composer's error card. */
     problem,
     dismissProblem: () => setProblem(null),
     pickPhotosAgain: pickPhotos,
   };
 }
 
-/** What a photo pick left out: a title, one sentence and a way to pick again. */
 export function PickProblemCard({ pickers }: { pickers: Pick<ReturnType<typeof useComposerFilePickers>, "problem" | "dismissProblem" | "pickPhotosAgain"> }) {
   const { problem } = pickers;
   if (!problem) return null;
@@ -86,8 +83,6 @@ export function PickProblemCard({ pickers }: { pickers: Pick<ReturnType<typeof u
   );
 }
 
-/** What an attach left out (a title, the files and why, and a way to pick again), or only news such as a photo sent as a
- * file. */
 export function AttachNoticeCard({ notice, onDismiss, onPick }: { notice: AttachNotice; onDismiss: () => void; onPick: () => void }) {
   const problem = notice.tone === "warning";
   return (
