@@ -8,6 +8,8 @@ import { openBotSettings } from "./bot-panel/panel-link";
 import { errorWaitsForFix } from "@/state/chat-error";
 import { useDeviceApi } from "@/lib/other-device";
 import { useStore, type AppState } from "@/state/store";
+import { freeFallback } from "../../../../packages/shared/ai-ranking";
+import { engineReady } from "./EngineLibrary";
 import { ErrorDetailsCopy } from "./ErrorDetailsCopy";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { Icon, type IconName } from "./Icon";
@@ -35,14 +37,19 @@ export function ChatNotice({ notice }: { notice: AppState["notice"] }) {
 
 /** Opens the connect flow for a send no AI could take; the note clears once one is connected, and they send again. */
 function ConnectAiButton() {
-  const { dispatch } = useStore();
+  const { state, dispatch } = useStore();
   const [open, setOpen] = useState(false);
+  const connected = state.instances.some((instance) => !freeFallback(instance) && engineReady(instance));
+  const close = () => {
+    setOpen(false);
+    if (connected) dispatch({ type: "notice", notice: null });
+  };
   return <>
     <button type="button" data-connect-ai-note="" onClick={() => setOpen(true)}
       className="-my-1 shrink-0 rounded-full bg-ink/[0.06] px-2.5 py-1 text-[12px] leading-4 text-ink hover:bg-ink/[0.1]">
       {t("onboarding.meet.connectAi")}
     </button>
-    {open && <ConnectAiDialog tested={null} onClose={() => { setOpen(false); dispatch({ type: "notice", notice: null }); }} />}
+    {open && <ConnectAiDialog tested={null} onClose={close} />}
   </>;
 }
 
