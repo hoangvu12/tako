@@ -82,6 +82,7 @@ describe("the most natural voice", () => {
     expect(bestSystemVoice([voice("Google US English", "en-US", { localService: false }), voice("Fred", "en-US")], "en-US")?.name).toBe("Google US English");
     expect(bestSystemVoice([voice("Zarvox", "en-US", { default: true }), voice("Samantha", "en-US")], "en-US")?.name).toBe("Samantha");
     expect(bestSystemVoice([voice("Anna", "de_DE"), voice("Samantha", "en-US")], "de-DE")?.name).toBe("Anna");
+    expect(bestSystemVoice([voice("Rishi", "en-IN", { default: true }), voice("Daniel", "en-GB")], "en-GB")?.name).toBe("Rishi");
   });
 
   it("hears the region in a lower-case language tag", () => {

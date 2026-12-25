@@ -115,19 +115,11 @@ export function sheetLeave(picked: DesktopMotion = desktopMotion()) {
   return { opacity: 0, transform: `translateY(${away.y}px) scale(${away.scale})`, transition: { duration: pacedSeconds(away.ms / 1000), ease: MOTION.easeOut } };
 }
 
-export const SWAP = swapMotion(DESKTOP_MOTION);
-
-export function swapMotion(picked: DesktopMotion) {
-  if (picked.pick === "a") return {
-    initial: { opacity: 0, y: 6 },
-    animate: { opacity: 1, y: 0, transition: { duration: BENCHO.dur.base, ease: BENCHO.ease.out } },
-  } as const;
-  const { ms, y, blur, from } = picked.swap;
-  return {
-    initial: { opacity: from, y, filter: `blur(${blur}px)` },
-    animate: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: pacedSeconds(ms / 1000), ease: MOTION.easeOut } },
-  } as const;
-}
+const { swap } = DESKTOP_MOTION;
+export const SWAP = {
+  initial: { opacity: swap.from, y: swap.y, filter: `blur(${swap.blur}px)` },
+  animate: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: pacedSeconds(swap.ms / 1000), ease: MOTION.easeOut } },
+} as const;
 
 export const SPRING = {
   fade: { type: "spring", stiffness: 420, damping: 32, mass: 1 },

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { bestSystemVoice } from "./device-voice";
 import { hostSpeaks, localSystemVoiceActive, noteHostVoice } from "./local-voice";
 import { registerPhoneVoice } from "./voice-input/device";
 
@@ -58,24 +57,5 @@ describe("the computer's voice when the window's server has none", () => {
     registerPhoneVoice({ os: "ios", voice: { speak: async () => "done", stop: () => {} }, secrets: { get: async () => null, set: async () => {}, remove: async () => {} } });
     expect(localSystemVoiceActive(silent)).toBe(true);
     expect(localSystemVoiceActive({ configured: true, ready: true })).toBe(false);
-  });
-
-  it("picks the best installed voice for the language", () => {
-    const installed = [
-      { voiceURI: "a", name: "Samantha", lang: "en-US", localService: true, default: true },
-      { voiceURI: "b", name: "Ava (Premium)", lang: "en-US", localService: true, default: false },
-      { voiceURI: "c", name: "Anna", lang: "de-DE", localService: true, default: false },
-    ] as SpeechSynthesisVoice[];
-    expect(bestSystemVoice(installed, "en-US")?.name).toBe("Ava (Premium)");
-    expect(bestSystemVoice(installed, "de-DE")?.name).toBe("Anna");
-    // with no Premium or Enhanced voice, the person's own system voice beats a closer region
-    const plain = [
-      { voiceURI: "r", name: "Rishi", lang: "en-IN", localService: true, default: true },
-      { voiceURI: "d", name: "Daniel", lang: "en-GB", localService: true, default: false },
-    ] as SpeechSynthesisVoice[];
-    expect(bestSystemVoice(plain, "en-GB")?.name).toBe("Rishi");
-    // a better voice from another region still reads with its accent, so it never beats the person's own or the region's
-    expect(bestSystemVoice([...plain, installed[1]!], "en-GB")?.name).toBe("Rishi");
-    expect(bestSystemVoice([plain[1]!, installed[1]!], "en-GB")?.name).toBe("Daniel");
   });
 });
