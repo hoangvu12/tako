@@ -496,6 +496,25 @@ describe("native sign-ins to Tako's own OAuth apps", () => {
     expect(apps.status().accounts[0]!.needsReconnect).toBeUndefined();
   });
 
+  it("renews once for calls refused at the same time, where the app takes a refresh token only once", async () => {
+    let refresh = "r1";
+    const { apps, servers } = setup({
+      "https://airtable.com/oauth2/v1/token": (call) => {
+        const asked = new URLSearchParams(String(call.init.body));
+        if (asked.get("grant_type") !== "refresh_token") return { body: { access_token: "air-1", refresh_token: refresh, expires_in: 3600 } };
+        if (asked.get("refresh_token") !== refresh) return { status: 400, body: { error: "invalid_grant" } };
+        refresh = "r2";
+        return { body: { access_token: "air-2", refresh_token: refresh, expires_in: 3600 } };
+      },
+      "https://api.airtable.com/v0/meta/whoami": () => ({ body: { email: "a@b.test" } }),
+      "https://api.airtable.com/v0/bases": (call) => (header(call, "authorization") === "Bearer air-2" ? { body: { bases: [] } } : { status: 401, body: { error: "AUTHENTICATION_REQUIRED" } }),
+    }, { airtable: { clientId: "aid", clientSecret: "as" } });
+    await signIn(apps, "airtable");
+    const results = await Promise.all([apiCall(apps, servers, "/v0/bases"), apiCall(apps, servers, "/v0/bases")]);
+    expect(results.map((result) => result.content[0]!.text)).toEqual([expect.stringMatching(/^HTTP 200/u), expect.stringMatching(/^HTTP 200/u)]);
+    expect(apps.status().accounts[0]!.needsReconnect).toBeUndefined();
+  });
+
   it("asks for a reconnect when the app refuses both the token and its refresh token, and says so to the bot", async () => {
     const { apps, servers } = setup({
       "https://airtable.com/oauth2/v1/token": (call) => new URLSearchParams(String(call.init.body)).get("grant_type") === "refresh_token"
