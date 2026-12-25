@@ -32,6 +32,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 }));
 vi.mock("@/lib/call", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/call")>(),
+  currentCall: () => fixture.onCall,
   startCall: fixture.startCall,
   endCall: fixture.endCall,
   useOnCall: () => fixture.onCall,
@@ -47,7 +48,6 @@ vi.mock("./MenuMotion", async (importOriginal) => ({
 }));
 
 const { CallButton } = await import("./CallView");
-const { configureLiveMedia, liveMedia, resetLiveMedia } = await import("@/lib/live-call-media");
 
 const bot: Bot = {
   id: "pepper", threadId: "t", name: "Pepper", title: "", description: "", color: "green",
@@ -87,11 +87,18 @@ beforeEach(() => {
   vi.stubGlobal("window", { takoDesktop: { speechStart: () => {} } });
 });
 afterEach(() => {
-  resetLiveMedia();
   vi.unstubAllGlobals();
 });
 
 describe("composer call button", () => {
+  it("is a Send-sized filled button with a waveform, labelled for the bot", () => {
+    const { html, button } = render();
+    expect(button.props["aria-label"]).toBe("Call Pepper");
+    expect(String(button.props.className).split(" ")).toEqual(expect.arrayContaining(["size-8", "rounded-l-3xl", "rounded-r-lg", "active:rounded-3xl", "transition-[color,background,border-radius]", "bg-control"]));
+    expect(html).toContain("gi-audio-lines");
+    expect(html).not.toContain("gi-phone");
+  });
+
   it("starts the call", () => {
     render().button.props.onClick!();
     expect(fixture.startCall).toHaveBeenCalledWith("pepper");
@@ -122,19 +129,7 @@ describe("composer call button", () => {
     expect(fixture.startCall).not.toHaveBeenCalled();
   });
 
-  it("is a Live call on a device that can't take turns", () => {
-    fixture.dictation = false;
-    const getUserMedia = vi.fn(() => new Promise<MediaStream>(() => {}));
-    configureLiveMedia({ getUserMedia });
-    const { html, button } = render();
-    expect(button.props["aria-label"]).toBe("Live call with Pepper");
-    expect(html).not.toContain("bg-warning");
-    button.props.onClick!();
-    expect(getUserMedia).toHaveBeenCalledTimes(1);
-    expect(liveMedia()).toMatchObject({ phase: "starting", botId: "pepper" });
-  });
-
-  it("is filled with the bot's tone, its glyph in the tone's ink", () => {
+  it("is a 28px circle filled with the bot's tone, its glyph in the tone's ink, in the Simple composer", () => {
     let tree: ReactNode = null;
     function Capture() {
       tree = CallButton({ bot, fill: "#8057c8", ink: "#ffffff" });
@@ -142,6 +137,11 @@ describe("composer call button", () => {
     }
     const html = renderToStaticMarkup(createElement(Capture));
     const button = findButton(tree)!;
+    const classes = String(button.props.className).split(" ");
+    expect(classes).toEqual(expect.arrayContaining(["size-7", "rounded-full"]));
+    expect(classes).not.toContain("text-white");
+    expect(classes).not.toContain("rounded-l-3xl");
+    expect(classes).not.toContain("bg-control");
     expect(button.props.style).toEqual({ backgroundColor: "#8057c8", color: "#ffffff" });
     expect(html).toContain('data-icon-name="waveform"');
   });

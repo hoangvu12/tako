@@ -198,6 +198,9 @@ describe("LinkHoverCard with the page's own preview", () => {
     expect(shown.textContent).toContain("How tide pools survive the winter");
     expect(shown.textContent).toContain("A season of measurements");
     expect(shown.textContent).toContain("fieldnotes.example/tide?ref=chat");
+    expect(shown.querySelector(".line-clamp-2")?.textContent).toBe(rich.title);
+    expect(shown.querySelector(".line-clamp-3")?.textContent).toBe(rich.description);
+    expect(shown.querySelectorAll("svg").length).toBeGreaterThan(1);
   });
 
   it("drops a picture that will not load before the card appears", async () => {
@@ -230,7 +233,8 @@ describe("LinkPreviewCard", () => {
     const html = renderToStaticMarkup(createElement(LinkPreviewCard, { href: "https://www.example.com/docs/caf%C3%A9?x=1" }));
     expect(html).toContain(">example.com</span>");
     expect(html).toContain("/docs/café?x=1");
-    expect(html).toContain("/api/site-icon?domain=example.com");
+    expect(html).toContain("url=http://example.com\"");
+    expect(html).toContain("rounded-2xl bg-composer");
   });
 
   it("names the link's own host and path, never the page a redirect landed on, which shows only as via", () => {
@@ -244,10 +248,11 @@ describe("LinkPreviewCard", () => {
     const address = html.slice(html.indexOf('dir="ltr"'));
     expect(address).toContain(">docs.example.com</span>");
     expect(address).toContain(">/guide/start</span>");
-    expect(html).toContain("/api/site-icon?domain=docs.example.com");
-    expect(html).not.toContain("/api/site-icon?domain=login.evil.example.net");
+    expect(html).toContain("url=http://docs.example.com\"");
+    expect(html).not.toContain("url=http://login.evil.example.net");
     expect(html).not.toContain("/phish");
     expect(html).toContain("Via login.evil.example.net");
+    // a redirect that stays on the link's own site adds nothing
     const same = renderToStaticMarkup(createElement(LinkPreviewCard, { href, preview: { ...landed, url: "https://www.docs.example.com/guide/start/" } }));
     expect(same).not.toContain("data-link-preview-via");
   });

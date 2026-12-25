@@ -188,8 +188,8 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
   const error = localError ?? (flow?.popupBlocked ? { key: "connectors.card.popupBlocked" as const } : flow?.step === "failed" ? flow.problem : undefined) ?? connector.error;
   const stopped = connector.stopped === true;
 
-  const { logo, ...icon } = listingIcon({ id: connector.slug, label: connector.label });
-  const tile = <ServiceTile size={44} card={{ label: connector.label, ...icon, logo: isMcp ? null : logo }} />;
+  const icon = listingIcon({ id: connector.slug, label: connector.label, logo: listing?.logo });
+  const tile = <ServiceTile size={44} card={{ label: connector.label, ...icon }} />;
   const errorLine = error && <p role="alert" className="px-4 pb-3 text-[13px] leading-[18px] text-danger">{typeof error === "string" ? error : t(error.key)}</p>;
 
   if (stopped && !connected) {

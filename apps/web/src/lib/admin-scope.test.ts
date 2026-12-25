@@ -41,6 +41,6 @@ it("answers a refused route's later reads without asking, and leaves other route
   expect(await unlessRefused("/api/instances", request, null)).toBeNull();
   expect(await unlessRefused("/api/instances", request, null)).toBeNull();
   expect(request).toHaveBeenCalledTimes(1);
-  expect(await unlessRefused("/api/live/call", async () => ({ call: null }), null)).toEqual({ call: null });
-  await expect(unlessRefused("/api/live/call", async () => { throw new Error("offline"); }, null)).rejects.toThrow("offline");
+  expect(await unlessRefused("/api/voice/call", async () => ({ call: null }), null)).toEqual({ call: null });
+  await expect(unlessRefused("/api/voice/call", async () => { throw new Error("offline"); }, null)).rejects.toThrow("offline");
 });
