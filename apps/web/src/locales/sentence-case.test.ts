@@ -11,10 +11,10 @@ it("every string in the desktop and phone app reads in sentence case: labels, ti
   const offending = entries
     .filter(([key, value]) => entryCase(key, value) !== value)
     .map(([key, value]) => `${key}: "${value}" should read "${entryCase(key, value)}"`);
-  expect(offending, "start with a capital; keep dusk bot and dusk cloud lowercase; add another company's name to apps/web/src/locales/brand-case.ts").toEqual([]);
+  expect(offending, "start with a capital; add another company's name to apps/web/src/locales/brand-case.ts").toEqual([]);
 });
 
-it("no string starts lowercase unless it starts with dusk bot, dusk cloud, a placeholder, a number or a lowercase name", () => {
+it("no string starts lowercase unless it starts with a placeholder, a number or a lowercase name", () => {
   const offending = entries.filter(([key, value]) => !isFragment(key) && !startsRight(value)).map(([key, value]) => `${key}: "${value}"`);
   expect(offending, "a piece filled into the middle of another line goes in FRAGMENT_KEYS in apps/web/src/locales/brand-case.ts").toEqual([]);
 });
@@ -41,15 +41,14 @@ it("the pieces filled into the middle of another line stay lowercase", () => {
   expect(isFragment("settings.title")).toBe(false);
 });
 
-it("sentenceCase capitalises each sentence and keeps dusk, placeholders, code, abbreviations and lowercase names", () => {
+it("sentenceCase capitalises each sentence and keeps placeholders, code, abbreviations and lowercase names", () => {
   expect(sentenceCase("signed out. try again, e.g. later. i'll wait")).toBe("Signed out. Try again, e.g. later. I'll wait");
-  expect(sentenceCase("dusk bot is ready. dusk cloud keeps it")).toBe("dusk bot is ready. dusk cloud keeps it");
   expect(sentenceCase("{bot} is busy. open `settings.json` or notes.md")).toBe("{bot} is busy. Open `settings.json` or notes.md");
   expect(sentenceCase("your bots run 24/7. close your laptop")).toBe("Your bots run 24/7. Close your laptop");
   expect(sentenceCase("npm install, then iPhone")).toBe("npm install, then iPhone");
   expect(entryCase("settings.nav.x", "usage & billing")).toBe("Usage & billing");
   expect(entryCase("sidebar.nav.x", "Take Over")).toBe("Take over");
-  expect(entryCase("x.title", "talk to dusk bot")).toBe("Talk to dusk bot");
+  expect(entryCase("x.title", "talk to Tako")).toBe("Talk to Tako");
 });
 
 it("a chat button named inside a sentence keeps its capital, the rest of the sentence is cased as usual", () => {
@@ -59,13 +58,13 @@ it("a chat button named inside a sentence keeps its capital, the rest of the sen
 });
 
 it("brandCase keeps names, acronyms, placeholders, code and key combos", () => {
-  expect(brandCase("Open Settings in Dusk Cloud")).toBe("open settings in dusk cloud");
+  expect(brandCase("Open Settings in Tako")).toBe("open settings in Tako");
   expect(brandCase("Sign in with Google on your Mac")).toBe("sign in with Google on your Mac");
   expect(brandCase("Turn on {app} in System Settings → Privacy & Security")).toBe("turn on {app} in System Settings → Privacy & Security");
   expect(brandCase("Paste your OpenAI API key into `CLAUDE.md`")).toBe("paste your OpenAI API key into `CLAUDE.md`");
   expect(brandCase("Press Shift+Enter. I'll wait")).toBe("press Shift+Enter. i'll wait");
   expect(brandCase("Search X with Claude Code on macOS")).toBe("search X with Claude Code on macOS");
-  expect(brandCase("Open https://dusk.bot/Docs or mail Hello@dusk.bot")).toBe("open https://dusk.bot/Docs or mail Hello@dusk.bot");
+  expect(brandCase("Open https://example.com/Docs or mail Hello@example.com")).toBe("open https://example.com/Docs or mail Hello@example.com");
 });
 
 it("translations in languages with capitals start with one too, fragments aside", () => {

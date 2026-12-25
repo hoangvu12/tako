@@ -188,7 +188,7 @@ describe("container images", () => {
     for (const doc of ["../docs/self-hosting.md", "../deploy/.env.example"]) {
       const text = readFileSync(new URL(doc, import.meta.url), "utf8");
       expect(text, doc).toContain("ghcr.io/hoangvu12/tako");
-      expect(text, doc).not.toMatch(/ghcr\.io\/(?!hoangvu12\/)[\w-]+\/(?:duskbot|tako)\b/);
+      expect(text, doc).not.toMatch(/ghcr\.io\/(?!hoangvu12\/)[\w-]+\/tako\b/);
     }
   });
 
