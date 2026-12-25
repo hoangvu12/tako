@@ -126,6 +126,7 @@ export function defaultModelDir(env: NodeJS.ProcessEnv = process.env, platform: 
 
 export type DownloadState =
   | { phase: "missing"; hear: boolean; speak: boolean }
+  | { phase: "unfinished"; received: number; total: number; hear: boolean; speak: boolean }
   | { phase: "downloading"; received: number; total: number; hear: boolean; speak: boolean }
   | { phase: "ready"; hear: true; speak: true }
   | { phase: "failed"; error: string; offline: boolean; received: number; total: number; hear: boolean; speak: boolean };
@@ -190,16 +191,22 @@ export class ModelStore {
     return installed(file).every(({ path: kept, bytes }) => sizeOf(this.file(kept)) === bytes);
   }
 
-  private rest(): DownloadState {
+  private rest(keepRuntime = false): DownloadState {
     const hear = this.ready("hear");
     const speak = this.ready("speak");
-    return hear && speak ? { phase: "ready", hear, speak } : { phase: "missing", hear, speak };
+    if (hear && speak) return { phase: "ready", hear, speak };
+    const unfinished = this.deletable(keepRuntime).some((file) => this.present(file) || this.has(`${file.path}.part`));
+    return unfinished ? { phase: "unfinished", received: this.received(), total: this.total(), hear, speak } : { phase: "missing", hear, speak };
   }
 
-  status(): DownloadState {
+  status({ keepRuntime }: { keepRuntime?: boolean } = {}): DownloadState {
     if (this.state.phase === "downloading") return { ...this.state, received: this.received() };
-    if (!this.running && this.state.phase !== "failed") this.state = this.rest();
+    if (!this.running && this.state.phase !== "failed") this.state = this.rest(keepRuntime);
     return this.state;
+  }
+
+  private total(): number {
+    return this.files.reduce((sum, file) => sum + file.bytes, 0);
   }
 
   private received(): number {
@@ -215,7 +222,7 @@ export class ModelStore {
   }
 
   private async download(): Promise<void> {
-    const total = this.files.reduce((sum, file) => sum + file.bytes, 0);
+    const total = this.total();
     const halves = () => ({ hear: this.ready("hear"), speak: this.ready("speak") });
     const { signal } = (this.stopping = new AbortController());
     this.state = { phase: "downloading", received: this.received(), total, ...halves() };
@@ -308,9 +315,8 @@ export class ModelStore {
   }
 
   async cancelAndDeleteDownloaded({ keepRuntime }: { keepRuntime: boolean }): Promise<void> {
-    if (!this.running) return;
     this.stopping.abort();
-    await this.running.catch(() => undefined);
+    await this.running?.catch(() => undefined);
     this.delete(keepRuntime);
   }
 
@@ -323,13 +329,16 @@ export class ModelStore {
     return this.running !== null || this.files.some((file) => groupOf(file) !== "runtime" && this.present(file));
   }
 
+  private deletable(keepRuntime: boolean): readonly ModelFile[] {
+    return keepRuntime ? this.files.filter((file) => groupOf(file) !== "runtime") : this.files;
+  }
+
   private delete(keepRuntime: boolean): void {
-    for (const file of this.files) {
-      if (keepRuntime && groupOf(file) === "runtime") continue;
+    for (const file of this.deletable(keepRuntime)) {
       for (const { path: kept } of installed(file)) rmSync(this.file(kept), { force: true });
       rmSync(`${this.file(file.path)}.part`, { force: true });
     }
-    this.state = this.rest();
+    this.state = this.rest(keepRuntime);
   }
 
   has(relative: string): boolean {

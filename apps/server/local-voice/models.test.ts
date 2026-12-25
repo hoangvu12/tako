@@ -129,11 +129,15 @@ describe("ModelStore", () => {
     expect(new ModelStore({ dir, files: [packed, file] }).status().phase).toBe("ready");
   });
 
-  it("says when there is no connection, and gives up one that goes quiet", async () => {
+  it("says when there is no connection, gives up one that goes quiet, and clears on cancel what that one left", async () => {
     const unplugged = new ModelStore({ dir: scratch(), files: [file], fetchImpl: async () => { throw new TypeError("fetch failed"); } });
     const quiet = new ModelStore({ dir: scratch(), files: [file], abortAfterSilentMs: 50, fetchImpl: async () => new Response(new ReadableStream({ start: (stream) => stream.enqueue(body.subarray(0, 100)) }), { status: 200 }) });
     await Promise.all([unplugged, quiet].map((store) => expect(store.ensure()).rejects.toThrow(/no connection/)));
     for (const store of [unplugged, quiet]) expect(store.status()).toMatchObject({ phase: "failed", offline: true });
+    expect(quiet.has(`${file.path}.part`)).toBe(true);
+    await quiet.cancelAndDeleteDownloaded({ keepRuntime: false });
+    expect(quiet.has(`${file.path}.part`)).toBe(false);
+    expect(quiet.status()).toMatchObject({ phase: "missing" });
   }, 20_000);
 
   it("downloads the runtime once when both hearing models are asked for together, and leaves it when one is removed", async () => {
@@ -148,7 +152,7 @@ describe("ModelStore", () => {
     expect(other.ready("hear")).toBe(false);
     expect(one.ready("hear")).toBe(true);
     rmSync(path.join(dir, shared.path));
-    expect(one.status()).toMatchObject({ phase: "missing", hear: false });
+    expect(one.status()).toMatchObject({ phase: "unfinished", hear: false });
   });
 
   it("removes a store's files, part files included, but not while it downloads", async () => {

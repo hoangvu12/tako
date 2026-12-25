@@ -14,12 +14,13 @@ Microsoft's C++ runtime, unpacked beside the voice, since a new PC may not have 
 
 - `GET /api/voice/local` says whether the runtime exists for this computer, the
   download's `size` in bytes, its state, and the voices and speeds. The state is
-  `missing`, `downloading` with bytes `received` of `total`, `ready`, or `failed`
-  (with `offline` when there is no connection).
+  `missing`, `downloading` with bytes `received` of `total`, `unfinished` with the same
+  two counts when a cut-short download left files here, `ready`, or `failed` (with
+  `offline` when there is no connection).
 - `POST /api/voice/local/prepare` downloads and warms; `POST /api/voice/local/cancel`
-  stops the download and deletes what it brought; `DELETE /api/voice/local` removes the
-  voice (409 while it downloads). The runtime stays while the hearing model from
-  Settings > Voice uses it.
+  stops the download and deletes what it brought, also when none is running;
+  `DELETE /api/voice/local` removes the voice (409 while it downloads). The runtime
+  stays while the hearing model from Settings > Voice uses it.
 - `POST /api/voice/local/speak` answers a WAV; `POST /api/voice/local/transcribe` takes
   a WAV of one spoken turn.
 - A line said on a call carries `voiceCall: { callId }`; the route turns it into

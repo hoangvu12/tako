@@ -147,9 +147,31 @@ describe("the voice's download", () => {
     const { base, dir, parakeet } = await fixture(VOICE, new Promise(() => {}));
     finishedEarlier(dir, VOICE.slice(0, 1));
     await parakeet.ensure();
+    expect(await voiceOf(base)).toMatchObject({ phase: "missing" });
     await ask(base, "POST", "/api/voice/local/prepare");
-    await ask(base, "POST", "/api/voice/local/cancel");
+    expect(await ask(base, "POST", "/api/voice/local/cancel")).toMatchObject({ body: { model: { phase: "missing" } } });
     expect(filesIn(dir)).toEqual(["encoder.onnx", "library.bin", "vocab.txt"]);
+  });
+
+  it.each([
+    ["a whole file", "moonshine/ears.onnx", weights.length],
+    ["part of a file", "moonshine/ears.onnx.part", 100],
+  ])("says how much is here when a cut-short download left %s, and clears it on cancel without downloading again", async (_what, left, bytes) => {
+    const { base, dir, fetched, calls } = await fixture(VOICE);
+    mkdirSync(path.join(dir, "moonshine"));
+    writeFileSync(path.join(dir, left), weights.subarray(0, bytes));
+    expect(await voiceOf(base)).toMatchObject({ phase: "unfinished", received: bytes, total: weights.length * 3 });
+    expect(await ask(base, "POST", "/api/voice/local/cancel")).toMatchObject({ status: 200, body: { model: { phase: "missing" } } });
+    expect(filesIn(dir)).toEqual([]);
+    expect(calls).toEqual(["stop"]);
+    expect(fetched).toEqual([]);
+  });
+
+  it("stays when a cancel arrives after it was already whole", async () => {
+    const { base, dir } = await fixture(VOICE);
+    finishedEarlier(dir, VOICE);
+    expect(await ask(base, "POST", "/api/voice/local/cancel")).toMatchObject({ status: 200, body: { model: { phase: "ready" } } });
+    expect(filesIn(dir)).toHaveLength(VOICE.length);
   });
 
   it("can be cancelled and asked for again", async () => {

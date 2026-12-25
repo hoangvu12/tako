@@ -28,15 +28,20 @@ export function localVoiceRoutes({ models = new ModelStore(), parakeet = new Mod
     { id: "moonshine-base", bytes: MOONSHINE_BYTES, languages: "en", state: hearStateOf(models.status(), models.ready("hear"), MOONSHINE_BYTES) },
     { id: "parakeet-v3", bytes: PARAKEET_BYTES, languages: PARAKEET_LANGUAGES, state: hearStateOf(parakeet.status(), parakeet.ready("hear"), PARAKEET_BYTES) },
   ];
+  const voiceStatus = () => models.status({ keepRuntime: parakeet.needsSharedRuntime() });
   return createLocalVoiceRoutes({
     available: async () => runtimeAvailable && engine.neverCrashedOnThisVersion(),
     downloadBytes: TOTAL_BYTES,
-    status: () => models.status(),
+    status: voiceStatus,
     prepare: async () => {
       await models.ensure();
       await engine.warm({ hear: true, speak: true });
     },
-    cancelAndDeleteDownloaded: () => models.cancelAndDeleteDownloaded({ keepRuntime: parakeet.needsSharedRuntime() }),
+    cancelAndDeleteDownloaded: async () => {
+      if (voiceStatus().phase === "ready") return;
+      await engine.stop();
+      await models.cancelAndDeleteDownloaded({ keepRuntime: parakeet.needsSharedRuntime() });
+    },
     remove: async () => {
       await engine.stop();
       models.remove({ keepRuntime: parakeet.needsSharedRuntime() });
