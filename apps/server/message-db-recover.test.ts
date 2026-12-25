@@ -64,27 +64,38 @@ it("keeps every row after a damaged stretch longer than the rows it looks up one
   db.close();
 });
 
-it("keeps the rows between two damaged stretches", () => {
+const messageId = (n: number) => `m${String(n).padStart(5, "0")}`;
+
+function recoveredWithDamagedPages(damaged: (row: number) => boolean): DatabaseSync {
   const dir = scratch(), file = join(dir, "messages.db");
   const old = schema(new DatabaseSync(file));
   old.exec("PRAGMA journal_mode = DELETE");
   const insert = old.prepare("INSERT INTO messages VALUES (?, ?, ?)");
-  const id = (n: number) => `m${String(n).padStart(5, "0")}`;
   old.exec("BEGIN");
-  for (let i = 0; i < 10_000; i++) insert.run("t1", id(i), JSON.stringify({ id: id(i), text: "y".repeat(300) }));
+  for (let i = 0; i < 10_000; i++) insert.run("t1", messageId(i), JSON.stringify({ id: messageId(i), text: "y".repeat(300) }));
   old.exec("COMMIT");
   old.close();
   const bytes = readFileSync(file), TABLE_LEAF = 0x0d;
   for (let page = 4096; page < bytes.length; page += 4096) {
     if (bytes[page] !== TABLE_LEAF) continue;
     const row = Number(/"id":"m(\d{5})"/.exec(bytes.toString("latin1", page, page + 4096))?.[1]);
-    if (row < 4_500 || (row > 7_900 && row < 8_600)) bytes.fill(0x5a, page, page + 4096);
+    if (damaged(row)) bytes.fill(0x5a, page, page + 4096);
   }
   writeFileSync(file, bytes);
   vi.spyOn(console, "warn").mockImplementation(() => {});
-  const { db } = openMessageDb(file, (path) => schema(new DatabaseSync(path)));
+  return openMessageDb(file, (path) => schema(new DatabaseSync(path))).db;
+}
+
+it("keeps the rows between two damaged stretches", () => {
+  const db = recoveredWithDamagedPages((row) => row < 4_500 || (row > 7_900 && row < 8_600));
   expect(db.prepare("SELECT count(*) AS n FROM messages WHERE id BETWEEN 'm04600' AND 'm07800'").get()).toEqual({ n: 3_201 });
   expect(db.prepare("SELECT count(*) AS n FROM messages WHERE id >= 'm08700'").get()).toEqual({ n: 1_300 });
+  db.close();
+});
+
+it.each([["more readable rows follow", 8_000], ["the rest is damaged", 10_000]])("keeps a short readable stretch far into the damage when %s", (_case, damagedUntil) => {
+  const db = recoveredWithDamagedPages((row) => (row > 1_000 && row < 6_000) || (row > 6_300 && row < damagedUntil));
+  expect(db.prepare("SELECT count(*) AS n FROM messages WHERE id BETWEEN 'm06050' AND 'm06250'").get()).toEqual({ n: 201 });
   db.close();
 });
 
