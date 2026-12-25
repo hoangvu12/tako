@@ -436,7 +436,6 @@
   "apps/web/src/lib/limit-resets.test.ts": {"fake": 1},
   "apps/web/src/lib/mcp-servers.test.ts": {"fake": 2},
   "apps/web/src/lib/model-search-hits.dom.test.ts": {"fake": 1},
-  "apps/web/src/lib/new-bot.test.ts": {"fake": 2},
   "apps/web/src/lib/notes-import.e2e.test.ts": {"fake": 2},
   "apps/web/src/lib/notification-preferences.test.ts": {"fake": 1},
   "apps/web/src/lib/notify.test.ts": {"fake": 2},
