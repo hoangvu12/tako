@@ -387,7 +387,7 @@ describe("EventBus streamed text", () => {
     vi.useRealTimers();
   });
 
-  it("merges deltas that arrive within 50 ms into one event, logged once", async () => {
+  it("merges deltas that arrive within 50 ms into one event", async () => {
     const bus = new EventBus();
     const seen: RuntimeEvent[] = [];
     bus.subscribe((event) => seen.push(event));
@@ -401,8 +401,6 @@ describe("EventBus streamed text", () => {
     vi.advanceTimersByTime(20);
     expect(summary(seen)).toEqual(["thread-1:assistant_text:Hello, world"]);
     expect(seen[0]).toMatchObject({ eventId: "d1", turnId: "turn-1" });
-    await bus.flush();
-    expect(summary(logged("thread-1"))).toEqual(["thread-1:assistant_text:Hello, world"]);
 
     bus.publish(delta("!", { eventId: "d4" }));
     vi.advanceTimersByTime(50);
@@ -428,7 +426,35 @@ describe("EventBus streamed text", () => {
     ];
     expect(summary(seen)).toEqual(expected);
     await bus.flush();
-    expect(summary(logged("thread-1"))).toEqual(expected);
+  });
+
+  it("logs a finished reply once, as the whole text, and keeps the thinking and error text streamed around it", async () => {
+    const bus = new EventBus();
+    bus.publish(delta("weighing it", { streamKind: "reasoning_text" }));
+    bus.publish(delta("Friday "));
+    vi.advanceTimersByTime(50);
+    bus.publish(delta("is cheaper.\n"));
+    bus.publish(testEvent({ type: "item.completed", itemType: "assistant_text", text: "Friday is cheaper.", turnId: "turn-1" }));
+    bus.publish(delta("api error", { synthetic: true }));
+    bus.publish(testEvent({ type: "turn.completed", ok: true, turnId: "turn-1" }));
+    await bus.flush();
+    expect(summary(logged("thread-1"))).toEqual([
+      "thread-1:reasoning_text:weighing it", "thread-1:item.completed", "thread-1:assistant_text:api error", "thread-1:turn.completed",
+    ]);
+  });
+
+  it.each([
+    ["the turn ends", testEvent({ type: "turn.completed", ok: false, turnId: "turn-1" }), ["thread-1:turn.completed"]],
+    ["the finished reply says something else", testEvent({ type: "item.completed", itemType: "assistant_text", text: "Saturday.", turnId: "turn-1" }), ["thread-1:item.completed"]],
+    ["the server shuts down", null, []],
+  ])("logs the streamed words of an unfinished reply in one line when %s", async (_when, next, after) => {
+    const bus = new EventBus();
+    bus.publish(delta("Friday "));
+    vi.advanceTimersByTime(50);
+    bus.publish(delta("is"));
+    if (next) bus.publish(next);
+    await bus.flush();
+    expect(summary(logged("thread-1"))).toEqual(["thread-1:assistant_text:Friday is", ...after]);
   });
 
   it("never merges across threads, stream kinds, turns or synthetic text", async () => {
