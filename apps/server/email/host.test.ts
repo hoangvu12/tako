@@ -195,6 +195,18 @@ describe("a turn's Email tools", () => {
     expect(service.status().accounts[0]?.problem, "the Apps card says it needs them").toContain("stopped accepting");
   });
 
+  it("a mailbox that only receives stops asking for its password once a read works again", async () => {
+    let refused = true;
+    const { call, service } = await fixture({ listMessages: (async () => { if (refused) throw new EmailError("password", "no"); return { total: 0, messages: [] }; }) as never });
+    const { smtp: _smtp, ...receiving } = service.store.get("me@shop.example")!;
+    service.store.put({ ...receiving, problem: "Reading works. Sending doesn't yet: No outgoing mail server was found." });
+    await call("EMAIL_LIST_MESSAGES");
+    expect(service.status().accounts[0]?.problem).toContain("stopped accepting");
+    refused = false;
+    await call("EMAIL_LIST_MESSAGES");
+    expect(service.status().accounts[0]?.problem).toBe("Reading works. Sending doesn't yet.");
+  });
+
   it("an unconnected turn is told how to ask, and asks for a mailbox by name when there are several", async () => {
     const empty = await fixture({}, undefined, false);
     expect((await empty.call("EMAIL_LIST_MESSAGES")).content[0]!.text).toContain("request_credential");
