@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import type { MobilePlatform } from "@/mobile/platform";
 
 type Events = { connected(): void; disconnected(): void; clipboard?(text: string): void };
 const fixture = vi.hoisted(() => ({
@@ -30,6 +31,9 @@ vi.mock("@/lib/desktop-connection", async (importOriginal) => ({
   },
   typeOnDesktop: (_client: unknown, text: string) => fixture.typed.push(text),
   pasteOnDesktop: (_client: unknown, text: string) => fixture.pasted.push(text),
+  copyFromDesktop: () => {},
+  desktopSize: () => ({ width: 1280, height: 800 }),
+  pointerOnDesktop: () => {},
 }));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
@@ -39,6 +43,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 
 const { LiveDesktop } = await import("./LiveDesktop");
 const { publishBotPointer } = await import("@/lib/bot-pointer");
+const { PlatformContext } = await import("@/mobile/platform");
 let root: Root;
 let props: Parameters<typeof LiveDesktop>[0];
 const draw = (patch: Partial<typeof props> = {}) => {
@@ -265,6 +270,38 @@ describe("the live desktop", () => {
     } finally {
       delete (navigator as { clipboard?: unknown }).clipboard;
     }
+  });
+
+  it("on the phone, Copy takes only what is selected now, says when it came late, and says when the phone refused it", async () => {
+    let onPhone = "the person's own words", isRefused = false;
+    const platform = {
+      kind: "android", native: true, appVersion: "test", deviceName: () => "Phone", haptic: () => {}, openExternal: async () => {},
+      prefs: { get: async () => null, set: async () => {}, remove: async () => {} }, secrets: { get: async () => null, set: async () => {}, remove: async () => {} },
+      setStatusBar: () => {}, setAppearance: () => {}, orientation: { allowLandscape: () => {}, rotate: () => {} }, showMenu: async () => "copy",
+      writeClipboard: async (text: string) => { if (!isRefused) onPhone = text; return !isRefused; },
+    } as unknown as MobilePlatform;
+    flushSync(() => root.render(createElement(PlatformContext.Provider, { value: platform }, createElement(LiveDesktop, { ...props, expanded: true }))));
+    await settle();
+    const { events } = fixture.attempts.at(-1)!;
+    flushSync(() => events.connected());
+    const seen = (toast: string, clipboard: string) => vi.waitFor(() => expect([document.querySelector("[data-takeover-toast]")?.textContent, onPhone]).toEqual([toast, clipboard]));
+    const copy = async () => {
+      document.querySelector<HTMLElement>("[data-takeover-clipboard]")!.click();
+      await settle();
+    };
+    events.clipboard?.("copied an hour ago");
+    await vi.waitFor(() => expect(onPhone).toBe("copied an hour ago"));
+    onPhone = "the person's own words";
+
+    await copy();
+    await seen("Nothing selected to copy", "the person's own words");
+    events.clipboard?.("a slow answer");
+    await seen("Copied to phone", "a slow answer");
+
+    isRefused = true;
+    await copy();
+    events.clipboard?.("refused words");
+    await seen("Could not copy", "a slow answer");
   });
 
   it("draws the bot's pointer where it acts while watching, scaled to the picture, and none once a person drives", () => {

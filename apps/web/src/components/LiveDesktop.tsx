@@ -73,7 +73,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
   const [aspect, setAspect] = useState<number | undefined>(undefined);
   const platform = useContext(PlatformContext);
   const phoneKeyboard = useRef<HTMLInputElement>(null);
-  const remoteClipboard = useRef<string | null>(null);
   const [trackpadMode, setTrackpadMode] = useState(true);
   const [recenterNonce, setRecenterNonce] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
@@ -134,7 +133,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
         disconnected: lost,
         // in control, what the person copies on the desktop reaches their own clipboard, so pasting it back works too
         clipboard: (copied) => {
-          if (copied) remoteClipboard.current = copied;
           if (copyFallback.current !== null) {
             clearTimeout(copyFallback.current);
             copyFallback.current = null;
@@ -142,7 +140,9 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
             else showToastRef.current(t("desktopViewer.nothingSelected"));
             return;
           }
-          if (!watching.current && copied) void writeClipboard.current(copied, false);
+          if (watching.current || !copied) return;
+          void writeClipboard.current(copied, isCopyLate.current);
+          isCopyLate.current = false;
         },
       },
     }).then((connected) => {
@@ -239,6 +239,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
   }, [platform, showToast, viewOnly]);
 
   const copyFallback = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isCopyLate = useRef(false);
   const showToastRef = useRef(showToast);
   showToastRef.current = showToast;
   const writeClipboard = useRef(async (_value: string, _announce: boolean) => {});
@@ -246,7 +247,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     const ok = platform?.writeClipboard
       ? await platform.writeClipboard(value).catch(() => false)
       : (await copyText(value)) === "copied";
-    if (announce && ok) showToast(t("desktopViewer.copiedToPhone"));
+    if (announce) showToast(t(ok ? "desktopViewer.copiedToPhone" : "common.copyFailed"));
   };
   useEffect(() => () => { if (copyFallback.current !== null) clearTimeout(copyFallback.current); }, []);
 
@@ -254,11 +255,12 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     const client = rfb.current;
     if (!client || viewOnly) return;
     copyFromDesktop(client);
+    isCopyLate.current = false;
     if (copyFallback.current !== null) clearTimeout(copyFallback.current);
     copyFallback.current = setTimeout(() => {
       copyFallback.current = null;
-      if (remoteClipboard.current) void writeClipboard.current(remoteClipboard.current, true);
-      else showToast(t("desktopViewer.nothingSelected"));
+      isCopyLate.current = true;
+      showToast(t("desktopViewer.nothingSelected"));
     }, 350);
   }, [showToast, viewOnly]);
 
