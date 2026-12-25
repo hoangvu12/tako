@@ -3573,7 +3573,7 @@ let shapeFrame: (payload: Record<string, unknown>) => Record<string, unknown> | 
 const noteSentAndShorten = createThreadFrames((botId) => {
   const bot = store.bot(botId);
   return bot && shapeFrame({ kind: "bot", bot: wireBot(bot) });
-});
+}, (payload) => Boolean(payload[RELAYED_FIELD]));
 
 /** `adminOnly` frames are withheld from client sessions, live and on replay; a `person`'s frames reach only their streams. */
 function broadcast(sent: Record<string, unknown>, options: { adminOnly?: boolean; person?: string } = {}) {

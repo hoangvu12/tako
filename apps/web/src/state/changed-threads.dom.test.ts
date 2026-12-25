@@ -54,7 +54,7 @@ beforeEach(async () => {
   sent = 0;
   kinds = [];
   bots = [row("front", [thread("front-chat")]), row("ada", [thread("chat"), thread("report", { busy: true }), thread("count", { busy: true })]), row("bo", [thread("bo-chat"), thread("bo-job", { busy: true })])];
-  noteSentAndShorten = createThreadFrames((id) => ({ kind: "bot", bot: bots.find((bot) => bot.id === id)! }));
+  noteSentAndShorten = createThreadFrames((id) => ({ kind: "bot", bot: bots.find((bot) => bot.id === id)! }), () => false);
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => init?.method === "POST" && path.endsWith("/projects")
     ? new Promise<Response>((resolve) => { slowAnswer = (body) => resolve(new Response(JSON.stringify(body))); })

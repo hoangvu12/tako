@@ -1,12 +1,11 @@
 import type { BotThreadsFrame, WireBot } from "../../../packages/shared/wire.ts";
-import { RELAYED_FIELD } from "../device-bots/serve.ts";
 
 type Payload = Record<string, unknown>;
 type SentThreads = Map<string, { json: string; busy: boolean }>;
 
 const dataLine = (payload: object) => `data: ${JSON.stringify(payload)}\n\n`;
 
-export function createThreadFrames(botFrameNow: (botId: string) => Payload | null) {
+export function createThreadFrames(botFrameNow: (botId: string) => Payload | null, isRelayed: (payload: Payload) => boolean) {
   const sent = new Map<string, SentThreads>();
   const shortSinceWhole = new Set<string>();
 
@@ -25,7 +24,7 @@ export function createThreadFrames(botFrameNow: (botId: string) => Payload | nul
   function wholeFramesOwed(): string {
     return [...shortSinceWhole].map((botId) => {
       const payload = botFrameNow(botId);
-      if (!payload || payload[RELAYED_FIELD]) {
+      if (!payload || isRelayed(payload)) {
         forget(botId);
         return "";
       }
@@ -38,7 +37,7 @@ export function createThreadFrames(botFrameNow: (botId: string) => Payload | nul
     if (payload.kind === "bot.deleted") forget(String(payload.botId));
     if (payload.kind !== "bot") return undefined;
     const bot = payload.bot as WireBot;
-    if (payload[RELAYED_FIELD]) {
+    if (isRelayed(payload)) {
       forget(bot.id);
       return undefined;
     }
