@@ -43,7 +43,7 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
   const later = deps.later ?? ((run: () => void, ms: number) => { setTimeout(run, ms).unref?.(); });
   const turns = new Map<string, Turn>();
   const waits = new Map<string, Wait>();
-  const ours = new Set<string>();
+  const startingCarryOn = new Set<string>();
 
   function settle(threadId: string, turn: Turn): void {
     const botId = deps.botOf(threadId);
@@ -64,7 +64,7 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
       const { threadId } = event;
       if (event.type === "turn.started") {
         // the person wrote again (or anything else started): the chat moved on from the wait
-        if (ours.has(threadId)) ours.delete(threadId);
+        if (startingCarryOn.has(threadId)) startingCarryOn.delete(threadId);
         else waits.delete(threadId);
         turns.set(threadId, { refused: new Set(), text: "" });
         return;
@@ -92,9 +92,9 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
         if (expired) continue;
         later(() => {
           if (deps.held(threadId) || deps.botOf(threadId) !== wait.botId) return;
-          ours.add(threadId);
+          startingCarryOn.add(threadId);
           deps.carryOn(wait.botId, threadId, reconnectNote(label)).then(() => deps.line(threadId), () => {
-            ours.delete(threadId);
+            startingCarryOn.delete(threadId);
             wait.servers.set(server, label);
             waits.set(threadId, wait);
           });
