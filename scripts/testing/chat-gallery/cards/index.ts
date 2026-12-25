@@ -1,6 +1,5 @@
 import type { ChatCard } from "../../../../packages/shared/cards";
 import { cars } from "./cars";
-import { dining } from "./dining";
 import { events } from "./events";
 import { flights } from "./flights";
 import { hotels } from "./hotels";
@@ -15,7 +14,6 @@ export const CARD_SAMPLES: { kind: string; cards: ChatCard[] }[] = [
   { kind: "x", cards: x },
   { kind: "shopping", cards: shopping },
   { kind: "places", cards: places },
-  { kind: "dining", cards: dining },
   { kind: "hotels", cards: hotels },
   { kind: "flights", cards: flights },
   { kind: "cars", cards: cars },

@@ -1,7 +1,6 @@
 import { CARD_KINDS, isCardKind, type CardKind } from "../../../packages/shared/cards/card.ts";
 import type { CardOf, ChatCard } from "../../../packages/shared/cards/index.ts";
 import { carsMaker } from "./cars.ts";
-import { diningMaker } from "./dining.ts";
 import { eventsMaker } from "./events.ts";
 import { flightsMaker } from "./flights.ts";
 import { hotelsMaker } from "./hotels.ts";
@@ -17,7 +16,6 @@ const MAKERS: { [Kind in CardKind]: CardMaker<CardOf<Kind>> } = {
   x: xMaker,
   shopping: shoppingMaker,
   places: placesMaker,
-  dining: diningMaker,
   hotels: hotelsMaker,
   flights: flightsMaker,
   cars: carsMaker,

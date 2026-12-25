@@ -1,4 +1,4 @@
-export const CARD_KINDS = ["links", "x", "shopping", "places", "dining", "hotels", "flights", "cars", "weather", "events"] as const;
+export const CARD_KINDS = ["links", "x", "shopping", "places", "hotels", "flights", "cars", "weather", "events"] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 export const isCardKind = (value: unknown): value is CardKind => (CARD_KINDS as readonly unknown[]).includes(value);
 

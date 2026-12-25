@@ -2,7 +2,6 @@ import type { CardKind } from "../../../../../packages/shared/cards/card";
 import type { ChatCard } from "../../../../../packages/shared/cards";
 import { lazyScreen, type LazyScreen } from "../lazy-screen";
 import { size as carsSize } from "./cars/size";
-import { size as diningSize } from "./dining/size";
 import { size as eventsSize } from "./events/size";
 import { size as flightsSize } from "./flights/size";
 import { size as hotelsSize } from "./hotels/size";
@@ -32,7 +31,6 @@ const VIEWS: { [Kind in CardKind]: LoadedView<Kind> } = {
   x: loaded("x", xSize, () => import("./x")),
   shopping: loaded("shopping", shoppingSize, () => import("./shopping")),
   places: loaded("places", placesSize, () => import("./places")),
-  dining: loaded("dining", diningSize, () => import("./dining")),
   hotels: loaded("hotels", hotelsSize, () => import("./hotels")),
   flights: loaded("flights", flightsSize, () => import("./flights")),
   cars: loaded("cars", carsSize, () => import("./cars")),

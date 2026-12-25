@@ -9,7 +9,7 @@ export const CARDS_TOOL = "show_cards";
 export const CARDS_TOOL_DEFINITION = {
   name: CARDS_TOOL,
   description:
-    "Show what you found as cards in the chat instead of a list in text: links (web pages), x (a post or profile), shopping (products), places (on a map), dining (restaurants), hotels, flights, cars (rentals), weather, events. Call it with only kind to get that kind's fields, then with fields. Give only what you read: a price, rating or count needs the source page it came from, and what you did not read is left out.",
+    "Show what you found as cards in the chat instead of a list in text: links (web pages), x (a post or profile), shopping (products), places (on a map, restaurants too), hotels, flights, cars (rentals), weather, events. Call it with only kind to get that kind's fields, then with fields. Give only what you read: a price, rating or count needs the source page it came from, and what you did not read is left out.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
