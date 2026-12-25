@@ -54,8 +54,6 @@ export function dayLabel(at: number, today = localDay(Date.now())): string {
   const daysAgo = today - localDay(at);
   if (daysAgo === 0) return t("chat.day.today");
   if (daysAgo === 1) return t("chat.day.yesterday");
-  // toLocaleDateString's output, where Intl.DateTimeFormat.format would throw
-  if (Number.isNaN(daysAgo)) return "Invalid Date";
   const locale = activeLocale();
   if (dates?.locale !== locale) {
     const formatter = new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric" });

@@ -1,5 +1,4 @@
-import { useSyncExternalStore } from "react";
-import { savedHereIfAllowed } from "@/lib/saved";
+import { savedChoice } from "./saved-choice";
 
 export type UsageDisplay = "used" | "left";
 

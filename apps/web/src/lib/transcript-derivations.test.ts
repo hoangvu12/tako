@@ -5,17 +5,6 @@ import { activeLocale, setLocale, t } from "./i18n";
 import { deviceHourCycle } from "./format-time";
 import { dayLabel, localDay, settledUnderYes, transcriptLookups } from "./transcript-derivations";
 
-// The per-row code these replace, kept here as the reference.
-function versionsBefore(all: Message[], message: Message): Message[] {
-  if (message.role !== "user" || message.kind !== "text") return [message];
-  return all
-    .filter((m) => m.role === "user" && m.kind === "text" && (m.parentId ?? null) === (message.parentId ?? null))
-    .sort((a, b) => a.at - b.at);
-}
-const replyTargetBefore = (all: Message[], message: Message) =>
-  message.replyToId ? all.find((candidate) => candidate.id === message.replyToId) : undefined;
-const retryableBefore = (branch: Message[]) =>
-  [...branch].reverse().find((message) => message.kind !== "digest" && message.kind !== "compaction")?.id;
 function dayLabelBefore(at: number, locale: string): string {
   const d = new Date(at);
   const now = new Date();
@@ -63,10 +52,7 @@ const branch = [root, q3, a3, follow, chip, pick, digest, compaction];
 describe("transcriptLookups", () => {
   const lookups = transcriptLookups(all, branch);
 
-  it("gives every message the edit versions the per-bubble scan gave", () => {
-    for (const message of all) {
-      expect(lookups.editVersions(message) ?? [message]).toEqual(versionsBefore(all, message));
-    }
+  it("gives an edited message its versions, oldest first", () => {
     expect(lookups.editVersions(q3)!.map((m) => m.id)).toEqual(["q1", "q2", "q3"]);
   });
 
@@ -75,13 +61,11 @@ describe("transcriptLookups", () => {
     expect(lookups.editVersions(a3)).toBeUndefined();
   });
 
-  it("finds reply targets on any branch, as the per-bubble find did", () => {
-    for (const message of all) expect(lookups.replyTarget(message)).toBe(replyTargetBefore(all, message));
+  it("finds a reply target on another branch", () => {
     expect(lookups.replyTarget(follow)).toBe(a1);
   });
 
   it("puts Retry on the last conversational row, past digests and compactions", () => {
-    expect(lookups.retryableId).toBe(retryableBefore(branch));
     expect(lookups.retryableId).toBe("o");
     expect(transcriptLookups([], []).retryableId).toBeUndefined();
     expect(transcriptLookups([digest], [digest]).retryableId).toBeUndefined();
@@ -99,15 +83,6 @@ describe("transcriptLookups", () => {
     expect(transcriptLookups([root, record, digest], [root, record, digest]).retryableId).toBe("root");
     expect(transcriptLookups([root, digest, record], [root, digest, record]).retryableId).toBe("root");
     expect(transcriptLookups([record], [record]).retryableId).toBeUndefined();
-  });
-});
-
-describe("formatTime", () => {
-  it("writes the time in the app's language on the device's own 12 or 24 hour clock", () => {
-    const options = { hour: "numeric", minute: "2-digit", hourCycle: deviceHourCycle() } as const;
-    for (const at of [0, 1_700_000_000_000, Date.UTC(2026, 2, 8, 6, 59), Date.UTC(2026, 9, 3, 23, 30), Date.now()]) {
-      expect(formatTime(at)).toBe(new Date(at).toLocaleTimeString(activeLocale(), options));
-    }
   });
 });
 

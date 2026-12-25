@@ -86,10 +86,7 @@ export class Speaker {
     this.stop();
     const claim = { pause };
     this.externalClaim = claim;
-    let released = false;
     return () => {
-      if (released) return;
-      released = true;
       if (this.externalClaim === claim) this.externalClaim = null;
     };
   }
@@ -228,7 +225,7 @@ export class Speaker {
           return;
         }
         this.set({ status: "speaking", botId: opts.botId, messageId: opts.messageId, caption: pending[at]! });
-        const played = await this.play(rendered.blob, live, opts.messageId, at);
+        const played = await this.play(rendered.blob, opts.messageId, at);
         if (!played || !live()) {
           if (live()) this.set({ ...IDLE, error: "The generated voice clip couldn't be played." });
           controller.abort();
@@ -335,9 +332,8 @@ export class Speaker {
     return res.blob();
   }
 
-  private play(blob: Blob, live: () => boolean, probeMessageId?: string, probeBlock?: number): Promise<boolean> {
+  private play(blob: Blob, messageId: string | undefined, block: number): Promise<boolean> {
     return new Promise((resolve) => {
-      if (!live()) return resolve(false);
       this.teardownAudio();
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
@@ -350,9 +346,7 @@ export class Speaker {
         settled = true;
         audio.onended = null;
         audio.onerror = null;
-        if (probeMessageId !== undefined && probeBlock !== undefined) {
-          recordBlockTiming(probeMessageId, probeBlock, "audioEnd");
-        }
+        recordBlockTiming(messageId, block, "audioEnd");
         if (this.settlePlayback === done) this.settlePlayback = null;
         if (this.audio === audio) this.teardownAudio();
         resolve(ok);
@@ -361,11 +355,7 @@ export class Speaker {
       audio.onended = () => done(true);
       audio.onerror = () => done(false);
       audio.play().then(
-        () => {
-          if (probeMessageId !== undefined && probeBlock !== undefined) {
-            recordBlockTiming(probeMessageId, probeBlock, "audioStart");
-          }
-        },
+        () => recordBlockTiming(messageId, block, "audioStart"),
         () => done(false),
       );
     });

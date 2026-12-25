@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { settingsChange, trailApiCall } from "./trail";
-import { safeSettingValue, trailForAction } from "./trail-actions";
+import { trailForAction } from "./trail-actions";
 
 describe("renderer trail", () => {
   it("keeps a setting's key, and its value only when it is a switch, a number or a short choice", () => {

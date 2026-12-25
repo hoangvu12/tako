@@ -29,9 +29,6 @@ describe("team import preview", () => {
         name: " Engineering ",
         description: " Ships software ",
         members: [{ name: " Ada ", title: " Tech Lead " }],
-        ...(version === 1
-          ? { room: { name: "Engineering", bulletin: "", defaultResponder: { kind: "everyone" } } }
-          : {}),
       },
     });
 

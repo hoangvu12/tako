@@ -26,7 +26,6 @@ type Xhr = {
   onload: (() => void) | null;
   onerror: (() => void) | null;
   onabort: (() => void) | null;
-  ontimeout: (() => void) | null;
 };
 type XhrConstructor = new () => Xhr;
 
@@ -107,7 +106,6 @@ export function xhrUpload(Request: XhrConstructor, url: string, init: UploadInit
       }
     };
     xhr.onerror = () => { settle(); reject(new TypeError("Failed to fetch")); };
-    xhr.ontimeout = () => { settle(); reject(new TypeError("Failed to fetch")); };
     xhr.onabort = () => { settle(); reject(aborted()); };
     signal?.addEventListener("abort", onAbort, { once: true });
     onProgress(0, total);
@@ -119,11 +117,7 @@ function responseHeaders(raw: string): Headers {
   const headers = new Headers();
   for (const line of raw.trim().split(/[\r\n]+/)) {
     const at = line.indexOf(":");
-    if (at <= 0) continue;
-    try {
-      headers.append(line.slice(0, at).trim(), line.slice(at + 1).trim());
-    } catch {
-    }
+    if (at > 0) headers.append(line.slice(0, at).trim(), line.slice(at + 1).trim());
   }
   return headers;
 }

@@ -25,11 +25,6 @@ export function landedReply(messages: readonly Message[]): Message | undefined {
   return undefined;
 }
 
-/** A quiet phase names no step: the mark's own wait (reply-life) plays only then. */
-export function isQuietPhase(phase: string | undefined): boolean {
-  return QUIET_PHASES.has(phase);
-}
-
 export function replyHidesLine(sinceReplyMs: number | null, phase: string | undefined, phone = false): boolean {
   return sinceReplyMs !== null && sinceReplyMs < lineBackAfterReplyMs(phone) && QUIET_PHASES.has(phase);
 }

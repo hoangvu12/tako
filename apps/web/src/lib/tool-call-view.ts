@@ -10,7 +10,7 @@ type Tool = NonNullable<Message["tool"]>;
 
 export type CallKind = "command" | "read" | "edit" | "write" | "delete" | "search" | "list" | "web" | "fetch" | "browser" | "screen" | "plan" | "agent" | "think" | "memory" | "tool";
 export type CallState = "running" | "done" | "failed" | "stopped" | "unknown";
-export type BrowserAction = "navigate" | "click" | "type" | "press" | "screenshot" | "read" | "wait" | "tab" | "script" | "other";
+export type BrowserAction = "navigate" | "click" | "type" | "press" | "screenshot" | "read" | "wait" | "script" | "other";
 
 export interface WebSource { url: string; title?: string; host: string }
 
@@ -89,7 +89,6 @@ function browserAction(bare: string): BrowserAction {
   if (/screenshot/.test(action)) return "screenshot";
   if (/^(snapshot|read|get_text|extract|scroll)/.test(action)) return "read";
   if (action.startsWith("wait")) return "wait";
-  if (action.startsWith("tab_")) return "tab";
   if (/^(eval|run_script|evaluate)/.test(action)) return "script";
   return "other";
 }
@@ -155,7 +154,6 @@ const BROWSER_VERBS: Record<BrowserAction, [LocaleKey, LocaleKey]> = {
   screenshot: ["advanced.verb.screenshot.running", "advanced.verb.screenshot.done"],
   read: ["advanced.verb.readPage.running", "advanced.verb.readPage.done"],
   wait: ["advanced.verb.wait.running", "advanced.verb.wait.done"],
-  tab: ["advanced.verb.browser.running", "advanced.verb.browser.done"],
   script: ["advanced.verb.script.running", "advanced.verb.script.done"],
   other: ["advanced.verb.browser.running", "advanced.verb.browser.done"],
 };
@@ -296,7 +294,7 @@ const RESULT_HEADER = /^(?:found \d+ (?:files?|matches|results?)|no (?:files|mat
 export function resultLines(output: string | undefined): string[] | undefined {
   if (!output) return undefined;
   const lines = output.split("\n").map((line) => line.trimEnd()).filter((line) => line.trim() && !RESULT_HEADER.test(line.trim()));
-  return lines.length ? lines : [];
+  return lines;
 }
 
 function patchFiles(patch: string): string[] {

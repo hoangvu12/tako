@@ -71,12 +71,7 @@ export function timeAxis(spanMs: number): { max: number; ticks: number[] } {
   return { max, ticks };
 }
 
-export function formatTick(ms: number): string {
-  if (ms === 0) return "0s";
-  if (ms < 60_000) return `${Math.round(ms / 1_000)}s`;
-  if (ms < 3_600_000) return ms % 60_000 ? `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1_000)}s` : `${ms / 60_000}m`;
-  return ms % 3_600_000 ? `${Math.floor(ms / 3_600_000)}h ${Math.round((ms % 3_600_000) / 60_000)}m` : `${ms / 3_600_000}h`;
-}
+export const formatTick = (ms: number): string => (ms === 0 ? "0s" : formatDuration(ms));
 
 export function extentOf(node: TraceNode, now: number): { start: number; end: number } {
   const own = { start: node.startedAt, end: node.running ? now : node.endedAt ?? node.startedAt };

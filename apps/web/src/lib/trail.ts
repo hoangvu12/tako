@@ -114,13 +114,12 @@ export function installTrailCapture(): void {
     } catch { /* never */ }
   }, { capture: true, passive: true });
 
-  const open = new WeakSet<Element>();
   const names = new WeakMap<Element, string>();
   const seen = () => {
     try {
       const now = new Set(document.querySelectorAll("[role=dialog],[role=alertdialog],dialog[open]"));
-      for (const dialog of now) if (!open.has(dialog)) { open.add(dialog); names.set(dialog, dialogName(dialog)); trail("ui.dialog.open", { dialog: names.get(dialog) }); }
-      for (const dialog of tracked) if (!now.has(dialog) || !dialog.isConnected) { tracked.delete(dialog); open.delete(dialog); trail("ui.dialog.close", { dialog: names.get(dialog) ?? "unnamed" }); }
+      for (const dialog of now) if (!tracked.has(dialog)) { names.set(dialog, dialogName(dialog)); trail("ui.dialog.open", { dialog: names.get(dialog) }); }
+      for (const dialog of tracked) if (!now.has(dialog) || !dialog.isConnected) { tracked.delete(dialog); trail("ui.dialog.close", { dialog: names.get(dialog) ?? "unnamed" }); }
       for (const dialog of now) tracked.add(dialog);
     } catch { /* never */ }
   };
@@ -155,8 +154,15 @@ export async function saveLogs(): Promise<string | null> {
   return await window.takoDesktop?.exportDiagnostics?.() ?? null;
 }
 
-const SAFE_VALUE = /^[a-z0-9][a-z0-9_.:-]{0,30}$/;
 const PERSONAL = /name|title|prompt|instruction|description|about|persona|avatar|email|note|path|folder|url|host|key|token|secret|password|text/i;
+
+/** a plain value of a setting that holds no private text: a switch, a number, a short lowercase choice */
+export function safeSettingValue(value: unknown): string | number | boolean | null | undefined {
+  if (typeof value === "boolean" || value === null) return value;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && /^[a-z0-9][a-z0-9_.:-]{0,30}$/.test(value)) return value;
+  return undefined;
+}
 
 /** the keys a settings write changed, and the new value of each that is a switch, a number or a short choice */
 export function settingsChange(body: unknown): { key: string; values: Record<string, string | number | boolean | null> } | null {
@@ -166,9 +172,8 @@ export function settingsChange(body: unknown): { key: string; values: Record<str
   const values: Record<string, string | number | boolean | null> = {};
   const keys = Object.keys(parsed).slice(0, 10);
   for (const key of keys) {
-    const value = (parsed as Record<string, unknown>)[key];
-    if (PERSONAL.test(key)) continue;
-    if (typeof value === "boolean" || value === null || (typeof value === "number" && Number.isFinite(value)) || (typeof value === "string" && SAFE_VALUE.test(value))) values[key] = value as string | number | boolean | null;
+    const value = PERSONAL.test(key) ? undefined : safeSettingValue((parsed as Record<string, unknown>)[key]);
+    if (value !== undefined) values[key] = value;
   }
   return { key: keys.join(","), values };
 }

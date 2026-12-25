@@ -38,11 +38,9 @@ export function focusWindowRange(
   targetIndex: number,
   size: number = TRANSCRIPT_WINDOW_SIZE,
 ): TranscriptWindowRange {
-  const safeTotal = Math.max(0, total);
-  const safeSize = Math.max(1, size);
-  const target = Math.max(0, Math.min(targetIndex, Math.max(0, safeTotal - 1)));
-  const start = Math.max(0, Math.min(target - Math.floor(safeSize / 2), Math.max(0, safeTotal - safeSize)));
-  return { start, end: Math.min(safeTotal, start + safeSize) };
+  const target = Math.max(0, Math.min(targetIndex, total - 1));
+  const start = Math.max(0, Math.min(target - Math.floor(size / 2), total - size));
+  return { start, end: Math.min(total, start + size) };
 }
 
 export function resolveTranscriptWindow<T>(

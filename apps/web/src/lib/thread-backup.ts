@@ -42,7 +42,6 @@ export function backupLine(backup: ThreadBackup, now = Date.now()): string {
 export function backupTitle(backup: ThreadBackup, backupName: string, now = Date.now()): string {
   const engine = engineName(backup.from.instanceId);
   if (backup.why === "signed-out") return t("model.backup.signedOutTitle", { engine, backup: backupName });
-  if (backup.why === "provider") return t("model.backup.providerTitle", { engine, backup: backupName });
   return backup.until !== null ? t("model.backup.untilTitle", { engine, backup: backupName, time: resetTime(backup.until, now) })
     : t("model.backup.limitTitle", { engine, backup: backupName });
 }
