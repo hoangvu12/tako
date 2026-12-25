@@ -286,7 +286,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
 
   return (
     <section ref={sectionRef} data-local-browser="live" data-wide={wide || undefined} aria-label={t("localBrowser.label", { name: bot.name })} className="flex flex-col gap-1.5">
-      {!wide && <BrowserHeader bot={bot} words={words} closing={closing} failed={Boolean(error) && !closing} ready={ready} onExpand={openTab} onClose={onClosed && closeBrowser}
+      {!wide && <BrowserHeader bot={bot} words={words} closing={closing} ready={ready} onExpand={openTab} onClose={onClosed && closeBrowser}
         onKeyboard={phone ? () => surfaceRef.current?.focusPage() : undefined} />}
       <div ref={frameRef} data-local-browser-frame="" className={cn("relative flex w-full flex-col overflow-hidden rounded-[16px] p-1", FRAME_TONE)}>
         <div ref={insideRef} className="flex min-w-0 flex-col">

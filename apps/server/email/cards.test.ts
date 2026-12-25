@@ -277,6 +277,26 @@ describe("an email that waits on its card", () => {
     expect(at.card()).toMatchObject({ answered: "unavailable" });
   });
 
+  it.each<MailOutcome>([{ outcome: "sent" }, { outcome: "failed", reason: "Mailbox full." }])("is forgotten when its chat is deleted while it goes out ($outcome)", async (outcome) => {
+    const at = place(), cards = at.start();
+    at.ask(cards);
+    let answer: (outcome: MailOutcome) => void = () => {};
+    at.state.outcome = new Promise((resolve) => { answer = resolve; });
+    at.tap(cards, "allow");
+    await at.settled();
+    at.change({ type: "thread.deleted", threadId: "t1" });
+    answer(outcome);
+    await at.settled();
+    const restarted = at.start();
+    restarted.start();
+    expect(restarted.waitingOf("b1")).toEqual([]);
+    expect(restarted.takeNews("t1")).toBe("");
+    at.tap(restarted, "allow");
+    await at.settled();
+    expect(at.sent).toHaveLength(1);
+    expect(at.turns).toEqual([]);
+  });
+
   it("shows the whole text of an email it can't read field by field", () => {
     const p = place();
     const html = `<p>${"Hello there. ".repeat(60)}</p><p>The end.</p>`;

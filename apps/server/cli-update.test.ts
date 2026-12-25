@@ -5,7 +5,7 @@ import { join, sep } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { signRelease } from "./release-signing.ts";
-import { detectInstall, EXIT_UPDATE_AVAILABLE, npmInstallOf, parseUpdateArgs, progressText, RELEASE_FEED, rollbackNpm, runUpdate, serverChanges, type UpdateArgs, type UpdateProbes } from "./cli-update.ts";
+import { detectInstall, EXIT_UPDATE_AVAILABLE, npmInstallOf, parseUpdateArgs, progressText, RELEASE_FEED, rollbackNpm, runUpdate, type UpdateArgs, type UpdateProbes } from "./cli-update.ts";
 import { readSelfUpdate } from "./self-update-state.ts";
 
 const pair = generateKeyPairSync("ed25519");
@@ -16,21 +16,7 @@ const FEED = "http://feed.test/releases";
 const sha = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
 
 const tgz = Buffer.from("the 0.2.33 package");
-const changelog = {
-  v: 1,
-  releases: [
-    { version: "0.2.34", date: "2026-12-01", items: [{ text: "not out yet", area: "server" }] },
-    { version: "0.2.33", date: "2026-11-28", items: [
-      { text: "tako pair --phone ios makes a phone pairing", area: "cli", issue: 352 },
-      { text: "the phone app finds its update", area: "phone", issue: 353 },
-      { text: "zip files attach\u001b[31m in chat", area: "all", pr: 400 },
-    ] },
-    { version: "0.2.32", date: "2026-11-27", items: [{ text: "faster startup", area: "server" }] },
-    { version: "0.2.31", date: "2026-11-20", items: [{ text: "already installed", area: "server" }] },
-  ],
-};
-
-function feed(opts: { sums?: string; cli?: object | null; tamperSums?: boolean; signedBy?: string; changelog?: unknown; served?: Buffer } = {}) {
+function feed(opts: { sums?: string; cli?: object | null; tamperSums?: boolean; signedBy?: string; served?: Buffer } = {}) {
   const sums = opts.sums ?? `${sha("dmg")}  Tako-0.2.33-arm64.dmg\n${sha(tgz)}  tako-0.2.33.tgz\n${sha(tgz)}  tako.tgz\n`;
   const key = opts.signedBy ?? signingKey;
   const manifest = {
@@ -40,7 +26,6 @@ function feed(opts: { sums?: string; cli?: object | null; tamperSums?: boolean; 
   };
   const files: Record<string, string | Buffer> = {
     [`${FEED}/feed/latest.json`]: JSON.stringify(manifest),
-    [`${FEED}/feed/changelog.json`]: JSON.stringify(opts.changelog ?? changelog),
     [`${FEED}/v0.2.33/SHA256SUMS`]: opts.tamperSums ? `${sums}${"c".repeat(64)}  tako-evil.tgz\n` : sums,
     [`${FEED}/v0.2.33/tako-0.2.33.tgz`]: opts.served ?? tgz,
   };
@@ -117,21 +102,6 @@ describe("tako update arguments", () => {
   });
 });
 
-describe("what changed for the server", () => {
-  it("keeps server, cli and all items from the versions after this one up to the latest, as plain single lines", () => {
-    const changes = serverChanges(changelog, "0.2.31", "0.2.33");
-    expect(changes.map(release => release.version)).toEqual(["0.2.33", "0.2.32"]);
-    expect(changes[0]!.items).toEqual([
-      { text: "tako pair --phone ios makes a phone pairing", area: "cli", issue: 352, url: "https://github.com/hoangvu12/tako/issues/352" },
-      { text: "zip files attach [31m in chat", area: "all", pr: 400, url: "https://github.com/hoangvu12/tako/pull/400" },
-    ]);
-  });
-
-  it("says nothing for a missing, empty or odd file", () => {
-    for (const body of [null, {}, { releases: [] }, { releases: "x" }, { releases: [{ version: "latest", items: [] }] }]) expect(serverChanges(body, "0.2.31", "0.2.33")).toEqual([]);
-  });
-});
-
 describe("tako update for each install", () => {
   it("tells it is up to date", async () => {
     const p = probes({ current: "0.2.33" });
@@ -139,26 +109,19 @@ describe("tako update for each install", () => {
     expect(p.out).toEqual(["Tako 0.2.33 is up to date."]);
   });
 
-  it("npm --check: the news and the update step, nothing downloaded", async () => {
+  it("npm --check: the new version and the update step, nothing downloaded", async () => {
     const root = npmRoot();
     const p = probes({ serverRoot: root.serverRoot });
     expect(detectInstall(p.value)).toBe("npm");
     expect(await runUpdate(args({ check: true }), p.value)).toBe(EXIT_UPDATE_AVAILABLE);
     expect(p.out.join("\n")).toBe([
       "Tako 0.2.33 is out (you have 0.2.31).",
-      "",
-      "What's new for your server:",
-      "  0.2.33",
-      "  - tako pair --phone ios makes a phone pairing  https://github.com/hoangvu12/tako/issues/352",
-      "  - zip files attach [31m in chat  https://github.com/hoangvu12/tako/pull/400",
-      "  0.2.32",
-      "  - faster startup",
       "Full changelog: https://github.com/hoangvu12/tako/releases",
       "",
       `tako update downloads 0.2.33, checks it against the signed release and installs it into ${root.prefix}. Automatic updates are on: a server started with tako serve (or its service) installs new versions itself while no bot is working. tako update --no-auto turns them off.`,
     ].join("\n"));
     expect(p.run).not.toHaveBeenCalled();
-    expect((p.value.fetch as ReturnType<typeof vi.fn>).mock.calls.map(call => String(call[0]))).toEqual([`${FEED}/feed/latest.json`, `${FEED}/feed/changelog.json`]);
+    expect((p.value.fetch as ReturnType<typeof vi.fn>).mock.calls.map(call => String(call[0]))).toEqual([`${FEED}/feed/latest.json`]);
   });
 
   it("npm --yes: downloads, checks, installs beside the live copy, test-starts it and swaps it in", async () => {
@@ -299,22 +262,21 @@ describe("tako update for each install", () => {
     ["desktop", [], { TAKO_DESKTOP_PARENT: "1" }, "The Tako app runs this server and updates it. Update the app, or get it from https://github.com/hoangvu12/tako/releases"],
     ["git", [join(["", "srv", "tako", "dist-server"].join(sep), "..", ".git")], {}, `This server runs from a git checkout. In ${["", "srv", "tako"].join(sep)}, run: git pull && pnpm install && pnpm build:server, then restart the server.`],
     ["unknown", [], {}, "Get the server package from https://github.com/hoangvu12/tako/releases/tag/v0.2.33 and follow https://github.com/hoangvu12/tako/blob/main/docs/self-hosting.md"],
-  ] as const)("%s: shows the news and the one step that updates it, and changes nothing", async (kind, markers, env, step) => {
+  ] as const)("%s: shows the new version and the one step that updates it, and changes nothing", async (kind, markers, env, step) => {
     const p = probes({ markers: [...markers], env: { TAKO_RELEASE_FEED: FEED, TAKO_RELEASE_PUBLIC_KEYS: `${kid}:${x}`, ...env } });
     expect(detectInstall(p.value)).toBe(kind);
     expect(await runUpdate(args({ yes: true }), p.value)).toBe(EXIT_UPDATE_AVAILABLE);
     expect(p.out[0]).toBe("Tako 0.2.33 is out (you have 0.2.31).");
-    expect(p.out).toContain("  - tako pair --phone ios makes a phone pairing  https://github.com/hoangvu12/tako/issues/352");
     expect(p.out.at(-1)).toBe(step);
     expect(p.run).not.toHaveBeenCalled();
   });
 
-  it("--json prints one document; a missing changelog only links the page", async () => {
-    const p = probes({ fetch: feed({ changelog: "nope" }) as unknown as typeof fetch });
+  it("--json prints one document", async () => {
+    const p = probes();
     expect(await runUpdate(args({ check: true, json: true }), p.value)).toBe(EXIT_UPDATE_AVAILABLE);
     expect(p.out).toHaveLength(1);
     expect(JSON.parse(p.out[0]!)).toEqual({
-      current: "0.2.31", latest: "0.2.33", available: true, install: "unknown", changes: [], changelog: "https://github.com/hoangvu12/tako/releases",
+      current: "0.2.31", latest: "0.2.33", available: true, install: "unknown", changelog: "https://github.com/hoangvu12/tako/releases",
       action: { kind: "manual", message: expect.stringContaining("releases/tag/v0.2.33") },
     });
   });

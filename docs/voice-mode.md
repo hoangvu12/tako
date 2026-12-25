@@ -1,132 +1,109 @@
 # Voice in Tako
 
-Historical decision doc, 2026-08-14. It records the original ElevenLabs-only
-shape; the current product also supports Fish Audio, built-in Mac voices, and
-local Chatterbox.
+Tako has three kinds of voice calls. In all of them the bot stays the brain: the
+voice talks, the bot works.
 
-## Shape
+| Kind | Needs | Hears and speaks through |
+| --- | --- | --- |
+| Voice service call | A key for the service | The service (Deepgram today), both at once |
+| Built-in voice call | Nothing | Models on the home computer ([verification/voice-calls.md](verification/voice-calls.md)) |
+| Take turns | A speaking voice | The computer's dictation, then the read-aloud voice |
+
+Voice service calls show only in a build made with `VITE_TAKO_LIVE_CALL=1`. Other
+builds use the built-in voice once it was downloaded, and Take turns until then or
+where it cannot run (an Intel Mac).
+
+## Calls through a voice service
 
 ```
-Renderer (apps/web/src/)                        Harness (apps/server/)
-├── lib/tts/index.ts   the speaker     ├── tts/speech-text.ts  markdown → speakable
-│     queue · prefetch · interrupt     └── tts/elevenlabs.ts   verify · voices · synthesize
-└── components/CallView.tsx
-      Apple STT endpointing            POST /api/tts/prepare → utterances
-                                       POST /api/tts/speak   → mp3 bytes
+page                                   home server                        service
+apps/web/src/lib/call/                 apps/server/voice/
+  press.ts   the one way to call         controller.ts  one call at a time
+  link.ts    what the screen reads       registry.ts    the services
+  relay.ts   microphone up, voice down   contract.ts    what a service is
+  player.ts  plays, and counts           deepgram.ts    one adapter        WebSocket
+             what was heard
+  direct.ts  sound straight to the service, over WebRTC
+  turns.ts   the voice on the home computer, turn by turn
 ```
 
-One voice provider: **ElevenLabs, bring your own key**. No local model, no
-second provider, no fallback ladder — if there is no key, voice is off and the
-buttons say so.
+- **The page talks to the home server**, never with the key: sound goes both ways
+  over `GET /api/voice/call/:id/sound`, as 16-bit mono PCM (the microphone at
+  16 kHz, the voice at the service's rate) with JSON frames between
+  (`packages/shared/voice-call.ts`). A service whose sound goes directly to the page
+  gets the page's connection offer through the same start route. The page then tells
+  who is talking from the loudness of both sides, and takes the words from the
+  service's data channel. A lost direct connection cannot be joined again: Try again
+  starts a new call.
+- **The voice on the home computer** (`callService: "local"`) holds no call on the
+  server: start answers "turns", and the page hears a turn, sends it to the chat and
+  reads the answer out. It knows English only.
+- **The microphone** is opened in one place (`call/microphone.ts`). Muting sends
+  silence, never nothing. Refused and missing are told apart, at the start and when
+  the microphone is unplugged or its permission taken away during a call.
+- **One contract.** `apps/server/voice/contract.ts` says what a service can do.
+  Nothing outside an adapter knows its messages. To add a service, write its
+  adapter, list it in `registry.ts`, and add its name and key to
+  `packages/shared/voice-services.ts` and `settings.ts`.
+- **Handing over a job.** When the person asks for something the bot must do, the
+  service calls `delegate`. The words go into the chat as the person's own, marked
+  `via: "call"`, and the voice goes on talking. The bot's answer is told at a pause,
+  shortened to at most two sentences for a service that reads lines word for word.
+  An answer to an earlier request also arrives when it comes from a thread the bot
+  works on in the background.
+- **Questions and approvals** are read out and answered by voice. A spoken yes or no
+  for an approval must be clearly one, and is understood in English only. Words
+  heard while the voice still sounds may be its echo and never count as consent.
+- **What was said** is kept on the home computer beside the chat, shown to people
+  only (`GET /api/voice/call/:id/words`), and deleted with the chat. The bot never
+  sees what the voice said. What the person said and the voice answered by itself
+  goes along with the next request, so the bot can follow it.
+- **Talking over the voice** silences the page at once. The page reports how many
+  milliseconds came out of the speaker, and the voice's words are cut to match. For
+  a cut while sound is still arriving the kept words are an estimate.
+- **Trouble** has one reason each, and one button (`CallTrouble`): nothing set up,
+  key refused, no connection, microphone refused or missing, allowance used up, the
+  service failed, another call is running.
 
-## Why the key stays on the harness
+Settings are `voice: { callService, dictationService, language }` in `config.json`.
+A bot keeps one voice per service (`voices`), so going to another service and back
+keeps each choice. Before anyone picks a service, the first one with a key is used.
 
-The renderer never talks to ElevenLabs. `GET /api/config` reports
-configured-or-not booleans and nothing else, which is the same rule every other
-credential follows, and it is worth more than a saved round trip. So the app
-asks the harness for audio and the harness holds the key.
+Limits: the microphone needs a secure page, so a linked desktop at a plain `http://`
+address has none. The phone app's page can open the voice sockets (a call's sound and
+`GET /api/voice/dictation`), but has no screen for these calls yet and keeps the
+built-in voice.
 
-Two states worth distinguishing, because they need different instructions:
-`configured` (a key is saved) and `ready` (a key *and* a chosen voice). Speaking
-without either throws `NoVoiceConfigured`, which the route turns into a 409 —
-"you haven't set this up" is not a provider failure and should not look like one.
+## Reading aloud
 
-## The spoken register
+The page asks the home server for sound and the home server holds the key.
+`GET /api/config` only says whether a key is saved (`configured`) and whether a voice
+is chosen too (`ready`). Speaking without either answers 409: not being set up is not
+a service failure.
 
-The half that decides whether this is pleasant. Agents write for a screen:
-fenced code, file paths, tables, link soup. Read aloud verbatim, a diff is four
-minutes of punctuation and `apps/server/drivers/acp/core.ts` is "server slash drivers
-slash a c p slash core dot t s".
+Bots write for a screen: code, paths, tables, links. `apps/server/tts/speech-text.ts`
+says the prose, names the rest and drops the syntax. It splits a reply into
+utterances: one request, one clip, and the page fetches the next while one plays.
 
-`speech-text.ts` says the prose, names the artifacts, drops the syntax. It also
-splits into utterances, because that is the unit of work — one request, one clip,
-and the client fetches the next while the current one plays. One request per
-utterance rather than the streaming-input WebSocket: same perceived latency, far
-fewer moving parts, and no socket to leak when a turn is interrupted.
+## Take turns
 
-## Call mode
+The dictation helper has no echo cancellation, so the microphone is closed while the
+bot speaks, and interrupting is a tap, the Space bar or Escape.
 
-**Half-duplex, on purpose.** The dictation helper is `SFSpeechRecognizer` on raw
-`AVAudioEngine` input with no acoustic echo cancellation. A microphone left open
-through playback transcribes the bot's own voice back into the conversation and
-the two of them talk forever. So the mic is live only when the bot is not
-speaking, and interrupting is a tap, the Space bar, or Escape. Full-duplex
-barge-in needs AEC on the capture path — a real follow-up, not a footnote.
-
-**Turn detection stays native and local.** A buffer-backed
-`SFSpeechRecognizer` does not emit `isFinal` just because the speaker becomes
-quiet; it finalizes only after its audio stream ends. Call mode therefore starts
-the native helper with a silence timeout. Once a non-empty transcript stops
-changing for 850ms, the helper stops capture and calls `endAudio()`, which
-produces the final transcript sent to the renderer. Composer dictation omits the
-timeout and keeps its press-to-stop behavior. No cloud STT or bundled VAD model
-is involved.
-
-**Narration is what makes it bearable.** An agent turn is 5–60 seconds of tool
-calls, and silence that long reads as a dropped call. Every activity chip the
-harness narrates is read aloud as it happens. The phrase is computed once,
-server-side, into `tool.spoken` at fold time — so the chip you see and the phrase
-you hear cannot drift apart.
-
-**Approvals are spoken.** A `request.opened` card is read out and answered with
-"yes"/"no". Anything that is not clearly a decision is refused and re-asked:
-consent must never be inferred from a sentence that merely contained the word
-"sure". Non-permission questions are read too, and the next complete spoken
-turn is returned as the answer, so an agent asking for input does not strand the
-call behind an invisible card.
-
-**Latency, honestly.** Endpointing is 300–700ms and time-to-first-byte is
-~100–250ms, against an agent turn of 5–60s. The agent dominates by 50–100x, so
-voice choice is a quality decision, not a latency one. The way to make a call
-feel conversational is to put the bot you call on a fast model and let it
-hand real work to specialists with `coordinate_bots` — no new machinery required.
-
-## Rejected
-
-| Option | Why not |
-| --- | --- |
-| OS voices (macOS/Windows) | Audibly synthetic; would cheapen the feature |
-| Piper | Same complaint, one tier up |
-| Kokoro-82M in the renderer | Genuinely good and free, but it is a second provider, a 2.2MB chunk, an ONNX runtime and a first-run model download. Simplicity won. |
-| Cartesia | Cheaper and faster to first byte, but a second provider earns its keep only once one is not enough |
-| ElevenLabs Agents | Its custom-LLM `cascade_timeout_seconds` maxes at 15s and agent turns exceed that; it also wants to own turn-taking and tool calls, which is what the harness owns |
-| OpenAI Realtime / Gemini Live (speech-to-speech) | They replace the brain, and the brain being Claude Code on your own machine *is* the product. (Later: GPT-Live's *client delegation* keeps the bot as the brain, so it became the optional Live call mode — see `apps/server/live-call.ts`.) |
+- The helper ends a turn itself: once the words stop changing for 850 ms it stops
+  listening and sends the final text. Dictation in the message box has no such limit.
+- Steps are read aloud as they happen. The phrase is made once, on the server
+  (`tool.spoken`), so the chip and the voice say the same.
+- An approval is answered with "yes" or "no"; anything unclear is asked again.
+- On Windows `apps/desktop/resources/windows-speech.ps1` uses the built-in
+  recognizer, which knows only the installed languages and has not been run on a real
+  Windows machine. On Linux the page records and `POST /api/tts/transcribe` sends each
+  turn to Fish Audio; without that key there is no Take turns there.
+- Leaving the bot's page ends its call, so no microphone stays open. A stop on purpose
+  sends no `speech:end`, or listening would start again during the bot's voice.
 
 ## Known gaps
 
-- **Take-turns calls listen differently on Linux.** On macOS the dictation
-  helper listens on-device. On Windows `apps/desktop/resources/windows-speech.ps1`
-  does the same with the built-in System.Speech recognizer, run by the Windows
-  PowerShell 5.1 that ships with Windows (nothing to install, same NDJSON as
-  the Mac helper). Its dictation is older and less accurate than Apple's, it
-  only knows the languages whose Windows speech recognizer is installed, and it
-  has not been run on a real Windows machine yet. On Linux the page records the
-  mic (`apps/web/src/lib/fish-speech.ts`) and `POST /api/tts/transcribe` sends each
-  turn's clip, silence trimmed, to Fish Audio speech-to-text with the saved
-  Fish key. Without that key Take turns is off there. The voice half works everywhere. Live
-  calls (GPT-Live, `apps/server/live-call.ts`) need no dictation, so they work in
-  the desktop app on any computer and on the phones, with the person's own
-  OpenAI key. Fish Audio has no talking model, so Live stays OpenAI or Azure. A Cloud's page, in a web browser
-  or the desktop app, runs the same code, but no Live call has been made end
-  to end on a real Cloud yet.
-- **No spend meter.** ElevenLabs bills per character. Auto-speak is off by
-  default partly for that reason, but the app should eventually show usage.
-- **Take turns is still half-duplex.** The built-in voice call
-  ([verification/voice-calls.md](verification/voice-calls.md)) is not: it
-  listens through the page's echo-cancelled microphone, so the person can talk
-  over the bot, and it needs no key (Kokoro-82M and Moonshine base on this
-  computer, downloaded on the first call). Take turns remains where the
-  built-in voice cannot run (an Intel Mac).
-
-## Failure boundaries
-
-- Intentional microphone stops (playback, hang-up, or replacement) do not emit
-  a natural `speech:end`; otherwise the renderer could reopen capture during
-  the bot's audio.
-- Call phases are updated synchronously alongside React state, so a helper exit
-  in the same event-loop turn as a final transcript cannot observe a stale
-  `listening` phase.
-- Leaving the bot view owns and ends its call. A hidden overlay cannot leave a
-  microphone session or a stale `currentCall` behind.
-- Synthesis requests are abortable from the renderer and individual utterances
-  are capped server-side to bound accidental hosted-voice spend.
+- No spend meter. Voice services bill by time or by character.
+- No voice service call has been held with a real service, a real microphone and
+  loudspeakers yet.

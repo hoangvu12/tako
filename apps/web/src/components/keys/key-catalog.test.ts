@@ -1,15 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { setLocale, t } from "@/lib/i18n";
 import type { ConfigStatus } from "@/state/store";
 import { WORKSPACE_CREDENTIAL_ENV } from "../../../../server/credential-env.ts";
 import { CREDENTIAL_TARGETS, credentialConfigPatch, isConfigCredentialTarget } from "../../../../../packages/shared/credential-request";
-import { KEY_CATALOG, KEY_SECTIONS, keyEntry, keyForInstance, keyMatches, looksLikeOtherKey, savedState, shownKeyEntry, type KeyId } from "./key-catalog";
+import { KEY_CATALOG, KEY_SECTIONS, keyEntry, keyForInstance, keyMatches, looksLikeOtherKey, savedState, type KeyId } from "./key-catalog";
 
 const NOT_A_PERSONS_KEY: Record<string, string> = {
   BOX_TOKEN: "retired credential kept in the engine secret denylist",
   TAKO_ANTHROPIC_API_URL: "the address the Anthropic key goes to, set by a hosted install",
   TAKO_COMPOSIO_BROKER_TOKEN: "retired credential kept in the engine secret denylist",
   COMPOSIO_API_KEY: "retired credential kept in the engine secret denylist",
+  TAKO_OPENAI_LIVE_KEY: "retired credential kept in the engine secret denylist",
   TAKO_CLOUD_CONNECTED_APPS_GRANT: "tako cloud's connected apps",
   TAKO_BROWSER_CONNECTION: "the app's own browser, not a credential",
   TAKO_WORKERS_AI_TOKEN: "one saved earlier keeps working, and none can be added",
@@ -60,28 +61,6 @@ describe("every credential has one home on the keys page", () => {
     for (const section of KEY_SECTIONS) expect(KEY_CATALOG.some((entry) => entry.section === section.id), section.id).toBe(true);
   });
 
-  it("keeps the OpenAI key once: live calls point at it instead of holding a copy", () => {
-    const live = keyEntry("liveCalls");
-    expect(live).toMatchObject({ section: "voice", kind: "uses", uses: "openai" });
-    expect(live.target).toBeUndefined();
-    expect(live.env).toEqual([]);
-    const config = { openai: { configured: true, last4: "a1b2" } } as ConfigStatus;
-    expect(savedState(live, config)).toEqual({ configured: true, last4: "a1b2" });
-    expect(t(live.labelKey)).toBe("OpenAI key");
-    expect(t(keyEntry("openai").labelKey)).toBe("OpenAI API key");
-  });
-
-  it("promises live calls on the OpenAI key only in a build that has them", () => {
-    try {
-      vi.stubEnv("VITE_TAKO_LIVE_CALL", "");
-      expect(t(shownKeyEntry("openai", null).purposeKey)).toBe("OpenAI's models, voices and speech to text");
-      vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
-      expect(t(shownKeyEntry("openai", null).purposeKey)).toBe("OpenAI's models and live calls");
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
-
   it("lists the speech services under voice, saying which listen and which speak, and reuses the OpenAI and Groq keys", () => {
     for (const id of ["deepgram", "cartesia", "assemblyAi"] as const) {
       const entry = keyEntry(id);
@@ -106,8 +85,8 @@ describe("searching the keys", () => {
     expect(found("fish")).toEqual(["fishAudio"]);
     expect(found("ElevenLabs")).toEqual(["elevenlabs"]);
     expect(found("computers and browser")).toEqual(["onePassword"]);
-    expect(found("voice")).toEqual(expect.arrayContaining(["liveCalls", "liveKey", "elevenlabs", "fishAudio"]));
-    expect(found("openai")).toEqual(expect.arrayContaining(["openai", "liveCalls", "liveKey", "openaiVoice"]));
+    expect(found("voice")).toEqual(expect.arrayContaining(["deepgram", "elevenlabs", "fishAudio"]));
+    expect(found("openai")).toEqual(expect.arrayContaining(["openai", "openaiVoice"]));
     expect(found("gemini")).toEqual(["openaiCompat", "geminiTts"]);
     expect(found("no such key anywhere")).toEqual([]);
   });
@@ -117,7 +96,7 @@ describe("a key pasted into the wrong row", () => {
   it("names the provider the key belongs to", () => {
     expect(looksLikeOtherKey(keyEntry("openai"), "sk-ant-api03-abcdefghijkl")?.id).toBe("anthropic");
     expect(looksLikeOtherKey(keyEntry("opencodeGo"), "sk-proj-abcdefghijkl")?.id).toBe("openai");
-    expect(looksLikeOtherKey(keyEntry("liveCalls"), "gsk_abcdefghijkl")?.id).toBe("groq");
+    expect(looksLikeOtherKey(keyEntry("openaiVoice"), "gsk_abcdefghijkl")?.id).toBe("groq");
     expect(KEY_CATALOG.some(entry => String(entry.id) === "box")).toBe(false);
     expect(looksLikeOtherKey(keyEntry("elevenlabs"), "sk_car_abcdefghijkl")?.id).toBe("cartesia");
     expect(looksLikeOtherKey(keyEntry("cartesia"), "sk_abcdefghijkl")?.id).toBe("elevenlabs");
@@ -125,7 +104,7 @@ describe("a key pasted into the wrong row", () => {
 
   it("stays quiet for the row's own key and for keys with no telling shape", () => {
     expect(looksLikeOtherKey(keyEntry("openai"), "sk-proj-abcdefghijkl")).toBeNull();
-    expect(looksLikeOtherKey(keyEntry("liveCalls"), "sk-proj-abcdefghijkl")).toBeNull();
+    expect(looksLikeOtherKey(keyEntry("openaiVoice"), "sk-proj-abcdefghijkl")).toBeNull();
     expect(looksLikeOtherKey(keyEntry("deepseek"), "sk-plain-legacy-shaped-key")).toBeNull();
     expect(looksLikeOtherKey(keyEntry("mistral"), "a-key-with-no-prefix")).toBeNull();
     expect(looksLikeOtherKey(keyEntry("openai"), "")).toBeNull();

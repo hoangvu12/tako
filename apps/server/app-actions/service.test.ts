@@ -8,6 +8,7 @@ import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
+import { PASS } from "../routes/table.ts";
 import { startStandInApp, type StandInApp } from "../testing/stand-in-app.ts";
 import { makeTestTls } from "../testing/test-tls.ts";
 import type { AppEventRun, AppRun } from "./contract.ts";
@@ -305,6 +306,17 @@ describe("a raw call", () => {
     expect(asked).toBe(0);
     neighbour.close();
   });
+});
+
+it("lists an app's actions, and says so when an address names no app", async () => {
+  const get = async (path: string) => {
+    let answer: { status: number; body: unknown } | undefined;
+    const context = { path, method: "GET", json: (_res: unknown, status: number, body: unknown) => { answer = { status, body }; } };
+    expect(await actions.routes(context as never)).not.toBe(PASS);
+    return answer;
+  };
+  expect(await get("/api/connectors/apps/stand-in/actions")).toMatchObject({ status: 200, body: expect.arrayContaining([expect.objectContaining({ name: "list_notes" })]) });
+  for (const name of ["%E0%A4%A", "nothing", "constructor"]) expect(await get(`/api/connectors/apps/${name}/actions`), name).toMatchObject({ status: 404 });
 });
 
 describe("the package on disk", () => {

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { openCodeCommand, type OpenCodePickDeps } from "./opencode-pick.ts";
+import { openCodeCommand, probeOpenCodeVersion, type OpenCodePickDeps } from "./opencode-pick.ts";
 import { OPENCODE_STANDALONE } from "./opencode-release.ts";
 
 const PINNED = "/data/tools/standalone/opencode/bin/opencode";
@@ -41,4 +41,17 @@ describe("which OpenCode a turn runs", () => {
     expect(await openCodeCommand("opencode", undefined, deps("1.0.0", null))).toEqual({ command: "opencode" });
     expect(await openCodeCommand("opencode", undefined, { ...deps("1.0.0"), found: () => undefined }), "nothing on PATH but the app's own").toEqual({ command: "opencode" });
   });
+});
+
+it.skipIf(process.platform === "win32")("asks a copy for its version again after it gave none", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "tako-opencode-slow-"));
+  try {
+    const program = join(dir, "opencode");
+    writeFileSync(program, `#!/bin/sh\n[ -e "${dir}/awake" ] && echo 9.9.9\n`, { mode: 0o755 });
+    expect(await probeOpenCodeVersion(program)).toBeNull();
+    writeFileSync(join(dir, "awake"), "");
+    expect(await probeOpenCodeVersion(program)).toBe("9.9.9");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -22,7 +22,6 @@ export async function syndicationPost(id: string, options: HttpOptions = {}): Pr
   return toPost(body);
 }
 
-/** Posts by id, a few at a time; a post that could not be read is left out. */
 export async function syndicationPosts(ids: readonly string[], options: HttpOptions & { concurrency?: number } = {}): Promise<XPost[]> {
   const found: Array<XPost | null> = Array.from({ length: ids.length }, () => null);
   let next = 0;

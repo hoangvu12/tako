@@ -582,7 +582,7 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
       state.direct.phase = "idle";
       dispatcher.reset();
       state.repaint = null;
-      const releasePt = state.cursor ?? state.direct.lastDesktop;
+      const releasePt = state.direct.lastDesktop ?? state.cursor;
       if (state.mask && releasePt) remote.current.pointer(releasePt.x, releasePt.y, 0);
       state.direct.lastDesktop = null;
       state.mask = 0;

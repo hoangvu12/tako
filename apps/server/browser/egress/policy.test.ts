@@ -86,6 +86,11 @@ describe("what each host lets a bot's browser reach", () => {
     }
   });
 
+  it("never reaches Tako's own port through a private address the allow-list covers", async () => {
+    expect(await decide("server", "172.17.0.1:8799", ["172.17.0.1"], { allowed: () => true })).toBe("tako");
+    expect(await decide("server", "172.17.0.1:9000", ["172.17.0.1"], { allowed: () => true })).toBeNull();
+  });
+
   it("never reaches the link between the person's devices, on any of them", async () => {
     for (const host of ["desktop", "server", "cloud"] as const) {
       expect(await decide(host, "100.64.0.7:8797", ["100.64.0.7"], { allowed: () => true, localNetwork: true }), host).toBe("tako");

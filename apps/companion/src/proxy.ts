@@ -6,7 +6,7 @@ import { isIP } from "node:net";
 import type { Duplex } from "node:stream";
 import type { TLSSocket } from "node:tls";
 
-import { admitPhoneAppRequest, answerPhoneAppPreflight, isPhoneAppOrigin } from "./app-origin.ts";
+import { admitPhoneAppRequest, answerPhoneAppPreflight, isPhoneAppOrigin, takeVoiceSocketToken } from "./app-origin.ts";
 import { bearerToken } from "./devices.ts";
 import type { createMobileSessions } from "./mobile.ts";
 import { createMobileAdmission, NOT_HERE, sessionEndedHere } from "./mobile-admit.ts";
@@ -343,7 +343,11 @@ function forwardMobile(req: IncomingMessage, res: ServerResponse, options: Proxy
             parsed = null;
           }
           if (typeof parsed?.token === "string" && typeof parsed?.device?.id === "string") {
-            options.mobile?.remember(parsed.token, parsed.device.id, typeof parsed.workspace?.environmentId === "string" ? parsed.workspace.environmentId : null);
+            try {
+              options.mobile?.remember(parsed.token, parsed.device.id, typeof parsed.workspace?.environmentId === "string" ? parsed.workspace.environmentId : null);
+            } catch {
+              console.warn("companion: could not save a paired phone");
+            }
           }
         }
         res.writeHead(harness.statusCode ?? 502, {
@@ -932,11 +936,11 @@ export function createProxyHandler(options: ProxyOptions) {
   };
 
   handle.upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
-    if (req.headers.origin) {
+    const token = req.headers.origin ? takeVoiceSocketToken(req) : bearerToken(req.headers.authorization);
+    if (token === null) {
       socket.destroy();
       return;
     }
-    const token = bearerToken(req.headers.authorization);
     if (hasTokenPrefix(token, "sess") && options.mobile?.has(token)) {
       if (!requestTarget(req.url)) {
         socket.destroy();

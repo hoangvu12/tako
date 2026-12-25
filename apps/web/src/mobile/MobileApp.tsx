@@ -9,8 +9,6 @@ import { ThreadRefsProvider } from "@/components/ThreadRefs";
 import { FailedAnswerToast } from "@/components/FailedAnswerToast";
 import { Toast } from "@/components/ui/Toast";
 import { DesktopCapabilitiesProvider } from "@/components/DesktopCapabilities";
-import { LiveCallHost } from "@/components/LiveCallHost";
-import { liveCallEnabled } from "@/lib/feature-flags";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/connect-apps";
 import { closeConnectApps, connectAppsState } from "@/components/connect-apps/open";
 import { openChatLink } from "@/components/ThreadRefs";
@@ -80,7 +78,7 @@ function Shell() {
   const [sheet, setSheet] = useState<MobileSheet | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   useWarmChatImages(state.bots);
-  useNotificationAvatars(platform, state.bots);
+  useNotificationAvatars(platform, state.bots, state.connected);
   usePageLanguage(effectiveLanguage(useLanguageChoice(), state.config?.language));
   useKeyboardSync(platform, rootRef);
   useExternalPages(platform);
@@ -420,7 +418,6 @@ export function MobileApp() {
           <ThreadRefsProvider>
             <Shell />
           </ThreadRefsProvider>
-          {liveCallEnabled() && <LiveCallHost />}
         </StoreProvider>
       </DesktopCapabilitiesProvider>
     </MotionConfig>

@@ -1039,11 +1039,11 @@ describe("config status frames", () => {
     const status = configStatusFromFrame({
       openai: { configured: true, last4: "a1b2" },
       box: { configured: true, last4: "c3d4" },
-      savedKeys: { ttsKey: { configured: true, last4: "e5f6" }, openaiLiveKey: { configured: false } },
+      savedKeys: { ttsKey: { configured: true, last4: "e5f6" }, fishAudioKey: { configured: false } },
     } as ConfigStatusFrame);
     expect(status.openai).toEqual({ configured: true, last4: "a1b2" });
     expect(status.box).toEqual({ configured: true, last4: "c3d4" });
-    expect(status.savedKeys).toEqual({ ttsKey: { configured: true, last4: "e5f6" }, openaiLiveKey: { configured: false } });
+    expect(status.savedKeys).toEqual({ ttsKey: { configured: true, last4: "e5f6" }, fishAudioKey: { configured: false } });
   });
 
   it("keeps the new-bot effort through a live config update", () => {
@@ -2338,12 +2338,12 @@ describe("live config frames", () => {
     });
   });
 
-  it("keeps live settings when a config frame arrives", () => {
-    const live = { configured: true, voice: "sol", readTypedReplies: false, idleMinutes: 7 };
-    const config = configStatusFromFrame({ ...baseFrame, live });
-    expect(config.live).toEqual(live);
+  it("keeps voice settings when a config frame arrives", () => {
+    const voice = { callService: "deepgram", dictationService: null, language: "auto", readTypedReplies: false, idleMinutes: 7, ownServerUrl: "", ownServerModel: "" } as const;
+    const config = configStatusFromFrame({ ...baseFrame, voice });
+    expect(config.voice).toEqual(voice);
     const state = reducer(initialState, { type: "configStatus", config });
-    expect(state.config?.live).toEqual(live);
+    expect(state.config?.voice).toEqual(voice);
   });
 });
 
@@ -2446,7 +2446,7 @@ describe("conversation model variant discoveries", () => {
 });
 
 describe("live call state", () => {
-  const call = { callId: "c1", botId: "b1", threadId: "t1", client: "ios", voice: "marin", startedAt: 1, status: "live" } as const;
+  const call = { callId: "c1", botId: "b1", threadId: "t1", client: "ios", service: "deepgram", startedAt: 1, status: "live" } as const;
   it("starts empty and follows live.call frames", () => {
     expect(initialState.liveCall).toBeNull();
     const live = reducer(initialState, { type: "liveCall", call });
@@ -2624,16 +2624,23 @@ describe("restoring the open conversation", () => {
 
     it("keeps the engines and webhooks it had when a reconnect receives empty answers for them", async () => {
       const { stream } = await boot();
+      const answer = (rest: Record<string, unknown>) => vi.stubGlobal("fetch", (path: string) => Promise.resolve(new Response(JSON.stringify(
+        path.startsWith("/api/bots?") ? { bots: [first, second] } : rest[path.replace(/\?since=[^&]*$/, "")] ?? {},
+      ))));
+      answer({
+        "/api/instances": { instances: [{ instanceId: "engine-1", driver: "fake", displayName: "Engine", models: [] }] },
+        "/api/webhooks": { webhooks: [{ id: "hook-1", botId: "bot-1", name: "Hook" }], attempts: [], ingress: null },
+      });
       stream.send(hello());
       await settle();
-      vi.stubGlobal("fetch", (path: string) => Promise.resolve(new Response(JSON.stringify(
-        path.startsWith("/api/bots?") ? { bots: [first, second] } : {},
-      ))));
+      expect(seen.instances.map((one) => one.instanceId)).toEqual(["engine-1"]);
+      expect(seen.webhooks.map((one) => one.id)).toEqual(["hook-1"]);
+      answer({});
       stream.send(hello());
       await settle();
       expect(container?.querySelector("#snapshot-crash")).toBeNull();
-      expect(Array.isArray(seen.instances)).toBe(true);
-      expect(Array.isArray(seen.webhooks)).toBe(true);
+      expect(seen.instances.map((one) => one.instanceId)).toEqual(["engine-1"]);
+      expect(seen.webhooks.map((one) => one.id)).toEqual(["hook-1"]);
     });
 
     it("the provider remembers each non-empty selection and never an empty one", async () => {

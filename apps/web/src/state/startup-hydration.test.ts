@@ -82,7 +82,7 @@ it("bounds startup reads and cancels pending snapshots when the workspace page l
   const signals: AbortSignal[] = [];
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
-    if (path === "/api/live/call" || path.startsWith("/api/boot?")) return json({});
+    if (path === "/api/voice/call" || path.startsWith("/api/boot?")) return json({});
     signals.push(init!.signal!);
     return new Promise<Response>((_resolve, reject) => {
       init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), { once: true });
@@ -110,15 +110,15 @@ const bootReply = (parts: object = {}) => json({
   ...parts,
 });
 
-async function mount(request: (path: string) => Promise<Response>) {
+async function mount(request: (path: string) => Promise<Response>, page: Pick<typeof import("./store"), "StoreProvider" | "useStore"> = { StoreProvider, useStore }) {
   const fetchMock = vi.fn(async (path: string, _init?: RequestInit) => request(path));
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", fetchMock);
   const app = { state: undefined as unknown as AppState, paths: () => fetchMock.mock.calls.map(([path]) => path) };
-  function Probe() { app.state = useStore().state; return null; }
+  function Probe() { app.state = page.useStore().state; return null; }
   return { app, render: () => act(async () => {
     root = createRoot(document.createElement("div"));
-    root.render(createElement(StoreProvider, null, createElement(Probe)));
+    root.render(createElement(page.StoreProvider, null, createElement(Probe)));
   }) };
 }
 
@@ -169,8 +169,9 @@ it("an older server without the boot read: the chat snapshot, then each side rea
   expect(app.state.config?.profile?.name).toBe("Late profile");
 });
 
-// last in this file: the admin-scope refusal is remembered for the rest of the page's life
 it("a refused boot part is handled as its own read's refusal: engines stop asking, settings are asked for again", async () => {
+  vi.resetModules();
+  const freshPage = await import("./store");
   const { app, render } = await mount(async (path) => {
     if (path.startsWith("/api/boot?")) return bootReply({
       instances: { refused: 403, error: "forbidden: this session lacks the admin scope" },
@@ -178,7 +179,7 @@ it("a refused boot part is handled as its own read's refusal: engines stop askin
     });
     if (path === "/api/config") return json({ profile: { name: "Retried profile", email: "fixture@example.test" } });
     return json({});
-  });
+  }, freshPage);
   vi.spyOn(console, "warn").mockImplementation(() => {});
   await render();
   await vi.waitFor(() => expect(app.state.hydrated).toBe(true));

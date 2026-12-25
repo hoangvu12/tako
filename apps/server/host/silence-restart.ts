@@ -39,7 +39,7 @@ function processState(pid: number | undefined): string {
 export function createSilenceRestart(deps: SilenceRestartDeps) {
   const now = deps.now ?? Date.now;
   const later = deps.later ?? ((run: () => void, ms: number) => { setTimeout(run, ms).unref?.(); });
-  const restarting = new Map<string, { botId: string; note: string }>();
+  const restarting = new Map<string, { botId: string; note: string; refused: boolean }>();
 
   return {
     restartIfOneOnOne(turn: WatchedTurn, silentMs: number): boolean {
@@ -47,8 +47,12 @@ export function createSilenceRestart(deps: SilenceRestartDeps) {
       const botId = deps.oneOnOneBot(turn.threadId);
       deps.log(`[turn] ${turn.threadId.slice(0, 8)}: engine silent for ${ranFor(silentMs)} with ${tools.join(", ")} open (last event ${new Date(now() - silentMs).toISOString()}, ${processState(deps.enginePid(turn))}); ${botId ? "restarting the turn" : "stopping it"}`);
       if (!botId) return false;
-      restarting.set(turn.threadId, { botId, note: silenceNote(tools, silentMs) });
-      void deps.stop(turn.threadId, restartedLine(silentMs)).catch(() => {});
+      const next = { botId, note: silenceNote(tools, silentMs), refused: false };
+      restarting.set(turn.threadId, next);
+      void deps.stop(turn.threadId, restartedLine(silentMs)).catch(() => {
+        next.refused = true;
+        if (restarting.get(turn.threadId) === next) restarting.delete(turn.threadId);
+      });
       return true;
     },
 
@@ -59,7 +63,7 @@ export function createSilenceRestart(deps: SilenceRestartDeps) {
       if (!next) return;
       restarting.delete(threadId);
       later(() => {
-        if (deps.carryOnHeld(threadId) || deps.oneOnOneBot(threadId) !== next.botId) return;
+        if (next.refused || deps.carryOnHeld(threadId) || deps.oneOnOneBot(threadId) !== next.botId) return;
         void deps.carryOn(next.botId, threadId, next.note).catch(() => {});
       }, START_DELAY_MS);
     },

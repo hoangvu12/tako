@@ -200,8 +200,8 @@ export const BotLine = ({ bot, children }: { bot: Bot; children: ReactNode }) =>
   </span>
 );
 
-export function BrowserHeader({ bot, words, closing, failed, ready = true, onExpand, onClose, onKeyboard }: {
-  bot: Bot; words: string; closing: boolean; failed: boolean; ready?: boolean;
+export function BrowserHeader({ bot, words, closing, ready = true, onExpand, onClose, onKeyboard }: {
+  bot: Bot; words: string; closing: boolean; ready?: boolean;
   onExpand: () => void; onClose?: () => void; onKeyboard?: () => void;
 }) {
   return (
@@ -217,7 +217,6 @@ export function BrowserHeader({ bot, words, closing, failed, ready = true, onExp
         <Maximize size={16} aria-hidden="true" />
       </button>
       {onClose && <CloseBrowser bot={bot} closing={closing} onClose={onClose} />}
-      {failed && <p role="alert" className="sr-only">{t("localBrowser.closeFailed")}</p>}
     </div>
   );
 }

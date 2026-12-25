@@ -1,293 +1,95 @@
-# Live calls: the call id and the call record
+# Calls through a voice service
 
-A Live call (OpenAI GPT-Live as the voice, the bot as the brain) leaves two
-things in its chat. Every request spoken on it carries the call's id, and a call
-that went live leaves one "call" row when it ends, which the desktop draws as a
-record of what the bot did. This recipe checks both against the fake GPT-Live
-(`apps/server/testing/fake-openai-live.ts`) and the fake engine in a disposable
-workspace. Nothing here touches audio, a real OpenAI key or a phone.
+A call through a voice service (Deepgram) with the bot as the brain. How it works is
+in [voice-mode.md](../voice-mode.md). These checks use a stand-in for the service
+(`apps/server/voice/stand-in/deepgram.ts`), which speaks Deepgram's messages from a
+script and a tone for a voice, and the fake engines, in a disposable workspace. They
+need no key, no microphone and no signed-in engine.
 
-## Sub-features
-
-- A request spoken on a call carries `callId` next to `via: "call"` on every
-  path that delivers it: a new turn, a steer, the queue (also after a restart)
-  and a late answer to a question. A typed line never carries one.
-- A call that went live leaves exactly one `kind: "call"` row at the chat's
-  active leaf, with the text `Call with <bot> · m:ss` and a `call` record. A
-  call that never connected, or whose chat or bot was deleted during it, leaves
-  none.
-- With generated thread titles on, the bot's own engine names the call from its
-  spoken requests and the title arrives as a patch of the row. With them off, or
-  when nothing was asked, the row keeps `Call with <bot>`.
-- The row is never bot context and never the next call's voice history.
-- The desktop draws the row as a compact record: the title, the length, and the
-  steps and approvals of the work the call's spoken requests started. It selects
-  by call id and reads the whole transcript, so a record lists only its own
-  call's work, also the steps that land after the row.
-
-## Anyone may call, with their own OpenAI key
-
-Live calls need no plan, from any client: the desktop app, a web browser, or a
-phone through the companion. Each call uses the person's own OpenAI key: the
-separate Live key when one is saved (`live.key`, `TAKO_OPENAI_LIVE_KEY`, or the
-desktop credential `openaiLiveKey`), else the OpenAI API key from Settings →
-API keys (`openai.key`, `TAKO_OPENAI_API_KEY`); `liveCallKey` in
-`apps/server/live-settings.ts`. `GET /api/config` reports `live.configured` and
-`live.keySource` (`live` or `openai`), never the key. Without either key,
-`POST /api/live/session` answers
-`409 { "error": "Live calls use your own OpenAI key. Add it in Settings → API keys.", "needsKey": true }`
-before anything reaches OpenAI, and the companion passes it to the phones
-unchanged. The desktop and web app show that sentence under the call button
-with **Open API keys**, which opens Settings at API keys.
+## The server
 
 ```sh
-pnpm exec vp test run apps/server/live-settings.test.ts apps/server/live-call-controller.test.ts apps/server/routes/live.test.ts apps/companion/test/proxy-response.test.ts
-pnpm exec vp test run apps/web/src/lib/live-call-media.test.ts apps/web/src/components/CallView.live-mode.test.ts apps/web/src/components/LiveKeyNeeded.test.ts apps/web/src/components/LiveCallBar.render.test.ts
+pnpm exec vp test run apps/server/voice/call.e2e.test.ts
+pnpm exec vp test run apps/server/voice/controller.test.ts apps/server/voice/opening.test.ts apps/server/live-call-record.test.ts
 ```
 
-`apps/server/live-call.e2e.test.ts` boots a server with no plan and no key: a
-phone's start (through the companion or by its own client) and a desktop's
-start answer 409 `needsKey`; after the OpenAI key is saved through
-`PUT /api/config`, a phone's call starts with that key; a separate Live key
-then wins; neither key appears in the config or the log.
+`apps/server/voice/call.e2e.test.ts` starts the real server and a page's side of the sound socket that
+plays in real time. It holds calls that:
 
-## Azure OpenAI as the Live provider
+- hand over a job, go on talking and hear the result, also from a thread the bot
+  worked on in the background;
+- answer the bot's question and its approval by voice;
+- keep both sides' words, out of the bot's prompts and the log, until the chat goes;
+- meet a refused key, a used-up allowance, no key, no connection, a failing service
+  and a second call, each with its own reason;
+- leave no key in the log, the trace or an answer.
 
-With `live.provider: "azure"` (`TAKO_LIVE_PROVIDER=azure`) a call creates its
-GPT-Live session on the person's Azure OpenAI / Foundry resource:
-`POST {endpoint}/openai/v1/live/sessions` with the deployment name
-(`live.azureDeployment`, `TAKO_AZURE_OPENAI_LIVE_DEPLOYMENT`, default
-`gpt-live-1`) as `session.model`, and the sideband attaches to
-`wss://{endpoint}/openai/v1/live/sessions/{id}/attach`. Both send the resource
-key as `api-key`, never as a bearer token, and the session request refuses a
-redirect, since `fetch` would carry `api-key` to another host. The key is only
-`live.key`; the OpenAI API key is never used for Azure. `live.azureEndpoint`
-(`TAKO_AZURE_OPENAI_LIVE_ENDPOINT`) must be `https` on an Azure OpenAI host
-(`azureOpenAiRoot` in `apps/server/live-call.ts`), and `PATCH /api/live/settings`
-refuses any other.
+It is POSIX-only: its fakes are shebang scripts.
 
-`live.key` goes only where it was saved for. Saving a key records `live.keyFor`:
-`openai` or `azure:<host>` (`liveKeyTarget` in `apps/server/live-config.ts`), and
-`usableLiveKey` hands the key out only while calls go there. Switching the
-Service or changing the endpoint's host, through `PATCH /api/live/settings` or
-`PUT /api/config`, forgets the key and asks for it again, even after changing
-back (`liveSavePatch`). A new path or deployment on the same host keeps it.
-`keyFor` is never taken from a request. A key saved with Azure chosen and no
-endpoint answers `400`. A key with no `keyFor` is from before Azure was offered,
-so OpenAI's. In the environment, `TAKO_OPENAI_LIVE_KEY` with `TAKO_LIVE_PROVIDER=azure`
-and `TAKO_AZURE_OPENAI_LIVE_ENDPOINT` is the operator's own pairing, unless the
-file already says where the key may go. So a key the app forgot stays forgotten
-until one is saved again, including the desktop's copy in the OS store, and a
-different key in the environment takes no pairing from the file.
-
-Without the key, or with a missing or invalid endpoint,
-`POST /api/live/session` answers `409` with `needsKey` and the Azure setup
-sentence before anything leaves the harness. A call keeps the endpoint it
-started with even if the settings change mid-call.
-
-Azure refuses `session.client` (`400 Unknown parameter`), so an Azure call goes
-without `LIVE_DATA_CHANNEL`: the caller's data channel keeps Azure's default
-events instead of "may only hang up". This is read from the code and was not
-checked against Azure: assume the caller could send session or item events and
-receive events holding the bot's instructions. So an Azure call is limited to
-an admin, or the owner of a single-owner server (`azureLiveCallRefusal` in
-`apps/server/live-access.ts`, asked by `LiveCallController.start`, the only place a
-session is created):
-
-| Caller | Azure call |
-| --- | --- |
-| Desktop app's window; the owner's phone through the companion | yes |
-| Single-owner server: local request, or a paired admin device | yes |
-| A chat-only device | no, plain sentence |
-| A local request (a bot's shell) on a server with a chat-only device or code | no |
-| A published or inline page, with or without an admin's cookie | no |
-
-The refused answer is `403 { "error": "Live calls here go through Azure OpenAI, so only an admin or the owner of this server can start one. Ask an admin if you need a call." }`,
-with no `needsKey`. Nothing reaches Azure or OpenAI: a refused call never falls
-back to another provider. `GET /api/config` and the stream tell a session
-without the admin scope `live.provider`, never `azureEndpoint` or
-`azureDeployment`. `apps/server/live-access.test.ts` runs each caller above through
-the sign-in gate and the limit. `apps/server/live-azure-access.e2e.test.ts` does it on
-the full server with a made-up key and its `fetch` stubbed.
-
-## User path
-
-Start a Live call from the call button's menu, say something the bot must act
-on, and hang up. The chat keeps what you said (labelled "via call"), the bot's
-steps and answer, and below them one small record of the call.
-
-## Drive and evidence
-
-The server paths, including steer, queue, restart and late answers, need a
-scripted voice, so their recipe is the end-to-end test:
+## The page
 
 ```sh
-pnpm exec vp test run apps/server/live-call.e2e.test.ts apps/server/chat-followups-restart.test.ts
-pnpm exec vp test run apps/server/live-call-record.test.ts apps/server/live-call-controller.test.ts apps/server/steer-queue.test.ts apps/server/thread-title.test.ts apps/server/delta-context.test.ts apps/server/live-call.test.ts apps/server/store.test.ts
-pnpm exec vp test run apps/web/src/lib/call-record.test.ts apps/web/src/lib/live-activity.test.ts apps/web/src/lib/activity-runs.test.ts apps/web/src/components/CallRecordRow.test.ts apps/web/src/components/ChatView.via-call.test.ts apps/web/src/components/ChatView.rows.test.ts
-pnpm typecheck
-pnpm i18n:check
+pnpm exec vp test run apps/web/src/components/LiveCallBar.dom.test.ts apps/web/src/lib/call-record.test.ts apps/web/src/components/ChatView.via-call.test.ts
 ```
 
-`apps/server/live-call.e2e.test.ts` boots the real harness in a disposable home with
-fake engines and the fake GPT-Live, starts calls the way a client does
-(`POST /api/live/session`), plays the voice's side over the sideband (some
-`session.input_transcript.delta` events, then a `session.delegation.created`)
-and hangs up (`POST /api/live/call/end`). It checks the call id on a new turn,
-a steered line, a queued line (also one lifted from the queue by Steer) and a
-late answer; one row per call that went live, and none for a call that never
-did or whose bot was deleted; the title patch with generated titles on, and
-none while they are off; the row's absence from the next call's startup
-history; and that the row and the server log hold none of the spoken words and
-neither the log nor the event stream holds the key.
-`apps/server/chat-followups-restart.test.ts` kills a fixture server in the middle of
-a dispatch and checks the recovered lines: one spoken on a call comes back with
-its call id, a typed one that carried a stray call id comes back without it.
-
-By hand, a call with no spoken request shows the row and the record. The
-standalone fake cannot be scripted from the shell, so nothing is asked on it:
+## Sound, in Google Chrome
 
 ```sh
-# terminal 1: the fake GPT-Live prints its base URL
-node --experimental-strip-types apps/server/testing/fake-openai-live.ts
-# terminal 2: the renderer fixture, pointed at it (the key only ever reaches
-# the fake)
-TAKO_OPENAI_LIVE_URL=http://127.0.0.1:FAKE_PORT TAKO_OPENAI_LIVE_KEY=sk-fake \
-  node --experimental-strip-types scripts/control-tako.ts ui launch
-# terminal 3, with the url, botId and ui handle it prints
-pnpm control:tako messages --bot BOT_ID --url http://127.0.0.1:PORT
-curl -s -X POST http://127.0.0.1:PORT/api/live/session -H 'content-type: application/json' \
-  -d '{"botId":"BOT_ID","sdp":"v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\n","client":"desktop"}'
-curl -s http://127.0.0.1:PORT/api/live/call
-curl -s -X POST http://127.0.0.1:PORT/api/live/call/end -H 'content-type: application/json' \
-  -d '{"callId":"CALL_ID"}'
-pnpm control:tako ui wait-settle --ui /tmp/tako-verify-data-XXXXXX/ui.json --timeout 60
-pnpm control:tako ui snapshot --ui /tmp/tako-verify-data-XXXXXX/ui.json
-curl -s "http://127.0.0.1:PORT/api/threads/THREAD_ID/messages?limit=20"
+node --experimental-strip-types scripts/voice-call-check.ts
 ```
 
-`taskId` in the first command's JSON is THREAD_ID. Repeat the `curl` on
-`/api/live/call` until `status` is `live`. Expected: the start answers `201` with
-`status: "connecting"`; the hang-up answers `status: "ended"` with
-`endReason: "hung-up"`; the last command lists one `kind: "call"` row whose
-`call` holds `callId`, `botId`, `client`, `startedAt`, `endedAt`, `seconds: 42`
-(the fake reports 42 s of usage, whatever the wall clock) and `endReason`, and
-no `title`, because nothing was asked; and the snapshot's transcript has
-`group "Live call: Call with Pepper, 0:42"`. Stop the fixture with Ctrl-C.
+Builds the page with calls on, opens it in headless Chrome with a recording as its
+microphone (spoken by `espeak-ng`, or `--recording FILE.wav`), and holds one call of
+about a minute: a greeting, a job for the bot, a question while it works whose answer
+ends just before the person speaks again, a long story that is talked over, and the
+job's result. It prints when each message came and fails when the voice is audible more
+than 200 ms after the server said stop, a voice is stopped after its end, or the
+milliseconds the page says were heard are more than 100 off what left its speaker.
+`--ui DIR` takes a page already built with `VITE_TAKO_LIVE_CALL=1`.
 
-## Gotchas
+```sh
+node --experimental-strip-types scripts/voice-sound-check.ts
+```
 
-- `pnpm control:tako messages` projects a fixed set of fields: it shows the
-  row's `kind` and its text, but not `via`, `callId` or `call`. Read the last
-  command above for those.
-- Only generated thread titles name a call (`features.llmThreadTitles`; see
-  [Chat UI](chat-ui.md) for `ui flag --set`), and only from what was asked on
-  it: a call where nothing was asked is never titled.
-- The fixture's fake engine answers a title one-shot from
-  `FAKE_CLAUDE_TEXT_ROUTES`, which crosses into the fixture like the other
-  `FAKE_CLAUDE_*` variables. Without a route it answers "fake generated text".
-- A call that must not go live needs the sideband refused with a 404
-  (`refuseNextAttach(404)` in the e2e). Node's WebSocket retries a refused 401
-  upgrade and the retry is accepted.
-- Only one call runs at a time: while one is open, another start answers `409`.
-  End a call a failed run left open, or restart the fixture.
-- `TAKO_OPENAI_LIVE_URL` crosses into a fixture only when it is a loopback
-  `http://127.0.0.1:PORT`, and `TAKO_OPENAI_LIVE_KEY` only with it.
-- Without `TAKO_OPENAI_LIVE_KEY` the fixture answers every start with `409`
-  `needsKey`, and the desktop shows "Live calls use your own OpenAI key" with
-  **Open API keys** under the call button. That is the way to see it by hand.
+Holds one short call per situation, all at once, in under a minute: relayed sound that is
+muted and loses its permission; direct sound against the far end of a real WebRTC
+connection in the page (`scripts/testing/direct-service-stand-in.ts`), which measures what
+reaches it; a refused microphone; one that is unplugged and plugged in again (needs
+`pulseaudio`, so Linux only); and the voice on this computer, before and, with
+`--models DIR`, after its download. Words after the options pick situations by name.
+
+## One call through the real Deepgram
+
+```sh
+TAKO_DEEPGRAM_API_KEY=… node --experimental-strip-types scripts/voice-call-check.ts --real
+```
+
+The same call and the same printout, billed to that key. The bot is still a stand-in.
+The key is used from that setting only, and the printout holds neither the key nor a
+word that was said. `TAKO_VOICE_TRACE=FILE` writes the same list of the service's
+messages in any Tako server.
+
+## By hand
+
+```sh
+# terminal 1: a server and a page with calls on
+VITE_TAKO_LIVE_CALL=1 node --experimental-strip-types scripts/control-tako.ts ui launch
+```
+
+Without a key, pressing the call button says nothing is set up, with a way to the keys. With
+`TAKO_DEEPGRAM_AGENT_URL` and `TAKO_DEEPGRAM_API` naming a stand-in on 127.0.0.1,
+`TAKO_DEEPGRAM_API_KEY` reaches the fixture too, and only then.
+
+## What a call leaves
+
+- A request spoken on it carries `via: "call"` and its `callId`, whether it began a
+  turn, joined a running one, waited in the queue or answered a question.
+- One `kind: "call"` row, with its length, when it went live; none when it never did.
+  With generated titles on, the bot's engine names it from what was asked.
+- The row is never part of the bot's context.
 
 ## Boundaries
 
-- No audio, WebRTC, real OpenAI key or bill. The scripted voice sends what the
-  e2e sends; GPT-Live may time its transcripts and delegations differently.
-  Each client is still tested with real audio and a real key before its PR, as
-  the call bar's design says.
-- The title one-shot is the fake engine's scripted answer. This proves the gate,
-  the excerpt (spoken requests only) and the patch, not the quality of a title.
-- The renderer here is the web renderer in headless Chrome, not the packaged
-  Electron shell. The e2e is POSIX-only (its fakes are shebang scripts), so
-  Windows is not exercised.
-- Phone builds read the same wire fields and, when they do not know the kind,
-  the row's text; their own record is verified in SupaMilo/tako-mobile.
-- Approval lines in a record ("Allowed", "Denied", "Expired", "by voice"), a
-  hang-up while a turn is still working, a step that never reported how it went
-  (running only while the chat works) and a call that began before the loaded
-  page (the record says some of it may be in earlier messages) are covered by
-  `apps/web/src/lib/call-record.test.ts`, `apps/web/src/components/CallRecordRow.test.ts` and
-  `apps/web/src/components/ChatView.via-call.test.ts`, and a spoken yes by the e2e's
-  approval test. The fixture run below does not draw them.
-
-## Last exercised
-
-2026-10-08, isolated macOS fixture from `ui launch` on `feat/live-call-record`
-at 0d761f09: harness on port 22340, the fake GPT-Live on a loopback port, the
-fake engine, and headless Chrome for Testing 153 through agent-browser 0.37.0.
-Generated titles were switched on with `ui flag --set
-features.llmThreadTitles=true` after the first call, and a
-`FAKE_CLAUDE_TEXT_ROUTES` entry answered the title prompt. The voice's side of
-the calls that asked something was played by a throwaway script, not kept in the
-repository, that called `startFakeOpenAiLive` and `emit` the way the e2e does.
-
-- Call A, titles off: the spoken request "what is six times seven" landed as a
-  user line with `via: "call"` and a `callId` equal to the call's id, the bot ran
-  a Bash step and answered, and the voice was told the answer. After the hang-up
-  (`endReason: "hung-up"`) there was one row, `Call with Pepper · 0:42`, with
-  `seconds: 42` (the fake's usage, though start to end took 2.6 s on the wall
-  clock), no title, and no patch within 12 s.
-- Call B, titles on: the same, plus a message typed while the call was up. The
-  typed line carried no `via` and no `callId`. The row was written untitled, and
-  `Times table question` arrived as a `message.patch` of the same row, whose
-  `text` stayed `Call with Pepper · 0:42`.
-- Call C, the fake refused the sideband upgrade with a 404: the call ended
-  `sideband-lost` with `seconds=0` in the log and left no row.
-- Call D, live with nothing asked and titles on: one row, no title.
-- Renderer: three `region "Live call: …"` records and none for call C. A read
-  "Call with Pepper, 0:42" with one line, "Running a command (Done)". B read
-  "Times table question, 0:42" with one line, although the typed turn ran its own
-  Bash step during the call; that turn's chip and reply sit above the record,
-  unlisted. D read "Call with Pepper, 0:42" with no lines. The sidebar row kept
-  previewing the bot's last reply, not the record.
-- The fixture's log had a `call started` and a `call ended` line for each of the
-  four calls, `text=(spoken)` for the spoken turns, and neither the spoken words
-  nor the key anywhere.
-- Ctrl-C stopped the fixture and removed its data directory; no fixture, preview
-  or driver process was left. The log stays at its printed path.
-- `pnpm exec vp test run apps/server/live-call.e2e.test.ts apps/server/chat-followups-restart.test.ts`:
-  2 files, 18 tests passed in 258 s with the machine's load average above 150.
-  The 13 unit files in the second and third commands above: 404 passed.
-- Since that run the final fix wave changed what the renderer draws: the record
-  is a `group`, so the snapshot lists `group "Live call: …"` where this run saw
-  `region`; the words a screen reader hears after a step are the tool chip's own
-  ("Running a command (Completed)", where this run saw "(Done)"); a long line
-  truncates inside the pill; and a step the harness never settled reads as
-  running only while the chat works, and as a dash after.
-
-## Re-exercised after the final fix wave
-
-2026-10-09, the same isolated fixture (`ui launch`, the fake GPT-Live driven by
-the same throwaway script, headless Chrome for Testing 153) on
-`feat/live-call-record` at 40099d93, whose production code is d81c3b05's: one
-call, titles off, one spoken request ("what is six times seven"), hung up.
-
-- The row was written as before (`Call with Pepper · 0:42`, `seconds: 42`,
-  `hung-up`, the spoken line carrying the call's `callId`). `ui snapshot`
-  listed `group "Live call: Call with Pepper, 0:42"` with `StaticText "Call with
-  Pepper"`, `StaticText "Running a command"` and `StaticText "(Completed)"`, and
-  no `region`. The screenshot showed the pill centred under the reply, the
-  waveform glyph, the title, `· 0:42` and one line with a check.
-- Width, measured in the page: with a line of about 300 characters the pill
-  stayed at its 32 rem limit, the list inside it at 478 px, and the line
-  truncated; with `max-w-full` taken off the list (the old markup) the list
-  measured 1816 px and ran from -108 px to 1708 px, past both sides of the
-  pill.
-- `text-ink-tertiary`, the dash's colour, resolved to a real colour
-  (`rgba(252, 252, 252, 0.565)`, against `0.6` for the pill's own text). The
-  console held four debug and two info entries and no error or warning.
-- Not driven here, because the fake engine settles every tool call it makes and
-  a page of more than 200 messages is out of reach of a hand run: a step with no
-  outcome (the dash), "Expired", and the partial-record hint. The component
-  tests pin them (`apps/web/src/components/CallRecordRow.test.ts`,
-  `apps/web/src/components/ChatView.via-call.test.ts`).
-- SIGINT to the exact `ui launch` pid removed its data directory and the driver
-  was stopped; `ps` showed no fixture, preview, driver or browser process left.
+- A tone is not a voice and loud is not speech: how well a service hears, when it
+  decides someone finished, and echo from loudspeakers need a real call.
+- The page is Chrome, not the packaged app.
