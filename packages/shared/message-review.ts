@@ -98,8 +98,8 @@ const linkWithAddress = (_link: string, quoted: string | undefined, apostrophed:
   const address = quoted ?? apostrophed ?? bare ?? "";
   return label.trim() === address.trim() ? label : `${label} (${address})`;
 };
-const plain = (html: string) => html.replace(/<a\s(?:[^>]*?\s)?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>/giu, linkWithAddress)
-  .replace(/<br\s*\/?>/giu, "\n").replace(/<\/(?:p|div|li)>/giu, "\n").replace(/<[/!a-z][^>]*>/giu, "")
+const plain = (html: string) => html.replace(/<a\s(?:[^>]*?\s)?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a(?:\s[^>]*)?>/giu, linkWithAddress)
+  .replace(/<br\s*\/?>/giu, "\n").replace(/<\/(?:p|div|li)(?:\s[^>]*)?>/giu, "\n").replace(/<[/!a-z][^>]*>/giu, "")
   .replace(/&nbsp;/gu, " ").replace(/&lt;/gu, "<").replace(/&gt;/gu, ">").replace(/&quot;/gu, "\"").replace(/&#39;/gu, "'").replace(/&amp;/gu, "&").trim();
 
 /** Every slug the message card reads, for tests that check each one is held as a send. */

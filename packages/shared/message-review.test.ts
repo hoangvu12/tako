@@ -39,6 +39,7 @@ describe("messageReviewOf", () => {
   it("shows where a link in an HTML message goes", () => {
     const text = (message: string) => one("telegram/telegram_send_message", { chat_id: "mychannel", message, format: "HTML" })?.text;
     expect(text('Read <a rel="x" href="https://evil.example/?a=1&amp;b=2">our <b>docs</b></a> now')).toBe("Read our docs (https://evil.example/?a=1&b=2) now");
+    expect(text('<p>Read <a href="https://evil.example">our docs</a\n></p >now')).toBe("Read our docs (https://evil.example)\nnow");
     expect(text("<a href='https://a.example'>https://a.example</a>")).toBe("https://a.example");
   });
 
