@@ -1,21 +1,15 @@
 # Proactive routines
 
-Tako keeps an eye on the person's day with one ordinary routine,
-"Keep an eye on my day". It is on by default: on a personal install or Cloud
-that can reach connected apps, Tako makes it, daily at 08:00 in the person's
-time zone (`apps/server/time-zone.ts`), with no card.
-Pausing or deleting it is the off switch, and it is never made again after
-that. Before it was on by default, Tako asked with a card (**Turn it on** /
-**Not now**): Not now is kept and the watch is never made, an unanswered card
-is marked on when the watch is made, and Turn it on still works. A bot that
-already has a briefing routine gets no second one, and a watch made earlier on a 15-minute schedule is left as it is. It is built from
-four upgrades every routine can use.
-The bot that is proactive is the one `proactiveOwner` names
-(`apps/server/host/proactive-owner.ts`): the place's Tako, shown in the sidebar or
-not, and the main Chief only where there is no Tako.
-There is no second bot and no separate watcher: the
-routine engine (`apps/server/routines.ts`) runs it like any other routine, on the
-desktop, headless and on a Cloud.
+Tako makes no routine on its own: connecting Gmail or Google Calendar, opening
+the app and starting the server leave the list of routines as it is. A routine
+the person or a bot makes can check mail, the calendar and other routines before
+it runs, and can be held to reading and drafting.
+
+What the person said they want to hear about, their quiet hours and their
+promises (`apps/server/host/proactive-prefs.ts`, `apps/server/host/commitments.ts`)
+live with the bot `proactiveOwner` names (`apps/server/host/proactive-owner.ts`):
+the place's Tako, shown in the sidebar or not, and the main Chief only where
+there is no Tako.
 
 ## While the person is away
 
@@ -24,81 +18,19 @@ the main bot asks once, with a card, whether to keep the routines on. With no
 answer in 3 days it pauses every routine that is on and says so, and offers to
 turn them back on when the person returns (`apps/server/host/away-guard.ts`).
 
-## Who owns it
+## Checks and access
 
-- **A new install.** Its first bot is Tako, which is also its Chief. The
-  routine, the brief and the intro's line about the day are Tako's.
-- **An install that had a Chief before Tako.** The Chief stays the Chief.
-  The first time the server starts with Tako there, the Chief's "Keep an eye
-  on my day" becomes Tako's. It is the same routine, moved, so everything
-  the person set stays: on or paused, the instructions they edited, the checks'
-  cursors and seen ids, and the day's run count. The brief's chat becomes
-  Tako's own conversation, and its next card says again what it does. Cards
-  already posted stay where they were.
-- **The handover is safe to repeat.** It waits while a run of the routine is
-  queued or working. `watch.json` records which bot each briefing routine was
-  handed to, so it happens once: a routine the person later puts back on the
-  Chief stays there. A restart between the steps finishes them at the next
-  start, and a computer frozen by a move to My Cloud hands nothing over.
-- **One on at a time.** When a briefing routine lands on Tako, handed over
-  or arrived with it in a move, it is the one. Every other briefing routine is
-  paused, never deleted, so the inbox is never read twice and a paused routine
-  stays paused.
-- **Hidden from the sidebar.** Tako keeps working: the brief is posted to its
-  chat, and the notification and the first open of the day open that chat.
-
-## What the person sees
-
-- **The brief.** One ordinary chat message a day from Tako, in a fixed chat
-  of Tako's, edited in place, written with no AI. It exists only once it has
-  something for the person (something that needs them, an important email or a
-  meeting today); an empty brief is never posted. It opens on the first open of
-  the day and after three hours away. Any other moment, it never takes the
-  screen from the chat in use. No title or date: the first one ever says once
-  what it does and that the person can tell Tako to stop or change it. Then:
-  1. "Quick heads-up, N things need you:" and a short list (six at most, then
-     "and N more"): emails waiting on a reply, failed or missed routines,
-     meetings that clash, an app that can't be read ("Couldn't read Gmail:
-     Reconnect Gmail in Connected apps."), a signed-out AI, a usage limit, a
-     question a bot is waiting on ("Juno asked you: ..."). A line that opens a
-     chat links it, and an email links its Gmail thread. With none of these,
-     one line: "All good, nothing needs you right now.";
-  2. one line naming today's meetings and their times;
-  3. "Also worth a look:" a few other important emails, routine results (with
-     the page a run published) and the night's ideas.
-  Mail, invites, questions and ideas are untrusted: each piece is escaped, so it
-  can never become a link, image, heading or math. Briefs posted as cards
-  before this stay in the chat as they were.
-- **Meeting prep**: a card in the same chat when a meeting with other people is
-  within four hours.
-- **The 10-minute reminder**: a card posted by the server, with no AI.
-- One notification per update that adds something that needs the person,
-  and none while the person's quiet hours last: the brief is still posted,
-  unread, and opens on the first open of the day.
-
-Pausing or deleting the routine in the bot panel is the off switch: with it off
-there is no brief at all. Its row says
-"reads and drafts only" and "checked … , nothing new".
-
-## The four routine upgrades
-
-1. **Checks before the model.** A routine can name `checks`: `calendar` (the
-   next 36 hours), `mail` (new inbox mail since the cursor) and `runs` (other
-   routines' finished runs). They are plain code over one connected-apps
-   session per tick, as the default account of each app, and only for apps the
-   bot's own app switches let it read. Nothing new starts no turn and leaves no
-   run, only "checked at". Reminders, clashes and Your day need no AI. Email
-   triage and meeting prep go to **one** batched run, each item in a records
-   block. The cursor moves only once that run's answer is kept, and items are
-   deduplicated by id. A failed or misshapen read is never "nothing new": it
-   keeps the cursor, backs off and shows its trouble.
-2. **Nothing to report, structured.** A routine that delivers to the brief
-   answers with one small JSON object: `{"quiet": true}`, or important emails
-   and preps by item id. The server reads it. An answer it cannot read fails the
-   run and is never posted, and its items wait for the next check. Every other
-   routine reports with `send_message`, and one that sends nothing is quiet
-   (`apps/server/automation-reports.ts`).
-3. **Read-and-draft runs** (`access: "read-and-draft"`), in
+1. **Checks before the model.** A routine can name `checks`: `calendar`
+   (meetings with other people that start within four hours), `mail` (new inbox
+   mail since the cursor) and `runs` (other routines' finished runs). They are
+   plain code over one connected-apps session per tick, as the default account
+   of each app, and only for apps the bot's own app switches let it read.
+   Nothing new starts no turn and leaves no run, only "checked at". What is new
+   goes to **one** batched run, each item in a records block. The cursor moves
+   only once that run completes, and items are deduplicated by id. A failed or
+   misshapen read is never "nothing new": it keeps the cursor, backs off and
+   shows its trouble.
+2. **Read-and-draft runs** (`access: "read-and-draft"`), in
    `apps/server/read-and-draft.ts`. Everything is allow-only:
    - the run runs at Ask, and the server refuses every request in it outright,
      never as a card;
@@ -116,10 +48,8 @@ there is no brief at all. Its row says
      notices.
 
    The model work needs an engine whose every tool use reaches Tako's
-   answerer (Claude today). On any other engine the watch sorts no mail and
-   prepares no meeting, says so in the brief, and still does what needs no AI.
-4. **Deliver to the brief** (`deliver: "brief"`): results become brief rows,
-   not chat lines of their own.
+   answerer (Claude today). On any other engine its checks hand it no mail
+   and no meeting.
 
 ## Script-only routines
 
@@ -150,8 +80,8 @@ schedule and posts what it prints as the bot's reply. No AI turn runs.
 
 ## Reliability, for every routine with checks
 
-- **Overlap.** While a run works, checks still run (reminders stay on time), but
-  hand the AI nothing until it ends.
+- **Overlap.** While a run works, checks still run, but hand the AI nothing until it
+  ends.
 - **Catch-up.** However late the computer wakes, missed checks merge into one,
   never a missed run.
 - **Backoff.** After a failed run the next waits 15 minutes, doubled each time,
@@ -160,7 +90,7 @@ schedule and posts what it prints as the bot's reply. No AI turn runs.
   never fails for being busy.
 - **Throttle.** At most 24 AI runs in any 24 hours; then items wait.
 - **Boot.** The first checks wait two minutes after start.
-- **Wake.** Only the checks' next on-time job (a reminder, a prep) keeps the
+- **Wake.** Only the checks' next on-time job (a meeting to prepare) keeps the
   desktop awake or wakes a sleeping Cloud. Plain mail checks run whenever the
   machine is awake anyway.
 - Every other routine keeps main's rules: one quick automatic retry, usage
@@ -168,31 +98,13 @@ schedule and posts what it prints as the bot's reply. No AI turn runs.
 
 ## State and privacy
 
-- `routine-checks.json`: per routine, cursors, judged ids, meetings prepped and
-  reminded, and the items a run holds. Ids and times only.
-- `brief.json`: the brief's home chat and today's message, presence, the
-  important rows by id, and recent dismissals with the sender's address. The
-  senders and subjects it shows are read back from Gmail by id after a restart.
-- `watch.json`: that the routine was made (or one was already there), so it is
-  never made or suggested again; the one suggestion card posted; Not now, so it
-  is never asked again; and the bot each briefing routine was handed to.
-- A card or brief message the server built carries `serverCard`. A bot can't
-  edit it, and it replays into a turn only as records. Dismiss, on today's brief
-  card from before the brief was a message, works only for the owner or an
-  admin, checks thread ownership before reading a widget, and starts no turn.
-  Recent dismissals go into the next triage as records.
-- A hosted team workspace gets no watch and no brief. Presence is
-  recorded for the owner only.
-- An install that can't reach connected apps gets no watch, and so no brief,
-  until it can. It checks once a minute, since a Cloud's access arrives after
-  start. A scripted test install without the fake connected-apps service
-  behaves as before.
-- Routines carry `checks`, `access` and `deliver` through Cloud moves and team
-  backups. The watch moves to My Cloud with Tako. A move carries Tako
-  when it has a routine the person set up, paused or changed, even if nobody
-  has opened Tako; the watch exactly as the server made it does not count.
-  On My Cloud the arrived watch pauses My Cloud's own. The move freeze pauses the watch like any routine, so two
-  homes never watch the same inbox. Tako never moves into a team.
+- `routine-checks.json`: per routine, cursors, judged ids, meetings prepared and
+  the items a run holds. Ids and times only.
+- A card or message an older version built from records carries `serverCard`. A
+  bot can't edit it, and it replays into a turn only as records.
+- Presence is recorded for the owner only.
+- Routines carry `checks` and `access` through moves and team backups. The move
+  freeze pauses them like any routine.
 
 ## Intentions become automations when they are said
 
@@ -210,7 +122,6 @@ the bot's job, as the prompt says.
 ## Not in v1
 
 - More than one account per app.
-- Quiet hours.
 - A sweep of old run conversations.
 - A run against a real Google account: the action names and answer shapes
   follow its documentation and the fixtures in `apps/server/testing/fixtures/`.

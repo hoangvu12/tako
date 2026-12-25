@@ -1446,7 +1446,7 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("gives a bot that is not a Chief only the ready-made bots from the team library, never the teams", async () => {
+  it("gives a bot that is not a Chief the ready-made bots it can make", async () => {
     const helper = (await api("POST", "/api/bots")).body.bot;
     try {
       const token = await mintTestCapability(BASE, helper.id, helper.threadId);

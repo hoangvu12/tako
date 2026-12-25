@@ -98,7 +98,8 @@ export function WelcomeFlow({
   // each step's title takes focus, so a screen reader hears where it is
   useEffect(() => {
     const title = root.current?.querySelector<HTMLElement>("#welcome-title");
-    if (title && !root.current?.querySelector("[autofocus]")) title.focus({ preventScroll: true });
+    const stepTookFocus = root.current?.querySelector(".place-step")?.contains(document.activeElement);
+    if (title && !stepTookFocus) title.focus({ preventScroll: true });
     else if (!title) root.current?.focus({ preventScroll: true });
   }, [at]);
 

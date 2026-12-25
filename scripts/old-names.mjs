@@ -18,7 +18,7 @@ export const ALLOWED = [
   { file: /^apps\/web\/src\/locales\/source-hashes\.json$/, why: "written again at the next release" },
   { file: /^apps\/web\/src\/locales\/de\.json$/, text: /\bMaus\b/g, why: "the German word for a computer mouse" },
   { file: /^apps\/mobile\/store\/(compose\.ts|story\.mjs)$/, text: /"dusk"/g, why: "the time of day" },
-  { file: /^apps\/server\/(team-library(\.test)?|every-action\.e2e\.test)\.ts$/, text: /milind-soni\/openmausbot-teams|openmaus(?:\\?\.|\.team|\.catalog)|\.mausteam\.json/g, why: "the public team library this app reads belongs to another project" },
+  { file: /^apps\/server\/team-library(\.test)?\.ts$/, text: /openmaus(?:\\?\.|\.team)|\.mausteam\.json/g, why: "team files people publish on GitHub can come from another project" },
   {
     file: /^(\.github\/ISSUE_TEMPLATE\/|SECURITY\.md$|CODE_OF_CONDUCT\.md$|apps\/mobile\/scripts\/asc\.mjs$|apps\/mobile\/store\/|docs\/|scripts\/(release-notes|release-manifest|live-scenarios|workflow-eval\/run)\.)/,
     text: /[\w@./:-]*\bdusk\.bot\b[\w/.#:-]*/g, why: "an address on the original project's site",

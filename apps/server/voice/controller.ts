@@ -91,7 +91,18 @@ interface VoiceTurn {
   text: string;
   at: number;
   sentMs: number;
+  audibleUntil: number;
   over: boolean;
+  played: boolean;
+}
+
+function textHeard({ text, sentMs }: VoiceTurn, ms: number): string {
+  const share = sentMs ? Math.min(1, ms / Math.floor(sentMs)) : 1;
+  return share === 1 ? text : text.slice(0, Math.round(text.length * share)).replace(/\s*\S*$/, "");
+}
+
+function textHeardBy(turn: VoiceTurn, at: number): string {
+  return turn.played ? turn.text : textHeard(turn, Math.max(0, turn.sentMs - Math.max(0, turn.audibleUntil - at)));
 }
 
 interface Call {
@@ -111,9 +122,9 @@ interface Call {
   heard: Heard;
   personSpokeOverVoice: boolean;
   personTurns: Map<string, number>;
-  voiceTurn: VoiceTurn | null;
+  voiceTurns: VoiceTurn[];
   audibleUntil: number;
-  cut: { turn: VoiceTurn; timer: Timer } | null;
+  cut: { turns: VoiceTurn[]; at: number; timer: Timer } | null;
   lastDecision: { at: number; copy: string } | null;
   droppedJobs: Set<string>;
   activeJob: string | undefined;
@@ -130,6 +141,7 @@ interface Call {
   waitingCards: Message[];
   announced: Set<string>;
   pendingCall: Set<string>;
+  followedRequests: Set<string>;
   claimNextTerminal: boolean;
   queuedIds: Set<string>;
   typedTexts: Map<string, string>;
@@ -290,7 +302,7 @@ export class CallController {
       heard: new Heard(),
       personSpokeOverVoice: false,
       personTurns: new Map(),
-      voiceTurn: null,
+      voiceTurns: [],
       audibleUntil: 0,
       cut: null,
       lastDecision: null,
@@ -309,6 +321,7 @@ export class CallController {
       waitingCards: [],
       announced: new Set(),
       pendingCall: new Set(),
+      followedRequests: new Set(),
       claimNextTerminal: false,
       queuedIds: new Set(),
       typedTexts: new Map(),
@@ -330,8 +343,10 @@ export class CallController {
 
   private finish(call: Call, reason: LiveEndReason, trouble?: CallTrouble): void {
     if (call.state.status === "ended") return;
-    this.settleCut(call);
-    this.keepVoiceTurn(call);
+    if (reason !== "deleted") {
+      this.settleCut(call);
+      this.keepVoiceTurns(call);
+    }
     call.state.status = "ended";
     call.state.endReason = reason;
     if (trouble) call.state.trouble = trouble;
@@ -394,13 +409,13 @@ export class CallController {
         const turn = this.voiceTurn(call, event.turnId);
         const ms = event.pcm.length / 2 / call.service.outputRate * 1000;
         turn.sentMs += ms;
-        call.audibleUntil = Math.max(call.audibleUntil, this.now()) + ms;
+        call.audibleUntil = turn.audibleUntil = Math.max(call.audibleUntil, this.now()) + ms;
         call.page?.sound(event.pcm);
         this.touch(call);
         return;
       }
       case "person-started":
-        call.personSpokeOverVoice = this.audible(call);
+        call.personSpokeOverVoice ||= this.audible(call);
         call.page?.tell({ type: "person", speaking: true });
         this.touch(call);
         this.cutVoice(call);
@@ -423,18 +438,20 @@ export class CallController {
       }
       case "voice-words": {
         if (!event.final) this.voiceTurn(call, event.turnId);
-        const turn = call.voiceTurn;
-        if (turn?.id === event.turnId) turn.text = event.text;
+        const turn = call.voiceTurns.find(({ id }) => id === event.turnId);
+        if (turn) turn.text = event.text;
         call.page?.tell({ type: "words", id: event.turnId, who: "bot", text: event.text, final: event.final });
         this.touch(call);
         return;
       }
-      case "voice-stopped":
-        if (call.voiceTurn?.id === event.turnId) call.voiceTurn.over = true;
+      case "voice-stopped": {
+        const turn = call.voiceTurns.find(({ id }) => id === event.turnId);
+        if (turn) turn.over = true;
         call.page?.tell({ type: "voice-end", turn: event.turnId });
         return;
+      }
       case "cut-off":
-        if (call.voiceTurn?.id === event.turnId) this.cutVoice(call, event.heardText);
+        if (call.voiceTurns.at(-1)?.id === event.turnId) this.cutVoice(call, event.heardText);
         return;
       case "job":
         call.stats.jobs += 1;
@@ -457,12 +474,14 @@ export class CallController {
   }
 
   private voiceTurn(call: Call, id: string): VoiceTurn {
-    if (call.voiceTurn?.id === id) return call.voiceTurn;
+    const current = call.voiceTurns.at(-1);
+    if (current?.id === id) return current;
     this.settleCut(call);
-    this.keepVoiceTurn(call);
-    call.voiceTurn = { id, text: "", at: this.now(), sentMs: 0, over: false };
+    if (!this.audible(call)) this.keepVoiceTurns(call);
+    const turn = { id, text: "", at: this.now(), sentMs: 0, audibleUntil: 0, over: false, played: false };
+    call.voiceTurns.push(turn);
     call.page?.tell({ type: "voice", turn: id });
-    return call.voiceTurn;
+    return turn;
   }
 
   private audible(call: Call): boolean {
@@ -470,24 +489,32 @@ export class CallController {
   }
 
   private cutVoice(call: Call, heardText?: string): void {
-    const turn = call.voiceTurn;
-    if (!turn || (turn.over && !this.audible(call))) return;
-    call.voiceTurn = null;
-    call.audibleUntil = this.now();
-    call.page?.tell({ type: "stop", turn: turn.id });
-    if (heardText !== undefined || !call.page || !turn.sentMs) return this.keepCut(call, turn, heardText ?? turn.text);
-    call.cut = { turn, timer: this.later(call, () => this.settleCut(call), HEARD_ANSWER_MS) };
+    const turns = call.voiceTurns, last = turns.at(-1);
+    if (!last || turns.every(({ played }) => played) || (last.over && !this.audible(call))) return;
+    call.voiceTurns = [];
+    const at = call.audibleUntil = this.now();
+    call.page?.tell({ type: "stop", turn: last.id });
+    const unknown: VoiceTurn[] = [];
+    for (const turn of turns) {
+      if (turn.played) this.keepVoice(call, turn, turn.text);
+      else if (turn === last && heardText !== undefined) this.keepCut(call, turn, heardText);
+      else if (call.page && turn.sentMs) unknown.push(turn);
+      else this.keepCut(call, turn, textHeardBy(turn, at));
+    }
+    if (unknown.length) call.cut = { turns: unknown, at, timer: this.later(call, () => this.settleCut(call), HEARD_ANSWER_MS) };
   }
 
   private onHeard(call: Call, turnId: string, ms: number): void {
+    const cut = call.cut, turn = cut?.turns.find(({ id }) => id === turnId);
+    if (!cut || !turn) {
+      const ended = call.voiceTurns.find(({ id }) => id === turnId);
+      if (ended) ended.played = true;
+      return;
+    }
     call.line?.heard(turnId, ms);
-    const cut = call.cut;
-    if (cut?.turn.id !== turnId) return;
-    this.clear(call, cut.timer);
-    call.cut = null;
-    const { text, sentMs } = cut.turn;
-    const share = Math.min(1, ms / sentMs);
-    this.keepCut(call, cut.turn, share === 1 ? text : text.slice(0, Math.round(text.length * share)).replace(/\s*\S*$/, ""));
+    cut.turns = cut.turns.filter((other) => other !== turn);
+    if (!cut.turns.length) this.settleCut(call);
+    this.keepCut(call, turn, textHeard(turn, ms));
   }
 
   private settleCut(call: Call): void {
@@ -495,18 +522,21 @@ export class CallController {
     if (!cut) return;
     this.clear(call, cut.timer);
     call.cut = null;
-    this.keepCut(call, cut.turn, cut.turn.text);
+    for (const turn of cut.turns) this.keepCut(call, turn, textHeardBy(turn, cut.at));
   }
 
   private keepCut(call: Call, turn: VoiceTurn, text: string): void {
     call.page?.tell({ type: "words", id: turn.id, who: "bot", text, final: true });
-    this.keep(call, { id: turn.id, who: "bot", text, at: turn.at });
+    this.keepVoice(call, turn, text);
   }
 
-  private keepVoiceTurn(call: Call): void {
-    const turn = call.voiceTurn;
-    call.voiceTurn = null;
-    if (turn) this.keep(call, { id: turn.id, who: "bot", text: turn.text, at: turn.at });
+  private keepVoiceTurns(call: Call): void {
+    for (const turn of call.voiceTurns) this.keepVoice(call, turn, textHeardBy(turn, this.now()));
+    call.voiceTurns = [];
+  }
+
+  private keepVoice(call: Call, turn: VoiceTurn, text: string): void {
+    this.keep(call, { id: turn.id, who: "bot", text, at: turn.at });
   }
 
   private keep(call: Call, turn: CallTurn): void {
@@ -551,7 +581,7 @@ export class CallController {
     try {
       const result = await this.deps.send({ auth: call.auth, botId: call.state.botId, threadId: call.state.threadId, text: said, ...(request ? { context: request } : {}), callId: call.state.callId });
       if (result.kind === "queued") call.queuedIds.add(result.queueId);
-      else call.pendingCall.add(result.messageId);
+      else this.follow(call, result.messageId);
       if (result.kind === "steered") call.claimNextTerminal = true;
     } catch (error) {
       if (error instanceof CallSignedOutError) return this.endSignedOut(call);
@@ -654,7 +684,9 @@ export class CallController {
       if (type !== "message" || message.kind !== "text") return;
       if (message.via === "call") {
         if (message.queueId) call.queuedIds.delete(message.queueId);
-        call.pendingCall.add(message.id);
+        this.follow(call, message.id);
+      } else if (message.peerAsk?.botId === call.state.botId) {
+        call.followedRequests.add(message.id);
       } else if (this.typedByCaller(call, message)) {
         call.typedTexts.set(message.id, message.text ?? "");
       }
@@ -687,6 +719,11 @@ export class CallController {
     return message.sender?.id === call.personKey;
   }
 
+  private follow(call: Call, requestId: string): void {
+    call.pendingCall.add(requestId);
+    call.followedRequests.add(requestId);
+  }
+
   private trackDrain(call: Call, message: Message): void {
     if (message.role !== "user" || message.kind !== "text" || !message.queueId) {
       call.drainBatch = null;
@@ -701,7 +738,8 @@ export class CallController {
   private onAnswer(call: Call, message: Message): void {
     const request = message.requestMessageId;
     const batch = request === undefined ? [] : call.batches.get(request) ?? [request];
-    const forCall = batch.some((id) => call.pendingCall.has(id)) || call.claimNextTerminal || (request === undefined && call.pendingCall.size > 0);
+    const awaited = batch.some((id) => call.pendingCall.has(id)) || call.claimNextTerminal || (request === undefined && call.pendingCall.size > 0);
+    const forCall = awaited || batch.some((id) => call.followedRequests.has(id));
     const typed = !forCall && request !== undefined ? call.typedTexts.get(request) : undefined;
     const settle = () => {
       for (const id of batch) {
@@ -716,9 +754,9 @@ export class CallController {
       call.spokenAnswers.add(message.id);
       return;
     }
-    if (!this.sayAnswer(call, message, { ...(typed === undefined ? {} : { lead: LIVE_COPY.typedAnswerLead(typed) }), ...(forCall ? { jobId: call.activeJob } : {}) })) return;
+    if (!this.sayAnswer(call, message, { ...(typed === undefined ? {} : { lead: LIVE_COPY.typedAnswerLead(typed) }), ...(awaited ? { jobId: call.activeJob } : {}) })) return;
     settle();
-    if (forCall) {
+    if (awaited) {
       if (request === undefined || call.claimNextTerminal) call.pendingCall.clear();
       call.claimNextTerminal = false;
     }

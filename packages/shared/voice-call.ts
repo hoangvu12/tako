@@ -12,14 +12,14 @@ export type CallFrame =
   | { type: "voice"; turn: string }
   /** No more sound comes for this turn; what was sent still plays. */
   | { type: "voice-end"; turn: string }
-  /** Stop playing now and answer with `heard`. */
+  /** Stop playing now, this turn and those before it, and answer with `heard` for each that has not played to its end. */
   | { type: "stop"; turn: string }
   | { type: "ended"; trouble?: CallTrouble };
 
-/** The page's text frames; its binary frames are the microphone: 16-bit mono PCM at 16 kHz. */
+/** The page's text frames; its binary frames are the microphone: 16-bit mono PCM at 16 kHz.
+ * `heard` says how much of a turn was played, once it has played to its end or was stopped. */
 export type CallPageFrame = { type: "heard"; turn: string; ms: number };
 
-/** How the page sends and hears sound, from the answer to a call's start. */
 export type CallSound =
   | { kind: "relay"; outputRate: number }
   | { kind: "direct"; answer: string };

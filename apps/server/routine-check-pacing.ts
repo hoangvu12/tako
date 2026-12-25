@@ -1,5 +1,3 @@
-// When a routine's checks may hand work to the AI. The checks themselves always run (reminders and the brief need no
-// AI); these rules only hold back the one run their items would start, and held items wait for a later check.
 import { outcomesNewestFirst } from "./routine-outcomes.ts";
 import type { RoutineRun } from "./routines.ts";
 
@@ -14,9 +12,7 @@ const BACKOFF_MAX_MS = 4 * 60 * 60_000;
 
 /** Why no AI run may start now: one is already queued or working, the day's runs are used up, or the last ones failed. */
 export type CheckHold = "running" | "capped" | "backoff";
-/** `scheduled`: the routine's own time came; otherwise a wake its checks asked for (`wakeAt`) or a person's run.
- * `dryRun`: the person's test run, which may change nothing outside Tako. */
-export interface RoutineCheckContext { manual: boolean; hold?: CheckHold; scheduled?: boolean; dryRun?: true }
+export interface RoutineCheckContext { manual: boolean; hold?: CheckHold; dryRun?: true }
 
 const ACTIVE = new Set(["queued", "running", "waiting"]);
 

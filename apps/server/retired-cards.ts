@@ -19,7 +19,7 @@ export function dismissRetiredCards(store: Store): number {
 export function removeRetiredSuggestions(store: Store): void {
   for (const threadId of threadsWithSuggestion(RETIRED_SUGGESTION.kind, RETIRED_SUGGESTION.text)) {
     const rows = store.messagesFor(threadId);
-    const gone = new Map(rows.filter((row) => (row.setupSuggestion?.kind as string | undefined) === RETIRED_SUGGESTION.kind).map((row) => [row.id, row.parentId ?? null]));
+    const gone = new Map(rows.filter((row) => (row as { setupSuggestion?: { kind?: string } }).setupSuggestion?.kind === RETIRED_SUGGESTION.kind).map((row) => [row.id, row.parentId ?? null]));
     const nearestKept = (id: string | null): string | null => {
       let at = id;
       while (at !== null && gone.has(at)) at = gone.get(at)!;

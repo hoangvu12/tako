@@ -45,7 +45,7 @@ export function introLine(input: { name: string; chief: boolean; person?: string
 /** Tako's three lines: who it is, what it does here, and that it is looking around. A Tako that is not the Chief
  * keeps its helper's lines. */
 export function introLines(input: { name: string; chief: boolean; person?: string }): string[] {
-  const lead = input.chief ? t("helperIntro.lead.chiefOfStaff") : t("helperIntro.lead.helper");
+  const lead = input.chief ? t("helperIntro.lead.chiefOfStaff") : t("helperIntro.lead.notChief");
   const hello = input.chief ? t("helperIntro.hello", { name: input.name })
     : input.person ? t("helperIntro.hi.helperNamed", { name: input.name, person: input.person }) : t("helperIntro.hi.helper", { name: input.name });
   return [hello, lead, t("helperIntro.lookingAround")];
