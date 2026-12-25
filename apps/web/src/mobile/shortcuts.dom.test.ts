@@ -78,6 +78,14 @@ describe("Siri and Shortcuts runs", () => {
     expect(JSON.parse(sessionStorage.getItem("tako.mobile.shortcut.held")!)).toEqual({ kind: "send", place: "env-cloud", botId: "nova", text: "Hi" });
     expect(app.dispatch).not.toHaveBeenCalled();
   });
+
+  it("drops a run whose place can't be opened and says so, instead of sending it on a later launch", async () => {
+    const app = mount({});
+    app.switchTo.mockRejectedValue(new Error("no secret for this place"));
+    await act(async () => fire({ kind: "send", place: "env-cloud", botId: "nova", text: "Hi" }));
+    expect(sessionStorage.getItem("tako.mobile.shortcut.held")).toBeNull();
+    expect(app.dispatch).toHaveBeenCalledWith({ type: "error", message: "Couldn't carry that action to the other place. Open the place first, then try again." });
+  });
 });
 
 describe("a share from another app", () => {

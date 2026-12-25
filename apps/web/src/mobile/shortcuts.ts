@@ -130,13 +130,14 @@ export function useShortcuts({ platform, state, dispatch, place, connections, lo
     }
     if (action.place !== here) {
       const elsewhere = action === held ? undefined : linked.find((one) => one.environmentId === action.place);
+      const handoffFailed = () => {
+        const message = t("mobile.shortcut.handoffFailed");
+        dispatch({ type: "error", message });
+        void systemDialogs()?.alert({ title: message, confirmLabel: t("common.ok"), singleAction: true, tone: "neutral" });
+      };
       if (elsewhere) {
-        if (hold(action)) void switchTo(elsewhere.id);
-        else {
-          const message = t("mobile.shortcut.handoffFailed");
-          dispatch({ type: "error", message });
-          void systemDialogs()?.alert({ title: message, confirmLabel: t("common.ok"), singleAction: true, tone: "neutral" });
-        }
+        if (hold(action)) void switchTo(elsewhere.id).catch(() => { readHeld(); handoffFailed(); });
+        else handoffFailed();
       }
       return;
     }
