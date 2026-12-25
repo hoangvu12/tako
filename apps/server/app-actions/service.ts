@@ -29,7 +29,7 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
   type Schemas = Record<"actions" | "events", Map<string, Record<string, unknown>>>;
   const schemas = new Map<string, Promise<Schemas>>();
 
-  const listing = ({ id, label, about, categories, website, ways, actions }: CatalogApp): AppListing => ({ id, label, about, categories, ...(website ? { website } : {}), ways, actions });
+  const listing = ({ id, label, about, categories, logo, website, ways, actions }: CatalogApp): AppListing => ({ id, label, about, categories, logo, ...(website ? { website } : {}), ways, actions });
   const appOf = (id: string): CatalogApp => {
     const app = byId.get(id);
     if (!app) throw new Error(`There is no app "${id}".`);

@@ -7,11 +7,11 @@ import {
   fsyncSync,
   mkdirSync,
   openSync,
-  renameSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
+import { renameWithRetry } from "../../server/atomic.ts";
 
 /** TAKO_COMPANION_DIR isolates a test rig from a real paired fleet. */
 export const DATA_DIR = process.env.TAKO_COMPANION_DIR ?? defaultCompanionDir(homedir());
@@ -45,7 +45,7 @@ export function writeFileAtomic(path: string, data: string): void {
     fsyncSync(fd);
     closeSync(fd);
     fd = null;
-    renameSync(tmp, path);
+    renameWithRetry(tmp, path);
   } catch (e) {
     if (fd !== null) {
       try {

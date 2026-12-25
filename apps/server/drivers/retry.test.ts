@@ -26,6 +26,7 @@ describe("classifyError", () => {
       transient: true,
       reason: "server_error",
     });
+    expect(classifyError(new Error("unexpected status 502 Bad Gateway: upstream error"))).toEqual({ transient: true, reason: "server_error" });
     expect(classifyError(new Error("Internal Server Error"))).toEqual({ transient: true, reason: "server_error" });
     expect(classifyError(new Error("The API is temporarily overloaded"))).toEqual({
       transient: true,

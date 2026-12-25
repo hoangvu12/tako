@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // A conversation's or routine's own AI and backup, picked with the bot's backup menu.
-import { createElement } from "react";
+import { createElement, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -100,6 +100,29 @@ describe("a conversation's backup", () => {
     backup([{ instanceId: "codex", model: "gpt-5.5" }, { instanceId: "claude", model: "claude-sonnet-5" }]);
     expect(host.querySelector("[data-panel-action=own-backup]")?.textContent).toBe("GPT-5.5 +1");
   });
+});
+
+function OwnBackup() {
+  const [value, setValue] = useState<Bot["fallback"]>([{ instanceId: "codex", model: "gpt-5.5" }]);
+  return createElement(BackupPill, { bot, value, onChange: setValue });
+}
+
+it("goes to no backup on the phone, and back to following the bot", async () => {
+  document.documentElement.dataset.mobileApp = "true";
+  try {
+    flushSync(() => root.render(createElement(OwnBackup)));
+    const pill = host.querySelector<HTMLButtonElement>("[data-panel-action=own-backup]")!;
+    expect(pill.textContent).toBe("GPT-5.5");
+    for (const choice of ["No backup", "Same as Scout"]) {
+      click(pill);
+      const row = () => [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] button")].find((button) => button.textContent === choice);
+      await vi.waitFor(() => expect(row()).toBeDefined());
+      click(row());
+      expect(pill.textContent).toBe(choice);
+    }
+  } finally {
+    delete document.documentElement.dataset.mobileApp;
+  }
 });
 
 describe("a routine's own AI", () => {

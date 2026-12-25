@@ -117,6 +117,7 @@ const watcher = createAddressWatcher({
   addresses: advertisableAddresses,
   name: machineName,
   advertise: () => mdns.advertise(service()),
+  responderStillUp: () => mdns.advertising,
   withdraw: () => mdns.stop(),
   log: (line) => console.log(`bonjour: ${line}`),
 });

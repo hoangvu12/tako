@@ -7,7 +7,7 @@ import { isIP } from "node:net";
 import { BOT_PROFILE_PATCH_FIELDS } from "./bot-profile.ts";
 import type { Scope, SessionRecord, SessionRegistry } from "./sessions.ts";
 import { denyReason as companionDenial, isCompanionNotice } from "./device-link/companion-routes.ts";
-import { applyMobileCors, isMobileOrigin, takeViewerAccessToken } from "./mobile/request.ts";
+import { applyMobileCors, isMobileOrigin, takeSocketAccessToken } from "./mobile/request.ts";
 import { hasTokenPrefix } from "../desktop/app-names.mjs";
 export { answerMobilePreflight } from "./mobile/request.ts";
 
@@ -342,8 +342,6 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   { methods: ["GET"], path: /^\/api\/search$/ },
   { methods: ["GET"], path: /^\/api\/threads\/[\w-]+\/messages$/ },
   { methods: ["GET"], path: /^\/api\/threads\/[\w-]+\/messages\/[\w-]+\/image$/ },
-  // a site's own icon for a link or a login: public https sites only, re-encoded (apps/server/site-icons.ts)
-  { methods: ["GET"], path: /^\/api\/site-icon$/ },
   // a link's preview and its picture: public http(s) pages only, text and sniffed raster images (apps/server/link-preview)
   { methods: ["GET"], path: /^\/api\/link-preview(?:\/image\/[a-f0-9]{32})?$/ },
   { methods: ["GET"], path: /^\/api\/threads\/[\w-]+\/messages\/[\w-]+\/tool$/ },
@@ -486,8 +484,6 @@ export interface ResolveOptions {
   linkPersonToken?: string;
   /** resolveLoopbackTrust's `localBrowsers`: a development server lets this machine's browsers use loopback trust. */
   trustLocalBrowser?: boolean;
-  /** The sentence a person reads when their session lacks the scope for this request; null keeps the bare refusal. */
-  scopeRefusal?(method: string, path: string): string | null;
 }
 
 const CLI_OWNER_HEADER = "x-tako-cli-owner";
@@ -589,7 +585,7 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
   const deny = (status: 401 | 403, error: string): RequestAuthResult => ({ auth: null, status, error });
 
   // A presented session credential wins over the loopback rule.
-  const accessToken = takeViewerAccessToken(req, options.url);
+  const accessToken = takeSocketAccessToken(req, options.url);
   if (accessToken === null) return deny(401, "unauthorized: invalid viewer session");
   const bearer = accessToken ?? bearerToken(req.headers.authorization);
   if (isMobileOrigin(req.headers.origin) && !hasTokenPrefix(bearer, "sess")) return deny(403, "forbidden: cross-origin request");
@@ -618,7 +614,7 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
     }
     const needed = requiredScope(method, path);
     if (!session.scopes.includes(needed)) {
-      return deny(403, options.scopeRefusal?.(method, path) ?? `forbidden: this session lacks the ${needed} scope`);
+      return deny(403, `forbidden: this session lacks the ${needed} scope`);
     }
     // Redeeming a stream ticket does not renew: an unattended open stream must not keep a session alive.
     if (via !== "ticket") options.sessions.renew(session.id);

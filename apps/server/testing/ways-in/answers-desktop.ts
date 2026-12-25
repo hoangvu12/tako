@@ -28,7 +28,7 @@ export const DESKTOP_ANSWERS = answers(
   [action("bot.set-approval-mode"), ["approvals.setMode"]],
   [action("engine.install"), ["openInstallTerminal"]],
   [tool("app_settings"), ["applySkin", "desktopLanguage.set"]],
-  [tool("run_command"), ["saveFile", "revealInFolder", "openHtmlInBrowser"]],
+  [tool("run_command"), ["revealInFolder", "openHtmlInBrowser"]],
   [person({ place: "texting" }, "the code has to be scanned with the phone"), ["companion.pairing"]],
   [person({ place: "voice" }, "a key the person types"), ["voiceInput.keys.set"]],
   [person({ place: "copy-vault" }, "it hands over every login in the Vault"), ["vaultCopy.run"]],
@@ -250,8 +250,11 @@ export const LIVE_ANSWERS = answers(
   [person({ spot: "device-screens" }, "only the person may watch or control another device's screen"), each(`
     RTCPeerConnection opened in apps/desktop/screens/capture.js
     RTCPeerConnection opened in apps/web/src/components/device-screen/screen-stream.ts`)],
-  [person({ spot: "call-button" }, "a call needs the person's microphone"), ["RTCPeerConnection opened in apps/web/src/lib/live-call-media.ts"]],
-  [person({ spot: "message-box" }, "dictation needs the person's voice"), ["WebSocket opened in apps/desktop/voice-input-main.mjs"]],
+  [person({ spot: "call-button" }, "a call needs the person's microphone"), each(`
+    RTCPeerConnection opened in apps/web/src/lib/call/direct.ts
+    WebSocket opened in apps/web/src/lib/call/relay.ts
+    WebSocket taken in apps/server/voice/sound-socket.ts`)],
+  [person({ spot: "message-box" }, "dictation needs the person's voice"), ["WebSocket opened in apps/desktop/voice-input-main.mjs", "WebSocket taken in apps/server/voice/dictation/route.ts"]],
   [no("a shorter road for the browser and desktop pictures above, not a way in of its own"), each(`
     WebSocket taken in apps/server/routes/upgrades.ts`)],
   [no("a bot's own programs reaching their browser or the network, never a person"), each(`

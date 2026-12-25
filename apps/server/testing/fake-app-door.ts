@@ -33,7 +33,7 @@ export function appsForTests(answer: (run: AppRun) => AppRunResult | Promise<App
   const ran: AppRun[] = [];
   const versions: Record<string, string> = Object.fromEntries(Object.keys(CATALOG).map((id) => [id, "1.0.0"]));
   const actions: AppActions = {
-    apps: () => Object.entries(CATALOG).map(([id, app]): AppListing => ({ id, label: app.label, about: app.label, categories: app.categories ?? [], ways: app.ways ?? [{ kind: "sign-in", fields: [] }], actions: app.actions.length })),
+    apps: () => Object.entries(CATALOG).map(([id, app]): AppListing => ({ id, label: app.label, about: app.label, categories: app.categories ?? [], logo: "", ways: app.ways ?? [{ kind: "sign-in", fields: [] }], actions: app.actions.length })),
     actions: (app) => CATALOG[app]?.actions ?? [],
     events: () => [],
     findEvents: () => [],

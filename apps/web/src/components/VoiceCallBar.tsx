@@ -11,16 +11,15 @@ import { ease } from "@/lib/voice-call/meter";
 import { ACCOUNT_VOICE, CALL_SPEEDS, CALL_VOICES, callPrefs, setCallPrefs, useCallPrefs, voiceForBot, type CallVoiceId } from "@/lib/voice-call/prefs";
 import { callLanguageFor, callSpeedFor } from "./bot-panel/voice-prefs";
 import { languageChoice } from "@/lib/language-preference";
-import { desktopCapabilitiesNow } from "@/lib/desktop";
-import { listensHere, serverListeningReady } from "@/lib/speech";
+import { serverListeningReady } from "@/lib/speech";
 import { callLanguage } from "@/lib/voice-call/language";
 import { voicePrefs as voiceInputPrefs } from "@/lib/voice-input/prefs";
-import { VoiceCallSession, type CallFacts, type CallSnapshot } from "@/lib/voice-call/session";
+import { factsFor } from "@/lib/voice-call/facts";
+import { VoiceCallSession, type CallSnapshot } from "@/lib/voice-call/session";
 import { useStore, visibleMessages, type Bot } from "@/state/store";
-import { spokenProgressOf, type SpokenProgress } from "../../../../packages/shared/spoken-progress";
+import { spokenProgressOf } from "../../../../packages/shared/spoken-progress";
 import { BotAvatar } from "./Avatar";
 import { OpenSystemSettings } from "./OpenSystemSettings";
-import { pendingApprovals, spokenApprovalPrompt } from "./PendingApproval";
 import { VoiceCallWave, type WaveFrame, type WaveSource } from "./VoiceCallWave";
 import { voiceVocabulary } from "@/lib/voice-input/vocabulary";
 
@@ -33,11 +32,6 @@ const VOICE_SERVICES: Record<string, string> = {
   elevenlabs: "ElevenLabs", fish: "Fish Audio", openai: "OpenAI", system: "system", chatterbox: "Chatterbox",
   xai: "Grok", gemini: "Gemini", deepgram: "Deepgram", cartesia: "Cartesia",
 };
-
-/** The server speaks with a voice service, not the computer's own voice standing in. */
-function voiceServiceSpeaks(tts: { ready?: boolean; provider?: string; standIn?: string } | undefined): boolean {
-  return tts?.ready === true && (tts.provider ?? "elevenlabs") !== "system" && tts.standIn !== "system";
-}
 
 function useSession(session: VoiceCallSession): CallSnapshot {
   return useSyncExternalStore((fn) => session.subscribe(fn), () => session.state, () => session.state);
@@ -54,31 +48,6 @@ function useNarrow(): boolean {
     () => globalThis.matchMedia?.(query).matches === true,
     () => false,
   );
-}
-
-function factsFor(bot: Bot, progress: SpokenProgress): CallFacts {
-  const messages = visibleMessages(bot);
-  const approval = pendingApprovals(messages)[0];
-  const question = messages.find((m) => m.kind === "options" && m.card?.requestId && !m.card.tool && !m.card.answered && !m.card.dismissed);
-  const step = bot.busy ? [...messages].reverse().find((m) => m.kind === "activity" && m.tool?.spoken && m.tool.ok === undefined) : undefined;
-  const detail = question?.card?.subtitle.trim() ?? "";
-  return {
-    busy: Boolean(bot.busy),
-    approval: approval ? { requestId: approval.requestId, prompt: spokenApprovalPrompt(approval, bot.name) } : null,
-    question: question?.card?.requestId
-      ? {
-          requestId: question.card.requestId,
-          messageId: question.id,
-          prompt: t("call.question", {
-            name: bot.name,
-            detail: `${detail}${/[.!?]$/.test(detail) ? "" : "."}`,
-            choices: question.card.options.length ? t("call.questionOptions", { options: question.card.options.join(", ") }) : "",
-          }),
-        }
-      : null,
-    step: step?.tool?.spoken ? { id: step.id, tool: step.tool.name } : null,
-    progress,
-  };
 }
 
 export function VoiceCall({ bot }: { bot: Bot }) {
@@ -110,8 +79,6 @@ export function VoiceCall({ bot }: { bot: Bot }) {
         voice: voiceForBot(id), speed: callSpeedFor(botRef.current, callPrefs().speed), accountVoiceId: botRef.current.voice,
         language: callLanguage({ bot: callLanguageFor(botRef.current), voiceInput: voiceInputPrefs().language, app: languageChoice() ?? configRef.current?.language, device: globalThis.navigator?.language }),
         serverHears: voiceInputPrefs().engine !== "system" && serverListeningReady(configRef.current), accountVoice: configRef.current?.tts?.ready === true,
-        systemHears: listensHere(desktopCapabilitiesNow(), configRef.current),
-        accountService: voiceServiceSpeaks(configRef.current?.tts),
         vocabulary: voiceVocabulary({ bots: botsRef.current, person: configRef.current?.profile?.name }),
       },
     );
@@ -349,7 +316,7 @@ function CallPill({ bot, snap, session, wave, transcript, voice, speed, account,
       )}
       <RoundButton
         buttonRef={gear}
-        label={t("call.live.settings")}
+        label={t("call.gear.title")}
         expanded={menu === "open"}
         popup="dialog"
         className={menu === "open" ? "bg-ink/[0.12] text-ink" : BUTTON_TONE}
@@ -431,7 +398,7 @@ function CallSettings({ voice, speed, closing, narrow, account, onVoice, onSpeed
   return (
     <div
       role="dialog"
-      aria-label={t("call.live.settings")}
+      aria-label={t("call.gear.title")}
       style={narrow ? { transformOrigin: "bottom left" } : undefined}
       className={cn(
         "voice-call-menu absolute bottom-full mb-2 w-[248px] rounded-2xl p-1.5 text-left",
