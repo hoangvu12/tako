@@ -175,6 +175,9 @@ const IDENTIFIER_PATTERNS: readonly RegExp[] = [
 ];
 const TRAILING = /[.,;:!?)\]}'"]+$/;
 
+/** Each value once, at its latest mention. */
+const newestFirst = (values: readonly string[]) => new Set(values.toReversed());
+
 export function extractIdentifiers(texts: readonly string[], newest = 80): string[] {
   const found: Array<{ at: number; order: number; value: string }> = [];
   texts.forEach((text, order) => {
@@ -190,27 +193,19 @@ export function extractIdentifiers(texts: readonly string[], newest = 80): strin
     }
   });
   found.sort((a, b) => a.order - b.order || a.at - b.at);
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const { value } of found) {
-    const clean = redactSecretsInText(value);
-    if (seen.has(clean)) continue;
-    seen.add(clean);
-    out.push(clean);
-  }
-  return out.slice(-newest);
+  return [...newestFirst(found.map(({ value }) => redactSecretsInText(value)))].slice(0, newest).reverse();
 }
 
 function identifierSection(history: readonly ReplayEntry[], previous: string | undefined, previousId: string | undefined): string {
   const carried = sectionLines(previous, IDENTIFIERS_HEADING).map(line => line.replace(/^- /, ""));
   const fresh = extractIdentifiers(history.filter(entry => entry.id !== previousId).map(entry => entry.text));
-  const all = [...new Set([...carried, ...fresh])];
-  if (!all.length) return "";
+  const all = newestFirst([...carried, ...fresh]);
+  if (!all.size) return "";
   // newest mentions are likelier to matter next, so the oldest give way first
   const lines: string[] = [];
   let available = IDENTIFIER_BYTES - Buffer.byteLength(IDENTIFIERS_HEADING) - 8;
-  for (let i = all.length - 1; i >= 0; i--) {
-    const line = `- ${all[i]}`;
+  for (const value of all) {
+    const line = `- ${value}`;
     if (Buffer.byteLength(line) + 1 > available) break;
     lines.unshift(line);
     available -= Buffer.byteLength(line) + 1;

@@ -185,7 +185,7 @@ it("masks secrets in the quotes and identifiers", () => {
   expect(anchors).toContain("https://api.example.com/v1");
 });
 
-it("pulls exact identifiers in order of first mention", () => {
+it("pulls exact identifiers in the order they were mentioned", () => {
   expect(extractIdentifiers([
     "Config at /Users/sid/atlas/config.yaml, notes in ~/notes, and/or src/test.ts. Budget $4,500, 12.5% of 18,000 USD.",
     "Order ORD-88231, commit a1b2c3d4, PR #4521, priya@example.com, due 2026-12-03, https://example.com/x?y=1). Three apples.",
@@ -196,6 +196,11 @@ it("keeps the newest identifiers when there are more than fit", () => {
   const anchors = checkpointAnchors(Array.from({ length: 100 }, (_, at) => ({ id: `${at}`, role: "assistant" as const, text: `Made ticket OPS-${1000 + at}` })));
   expect(anchors).toContain("- OPS-1099");
   expect(anchors).not.toContain("- OPS-1000");
+});
+
+it("keeps an early identifier the latest message names again", () => {
+  const tickets = Array.from({ length: 100 }, (_, at) => ({ id: `${at}`, role: "assistant" as const, text: `Made ticket OPS-${1000 + at}` }));
+  expect(checkpointAnchors([...tickets, { id: "last", role: "user", text: "Now close OPS-1000" }])).toContain("- OPS-1000");
 });
 
 it("a later fold carries the earlier checkpoint's quotes, identifiers and archives forward", async () => {
