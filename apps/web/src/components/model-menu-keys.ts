@@ -47,7 +47,7 @@ export function modelMenuKey(event: ReactKeyboardEvent<HTMLElement>, { query, ty
   const goTo = (row: HTMLElement | undefined) => {
     handled();
     row?.focus({ preventScroll: true });
-    row?.scrollIntoView?.({ block: "nearest" });
+    row?.scrollIntoView({ block: "nearest" });
   };
   if (target === search) {
     if (event.key === "ArrowDown") goTo(below[0]);

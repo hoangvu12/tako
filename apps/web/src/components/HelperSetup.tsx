@@ -29,7 +29,7 @@ export function chipAction(chip: Exclude<IntroChip, "ai">): Action {
 
 function IntroConnectAi({ onClose }: { onClose: () => void }) {
   const { state } = useStore();
-  return <ConnectAiDialog tested={useWelcomeAi(state.instances, true)} onClose={onClose} />;
+  return <ConnectAiDialog tested={useWelcomeAi(state.instances)} onClose={onClose} />;
 }
 
 /** What is still missing, as chips under Tako's follow-up (Simple mode): at most INTRO_CHIPS. A tapped chip stays, so it

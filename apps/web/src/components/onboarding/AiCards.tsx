@@ -10,14 +10,12 @@ import { useOtherDevice } from "@/lib/other-device";
 import { api, useStore, type InstanceInfo } from "@/state/store";
 import { AI_TILES, aiName, aiTiles, tileMatches, type AiTile, type AiTileId } from "./funnel";
 import { TILE } from "./FunnelSteps";
-import { connectsInApp, type ConnectInstance } from "./connect-flow";
+import { connectsInApp } from "./connect-flow";
 import { CONNECT_LEAVE_MS, Reveal, StageSwap } from "./ConnectMotion";
 import { ConnectPanel, revealIfCovered, useConnectFlow, type ConnectFlowHandle } from "./SignInPill";
 import type { WelcomeAiNow } from "./welcome-ai";
 import { connectedCards, readConnectedCache, writeConnectedCache } from "./ai-connected-cache";
 import { disconnectedAi, useConnectedBefore } from "@/lib/ai-connected-before";
-
-const ready = (instance: InstanceInfo) => engineReady(instance);
 
 function TileMark({ tile, size }: { tile: { id: AiTileId }; size: number }) {
   switch (tile.id) {
@@ -62,14 +60,12 @@ export function setupFor(instance: InstanceInfo) {
     : { intent: "cloud" as const };
 }
 
-export const inAppConnect = (instance: InstanceInfo) => connectsInApp(instance as unknown as ConnectInstance);
-const inApp = inAppConnect;
-export const aiCardTiles = (instances: readonly InstanceInfo[]) => aiTiles(instances, ready, inApp);
+export const aiCardTiles = (instances: readonly InstanceInfo[]) => aiTiles(instances, engineReady, connectsInApp);
 
 export function AiConnect({ tile, flow }: { tile: AiTile<InstanceInfo>; flow: ConnectFlowHandle }) {
   const [trouble, setTrouble] = useState(false);
   const instance = tile.instance;
-  const inAppConnect = !trouble && tile.candidates.some(inApp);
+  const inAppConnect = !trouble && tile.candidates.some(connectsInApp);
   return (
     <StageSwap stage={inAppConnect ? "connect" : "setup"} className="w-full">
       {inAppConnect
@@ -146,11 +142,6 @@ function useOpenedCard(panel: { current: HTMLElement | null }, opened: AiTileId 
 
 const QUIET_LINK = "mt-3 min-h-9 rounded-full px-3 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
 
-/** The AIs that are connected here now, by their card. */
-export function connectedAiCards(instances: readonly InstanceInfo[]): AiTileId[] {
-  return aiTiles(instances, ready).filter((tile) => ready(tile.instance)).map((tile) => tile.id);
-}
-
 export function AiCards({ onMore, className, onConnected, onManage, leaveOut, foundFirst = false, onMissing }: { tested: WelcomeAiNow | null; onMore?: () => void; className?: string;
   onConnected?: (tile: AiTileId) => void;
   onManage?: (instance: InstanceInfo) => void;
@@ -164,26 +155,24 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
   const tiles = aiCardTiles(state.instances);
   const elsewhere = useOtherDevice() !== null;
   const [cached] = useState(() => (elsewhere ? new Set<AiTileId>() : readConnectedCache()));
-  const { shown, next } = connectedCards(tiles, (tile) => ready(tile.instance), cached);
+  const { shown, next } = connectedCards(tiles, (tile) => engineReady(tile.instance), cached);
   const nextKey = [...next].sort().join(",");
   useEffect(() => { if (!elsewhere) writeConnectedCache(new Set(nextKey ? nextKey.split(",") as AiTileId[] : [])); }, [nextKey, elsewhere]);
   useEffect(() => { void Promise.resolve(refreshInstances?.({ cached: true })).catch(() => {}); }, [refreshInstances]);
   useEffect(() => { void EngineSetupCard.preload().catch(() => {}); }, []);
   const [firstShown] = useState(() => new Set(shown));
-  const ordered = foundFirst ? [...tiles.filter((tile) => firstShown.has(tile.id)), ...tiles.filter((tile) => !firstShown.has(tile.id))] : tiles;
   const [restoring, setRestoring] = useState<AiTileId | null>(null);
   const missing = onMissing ? AI_TILES.filter((tile) => !tiles.some((shown) => shown.id === tile.id)) : [];
   const rank = (id: AiTileId) => AI_TILES.findIndex((tile) => tile.id === id);
-  const lead = ordered.filter((tile) => foundFirst && firstShown.has(tile.id));
+  const lead = tiles.filter((tile) => foundFirst && firstShown.has(tile.id));
   const cards: Array<AiTile<InstanceInfo> | { id: AiTileId; label: string }> = [...lead,
-    ...[...ordered.filter((tile) => !lead.includes(tile)), ...missing].sort((x, y) => rank(x.id) - rank(y.id))].filter((card) => !leaveOut?.has(card.id));
+    ...[...tiles.filter((tile) => !lead.includes(tile)), ...missing].sort((x, y) => rank(x.id) - rank(y.id))].filter((card) => !leaveOut?.has(card.id));
   const [wanted, setWanted] = useState<AiTileId | null>(null);
   useEffect(() => {
     const tile = wanted ? tiles.find((one) => one.id === wanted) : undefined;
     if (!tile) return;
     setWanted(null);
-    if (!ready(tile.instance)) pick(tile);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!engineReady(tile.instance)) pick(tile);
   }, [wanted, tiles.map((tile) => tile.id).join(",")]);
   const restore = (id: AiTileId) => {
     if (!onMissing || restoring) return;
@@ -194,14 +183,14 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
     flow.cancel();
     if (picked === tile.id) return setPicked(null);
     setPicked(tile.id);
-    if (tile.candidates.some(inApp)) flow.start({ tile: tile.id, candidates: tile.candidates.map((candidate) => candidate.instanceId) });
+    if (tile.candidates.some(connectsInApp)) flow.start({ tile: tile.id, candidates: tile.candidates.map((candidate) => candidate.instanceId) });
   };
   const chosen = tiles.find((tile) => tile.id === picked && !shown.has(tile.id));
   const connectPanel = useRef<HTMLDivElement>(null);
   useOpenedCard(connectPanel, chosen?.id);
-  useFocusOnConnect(tiles.filter((tile) => ready(tile.instance)).map((tile) => tile.id));
+  useFocusOnConnect(tiles.filter((tile) => engineReady(tile.instance)).map((tile) => tile.id));
   const told = useRef(false);
-  const pickedReady = Boolean(picked && tiles.some((tile) => tile.id === picked && ready(tile.instance)));
+  const pickedReady = Boolean(picked && tiles.some((tile) => tile.id === picked && engineReady(tile.instance)));
   const settled = flow.state.stage === "connected" || flow.state.stage === "idle" || flow.state.stage === "failed";
   useEffect(() => {
     if (told.current || !picked || !settled || !(pickedReady || flow.state.stage === "connected")) return;

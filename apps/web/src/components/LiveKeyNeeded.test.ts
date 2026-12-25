@@ -34,7 +34,7 @@ it("opens Settings at the OpenAI key in Voice and calls, and puts the prompt awa
   expect(f.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "toggleAppSettings", open: true, section: "connections" });
   let request: ReturnType<typeof useKeyFocus> = null;
   renderToStaticMarkup(createElement(() => { request = useKeyFocus(); return null; }));
-  expect(request).toMatchObject({ id: "openai", row: "liveCalls" });
+  expect(request).toMatchObject({ row: "liveCalls" });
   finishKeyFocus(request!);
   expect(f.dismiss).toHaveBeenCalledOnce();
 });

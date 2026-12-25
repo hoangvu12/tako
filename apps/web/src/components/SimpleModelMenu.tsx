@@ -10,7 +10,7 @@ import { t } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/onboarding";
 import { BotAvatar } from "./Avatar";
 import { InstanceProviderMark } from "./ProviderIcons";
-import { MENU_GUTTER, MENU_ICON, MENU_LABEL, MENU_LINE, MENU_NOTE, MENU_ROW, MENU_SEPARATOR, MENU_STROKE, MENU_TRAILING, SIMPLE_MENU_META, SIMPLE_MENU_ROW } from "./menu-recipe";
+import { MENU_GUTTER, MENU_ICON, MENU_ITEM_SEPARATOR, MENU_LABEL, MENU_LINE, MENU_NOTE, MENU_ROW, MENU_STROKE, MENU_TRAILING, SIMPLE_MENU_META, SIMPLE_MENU_ROW } from "./menu-recipe";
 import { effortLabel } from "./ModelPicker";
 import { EffortMenu } from "./EffortMenu";
 import { SlidingPills } from "./ui/SlidingPills";
@@ -225,7 +225,7 @@ function PillLabel({ children }: { children: ReactNode }) {
 function NotConnected({ rows, onConnect, labelId }: { rows: readonly NotConnectedRow[]; onConnect: (row: NotConnectedRow) => void; labelId: string }) {
   return (
     <div role="group" aria-labelledby={labelId} data-picker-not-connected="" className="flex flex-col gap-0.5">
-      <div role="separator" className={MENU_SEPARATOR} />
+      <div role="separator" className={MENU_ITEM_SEPARATOR} />
       <div id={labelId} className={MENU_LABEL}>{t("model.picker.notConnected")}</div>
       {rows.map((row) => {
         const note = row.state === "signIn" ? t("model.picker.needsSignIn") : row.state === "setUp" ? t("model.picker.needsSetup") : null;
@@ -332,7 +332,7 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
               </RowLines>
             </button>
           )}
-          {top && (menu.starred.length > 0 || menu.recent.length > 0 || menu.groups.length > 0) && <div role="separator" className={MENU_SEPARATOR} />}
+          {top && (menu.starred.length > 0 || menu.recent.length > 0 || menu.groups.length > 0) && <div role="separator" className={MENU_ITEM_SEPARATOR} />}
 
           <AnimatePresence initial={false}>
             {menu.starred.length > 0 && (

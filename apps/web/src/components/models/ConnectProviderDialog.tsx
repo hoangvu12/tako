@@ -14,7 +14,7 @@ import { keyedInApiKeys } from "../keys/key-catalog";
 import { FormDialog, FormField } from "../ListRows";
 import { DisconnectProvider } from "../EnginesSettings";
 import { engineReady } from "../EngineLibrary";
-import { connectsInApp, type ConnectInstance } from "../onboarding/connect-flow";
+import { connectsInApp } from "../onboarding/connect-flow";
 import { aiTiles, type AiTileId } from "../onboarding/funnel";
 import { ConnectPanel, useConnectFlow } from "../onboarding/SignInPill";
 import { textFieldCls } from "../ui/GrokDialog";
@@ -28,18 +28,17 @@ function connectedVia(instance: InstanceInfo): string {
   return email ? t("models.connect.viaSignInAs", { name: instance.displayName, email }) : t("models.connect.viaSignIn", { name: instance.displayName });
 }
 
-export function ConnectProviderDialog({ provider, place, model, onClose, onConnected }: {
+export function ConnectProviderDialog({ provider, place, model, onClose }: {
   provider: ProviderInfo;
   place: Place;
   model?: string;
   onClose: () => void;
-  onConnected?: (instanceId: string, instances: InstanceInfo[]) => void;
 }) {
-  const { state, dispatch, refreshInstances } = useStore();
+  const { state, dispatch } = useStore();
   const request = useDeviceApi();
   const flow = useConnectFlow();
   const signInTile = provider.signIn && SIGN_IN_TILE[provider.id]
-    ? aiTiles(state.instances, engineReady, (instance) => connectsInApp(instance as unknown as ConnectInstance)).find((tile) => tile.id === SIGN_IN_TILE[provider.id])
+    ? aiTiles(state.instances, engineReady, connectsInApp).find((tile) => tile.id === SIGN_IN_TILE[provider.id])
     : undefined;
   const [fields, setFields] = useState<ProviderFields>(model && provider.section === "custom" ? { model } : {});
   const [key, setKey] = useState("");
@@ -87,9 +86,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose, onConne
     setError(null);
     try {
       const answer = await connectProvider(request, provider.id, fields, key, [], name.trim() || undefined);
-      if (Array.isArray(answer.instances)) dispatch({ type: "instances", instances: answer.instances as InstanceInfo[] });
-      else await refreshInstances({ reportErrors: true });
-      onConnected?.(answer.instanceId, Array.isArray(answer.instances) ? answer.instances as InstanceInfo[] : []);
+      dispatch({ type: "instances", instances: answer.instances as InstanceInfo[] });
       onClose();
     } catch (cause) {
       setError(friendlyError(cause, t("models.connect.failed")));

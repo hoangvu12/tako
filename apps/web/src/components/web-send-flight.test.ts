@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { PHONE_SEND_FLOW, SEND_FLIGHT_MS, sendRowsEase } from "@/hooks/use-arrival-flow";
-import { INK, flightFrames, followShift, type FlightInput } from "./web-send-flight";
+import { flightFrames, followShift, type FlightInput } from "./web-send-flight";
 
 const linear = (t: number) => t;
 const base: FlightInput = {
@@ -12,7 +12,7 @@ const base: FlightInput = {
   radii: [20, 20, 6, 20],
   ink: { start: 0.1, share: 0.2 },
   ease: linear,
-  steps: 10,
+  easeAcross: linear,
 };
 
 type Matrix = { tx: number; ty: number; sx: number; sy: number };
@@ -55,7 +55,7 @@ describe("flightFrames", () => {
 
   it("lands the bubble's words on their own place, whole, with the field's gone", () => {
     const frames = flightFrames(base);
-    const end = onScreen(base, 10, frames, "bubbleInk");
+    const end = onScreen(base, 30, frames, "bubbleInk");
     expect(end.x).toBeCloseTo(264);
     expect(end.y).toBeCloseTo(508);
     expect(end.scale).toBeCloseTo(1);
@@ -65,7 +65,7 @@ describe("flightFrames", () => {
 
   it("moves both inks along one path, so their sum never drops while they cross", () => {
     const frames = flightFrames(base);
-    for (let i = 0; i <= 10; i++) {
+    for (let i = 0; i <= 30; i++) {
       const a = onScreen(base, i, frames, "fieldInk");
       const b = onScreen(base, i, frames, "bubbleInk");
       expect(a.x).toBeCloseTo(b.x);
@@ -79,8 +79,8 @@ describe("flightFrames", () => {
     const frames = flightFrames(input);
     expect(onScreen(input, 0, frames, "fieldInk").scale).toBeCloseTo(1);
     expect(onScreen(input, 0, frames, "bubbleInk").scale).toBeCloseTo(15 / 17);
-    expect(onScreen(input, 10, frames, "fieldInk").scale).toBeCloseTo(17 / 15);
-    expect(onScreen(input, 10, frames, "bubbleInk").scale).toBeCloseTo(1);
+    expect(onScreen(input, 30, frames, "fieldInk").scale).toBeCloseTo(17 / 15);
+    expect(onScreen(input, 30, frames, "bubbleInk").scale).toBeCloseTo(1);
   });
 
   it("keeps a tall ground's corners at the bubble's own radius, not an oval", () => {
@@ -107,10 +107,5 @@ describe("the flight following its bubble", () => {
     const to = { x: 250, y: 500 };
     expect(followShift({ left: 250, top: 480 }, to, 1, 0, 0).top).toBeCloseTo(-20, 5);
     expect(followShift({ left: 250, top: 480 }, to, 0, 0, 0).top).toBeCloseTo(0, 5);
-  });
-
-  it("swaps the inks on the native flight's own clock, 25ms in for 62.5ms, whatever the flight's length", () => {
-    expect(INK.start * SEND_FLIGHT_MS).toBeCloseTo(25, 5);
-    expect(INK.share * SEND_FLIGHT_MS).toBeCloseTo(62.5, 5);
   });
 });

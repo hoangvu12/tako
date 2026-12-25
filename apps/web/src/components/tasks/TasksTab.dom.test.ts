@@ -78,14 +78,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function until<Found>(find: () => Found | null | undefined | false): Promise<Found> {
-  for (let tries = 0; tries < 200; tries++) {
-    const found = find();
-    if (found) return found;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  return expect.fail(`never showed; on screen: ${screen.textContent}`);
-}
+const until = <Found>(find: () => Found | null | undefined | false): Promise<Found> =>
+  vi.waitFor(() => find() || expect.fail(`never showed; on screen: ${screen.textContent}`), { timeout: 2000, interval: 10 });
 const button = (named: string | RegExp) => [...screen.querySelectorAll("button")].find((one) => {
   const name = one.getAttribute("aria-label") ?? one.textContent!;
   return typeof named === "string" ? name === named : named.test(name);

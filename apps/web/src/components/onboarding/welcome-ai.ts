@@ -25,7 +25,7 @@ export type WelcomeAiNow = NonNullable<ReturnType<typeof welcomeAi<InstanceInfo>
   retry(): void;
 };
 
-export function useWelcomeAi(instances: readonly InstanceInfo[], enabled = true): WelcomeAiNow | null {
+export function useWelcomeAi(instances: readonly InstanceInfo[]): WelcomeAiNow | null {
   const [answers, setAnswers] = useState<Record<string, Known>>({});
   const asked = useRef(new Set<string>());
   const live = useRef(true);
@@ -50,7 +50,7 @@ export function useWelcomeAi(instances: readonly InstanceInfo[], enabled = true)
   const known = (instance: InstanceInfo): Known | undefined => answers[keyOf(instance)]
     ?? (instance.aiTest && instance.aiTest !== "testing" ? { state: instance.aiTest, ...(instance.aiTestError ? { error: instance.aiTestError } : {}) } : undefined);
   const found = welcomeAi(instances, runs, (instance) => known(instance)?.state);
-  const asking = enabled && found?.state === "testing" ? keyOf(found.instance) : null;
+  const asking = found?.state === "testing" ? keyOf(found.instance) : null;
   useEffect(() => {
     if (asking) ask(asking);
   }, [asking, ask]);
@@ -61,26 +61,8 @@ export function useWelcomeAi(instances: readonly InstanceInfo[], enabled = true)
     ...found,
     ...(error ? { error } : {}),
     retry: () => {
-      if (!enabled) return;
       setAnswers((current) => ({ ...current, [key]: { state: "testing" } }));
       ask(key);
     },
   };
-}
-
-export type AiLine =
-  /** an AI of the person's own answered (or can't be tested and is trusted) */
-  | "ready"
-  /** an AI of their own is being sent its test message */
-  | "checking"
-  /** none of their own works, the free backup does: the bot runs on it, and signing in is a chip in its chat */
-  | "free"
-  /** nothing can answer the bot yet: the one case the first run asks for a sign-in before the chat */
-  | "connect";
-
-/** Where the first run stands on the AI: anything but "connect" goes straight to the chat. */
-export function aiLine(own: { state: AiTestState } | null, backupReady: boolean): AiLine {
-  if (own?.state === "passed" || own?.state === "untestable") return "ready";
-  if (own?.state === "testing") return "checking";
-  return backupReady ? "free" : "connect";
 }

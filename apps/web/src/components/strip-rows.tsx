@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { CheckCircle2, CircleAlert, Clock3, Loader2, Square, type GlyphIcon } from "../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -36,15 +36,6 @@ export function useSize<T extends HTMLElement>(side: "offsetWidth" | "offsetHeig
     return () => observer.disconnect();
   }, [node, side]);
   return [ref, size] as const;
-}
-
-export function useSecondsClock(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
 }
 
 export function useStripMotion() {

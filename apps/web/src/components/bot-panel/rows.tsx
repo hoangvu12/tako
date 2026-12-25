@@ -4,8 +4,8 @@ import { ChevronRight } from "../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { TAKO_COLOR_NAMES, type TakoColor } from "@/lib/mascot";
-import { useSystemControl } from "@/lib/system-control";
 import { systemMenu } from "@/lib/system-menu";
+import { useSystemSegments } from "@/lib/system-segments";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
 import { rowCls, RowText } from "../ListRows";
 import { Toggle } from "../ui/Toggle";
@@ -93,22 +93,7 @@ export function Segmented<V extends string>({ options, value, onChange, label, a
   const room = useRef<HTMLDivElement>(null);
   const allDisabled = options.length > 0 && options.every((option) => option.disabled);
   const plain = options.every((option) => typeof option.label === "string" && (allDisabled || !option.disabled));
-  const system = useSystemControl(
-    room,
-    plain
-      ? {
-          kind: "segmented",
-          items: options.map((option) => option.label as string),
-          selected: options.findIndex((option) => option.value === value),
-          disabled: allDisabled,
-          label,
-        }
-      : null,
-    (index) => {
-      const option = typeof index === "number" ? options[index] : undefined;
-      if (option && !option.disabled && option.value !== value) onChange(option.value);
-    },
-  );
+  const system = useSystemSegments(room, { options, value, plain, selected: options.findIndex((option) => option.value === value), label, disabled: allDisabled }, onChange);
   if (system) {
     return (
       <div

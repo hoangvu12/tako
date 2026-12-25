@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/cn";
 import { triggerSystemControl, useSystemControl } from "@/lib/system-control";
-import { Icon, type IconName } from "../Icon";
+import { Icon } from "../Icon";
 import { useMenuMotion } from "../MenuMotion";
 import { systemMenu } from "@/lib/system-menu";
 import { useCloseWhenOff } from "../OfflineDevice";
@@ -13,10 +13,6 @@ export interface SelectPillOption<V extends string> {
   label: ReactNode;
   disabled?: boolean;
   title?: string;
-  /** a leading glyph in the menu row, as Grok's menus have; the pill shows the label alone */
-  icon?: IconName;
-  /** a hairline above the row, setting an action apart from the choices */
-  separated?: boolean;
 }
 
 const GAP = 4;
@@ -68,7 +64,6 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
             key: option.value,
             label: option.label as string,
             disabled: option.disabled,
-            separated: option.separated,
           })),
           disabled,
           label,
@@ -96,9 +91,9 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
     if (disabled) return;
     const openFallback = () => {
       const menu = systemMenu();
-      if (menu && trigger.current && options.every((option) => typeof option.label === "string")) {
+      if (menu && trigger.current && plain) {
         void menu(trigger.current.getBoundingClientRect(), options.map((option) => ({
-          key: option.value, label: option.label as string, checked: option.value === value, disabled: option.disabled, separated: option.separated,
+          key: option.value, label: option.label as string, checked: option.value === value, disabled: option.disabled,
         }))).then((key) => { if (key !== null) choose(options.findIndex((option) => option.value === key)); });
         return;
       }
@@ -115,7 +110,7 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
   useLayoutEffect(() => {
     if (!open || !trigger.current) return;
     const box = trigger.current.getBoundingClientRect();
-    const height = options.length * (ROW + ROW_GAP) - ROW_GAP + 12 + options.filter((option) => option.separated).length * (9 + ROW_GAP);
+    const height = options.length * (ROW + ROW_GAP) - ROW_GAP + 12;
     setPlace(placeMenu(box, height, { width: window.innerWidth, height: window.innerHeight }));
   }, [open, options.length]);
 
@@ -215,9 +210,8 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
               className={cn(motion.className, "fixed z-[2147482000] flex max-w-[320px] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-menu py-1.5 text-[13px] leading-[18px] tracking-[-0.08px] text-ink shadow-(--shadow-popover) outline-none [scrollbar-width:none]")}
             >
               {options.map((option, index) => (
-                <Fragment key={option.value}>
-                {option.separated && <div aria-hidden="true" className="mx-3.5 my-1 h-px shrink-0 bg-ink/8" />}
                 <div
+                  key={option.value}
                   id={`${id}-${index}`}
                   role="option"
                   aria-selected={option.value === value}
@@ -232,11 +226,9 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
                     "aria-disabled:cursor-default aria-disabled:opacity-50",
                   )}
                 >
-                  {option.icon && <Icon name={option.icon} size={16} className="relative shrink-0" />}
                   <span className="relative min-w-0 flex-1 truncate">{option.label}</span>
                   {option.value === value && <Icon name="check" size={12} className="relative shrink-0" />}
                 </div>
-                </Fragment>
               ))}
             </div>
           ),

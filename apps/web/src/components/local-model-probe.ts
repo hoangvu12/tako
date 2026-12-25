@@ -6,10 +6,9 @@ export const LOCAL_PROBE_TIMEOUT_MS = 5_000;
 export function probeLocalModels(
   instanceId: string,
   refreshModels: (instanceId: string) => Promise<void>,
-  timeoutMs = LOCAL_PROBE_TIMEOUT_MS,
 ): Promise<void> {
   return new Promise((resolve) => {
-    const timer = setTimeout(resolve, timeoutMs);
+    const timer = setTimeout(resolve, LOCAL_PROBE_TIMEOUT_MS);
     void refreshModels(instanceId)
       .catch(() => {})
       .finally(() => {

@@ -67,9 +67,6 @@ const RULES: Record<MarkState, StateRule> = {
   humming: { move: "sway" },
   notifying: { move: "hop", once: true },
   dragging: {},
-  logo: {},
-  showcase: {},
-  turntable: {},
 };
 
 export function markState(value: string | null | undefined): MarkState {

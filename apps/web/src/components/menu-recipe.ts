@@ -27,11 +27,9 @@ export const MENU_LINE = "flex h-[30px] w-full min-w-0 shrink-0 items-center gap
 
 export const MENU_GUTTER = "flex size-4 shrink-0 items-center justify-center";
 
-export const MENU_META = "min-w-0 max-w-[45%] shrink truncate text-[12px] leading-4 text-ink-tertiary";
 
 export const MENU_LABEL = "flex h-6 shrink-0 items-end gap-2 px-2 pb-0.5 text-[12px] font-medium leading-4 text-ink-tertiary";
 
-export const MENU_SEPARATOR = "mx-2 my-1 h-[0.5px] shrink-0 bg-ink/[0.12]";
 
 export const MENU_NOTE = "px-2 py-1 text-[12px] leading-4 text-ink-tertiary";
 

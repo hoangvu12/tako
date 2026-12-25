@@ -19,10 +19,9 @@ export function useSlotHandoff(on: boolean) {
     }
     const next = resting(now);
     was.current = next;
-    const slot = next?.el;
-    if (!next || !slot || before.el === slot || !slot.isConnected || typeof slot.animate !== "function") return;
+    if (!next || before.el === next.el || typeof next.el.animate !== "function") return;
     if (before.fill === next.fill && before.ink === next.ink) return;
-    slot.animate([{ backgroundColor: before.fill, color: before.ink }, { backgroundColor: next.fill, color: next.ink }], { duration: 200, easing: "ease" });
+    next.el.animate([{ backgroundColor: before.fill, color: before.ink }, { backgroundColor: next.fill, color: next.ink }], { duration: 200, easing: "ease" });
   });
   return actionsRef;
 }

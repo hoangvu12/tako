@@ -23,17 +23,13 @@ const primaryTone = "bg-ink text-app enabled:hover:bg-[color-mix(in_srgb,var(--c
 const secondaryTone = "bg-ink/6 text-ink shadow-none enabled:hover:bg-ink/10 disabled:text-ink/30";
 
 const dangerTone = "bg-danger text-danger-ink shadow-none enabled:hover:bg-[color-mix(in_srgb,var(--color-danger)_88%,black)] in-data-[skin=grok]:bg-[#e72e3b] in-data-[skin=grok]:enabled:hover:bg-[#c82532] disabled:opacity-50";
-/** A kit dialog's secondary (a confirm's Cancel): the same ink/6 fill on a firmer 0.5px ink/15 inset. */
-const kitSecondaryTone = "bg-ink/6 text-ink shadow-none enabled:hover:bg-ink/10 disabled:text-ink/30";
 
 export const mdPrimaryCls = cn(buttonBase, sizeMd, primaryTone);
 export const mdSecondaryCls = cn(buttonBase, sizeMd, secondaryTone);
 export const mdDangerCls = cn(buttonBase, sizeMd, dangerTone);
-export const confirmCancelCls = cn(buttonBase, sizeMd, kitSecondaryTone);
 export const rowButtonCls = cn(buttonBase, sizeRow, secondaryTone);
 export const rowPrimaryCls = cn(buttonBase, sizeRow, primaryTone);
 
-export const rowTitleCls = "text-[13px] leading-[18px] tracking-[-0.08px] text-ink";
 export const rowHintCls = "text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary";
 export const footnoteCls = "m-0 pl-2 text-[12px] leading-4 tracking-[0.01em] text-ink/56";
 export const listCardCls = "flex flex-col rounded-[14px] bg-ink/[0.0275] p-1";
@@ -117,15 +113,13 @@ interface DialogProps {
   nativeAction?: { label: string; role?: "done" | "confirm"; disabled?: boolean; onPress: () => void };
   children: ReactNode;
   "data-panel-modal"?: string;
-  /** Eases in, and out when the parent keeps it in an AnimatePresence; false opens and closes it raw. Sheet only. */
-  animated?: boolean;
   notice?: boolean;
 }
 
 const headerCls = "flex shrink-0 flex-col gap-1 pb-1.5 pl-8 pr-[54px] pt-8";
 const titleCls = "m-0 min-w-0 truncate pl-2 text-[17px] font-medium leading-6 tracking-[0.01em]";
 
-function PaneView({ title, description: _description, art: _art, alwaysOnFooter, footer, childrenHandleOffline: _childrenHandleOffline, children, onClose: _onClose, width: _width, animated: _animated, notice: _notice, ...rest }: DialogProps) {
+function PaneView({ title, description: _description, art: _art, alwaysOnFooter, footer, childrenHandleOffline: _childrenHandleOffline, children, onClose: _onClose, width: _width, notice: _notice, ...rest }: DialogProps) {
   const titleId = useId();
   return (
     <section {...rest} aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
@@ -201,15 +195,14 @@ function NativeSheetView({ title, description, art, onClose, alwaysOnFooter, foo
   );
 }
 
-function SheetView({ title, description, art, width = 440, onClose, alwaysOnFooter, footer, childrenHandleOffline = false, children, animated = true, notice = false, ...rest }: DialogProps) {
+function SheetView({ title, description, art, width = 440, onClose, alwaysOnFooter, footer, childrenHandleOffline = false, children, notice = false, ...rest }: DialogProps) {
   const sheet = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
   const close = useDialogKeys(sheet, onClose);
   const reduced = useMotionReduced();
   const phone = phoneApp();
-  const motion = animated ? (phone ? phoneDialogMotion(reduced) : dialogMotion(reduced)) : null;
-  const raw = motion ? "" : undefined;
+  const motion = phone ? phoneDialogMotion(reduced) : dialogMotion(reduced);
   const leaving = !useIsPresent();
   useEffect(() => (phone && !leaving ? closesOnBack(() => close.current()) : undefined), [phone, leaving, close]);
   useEffect(() => {
@@ -234,17 +227,17 @@ function SheetView({ title, description, art, width = 440, onClose, alwaysOnFoot
       <ScrimMotion
         aria-hidden="true"
         data-modal-scrim
-        data-raw-dialog={raw}
+        data-raw-dialog=""
         className="ui-dialog-scrim absolute inset-0"
         onMouseDown={() => close.current()}
         onClick={() => { if (phone) close.current(); }}
-        {...motion?.scrim}
+        {...motion.scrim}
       />
       <SheetMotion
         ref={sheet}
         {...rest}
-        {...motion?.sheet}
-        data-raw-dialog={raw}
+        {...motion.sheet}
+        data-raw-dialog=""
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

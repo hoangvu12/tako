@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
-
-const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
+import { motionReduced } from "@/lib/ghost-exit";
+import { EASE_OUT } from "./glide";
 
 export const SETTLE_FOLD = {
   shrink: { duration: 160, easing: EASE_OUT },
@@ -10,8 +10,6 @@ export const SETTLE_FOLD = {
   summary: { duration: 160, delay: 120, easing: EASE_OUT },
   summaryShift: 4,
 } as const;
-
-const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 export function useSettleFold<T extends HTMLElement>(settled: boolean) {
   const ref = useRef<T>(null);
@@ -25,10 +23,10 @@ export function useSettleFold<T extends HTMLElement>(settled: boolean) {
     }
     const was = open.current;
     open.current = null;
-    if (!was || typeof node.animate !== "function") return;
+    if (!was) return;
     const row = node.firstElementChild as HTMLElement | null;
     const summary = row?.querySelector<HTMLElement>("[data-settled-summary]") ?? row;
-    if (reducedMotion()) {
+    if (motionReduced()) {
       summary?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SETTLE_FOLD.summary.duration, easing: SETTLE_FOLD.summary.easing });
       return;
     }

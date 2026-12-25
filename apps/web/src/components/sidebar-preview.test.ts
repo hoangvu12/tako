@@ -144,7 +144,7 @@ describe("sidebar previews", () => {
     const unowned = message({ kind: "activity", tool: { name: "error: Gmail send failed", ok: false, partial: true } });
     expect(botPreview(bot, [...visible, unowned], [])).toBe("Partly done: a step didn't work");
   });
-  it("skips auto-approval audit chips in bot and group previews", () => {
+  it("skips auto-approval audit chips in bot previews", () => {
     const approved = step("approved other (full access): Run mcp_agents_search");
     const visible = [message({ role: "user", text: "Check my inbox" }), approved];
     expect(botPreview(bot, visible, [])).toBe("Check my inbox");

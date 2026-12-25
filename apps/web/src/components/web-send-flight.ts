@@ -12,8 +12,7 @@ export interface FlightInput {
   radii: readonly [number, number, number, number];
   ink: { start: number; share: number };
   ease: (t: number) => number;
-  easeAcross?: (t: number) => number;
-  steps?: number;
+  easeAcross: (t: number) => number;
 }
 
 export interface FlightFrames {
@@ -24,19 +23,20 @@ export interface FlightFrames {
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const px = (value: number) => `${Math.round(value * 1000) / 1000}px`;
+const STEPS = 30;
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
-export function flightFrames({ from, to, bubbleText, fieldText, grow, radii, ink, ease, easeAcross = ease, steps = 30 }: FlightInput): FlightFrames {
+export function flightFrames({ from, to, bubbleText, fieldText, grow, radii, ink, ease, easeAcross }: FlightInput): FlightFrames {
   const ground: Keyframe[] = [], bubbleInk: Keyframe[] = [], fieldInk: Keyframe[] = [];
   const textTo = { x: to.x + bubbleText.at.x + bubbleText.anchor.x, y: to.y + bubbleText.at.y + bubbleText.anchor.y };
   const place = (point: Point, left: number, top: number, sx: number, sy: number, at: Point, anchor: Point, scale: number) => {
     const cx = scale / sx, cy = scale / sy;
     return `translate(${px((point.x - left) / sx - at.x - anchor.x * cx)}, ${px((point.y - top) / sy - at.y - anchor.y * cy)}) scale(${cx}, ${cy})`;
   };
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const e = i === steps ? 1 : i === 0 ? 0 : ease(t);
-    const ex = i === steps ? 1 : i === 0 ? 0 : easeAcross(t);
+  for (let i = 0; i <= STEPS; i++) {
+    const t = i / STEPS;
+    const e = i === STEPS ? 1 : i === 0 ? 0 : ease(t);
+    const ex = i === STEPS ? 1 : i === 0 ? 0 : easeAcross(t);
     const settled = Math.min(1, e);
     const left = lerp(from.x, to.x, ex), right = lerp(from.x + from.w, to.x + to.w, ex);
     const top = lerp(from.y, to.y, e), bottom = lerp(from.y + from.h, to.y + to.h, e);
@@ -50,7 +50,7 @@ export function flightFrames({ from, to, bubbleText, fieldText, grow, radii, ink
     });
     const point = { x: lerp(fieldText.from.x, textTo.x, ex), y: lerp(fieldText.from.y, textTo.y, e) };
     const bubbleScale = lerp(1 / grow, 1, settled);
-    const drawn = i === steps ? 1 : easeOut(Math.min(1, Math.max(0, (t - ink.start) / ink.share)));
+    const drawn = i === STEPS ? 1 : easeOut(Math.min(1, Math.max(0, (t - ink.start) / ink.share)));
     bubbleInk.push({ offset: t, opacity: drawn, transform: place(point, left, top, sx, sy, bubbleText.at, bubbleText.anchor, bubbleScale) });
     fieldInk.push({ offset: t, opacity: 1 - drawn, transform: place(point, left, top, sx, sy, fieldText.at, fieldText.anchor, bubbleScale * grow) });
   }
@@ -62,7 +62,7 @@ export function followShift(box: { left: number; top: number }, to: { x: number;
   return { left: ex * (box.left - to.x), top: e * (box.top - glide - still - to.y) };
 }
 
-export const INK = { start: 25 / SEND_FLIGHT_MS, share: 62.5 / SEND_FLIGHT_MS };
+const INK = { start: 25 / SEND_FLIGHT_MS, share: 62.5 / SEND_FLIGHT_MS };
 const REFLOW_INK = { start: 0, share: 0.06 };
 const REFUSE_MS = 600;
 const FADE_MS = 150;
@@ -89,7 +89,7 @@ type Flight = {
 };
 
 const flights: Flight[] = [];
-let stageZ = "2147483000";
+const STAGE_Z = "2147483000";
 
 function make(style: Record<string, string>): HTMLDivElement {
   const el = document.createElement("div");
@@ -104,15 +104,15 @@ function copy(from: CSSStyleDeclaration, to: HTMLElement, props: readonly string
   }
 }
 
-const clear = (color: string) => /rgba\([^)]*,\s*0(\.\d+)?\)$/.test(color) && parseFloat(/,\s*([\d.]+)\)$/.exec(color)![1]!) < 0.5;
+export const isClear = (color: string) => /rgba\([^)]*,\s*0(\.\d+)?\)$/.test(color) && parseFloat(/,\s*([\d.]+)\)$/.exec(color)![1]!) < 0.5;
 
 function inkOf(field: HTMLElement): string {
   const fill = getComputedStyle(field).getPropertyValue("-webkit-text-fill-color");
-  const own = fill && !clear(fill) ? fill : getComputedStyle(field).color;
-  if (!clear(own)) return own;
+  const own = fill && !isClear(fill) ? fill : getComputedStyle(field).color;
+  if (!isClear(own)) return own;
   for (let el = field.parentElement; el; el = el.parentElement) {
     const color = getComputedStyle(el).color;
-    if (!clear(color)) return color;
+    if (!isClear(color)) return color;
   }
   return getComputedStyle(document.body).color;
 }
@@ -126,7 +126,6 @@ function extentOf(words: HTMLElement, clip: Box): Box | null {
     left = Math.min(left, rect.left); top = Math.min(top, rect.top);
     right = Math.max(right, rect.right); bottom = Math.max(bottom, rect.bottom);
   }
-  range.detach();
   left = Math.max(left, clip.x); top = Math.max(top, clip.y);
   right = Math.min(right, clip.x + clip.w); bottom = Math.min(bottom, clip.y + clip.h);
   return right > left && bottom > top ? { x: left, y: top, w: right - left, h: bottom - top } : null;
@@ -140,7 +139,7 @@ export function launchWebFlight(field: HTMLTextAreaElement): void {
   const style = getComputedStyle(field);
   const n = (name: string) => parseFloat(style.getPropertyValue(name)) || 0;
   const clipBox = { x: box.left + n("border-left-width"), y: box.top + n("border-top-width"), w: field.clientWidth, h: field.clientHeight };
-  const stage = make({ position: "fixed", inset: "0", "pointer-events": "none", "z-index": stageZ, contain: "layout paint style" });
+  const stage = make({ position: "fixed", inset: "0", "pointer-events": "none", "z-index": STAGE_Z, contain: "layout paint style" });
   stage.setAttribute("aria-hidden", "true");
   stage.dataset.sendFlight = "";
   const clip = make({ position: "absolute", left: `${clipBox.x}px`, top: `${clipBox.y}px`, width: `${clipBox.w}px`, height: `${clipBox.h}px`, overflow: "hidden" });
@@ -228,7 +227,6 @@ function firstLine(text: HTMLElement, rtl: boolean): Point {
   const range = document.createRange();
   range.selectNodeContents(text);
   const first = [...range.getClientRects()].find((rect) => rect.width > 0 || rect.height > 0);
-  range.detach();
   const box = text.getBoundingClientRect();
   if (!first) return { x: rtl ? box.width : 0, y: 0 };
   return { x: (rtl ? first.right : first.left) - box.left, y: first.top - box.top };
@@ -333,10 +331,4 @@ export function flyWebFlight(bubble: HTMLElement, reduced: boolean): boolean {
     moved.addEventListener("cancel", land);
   });
   return true;
-}
-
-/** Tests only: the stage's stacking order and a clean slate. */
-export function resetWebFlights(z?: string): void {
-  while (flights.length) remove(flights[0]!);
-  if (z) stageZ = z;
 }

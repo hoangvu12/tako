@@ -270,8 +270,13 @@ describe("a UI card in the chat", () => {
   });
 });
 
+const press = (target: Element, key: string) => act(() => { target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
+const type = (element: HTMLInputElement | HTMLTextAreaElement, value: string) => act(() => {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")!.set!.call(element, value);
+  element.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
 describe("inputs on a UI card", () => {
-  const TAKO = "https://github.com/hoangvu12/tako/a2ui/v1_0/catalog.json";
   const FORM = [
     { id: "root", component: "Column", children: ["note", "texts", "seating", "extras", "budget", "when", "party", "seen", "book"] },
     { id: "note", component: "TextField", label: "Note for the restaurant", value: { "@path": "/form/note" }, variant: "longText" },
@@ -287,11 +292,6 @@ describe("inputs on a UI card", () => {
   ];
   const ENTERED = { party: 3, note: "Window seat", texts: true, seating: ["out"], extras: ["cake"], budget: 45, when: "2026-12-18T19:30" };
   const control = <T extends HTMLElement>(id: string, selector: string) => part(id)!.querySelector<T>(selector)!;
-  const type = (element: HTMLInputElement | HTMLTextAreaElement, value: string) => act(() => {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")!.set!.call(element, value);
-    element.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  const key = (element: Element, name: string) => act(() => { element.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); });
   const seen = () => JSON.parse(part("seen")!.textContent!);
   const posted = () => fetchMock.mock.calls.map(([path, init]) => [path, JSON.parse(String(init?.body))]);
 
@@ -316,11 +316,11 @@ describe("inputs on a UI card", () => {
     mount(stored(FORM, 1, { form: { when: "2026-12-18" } }));
     const time = control<HTMLButtonElement>("when", 'button[role="combobox"]');
     time.focus();
-    await key(time, "1");
-    await key(time, "9");
-    await key(time, ":");
-    await key(time, "3");
-    await key(time, "Enter");
+    await press(time, "1");
+    await press(time, "9");
+    await press(time, ":");
+    await press(time, "3");
+    await press(time, "Enter");
     expect(seen()).toEqual({ when: "2026-12-18T19:30" });
   });
 
@@ -424,18 +424,14 @@ describe("inputs on a UI card", () => {
   it("steps a NumberStepper with the arrow keys within its range", async () => {
     mount(stored(FORM, 1, { form: { party: 9 } }));
     const input = control<HTMLInputElement>("party", "input");
-    await key(input, "ArrowUp");
-    await key(input, "ArrowUp");
+    await press(input, "ArrowUp");
+    await press(input, "ArrowUp");
     expect(seen()).toEqual({ party: 10 });
     expect(control<HTMLButtonElement>("party", 'button[aria-label="One more"]').disabled).toBe(true);
-    await key(input, "ArrowDown");
+    await press(input, "ArrowDown");
     expect(seen()).toEqual({ party: 9 });
   });
 });
-
-
-
-const press = (target: Element, key: string) => act(() => { target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
 
 describe("UI card layout components", () => {
   it("draws a List over an array in card data as one row per item", () => {
@@ -693,10 +689,6 @@ describe("functions on a UI card", () => {
     expect(await checked(condition, 2, passing)).toBe("sent");
   });
 
-  const type = (element: HTMLInputElement, value: string) => act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(element, value);
-    element.dispatchEvent(new Event("input", { bubbles: true }));
-  });
   const actionsSent = () => fetchMock.mock.calls.filter(([path]) => path.endsWith("/messages"));
 
   it("shows why a Button's required or email check fails and sends nothing until the entry is fixed", async () => {

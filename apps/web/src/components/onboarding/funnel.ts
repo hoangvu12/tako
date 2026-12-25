@@ -1,25 +1,22 @@
 import { BEAT_ORDER, type BeatId } from "@/lib/onboarding";
 import { freeFallback } from "../../../../../packages/shared/ai-ranking";
 
-export const FUNNEL_STEPS = BEAT_ORDER;
-export type FunnelStep = BeatId;
-
 export interface FunnelFacts {
   aiFound?: boolean;
   skillsFound?: boolean;
 }
 
-export function funnelSteps(facts: FunnelFacts): FunnelStep[] {
-  const shown: Record<FunnelStep, boolean> = { welcome: true, ai: !facts.aiFound, skills: facts.skillsFound === true };
-  return FUNNEL_STEPS.filter((step) => shown[step]);
+export function funnelSteps(facts: FunnelFacts): BeatId[] {
+  const shown: Record<BeatId, boolean> = { welcome: true, ai: !facts.aiFound, skills: facts.skillsFound === true };
+  return BEAT_ORDER.filter((step) => shown[step]);
 }
 
-export function nextStep(steps: readonly FunnelStep[], at: FunnelStep): FunnelStep | null {
+export function nextStep(steps: readonly BeatId[], at: BeatId): BeatId | null {
   const index = steps.indexOf(at);
   return index >= 0 && index + 1 < steps.length ? steps[index + 1]! : null;
 }
 
-export function previousStep(steps: readonly FunnelStep[], at: FunnelStep): FunnelStep | null {
+export function previousStep(steps: readonly BeatId[], at: BeatId): BeatId | null {
   const index = steps.indexOf(at);
   return index > 0 ? steps[index - 1]! : null;
 }
@@ -30,7 +27,7 @@ interface AiTileInstance {
   access?: string;
   unknownDriver?: true;
   found?: true;
-  snapshot: { state: string; authenticated?: boolean; freeFallback?: boolean; authenticationUnavailableReason?: string };
+  snapshot: { state: string; authenticated?: boolean; freeFallback?: boolean };
 }
 
 export type AiTileId = "chatgpt" | "claude" | "grok" | "antigravity" | "cursor" | "copilot" | "openrouter" | "local";
@@ -61,7 +58,7 @@ export interface AiTile<Instance> {
 }
 
 export function aiTiles<Instance extends AiTileInstance>(instances: readonly Instance[], ready: (instance: Instance) => boolean,
-  usable: (instance: Instance) => boolean = (instance) => !instance.snapshot.authenticationUnavailableReason): AiTile<Instance>[] {
+  usable: (instance: Instance) => boolean = () => true): AiTile<Instance>[] {
   const tiles: AiTile<Instance>[] = [];
   const known = instances.filter((instance) => !instance.unknownDriver);
   for (const tile of TILES) {
@@ -74,12 +71,15 @@ export function aiTiles<Instance extends AiTileInstance>(instances: readonly Ins
   return tiles;
 }
 
+const tileOf = (instance: { instanceId: string; driverKind: string }) =>
+  TILES.find((one) => one.ids.includes(instance.instanceId) || one.drivers.includes(instance.driverKind));
+
 export function aiTileOf(instance: { instanceId: string; driverKind: string }): AiTileId | undefined {
-  return TILES.find((one) => one.ids.includes(instance.instanceId) || one.drivers.includes(instance.driverKind))?.id;
+  return tileOf(instance)?.id;
 }
 
 export function aiName(instance: { instanceId: string; driverKind: string; displayName: string }): string {
-  const tile = TILES.find((one) => one.ids.includes(instance.instanceId) || one.drivers.includes(instance.driverKind));
+  const tile = tileOf(instance);
   return tile && tile.id !== "local" ? tile.label : instance.displayName;
 }
 

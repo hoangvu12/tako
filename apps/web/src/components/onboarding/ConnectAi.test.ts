@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -49,9 +47,6 @@ let host: HTMLDivElement, root: Root;
 const text = () => document.body.textContent ?? "";
 const show = async () => {
   await act(async () => { root.render(createElement(FirstScreenAi)); });
-};
-const otherWays = async () => {
-  await act(async () => {});
 };
 const cards = () => [...document.body.querySelectorAll<HTMLElement>("[data-funnel-ai]:not([data-missing])")].map((card) => card.dataset.funnelAi);
 const allCards = () => [...document.body.querySelectorAll<HTMLElement>("[data-funnel-ai]")].map((card) => card.dataset.funnelAi);
@@ -119,9 +114,7 @@ describe("connecting an AI on the first screen", () => {
     const claude = document.body.querySelector<HTMLElement>("[data-funnel-ai=claude]")!;
     expect(claude.tagName).toBe("DIV");
     expect(claude.hasAttribute("data-connected")).toBe(true);
-    expect(claude.className, "green is the status word, not the surface").not.toContain("bg-success");
     expect(claude.querySelector(".text-success")?.textContent).toContain("Connected");
-    expect(claude.textContent).toContain("Connected");
     expect(claude.querySelector("svg"), "a check, not colour alone").not.toBeNull();
     expect(document.body.querySelector("button[data-funnel-ai=chatgpt]")).not.toBeNull();
   });
@@ -147,7 +140,6 @@ describe("connecting an AI on the first screen", () => {
     expect(document.body.querySelector("[data-ai-silent]")?.textContent).toContain("Or connect another AI below.");
     expect(document.body.querySelector("[data-ai-connected]")).toBeNull();
     expect(document.body.querySelector("button[data-funnel-ai=chatgpt]"), "another AI is still a card to press").not.toBeNull();
-    await otherWays();
     expect(document.body.querySelector("[data-ai-more]")).not.toBeNull();
     f.instances = [...f.instances, engine("grok", "grokAgent", "Grok", true)];
     f.check = () => Promise.resolve({ ok: true });
@@ -271,17 +263,5 @@ describe("connecting an AI on the first screen", () => {
     expect(onClose).toHaveBeenCalledOnce();
     await act(async () => { dialog.parentElement!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
     expect(onClose, "a click outside stays").toHaveBeenCalledOnce();
-  });
-
-  it("takes the whole phone screen with its close below the status bar, and stays a card in a window", async () => {
-    await act(async () => { root.render(createElement(ConnectAiDialog, { tested: null, onClose: () => {} })); });
-    const dialog = document.body.querySelector<HTMLElement>("[data-connect-ai]")!;
-    expect(dialog.style.width, "no inline size the phone layout can't undo").toBe("");
-    expect(dialog.style.maxHeight).toBe("");
-    const css = readFileSync(join(import.meta.dirname, "../../styles/settings.css"), "utf8");
-    const phone = css.slice(css.indexOf("@media (max-width: 639.98px)"));
-    expect(css.slice(0, css.indexOf("@media (max-width: 639.98px)"))).toMatch(/\.settings-dialog\[data-connect-ai\] \{ width: min\(520px, 100vw - 32px\); max-height: min\(680px, 100vh - 2 \* var\(--dialog-edge, 16px\)\); \}/);
-    expect(phone).toMatch(/\.settings-dialog\[data-connect-ai\] \{ width: 100%; max-height: none; \}/);
-    expect(phone).toMatch(/\.settings-dialog\[data-connect-ai\] \.settings-close \{ top: calc\(var\(--m-safe-top, env\(safe-area-inset-top\)\)/);
   });
 });

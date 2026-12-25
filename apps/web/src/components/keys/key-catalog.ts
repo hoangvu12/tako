@@ -9,12 +9,12 @@ import type { ProviderIconPreset } from "../../../../../packages/shared/provider
 
 export type KeySectionId = "ai" | "servers" | "voice" | "computers" | "apps";
 
-export const KEY_SECTIONS: ReadonlyArray<{ id: KeySectionId; titleKey: LocaleKey; purposeKey: LocaleKey }> = [
-  { id: "ai", titleKey: "keys.section.ai", purposeKey: "keys.section.ai.purpose" },
-  { id: "servers", titleKey: "keys.section.servers", purposeKey: "keys.section.servers.purpose" },
-  { id: "voice", titleKey: "keys.section.voice", purposeKey: "keys.section.voice.purpose" },
-  { id: "computers", titleKey: "keys.section.computers", purposeKey: "keys.section.computers.purpose" },
-  { id: "apps", titleKey: "keys.section.apps", purposeKey: "keys.section.apps.purpose" },
+export const KEY_SECTIONS: ReadonlyArray<{ id: KeySectionId; titleKey: LocaleKey }> = [
+  { id: "ai", titleKey: "keys.section.ai" },
+  { id: "servers", titleKey: "keys.section.servers" },
+  { id: "voice", titleKey: "keys.section.voice" },
+  { id: "computers", titleKey: "keys.section.computers" },
+  { id: "apps", titleKey: "keys.section.apps" },
 ];
 
 export type TestableProvider = "anthropic" | "openai" | "openrouter" | "openaiCompat" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "treg";

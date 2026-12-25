@@ -33,10 +33,7 @@ export function SheetMotion(props: HTMLMotionProps<"div">) {
   return <MotionDiv initial={false} {...props} />;
 }
 
-/** The dimmed backdrop behind a sheet; overlays.css fades it in. */
-export function ScrimMotion(props: HTMLMotionProps<"div">) {
-  return <MotionDiv initial={false} {...props} />;
-}
+export const ScrimMotion = SheetMotion;
 
 export function useDialogMotion() {
   const motion = dialogMotion(useMotionReduced());
@@ -46,16 +43,4 @@ export function useDialogMotion() {
     scrim: { ...motion.scrim, "data-raw-dialog": "" },
     sheet: { ...motion.sheet, "data-raw-dialog": "" },
   };
-}
-
-/** A centred sheet's dim that is also its layer, playing the dialog motion both ways. */
-export function DialogScrimLayer(props: HTMLMotionProps<"div">) {
-  const played = useDialogMotion();
-  return <ScrimMotion {...played.layer} {...played.scrim} {...props} />;
-}
-
-/** A centred sheet's box, playing the dialog motion both ways. */
-export function DialogSheet(props: HTMLMotionProps<"div">) {
-  const played = useDialogMotion();
-  return <SheetMotion {...played.sheet} {...props} />;
 }

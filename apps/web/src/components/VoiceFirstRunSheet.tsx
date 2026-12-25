@@ -28,7 +28,6 @@ export function VoiceFirstRunSheet({ where, onContinue, onSetUp, onClose }: {
       data-panel-modal="voice-first-run"
       title={t(TITLES[where])}
       width={400}
-      animated
       notice
       onClose={once(onClose)}
       footer={

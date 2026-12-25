@@ -3,15 +3,15 @@ import { useEffect, useState, type RefObject } from "react";
 export const SETTLE_QUIET_MS = 160;
 export const SETTLE_MAX_MS = 1200;
 
-export function watchSettled(element: Element, onSettled: () => void, { quiet = SETTLE_QUIET_MS, max = SETTLE_MAX_MS } = {}): () => void {
+export function watchSettled(element: Element, onSettled: () => void): () => void {
   let done = false;
-  let timer = setTimeout(finish, quiet);
-  const cap = setTimeout(finish, max);
-  const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+  let timer = setTimeout(finish, SETTLE_QUIET_MS);
+  const cap = setTimeout(finish, SETTLE_MAX_MS);
+  const observer = new ResizeObserver(() => {
     clearTimeout(timer);
-    timer = setTimeout(finish, quiet);
+    timer = setTimeout(finish, SETTLE_QUIET_MS);
   });
-  observer?.observe(element);
+  observer.observe(element);
   function finish() {
     if (done) return;
     done = true;
@@ -21,7 +21,7 @@ export function watchSettled(element: Element, onSettled: () => void, { quiet = 
   function stop() {
     clearTimeout(timer);
     clearTimeout(cap);
-    observer?.disconnect();
+    observer.disconnect();
   }
   return stop;
 }

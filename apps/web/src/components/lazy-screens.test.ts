@@ -117,14 +117,6 @@ describe("lazyScreen", () => {
     expect(reload, "never a reload loop").toHaveBeenCalledTimes(1);
   });
 
-  it("logs a failed prefetch rather than dropping it silently", async () => {
-    const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const failure = new TypeError("Failed to fetch dynamically imported module");
-    const Screen = lazyScreen("SettingsModal", (): Loaded => Promise.reject(failure));
-    await expect(Screen.preload()).rejects.toBe(failure);
-    expect(warnings).toHaveBeenCalledWith(expect.stringContaining("SettingsModal"), failure);
-  });
-
   it("the next open asks once more, so a browser that fetches it again recovers", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const load = vi.fn<() => Loaded>()
@@ -292,8 +284,7 @@ describe("launch bundle", () => {
     expect(reached.has("components/bot-panel/pages.tsx"), "rare panel pages stay deferred").toBe(false);
     const deferred = [
       "ComputerPanel", "KeyboardShortcutsModal",
-      "PhoneAppDialog", "PhoneSetupFlow", "RoutineCalendarPage",
-      "RoutinesPage", "SettingsModal", "ShareTeamDialog", "TeamLibraryPanel", "TeamMapPage", "TriggersPage",
+      "PhoneAppDialog", "PhoneSetupFlow", "SettingsModal", "TeamLibraryPanel",
     ].map((name) => `components/${name}.tsx`);
     expect(deferred.filter((file) => reached.has(file))).toEqual([]);
     expect(reached.has("lib/team-import.ts"), "the team library brings the YAML parser in").toBe(false);

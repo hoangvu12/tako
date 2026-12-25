@@ -1,6 +1,5 @@
 import type { Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
-import { t } from "@/lib/i18n";
 import { ModelPicker } from "../ModelPicker";
 
 export const MODEL_PILL = cn(
@@ -12,16 +11,16 @@ export const MODEL_PILL = cn(
   "[&_[data-tour=model]>svg:last-child]:ms-0! [&_[data-tour=model]>svg:last-child]:size-2.5! [&_[data-tour=model]>svg:last-child]:text-ink/[0.66]!",
 );
 
-export function ModelSelectRow({ bot, threadId, title, withThinking = false }: { bot: Bot; threadId?: string; title?: string; withThinking?: boolean }) {
+export function ModelSelectRow({ bot, threadId, title, withThinking }: { bot: Bot; threadId: string; title: string; withThinking: boolean }) {
   return (
     <div data-panel-row="model" className={cn("flex min-h-[30px] items-center gap-2 rounded-lg px-2 py-1.5", MODEL_PILL)}>
       <ModelPicker
         bot={bot}
-        threadId={threadId ?? bot.threadId}
+        threadId={threadId}
         contained
         withThinking={withThinking}
         size="sm"
-        label={<span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink">{title ?? t("model.simple.model")}</span>}
+        label={<span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink">{title}</span>}
       />
     </div>
   );

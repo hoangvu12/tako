@@ -1,7 +1,3 @@
-// Text whose digits roll when it changes: each digit is a drum (0 to 9 in a column) that springs to its value, keyed
-// from the right, so "$15" -> "$49" or "2 of 4" -> "3 of 4" turns only the digits that differ. The text stays one plain
-// text node (what sizes it and what a screen reader hears); the drawn copy over it is aria-hidden and has no text of its
-// own. No hooks: the cloud sheet's tests render it as a plain function.
 import { motion } from "motion/react";
 import { cn } from "@/lib/cn";
 

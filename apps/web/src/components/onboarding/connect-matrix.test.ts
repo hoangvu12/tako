@@ -74,13 +74,12 @@ beforeEach(() => {
   installs.length = 0;
   dispatch.mockReset();
   vi.stubGlobal("takoDesktop", undefined);
-  vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
+  vi.stubGlobal("fetch", vi.fn(async (path: string) => {
     if (String(path).endsWith("/install")) {
       installs.push(String(path));
       return new Promise<Response>(() => {});
     }
     if (String(path).startsWith("/api/instances")) return new Response(JSON.stringify({ instances }));
-    void init;
     return new Response("{}");
   }));
   host = document.createElement("div");
@@ -98,7 +97,6 @@ describe("every card of the grid", () => {
     instances = [engine(tile, "installable"), ...apiKeyEngines];
     mount();
     await press(tile.tile);
-    expect(connectArea(tile.tile).dataset).toBeDefined();
     expect(host.querySelector('[data-connect-stage="installing"]')).not.toBeNull();
     expect(installs).toEqual([`/api/instances/${tile.instanceId}/install`]);
     expectNoWayOut(connectArea(tile.tile).textContent ?? "");
@@ -130,7 +128,6 @@ describe("every card of the grid", () => {
     await press("local");
     const local = connectArea("local");
     expect(local.textContent).toContain("Other (OpenAI-compatible)");
-    expect(local.textContent).not.toMatch(/^other /);
     expect(local.querySelector('input[aria-label="OpenAI-compatible base URL"]')).not.toBeNull();
     expect(local.querySelector('[data-key-row="openaiCompat"]')).not.toBeNull();
     expectNoWayOut(local.textContent ?? "");

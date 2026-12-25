@@ -6,7 +6,7 @@ import { bezierOf, cssBezier, pacedSpring } from "@/lib/motion-speed";
 import { PHONE_CHAT_MOTION } from "@/lib/phone-chat-motion";
 import { phoneApp } from "@/lib/store-app";
 import { holdUpdatesFor } from "@/state/send-hold";
-import { flyWebFlight, launchWebFlight } from "./web-send-flight";
+import { flyWebFlight, isClear, launchWebFlight } from "./web-send-flight";
 
 export const SEND_ENTER = PHONE_SEND_FLOW;
 const MORPH_MAX_HEIGHT = 160;
@@ -46,8 +46,7 @@ const html = () => globalThis.document?.documentElement;
 /** The words' ink in the field: a field drawn natively over a hidden one leaves the page's colour clear, so the page's
  * own ink stands in for it. */
 function inkOf(color: string): string {
-  const alpha = /rgba\([^)]*,\s*([\d.]+)\)/.exec(color);
-  return alpha && Number(alpha[1]) < 0.5 ? getComputedStyle(document.body).color : color;
+  return isClear(color) ? getComputedStyle(document.body).color : color;
 }
 
 export function noteSendLaunch(sendId: string): void {

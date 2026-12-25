@@ -2,13 +2,12 @@ import { useSyncExternalStore } from "react";
 import type { Action } from "@/state/store";
 import { keyEntry, type KeyId } from "./key-catalog";
 
-export interface KeyFocusRequest { id?: KeyId; row?: KeyId; nonce: number }
+export interface KeyFocusRequest { row?: KeyId }
 
 const OPEN_KEYS = { type: "toggleAppSettings", open: true, section: "connections" } as const satisfies Action;
 const OPEN_OWN_SERVER = { type: "toggleAppSettings", open: true, section: "ownServer" } as const satisfies Action;
 
 let latest: KeyFocusRequest | null = null;
-let nonce = 0;
 const watchers = new Set<() => void>();
 
 function publish(next: KeyFocusRequest | null) {
@@ -18,13 +17,12 @@ function publish(next: KeyFocusRequest | null) {
 
 export function openKeySettings(id?: KeyId, purpose?: KeyId): typeof OPEN_KEYS | typeof OPEN_OWN_SERVER {
   if (id && keyEntry(id).section === "servers") return OPEN_OWN_SERVER;
-  nonce += 1;
-  publish(id ? { id, row: purpose ?? id, nonce } : { nonce });
+  publish(id ? { row: purpose ?? id } : {});
   return OPEN_KEYS;
 }
 
 export function finishKeyFocus(request: KeyFocusRequest) {
-  if (latest?.nonce === request.nonce) publish(null);
+  if (latest === request) publish(null);
 }
 
 function subscribe(watch: () => void) {

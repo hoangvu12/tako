@@ -3,16 +3,14 @@ import { installReasonOf } from "@/lib/install-failure";
 import { deviceSignInLink, isDeviceSignInCode, type DeviceSignInProvider } from "../../../../../packages/shared/device-sign-in";
 import { friendlyError } from "@/lib/plain-error";
 
-export type ConnectStageName = "waking" | "preparing" | "installing" | "opening" | "waiting" | "confirming";
+export type ConnectStageName = "preparing" | "installing" | "opening" | "waiting" | "confirming";
 
-/** How the person finishes signing in: a code at the provider's page, a link that comes back here by itself, a code
- * pasted back (Claude), a provider page that calls back to this machine (managed engines), or, when that callback can't
- * reach the machine running the CLI (a remote server opened in a browser), the address it landed on pasted back. */
-export type WaitKind = "device" | "browser" | "paste" | "callback" | "redirect";
+/** How the person finishes signing in: a code at the provider's page, a link that comes back here by itself, or a code
+ * pasted back (Claude). */
+export type WaitKind = "device" | "browser" | "paste";
 
 export type ConnectState =
   | { stage: "idle" }
-  | { stage: "waking"; since: number }
   | { stage: "preparing"; since: number }
   | { stage: "installing"; since: number; downloadBytes: number | null; progress?: InstallProgress | null }
   | { stage: "opening"; since: number }
@@ -29,7 +27,6 @@ export interface InstallProgress {
 
 export function measured(progress: InstallProgress | null | undefined): (InstallProgress & { total: number }) | null {
   if (!progress || typeof progress.total !== "number" || !(progress.total > 0)) return null;
-  if (progress.phase !== "download" && progress.phase !== "setup") return null;
   const received = Math.max(0, Math.min(progress.total, Number(progress.received) || 0));
   return { phase: progress.phase, received, total: progress.total };
 }
@@ -42,22 +39,12 @@ export interface ConnectInstance {
   instanceId: string;
   driverKind: string;
   access?: string;
-  snapshot: { state: string; authenticated?: boolean; reason?: string; authenticationUnavailableReason?: string };
+  snapshot: { state: string; authenticated?: boolean; reason?: string };
   authentication?: { method: "device-code" | "paste-code" | "browser" | "browser-pkce" };
-  install?: { server?: { standalone?: { downloadBytes?: number } } | unknown; managed?: { downloadBytes?: number } | unknown };
+  install?: { server?: { standalone?: { downloadBytes?: number }; script?: boolean }; managed?: { downloadBytes?: number } };
 }
 
-export interface ConnectTimeouts {
-  waking: number;
-  preparing: number;
-  installing: number;
-  opening: number;
-  waiting: number;
-  confirming: number;
-}
-
-export const CONNECT_TIMEOUTS: ConnectTimeouts = {
-  waking: 3 * 60_000,
+export const CONNECT_TIMEOUTS: Record<ConnectStageName, number> = {
   preparing: 45_000,
   installing: 8 * 60_000,
   opening: 60_000,
@@ -76,9 +63,6 @@ export interface ConnectDeps {
   open(link: string): Promise<boolean>;
   trail(ev: string, fields: Record<string, string | number | boolean | null | undefined>): void;
   relay?: LoopbackRelay;
-  waking?(): boolean;
-  now?(): number;
-  timeouts?: Partial<ConnectTimeouts>;
 }
 
 export interface LoopbackRelay {
@@ -101,7 +85,6 @@ export function ready(instance: ConnectInstance): boolean {
 }
 
 export function connectsInApp(instance: ConnectInstance): boolean {
-  if (instance.snapshot.authenticationUnavailableReason) return false;
   if (instance.snapshot.state === "available") return instance.snapshot.authenticated === false ? Boolean(instance.authentication) : true;
   return Boolean(instance.install?.server || instance.install?.managed) || CHECKING.test(instance.snapshot.reason ?? "");
 }
@@ -154,15 +137,8 @@ const droppedRequest = (cause: unknown): boolean =>
   cause instanceof TypeError || (cause instanceof DOMException && cause.name === "TimeoutError") || (cause as { status?: unknown } | null)?.status === 0;
 
 class StageEnded extends Error {
-  constructor(readonly reason: FailReason, readonly detail: string | null = null, readonly waking = false) { super(reason); }
+  constructor(readonly reason: FailReason, readonly detail: string | null = null) { super(reason); }
 }
-
-const STAGES: readonly string[] = ["waking", "preparing", "installing", "opening", "waiting", "confirming"];
-
-const wakingError = (cause: unknown): boolean => {
-  const error = cause as { status?: number; body?: { error?: unknown } } | null;
-  return error?.status === 503 && (error.body?.error === "waking" || error.body?.error === "asleep");
-};
 
 const messageOf = (cause: unknown): string | null => (cause instanceof Error && cause.message ? friendlyError(cause) : null);
 
@@ -176,14 +152,12 @@ export class ConnectFlow {
   private run = 0;
   private abort: AbortController | null = null;
   private listeners = new Set<Listener>();
-  private readonly limits: ConnectTimeouts;
   private readonly deps: ConnectDeps;
   private pasteDone: ((code: string) => void) | null = null;
   private relayPort: number | null = null;
 
   constructor(deps: ConnectDeps) {
     this.deps = deps;
-    this.limits = { ...CONNECT_TIMEOUTS, ...deps.timeouts };
   }
 
   subscribe(listener: Listener): () => void {
@@ -196,8 +170,6 @@ export class ConnectFlow {
   get running(): boolean {
     return !["idle", "connected", "failed"].includes(this.state.stage);
   }
-
-  private now(): number { return this.deps.now?.() ?? Date.now(); }
 
   private set(next: ConnectState, run: number): void {
     if (run !== this.run) return;
@@ -228,7 +200,7 @@ export class ConnectFlow {
   cancel(): void {
     const state = this.state;
     if (!this.running && state.stage !== "failed") return;
-    const run = ++this.run;
+    this.run++;
     this.abort?.abort();
     this.abort = null;
     this.pasteDone = null;
@@ -236,7 +208,6 @@ export class ConnectFlow {
     if (state.stage === "waiting" && this.instanceId) this.cancelOnServer(this.instanceId, { flowId: state.flowId });
     else if (state.stage === "opening" && this.instanceId) this.cancelOnServer(this.instanceId, { flowId: "", pending: true });
     if (this.running) this.deps.trail("connect.cancel", { tile: this.target?.tile, instance: this.instanceId, stage: state.stage });
-    this.run = run;
     this.state = { stage: "idle" };
     for (const listener of this.listeners) listener(this.state);
   }
@@ -253,9 +224,9 @@ export class ConnectFlow {
     return opened;
   }
 
-  /** The code a provider showed after sign-in (Claude), or the address its sign-in landed on, pasted back. */
+  /** The code a provider showed after sign-in (Claude), pasted back. */
   submit(code: string): void {
-    if (this.state.stage === "waiting" && (this.state.kind === "paste" || this.state.kind === "redirect") && code.trim()) this.pasteDone?.(code.trim());
+    if (this.state.stage === "waiting" && this.state.kind === "paste" && code.trim()) this.pasteDone?.(code.trim());
   }
 
   private cancelOnServer(instanceId: string, body: { flowId: string; pending?: true }): Promise<unknown> {
@@ -273,29 +244,12 @@ export class ConnectFlow {
     const relay = () => stageAbort.abort();
     signal.addEventListener("abort", relay, { once: true });
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => { stageAbort.abort(); reject(new StageEnded("timeout")); }, this.limits[stage]);
+      const timer = setTimeout(() => { stageAbort.abort(); reject(new StageEnded("timeout")); }, CONNECT_TIMEOUTS[stage]);
       work(stageAbort.signal).then(resolve, reject).finally(() => {
         clearTimeout(timer);
         signal.removeEventListener("abort", relay);
       });
     });
-  }
-
-  private async awake<T>(run: number, signal: AbortSignal, back: ConnectState, request: () => Promise<T>): Promise<T> {
-    const wakeUntil = this.now() + this.limits.waking;
-    for (;;) {
-      try {
-        if (this.deps.waking?.()) throw Object.assign(new Error("waking"), { status: 503, body: { error: "waking" } });
-        const answer = await request();
-        if (this.state.stage === "waking") this.set(back, run);
-        return answer;
-      } catch (cause) {
-        if (signal.aborted || !wakingError(cause)) throw cause;
-        if (this.now() >= wakeUntil) throw new StageEnded("timeout", null, true);
-        if (this.state.stage !== "waking") this.set({ stage: "waking", since: this.now() }, run);
-        await sleep(3_000, signal);
-      }
-    }
   }
 
   private async watchInstall(path: string, signal: AbortSignal, report: (progress: InstallProgress) => void): Promise<void> {
@@ -306,8 +260,7 @@ export class ConnectFlow {
         const answer = await this.deps.api<{ progress?: InstallProgress | null }>(path, { signal });
         if (signal.aborted) return;
         if (answer?.progress) report(answer.progress);
-      } catch (cause) {
-        if ((cause as { status?: number })?.status === 404 || (cause as { status?: number })?.status === 405) return;
+      } catch {
       }
     }
   }
@@ -327,18 +280,16 @@ export class ConnectFlow {
       return this.find(latest, target);
     };
     try {
-      const preparing: ConnectState = { stage: "preparing", since: this.now() };
-      this.set(this.deps.waking?.() ? { stage: "waking", since: this.now() } : preparing, run);
+      this.set({ stage: "preparing", since: Date.now() }, run);
 
-      let found = await this.awake(run, signal, preparing, () => this.within("preparing", signal, async (stageSignal) => {
+      let found = await this.within("preparing", signal, async (stageSignal) => {
         let now = await read();
         while (!now.reused && now.usable && CHECKING.test(now.usable.snapshot.reason ?? "")) {
           await sleep(1_000, stageSignal);
           now = await read();
         }
         return now;
-      }));
-      if (this.state.stage === "waking") this.set(preparing, run);
+      });
       if (found.reused) {
         this.instanceId = found.reused.instanceId;
         return this.set({ stage: "connected", reused: true }, run);
@@ -346,22 +297,19 @@ export class ConnectFlow {
       let instance = found.usable;
       if (!instance) {
         this.instanceId = found.first?.instanceId ?? "";
-        throw new StageEnded("unavailable", found.first?.snapshot.authenticationUnavailableReason ?? found.first?.snapshot.reason ?? null);
+        throw new StageEnded("unavailable", found.first?.snapshot.reason ?? null);
       }
       this.instanceId = instance.instanceId;
 
       if (instance.snapshot.state !== "available") {
-        const install = instance.install as { server?: { standalone?: { downloadBytes?: number } }; managed?: { downloadBytes?: number } } | undefined;
+        const { install } = instance;
         const downloadBytes = install?.server?.standalone?.downloadBytes ?? install?.managed?.downloadBytes ?? null;
-        let installing: ConnectState = { stage: "installing", since: this.now(), downloadBytes, progress: null };
-        this.set(installing, run);
+        this.set({ stage: "installing", since: Date.now(), downloadBytes, progress: null }, run);
         const installId = instance.instanceId;
-        await this.awake(run, signal, installing, () => this.within("installing", signal, async (stageSignal) => {
+        await this.within("installing", signal, async (stageSignal) => {
           const done = new AbortController();
           const watching = this.watchInstall(`${base(installId)}/install`, AbortSignal.any([stageSignal, done.signal]), (progress) => {
-            if (this.state.stage !== "installing") return;
-            installing = { ...this.state, progress };
-            this.set(installing, run);
+            if (this.state.stage === "installing") this.set({ ...this.state, progress }, run);
           });
           try {
             for (let resumed = 0; ; resumed++) {
@@ -379,12 +327,12 @@ export class ConnectFlow {
             done.abort();
             await watching;
           }
-        }));
+        });
         found = await read(installId);
         if (found.reused) return this.set({ stage: "connected", reused: false }, run);
         const now = found.usable ?? found.first;
         if (!now || now.snapshot.state !== "available") {
-          throw new StageEnded("unavailable", now?.snapshot.authenticationUnavailableReason ?? now?.snapshot.reason ?? null);
+          throw new StageEnded("unavailable", now?.snapshot.reason ?? null);
         }
         instance = now;
         this.instanceId = instance.instanceId;
@@ -395,12 +343,11 @@ export class ConnectFlow {
         .map((id) => latest.find((candidate) => candidate.instanceId === id))
         .filter((candidate): candidate is ConnectInstance => Boolean(candidate && candidate.snapshot.state === "available" && candidate.authentication && connectsInApp(candidate)))];
       let started: StartAnswer | null = null;
-      const startOnce = (candidate: ConnectInstance, browser: boolean) => this.awake(run, signal, { stage: "opening", since: this.now() }, () => this.within("opening", signal,
-        (stageSignal) => this.deps.api<StartAnswer>(`${base(candidate.instanceId)}/auth/start`, { method: "POST", body: JSON.stringify({ browser }), signal: stageSignal })));
+      const startOnce = (candidate: ConnectInstance, browser: boolean) => this.within("opening", signal,
+        (stageSignal) => this.deps.api<StartAnswer>(`${base(candidate.instanceId)}/auth/start`, { method: "POST", body: JSON.stringify({ browser }), signal: stageSignal }));
       for (const [at, candidate] of signIns.entries()) {
         if (!candidate.authentication) continue;
-        const opening: ConnectState = { stage: "opening", since: this.now() };
-        this.set(opening, run);
+        this.set({ stage: "opening", since: Date.now() }, run);
         this.instanceId = candidate.instanceId;
         instance = candidate;
         try {
@@ -413,43 +360,36 @@ export class ConnectFlow {
       }
       if (!started) throw new StageEnded("unavailable");
       const { auth } = started;
-      if (auth.phase === "succeeded") return await this.confirm(run, signal, target, false);
+      if (auth.phase === "succeeded") return await this.confirm(run, signal, target);
       if (auth.phase !== "waiting" || !auth.flowId) throw new StageEnded("error", auth.message ?? null);
 
       const method = instance.authentication!.method;
       const provider = signInProvider(instance.driverKind);
-      // the provider's normal sign-in when the browser can reach the CLI's loopback: on this machine, or relayed here.
-      // a server from before the relay (Tako cloud on 0.2.8) sends neither `loopback` nor `sameMachine`: it is remote,
-      // and a callback sign-in's loopback is read from the link's own redirect_uri
       const sameMachine = started.sameMachine === true;
-      const loopback = auth.loopback && httpsLink(auth.loopback.authorizationUrl) ? auth.loopback
-        : method === "browser" ? loopbackOf(auth.authorizationUrl) : null;
+      const loopback = auth.loopback && httpsLink(auth.loopback.authorizationUrl) ? auth.loopback : null;
       const viaLoopback = Boolean(loopback && (sameMachine || await this.openRelay(loopback)));
       if (signal.aborted) { this.closeRelay(); return; }
-      const pasteBack = method === "browser" && !sameMachine && !viaLoopback;
-      if (pasteBack) this.deps.trail("connect.fallback", { tile: target.tile, from: instance.instanceId, to: "redirect", port: loopback?.port ?? null });
       const code = !viaLoopback && method === "device-code" && isDeviceSignInCode(provider, auth.userCode) && auth.userCode ? auth.userCode : null;
       link = viaLoopback ? httpsLink(loopback!.authorizationUrl)
         : method === "browser-pkce" ? chatgptPlanLink(auth.authorizationUrl)
-          : method === "paste-code" || method === "browser" ? httpsLink(auth.authorizationUrl)
+          : method === "paste-code" ? httpsLink(auth.authorizationUrl)
             : deviceSignInLink(provider, auth.authorizationUrl, code ?? undefined);
-      const kind: WaitKind = pasteBack ? "redirect" : viaLoopback ? (method === "browser" ? "callback" : "browser")
-        : method === "browser-pkce" ? "browser" : method === "paste-code" ? "paste" : method === "browser" ? "callback" : "device";
+      const kind: WaitKind = viaLoopback || method === "browser-pkce" ? "browser" : method === "paste-code" ? "paste" : "device";
       const manualOpen = instance.driverKind === "antigravityAgent" && kind === "paste" && Boolean(link);
       const opened = link && !code && !manualOpen ? await this.deps.open(link).catch(() => false) : false;
       if (signal.aborted) return;
       if (!manualOpen) this.deps.trail("connect.open", { tile: target.tile, instance: instance.instanceId, opened, again: false });
       this.flowId = auth.flowId;
-      this.set({ stage: "waiting", since: this.now(), kind, flowId: auth.flowId, link, code, opened, ...(manualOpen ? { manualOpen: true } : {}) }, run);
+      this.set({ stage: "waiting", since: Date.now(), kind, flowId: auth.flowId, link, code, opened, ...(manualOpen ? { manualOpen: true } : {}) }, run);
       const waitingOn = instance;
-      await this.within("waiting", signal, (stageSignal) => this.wait(run, stageSignal, waitingOn, auth.flowId!, kind, provider, target));
+      await this.within("waiting", signal, (stageSignal) => this.wait(run, stageSignal, waitingOn, auth.flowId!, kind, provider));
       this.closeRelay();
-      await this.confirm(run, signal, target, false);
+      await this.confirm(run, signal, target);
     } catch (cause) {
       this.closeRelay();
       if (signal.aborted || run !== this.run) return;
       const current = this.state.stage;
-      const at = (cause instanceof StageEnded && cause.waking ? "waking" : STAGES.includes(current) ? current : "preparing") as ConnectStageName;
+      const at = (current in CONNECT_TIMEOUTS ? current : "preparing") as ConnectStageName;
       const reason: FailReason = cause instanceof StageEnded ? cause.reason : "error";
       const message = cause instanceof StageEnded ? cause.detail : messageOf(cause);
       this.set({ stage: "failed", at, reason, message, link, ...(at === "installing" ? { installReason: installReasonOf(cause) } : {}) }, run);
@@ -491,7 +431,7 @@ export class ConnectFlow {
     const callbackUrl = await relay.next(port);
     if (!callbackUrl || signal.aborted) return new Promise<void>(() => {});
     quiet.relaying = true;
-    this.set({ stage: "confirming", since: this.now() }, run);
+    this.set({ stage: "confirming", since: Date.now() }, run);
     try {
       const done = await this.deps.api<{ location?: string }>(`${base}/auth/complete`, { method: "POST", body: JSON.stringify({ flowId, callbackUrl }), signal });
       await relay.done(port, { ok: true, location: done?.location ?? null }).catch(() => {});
@@ -509,9 +449,9 @@ export class ConnectFlow {
     void this.cancelOnServer(this.instanceId, { flowId: this.flowId });
   }
 
-  private async wait(run: number, signal: AbortSignal, instance: ConnectInstance, flowId: string, kind: WaitKind, provider: DeviceSignInProvider, target: ConnectTarget): Promise<void> {
+  private async wait(run: number, signal: AbortSignal, instance: ConnectInstance, flowId: string, kind: WaitKind, provider: DeviceSignInProvider): Promise<void> {
     const base = `/api/instances/${encodeURIComponent(instance.instanceId)}`;
-    if (kind === "paste" || kind === "redirect") return this.pasted(run, signal, base, flowId, kind, provider, target);
+    if (kind === "paste") return this.pasted(run, signal, base, flowId, provider);
     const quiet = { relaying: false };
     const polling = new AbortController();
     const stopPolling = () => polling.abort();
@@ -519,22 +459,22 @@ export class ConnectFlow {
     const relayed = this.relayed(run, signal, base, flowId, quiet);
     relayed.catch(() => {});
     try {
-      await Promise.race([relayed, this.poll(run, polling.signal, base, flowId, kind, provider, target, quiet)]);
+      await Promise.race([relayed, this.poll(run, polling.signal, base, flowId, kind, provider, quiet)]);
     } finally {
       polling.abort();
       signal.removeEventListener("abort", stopPolling);
     }
   }
 
-  /** A pasted code or address; either wait also ends when the sign-in reached the CLI by itself after all (Claude Code on
+  /** A pasted code; the wait also ends when the sign-in reached the CLI by itself after all (Claude Code on
    * Windows opens its own localhost sign-in tab next to the paste page). */
-  private async pasted(run: number, signal: AbortSignal, base: string, flowId: string, kind: "paste" | "redirect", provider: DeviceSignInProvider, target: ConnectTarget): Promise<void> {
+  private async pasted(run: number, signal: AbortSignal, base: string, flowId: string, provider: DeviceSignInProvider): Promise<void> {
     const polling = new AbortController();
     const stopPolling = () => polling.abort();
     signal.addEventListener("abort", stopPolling, { once: true });
     const waiting = this.state;
     try {
-      const byItself = this.poll(run, polling.signal, base, flowId, kind === "redirect" ? "callback" : "paste", provider, target, { relaying: false }).then(() => null);
+      const byItself = this.poll(run, polling.signal, base, flowId, "paste", provider, { relaying: false }).then(() => null);
       byItself.catch(() => {});
       for (;;) {
         const typed = new Promise<string>((resolve, reject) => {
@@ -544,14 +484,13 @@ export class ConnectFlow {
         const value = await Promise.race([typed, byItself]);
         this.pasteDone = null;
         if (value === null) return;
-        this.set({ stage: "confirming", since: this.now() }, run);
-        const body = kind === "redirect" ? { flowId, callbackUrl: value } : { flowId, code: value };
+        this.set({ stage: "confirming", since: Date.now() }, run);
         try {
-          await this.deps.api(`${base}/auth/complete`, { method: "POST", body: JSON.stringify(body), signal });
+          await this.deps.api(`${base}/auth/complete`, { method: "POST", body: JSON.stringify({ flowId, code: value }), signal });
           return;
         } catch (cause) {
           if (signal.aborted || (cause as { status?: number }).status !== 400 || waiting.stage !== "waiting") throw cause;
-          this.set({ ...waiting, since: this.now(), problem: messageOf(cause) }, run);
+          this.set({ ...waiting, since: Date.now(), problem: messageOf(cause) }, run);
         }
       }
     } finally {
@@ -560,17 +499,12 @@ export class ConnectFlow {
     }
   }
 
-  private async poll(run: number, signal: AbortSignal, base: string, flowId: string, kind: WaitKind, provider: DeviceSignInProvider, target: ConnectTarget, quiet: { relaying: boolean }): Promise<void> {
+  private async poll(run: number, signal: AbortSignal, base: string, flowId: string, kind: WaitKind, provider: DeviceSignInProvider, quiet: { relaying: boolean }): Promise<void> {
     let missed = 0;
     for (;;) {
       await sleep(POLL_MS, signal);
       if (quiet.relaying) continue;
       try {
-        if (kind === "callback") {
-          if (this.find(await this.deps.refresh(), target).reused) return;
-          missed = 0;
-          continue;
-        }
         const { auth } = await this.deps.api<{ auth: { phase: string; message?: string; userCode?: string; authorizationUrl?: string | null } }>(
           `${base}/auth/status?flowId=${encodeURIComponent(flowId)}`, { signal });
         missed = 0;
@@ -586,14 +520,13 @@ export class ConnectFlow {
         if (kind === "paste" && ((cause as { status?: number }).status === 404 || (cause as { status?: number }).status === 405)) {
           return new Promise<void>(() => {});
         }
-        if (wakingError(cause)) continue;
         if (++missed >= LOST_AFTER) throw new StageEnded("lost");
       }
     }
   }
 
-  private async confirm(run: number, signal: AbortSignal, target: ConnectTarget, reused: boolean): Promise<void> {
-    if (this.state.stage !== "confirming") this.set({ stage: "confirming", since: this.now() }, run);
+  private async confirm(run: number, signal: AbortSignal, target: ConnectTarget): Promise<void> {
+    if (this.state.stage !== "confirming") this.set({ stage: "confirming", since: Date.now() }, run);
     await this.within("confirming", signal, async (stageSignal) => {
       for (;;) {
         const found = this.find(await this.deps.refresh(this.instanceId).catch(() => []), target);
@@ -601,7 +534,7 @@ export class ConnectFlow {
         await sleep(POLL_MS, stageSignal);
       }
     });
-    this.set({ stage: "connected", reused }, run);
+    this.set({ stage: "connected", reused: false }, run);
   }
 }
 

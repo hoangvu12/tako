@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { useTurnLive, type LiveStatus } from "@/state/turn-status";
+import { useTurnLive } from "@/state/turn-status";
 import { useLiveReplyActive } from "@/state/live-reply";
 import { useStoppedAt } from "@/lib/stop-turn";
 import { lastNonReceipt } from "@/lib/receipts";
@@ -12,32 +12,12 @@ export const SETTLED_HOLD_MS = 8000;
 export type TurnOutcome = "success" | "error" | "cancelled";
 
 export interface TurnFacts {
-  /** A turn is running. */
-  running: boolean;
-  /** The reply's words are streaming in. */
-  composing: boolean;
-  /** What the running turn reports doing now. */
-  activity?: LiveStatus["activity"] | null;
   awaiting: boolean;
   settled?: { at: number; outcome: TurnOutcome } | null;
 }
 
-const STEP_STATES: Record<NonNullable<TurnFacts["activity"]>, MarkState> = {
-  thinking: "thinking",
-  reply: "streaming",
-  read: "reading",
-  fetch: "reading",
-  web: "searching",
-  search: "searching",
-  command: "running",
-  write: "coding",
-  edit: "coding",
-  tool: "working",
-};
-
 export function turnMarkState(facts: TurnFacts, now: number): MarkState {
   if (facts.awaiting) return "blocked";
-  if (facts.running) return facts.composing ? "streaming" : facts.activity ? STEP_STATES[facts.activity] : "thinking";
   const settled = facts.settled;
   if (!settled || now >= settled.at + SETTLED_HOLD_MS) return "idle";
   return settled.outcome === "success" ? "finished" : settled.outcome === "error" ? "failed" : "idle";
@@ -97,11 +77,5 @@ export function useBotMarkState(bot: MarkBot): MarkState {
   const activity = live.status?.activity;
   const presence = useHeldPresence(running && !awaiting ? presenceKind({ writing: composing, activity, worked: true }) : null);
   if (presence) return presence === "typing" ? TYPING_MARK : workingMark(activity);
-  return turnMarkState({
-    running,
-    composing: composing || live.status?.activity === "reply",
-    activity: running ? live.status?.activity ?? null : null,
-    awaiting,
-    settled,
-  }, Date.now());
+  return turnMarkState({ awaiting, settled }, Date.now());
 }

@@ -66,7 +66,7 @@ export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) 
           : (
             <>
               {PROVIDER_SECTIONS.filter((section) => section !== "more").map((section) => (
-                <ProviderSectionRows key={section} section={section} providers={offered.filter((provider) => provider.section === section)} onOpen={open} />
+                <ProviderRows key={section} heading={t(`models.section.${section}`)} data-provider-section={section} providers={offered.filter((provider) => provider.section === section)} onOpen={open} />
               ))}
               {answer.more.length > 0 && (
                 <NavRow title={showMore ? t("models.directory.fewer") : t("models.directory.more", { count: answer.more.length })} drill={false}
@@ -86,11 +86,11 @@ export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) 
   );
 }
 
-function ProviderSectionRows({ section, providers, onOpen }: { section: ProviderSection; providers: ProviderInfo[]; onOpen: (id: string) => void }) {
+function ProviderRows({ heading, providers, onOpen, ...marks }: { heading: string; "data-provider-section"?: ProviderSection; "data-model-directory-providers"?: ""; providers: ProviderInfo[]; onOpen: (id: string) => void }) {
   if (!providers.length) return null;
   return (
-    <div role="group" aria-label={t(`models.section.${section}`)} data-provider-section={section} className="mt-1 flex flex-col gap-0.5">
-      <div data-settings-heading="" className="px-[var(--row-x,8px)] pb-1 pt-2 text-ink-secondary">{t(`models.section.${section}`)}</div>
+    <div role="group" aria-label={heading} {...marks} className="mt-1 flex flex-col gap-0.5">
+      <div data-settings-heading="" className="px-[var(--row-x,8px)] pb-1 pt-2 text-ink-secondary">{heading}</div>
       {providers.map((provider) => {
         const status = providerStatus(provider);
         return (
@@ -120,20 +120,7 @@ export function matchingProviders(providers: readonly ProviderInfo[], query: str
 }
 
 function SearchResults({ hits, query, onConnect, providers }: { hits: SearchHit[] | null; query: string; onConnect: (providerId: string, model?: string) => void; providers: ProviderInfo[] }) {
-  const providerRows = providers.length > 0 && (
-    <div role="group" aria-label={t("models.directory.providers")} data-model-directory-providers className="mt-1 flex flex-col gap-0.5">
-      <div data-settings-heading="" className="px-[var(--row-x,8px)] pb-1 pt-2 text-ink-secondary">{t("models.directory.providers")}</div>
-      {providers.map((provider) => {
-        const status = providerStatus(provider);
-        return (
-          <NavRow key={provider.id} data-provider-row={provider.id} title={provider.label}
-            hint={provider.note ?? (provider.modelCount ? t("models.directory.modelCount", { count: provider.modelCount }) : undefined)}
-            value={<span className={cn(status.tone === "warn" && "text-warning")}>{status.text}</span>}
-            onClick={() => onConnect(provider.id)} />
-        );
-      })}
-    </div>
-  );
+  const providerRows = providers.length > 0 && <ProviderRows heading={t("models.directory.providers")} data-model-directory-providers="" providers={providers} onOpen={onConnect} />;
   if (hits === null) {
     return (
       <div role="status" className="flex items-center gap-2 px-[var(--row-x,8px)] py-2 text-[13px] text-ink-tertiary">

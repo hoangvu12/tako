@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { useSystemControl } from "@/lib/system-control";
+import { useSystemSegments } from "@/lib/system-segments";
 import { useStretch } from "@/lib/use-stretch";
 import { MotionSpan, useMotionReduced } from "./SheetMotion";
 
@@ -18,26 +18,10 @@ export function Segmented<V extends string>({ value, options, onChange, disabled
   className?: string;
   "aria-label": string;
   "data-settings-select"?: string;
-  "data-panel-select"?: string;
 }) {
   const group = useRef<HTMLDivElement>(null);
   const plain = options.every((option) => typeof option.label === "string" && !option.disabled);
-  const system = useSystemControl(
-    group,
-    plain
-      ? {
-          kind: "segmented",
-          items: options.map((option) => option.label as string),
-          selected: Math.max(0, options.findIndex((option) => option.value === value)),
-          disabled,
-          label,
-        }
-      : null,
-    (index) => {
-      const option = typeof index === "number" ? options[index] : undefined;
-      if (option && !option.disabled && option.value !== value) onChange(option.value);
-    },
-  );
+  const system = useSystemSegments(group, { options, value, plain, selected: Math.max(0, options.findIndex((option) => option.value === value)), label, disabled }, onChange);
   const [pill, setPill] = useState<{ x: number; y: number; width: number; height: number; value: V; moved: boolean } | null>(null);
   const reduced = useMotionReduced();
   useLayoutEffect(() => {

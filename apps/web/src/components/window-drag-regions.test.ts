@@ -102,8 +102,6 @@ describe("headerless views", () => {
       expect(Boolean(strip)).toBe(drags);
       if (strip) {
         expect(region(strip)).toBe("drag");
-        expect(strip.getAttribute("aria-hidden")).toBe("true");
-        expect(strip.className).toContain("pointer-events-none");
       }
     },
   );

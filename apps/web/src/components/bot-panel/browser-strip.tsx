@@ -9,7 +9,7 @@ import { systemDialogs } from "@/lib/system-dialog";
 import { popoverClosesOnKey, popoverClosesOnPointer } from "@/hooks/use-popover-dismiss";
 import type { Bot } from "@/state/store";
 import { BotAvatar } from "../Avatar";
-import { confirmCancelCls, mdPrimaryCls } from "../ui/GrokDialog";
+import { mdPrimaryCls, mdSecondaryCls } from "../ui/GrokDialog";
 
 export interface BrowserNav {
   url: string;
@@ -266,7 +266,7 @@ function CloseBrowser({ bot, closing, onClose }: { bot: Bot; closing: boolean; o
             <span className="text-ink-secondary">{t("localBrowser.closeBody", { name: bot.name })}</span>
           </p>
           <div className="mt-3 flex justify-end gap-2">
-            <button ref={cancel} type="button" data-local-browser-action="close-cancel" className={confirmCancelCls} onClick={() => { setAsking(false); trigger.current?.focus(); }}>{t("localBrowser.cancel")}</button>
+            <button ref={cancel} type="button" data-local-browser-action="close-cancel" className={mdSecondaryCls} onClick={() => { setAsking(false); trigger.current?.focus(); }}>{t("localBrowser.cancel")}</button>
             <button type="button" data-local-browser-action="close-confirm" className={mdPrimaryCls} onClick={() => { setAsking(false); onClose(); }}>{t("localBrowser.closeConfirm")}</button>
           </div>
         </div>

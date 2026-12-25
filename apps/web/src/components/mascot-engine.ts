@@ -5,14 +5,13 @@ export const MARK_STATES = [
   "excited", "laughing", "proud", "curious", "playful", "shy", "surprised", "suspicious", "angry",
   "confused", "sad", "drowsy", "bored", "scared", "celebrate", "approving", "orbit", "radar", "progress",
   "spawning", "loading", "dictating", "sending", "receiving", "uploading", "writing", "alerting", "bouncing",
-  "powering-down", "humming", "notifying", "dragging", "logo", "showcase", "turntable",
+  "powering-down", "humming", "notifying", "dragging",
 ] as const;
 export type MarkState = (typeof MARK_STATES)[number];
 
 export type MarkReaction = "hop" | "greet" | "startle" | "cheer" | "nod" | "spin" | "wiggle" | "lookAround" | "open" | "tap";
 export type MarkGaze = { x: number; y: number };
 
-export const EXPRESSION_STATES: MarkState[] = ["idle", "happy", "surprised", "sad", "sleeping", "confused", "happy", "listening", "confused"];
 
 const f2 = (v: number) => Math.round(v * 100) / 100;
 const HOVER_REACH_MARKS = 0.5;

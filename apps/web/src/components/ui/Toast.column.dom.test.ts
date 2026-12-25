@@ -23,6 +23,4 @@ it("centres on the chat column beside an open sidebar", () => {
   act(() => root.render(createElement(Toast, { text: "Sent. Thanks for telling us.", onDone: () => {} })));
   const toast = document.querySelector<HTMLElement>(".ui-toast")!;
   expect(toast.style.insetInlineStart).toBe("600px");
-  // happy-dom drops a min() width from style, so the column's width is read from what React wrote
-  expect(toast.style.insetInlineStart).not.toBe("450px");
 });

@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, Copy, ExternalLink, LoaderCircle, X } from "../../icons";
 import { openSignInPage } from "@/lib/app-links";
-import { cloudAsleep, cloudWaking } from "@/lib/cloud-power";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { engineListPath } from "@/lib/engine-list-path";
 import { t } from "@/lib/i18n";
@@ -45,7 +44,6 @@ export function useConnectFlow() {
     open: openSignInPage,
     ...(window.takoDesktop?.authRelay ? { relay: window.takoDesktop.authRelay } : {}),
     trail: (ev, fields) => trail(ev, fields),
-    waking: () => cloudAsleep() || cloudWaking(),
   }), [dispatch, request, elsewhere]);
   const [state, setState] = useState<ConnectState>(flow.state);
   const models = useRef(refreshModels);
@@ -80,17 +78,17 @@ function useSeconds(since: number | null): number {
   return since === null ? 0 : Math.max(0, Math.floor((now - since) / 1_000));
 }
 
-export function PasteSlot({ name, onSubmit, address = false, problem = null, guide = "" }: { name: string; onSubmit: (code: string) => void; address?: boolean; problem?: string | null; guide?: string }) {
+export function PasteSlot({ name, onSubmit, problem = null, guide = "" }: { name: string; onSubmit: (code: string) => void; problem?: string | null; guide?: string }) {
   const [code, setCode] = useState("");
   const guideId = useId();
-  const label = address ? t("connect.redirect.paste") : t("onboarding.meet.paste", { name });
+  const label = t("onboarding.meet.paste", { name });
   return (
-    <form data-sign-in={address ? "redirect" : "paste"} className="flex w-[288px] max-w-full flex-col items-center gap-2" onSubmit={(event) => { event.preventDefault(); onSubmit(code); }}>
+    <form data-sign-in="paste" className="flex w-[288px] max-w-full flex-col items-center gap-2" onSubmit={(event) => { event.preventDefault(); onSubmit(code); }}>
       {guide && <p id={guideId} data-connect-guide="" className="m-0 mb-1 w-[360px] max-w-[90vw] text-center text-[14px] leading-5 text-ink">{guide}</p>}
       <input autoFocus value={code} onChange={(event) => setCode(event.target.value)} aria-label={label} aria-describedby={guide ? guideId : undefined} placeholder={label} aria-invalid={problem ? true : undefined}
         className="h-9 w-full rounded-[18px] border-0 bg-ink/[0.06] px-4 text-[14px] leading-5 text-ink outline-none placeholder:text-ink-tertiary focus-visible:bg-ink/[0.08]" spellCheck={false} autoCorrect="off" autoCapitalize="off" />
       {problem && <p role="alert" data-paste-problem="" className="m-0 max-w-[400px] text-center text-[13px] leading-[18px] text-danger">{problem}</p>}
-      <button type="submit" disabled={!code.trim()} className={SECONDARY}>{t(address ? "connect.redirect.submit" : "onboarding.meet.pasteSubmit")}</button>
+      <button type="submit" disabled={!code.trim()} className={SECONDARY}>{t("onboarding.meet.pasteSubmit")}</button>
     </form>
   );
 }
@@ -231,15 +229,12 @@ export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
     case "idle":
       body = null;
       break;
-    case "waking":
-      body = <><Busy label={t("connect.stage.waking")} hint={t("connect.stage.wakingHint")} seconds={seconds} />{cancel}</>;
-      break;
     case "preparing":
       body = <><Busy label={t("connect.stage.preparing", { name })} seconds={seconds} />{cancel}</>;
       break;
     case "installing": {
       const hint = state.downloadBytes
-        ? t("connect.stage.downloadSize", { name, mb: Math.max(1, Math.round(state.downloadBytes / 1024 / 1024)) })
+        ? t("connect.stage.downloadSize", { name, mb: Math.max(1, Math.round(state.downloadBytes / MB)) })
         : t("connect.stage.download", { name });
       const progress = measured(state.progress);
       body = <>{progress
@@ -261,23 +256,21 @@ export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
       );
       break;
     case "waiting":
-      if (state.kind === "paste" || state.kind === "redirect") {
+      if (state.kind === "paste") {
         const manual = Boolean(state.manualOpen && state.link);
-        const guideKey = state.kind === "redirect"
-          ? "connect.guide.redirect"
-          : manual && !state.opened
-            ? "connect.guide.pasteChoice"
-            : state.opened || !state.link
-              ? "connect.guide.paste"
-              : "connect.guide.pasteNotOpened";
+        const guideKey = manual && !state.opened
+          ? "connect.guide.pasteChoice"
+          : state.opened || !state.link
+            ? "connect.guide.paste"
+            : "connect.guide.pasteNotOpened";
         body = <>
-          <PasteSlot name={name} onSubmit={flow.submit} address={state.kind === "redirect"} problem={state.problem ?? null}
+          <PasteSlot name={name} onSubmit={flow.submit} problem={state.problem ?? null}
             guide={t(guideKey, { site })} />
           <WaitHelp guide="" seconds={seconds} />
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             {state.link && (manual
               ? <button type="button" onClick={() => void flow.openAgain()} data-connect-open="" className="ui-button ui-button-pill ui-button-primary min-h-8 gap-1.5 px-3 text-[13px]"><ExternalLink size={13} aria-hidden="true" />{t("connect.openInBrowser")}</button>
-              : state.opened || state.kind === "redirect"
+              : state.opened
                 ? <button type="button" onClick={() => void flow.openAgain()} className={QUIET}>{t("connect.openAgain")}</button>
                 : <button type="button" onClick={() => void flow.openAgain()} data-connect-open="" className={SECONDARY}><ExternalLink size={13} aria-hidden="true" />{t("connect.openSite", { site })}</button>)}
             {state.link && <CopyLinkButton link={state.link} prominent={manual} />}

@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { CARD_FIELD } from "../AskCard";
 import { t } from "@/lib/i18n";
 import {
-  WIDGET_LIMITS, threadActionTarget, widgetNumber, widgetString, widgetTakesOther, type WidgetActionEntry, type WidgetField, type WidgetNode, type WidgetOther, type WidgetValues,
+  WIDGET_LIMITS, threadActionTarget, widgetFieldOptions, widgetNumber, widgetString, widgetTakesOther, type WidgetActionEntry, type WidgetField, type WidgetNode, type WidgetOther, type WidgetValues,
 } from "../../../../../packages/shared/widget";
 import { isWidgetDot, widgetIcon, widgetIconFilled } from "./widget-icons";
 
@@ -157,14 +157,6 @@ function spokenName(node: WidgetNode, recorded: string | undefined, name: string
   return recorded && recorded !== name ? recorded : widgetString(node, "ariaLabel") ?? widgetString(node, "placeholder") ?? name;
 }
 
-function optionsOf(node: WidgetNode): Array<{ label: string; value: string }> {
-  const list: unknown[] = Array.isArray(node.options) ? node.options : [];
-  return list.flatMap((option) => {
-    const record = option && typeof option === "object" ? option as { label?: unknown; value?: unknown } : {};
-    return typeof record.value === "string" ? [{ value: record.value, label: typeof record.label === "string" ? record.label : record.value }] : [];
-  });
-}
-
 const OTHER_OPTION = " other";
 
 export function WidgetSelect({ node, bare }: { node: WidgetNode; bare: boolean }) {
@@ -180,7 +172,7 @@ export function WidgetSelect({ node, bare }: { node: WidgetNode; bare: boolean }
         className={cn(bare ? WIDGET_BARE : WIDGET_FIELD, "appearance-none", bare ? "ps-2 pe-7 text-end [field-sizing:content]" : "pe-9", !field.text && !choosingOther && "text-ink-tertiary")}
       >
         <option value="" disabled={!open} hidden={!open}>{widgetString(node, "placeholder") ?? t("widget.choose")}</option>
-        {optionsOf(node).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        {widgetFieldOptions(node).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         {field.takesOther && <option value={OTHER_OPTION}>{t("question.other")}</option>}
       </select>
       <ChevronsUpDown aria-hidden="true" size={14} className={cn("pointer-events-none absolute text-ink-tertiary", bare ? "end-2" : "end-3")} />
@@ -318,7 +310,7 @@ export function WidgetRadioGroup({ node, labelledBy }: { node: WidgetNode; label
       aria-describedby={describedBy}
       className={cn("flex min-w-0", node.direction === "col" ? "flex-col gap-2.5" : "flex-wrap gap-x-[18px] gap-y-2", field.disabled && "opacity-60")}
     >
-      {optionsOf(node).map((option, index) => choice(option.value, field.text === option.value, () => field.set(option.value), option.label, index === 0))}
+      {widgetFieldOptions(node).map((option, index) => choice(option.value, field.text === option.value, () => field.set(option.value), option.label, index === 0))}
       {field.takesOther && choice(OTHER_OPTION, choosingOther, field.chooseOther, t("question.other"), false)}
     </div>
   );

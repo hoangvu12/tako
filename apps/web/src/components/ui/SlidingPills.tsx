@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { useSystemControl } from "@/lib/system-control";
+import { useSystemSegments } from "@/lib/system-segments";
 import { useStretch } from "@/lib/use-stretch";
 import { MotionSpan, useMotionReduced } from "./SheetMotion";
 
@@ -23,21 +23,7 @@ export function SlidingPills<V extends string>({ options, value, onPick, label, 
   const tabStop = Math.max(0, at);
   const group = useRef<HTMLDivElement>(null);
   const plain = options.every((option) => typeof option.label === "string");
-  const system = useSystemControl(
-    group,
-    plain
-      ? {
-          kind: "segmented",
-          items: options.map((option) => option.label as string),
-          selected: at,
-          label: label ?? rest["aria-label"],
-        }
-      : null,
-    (index) => {
-      const option = typeof index === "number" ? options[index] : undefined;
-      if (option && option.value !== value) onPick(option.value);
-    },
-  );
+  const system = useSystemSegments(group, { options, value, plain, selected: at, label: label ?? rest["aria-label"] }, onPick);
   const reduced = useMotionReduced();
   const [thumb, setThumb] = useState<{ start: number; end: number; at: number; moved: boolean } | null>(null);
   useLayoutEffect(() => {

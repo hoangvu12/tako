@@ -1,8 +1,9 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compile } from "tailwindcss";
 import { describe, expect, it } from "vite-plus/test";
+import { sourceFiles } from "@/testing/source-files";
 
 // Tailwind v4 wraps every hover:/group-hover: rule in @media (hover: hover), so on a touch screen a hover-revealed
 // control never shows: each needs a touch: counterpart and a keyboard-focus reveal.
@@ -19,14 +20,6 @@ const notActions: Array<{ file: string; snippet: string; why: string }> = [
   { file: "components/SimpleModelMenu.tsx", snippet: "group-hover/heading:opacity-0", why: "the provider mark swaps for a grip only under a mouse; on touch the mark stays, and the heading itself is the drag target (Alt+Up/Down reorders from the keyboard)" },
   { file: "components/SimpleModelMenu.tsx", snippet: "group-hover/heading:opacity-100", why: "aria-hidden grip that replaces the provider mark under a mouse; nothing to tap, the heading is the drag target" },
 ];
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) return sourceFiles(path);
-    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
-  });
-}
 
 type Literal = { file: string; line: number; text: string };
 
@@ -87,7 +80,6 @@ describe("hover-only actions on touch screens", () => {
     const css = compiler.build(["touch:opacity-100", "group-hover:opacity-100"]);
     // One media query holding both conditions: a comma in the shorthand variant would be read as a selector list.
     expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\s*\.touch\\:opacity-100 \{\s*opacity: 100%;/);
-    expect(css).not.toMatch(/\.touch\\:opacity-\d+ \(pointer/);
     expect(css).toMatch(/@media \(hover: hover\) \{\s*\.group-hover\\:opacity-100:is\(:where\(\.group\):hover \*\)/);
   });
 

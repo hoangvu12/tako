@@ -7,6 +7,7 @@ import { phoneAppEnabled } from "@/lib/feature-flags";
 import { resolvedThreadTarget } from "@/lib/thread-target";
 import { openThread } from "@/state/thread-navigation";
 import { cn } from "@/lib/cn";
+import { randomUuid } from "@/lib/random-uuid";
 import { t } from "@/lib/i18n";
 import {
   PHONE_PAIRING_ACTION, widgetActions, widgetChoiceRuns, widgetFields, widgetInitialValues, widgetScope, widgetString, type WidgetField, type WidgetNode, type WidgetOther, type WidgetPayload,
@@ -18,7 +19,7 @@ import { plainBotBubble } from "../chat-bubble";
 import { WidgetBody } from "./WidgetBody";
 import { WIDGET_COMPACT_BELOW, widgetActionUrl, widgetThreadTarget, WidgetButton, WidgetFormProvider, WidgetGlyph, type WidgetForm } from "./WidgetControls";
 import { kids } from "./widget-style";
-import { newWidgetSendId, sendWidgetAction, type WidgetSendResult } from "./widget-send";
+import { sendWidgetAction, type WidgetSendResult } from "./widget-send";
 
 const WIDTH: Record<string, string> = { sm: "max-w-[360px]", md: "max-w-[440px]", lg: "max-w-[560px]", full: "max-w-[560px]" };
 const SURFACE = `w-full overflow-hidden rounded-[24px] transition-opacity ${ASK_CARD_RING} ${ASK_CARD_LIFT}`;
@@ -38,7 +39,7 @@ function isEmpty(field: WidgetField, values: WidgetValues, other: WidgetOther): 
 
 export function WidgetMessage({ botId, threadId, message }: { botId: string; threadId?: string; message: Message }) {
   const payload = message.widget;
-  if (!payload?.root || typeof payload.root !== "object" || typeof payload.root.type !== "string") {
+  if (!payload?.root) {
     return message.text
       ? <div data-chat-bubble="simple" className={plainBotBubble()}>{message.text}</div>
       : null;
@@ -66,7 +67,6 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
       if (width > 0) setCompact(width < WIDGET_COMPACT_BELOW);
     };
     measure();
-    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
@@ -81,15 +81,8 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
   const retry = useRef<{ key: string; sendId: string }>(undefined);
   const answering = useRef(false);
   const sendingNow = useRef(false);
-  const mounted = useRef(true);
   const sentTimer = useRef<number>(undefined);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      window.clearTimeout(sentTimer.current);
-    };
-  }, []);
+  useEffect(() => () => window.clearTimeout(sentTimer.current), []);
   useEffect(() => {
     if (!isSettled) return;
     setPending(undefined);
@@ -133,7 +126,7 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
       if (typed.length) sendingOther = Object.fromEntries(typed.map((field) => [field.name, other[field.name]!]));
     }
     const key = `${ref}\n${JSON.stringify(sending ?? null)}\n${JSON.stringify(sendingOther ?? null)}`;
-    const sendId = retry.current?.key === key ? retry.current.sendId : newWidgetSendId();
+    const sendId = retry.current?.key === key ? retry.current.sendId : randomUuid();
     retry.current = { key, sendId };
     sendingNow.current = true;
     answering.current = entry.tone !== undefined;
@@ -142,11 +135,9 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
     setProblem(undefined);
     setSent(undefined);
     setPending(ref);
-    const saved: Promise<unknown> = Promise.resolve().then(() => flushBotPatches(botId));
     const unsaved = (): WidgetSendResult => ({ ok: false, refused: false });
-    void saved.then(() => sendWidgetAction({ botId, threadId, messageId, ref, rev: payload.rev ?? 0, values: sending, other: sendingOther, sendId }), unsaved).then((result) => {
+    void flushBotPatches(botId).then(() => sendWidgetAction({ botId, threadId, messageId, ref, rev: payload.rev ?? 0, values: sending, other: sendingOther, sendId }), unsaved).then((result) => {
       sendingNow.current = false;
-      if (!mounted.current) return;
       if (!result.ok) {
         if (result.refused) retry.current = undefined;
         answering.current = false;
@@ -162,7 +153,7 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
       setPending(undefined);
       setSent(ref);
       window.clearTimeout(sentTimer.current);
-      sentTimer.current = window.setTimeout(() => mounted.current && setSent(undefined), SENT_MS);
+      sentTimer.current = window.setTimeout(() => setSent(undefined), SENT_MS);
     });
   };
 

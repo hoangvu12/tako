@@ -40,7 +40,6 @@ describe("focusComposerWhenShown", () => {
     focusComposerWhenShown();
     await frame(3);
     expect(document.activeElement).toBe(other);
-    expect(document.activeElement).not.toBe(field);
   });
 
   it("never focuses on a touch screen, where it would pop the keyboard over the chat", async () => {

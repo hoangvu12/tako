@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { ChevronDown, ChevronUp, Split, SquareTerminal, type GlyphIcon } from "../icons";
+import { useNow } from "@/ambient/shared";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { runningCount, workTree } from "@/lib/started-work";
@@ -8,7 +9,7 @@ import { phoneApp } from "@/lib/store-app";
 import { useStore } from "@/state/store";
 import { AgentsTab } from "./AgentsTab";
 import { CommandsTab, type Command, type OutputsRead } from "./CommandsTab";
-import { ICON, ICON_SLOT, LINE, QUIET_BUTTON, TRAILING_SLOT, useSecondsClock, useSize, useStripMotion } from "./strip-rows";
+import { ICON, ICON_SLOT, LINE, QUIET_BUTTON, TRAILING_SLOT, useSize, useStripMotion } from "./strip-rows";
 import { RollingText } from "./ui/RollingText";
 import { SegmentedTabs } from "./ui/SegmentedTabs";
 import { MotionDiv } from "./ui/SheetMotion";
@@ -82,7 +83,7 @@ function TabLabel({ tab, running, named = true }: { tab: Tab; running: number; n
 
 function Card({ panel, threadId, botId }: { panel: ReturnType<typeof usePanel>; threadId: string; botId: string | undefined }) {
   const played = useStripMotion();
-  const now = useSecondsClock();
+  const now = useNow(true, 1000);
   const fold = () => open(threadId, null);
   const tab = panel.tab ?? "agents";
   return (

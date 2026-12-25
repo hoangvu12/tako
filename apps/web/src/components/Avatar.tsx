@@ -29,7 +29,7 @@ const MOTION_BEAT: Partial<Record<Exclude<TakoMotion, "none">, "blink" | "spin" 
 // a mark is one flat paint, no shading; a gradient paints with its middle stop
 const inkFor = (color: TakoColor, gradient?: [string, string, string]): string => gradient?.[1] ?? MASCOT_INK[color] ?? MASCOT_INK.green;
 
-export type TakoAvatarHandle = Pick<TakoMarkHandle, "blink" | "spin" | "setExpression"> & Partial<Pick<TakoMarkHandle, "greet" | "react">>;
+export type TakoAvatarHandle = Pick<TakoMarkHandle, "blink" | "spin"> & Partial<Pick<TakoMarkHandle, "greet" | "react">>;
 
 export type TakoAvatarProps = {
   color: TakoColor;
@@ -37,7 +37,6 @@ export type TakoAvatarProps = {
   state?: TakoState;
   /** CSS paint for the eyes, over the bot's face colour. */
   eyeInk?: string;
-  expression?: number;
   size?: number;
   label?: string;
   motion?: TakoMotion;
@@ -59,7 +58,6 @@ function TakoAvatarComponent(
     color,
     state = "idle",
     eyeInk,
-    expression,
     size = 44,
     label,
     motion = "none",
@@ -82,7 +80,6 @@ function TakoAvatarComponent(
   useImperativeHandle(ref, () => ({
     blink: () => inner.current?.blink(),
     spin: () => inner.current?.spin(),
-    setExpression: (index: number) => inner.current?.setExpression(index),
     greet: () => inner.current?.greet(),
     react: (kind) => inner.current?.react(kind),
   }));
@@ -120,7 +117,6 @@ function TakoAvatarComponent(
         colour={inkFor(color, gradient)}
         eyes={eyeInk ?? faceInk ?? undefined}
         state={state}
-        expression={expression}
         size={size}
         animated={animated}
         gaze={look}
