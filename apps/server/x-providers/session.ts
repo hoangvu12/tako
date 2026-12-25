@@ -98,7 +98,7 @@ export interface XSessionOptions {
 
 const GRAPHQL = /\/i\/api\/graphql\/[^/?]+\/([A-Za-z]+)(?:\?|$)/;
 const SIGNED_OUT = /^\/(?:login|i\/flow\/(?:login|signup)|i\/jf\/|logout)/;
-const CHALLENGE = /^\/(?:account\/access|i\/flow\/|account\/locked)|captcha|arkose/i;
+const CHALLENGE = /^\/(?:account\/access|account\/locked|i\/(?:flow\/|.*(?:captcha|arkose)))/i;
 /** X's error codes for a limited, locked or challenged account. */
 const LIMIT_CODES = new Set([88, 326, 64, 141, 239]);
 
@@ -169,8 +169,7 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
     }
     let path = "";
     try {
-      const parsed = new URL(page.url);
-      path = `${parsed.pathname}${parsed.search}`;
+      path = new URL(page.url).pathname;
     } catch {
       // about:blank, or a page that never loaded
     }

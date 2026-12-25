@@ -96,6 +96,15 @@ describe("X sign-in route", () => {
     await expect(coded.provider.search!({ query: "a", sort: "latest", limit: 5 }, call)).rejects.toMatchObject({ reason: "cooling_down" });
   });
 
+  it("reads a search or an account whose own words look like a check", async () => {
+    const search = setup({ use: "on" });
+    expect((await search.provider.search!({ query: "captcha arkose", sort: "latest", limit: 5 }, call)).posts).not.toHaveLength(0);
+    const account = setup({ use: "on", page: (url) => ({ url, responses: [{ name: "UserTweets", status: 200, body: SEARCH }] }) });
+    expect((await account.provider.userPosts!({ handle: "captcha_fan", includeReplies: false, limit: 5 }, call)).posts).not.toHaveLength(0);
+    const check = setup({ use: "on", page: () => ({ url: "https://x.com/i/arkose/challenge", responses: [] }) });
+    await expect(check.provider.search!({ query: "a", sort: "latest", limit: 5 }, call)).rejects.toMatchObject({ reason: "cooling_down" });
+  });
+
   it("skips (and says once) when the person is signed out of x.com", async () => {
     const { provider } = setup({ use: "on", page: () => ({ url: "https://x.com/i/flow/login?redirect_after_login=%2Fsearch", responses: [] }) });
     await expect(provider.search!({ query: "a", sort: "latest", limit: 5 }, call)).rejects.toMatchObject({ reason: "signed_out", tell: X_ACCOUNT_TELL.signedOut });
