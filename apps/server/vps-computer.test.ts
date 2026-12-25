@@ -546,22 +546,23 @@ describe("VPS computer", () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
     const fake = fixture({ image: false, container: false });
-    const pulling = vi.fn();
+    let reachPull!: () => void;
+    const pulling = new Promise<void>((resolve) => { reachPull = resolve; });
     const runner: VpsCommandRunner = async (args, options) => {
-      if (args[2] === "pull") { pulling(); await gate; }
+      if (args[2] === "pull") { reachPull(); await gate; }
       return fake.runner(args, options);
     };
     let firstRuns = true;
-    const starting = vi.fn();
-    const first = vpsComputerAction("provision", CONFIG, BOT_ID, runner, { stillAllowed: () => firstRuns }).catch(() => null);
-    await vi.waitFor(() => expect(pulling).toHaveBeenCalled());
-    const second = vpsComputerAction("provision", CONFIG, BOT_ID, runner, { stillAllowed: () => true, onStarting: starting });
-    await new Promise((resolve) => setImmediate(resolve));
+    const first = vpsComputerAction("provision", CONFIG, BOT_ID, runner, { stillAllowed: () => firstRuns });
+    await pulling;
+    let hearStarting!: () => void;
+    const toldStarting = new Promise<void>((resolve) => { hearStarting = resolve; });
+    const second = vpsComputerAction("provision", CONFIG, BOT_ID, runner, { stillAllowed: () => true, onStarting: hearStarting });
+    await toldStarting;
     firstRuns = false;
     release();
-    expect((await second).ready).toBe(true);
-    expect(starting).toHaveBeenCalledOnce();
-    await first;
+    expect((await Promise.all([first, second])).map((status) => status.ready)).toEqual([true, true]);
+    expect(fake.calls.filter(({ args }) => creates(args))).toHaveLength(1);
   });
 
   it("tells a bot that joins while the computer's image is being built that it is being built", async () => {
