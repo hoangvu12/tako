@@ -61,6 +61,7 @@ const resources = path.join(unpacked, "resources");
 
 requireExecutable(appImage);
 requireExecutable(executable);
+requireExecutable(path.join(resources, "agent-browser"));
 requireDirectoryMode(unpacked, 0o755);
 for (const relative of ["app.asar", "ui/index.html", "server/index.js", "server/desktop-entry.mjs"]) {
   requireFile(path.join(resources, relative));
