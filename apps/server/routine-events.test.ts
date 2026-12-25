@@ -47,6 +47,15 @@ describe("a routine that starts on an app's event", () => {
     expect(asked).not.toContain("Broken cup");
   });
 
+  it("brings the event again when a restart cut its run off, once", async () => {
+    await world.save(NEW_NOTE);
+    world.addNote("Rosa ordered 24 mugs");
+    expect(await world.afterMinutes(1, { keepsRunning: true })).toContain("Rosa ordered 24 mugs");
+    world.restart();
+    expect(await world.afterMinutes(5)).toContain("Rosa ordered 24 mugs");
+    expect(await world.afterMinutes(6)).toBeNull();
+  });
+
   it("starts only for events with the words it filters by", async () => {
     await world.save({ ...NEW_NOTE, filter: "rosa" });
     world.addNote("From Ben");

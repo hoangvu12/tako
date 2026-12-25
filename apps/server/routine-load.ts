@@ -137,7 +137,7 @@ export function loadRun(run: RoutineRun): RoutineRun {
     sourceThreadId: persistedSourceThreadId.parse(run.sourceThreadId),
     resultsThreadId: persistedSourceThreadId.parse(run.resultsThreadId),
     access: run.access === "read-and-draft" ? "read-and-draft" : undefined,
-    checkKey: typeof run.checkKey === "string" && /^[\w-]{1,128}$/.test(run.checkKey) ? run.checkKey : undefined,
+    checkKey: typeof run.checkKey === "string" && /^[\w:-]{1,128}$/.test(run.checkKey) ? run.checkKey : undefined,
     asked: loadAsk(run.asked),
   };
   return withoutUndefined(loaded, ["timeoutMinutes", "access", "checkKey", "asked"]);
