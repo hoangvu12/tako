@@ -134,6 +134,8 @@ describe("engine set", () => {
     expect(JSON.parse(both.out)).toMatchObject({ exitCode: 2, error: "give the key one way: --key-env VAR or --key-file FILE" });
     const dry = await w.run(["engine", "set", "claude", "--key-env", "ANTHROPIC_API_KEY", "--dry-run", "--json"]);
     expect(JSON.parse(dry.out)).toMatchObject({ dryRun: true, changed: ["key"] });
+    const install = await w.run(["engine", "set", "claude", "--key-env", "ANTHROPIC_API_KEY", "--install", "--dry-run"]);
+    expect(install.out).toContain("Would install its command.");
     expect(w.writes).toEqual([]);
   });
 });
