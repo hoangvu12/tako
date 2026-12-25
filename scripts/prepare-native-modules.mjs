@@ -159,7 +159,7 @@ function requireRegularFile(file) {
 
 /** A staged or packaged tree is complete, pinned, and holds only this
  *  platform's and arch's native code. */
-export async function verifyDuckdbTree(directory, platform, arch, resvgVersion = null, onePasswordVersion = null, dataChannelVersion = null) {
+export async function verifyNativeModules(directory, platform, arch, resvgVersion = null, onePasswordVersion = null, dataChannelVersion = null) {
   const resvg = join(directory, "node_modules", RESVG_SCOPE);
   const resvgNative = resvgPlatformPackage(platform, arch);
   for (const name of [RESVG_PACKAGE, resvgNative.name]) {
@@ -214,12 +214,12 @@ export async function verifyDuckdbTree(directory, platform, arch, resvgVersion =
   }
 }
 
-export async function stageDuckdb({
+export async function stageNativeModules({
   root,
   nodeModules = join(root, "node_modules"),
-  stage = join(root, "dist-native", "duckdb"),
+  stage = join(root, "dist-native", "native-modules"),
   targets = targetsFor(),
-  cache = join(nodeModules, ".cache", "tako", "duckdb"),
+  cache = join(nodeModules, ".cache", "tako", "native-modules"),
   pack = packedPackage,
   sign = process.platform === "darwin",
   log = console.log,
@@ -277,7 +277,7 @@ export async function stageDuckdb({
       // node-datachannel's mac addons are thin too, and the x64 one ships unsigned.
       if (sign && dataChannelNative) await run("/usr/bin/codesign", ["--force", "--sign", "-", join(destination, "node_modules", DATACHANNEL_SCOPE, dataChannelNative.name, "node_datachannel.node")]);
     }
-    await verifyDuckdbTree(destination, platform, arch, resvgVersion, onePasswordVersion, dataChannelVersion);
+    await verifyNativeModules(destination, platform, arch, resvgVersion, onePasswordVersion, dataChannelVersion);
     staged.push(destination);
     log?.(`Staged resvg ${resvgVersion}, 1Password ${onePasswordVersion}${dataChannelNative ? ` and ${DATACHANNEL_PACKAGE} ${dataChannelVersion}` : ""} for ${platform}-${arch} at ${destination}`);
   }
@@ -285,5 +285,5 @@ export async function stageDuckdb({
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  await stageDuckdb({ root: join(dirname(fileURLToPath(import.meta.url)), "..") });
+  await stageNativeModules({ root: join(dirname(fileURLToPath(import.meta.url)), "..") });
 }

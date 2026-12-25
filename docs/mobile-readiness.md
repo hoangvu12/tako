@@ -94,10 +94,10 @@ Two runs drive real clients:
    marks every reply to the selected chat read while the app has focus. The chat never showed unread on the phone, lost
    its unread dot on the desktop too, and its notification was dropped. One predicate now decides whether the selected
    chat is in front of the person; the phone's list covers it. Found by the two-client run.
-5. **No QR scanner on iPhone.** `@capacitor-mlkit/barcode-scanning` ships for CocoaPods only and the iOS project links
-   plugins as Swift packages, so the plugin was never in the app and pairing fell back to typed codes. The app now has
-   its own scanner on AVFoundation (`ios/App/App/QrScannerPlugin.swift`), behind the same viewfinder. No scanning SDK
-   ships on iOS. Tests for the session logic in `camera.test.ts`; the camera itself is **unverified** (no device).
+5. **No QR scanner on iPhone.** The scanner plugin shipped for CocoaPods only and the iOS project links plugins as Swift
+   packages, so it was never in the app and pairing fell back to typed codes. The app now has its own scanner on
+   AVFoundation (`ios/App/App/QrScannerPlugin.swift`), behind the same viewfinder. No scanning SDK ships on iOS. Tests
+   for the session logic in `camera.test.ts`; the camera itself is **unverified** (no device).
 6. **Template art.** The app icon and launch image were Capacitor's own. They are now drawn from the brand vector by
    `apps/mobile/scripts/make-icons.mjs` (iOS icon without alpha, light and dark launch images, Android icons and launch
    images).
@@ -292,7 +292,7 @@ Grok's, and the Grok Bot logo in the import dialog. The skin ids are visible in 
 | Icons and launch images | **fixed**: our own |
 | Payments policy | pass: same build rule as iOS, no purchase link |
 | Account deletion | **needs owner**: Play also wants a web address where an account can be deleted without the app; the account page serves |
-| Data safety form | **needs owner**: the same answers as the iOS label, plus what Google's ML Kit scanner module collects (the Android scanner is ML Kit; iOS has none) |
+| Data safety form | **needs owner**: the same answers as the iOS label, and Android adds nothing to them |
 | Push | **needs owner**: `google-services.json` and an FCM service account (docs/phone-push.md) |
 | Release signing | **needs owner**: no signing config |
 | Build | pass: `./gradlew assembleDebug` succeeds with these changes (debug APK only; nothing was installed or run) |
