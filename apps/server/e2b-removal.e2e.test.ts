@@ -40,7 +40,7 @@ async function within<T>(read: () => Promise<T>, done: (value: T) => boolean): P
 
 async function sandboxFor(server: LinkedServer, computer: WireComputer, name: string): Promise<{ id: string }> {
   const bot = (await api<{ bot: { id: string } }>(server, "/api/bots", { method: "POST", body: { name } })).body.bot;
-  expect((await api(server, `/api/bots/${bot.id}`, { method: "PATCH", body: { computer: "cloud", vpsAlias: computer.alias, browser: false } })).status).toBe(200);
+  expect((await api(server, `/api/bots/${bot.id}`, { method: "PATCH", body: { vpsAlias: computer.alias, browser: false } })).status).toBe(200);
   const before = fake.sandboxes.size;
   await api(server, `/api/bots/${bot.id}/computer/provision`, { method: "POST", body: {} });
   expect(fake.sandboxes.size).toBe(before + 1);
@@ -102,7 +102,7 @@ describe("removing E2B from Computers", () => {
     await moveTo(desktopD, laptopC, bot.id);
     expect(await within(async () => sandbox!.state, (state) => state === "paused")).toBe("paused");
 
-    expect(await botOn(laptopC, bot.id), "its computer setting went with it").toMatchObject({ computer: "cloud", vpsAlias: computer.alias });
+    expect(await botOn(laptopC, bot.id), "its computer setting went with it").toMatchObject({ vpsAlias: computer.alias });
     const connections = fake.sshdConnections();
     await api(laptopC, `/api/bots/${bot.id}/computer/provision`, { method: "POST", body: {} });
     await expect.poll(() => fake.sshdConnections(), { timeout: 30_000, message: "Laptop C's Desktop commands reach the sandbox" }).toBeGreaterThan(connections);

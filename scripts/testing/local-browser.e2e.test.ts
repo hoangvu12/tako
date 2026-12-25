@@ -43,7 +43,7 @@ it.skipIf(process.platform !== "darwin" || !binaryPath || !executablePath)("uses
     expect(await api("GET", "/api/computers/vps")).toMatchObject({ configured: false, instances: [] });
     await api("PATCH", "/api/config", { features: { browser: true }, browserEngine: { egress: { allow: ["127.0.0.1"] } } });
     const bot = (await api("POST", "/api/bots", { name: "Native browser" })).bot;
-    await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: true, browserProfile: "guest", approvalMode: "full" });
+    await api("PATCH", `/api/bots/${bot.id}`, { browser: true, browserProfile: "guest", approvalMode: "full" });
     const steps = [
       { server: "browser", tool: "agent_browser_open", arguments: { url: origin } },
       { server: "browser", tool: "agent_browser_fill", arguments: { selector: "#name", text: "Native Mac" } },
@@ -117,7 +117,7 @@ it.skipIf(process.platform !== "darwin" || !binaryPath || !executablePath)("runs
   try {
     await api("PATCH", "/api/config", { features: { browser: true }, browserEngine: { egress: { allow: ["127.0.0.1"] } } });
     const bot = (await api("POST", "/api/bots", { name: "Batch browser" })).bot;
-    await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: true, browserProfile: "guest", approvalMode: "full" });
+    await api("PATCH", `/api/bots/${bot.id}`, { browser: true, browserProfile: "guest", approvalMode: "full" });
     const steps = [
       { server: "browser", tool: "agent_browser_batch", arguments: { steps: [
         { do: "open", url: origin }, { do: "fill", selector: "#email", text: "ada@example.com" }, { do: "click", selector: "#send" }, { do: "get_text", selector: "#result" },

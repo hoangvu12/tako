@@ -86,7 +86,7 @@ export function TranscriptCardSlot({ children }: { children: ReactNode }) {
     } else return;
     box.style.overflow = "hidden";
     if (plan.height) {
-      const height = box.animate([{ height: `${plan.height.from}px` }, { height: `${plan.height.to}px` }], { duration: plan.height.ms, easing: plan.height.easing });
+      const height = box.animate([{ height: `${plan.height.from}px` }, { height: `${plan.height.to}px` }], { duration: plan.height.ms, easing: plan.height.easing, fill: "backwards" });
       sizing.current = height;
       height.addEventListener("finish", () => { if (sizing.current === height) sizing.current = null; });
       settle(height);

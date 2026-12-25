@@ -9,7 +9,7 @@ import type { TokenAccount } from "../app-tokens/store.ts";
 import type { AppConfig } from "../config.ts";
 import type { ConnectorSync } from "../connector-sync.ts";
 import { LOGINS_FILE, type LoginStore } from "../login-store.ts";
-import { newBotDefaultsSchema, sharedNewBotDefaults, withSharedNewBotDefaults, type NewBotDefaults } from "../new-bot-defaults.ts";
+import { sharedNewBotDefaults, savedNewBotDefaultsSchema, withSharedNewBotDefaults, type NewBotDefaults } from "../new-bot-defaults.ts";
 import { SAVED_SECRETS_FILE, type SavedSecretStore } from "../saved-secrets.ts";
 
 export type AgreedVersions = Record<string, string>;
@@ -175,7 +175,7 @@ export function sharedDocs(deps: SharedDocsDeps): SharedDoc[] {
     ...keyed(appAccountsFile.parse, (file) => file.accounts.map((account) => [account.id, account] as [string, typeof account]), (ours, kept) => ({ ...ours, accounts: kept.map(([, account]) => account) }), byUpdate),
   };
 
-  const sharedDefaults = (value: unknown) => (value === null ? null : newBotDefaultsSchema.parse(value));
+  const sharedDefaults = (value: unknown) => (value === null ? null : savedNewBotDefaultsSchema.parse(value));
   const newBotDefaults = plain({
     name: "newBotDefaults",
     read: () => sharedNewBotDefaults(deps.newBotDefaults.here().newBotDefaults),

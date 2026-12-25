@@ -113,10 +113,10 @@ describe("a cloud computer that can't start, against the real server", () => {
 
   const NO_VPS = "The VPS computer is unavailable; connect a VPS in Settings and retry.";
 
-  it("Works on Cloud with no VPS goes on without a computer, with no place card (6c14850881)", async () => {
+  it("a chat set to the cloud with no VPS goes on without a computer, with no place card (6c14850881)", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Cloud Bot" });
-    await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
+    await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" });
     await send(bot.id, bot.threadId, "Open the desktop.");
     const answered = (rows: any[]) => rows.slice(rows.findIndex((row) => row.text === "Open the desktop.") + 1).some((row) => row.role === "bot" && row.kind === "text");
     await until(async () => answered(await messages(bot.threadId)), Boolean, "the turn's answer");
@@ -124,7 +124,7 @@ describe("a cloud computer that can't start, against the real server", () => {
     expect((await messages(bot.threadId)).filter((row) => row.tool?.place)).toEqual([]);
   }, 90_000);
 
-  it("an automatic pin that fails is cleared, and the row says the conversation is back on Auto", async () => {
+  it("an automatic pin that fails is cleared, and the row says the next try can use another computer", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Pinned Bot" });
     await stop();
@@ -134,7 +134,7 @@ describe("a cloud computer that can't start, against the real server", () => {
     await start();
     await send(bot.id, bot.threadId, "Carry on on the desktop.");
     const row = await failedRow(bot.threadId);
-    expect(row.tool.name).toBe(`error: ${NO_VPS} This conversation is back on auto. Send your message again.`);
+    expect(row.tool.name).toBe(`error: ${NO_VPS} The next try can use another computer. Send your message again.`);
     expect(row.tool.place).toEqual({ state: "place-failed", params: { bot: "Pinned Bot", cause: NO_VPS }, source: "auto-pin" });
     await idle(bot.id);
     expect(savedTask(bot.id, bot.threadId)?.surface).toBeUndefined();
@@ -156,6 +156,5 @@ describe("a cloud computer that can't start, against the real server", () => {
     const row = await failedRow(threadId);
     // the routine is refused before it starts, in one line that says what to do
     expect(row.tool.name).toBe("error: Connect a VPS in Settings before scheduling work on its computer.");
-    expect(row.tool.name).not.toMatch(/Works on/);
   }, 90_000);
 });

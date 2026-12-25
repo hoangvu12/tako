@@ -23,7 +23,7 @@ async function harness(independent: boolean, initiallyEnabled = true) {
   const bot = async (name: string) => {
     const created = await api("POST", "/api/bots", { name });
     expect(created.status).toBe(201);
-    expect((await api("PATCH", `/api/bots/${created.body.bot.id}`, { computer: "cloud", browser: false })).status).toBe(200);
+    expect((await api("PATCH", `/api/bots/${created.body.bot.id}`, { browser: false })).status).toBe(200);
     return created.body.bot as { id: string };
   };
   const wake = async (id: string) => { const result = await api("POST", `/api/bots/${id}/computer/provision`, {}); expect(result.status, JSON.stringify(result.body)).toBe(200); return result.body; };
@@ -134,7 +134,7 @@ it.skipIf(process.platform === "win32")("validates requests before screen cleanu
     writeFileSync(failure, "fail");
     const refused = await h.api("PATCH", `/api/bots/${first.id}`, { computer: "off" });
     expect(refused).toMatchObject({ status: 503, body: { error: expect.stringContaining("access settings were kept") } });
-    expect((await h.api("GET", "/api/bots?messages=0")).body.bots.find((bot: any) => bot.id === first.id).computer).toBe("cloud");
+    expect((await h.api("GET", "/api/bots?messages=0")).body.bots.find((bot: any) => bot.id === first.id)).not.toHaveProperty("computer");
     expect(h.screens()).toHaveLength(2);
     rmSync(failure);
     expect((await h.api("PATCH", `/api/bots/${first.id}`, { computer: "off" })).status).toBe(200);
@@ -144,7 +144,7 @@ it.skipIf(process.platform === "win32")("validates requests before screen cleanu
     const beforeBusy = stops().length;
     expect((await h.api("PATCH", `/api/bots/${sibling.id}`, { computer: "off" })).status).toBe(409);
     expect(stops()).toHaveLength(beforeBusy);
-    expect((await h.api("GET", "/api/bots?messages=0")).body.bots.find((bot: any) => bot.id === sibling.id).computer).toBe("cloud");
+    expect((await h.api("GET", "/api/bots?messages=0")).body.bots.find((bot: any) => bot.id === sibling.id)).not.toHaveProperty("computer");
     expect((await h.api("POST", `/api/bots/${sibling.id}/computer/control`, { action: "release", controlLeaseId: hold })).body.released).toBe(true);
   } finally { rmSync(failure, { force: true }); await h.close(); }
 }, 25_000);

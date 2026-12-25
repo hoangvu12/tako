@@ -50,7 +50,7 @@ it("keeps the AI and the permissions of a chat run here for a bot of another dev
     tasks: [{ ...structuredClone(own.tasks![0]!), threadId: "away-1", modelSelection: free, approvalMode: "ask" }] };
   const onDisk = JSON.stringify(away);
   store.hostThreads({
-    bot: (id) => id === "away" ? away : undefined, botByThread: (threadId) => threadId === "away-1" ? away : undefined, computerAllowed: () => undefined,
+    bot: (id) => id === "away" ? away : undefined, botByThread: (threadId) => threadId === "away-1" ? away : undefined, limitsOf: () => ({}),
     save: () => { if (JSON.stringify(away) !== onDisk) throw new Error("disk full"); },
   });
   const changes = [
