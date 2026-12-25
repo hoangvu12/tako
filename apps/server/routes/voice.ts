@@ -44,7 +44,7 @@ export function cleanedText(answer: string): string {
 
 type CleanupEngine = { instance: VoiceCleanInstance; model?: string };
 
-function pickCleanupEngine(deps: VoiceRouteDeps, asked: { instanceId?: string; model?: string }): CleanupEngine | null {
+export function pickCleanupEngine(deps: VoiceRouteDeps, asked: { instanceId?: string; model?: string }): CleanupEngine | null {
   const usable = (id: string | undefined) => {
     const instance = id ? deps.instance(id) : null;
     return instance && instance.enabled && typeof instance.generateText === "function" ? instance : null;

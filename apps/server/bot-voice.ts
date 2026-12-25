@@ -92,8 +92,10 @@ function escapeRegExp(value: string): string {
 
 /** A leading "Name:" in the bot's own name, and a closing "- Name" sign-off. */
 function selfNameEdits(text: string, prose: string, name: string): Edit[] {
+  const clean = name.trim();
+  if (!clean) return [];
   const edits: Edit[] = [];
-  const own = escapeRegExp(name.trim());
+  const own = escapeRegExp(clean);
   const lead = new RegExp(`^\\s*[*_]{0,2}${own}[*_]{0,2}\\s*[:\uFF1A][*_]{0,2}[ \\t]*`, "iu").exec(prose);
   if (lead && prose.slice(lead[0].length).trim()) {
     edits.push({ start: 0, end: lead[0].length, text: "" });
