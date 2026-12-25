@@ -4,6 +4,7 @@ import {
   VOICE_COMPANIES, type DictationServiceId, type KeyVerdict, type SpeedChoice, type Voice, type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings,
 } from "../../../../../../packages/shared/voice-services";
 import { t } from "@/lib/i18n";
+import { friendlyError } from "@/lib/plain-error";
 import { putConfig, sendSealed } from "@/lib/sealed-send";
 import { api, ApiError } from "@/state/api";
 import type { ConfigStatus } from "@/state/config-status";
@@ -167,7 +168,7 @@ async function sendCallAgent(agent: AgentChoice | null): Promise<AgentAnswer> {
   } catch (error) {
     const lacks = error instanceof ApiError && error.status === 409 ? error.body?.lacks : undefined;
     if (Array.isArray(lacks)) return { ok: false, lacks: lacks as AgentLack[] };
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    return { ok: false, error: friendlyError(error) };
   }
 }
 
