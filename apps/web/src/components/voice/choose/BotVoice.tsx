@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { VOICE_LANGUAGES } from "../../../../../../packages/shared/voice-chat";
 import type { SpeedChoice, Voice } from "../../../../../../packages/shared/voice-services";
@@ -54,11 +55,50 @@ export function BotSpeed({ bot, voice, onChange, className }: { bot: Bot; voice:
   return <SpeedSlider choice={voice.speeds} speed={voice.speed} color={botColor(bot)} label={t("voice.bot.speed")} onChange={onChange} className={className} />;
 }
 
+const LIST_GAP = 4;
+const LIST_PADDING = 12;
+const WINDOW_EDGE = 8;
+const FEWEST_ROWS_SHOWN = 3;
+
+interface ListPlace { top: number; left: number; width: number; gridHeight: number }
+
 export function BotVoicePicker({ own, onPick }: { own: OwnVoice; onPick: (voice: Voice) => void }) {
-  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<ListPlace | null>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const { playing, toggle } = useVoiceSample();
   const { inUse, offered } = own;
   const sounding = playing === inUse.id;
+  const open = place !== null;
+  const layOverRowsBelow = () => {
+    const card = opener.current!.closest("[data-panel-card-surface]")!.getBoundingClientRect();
+    const top = opener.current!.closest("[data-panel-row]")!.getBoundingClientRect().bottom + LIST_GAP;
+    const roomBelow = window.innerHeight - top - WINDOW_EDGE - 2 * LIST_PADDING;
+    setPlace({ top, left: card.left, width: card.width, gridHeight: Math.min(gridHeight(offered.length, 3, 10), Math.max(gridHeight(offered.length, 3, FEWEST_ROWS_SHOWN), roomBelow)) });
+  };
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setPlace(null);
+    const closeWhenOutside = (event: Event) => {
+      const target = event.target as Node;
+      if (!list.current?.contains(target) && !opener.current?.contains(target)) close();
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      close();
+    };
+    document.addEventListener("pointerdown", closeWhenOutside, true);
+    document.addEventListener("scroll", closeWhenOutside, true);
+    document.addEventListener("keydown", closeOnEscape, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", closeWhenOutside, true);
+      document.removeEventListener("scroll", closeWhenOutside, true);
+      document.removeEventListener("keydown", closeOnEscape, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
   return (
     <>
       <span className="flex shrink-0 items-center gap-2">
@@ -69,15 +109,17 @@ export function BotVoicePicker({ own, onPick }: { own: OwnVoice; onPick: (voice:
             {t("voice.bot.hear")}
           </button>
         )}
-        <button type="button" data-voice-open="" aria-expanded={open} onClick={() => setOpen(!open)}
+        <button ref={opener} type="button" data-voice-open="" aria-expanded={open} onClick={() => (open ? setPlace(null) : layOverRowsBelow())}
           className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full bg-ink/8 ps-3 pe-2.5 text-[13px] leading-[18px] text-ink outline-none hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus aria-expanded:bg-ink/16">
           {inUse.name}<ChevronDown size={12} aria-hidden="true" className={cn("text-ink-secondary", open && "rotate-180")} />
         </button>
       </span>
-      {open && (
-        <div data-voice-panel="" className="basis-full pt-1.5 pb-1">
-          <VoiceGrid voices={offered} value={inUse.id} columns={3} height={gridHeight(offered.length, 3, 10)} onPick={(next) => { onPick(next); setOpen(false); }} />
-        </div>
+      {place && createPortal(
+        <div ref={list} data-voice-panel="" style={{ top: place.top, left: place.left, width: place.width, padding: LIST_PADDING }}
+          className="fixed z-[2147482000] rounded-2xl border-[0.5px] border-edge bg-menu shadow-(--shadow-popover)">
+          <VoiceGrid voices={offered} value={inUse.id} columns={3} height={place.gridHeight} onPick={(next) => { onPick(next); setPlace(null); }} />
+        </div>,
+        document.body,
       )}
     </>
   );

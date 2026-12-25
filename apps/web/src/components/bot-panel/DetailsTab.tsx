@@ -68,7 +68,7 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
   return (
     <Card label={t("botPanel.section.voiceChat")} anchor="call">
       {own && (
-        <div data-panel-row="voice" className={cn(rowCls, "flex-wrap gap-x-1.5 gap-y-0")}>
+        <div data-panel-row="voice" className={cn(rowCls, "gap-1.5")}>
           <RowText title={t("voice.bot.voice")} hint={t("voice.bot.voiceHint", { service: serviceName(voice.service) })} />
           <BotVoicePicker own={own} onPick={(next) => patch(own.patchFor(next))} />
         </div>

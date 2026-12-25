@@ -124,6 +124,7 @@ try {
   try {
     await page.send("Emulation.setDeviceMetricsOverride", WINDOW);
     await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+    await page.send("Page.enable");
     if (flags["run-before-page"]) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: readFileSync(flags["run-before-page"], "utf8") });
     const errors: string[] = [];
     page.on("Runtime.exceptionThrown", (params) => {
@@ -158,7 +159,12 @@ try {
     const SETUP = `({ list: box(document.querySelector("[data-voice-setup-list]")), button: box(document.querySelector("[data-voice-continue], [data-voice-skip]")), rowButtons: [...document.querySelectorAll("[data-voice-setup-list] .ui-button:not([data-voice-local-clear])")].map(box),
       searchBoxes: document.querySelectorAll('input[type="search"], [role="searchbox"]').length, grid: (() => { const grid = document.querySelector("[data-voice-grid]"); return grid ? { ...box(grid), scrollbar: getComputedStyle(grid).scrollbarWidth, voices: grid.querySelectorAll("[data-voice]").length } : null; })() })`;
     const SLIDER = `(() => { const slider = document.querySelector("[data-speed-slider]"); if (!slider) return null; return { bar: box(slider.firstElementChild), knob: box(slider.querySelector("[data-speed-knob]")), dots: slider.querySelectorAll("[data-speed-dot]").length, value: slider.querySelector("[data-speed-value]").textContent }; })()`;
-    const PAGE = `({ title: document.querySelector(".settings-pane-title")?.textContent, buttons: [...document.querySelectorAll(".settings-pane .ui-button")].map((el) => ({ text: el.textContent.trim(), ...box(el) })), headings: [...document.querySelectorAll("[data-settings-heading]")].map((el) => el.textContent) })`;
+    const PAGE = `({ title: document.querySelector(".settings-pane-title")?.textContent, buttons: [...document.querySelectorAll(".settings-pane .ui-button")].map((el) => ({ text: el.textContent.trim(), ...box(el) })), headings: [...document.querySelectorAll("[data-settings-heading]")].map((el) => el.textContent), texts: (() => {
+      const ownWords = (el) => [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim());
+      const lines = (el) => { const range = document.createRange(); range.selectNodeContents(el); const tops = [...range.getClientRects()].filter((one) => one.width > 0).map((one) => one.top).sort((a, b) => a - b); return tops.filter((top, at) => at === 0 || top - tops[at - 1] > 6).length; };
+      const said = [...document.querySelectorAll(".settings-pane *")].filter((el) => ownWords(el) && el.getClientRects().length);
+      return { wraps: said.filter((el) => lines(el) > 1).map((el) => el.textContent.trim().slice(0, 90)), cut: said.filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible").map((el) => el.textContent.trim().slice(0, 90)) };
+    })(), dialog: box(document.querySelector(".settings-dialog")), windowButtons: document.querySelectorAll("[data-window-buttons] button").length })`;
     const probe = flags["probe-each-state"] ? readFileSync(flags["probe-each-state"], "utf8") : null;
     const probed: Record<string, unknown> = {};
     report.probed = probed;
@@ -286,10 +292,16 @@ try {
 
     if (wanted("bot")) {
       now = scene({ configured: ["deepgram"] });
-      await open("bot", "[data-speed-slider]");
+      await open("bot", '[data-panel-tab="advanced"]');
+      await press('[data-panel-tab="advanced"]');
+      await page.until(`Boolean(document.querySelector("[data-speed-slider]"))`, 30_000);
+      await delay(600);
       await save("choose-44-bot-voice", `({ slider: ${SLIDER}, rows: [...document.querySelectorAll("[data-panel-row]")].map((el) => el.dataset.panelRow), hear: Boolean(document.querySelector("[data-voice-hear]")) })`);
+      const rowsBelow = `JSON.stringify(["speed", "language"].map((row) => document.querySelector('[data-panel-row="' + row + '"]').getBoundingClientRect().top))`;
+      const closed = await page.evaluate(rowsBelow);
       await press("[data-voice-open]");
       await save("choose-49-bot-voice-open", SETUP);
+      report.voiceListLiesOver = { closed, open: await page.evaluate(rowsBelow), panel: await measure(`box(document.querySelector("[data-voice-panel]"))`) };
     }
 
     if (wanted("gear")) {
@@ -318,6 +330,8 @@ try {
   }
   const cleared = report.cutShortCleared as { server: string; page: string } | undefined;
   if (cleared && (cleared.server !== "missing" || cleared.page !== "missing")) wrong.push(`clearing a download cut short left the server at "${cleared.server}" and the page at "${cleared.page}"`);
+  const liesOver = report.voiceListLiesOver as { closed: string; open: string } | undefined;
+  if (liesOver && liesOver.closed !== liesOver.open) wrong.push(`opening the bot's voice list moved the rows below it from ${liesOver.closed} to ${liesOver.open}`);
   const setupCleared = report.setupCutShortCleared as { server: string } | undefined;
   if (setupCleared && setupCleared.server !== "missing") wrong.push(`clearing a download cut short in first setup left the server at "${setupCleared.server}"`);
   report.wrong = wrong;
