@@ -189,10 +189,16 @@ export function createMessengerHost(deps: MessengerHostDeps) {
 
   function resumeReturned(botId: string): void {
     if (!away.delete(botId)) return;
-    for (const platform of MESSENGER_PLATFORMS) if (link(botId, platform)) void start(botId, platform, false).catch(() => {});
+    for (const platform of MESSENGER_PLATFORMS) if (link(botId, platform)) void start(botId, platform).catch(() => {});
   }
 
-  async function startTelegram(botId: string, explicit: boolean): Promise<void> {
+  /** Telegram answers getUpdates with 409 while a webhook is set. */
+  async function takeOverTelegram(token: string): Promise<void> {
+    const info = await telegram.call<{ url?: string }>(token, "getWebhookInfo");
+    if (info.url) await telegram.call(token, "deleteWebhook", { drop_pending_updates: false });
+  }
+
+  async function startTelegram(botId: string): Promise<void> {
     stopRunner(botId, "telegram");
     const one = link(botId, "telegram");
     if (!one) return;
@@ -200,15 +206,10 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     try {
       const info = await telegram.call<{ url?: string }>(one.token, "getWebhookInfo");
       if (info.url) {
-        if (!explicit) {
-          setRuntime(botId, "telegram", { state: "error", error: "Another app receives this Telegram bot's messages. Connect it again here to take it over." });
-          return;
-        }
-        await telegram.call(one.token, "deleteWebhook", { drop_pending_updates: false });
+        setRuntime(botId, "telegram", { state: "error", error: "Another app receives this Telegram bot's messages. Connect it again here to take it over." });
+        return;
       }
-    } catch (error) {
-      if (explicit) throw platformError("telegram", error);
-    }
+    } catch {}
     if (away.has(botId) || runners.has(runKey(botId, "telegram"))) return;
     const poller = createTelegramPoller({
       api: telegram, log,
@@ -237,8 +238,8 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     gateway.start();
   }
 
-  async function start(botId: string, platform: MessengerPlatform, explicit: boolean): Promise<void> {
-    if (platform === "telegram") await startTelegram(botId, explicit);
+  async function start(botId: string, platform: MessengerPlatform): Promise<void> {
+    if (platform === "telegram") await startTelegram(botId);
     else startDiscord(botId);
   }
 
@@ -272,9 +273,17 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     let account;
     try { account = platform === "telegram" ? await telegramMe(telegram, value) : await discordMe(discord, value); }
     catch (error) { throw platformError(platform, error); }
-    const taken = secrets.links().find((one) => one.platform === platform && one.account.id === account.id && one.botId !== botId);
-    const answersFor = taken && deps.bot(taken.botId);
-    if (answersFor) throw new MessengerError(409, `That ${MESSENGER_LABELS[platform]} bot already answers for ${answersFor.name}. Disconnect it there first, or make a new one.`);
+    const linkElsewhere = () => {
+      const found = secrets.links().find((one) => one.platform === platform && one.account.id === account.id && one.botId !== botId);
+      const answersFor = found && deps.bot(found.botId);
+      if (answersFor) throw new MessengerError(409, `That ${MESSENGER_LABELS[platform]} bot already answers for ${answersFor.name}. Disconnect it there first, or make a new one.`);
+      return found;
+    };
+    linkElsewhere();
+    if (platform === "telegram") {
+      try { await takeOverTelegram(value); } catch (error) { throw platformError(platform, error); }
+    }
+    const taken = linkElsewhere();
     const old = link(botId, platform);
     const same = old?.account.id === account.id;
     // one person let in where the bot came from is its owner there: they need no pairing here
@@ -289,8 +298,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
       ...(same && old!.owner ? { owner: old!.owner } : soleCarried ? { owner: soleCarried } : { pairCode: pairCode() }),
     });
     setRuntime(botId, platform, { state: "connecting" });
-    try { await start(botId, platform, true); }
-    catch (error) { throw platformError(platform, error); }
+    await start(botId, platform);
     return status(botId, platform);
   }
 
@@ -482,7 +490,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     for (const one of secrets.links()) {
       const bot = deps.bot(one.botId);
       if (bot?.moved) leaveMoved(one.botId);
-      else if (bot) void start(one.botId, one.platform, false).catch(() => {});
+      else if (bot) void start(one.botId, one.platform).catch(() => {});
     }
     bridge.resume(deps.threadsToResume(secrets.links().map((one) => one.botId)));
   }

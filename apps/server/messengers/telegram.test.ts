@@ -61,6 +61,18 @@ const replyToBot = { message_id: 90, text: "Looking them up.", from: { id: 70000
 const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 
 describe("connecting a Telegram bot", () => {
+  it("connects nothing when Telegram cannot be asked, so a second try starts clean", async () => {
+    const fake = await startFakeTelegram({ token: TOKEN });
+    cleanups.push(() => fake.close());
+    const rig = chatAppRig({ env: { TAKO_TELEGRAM_API_URL: fake.origin, TAKO_TELEGRAM_POLL_SECONDS: "0.05" } });
+    cleanups.push(() => rig.close());
+    fake.fail({ times: 1, status: 502, method: "getWebhookInfo" });
+    await expect(rig.host.connect(rig.bot.id, "telegram", TOKEN)).rejects.toThrow();
+    expect(rig.status("telegram")).toMatchObject({ state: "not_connected" });
+    await rig.host.connect(rig.bot.id, "telegram", TOKEN);
+    await expect.poll(() => rig.status("telegram").state).toBe("online");
+  });
+
   it("pairs the owner through the start link, and a stranger who writes directly reaches nothing", async () => {
     const f = await connected();
     expect(f.connection).toMatchObject({ state: "connecting", handle: "@nova_test_bot", openUrl: "https://t.me/nova_test_bot", pairUrl: `https://t.me/nova_test_bot?start=${f.pairCode}`, groups: [], waiting: [] });

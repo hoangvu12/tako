@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { encryptBrowserState } from "../browser-sites.ts";
+import { chatAppRig } from "../testing/chat-app-rig.ts";
+import { startFakeTelegram } from "../testing/fake-telegram.ts";
 import { MESSENGER_SECRETS_FILE, MessengerSecretStore } from "./secrets.ts";
 import { MESSENGER_STATE_FILE, MessengerState } from "./state.ts";
 
@@ -36,5 +38,22 @@ describe("chat apps connected before", () => {
     state.setListening("telegram:nova:-5", true);
     expect(new MessengerState(dataDir).listens("telegram:nova:-5")).toBe(true);
     expect(JSON.parse(readFileSync(file, "utf8"))).not.toHaveProperty("pending");
+  });
+});
+
+describe("one Telegram bot for one Tako bot", () => {
+  it("links it to only one of two bots that connect it at the same moment", async () => {
+    const token = "7000001:AAH" + "x".repeat(32);
+    const fake = await startFakeTelegram({ token });
+    const rig = chatAppRig({ env: { TAKO_TELEGRAM_API_URL: fake.origin, TAKO_TELEGRAM_POLL_SECONDS: "0.05" }, hostDeps: { bot: (id) => ({ id, name: id }) } });
+    try {
+      const tries = await Promise.allSettled(["nova", "mira"].map((bot) => rig.host.connect(bot, "telegram", token)));
+      expect(tries.map((one) => one.status).sort()).toEqual(["fulfilled", "rejected"]);
+      expect(tries.find((one) => one.status === "rejected")).toMatchObject({ reason: { message: expect.stringMatching(/already answers for (nova|mira)/) } });
+      expect(["nova", "mira"].filter((bot) => rig.host.connected(bot).includes("telegram"))).toHaveLength(1);
+    } finally {
+      await rig.close();
+      await fake.close();
+    }
   });
 });
