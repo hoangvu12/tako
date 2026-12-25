@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 
 import { isOutboundTool } from "./outbound.ts";
-import { routineStartOf, type RoutineStartLine } from "./routine-run.ts";
 
 export const DECLINED_BEFORE = "Tako did not send this: the person already said no to this exact message in this chat. Do not send it again, reword it or reach them another way; tell them it was not sent, unless they ask you to send it again.";
 
@@ -44,24 +43,25 @@ export interface SendRow {
   relayed?: unknown;
   aside?: unknown;
   reaction?: unknown;
-  routineStart?: RoutineStartLine;
+  routineStart?: unknown;
 }
 
 const writtenByPerson = (row: SendRow): boolean =>
-  row.role === "user" && !row.peerAsk && !row.fromApp && !row.relayed && !row.aside && !row.reaction && !routineStartOf(row);
+  row.role === "user" && !row.peerAsk && !row.fromApp && !row.relayed && !row.aside && !row.reaction && !row.routineStart;
 
-/** Whether the person declined this exact send in this chat and has written nothing since. */
-export function declinedBefore(rows: readonly SendRow[], key: string): boolean {
-  let declined = false;
+export type SendDecline = "refused-until-person-writes" | "needs-new-card";
+
+export function sendDecline(rows: readonly SendRow[], key: string): SendDecline | undefined {
+  let decline: SendDecline | undefined;
   for (const row of rows) {
-    if (row.kind === "options" && row.card?.send?.declined && row.card.send.key === key) declined = true;
-    else if (declined && writtenByPerson(row)) declined = false;
+    if (row.kind === "options" && row.card?.send?.declined && row.card.send.key === key) decline = "refused-until-person-writes";
+    else if (decline && writtenByPerson(row)) decline = "needs-new-card";
   }
-  return declined;
+  return decline;
 }
 
 /** The refusal for a send of `tool` with `args` in a chat with these rows, or null when it may go on. */
 export function declinedSendRefusal(rows: readonly SendRow[], tool: string, args: unknown): string | null {
   const key = outboundSendKey(tool, args);
-  return key && declinedBefore(rows, key) ? DECLINED_BEFORE : null;
+  return key && sendDecline(rows, key) === "refused-until-person-writes" ? DECLINED_BEFORE : null;
 }

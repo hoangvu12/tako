@@ -39,6 +39,11 @@ describe("autoVerdict", () => {
     }
     expect(autoVerdict("full", "GMAIL_SEND_EMAIL").source).toBe("full-access");
   });
+  it("leaves a send the person declined before to them, also at Full access", () => {
+    for (const mode of ["ask", "edits", "auto", "custom", "full"] as const) {
+      expect(autoVerdict(mode, "message_person", { needsCardAfterDecline: true, commandAllowed: true, toolAllowed: true }).approve, mode).toBeNull();
+    }
+  });
   it("applies an explicit exact command grant without changing Full or answering questions/elevations", () => {
     for (const mode of ["ask", "edits", "auto", "custom"] as const) {
       expect(autoVerdict(mode, "Bash", { commandAllowed: true }).source).toBe("command-allowlist");
