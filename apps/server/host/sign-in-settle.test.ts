@@ -59,7 +59,7 @@ describe("a sign-in the person answers in the chat", () => {
 
 describe("which of the person's lines settle an open sign-in card", () => {
   it("keeps the card open for a question and settles it for done, skip, cancel or a new task", () => {
-    for (const line of ["where is the browser tab", "Where do I sign in?", "how do I see your browser", "is it open?", "is it done?", "why did you stop?", "Should I skip this?"]) expect(lineSettlesSignIn(line), line).toBe(false);
+    for (const line of ["where is the browser tab", "Where do I sign in?", "how do I see your browser", "is it open?", "is it done?", "is it done", "Am I signed in?", "am I logged in", "has the login worked", "did you stop", "why did you stop?", "Should I skip this?"]) expect(lineSettlesSignIn(line), line).toBe(false);
     for (const line of ["done", "I signed in, go on.", "logged in", "skip PayPal", "cancel that", "never mind", "Bin angemeldet", "Find me a flight to Rome instead", "can you skip it?", "What now? I'm signed in", "Have signed in", "Did it, I'm signed in"]) {
       expect(lineSettlesSignIn(line), line).toBe(true);
     }
