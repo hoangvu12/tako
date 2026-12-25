@@ -1,5 +1,6 @@
 
-import { KNOWN_VOICE_SPEEDS, VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
+import { isVoiceSpeed, VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
+import { callVoicesSchema } from "../voice/config.ts";
 import { approvalModeFor, isApprovalMode, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { normalizeConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
 import { normalizeOutboundPolicy, reviewsEmail } from "../../../packages/shared/outbound.ts";
@@ -239,10 +240,18 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (typeof body.composio !== "boolean") return json(res, 400, { error: "composio must be true or false" });
         patch.composio = body.composio;
       }
-      for (const [field, known] of [["voiceSpeed", KNOWN_VOICE_SPEEDS], ["voiceLanguage", VOICE_LANGUAGE_CODES]] as const) {
-        if (body[field] === undefined) continue;
-        if (!(known as readonly unknown[]).includes(body[field])) return json(res, 400, { error: `${field} must be one of ${known.join(", ")}` });
-        patch[field] = body[field];
+      if (body.voiceSpeed !== undefined) {
+        if (!isVoiceSpeed(body.voiceSpeed)) return json(res, 400, { error: "voiceSpeed must be a number from 0.5 to 2 in steps of 0.05" });
+        patch.voiceSpeed = body.voiceSpeed;
+      }
+      if (body.voiceLanguage !== undefined) {
+        if (!(VOICE_LANGUAGE_CODES as readonly unknown[]).includes(body.voiceLanguage)) return json(res, 400, { error: `voiceLanguage must be one of ${VOICE_LANGUAGE_CODES.join(", ")}` });
+        patch.voiceLanguage = body.voiceLanguage;
+      }
+      if (body.voices !== undefined) {
+        const voices = callVoicesSchema.safeParse(body.voices);
+        if (!voices.success) return json(res, 400, { error: "voices must name a voice for each service" });
+        patch.voices = { ...existingBot?.voices, ...voices.data };
       }
       // An admin decision, so not on the client-writable profile surface.
       if (body.voiceNotes !== undefined) {
