@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
-import { addRideFromBelow, type SpringTiming } from "@/lib/motion-speed";
+import { rideFromBelow, type SpringTiming } from "@/lib/motion-speed";
 import { savedHere } from "@/lib/saved";
 
 /** Must equal Tailwind `gap-3` on the transcript stack. */
@@ -39,7 +39,7 @@ export function registerDockRider(part: HTMLElement, heightBefore: number, timin
 
 function rideTranscript(view: HTMLElement, movedPx: number, timing: SpringTiming): void {
   const rows = view.querySelector<HTMLElement>(`[${DOCK_PAD_ATTR}]`), clip = rows?.parentElement;
-  const ride = rows && addRideFromBelow(rows, movedPx, timing);
+  const ride = rows && rideFromBelow(rows, movedPx, timing);
   if (!ride || !clip) return;
   clip.style.overflowY = "clip";
   ride.addEventListener("finish", () => {
@@ -53,7 +53,7 @@ function rideWith(dock: HTMLElement, view: HTMLElement, movedPx: number): void {
     if (!grew || !dock.contains(part)) continue;
     rider.height += grew;
     for (let at: HTMLElement | null = part; at && at !== dock; at = at.parentElement) {
-      for (let above = at.previousElementSibling; above; above = above.previousElementSibling) addRideFromBelow(above, grew, rider.timing);
+      for (let above = at.previousElementSibling; above; above = above.previousElementSibling) rideFromBelow(above, grew, rider.timing);
     }
     rideTranscript(view, movedPx, rider.timing);
   }

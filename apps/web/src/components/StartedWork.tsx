@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { registerDockRider } from "@/lib/composer-dock";
 import { t } from "@/lib/i18n";
 import { runningCount, workTree } from "@/lib/started-work";
-import { addRideFromBelow } from "@/lib/motion-speed";
+import { rideFromBelow } from "@/lib/motion-speed";
 import { phoneApp } from "@/lib/store-app";
 import { useStore } from "@/state/store";
 import { AgentsTab } from "./AgentsTab";
@@ -134,8 +134,8 @@ function CardBox({ joined, children }: { joined: boolean; children: ReactNode })
     const leaveDock = registerDockRider(outer, thereFromStart ? outer.offsetHeight : 0, slide);
     const observer = new ResizeObserver(() => {
       const heightNow = inner.offsetHeight, seenNow = outer.offsetHeight ? heightNow : 0, rowsNow = rowsFromFoot(inner);
-      addRideFromBelow(inner, seenNow - seen, slide);
-      for (const [line, fromFoot] of rowsNow) addRideFromBelow(line, fromFoot - (rows.get(line) ?? fromFoot) - (heightNow - height), slide);
+      rideFromBelow(inner, seenNow - seen, slide);
+      for (const [line, fromFoot] of rowsNow) rideFromBelow(line, fromFoot - (rows.get(line) ?? fromFoot) - (heightNow - height), slide);
       height = heightNow;
       seen = seenNow;
       rows = rowsNow;
@@ -148,7 +148,7 @@ function CardBox({ joined, children }: { joined: boolean; children: ReactNode })
     <div ref={room} className={cn("relative z-[1] flex flex-col justify-end", joined ? "[clip-path:inset(-100dvh_0_0)]" : "mx-3 [clip-path:inset(-100dvh_0_-0.75rem)]", !present && "h-0")}>
       <MotionDiv ref={card} data-started-work="" role="region" aria-label={t("startedWork.title")}
         initial={{ opacity: 0 }} animate={{ opacity: 1, transition: fade }} exit={{ opacity: 0, transition: row }}
-        className={cn("relative shrink-0 border-[0.5px] border-b-0 bg-composer", SKIRT, joined ? JOINED : TUCKED, !present && "translate-y-full")}>
+        className={cn("relative shrink-0 border-[0.5px] border-b-0 bg-composer", SKIRT, joined ? JOINED : TUCKED, !present && "[transform:translateY(100%)]")}>
         {children}
       </MotionDiv>
     </div>
