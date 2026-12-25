@@ -306,7 +306,7 @@ export function createTokenApps(deps: TokenAppsDeps) {
     const access = async (): Promise<ApiAccess> => vendor.api!((await fresh(latest()).catch(() => latest())).fields);
     const refused = async (): Promise<ApiAccess | null> => {
       const before = latest();
-      const after = await fresh(before, true).catch(() => before);
+      const after = await fresh(before, true);
       if (after.fields.token !== before.fields.token && !after.needsReconnect) return vendor.api!(after.fields);
       markReconnect(before);
       return null;

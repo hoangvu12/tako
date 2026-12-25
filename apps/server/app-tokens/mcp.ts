@@ -58,7 +58,7 @@ function formBody(value: unknown, prefix = "", out = new URLSearchParams()): URL
 const result = (text: string, isError = false) => ({ content: [{ type: "text", text }], ...(isError ? { isError: true } : {}) });
 
 /** What api_request does when the app refuses the sign-in: a fresh credential to retry with once, or null when only
- * a reconnect helps (the account is then marked for one). */
+ * a reconnect helps (the account is then marked for one). Throws when the app could not be asked just now. */
 export interface ApiCallHooks {
   label: string;
   refused?(): Promise<ApiAccess | null>;
@@ -86,10 +86,11 @@ export async function callApi(access: ApiAccess, args: Record<string, unknown>, 
     body, redirect: "error", signal: AbortSignal.timeout(CALL_MS),
   });
   let response: Response;
+  let renewalFailed = false;
   try {
     response = await send(access, url);
     if (response.status === 401 && hooks?.refused) {
-      const next = await hooks.refused().catch(() => null);
+      const next = await hooks.refused().catch(() => { renewalFailed = true; return null; });
       const again = next ? apiUrl(next, args.path, args.query) : null;
       if (next && again instanceof URL) { void response.body?.cancel().catch(() => {}); response = await send(next, again); }
     }
@@ -99,7 +100,7 @@ export async function callApi(access: ApiAccess, args: Record<string, unknown>, 
   const text = scrub(await response.text().catch(() => ""));
   const trimmed = text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}\n…(cut at ${MAX_RESULT_CHARS} characters; ask for less, with fields or a page size)` : text;
   const label = hooks?.label ?? "The app";
-  const note = response.status === 401
+  const note = renewalFailed ? `\n\n${label}'s sign-in has run out and could not be renewed just now. Try again in a minute.` : response.status === 401
     ? `\n\n${label} refused the sign-in: it expired or was revoked. Ask the person to reconnect ${label} in Connect apps.`
     : response.status === 429 ? `\n\n${label} is limiting how fast it can be called. Wait ${retryAfter(response)} before the next call.` : "";
   return result(`HTTP ${response.status}\n${trimmed}${note}`, !response.ok);

@@ -530,6 +530,23 @@ describe("native sign-ins to Tako's own OAuth apps", () => {
     expect(apps.status().accounts[0]!.needsReconnect).toBe(true);
   });
 
+  it("keeps an account whose renewal failed only for the moment, and renews it on the next call", async () => {
+    let down = true;
+    const { apps, servers } = setup({
+      "https://airtable.com/oauth2/v1/token": (call) => new URLSearchParams(String(call.init.body)).get("grant_type") !== "refresh_token"
+        ? { body: { access_token: "air-1", refresh_token: "r1", expires_in: 3600 } }
+        : down ? { status: 503, body: {} } : { body: { access_token: "air-2", refresh_token: "r2", expires_in: 3600 } },
+      "https://api.airtable.com/v0/meta/whoami": () => ({ body: { email: "a@b.test" } }),
+      "https://api.airtable.com/v0/bases": (call) => (header(call, "authorization") === "Bearer air-2" ? { body: { bases: [] } } : { status: 401, body: { error: "AUTHENTICATION_REQUIRED" } }),
+    }, { airtable: { clientId: "aid", clientSecret: "as" } });
+    await signIn(apps, "airtable");
+    const failed = await apiCall(apps, servers, "/v0/bases");
+    expect(failed.content[0]!.text).toContain("Try again in a minute");
+    expect(failed.content[0]!.text).not.toContain("reconnect");
+    down = false;
+    expect((await apiCall(apps, servers, "/v0/bases")).content[0]!.text).toMatch(/^HTTP 200/u);
+  });
+
   it("marks a dead refresh token for a reconnect when the background renewal meets it", async () => {
     const { apps, tick } = setup({
       "https://api.dropboxapi.com/oauth2/token": (call) => new URLSearchParams(String(call.init.body)).get("grant_type") === "refresh_token"
