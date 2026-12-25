@@ -290,7 +290,7 @@ export function withAntigravityHome(environment: NodeJS.ProcessEnv, home: string
 export async function antigravityProfileAuthenticated(profile: Pick<AntigravityProfile, "tokenPath"> & Partial<Pick<AntigravityProfile, "legacyTokenPath">>): Promise<boolean> {
   await ensureAntigravitySignIn(profile).catch(() => "none");
   const state = await antigravityTokenState(profile.tokenPath);
-  return state === "durable" || state === "short-lived" || state === "unreadable";
+  return state === "durable" || state === "short-lived" || state === "busy";
 }
 
 interface PendingRpc {
