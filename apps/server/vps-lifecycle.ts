@@ -79,7 +79,7 @@ export function createVpsLifecycleManager(deps: VpsLifecycleDeps) {
   const retries = deps.retryMs ?? [60_000, 300_000];
   const busyRetryMs = deps.busyRetryMs ?? 30_000;
   const coalesceMs = deps.coalesceMs ?? 1000;
-  let initialized = false, closed = false, blocked = false, durable = true, revision = 0, saved = 0;
+  let initialized = false, closed = false, blocked = false, durable = true, revision = 0, saved = 0, failedSaves = 0;
   let timer: ReturnType<typeof setTimeout> | undefined, saveTimer: ReturnType<typeof setTimeout> | undefined, saving: Promise<void> | undefined;
   const commands: Array<() => void> = [];
   const active = new Set<Promise<void>>();
@@ -92,6 +92,7 @@ export function createVpsLifecycleManager(deps: VpsLifecycleDeps) {
   };
   const dirty = () => {
     revision += 1;
+    failedSaves = 0;
     saveIn(coalesceMs);
   };
   async function flush(): Promise<void> {
@@ -107,7 +108,15 @@ export function createVpsLifecycleManager(deps: VpsLifecycleDeps) {
           saved = checkpoint;
         }
         durable = true;
-      } catch (error) { durable = false; deps.failed?.(undefined, error, null); saveIn(busyRetryMs); throw error; }
+        failedSaves = 0;
+      } catch (error) {
+        durable = false;
+        const delay = retries[failedSaves];
+        failedSaves += 1;
+        if (delay !== undefined) saveIn(delay);
+        deps.failed?.(undefined, error, delay ?? null);
+        throw error;
+      }
     };
     saving = write().finally(() => { saving = undefined; });
     return saving;
