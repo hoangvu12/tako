@@ -15,7 +15,6 @@ function windowsApp() {
   temporaryDirectories.push(appOutDir);
   const resources = path.join(appOutDir, "resources");
   const files = [
-    "cloudflared/cloudflared.exe",
     "duckdb/node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll",
     "duckdb/node_modules/onnxruntime-common/package.json",
     "duckdb/node_modules/@duckdb/node-api/package.json",
@@ -36,7 +35,7 @@ const tree = (directory) => fs.readdirSync(directory, { recursive: true, withFil
   .sort();
 
 describe("Windows package trim", () => {
-  it("leaves out cloudflared and the voice runtime", async () => {
+  it("leaves out the voice runtime", async () => {
     const { resources } = windowsApp();
     await trimWindowsPackage(resources, true);
     expect(tree(resources)).toEqual([

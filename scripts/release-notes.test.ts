@@ -51,7 +51,6 @@ describe("release notes", () => {
     expect(body.indexOf("### Phone app")).toBeLessThan(body.indexOf("### CLI"));
     expect(body).toContain("| Android phone | [Tako.apk]");
     expect(body).toContain("[tako.tgz](https://github.com/hoangvu12/tako/releases/download/v0.2.32/tako.tgz)");
-    expect(body).toContain("docker pull ghcr.io/hoangvu12/tako:v0.2.32");
     expect(body).toContain("`tako update`");
     expect(body).not.toContain("—");
   });

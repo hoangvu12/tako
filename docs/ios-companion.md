@@ -32,9 +32,7 @@ The first version includes:
 
 - QR-first pairing from desktop **Settings → Remote access**, with the computer name
   confirmed on the iPhone before it connects.
-- Hosted HTTPS for the default QR after the desktop owner enables it, with
-  dedicated Tailscale and trusted-local QR routes only after an explicit
-  choice.
+- Tailscale and trusted-local QR routes, each after an explicit choice.
 - Nearby computers, a manual address, and a six-digit code under **Other ways
   to connect** when the QR path is unavailable.
 - Secure per-device trust, device listing, and revocation.
@@ -55,16 +53,13 @@ The first version includes:
 Alerts show in the app while it is open. Once the app is in the background or
 closed, the workspace sends a push instead (see [Phone push](phone-push.md)),
 which needs the app's APNs and FCM keys on the workspace.
-Voice and App Store release automation are not part of this version. The optional hosted transport connects
-to the user's own computer; it is not a cloud transcript store and cannot wake
-a terminated iOS app.
+Voice and App Store release automation are not part of this version.
 
 The Mac must be running Tako and must not be asleep. Desktop
 **Settings → Remote access** offers an off-by-default **Keep this computer awake**
 switch that prevents system sleep while device access is on; the display may
 still turn off. A sleeping or powered-off computer cannot receive phone
-requests or run its local routines, including through the optional hosted
-transport.
+requests or run its local routines.
 
 ## Markdown
 
@@ -86,17 +81,9 @@ of this version.
 
 ```text
  iPhone (pairing trust in Keychain; credential plaintext only while editing)
-       │                         │
-       │ trusted LAN/Tailscale   │ optional hosted HTTPS
-       ▼                         ▼
- sidecar :8810          Cloudflare Tunnel (outbound connector)
-                                 │
-                                 ▼
-                        guardian gateway 127.0.0.1:8812
-                                 │ exact per-launch socket/pipe
-                                 └──────────────┐
-                                                ▼
- companion sidecar (pairing auth, default-deny allowlist,
+            │ trusted LAN/Tailscale
+            ▼
+ companion sidecar :8810 (pairing auth, default-deny allowlist,
  response/SSE scrubbing, authenticated endpoint refresh;
  credential ciphertext only)
             │ loopback only
@@ -119,7 +106,6 @@ There are three deliberately separate trust surfaces:
 | Harness | `127.0.0.1:8799` | Existing app API; remains loopback-only |
 | Companion | `0.0.0.0:8810` | Paired native devices; authenticated and allowlisted |
 | Companion control | `127.0.0.1:8811` | Start pairing, cancel pairing, list devices, revoke |
-| Hosted gateway | `127.0.0.1:8812` | Guardian-owned route to one exact sidecar generation |
 
 The desktop app owns the sidecar lifecycle through
 `apps/desktop/companion.mjs`. The renderer only receives narrow IPC operations; it
@@ -161,21 +147,18 @@ Nearby discovery uses Bonjour and direct LAN traffic. Use it only on a network
 you trust.
 
 Choosing a nearby computer or manually entering a LAN address is therefore an
-explicit fallback. Once the app is using a hosted or Tailscale route,
-automatic reconnection stays within those protected transports. Moving back to
+explicit fallback. Once the app is using a Tailscale route,
+automatic reconnection stays within that protected transport. Moving back to
 direct LAN requires choosing that computer or address again.
 
 ### Tailscale
 
 Tailscale is an optional route away from home and on Wi-Fi networks that
-isolate clients. In desktop **Settings → Remote access**, the primary card remains
-**Secure HTTPS pairing — Recommended**. The separate **Tailscale pairing**
-card is only for people who already use Tailscale. Install or open Tailscale
-on both devices, sign in to the same tailnet, leave MagicDNS enabled, and
-choose **Turn on device access & check** followed by **Pair over Tailscale**.
-That first action explicitly starts Remote access so the phone has a listener
-to reach. Tako then places the computer's MagicDNS name in that
-dedicated QR; it never silently replaces the default hosted HTTPS route.
+isolate clients. Install or open Tailscale on both devices, sign in to the same
+tailnet and leave MagicDNS enabled. In the desktop's phone settings, open
+**Advanced**, turn on **Remote access** so the phone has a listener to reach,
+and choose **Pair** beside **Tailscale**. Tako then places the computer's
+MagicDNS name in the QR.
 Manual entry remains available as a fallback.
 
 The URL is still `http`, but the path is encrypted and authenticated by
@@ -186,53 +169,13 @@ and `ios/project.yml` narrowly allows insecure HTTP for `ts.net` subdomains.
 Tailscale is optional. The direct path does not use a Tako-operated
 relay or create a cloud copy of local transcript data.
 
-### Optional hosted HTTPS
-
-In desktop **Settings → Remote access**, **Use your phone anywhere** accepts a
-passwordless email code and provisions one HTTPS address for that computer.
-This desktop sign-in is only for hosted HTTPS. The iPhone never signs in; it
-trusts the computer through the same pairing QR. Nearby, manual, and Tailscale
-connections continue to work without an account.
-
-The desktop runs an outbound connector to Cloudflare, so no inbound router
-configuration or Tailscale installation is required. The hosted address is
-included in a pairing invitation only after it is ready. The default setup
-waits for that HTTPS address instead of silently substituting Tailscale;
-Tailscale pairing remains an explicit choice in its own optional card.
-
-The address is held only while something needs it. The desktop creates it
-when you sign in, choose Retry, or start pairing (a few seconds under the
-"Creating secure remote access" spinner), keeps it while any phone or desktop
-is paired, and gives it back one to four hours after Remote access shows
-nothing paired and no pairing open. The next pairing gets the same address
-back. If no HTTPS address is free, the panel says when to try again, and
-Wi-Fi or Tailscale pairing still works.
-
-Cloudflare terminates and proxies the encrypted connection to the connector.
-The Tako control plane stores account and installation metadata plus
-opaque tunnel/DNS identifiers in D1, but not bots, transcripts, approvals,
-screen frames, pairing tokens, or connector tokens. See `docs/ios-privacy.md`
-for data and deletion details.
-
-The connector does not point at the reusable LAN port. Electron launches one
-private sidecar socket (or Windows pipe) and a guardian that owns both the
-fixed loopback gateway and `cloudflared`. If Electron or that sidecar exits,
-the guardian first makes forwarding unavailable, confirms the connector is
-dead, and only then releases the gateway. Another process that later binds a
-local port cannot inherit the public route.
-
-The hop from this computer to Cloudflare runs on the home upload,
-uncompressed, so the sidecar gzips JSON replies of 1 KB or more on that
-private socket when the phone accepts gzip. The event stream, file downloads
-and the LAN port are sent as they always were.
-
 ## Pairing and device security
 
 1. On the Mac, open **Settings → Remote access** and choose **Pair a phone**. The app
    starts device access as part of setup.
 2. On the iPhone, choose **Connect my computer** and scan the QR.
-3. Confirm the computer name and the displayed transport — **HTTPS connection**,
-   **Tailscale connection**, or **Trusted local connection**. The phone stores
+3. Confirm the computer name and the displayed transport — **Tailscale connection** or
+   **Trusted local connection**. The phone stores
    its trust securely in Keychain; no iPhone account is required. A camera QR
    also pins that computer's public credential-encryption key. Manual and old
    pairings can still chat, but must scan a fresh QR before entering a key on
@@ -249,17 +192,16 @@ one computer deletes only that computer's Keychain credential from the phone.
 An app upgrade migrates the previous single saved pairing automatically.
 
 The Mac must remain awake with Tako running for chats, approvals, and
-routines to work, including through hosted HTTPS or Tailscale.
+routines to work, including through Tailscale.
 
 After pairing, the phone periodically reads the authenticated, sidecar-owned
 `GET /api/companion/endpoints` snapshot. This lets an existing phone learn a
-new hosted address—or its withdrawal—without another pairing ceremony. The
+new address without another pairing ceremony. The
 route never reaches the harness and returns only the computer name plus a
 bounded list of connection origins.
 
 A Tako account is not required for nearby, manual, or Tailscale
-connections. Only the desktop owner signs in when enabling the optional hosted
-HTTPS route; the iPhone always uses the same QR trust flow.
+connections.
 
 ### Secure credential entry
 
@@ -275,7 +217,7 @@ private JWK inside its operating-system-encrypted credential document. Only the
 and pins that point with the connection; manual and older pairings remain fully
 usable for chat but cannot submit a credential until they scan a fresh QR.
 
-Credential submission is enabled only while the phone is using hosted HTTPS or
+Credential submission is enabled only while the phone is using HTTPS or
 a Tailscale route. Local and Bonjour chat pairing still work as before, but
 their cleartext HTTP transport would expose the reusable device token to anyone
 who could observe that Wi-Fi network, so the app directs the user to finish the
@@ -337,7 +279,7 @@ Allowed in the first release:
   phone speaks RFB over the relay. Hand back closes the viewer and releases
   the lease, and so does backgrounding the app.
 - A phone paired with the server directly (`tako serve` behind
-  Tailscale Serve or a tunnel, no sidecar) drives the Local VM the same way,
+  Tailscale Serve or a proxy, no sidecar) drives the Local VM the same way,
   but the join answers it with the server's own authenticated desktop proxy
   (`/api/desktop-viewer/local/<target>/websockify`), bound to its control
   lease, and the VNC password; never the loopback address. The proxy re-checks
@@ -414,7 +356,6 @@ apps/companion/
   src/routes.ts       device-facing allowlist
   src/devices.ts      pairing and token registry
   src/proxy.ts        HTTP/SSE forwarding and scrubbing
-  src/origin.ts       private per-launch hosted origin listener
   src/control.ts      loopback-only control plane
   src/mdns.ts         Bonjour advertisement
 ```

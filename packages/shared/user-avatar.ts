@@ -49,13 +49,6 @@ export function plainAvatarChoice(choice: UserAvatarChoice | null, hasPhoto: boo
   return choice;
 }
 
-/** A fresh seed for Shuffle and the suggestions: 8 base-36 characters. */
-export function newAvatarSeed(random: () => number = Math.random): string {
-  let seed = "";
-  for (let i = 0; i < 8; i++) seed += Math.floor(random() * 36).toString(36);
-  return seed;
-}
-
 function hash(text: string): number {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }

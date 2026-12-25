@@ -73,9 +73,8 @@ export function pinnedCircleThreadListVisible(
 
 export function partitionSidebarBots<T extends SidebarBot>(
   bots: T[],
-  options?: { welcoming?: string | null },
 ) {
-  const visible = bots.filter((bot) => !bot.hidden && !bot.sidebarHidden && bot.id !== options?.welcoming);
+  const visible = bots.filter((bot) => !bot.hidden && !bot.sidebarHidden);
   const pinnedBots = visible.filter((bot) => Boolean(bot.pinned));
   const pinnedIds = new Set(pinnedBots.map((bot) => bot.id));
   const unsectionedChief = visible.find((bot) => bot.chiefOfStaff && !bot.section && !pinnedIds.has(bot.id)) ?? null;

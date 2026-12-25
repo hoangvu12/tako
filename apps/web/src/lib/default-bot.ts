@@ -86,24 +86,6 @@ export function introAsksOffered(ai: "own" | "backup" | "none"): boolean {
   return ai !== "none";
 }
 
-let welcoming: string | null = null;
-const welcomingListeners = new Set<() => void>();
-
-/** The Tako being introduced (its first-launch card, or the first run's Chief screen): kept out of the sidebar and
- * its chat says nothing yet, until it lands. */
-export function setWelcomingBot(id: string | null): void {
-  if (welcoming === id) return;
-  welcoming = id;
-  for (const listener of welcomingListeners) listener();
-}
-
-export function useWelcomingBot(): string | null {
-  return useSyncExternalStore((listener) => {
-    welcomingListeners.add(listener);
-    return () => welcomingListeners.delete(listener);
-  }, () => welcoming, () => null);
-}
-
 let staged: string | null = null;
 
 /** The bot whose first messages arrive one at a time, as a first run lands in its chat; null once they have. */

@@ -91,55 +91,6 @@ const isWorking = (task: Pick<Task, "activity" | "busy">): boolean => task.activ
 const isWaitingOnTeammate = (task: Pick<Task, "waitingForTeammates">): boolean =>
   task.waitingForTeammates === true;
 
-const demandsAttention = (task: ThreadRowTask, activeId: string) =>
-  task.threadId === activeId || task.activity === "waiting-on-you" || isWorking(task) || isWaitingOnTeammate(task) || Boolean(task.queued) || Boolean(task.unread);
-
-export function partitionHelperThreads<T extends ThreadRowTask>(tasks: T[], activeId: string, query = "", folders: BotProject[] = []): { own: T[]; helpers: T[] } {
-  if (query.trim()) return { own: tasks, helpers: [] };
-  const own: T[] = [];
-  const helpers: T[] = [];
-  for (const task of tasks) {
-    const filed = folders.some((folder) => folder.id === task.projectId);
-    const helper = Boolean(task.openedBy) && task.pinned !== true && !filed && !demandsAttention(task, activeId) &&
-      !task.closedBy && !isArchived(task) && !isSnoozed(task);
-    (helper ? helpers : own).push(task);
-  }
-  return { own, helpers };
-}
-
-export function visibleSidebarThreads<T extends ThreadRowTask>(tasks: T[], activeId: string, query = "", folders: BotProject[] = [], showAll = false): T[] {
-  const needle = query.trim().toLowerCase();
-  if (needle) {
-    return tasks.filter((task) => task.title.toLowerCase().includes(needle) || folders.some((folder) => folder.id === task.projectId && folder.name.toLowerCase().includes(needle)));
-  }
-  if (showAll) return tasks;
-  let open = 0;
-  return orderedThreadList(tasks).filter((task) => {
-    if (task.pinned === true) return true;
-    if (isArchived(task)) return task.threadId === activeId;
-    return task.closedBy || isSnoozed(task)
-      ? demandsAttention(task, activeId)
-      : open++ < 6 || demandsAttention(task, activeId);
-  });
-}
-
-export const nextSnoozeExpiry = (tasks: readonly Pick<Task, "snoozedUntil">[], now = Date.now()): number | undefined =>
-  tasks.reduce<number | undefined>((soonest, task) => {
-    const until = task.snoozedUntil;
-    return until !== undefined && until > 0 && until > now ? Math.min(soonest ?? Number.POSITIVE_INFINITY, until) : soonest;
-  }, undefined);
-
-export function useSnoozeExpiry(tasks: readonly Pick<Task, "snoozedUntil">[]): void {
-  const [tick, rerender] = useState(0);
-  const next = nextSnoozeExpiry(tasks);
-  useEffect(() => {
-    if (next === undefined) return;
-    // setTimeout treats delays above 2^31-1 ms as ~0, so distant deadlines are rechecked in bounded chunks.
-    const id = window.setTimeout(() => rerender((count) => count + 1), Math.max(1, Math.min(2_147_483_647, next - Date.now() + 1)));
-    return () => window.clearTimeout(id);
-  }, [next, tick]);
-}
-
 export function useRelativeNow(): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

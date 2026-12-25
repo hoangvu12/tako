@@ -27,21 +27,21 @@ const FULL = "skills+voice+x+team";
  * either: lock a saving in by lowering the number. A Chief's list is longer
  * than another bot's only by the Chief-only names in find_tool's description. */
 const BUDGET_BASELINE: Record<string, number> = {
-  "default": 9966,
-  "voice": 10722,
-  "skills": 9993,
-  "skills+voice": 10749,
-  "non-chief": 9893,
-  "voice+non-chief": 10649,
-  "skills+non-chief": 9920,
-  "skills+voice+non-chief": 10676,
-  "skills+voice+x": 10827,
-  "skills+voice+x+team": 10827,
-  "default+legacy-switches": 9966,
-  "default+tako": 10018,
-  "skills+voice+tako": 10801,
-  "default+no-computer-pick": 9949,
-  "default+opened": 9811,
+  "default": 11059,
+  "voice": 11815,
+  "skills": 11086,
+  "skills+voice": 11842,
+  "non-chief": 10986,
+  "voice+non-chief": 11742,
+  "skills+non-chief": 11013,
+  "skills+voice+non-chief": 11769,
+  "skills+voice+x": 11920,
+  "skills+voice+x+team": 11920,
+  "default+legacy-switches": 11059,
+  "default+tako": 11111,
+  "skills+voice+tako": 11894,
+  "default+no-computer-pick": 11042,
+  "default+opened": 10904,
 };
 
 type RpcAnswer = { id: number; result?: { tools?: unknown[]; content?: Array<{ text: string }>; isError?: boolean }; error?: { code: number; message: string } };
@@ -181,7 +181,7 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
 
   it("keeps the same hot tools whatever the role and features, plus voice notes for a bot with a voice", () => {
     const hotOf = (name: string) => toolsOf(wires[name]!).slice(0, -2).map((tool) => tool.name);
-    const hot = (voice: boolean) => ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "confirm_purchase", "request_credential", "use_secret", ...(voice ? ["send_voice_note"] : []), "list_devices"];
+    const hot = (voice: boolean) => ["set_status", "send_message", "assignment_status", "list_bots", "run_tako_script", "list_threads", "confirm_purchase", "request_credential", "use_secret", ...(voice ? ["send_voice_note"] : []), "list_devices"];
     for (const name of Object.keys(PROFILES)) expect(hotOf(name), name).toEqual(hot(PROFILES[name]!.TAKO_VOICE_NOTES === "1"));
   });
 

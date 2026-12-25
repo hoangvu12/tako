@@ -15,7 +15,7 @@ export async function callDocumentTool(name: string, args: Json, context: ToolCa
     method: "POST",
     body: JSON.stringify({ ...args, action: ACTIONS[name] }),
   });
-  return ok ? { text: String(body.text ?? "Done.") } : { text: String(body.error ?? "The document could not be saved. Try again shortly."), isError: true };
+  return ok ? { text: String(body.text ?? "Done."), structured: body.data as Json | undefined } : { text: String(body.error ?? "The document could not be saved. Try again shortly."), isError: true };
 }
 
 const DOCUMENT_ID = { type: "string", pattern: "^d_[0-9a-f]{12}$" };

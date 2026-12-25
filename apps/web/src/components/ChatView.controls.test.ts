@@ -87,16 +87,13 @@ describe("the Simple header", () => {
       const crumb = identity.match(/<button[^>]*data-chathead-crumb="true"[^>]*>([\s\S]*?)<\/button>/)!;
       expect(identity.replace(pill[0], "").replace(crumb[0], "").replace(/<span role="status"[^>]*>[^<]*<\/span>/, "")).not.toMatch(/<(button|a|span)[\s>]/);
       expect(pill[1]).toContain(">Pepper</span>");
-      expect(pill[1]).not.toContain("data-chathead-elsewhere");
       const group = identity.match(/<div class="([^"]*)" data-chathead-group=""/)!;
       expect(group[1]!.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "bg-composer", "border-[0.5px]", "border-transparent"]));
       expect(pill[0].match(/class="([^"]*)"/)![1]!.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "py-[7.5px]"]));
       expect(crumb[0].match(/class="([^"]*)"/)![1]!.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "py-[7.5px]", "pr-[13.5px]"]));
       // Away from the bot's main conversation, the crumb names the one on screen.
       expect(crumb[1]).toContain("data-chathead-conversation");
-      for (const gone of ["data-chathead-role", "data-background-activity", "data-chathead-back", 'data-testid="chat-more"']) {
-        expect(simple, gone).not.toContain(gone);
-      }
+      expect(simple).not.toContain('data-testid="chat-more"');
     }
   });
 
@@ -160,7 +157,6 @@ describe("glass header", () => {
     const bar = (markup: string) => markup.match(/<div data-glass-bar="top"[^>]*>/)?.[0] ?? "";
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     expect(bar(markup)).toContain('data-glass-fade=""');
-    expect(bar(markup)).not.toContain("before:hidden");
     expect(markup).toMatch(/class="glass-scroller [^"]*" style="scroll-padding-bottom:calc\(/);
   });
 
@@ -174,11 +170,6 @@ describe("glass header", () => {
 });
 
 describe("thread control placement", () => {
-  it("leaves All threads out of the header", () => {
-    const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
-    expect(markup).not.toContain('aria-label="all threads"');
-  });
-
   it("with calls off, offers no call anywhere and keeps the mic in the composer", () => {
     vi.stubEnv("VITE_TAKO_VOICE_CALL", "0");
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
@@ -202,7 +193,6 @@ describe("thread control placement", () => {
   it("keeps the composer inert until the deleted thread's replacement transcript arrives", () => {
     const markup = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, awaitingThreadSnapshot: true } }));
     expect(markup).toMatch(/<textarea[^>]*disabled=""[^>]*aria-busy="true"/);
-    expect(markup).not.toContain("Finish group setup");
   });
   it("updates only a local Claude Code engine from chat", () => {
     const claude = { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude" } as InstanceInfo;

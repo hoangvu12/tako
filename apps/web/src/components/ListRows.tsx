@@ -381,7 +381,7 @@ export function CopyRow({ title, text, copyLabel, multiline = false, ...rest }: 
   );
 }
 
-export function NoteRow({ children, tone, ...rest }: { children: ReactNode; tone?: "warn" | "danger"; "data-sheet-row"?: string }) {
+export function NoteRow({ children, tone, ...rest }: { children: ReactNode; tone?: "warn" | "danger"; "data-sheet-row"?: string; "data-selectable"?: "" }) {
   return (
     <div {...rest} role={tone ? "alert" : undefined} className={rowCls}>
       <div data-row-note="" className={cn("min-w-0 text-[13px] leading-[18px] tracking-[0.015em] [overflow-wrap:anywhere]", tone === "danger" ? "text-danger" : tone === "warn" ? "text-warning" : "text-ink-secondary")}>{children}</div>

@@ -54,13 +54,6 @@ extraResources:
     to: licenses/upstream-Apache-2.0.txt
   - from: third_party/openmausbot/NOTICE
     to: licenses/upstream-NOTICE.txt
-  # cloudflared is distributed under Apache-2.0 as a separate executable.
-  # the upstream OpenMausBot code uses the same full license text; ship another named
-  # copy so the third-party executable's terms remain unambiguous.
-  - from: third_party/openmausbot/OpenMausBot-Apache-2.0.txt
-    to: licenses/cloudflared-LICENSE.txt
-  - from: third_party/cloudflared/README.md
-    to: licenses/cloudflared-README.md
   - from: third_party/hpke-js/core-LICENSE.txt
     to: licenses/hpke-core-LICENSE.txt
   - from: third_party/hpke-js/common-LICENSE.txt
@@ -111,8 +104,6 @@ mac:
   extraResources:
     - from: apps/desktop/resources/Tako Speech.app
       to: Tako Speech.app
-    - from: dist-native/cloudflared/darwin-${arch}/cloudflared
-      to: cloudflared/cloudflared
     # The bots' browser is not in the Mac installer: scripts/pack-browser-part.mjs signs and zips it for the release
     # and pins its size and SHA-256 here; the app downloads and checks it on its first open (apps/server/app-parts.ts).
     - from: dist-native/parts/darwin-${arch}/parts.json
@@ -178,20 +169,15 @@ win:
       to: agent-desktop.exe
     - from: third_party/agent-desktop/LICENSE
       to: licenses/agent-desktop-LICENSE.txt
-    - from: dist-native/cloudflared/win32-x64/cloudflared.exe
-      to: cloudflared/cloudflared.exe
     - from: dist-native/duckdb/win32-x64/node_modules
       to: duckdb/node_modules
   # sha1 dual-signing is obsolete since Windows 7 SHA-2 support; Azure Artifact Signing ignores this list.
   signtoolOptions:
     signingHashAlgorithms: [sha256]
-  signExts: ["!cloudflared.exe"]
 
 nsis:
-  # the app archive inside the installer is packed non-solid with a 1 MB dictionary (app-builder-lib 26
-  # configureDifferentialAwareArchiveOptions), so files that did not change keep their bytes and an update fetches only
-  # what changed.
-  differentialPackage: true
+  # true makes app-builder-lib 26 pack the app archive non-solid with a 1 MB dictionary (configureDifferentialAwareArchiveOptions)
+  differentialPackage: false
   # build/installerSidebar.bmp, uninstallerSidebar.bmp and installerHeader.bmp are picked up
   # by name, but electron-builder 26 shows them only on the assisted installer's pages; oneClick never draws them
   oneClick: true
@@ -216,8 +202,6 @@ linux:
   vendor: Tako
   syncDesktopName: true
   extraResources:
-    - from: dist-native/cloudflared/linux-x64/cloudflared
-      to: cloudflared/cloudflared
     - from: dist-native/browser/linux-x64
       to: browser-engine
     - from: dist-native/duckdb/linux-x64/node_modules
@@ -238,9 +222,19 @@ linux:
 deb:
   packageCategory: utils
   priority: optional
-  # Add the narrow browser policy's parser without replacing Electron's
-  # default shared-library dependencies.
-  fpm: ["--depends", "apparmor"]
+  # This list replaces electron-builder's default one, which lacks libgbm1 and libasound2. Debian 13 and Ubuntu 24.04 have
+  # libasound2 as libasound2t64; it comes first because on Ubuntu 24.04 liboss4-salsa-asound2 also answers to libasound2.
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - xdg-utils
+    - libatspi2.0-0
+    - libsecret-1-0
+    - libgbm1
+    - libasound2t64 | libasound2
+    - apparmor
+  fpm: ["--deb-compression-level", "6"]
   # dpkg can preserve legacy directory modes during an upgrade.
   afterInstall: build/linux-after-install.sh
   afterRemove: build/linux-after-remove.sh
