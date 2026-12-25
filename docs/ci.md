@@ -115,8 +115,10 @@ the throwaway profiles.
 ## App-in-a-browser suites
 
 The suites that read `TAKO_UI_E2E`, such as `scripts/testing/right-side.e2e.test.ts`, open the real app in a browser.
-No workflow sets it, so a green `ready.yml` or `main.yml` says nothing about them: they skip, unless a suite
-finds a browser already installed. Run the ones around a change by hand, on GitHub:
+`main.yml` runs them after a push to `main` that changes the app, in six parts, one suite at a time in each:
+`scripts/testing/browser-suites.ts` finds them and divides them. A suite that is red because of a fault in the app waits
+in its `WAITING_FOR_AN_APP_FIX` and runs nowhere until the fault is fixed. `ready.yml` skips them all, so a green one says
+nothing about them. Run the ones around a change by hand, on GitHub:
 
 ```sh
 gh workflow run check.yml -f ref=<branch> -f command='TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/right-side.e2e.test.ts'

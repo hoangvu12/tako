@@ -3,7 +3,7 @@ import { expect, it } from "vite-plus/test";
 import { closeBrowserSession } from "../../apps/server/browser-engine.ts";
 import { launchVerificationServer, runControlTako } from "../control-tako.ts";
 import { agentBrowser, ensureUiBrowser, sessionEnv } from "./control-tako-ui.ts";
-import { mountPreview } from "./preview-fixture.ts";
+import { mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW } from "./preview-fixture.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1";
 
@@ -52,7 +52,8 @@ const enabled = process.env.TAKO_UI_E2E === "1";
       const { messages } = await fetch(`${fixture.info.url}/api/threads/${bot.activeTaskId}/messages?limit=50`).then(response => response.json());
       return messages.some((message: any) => message.role === "bot" && message.text?.includes("hello from fake acp"));
     }, { timeout: 15_000 }).toBe(true);
-    expect((await browser("console")).messages).not.toEqual(expect.arrayContaining([expect.objectContaining({ type: "error" })]));
+    const errors = ((await browser("console")).messages as { type: string; text: string }[]).filter(({ type, text }) => type === "error" && !text.includes(NO_HOT_RELOAD_IN_A_PREVIEW)).map(({ text }) => text);
+    expect(errors).toEqual([]);
   } finally {
     await closeBrowserSession(tools.binary, env);
     await preview?.close();
