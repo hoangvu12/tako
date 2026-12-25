@@ -32,7 +32,7 @@ import { settledFileStamp } from "./settled-file.ts";
 import { isRemoteMcpServer, mcpServerServes, parseStoredMcpServer } from "./mcp-registry.ts";
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
 import { connectionId, isConnection, withKeys, withoutKeys, type KeyItem } from "./key-items.ts";
-import { liveConfigSchema, liveConfigWithEnv, liveSettingEnv, type LiveConfig } from "./live-config.ts";
+import { voiceConfigSchema, type VoiceConfig } from "./voice/config.ts";
 import { browserEngineConfigSchema, type BrowserEngineConfig } from "./browser/config.ts";
 import { MAX_LOCAL_VM_IDLE_TIMEOUT_MINUTES, MAX_LOCAL_VM_MAX_INSTANCES, MIN_LOCAL_VM_IDLE_TIMEOUT_MINUTES, MIN_LOCAL_VM_MAX_INSTANCES } from "./local-vm-settings.ts";
 export * from "./local-vm-settings.ts";
@@ -334,7 +334,7 @@ const appConfigSchema = z.object({
     model: optionalText,
     fishModel: z.enum(FISH_TTS_MODELS).optional(),
   }).optional(),
-  live: liveConfigSchema.optional(),
+  voice: voiceConfigSchema.optional(),
   /** Non-secret profile details; aboutMe is shared with every bot. `accountName` and `accountFace`: the Tako cloud
    * account's name and avatar last synced from the desktop app so paired phones render the same identity. */
   profile: z.object({ name: optionalText, email: optionalText, aboutMe: z.string().max(24_000).optional(), avatarUrl: z.union([z.literal(""), botAvatarUrlSchema]).optional(), accountName: optionalText, accountFace: accountFaceSchema.nullable().optional() }).optional(),
@@ -415,7 +415,7 @@ export interface AppConfig extends HelperConfig {
   opencodeGo?: { apiKey?: string; providerKeys?: Record<string, string> };
   tts?: { key?: string; fishKey?: string; geminiKey?: string; deepgramKey?: string; cartesiaKey?: string; assemblyAiKey?: string; voice?: string;
     provider?: "elevenlabs" | "fish" | "system" | "chatterbox" | "xai" | "gemini" | "openai" | "deepgram" | "cartesia"; baseUrl?: string; model?: string; fishModel?: FishTtsModel };
-  live?: LiveConfig;
+  voice?: VoiceConfig;
   profile?: { name?: string; email?: string; aboutMe?: string; avatarUrl?: string; accountName?: string; accountFace?: SyncedAccountFace | null };
   mcp?: { callTimeoutMinutes?: number };
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number };
@@ -608,7 +608,7 @@ export function ensureDirs() {
   moveComputerNameToDevices(DATA_DIR);
 }
 
-const RETIRED_SECTIONS = ["box", "decider", "memory"] as const;
+const RETIRED_SECTIONS = ["box", "decider", "memory", "live"] as const;
 const RETIRED_FEATURES = ["suggestions", "suggestionsPerDay"] as const;
 const RETIRED_FILES = ["decider-log", "helper-suggestion.json", "offers.json", "suggestion-goals.md", "memory-upkeep.json", "waking-hours.json", "watch.json", "brief.json"] as const;
 
@@ -689,7 +689,6 @@ export function loadConfig(): AppConfig {
   if (process.env.TAKO_DEEPGRAM_API_KEY !== undefined) cfg.tts.deepgramKey = process.env.TAKO_DEEPGRAM_API_KEY;
   if (process.env.TAKO_CARTESIA_API_KEY !== undefined) cfg.tts.cartesiaKey = process.env.TAKO_CARTESIA_API_KEY;
   if (process.env.TAKO_ASSEMBLYAI_API_KEY !== undefined) cfg.tts.assemblyAiKey = process.env.TAKO_ASSEMBLYAI_API_KEY;
-  cfg.live = liveConfigWithEnv(cfg.live);
   return cfg;
 }
 
@@ -751,12 +750,10 @@ function credentialEnv(patch: Partial<Omit<AppConfig, "threads" | "newBots">>): 
     [patch.tts?.deepgramKey, "TAKO_DEEPGRAM_API_KEY"],
     [patch.tts?.cartesiaKey, "TAKO_CARTESIA_API_KEY"],
     [patch.tts?.assemblyAiKey, "TAKO_ASSEMBLYAI_API_KEY"],
-    [patch.live?.key, "TAKO_OPENAI_LIVE_KEY"],
     [patch.openaiCompat?.url, "OPENAI_COMPAT_URL"],
     [patch.anthropic?.url, "TAKO_ANTHROPIC_API_URL"],
     [patch.openaiCompat?.model, "OPENAI_COMPAT_MODEL"],
     [patch.openaiCompat?.provider, "OPENAI_COMPAT_PROVIDER"],
-    ...liveSettingEnv(patch.live),
   ];
 }
 
@@ -839,7 +836,7 @@ export function saveConfig(
   const storedProfiles = storedBrowserProfilesSchema.safeParse(disk.browserProfiles);
   if (storedProfiles.success) disk.browserProfiles = storedProfiles.data;
   for (const name of RETIRED_SECTIONS) delete disk[name];
-  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "groq", "greenference", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "opencodeGo", "tts", "live", "profile", "mcp", "threads", "context", "localVm", "features", "decisions", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
+  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "groq", "greenference", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "opencodeGo", "tts", "voice", "profile", "mcp", "threads", "context", "localVm", "features", "decisions", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
     const section = checkedPatch[key];
     if (!section) continue;
     const current = jsonObjectSchema.safeParse(disk[key]);

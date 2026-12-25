@@ -45,7 +45,7 @@ beforeAll(async () => {
   await Promise.all([laptop.stop(), server.stop()]);
   inTheOpen(laptop.dataDir, {
     openaiCompat: { url: `${provider.origin}/v1`, key: SHARED, model: "fixture-model" }, groq: { key: LAPTOPS }, anthropic: { url: PRIVATE_ADDRESS, key: PRIVATE },
-    openai: { key: "fixture-openai-key-hhhh" }, tts: { provider: "openai", voice: "alloy" },
+    openai: { key: "fixture-openai-key-hhhh" }, tts: { provider: "openai", voice: "alloy", deepgramKey: "fixture-deepgram-key-iiii" },
   }, { "groq.key": 2_000 }, {
     [ADDED_ID]: { driver: "openai-compat", displayName: "Shared gateway", access: "api", config: { key: ADDED, url: `${provider.origin}/v1`, managedModels: ["fixture-model"] } },
     [ADDED_PRIVATE_ID]: { driver: "openai-compat", displayName: "Laptop gateway", access: "custom", config: { key: ADDED_PRIVATE, url: `${PRIVATE_ADDRESS}/v1` } },
@@ -158,7 +158,7 @@ describe("API keys kept once, on Home", () => {
     expect(await connections(server)).toEqual(["Shared gateway"]);
     const needsHome = { status: 409, body: { error: "Home is offline and has the API key for this. Try again when it's back." } };
     expect(await api(server, "/api/tts/speak", { method: "POST", body: { text: "Hello" } })).toMatchObject(needsHome);
-    expect(await api(server, "/api/live/session", { method: "POST", body: { botId: bots[0]!.id, sdp: "v=0\r\n", client: "web" } })).toMatchObject(needsHome);
+    expect(await api(server, "/api/voice/call/start", { method: "POST", body: { botId: bots[0]!.id, threadId: bots[0]!.threadId, client: "web" } })).toMatchObject({ status: 502, body: { trouble: "network" } });
     for (const { key } of bots) {
       expect(await queues()).toContain(`second-${key}`);
       expect(asked(`second-${key}`)).toEqual([]);

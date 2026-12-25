@@ -104,10 +104,12 @@ describe.skipIf(!enabled)("a Design exported as a PDF", () => {
 
   it("leaves no browser and no file behind when it is done or cancelled", async () => {
     const exportsFolder = join(root, "tmp", "design-exports");
-    const browsers = async () => (await listProcesses())!.filter((one) => userDataDirOf(one)?.startsWith(exportsFolder));
+    const browsers = async (folder = exportsFolder) => (await listProcesses())!.filter((one) => userDataDirOf(one)?.startsWith(folder));
+    const hasStartedABrowser = () => existsSync(exportsFolder) && readdirSync(exportsFolder).some((print) => existsSync(join(exportsFolder, print, "browser")));
+    expect(await browsers(join(root, "viewer"))).not.toEqual([]);
     let isWanted = true;
     const made = saveIn(join(root, "cancelled"), exporter(GLASSES, { format: "pdf", scale: 1 }), () => isWanted);
-    await expect.poll(async () => (await browsers()).length, { interval: 5, timeout: 30_000 }).toBeGreaterThan(0);
+    await expect.poll(hasStartedABrowser, { interval: 5, timeout: 30_000 }).toBe(true);
     isWanted = false;
     expect(await made).toBeNull();
     expect([await browsers(), readdirSync(exportsFolder)]).toEqual([[], []]);

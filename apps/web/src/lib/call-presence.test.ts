@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { endCall, startCall } from "./call";
-import { callInProgress, useReportCallPresence } from "./call-presence";
+import { useReportCallPresence } from "./call-presence";
 
 let root: Root;
 let host: HTMLDivElement;
@@ -21,13 +21,6 @@ afterEach(async () => {
 });
 
 describe("call presence", () => {
-  it("a turn call or a running Live call is a call", () => {
-    expect(callInProgress(null, "idle")).toBe(false);
-    expect(callInProgress("bot-1", "idle")).toBe(true);
-    for (const phase of ["starting", "live", "ending"] as const) expect(callInProgress(null, phase)).toBe(true);
-    for (const phase of ["ended", "failed"] as const) expect(callInProgress(null, phase)).toBe(false);
-  });
-
   it("tells main when a call starts and ends, and says none on mount", async () => {
     const callActive = vi.fn(async () => {});
     (window as unknown as { takoDesktop: unknown }).takoDesktop = { callActive };

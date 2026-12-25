@@ -1,9 +1,10 @@
-App logos for the Connect Apps window. Every mark belongs to its owner and is shown only to name the app a
-person connects.
+App logos for the Connect Apps window and the voice services. Every mark belongs to its owner and is shown only to
+name the app or service a person connects.
 
 - `*.tile.svg` are written by `scripts/gen-app-logos.mjs`: the brand's mark from
   [simple-icons](https://simpleicons.org) (CC0-1.0, see its DISCLAIMER about trademarks) in its brand colour on a
   light tile.
+- `deepgram.svg`, `elevenlabs.svg` and `assemblyai.svg` are written by the same script without a tile.
 - The other `*.svg` are the apps' own bare marks, for apps simple-icons has no mark for.
 
 - `1password.tile.svg`: simple-icons 16.37.0 `1password` (1Password), #145FE4
@@ -32,3 +33,6 @@ person connects.
 - `supabase.tile.svg`: simple-icons 16.37.0 `supabase` (Supabase), #3FCF8E
 - `vercel.tile.svg`: simple-icons 16.37.0 `vercel` (Vercel), #000000
 - `x.tile.svg`: simple-icons 16.37.0 `x` (X), #000000
+- `deepgram.svg`: simple-icons 16.41.0 `deepgram` (Deepgram), #13EF93
+- `elevenlabs.svg`: simple-icons 16.41.0 `elevenlabs` (ElevenLabs), currentColor
+- `assemblyai.svg`: @lobehub/icons-static-svg 1.107.0 `assemblyai-color` (AssemblyAI), MIT

@@ -8,7 +8,7 @@ import { ChatBusyContext } from "@/components/MessageActions";
 import { localSystemVoiceActive } from "@/lib/local-voice";
 import { computerStartLine, useScreensWhile } from "@/lib/computer-start";
 import { useCaptionChrome } from "@/components/DesktopCapabilities";
-import { api, currentTaskBot, shownTranscript, useStore, openThread, visibleMessages, type Bot, type ConfigStatus, type InstanceInfo, type Message } from "@/state/store";
+import { api, currentTaskBot, shownTranscript, useStore, visibleMessages, type Bot, type ConfigStatus, type InstanceInfo, type Message } from "@/state/store";
 import { ChatRowsContext, hiddenChatRow, MessagesList, type ChatRows, type ChatShows } from "./ChatRows";
 import { codexUsageLimitReached } from "../../../../packages/shared/codex-usage-limit";
 import { ComposerNoticeSlot } from "./ComposerNoticeSlot";
@@ -57,8 +57,7 @@ import { LiveConnectionStrip } from "./LiveConnectionStrip";
 import { ChatMoreMenu } from "./ChatMoreMenu";
 import { useChatFindRequests } from "@/lib/chat-find";
 import { CallOverlay } from "./CallView";
-import { LiveCallBar } from "./LiveCallBar";
-import { LiveCallChip } from "./LiveCallPill";
+import { CallElsewhere, CallInName, CallOnMessageBox } from "./voice/call/places";
 import { effectivePlace } from "@/lib/place";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
@@ -467,11 +466,13 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
         <div data-chathead-row className={cn("relative items-center justify-between", phone ? "flex gap-2" : HEAD_COLUMNS)}>
         <FrameReadout />
         <div data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1 justify-center" : "col-start-2 justify-self-center")} style={headerNoDragStyle}>
-          <ChatHeadPill
-            bot={bot}
-            avatar={{ state: "idle", motion: mascotMotion?.kind ?? "none", motionKey: mascotMotion?.nonce ?? 0, animated: false }}
-            onToggle={botPanel.toggle}
-          />
+          <CallInName bot={bot}>
+            <ChatHeadPill
+              bot={bot}
+              avatar={{ state: "idle", motion: mascotMotion?.kind ?? "none", motionKey: mascotMotion?.nonce ?? 0, animated: false }}
+              onToggle={botPanel.toggle}
+            />
+          </CallInName>
           <ParentThreadShortcut bot={bot} />
           <span role="status" className="sr-only" data-chathead-status>{bot.busy ? t("sidebar.preview.working") : ""}</span>
         </div>
@@ -480,7 +481,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
           className={cn("mr-[calc(max(var(--caption-room,0px),0.75rem)-0.75rem)] flex shrink-0 items-center gap-2", !phone && "col-start-3 justify-self-end")}
         >
           {phone && <UsageAlert engine={bot.modelSelection?.instanceId} />}
-          {liveCallEnabled() && <LiveCallChip currentBotId={bot.id} onOpen={(botId, threadId) => openThread(dispatch, { botId, threadId }, state)} />}
+          <CallElsewhere bot={bot} />
           {phone && <ChatMoreMenu bot={bot} phoneHeader />}
         </div>
         </div>
@@ -631,7 +632,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
         <div className="pointer-events-auto"><ChatErrorBanner message={error} botId={bot.id} onDismiss={() => dispatch({ type: "error", message: null })} /></div>
         <div className="pointer-events-auto">{canWrite && !trailing?.failures.length && !trailing?.notices.length && <ComposerSignInNotice bot={bot} />}</div>
       </ComposerNoticeSlot>
-      {!besideTheChat && liveCallEnabled() && <LiveCallBar bot={bot} />}
+      {!besideTheChat && <CallOnMessageBox bot={bot} />}
       {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead of={bot} /> : !canWrite ? (
         <ViewOnlyInstead bot={bot} />
       ) : (
