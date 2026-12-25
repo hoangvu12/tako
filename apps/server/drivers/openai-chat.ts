@@ -386,9 +386,10 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
   // models that refused a picture, per run: the next run asks again (a provider's refusal can be passing, a model can gain sight)
   const imagesRefused = new WeakMap<SendTurnInput, Set<string>>();
   const contextWindowOf = (model: string) => options.models().options.find((entry) => entry.id === model)?.contextWindow;
+  const modelSeesImages = (model: string) => options.computerUse === true && imageTransportAllowed(options.apiUrl) && (options.imageInput?.(model) ?? true);
   const seesImages = (turn: SendTurnInput, carrier?: ChatBackup) => {
-    const model = turn.model || options.models().default;
-    return imageTransportAllowed(options.apiUrl) && !imagesRefused.get(turn)?.has(carrier?.model ?? model) && (Boolean(carrier) || (options.imageInput?.(model) ?? true));
+    const model = carrier?.model ?? (turn.model || options.models().default);
+    return (carrier ? carrier.seesImages : modelSeesImages(model)) && !imagesRefused.get(turn)?.has(model);
   };
   const messagesFor = (turn: SendTurnInput): OpenAIChatMessage[] => {
     const halves = promptHalves(turn);
@@ -569,6 +570,11 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
               const visible = safeText(hold ? combined.slice(0, -hold) : combined);
               if (visible) emit({ ...base(turn.threadId, turnId), type: "content.delta", streamKind, delta: visible });
             };
+            if (carriesImages(messages) && !seesImages(turn, carrier)) {
+              const requestAt = messages.indexOf(request);
+              retainImages.release(dropImages(messages, request));
+              request = messages[requestAt]!;
+            }
             try {
               const onDelta = (text: string, streamKind: keyof typeof pending) => {
                 streamed = true;
@@ -615,9 +621,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
               // note in place of each picture, and this model gets none for the rest of this run.
               if (!streamed && !abort.signal.aborted && engineRefusedImage(error.message) && carriesImages(messages)) {
                 imagesRefused.set(turn, (imagesRefused.get(turn) ?? new Set<string>()).add(carrier?.model ?? model));
-                const requestAt = messages.indexOf(request);
-                retainImages.release(dropImages(messages, request));
-                request = messages[requestAt]!;
                 console.warn(`${options.driverKind}: ${carrier?.model ?? model} takes no images; resending in words`);
                 continue;
               }
@@ -942,6 +945,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         return complete(messages, model, true, signal, onDelta, tools, undefined, effort, session)
           .then((completion) => ({ ...completion, contextWindow: contextWindowOf(model) }));
       },
+      chatSeesImages: modelSeesImages,
       interruptTurn: (threadId, turnId) => interruptChatTurn(active, threadId, turnId),
       cancelTool: async (threadId, itemId, turnId) => cancelChatTool(active, threadId, itemId, turnId),
       respondToRequest: async (threadId, requestId, decision) =>

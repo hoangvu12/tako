@@ -202,10 +202,10 @@ async function fixture(script: Script, provider: Provider = "openai-compat", api
 }
 
 
-async function backupAi(script: (body: ChatRequest, response: ServerResponse) => void) {
+async function backupAi(script: (body: ChatRequest, response: ServerResponse) => void, model = "backup-model") {
   const seen: ChatRequest[] = [];
   const server = createServer(async (request, response) => {
-    if (request.method !== "POST") { response.setHeader("content-type", "application/json"); response.end('{"data":[{"id":"backup-model","context_length":65536}]}'); return; }
+    if (request.method !== "POST") { response.setHeader("content-type", "application/json"); response.end(JSON.stringify({ data: [{ id: model, context_length: 65_536 }] })); return; }
     let data = "";
     for await (const part of request) data += part.toString();
     const body = JSON.parse(data) as ChatRequest;
@@ -223,8 +223,10 @@ async function backupAi(script: (body: ChatRequest, response: ServerResponse) =>
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
-  return { seen, backup: { name: "Backup fixture", model: "backup-model", complete: instance.adapter.chatCompletion! } };
+  return { seen, backup: { name: "Backup fixture", model, complete: instance.adapter.chatCompletion!, seesImages: instance.adapter.chatSeesImages!(model) } };
 }
+
+const hasPicture = (body: ChatRequest) => body.messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === "image_url"));
 
 function refuse(response: ServerResponse, status: number, message: string) {
   response.writeHead(status, { "content-type": "application/json" });
@@ -322,21 +324,38 @@ describe("falling back mid-turn to the bot's backup AI", () => {
     expect(errors[0]).not.toContain("fixture-model");
   });
 
-  it("offers a backup that takes no pictures one screenshot, not every one", async () => {
+  it("offers a backup that turns out to take no pictures one screenshot, not every one", async () => {
     let shots = 0;
-    const hasPicture = (body: ChatRequest) => body.messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === "image_url"));
     const backup = await backupAi((body, response) => {
       if (hasPicture(body)) return refuse(response, 400, "This model does not support image input");
       if (shots === 2) return answer(response, "Both pages are fine.");
       shots += 1;
       sse(response, [chunk({ tool_calls: [toolCall("audit_screenshot", JSON.stringify({ name: `page ${shots}`, value: "x" }), `shot_${shots}`)] }, "tool_calls")]);
-    });
+    }, "backup-vl");
     const f = await fixture((_body, response) => refuse(response, 402, "Insufficient Balance"));
     await f.start({ approvalMode: "full", chatBackups: () => [backup.backup],
       integrations: { custom: { audit: { ...f.integrations!.custom!.audit!, env: { FIXTURE_EXTRA_TOOLS: "screenshot" } } } } });
     expect(await f.completed()).toMatchObject({ ok: true });
     expect(shots).toBe(2);
     expect(backup.seen.filter(hasPicture)).toHaveLength(1);
+  });
+
+  it("sends a backup that sees no pictures none of the turn's, only words in their place", async () => {
+    const backup = await backupAi((_body, response) => answer(response, "I read it in words."));
+    const f = await fixture((_body, response, round) => round === 1
+      ? sse(response, [chunk({ tool_calls: [toolCall("audit_screenshot", '{"name":"page","value":"x"}', "shot")] }, "tool_calls")])
+      : refuse(response, 402, "Insufficient Balance"));
+    const picture = join(f.directory, "attached.png");
+    const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+    writeFileSync(picture, bytes);
+    await f.start({ model: "llava", approvalMode: "full", chatBackups: () => [backup.backup], images: [{ path: picture, mime: "image/png", bytes: bytes.length }],
+      integrations: { custom: { audit: { ...f.integrations!.custom!.audit!, env: { FIXTURE_EXTRA_TOOLS: "screenshot" } } } } });
+    expect(await f.completed()).toMatchObject({ ok: true });
+    expect(f.requests.filter(hasPicture)).toHaveLength(2);
+    expect(backup.seen.length).toBeGreaterThanOrEqual(1);
+    expect(backup.seen.filter(hasPicture)).toEqual([]);
+    expect(JSON.stringify(backup.seen[0]!.messages)).toContain("The person attached image(s), but this model cannot see images.");
+    expect(JSON.stringify(backup.seen[0]!.messages)).toContain("Screenshot not shown: this model cannot see images.");
   });
 
   it("never falls back on a provider's safety block", async () => {
