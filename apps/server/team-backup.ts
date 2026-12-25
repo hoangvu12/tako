@@ -65,7 +65,7 @@ export function importTeamBackup(store: Store, routines: RoutineManager, input: 
       }, { seedMessages: false });
       bots.push(bot);
       botIds.set(source.key, bot.id);
-      store.patchBot(bot.id, { composio: false, computer: "off", browser: false, autoApprove: false,
+      store.patchBot(bot.id, { composio: false, autoApprove: false,
         // a Chief comes in as Chief only where there is none yet, so the import never demotes one already here
         connectorTools: {}, toolScope: source.toolScope, hidden: source.hidden, chiefOfStaff: source.chiefOfStaff && !chiefTaken(store.bots, bot.id), playbooks: source.playbooks,
         ...(source.helperModel === false ? { helperModel: false } : {}) });

@@ -19,7 +19,7 @@ const HIGHLIGHT_MS = 1600;
 
 const PANELS: Partial<Record<KeyId, () => ReactNode>> = {
   opencodeProviders: () => <OpenCodeProviderKeys />,
-  lmStudio: () => <LmStudioServer heading={false} />,
+  lmStudio: () => <LmStudioServer />,
 };
 
 const EXTRAS: Partial<Record<KeyId, () => ReactNode>> = {

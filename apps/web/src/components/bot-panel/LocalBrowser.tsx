@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import {
-  blankPage, browserHeadline, closeLocalBrowser, keepView, keptKey, keptView, localBrowserFixture, useLocalBrowser,
+  blankPage, browserHeadline, closeLocalBrowser, keepView, keptKey, keptView, localBrowserFixture, shownPagePicture, useLocalBrowser,
 } from "@/lib/local-browser";
 import { usePageVisible } from "@/lib/page-visible";
 import { withBrowserScope } from "@/lib/team-browser";
@@ -38,13 +38,6 @@ function tabsOf(value: unknown): StripTab[] {
   return value.flatMap((tab) => tab && typeof tab === "object" && typeof tab.tabId === "string"
     ? [{ tabId: tab.tabId, title: typeof tab.title === "string" ? tab.title : "", url: typeof tab.url === "string" ? tab.url : "", active: tab.active === true }]
     : []);
-}
-
-/** The page as painted, kept for the next time this view opens. */
-function snapshot(box: HTMLElement | null): string | null {
-  const canvas = box?.querySelector("canvas");
-  if (!canvas || !canvas.width || !canvas.height) return null;
-  try { return canvas.toDataURL("image/jpeg", 0.8); } catch { return null; }
 }
 
 function fixtureTabs(): StripTab[] | null {
@@ -83,17 +76,18 @@ export interface MorphFrom { top: number; left: number; width: number; height: n
  * click on it opens the browser as a tab of its own. What it last showed is kept, so coming back paints at once and goes
  * live after.
  */
-export function LocalBrowserLive({ bot, from, wide, started = false, signIn = null, computerInUse, onClosed, onEnded }: {
+export function LocalBrowserLive({ bot, from, wide, started = false, signIn = null, computerInUse, lastViewHadNoPicture = false, onClosed, onEnded }: {
   bot: Bot; from?: MorphFrom | null; wide: boolean;
   computerInUse?: ComputerInUse;
+  lastViewHadNoPicture?: boolean;
   /** The person started this browser with Start browser, so a browser with nothing open yet shows the start page. */
   started?: boolean;
   /** A sign-in card asked the person to take over this browser. */
   signIn?: { url: string; site: string; nonce: number } | null;
   /** The person closed it. */
   onClosed?: () => void;
-  /** The browser closed while shown (idle, or elsewhere). */
-  onEnded: () => void;
+  /** The browser closed while shown (idle, or elsewhere), or refuses this view with a sentence of its own. */
+  onEnded: (hadPicture: boolean, refusal?: string) => void;
 }) {
   const { state, dispatch } = useStore();
   const scopedThread = computerInUse && bot.threadId;
@@ -101,6 +95,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const fixture = localBrowserFixture();
   const [connected, setConnected] = useState(false);
   const [painted, setPainted] = useState(false);
+  const [wasLive, setWasLive] = useState(false);
   const [ownShape, setOwnShape] = useState(COMPUTER_SCREEN_ASPECT);
   const [tabs, setTabs] = useState<readonly StripTab[]>(() => fixtureTabs() ?? (from ? [] : keptView(key).tabs ?? []));
   // the tabs this connection's browser announced: until then a tab id may be the last session's, which it refuses
@@ -122,7 +117,6 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const clientRef = useRef<LiveStreamClient | null>(null);
   const browserControl = useRef<BrowserControl | null>(null);
   const controlRef = useRef<PreviewStreamControl | null>(null);
-  const screenRef = useRef<HTMLDivElement | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const insideRef = useRef<HTMLDivElement | null>(null);
@@ -135,8 +129,8 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const connectedAt = useRef(0);
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
-  const latest = useRef({ onClosed, onEnded });
-  latest.current = { onClosed, onEnded };
+  const latest = useRef({ onClosed, onEnded, painted });
+  latest.current = { onClosed, onEnded, painted };
 
   useEffect(() => () => { browserControl.current?.close(); }, []);
 
@@ -174,14 +168,14 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
         transport: client.transport,
         owned: () => controlRef.current?.controller === "you",
         mine: () => controlRef.current?.owned === true,
-        onTakeStatus: () => {},
+        onTakeStatus: (status) => { if (status === "stale") surfaceRef.current?.showNotice(t("browser.control.stale", { name: bot.name })); },
         onError: setError,
         onHalted: () => setError(t("browser.input.tooSlow")),
       });
       created.keep(keepNow.current);
       browserControl.current = created;
     }
-  }, []);
+  }, [bot.name]);
   useEffect(() => { browserControl.current?.keep(signInOpen || Boolean(signIn)); }, [signInOpen, signIn]);
   useEffect(() => {
     if (!signIn || !connected || signInHandled.current === signIn.nonce) return;
@@ -222,9 +216,9 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
     } else if (message.type === "url" && typeof message.url === "string") {
       setNav((current) => ({ ...current, url: message.url as string }));
     } else if (message.type === "history") {
-      setNav((current) => ({ ...current, canGoBack: message.canGoBack === true, canGoForward: message.canGoForward === true }));
+      setNav((current) => ({ ...current, canGoBack: message.canGoBack === true, canGoForward: message.canGoForward === true, loading: message.loading === true }));
     } else if (message.type === "asleep") {
-      latest.current.onEnded();
+      latest.current.onEnded(latest.current.painted);
     }
   }, [key, botActed]);
 
@@ -235,12 +229,13 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
     return () => clearTimeout(timer);
   }, [picked]);
 
-  // Leaving the tab, closing the panel or switching bots keeps the last picture for the next open. A layout cleanup runs
-  // before the page's own surface lets go of its canvas.
-  useLayoutEffect(() => () => {
-    const kept = snapshot(screenRef.current);
+  const keepPicture = useCallback(() => {
+    const kept = shownPagePicture();
     if (kept) keepView(key, { frame: kept });
   }, [key]);
+  // Leaving the tab, closing the panel or switching bots keeps the last picture for the next open. A layout cleanup runs
+  // before the page's own surface lets go of its canvas.
+  useLayoutEffect(() => keepPicture, [keepPicture]);
 
   // Start browser: the pill grows into the frame, sliding down to its place while the frame opens around it. Once, on mount.
   const openedFrom = useRef(from);
@@ -269,7 +264,9 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const headline = browserHeadline({ busy: bot.busy === true, turnStartedAt: bot.turnStartedAt ?? undefined, actedAt, working: fixture?.working });
   const words = computerInUse ? t("computer.botUsing", { name: bot.name, computer: computerInUse.name })
     : headline === "browsing" ? t("localBrowser.browsing", { name: bot.name }) : t("localBrowser.open");
-  const lastFrame = keptView(key).frame ?? frame;
+  const noAnswer = lastViewHadNoPicture && !wasLive;
+  const lastFrame = noAnswer ? null : keptView(key).frame ?? frame;
+  const connecting = <><Loader2 size={14} aria-hidden="true" className="motion-safe:animate-spin" />{t("browser.panel.connecting")}</>;
 
   const select = (tab: StripTab) => { setPicked(tab.tabId); if (!send({ type: "tabSelect", tabId: tab.tabId })) setPicked(null); };
   const closeTab = (tab: StripTab) => {
@@ -299,7 +296,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
               if (url) send({ type: "navigate", url });
               else if (text.trim()) setError(t("browser.panel.enterAddress"));
             }} />
-          <div ref={screenRef} data-local-browser-page="" style={computerInUse && { aspectRatio: String(ownShape) }}
+          <div data-local-browser-page="" style={computerInUse && { aspectRatio: String(ownShape) }}
             className={cn("relative m-1 overflow-hidden rounded-[12px] bg-composer", computerInUse ? "max-h-[70dvh]" : phone ? "h-[46dvh] min-h-[300px] max-h-[480px]" : "aspect-[16/10]")}>
             {fixture ? <FixturePage tab={shown.find((tab) => tab.tabId === selected) ?? null} /> : pageVisible ? (
               <div data-local-browser-surface={painted ? "painted" : "waiting"} className={cn("absolute inset-0 flex flex-col transition-opacity duration-150 ease-out", !interactive && "pointer-events-none", !painted && "opacity-0")} inert={!interactive || undefined}>
@@ -313,23 +310,26 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
                   onControl={onControl}
                   onMessage={onMessage}
                   quietNotice={() => { if (!opening.current.quiet) return false; opening.current.quiet = false; return true; }}
-                  onFirstFrame={() => setPainted(true)}
+                  onFirstFrame={() => { setPainted(true); setWasLive(true); }}
                   onViewport={({ width, height }) => setOwnShape(width / height)}
-                  onConnectedChange={(next) => { setConnected(next); if (!next) { setHeard(false); setPainted(false); } if (next) { connectedAt.current = Date.now(); setError(""); } }}
-                  onGone={() => { setConnected(false); latest.current.onEnded(); }}
+                  onConnectedChange={(next) => { setConnected(next); if (!next) { keepPicture(); setHeard(false); setPainted(false); } if (next) { connectedAt.current = Date.now(); setError(""); } }}
+                  onGone={(refusal) => { setConnected(false); latest.current.onEnded(latest.current.painted, refusal); }}
                 />
               </div>
             ) : null}
             {!fixture && !painted && lastFrame && (
               <img src={lastFrame} alt="" aria-hidden="true" data-local-browser-kept="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-contain" />
             )}
+            {!fixture && !painted && lastFrame && wasLive && (
+              <p role="status" className="pointer-events-none absolute inset-x-0 bottom-3 m-0 mx-auto flex w-fit items-center gap-1.5 rounded-xl bg-card px-3 py-2 text-[12px] leading-4 text-ink shadow-lg transition-opacity delay-500 duration-150 starting:opacity-0">{connecting}</p>
+            )}
             {!interactive && (
               <button type="button" data-local-browser-action="open-page" aria-label={t("localBrowser.expand")} onClick={openTab}
                 className="absolute inset-0 z-10 cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-md:cursor-default" />
             )}
-            {!fixture && !connected && !lastFrame && (
+            {!fixture && !painted && !lastFrame && (
               <div className="absolute inset-0 flex items-center justify-center gap-1.5 text-[12px] leading-4 text-ink/[0.56]">
-                <Loader2 size={14} aria-hidden="true" className="motion-safe:animate-spin" />{t("browser.panel.connecting")}
+                {computerInUse && noAnswer ? t("deviceScreen.noAnswer", { name: computerInUse.name }) : connecting}
               </div>
             )}
           </div>

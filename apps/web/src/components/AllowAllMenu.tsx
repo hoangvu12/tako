@@ -22,7 +22,7 @@ export function AllowAllMenu({ covers, run }: AllowAll) {
       ariaLabel={t("approval.allowAll.more")}
       onOpenChange={(open) => setNamedAtOpen(open ? covers : undefined)}
       items={[{ key: "allow-all", label: t("approval.allowAll.action"), subtitle: allowAllNames(named), onSelect: allowNamed }]}
-      triggerClassName={cn(cardPrimary(CARD_BUTTON_MD).className, "w-[26px] rounded-s-none active:[scale:none]! px-0 shadow-[inset_0.5px_0_0_color-mix(in_srgb,currentColor_12%,transparent)] rtl:shadow-[inset_-0.5px_0_0_color-mix(in_srgb,currentColor_12%,transparent)] pointer-coarse:w-11")}
+      triggerClassName={cn(cardPrimary(CARD_BUTTON_MD), "w-[26px] rounded-s-none active:[scale:none]! px-0 shadow-[inset_0.5px_0_0_color-mix(in_srgb,currentColor_12%,transparent)] rtl:shadow-[inset_-0.5px_0_0_color-mix(in_srgb,currentColor_12%,transparent)] pointer-coarse:w-11")}
       renderTrigger={() => <ChevronDown size={12} aria-hidden="true" />}
     />
   );

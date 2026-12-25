@@ -17,6 +17,7 @@ function computer(change: Partial<ComputerToolsDeps<ComputerTurn>> = {}) {
   const tools = createComputerTools<ComputerTurn>({
     desktopTools: DESKTOP_TOOLS,
     target: () => ({ call: async (name, args) => { reached.push([name, args]); return words(`typed ${String(args.text)}`); } }),
+    whyNoTarget: () => NO_COMPUTER,
     browser: async (_turn, name, args) => { reached.push([name, args]); return words("page"); },
     refusal: async () => null,
     withSecrets: async (_turn, args) => JSON.parse(JSON.stringify(args).replaceAll("{{key}}", "s3cret")) as Record<string, unknown>,
@@ -25,7 +26,7 @@ function computer(change: Partial<ComputerToolsDeps<ComputerTurn>> = {}) {
     used: () => {},
     ...change,
   });
-  return { reached, call: (name: string, args: Record<string, unknown>) => tools.call(TURN, name, args, new AbortController().signal) };
+  return { reached, endScripts: tools.endScripts, call: (name: string, args: Record<string, unknown>) => tools.call(TURN, name, args, new AbortController().signal) };
 }
 
 describe("a bot's calls on a computer", () => {

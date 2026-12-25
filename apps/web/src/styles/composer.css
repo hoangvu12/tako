@@ -150,6 +150,18 @@
   to { opacity: 0; }
 }
 
+.dictation-pill {
+  animation: dictation-pill-in 180ms var(--composer-glyph-ease);
+}
+@keyframes dictation-pill-in {
+  from { clip-path: inset(0 0 0 calc(100% - 28px) round 999px); }
+  to { clip-path: inset(0 round 999px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dictation-pill { animation-name: composer-glyph-fade; }
+}
+:root[data-reduced-motion="true"] .dictation-pill { animation-name: composer-glyph-fade; }
+
 /* voice input's waveform and line fade in where the field was; the field comes back at once */
 .composer-voice {
   transition: opacity 120ms ease-out;

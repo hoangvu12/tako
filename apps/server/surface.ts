@@ -1,11 +1,12 @@
 import type { Surface } from "../../packages/shared/wire.ts";
 import { canWorkOnCloud, type CloudEngine } from "../../packages/shared/cloud-computer.ts";
+import { onlyComputer } from "../../packages/shared/computers.ts";
 import { canUseMcpServer } from "../../packages/shared/tool-scope.ts";
 import { placeRowText, type PlaceRow, type PlaceSource } from "../../packages/shared/place-view.ts";
 export type { Surface, PlaceSource };
 
-/** The bot's "Works on" setting; undefined = Auto. */
-export type Destination = Surface | "off" | undefined;
+export type Destination = "cloud" | "local" | "off" | undefined;
+export const destinationOf = (setting: string | undefined): Destination => setting === "off" ? "off" : onlyComputer(setting)?.place;
 
 export type ComputerWant = "cloud" | "vm" | "local" | "off" | undefined;
 
@@ -44,15 +45,10 @@ export function computerKindForResource(resource: string): ComputerKind | undefi
   if (resource.startsWith("computer:vps:")) return "vps";
 }
 
-const NO_BROWSER_NOTE =
-  " This bot is set to work in the built-in browser, but the built-in browser is switched off in App Settings, so you have no browser and no computer this turn: say so instead of guessing.";
-
-const OFF_NOTE =
-  " This bot's \"Works on\" setting is Off, so no computer or built-in browser is mounted this turn. Everything else works (automations, waits, memory, connected apps, teammates, files you make here): do the job with those, and look for a file of theirs there first (mail attachments, connected drives and notes, earlier chats). Only a step that needs a screen, a shell or a file found nowhere else is out: finish everything else now, give the person that step's exact command or clicks, and ask for the rest in one plain sentence (attach the file here, or turn on Works on in this bot's settings).";
-
-/** Off for an engine that has its own shell in the bot's working folder: that shell stays, only places are off. */
-const OFF_NOTE_ENGINE_SHELL =
-  " This bot's \"Works on\" setting is Off, so no computer or built-in browser is mounted this turn. Your own shell and files in your working folder still work: write, run and test code there and show the real output, never say you cannot run code. Everything else works too (automations, waits, memory, connected apps, teammates, files you make here). Look for a file of theirs in mail attachments, connected drives and notes first. Only a step that needs a screen, a website or a file of theirs found nowhere you can reach is out: finish everything else now, give the person that step's exact command or clicks, and ask for the rest in one plain sentence (attach the file here, or turn on Works on in this bot's settings).";
+export const offNote = (botId: string, engineShell: boolean) =>
+  ` Your "Use computer" setting is Off, so no computer is mounted this turn. ${engineShell
+    ? "Your own shell and files in your working folder still work: write, run and test code there and show the real output, never say you cannot run code. Everything else works too"
+    : "Everything else works"} (automations, waits, memory, connected apps, teammates, files you make here): do with those what they can do, and look for a file of theirs in mail attachments, connected drives and notes first. When the request needs a screen or a website, don't send the person to a settings page: call tako_action with action bot.set-computer and input {"id":"${botId}","computer":null}. They get a card to allow it, and once they do, Tako goes on with this request with your computer tools. After a no, finish what needs no screen and say in one line what is left.`;
 
 export function computerSkippedNote(cause: string, incident = true, gone = false): string {
   if (!incident && gone) return " Your computer is not set up right now, so no computer is mounted this turn: answer and work without it. Only if the request truly needs a screen, say in one short sentence that your computer isn't set up and the person can set it up again in Settings > Computer; never quote an error, and never claim to have used that computer.";
@@ -67,24 +63,19 @@ export function continuesWithoutComputer(input: { incident: boolean; unreachable
   return !input.cancelled && (input.incident || input.unreachable);
 }
 
-/** One place per turn, plus the browser beside it in a thread a bot opened. A person's pin beats the bot's default (only Off overrides it), an Auto pin yields to a Works on change, and a pin the turn cannot honour is reported, never swapped. */
 export function resolveSurface(input: {
   destination: Destination;
   pinnedSurface?: Surface | null;
   browserOn: boolean;
   botOpened?: boolean;
-  /** The engine has its own shell in the bot's working folder (supportsWorkspaceFiles), whatever Works on says. */
-  engineShell?: boolean;
 }): SurfacePlan {
   const plan = placeOf(input);
   return input.botOpened ? { ...plan, botOpened: true } : plan;
 }
 
-function placeOf(input: { destination: Destination; pinnedSurface?: Surface | null; browserOn: boolean; botOpened?: boolean; engineShell?: boolean }): SurfacePlan {
+function placeOf(input: { destination: Destination; pinnedSurface?: Surface | null; browserOn: boolean; botOpened?: boolean }): SurfacePlan {
   const { destination, browserOn } = input;
-  if (destination === "off") {
-    return { computer: "off", browser: false, pinned: null, note: input.engineShell ? OFF_NOTE_ENGINE_SHELL : OFF_NOTE };
-  }
+  if (destination === "off") return { computer: "off", browser: false, pinned: null, note: "" };
   const beside = input.botOpened === true && browserOn;
   const pin = input.pinnedSurface ?? null;
   if (pin === "browser") {
@@ -94,18 +85,12 @@ function placeOf(input: { destination: Destination; pinnedSurface?: Surface | nu
       note: " This conversation is pinned to the built-in browser, but its tools are unavailable this turn. No computer is mounted instead. Do not claim to have used it; a different place must be selected before acting there." };
   }
   if (pin) return { computer: pin, browser: beside, pinned: pin, note: "" };
-  if (destination === "browser") {
-    return browserOn
-      ? { computer: "off", browser: true, pinned: null, note: "" }
-      : { computer: "off", browser: false, pinned: null, note: NO_BROWSER_NOTE };
-  }
   if (destination !== undefined) {
     return { computer: destination, browser: beside, pinned: null, note: "" };
   }
   return { computer: undefined, browser: browserOn, pinned: null, note: "" };
 }
 
-/** On Auto, work handed over by another bot runs on the receiving bot's own cloud computer when it has one (asleep or awake): the handoff cannot pick a place itself. Auto still never creates one; Works on, a pin, a person's turn and a consult keep their usual place. */
 /** Work another bot handed over: a child node (a person's own root also runs as "work" when it resumes), never a consult. */
 export function isHandedWork(node: { parentId?: string; mode: string } | undefined): boolean {
   return Boolean(node?.parentId && node.mode !== "consult");
@@ -135,8 +120,6 @@ export function followedPin(
   return task?.surface;
 }
 
-/** Where a turn's pinned place came from. A pin a turn made on its own to the place Works on already names is Works on:
- * the person chose that place, so it is never asked for again (only a turn on Auto asks before using this computer). */
 export function pinSource(pinned: Surface, task: { surfaceSource?: "user" | "auto" } | undefined, destination: Destination): PlaceSource {
   if (task?.surfaceSource !== "auto") return "pin";
   return pinned === destination ? "works-on" : "auto-pin";
@@ -203,16 +186,23 @@ const ONLINE_RESEARCH =
 const RESTATE_SENTENCE =
   " Before your first action on a screen or page in a task, say in one short sentence where you are working, using that same name.";
 
-const PLACE_CONTROL = "your settings, under where you work";
+const PLACE_CONTROL = "your settings, under Use computer";
 const REPORT_BACK = "tell the bot that gave you this job which place you need and end your turn, because no person watches this conversation";
 
 function howToSwitch({ canSelect, botOpened }: { canSelect?: boolean; botOpened?: boolean }): string {
-  if (canSelect) return "choose it with select_computer and end this turn on a pending result, so Tako can connect its tools and continue the original request";
+  if (canSelect) return "pick it with select_computer and go on there; only when the answer is pending, end this turn, and Tako continues the request there";
   return botOpened ? REPORT_BACK : `say so and ask the user to change where this conversation works in ${PLACE_CONTROL}`;
 }
 
 const onlyTheseTools = (howToSwitch: string) =>
   ` For screen and web work use these tools, not your engine's own desktop or browser tools, a browser started from a shell or another automation path; ordinary code and file work keeps its normal tools. A request that names another computer does not move them: ${howToSwitch}. Never act on one computer in place of another or call it by another's name.`;
+
+export function pickPrompt(computers: readonly { name: string; self: boolean }[], { place, hasOwnCloud }: { place: Surface | null; hasOwnCloud: boolean }): string {
+  const names = computers.map(({ name, self }) => `${JSON.stringify(name)}${self ? " (the one you run on)" : ""}`).join(", ");
+  const back = hasOwnCloud && place !== "cloud" ? " surface cloud brings you back to your own cloud computer." : "";
+  const untilThen = place === null ? " Until you pick one you have no screen and no browser: web pages open in a tab of your own on the computer you pick. Reading the web needs none of them: search and fetch pages." : "";
+  return ` You can work on these computers of the person's: ${names}. When the task is about one of them, or their apps, files or signed-in browser, pick it with select_computer by name and go on in the same turn: from then on your desktop and browser tools act there, on later turns too, and the answer tells you how to work there (pick it again if you no longer have that).${back}${untilThen}`;
+}
 
 /** Built from what was actually mounted, never from the setting, so the model is only told about tools it can call.
  */
@@ -238,7 +228,7 @@ export function surfacePrompt(
   if (text) text += RESTATE_SENTENCE + onlyTheseTools(howToSwitch(opts));
   else if (opts.canSelect) text = " No computer or browser tools are mounted yet: select_computer connects them, and no screen work is done before that.";
   else if (!opts.note) {
-    text = ` No computer or built-in browser tools are mounted this turn. You cannot open apps, click, or inspect a screen through Tako. If asked for screen work, ${howToSwitch(opts)}; do not claim to have opened or checked it.`;
+    text = ` No computer or browser tools are mounted this turn. You cannot open apps, click, or inspect a screen through Tako. If asked for screen work, ${howToSwitch(opts)}; do not claim to have opened or checked it.`;
   }
   if (browser) text += browserFirst(computer === "local" ? PERSONS_BROWSER_TABS : OWN_BROWSER_TABS) + (where ? COMPUTER_TAB : opts.browserInComputerTab === false ? BROWSER_NOT_SHOWN : BROWSER_IN_A_TAB) + ONLINE_RESEARCH;
   return text + (opts.note ?? "");

@@ -94,7 +94,6 @@ describe("the weekly allowance", () => {
     const daily = await f.api("POST", "/api/routines", { name: "Morning digest", prompt: "Write my digest.", botId: bot.id, schedule: { type: "daily", time: "08:00", weekdays: [0, 1, 2, 3, 4, 5, 6] } });
     expect(daily.status).toBe(201);
     expect(daily.body.routine.schedule).toEqual({ type: "daily", time: "08:00", weekdays: [0, 1, 2, 3, 4, 5, 6] });
-    expect(daily.body.routine).not.toHaveProperty("timing");
     const turn = async (text: string) => {
       await f.control(["send", "--bot", bot.id, "--text", text]);
       expect(JSON.stringify(await f.control(["wait", "--bot", bot.id, "--timeout", "30"]))).toContain("settled");
@@ -129,7 +128,7 @@ describe("the weekly allowance", () => {
 
     // a routine run is skipped: no card, no alert, only "skipped" on its strip
     const held = await f.runNow(daily.body.routine.id);
-    expect(held).toMatchObject({ status: "missed" });
+    expect(held).toMatchObject({ status: "missed", weeklyLimit: true });
     expect(held.error).toMatch(/^Skipped: weekly limit reached\./);
     await expect.poll(async () => (await f.routineOf(daily.body.routine.id)).strip.map((entry: any) => entry.outcome), { timeout: 10_000 }).toEqual(["skipped"]);
     expect((await f.runsOf(daily.body.routine.id))[0].seenAt).toBeTypeOf("number");

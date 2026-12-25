@@ -11,6 +11,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { cn } from "@/lib/cn";
 import { rowCls, RowText } from "./ListRows";
 import { PageIntro, SIMPLE_BUTTONS, SIMPLE_CARD, SettingsGroup } from "./SettingsPrimitives";
+import { useDialogKeys } from "./ui/GrokDialog";
 import { SteadyLabel } from "./ui/SteadyLabel";
 import { useSteadyRows } from "@/lib/use-steady-rows";
 import { compactBackdropStyle, compactSheetStyle } from "./compact-settings-sheet";
@@ -22,7 +23,6 @@ const dangerPillCls = "ui-button text-danger! enabled:hover:bg-danger/10!";
 
 export type BotConfirmKind = "archive" | "delete";
 
-/** `chief`: deleting a Chief of Staff, whose chats hold the team's whole setup, which archiving it would keep. */
 export function botConfirmCopy(kind: BotConfirmKind, name: string, chief = false) {
   return kind === "archive"
     ? {
@@ -34,7 +34,6 @@ export function botConfirmCopy(kind: BotConfirmKind, name: string, chief = false
       }
     : {
         title: t("sidebar.confirm.deleteTitle", { name }),
-        // a Chief's own line suggests archiving; it still says what deleting takes with it
         body: chief ? `${t("confirm.botDeleteChief")} ${t("confirm.botDelete")}` : t("confirm.botDelete"),
         confirmLabel: t("common.delete"),
         tone: "danger" as const,
@@ -42,7 +41,6 @@ export function botConfirmCopy(kind: BotConfirmKind, name: string, chief = false
       };
 }
 
-/** The dialog that asks before a bot is archived or deleted; deleting a Chief of Staff offers to archive it instead. */
 export function botConfirmProps(confirm: { kind: BotConfirmKind; bot: Bot } | null, bots: readonly Bot[], act: {
   archive: (bot: Bot) => void;
   remove: (bot: Bot) => void;
@@ -122,17 +120,6 @@ export function ArchivedBotRow({
   );
 }
 
-function keepTabInside(event: KeyboardEvent, root: HTMLElement | null) {
-  if (!root || event.defaultPrevented) return;
-  const controls = [...root.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], input:not([disabled])")];
-  const first = controls[0], last = controls.at(-1);
-  if (!first || !last) { event.preventDefault(); root.focus(); return; }
-  const at = document.activeElement;
-  if (!root.contains(at) || at === root) { event.preventDefault(); (event.shiftKey ? last : first).focus(); return; }
-  if (event.shiftKey && at === first) { event.preventDefault(); last.focus(); }
-  else if (!event.shiftKey && at === last) { event.preventDefault(); first.focus(); }
-}
-
 export function ArchivedBotsPanel({
   bots,
   onClose,
@@ -158,20 +145,7 @@ export function ArchivedBotsPanel({
     if (rows.length === 0) onClose();
   }, [rows.length, onClose]);
 
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
-    dialogRef.current?.focus();
-    return () => { if (opener?.isConnected) opener.focus(); };
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !locked) onClose();
-      if (event.key === "Tab" && !confirming) keepTabInside(event, dialogRef.current);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [confirming, locked, onClose]);
+  useDialogKeys(dialogRef, () => { if (!locked) onClose(); });
 
   const restore = async (bot: Bot) => {
     setBusyId(bot.id);

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Loader2, Trash2 } from "../icons";
+import { Loader2 } from "../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { chunkIds, isIdle, summarizeDelete, type DeleteResponse } from "@/lib/bulk-select";
@@ -8,7 +8,7 @@ import { api, currentTaskBot, useStore, type Action, type Bot, type BotAnnouncem
 import { ConfirmDialog } from "./ConfirmDialog";
 import { apartThread } from "../../../../packages/shared/wire";
 
-export function BotDeleteMenuItem({ deleting, onClick, className = "flex w-full items-center gap-3 px-3.5 py-2 text-left text-[14px]", icon, label, labelClassName }: { deleting: boolean; onClick: () => void; className?: string; icon?: ReactNode; label?: string; labelClassName?: string }) {
+export function BotDeleteMenuItem({ deleting, onClick, className, icon, label, labelClassName }: { deleting: boolean; onClick: () => void; className: string; icon?: ReactNode; label: string; labelClassName?: string }) {
   return (
     <button
       type="button"
@@ -23,8 +23,8 @@ export function BotDeleteMenuItem({ deleting, onClick, className = "flex w-full 
         className,
       )}
     >
-      {deleting ? <Loader2 size={16} className="animate-spin" /> : icon ?? <Trash2 size={16} />}
-      <span className={labelClassName}>{deleting ? t("sidebar.bot.deleteChecking") : label ?? t("common.delete")}</span>
+      {deleting ? <Loader2 size={16} className="animate-spin" /> : icon}
+      <span className={labelClassName}>{deleting ? t("sidebar.bot.deleteChecking") : label}</span>
     </button>
   );
 }
@@ -70,16 +70,16 @@ export async function deleteAllThreads(bot: Bot, dispatch: Dispatch): Promise<vo
   if (text) dispatch({ type: "notice", notice: { kind: "note", botName: null, text } });
 }
 
-export function deleteAllThreadsCopy(rows: ReturnType<typeof allThreadRows>, simple = false) {
+export function deleteAllThreadsCopy(rows: ReturnType<typeof allThreadRows>) {
   const startsFresh = rows.every(isIdle);
   return {
-    title: t(simple ? "task.deleteAllConversationsConfirm" : "task.deleteAllConfirm", { count: rows.length }),
+    title: t("task.deleteAllConversationsConfirm", { count: rows.length }),
     body: t(rows.length > 0 && startsFresh ? "confirm.bulkDeleteFresh" : "confirm.bulkDelete"),
     confirmLabel: t("task.bulk.delete", { count: rows.length }),
   };
 }
 
-export function useDeleteAllThreads(simple = false) {
+export function useDeleteAllThreads() {
   const { state, dispatch } = useStore();
   const [botId, setBotId] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -89,7 +89,7 @@ export function useDeleteAllThreads(simple = false) {
     setPending(true);
     void deleteAllThreads(bot, dispatch).finally(() => { setPending(false); setBotId(null); });
   };
-  const dialog = <ConfirmDialog open={bot !== undefined} offWithDeviceOf={bot} {...deleteAllThreadsCopy(bot ? allThreadRows(bot) : [], simple)}
+  const dialog = <ConfirmDialog open={bot !== undefined} offWithDeviceOf={bot} {...deleteAllThreadsCopy(bot ? allThreadRows(bot) : [])}
     pending={pending} onCancel={() => { if (!pending) setBotId(null); }} onConfirm={run} />;
   return { ask: setBotId, dialog };
 }

@@ -4,10 +4,6 @@ import { cloudColor } from "@/lib/cloud-look";
 import { t } from "@/lib/i18n";
 import { CloudTile } from "./cloud-buy/parts";
 
-export function openServerMenu(bridge: { menu: () => Promise<void> }): Promise<void> {
-  return bridge.menu();
-}
-
 export type WorkspacePlace = ReturnType<typeof useWorkspacePlace>;
 
 /**
@@ -23,14 +19,13 @@ export function useWorkspacePlace() {
     let alive = true;
     const read = () => void bridge?.state().then((state) => { if (alive) setCurrent(state); }).catch(() => {});
     read();
-    // Main's word that a place changed (its colour, say): the switcher's dot follows.
     const off = bridge?.onChanged?.(read);
     return () => { alive = false; off?.(); };
   }, [bridge]);
   const openMenu = () => {
     if (!bridge || open) return;
     setError(""); setOpen(true);
-    void openServerMenu(bridge).catch(() => setError(t("sidebar.switchServerError")))
+    void bridge.menu().catch(() => setError(t("sidebar.switchServerError")))
       .finally(() => setOpen(false));
   };
   return { bridge, current, open, error, openMenu, switchable: Boolean(bridge) };

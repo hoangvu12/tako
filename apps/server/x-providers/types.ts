@@ -8,6 +8,7 @@ export interface XCall {
   botId: string;
   threadId?: string;
   credential: ServiceCredential | null;
+  signal?: AbortSignal;
 }
 
 export interface SearchInput { query: string; sort: "latest" | "top"; limit: number; sinceId?: string }

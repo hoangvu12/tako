@@ -9,7 +9,6 @@ const SETTING_BY_CREDENTIAL = {
   deepgramKey: "tts.deepgramKey",
   cartesiaKey: "tts.cartesiaKey",
   assemblyAiKey: "tts.assemblyAiKey",
-  openaiLiveKey: "live.key",
   tregApiKey: "treg.key",
   opencodeGoApiKey: "opencodeGo.apiKey",
 };

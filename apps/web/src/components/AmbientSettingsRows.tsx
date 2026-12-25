@@ -17,7 +17,6 @@ const DISPLAYS: AmbientPrefs["display"][] = ["active", "built-in", "main"];
 const SAMPLE_NOTCH = notchOf({ internal: true, bounds: { x: 0, y: 0, width: 1512, height: 982 }, workArea: { x: 0, y: 37, width: 1512, height: 945 } }, "darwin")!;
 const PREVIEW_SCALE = 0.72;
 
-/** Settings → Appearance: the notch island and the bot dock (apps/desktop/ambient-main.mjs), on the desktop app only. */
 export function AmbientRows() {
   const bridge = window.takoDesktop?.ambient;
   const [state, setState] = useState<AmbientPrefs | null>(null);
@@ -75,7 +74,6 @@ export function AmbientRows() {
   );
 }
 
-/** The island as it sits now, drawn small: hugging the notch on a built-in display, a floating pill on another. */
 function IslandPreviews({ size }: { size: Size }) {
   const { state } = useStore();
   const snapshot = useMemo(() => ambientSnapshot(state.bots, state.instances, turnLive, activeLocale()), [state.bots, state.instances]);

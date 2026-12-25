@@ -124,7 +124,7 @@ export function DocumentCard({ message, threadId }: { message: Message; threadId
         <Peek card={card} />
       </button>
       <DownloadButton card={card} />
-      {mentionable && threadId && <MentionCardButton threadId={threadId} value={{ kind: "document", id: card.id, botId: card.botId, label: card.title }} className="end-12" />}
+      {mentionable && threadId && <MentionCardButton threadId={threadId} value={{ kind: "document", id: card.id, botId: card.botId, label: card.title }} />}
     </div>
   );
 }

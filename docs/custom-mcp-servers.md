@@ -1,6 +1,6 @@
 # Bring your own MCP servers
 
-Open **Plugins → MCP servers → Add server** to give your bots tools from an
+Open **Apps → MCP servers → Add server** to give your bots tools from an
 MCP server you trust. Paste what you were given into the one box: the
 server's link, a `claude mcp add …` or `claude mcp add-json …` command, an
 `npx`, `uvx` or `docker run` line, or an `mcpServers` JSON block. Tako
@@ -50,7 +50,7 @@ checks (for Cloudflare Access, a service token's `CF-Access-Client-Id` and
 
 ### Whop
 
-In Plugins, find **Whop** alongside Gmail, Slack and the other apps and click **Connect**. The built-in card
+In Apps, find **Whop** alongside Gmail, Slack and the other apps and click **Connect**. The built-in card
 uses Whop's official hosted MCP endpoint and opens Whop's browser sign-in;
 no API key or local CLI is needed. After successful
 sign-in and tool discovery it enables the connection. A cancelled or failed
@@ -70,7 +70,7 @@ This is an optional connected tool, not a change to Tako's subscription billing.
 
 ### Agentcard
 
-In Plugins, find **Agentcard** beside Whop and click **Connect**. The card uses
+In Apps, find **Agentcard** beside Whop and click **Connect**. The card uses
 Agentcard's official hosted MCP endpoint, `https://mcp.agentcard.sh/mcp`, and
 opens Agentcard's browser sign-in with your own Agentcard account. No API key
 is needed. After sign-in and tool discovery it enables the connection, and
@@ -297,7 +297,7 @@ engine allows (the connector adds no deadline of its own, except for the
 tool search used by bots that cannot search tools themselves, two minutes).
 An HTTP 401 tells the bot to send the message again (a sign-in is refreshed
 when a message starts) and, if that fails, to sign in again or check the
-server's header values in Plugins → MCP servers.
+server's header values in Apps → MCP servers.
 
 ## The MCP servers of your own AI apps
 

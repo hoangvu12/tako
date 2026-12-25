@@ -30,7 +30,19 @@ vi.mock("./DetailsTab", () => ({
 vi.mock("./LibraryTab", () => ({ LibraryPage: stub("library"), LibrarySection: stub("library-section"), libraryItems: () => ({ apps: [], shared: [], unshared: [] }) }));
 vi.mock("./ComputerTab", () => ({ ComputerTab: stub("computer") }));
 vi.mock("../designs/DesignsTab", () => ({ DesignsTab: stub("designs") }));
-vi.mock("./AdvancedTab", () => ({ AdvancedTab: stub("advanced") }));
+vi.mock("./AdvancedTab", async () => {
+  const { useEffect, useState } = await import("react");
+  return {
+    AdvancedTab: () => {
+      const [cards, setCards] = useState(false);
+      useEffect(() => {
+        const comes = setTimeout(() => setCards(true));
+        return () => clearTimeout(comes);
+      }, []);
+      return createElement("div", { "data-stub-advanced": true }, cards && createElement("section", { "data-panel-card": "access" }));
+    },
+  };
+});
 vi.mock("./pages", () => ({
   PageBody: ({ page, editingInstructions }: { page: string; editingInstructions?: boolean }) =>
     createElement("div", { "data-stub-page": page, "data-editing-instructions": editingInstructions === true ? "true" : undefined },
@@ -60,6 +72,12 @@ const derived = { activeState: "idle", patch: vi.fn(), botRoutines: [] } as neve
 
 let host: HTMLDivElement;
 let root: Root;
+let scrolled: HTMLElement[];
+const scrolledTo = () => {
+  const card = scrolled.findLast((one) => one.dataset.panelCard)?.dataset.panelCard;
+  scrolled = [];
+  return card;
+};
 // The panel sits inside BotSettingsDialog's <aside role="dialog">, as it does in the app.
 const render = (linkedSection: BotSettingsSection | null, computerRequest = 0) =>
   flushSync(() => root.render(createElement("aside", { role: "dialog" }, createElement(BotPanel, { bot, derived, linkedSection, computerRequest, onClose }))));
@@ -96,7 +114,8 @@ beforeEach(() => {
   // Menus close at once instead of animating out.
   document.documentElement.dataset.reducedMotion = "true";
   delete document.documentElement.dataset.mobileApp;
-  vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+  scrolled = [];
+  vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement) { scrolled.push(this); });
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -129,7 +148,7 @@ describe("named links into the bot panel", () => {
 
     flushSync(() => openBotSettings(fixture.dispatch, "access"));
     await settle();
-    expect(asked()).toBe("where");
+    expect(scrolledTo()).toBe("access");
   });
 
   it("on the phone, lands on the Computer tab each time the bot's computer is asked for, even when already open", async () => {
@@ -150,11 +169,10 @@ describe("named links into the bot panel", () => {
   });
 
   it("follows the same link again after the panel has moved on", async () => {
-    asked();
     openBotSettings(fixture.dispatch, "access");
     render("access");
     await settle();
-    expect(asked()).toBe("where");
+    expect(scrolledTo()).toBe("access");
 
     click(host.querySelector('[data-panel-tab="details"]'));
     expect(tab()).toBe("details");
@@ -163,7 +181,7 @@ describe("named links into the bot panel", () => {
     render("access");
     await settle();
     expect(tab()).toBe("advanced");
-    expect(asked()).toBe("where");
+    expect(scrolledTo()).toBe("access");
   });
 
   it("opens the Instructions dialog over the Advanced tab for a soul link, with no page to go back from", async () => {

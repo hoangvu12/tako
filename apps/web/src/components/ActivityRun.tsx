@@ -5,7 +5,6 @@ import { describeRun } from "@/lib/activity-runs";
 import { t } from "@/lib/i18n";
 import { toolStepLabel } from "@/lib/tool-step-label";
 
-/** A finished run of tool steps reads as one quiet line, the way the bot's working line did, not as a button. */
 export const RUN_TOGGLE = "-ms-2 flex min-w-0 max-w-full items-center gap-1.5 rounded-[10px] px-2 py-1 text-[13px] text-ink-tertiary transition-colors duration-[120ms] hover:bg-ink/[0.045] hover:text-ink-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
 export function ActivityRun({

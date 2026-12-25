@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Grok keeps settled cards in the chat: an answered question with only its answer, a dismissed one greyed, a decided
-// permission as one centred grey line. A stopped card still leaves no row.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -28,7 +26,6 @@ const pepper = (messages: Message[]): Bot => ({
   notifications: true, unread: false, busy: false, messages, activeLeafId: messages.at(-1)!.id, modelSelection: { instanceId: "test", model: "m" },
   tasks: [
     { threadId: "main", title: "Chat", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask" },
-    { threadId: "run-1-thread", title: "Inbox brief · Oct 21", createdAt: 2, busy: false, activity: "idle", routineRunId: "run-1", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask" },
   ],
 });
 
@@ -61,7 +58,6 @@ const permission = { title: "Approval needed", subtitle: "ls ~/Desktop", options
 const card = (id: string, fields: NonNullable<Message["card"]>): Message => ({ id, parentId: "m2", role: "bot", kind: "options", text: fields.subtitle, at: at(3), card: fields });
 
 describe("a settled card in a simple chat", () => {
-  // the server dismisses the intro's card on the first typed message (dismissOnboardingCard); its bubbles must stay
   it("keeps Tako's intro after the person has written, with only its chips gone", async () => {
     const intro: Message = { id: "i1", parentId: null, role: "bot", kind: "options", helperIntro: true, text: "Hey!", at: at(0),
       card: { title: "Hey!", subtitle: "", options: ["What are my bots up to?"], dismissed: true } };

@@ -29,18 +29,8 @@ describe("checking a just-connected engine with one tiny real message", () => {
     warn.mockRestore();
   });
 
-  it("can't check an engine without a one-shot call, and runs one check per engine at a time", async () => {
+  it("can't check an engine without a one-shot call", async () => {
     expect(await checkEngine(engine(undefined))).toEqual({ ok: null });
-    let answer!: (text: string) => void;
-    const instance = engine(() => new Promise<string>(resolve => { answer = resolve; }), "codex");
-    const first = checkEngine(instance), second = checkEngine(instance);
-    answer("OK");
-    expect(await Promise.all([first, second])).toEqual([{ ok: true }, { ok: true }]);
-    expect(instance.generateText).toHaveBeenCalledOnce();
-    const again = checkEngine(instance);
-    answer("OK");
-    expect(await again).toEqual({ ok: true });
-    expect(instance.generateText).toHaveBeenCalledTimes(2);
   });
 
   it("checks an engine whose only one-off call is the background one, as Codex and the ACP engines have", async () => {

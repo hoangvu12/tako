@@ -34,7 +34,8 @@ vi.mock("@/state/store", async (original) => ({
   useStore: () => ({ state: { instances: fixture.instances, bots: [], modelVariantSessions: fixture.modelVariantSessions }, dispatch: fixture.dispatch,
     refreshInstances: vi.fn(() => Promise.resolve()), refreshModels: vi.fn(() => Promise.resolve()) }),
 }));
-const { ModelPicker, ModelVariantRow, modelSelectionForPick } = await import("./ModelPicker");
+const { ModelPicker, ModelVariantRow } = await import("./ModelPicker");
+const { modelSelectionForPick } = await import("@/lib/model-choices");
 const { SimpleModelMenu } = await import("./SimpleModelMenu");
 
 let home: string;
@@ -103,7 +104,7 @@ it("lists the models Copilot advertised in the picker and saves one for the bot"
 it("offers the picked Copilot model's own effort levels", () => {
   fixture.instances = [copilot()];
   const selected = bot("githubCopilot", "gpt-5.6-luna");
-  const row = ModelVariantRow({ bot: selected, threadId: selected.threadId, updateBotDefault: true, compact: true });
+  const row = ModelVariantRow({ bot: selected, threadId: selected.threadId, updateBotDefault: true });
   const select = elements(row).find((entry) => entry.type === Select)!;
   select.props.onChange!({ target: { value: "1" } } as ChangeEvent<HTMLSelectElement>);
   expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "setModel", botId: selected.id, threadId: selected.threadId,

@@ -131,6 +131,10 @@ describe("listProviderModels", () => {
       .toEqual({ ok: true, models: ["gemini-2.5-pro"] });
   });
 
+  it("reads a bare list", async () => {
+    expect(await listProviderModels({ def: def("groq"), baseUrl: "https://x", key: "k", fetch: answer(200, [{ id: "a" }, { id: "b" }]) })).toEqual({ ok: true, models: ["a", "b"] });
+  });
+
   it("tells a refused key from an unreachable server", async () => {
     expect(await listProviderModels({ def: def("groq"), baseUrl: "https://x", key: "bad", fetch: answer(401, {}) })).toEqual({ ok: false, reason: "rejected", status: 401 });
     const down = vi.fn(async () => { throw new TypeError("fetch failed"); });

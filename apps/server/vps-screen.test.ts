@@ -74,6 +74,16 @@ describe("VPS independent screen runtime", () => {
     const low = vi.fn<VpsCommandRunner>().mockRejectedValueOnce(new Error("tako-screen: This computer is low on memory. Close an unused browser or use a larger computer, then retry.")).mockResolvedValue(output({}));
     await expect(createVpsScreenRuntime({ runner: low }).start(container, screen, new AbortController().signal)).rejects.toThrow(/low on memory/);
   });
+  it("gives the reason the screen did not start, not that stopping it failed too", async () => {
+    const runner: VpsCommandRunner = async (args) => { throw new Error(args.includes("ensure") ? "tako-screen: This computer is low on memory. Close an unused browser or use a larger computer, then retry." : "SSH transport timed out"); };
+    await expect(createVpsScreenRuntime({ runner }).start(container, screen, new AbortController().signal)).rejects.toThrow(/low on memory/);
+  });
+  it("gives the start's own reason when a busy display cannot be stopped for the second try", async () => {
+    const runner: VpsCommandRunner = async (args) => { throw new Error(args.includes("ensure") ? "tako-screen: An independent screen port is already in use" : "SSH transport timed out"); };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(createVpsScreenRuntime({ runner }).start(container, screen, new AbortController().signal)).rejects.toThrow("The bot's screen didn't start. Retry in a moment.");
+    warn.mockRestore();
+  });
   it("does not issue commands for an already cancelled screen request", async () => {
     const runner = vi.fn<VpsCommandRunner>();
     const abort = new AbortController();

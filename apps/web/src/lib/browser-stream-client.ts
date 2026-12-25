@@ -86,8 +86,8 @@ export interface PreviewStreamEvents {
   readonly onMessage?: (message: Readonly<Record<string, unknown>>) => void;
   /** Input sent while disconnected is dropped. */
   readonly onConnectedChange: (connected: boolean) => void;
-  /** The browser this view showed is gone. The client has stopped. `reason`: the server's last word on why, when it gave one. */
-  readonly onGone?: (reason?: string) => void;
+  /** The browser this view showed is gone. The client has stopped. `refusal`: the server's own sentence when it won't open this view, so asking again is no use. */
+  readonly onGone?: (refusal?: string) => void;
 }
 
 export interface PreviewFramePainter {

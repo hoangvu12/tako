@@ -15,7 +15,6 @@ const LOOK_MS = 4_000;
 export function ImportSettings({ client = setupImportApi }: { client?: SetupImportClient }) {
   const { state, dispatch } = useStore();
   const first = myDefaultBot(state.bots);
-  // only the desktop app on the computer running Tako can read what that computer holds
   const local = localSetupImport();
   const move = useBotMove({ look: local });
   const [detection, setDetection] = useState<SetupDetection | null | undefined>(local ? undefined : null);
@@ -45,7 +44,6 @@ export function ImportSettings({ client = setupImportApi }: { client?: SetupImpo
     if (!local) return [];
     return move.plan && detection !== undefined ? localFinds(move.plan, detection, { grokExports: true }) : null;
   }, [local, move.plan, detection]);
-  // a bringing in that finished before this page opened is not this visit's: what is still here is looked at afresh
   useEffect(() => forgetBringRun(), []);
   const run = useBringRun();
   const choice = useBringChoice(finds);

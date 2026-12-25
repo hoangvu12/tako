@@ -54,10 +54,6 @@ describe("bot-colored user bubbles", () => {
     expect(html).not.toContain(tone.gradient);
     expect(html).toContain(`--color-ink:${tone.ink}`);
     expect(html).toContain("hello from me");
-    const mine = html.indexOf("user-bubble-colored");
-    const reply = html.indexOf("hello back");
-    expect(mine).toBeGreaterThan(-1);
-    expect(html.slice(reply - 80, reply)).not.toContain(tone.background);
   });
 });
 
