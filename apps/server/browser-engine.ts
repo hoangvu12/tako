@@ -386,22 +386,37 @@ function packagedBrowser(options: BrowserLookupOptions) {
   }
 }
 
-/** The packaged app's browser is still on its way: a turn waits for it, nothing falls back to another engine. */
+/** The Linux packages carry agent-browser on its own; the browser it drives is an installed one. */
+function packagedHelper(options: BrowserLookupOptions): string | null {
+  const resources = (options.env ?? process.env).TAKO_RESOURCES_PATH;
+  if (!resources) return null;
+  const helper = join(resolve(resources), executableName(options.platform ?? process.platform));
+  return (options.exists ?? existsSync)(helper) ? helper : null;
+}
+
+const hosts = new WeakMap<NodeJS.ProcessEnv, ChromeHost>();
+
+function browserAlreadyHere(env: NodeJS.ProcessEnv): boolean {
+  const host = hosts.get(env) ?? chromeHost({ dataDir: DATA_DIR, env });
+  hosts.set(env, host);
+  return resolveChromePlan(host, { managed: true }).kind === "chrome";
+}
+
 export function browserPartPending(env: NodeJS.ProcessEnv = process.env): boolean {
   if (!env.TAKO_RESOURCES_PATH || env.TAKO_AGENT_BROWSER_PATH?.trim()) return false;
   if (existsSync(join(resolve(env.TAKO_RESOURCES_PATH), "browser-engine"))) return false;
   const part = declaredPart("browser", env);
-  return Boolean(part && !part.installed);
+  return Boolean(part && !part.installed) && !browserAlreadyHere(env);
 }
 
 function completePackage(bundle: NonNullable<ReturnType<typeof packagedBrowser>>, exists: (p: string) => boolean) {
   return [bundle.manifest, bundle.engine, bundle.chrome, bundle.licenses].every(exists);
 }
 
-export function browserForOwnPages(dataDir: string): string | null {
+export function browserForOwnPages(host: ChromeHost): string | null {
   const bundle = packagedBrowser({});
   if (bundle && completePackage(bundle, existsSync)) return bundle.chrome;
-  const host = chromeHost({ dataDir }), plan = resolveChromePlan(host, { managed: true });
+  const plan = resolveChromePlan(host, { managed: true });
   return plan.kind === "chrome" ? plan.chrome.path : anyChrome(host);
 }
 
@@ -414,6 +429,8 @@ export function resolveAgentBrowserBinary(options: BrowserLookupOptions = {}): s
   const bundle = packagedBrowser(options);
   if (bundle && exists(bundle.directory)) return completePackage(bundle, exists) ? bundle.engine : null;
   if (browserPartPending(env)) return null;
+  const helper = packagedHelper(options);
+  if (helper) return helper;
   const pinned = pinnedBinaryPath(options.dataDir, platform);
   if (exists(pinned)) return pinned;
   if (options.managedOnly) return null;
@@ -492,18 +509,29 @@ type EnsureChromeOptions = {
   host?: ChromeHost;
 };
 
-/** `agent-browser install` fetches Chrome for Testing when no Chrome, Chromium or Brave is found; `--with-deps` adds Linux
- * libraries and needs a package manager and privileges. */
+/** `agent-browser install` 0.45.1 downloads Chrome for Testing even beside an installed Chrome, so it runs only when no
+ * browser here can be used; `--with-deps` adds Linux libraries and needs a package manager and privileges. */
 export function ensureChrome(binaryPath: string, options: EnsureChromeOptions = {}): Promise<void> {
   const bundle = packagedBrowser(options);
   if (!options.withDeps && bundle && resolve(binaryPath) === bundle.engine && completePackage(bundle, existsSync)) {
     options.log?.("agent-browser: the bundled browser is ready; no download needed");
     return Promise.resolve();
   }
-  if ((options.platform ?? process.platform) === "linux" && (options.arch ?? process.arch) === "arm64") return ensureLinuxArmChrome(binaryPath, options);
+  const platform = options.platform ?? process.platform;
+  const env = options.env ?? process.env;
+  if (platform === "linux" && (options.arch ?? process.arch) === "arm64") return ensureLinuxArmChrome(binaryPath, options);
+  if (!options.withDeps) {
+    const dataDir = options.dataDir ?? DATA_DIR;
+    const host = options.host ?? chromeHost({ dataDir, env, platform, arch: options.arch });
+    const plan = resolveChromePlan(host, { managed: resolve(binaryPath) === pinnedBinaryPath(dataDir, platform) });
+    if (plan.kind === "chrome") {
+      options.log?.(`agent-browser: it starts the browser already on this computer, ${plan.chrome.path}`);
+      return Promise.resolve();
+    }
+  }
   const args = ["install", ...(options.withDeps ? ["--with-deps"] : [])];
   return new Promise((done, fail) => {
-    const child = spawnBotWork(() => spawn(binaryPath, args, { env: options.env ?? process.env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true }));
+    const child = spawnBotWork(() => spawn(binaryPath, args, { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true }));
     let output = "";
     const record = (chunk: Buffer) => {
       output += String(chunk);
@@ -587,7 +615,7 @@ export function browserEngineStatus(options: BrowserLookupOptions = {}): Browser
   const bundle = packagedBrowser(options);
   if (binaryPath) {
     const platform = options.platform ?? process.platform;
-    const managed = binaryPath === bundle?.engine || binaryPath === pinnedBinaryPath(options.dataDir, platform);
+    const managed = binaryPath === bundle?.engine || binaryPath === packagedHelper(options) || binaryPath === pinnedBinaryPath(options.dataDir, platform);
     if (managed) return { kind: "ready", binaryPath, version: AGENT_BROWSER_VERSION, managed };
     const actual = options.versionOf ? options.versionOf(binaryPath) : cachedAgentBrowserVersion(binaryPath);
     if (actual === undefined) return { kind: "ready", binaryPath, version: "unknown", managed };

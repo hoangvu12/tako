@@ -8,6 +8,7 @@ import { plainDesign } from "../../../../packages/shared/design/plain.ts";
 import { filesOf } from "../../../../packages/shared/design-drawing/files.ts";
 import { isBundled } from "../../../../packages/shared/design-drawing/fonts.ts";
 import { browserForOwnPages } from "../../browser-engine.ts";
+import { chromeHost } from "../../browser/chrome/resolve.ts";
 import { drawingFile } from "../drawing-files.ts";
 import { filesFolder, isKeptImage, keptSheet } from "../kept-files.ts";
 import { createPainter } from "../painter.ts";
@@ -17,7 +18,7 @@ import { pageImage } from "./images.ts";
 import type { ExportJob, ExportReply, PageLinks } from "./jobs.ts";
 import { createUniqueNames, fileName, webName } from "./names.ts";
 import { bookOf, STYLES_FILE, stylesFor, type Sheet } from "./page.ts";
-import { NO_BROWSER, printed } from "./print.ts";
+import { noBrowser, printed } from "./print.ts";
 import { write } from "./saving.ts";
 
 export interface ExportOrder { format: DesignExportFormat; scale: DesignExportScale; node?: string }
@@ -38,7 +39,7 @@ const onlyScreen = (design: Design, id: string): Design => ({ ...design, screens
 
 export const exportsFolder = (dir: string): string => join(dirname(dir), "tmp", "design-exports");
 
-export function createExporter(dir: string, browser = () => browserForOwnPages(dirname(dir))) {
+export function createExporter(dir: string, computer = () => chromeHost({ dataDir: dirname(dir) })) {
   const paintBesideTheChats = createPainter(SCREEN_MS);
   const order = <Kind extends "picture" | "svg" | "page" | "sheet">(design: Design, screen: string, exports: ExportJob["exports"]) =>
     paintBesideTheChats<ExportReply<Kind>>({ exports, design: onlyScreen(design, screen), folder: filesFolder(dir, design.botId) } satisfies ExportJob);
@@ -107,8 +108,8 @@ export function createExporter(dir: string, browser = () => browserForOwnPages(d
   }
 
   async function* pdf(design: Design, screens: readonly string[], title: string): AsyncGenerator<Exported> {
-    const executable = browser(), exports = exportsFolder(dir);
-    if (!executable) throw new Error(NO_BROWSER);
+    const host = computer(), executable = browserForOwnPages(host), exports = exportsFolder(dir);
+    if (!executable) throw new Error(noBrowser(host));
     await mkdir(exports, { recursive: true, mode: 0o700 });
     const folder = await mkdtemp(join(exports, "print-"));
     try {
