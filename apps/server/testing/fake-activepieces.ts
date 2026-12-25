@@ -20,11 +20,11 @@ const HELPDESK: AppSignInSpec = {
   parameters: { audience: "" },
 };
 const APPS: AppListing[] = [
-  { id: "googlecalendar", label: "Google Calendar", about: "", categories: [], ways: [{ kind: "sign-in", fields: [] }], actions: 1 },
-  { id: "helpdesk", label: "Helpdesk", about: "", categories: [], actions: 1, ways: [{ kind: "sign-in", fields: [
+  { id: "googlecalendar", label: "Google Calendar", about: "", categories: [], logo: "", ways: [{ kind: "sign-in", fields: [] }], actions: 1 },
+  { id: "helpdesk", label: "Helpdesk", about: "", categories: [], logo: "", actions: 1, ways: [{ kind: "sign-in", fields: [
     { name: "subdomain", label: "Subdomain", kind: "text", required: true }, { name: "extra_scope", label: "Extra scope", kind: "text", required: false },
   ] }] },
-  { id: "notes", label: "Notes", about: "", categories: [], actions: 1, ways: [{ kind: "key", fields: [
+  { id: "notes", label: "Notes", about: "", categories: [], logo: "", actions: 1, ways: [{ kind: "key", fields: [
     { name: "site", label: "Site", kind: "text", required: true }, { name: "key", label: "Key", kind: "secret", required: true },
   ] }] },
 ];

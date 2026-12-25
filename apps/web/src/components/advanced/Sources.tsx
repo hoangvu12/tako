@@ -5,7 +5,7 @@ import type { WebSource } from "@/lib/tool-call-view";
 import { faviconHost } from "../ChatLinks";
 import "./advanced.css";
 
-/** A site's own icon (asked of the site by the app's server, never an icon service), a globe when it has none. */
+/** A site's icon, a globe when it has none. */
 export function SiteIcon({ url, size = 14 }: { url: string; size?: number }) {
   const icon = siteIconUrl(faviconHost(url));
   const [failed, setFailed] = useState(false);

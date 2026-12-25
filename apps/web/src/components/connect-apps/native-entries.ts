@@ -7,7 +7,7 @@ import { NATIVE_CONNECTORS } from "../../../../../packages/shared/native-connect
 import type { DirectoryApp } from "../../../../../packages/shared/connector-directory";
 import { REPLACED_BY_EMAIL, type AppListing } from "../../../../../packages/shared/connected-apps";
 import { grokCategories, type AppEntry } from "./catalog";
-import { appLogoAddress, listingDomain } from "@/lib/site-icon";
+import { listingDomain } from "@/lib/site-icon";
 import { appLogo } from "./logos";
 
 /** Any MCP server by its URL, kept with the MCP servers Settings has. */
@@ -21,10 +21,10 @@ function logoIcon(...names: string[]): AppEntry["icon"] {
   return logo ? { image: logo.src, padded: logo.padded } : {};
 }
 
-export function listingIcon(listing: Pick<AppListing, "id" | "label" | "website">): AppEntry["icon"] {
+export function listingIcon(listing: Pick<AppListing, "id" | "label"> & Partial<Pick<AppListing, "logo" | "website">>): AppEntry["icon"] {
   if (REPLACED_BY_EMAIL.has(listing.id)) return {};
   const known = logoIcon(listing.id, listing.label);
-  return known.image ? known : { logo: appLogoAddress(listing.id), domain: listingDomain(listing.website), padded: true };
+  return known.image ? known : { logo: listing.logo, domain: listingDomain(listing.website), padded: true };
 }
 
 export function listingEntry(listing: AppListing): AppEntry {
@@ -34,7 +34,7 @@ export function listingEntry(listing: AppListing): AppEntry {
   };
 }
 
-/** Our bundled logo when we have one, else the vendor site's own icon through /api/site-icon. */
+/** Our bundled logo when we have one, else the vendor site's icon. */
 export function remoteIcon(app: DirectoryApp): AppEntry["icon"] {
   const known = logoIcon(app.id, app.label);
   return known.image ? known : { domain: app.domain };
