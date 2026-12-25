@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -213,10 +213,24 @@ describe("createPartsDownloader", () => {
     const lock = await partLock(root, spec(zip), { pollMs: 10 });
     expect(lock.kind).toBe("mine");
     if (lock.kind === "mine") {
-      expect(readFileSync(join(root, ".downloads", `${sha(zip)}.lock`), "utf8").trim()).toBe(String(process.pid));
+      expect(readFileSync(join(root, ".downloads", `${sha(zip)}.lock`), "utf8").split(" ")[0]).toBe(String(process.pid));
       await lock.release();
     }
     expect(existsSync(join(root, ".downloads", `${sha(zip)}.lock`))).toBe(false);
+  });
+
+  it("a process whose lock was taken over leaves the new holder's lock alone", async () => {
+    const root = temp();
+    const part = spec(bundleZip());
+    const file = join(root, ".downloads", `${part.sha256}.lock`);
+    const first = await partLock(root, part, { pollMs: 10 });
+    utimesSync(file, new Date(0), new Date(0));
+    const second = await partLock(root, part, { pollMs: 10 });
+    const held = readFileSync(file, "utf8");
+    if (first.kind === "mine") await first.release();
+    expect(readFileSync(file, "utf8")).toBe(held);
+    if (second.kind === "mine") await second.release();
+    expect(existsSync(file)).toBe(false);
   });
 
   it("a download cut partway resumes from the kept bytes on its own retry and lands ready", async () => {

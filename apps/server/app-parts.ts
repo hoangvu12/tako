@@ -3,9 +3,9 @@
 // the size and SHA-256 that Resources/parts.json pins, a file inside the signed app, and on a Mac until every Mach-O in it
 // carries a valid signature from the app's own Developer ID team. A part a bot needs before it is here is waited for.
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, existsSync, readFileSync } from "node:fs";
-import { mkdir, mkdtemp, open, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, open, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join, resolve, win32 } from "node:path";
 
 export const PARTS_FILE = "parts.json";
@@ -97,6 +97,16 @@ const alive = (pid: number) => {
   try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; }
 };
 
+async function removeLockOf(holder: string, file: string): Promise<void> {
+  const aside = `${file}.${randomUUID()}`;
+  try { await rename(file, aside); } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  if (await readFile(aside, "utf8") !== holder) await link(aside, file).catch(() => {});
+  await rm(aside, { force: true });
+}
+
 /**
  * One app process at a time downloads a part: every workspace's server shares the parts folder, and two appending to the
  * same partial file leave bytes that fail the SHA-256 check on every try. Resolves "mine" with the lock held (touch it
@@ -108,25 +118,26 @@ export async function partLock(root: string, part: PartSpec, options: { signal?:
   await mkdir(directory, { recursive: true });
   const file = join(directory, `${part.sha256}.lock`);
   const staleMs = options.staleMs ?? PART_LOCK_STALE_MS;
+  const own = `${process.pid} ${randomUUID()}\n`;
   let waited = false;
   for (;;) {
     options.signal?.throwIfAborted();
     if (partInstalled(root, part)) return { kind: "installed" };
     try {
-      await writeFile(file, `${process.pid}\n`, { flag: "wx" });
+      await writeFile(file, own, { flag: "wx" });
       let touched = Date.now();
       return {
         kind: "mine",
         touch() { if (Date.now() - touched < 10_000) return; touched = Date.now(); void utimes(file, new Date(), new Date()).catch(() => {}); },
-        async release() { await rm(file, { force: true }); },
+        async release() { await removeLockOf(own, file); },
       };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     }
     const [holder, info] = await Promise.all([readFile(file, "utf8").catch(() => ""), stat(file).catch(() => null)]);
-    const pid = Number(holder.trim());
+    const pid = Number(holder.split(" ")[0]);
     if (!info || !Number.isSafeInteger(pid) || !alive(pid) || Date.now() - info.mtimeMs > staleMs) {
-      await rm(file, { force: true });
+      await removeLockOf(holder, file);
       continue;
     }
     if (!waited) { waited = true; options.onWait?.(); }
