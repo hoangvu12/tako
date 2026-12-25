@@ -64,6 +64,15 @@ describe("the preview", () => {
 });
 
 describe("the import", () => {
+  it("hands over every part of a long memory, ten to a request", async () => {
+    const preview = previewGrokMove(bots(DESK), facts());
+    const distill = Array.from({ length: 13 }, (_, index) => `part ${index}`);
+    await runGrokMove({ ...preview, plans: preview.plans.map((plan) => ({ ...plan, distill })) }, vi.fn());
+    const held = fixture.requests.filter(([path]) => path === "/api/bots/id-Desk/library/held").map(([, , body]) => (body as { chunks: string[] }).chunks);
+    expect(held.map((chunks) => chunks.length)).toEqual([10, 3]);
+    expect(held.flat()).toEqual(distill);
+  });
+
   it("imports through the package path, switches on the clean skills only, creates nothing for an event, and counts it", async () => {
     const report = await runGrokMove(previewGrokMove(bots(DESK), facts()), vi.fn());
     expect(fixture.requests.map(([path, method]) => `${method} ${path}`)).toEqual([

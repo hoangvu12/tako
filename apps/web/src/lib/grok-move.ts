@@ -1,6 +1,7 @@
 import { t } from "@/lib/i18n";
 import { addTemplate } from "@/lib/template-add";
 import { api, type Action, type Bot } from "@/state/store";
+import { holdMemory } from "@/lib/held-memory";
 import type { LocaleKey } from "@/locales";
 import { takeImportName } from "../../../../packages/shared/import-name";
 import { factsTopic, GrokImportError, grokMovePlan, mergeGrokBots, parseGrokExport, type GrokBot, type GrokMovePlan, type MoveFrom } from "../../../../packages/shared/grok-import";
@@ -126,9 +127,7 @@ export async function runGrokMove(preview: GrokPreview, dispatch: (action: Actio
         // About me couldn't take them: the bot keeps them, so nothing it knew is lost
         await api(`/api/bots/${encodeURIComponent(bot.id)}/library/notes`, { method: "POST", body: JSON.stringify({ path: "memory/about-you.md", text: factsTopic(plan.facts, { name: from, key: "" }) }) }).catch(() => {});
       }
-      if (plan.distill.length) {
-        await api(`/api/bots/${encodeURIComponent(bot.id)}/library/held`, { method: "POST", body: JSON.stringify({ from, chunks: plan.distill.slice(0, 10) }) }).catch(() => {});
-      }
+      await holdMemory(bot.id, from, plan.distill).catch(() => {});
       if (plan.channelRef) {
         await api("/api/setup-import/channels", { method: "POST", body: JSON.stringify({ ref: plan.channelRef, botId: bot.id }) }).catch(() => {});
       }

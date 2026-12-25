@@ -13,6 +13,7 @@ import { arrivalFailed, noteArrival, setNotesWork, type NotesVia } from "./notes
 import { distillChunks, distillLines } from "../../../../packages/shared/memory-distill";
 import { GrokImportError } from "../../../../packages/shared/grok-import";
 import { copyText } from "./copy-text";
+import { holdMemory } from "./held-memory";
 import type { SaveFacts } from "./grok-move";
 import { savedHereIfAllowed } from "@/lib/saved";
 
@@ -410,9 +411,7 @@ async function bringNotesIn(parsed: AssistantNotes, context: NotesContext, optio
   try { outcome.aboutInMemory = await keepAboutOverflowInFirstBot(notes, about.later, context.firstBotId); } catch { outcome.lost!.push("about"); }
   try { outcome.memories = await saveMemories(notes, context.firstBotId); } catch { outcome.lost!.push("memory"); }
   const later = distillChunks(memories.later.length ? [`What ${notes.from.name} remembered:\n${memories.later.map((line) => `- ${line}`).join("\n")}`] : []);
-  if (later.length && context.firstBotId) {
-    await api(`/api/bots/${encodeURIComponent(context.firstBotId)}/library/held`, { method: "POST", body: JSON.stringify({ from: notes.from.name, chunks: later.slice(0, 10) }) }).catch(() => {});
-  }
+  if (context.firstBotId) try { await holdMemory(context.firstBotId, notes.from.name, later); } catch { outcome.lost!.push("memory"); }
   let general = notes.recurring;
   if (notes.recurring.length || notes.skills.length) step(t("composer.notes.row.routines"));
   try {
