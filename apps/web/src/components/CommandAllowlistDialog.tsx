@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, Trash2, X } from "../icons";
 import type { CommandAllowRule, CommandAllowlistResponse } from "../../../../packages/shared/command-allowlist";
+import { useRereadOn } from "@/lib/list-changes";
 import { api, useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
@@ -89,6 +90,8 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [basePath, query, revision]);
+
+  useRereadOn(["allowed-commands"], () => { void api<CommandAllowlistResponse>(basePath + query).then((result) => { if (mounted.current) setData(result); }, () => {}); });
 
   const save = async (rule?: CommandAllowRule) => {
     if (saving || !data || (!rule && (!command.trim() || !cwd.trim() || !data.supported))) return;

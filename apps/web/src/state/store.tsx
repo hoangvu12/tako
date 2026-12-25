@@ -27,7 +27,7 @@ import { phoneApp } from "@/lib/store-app";
 import { emptyRightSide, forgetChat, isSideAction, placeTab, reduceRightSide, savedRightSide, saveRightSide, settleRightSide, uncoverChat, withBotTab, type RightSide, type SideAction } from "./right-side";
 import { forgetClosedTabs } from "./tab-memory"; import { configStatusFromFrame } from "./config-status";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
-import type { SaveAnswer } from "@/lib/model-for-all"; import { clearableSettings, clearDeviceOfOwnBot } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
+import type { SaveAnswer } from "@/lib/model-for-all"; import { clearedSettings, clearDeviceOfOwnBot } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
 import { botOpensTo, openBot } from "./thread-navigation";
 import { dmOfThread, reduceDm, type DmAction, type OpenedDm } from "./bot-dm";
@@ -289,6 +289,8 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "ma
   speakReplies?: boolean;
   replyStyle?: import("../../../../packages/shared/wire").WireBot["replyStyle"];
   voice?: string;
+  voiceSpeed?: string;
+  voiceLanguage?: string;
   voiceNotes?: boolean; xResearch?: boolean; suggestions?: boolean;
   memoryEnabled?: boolean;
   pinned?: boolean;
@@ -1059,7 +1061,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       if ((switchedThread || (before.awaitingThreadSnapshot && action.bot.threadId === before.threadId)) &&
           Array.isArray(action.bot.messages)) {
         // The slim deletion broadcast can beat the full snapshot; later duplicate snapshots must not overwrite newer messages.
-        return reducer(switching, { type: "taskSwitched", bot: { ...before, ...action.bot, computer: action.bot.computer, section: action.bot.section, toolScope: action.bot.toolScope, messages: action.bot.messages, browserProfile: action.bot.browserProfile, vpsAlias: action.bot.vpsAlias, onlyPeopleAdded: action.bot.onlyPeopleAdded } });
+        return reducer(switching, { type: "taskSwitched", bot: { ...before, ...action.bot, ...clearedSettings(action.bot, before), messages: action.bot.messages } });
       }
       const patched = updateBot(switching, action.bot.id, (b) => ({
         ...b,
@@ -1068,8 +1070,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         activeLeafId: switchedThread ? null : b.activeLeafId,
         awaitingThreadSnapshot: switchedThread || b.awaitingThreadSnapshot,
         // Complete frames omit cleared optional fields; copy them so the spread cannot keep stale values.
-        ...clearableSettings(action.bot, b),
-        section: action.bot.section, movedTo: action.bot.movedTo, hidden: action.bot.hidden,
+        ...clearedSettings(action.bot, b),
         tasks: action.bot.tasks ? mergeTaskStamps(b.tasks, action.bot.fromIndex ? withTaskSettings(b.tasks, action.bot.tasks) : action.bot.tasks) : b.tasks,
         // Old approvals must never be sent to the replacement thread while its transcript loads.
         messages: switchedThread ? [] : b.messages,
@@ -1517,9 +1518,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         ...bot,
         ...action.bot,
         ...rowPreviewFor(bot, action.bot.threadId),
-        computer: action.bot.computer,
-        toolScope: action.bot.toolScope,
-        vpsAlias: action.bot.vpsAlias,
+        ...clearedSettings(action.bot, bot),
         ...(bot.threadId === action.bot.threadId && bot.transcriptLoaded !== false && bot.messages.length && action.bot.messages
           ? reconcileTranscript(bot.messages, new Set(bot.messages.filter((message) => message.at <= (action.bot.messages?.at(-1)?.at ?? Infinity))), action.bot.messages, Boolean(action.bot.hasMore), bot.hasMore)
           : { messages: action.bot.messages ?? [], hasMore: action.bot.hasMore }),

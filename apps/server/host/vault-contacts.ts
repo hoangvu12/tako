@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
+import { listChanged } from "../list-changes.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
 import { normName } from "../memory-library.ts";
@@ -85,6 +86,7 @@ export function createVaultContacts(options: { dataDir: string; now?: () => numb
     const parsed = fileSchema.parse({ version: 1, contacts });
     writeFileAtomic(file, encryptBrowserState(JSON.stringify(parsed), key(true)!), { mode: 0o600 });
     cache = parsed.contacts;
+    listChanged("contacts");
   };
 
   const shown = ({ owner: _owner, ...contact }: Stored): VaultContact => contact;

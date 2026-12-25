@@ -690,6 +690,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       replaysUserMessages: boolean;
       shells: ClaudeShellTasks;
       commands: ReturnType<typeof claudeCommands>;
+      /** Claude Code (2.1.354) watches its skill folders about 2 s behind; this request makes it look now. */
+      reloadSkills: () => void;
       subagents: Map<string, { background?: true; said?: string }>;
       compaction: ClaudeCompaction;
       turn: {
@@ -1092,6 +1094,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           : claudeUserMessage(withVolatileNote(turn.text, volatile, live.volatile === null), turn.images);
         if (!turn.compact) live.volatile = volatile;
         const running = live.turn;
+        if (!turn.compact) live.reloadSkills();
         // A warm process can exit just as the next turn is written; its close resumes this turn.
         if (!(await writePrompt(live, threadId, turn.effort, message)) && !running?.stopRequested) closeSession(threadId, "stdin write failed");
         if (mcpConfigPath) {
@@ -1248,6 +1251,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           void writeControl(request);
         } : null),
         commands: claudeCommands(engineCommands, { threadId, folder: claudeTasksFolder(spawnEnv), control: writeControl }),
+        reloadSkills: () => void writeControl({ type: "control_request", request_id: randomUUID(), request: { subtype: "reload_skills" } }),
         subagents: new Map(),
         compaction: new ClaudeCompaction(),
         turn: { turnId, input: turn, retryAbort, settled: false, sawStreamDelta: false, pendingSteers: new Set(), deferred: null, continuationGrace: null, continuationSilence: null },

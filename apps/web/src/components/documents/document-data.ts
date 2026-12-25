@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import {
   documentFileName, parseSheet, sheetExportCsv, type ChatDocumentCard, type DocumentKind, type DocumentMeta, type DocumentWithContent,
 } from "../../../../../packages/shared/documents";
+import { useRereadOn } from "@/lib/list-changes";
 import { t } from "@/lib/i18n";
 import { phoneBridge } from "@/lib/phone-bridge";
 import { api } from "@/state/api";
@@ -85,6 +86,7 @@ export function useBotDocuments(bot: Bot) {
     return () => { live = false; };
   }, [bot.id]);
   useEffect(() => reload(), [reload, key]);
+  useRereadOn(["files"], reload);
   return { documents, failed, reload, setDocuments };
 }
 

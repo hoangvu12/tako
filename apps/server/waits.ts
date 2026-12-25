@@ -59,7 +59,7 @@ export interface WaitManagerOptions {
   sourceAlive(botId: string, threadId: string): boolean;
   onItsWayElsewhere?(botId: string): boolean;
   /** Undefined once that bot no longer exists. */
-  botBusy(botId: string): boolean | undefined;
+  botBusy(botId: string): boolean | "not known" | undefined;
   /** False while a turn runs in the chat: try again next tick. */
   post(wait: WaitRecord, notice: WaitNotice): boolean;
   followUp(wait: WaitRecord & { followUp: string }): void;
@@ -163,6 +163,7 @@ export class WaitManager {
   private ticking = false;
   private pageTail: Promise<unknown> = Promise.resolve();
   private pagesQueued = 0;
+  private savedOpen: string;
 
   constructor(options: WaitManagerOptions) {
     this.options = options;
@@ -185,6 +186,7 @@ export class WaitManager {
     } catch {
       this.waits = [];
     }
+    this.savedOpen = openWaitIds(this.waits);
   }
 
   async create(input: NewWait): Promise<CreateWaitResult> {
@@ -435,6 +437,7 @@ export class WaitManager {
       case "bot_idle": {
         const busy = this.options.botBusy(condition.botId);
         if (busy === undefined) return { met: false, gone: true };
+        if (busy === "not known") return { met: false };
         if (busy) { condition.sawBusy = true; return { met: false }; }
         return { met: condition.sawBusy };
       }
@@ -448,12 +451,10 @@ export class WaitManager {
   private commit(mutate: () => void): void {
     const before = this.waits.map(cloneWait);
     const identity = this.waits.slice();
-    const open = openWaitIds(this.waits);
     try {
       mutate();
       this.save();
       this.timer?.poke();
-      if (openWaitIds(this.waits) !== open) this.safely(() => this.options.changed?.());
     } catch (error) {
       identity.forEach((w, i) => {
         for (const key of Object.keys(w)) delete (w as unknown as Record<string, unknown>)[key];
@@ -467,5 +468,9 @@ export class WaitManager {
   private save(): void {
     mkdirSync(dirname(this.file), { recursive: true });
     writeFileAtomic(this.file, JSON.stringify({ version: 1, waits: this.waits }, null, 2), { mode: 0o600 });
+    const open = openWaitIds(this.waits);
+    if (open === this.savedOpen) return;
+    this.savedOpen = open;
+    this.safely(() => this.options.changed?.());
   }
 }

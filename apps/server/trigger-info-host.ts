@@ -1,7 +1,7 @@
 import { canManage, type RosterMember } from "./peer-roster.ts";
 import type { RoutineManager } from "./routines.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./routes/table.ts";
-import { routineUsageReport, type UsageReportInput } from "./routine-usage-report.ts";
+import { routineUsageReport, type UsageParts, type UsageReportInput } from "./routine-usage-report.ts";
 import { listTriggers, type TriggerTarget } from "./trigger-tools.ts";
 import { addressFor, addressRefusal, routineAddress } from "./webhook-address.ts";
 import type { WebhookManager } from "./webhooks.ts";
@@ -26,6 +26,7 @@ export interface InternalTriggerContext {
   outsideDriven: () => boolean;
   triggerTarget: (forBotId: unknown) => Promise<TriggerTarget>;
   everywhere: () => Promise<Record<string, unknown>>;
+  usageElsewhere: () => Promise<{ bots: Array<{ id: string; name: string }>; parts: UsageParts[]; unreachable: string[] }>;
 }
 
 function status(error: unknown): number {
@@ -38,23 +39,32 @@ export function createTriggerInfoHost(deps: TriggerInfoHostDeps) {
     webhooks: deps.webhooks.list(), runs: deps.routines().listRuns(), timeZone: deps.timeZone(), now: Date.now(),
   });
 
+  function usageParts(bots: ReadonlySet<string>): UsageParts {
+    const hooks = deps.webhooks.list().filter((hook) => bots.has(hook.botId));
+    return {
+      rows: (deps.routineUsage?.() ?? []).filter((row) => bots.has(row.botId)),
+      automations: [
+        ...deps.routines().listRoutines().filter((routine) => bots.has(routine.botId))
+          .map((routine) => ({ id: routine.id, name: routine.name, kind: "schedule" as const, ...(routine.schedule.type === "interval" ? { everyMinutes: routine.schedule.everyMinutes } : {}) })),
+        ...hooks.filter((hook) => !hook.routineId).map((hook) => ({ id: hook.id, name: hook.name, kind: "webhook" as const })),
+      ],
+      runsRoutine: new Map(hooks.filter((hook) => hook.routineId).map((hook) => [hook.id, hook.routineId!])),
+    };
+  }
+
   const internalRoutes = (context: InternalTriggerContext): RouteHandler => async ({ res, url, path, method, json }: RouteContext) => {
     if (method !== "GET" || (path !== "/api/internal/triggers" && path !== "/api/internal/trigger-usage")) return PASS;
     if (!context.ownsThread(context.from.id, context.threadId)) return json(res, 403, { error: "source conversation does not belong to sender" });
     if (path === "/api/internal/trigger-usage") {
       if (context.guestDriven || context.outsideDriven()) return json(res, 403, { error: "Only the person's own conversation reads what automations used. Tell them to ask there." });
       const bots = new Map([context.from, ...(deps.bots?.() ?? []).filter((bot) => bot.id !== context.from.id && canManage(context.from, bot))].map((bot) => [bot.id, bot.name]));
-      const routines = deps.routines().listRoutines().filter((routine) => bots.has(routine.botId));
-      const hooks = deps.webhooks.list().filter((hook) => bots.has(hook.botId));
-      return json(res, 200, routineUsageReport({
-        rows: deps.routineUsage?.() ?? [],
-        bots,
-        automations: [
-          ...routines.map((routine) => ({ id: routine.id, name: routine.name, kind: "schedule" as const, ...(routine.schedule.type === "interval" ? { everyMinutes: routine.schedule.everyMinutes } : {}) })),
-          ...hooks.filter((hook) => !hook.routineId).map((hook) => ({ id: hook.id, name: hook.name, kind: "webhook" as const })),
-        ],
-        runsRoutine: new Map(hooks.filter((hook) => hook.routineId).map((hook) => [hook.id, hook.routineId!])),
-      }));
+      const elsewhere = await context.usageElsewhere();
+      const parts = [usageParts(new Set(bots.keys())), ...elsewhere.parts];
+      for (const { id, name } of elsewhere.bots) bots.set(id, name);
+      const report = routineUsageReport({
+        bots, rows: parts.flatMap(({ rows }) => rows), automations: parts.flatMap(({ automations }) => automations), runsRoutine: new Map(parts.flatMap(({ runsRoutine }) => [...runsRoutine])),
+      });
+      return json(res, 200, elsewhere.unreachable.length ? { ...report, note: `${report.note} Not included: ${elsewhere.unreachable.join(" ")}` } : report);
     }
     const forBotId = url.searchParams.get("forBotId") ?? undefined;
     if (forBotId === "all") return json(res, 200, await context.everywhere());
@@ -84,5 +94,5 @@ export function createTriggerInfoHost(deps: TriggerInfoHostDeps) {
     return json(res, 200, { ...listing, trigger: { ...shown, ...addressFor(ask, deps.webhooks, shown.id, deps.webhookBase()) } });
   };
 
-  return { internalRoutes, listing: listingOf };
+  return { internalRoutes, listing: listingOf, usageParts };
 }

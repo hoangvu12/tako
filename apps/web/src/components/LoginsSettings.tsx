@@ -4,6 +4,7 @@ import { EmptyNote } from "./ui/TakoPicture";
 import { Loader2 } from "../icons";
 
 import type { LoginBots, LoginSummary, OnePasswordStatus, OnePasswordVault } from "../../../../packages/shared/logins";
+import { useRereadOn } from "@/lib/list-changes";
 import { t } from "@/lib/i18n";
 import { changeLogin, connectOnePassword, deleteLogin, disconnectOnePassword, grantVault, listLogins, refreshOnePassword } from "@/lib/logins";
 import { onePasswordSummary } from "@/lib/one-password-summary";
@@ -158,6 +159,7 @@ export function LoginsSettings() {
   };
   const loadAll = () => { void load(); void saved_secrets.load(); };
   useEffect(() => { if (ownerOrAdmin !== false) loadAll(); }, [ownerOrAdmin]);
+  useRereadOn(["logins", "saved-secrets"], () => { if (ownerOrAdmin !== false) loadAll(); });
 
   if (ownerOrAdmin === false) {
     return <Card subtitle={t("settings.logins.adminOnly")} />;

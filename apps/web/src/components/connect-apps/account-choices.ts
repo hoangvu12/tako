@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 
+import { useRereadOn } from "@/lib/list-changes";
 import { apiOf } from "@/lib/device-api";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useOtherDevice } from "@/lib/other-device";
@@ -36,6 +37,7 @@ export function useAccountChoices() {
   const now = () => known.get(device) ?? EMPTY;
   const choices = useSyncExternalStore(subscribe, now, now);
   useEffect(() => read(device), [device]);
+  useRereadOn(["connected-apps"], () => read(device));
   /** Resolves false when it could not be saved. null clears the default, or the bot's pick. */
   const choose = (slug: string, accountId: string | null, botId?: string): Promise<boolean> =>
     (apiOf(device)<AccountChoices>(`/api/connectors/${encodeURIComponent(slug)}/account-choice`, { method: "PUT", body: JSON.stringify({ accountId, ...(botId ? { botId } : {}) }) }))

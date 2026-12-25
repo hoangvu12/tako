@@ -49,7 +49,7 @@ describe("the store side of waits", () => {
     wrote = vi.fn<WaitHostDeps["wrote"]>();
     notify = vi.fn();
     enqueue = vi.fn<WaitHostDeps["enqueue"]>(() => ({ id: "run-1" }));
-    host = createWaitHost({ store: store as unknown as WaitHostDeps["store"], directChat: () => true, threadBusy: () => busy, wrote, notify, enqueue, now: () => NOW });
+    host = createWaitHost({ store: store as unknown as WaitHostDeps["store"], directChat: () => true, threadBusy: () => busy, busyElsewhere: () => undefined, wrote, notify, enqueue, now: () => NOW });
   });
 
   it("posts a wait's line once, marks the chat unread and notifies only when it fired", () => {
