@@ -29,10 +29,10 @@ export function AppCopyNotice({ instance, className }: { instance: InstanceInfo;
 }
 
 /** Only OpenCode ships such a build today, and its free models need no account. */
-export function AppCopySetup({ instance, className, unframed, rows }: { instance: InstanceInfo; className?: string; unframed: boolean; rows: boolean }) {
+export function AppCopySetup({ instance, className, rows }: { instance: InstanceInfo; className?: string; rows: boolean }) {
   const { dispatch } = useStore();
   return (
-    <SetupFrame data-engine-setup-app-copy="" rows={rows} unframed={unframed} className={className}>
+    <SetupFrame data-engine-setup-app-copy="" rows={rows} className={className}>
       <SetupHead rows={rows} icon={Check} title={t("engineSetup.appCopy.title", { name: instance.displayName })}
         description={t("engineSetup.appCopy.description", { name: instance.displayName })} />
       <AppCopyNotice instance={instance} className="mt-2" />

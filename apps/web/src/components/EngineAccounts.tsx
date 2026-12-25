@@ -10,7 +10,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { ClaudeSignIn } from "./ClaudeSignIn";
 import { DeviceSignIn, deviceSignInProvider } from "./DeviceSignIn";
 import { ChatGptPlanStatus } from "./ChatGptPlanStatus";
-import { EngineCard, engineReady } from "./EngineLibrary";
+import { EngineCard } from "./EngineLibrary";
 import { CommandRow, EngineSetup, EngineUpdateNotice, EngineWarningNotice } from "./EngineSetup";
 import { MENU_SHEET } from "./menu-recipe";
 import { useMenuMotion } from "./MenuMotion";
@@ -54,13 +54,9 @@ export function accountInUse(
   return defaultModel?.instanceId === instance.instanceId ? t("accounts.newBotModel") : null;
 }
 
-export function accountsReady(accounts: InstanceInfo[]): boolean {
-  return accounts.some(engineReady);
-}
-
 function AccountMenu({ group, instance, onRename }: { group: AccountGroup; instance: InstanceInfo; onRename: () => void }) {
   const api = useDeviceApi();
-  const { state, dispatch, refreshInstances } = useStore();
+  const { state, dispatch } = useStore();
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState<"signOut" | "remove" | null>(null);
   const menu = useMenuMotion(open);
@@ -91,8 +87,7 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
     try {
       const path = `/api/instances/${encodeURIComponent(instance.instanceId)}${action === "signOut" ? "/auth/sign-out" : ""}`;
       const { instances } = await api(path, action === "signOut" ? { method: "POST" } : { method: "DELETE" });
-      if (Array.isArray(instances)) dispatch({ type: "instances", instances });
-      else await refreshInstances().catch(() => {});
+      dispatch({ type: "instances", instances });
     } catch (cause) {
       setError(friendlyError(cause));
     } finally {
@@ -157,7 +152,7 @@ function RenameForm({ instance, onDone }: { instance: InstanceInfo; onDone: () =
     setError(null);
     try {
       const { instances } = await api(`/api/instances/${encodeURIComponent(instance.instanceId)}`, { method: "PATCH", body: JSON.stringify({ displayName: next }) });
-      if (Array.isArray(instances)) dispatch({ type: "instances", instances });
+      dispatch({ type: "instances", instances });
       onDone();
     } catch (cause) {
       setError(friendlyError(cause));
@@ -186,9 +181,7 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
   const [renaming, setRenaming] = useState(false);
   const state = accountState(instance);
   const account = instance.snapshot.account;
-  // This server cannot run the provider's sign-in (a remote browser for a local-only flow): say why, offer nothing.
-  const blocked = instance.snapshot.authenticationUnavailableReason;
-  const detail = blocked && state !== "signedIn" ? blocked : state === "signedIn"
+  const detail = state === "signedIn"
     ? account?.method === "api-key" ? t("accounts.apiKey") : [account?.email, account?.organization].filter(Boolean).join(" · ") || t("accounts.signedIn")
     : state === "signedOut" ? t("accounts.notSignedIn")
     : state === "unknown" ? t("accounts.unknown")
@@ -202,7 +195,7 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
           <div data-row-title="" className="truncate text-[13px] leading-[18px] text-ink" title={instance.displayName}>{instance.displayName}</div>
           <div data-row-hint="" className="truncate text-[12px] leading-4 text-ink-secondary" title={detail}>{detail}</div>
         </div>
-        {state !== "signedIn" && state !== "unavailable" && !blocked && !signingIn && (
+        {state !== "signedIn" && state !== "unavailable" && !signingIn && (
           <button type="button" onClick={onSignIn} className={state === "signedOut" ? "ui-button ui-button-primary" : "ui-button"}>
             {t("accounts.signIn")}
           </button>
@@ -221,7 +214,7 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
         </div>
       )}
       {group === "chatgpt" && state === "signedIn" && instance.snapshot.chatgptPlan && (
-        <div className="ps-[calc(24px+var(--row-gap,8px))]"><ChatGptPlanStatus instanceId={instance.instanceId} welcome={false} /></div>
+        <div className="ps-[calc(24px+var(--row-gap,8px))]"><ChatGptPlanStatus /></div>
       )}
     </li>
   );
@@ -250,16 +243,12 @@ export function AddAccount({ label, endpoint, extra, folder: offerFolder = false
     try {
       const body = { displayName, ...extra, ...(offerFolder && folder.trim() ? { configDir: folder.trim() } : {}) };
       const created = await api(endpoint, { method: "POST", body: JSON.stringify(body) });
-      if (Array.isArray(created.instances)) dispatch({ type: "instances", instances: created.instances });
+      dispatch({ type: "instances", instances: created.instances });
       setOpen(false);
       setName("");
       setFolder("");
-      if (typeof created.instanceId === "string") {
-        const added = Array.isArray(created.instances)
-          ? (created.instances as InstanceInfo[]).find((entry) => entry.instanceId === created.instanceId)
-          : undefined;
-        onAdded(created.instanceId, added?.displayName ?? displayName);
-      }
+      const added = (created.instances as InstanceInfo[]).find((entry) => entry.instanceId === created.instanceId);
+      onAdded(created.instanceId, added?.displayName ?? displayName);
     } catch (cause) {
       setError(friendlyError(cause));
     } finally {
@@ -297,7 +286,7 @@ export function AccountsCard({ group, accounts, advanced }: { group: AccountGrou
   const installed = accounts.some((instance) => instance.snapshot.state === "available");
   return (
     <EngineCard instance={primary}>
-      {!installed ? <EngineSetup instance={primary} unframed rows /> : (
+      {!installed ? <EngineSetup instance={primary} rows /> : (
         <RowsCard>
           <ul data-accounts={group} className="contents">
             {accounts.map((instance) => (
@@ -307,13 +296,13 @@ export function AccountsCard({ group, accounts, advanced }: { group: AccountGrou
                 onSignInDone={() => setSigningIn((current) => current === instance.instanceId ? null : current)} />
             ))}
           </ul>
-          {!primary.snapshot.authenticationUnavailableReason && <AddAccount label={t(ADD_ACCOUNT[group])} endpoint={`/api/instances/${group}-accounts`} folder={group === "claude"} onAdded={setSigningIn} />}
+          <AddAccount label={t(ADD_ACCOUNT[group])} endpoint={`/api/instances/${group}-accounts`} folder={group === "claude"} onAdded={setSigningIn} />
         </RowsCard>
       )}
       {(primary.snapshot.update || primary.snapshot.warning) && (
         <RowsCard>
-          {primary.snapshot.update && <EngineUpdateNotice update={primary.snapshot.update} instance={primary} quiet rows />}
-          {primary.snapshot.warning && <EngineWarningNotice warning={primary.snapshot.warning} rows />}
+          {primary.snapshot.update && <EngineUpdateNotice update={primary.snapshot.update} instance={primary} />}
+          {primary.snapshot.warning && <EngineWarningNotice warning={primary.snapshot.warning} />}
         </RowsCard>
       )}
       {advanced}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, Copy, Download, ExternalLink, KeyRound, Loader2, LogIn, TerminalSquare, X } from "../icons";
+import { Check, Copy, Download, ExternalLink, KeyRound, Loader2, LogIn, TerminalSquare, X } from "../icons";
 import { type InstanceInfo, useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
@@ -11,14 +11,12 @@ import { ClaudeSignIn } from "./ClaudeSignIn";
 import { RefreshEngines } from "./EngineLibrary";
 import { AppCopyNotice, AppCopySetup } from "./EngineAppCopy";
 import { SetupFrame, SetupHead } from "./EngineSetupFrame";
-import { installCommandFor, installsHere, noteAppCopySwitch } from "@/state/engine-install";
+import { installsHere, noteAppCopySwitch } from "@/state/engine-install";
 
-export { installCommandFor };
-export { isApiKeyEngine, needsCli, needsSignIn, offersSignIn } from "@/lib/engine-needs";
 import { keyEntry, keyForInstance, type KeyId } from "./keys/key-catalog";
 import { openKeySettings } from "./keys/key-focus";
 import { ConnectionKey } from "./keys/ConnectionKey";
-import { KeyRow, SavedKeyLine } from "./keys/KeyRow";
+import { KeyRow } from "./keys/KeyRow";
 import { OpenAiCompatUrl } from "./keys/KeyPanels";
 import { Card, CopyRow, ItemRow, NavRow, NoteRow, rowCls } from "./ListRows";
 import { openExternalLink } from "@/lib/app-links";
@@ -48,7 +46,7 @@ export function CommandRow({
 }) {
   const [status, setStatus] = useState<"copied" | "failed" | "opened" | null>(null);
   const [noTerminal, setNoTerminal] = useState(false);
-  const canOpen = typeof window !== "undefined" && serverTerminal() && !noTerminal;
+  const canOpen = serverTerminal() && !noTerminal;
 
   const settle = (next: "copied" | "failed" | "opened") => {
     setStatus(next);
@@ -156,7 +154,7 @@ export function CommandRow({
   );
 }
 
-function ServerEngineInstall({ instance, mode, quiet = false, rows }: { instance: InstanceInfo; mode: "install" | "update"; quiet?: boolean; rows?: { title: string; hint: string } }) {
+function ServerEngineInstall({ instance, mode, rows }: { instance: InstanceInfo; mode: "install" | "update"; rows?: { title: string; hint: string } }) {
   const api = useDeviceApi();
   const { dispatch, refreshModels } = useStore();
   const [busy, setBusy] = useState(false);
@@ -207,8 +205,7 @@ function ServerEngineInstall({ instance, mode, quiet = false, rows }: { instance
         type="button"
         disabled={busy}
         onClick={() => void run()}
-        className={cn("flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold disabled:cursor-wait disabled:opacity-70",
-          quiet ? "bg-control text-ink hover:bg-raised-hover" : "ui-button-primary bg-ink text-app hover:bg-ink/85")}
+        className="ui-button-primary flex w-full items-center justify-center gap-2 rounded-lg bg-ink px-3 py-2 text-[13px] font-semibold text-app hover:bg-ink/85 disabled:cursor-wait disabled:opacity-70"
       >
         {busy ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Download size={14} aria-hidden="true" />}
         {label}
@@ -226,75 +223,21 @@ function ServerEngineInstall({ instance, mode, quiet = false, rows }: { instance
   );
 }
 
-export function EngineUpdateNotice({
-  update,
-  instance,
-  className,
-  quiet = false,
-  rows = false,
-}: {
-  update: NonNullable<InstanceInfo["snapshot"]["update"]>;
-  instance?: InstanceInfo;
-  className?: string;
-  quiet?: boolean;
-  /** drawn as rows of the Settings card it sits in, not as its own box */
-  rows?: boolean;
-}) {
-  if (rows) {
-    return (
-      <div data-engine-update-notice="" className="contents">
-        {instance?.install?.server
-          ? <ServerEngineInstall instance={instance} mode="update" quiet={quiet} rows={{ title: update.title, hint: update.message }} />
-          : <>
-            <ItemRow title={update.title} hint={update.message} tone="warn" />
-            <CopyRow title={t("engineSetup.openUpdate")} text={update.command} copyLabel={t("engineSetup.copyCommand")} />
-          </>}
-      </div>
-    );
-  }
+export function EngineUpdateNotice({ update, instance }: { update: NonNullable<InstanceInfo["snapshot"]["update"]>; instance: InstanceInfo }) {
   return (
-    <div
-      data-engine-update-notice
-      className={cn("py-1", className)}
-    >
-      <div className="flex items-start gap-2">
-        <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
-        <div className="min-w-0">
-          <div className="text-[13px] font-semibold text-ink">{update.title}</div>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-ink-secondary">{update.message}</p>
-        </div>
-      </div>
-      {instance?.install?.server
-        ? <ServerEngineInstall instance={instance} mode="update" quiet={quiet} />
-        : <CommandRow command={update.command} actionLabel={t("engineSetup.openUpdate")} compact />}
+    <div data-engine-update-notice="" className="contents">
+      {instance.install?.server
+        ? <ServerEngineInstall instance={instance} mode="update" rows={{ title: update.title, hint: update.message }} />
+        : <>
+          <ItemRow title={update.title} hint={update.message} tone="warn" />
+          <CopyRow title={t("engineSetup.openUpdate")} text={update.command} copyLabel={t("engineSetup.copyCommand")} />
+        </>}
     </div>
   );
 }
 
-export function EngineWarningNotice({
-  warning,
-  className,
-  rows = false,
-}: {
-  warning: NonNullable<InstanceInfo["snapshot"]["warning"]>;
-  className?: string;
-  rows?: boolean;
-}) {
-  if (rows) return <div data-engine-warning-notice="" className="contents"><ItemRow title={warning.title} hint={warning.message} tone="warn" /></div>;
-  return (
-    <div
-      data-engine-warning-notice
-      className={cn("py-1", className)}
-    >
-      <div className="flex items-start gap-2">
-        <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
-        <div className="min-w-0">
-          <div className="text-[13px] font-semibold text-ink">{warning.title}</div>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-ink-secondary">{warning.message}</p>
-        </div>
-      </div>
-    </div>
-  );
+export function EngineWarningNotice({ warning }: { warning: NonNullable<InstanceInfo["snapshot"]["warning"]> }) {
+  return <div data-engine-warning-notice="" className="contents"><ItemRow title={warning.title} hint={warning.message} tone="warn" /></div>;
 }
 
 export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, onAutoStart }: {
@@ -305,8 +248,8 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
 }) {
   const api = useDeviceApi();
   const { refreshInstances, refreshModels } = useStore();
-  const [busy, setBusy] = useState<"install" | "signin" | "complete" | "check" | "cancel" | null>(null);
-  const [error, setError] = useState<{ from: "install" | "signin" | "complete" | "check" | "cancel"; text: string } | null>(null);
+  const [busy, setBusy] = useState<"install" | "signin" | "complete" | "cancel" | null>(null);
+  const [error, setError] = useState<{ from: "install" | "signin" | "complete" | "cancel"; text: string } | null>(null);
   const [flow, setFlow] = useState<{ flowId: string; authorizationUrl: string } | null>(null);
   const [callbackUrl, setCallbackUrl] = useState("");
   const [copyStatus, setCopyStatus] = useState<"copied" | "failed" | null>(null);
@@ -388,13 +331,11 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
     void signIn();
   }, [autoStart, signInOnly]);
 
-  const pasteCode = instance.authentication?.method === "paste-code";
-
   const complete = () => run("complete", async () => {
     if (!flow) return;
     await api(`/api/instances/${encodeURIComponent(instance.instanceId)}/auth/complete`, {
       method: "POST",
-      body: JSON.stringify(pasteCode ? { flowId: flow.flowId, code: callbackUrl } : { flowId: flow.flowId, callbackUrl }),
+      body: JSON.stringify({ flowId: flow.flowId, code: callbackUrl }),
     }).catch((cause: unknown) => {
       const status = (cause as { status?: number }).status;
       if (status !== 400 && status !== 409) { setFlow(null); setCallbackUrl(""); }
@@ -402,11 +343,6 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
     });
     setCallbackUrl("");
     setFlow(null);
-    await refreshInstances({ onlyEngine: instance.instanceId });
-    await refreshModels(instance.instanceId);
-  });
-
-  const check = () => run("check", async () => {
     await refreshInstances({ onlyEngine: instance.instanceId });
     await refreshModels(instance.instanceId);
   });
@@ -473,7 +409,7 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
         </div>
       )}
       {busy === "signin" && <p role="status" className="text-[12px] text-ink-secondary">{t("engineSetup.antigravityStarting")}</p>}
-      {flow && pasteCode && (
+      {flow && (
         <form
           className="rounded-lg border border-transparent bg-app px-2.5 py-2 text-[12px] text-ink-secondary"
           onSubmit={(event) => { event.preventDefault(); if (callbackUrl.trim() && busy === null) void complete(); }}
@@ -509,39 +445,9 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
           </div>
         </form>
       )}
-      {flow && !pasteCode && (
-        <>
-          <button type="button" onClick={() => void check()} className="w-full rounded-lg bg-control px-3 py-2 text-[12px] font-semibold text-ink hover:bg-raised-hover">
-            {busy === "check" ? t("common.checking") : t("engineSetup.finishedSignIn")}
-          </button>
-          <details className="rounded-lg border border-transparent bg-app px-2.5 py-2 text-[12px] text-ink-secondary">
-            <summary className="cursor-pointer select-none">{t("engineSetup.otherComputer")}</summary>
-            <p className="mt-2 leading-relaxed">{t("engineSetup.otherComputerHint")}</p>
-            <input
-              value={callbackUrl}
-              onChange={(event) => setCallbackUrl(event.target.value)}
-              aria-label={t("engineSetup.otherComputerUrl")}
-              placeholder="http://127.0.0.1:…/?code=…"
-              className="mt-2 w-full rounded-md border border-transparent bg-inset px-2 py-1.5 text-[11px] text-ink outline-none focus:border-accent"
-            />
-            <button
-              type="button"
-              disabled={!callbackUrl.trim() || busy !== null}
-              onClick={() => void complete()}
-              className="mt-2 w-full rounded-md bg-control px-2 py-1.5 font-medium text-ink disabled:opacity-50"
-            >
-              {busy === "complete" ? t("engineSetup.sending") : t("engineSetup.sendRedirect")}
-            </button>
-          </details>
-        </>
-      )}
       {error && <p className="min-w-0 text-[12px] text-danger [overflow-wrap:anywhere]">{error.text}</p>}
     </div>
   );
-}
-
-export function hasSavedApiKey(instance: InstanceInfo): boolean {
-  return isApiKeyEngine(instance) && instance.snapshot.authenticated === true;
 }
 
 function inlineKey(instance: InstanceInfo): KeyId | undefined {
@@ -549,45 +455,16 @@ function inlineKey(instance: InstanceInfo): KeyId | undefined {
   return key && keyEntry(key).kind === "key" ? key : undefined;
 }
 
-export const openKeysFor = (instance?: InstanceInfo) =>
-  openKeySettings(instance ? keyForInstance(instance.instanceId) ?? (instance.driverKind === "openai-compat" ? "openaiCompat" : undefined) : undefined);
-
-export function ApiKeyHint({ instance }: { instance: InstanceInfo }) {
-  const key = inlineKey(instance);
+function GrokKeyInstead({ className, rows }: { className?: string; rows: boolean }) {
   return (
-    <>
-      <div className="mt-0.5 text-[12px] leading-4 text-ink-tertiary">{t("model.apiKeyHint")}</div>
-      {key && <SavedKeyLine id={key} />}
-    </>
-  );
-}
-
-export function InstanceAccountNotes({ instance, listsModels }: { instance: InstanceInfo; listsModels: boolean }) {
-  const account = instance.snapshot.authenticated && instance.snapshot.account
-    ? [instance.snapshot.account.email, instance.snapshot.account.organization].filter(Boolean).join(" · ")
-    : null;
-  return (
-    <>
-      {account !== null && <p className="mt-1 truncate text-[12px] leading-4 text-ink-tertiary" title={account}>{account}</p>}
-      {instance.modelsUnconfirmed && listsModels && (
-        <p data-models-unconfirmed className="mt-1 text-[12px] leading-4 text-ink-tertiary">
-          {t("model.unconfirmed", { name: instance.displayName })}
-        </p>
-      )}
-    </>
-  );
-}
-
-function GrokKeyInstead({ className, unframed, rows }: { className?: string; unframed: boolean; rows: boolean }) {
-  return (
-    <SetupFrame data-engine-setup-key-instead="" rows={rows} unframed={unframed} className={className}>
+    <SetupFrame data-engine-setup-key-instead="" rows={rows} className={className}>
       <SetupHead rows={rows} icon={KeyRound} description={t("engineSetup.grok.notInstalled")} />
       <KeyRow id="xai" bare className={cn("mt-2 px-0 pb-0", rows && "-ms-2.5")} />
     </SetupFrame>
   );
 }
 
-function ApiKeyEngineSetup({ instance, className, unframed, rows, configured = false }: { instance: InstanceInfo; className?: string; unframed: boolean; rows: boolean; configured?: boolean }) {
+function ApiKeyEngineSetup({ instance, className, rows, configured = false }: { instance: InstanceInfo; className?: string; rows: boolean; configured?: boolean }) {
   const { dispatch } = useStore();
   const inline = inlineKey(instance);
   const added = instance.addedConnection !== undefined;
@@ -598,7 +475,7 @@ function ApiKeyEngineSetup({ instance, className, unframed, rows, configured = f
       ? { title: "engineSetup.apiKey.compatTitle", description: "engineSetup.apiKey.inlineCompat" } as const
       : { title: "engineSetup.apiKey.title", description: inline || added ? "engineSetup.apiKey.inline" : "engineSetup.apiKey.description" } as const;
   return (
-    <SetupFrame data-engine-setup-api-key={configured ? "configured" : ""} rows={rows} unframed={unframed} className={className}>
+    <SetupFrame data-engine-setup-api-key={configured ? "configured" : ""} rows={rows} className={className}>
       <SetupHead rows={rows} icon={KeyRound} title={t(copy.title, { name: instance.displayName })} description={copy.description && t(copy.description)} />
       {!inline && isApiKeyEngine(instance) && needsSignIn(instance) && (
         <p role="alert" className="mt-2 text-[12px] leading-relaxed text-danger">{t("engineSetup.apiKey.rejected")}</p>
@@ -609,7 +486,7 @@ function ApiKeyEngineSetup({ instance, className, unframed, rows, configured = f
       {!inline && !added && !configured && (
         <button
           type="button"
-          onClick={() => dispatch(openKeysFor(instance))}
+          onClick={() => dispatch(openKeySettings(keyForInstance(instance.instanceId) ?? (instance.driverKind === "openai-compat" ? "openaiCompat" : undefined)))}
           className={rows ? "ui-button mt-3 self-start" : "mt-3 flex items-center gap-1.5 rounded-lg bg-raised px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-raised-hover"}
         >
           <KeyRound size={13} aria-hidden="true" />
@@ -620,18 +497,16 @@ function ApiKeyEngineSetup({ instance, className, unframed, rows, configured = f
   );
 }
 
-export function ApiKeyEngineManage({ instance, className, rows = false }: { instance: InstanceInfo; className?: string; rows?: boolean }) {
-  if (!hasSavedApiKey(instance)) return null;
-  return <ApiKeyEngineSetup instance={instance} className={className} unframed={false} rows={rows} configured />;
+export function ApiKeyEngineManage({ instance }: { instance: InstanceInfo }) {
+  if (!isApiKeyEngine(instance) || instance.snapshot.authenticated !== true) return null;
+  return <ApiKeyEngineSetup instance={instance} rows configured />;
 }
 
 export function EngineSetup({
   instance,
   className,
   intent = "cloud",
-  unframed = false,
   description: descriptionOverride,
-  quiet = false,
   rows = false,
   autoSignIn = false,
   onAutoSignIn,
@@ -639,9 +514,7 @@ export function EngineSetup({
   instance: InstanceInfo;
   className?: string;
   intent?: "cloud" | "inject";
-  unframed?: boolean;
   description?: string;
-  quiet?: boolean;
   /** Settings' engine page: an install drawn as rows of one card */
   rows?: boolean;
   /** Start sign-in automatically once mounted (e.g. right after adding a new account). */
@@ -658,7 +531,7 @@ export function EngineSetup({
   const deviceSignIn = signInOnly && instance.authentication?.method === "device-code";
   const browserSignIn = signInOnly && instance.authentication?.method === "browser-pkce";
   const pasteSignIn = signInOnly && instance.authentication?.method === "paste-code" && instance.driverKind === "claudeAgent";
-  const managedSignIn = signInOnly && (Boolean(install?.managed) || (instance.driverKind === "antigravityAgent" && (instance.authentication?.method === "paste-code" || instance.authentication?.method === "browser")));
+  const managedSignIn = signInOnly && (Boolean(install?.managed) || (instance.driverKind === "antigravityAgent" && instance.authentication?.method === "paste-code"));
   const provider = deviceSignInProvider(instance.driverKind);
   const command = signInOnly ? signInCommand : undefined;
   const title = signInOnly
@@ -684,7 +557,7 @@ export function EngineSetup({
 
   const onlyThere = device && !apiKeySetup(instance) && (signInOnly || !install?.server);
   const plain = (heading: string, text: string, data?: Record<`data-${string}`, string>) => (
-    <SetupFrame {...data} rows={rows} unframed={unframed} className={className}>
+    <SetupFrame {...data} rows={rows} className={className}>
       <div data-row-title="" className={cn("text-[13px] text-ink", rows ? "leading-[18px]" : "font-semibold")}>{heading}</div>
       <p data-row-hint="" className={cn("m-0 min-w-0 text-[12px] text-ink-secondary [overflow-wrap:anywhere]", rows ? "leading-4" : "mt-1 leading-relaxed")}>{text}</p>
     </SetupFrame>
@@ -695,23 +568,23 @@ export function EngineSetup({
   }
 
   if (apiKeySetup(instance)) {
-    return <ApiKeyEngineSetup instance={instance} className={className} unframed={unframed} rows={rows} />;
+    return <ApiKeyEngineSetup instance={instance} className={className} rows={rows} />;
   }
 
   if (intent === "cloud" && grokKeyInstead(instance)) {
-    return <GrokKeyInstead className={className} unframed={unframed} rows={rows} />;
+    return <GrokKeyInstead className={className} rows={rows} />;
   }
 
   if (instance.unknownDriver) {
     return plain(t("engineSetup.unknownDriver.title"), t("engineSetup.unknownDriver.body", { driver: instance.driverKind }), { "data-engine-unknown-driver": "" });
   }
 
-  if (!install || instance.snapshot.authenticationUnavailableReason) {
-    return plain(t("engineSetup.notReady", { name: instance.displayName }), instance.snapshot.authenticationUnavailableReason ?? instance.snapshot.reason ?? t("engineSetup.noReason"));
+  if (!install) {
+    return plain(t("engineSetup.notReady", { name: instance.displayName }), instance.snapshot.reason ?? t("engineSetup.noReason"));
   }
 
   if (signInOnly && install.appCopy && !deviceSignIn && !browserSignIn && !pasteSignIn) {
-    return <AppCopySetup instance={instance} className={className} unframed={unframed} rows={rows} />;
+    return <AppCopySetup instance={instance} className={className} rows={rows} />;
   }
 
   if (rows && !deviceSignIn && !browserSignIn && !pasteSignIn && !install.managed && !managedSignIn) {
@@ -720,19 +593,14 @@ export function EngineSetup({
   }
 
   return (
-    <SetupFrame rows={rows} unframed={unframed} className={className}>
+    <SetupFrame rows={rows} className={className}>
       <SetupHead rows={rows} icon={signInOnly ? LogIn : Download} title={title} description={description} />
 
-      {reason && (quiet ? (
-        <details data-engine-setup-reason className="mt-2 min-w-0 text-[12px] leading-4 text-ink-tertiary">
-          <summary className="cursor-pointer select-none hover:text-ink-secondary">{t("engineSetup.details")}</summary>
-          <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{reason}</p>
-        </details>
-      ) : (
+      {reason && (
         <p role="alert" className="mt-2 min-w-0 text-[12px] leading-relaxed [overflow-wrap:anywhere] text-danger">
           {reason}
         </p>
-      ))}
+      )}
 
       {deviceSignIn || browserSignIn ? (
         <DeviceSignIn key={instance.instanceId} instanceId={instance.instanceId} browserPkce={browserSignIn} provider={provider} />

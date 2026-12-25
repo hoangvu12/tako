@@ -26,7 +26,7 @@ export const REPLY_WAIT_CHOICES = [5, 10, 20, 30, 60] as const;
 /** Google's Gemini API speaks the OpenAI protocol here; the key comes from Google AI Studio. */
 export const GEMINI_PRESET = { name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai" } as const;
 
-const saveReplyWait = (request: ReturnType<typeof useDeviceApi>, instanceId: string, minutes: number | null): Promise<{ instances?: unknown }> =>
+const saveReplyWait = (request: ReturnType<typeof useDeviceApi>, instanceId: string, minutes: number | null): Promise<{ instances: InstanceInfo[] }> =>
   request(`/api/instances/${encodeURIComponent(instanceId)}`, { method: "PATCH", body: JSON.stringify({ replyWaitMinutes: minutes }) });
 
 function ReplyWaitSelect({ server, disabled, onPick }: { server: InstanceInfo; disabled: boolean; onPick: (minutes: number | null) => void }) {
@@ -48,28 +48,34 @@ function ReplyWaitSelect({ server, disabled, onPick }: { server: InstanceInfo; d
   );
 }
 
-export function BuiltInReplyWait() {
-  const api = useDeviceApi();
-  const { state, dispatch, refreshInstances } = useStore();
-  const [busy, setBusy] = useState(false);
+function useServerCall() {
+  const { dispatch } = useStore();
+  const [busy, setBusy] = useState<"add" | "other" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const server = state.instances.find((instance) => instance.instanceId === "openaiCompat" && instance.driverKind === "openai-compat");
-  if (!server || !state.config?.openaiCompat?.url) return null;
-  const pick = (minutes: number | null) => {
+  const run = (kind: "add" | "other", request: () => Promise<{ instances: InstanceInfo[] }>, onDone?: () => void) => {
     if (busy) return;
-    setBusy(true);
+    setBusy(kind);
     setError(null);
-    void saveReplyWait(api, server.instanceId, minutes)
-      .then(async ({ instances }) => {
-        if (Array.isArray(instances)) dispatch({ type: "instances", instances: instances as InstanceInfo[] });
-        else await refreshInstances({ reportErrors: true });
+    void request()
+      .then(({ instances }) => {
+        dispatch({ type: "instances", instances });
+        onDone?.();
       })
       .catch((e: unknown) => setError(friendlyError(e, t("apiInstances.failed"))))
-      .finally(() => setBusy(false));
+      .finally(() => setBusy(null));
   };
+  return { busy, setBusy, error, setError, run };
+}
+
+export function BuiltInReplyWait() {
+  const api = useDeviceApi();
+  const { state } = useStore();
+  const { busy, error, run } = useServerCall();
+  const server = state.instances.find((instance) => instance.instanceId === "openaiCompat" && instance.driverKind === "openai-compat");
+  if (!server || !state.config?.openaiCompat?.url) return null;
   return (
     <div className="flex flex-col gap-1">
-      <ReplyWaitSelect server={server} disabled={busy} onPick={pick} />
+      <ReplyWaitSelect server={server} disabled={busy !== null} onPick={(minutes) => run("other", () => saveReplyWait(api, server.instanceId, minutes))} />
       <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.replyWaitHint")}</p>
       {error && <div role="alert" className="px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
     </div>
@@ -77,36 +83,16 @@ export function BuiltInReplyWait() {
 }
 
 export function OtherOpenAiCompatServers() {
-  const { state } = useStore();
-  return <AddedServers servers={addedServers(state.instances)} />;
-}
-
-function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: string }> }) {
   const api = useDeviceApi();
-  const { dispatch, refreshInstances } = useStore();
+  const servers = addedServers(useStore().state.instances);
+  const { busy, setBusy, error, setError, run } = useServerCall();
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [key, setKey] = useState("");
   const [models, setModels] = useState("");
-  const [busy, setBusy] = useState<"add" | "other" | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [check, setCheck] = useState<KeyCheckView | null>(null);
   const ready = Boolean(name.trim() && url.trim() && key.trim());
   const edit = (setter: (value: string) => void) => (event: { target: { value: string } }) => { setter(event.target.value); setCheck(null); };
-
-  const run = (kind: "add" | "other", request: () => Promise<{ instances?: unknown }>, onDone?: () => void) => {
-    if (busy) return;
-    setBusy(kind);
-    setError(null);
-    void request()
-      .then(async ({ instances }) => {
-        if (Array.isArray(instances)) dispatch({ type: "instances", instances: instances as InstanceInfo[] });
-        else await refreshInstances({ reportErrors: true });
-        onDone?.();
-      })
-      .catch((e: unknown) => setError(friendlyError(e, t("apiInstances.failed"))))
-      .finally(() => setBusy(null));
-  };
 
   const remove = async (server: InstanceInfo) => {
     if (!(await askConfirm({ title: t("accounts.removeTitle", { name: server.displayName }), body: t("apiInstances.removeBody"), confirmLabel: t("accounts.remove") }))) return;
@@ -211,22 +197,18 @@ export function lmStudioBaseUrl(port: string): string | null {
   return `http://127.0.0.1:${value}/v1`;
 }
 
-export function LmStudioServer({ heading = true }: { heading?: boolean } = {}) {
+export function LmStudioServer() {
   const api = useDeviceApi();
-  const { state, dispatch, refreshInstances } = useStore();
-  const added = addedServers(state.instances);
+  const added = addedServers(useStore().state.instances);
+  const { busy, error, run } = useServerCall();
   const [port, setPort] = useState("1234");
   const [token, setToken] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const url = lmStudioBaseUrl(port);
   const present = Boolean(url && added.some((server) => server.url === url));
 
   const add = () => {
-    if (busy || !url || present) return;
-    setBusy(true);
-    setError(null);
-    void api("/api/instances/openai-compat", {
+    if (!url || present) return;
+    run("add", () => api("/api/instances/openai-compat", {
       method: "POST",
       body: JSON.stringify({
         displayName: "LM Studio",
@@ -234,22 +216,12 @@ export function LmStudioServer({ heading = true }: { heading?: boolean } = {}) {
         key: token.trim() || LM_STUDIO_PLACEHOLDER_KEY,
         catalog: "lmstudio",
       }),
-    }).then(
-      async (created) => {
-        if (Array.isArray(created.instances)) dispatch({ type: "instances", instances: created.instances as InstanceInfo[] });
-        else await refreshInstances({ reportErrors: true });
-        setToken("");
-      },
-      (cause: unknown) => {
-        setError(friendlyError(cause, t("apiInstances.failed")));
-      },
-    ).finally(() => setBusy(false));
+    }), () => setToken(""));
   };
 
   return (
-    <div className={cn(heading && "rounded-lg border border-transparent bg-inset px-1 py-2")}>
-      {heading && <div className="px-2.5 text-[13px] text-ink">{t("lmStudio.title")}</div>}
-      <p className={cn("px-2.5 text-[12px] leading-4 text-ink-secondary", heading && "mt-1")}>{t("lmStudio.desc")}</p>
+    <div>
+      <p className="px-2.5 text-[12px] leading-4 text-ink-secondary">{t("lmStudio.desc")}</p>
       <div className="mt-2 flex flex-col gap-1.5">
         <label className="flex flex-col gap-1">
           <span className={fieldLabelCls}>{t("lmStudio.port")}</span>
@@ -259,7 +231,7 @@ export function LmStudioServer({ heading = true }: { heading?: boolean } = {}) {
             onChange={(event) => setPort(event.target.value)}
             aria-label={t("lmStudio.port")}
             spellCheck={false}
-            disabled={busy}
+            disabled={busy !== null}
             className={cn(INPUT, "font-mono")}
           />
         </label>
@@ -270,7 +242,7 @@ export function LmStudioServer({ heading = true }: { heading?: boolean } = {}) {
           placeholder={t("lmStudio.token")}
           aria-label={t("lmStudio.token")}
           autoComplete="off"
-          disabled={busy}
+          disabled={busy !== null}
           className={cn(INPUT, "font-mono")}
         />
         <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("lmStudio.tokenHint")}</p>
@@ -278,7 +250,7 @@ export function LmStudioServer({ heading = true }: { heading?: boolean } = {}) {
         <button
           type="button"
           onClick={add}
-          disabled={busy || !url || present}
+          disabled={busy !== null || !url || present}
           className="ui-button self-start"
         >
           {busy ? <Loader2 size={12} aria-hidden="true" className="animate-spin" /> : <Plus size={12} aria-hidden="true" />}

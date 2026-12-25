@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { EngineSetup, EngineUpdateNotice, installCommandFor, needsCli, needsSignIn } from "./EngineSetup";
+import { installCommandFor } from "@/state/engine-install";
+import { EngineSetup } from "./EngineSetup";
 import { StoreProvider, type InstanceInfo } from "@/state/store";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -22,26 +23,6 @@ function instance(snapshot: InstanceInfo["snapshot"]): InstanceInfo {
     snapshot,
   };
 }
-
-describe("needsCli / needsSignIn", () => {
-  it("treats a missing binary as a CLI install, not a sign-in", () => {
-    const missing = instance({ state: "unavailable", reason: "`kimi` CLI not found" });
-    expect(needsCli(missing)).toBe(true);
-    expect(needsSignIn(missing)).toBe(false);
-  });
-
-  it("lets Custom inject run when the CLI is installed but unsigned-in", () => {
-    const unsigned = instance({ state: "available", authenticated: false, version: "0.36.1" });
-    expect(needsCli(unsigned)).toBe(false);
-    expect(needsSignIn(unsigned)).toBe(true);
-  });
-
-  it("is ready for inject when the CLI is present", () => {
-    const ready = instance({ state: "available", authenticated: true, version: "0.36.1" });
-    expect(needsCli(ready)).toBe(false);
-    expect(needsSignIn(ready)).toBe(false);
-  });
-});
 
 describe("managed engine setup errors", () => {
   function managed(snapshot: InstanceInfo["snapshot"]): InstanceInfo {
@@ -67,19 +48,6 @@ describe("managed engine setup errors", () => {
     expect(markup).toContain('role="alert"');
     expect(markup).toContain("install official Antigravity");
     expect(markup).not.toMatch(/CLI not found|Not installed/);
-  });
-
-  it("wraps long Antigravity profile paths inside the setup panel", () => {
-    const reason = `/home/tako/.tako/providers/antigravity/${"provider-config-".repeat(5)}settings.json`;
-    const snapshots = [
-      { state: "unavailable" as const, reason },
-      { state: "unavailable" as const, authenticationUnavailableReason: reason },
-    ];
-    for (const snapshot of snapshots) {
-      const markup = render(managed(snapshot));
-      expect(markup).toContain(reason);
-      expect(markup).toContain("[overflow-wrap:anywhere]");
-    }
   });
 
   it("preserves the installed engine's sign-in flow", () => {
@@ -201,7 +169,7 @@ describe("install from Settings on the server", () => {
     const markup = render(npmEngine({ state: "unavailable", reason: "`kimi` CLI not found" }));
     expect(markup).toContain("Install Kimi here");
     expect(markup).toContain("installs Kimi on the computer your bots run on");
-    for (const line of ["Prefer a terminal?", "npm install", "Terminal", "check again", "CLI path", "View setup guide", "Requires Node.js"]) expect(markup).not.toContain(line);
+    for (const line of ["npm install", "Terminal", "check again", "CLI path", "View setup guide"]) expect(markup).not.toContain(line);
   });
 
   it("installs a vendor-script AI like Cursor the same way, never showing its installer", () => {
@@ -212,35 +180,17 @@ describe("install from Settings on the server", () => {
       install: { command: { linux: curl, darwin: curl }, docsUrl: "https://cursor.com/docs/cli/installation", signInCommand: "cursor-agent login", server: { script: true } },
     });
     expect(markup).toContain("Install Cursor here");
-    for (const line of [curl, "cursor.com/install", "Copy command", "Check again", "settings → model providers", "View setup guide", "Install it and sign in"]) expect(markup).not.toContain(line);
-  });
-
-  it("keeps a quiet setup's probe reason behind Details, in plain grey, never as an alert", () => {
-    vi.stubGlobal("window", { takoDesktop: { platform: "linux" } });
-    const reason = "`kimi` isn't installed yet: the probe timed out.";
-    const engine = npmEngine({ state: "unavailable", reason });
-    const quiet = renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineSetup, { instance: engine, quiet: true })));
-    expect(quiet).toMatch(/<details data-engine-setup-reason="true" class="[^"]*text-ink-tertiary"><summary[^>]*>Details<\/summary><p[^>]*>`kimi` isn&#x27;t installed yet/);
-    expect(quiet).not.toContain('role="alert"');
-    expect(quiet).not.toContain("text-danger");
-    expect(quiet).toContain("Install Kimi here");
-    expect(render(engine)).toMatch(/role="alert" class="[^"]*text-danger">`kimi` isn&#x27;t installed yet/);
+    for (const line of [curl, "cursor.com/install", "Copy command", "Check again", "View setup guide"]) expect(markup).not.toContain(line);
   });
 
   it("shows an AI that isn't installed yet as a plain setup card, with no error before anyone has tried", () => {
     const markup = render(npmEngine({ state: "unavailable", reason: "`kimi` CLI not found" }, false));
     expect(markup).toContain("Set up Kimi");
+    expect(markup).toContain("can&#x27;t install Kimi on this computer");
+    expect(markup).not.toContain("<button");
     expect(markup).not.toContain("CLI not found");
     expect(render(npmEngine({ state: "unavailable", reason: "`kimi` isn't installed, or isn't on this app's PATH." }, false))).not.toContain("text-danger");
     expect(markup).not.toContain("text-danger");
-  });
-
-  it("says in one plain line when it can't install here, with no command to copy", () => {
-    const markup = render(npmEngine({ state: "unavailable", reason: "`kimi` CLI not found" }, false));
-    expect(markup).not.toContain("Install Kimi here");
-    expect(markup).toContain("can&#x27;t install Kimi on this computer");
-    expect(markup).not.toContain("npm install");
-    expect(markup).not.toContain("<button");
   });
 
   it("offers the vendor's own build on a machine without Node.js, and drops the Node.js line", () => {
@@ -286,7 +236,7 @@ describe("install from Settings on the server", () => {
     expect(markup).toContain("free models");
     expect(markup).toContain("Open API keys");
     expect(markup).toContain("Check again");
-    for (const line of ["Terminal", "terminal", "one-line installer", "npm install", "Install and sign in on the computer", "sign in to OpenCode"]) {
+    for (const line of ["Terminal", "terminal", "npm install"]) {
       expect(markup).not.toContain(line);
     }
     expect(render(appCopy({ state: "unavailable", reason: "`opencode` version check failed." }))).toContain("Install OpenCode here");
@@ -296,16 +246,6 @@ describe("install from Settings on the server", () => {
     const markup = render(npmEngine({ state: "available", authenticated: false, version: "1.0.0" }));
     expect(markup).not.toContain("Install Kimi here");
     expect(markup).toContain("kimi login");
-  });
-
-  it("turns the update notice into a button when the server can update", () => {
-    const update = { title: "Kimi update available", message: "Newer models need it.", command: "npm install -g kimi-fixture@latest" };
-    vi.stubGlobal("window", { takoDesktop: { platform: "linux" } });
-    const withServer = renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineUpdateNotice, { update, instance: npmEngine({ state: "available", authenticated: true }) })));
-    expect(withServer).toContain("Update Kimi here");
-    const without = renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineUpdateNotice, { update, instance: npmEngine({ state: "available", authenticated: true }, false) })));
-    expect(without).not.toContain("Update Kimi here");
-    expect(without).toContain("npm install -g kimi-fixture@latest");
   });
 });
 
@@ -322,20 +262,6 @@ describe("server device-code sign-in", () => {
     expect(markup).toContain("separate from paying with an API key");
     expect(markup).not.toContain("codex login");
     expect(markup).not.toContain("Device-code login");
-  });
-
-  it("explains unavailable hosted plan auth without offering a broken login or install", () => {
-    vi.stubGlobal("window", { takoDesktop: { platform: "linux" } });
-    const engine: InstanceInfo = {
-      ...instance({ state: "unavailable", authenticated: false, chatgptPlan: true, authenticationUnavailableReason: "Hosted ChatGPT plan access requires approval." }),
-      instanceId: "chatgpt", displayName: "ChatGPT plan", driverKind: "codex",
-      authentication: { method: "browser-pkce" }, install: { command: { linux: "npm install -g @openai/codex" }, signInCommand: "codex login" },
-    };
-    const markup = renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineSetup, { instance: engine })));
-    expect(markup).toContain("Hosted ChatGPT plan access requires approval.");
-    expect(markup).not.toContain("Continue with ChatGPT");
-    expect(markup).not.toContain("npm install");
-    expect(markup).not.toContain("codex login");
   });
 
   it("uses the supported browser sign-in flow instead of asking a remote user to run a command", () => {

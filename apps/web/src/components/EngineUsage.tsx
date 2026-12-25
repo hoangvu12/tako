@@ -126,7 +126,7 @@ function UsageCard({ limit, anchor, onEnter, onLeave }: { limit: EngineLimit; an
   );
 }
 
-export function UsageBars({ engine, compact = false, hover = true, className }: { engine: string | undefined; compact?: boolean; hover?: boolean; className?: string }) {
+export function UsageBars({ engine, hover = true, className }: { engine: string | undefined; hover?: boolean; className?: string }) {
   const limit = useEngineUsage(engine);
   const display = useUsageDisplay();
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
@@ -148,7 +148,7 @@ export function UsageBars({ engine, compact = false, hover = true, className }: 
     // An empty title keeps the button's own tooltip from opening over the card.
     <span ref={spot} title="" data-usage-bars={tone} data-usage-warn={tone === "fine" ? undefined : ""} className={cn("flex shrink-0 items-center", className)}
       onPointerEnter={enter} onPointerLeave={leave} onPointerDown={() => later(() => setAnchor(null), 0)}>
-      <UsageGlyph limit={limit} className={compact && tone === "fine" ? "@max-4xl/chathead:hidden" : undefined} />
+      <UsageGlyph limit={limit} />
       <span className="sr-only">{limitLine(limit, Date.now(), ", ", display)}</span>
       {anchor && createPortal(<UsageCard limit={limit} anchor={anchor} onEnter={() => enter()} onLeave={leave} />, document.body)}
     </span>

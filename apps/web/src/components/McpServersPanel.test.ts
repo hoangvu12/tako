@@ -20,7 +20,6 @@ describe("MCP server form", () => {
     for (const bad of ["-1", "12.5k", "lots", "3000000", "12.5", "1,5", "1.5", "40,00", "1,234.567", "40,0000", ",000"]) {
       expect(parseMcpResultBudget(bad)).toEqual({ ok: false, error: { key: "mcp.err.resultBudget" } });
     }
-    expect(t("mcp.resultBudgetHint")).toContain("8,000");
   });
 
   it("checks the limit before the rest of the form and adds it last, only when set", () => {

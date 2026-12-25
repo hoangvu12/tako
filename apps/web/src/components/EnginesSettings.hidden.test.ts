@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { typeInto } from "@/testing/type-into";
 
 const fixture = vi.hoisted(() => ({
   instances: [] as Array<Record<string, unknown>>,
@@ -106,9 +107,10 @@ describe("disconnecting a provider", () => {
     expect(fixture.calls).toEqual([]);
     const confirm = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Disconnect" && !button.hasAttribute("data-disconnect-engine"))!;
     expect(document.body.textContent).toContain("Disconnect Grok?");
+    expect(document.querySelector("[data-confirm-alternative]")).toBeNull();
     flushSync(() => confirm.click());
     await settle();
-    expect(fixture.calls).toContainEqual({ path: "/api/instances/grok", body: { hidden: true } });
+    expect(fixture.calls).toEqual([{ path: "/api/instances/grok", body: { hidden: true } }]);
   });
 
   const confirmButton = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")]
@@ -128,15 +130,6 @@ describe("disconnecting a provider", () => {
     flushSync(() => root.render(createElement(DisconnectProvider, { instance: instance({ authentication: { method: "device-code", signOut: true } }) })));
     flushSync(() => host.querySelector<HTMLButtonElement>('[data-disconnect-engine="grok"]')!.click());
     flushSync(() => confirmButton("Keep sign-in").click());
-    await settle();
-    expect(fixture.calls).toEqual([{ path: "/api/instances/grok", body: { hidden: true } }]);
-  });
-
-  it("only hides a provider it cannot sign out of, and offers no second choice", async () => {
-    flushSync(() => root.render(createElement(DisconnectProvider, { instance: instance({}) })));
-    flushSync(() => host.querySelector<HTMLButtonElement>('[data-disconnect-engine="grok"]')!.click());
-    expect(document.querySelector("[data-confirm-alternative]")).toBeNull();
-    flushSync(() => confirmButton("Disconnect").click());
     await settle();
     expect(fixture.calls).toEqual([{ path: "/api/instances/grok", body: { hidden: true } }]);
   });
@@ -212,11 +205,7 @@ describe("a provider's own page in Settings", () => {
 
       flushSync(() => host.querySelector<HTMLButtonElement>('[data-add-account-row="/api/instances/antigravity-accounts"]')!.click());
       const input = document.querySelector<HTMLInputElement>('[data-add-account="/api/instances/antigravity-accounts"] input')!;
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-      flushSync(() => {
-        setter.call(input, "College");
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-      });
+      typeInto(input, "College");
       const submit = document.querySelector<HTMLButtonElement>('[data-panel-modal="add-account"] button[type="submit"]')!;
       flushSync(() => submit.click());
       await settle();
@@ -252,4 +241,3 @@ describe("a provider's own page in Settings", () => {
     }
   });
 });
-
