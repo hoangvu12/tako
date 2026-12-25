@@ -558,9 +558,8 @@ describe("the Details tab", () => {
     expect(rendered.html).not.toContain('data-panel-action="new-routine"');
   });
 
-  it("offers Grok's speeds and languages on the Advanced tab, kept per bot", () => {
+  it("offers the languages of a call on the Advanced tab, kept per bot", () => {
     const html = capture(() => AdvancedTab({ bot: makeBot(), derived: derived(), onOpen })).html;
-    expect(html).toMatch(/data-panel-select="speed"[^>]*>.*?>1x</);
     expect(html).toMatch(/data-panel-select="language"[^>]*>.*?>Auto-detect</);
     expect(VOICE_SPEEDS).toEqual(["0.5", "0.75", "1", "1.25", "1.5", "2"]);
     expect(VOICE_LANGUAGES).toHaveLength(29);

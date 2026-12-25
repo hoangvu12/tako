@@ -1,7 +1,7 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext } from "react";
 
 import { t } from "@/lib/i18n";
-import { api, useStore, type Bot } from "@/state/store";
+import { useStore, type Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { SelectPill } from "../ui/SelectPill";
 import type { SimplePageId } from "./page-registry";
@@ -15,25 +15,11 @@ import { ModelRowSlot } from "./model-row-slot";
 import { BackupPill } from "./OwnModelPills";
 import { UsageMeterRow } from "../native/UsageMeter";
 import { answeringModel, ownModel, useThreadBackup } from "@/lib/thread-backup";
-import { VOICE_LANGUAGES, VOICE_SPEEDS } from "../../../../../packages/shared/voice-chat";
-import { useCallPrefs } from "@/lib/voice-call/prefs";
+import { cn } from "@/lib/cn";
+import { BotSpeed, BotVoicePicker, languageOptions, useBotVoice } from "../voice/choose/BotVoice";
+import { serviceName } from "../voice/choose/services";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
-
-/** The voices the installation's speech provider offers for this bot, the way Voice settings first lists them. */
-function useVoiceOptions(bot: Bot, enabled: boolean) {
-  const [voices, setVoices] = useState<Array<{ id: string; label: string }> | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    let alive = true;
-    const current = bot.voice ? `?current=${encodeURIComponent(bot.voice)}` : "";
-    void api(`/api/tts/voices${current}`)
-      .then((answer: { voices?: Array<{ id: string; label: string }> }) => { if (alive) setVoices(answer.voices ?? []); })
-      .catch(() => { if (alive) setVoices([]); });
-    return () => { alive = false; };
-  }, [enabled, bot.id]);
-  return voices;
-}
 
 /** Grok's Voice chat card: Voice, Speed and Language as ghost select pills. Voice is the bot's speaking voice; speed and
  * language are kept per bot on this device. */
@@ -77,40 +63,28 @@ function ConversationBackupRow({ bot }: { bot: Bot }) {
 }
 
 export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
-  const { state } = useStore();
-  const tts = state.config?.tts;
-  const voices = useVoiceOptions(bot, Boolean(tts?.configured)) ?? [];
-  const globalSpeed = useCallPrefs().speed;
-  const speed = bot.voiceSpeed ?? String(globalSpeed);
-  const speeds = (VOICE_SPEEDS as readonly string[]).includes(speed) ? VOICE_SPEEDS : [...VOICE_SPEEDS, speed].sort((a, b) => Number(a) - Number(b));
-  // grok names the voice a bot speaks with by default, so the default row wears that voice's name
-  const fallback = tts?.voice ? voices.find((entry) => entry.id === tts.voice) : undefined;
-  const voice = bot.voice && bot.voice !== fallback?.id ? bot.voice : "";
-  const voiceOptions = [
-    { value: "", label: fallback?.label ?? (tts?.voice || !tts?.configured ? t("botPanel.voice.default") : t("botPanel.ui.voicePick")) },
-    ...(voice && !voices.some((entry) => entry.id === voice) ? [{ value: voice, label: t("botPanel.ui.voiceCurrent") }] : []),
-    ...voices.filter((entry) => entry !== fallback).map((entry) => ({ value: entry.id, label: entry.label })),
-  ];
+  const voice = useBotVoice(bot);
+  const own = voice?.own;
   return (
     <Card label={t("botPanel.section.voiceChat")} anchor="call">
-      <PillRow row="voice" label={t("botPanel.ui.voiceTitle")}>
-        <SelectPill data-panel-select="voice" aria-label={t("botPanel.ui.voiceTitle")} value={voice} options={voiceOptions} onChange={(next: string) => patch({ voice: next })} />
-      </PillRow>
-      <PillRow row="speed" label={t("botPanel.voice.speed")}>
-        <SelectPill
-          data-panel-select="speed"
-          aria-label={t("botPanel.voice.speed")}
-          value={speed}
-          options={speeds.map((value) => ({ value, label: `${value}x` }))}
-          onChange={(next: string) => patch({ voiceSpeed: next })}
-        />
-      </PillRow>
-      <PillRow row="language" label={t("botPanel.voice.language")}>
+      {own && (
+        <div data-panel-row="voice" className={cn(rowCls, "flex-wrap gap-x-1.5 gap-y-0")}>
+          <RowText title={t("voice.bot.voice")} hint={t("voice.bot.voiceHint", { service: serviceName(voice.service) })} />
+          <BotVoicePicker own={own} onPick={(next) => patch(own.patchFor(next))} />
+        </div>
+      )}
+      {voice && (
+        <div data-panel-row="speed" className={cn(rowCls, "gap-1.5")}>
+          <RowText title={t("botPanel.voice.speed")} />
+          <BotSpeed bot={bot} voice={voice} onChange={(speed) => patch({ voiceSpeed: String(speed) })} className="w-[322px] max-w-[60%] shrink-0" />
+        </div>
+      )}
+      <PillRow row="language" label={t("botPanel.voice.language")} hint={t("voice.bot.languageHint")}>
         <SelectPill
           data-panel-select="language"
           aria-label={t("botPanel.voice.language")}
           value={bot.voiceLanguage ?? "auto"}
-          options={VOICE_LANGUAGES.map(([code, name]) => ({ value: code, label: name }))}
+          options={languageOptions()}
           onChange={(language: string) => patch({ voiceLanguage: language })}
         />
       </PillRow>

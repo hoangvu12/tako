@@ -37,6 +37,7 @@ export type BotPatch = Partial<
     | "memoryEnabled"
     | "xResearch"
     | "voice"
+    | "voices"
     | "voiceSpeed"
     | "voiceLanguage"
     | "chiefOfStaff"
