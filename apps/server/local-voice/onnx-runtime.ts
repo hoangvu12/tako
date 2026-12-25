@@ -17,6 +17,7 @@ interface Addon {
 
 interface SessionOptions {
   intraOpNumThreads: number;
+  graphOptimizationLevel?: "extended";
 }
 
 export interface Session {
