@@ -87,7 +87,7 @@ class ElevenLabsLine extends RelayLine {
   }
 
   took(jobId: string): void {
-    this.answer(jobId, RECEIPT);
+    this.answerJob(jobId, RECEIPT);
   }
 
   note(text: string): void {
@@ -197,7 +197,7 @@ class ElevenLabsLine extends RelayLine {
     this.settlePerson();
     this.tools.add(id);
     if (name === END_CALL.name) {
-      this.answer(id, ENDING);
+      this.answerJob(id, ENDING);
       this.on({ type: "hang-up-asked" });
       return;
     }
@@ -205,7 +205,7 @@ class ElevenLabsLine extends RelayLine {
     this.on({ type: "job", jobId: id, ...(request ? { request } : {}) });
   }
 
-  private answer(id: string, result: string): void {
+  private answerJob(id: string, result: string): void {
     if (this.tools.delete(id)) this.send("client_tool_result", { type: "client_tool_result", tool_call_id: id, result, is_error: false });
   }
 }

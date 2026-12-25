@@ -187,6 +187,7 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
     childEnv.TAKO_DEEPGRAM_API = callApi;
     if (parentEnv.TAKO_DEEPGRAM_API_KEY) childEnv.TAKO_DEEPGRAM_API_KEY = parentEnv.TAKO_DEEPGRAM_API_KEY;
   }
+  for (const key of ["TAKO_GEMINI_LIVE_URL", "TAKO_GEMINI_API", "TAKO_ELEVENLABS_CALLS_API", "TAKO_OPENAI_LIVE_URL", "TAKO_XAI_REALTIME_URL", "TAKO_XAI_VOICE_API", "TAKO_DICTATION_API"]) if (/^(?:ws|http):\/\/127\.0\.0\.1:\d{1,5}(?:\/|$)/.test(parentEnv[key]?.trim() ?? "")) childEnv[key] = parentEnv[key]!.trim();
   // Loopback chat-app fakes only (apps/server/testing/fake-telegram.ts, fake-discord.ts): a test token never reaches the real ones.
   for (const key of ["TAKO_TELEGRAM_API_URL", "TAKO_DISCORD_API_URL", "TAKO_E2B_API_URL"]) if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(parentEnv[key]?.trim() ?? "")) childEnv[key] = parentEnv[key]!.trim();
   // A public hook origin on the reserved .invalid domain only (RFC 6761): it can never resolve, so nothing leaves the machine.

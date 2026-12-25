@@ -73,7 +73,7 @@ class XaiLine extends RelayLine {
   }
 
   took(jobId: string): void {
-    this.answer(jobId, RECEIPT);
+    this.answerJob(jobId, RECEIPT);
   }
 
   note(text: string): void {
@@ -167,7 +167,7 @@ class XaiLine extends RelayLine {
     this.on({ type: "job", jobId: id, ...(request ? { request } : {}) });
   }
 
-  private answer(id: string, output: string): void {
+  private answerJob(id: string, output: string): void {
     if (!this.unanswered.delete(id)) return;
     this.output(id, output);
     this.askForReply();

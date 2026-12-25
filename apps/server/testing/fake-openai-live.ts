@@ -124,7 +124,19 @@ function readFrames(buffer: Buffer): { frames: Array<{ opcode: number; payload: 
   return { frames, rest: buffer.subarray(offset) };
 }
 
-export async function startFakeOpenAiLive(options: { port?: number; closeOnRequest?: boolean } = {}): Promise<FakeOpenAiLive> {
+export interface FakeOpenAiLiveOptions {
+  port?: number;
+  closeOnRequest?: boolean;
+  /** What GET /v1/models lists. */
+  models?: readonly string[];
+  /** Refuses a key with an HTTP status. */
+  statusFor?(key: string): number | null;
+  onAttach?(session: FakeLiveSession): void;
+  onCommand?(session: FakeLiveSession, command: Record<string, unknown>): void;
+  onDetach?(session: FakeLiveSession): void;
+}
+
+export async function startFakeOpenAiLive(options: FakeOpenAiLiveOptions = {}): Promise<FakeOpenAiLive> {
   const sessions: FakeLiveSession[] = [];
   const sockets = new Map<string, Socket>();
   const waiters = new Set<() => void>();
@@ -139,6 +151,9 @@ export async function startFakeOpenAiLive(options: { port?: number; closeOnReque
   };
 
   const server = createServer((req, res) => {
+    const refused = options.statusFor?.(bearer(req));
+    if (refused) { res.writeHead(refused, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: "fake refusal" } })); return; }
+    if (req.method === "GET" && req.url === "/v1/models") { res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ object: "list", data: (options.models ?? []).map((id) => ({ id, object: "model" })) })); return; }
     if (req.method !== "POST" || req.url !== "/v1/live/sessions") { res.writeHead(404).end(); return; }
     const chunks: Buffer[] = [];
     req.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -173,6 +188,7 @@ export async function startFakeOpenAiLive(options: { port?: number; closeOnReque
     session.attached = true;
     sockets.set(session.id, socket);
     wake();
+    options.onAttach?.(session);
     send(socket, { type: "session.started", session: { id: session.id, status: "active", expires_at: Math.floor(Date.now() / 1000) + 3600 } });
     let pending: Buffer = Buffer.alloc(0);
     socket.on("data", (chunk: Buffer) => {
@@ -185,6 +201,7 @@ export async function startFakeOpenAiLive(options: { port?: number; closeOnReque
         let command: Record<string, unknown>;
         try { command = JSON.parse(payload.toString("utf8")) as Record<string, unknown>; } catch { continue; }
         session.commands.push(command);
+        options.onCommand?.(session, command);
         wake();
         if (command.type === "session.close" && options.closeOnRequest !== false) {
           session.closed = true;
@@ -194,7 +211,7 @@ export async function startFakeOpenAiLive(options: { port?: number; closeOnReque
       }
     });
     socket.on("error", () => {});
-    socket.on("close", () => { if (sockets.get(session.id) === socket) sockets.delete(session.id); });
+    socket.on("close", () => { if (sockets.get(session.id) === socket) { sockets.delete(session.id); session.closed = true; options.onDetach?.(session); } });
   });
 
   await new Promise<void>((resolve) => server.listen(options.port ?? 0, "127.0.0.1", resolve));

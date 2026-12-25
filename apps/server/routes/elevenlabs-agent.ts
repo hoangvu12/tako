@@ -18,7 +18,8 @@ export function createElevenLabsAgentRoutes({ agents, key }: { agents: ElevenLab
     if (method === "GET" && path === AGENT) return json(res, 200, await agents.state());
     if (method === "DELETE" && path === AGENT) return json(res, 200, await agents.stop());
     if (method === "DELETE" && path === TAKO_AGENT) return json(res, 200, await agents.removeTako());
-    const listing = method === "GET" && path === AGENTS, choosing = method === "PUT" && path === AGENT;
+    const listing = method === "GET" && path === AGENTS;
+    const choosing = method === "PUT" && path === AGENT;
     if (!listing && !choosing) return PASS;
     if (!key()) return json(res, 409, { error: "No key is saved for ElevenLabs.", trouble: "nothing-set-up" });
     if (listing) {

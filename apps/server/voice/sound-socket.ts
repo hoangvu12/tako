@@ -1,15 +1,13 @@
-import { WebSocketServer, type RawData } from "ws";
+import type { RawData } from "ws";
 import { z } from "zod";
 
 import type { CallFrame } from "../../../packages/shared/voice-call.ts";
-import { isMobileOrigin, mobileBearer } from "../mobile/request.ts";
-import { isSameOrigin, type RequestAuth } from "../request-auth.ts";
+import type { RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { Upgrades } from "../routes/upgrades.ts";
+import { bytesOf, createPageSockets, mayCarrySound } from "./page-socket.ts";
 
 const CALL_SOUND_SOCKET = /^\/api\/voice\/call\/([\w-]{1,120})\/sound$/;
-const LARGEST_FRAME_BYTES = 24_000 * Int16Array.BYTES_PER_ELEMENT;
-const PING_MS = 15_000;
 /** What a browser sends when its page is closed or reloaded. */
 const GOING_AWAY = 1001;
 
@@ -32,50 +30,33 @@ export interface SoundSocketDeps {
 
 const pageFrame = z.object({ type: z.literal("heard"), turn: z.string().max(200), ms: z.number().min(0) });
 
-const bytesOf = (data: RawData): Buffer => Array.isArray(data) ? Buffer.concat(data) : data instanceof ArrayBuffer ? Buffer.from(data) : data;
-
 function frameIn(data: RawData): z.output<typeof pageFrame> | null {
   try { return pageFrame.parse(JSON.parse(bytesOf(data).toString("utf8"))); }
   catch { return null; }
 }
 
 export function createSoundSocket({ upgrades, call }: SoundSocketDeps): RouteHandler {
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: LARGEST_FRAME_BYTES });
-  upgrades.route((path) => CALL_SOUND_SOCKET.test(path));
+  const sockets = createPageSockets(upgrades, (path) => CALL_SOUND_SOCKET.test(path));
   return async ({ req, res, path, method, auth, json }) => {
     const callId = CALL_SOUND_SOCKET.exec(path)?.[1];
     if (method !== "GET" || !callId) return PASS;
-    if (!auth.scopes.includes("admin") || (isMobileOrigin(req.headers.origin) ? !mobileBearer(req, auth) : !isSameOrigin(req))) return json(res, 403, { error: "forbidden" });
-    const pending = upgrades.pending(req);
-    if (!pending) return json(res, 426, { error: "WebSocket upgrade required" });
+    if (!mayCarrySound(req, auth)) return json(res, 403, { error: "forbidden" });
+    const accept = sockets.waiting(req, res);
+    if (!accept) return json(res, 426, { error: "WebSocket upgrade required" });
     const join = call(callId, auth);
     if (!join) return json(res, 404, { error: "That call is not running." });
-    res.detachSocket(pending.socket);
-    pending.release();
-    sockets.handleUpgrade(req, pending.socket, pending.head, (ws) => {
-      let alive = true;
-      const ping = setInterval(() => {
-        if (!alive) return ws.terminate();
-        alive = false;
-        ws.ping();
-      }, PING_MS);
-      ping.unref();
+    accept((ws) => {
       const joined = join({
         sound: (pcm) => ws.send(pcm, { binary: true }),
         tell: (frame) => ws.send(JSON.stringify(frame)),
         close: () => ws.close(1000),
       });
-      ws.on("pong", () => { alive = true; });
       ws.on("message", (data, binary) => {
         if (binary) return joined.sound(bytesOf(data));
         const frame = frameIn(data);
         if (frame) joined.heard(frame.turn, frame.ms);
       });
-      ws.on("error", () => ws.terminate());
-      ws.on("close", (code) => {
-        clearInterval(ping);
-        joined.gone(code === GOING_AWAY);
-      });
+      ws.on("close", (code) => joined.gone(code === GOING_AWAY));
     });
   };
 }

@@ -74,6 +74,8 @@ function closedBy(code: number, reason: string): Exclude<CloseReason, "done"> {
 class GeminiLine extends RelayLine {
   private readonly jobs = new Map<string, string>();
   private leaving = false;
+  /** The turn the person cut still ends with a "turnComplete". */
+  private cutEnds = false;
   private lastSentAt = Date.now();
   private readonly keepOpen: ReturnType<typeof setInterval>;
 
@@ -90,7 +92,7 @@ class GeminiLine extends RelayLine {
   }
 
   took(jobId: string): void {
-    this.answer(jobId, RECEIPT, "WHEN_IDLE");
+    this.answerJob(jobId, RECEIPT, "WHEN_IDLE");
   }
 
   note(text: string): void {
@@ -120,7 +122,7 @@ class GeminiLine extends RelayLine {
       this.settlePerson();
       this.jobs.set(id, name);
       if (name === END_CALL.name) {
-        this.answer(id, ENDING, "SILENT");
+        this.answerJob(id, ENDING, "SILENT");
         this.on({ type: "hang-up-asked" });
         continue;
       }
@@ -135,7 +137,10 @@ class GeminiLine extends RelayLine {
   }
 
   private receiveContent({ modelTurn, inputTranscription, outputTranscription, interrupted, turnComplete }: NonNullable<ServerMessage["serverContent"]>): void {
-    if (interrupted) this.personStarts();
+    if (interrupted) {
+      this.cutEnds = true;
+      this.personStarts();
+    }
     if (inputTranscription?.text) {
       // The words can arrive after the reply to them began, and must not cut it then.
       if (this.quiet && this.personTurn?.answered !== false) this.personStarts();
@@ -143,8 +148,10 @@ class GeminiLine extends RelayLine {
     }
     for (const { inlineData } of modelTurn?.parts ?? []) if (inlineData?.data) this.voiceSounds(Buffer.from(inlineData.data, "base64"));
     if (outputTranscription?.text) this.voiceSays((this.voiceTurn?.text ?? "") + outputTranscription.text);
-    if (turnComplete) {
-      this.log("in turnComplete");
+    if (!turnComplete) return;
+    this.log("in turnComplete");
+    if (this.cutEnds) this.cutEnds = false;
+    else {
       this.personStops();
       this.voiceDone();
     }
@@ -159,7 +166,7 @@ class GeminiLine extends RelayLine {
     this.send("clientContent", { clientContent: { turns: [{ role: "user", parts: [{ text }] }], turnComplete } });
   }
 
-  private answer(id: string, output: string, scheduling: "WHEN_IDLE" | "SILENT"): void {
+  private answerJob(id: string, output: string, scheduling: "WHEN_IDLE" | "SILENT"): void {
     const name = this.jobs.get(id);
     if (!name) return;
     this.jobs.delete(id);
