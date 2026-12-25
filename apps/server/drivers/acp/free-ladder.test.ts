@@ -115,6 +115,33 @@ describe("free usage limit", () => {
   });
 });
 
+describe("background work after a free model failed", () => {
+  beforeEach(() => resetFreeLadder());
+  const order = ["opencode/beam-free", "opencode/mimo-free"];
+  const twice = async (message: string) => {
+    const asked: string[] = [];
+    const call = () => freeOneShot(freeLadder({ model: order[0]! }, order, { default: "", options: [] }), async ({ model }) => {
+      asked.push(model);
+      if (model === order[0]) throw new Error(message);
+      return "ok";
+    }, undefined, "OpenCode").catch(() => null);
+    await call();
+    await call();
+    return asked;
+  };
+
+  it("starts the next call on another model when it was refused", async () => {
+    expect(await twice("503 Service Unavailable")).toEqual(["opencode/beam-free", "opencode/mimo-free", "opencode/mimo-free"]);
+    resetFreeLadder();
+    expect(await twice("FreeUsageLimitError: Free usage limit reached.")).toEqual(["opencode/beam-free", "opencode/mimo-free"]);
+  });
+
+  it("still starts on the same model when the call itself was at fault", async () => {
+    expect(await twice("OpenCode background call tried to use a tool"))
+      .toEqual(["opencode/beam-free", "opencode/mimo-free", "opencode/beam-free", "opencode/mimo-free"]);
+  });
+});
+
 describe("advertised variant", () => {
   const noneHighDefault = [{ id: "none" }, { id: "high" }, { id: "default" }];
 
