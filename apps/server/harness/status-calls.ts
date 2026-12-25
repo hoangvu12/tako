@@ -74,8 +74,8 @@ export function sendCall(title: string | undefined, input: unknown): SendCall {
 function reactionEndsTurn(title: string | undefined, input: unknown): boolean {
   const name = bareName(title);
   const args = parsed(input);
-  const reaction = name === USE_TOOL && record(args) && args.name === REACT_TOOL ? args.arguments : name === REACT_TOOL ? args : undefined;
-  return record(reaction) && reaction.end_turn === true;
+  const reaction = name === USE_TOOL && isRecord(args) && args.name === REACT_TOOL ? args.arguments : name === REACT_TOOL ? args : undefined;
+  return isRecord(reaction) && reaction.end_turn === true;
 }
 
 export function endsTurn(title: string | undefined, input: unknown): boolean {
