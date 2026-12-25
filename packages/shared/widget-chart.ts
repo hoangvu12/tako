@@ -1,5 +1,3 @@
-// A widget's Chart as a Vega-Lite spec, drawn with the same config as every
-// other chart, so its palette, type and hairlines match. Pure.
 import { widgetNumber, type WidgetNode } from "./widget.ts";
 
 interface ChartSeries {

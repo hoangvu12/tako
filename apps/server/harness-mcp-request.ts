@@ -1,5 +1,3 @@
-// One MCP request to Tako's own browser, computer, Email or connected-apps tools, made with a turn's capability: the
-// stdio proxy an engine starts and the HTTP endpoint an engine reaches both answer through it.
 import { EMAIL_INSTRUCTIONS } from "./email/instructions.ts";
 import { APPS_PROXY_TIMEOUT_MS, HARNESS_PROXY_TIMEOUT_MS } from "./harness-budget.ts";
 import { fitToolListResult } from "./mcp-tool-schema.ts";

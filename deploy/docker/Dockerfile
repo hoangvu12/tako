@@ -23,8 +23,6 @@
 # collect, and Chrome needs shared memory (docs/browser-packaging.md, "Process
 # hygiene").
 
-# The JavaScript build is the same for every CPU, so it runs once on the build
-# host's own; only the server's native modules below follows the image's CPU.
 FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS build
 WORKDIR /src
 # pinned to package.json#packageManager; corepack is being removed from Node
@@ -42,10 +40,6 @@ COPY scripts/install-git-hooks.mjs ./scripts/install-git-hooks.mjs
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build:server && pnpm exec vp build --config vite.config.ts && chmod -R go-w dist dist-server skills
-# The server's native modules (apps/server/native-require.ts), staged like the
-# desktop app's extraResources for the image's CPU (amd64 -> x64, arm64), into
-# one tree the runtime stages copy. pnpm installed both CPUs' packages
-# (pnpm-workspace.yaml supportedArchitectures).
 ARG TARGETARCH
 RUN arch=x64 && if [ "$TARGETARCH" = arm64 ]; then arch=arm64; fi \
   && TAKO_DUCKDB_ARCH=$arch node scripts/prepare-duckdb.mjs \
@@ -97,7 +91,6 @@ RUN echo "agent-browser ${AGENT_BROWSER_VERSION}, Chrome for Testing ${CHROME_CA
 # which may be an existing mounted volume. Session state still lives in HOME,
 # which each image sets after its last build step, so no build step writes
 # into what a fresh volume starts with.
-#  TAKO_DUCKDB_DIR: the native modules the server requires (no node_modules here).
 #  TAKO_SCREEN_DIRECT_PORTS: the UDP ports the direct screen path (WebRTC) binds,
 #  one per open screen; each target EXPOSEs them and a host that publishes them
 #  (deploy/docker-compose.yml) lets an app reach the screen without a relay.

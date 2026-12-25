@@ -222,7 +222,7 @@ export function selfContainedSvg(source: string): string | null {
 }
 
 let resvgModule: { Resvg: typeof ResvgClass } | null = null;
-/** Required at first use from the staged tree, as apps/server/data/render.ts does: esbuild cannot bundle its .node file. */
+/** Required at first use from the staged tree, because esbuild cannot bundle its .node file. */
 function loadResvg(): typeof ResvgClass {
   resvgModule ??= nativeRequire()("@resvg/resvg-js") as { Resvg: typeof ResvgClass };
   return resvgModule.Resvg;

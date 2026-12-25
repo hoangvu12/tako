@@ -1,9 +1,5 @@
-// The one Vega config every chart is drawn with (a card's chart, a widget's
-// chart): Vega-Lite's `config`. Light and dark only; skin accents are not used for marks.
-
 export type VegaTheme = "light" | "dark";
 
-/** The app's `--font-sans` stack. */
 export const VEGA_FONT = '"Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif';
 
 /** Ten categorical colours of middling luminance, each ≥ 3:1 on both #111111

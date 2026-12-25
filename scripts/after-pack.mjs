@@ -78,7 +78,6 @@ async function validateCloudflared(resources, platform, required) {
   );
 }
 
-// The native modules the server requires at runtime (apps/server/native-require.ts).
 async function validateDuckdb(resources, platform, arch, required) {
   const duckdb = path.join(resources, "duckdb");
   const present = await lstat(duckdb).then(() => true, (error) => {

@@ -1,5 +1,3 @@
-// Each macOS app is built for one CPU (electron-builder.yml `mac.target`),
-// so a native file it carries must be that CPU's own.
 import { execFile } from "node:child_process";
 import { open } from "node:fs/promises";
 import { promisify } from "node:util";

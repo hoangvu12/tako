@@ -108,8 +108,6 @@ export function setupCommandText(text: string): string {
   return parseSetupCommand(text) ? text : `/setup ${text}`;
 }
 
-/** What the bot reads for a setup request, from the stored line, so a direct send, a queued one, a retry and an edit
- * read alike: its words as a typed /setup (the command must come first to be read as one). `nativeImages`: the AI takes the line's pictures as images, not as their tags. */
 export function setupTurnText(line: Message, nativeImages: boolean): string {
   const words = nativeImages ? extractTurnImages(line.text ?? "").text : line.text ?? "";
   return setupCommandText(words);

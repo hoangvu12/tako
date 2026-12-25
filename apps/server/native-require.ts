@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
-/** Null means the server's own node_modules. */
 export function nativeModulesDirectory(env: NodeJS.ProcessEnv = process.env): string | null {
   if (env.TAKO_DUCKDB_DIR) return env.TAKO_DUCKDB_DIR;
   if (env.TAKO_RESOURCES_PATH) {

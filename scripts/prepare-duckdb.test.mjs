@@ -57,7 +57,6 @@ function writePackage(directory, name, version, files, scope, extra = {}) {
   }
 }
 
-/** A flat node_modules (npm's layout) holding the resvg, 1Password and node-datachannel packages for one target. */
 function flatInstall({ resvgVersion = RESVG_PIN, platform = "linux", arch = "x64", resvgBinary = "node", onePasswordCore = OP_PIN, dataChannelVersion = DC_PIN, dataChannelBinary } = {}) {
   const root = temporary("tako-duckdb-root-");
   fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ dependencies: { "@resvg/resvg-js": RESVG_PIN, "@1password/sdk": OP_PIN, "node-datachannel": DC_PIN } }));
@@ -132,12 +131,10 @@ describe("staging from an install", () => {
     const staged = await stageDuckdb({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null });
     const tree = path.join(root, "dist-native", "duckdb", "linux-x64");
     expect(staged).toEqual([tree]);
-    // The picture renderer, under its own scope, by target triple.
     const resvg = path.join(tree, "node_modules", "@resvg");
     expect(fs.readdirSync(resvg).sort()).toEqual(["resvg-js", "resvg-js-linux-x64-gnu"]);
     expect(fs.existsSync(path.join(resvg, "resvg-js-linux-x64-gnu", "resvgjs.linux-x64-gnu.node"))).toBe(true);
     expect(fs.lstatSync(path.join(resvg, "resvg-js")).isSymbolicLink()).toBe(false);
-    // The 1Password SDK, with the WebAssembly core it reads from beside itself.
     const onePassword = path.join(tree, "node_modules", "@1password");
     expect(fs.readdirSync(onePassword).sort()).toEqual(["sdk", "sdk-core"]);
     expect(fs.existsSync(path.join(onePassword, "sdk-core", "nodejs", "core_bg.wasm"))).toBe(true);
@@ -284,7 +281,6 @@ describe("the direct screen path", () => {
       return directory;
     };
     const [tree] = await stageDuckdb({ root, targets: [{ platform: "linux", arch: "arm64" }], pack, sign: false, log: null });
-    // resvg's arm64 package was in the flat install; only the addon is fetched
     expect(packed).toEqual([`@node-datachannel/linux-arm64-gnu@${DC_PIN}`]);
     expect(fs.lstatSync(path.join(tree, "node_modules", "node-datachannel")).isSymbolicLink()).toBe(false);
     expect(fs.existsSync(path.join(tree, "node_modules", "detect-libc", "lib", "detect-libc.js"))).toBe(true);

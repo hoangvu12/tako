@@ -1,9 +1,3 @@
-// Stage the server's native modules outside ASAR, one tree per platform
-// and CPU (dist-native/duckdb/<platform>-<arch>/node_modules/): resvg,
-// and the 1Password SDK, which reads its WebAssembly core from beside itself so
-// cannot be bundled either. Every tree also carries node-datachannel: the Linux
-// servers answer direct screen offers with it (apps/server/screen-direct.ts) and the
-// desktop apps carry the linked server's link over it.
 import { execFile } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -195,7 +189,6 @@ function requireRegularFile(file) {
 /** A staged or packaged tree is complete, pinned, and holds only this
  *  platform's and arch's native code. */
 export async function verifyDuckdbTree(directory, platform, arch, resvgVersion = null, onePasswordVersion = null, dataChannelVersion = null) {
-  // Without resvg a design or site picture fails only when someone opens it.
   const resvg = join(directory, "node_modules", RESVG_SCOPE);
   const resvgNative = resvgPlatformPackage(platform, arch);
   for (const name of [RESVG_PACKAGE, resvgNative.name]) {
