@@ -290,8 +290,8 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
   const DRIVER_KIND = support.driverKind;
   const SOURCE = support.nativeSource;
   const decodeConfig = decodeAcpConfig(support.defaultCli);
-  const DENY_TIMEOUT_NOTE =
-    "Tako: nobody answered this permission request in time. Skip this action and finish what you can without it.";
+  const APPROVAL_TIMEOUT_NOTE = "Nobody answered this permission request in time, so it was turned down.";
+  const QUESTION_TIMEOUT_NOTE = "Nobody answered this question in time, so it was closed and the turn stopped.";
   const QUESTION_NO_MATCH_NOTE =
     "That answer isn't one of the choices this AI can take, so the question was closed and the turn stopped. Ask again and pick one of the options.";
 
@@ -567,7 +567,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           emit({
             ...base(threadId, current.turnId),
             type: "runtime.notice",
-            message: describeQuiet(next, quietMs, promptIdleTimeoutMs()),
+            message: describeQuiet(next, quietMs),
           });
         };
         const timer = setInterval(() => { void tick(); }, tickMs);
@@ -828,7 +828,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             return !optionId ? "rejected" : isQuestion ? "answered" : behavior === "allow" ? "allowed-once" : "rejected";
           };
           const timer = setTimeout(() => {
-            emit({ ...base(threadId, current.turnId), type: "runtime.error", message: DENY_TIMEOUT_NOTE });
+            emit({ ...base(threadId, current.turnId), type: "runtime.error", message: isQuestion ? QUESTION_TIMEOUT_NOTE : APPROVAL_TIMEOUT_NOTE });
             finish("deny", "timeout");
           }, (isQuestion ? undefined : current.turn.approvalWaitMs) ?? 15 * 60_000);
           timer.unref?.();
@@ -1658,7 +1658,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
               const untouched = !state.producedItem && !state.text && !current.runningTools.size && !asks.size && !state.stopped && !session.closing;
               if (untouched && retryUnderToolLimit(e, { key: toolLimitKey, model: resolvedModel, engine: DRIVER_KIND, offered: toolBudget, engineTools, retry: () => {
                 state.settled = true; session.current = null; active.delete(threadId); current.stopQuietWatch?.();
-                return sendTurn({ ...turn, startupRecovery: undefined, sessionReset: undefined, resumeCursor: session.sessionId ?? turn.resumeCursor }, turnId);
+                return sendTurn({ ...turn, startupRecovery: undefined, sessionReset: undefined, resumeCursor: session.sessionId ?? turn.resumeCursor }, turnId, freeTried, freeDeadline, ladder ?? undefined);
               }, failed: (error) => { emit({ ...base(threadId, turnId), type: "runtime.error", message: error instanceof Error ? error.message : String(error) });
                 emit({ ...base(threadId, turnId), type: "turn.completed", ok: false, stopReason: "rpc_error", cost: null }); } })) return;
               const message = e instanceof Error ? e.message : String(e);
@@ -1763,8 +1763,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             prompt,
             defaultModel: catalog.models.default,
             pickAuthMethod: (methods) => support.pickAuthMethod(methods, spawnEnv),
-            authRequired: support.authFailure === "fail-request" ? "if-requested" : support.authFailure === "fail",
-            loginNote: support.loginNote,
+            auth: support,
             clientCapabilitiesMeta: support.clientCapabilitiesMeta,
             sanitizePromptText: support.sanitizePromptText,
             ...(rung && support.selectModel ? {

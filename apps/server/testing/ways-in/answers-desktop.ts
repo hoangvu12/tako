@@ -28,7 +28,7 @@ export const DESKTOP_ANSWERS = answers(
   [action("bot.set-approval-mode"), ["approvals.setMode"]],
   [action("engine.install"), ["openInstallTerminal"]],
   [tool("app_settings"), ["applySkin", "desktopLanguage.set"]],
-  [tool("run_command"), ["saveFile", "revealInFolder", "openHtmlInBrowser"]],
+  [tool("run_command"), ["revealInFolder", "openHtmlInBrowser"]],
   [person({ place: "texting" }, "the code has to be scanned with the phone"), ["companion.pairing"]],
   [person({ place: "voice" }, "a key the person types"), ["voiceInput.keys.set"]],
   [person({ place: "copy-vault" }, "it hands over every login in the Vault"), ["vaultCopy.run"]],

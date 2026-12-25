@@ -1127,8 +1127,10 @@ function handle(msg: any) {
         mkdirSync(logDir, { recursive: true });
         appendFileSync(join(logDir, "opencode.log"), `timestamp=${new Date().toISOString()} level=ERROR run=fake message="stream error" providerID=opencode modelID=${String(currentModel).split("/").pop()} session.id=${msg.params?.sessionId} small=false agent=build mode=primary error.error="AI_APICallError: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go"\n`);
       }
-      if ((process.env.FAKE_ACP_EMPTY_MODELS ?? "").split(",").includes(String(currentModel))) {
-        result(msg.id, { stopReason: "end_turn", _meta: { inputTokens: 12, outputTokens: 0 } });
+      const answersNothing = (process.env.FAKE_ACP_EMPTY_MODELS ?? "").split(",").includes(String(currentModel));
+      const endWithNoReply = () => result(msg.id, { stopReason: "end_turn", _meta: { inputTokens: 12, outputTokens: 0 } });
+      if (answersNothing && !process.env.FAKE_ACP_TOOL_LIMIT) {
+        endWithNoReply();
         return;
       }
       if (hangModels.includes(String(currentModel))) {
@@ -1147,6 +1149,7 @@ function handle(msg: any) {
               data: { service: "session", errorName: "APIError" } } });
             return;
           }
+          if (answersNothing) return endWithNoReply();
           out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `tools: ${counts.join(",")}` } } } });
           result(msg.id, { stopReason: "end_turn", _meta: { inputTokens: 10, outputTokens: 5 } });
         });

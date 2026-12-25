@@ -1,4 +1,5 @@
 // OpenCode over ACP; Zen, Go, OpenRouter and local providers are models it discovers, not separate drivers.
+import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -239,6 +240,11 @@ function refreshOpenCodeModelCache(cli: string, environment: Record<string, stri
   });
 }
 
+function accountKey(cli: string, env: Record<string, string | undefined>): string {
+  const logins = ["OPENCODE_API_KEY", "OPENCODE_AUTH_CONTENT", ...OPENCODE_PROVIDER_ENV].map((key) => env[key] ?? "");
+  return createHash("sha256").update(JSON.stringify([cli, opencodeConfigDir(env), storedAuthPaths(env), logins])).digest("hex");
+}
+
 function sameModelIds(left: ModelCatalog | undefined, right: ModelCatalog): boolean {
   const ids = new Set(left?.options.map((option) => option.id));
   return ids.size === right.options.length && right.options.every((option) => ids.has(option.id));
@@ -275,7 +281,10 @@ function discoveryDirectory(): Promise<string> {
       } catch {}
     }
     return directory;
-  })();
+  })().catch((error: unknown) => {
+    discoveryFolder = null;
+    throw error;
+  });
   return discoveryFolder;
 }
 
@@ -411,6 +420,7 @@ export async function discoverOpenCodeModels(
   cli = "opencode",
   options: { refresh?: boolean } = {},
 ): Promise<ModelCatalog> {
+  const account = accountKey(cli, environment);
   if (options.refresh) await refreshOpenCodeModelCache(cli, environment);
   const probeSession = () => probeOpenCodeSession(cli, environment);
   const readMetadata = () => runOpenCodeModelsVerbose(cli, environment).then(parseOpenCodeModels);
@@ -436,17 +446,20 @@ export async function discoverOpenCodeModels(
   } else if (metadata?.options.length) {
     catalog = { default: preferredOpenCodeModel(metadata.options.map((option) => option.id)), options: metadata.options };
   }
-  if (!catalog) return lastSuccessfulCatalog.get(cli) ?? NO_MODELS;
-  if (options.refresh && !sameModelIds(lastSuccessfulCatalog.get(cli), catalog)) {
-    catalogRevisions.set(cli, (catalogRevisions.get(cli) ?? 0) + 1);
+  if (!catalog) {
+    if (lastSuccessfulCatalog.has(account)) throw new Error("OpenCode did not answer with its models");
+    return NO_MODELS;
   }
-  lastSuccessfulCatalog.set(cli, catalog);
+  if (options.refresh && !sameModelIds(lastSuccessfulCatalog.get(account), catalog)) {
+    catalogRevisions.set(account, (catalogRevisions.get(account) ?? 0) + 1);
+  }
+  lastSuccessfulCatalog.set(account, catalog);
   return catalog;
 }
 
 /** A running `opencode acp` keeps the catalog it started with, so a refresh that changed it needs a fresh process. */
 export function openCodeSpawnFingerprint(env: Record<string, string | undefined>, cli: string): string {
-  return `${openCodeLoginsFingerprint(env)}#${catalogRevisions.get(cli) ?? 0}`;
+  return `${openCodeLoginsFingerprint(env)}#${catalogRevisions.get(accountKey(cli, env)) ?? 0}`;
 }
 
 /** Whether this OpenCode offers any model; Zen's free models need no login. */
@@ -455,8 +468,9 @@ export async function canRunOpenCode(
   cli: string,
   discover: OpenCodeCatalogLoader = discoverOpenCodeModels,
 ): Promise<boolean> {
-  if (lastSuccessfulCatalog.get(cli)?.options.length) return true;
-  const cached = discoveryProbeCache.get(cli);
+  const account = accountKey(cli, environment);
+  if (lastSuccessfulCatalog.get(account)?.options.length) return true;
+  const cached = discoveryProbeCache.get(account);
   if (cached && cached.expiresAt > Date.now()) return cached.result;
   const entry = { expiresAt: Number.POSITIVE_INFINITY, result: Promise.resolve(false) };
   entry.result = discover(environment, cli)
@@ -464,7 +478,7 @@ export async function canRunOpenCode(
     .finally(() => {
       entry.expiresAt = Date.now() + DISCOVERY_PROBE_TTL_MS;
     });
-  discoveryProbeCache.set(cli, entry);
+  discoveryProbeCache.set(account, entry);
   return entry.result;
 }
 
