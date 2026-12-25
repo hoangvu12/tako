@@ -4,7 +4,6 @@ import { join } from "node:path";
 
 export const OLD_NAME = /dusk|maus|(?<!\p{L})omb(?!\p{L})/iu;
 
-/** Where a name from before Tako stays, and why. Without `text`, the whole file may hold it. */
 export const ALLOWED = [
   { file: /^scripts\/old-names\.mjs$/, why: "this list" },
   { file: /^(third_party\/|LICENSE$|docs\/LICENSING\.md$|\.github\/nightly\/README\.md$)/, why: "licence texts and the notices they ask for" },
@@ -26,7 +25,6 @@ export const ALLOWED = [
   },
 ];
 
-/** The places in `text` that ALLOWED lets stand, or "all". */
 export function allowedSpans(file, text) {
   const spans = [];
   for (const { file: files, text: words } of ALLOWED) {
@@ -46,8 +44,7 @@ export function oldNamesIn(file, text) {
 
 export const trackedFiles = (root) => execFileSync("git", ["-C", root, "ls-files", "-z"], { encoding: "utf8", maxBuffer: 1 << 26 }).split("\0").filter(Boolean);
 
-/** The file's text, or null for a picture, another binary file or a link. */
-export function textOf(root, file) {
+export function textOrNull(root, file) {
   const path = join(root, file);
   const stat = lstatSync(path, { throwIfNoEntry: false });
   if (!stat?.isFile()) return null;
@@ -58,6 +55,6 @@ export function textOf(root, file) {
 export function oldNames(root) {
   return trackedFiles(root).flatMap((file) => [
     ...(allowedSpans(file, "") !== "all" && OLD_NAME.test(file.replace("third_party/openmausbot", "")) ? [`${file}: the file's own name`] : []),
-    ...oldNamesIn(file, textOf(root, file) ?? ""),
+    ...oldNamesIn(file, textOrNull(root, file) ?? ""),
   ]);
 }

@@ -1,8 +1,3 @@
-// Moving a Grok Bot here. Grok Bot keeps a Bot's setup in its own cloud account and has no export button, so the Bot
-// writes its own: the person pastes GROK_EXPORT_PROMPT into its chat and brings back what it wrote. That text becomes an
-// ordinary tako.package v2, so the package rules apply (skills off, routines paused, no model, no keys, no grants).
-// Pure text: the renderer and the server both read it.
-//
 // The export's shape, the repairs for what a chat window does to it and its credential refusal adapt an MIT-licensed
 // importer; see NOTICE.
 import {
@@ -481,8 +476,6 @@ function saidNote(name: string, from: MoveFrom, said: string): string {
     `> ${said}`, ""].join("\n");
 }
 
-/** One Grok Bot (or a bot from another app, `from`) as one bot in a tako.package v2 file, and how much of it comes
- * over. `takenServers` holds server names already here: one of those is skipped, never overwritten or shared. */
 export function grokMovePlan(bot: GrokBot, options: { timeZone?: string; takenServers?: ReadonlySet<string>; from?: MoveFrom } = {}): GrokMovePlan {
   const timeZone = options.timeZone?.trim() || "UTC";
   const from = options.from ?? GROK_FROM;

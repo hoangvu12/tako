@@ -229,7 +229,6 @@ function envValue(env: string[] | undefined, name: string): string | undefined {
   return env?.find((entry) => entry.startsWith(`${name}=`))?.slice(name.length + 1);
 }
 
-/** A container's mode label and environment must agree; anything else is not a box this app made. */
 export function containerBotDesktopMode(labels: Record<string, string> | undefined, env: string[] | undefined): BotDesktopMode | undefined {
   const mode = labels?.[BOT_DESKTOP_MODE_LABEL];
   if (mode !== "free" && mode !== "strict") return undefined;
