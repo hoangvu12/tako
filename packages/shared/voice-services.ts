@@ -5,7 +5,6 @@ export type VoiceServiceId = (typeof VOICE_SERVICE_IDS)[number];
 export const DICTATION_SERVICE_IDS = ["deepgram", "elevenlabs", "openai", "groq", "assemblyai", "sarvam", "soniox", "own-server", "local"] as const;
 export type DictationServiceId = (typeof DICTATION_SERVICE_IDS)[number];
 
-/** Names of companies are the same in every language; the two that are not a company's have a text of their own on the page. */
 export const VOICE_COMPANIES: Readonly<Record<Exclude<VoiceServiceId | DictationServiceId, "own-server" | "local">, { name: string; keyUrl: string }>> = {
   deepgram: { name: "Deepgram", keyUrl: "https://console.deepgram.com/" },
   gemini: { name: "Google Gemini", keyUrl: "https://aistudio.google.com/api-keys" },

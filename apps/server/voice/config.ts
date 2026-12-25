@@ -5,8 +5,7 @@ import { DICTATION_SERVICE_IDS, VOICE_SERVICE_IDS } from "../../../packages/shar
 
 const key = z.string().trim().max(4_096).optional();
 
-/** `voice` in config.json: which service holds calls and which one dictation, and what both share. The keys Tako had before
- * stay where they are (`tts`, `openai`, `xai`, `groq`); only services it did not know keep theirs here. */
+/** `voice` in config.json: which service holds calls and which one dictation, and what both share. */
 export const voiceConfigSchema = z.object({
   callService: z.enum([...VOICE_SERVICE_IDS, "local"]).optional(),
   dictationService: z.enum(DICTATION_SERVICE_IDS).optional(),
@@ -22,5 +21,4 @@ export const voiceConfigSchema = z.object({
 });
 export type VoiceConfig = z.output<typeof voiceConfigSchema>;
 
-/** A bot's own voice per call service; "" goes back to the service's own first choice. */
 export const callVoicesSchema = z.partialRecord(z.enum(VOICE_SERVICE_IDS), z.string().trim().max(200));

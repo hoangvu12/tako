@@ -7,7 +7,7 @@ import type { RequestAuth } from "../request-auth.ts";
 import type { Message, StoreChange } from "../store.ts";
 import { CallRefused, type CallLine, type CallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import {
-  CallBusyError, CallController, CallSignedOutError, CallTroubleError, CONSENT_SETTLE_MS, GOODBYE_MS, HOLD_MS, IDLE_CHECK_MS, JOB_SETTLE_MS, PROGRESS_INTERVAL_MS,
+  CallBusyError, CallController, CallSignedOutError, CallTroubleError, CONSENT_SETTLE_MS, GOODBYE_MS, PAGE_RETURN_MS, IDLE_CHECK_MS, TRAILING_WORDS_MS, PROGRESS_INTERVAL_MS,
   type CallActivity, type CallDeps, type VoiceChoice,
 } from "./controller.ts";
 
@@ -19,7 +19,6 @@ const session = (id: string): RequestAuth => ({
 const BOT = { botId: "bot1", botName: "Ada", threadId: "t1" };
 const KEY = "a-key-nobody-may-see";
 
-/** A service that says what the test tells it to and keeps what it was given. */
 class ScriptedLine implements CallLine {
   readonly given: OpenCall;
   readonly tell: (event: ServiceEvent) => void;
@@ -77,7 +76,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
     language: () => "en",
     speakable: (text) => text.split(/(?<=[.!?])\s+/).filter(Boolean),
     gist: async (_bot, answer) => `In short: ${answer.split(". ")[0]}.`,
-    words: { add: (_call, turn) => { kept.push({ who: turn.who, text: turn.text }); } },
+    words: { put: (_call, turn) => { kept.push({ who: turn.who, text: turn.text }); } },
     recordCall,
     log: (line) => { logs.push(line); },
     ...overrides,
@@ -107,7 +106,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
     },
     ask: async (jobId: string, request?: string) => {
       line().tell({ type: "job", jobId, ...(request ? { request } : {}) });
-      await vi.advanceTimersByTimeAsync(JOB_SETTLE_MS + 1);
+      await vi.advanceTimersByTimeAsync(TRAILING_WORDS_MS + 1);
     },
     said: (kind?: SayUpdate["kind"]) => line().said.filter((update) => !kind || update.kind === kind).map((update) => update.full),
   };
@@ -206,13 +205,13 @@ describe("a call's start and end", () => {
   it("holds a call whose page is gone for a minute, and goes on when it comes back", async () => {
     const t = await onCall();
     t.page.call.gone(false);
-    await vi.advanceTimersByTimeAsync(HOLD_MS - 1_000);
+    await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS - 1_000);
     expect(t.controller.current()?.status).toBe("live");
     const back = t.join();
-    await vi.advanceTimersByTimeAsync(HOLD_MS);
+    await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS);
     expect(t.controller.current()?.status).toBe("live");
     back.call.gone(false);
-    await vi.advanceTimersByTimeAsync(HOLD_MS);
+    await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS);
     expect(t.states.at(-1)).toMatchObject({ status: "ended", endReason: "connection-lost", trouble: "network" });
   });
 
@@ -397,7 +396,7 @@ describe("work handed to the bot", () => {
     t.hear("book the flight");
     t.line().tell({ type: "job", jobId: "j1" });
     t.line().tell({ type: "job-dropped", jobId: "j1" });
-    await vi.advanceTimersByTimeAsync(JOB_SETTLE_MS + 1);
+    await vi.advanceTimersByTimeAsync(TRAILING_WORDS_MS + 1);
     expect(t.send).not.toHaveBeenCalled();
   });
 
@@ -545,7 +544,8 @@ describe("hanging up by voice", () => {
   it("does the same when the service itself noticed the request", async () => {
     const t = await onCall();
     t.line().tell({ type: "hang-up-asked" });
-    t.line().tell({ type: "closed", why: "done" });
+    expect(t.said()).toEqual([LIVE_COPY.goodbye]);
+    await vi.advanceTimersByTimeAsync(GOODBYE_MS);
     expect(t.states.at(-1)).toMatchObject({ status: "ended", endReason: "hung-up" });
   });
 

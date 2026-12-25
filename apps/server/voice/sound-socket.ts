@@ -7,8 +7,7 @@ import { isSameOrigin, type RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { Upgrades } from "../routes/upgrades.ts";
 
-/** A second of 24 kHz sound; the page sends tens of milliseconds at a time. */
-const LARGEST_FRAME_BYTES = 48_000;
+const LARGEST_FRAME_BYTES = 24_000 * Int16Array.BYTES_PER_ELEMENT;
 const PING_MS = 15_000;
 /** What a browser sends when its page is closed or reloaded. */
 const GOING_AWAY = 1001;
@@ -22,13 +21,11 @@ export interface SoundPage {
 export interface SoundCall {
   sound(pcm: Uint8Array): void;
   heard(turn: string, ms: number): void;
-  /** `left`: the page was closed, so it does not come back. */
   gone(left: boolean): void;
 }
 
 export interface SoundSocketDeps {
   upgrades: Upgrades;
-  /** Null when this caller holds no such call. */
   call(callId: string, auth: RequestAuth): ((page: SoundPage) => SoundCall) | null;
 }
 

@@ -1,10 +1,4 @@
 #!/usr/bin/env -S node --experimental-strip-types
-// Holds one call in Google Chrome, with a recording for a microphone, against a disposable server whose bot is a stand-in.
-//   node --experimental-strip-types scripts/voice-call-check.ts [--real] [--recording FILE.wav] [--ui DIR] [--chrome PATH]
-// Without --real the voice service is a stand-in too, and the run fails when the voice takes too long to fall silent or
-// the page miscounts how much of it was heard. With --real it is Deepgram, with the key from TAKO_DEEPGRAM_API_KEY; that
-// call is billed to the key. Prints the order and times of what happened: no words and no key.
-// Without --recording, espeak-ng speaks LINES. --ui is a page built with VITE_TAKO_LIVE_CALL=1.
 import { execFileSync, spawn } from "node:child_process";
 import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -153,7 +147,6 @@ function describe(mark: CallMark): string {
   }
 }
 
-/** For each time the voice was cut: how long it stayed audible, and what the page said was heard against what was. */
 function cuts(marks: CallMark[]) {
   return marks.flatMap((heard) => {
     if (heard.what !== "heard") return [];

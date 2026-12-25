@@ -13,7 +13,6 @@ import { CallBusyError, CallSignedOutError, CallTroubleError, type CallControlle
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
 const SERVICE_ANSWER_MS = 10_000;
-/** An offer's description of its sound is a few KB. */
 const MAX_OFFER_BYTES = 64 * 1024;
 
 export interface VoiceCallRouteDeps {
@@ -30,12 +29,12 @@ export interface VoiceCallRouteDeps {
 }
 
 const id = z.string().regex(/^[\w-]{1,120}$/);
+const verbatimOffer = z.string().min(1).refine((offer) => Buffer.byteLength(offer) <= MAX_OFFER_BYTES);
 const startBody = z.object({
   botId: id,
   threadId: id.optional(),
   client: z.enum(["desktop", "web", "ios", "android"]),
-  // Not trimmed: the offer goes to the service byte for byte.
-  offer: z.string().min(1).refine((offer) => Buffer.byteLength(offer) <= MAX_OFFER_BYTES).optional(),
+  offer: verbatimOffer.optional(),
 }).strict();
 const endBody = z.object({ callId: id }).strict();
 const settingsBody = z.object({

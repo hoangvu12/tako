@@ -1,4 +1,3 @@
-/** Enough for the next piece to arrive before the last one ends. */
 const LEAD_S = 0.02;
 
 interface Piece {
@@ -7,7 +6,6 @@ interface Piece {
   source: AudioBufferSourceNode;
 }
 
-/** Plays the voice's 16-bit PCM as it arrives, one turn at a time, and knows how much of it was heard. */
 export class VoicePlayer {
   private readonly context: AudioContext;
   private readonly analyser: AnalyserNode;
@@ -26,8 +24,7 @@ export class VoicePlayer {
     void this.context.resume().catch(() => {});
   }
 
-  /** A new turn begins once the one before it has played. */
-  turn(): void {
+  beginTurn(): void {
     this.over = false;
   }
 
@@ -47,14 +44,12 @@ export class VoicePlayer {
     source.start(piece.at);
   }
 
-  /** No more sound comes for this turn; what was added still plays. */
   end(): void {
     this.over = true;
     const last = this.pieces.at(-1);
     if (!last || last.at + last.seconds <= this.context.currentTime) this.finish();
   }
 
-  /** Silence now. Returns how many milliseconds of the turn came out of the speaker. */
   stop(): number {
     const heardUntil = this.context.currentTime - this.context.outputLatency;
     let heard = 0;
@@ -85,9 +80,10 @@ export class VoicePlayer {
   }
 }
 
-/** 0 to 1, where ordinary speech lands around the middle. */
+const SPEECH_TO_MIDDLE = 4;
+
 export function loudness(samples: Float32Array): number {
   let sum = 0;
   for (const sample of samples) sum += sample * sample;
-  return Math.min(1, Math.sqrt(sum / samples.length) * 4);
+  return Math.min(1, Math.sqrt(sum / samples.length) * SPEECH_TO_MIDDLE);
 }

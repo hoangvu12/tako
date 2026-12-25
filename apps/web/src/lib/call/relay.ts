@@ -39,7 +39,6 @@ async function openMic(onFrame: (frame: Float32Array) => void): Promise<CallMic>
   }
 }
 
-/** Sound through the home server: the microphone up and the voice down one socket. */
 export const openRelaySound: OpenSound = async (host, started, muted) => {
   if (!("sound" in started) || started.sound.kind !== "relay") throw new CallFailed("service");
   let person = 0;
@@ -66,7 +65,7 @@ export const openRelaySound: OpenSound = async (host, started, muted) => {
         return host.phase(speaking ? "person" : "quiet");
       case "words": return host.words({ id: frame.id, who: frame.who, text: frame.text, final: frame.final });
       case "voice":
-        player.turn();
+        player.beginTurn();
         return host.phase("bot");
       case "voice-end": return player.end();
       case "stop": return say({ type: "heard", turn: frame.turn, ms: player.stop() });

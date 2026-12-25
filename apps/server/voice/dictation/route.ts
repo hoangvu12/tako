@@ -8,7 +8,6 @@ const DICTATION = "/api/voice/dictation";
 
 export interface DictationRouteDeps {
   upgrades: Upgrades;
-  /** What dictation uses now, or null while nothing is set up. */
   now(): { service: DictationService; key: string; language: string } | null;
 }
 

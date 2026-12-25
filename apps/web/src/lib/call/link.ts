@@ -18,7 +18,6 @@ export interface CallTarget {
 
 export interface CallView extends CallTarget {
   callId?: string;
-  /** The service on the line; absent until the server named it, and on a call the home computer's own voice holds. */
   service?: VoiceServiceId;
   phase: CallPhase;
   trouble?: CallTrouble;
@@ -37,35 +36,27 @@ export interface CallViewTurn {
 export interface CallLink {
   view(): CallView;
   subscribe(changed: () => void): () => void;
-  /** 0 to 1 each. Read once per frame, outside React. */
   levels(): { person: number; bot: number };
   mute(on: boolean): void;
-  /** Saved on the bot; the call follows at once where its service can. `speed`: 0.5 to 2 in steps of 0.05. */
   change(patch: { voice?: string; speed?: number; language?: string }): void;
-  /** The one button of a trouble that may pass: joins the call on hold again, or starts anew. */
   retry(): void;
-  /** Ends the call, and closes a trouble. */
   hangUp(): void;
 }
 
-/** What a sound path does to its call. */
 export interface CallHost {
   readonly target: CallTarget;
   start(offer?: string): Promise<CallStart>;
   phase(phase: "quiet" | "person" | "bot" | "your-turn"): void;
-  /** The whole turn so far; a turn told again under its id replaces what it said. */
   words(turn: CallViewTurn): void;
   ended(trouble?: CallTrouble): void;
 }
 
-/** Carries sound between this page and whoever speaks for the bot. */
 export interface SoundPath {
   levels(): { person: number; bot: number };
   mute(on: boolean): void;
   close(): void;
 }
 
-/** Resolves once sound can flow. A rejection with a `CallFailed` names the trouble. */
 export type OpenSound = (host: CallHost, started: CallStart, muted: boolean) => Promise<SoundPath>;
 
 export class CallFailed extends Error {
@@ -83,7 +74,6 @@ const notify = () => { for (const watcher of watchers) watcher(); };
 
 export const currentLink = (): CallLink | null => current;
 
-/** The call on this page, or null. Also while it only shows a trouble. */
 export function useCall(): CallView | null {
   return useSyncExternalStore(watchCall, viewNow, viewNow);
 }
@@ -95,8 +85,7 @@ function watchCall(changed: () => void): () => void {
   return () => watchers.delete(changed);
 }
 
-/** Puts a link in the place every part of the page reads the call from. */
-export function putOnLine(link: CallLink | null): void {
+export function setCurrentLink(link: CallLink | null): void {
   current = link;
   notify();
 }
@@ -139,7 +128,6 @@ export function openCall(target: CallTarget): CallLink {
   const trouble = (why: CallTrouble, service = view.service) => {
     closeSound();
     set({ phase: "trouble", trouble: why, ...(service ? { service } : {}) });
-    // On hold the call still runs, so the rest of the page goes on treating the bot as on a call.
     if (why !== "network" || !view.callId) endCall(target.botId);
   };
   const backOnline = () => { if (view.trouble === "network") void reconnect(); };
@@ -147,7 +135,7 @@ export function openCall(target: CallTarget): CallLink {
     window.removeEventListener("online", backOnline);
     closeSound();
     endCall(target.botId);
-    if (current === link) putOnLine(null);
+    if (current === link) setCurrentLink(null);
   };
 
   async function connect(): Promise<void> {
@@ -233,7 +221,7 @@ export function openCall(target: CallTarget): CallLink {
     },
   };
   window.addEventListener("online", backOnline);
-  putOnLine(link);
+  setCurrentLink(link);
   void connect();
   return link;
 }

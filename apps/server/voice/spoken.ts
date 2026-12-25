@@ -2,7 +2,6 @@ import { LIVE_COPY, spokenApprovalPrompt, spokenConnectorPrompt, spokenQuestionP
 import type { OptionCardData } from "../../../packages/shared/wire.ts";
 import { serverLine } from "../server-lines.ts";
 
-/** One thing for the voice to say: `full` tells a voice that phrases it itself what to say, `gist` is read out as it is. */
 export interface Spoken {
   full: string;
   gist: string;
@@ -14,7 +13,6 @@ const clipped = (text: string | undefined, limit = 300): string => {
   return whole.length <= limit ? whole : `${whole.slice(0, limit).replace(/\s+\S*$/, "")}…`;
 };
 
-/** The call's own lines, in the language it is spoken in. */
 export function spokenIn(language: string | undefined) {
   const line = (key: Parameters<typeof serverLine>[1], params?: Record<string, string>) => serverLine(language, key, params);
   return {

@@ -20,7 +20,6 @@ export function findChrome(env: NodeJS.ProcessEnv = process.env): string | null 
 }
 
 export interface ChromePage {
-  /** Runs `source` in every document this page opens from now on, before any script of its own. */
   beforeLoad(source: string): Promise<void>;
   navigate(url: string): Promise<{ errorText?: string }>;
   evaluate<T = unknown>(expression: string, timeoutMs?: number): Promise<T>;

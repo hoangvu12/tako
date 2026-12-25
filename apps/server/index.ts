@@ -10018,8 +10018,7 @@ const internalToolRoutes = createInternalToolRoutes({ engineLimits: { instances:
 function callerSignedIn(auth: RequestAuth): boolean {
   return auth.kind !== "session" || sessions.isLive(auth.session.id);
 }
-/** On the bot's own engine, which already saw the requests, so the voice service learns nothing new. */
-function callTitle(botId: string, threadId: string, excerpt: string): Promise<string | null> | null {
+function titleByBotsEngine(botId: string, threadId: string, excerpt: string): Promise<string | null> | null {
   const bot = store.projectBotForTask(botId, threadId);
   if (!bot) return null;
   const gate = threadTitleGate(bot);
@@ -10092,7 +10091,7 @@ const calls = new CallController({
         messagesFor: (threadId) => store.messagesFor(threadId),
         patchMessage: (threadId, messageId, patch) => store.patchMessage(threadId, messageId, patch),
         excerpt: callTitleExcerpt,
-        title: callTitle,
+        title: titleByBotsEngine,
         scrub: redactSecretsInText,
       }, { threadId: input.threadId, row });
     }

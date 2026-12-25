@@ -9,7 +9,6 @@ const INPUT_RATE = 16_000;
 const OUTPUT_RATE = 24_000;
 const OPEN_TIMEOUT_MS = 15_000;
 const CLOSE_TIMEOUT_MS = 2_000;
-/** Deepgram closes a line that is silent for longer than 8 s. */
 const KEEP_ALIVE_MS = 5_000;
 const SAY_AGAIN_MS = 700;
 /** Without a refusal by then, Deepgram took the line. */
@@ -239,7 +238,6 @@ class DeepgramLine implements CallLine {
     this.on({ type: "voice-words", turnId: turn.id, text: turn.text, final: false });
   }
 
-  /** Deepgram's voices each speak one language, so an automatic call changes voice when the person changes language. */
   private followLanguage(heard: string | undefined): void {
     if (this.input.language !== "auto" || !heard || !Object.hasOwn(DEEPGRAM_VOICES, baseLanguage(heard)) || baseLanguage(heard) === this.voice.languages![0]) return;
     this.voice = voiceFor(this.input.voice, heard);

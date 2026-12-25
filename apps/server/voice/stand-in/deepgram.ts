@@ -8,16 +8,13 @@ export interface DeepgramStandIn {
   agentUrl: string;
   apiUrl: string;
   calls: StandInCall[];
-  /** Answers the good key with this status from now on, as when a key stops working after it was saved; null accepts it again. */
   refuseKeys(status: 401 | 402 | null): void;
   nextCall(): Promise<StandInCall>;
   stop(): Promise<void>;
 }
 
-/** What the voice does with something the person said: answers itself, hands it over, or hangs up. */
 export type Reaction = { say: string; seconds?: number } | { delegate: string } | "hang-up";
 
-/** The turns of a person who is only heard as loud and quiet: `words` is what this turn is taken for. */
 export interface ScriptedTurn { words: string; reaction: Reaction }
 
 export const STAND_IN_KEYS = { good: "stand-in-good-key", empty: "stand-in-empty-key" } as const;
@@ -30,8 +27,7 @@ const LOUD = 0.02;
 const TALKING_MS = 120;
 const QUIET_MS = 700;
 const MS_PER_WORD = 300;
-/** Sound comes faster than it plays, as from the service. */
-const FASTER = 4;
+const TIMES_REAL_TIME = 4;
 
 type Message = { type: string } & Record<string, any>;
 
@@ -90,7 +86,6 @@ export class StandInCall {
     });
   }
 
-  /** A line the client had the voice say. */
   asksToSay(part: string): Promise<Message> {
     return this.until(() => this.said("InjectAgentMessage").find((message) => String(message.message).includes(part)));
   }
@@ -131,7 +126,7 @@ export class StandInCall {
       this.tell({ type: "AgentAudioDone" });
       const next = this.spokenNext.shift();
       if (next) this.say(next.text, next.seconds);
-    }, CHUNK_MS / FASTER);
+    }, CHUNK_MS / TIMES_REAL_TIME);
   }
 
   fail(code: string): void {
@@ -190,7 +185,6 @@ export class StandInCall {
     this.changed();
   }
 
-  /** Tells loud from quiet, which is enough to know when a scripted person talks. */
   private hear(pcm: Buffer): void {
     this.microphoneBytes += pcm.length;
     const samples = new Int16Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.length));

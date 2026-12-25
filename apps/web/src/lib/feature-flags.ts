@@ -21,8 +21,6 @@ export function phoneAppPrompted(): boolean {
   return !phoneAppHiddenByBuild();
 }
 
-/** Calls through a voice service: on in a build made with `VITE_TAKO_LIVE_CALL=1`. The phone app keeps the
- * built-in voice until its call screen exists. */
 export function liveCallEnabled(): boolean {
   return import.meta.env?.VITE_TAKO_LIVE_CALL === "1" && !phoneApp();
 }

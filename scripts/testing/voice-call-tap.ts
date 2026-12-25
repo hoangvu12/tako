@@ -1,10 +1,8 @@
 export type CallMark = { at: number } & (
   | { what: "microphone-open" }
-  /** The microphone's own sound, as the page sends it. */
   | { what: "person"; loud: boolean }
   | { what: "frame"; type: string; turn?: string; who?: string; final?: boolean; speaking?: boolean; trouble?: string }
   | { what: "heard"; turn: string; ms: number }
-  /** A stretch of the voice leaving the speaker, reported once it has been quiet for a while. */
   | { what: "voice"; until: number }
 );
 

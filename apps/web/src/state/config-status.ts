@@ -81,7 +81,6 @@ export interface ConfigStatus {
     /** Whether POST /api/tts/transcribe can hear speech, and the service name it would use. */
     listen?: { ready: boolean; provider?: string };
   };
-  /** Which services calls and dictation use, and what both share. */
   voice?: import("../../../../packages/shared/voice-services").VoiceSettings;
   savedKeys?: Partial<Record<NestedKeyName, SavedKey>>;
   apiKeys?: import("../../../../packages/shared/api-keys").ApiKeysStatus;

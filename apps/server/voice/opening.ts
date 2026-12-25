@@ -3,7 +3,6 @@ import type { Message } from "../store.ts";
 
 const HISTORY_MESSAGES = 8;
 const HISTORY_MESSAGE_CHARS = 600;
-const HISTORY_TOTAL_CHARS = 6_000;
 
 export interface CallBot {
   name: string;
@@ -13,17 +12,13 @@ export interface CallBot {
 
 const oneLine = (value: string): string => value.replace(/\s+/g, " ").trim();
 
-/** The chat's last lines, for the voice to know what was talked about. */
 export function callHistory(messages: ReadonlyArray<Pick<Message, "role" | "kind" | "text">>): OpenCall["history"] {
   const picked: Array<OpenCall["history"][number]> = [];
-  let total = 0;
   for (const message of [...messages].reverse()) {
     if (message.kind !== "text" || (message.role !== "user" && message.role !== "bot")) continue;
     if (picked.length >= HISTORY_MESSAGES) break;
     const text = oneLine(message.text ?? "").slice(0, HISTORY_MESSAGE_CHARS);
     if (!text) continue;
-    if (total + text.length > HISTORY_TOTAL_CHARS) break;
-    total += text.length;
     picked.unshift({ who: message.role === "user" ? "person" : "bot", text });
   }
   return picked;
@@ -66,16 +61,11 @@ export function callInstructions(bot: CallBot): string {
   ].join("\n");
 }
 
-/** Goes before the person's own words, which transcription may have cut or misheard. */
 export const requestNote = (request: string): string => `[Said on a voice call, so the words may be cut or misheard. The voice on the call understood: ${oneLine(request)}]\n\n`;
 
-// Words that may open or close a hang-up request ("okay, bye, hang up now").
 const HANG_UP_LEAD = /^(?:(?:um+|uh+|er+|so|well|ok|okay|alright|all right|great|thanks|thank you|bye|goodbye|that's all|that is all)(?:[\s,.!?-]+|$))+/i;
-// The whole utterance must be the request: "don't hang up", "how do I end the call?" or
-// "hang up the poster" never match, and neither does anything a page, file or bot said.
-const HANG_UP = /^(?:(?:please|you can|you may|go ahead and|can you|could you|would you|will you|let's|let us)[\s,]+)*(?:hang\s+up(?:\s+(?:the|this)\s+(?:call|phone))?|end\s+(?:(?:the|this|our)\s+)?call)(?:[\s,.!]+(?:now|please|thanks|thank you|bye|goodbye))*[\s.!?]*$/i;
+const WHOLE_UTTERANCE_HANG_UP = /^(?:(?:please|you can|you may|go ahead and|can you|could you|would you|will you|let's|let us)[\s,]+)*(?:hang\s+up(?:\s+(?:the|this)\s+(?:call|phone))?|end\s+(?:(?:the|this|our)\s+)?call)(?:[\s,.!]+(?:now|please|thanks|thank you|bye|goodbye))*[\s.!?]*$/i;
 
-/** True only when the person's own words are a clear request to hang up. */
 export function spokenHangUp(text: string): boolean {
-  return HANG_UP.test(text.trim().replace(/[\u2018\u2019]/g, "'").replace(HANG_UP_LEAD, ""));
+  return WHOLE_UTTERANCE_HANG_UP.test(text.trim().replace(/[\u2018\u2019]/g, "'").replace(HANG_UP_LEAD, ""));
 }

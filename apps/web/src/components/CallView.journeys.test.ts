@@ -177,7 +177,6 @@ describe("a computer the built-in calls can or cannot listen on", () => {
     expect(currentCall()).toBeNull();
   });
 
-  // Windows listens on its own speech engine since 92025211a; Fish Audio is how Linux listens
   it.each([
     ["the Mac app", "darwin", THIS_COMPUTER],
     ["the Windows app", "win32", THIS_COMPUTER],

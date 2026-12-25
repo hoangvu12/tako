@@ -6,12 +6,10 @@ import { callHistory, callInstructions, spokenHangUp } from "./opening.ts";
 const line = (role: "user" | "bot", text?: string, kind: Message["kind"] = "text"): Pick<Message, "role" | "kind" | "text"> => ({ role, kind, text });
 
 describe("what the voice knows of the chat", () => {
-  it("keeps the newest messages inside the budget", () => {
+  it("is its last eight messages, each cut to 600 characters", () => {
     const history = callHistory(Array.from({ length: 30 }, (_, index) => line(index % 2 ? "bot" : "user", `message ${index} ${"x".repeat(900)}`)));
-    expect(history.length).toBeLessThanOrEqual(8);
-    expect(history.at(-1)?.text.startsWith("message 29")).toBe(true);
-    expect(history.reduce((sum, { text }) => sum + text.length, 0)).toBeLessThanOrEqual(6_000);
-    for (const { text } of history) expect(text.length).toBeLessThanOrEqual(600);
+    expect(history.map(({ text }) => /\d+/.exec(text)![0])).toEqual(["22", "23", "24", "25", "26", "27", "28", "29"]);
+    expect(history.map(({ text }) => text.length)).toEqual(Array(8).fill(600));
   });
 
   it("takes the chat's words, and never a finished call's row, a step, a card or an empty line", () => {

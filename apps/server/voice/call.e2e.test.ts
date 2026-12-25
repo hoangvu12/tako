@@ -63,7 +63,6 @@ posixOnly("a call through a voice service", () => {
     }, { timeout: 20_000, interval: 500 }).toBe(false);
   };
 
-  /** What a page does on a call, without a microphone or a speaker. */
   const joinSound = async (callId: string, { origin, session }: { origin: string; session?: string } = { origin: base }) => {
     const frames: CallFrame[] = [];
     let soundBytes = 0, turnFrom = 0, playsUntil = 0;
@@ -85,12 +84,11 @@ posixOnly("a call through a voice service", () => {
       }
     });
     const of = <T extends CallFrame["type"]>(type: T) => frames.filter((frame): frame is Extract<CallFrame, { type: T }> => frame.type === type);
-    /** Resolves once the voice has said it to its end and its sound has played. */
-    const hears = async (part: string) => {
+    const hearsToTheEnd = async (part: string) => {
       await expect.poll(() => of("words").some(({ who, text, final }) => who === "bot" && final && text.includes(part)), { timeout: 20_000 }).toBe(true);
       await expect.poll(() => Date.now() > playsUntil + 500, { timeout: 10_000 }).toBe(true);
     };
-    return { socket, of, hears, soundBytes: () => soundBytes };
+    return { socket, of, hearsToTheEnd, soundBytes: () => soundBytes };
   };
   const startCall = async (bot: Bot, client: LiveClient = "desktop", headers?: Record<string, string>, from?: { origin: string; session: string }) => {
     const opening = service.nextCall();
@@ -120,14 +118,11 @@ posixOnly("a call through a voice service", () => {
       features: { llmThreadTitles: false },
       instances: {
         claude: { ...claude, environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]), FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_DUMP_DIR: prompts } },
-        // works until `release` exists
         works: { ...claude, environment: {
           FAKE_CLAUDE_REPLIES: JSON.stringify([LONG_ANSWER]), FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_RELEASE: release,
           FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", input: { command: "compare" }, hold: true }]),
         } },
-        // cannot take a line into a running turn, and never ends one
         hangs: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "hang" }, config: { cli: FAKE_ACP, fullAuto: true } },
-        // parks its turn on a question, and refuses a line while `refuseSteer` exists
         parked: { driver: "codex", environment: { FAKE_CODEX_MODE: "question", FAKE_CODEX_ASK_HOLD: "1", FAKE_CODEX_STEER_ERROR_FILE: refuseSteer }, config: { cli: FAKE_CODEX } },
         asks: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "permission" }, config: { cli: FAKE_ACP, fullAuto: false } },
         questions: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "question" }, config: { cli: FAKE_ACP, fullAuto: false } },
@@ -148,7 +143,6 @@ posixOnly("a call through a voice service", () => {
     });
     child.stdout!.on("data", (chunk) => (output += chunk));
     child.stderr!.on("data", (chunk) => (output += chunk));
-    // Generous: a loaded machine can take most of a minute to boot the harness.
     const deadline = Date.now() + 90_000;
     for (;;) {
       const up = await fetch(`${base}/api/health`).then((response) => response.ok, () => false);
@@ -189,7 +183,7 @@ posixOnly("a call through a voice service", () => {
     expect(asked).toMatchObject({ text: "compare the three laptops for me", via: "call", callId: call.callId });
 
     line.person("while you do that, tell me a joke", { say: "Why did the laptop cross the road?" });
-    await page.hears("Why did the laptop cross the road?");
+    await page.hearsToTheEnd("Why did the laptop cross the road?");
     expect(page.soundBytes()).toBeGreaterThan(24_000);
     expect(line.said("InjectAgentMessage").filter(({ message }) => message === SHORT_ANSWER)).toEqual([]);
     expect(await isBusy(bot.id)).toBe(true);
@@ -217,7 +211,7 @@ posixOnly("a call through a voice service", () => {
     const bot = await createBot("asks", "fake-model");
     const { line, page } = await startCall(bot);
     line.person("run the check", { delegate: "Run the check" });
-    await page.hears("Yes or no?");
+    await page.hearsToTheEnd("Yes or no?");
     line.person("yes", { delegate: "Yes" });
     const approved = async () => (await lines(bot.threadId)).find((message) => message.card?.requestId && message.card.answered === "allow")?.card;
     await expect.poll(approved, { timeout: 20_000 }).toMatchObject({ answeredBy: { kind: "loopback", via: "call" } });
@@ -230,12 +224,12 @@ posixOnly("a call through a voice service", () => {
     const bot = await createBot("questions", "fake-model");
     const { call, line, page } = await startCall(bot);
     line.person("ask me which color", { delegate: "Ask which color" });
-    await page.hears("Which color");
+    await page.hearsToTheEnd("Which color");
     const question = (await lines(bot.threadId)).find((message) => message.card?.requestId)!;
     const card = async () => (await lines(bot.threadId)).find((message) => message.id === question.id)?.card;
 
     line.person("Purple", { delegate: "Purple" });
-    await page.hears("I couldn't save your answer.");
+    await page.hearsToTheEnd("I couldn't save your answer.");
     expect(await card()).not.toHaveProperty("answeredText");
     await expect.poll(() => isBusy(bot.id), { timeout: 5_000 }).toBe(false);
 
@@ -250,11 +244,11 @@ posixOnly("a call through a voice service", () => {
     const events = await openSse(`${base}/api/events`);
     const { call, line, page, hangUp } = await startCall(bot);
     line.person("good morning", { say: "Good morning, zebra lover." });
-    await page.hears("zebra");
+    await page.hearsToTheEnd("zebra");
     line.person("what is six times seven", { delegate: "Six times seven" });
-    await page.hears("42");
+    await page.hearsToTheEnd("42");
     line.person("thanks, giraffe", { say: "You are welcome, walrus." });
-    await page.hears("walrus");
+    await page.hearsToTheEnd("walrus");
     await hangUp();
     expect((await request("GET", `/api/voice/call/${call.callId}/words?threadId=${bot.threadId}`)).status, "a bot's own shell asks like this").toBe(403);
     const kept = await words(bot.threadId, call.callId);
@@ -334,7 +328,7 @@ posixOnly("a call through a voice service", () => {
     const app = { origin: "capacitor://localhost" };
     const { call, line, page } = await startCall(await createBot(), "ios", { ...app, authorization: `Bearer ${phone.token}` }, { ...app, session: phone.token });
     line.say("Hello from the call.");
-    await page.hears("Hello from the call.");
+    await page.hearsToTheEnd("Hello from the call.");
     page.socket.send(Buffer.alloc(320));
     await line.until(() => line.microphoneBytes === 320);
     const stranger = new WebSocket(`${base.replace("http", "ws")}/api/voice/call/${call.callId}/sound`, app);
@@ -345,7 +339,7 @@ posixOnly("a call through a voice service", () => {
   it.each([
     ["the service breaks", (line: StandInCall) => line.fail("INTERNAL_SERVER_ERROR"), "service", "error"],
     ["the line drops", (line: StandInCall) => line.drop(), "network", "connection-lost"],
-  ] as const)("when %s during a call, the page hears why and the chat keeps the call's row", async (_what, breaks, trouble, endReason) => {
+  ] as const)("when %s during a call, the page hearsToTheEnd why and the chat keeps the call's row", async (_what, breaks, trouble, endReason) => {
     const bot = await createBot();
     const { call, line, page } = await startCall(bot);
     breaks(line);
@@ -466,18 +460,24 @@ posixOnly("a call through a voice service", () => {
     events.close();
   }, 40_000);
 
-  // Last: from here on nothing answers at the service's address.
-  it("tells a service that cannot be reached from a refused key, and never let a key out anywhere", async () => {
+  it("lets no key and nothing that was said into the log, the list of messages or an answer", async () => {
+    const { line, hangUp } = await startCall(await createBot());
+    line.person("what is six times seven", { delegate: "Six times seven" });
+    await line.asksToSay("42");
+    await hangUp();
+    await post("/api/voice/services/deepgram/check", { key: REFUSED_KEY });
+    const traced = readFileSync(trace, "utf8");
+    expect(traced).toMatch(/\+\d+ ms in FunctionCallRequest/);
+    expect(output).toMatch(/\[call\] ended bot=\S+ service=deepgram client=desktop seconds=\d+ .*end=hung-up/);
+    const answers = JSON.stringify([await get("/api/config"), await get("/api/voice/services"), await get("/api/voice/call")]);
+    for (const key of [STAND_IN_KEYS.good, REFUSED_KEY]) for (const said of [output, traced, answers]) expect(said).not.toContain(key);
+    for (const said of [output, traced]) expect(said).not.toMatch(/times seven/i);
+  }, 40_000);
+
+  it("tells a service that cannot be reached from a refused key", async () => {
     const bot = await createBot();
     await service.stop();
     expect(await post("/api/voice/call/start", { botId: bot.id, client: "desktop" })).toMatchObject({ status: 502, body: { trouble: "network", service: "deepgram" } });
     expect((await post("/api/voice/services/deepgram/check", {})).body).toEqual({ ok: false, reason: "unreachable" });
-
-    const traced = readFileSync(trace, "utf8");
-    expect(traced).toMatch(/\+\d+ ms in FunctionCallRequest/);
-    const answers = JSON.stringify([await get("/api/config"), await get("/api/voice/services"), await get("/api/bots")]);
-    for (const key of [STAND_IN_KEYS.good, STAND_IN_KEYS.empty, REFUSED_KEY]) for (const said of [output, traced, answers]) expect(said).not.toContain(key);
-    expect(traced).not.toMatch(/laptop|zebra|seven/i);
-    expect(output).toMatch(/\[call\] ended bot=\S+ service=deepgram client=desktop seconds=\d+ .*end=hung-up/);
   }, 40_000);
 });

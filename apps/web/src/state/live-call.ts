@@ -1,5 +1,3 @@
-// The live call line as the server reports it (GET /api/voice/call and the stream's frames), and the order of the app's
-// lookups of it (both re-exported by store.tsx).
 import type { LiveCallState } from "../../../../packages/shared/wire";
 
 /** A missing `call` key is malformed, never "the line is free". */

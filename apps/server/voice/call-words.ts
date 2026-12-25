@@ -12,8 +12,7 @@ const SAFE_ID = /^[\w-]{1,120}$/;
 
 /** What both sides said on each call, on this computer only. Security: no bot and no engine reads it. */
 export interface CallWords {
-  /** A turn added again under its id replaces the earlier one. */
-  add(place: CallPlace, turn: CallTurn): void;
+  put(place: CallPlace, turn: CallTurn): void;
   read(place: CallPlace): CallTurn[];
   forgetChat(threadId: string): void;
 }
@@ -24,7 +23,7 @@ export function createCallWords({ dataDir, scrub }: { dataDir: string; scrub(tex
     return join(dataDir, "call-words", ...ids);
   };
   return {
-    add({ threadId, callId }, turn) {
+    put({ threadId, callId }, turn) {
       mkdirSync(folderOf(threadId), { recursive: true, mode: 0o700 });
       appendFileSync(`${folderOf(threadId, callId)}.jsonl`, `${JSON.stringify({ ...turn, text: scrub(turn.text) })}\n`, { mode: 0o600 });
     },

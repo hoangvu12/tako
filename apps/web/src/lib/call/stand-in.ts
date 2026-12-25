@@ -1,13 +1,11 @@
 import { endCall, startCall } from "../call";
-import { putOnLine, type CallLink, type CallTarget, type CallView } from "./link";
+import { setCurrentLink, type CallLink, type CallTarget, type CallView } from "./link";
 
 export interface StandInLink extends CallLink {
-  /** Shows any moment of a call on demand. */
   show(moment: Partial<CallView>): void;
   sounds(levels: { person: number; bot: number }): void;
 }
 
-/** A call without a server, microphone or service, for building and checking what is drawn of one. */
 export function openStandInCall(target: CallTarget): StandInLink {
   let view: CallView = { ...target, phase: "connecting", muted: false, turns: [] };
   let levels = { person: 0, bot: 0 };
@@ -24,16 +22,16 @@ export function openStandInCall(target: CallTarget): StandInLink {
     retry: () => link.show({ phase: "connecting", trouble: undefined }),
     hangUp: () => {
       endCall(target.botId);
-      putOnLine(null);
+      setCurrentLink(null);
     },
     show: (moment) => {
       view = { ...view, ...moment };
       for (const listener of changed) listener();
-      putOnLine(link);
+      setCurrentLink(link);
     },
     sounds: (next) => { levels = next; },
   };
   startCall(target.botId);
-  putOnLine(link);
+  setCurrentLink(link);
   return link;
 }

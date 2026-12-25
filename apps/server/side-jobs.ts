@@ -36,7 +36,6 @@ export function helperSelection(cfg: HelperConfig, env: Record<string, string | 
 
 /** "turn-beat": the short ack and progress lines sent while a turn works (turn-beats.ts), on the engine's quick model. */
 /** "new-chat-greeting": the bot's first line in a chat the person opened (new-chat-greeting.ts), on the engine's quick model. */
-/** "call-gist": a long answer in one or two sentences, for the voice on a call to say, on the engine's quick model. */
 /** "thread-title": a conversation's title from its first message, on the engine's quick model. */
 export type SideJob = "compaction" | "setup-suggestions" | "status-reply" | "turn-beat" | "side-reply" | "new-chat-greeting" | "thread-title" | "import-schedule" | "call-gist";
 

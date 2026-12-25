@@ -1,8 +1,6 @@
 // writes the Connect Apps tiles in apps/web/src/assets/app-logos as <id>.tile.svg: the brand's simple-icons mark (CC0) in its
 // brand colour on a light tile. an app simple-icons has no mark for keeps its own mark as a bare <id>.svg instead;
 // a lettered tile would hide the real logo the catalog has, so none is written.
-// the voice services' marks are bare <id>.svg files with no tile, for rows drawn in the page's own colours.
-// run: npm i --prefix <dir> simple-icons @lobehub/icons-static-svg && node scripts/gen-app-logos.mjs <dir>/node_modules
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,7 +61,6 @@ for (const [id, slug] of Object.entries(MARKS)) {
 
 for (const [id, slug] of Object.entries(BARE_MARKS)) {
   const { icon, path } = markOf(slug);
-  // a black mark takes the text's colour, so it also reads on a dark page
   const fill = luminance(icon.hex) < 0.01 ? "currentColor" : `#${icon.hex}`;
   writeFileSync(join(out, `${id}.svg`), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="${fill}" d="${path}"/></svg>\n`);
   sources.push(`- \`${id}.svg\`: simple-icons ${version} \`${slug}\` (${icon.title}), ${fill}`);

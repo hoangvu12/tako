@@ -37,12 +37,9 @@ import { phoneVoice } from "@/lib/voice-input/device";
 type Phase = "listening" | "sending" | "working" | "speaking";
 const CALL_ENDPOINT_MS = 1_200;
 
-/** `panel`: the small round button beside the bot in its panel. */
 export type CallButtonPlacement = "composer" | "panel";
 
-/** `fill` (Simple composer): a round button in that colour with its glyph in `ink`. */
 /** `inverse` (phone composer): one of the pill's own 32 px controls, a plain glyph in the quiet ink, like its mic. */
-/** `live`: calls go through a voice service instead of the built-in voice. */
 export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff", inverse, live = liveCallEnabled() }: { bot: Bot; placement?: CallButtonPlacement; fill?: string; ink?: string; inverse?: boolean; live?: boolean }) {
   const { state } = useStore();
   const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
