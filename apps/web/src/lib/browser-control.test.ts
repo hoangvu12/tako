@@ -307,25 +307,6 @@ describe("handing browser control back", () => {
     expect(h.transport.release).toHaveBeenCalledOnce();
   });
 
-  it("hands back when the panel closes only if nothing is held, unsent or running", async () => {
-    const idle = harness();
-    idle.interact(press, lift); await settle();
-    idle.control.leave();
-    expect(idle.transport.release).toHaveBeenCalledOnce();
-    const pressed = harness();
-    pressed.interact(press); await settle();
-    pressed.control.leave();
-    expect(pressed.transport.release).not.toHaveBeenCalled();
-    const unsent = harness();
-    unsent.interact(press, lift); await settle();
-    unsent.transport.size.mockReturnValue(1);
-    unsent.control.leave();
-    expect(unsent.transport.release).not.toHaveBeenCalled();
-    const watching = harness();
-    watching.control.leave();
-    expect(watching.transport.release).not.toHaveBeenCalled();
-  });
-
   it.each([
     ["a Cmd shortcut whose key-up macOS never sends", [key("keyDown", "Meta"), { ...key("keyDown", "c"), modifiers: 4 } as PreviewStreamInput, key("keyUp", "Meta")]],
     ["a discrete key the server sends as one press", [key("keyDown", "Enter")]],

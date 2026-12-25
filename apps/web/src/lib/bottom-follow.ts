@@ -17,17 +17,6 @@ export function shouldResumeBottomFollow({
   return !following && scrollTop > previousScrollTop && distanceFromBottom < BOTTOM_FOLLOW_THRESHOLD;
 }
 
-interface BottomFollowScroller {
-  scrollHeight: number;
-  scrollTo(options?: ScrollToOptions): void;
-}
-
-export function followBottomGrowth(scroller: BottomFollowScroller, following: boolean): boolean {
-  if (!following) return false;
-  scroller.scrollTo({ top: scroller.scrollHeight });
-  return true;
-}
-
 export function growthHold(scroller: HTMLElement, transcript: HTMLElement): number | null {
   const reply = holdsLongReplies() ? growingReply(transcript) : null;
   if (!reply) return null;
@@ -61,7 +50,7 @@ export function useBottomFollowResize(
       const top = growthHold(scroller, transcript);
       if (top === null) {
         const before = scroller.scrollTop;
-        followBottomGrowth(scroller, followingRef.current);
+        scroller.scrollTo({ top: scroller.scrollHeight });
         const rowsGrew = Boolean(entries?.length) && entries.every((entry) => entry.target === transcript);
         if (rowsGrew && scroller.scrollTop - before > 0.5) glide.current?.(before);
         return;

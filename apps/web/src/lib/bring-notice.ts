@@ -5,7 +5,7 @@ import { localFinds, memorySource, type LocalFind } from "./first-run-import";
 import { welcomeFinishedThisLaunch } from "./onboarding";
 import { usePlaceSwitchQuiet } from "./place-switch";
 import { BRING_NOTICE, noticeSeen } from "./notices";
-import { detectSetupWithin, localSetupImport, setupImportApi, type SetupImportClient } from "./setup-import";
+import { detectSetupWithin, localSetupImport, setupImportApi } from "./setup-import";
 
 const LOOK_MS = 4_000;
 
@@ -13,7 +13,7 @@ export function bringNoticeFind(detection: SetupDetection | null, now = Date.now
   return detection ? memorySource(localFinds(null, detection, { now })) : null;
 }
 
-export function useBringNotice(client: SetupImportClient = setupImportApi): { fact: boolean | null; find: LocalFind | null } {
+export function useBringNotice(): { fact: boolean | null; find: LocalFind | null } {
   const { state } = useStore();
   const record = state.config?.onboarding;
   const switched = usePlaceSwitchQuiet();
@@ -22,10 +22,10 @@ export function useBringNotice(client: SetupImportClient = setupImportApi): { fa
   const [find, setFind] = useState<LocalFind | null | undefined>(undefined);
   useEffect(() => {
     if (!due) return;
-    const look = detectSetupWithin(client, LOOK_MS);
+    const look = detectSetupWithin(setupImportApi, LOOK_MS);
     void look.found.then((detection) => setFind(bringNoticeFind(detection)));
     return look.cancel;
-  }, [due, client]);
+  }, [due]);
   if (!due) return { fact: false, find: null };
   if (find === undefined) return { fact: null, find: null };
   return { fact: find !== null, find };

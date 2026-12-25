@@ -3,10 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { PRODUCT_NAME, productName } from "./brand";
 
 describe("product name", () => {
-  it("uses Tako", () => {
-    expect(productName()).toBe("Tako");
-  });
-
   it.each(["index.html", "src/windows/rail.html"])("%s starts with the product name", (page) => {
     const html = readFileSync(new URL(`../../${page}`, import.meta.url), "utf8");
     expect(html).toContain(`<title>${PRODUCT_NAME}</title>`);

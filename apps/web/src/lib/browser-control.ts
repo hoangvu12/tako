@@ -178,11 +178,6 @@ export function createBrowserControl(options: {
       soon = true;
       arm();
     },
-    leave() {
-      if (!quiet() || transport.size()) return;
-      state = "releasing";
-      void transport.release().catch(() => {});
-    },
     close() { closed = true; clearTimeout(idle); clearTimeout(notice); buffer = []; held.clear(); dropped.clear(); },
   };
 }
