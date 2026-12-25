@@ -8,6 +8,7 @@ import { typedOpenCodeModel, typedOpenCodeModelId } from "../../../../packages/s
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { recordEvents, type EventRecorder } from "../../testing/events.ts";
 import type { ModelCatalog, ProviderInstance } from "../../contracts.ts";
+import { readStartupModelCacheEntry } from "../../startup-model-catalog.ts";
 import {
   createOpenCodeDriver,
   discoverOpenCodeModels,
@@ -84,6 +85,18 @@ describe("OpenCode Refresh", () => {
     expect(asked.every((refresh) => refresh === false)).toBe(true);
     await instance.refreshModels?.();
     expect(asked.at(-1)).toBe(true);
+  });
+
+  it("keeps the models it has when OpenCode stops answering, without calling them just read", async () => {
+    const { env } = home(STALE, STALE);
+    let broken = {};
+    const { instance } = await start("opencode-refresh-broken", env, (environment, cli, options) => discoverOpenCodeModels({ ...environment, ...broken }, cli, options));
+    await instance.refreshModels?.();
+    expect(readStartupModelCacheEntry("opencode-refresh-broken")?.checkedAt).toEqual(expect.any(Number));
+    broken = { FAKE_ACP_MODE: "exit-early", FAKE_ACP_MODELS_LIST: "v2" };
+    await instance.refreshModels?.();
+    expect(ids(instance.models)).toEqual(expect.arrayContaining(STALE.split("\n")));
+    expect(readStartupModelCacheEntry("opencode-refresh-broken")).toMatchObject({ checkedAt: 0 });
   });
 
   it("starts a fresh OpenCode for the next turn only when the refresh changed the models", async () => {

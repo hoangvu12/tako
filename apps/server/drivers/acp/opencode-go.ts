@@ -436,7 +436,10 @@ export async function discoverOpenCodeModels(
   } else if (metadata?.options.length) {
     catalog = { default: preferredOpenCodeModel(metadata.options.map((option) => option.id)), options: metadata.options };
   }
-  if (!catalog) return lastSuccessfulCatalog.get(cli) ?? NO_MODELS;
+  if (!catalog) {
+    if (lastSuccessfulCatalog.has(cli)) throw new Error("OpenCode did not answer with its models");
+    return NO_MODELS;
+  }
   if (options.refresh && !sameModelIds(lastSuccessfulCatalog.get(cli), catalog)) {
     catalogRevisions.set(cli, (catalogRevisions.get(cli) ?? 0) + 1);
   }
