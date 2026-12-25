@@ -39,8 +39,6 @@ final class GlassVoiceWave: UIView {
         shape.fillColor = tintColor.cgColor
     }
 
-    var running: Bool { link != nil }
-
     func start() {
         guard link == nil else { return }
         heard = false

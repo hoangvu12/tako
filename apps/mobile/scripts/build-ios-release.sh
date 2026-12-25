@@ -119,10 +119,8 @@ security set-keychain-settings -lut 21600 "$keychain"
 security unlock-keychain -p "$kc_password" "$keychain"
 security import "$work/dist.p12" -k "$keychain" -f pkcs12 -P "$p12_password" -T /usr/bin/codesign -T /usr/bin/security >/dev/null
 # the Apple WWDR intermediate (G3 signs current distribution certificates), so codesign can build the chain
-for ca in AppleWWDRCAG3; do
-  [ -f "$apple/$ca.cer" ] || curl -fsSL --max-time 30 -o "$apple/$ca.cer" "https://www.apple.com/certificateauthority/$ca.cer" || true
-  [ -f "$apple/$ca.cer" ] && security import "$apple/$ca.cer" -k "$keychain" >/dev/null 2>&1 || true
-done
+[ -f "$apple/AppleWWDRCAG3.cer" ] || curl -fsSL --max-time 30 -o "$apple/AppleWWDRCAG3.cer" "https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer" || true
+[ -f "$apple/AppleWWDRCAG3.cer" ] && security import "$apple/AppleWWDRCAG3.cer" -k "$keychain" >/dev/null 2>&1 || true
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kc_password" "$keychain" >/dev/null
 security list-keychains -d user -s "$keychain" "${original_keychains[@]}"
 security find-identity -v -p codesigning "$keychain" | grep -q '"Apple Distribution' \
@@ -175,8 +173,7 @@ PLIST
 # the archived app must carry the store entitlements before anything leaves this machine
 ents=$(codesign -d --entitlements :- "$archive/Products/Applications/App.app" 2>/dev/null || true)
 echo "$ents" | grep -A1 aps-environment | grep -q production || { echo "error: the signed app's aps-environment is not production" >&2; exit 1; }
-echo "$ents" | grep -q com.apple.developer.applesignin || { echo "error: the signed app lacks the Sign in with Apple entitlement" >&2; exit 1; }
-echo "signed entitlements: push production, Sign in with Apple, associated domains"
+echo "signed entitlements: push production, associated domains"
 
 auth=()
 [ "$api_key" = yes ] && auth=(-authenticationKeyPath "$APPLE_API_KEY_PATH" -authenticationKeyID "$APPLE_API_KEY_ID" -authenticationKeyIssuerID "$APPLE_API_ISSUER")

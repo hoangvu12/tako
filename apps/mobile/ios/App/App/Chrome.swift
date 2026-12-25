@@ -11,7 +11,6 @@ enum MainSheetFreeze {
 struct ChromeSearchSpec: Equatable {
     let key: String
     let placeholder: String
-    let value: String?
     let autoFocus: Bool
 }
 
@@ -101,7 +100,7 @@ final class RootViewController: UIViewController, UINavigationControllerDelegate
     private static let mainBarParallax: CGFloat = 24
 
     var currentBarSpec: ChromeBarSpec?
-    var applyBarItem: ((ChromeBarSpec, UINavigationItem, Bool, Bool) -> Void)?
+    var applyBarItem: ((ChromeBarSpec, UINavigationItem, Bool) -> Void)?
     var onPagePopped: (([String]) -> Void)?
     var onSheetCleanup: (() -> Void)?
     var onMainBarApply: ((ChromeBarSpec) -> Void)?
@@ -110,7 +109,7 @@ final class RootViewController: UIViewController, UINavigationControllerDelegate
     var isCovered: Bool { cover != nil }
 
     private var glassPlugin: GlassChromePlugin? {
-        (app.bridge?.plugin(withName: "TakoGlass") ?? app.bridge?.plugin(withName: "GlassChromePlugin")) as? GlassChromePlugin
+        app.bridge?.plugin(withName: "TakoGlass") as? GlassChromePlugin
     }
 
     private struct PreparingPush {
@@ -335,7 +334,7 @@ final class RootViewController: UIViewController, UINavigationControllerDelegate
         navigation.delegate = self
         if let sheetBar {
             currentBarSpec = sheetBar
-            applyBarItem?(sheetBar, app.navigationItem, false, false)
+            applyBarItem?(sheetBar, app.navigationItem, false)
         }
         navigation.setNavigationBarHidden(barHidden, animated: false)
         navigation.modalPresentationStyle = .pageSheet
@@ -480,12 +479,12 @@ final class RootViewController: UIViewController, UINavigationControllerDelegate
         )
         snapVC.navigationItem.backButtonDisplayMode = .minimal
         if let prevBar = prevBar {
-            applyBarItem?(prevBar, snapVC.navigationItem, !prior.isEmpty, false)
+            applyBarItem?(prevBar, snapVC.navigationItem, !prior.isEmpty)
         }
         pushedTokens.append(token)
         if let nextBar = nextBar {
             currentBarSpec = nextBar
-            applyBarItem?(nextBar, app.navigationItem, true, false)
+            applyBarItem?(nextBar, app.navigationItem, true)
             navigation.setNavigationBarHidden(nextBar.hidden, animated: false)
         }
 
@@ -509,7 +508,7 @@ final class RootViewController: UIViewController, UINavigationControllerDelegate
         push.cover?.removeFromSuperview()
         if let bar = push.nextBar, let navigation = sheetNavigation {
             currentBarSpec = bar
-            applyBarItem?(bar, app.navigationItem, !pushedTokens.isEmpty, false)
+            applyBarItem?(bar, app.navigationItem, !pushedTokens.isEmpty)
             navigation.setNavigationBarHidden(bar.hidden, animated: false)
         }
     }
@@ -534,7 +533,7 @@ final class RootViewController: UIViewController, UINavigationControllerDelegate
             pushedTokens = Array(pushedTokens.prefix(index))
             if let bar = target.barSpec {
                 currentBarSpec = bar
-                applyBarItem?(bar, app.navigationItem, !prior.isEmpty, false)
+                applyBarItem?(bar, app.navigationItem, !prior.isEmpty)
                 navigation.setNavigationBarHidden(bar.hidden, animated: false)
             }
             isSwappingPushStack = true
@@ -613,7 +612,7 @@ final class RootViewController: UIViewController, UINavigationControllerDelegate
 
         if let bar = landed.barSpec {
             currentBarSpec = bar
-            applyBarItem?(bar, app.navigationItem, !priorSnaps.isEmpty, false)
+            applyBarItem?(bar, app.navigationItem, !priorSnaps.isEmpty)
             navigationController.setNavigationBarHidden(bar.hidden, animated: false)
         }
 
@@ -686,7 +685,6 @@ public class ChromePlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentationCo
         let role: String?
         let label: String?
         let disabled: Bool
-        let badge: Int
         let pictureKey: String?
         let pictureLoaded: Bool
     }
@@ -713,8 +711,8 @@ public class ChromePlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentationCo
             for window in (scene as? UIWindowScene)?.windows ?? [] {
                 if let root = window.rootViewController as? RootViewController {
                     if root.applyBarItem == nil {
-                        root.applyBarItem = { [weak self] spec, item, isPushed, animated in
-                            self?.applyBar(spec, to: item, isPushed: isPushed, animated: animated)
+                        root.applyBarItem = { [weak self] spec, item, isPushed in
+                            self?.applyBar(spec, to: item, isPushed: isPushed, animated: false)
                         }
                     }
                     if root.onPagePopped == nil {
@@ -752,7 +750,6 @@ public class ChromePlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentationCo
                 role: raw["role"] as? String,
                 label: raw["label"] as? String,
                 disabled: raw["disabled"] as? Bool == true,
-                badge: raw["badge"] as? Int ?? 0,
                 pictureKey: key,
                 pictureLoaded: key.map { pictures[$0] != nil } ?? false
             )
@@ -816,7 +813,7 @@ public class ChromePlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentationCo
 
     @objc func info(_ call: CAPPluginCall) {
         // the bar's buttons are glass from iOS 26; before it they would be bare glyphs over the page
-        if #available(iOS 26.0, *) { call.resolve(["native": true, "push": true]) } else { call.resolve(["native": false]) }
+        if #available(iOS 26.0, *) { call.resolve(["native": true]) } else { call.resolve(["native": false]) }
     }
 
     /// A page that has just loaded knows of no sheet and no bar: whatever the last one left up comes down.
@@ -853,7 +850,6 @@ public class ChromePlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentationCo
             return ChromeSearchSpec(
                 key: key,
                 placeholder: raw["placeholder"] as? String ?? "",
-                value: raw["value"] as? String,
                 autoFocus: raw["autoFocus"] as? Bool ?? false
             )
         }
@@ -959,16 +955,12 @@ public class ChromePlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentationCo
         }
         if activeSearchKey != search.key {
             activeSearchKey = search.key
-            let initial = search.value ?? ""
-            lastSearchText = initial
-            sc.searchBar.text = initial
+            lastSearchText = ""
+            sc.searchBar.text = ""
             pendingSearchFocus = search.autoFocus
             if search.autoFocus, controller.view.window != nil, root?.sheetNavigation?.isBeingPresented != true {
                 focusSearchBar()
             }
-        } else if let value = search.value, value != sc.searchBar.text {
-            lastSearchText = value
-            sc.searchBar.text = value
         }
     }
 
@@ -1016,36 +1008,9 @@ public class ChromePlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentationCo
         let item: UIBarButtonItem
         if role == "close" {
             item = UIBarButtonItem(systemItem: .close, primaryAction: press)
-        } else if role == "cancel" {
-            if let title = title {
-                item = UIBarButtonItem(title: title, primaryAction: press)
-            } else {
-                item = UIBarButtonItem(systemItem: .cancel, primaryAction: press)
-            }
         } else if role == "done" || role == "confirm" {
-            if let title = title {
-                item = UIBarButtonItem(title: title, primaryAction: press)
-            } else {
-                item = UIBarButtonItem(systemItem: .done, primaryAction: press)
-            }
+            item = UIBarButtonItem(title: title, primaryAction: press)
             if #available(iOS 26.0, *) { item.style = .prominent } else { item.style = .done }
-        } else if let title = title, picture != nil || symbol != nil {
-            var look = UIButton.Configuration.plain()
-            look.title = title
-            look.image = symbol
-            look.imagePadding = 8
-            look.baseForegroundColor = .label
-            look.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 8)
-            look.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-                var next = attributes
-                next.font = .systemFont(ofSize: 15, weight: .semibold)
-                return next
-            }
-            look.titleLineBreakMode = .byTruncatingTail
-            let button = UIButton(configuration: look, primaryAction: press)
-            button.widthAnchor.constraint(lessThanOrEqualToConstant: 220).isActive = true
-            if let picture = picture { self.fill(button, with: picture) }
-            item = UIBarButtonItem(customView: button)
         } else if let picture = picture {
             var look = UIButton.Configuration.plain()
             look.image = symbol
@@ -1062,15 +1027,10 @@ public class ChromePlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentationCo
         }
         item.accessibilityLabel = spec["label"] as? String
         item.isEnabled = spec["disabled"] as? Bool != true
-        if #available(iOS 26.0, *), let count = spec["badge"] as? Int, count > 0 { item.badge = .count(count) }
         return item
     }
 
-    private static func image(fromDataURL raw: String) -> UIImage? {
-        UIImage.fromDataURL(raw)
-    }
-
-    private func fill(_ button: UIButton, with picture: [String: Any], side: CGFloat = 30) {
+    private func fill(_ button: UIButton, with picture: [String: Any], side: CGFloat) {
         guard let key = picture["key"] as? String else { return }
         let place = { (image: UIImage) in
             let round = UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { _ in
@@ -1088,7 +1048,7 @@ public class ChromePlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentationCo
             button.configuration?.image = round.withRenderingMode(.alwaysOriginal)
         }
         if let known = pictures[key] { place(known); return }
-        if let dataURL = picture["data"] as? String, let image = Self.image(fromDataURL: dataURL) {
+        if let dataURL = picture["data"] as? String, let image = UIImage.fromDataURL(dataURL) {
             pictures[key] = image
             place(image)
             notifyListeners("pictureTaken", data: ["key": key])
@@ -1108,17 +1068,6 @@ public class ChromePlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentationCo
                     self.notifyListeners("pictureTaken", data: ["key": key])
                 }
             }.resume()
-            return
-        }
-        guard let x = picture["x"] as? Double, let y = picture["y"] as? Double, let width = picture["width"] as? Double, let height = picture["height"] as? Double,
-              width > 0, height > 0, let webView = webView else { return }
-        let shot = WKSnapshotConfiguration()
-        shot.rect = CGRect(x: x, y: y, width: width, height: height)
-        webView.takeSnapshot(with: shot) { [weak self, weak button] image, _ in
-            guard let image = image else { return }
-            self?.pictures[key] = image
-            if button != nil { place(image) }
-            self?.notifyListeners("pictureTaken", data: ["key": key])
         }
     }
 

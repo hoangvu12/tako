@@ -20,8 +20,7 @@ final class PageWebView: WKWebView {
         didSet {
             // each lift starts from the insets UIKit has for the page at rest now: the ones kept from the last lift may
             // be stale if UIKit never reported a change after it
-            if keyboardLift > 0, oldValue <= 0, transform.isIdentity { restingSafeArea = super.safeAreaInsets }
-            else if keyboardLift > 0, restingSafeArea == nil { restingSafeArea = super.safeAreaInsets }
+            if keyboardLift > 0, (oldValue <= 0 && transform.isIdentity) || restingSafeArea == nil { restingSafeArea = super.safeAreaInsets }
             transform = keyboardLift > 0 ? CGAffineTransform(translationX: 0, y: -keyboardLift) : .identity
         }
     }
@@ -89,7 +88,6 @@ class AppViewController: CAPBridgeViewController {
 
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(QrScannerPlugin())
-        bridge?.registerPluginInstance(AppleSignInPlugin())
         bridge?.registerPluginInstance(SpeechRecognizerPlugin())
         bridge?.registerPluginInstance(DeviceVoicePlugin())
         bridge?.registerPluginInstance(GlassChromePlugin())

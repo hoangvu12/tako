@@ -9,7 +9,6 @@ final class GlassHomeBar {
     private let bar = PassthroughGlassContainerView(spacing: 12)
     private let clip = CALayer()
     private var buttons: [String: UIButton] = [:]
-    private var shown = false
     private let emit: ([String: Any]) -> Void
 
     init(host: UIView, below: UIView, emit: @escaping ([String: Any]) -> Void) {
@@ -28,7 +27,7 @@ final class GlassHomeBar {
 
     func apply(_ data: [String: Any]?) {
         guard let data, let list = data["buttons"] as? [[String: Any]], !list.isEmpty else {
-            show(false)
+            bar.isHidden = true
             return
         }
         if let dark = data["dark"] as? Bool { bar.overrideUserInterfaceStyle = dark ? .dark : .light }
@@ -44,7 +43,7 @@ final class GlassHomeBar {
             button.removeFromSuperview()
             buttons[kind] = nil
         }
-        show(true)
+        bar.isHidden = false
     }
 
     private func make(_ kind: String, symbol: (name: String, size: CGFloat)) -> UIButton {
@@ -57,12 +56,6 @@ final class GlassHomeBar {
         bar.contentView.addSubview(button)
         buttons[kind] = button
         return button
-    }
-
-    private func show(_ visible: Bool) {
-        guard visible != shown else { return }
-        shown = visible
-        bar.isHidden = !visible
     }
 
     private func shift(_ page: CGFloat) -> CGFloat { -Self.underShift * max(0, bar.bounds.width - page) }
@@ -127,7 +120,6 @@ final class GlassTakeoverBar {
 
     private struct ButtonSpec: Equatable {
         let symbol: String?
-        let symbolSize: CGFloat
         let symbolWeight: UIImage.SymbolWeight
         let title: String?
         let compact: Bool
@@ -140,7 +132,6 @@ final class GlassTakeoverBar {
     private let bar = PassthroughGlassContainerView(spacing: 14)
     private var buttons: [String: TakeoverGlassButton] = [:]
     private var specs: [String: ButtonSpec] = [:]
-    private var shown = false
     private let emit: ([String: Any]) -> Void
 
     init(host: UIView, emit: @escaping ([String: Any]) -> Void) {
@@ -184,7 +175,6 @@ final class GlassTakeoverBar {
             }
             let spec = ButtonSpec(
                 symbol: item["symbol"] as? String,
-                symbolSize: CGFloat((item["symbolSize"] as? NSNumber)?.doubleValue ?? 17),
                 symbolWeight: (item["symbolWeight"] as? String) == "semibold" ? .semibold : .medium,
                 title: item["title"] as? String,
                 compact: item["compact"] as? Bool == true,
@@ -219,11 +209,11 @@ final class GlassTakeoverBar {
             buttons[id] = nil
             specs[id] = nil
         }
-        show(!buttons.isEmpty)
+        bar.isHidden = buttons.isEmpty
     }
 
     private func clear() {
-        show(false)
+        bar.isHidden = true
         for (_, button) in buttons { button.removeFromSuperview() }
         buttons.removeAll()
         specs.removeAll()
@@ -272,7 +262,7 @@ final class GlassTakeoverBar {
         } else if let symbol = spec.symbol, !symbol.isEmpty {
             config.image = UIImage(
                 systemName: symbol,
-                withConfiguration: UIImage.SymbolConfiguration(pointSize: spec.symbolSize, weight: spec.symbolWeight)
+                withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: spec.symbolWeight)
             )
             config.contentInsets = .zero
         }
@@ -327,12 +317,6 @@ final class GlassTakeoverBar {
                 button.menu = UIMenu(children: children)
             }
         }
-    }
-
-    private func show(_ visible: Bool) {
-        guard visible != shown else { return }
-        shown = visible
-        bar.isHidden = !visible
     }
 }
 

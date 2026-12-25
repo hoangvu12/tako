@@ -74,7 +74,6 @@ enum PickedFiles {
     }
 
     static func load(results: [PHPickerResult], maxBytes: Int, completion: @escaping (PickOutcome) -> Void) {
-        guard !results.isEmpty else { completion(PickOutcome()); return }
         var items = [PickedItem](repeating: .failed, count: results.count)
         let lock = NSLock()
         let put = { (index: Int, item: PickedItem) in lock.lock(); items[index] = item; lock.unlock() }
@@ -84,24 +83,18 @@ enum PickedFiles {
             group.enter()
             let kept = [UTType.png, UTType.gif, UTType.jpeg, UTType.movie, UTType.mpeg4Movie, UTType.quickTimeMovie]
                 .first { type in provider.registeredTypeIdentifiers.contains(type.identifier) }
+                ?? (provider.canLoadObject(ofClass: UIImage.self) ? nil : UTType.movie)
             // the file a provider lends is gone once its handler returns
             if let kept {
                 provider.loadFileRepresentation(forTypeIdentifier: kept.identifier) { url, _ in
                     put(index, pick(url, name: provider.suggestedName, maxBytes: maxBytes))
                     group.leave()
                 }
-            } else if provider.canLoadObject(ofClass: UIImage.self) {
+            } else {
                 provider.loadObject(ofClass: UIImage.self) { object, _ in
                     if let uiImage = object as? UIImage, let file = Self.image(uiImage, index: index) { put(index, .file(file)) }
                     group.leave()
                 }
-            } else if provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) {
-                provider.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { url, _ in
-                    put(index, pick(url, name: provider.suggestedName, maxBytes: maxBytes))
-                    group.leave()
-                }
-            } else {
-                group.leave()
             }
         }
         group.notify(queue: .main) { completion(PickOutcome(items: items)) }
@@ -198,7 +191,7 @@ public class PickerPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate
     }
 
     private func glassPlugin() -> GlassChromePlugin? {
-        (bridge?.plugin(withName: "TakoGlass") ?? bridge?.plugin(withName: "GlassChromePlugin")) as? GlassChromePlugin
+        bridge?.plugin(withName: "TakoGlass") as? GlassChromePlugin
     }
 
     private func makeMorphContext(for presenter: UIViewController, sourceObject: JSObject?) -> MediaPickerMorphContext? {
@@ -251,12 +244,12 @@ public class PickerPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate
         )
     }
 
-    private func presentMediaSheet(mode: MediaPickerSheetViewController.Mode, multiple: Bool, maxBytes: Int, labels: MediaPickerLabels, source: JSObject?) {
+    private func presentMediaSheet(mode: MediaPickerSheetViewController.Mode, maxBytes: Int, labels: MediaPickerLabels, source: JSObject?) {
         DispatchQueue.main.async { [weak self] in
             guard let self, let presenter = self.topPresenter() else { self?.finish([]); return }
             let morph = self.makeMorphContext(for: presenter, sourceObject: source)
             presenter.view.window?.endEditing(true)
-            let sheet = MediaPickerSheetViewController(mode: mode, multiple: multiple, maxBytes: maxBytes, labels: labels, morph: morph) { [weak self] outcome in
+            let sheet = MediaPickerSheetViewController(mode: mode, maxBytes: maxBytes, labels: labels, morph: morph) { [weak self] outcome in
                 self?.finish(outcome)
             }
             presenter.present(sheet, animated: false)
@@ -265,18 +258,16 @@ public class PickerPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate
 
     @objc func photos(_ call: CAPPluginCall) {
         begin(call)
-        let multiple = call.getBool("multiple") ?? true
         let labels = MediaPickerLabels(call.getObject("labels"))
-        presentMediaSheet(mode: .photos, multiple: multiple, maxBytes: call.getInt("maxBytes") ?? 0, labels: labels, source: call.getObject("source"))
+        presentMediaSheet(mode: .photos, maxBytes: call.getInt("maxBytes") ?? 0, labels: labels, source: call.getObject("source"))
     }
 
     @objc func files(_ call: CAPPluginCall) {
         begin(call)
-        let multiple = call.getBool("multiple") ?? true
         DispatchQueue.main.async { [weak self] in
             guard let self, let presenter = self.topPresenter() else { self?.finish([]); return }
             let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true)
-            picker.allowsMultipleSelection = multiple
+            picker.allowsMultipleSelection = true
             picker.delegate = self
             presenter.present(picker, animated: true)
         }
@@ -285,7 +276,7 @@ public class PickerPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate
     @objc func camera(_ call: CAPPluginCall) {
         begin(call)
         let labels = MediaPickerLabels(call.getObject("labels"))
-        presentMediaSheet(mode: .camera, multiple: true, maxBytes: call.getInt("maxBytes") ?? 0, labels: labels, source: call.getObject("source"))
+        presentMediaSheet(mode: .camera, maxBytes: call.getInt("maxBytes") ?? 0, labels: labels, source: call.getObject("source"))
     }
 
     public func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {

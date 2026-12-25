@@ -657,7 +657,6 @@ final class GlassFloatingPill: NSObject {
             let startShift: CGFloat = slot == .top ? -12 : 14
             if instant || UIAccessibility.isReduceMotionEnabled {
                 pill.alpha = 1
-                pill.transform = .identity
             } else {
                 pill.alpha = 0
                 pill.transform = CGAffineTransform(translationX: 0, y: startShift).scaledBy(x: 0.88, y: 0.88)
@@ -666,7 +665,7 @@ final class GlassFloatingPill: NSObject {
                     self.pill.transform = .identity
                 }
             }
-        } else if previous != next {
+        } else {
             if UIAccessibility.isReduceMotionEnabled {
                 pill.frame = targetFrame
             } else {
@@ -731,7 +730,7 @@ final class GlassFloatingPill: NSObject {
     }
 
     @objc private func handlePillTap() {
-        guard let spec, spec.tappable else { return }
+        guard spec != nil else { return }
         if !UIAccessibility.isReduceMotionEnabled {
             let gen = generation
             UIView.animate(springDuration: 0.26, bounce: 0.35) {
@@ -787,8 +786,8 @@ struct SendFlightTarget {
     var fontSize: CGFloat
     var lineHeight: CGFloat
     var duration: TimeInterval
-    var spring: FlightSpring? = nil
-    var across: FlightSpring? = nil
+    var spring: FlightSpring
+    var across: FlightSpring
     var reduced: Bool
 }
 
@@ -800,7 +799,6 @@ final class SendFlights: NSObject {
         return view
     }()
 
-    private static let curve = (CGPoint(x: 0.199, y: 0.011), CGPoint(x: 0.279, y: 0.910))
     private static let ink = (start: 0.025, length: 0.0625)
     /// The flight's first frame reaches the screen a display frame after it is committed: its clock starts that frame
     /// earlier, so the first frame seen is already the flight one frame on, as the press's own app draws it.
@@ -808,8 +806,6 @@ final class SendFlights: NSObject {
     private static let earlyGroundTag = 0x5E9D
     private static let liftOff: CGFloat = 16
     private static let liftOffTime: TimeInterval = 0.15
-    /// how long words wait for their bubble before the send counts as refused, with a page that never answers presses
-    static let refuseAfter: TimeInterval = 0.6
     private static let tookWaitsAtMost: TimeInterval = 5
     private static let endAfter: TimeInterval = 0.5
     private static let letGo: TimeInterval = 0.15
@@ -869,7 +865,7 @@ final class SendFlights: NSObject {
         lastLook = FlightLook.seeded(lastLook, ground: ground, ink: ink, pad: Self.pagePad, radius: Self.pageRadius)
     }
 
-    func launch(from field: UITextView, plan: SendFlightTarget?, awaitsAnswer: Bool, putBack: @escaping () -> Bool) -> Int? {
+    func launch(from field: UITextView, plan: SendFlightTarget?, putBack: @escaping () -> Bool) -> Int? {
         guard let host = view.superview, let font = field.font, let attributed = field.attributedText, attributed.length > 0 else { return nil }
         view.frame = host.bounds
         let inset = field.textContainerInset
@@ -896,12 +892,6 @@ final class SendFlights: NSObject {
         flight.track.addSubview(flight.carry)
         flight.carry.addSubview(stage)
         flights.append(flight)
-        if !awaitsAnswer {
-            DispatchQueue.main.asyncAfter(deadline: .now() + Self.refuseAfter) { [weak self, weak flight] in
-                guard let self, let flight, !flight.targeted else { return }
-                self.refuse(flight, fieldHasWords: flight.took != true && flight.putBack())
-            }
-        }
         if UIAccessibility.isReduceMotionEnabled { return flight.id }
         let planned = plan.flatMap { $0.reduced ? nil : $0 }
         let look = planned.map { plan in
@@ -943,11 +933,6 @@ final class SendFlights: NSObject {
             guard let self, let flight, !flight.targeted else { return }
             self.refuse(flight, fieldHasWords: false)
         }
-    }
-
-    /// A page that does not answer presses took a send by emptying the field: the oldest press still waiting is the one.
-    func tookOldest() {
-        flights.first(where: { $0.took == nil && !$0.targeted })?.took = true
     }
 
     func unanswered() -> [String] {
@@ -1078,8 +1063,6 @@ final class SendFlights: NSObject {
         let since = pageLift().model - flight.aimedAtLift
         let real = target.bubble.offsetBy(dx: 0, dy: -since)
         let left = max(Self.shortestCorrection, aim.duration - (CACurrentMediaTime() - flight.began))
-        KeyboardTrace.log("flight retarget", ["dx": real.minX - aim.bubble.minX, "dy": real.minY - aim.bubble.minY,
-                                              "dw": real.width - aim.bubble.width, "dh": real.height - aim.bubble.height, "left": CGFloat(left)])
         let ease = CAMediaTimingFunction(name: .easeOut)
         correct(flight, by: CGPoint(x: real.minX - aim.bubble.minX, y: real.minY - aim.bubble.minY), duration: left, timing: ease)
         lastLook = FlightLook(ground: target.ground, ink: target.ink, pad: lastLook?.pad ?? Self.pagePad, radius: target.radii.max() ?? Self.pageRadius)
@@ -1088,14 +1071,14 @@ final class SendFlights: NSObject {
     }
 
     private func growGround(_ flight: Flight, to end: (rect: CGRect, radii: [CGFloat]), duration: TimeInterval) {
-        guard let from = flight.groundFrom else { return }
+        guard let from = flight.groundFrom, let aim = flight.aim else { return }
         let elapsed = flight.began > 0 ? min(duration, CACurrentMediaTime() - flight.began) : 0
         let left = max(1.0 / 60, duration - elapsed)
         let steps = 30
         var paths: [CGPath] = []
         for step in 0...steps {
             let clock = elapsed + left * Double(step) / Double(steps)
-            let p = step == steps ? (x: 1, y: 1) : Self.progress(flight.aim, at: clock, of: duration)
+            let p = step == steps ? (x: 1, y: 1) : Self.progress(aim, at: clock)
             let across = { (a: CGFloat, b: CGFloat) in a + (b - a) * p.x }
             let up = { (a: CGFloat, b: CGFloat) in a + (b - a) * p.y }
             let round = { (a: CGFloat, b: CGFloat) in a + (b - a) * min(1, p.y) }
@@ -1123,13 +1106,8 @@ final class SendFlights: NSObject {
         return bottom - top < 1 ? words : CGRect(x: words.minX, y: top, width: words.width, height: bottom - top)
     }
 
-    private static func progress(_ target: SendFlightTarget?, at t: TimeInterval, of duration: TimeInterval) -> (x: CGFloat, y: CGFloat) {
-        guard let spring = target?.spring else {
-            let p = curveValue(CGFloat(min(1, t / duration)))
-            return (p, p)
-        }
-        let across = target?.across ?? spring
-        return (springValue(across, at: t - across.delay), springValue(spring, at: t - spring.delay))
+    private static func progress(_ target: SendFlightTarget, at t: TimeInterval) -> (x: CGFloat, y: CGFloat) {
+        (springValue(target.across, at: t - target.across.delay), springValue(target.spring, at: t - target.spring.delay))
     }
 
     private static func fly(_ view: UIView, to topLeft: CGPoint, scale: CGFloat, on target: SendFlightTarget) {
@@ -1140,7 +1118,7 @@ final class SendFlights: NSObject {
         let steps = 60
         var positions: [NSValue] = [], scales: [NSNumber] = []
         for step in 0...steps {
-            let p = step == steps ? (x: 1, y: 1) : progress(target, at: target.duration * Double(step) / Double(steps), of: target.duration)
+            let p = step == steps ? (x: 1, y: 1) : progress(target, at: target.duration * Double(step) / Double(steps))
             positions.append(NSValue(cgPoint: CGPoint(x: fromCenter.x + (toCenter.x - fromCenter.x) * p.x, y: fromCenter.y + (toCenter.y - fromCenter.y) * p.y)))
             scales.append(NSNumber(value: Double(fromScale + (scale - fromScale) * min(1, p.y))))
         }
@@ -1163,18 +1141,6 @@ final class SendFlights: NSObject {
         if z >= 1 { return CGFloat(1 - (1 + w * t) * exp(-w * t)) }
         let wd = w * sqrt(1 - z * z)
         return CGFloat(1 - exp(-z * w * t) * (cos(wd * t) + (z * w / wd) * sin(wd * t)))
-    }
-
-    /// The messenger curve's progress at `x` of its time.
-    private static func curveValue(_ x: CGFloat) -> CGFloat {
-        let (p1, p2) = curve
-        let at = { (t: CGFloat, a: CGFloat, b: CGFloat) in 3 * (1 - t) * (1 - t) * t * a + 3 * (1 - t) * t * t * b + t * t * t }
-        var low: CGFloat = 0, high: CGFloat = 1
-        for _ in 0..<32 {
-            let mid = (low + high) / 2
-            if at(mid, p1.x, p2.x) < x { low = mid } else { high = mid }
-        }
-        return at((low + high) / 2, p1.y, p2.y)
     }
 
     func shift(_ id: Int, to offset: CGPoint, duration: TimeInterval, curve: [Float]?, lag: TimeInterval) {
@@ -1217,7 +1183,6 @@ final class SendFlights: NSObject {
     private func landIfDone(_ flight: Flight) {
         guard flight.moved, flight.targeted, !flight.landed, flights.contains(where: { $0 === flight }) else { return }
         flight.landed = true
-        KeyboardTrace.log("flight landed", ["id": CGFloat(flight.id)])
         emit(["type": "flight", "id": flight.id, "phase": "landed"])
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.endAfter) { [weak self, weak flight] in
             guard let self, let flight else { return }

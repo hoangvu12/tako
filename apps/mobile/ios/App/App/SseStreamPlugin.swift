@@ -164,15 +164,6 @@ public class SseStreamPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private static let beatingStreamIdleSeconds: TimeInterval = 60
 
-    private static func isStreamingUrl(_ url: URL) -> Bool {
-        let path = url.path.lowercased()
-        if path.hasSuffix("/api/events") || path.hasSuffix("/stream") { return true }
-        if let query = url.query {
-            for part in query.split(separator: "&") where part == "stream=1" { return true }
-        }
-        return false
-    }
-
     @objc func open(_ call: CAPPluginCall) {
         guard let id = call.getString("id"), !id.isEmpty,
               let urlString = call.getString("url"), !urlString.isEmpty,
@@ -187,10 +178,9 @@ public class SseStreamPlugin: CAPPlugin, CAPBridgedPlugin {
         let bodyBase64 = call.getString("body")
         let connectTimeoutMs = call.getInt("connectTimeout") ?? 8_000
         let headTimeoutMs = call.getInt("headTimeout").flatMap { $0 > 0 ? $0 : nil }
-        let reqStream = call.getBool("stream") ?? false
+        let wantStream = call.getBool("stream") ?? false
         let followRedirects = call.getBool("followRedirects") ?? false
 
-        var wantStream = reqStream || Self.isStreamingUrl(url)
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData)
         request.httpMethod = method
         request.httpShouldHandleCookies = false
@@ -199,12 +189,6 @@ public class SseStreamPlugin: CAPPlugin, CAPBridgedPlugin {
             let lower = rawKey.lowercased()
             if lower == "origin" || lower == "accept-encoding" { continue }
             guard let val = rawVal as? String else { continue }
-            if lower == "accept" {
-                let lowerVal = val.lowercased()
-                if lowerVal.contains("text/event-stream") || lowerVal.contains("application/x-ndjson") {
-                    wantStream = true
-                }
-            }
             request.setValue(val, forHTTPHeaderField: rawKey)
         }
 

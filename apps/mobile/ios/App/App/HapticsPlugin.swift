@@ -7,7 +7,6 @@ public class TakoHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "TakoHaptics"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "play", returnType: CAPPluginReturnNone),
-        CAPPluginMethod(name: "prepare", returnType: CAPPluginReturnNone),
     ]
 
     private lazy var light = UIImpactFeedbackGenerator(style: .light)
@@ -15,12 +14,6 @@ public class TakoHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
     private lazy var medium = UIImpactFeedbackGenerator(style: .medium)
     private lazy var selection = UISelectionFeedbackGenerator()
     private lazy var notice = UINotificationFeedbackGenerator()
-
-    @objc func prepare(_ call: CAPPluginCall) {
-        DispatchQueue.main.async { [self] in
-            light.prepare(); soft.prepare(); medium.prepare(); selection.prepare()
-        }
-    }
 
     @objc func play(_ call: CAPPluginCall) {
         let kind = call.getString("kind") ?? "light"

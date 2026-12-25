@@ -176,7 +176,7 @@ public class NativeMenuPlugin: CAPPlugin, CAPBridgedPlugin, UIContextMenuInterac
                 cover.isUserInteractionEnabled = false
                 cover.frame = frame
                 let mask = CAShapeLayer()
-                mask.path = Self.roundedPath(cover.bounds, radii: held.radii).cgPath
+                mask.path = SendFlights.roundedPath(cover.bounds, radii: held.radii)
                 cover.layer.mask = mask
                 host.addSubview(cover)
                 // bridge the 1-2 frames between UIKit removing the dismissal preview and WebKit revealing the DOM node
@@ -207,7 +207,7 @@ public class NativeMenuPlugin: CAPPlugin, CAPBridgedPlugin, UIContextMenuInterac
         shot.frame = CGRect(origin: .zero, size: frame.size)
         let parameters = UIPreviewParameters()
         parameters.backgroundColor = .clear
-        parameters.visiblePath = Self.roundedPath(shot.bounds, radii: held.radii)
+        parameters.visiblePath = UIBezierPath(cgPath: SendFlights.roundedPath(shot.bounds, radii: held.radii))
         return UITargetedPreview(view: shot, parameters: parameters, target: UIPreviewTarget(container: host, center: CGPoint(x: frame.midX, y: frame.midY)))
     }
 
@@ -293,23 +293,5 @@ public class NativeMenuPlugin: CAPPlugin, CAPBridgedPlugin, UIContextMenuInterac
         return UIGraphicsImageRenderer(size: size).image { _ in
             (text as NSString).draw(at: CGPoint(x: (size.width - measured.width) / 2, y: (size.height - measured.height) / 2), withAttributes: attributes)
         }.withRenderingMode(.alwaysOriginal)
-    }
-
-    static func roundedPath(_ r: CGRect, radii: [CGFloat]) -> UIBezierPath {
-        let limit = min(r.width, r.height) / 2
-        let c = (0..<4).map { min(max(0, $0 < radii.count ? radii[$0] : 0), limit) }
-        let (tl, tr, br, bl) = (c[0], c[1], c[2], c[3])
-        let path = UIBezierPath()
-        path.move(to: CGPoint(x: r.minX + tl, y: r.minY))
-        path.addLine(to: CGPoint(x: r.maxX - tr, y: r.minY))
-        path.addArc(withCenter: CGPoint(x: r.maxX - tr, y: r.minY + tr), radius: tr, startAngle: -.pi / 2, endAngle: 0, clockwise: true)
-        path.addLine(to: CGPoint(x: r.maxX, y: r.maxY - br))
-        path.addArc(withCenter: CGPoint(x: r.maxX - br, y: r.maxY - br), radius: br, startAngle: 0, endAngle: .pi / 2, clockwise: true)
-        path.addLine(to: CGPoint(x: r.minX + bl, y: r.maxY))
-        path.addArc(withCenter: CGPoint(x: r.minX + bl, y: r.maxY - bl), radius: bl, startAngle: .pi / 2, endAngle: .pi, clockwise: true)
-        path.addLine(to: CGPoint(x: r.minX, y: r.minY + tl))
-        path.addArc(withCenter: CGPoint(x: r.minX + tl, y: r.minY + tl), radius: tl, startAngle: .pi, endAngle: .pi * 1.5, clockwise: true)
-        path.close()
-        return path
     }
 }

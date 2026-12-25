@@ -118,7 +118,7 @@ public class ControlsPlugin: CAPPlugin, CAPBridgedPlugin {
         let options = (call.getArray("options") ?? []).compactMap { $0 as? [String: Any] }
         let disabled = call.getBool("disabled") ?? false
         let label = call.getString("label")
-        let tint = call.getString("tint").flatMap { Self.colour(hex: $0) }
+        let tint = GlassChromePlugin.cssColor(call.getString("tint"))
         let hidden = call.getBool("hidden") ?? false
         let alpha = CGFloat(min(1, max(0, call.getDouble("alpha") ?? 1)))
         let maskRight = call.getDouble("maskRight").map { CGFloat($0) }
@@ -347,11 +347,6 @@ public class ControlsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         search(webView)
         return found
-    }
-
-    private static func colour(hex: String) -> UIColor? {
-        guard hex.count == 7, hex.hasPrefix("#"), let value = UInt32(hex.dropFirst(), radix: 16) else { return nil }
-        return UIColor(red: CGFloat((value >> 16) & 0xff) / 255, green: CGFloat((value >> 8) & 0xff) / 255, blue: CGFloat(value & 0xff) / 255, alpha: 1)
     }
 
     private static func rect(_ value: JSObject?) -> CGRect? {

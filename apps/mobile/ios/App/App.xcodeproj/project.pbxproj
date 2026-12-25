@@ -18,7 +18,6 @@
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		D05C00012F00000100B07D05 /* AppViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D05C00022F00000100B07D05 /* AppViewController.swift */; };
 		D05C00032F00000100B07D05 /* QrScannerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D05C00042F00000100B07D05 /* QrScannerPlugin.swift */; };
-		D05C00092F00000100B07D05 /* AppleSignInPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D05C000A2F00000100B07D05 /* AppleSignInPlugin.swift */; };
 		D05C000B2F00000100B07D05 /* SpeechRecognizerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D05C000C2F00000100B07D05 /* SpeechRecognizerPlugin.swift */; };
 		7A11DE01C0DE4A0B00D05C01 /* DeviceVoicePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11DE02C0DE4A0B00D05C01 /* DeviceVoicePlugin.swift */; };
 		D05EF2BD1D3767199A4C8171 /* ControlsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D05DF2BD1D3767199A4C8171 /* ControlsPlugin.swift */; };
@@ -117,7 +116,6 @@
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		D05C00022F00000100B07D05 /* AppViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppViewController.swift; sourceTree = "<group>"; };
 		D05C00042F00000100B07D05 /* QrScannerPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrScannerPlugin.swift; sourceTree = "<group>"; };
-		D05C000A2F00000100B07D05 /* AppleSignInPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignInPlugin.swift; sourceTree = "<group>"; };
 		D05C000C2F00000100B07D05 /* SpeechRecognizerPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechRecognizerPlugin.swift; sourceTree = "<group>"; };
 		7A11DE02C0DE4A0B00D05C01 /* DeviceVoicePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceVoicePlugin.swift; sourceTree = "<group>"; };
 		D05DF2BD1D3767199A4C8171 /* ControlsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlsPlugin.swift; sourceTree = "<group>"; };
@@ -246,7 +244,6 @@
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				D05C00022F00000100B07D05 /* AppViewController.swift */,
 				D05C00042F00000100B07D05 /* QrScannerPlugin.swift */,
-				D05C000A2F00000100B07D05 /* AppleSignInPlugin.swift */,
 				D05C000C2F00000100B07D05 /* SpeechRecognizerPlugin.swift */,
 				7A11DE02C0DE4A0B00D05C01 /* DeviceVoicePlugin.swift */,
 				D05DF2BD1D3767199A4C8171 /* ControlsPlugin.swift */,
@@ -505,7 +502,6 @@
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				D05C00012F00000100B07D05 /* AppViewController.swift in Sources */,
 				D05C00032F00000100B07D05 /* QrScannerPlugin.swift in Sources */,
-				D05C00092F00000100B07D05 /* AppleSignInPlugin.swift in Sources */,
 				D05C000B2F00000100B07D05 /* SpeechRecognizerPlugin.swift in Sources */,
 				7A11DE01C0DE4A0B00D05C01 /* DeviceVoicePlugin.swift in Sources */,
 				D05EF2BD1D3767199A4C8171 /* ControlsPlugin.swift in Sources */,

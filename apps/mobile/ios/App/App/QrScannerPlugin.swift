@@ -68,7 +68,7 @@ public class QrScannerPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureMetadataOutp
             call.reject("camera permission was not granted")
             return
         }
-        if #available(iOS 16.0, *), let overlay = ScanOverlay(call.getObject("overlay")) {
+        if let overlay = ScanOverlay(call.getObject("overlay")) {
             sessionQueue.async { [weak self] in
                 self?.stopSession()
                 DispatchQueue.main.async {
@@ -85,7 +85,6 @@ public class QrScannerPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureMetadataOutp
         startCameraSession(call)
     }
 
-    @available(iOS 16.0, *)
     private func presentFullScreen(_ overlay: ScanOverlay, call: CAPPluginCall) {
         guard var top = bridge?.viewController else { call.reject("no screen to scan on"); return }
         while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
@@ -110,7 +109,7 @@ public class QrScannerPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureMetadataOutp
         let busy = call.getBool("busy") ?? false
         let label = call.getString("label")
         DispatchQueue.main.async { [weak self] in
-            guard #available(iOS 16.0, *), let scanner = self?.fullScreen as? PairScannerViewController else { return }
+            guard let scanner = self?.fullScreen as? PairScannerViewController else { return }
             scanner.setBusy(busy, label: label)
         }
     }
@@ -172,7 +171,6 @@ public class QrScannerPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureMetadataOutp
     }
 
     private func leavingScanner() -> UIViewController? {
-        guard #available(iOS 16.0, *) else { return nil }
         var next = bridge?.viewController?.presentedViewController
         while let current = next {
             if current is PairScannerViewController, current.isBeingDismissed { return current }
@@ -183,8 +181,7 @@ public class QrScannerPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureMetadataOutp
 
     @objc func isTorchAvailable(_ call: CAPPluginCall) {
         sessionQueue.async { [weak self] in
-            // the full screen scanner has its own torch button
-            call.resolve(["available": self?.fullScreen == nil && (self?.device?.hasTorch ?? false)])
+            call.resolve(["available": self?.device?.hasTorch ?? false])
         }
     }
 
@@ -275,7 +272,6 @@ struct ScanOverlay {
 }
 
 /// VisionKit's scanner under a large rounded viewfinder that recognition is limited to, with glass buttons.
-@available(iOS 16.0, *)
 final class PairScannerViewController: UIViewController, DataScannerViewControllerDelegate {
     var onCode: ((String) -> Void)?
     var onAction: ((String) -> Void)?

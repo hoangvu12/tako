@@ -17,7 +17,6 @@ public class NativeDialogPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresenta
         case text
         case multiline
         case number
-        case password
         case url
     }
 
@@ -172,10 +171,6 @@ public class NativeDialogPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresenta
                 case .multiline:
                     TextField(field.placeholder, text: model.binding(for: field), axis: .vertical)
                         .lineLimit(3...8)
-                case .password:
-                    SecureField(field.placeholder, text: model.binding(for: field))
-                        .submitLabel(isLastSingle ? .done : .next)
-                        .onSubmit { advance(from: field.id) }
                 case .number:
                     TextField(field.placeholder, text: model.binding(for: field))
                         .keyboardType(.numberPad)
@@ -266,7 +261,7 @@ public class NativeDialogPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresenta
     }
 
     private func presentWhenReady(
-        _ build: @escaping (UIViewController) -> UIViewController?,
+        _ build: @escaping () -> UIViewController,
         onCancel: @escaping () -> Void,
         retries: Int = 4
     ) {
@@ -288,10 +283,7 @@ public class NativeDialogPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresenta
             }
             return
         }
-        guard let controller = build(presenter) else {
-            onCancel()
-            return
-        }
+        let controller = build()
         Self.inheritAppearance(controller, from: presenter)
         presenter.present(controller, animated: true)
     }
@@ -305,17 +297,11 @@ public class NativeDialogPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresenta
         let alternativeLabel = call.getString("alternativeLabel")
         let danger = call.getString("tone") == "danger"
         let singleAction = call.getBool("singleAction") ?? false
-        let style: UIAlertController.Style = call.getString("style") == "actionSheet" ? .actionSheet : .alert
 
         DispatchQueue.main.async {
-            var resolved = false
-            let finish: (String) -> Void = { outcome in
-                guard !resolved else { return }
-                resolved = true
-                call.resolve(["outcome": outcome])
-            }
-            self.presentWhenReady({ presenter in
-                let alert = UIAlertController(title: title.isEmpty ? nil : title, message: message, preferredStyle: style)
+            let finish: (String) -> Void = { outcome in call.resolve(["outcome": outcome]) }
+            self.presentWhenReady({
+                let alert = UIAlertController(title: title.isEmpty ? nil : title, message: message, preferredStyle: .alert)
                 if !singleAction {
                     alert.addAction(UIAlertAction(title: cancelLabel, style: .cancel) { _ in finish("cancel") })
                 }
@@ -324,13 +310,8 @@ public class NativeDialogPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresenta
                 }
                 let confirm = UIAlertAction(title: confirmLabel, style: danger ? .destructive : .default) { _ in finish("confirm") }
                 alert.addAction(confirm)
-                if style == .alert && (!danger || singleAction) {
+                if !danger || singleAction {
                     alert.preferredAction = confirm
-                }
-                if style == .actionSheet, let popover = alert.popoverPresentationController {
-                    popover.sourceView = presenter.view
-                    popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.maxY - 1, width: 1, height: 1)
-                    popover.permittedArrowDirections = []
                 }
                 return alert
             }, onCancel: { finish("cancel") })
@@ -375,11 +356,7 @@ public class NativeDialogPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresenta
                 call.resolve(["saved": false])
                 return
             }
-            let presentNewForm: () -> Void = { [weak self] in
-                guard let self else {
-                    call.resolve(["saved": false])
-                    return
-                }
+            let presentNewForm: () -> Void = {
                 let model = FormModel(fields: fields, requireChange: requireChange)
                 weak var activeRef: ActiveForm?
 
@@ -417,7 +394,7 @@ public class NativeDialogPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresenta
                     onCancel: cancel,
                     onSubmit: submit
                 )
-                self.presentWhenReady({ _ in
+                self.presentWhenReady({
                     let hosting = UIHostingController(rootView: view)
                     hosting.modalPresentationStyle = .pageSheet
                     hosting.presentationController?.delegate = self

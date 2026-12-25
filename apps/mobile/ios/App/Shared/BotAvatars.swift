@@ -15,7 +15,6 @@ enum BotAvatars {
     }
 
     static func png(for botId: String) -> Data? {
-        guard !botId.isEmpty else { return nil }
         var item = query(botId)
         item[kSecReturnData as String] = true
         item[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -26,7 +25,7 @@ enum BotAvatars {
 
     static func replace(with avatars: [String: Data]) {
         for botId in storedIds() where avatars[botId] == nil { SecItemDelete(query(botId) as CFDictionary) }
-        for (botId, png) in avatars where !botId.isEmpty {
+        for (botId, png) in avatars {
             let update: [String: Any] = [kSecValueData as String: png]
             if SecItemUpdate(query(botId) as CFDictionary, update as CFDictionary) == errSecItemNotFound {
                 var item = query(botId)

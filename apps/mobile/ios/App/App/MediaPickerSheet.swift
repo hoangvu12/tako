@@ -69,16 +69,10 @@ final class MediaPickerLibraryCache: NSObject, PHPhotoLibraryChangeObserver {
     private var loading = false
     private var waiters: [(PHFetchResult<PHAsset>) -> Void] = []
 
-    var currentResult: PHFetchResult<PHAsset>? {
-        lock.lock()
-        defer { lock.unlock() }
-        return cachedResult
-    }
-
-    func warmIfAuthorized(thumbnailPixelSize: CGSize = CGSize(width: 390, height: 390)) {
+    func warmIfAuthorized() {
         let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard status == .authorized || status == .limited else { return }
-        fetch(thumbnailPixelSize: thumbnailPixelSize) { _ in }
+        fetch(thumbnailPixelSize: CGSize(width: 390, height: 390)) { _ in }
     }
 
     func fetch(thumbnailPixelSize: CGSize, completion: @escaping (PHFetchResult<PHAsset>) -> Void) {
@@ -170,15 +164,13 @@ final class MediaPickerSheetViewController: UIViewController {
         case dismissing
     }
 
-    private let allowMultiple: Bool
-    private let maxSelection: Int
+    private let maxSelection = 10
     private let labels: MediaPickerLabels
     private let morphContext: MediaPickerMorphContext?
     private let onComplete: (PickOutcome) -> Void
     private let maxBytes: Int
 
     private var mode: Mode
-    private var canReturnToPhotos: Bool
     private var finished = false
     private var animatingPresentation = false
     private var exportingSelection = false
@@ -216,12 +208,12 @@ final class MediaPickerSheetViewController: UIViewController {
     private let shutterFlashView = UIView()
     private let focusRingView = UIView()
 
-    private let backButton = MediaPickerSheetViewController.makeGlassCircleButton(symbol: "chevron.left", pointSize: 18, weight: .semibold)
+    private let backButton = MediaPickerSheetViewController.makeGlassCircleButton(symbol: "chevron.left")
     private let allPhotosButton = MediaPickerSheetViewController.makeGlassPillButton()
     private let addPhotosButton = MediaPickerSheetViewController.makeAddPillButton()
     private let addSpinner = UIActivityIndicatorView(style: .medium)
     private let shutterButton = ShutterButton()
-    private let moreButton = MediaPickerSheetViewController.makeGlassCircleButton(symbol: "ellipsis", pointSize: 18, weight: .semibold)
+    private let moreButton = MediaPickerSheetViewController.makeGlassCircleButton(symbol: "ellipsis")
     private let moreBadgeDot = UIView()
 
     private var panGesture: UIPanGestureRecognizer!
@@ -256,12 +248,9 @@ final class MediaPickerSheetViewController: UIViewController {
     private static let gridSpacing: CGFloat = 2
     private static let bottomControlCenterOffset: CGFloat = 44
 
-    init(mode: Mode, multiple: Bool, maxBytes: Int, labels: MediaPickerLabels, morph: MediaPickerMorphContext? = nil, onComplete: @escaping (PickOutcome) -> Void) {
+    init(mode: Mode, maxBytes: Int, labels: MediaPickerLabels, morph: MediaPickerMorphContext? = nil, onComplete: @escaping (PickOutcome) -> Void) {
         self.maxBytes = maxBytes
         self.mode = mode
-        self.canReturnToPhotos = false
-        self.allowMultiple = multiple
-        self.maxSelection = multiple ? 10 : 1
         self.labels = labels
         self.morphContext = morph
         self.onComplete = onComplete
@@ -369,17 +358,10 @@ final class MediaPickerSheetViewController: UIViewController {
         return CGRect(x: inset, y: boundsHeight - bottomGap - height, width: max(120, boundsWidth - inset * 2), height: height)
     }
 
-    private func resolvedSourceRect() -> CGRect {
-        if let rect = morphContext?.origin.rect, rect.width >= 40, rect.height >= 24 {
-            return rect
-        }
-        return fallbackSourceRect()
-    }
+    private func resolvedSourceRect() -> CGRect { usableRect(morphContext?.origin.rect) }
 
-    private func resolvedDismissRect() -> CGRect {
-        if let rect = morphContext?.resolveDismissRect(), rect.width >= 40, rect.height >= 24 {
-            return rect
-        }
+    private func usableRect(_ rect: CGRect?) -> CGRect {
+        if let rect, rect.width >= 40, rect.height >= 24 { return rect }
         return fallbackSourceRect()
     }
 
@@ -703,10 +685,10 @@ final class MediaPickerSheetViewController: UIViewController {
         cardView.addGestureRecognizer(panGesture)
     }
 
-    private static func makeGlassCircleButton(symbol: String, pointSize: CGFloat, weight: UIImage.SymbolWeight) -> UIButton {
+    private static func makeGlassCircleButton(symbol: String) -> UIButton {
         var config = glassButtonConfiguration()
         config.contentInsets = .zero
-        config.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize, weight: weight))
+        config.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
         let button = UIButton(configuration: config)
         button.overrideUserInterfaceStyle = .dark
         return button
@@ -906,7 +888,7 @@ final class MediaPickerSheetViewController: UIViewController {
         guard !finished else { return }
         finished = true
         morphState = .dismissing
-        stopCameraSession()
+        pauseCameraSession()
 
         let completeDismiss = { [weak self] in
             guard let self else { return }
@@ -923,7 +905,7 @@ final class MediaPickerSheetViewController: UIViewController {
             return
         }
 
-        let dismissRect = resolvedDismissRect()
+        let dismissRect = usableRect(morphContext?.resolveDismissRect())
         let dismissRadius = min(24, dismissRect.height / 2)
         let hasSnapshot = morphContext?.origin.snapshot != nil
 
@@ -992,11 +974,7 @@ final class MediaPickerSheetViewController: UIViewController {
 
     private func backTapped() {
         lightHaptic.impactOccurred(intensity: 0.7)
-        if mode == .camera && canReturnToPhotos {
-            switchMode(to: .photos)
-        } else {
-            dismissSheet(with: [])
-        }
+        dismissSheet(with: [])
     }
 
     @objc private func handleSheetPan(_ gesture: UIPanGestureRecognizer) {
@@ -1162,11 +1140,6 @@ final class MediaPickerSheetViewController: UIViewController {
                 self.applyUpdatedPhotoResult(next)
             }
         }
-        if let cached = MediaPickerLibraryCache.shared.currentResult {
-            fetchResult = cached
-            collectionView.reloadData()
-            return
-        }
         MediaPickerLibraryCache.shared.fetch(thumbnailPixelSize: thumbnailPixelSize) { [weak self] result in
             guard let self, !self.finished else { return }
             self.fetchResult = result
@@ -1221,21 +1194,6 @@ final class MediaPickerSheetViewController: UIViewController {
             selectedAssetIds.remove(at: existing)
             selectionHaptic.selectionChanged()
             (collectionView.cellForItem(at: indexPath) as? PhotoTileCell)?.setSelectedState(false, animated: true)
-            updateSelectionPill(animated: true)
-            return
-        }
-        if !allowMultiple {
-            let previous = selectedAssetIds
-            selectedAssetIds = [id]
-            selectionHaptic.selectionChanged()
-            for visible in collectionView.indexPathsForVisibleItems {
-                guard let result = fetchResult, visible.item < result.count else { continue }
-                let itemAsset = result.object(at: visible.item)
-                if previous.contains(itemAsset.localIdentifier) {
-                    (collectionView.cellForItem(at: visible) as? PhotoTileCell)?.setSelectedState(false, animated: true)
-                }
-            }
-            (collectionView.cellForItem(at: indexPath) as? PhotoTileCell)?.setSelectedState(true, animated: true)
             updateSelectionPill(animated: true)
             return
         }
@@ -1490,13 +1448,6 @@ final class MediaPickerSheetViewController: UIViewController {
         }
     }
 
-    private func stopCameraSession() {
-        sessionQueue.async { [weak self] in
-            guard let self, self.captureSession.isRunning else { return }
-            self.captureSession.stopRunning()
-        }
-    }
-
     private func cameraDevice(for position: AVCaptureDevice.Position) -> AVCaptureDevice? {
         AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position)
             ?? AVCaptureDevice.default(for: .video)
@@ -1535,15 +1486,10 @@ final class MediaPickerSheetViewController: UIViewController {
             })
         }
         topActions.append(UIAction(title: labels.photoLibrary, image: UIImage(systemName: "photo.on.rectangle")) { [weak self] _ in
-            guard let self else { return }
-            self.canReturnToPhotos = false
-            self.switchMode(to: .photos)
+            self?.switchMode(to: .photos)
         })
 
-        var children: [UIMenuElement] = []
-        if !topActions.isEmpty {
-            children.append(UIMenu(title: "", options: .displayInline, children: topActions))
-        }
+        var children: [UIMenuElement] = [UIMenu(title: "", options: .displayInline, children: topActions)]
 
         if hasFlashCached {
             let modes: [(AVCaptureDevice.FlashMode, String, String)] = [
@@ -1733,7 +1679,6 @@ private final class PhotoTileCell: UICollectionViewCell {
     private var requestId: PHImageRequestID = PHInvalidImageRequestID
     private weak var manager: PHImageManager?
     private var assetIdentifier: String?
-    private var picked = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -1770,7 +1715,6 @@ private final class PhotoTileCell: UICollectionViewCell {
         badgeCheck.tintColor = .black
         badgeCheck.contentMode = .center
         badgeCheck.isAccessibilityElement = false
-        badgeCheck.accessibilityLabel = nil
         badgeCheck.translatesAutoresizingMaskIntoConstraints = false
         badgeView.addSubview(badgeCheck)
         contentView.addSubview(badgeView)
@@ -1852,7 +1796,6 @@ private final class PhotoTileCell: UICollectionViewCell {
     }
 
     func setSelectedState(_ selected: Bool, animated: Bool) {
-        picked = selected
         accessibilityTraits = selected ? [.button, .selected] : .button
         let apply = { [self] in
             selectedScrim.alpha = selected ? 1 : 0

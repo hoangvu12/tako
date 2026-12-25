@@ -50,11 +50,11 @@ public class GlassChromePlugin: CAPPlugin, CAPBridgedPlugin {
             // a page that asks has just loaded, maybe in place of one the system reclaimed with a chat open: the chrome
             // outlives the page, so nothing that page showed (header, composer, Home's bar, focus, text) stays up
             withChrome { chrome in
-                let stranded = chrome.strandedWords()
+                let stranded = chrome.flights.unanswered()
                 chrome.setMainSheetFreeze(.none)
                 chrome.setComposerSuppressed(false)
                 chrome.blur()
-                chrome.dropStrandedLift("reload")
+                chrome.dropStrandedLift()
                 chrome.stopSlide()
                 chrome.apply([:])
                 chrome.pageGone()
@@ -91,7 +91,6 @@ public class GlassChromePlugin: CAPPlugin, CAPBridgedPlugin {
             guard let self else { return }
             if let chrome = self.chrome as? ChatGlassChrome { body(chrome); return }
             guard let webHost = self.bridge?.nativeHost else {
-                KeyboardTrace.log("composer ack", ["shown": 0, "host": 0])
                 self.notifyListeners("glass", data: ["type": "composer", "shown": false, "reason": "no host"])
                 return
             }
@@ -119,14 +118,14 @@ public class GlassChromePlugin: CAPPlugin, CAPBridgedPlugin {
         guard #available(iOS 26.0, *) else { return }
         let text = call.getString("text") ?? ""
         let seq = call.getInt("seq") ?? 0
-        let basedOnEdit = call.getInt("basedOnEdit")
+        let basedOnEdit = call.getInt("basedOnEdit") ?? 0
         withChrome { $0.setText(text, seq: seq, basedOnEdit: basedOnEdit) }
     }
 
     @objc func clearText(_ call: CAPPluginCall) {
         guard #available(iOS 26.0, *) else { return }
         let id = call.getInt("id") ?? 0
-        let basedOnEdit = call.getInt("basedOnEdit")
+        let basedOnEdit = call.getInt("basedOnEdit") ?? 0
         withChrome { $0.clearText(id: id, basedOnEdit: basedOnEdit) }
     }
 
@@ -211,7 +210,6 @@ public class GlassChromePlugin: CAPPlugin, CAPBridgedPlugin {
         guard #available(iOS 26.0, *), let target = Self.flightTarget(call.options) else { call.resolve([:]); return }
         withChrome { chrome in
             let id = chrome.fly(target)
-            KeyboardTrace.log("flight", ["id": CGFloat(id ?? -1), "y": target.bubble.minY])
             call.resolve(id.map { ["id": $0] } ?? [:])
         }
     }
@@ -227,7 +225,7 @@ public class GlassChromePlugin: CAPPlugin, CAPBridgedPlugin {
     /// The page took the send and draws no bubble for its words.
     @objc func dropFlight(_ call: CAPPluginCall) {
         guard #available(iOS 26.0, *) else { return }
-        withChrome { $0.dropFlight() }
+        withChrome { $0.flights.drop() }
     }
 
     /// Whether the page took the send whose press launched flight `flight`: a refused one's words go back in the field.
@@ -244,8 +242,8 @@ public class GlassChromePlugin: CAPPlugin, CAPBridgedPlugin {
         let offset = CGPoint(x: call.getDouble("dx") ?? 0, y: call.getDouble("dy") ?? 0)
         let duration = (call.getDouble("duration") ?? 240) / 1000
         let curve = (call.options["curve"] as? [Any])?.compactMap { ($0 as? NSNumber)?.floatValue }
-        let lag = call.getDouble("at").map { max(0, Date().timeIntervalSince1970 - $0 / 1000) } ?? 0
-        withChrome { $0.shiftFlight(id, to: offset, duration: duration, curve: curve, lag: lag) }
+        let lag = ChatGlassChrome.sinceEpoch(ms: call.getDouble("at"))
+        withChrome { $0.flights.shift(id, to: offset, duration: duration, curve: curve, lag: lag) }
     }
 
     @objc func endFlight(_ call: CAPPluginCall) {
@@ -260,20 +258,20 @@ public class GlassChromePlugin: CAPPlugin, CAPBridgedPlugin {
             let r = CGRect(x: n("x"), y: n("y"), width: n("w"), height: n("h"))
             return [r.minX, r.minY, r.width, r.height].allSatisfy(\.isFinite) && r.width > 0 && r.height > 0 ? r : nil
         }
-        guard let bubble = rect("bubble"), let words = rect("text") else { return nil }
         let number = { (key: String) in (options[key] as? NSNumber).map { CGFloat($0.doubleValue) } }
         func spring(_ key: String) -> FlightSpring? {
             guard let spring = options[key] as? [String: Any], let stiffness = (spring["stiffness"] as? NSNumber).map({ CGFloat($0.doubleValue) }),
                   let damping = (spring["damping"] as? NSNumber).map({ CGFloat($0.doubleValue) }), stiffness > 0, damping > 0 else { return nil }
             return FlightSpring(stiffness: stiffness, damping: damping, delay: ((spring["delay"] as? NSNumber)?.doubleValue ?? 0) / 1000)
         }
+        guard let bubble = rect("bubble"), let words = rect("text"), let rise = spring("spring"), let across = spring("across") else { return nil }
         return SendFlightTarget(
             bubble: bubble, text: words,
             radii: (options["radii"] as? [Any] ?? []).compactMap { ($0 as? NSNumber).map { CGFloat($0.doubleValue) } },
             ground: cssColor(options["ground"] as? String) ?? .clear, ink: cssColor(options["ink"] as? String) ?? .label,
             fontSize: number("fontSize") ?? 17, lineHeight: number("lineHeight") ?? 24,
             duration: TimeInterval(number("duration") ?? 250) / 1000,
-            spring: spring("spring"), across: spring("across"), reduced: options["reduced"] as? Bool ?? false)
+            spring: rise, across: across, reduced: options["reduced"] as? Bool ?? false)
     }
 
     /// `rgb(r, g, b)` or `rgba(r, g, b, a)` as the page computes it, or `#rrggbb` / `#rrggbbaa`.
@@ -320,18 +318,6 @@ public class GlassChromePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-/// Each keyboard step with the native clock in the device log, when the app's defaults have TakoKeyboardTrace
-/// (`xcrun simctl spawn booted defaults write io.github.hoangvu12.tako.mobile TakoKeyboardTrace -bool YES`).
-enum KeyboardTrace {
-    static let on = UserDefaults.standard.bool(forKey: "TakoKeyboardTrace")
-
-    static func log(_ step: String, _ detail: [String: CGFloat]) {
-        guard on else { return }
-        let fields = detail.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
-        NSLog("[kb] %.4f %@ %@", CACurrentMediaTime(), step, fields)
-    }
-}
-
 final class GradientView: UIView {
     override class var layerClass: AnyClass { CAGradientLayer.self }
 
@@ -375,14 +361,12 @@ private final class ReplyBarView: UIView {
         )
         icon.tintColor = .secondaryLabel
         icon.contentMode = .center
-        icon.isUserInteractionEnabled = false
         icon.isAccessibilityElement = false
 
         thumb.contentMode = .scaleAspectFill
         thumb.clipsToBounds = true
         thumb.layer.cornerRadius = 6
         thumb.layer.cornerCurve = .continuous
-        thumb.isUserInteractionEnabled = false
         thumb.isAccessibilityElement = false
         thumb.isHidden = true
 
@@ -390,7 +374,6 @@ private final class ReplyBarView: UIView {
         label.textColor = .secondaryLabel
         label.lineBreakMode = .byTruncatingTail
         label.numberOfLines = 1
-        label.isUserInteractionEnabled = false
 
         var config = UIButton.Configuration.plain()
         config.cornerStyle = .capsule
@@ -476,7 +459,6 @@ private final class AttachmentTileView: UIView {
 
         imageView.contentMode = .scaleAspectFill
         imageView.clipsToBounds = true
-        imageView.isUserInteractionEnabled = false
 
         preview.addAction(UIAction { [weak self] _ in self?.onAction?("preview") }, for: .touchUpInside)
 
@@ -609,7 +591,6 @@ private final class SlotButton: DiscButton {
     override init(frame: CGRect) {
         super.init(frame: frame)
         layer.cornerCurve = .circular
-        glyph.isUserInteractionEnabled = false
         glyph.contentMode = .center
         addSubview(glyph)
     }
@@ -636,7 +617,7 @@ private final class SlotButton: DiscButton {
         }
     }
 
-    func show(symbol name: String, configuration: UIImage.SymbolConfiguration, fill: UIColor, ink newInk: UIColor, animated: Bool) {
+    func show(symbol name: String, configuration: UIImage.SymbolConfiguration, fill: UIColor, ink newInk: UIColor) {
         let glyphChanged = name != symbol || newInk != ink
         let fillChanged = backgroundColor != fill
         guard glyphChanged || fillChanged else { return }
@@ -644,7 +625,7 @@ private final class SlotButton: DiscButton {
         let first = symbol.isEmpty
         symbol = name
         ink = newInk
-        guard animated, !first, window != nil else {
+        guard !first, window != nil else {
             backgroundColor = fill
             glyph.image = image
             glyph.tintColor = newInk
@@ -658,7 +639,6 @@ private final class SlotButton: DiscButton {
             let next = UIImageView(image: image)
             next.tintColor = newInk
             next.contentMode = .center
-            next.isUserInteractionEnabled = false
             next.bounds = bounds
             next.center = CGPoint(x: bounds.midX, y: bounds.midY)
             next.alpha = 0
@@ -706,7 +686,7 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
     private weak var root: RootViewController?
     private let isInSheet: () -> Bool
     private let emit: ([String: Any]) -> Void
-    private let flights: SendFlights
+    let flights: SendFlights
     private var mainSheetFreeze: MainSheetFreeze = .none
     private var pendingState: [String: Any]?
     private var pendingHome: ([String: Any]?)?
@@ -865,7 +845,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         capsule.cornerConfiguration = .capsule(maximumRadius: Self.capsuleHeight / 2)
         capsule.frame = composer.bounds
         capsule.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        capsule.contentView.isUserInteractionEnabled = true
         composer.addSubview(capsule)
 
         round(plus, symbol: "plus", label: "Add") { [weak self] in self?.emit(["type": "tap", "target": "plus"]) }
@@ -884,7 +863,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         placeholder.adjustsFontForContentSizeCategory = true
         placeholder.textColor = .placeholderText
         placeholder.lineBreakMode = .byTruncatingTail
-        placeholder.isUserInteractionEnabled = false
         voice.font = text.font
         voice.textColor = .secondaryLabel
         voice.lineBreakMode = .byTruncatingHead
@@ -991,7 +969,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         let curve = (info[UIResponder.keyboardAnimationCurveUserInfoKey] as? NSNumber)?.uintValue ?? 7
         var event: [String: Any] = ["type": "keyboard", "height": overlap, "duration": duration, "at": Date().timeIntervalSince1970 * 1000]
         if let newLift { event["lift"] = newLift }
-        KeyboardTrace.log("will", ["overlap": overlap, "lift": newLift ?? -1, "duration": CGFloat(duration), "room": transcriptRoom])
         emit(event)
         if let newLift, newLift > 0 { showTopBand() }
         keyboardMove += 1
@@ -1017,18 +994,17 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
     /// keyboard is gone, the composer and the page come down from wherever that left them.
     @objc private func keyboardDidHide() {
         guard keyboardMissed else { return }
-        settleKeyboardGone("did hide")
+        settleKeyboardGone()
     }
 
-    @objc private func becameActive() { dropStrandedLift("active") }
+    @objc private func becameActive() { dropStrandedLift() }
 
-    func dropStrandedLift(_ why: String) {
+    func dropStrandedLift() {
         guard lift > 0, !text.isFirstResponder, !fieldEditing else { return }
-        settleKeyboardGone(why)
+        settleKeyboardGone()
     }
 
-    private func settleKeyboardGone(_ why: String) {
-        KeyboardTrace.log("gone (\(why))", ["overlap": keyboardOverlap, "lift": lift])
+    private func settleKeyboardGone() {
         keyboardMissed = false
         keyboardMove += 1
         keyboardOverlap = 0
@@ -1064,7 +1040,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
     }
 
     private func keyboardSettled(height: CGFloat, lift: CGFloat) {
-        KeyboardTrace.log("settled", ["overlap": height, "lift": lift])
         emit(["type": "keyboard", "height": height, "lift": lift, "settled": true])
         let landing = KeyboardLanding(height: height, lift: lift, safeBottom: mainHost?.safeAreaInsets.bottom ?? 0)
         if landing.rideEnds { keyboardRide = false }
@@ -1086,9 +1061,7 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
 
     private var slidingViews: [UIView] {
         var views: [UIView] = [header, composer, jump]
-        if headerShown || composerShown, let statusView = statusPill?.view {
-            views.append(statusView)
-        }
+        if headerShown || composerShown { views.append(statusPill.view) }
         return views
     }
 
@@ -1116,8 +1089,8 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
     func pageGone() {
         flights.cancelAll()
         headerPopping = false
-        statusPill?.view.layer.removeAnimation(forKey: Self.slideKey)
-        statusPill?.view.transform = .identity
+        statusPill.view.layer.removeAnimation(forKey: Self.slideKey)
+        statusPill.view.transform = .identity
         home.follow(page: nil)
         root?.followMainBar(page: nil)
     }
@@ -1127,7 +1100,7 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         case .active:
             mainSheetFreeze = .active
             if text.isFirstResponder { text.resignFirstResponder() }
-            if lift > 0 || keyboardOverlap > 0 { settleKeyboardGone("sheet") }
+            if lift > 0 || keyboardOverlap > 0 { settleKeyboardGone() }
         case .thawing:
             if mainSheetFreeze == .active {
                 mainSheetFreeze = .thawing
@@ -1327,11 +1300,8 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
 
     private func ackComposer() {
         let shown = mainHost != nil && composerShown && composer.superview === mainHost && (!composer.isHidden || composerSuppressed)
-        KeyboardTrace.log("composer ack", ["shown": shown ? 1 : 0, "host": mainHost == nil ? 0 : 1])
         var event: [String: Any] = ["type": "composer", "shown": shown]
         if shown {
-            let f = composer.frame
-            event["frame"] = ["x": f.minX, "y": f.minY, "w": f.width, "h": f.height]
             if let words = wordsInPage() { event["text"] = words }
         } else {
             event["reason"] = mainHost == nil ? "no host" : "not drawn"
@@ -1426,7 +1396,7 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
     func setAvatar(_ data: String?) {
         guard data != avatarData else { return }
         avatarData = data
-        avatar = data.flatMap(Self.image(fromDataURL:)).map { Self.pixelScaled($0, to: CGSize(width: 24, height: 24)) }
+        avatar = data.flatMap(UIImage.fromDataURL).map { Self.pixelScaled($0, to: CGSize(width: 24, height: 24)) }
         refreshPill()
     }
 
@@ -1436,22 +1406,12 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
             hasReply = false
             replyTarget = false
             replyThumbData = nil
-            replyBar.alpha = 0
-            replyBar.isHidden = true
-            replyBar.accessibilityElementsHidden = true
-            replyBar.label.text = nil
-            replyBar.setThumbnail(nil)
+            settleStrip(replyBar, active: false, reset: resetReplyBar)
             hasAttachments = false
             attachmentsTarget = false
             attachmentItems = []
-            attachmentBar.alpha = 0
-            attachmentBar.isHidden = true
-            attachmentBar.accessibilityElementsHidden = true
-            attachmentBar.clear()
-            if text.isFirstResponder {
-                KeyboardTrace.log("resign (page composer)", [:])
-                text.resignFirstResponder()
-            }
+            settleStrip(attachmentBar, active: false, reset: attachmentBar.clear)
+            blur()
             show(composer, false, \.composerShown)
             return
         }
@@ -1468,7 +1428,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         if let scale = (data["fontScale"] as? NSNumber)?.doubleValue, scale > 0 { applyFontScale(CGFloat(scale)) }
         text.isEditable = !(data["disabled"] as? Bool ?? false)
         returnSends = data["returnSends"] as? Bool ?? true
-        pageAnswersSends = data["answersSends"] as? Bool ?? false
         if wordsUnseenByPage { wordsUnseenByPage = false; emitText() }
         text.returnKeyType = returnSends ? .send : .default
         setListening(data["voice"] as? String, spoken: data["voiceHeard"] as? Bool ?? true)
@@ -1489,7 +1448,7 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
             let thumb = data["thumbnail"] as? String
             if thumb != replyThumbData {
                 replyThumbData = thumb
-                replyBar.setThumbnail(thumb.flatMap(Self.image(fromDataURL:)))
+                replyBar.setThumbnail(thumb.flatMap(UIImage.fromDataURL))
             }
             hasReply = true
         } else {
@@ -1515,7 +1474,7 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         guard next != attachmentItems else { return }
         attachmentItems = next
         if hasAttachments {
-            attachmentBar.apply(next, decode: Self.image(fromDataURL:))
+            attachmentBar.apply(next, decode: UIImage.fromDataURL)
         }
     }
 
@@ -1591,10 +1550,7 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
     private static let jumpTiming = (inSeconds: 0.12, outSeconds: 0.22, scale: CGFloat(0.7), drop: CGFloat(4))
 
     private static func jumpAnimator(_ duration: TimeInterval, _ animations: @escaping () -> Void) -> UIViewPropertyAnimator {
-        let animator = UIViewPropertyAnimator(duration: duration, controlPoint1: CGPoint(x: 0.2, y: 0), controlPoint2: CGPoint(x: 0, y: 1), animations: animations)
-        animator.isInterruptible = true
-        animator.isUserInteractionEnabled = true
-        return animator
+        UIViewPropertyAnimator(duration: duration, controlPoint1: CGPoint(x: 0.2, y: 0), controlPoint2: CGPoint(x: 0, y: 1), animations: animations)
     }
 
     private func setListening(_ heard: String?, spoken: Bool) {
@@ -1623,7 +1579,7 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0.12 : 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: change, completion: done)
     }
 
-    private static let slotKinds: Set<String> = ["mic", "send", "micSend", "stop", "waits", "keep", "call"]
+    private static let slotKinds: Set<String> = ["mic", "send", "stop", "waits", "keep", "call"]
     private static let besideKinds: Set<String> = ["mic", "discard"]
 
     private func applyActions(_ buttons: [[String: Any]]) {
@@ -1676,7 +1632,7 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
             let had = Set(oldKinds)
             for (index, (button, kind)) in zip(actions, kinds).enumerated() where button !== keep && button !== besideKept {
                 if Self.besideKinds.contains(kind) && index < kinds.count - 1 && !hadBeside && keep != nil { ComposerMotion.micIn(button) }
-                else if (kind == "send" || kind == "micSend" || kind == "call") && !had.contains(kind) { ComposerMotion.popIn(button) }
+                else if (kind == "send" || kind == "call") && !had.contains(kind) { ComposerMotion.popIn(button) }
             }
         }
         for (button, data) in zip(actions, buttons) {
@@ -1690,11 +1646,10 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         let (name, size, weight): (String, CGFloat, UIImage.SymbolWeight)
         switch kind {
         case "mic": (name, size, weight) = ("mic.fill", 17, .semibold)
-        case "send", "micSend": (name, size, weight) = ("arrow.up", 16, .bold)
+        case "send": (name, size, weight) = ("arrow.up", 16, .bold)
         // a filled square reads larger than an arrow at the same point size
         case "stop": (name, size, weight) = ("stop.fill", 13, .bold)
         case "waits": (name, size, weight) = ("clock", 16, .semibold)
-        case "followUp": (name, size, weight) = ("chevron.up", 15, .semibold)
         case "discard": (name, size, weight) = ("xmark", 15, .semibold)
         case "keep": (name, size, weight) = ("checkmark", 15, .bold)
         case "call": (name, size, weight) = ("waveform", 17, .semibold)
@@ -1706,19 +1661,18 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
 
     private func paint(_ button: UIButton, kind: String, fill: String?, ink: String?) {
         guard let slot = button as? SlotButton else { return }
-        let prominent = kind == "send" || kind == "micSend" || kind == "keep"
+        let prominent = kind == "send" || kind == "keep"
         let fillColor = prominent ? fill.flatMap(UIColor.init(cssHex:)) ?? accent : .clear
         let inkColor = ink.flatMap(UIColor.init(cssHex:)) ?? (prominent ? .white : .label)
         let symbol = Self.symbol(kind)
-        slot.show(symbol: symbol.name, configuration: symbol.configuration, fill: fillColor, ink: inkColor, animated: true)
+        slot.show(symbol: symbol.name, configuration: symbol.configuration, fill: fillColor, ink: inkColor)
     }
 
     private func configure(_ button: UIButton, kind: String, index: Int) {
         button.enumerateEventHandlers { action, _, event, _ in if let action { button.removeAction(action, for: event) } }
         button.addAction(UIAction { [weak self] _ in
-            KeyboardTrace.log("button \(kind)", ["index": CGFloat(index)])
             var event: [String: Any] = ["type": "button", "index": index, "kind": kind]
-            if kind == "send" || kind == "micSend", let flight = self?.launchFlight() { event["flight"] = flight }
+            if kind == "send", let flight = self?.launchFlight() { event["flight"] = flight }
             self?.emit(event)
         }, for: .touchUpInside)
         button.gestureRecognizers?.filter { $0 is SendHold }.forEach(button.removeGestureRecognizer)
@@ -1773,7 +1727,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         guard let host = mainHost, !(view === header && (headerPopping || abs(offset) > 0.5)), !(view === composer && composerSuppressed) else { return }
         let lost = view.superview !== host || view.isHidden || (view.alpha < 1 && view.layer.animationKeys()?.isEmpty != false)
         guard lost else { return }
-        KeyboardTrace.log("reassert", ["hidden": view.isHidden ? 1 : 0, "alpha": view.alpha, "attached": view.superview === host ? 1 : 0])
         if view.superview !== host {
             host.addSubview(view)
             if view === composer { NSLayoutConstraint.activate([leading, width, height, bottom]) }
@@ -1820,7 +1773,7 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         let w = width.constant
         let line = lineHeight
         let side = Self.inset + Self.disc + 10
-        let actionsWidth = actionKinds.reduce(CGFloat(0)) { $0 + Self.actionWidth($1) + Self.between }
+        let actionsWidth = CGFloat(actionKinds.count) * (Self.disc + Self.between)
         let leadingX = plus.isHidden ? 16 : side
         let fieldWidth = max(40, w - leadingX - actionsWidth - (actions.isEmpty ? 16 : Self.inset + 2))
         let fitted = text.sizeThatFits(CGSize(width: fieldWidth, height: .greatestFiniteMagnitude)).height
@@ -1850,10 +1803,9 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
             let afterWave = GlassVoiceWave.width + 10
             voice.frame = CGRect(x: leadingX + afterWave, y: topExtra + (baseH - line) / 2, width: max(0, fieldWidth - afterWave), height: line)
             var x = w - Self.inset
-            for (button, kind) in zip(actions, actionKinds).reversed() {
-                let bw = Self.actionWidth(kind)
-                x -= bw
-                button.frame = CGRect(x: x, y: discY, width: bw, height: Self.disc)
+            for button in actions.reversed() {
+                x -= Self.disc
+                button.frame = CGRect(x: x, y: discY, width: Self.disc, height: Self.disc)
                 x -= Self.between
             }
         }
@@ -1899,8 +1851,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         }
     }
 
-    private static func actionWidth(_ kind: String) -> CGFloat { kind == "followUp" ? 24 : disc }
-
     @objc private func contentSizeChanged() { layoutComposer() }
 
     @objc private func capsuleTapped() { focus() }
@@ -1916,7 +1866,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         }
     }
 
-    private var pageAnswersSends = false
     private var wordsUnseenByPage = false
     private var flightPlan: SendFlightTarget?
     private func launchFlight() -> Int? {
@@ -1930,32 +1879,23 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         }
         let words = text.text ?? ""
         guard !words.isEmpty else { return nil }
-        if let host = mainHost {
-            flights.view.frame = host.bounds
-            if host.subviews.first !== flights.view { host.insertSubview(flights.view, at: 0) }
-        }
         let plan = flightPlan.flatMap(inFlights)
         flightPlan = nil
         if plan == nil { flights.seedLook(ground: GlassChromePlugin.cssColor(sendPaint["fill"] as? String), ink: GlassChromePlugin.cssColor(sendPaint["ink"] as? String)) }
-        let id = flights.launch(from: text, plan: plan, awaitsAnswer: pageAnswersSends) { [weak self] in
+        let id = flights.launch(from: text, plan: plan) { [weak self] in
             guard let self else { return false }
             self.placeholder.alpha = 1
             self.putBack([words])
             return true
         }
         placeholder.alpha = 0
-        if plan != nil { revealPlaceholder(after: 0) }
+        if plan != nil { revealPlaceholder() }
         emptyField()
         return id
     }
 
     func answerSend(_ id: Int, took: Bool) {
-        KeyboardTrace.log("send answer", ["id": CGFloat(id), "took": took ? 1 : 0])
         flights.answered(id, took: took)
-    }
-
-    func strandedWords() -> [String] {
-        flights.unanswered()
     }
 
     func putBack(_ returned: [String]) {
@@ -1968,10 +1908,7 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
             merged += (joins ? "" : " ") + typed
         }
         text.text = merged
-        if let font = placeholder.font {
-            text.font = font
-            applyFieldAttributes(font)
-        }
+        restyleField()
         updatePlaceholder()
         layoutComposer(animated: false)
         totalNativeEdits += 1
@@ -1984,8 +1921,8 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         emit(["type": "text", "text": text.text ?? "", "edit": nativeEdit])
     }
 
-    private func revealPlaceholder(after delay: TimeInterval) {
-        UIView.animate(withDuration: 0.15, delay: delay) { self.placeholder.alpha = 1 }
+    private func revealPlaceholder() {
+        UIView.animate(withDuration: 0.15) { self.placeholder.alpha = 1 }
     }
 
     private func inFlights(_ target: SendFlightTarget) -> SendFlightTarget? {
@@ -2000,68 +1937,45 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         flightPlan = plan
     }
 
-    func dropFlight() {
-        flights.drop()
-    }
-
     func fly(_ target: SendFlightTarget) -> Int? {
         guard let converted = inFlights(target) else { return nil }
-        if placeholder.alpha == 0 { revealPlaceholder(after: 0) }
+        if placeholder.alpha == 0 { revealPlaceholder() }
         return flights.fly(to: converted)
     }
 
-    func shiftFlight(_ id: Int, to offset: CGPoint, duration: TimeInterval, curve: [Float]?, lag: TimeInterval) {
-        flights.shift(id, to: offset, duration: duration, curve: curve, lag: lag)
-    }
-
     func endFlight(_ id: Int) {
-        KeyboardTrace.log("flight end", ["id": CGFloat(id)])
         flights.end(id)
     }
 
     private func emptyField() {
         guard !(text.text ?? "").isEmpty else { return }
         text.text = ""
-        if let font = placeholder.font {
-            text.font = font
-            applyFieldAttributes(font)
-        }
+        restyleField()
         text.isScrollEnabled = false
         updatePlaceholder()
         layoutComposer(animated: false)
     }
 
-    func clearText(id: Int, basedOnEdit: Int?) {
-        if let basedOnEdit {
-            guard basedOnEdit == nativeEdit, id >= textSeq else { return }
-        }
-        let had = (text.text ?? "").count
+    func clearText(id: Int, basedOnEdit: Int) {
+        guard basedOnEdit == nativeEdit, id >= textSeq else { return }
         if text.markedTextRange != nil {
             settlingMarkedText = true
             text.unmarkText()
             settlingMarkedText = false
         }
         textSeq = max(textSeq, id)
-        if !pageAnswersSends { flights.tookOldest() }
         emptyField()
-        KeyboardTrace.log("clearText", ["id": CGFloat(id), "had": CGFloat(had)])
         emit(["type": "cleared", "id": id])
     }
 
-    func setText(_ value: String, seq: Int, basedOnEdit: Int?) {
-        let current = seq > textSeq && (basedOnEdit == nil || basedOnEdit == nativeEdit)
-        KeyboardTrace.log("setText", ["seq": CGFloat(seq), "length": CGFloat(value.count), "stale": current ? 0 : 1])
-        if value.isEmpty, !pageAnswersSends { flights.tookOldest() }
-        guard current else { return }
+    func setText(_ value: String, seq: Int, basedOnEdit: Int) {
+        guard seq > textSeq, basedOnEdit == nativeEdit else { return }
         textSeq = seq
         if !value.isEmpty { flights.wordsReturned(value) }
         if text.text != value {
             text.text = value
             // UIKit 26: text set after a dictation keeps the attributes dictation left in the field, its font among them
-            if let font = placeholder.font {
-                text.font = font
-                applyFieldAttributes(font)
-            }
+            restyleField()
             updatePlaceholder()
             layoutComposer(animated: false)
         }
@@ -2086,6 +2000,12 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         paragraph.minimumLineHeight = lineHeight
         paragraph.maximumLineHeight = lineHeight
         return [.font: font, .foregroundColor: UIColor.label, .paragraphStyle: paragraph, .baselineOffset: (lineHeight - font.lineHeight) / 4]
+    }
+
+    private func restyleField() {
+        guard let font = placeholder.font else { return }
+        text.font = font
+        applyFieldAttributes(font)
     }
 
     private func applyFieldAttributes(_ font: UIFont) {
@@ -2175,7 +2095,7 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         nativeEdit = totalNativeEdits
         updatePlaceholder()
         layoutComposer()
-        emit(["type": "text", "text": textView.text ?? "", "edit": nativeEdit])
+        emitText()
         if let words = wordsInPage() { emit(["type": "words", "words": words]) }
         showSendForFirstCharacter(textView.text ?? "")
     }
@@ -2225,10 +2145,6 @@ final class ChatGlassChrome: NSObject, UITextViewDelegate {
         return out
     }
 
-    private static func image(fromDataURL url: String) -> UIImage? {
-        UIImage.fromDataURL(url)
-    }
-
     private static func pixelScaled(_ image: UIImage, to size: CGSize) -> UIImage {
         let format = UIGraphicsImageRendererFormat.preferred()
         let rendered = UIGraphicsImageRenderer(size: size, format: format).image { context in
@@ -2246,11 +2162,11 @@ private enum ComposerMotion {
     static let leaveEase = UICubicTimingParameters(controlPoint1: CGPoint(x: 0.4, y: 0), controlPoint2: CGPoint(x: 1, y: 1))
     static var reduced: Bool { UIAccessibility.isReduceMotionEnabled }
 
-    private static func run(_ duration: TimeInterval, _ timing: UITimingCurveProvider, delay: TimeInterval = 0, _ change: @escaping () -> Void, done: (() -> Void)? = nil) {
+    private static func run(_ duration: TimeInterval, _ timing: UITimingCurveProvider, _ change: @escaping () -> Void, done: (() -> Void)? = nil) {
         let animator = UIViewPropertyAnimator(duration: duration, timingParameters: timing)
         animator.addAnimations(change)
         if let done { animator.addCompletion { _ in done() } }
-        animator.startAnimation(afterDelay: delay)
+        animator.startAnimation()
     }
 
     static func micIn(_ button: UIButton) {
@@ -2297,7 +2213,6 @@ private final class SendHold: UILongPressGestureRecognizer {
         self.fire = fire
         super.init(target: nil, action: nil)
         minimumPressDuration = 0.45
-        cancelsTouchesInView = true
         addTarget(self, action: #selector(changed))
     }
     @objc private func changed() { if state == .began { fire() } }

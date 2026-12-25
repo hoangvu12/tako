@@ -13,7 +13,6 @@ public class SpeechRecognizerPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "checkPermissions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestPermissions", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise)
@@ -90,16 +89,6 @@ public class SpeechRecognizerPlugin: CAPPlugin, CAPBridgedPlugin {
                     call.resolve(["microphone": self?.micState() ?? "denied", "speech": self?.speechState() ?? "denied"])
                 }
             }
-        }
-    }
-
-    @objc func openSettings(_ call: CAPPluginCall) {
-        DispatchQueue.main.async {
-            guard let url = URL(string: UIApplication.openSettingsURLString) else {
-                call.reject("settings unavailable")
-                return
-            }
-            UIApplication.shared.open(url) { _ in call.resolve() }
         }
     }
 
@@ -253,7 +242,6 @@ public class SpeechRecognizerPlugin: CAPPlugin, CAPBridgedPlugin {
             let metadata = result.speechRecognitionMetadata
             let text = transcript.feed(
                 result.bestTranscription.formattedString,
-                partial: !result.isFinal,
                 utteranceFinal: result.isFinal || metadata != nil,
                 speechStart: metadata?.speechStartTimestamp
             )
@@ -353,7 +341,7 @@ struct SpeechTranscript {
         finalStart = nil
     }
 
-    mutating func feed(_ raw: String, partial: Bool, utteranceFinal: Bool, speechStart: Double?) -> String {
+    mutating func feed(_ raw: String, utteranceFinal: Bool, speechStart: Double?) -> String {
         var next = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if next.isEmpty { return text }
         let start = utteranceFinal ? speechStart : nil
@@ -375,7 +363,7 @@ struct SpeechTranscript {
             }
         }
         current = next
-        if utteranceFinal || !partial {
+        if utteranceFinal {
             boundary = true
             boundaryText = current
         }
