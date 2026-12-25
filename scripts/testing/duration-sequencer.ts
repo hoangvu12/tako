@@ -3,11 +3,11 @@ import path from "node:path";
 import type { Plugin } from "vite";
 import { BaseSequencer, type TestSpecification } from "vite-plus/test/node";
 
-import { E2E, hostE2eOnly, isPortableE2e } from "./host-e2e.ts";
+const E2E = /\.e2e\.test\.[cm]?[jt]s$/;
 
 // Vitest's --shard cuts equal-count slices; this balances them by recorded
 // seconds instead (slowest first, each to the shard with the least time so
-// far), and `--shard=n/8` on the same OS with the same TAKO_VITEST_E2E picks
+// far), and `--shard=n/8` on the same OS picks
 // the same files as that CI shard.
 export const SHARD_WEIGHTS_FILE = "scripts/testing/vitest-shard-weights.json";
 
@@ -90,8 +90,7 @@ export class DurationSequencer extends BaseSequencer {
     // One line per run, so a CI log shows the weights were applied. If most
     // weighted files go unmatched (a path-key mismatch on some platform), the
     // shards fall back toward equal file counts: annotate, but run the tests.
-    const hostOnly = hostE2eOnly();
-    const listed = Object.keys(weights).filter((key) => !(hostOnly && isPortableE2e(key))).length;
+    const listed = Object.keys(weights).length;
     const found = keys.filter((key) => Object.hasOwn(weights, key)).length;
     this.ctx.logger.log(
       `duration-sequencer: shard ${shard.index}/${shard.count} runs ${mine.length} of ${files.length} files, ` +

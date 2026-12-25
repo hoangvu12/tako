@@ -140,7 +140,6 @@ jobs:
         env:
           CI: "true"
           TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
-          TAKO_VITEST_E2E: all
           TAKO_VITEST_WORKERS: "4"
         run: vp test run --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions
       - name: once more, what was red (the job stays red)
@@ -149,7 +148,6 @@ jobs:
         timeout-minutes: 6
         working-directory: src
         env:
-          TAKO_VITEST_E2E: all
           TAKO_VITEST_WORKERS: "4"
         run: |
           vp test run --last-failed --reporter=default
@@ -287,7 +285,6 @@ jobs:
         working-directory: src
         env:
           TAKO_TEST_SERVER_ENTRY: ${{ runner.temp }}/prefix/lib/node_modules/tako/dist-server/index.js
-          TAKO_VITEST_E2E: all
           TAKO_VITEST_WORKERS: "4"
         run: |
           test -f "$TAKO_TEST_SERVER_ENTRY"

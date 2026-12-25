@@ -44,7 +44,7 @@ pnpm package:linux # Ubuntu x64 .deb + AppImage; no Swift required
 
 To reproduce a failing CI test job, follow [Vitest shards](ci.md#vitest-shards).
 Use the job's checkout revision, OS, file filters, shard fraction, and
-`TAKO_VITEST_E2E` value; the same shard number alone does not select the same files.
+`TAKO_VITEST_SUBSET` value; the same shard number alone does not select the same files.
 
 For Ubuntu installation and real desktop checks, see [`docs/linux-desktop.md`](linux-desktop.md).
 

@@ -9,7 +9,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { BaseSequencer, type TestSequencerConstructor, type TestSpecification, type Vitest } from "vite-plus/test/node";
 import viteConfig from "../../vitest.config.ts";
 import { DurationSequencer, durationShards, SHARD_WEIGHTS_FILE, loadPlatformShardWeights, loadShardWeights, planShards, weightKey } from "./duration-sequencer.ts";
-import { isPortableE2e } from "./host-e2e.ts";
 import { buildWeights, mergePlatformWeights, parseVitestLog, RUNNER_PLATFORMS } from "./update-shard-weights.mjs";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -116,20 +115,10 @@ describe("vitest shard balance", () => {
 
   it("logs its split, and annotates a CI run whose weights match no files", async () => {
     vi.stubEnv("GITHUB_ACTIONS", "true");
-    // The Windows and macOS CI shards run this file with TAKO_VITEST_E2E=host.
-    vi.stubEnv("TAKO_VITEST_E2E", "");
     vi.stubEnv("TAKO_VITEST_SUBSET", "");
     const lines: string[] = [];
     await new DurationSequencer(context(2, 4, (line) => lines.push(line))).shard(specs(FILES));
     expect(lines).toEqual([expect.stringMatching(new RegExp(`^duration-sequencer: shard 2/4 runs \\d+ of ${FILES.length} files, ~\\d+s recorded; ${Object.keys(WEIGHTS).length} of ${Object.keys(WEIGHTS).length} weighted files found$`))]);
-
-    lines.length = 0;
-    vi.stubEnv("TAKO_VITEST_E2E", "host");
-    const hostFiles = FILES.filter((file) => !isPortableE2e(file));
-    const hostWeighted = Object.keys(WEIGHTS).filter((file) => !isPortableE2e(file)).length;
-    await new DurationSequencer(context(1, 4, (line) => lines.push(line))).shard(specs(hostFiles));
-    expect(lines).toEqual([expect.stringMatching(new RegExp(`; ${hostWeighted} of ${hostWeighted} weighted files found$`))]);
-    vi.stubEnv("TAKO_VITEST_E2E", "");
 
     lines.length = 0;
     const elsewhere = FILES.map((file) => ({ moduleId: path.join(ROOT, "..", "elsewhere", file) }) as TestSpecification);

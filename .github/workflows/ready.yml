@@ -88,7 +88,6 @@ jobs:
         working-directory: src
         env:
           BASE: ${{ inputs.base || 'origin/main' }}
-          TAKO_VITEST_E2E: all
           TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
           EVERY_TEST: ${{ inputs.every-test || github.event_name == 'workflow_dispatch' }}
           TAKO_VITEST_SUBSET: ${{ !inputs.every-test && github.event_name != 'workflow_dispatch' && 'changed' || '' }}
@@ -114,7 +113,6 @@ jobs:
         timeout-minutes: 6
         working-directory: src
         env:
-          TAKO_VITEST_E2E: all
           TAKO_VITEST_WORKERS: "4"
         run: |
           vp test run --last-failed --reporter=default
