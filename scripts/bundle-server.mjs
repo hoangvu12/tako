@@ -2,7 +2,7 @@ import { build, transform } from "esbuild";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
-import { builtName, DRAWING_FILES } from "../apps/server/designs/drawing-files.ts";
+import { builtName, FILES_ONLY_THE_SERVER_HAS } from "../apps/server/designs/drawing-files.ts";
 import { serverLocalePlugin } from "./server-locale-plugin.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -156,7 +156,7 @@ cpSync(join(server, extension), join(root, "dist-server", extension), { recursiv
 
 const designs = join(root, "dist-server", "designs");
 for (const folder of ["assets", "licenses"]) mkdirSync(join(designs, folder), { recursive: true });
-for (const file of DRAWING_FILES) copyFileSync(join(root, "node_modules", file), join(designs, "assets", builtName(file)));
+for (const file of FILES_ONLY_THE_SERVER_HAS) copyFileSync(join(root, "node_modules", file), join(designs, "assets", builtName(file)));
 for (const name of ["canvaskit", "taffy", "design-fonts", "design-icons", "image-encoders", "fontkit"]) copyFileSync(join(root, "third_party", name, "LICENSES.txt"), join(designs, "licenses", `${name}.txt`));
 
 // Pi loads this through its own jiti and supplies TypeBox. Inline our local

@@ -10,6 +10,7 @@ import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
 import { browserBundlePaths, browserBundleSpec } from "../apps/server/browser-bundle-release.ts";
+import { BUNDLED_FONTS } from "../packages/shared/design-drawing/fonts.ts";
 import { REAL_ENGINES } from "../apps/server/engine-guard.ts";
 import { pdfFixture } from "../apps/server/testing/pdf-fixture.ts";
 import { buildZip } from "../apps/server/testing/zip-fixture.ts";
@@ -60,7 +61,11 @@ const [port, webhookPort] = await freePorts(2);
 try {
   // A desktop install can live beneath a user's CommonJS package scope.
   writeFileSync(join(staging, "package.json"), '{"type":"commonjs"}\n');
-  cpSync(process.env.TAKO_SMOKE_DIST ?? join(root, "dist-server"), join(staging, "server"), { recursive: true });
+  const built = process.env.TAKO_SMOKE_DIST ?? join(root, "dist-server");
+  cpSync(built, join(staging, "server"), { recursive: true });
+  const pages = ["ui", "dist"].map((folder) => join(built, "..", folder)).find((folder) => existsSync(folder));
+  assert(pages, "The packaged server draws with files of the pages: build them first (vp build --config vite.config.ts)");
+  cpSync(pages, join(staging, "ui"), { recursive: true });
   if (browserBundle) cpSync(resolve(browserBundle), join(staging, "browser-engine"), { recursive: true });
 } catch (error) {
   for (const directory of [staging, home]) rmSync(directory, { recursive: true, force: true });
@@ -206,7 +211,7 @@ const wordFileWords = await packagedText("office-text", wordFile);
 const pictureProbe = join(staging, "server", "probe-picture-worker.mjs");
 writeFileSync(pictureProbe, [
   'import { Worker } from "node:worker_threads";',
-  'const design = { screens: ["s"], nodes: { s: { id: "s", type: "frame", width: 200, padding: 20, background: "#ffffff", children: ["t"] }, t: { id: "t", type: "text", text: "Tiếng Việt 🎉", fontFamily: "Geist", fonts: "geist-latin geist-vietnamese emoji" } } };',
+  `const design = { screens: ["s"], nodes: { s: { id: "s", type: "frame", width: 200, padding: 20, background: "#ffffff", children: ["t"] }, t: { id: "t", type: "text", text: "Tiếng Việt 🎉", fontFamily: "Geist", fonts: "${Object.keys(BUNDLED_FONTS).join(" ")}" } } };`,
   'const worker = new Worker(new URL("./designs/picture.worker.js", import.meta.url), { execArgv: [], env: {} });',
   'const timer = setTimeout(() => { void worker.terminate(); process.exitCode = 1; }, 30000);',
   'const jobs = [{ design, maxSide: 200, folder: "" }, ...["jpeg", "webp", "svg"].map((as) => ({ design, exports: { as, scale: 1, node: "s" }, folder: "" }))];',

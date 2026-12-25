@@ -250,6 +250,7 @@ jobs:
         id: packaged
         continue-on-error: true
         run: |
+          vp build --config vite.config.ts
           node scripts/clean-server-build.mjs
           node scripts/bundle-server.mjs
           node scripts/smoke-packaged-server.mjs
@@ -261,7 +262,6 @@ jobs:
       - name: build and pack
         working-directory: src
         run: |
-          vp build --config vite.config.ts
           node scripts/clean-server-build.mjs
           node scripts/bundle-server.mjs
           node --input-type=module -e "import { packCli } from './scripts/release-assets.ts'; console.log(packCli('release', process.argv[1]))" "${{ needs.prepare.outputs.version }}"
