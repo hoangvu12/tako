@@ -7,6 +7,7 @@ import { z } from "zod";
 import { listChanged } from "./list-changes.ts";
 import type { ConnectedAccount } from "../../packages/shared/connected-apps.ts";
 import { DATA_DIR } from "./config.ts";
+import { setAsideOrRefuse } from "./registry-file.ts";
 import { PASS, type RouteHandler } from "./routes/table.ts";
 
 const BOT_ID = /^[\w-]{1,80}$/;
@@ -34,6 +35,15 @@ export function readAccountChoices(dir = DATA_DIR): AccountChoices {
   }
 }
 
+export function accountChoicesToChange(dir: string): AccountChoices {
+  try {
+    return accountChoicesOrThrow(dir);
+  } catch {
+    setAsideOrRefuse(file(dir));
+    return { defaults: {}, bots: {} };
+  }
+}
+
 const listeners = new Set<() => void>();
 export function onAccountChoice(listener: () => void): () => void {
   listeners.add(listener);
@@ -51,7 +61,7 @@ export function writeAccountChoices(choices: AccountChoices, dir: string): void 
 
 /** Sets (or with null clears) the default for an app, or one bot's pick for it. */
 export function setAccountChoice(input: { slug: string; accountId: string | null; botId?: string | null }, dir = DATA_DIR): AccountChoices {
-  const choices = readAccountChoices(dir);
+  const choices = accountChoicesToChange(dir);
   const target = input.botId ? (choices.bots[input.botId] ??= {}) : choices.defaults;
   if (input.accountId) target[input.slug] = input.accountId;
   else delete target[input.slug];
@@ -62,7 +72,7 @@ export function setAccountChoice(input: { slug: string; accountId: string | null
 
 export function replaceBotAccounts(botId: string, accounts: Record<string, string>, dir = DATA_DIR): void {
   if (!Object.keys(accounts).length) return forgetBotAccounts(botId, dir);
-  const choices = readAccountChoices(dir);
+  const choices = accountChoicesToChange(dir);
   writeAccountChoices({ ...choices, bots: { ...choices.bots, [botId]: accounts } }, dir);
 }
 
