@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { memberAudience, TEAM_AUDIENCE } from "./audience.ts";
 import type { InstanceConfigMap, ProviderSnapshot } from "./contracts.ts";
-import { audienceHome } from "./engine-homes/layout.ts";
+import { audienceHomeKey, engineHomesRoot } from "./engine-homes/layout.ts";
 import { accountReadableFrom, engineLimitsFor, type EngineLimitInstance } from "./engine-limits.ts";
 import type { PlanProviderRow, PlanUsageReport } from "./plan-usage.ts";
 import { createEngineLimitsRoutes, ENGINE_LIMITS_GUEST } from "./routes/engine-limits.ts";
@@ -109,7 +109,7 @@ describe("usage limits a bot reads", () => {
 
 describe("a Team Cloud's audience rule", () => {
   const ada = memberAudience("ada"), bob = memberAudience("bob");
-  const adaHome = audienceHome(DATA, ada);
+  const adaHome = join(engineHomesRoot(DATA), audienceHomeKey(ada));
   const inHome: InstanceConfigMap[string] = { driver: "claudeAgent", config: { configDir: join(adaHome, ".claude") } };
   const inEnv: InstanceConfigMap[string] = { driver: "codex", environment: { CODEX_HOME: join(adaHome, ".codex") } };
   const inPeople: InstanceConfigMap[string] = { driver: "claudeAgent", config: { configDir: join(DATA, "people", "ada", "claude") } };
@@ -120,7 +120,7 @@ describe("a Team Cloud's audience rule", () => {
       expect(accountReadableFrom(entry, bob, DATA)).toBe(false);
       expect(accountReadableFrom(entry, TEAM_AUDIENCE, DATA)).toBe(false);
     }
-    const team: InstanceConfigMap[string] = { driver: "claudeAgent", config: { configDir: join(audienceHome(DATA, TEAM_AUDIENCE), ".claude") } };
+    const team: InstanceConfigMap[string] = { driver: "claudeAgent", config: { configDir: join(engineHomesRoot(DATA), audienceHomeKey(TEAM_AUDIENCE), ".claude") } };
     expect(accountReadableFrom(team, bob, DATA)).toBe(true);
     expect(accountReadableFrom({ driver: "claudeAgent" }, bob, DATA)).toBe(true);
     expect(accountReadableFrom(undefined, bob, DATA)).toBe(true);

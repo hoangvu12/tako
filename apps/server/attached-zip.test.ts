@@ -5,8 +5,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { withAttachedDocuments } from "./attached-documents.ts";
 import { plannedMembers, unpackAttachedZip, ZIP_LIMITS, ZipUnpackError } from "./attached-zip.ts";
-import { attachmentsForBox } from "./box-attachments.ts";
-import { boxUploadsDir } from "./bot-box/plan.ts";
 import { buildZip } from "./testing/zip-fixture.ts";
 
 const home = mkdtempSync(join(tmpdir(), "dusk-attached-zip-"));
@@ -69,20 +67,5 @@ describe("an attached zip", () => {
     const notZip = upload(Buffer.from("PK\x03\x04 this is not really a zip"));
     const result = await withAttachedDocuments(tag(notZip, "broken.zip"), { vision: false, imageRoom: 10, attachmentsDir, cacheDir });
     expect(result.text).toContain("[broken.zip could not be unpacked: it is not a zip this can open");
-  });
-
-  it("is shown to a boxed bot through the conversation's uploads folder", async () => {
-    const dataDir = join(home, "box-data");
-    const uploads = join(dataDir, "attachments");
-    const cwd = join(dataDir, "task-workspaces", "bot", "thread");
-    mkdirSync(uploads, { recursive: true });
-    mkdirSync(cwd, { recursive: true });
-    const zip = join(uploads, "5b1e0c3a-7d2f-4c1a-8b3e-999999999999.zip");
-    writeFileSync(zip, buildZip([{ name: "voice/take.txt", data: "take one" }]));
-    const text = await withAttachedDocuments(tag(zip, "voice.zip"), { vision: false, imageRoom: 10, attachmentsDir: uploads, cacheDir: join(dataDir, "attachment-text") });
-    const shown = boxUploadsDir(dataDir, "bot", "thread");
-    const boxed = attachmentsForBox(text.text, cwd, true, dataDir, uploads);
-    expect(boxed).toContain(`<attached-zip-files path="${join(shown, "5b1e0c3a-7d2f-4c1a-8b3e-999999999999.zip-files")}" name="voice.zip">`);
-    expect(readFileSync(join(shown, "5b1e0c3a-7d2f-4c1a-8b3e-999999999999.zip-files", "voice", "take.txt"), "utf8")).toBe("take one");
   });
 });

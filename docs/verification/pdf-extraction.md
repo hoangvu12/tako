@@ -3,8 +3,7 @@
 Run against disposable homes and loopback providers:
 
 ```sh
-pnpm exec vp test run apps/server/pdf-text.test.ts apps/server/document-reading.e2e.test.ts apps/server/routes/document-text.test.ts apps/server/app-skill-turns.e2e.test.ts apps/server/host/app-skills.test.ts apps/server/bot-box/box.test.ts
-pnpm exec vp test run apps/server/drivers/claude.test.ts -t 'assigned read-only skill mounts'
+pnpm exec vp test run apps/server/pdf-text.test.ts apps/server/document-reading.e2e.test.ts apps/server/routes/document-text.test.ts apps/server/app-skill-turns.e2e.test.ts apps/server/host/app-skills.test.ts
 pnpm exec vp test run apps/server/drivers/acp/shared-process.test.ts
 node scripts/bundle-server.mjs
 node scripts/smoke-packaged-server.mjs
@@ -46,14 +45,4 @@ no reachable `node_modules`. The desktop packaging policy puts the entire
 The library fixture creates a learned shared skill through bot tools, reads
 the exact path delivered to a teammate, updates it, rejects an old revision,
 and checks the next turn reads the updated file. Existing organization tests
-cover installing and updating packages. Exact per-conversation read-only mount
-tests exclude unassigned siblings and server settings, respect disabled or
-tampered skills and private shadows, and remove revoked assignments. A real
-fake-engine process restarts when its mount set changes, keeping the warm
-process when it does not. ACP process sharing also separates different
-read-only grants and restarts a persistent thread when they change.
-
-Native Linux bubblewrap execution remains unverified on this macOS host:
-the disposable Docker probe refused an unprivileged nested user namespace
-(`unshare: Operation not permitted`). No privileged container, host home,
-live VPS, real account or user document was used.
+cover installing and updating packages.

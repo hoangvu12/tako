@@ -825,7 +825,6 @@
   "chat.line.appAdded": "Đã thêm ứng dụng {name}",
   "chat.line.appUpdated": "Đã cập nhật ứng dụng {name}",
   "chat.line.appRemoved": "Đã gỡ ứng dụng {name}",
-  "chat.line.appOffline": "{name} không kết nối được",
   "chat.line.deviceOff": "{name} đang tắt hoặc ngủ",
   "chat.line.deviceLost": "Mất liên lạc với {name}",
   "chat.line.deviceLocked": "{name} đang khóa",

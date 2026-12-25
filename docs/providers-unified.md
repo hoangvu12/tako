@@ -101,7 +101,7 @@ dusk bot already has most of an engine: `apps/server/drivers/openai-chat.ts` (to
 
 - **Transports:** Chat Completions (most providers), Responses (OpenAI, ChatGPT plan, xAI), Anthropic Messages (Anthropic API keys, so they no longer need Claude Code), optionally Gemini native. This mirrors Hermes' `api_mode` split.
 - **Built-in coding tools:** read, write, edit (search/replace and apply_patch), list, glob, grep, shell with timeout and background output, web fetch and search. Exposed as `native:*` so the existing tool-selection rules keep working.
-- **Sandboxing and approvals:** the shell tool runs under the existing approval levels plus an OS sandbox (Seatbelt profile on macOS, bubblewrap on Linux, the bot box on cloud) with a workspace write scope, which replaces what Codex's sandbox and Claude Code's permission rules give today.
+- **Sandboxing and approvals:** the shell tool runs under the existing approval levels plus an OS sandbox (Seatbelt profile on macOS, bubblewrap on Linux) with a workspace write scope, which replaces what Codex's sandbox and Claude Code's permission rules give today.
 - **Context management:** compaction when the window fills (a summary turn), prompt caching where the provider supports it (Anthropic cache control, OpenAI automatic caching).
 - **Optional:** subagents (a tool that runs a child loop), checkpoints for undo.
 

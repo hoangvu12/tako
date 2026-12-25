@@ -2,7 +2,7 @@
 // workspace-write sandbox reads the whole disk (codex-cli 0.167).
 import { isAbsolute } from "node:path";
 
-import { under } from "../bot-box/plan.ts";
+import { under } from "../conversation-folders.ts";
 import { plainRecord } from "./codex-app-approval.ts";
 import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { CODEX_WORKSPACE_PROFILE, codexWorkspaceFilesystem, type EngineReadScope } from "./engine-read-scope.ts";
@@ -44,16 +44,7 @@ export interface CodexApprovalParams {
  * Codex has no narrower "edits only" sandbox, so a stray Edits value asks. With a read scope, Ask and Auto run in
  * dusk bot's own permission profile, which also hides the scope's paths from reads; Codex's legacy
  * workspace-write sandbox reads the whole disk. */
-export function namedApprovalParams(mode: Exclude<ApprovalMode, "custom">, scope?: EngineReadScope, codexConfig?: unknown, boxed = false): CodexApprovalParams {
-  // in the bot box Codex's own bubblewrap cannot start (the box's seccomp refuses mount, so it dies at "Failed to make /
-  // slave", first while reading AGENTS.md): the box is the sandbox, and Ask and Auto keep their approval policy
-  if (boxed && mode !== "full") {
-    const approvalsReviewer = mode === "auto" ? "auto_review" : "user";
-    return {
-      thread: { approvalPolicy: "on-request", approvalsReviewer, sandbox: "danger-full-access" },
-      turn: { approvalPolicy: "on-request", approvalsReviewer, sandboxPolicy: { type: "dangerFullAccess" } },
-    };
-  }
+export function namedApprovalParams(mode: Exclude<ApprovalMode, "custom">, scope?: EngineReadScope, codexConfig?: unknown): CodexApprovalParams {
   if (mode === "full") {
     return {
       thread: {

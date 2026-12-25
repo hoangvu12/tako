@@ -492,7 +492,6 @@
   "chat.line.appAdded": "A ajouté l'app {name}",
   "chat.line.appUpdated": "A mis à jour l'app {name}",
   "chat.line.appRemoved": "A retiré l'app {name}",
-  "chat.line.appOffline": "{name} ne s'est pas connecté",
   "chat.line.deviceOff": "{name} est éteint ou en veille",
   "chat.line.deviceLost": "Contact perdu avec {name}",
   "chat.line.deviceLocked": "{name} est verrouillé",

@@ -46,7 +46,6 @@
   "apps/server/drivers/antigravity.test.ts": {"spy": 9},
   "apps/server/drivers/chat-mcp-own-servers.test.ts": {"fake": 1},
   "apps/server/drivers/chat-mcp-tools.test.ts": {"fake": 1},
-  "apps/server/drivers/claude-box.test.ts": {"spy": 2},
   "apps/server/drivers/claude.test.ts": {"spy": 5},
   "apps/server/drivers/codex-app-server-pool.test.ts": {"fake": 1},
   "apps/server/drivers/codex-background-text.test.ts": {"fake": 1},

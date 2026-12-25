@@ -882,7 +882,6 @@
   "chat.line.appAdded": "Dodano aplikację {name}",
   "chat.line.appUpdated": "Zaktualizowano aplikację {name}",
   "chat.line.appRemoved": "Usunięto aplikację {name}",
-  "chat.line.appOffline": "{name}: brak połączenia",
   "chat.line.deviceOff": "{name}: wyłączony lub uśpiony",
   "chat.line.deviceLost": "Utracono połączenie: {name}",
   "chat.line.deviceLocked": "{name}: zablokowany",

@@ -82,8 +82,8 @@ describe("shared MCP config", () => {
     const { cfg, config } = fixture();
     cfg.mcpServers = { notes: { command: "definitely-not-a-real-program-xyz", args: [], env: {}, enabled: true } as never };
     const probe = vi.spyOn(probeModule, "probeMcpServer").mockResolvedValue({ ok: true, tools: [] });
-    await config.test("notes", { signal: new AbortController().signal, asBot: { id: "bot-1", cwd: "/tmp/bot-1" } });
-    expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { id: "bot-1", cwd: "/tmp/bot-1" } });
+    await config.test("notes", { signal: new AbortController().signal, asBot: { cwd: "/tmp/bot-1" } });
+    expect(probe.mock.calls[0]?.[3]).toMatchObject({ asBot: { cwd: "/tmp/bot-1" } });
     probe.mockRestore();
   });
 

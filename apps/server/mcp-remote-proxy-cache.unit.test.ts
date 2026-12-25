@@ -1,10 +1,10 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { RemoteMcpSpec } from "./contracts.ts";
 import { McpRpcError } from "./mcp-http.ts";
-import { RemoteMcpMetadataCache, remoteMcpCacheDirectory, remoteMcpCacheKey } from "./mcp-remote-proxy-cache.ts";
+import { RemoteMcpMetadataCache, remoteMcpCacheKey } from "./mcp-remote-proxy-cache.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
 const homes: string[] = [];
@@ -21,7 +21,7 @@ async function fixture() {
   homes.push(directory);
   const file = join(directory, `${remoteMcpCacheKey(spec, {})}.json`);
   const upstream = { initialize: vi.fn(async () => initialize), request: vi.fn(async (_method: string, _params: unknown): Promise<unknown> => listed("old")) };
-  const open = (target = spec, handshake = {}, identity?: string) => new RemoteMcpMetadataCache({ directory, spec: target, handshake, identity, closed: signal, ...upstream, changed: vi.fn() });
+  const open = (target = spec, handshake = {}) => new RemoteMcpMetadataCache({ directory, spec: target, handshake, closed: signal, ...upstream, changed: vi.fn() });
   const first = open();
   await request(first, "initialize");
   await request(first, "tools/list");
@@ -96,36 +96,5 @@ describe("remote MCP disk metadata", () => {
     gate.resolve();
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(existsSync(f.file)).toBe(false);
-  });
-
-  it("keys brokered servers by original identity across token rotation", async () => {
-    const f = await fixture();
-    const identity = remoteMcpCacheKey(spec, {});
-    const first = f.open({ ...spec, url: "http://127.0.0.1:1/b/token1/mcp", headers: {} }, {}, identity);
-    await request(first, "initialize");
-    await request(first, "tools/list");
-    const gate = deferred();
-    f.upstream.initialize.mockImplementation(async () => { await gate.promise; return initialize; });
-    const next = f.open({ ...spec, url: "http://127.0.0.1:1/b/token2/mcp", headers: {} }, {}, identity);
-    expect(await request(next, "initialize")).toEqual(initialize);
-    expect(await request(next, "tools/list")).toEqual(listed("old"));
-    gate.resolve();
-    expect(readdirSync(f.directory)).toHaveLength(2);
-  });
-
-  it("stores boxed metadata in its existing private engine home under the data root", () => {
-    expect(remoteMcpCacheDirectory("/data/remote-mcp-cache", "/data/engine-home")).toBe(join("/data/engine-home", "remote-mcp-cache"));
-    expect(remoteMcpCacheDirectory("/data/remote-mcp-cache", "/data/engine-homes/member-a")).toBe(join("/data/engine-homes/member-a", "remote-mcp-cache"));
-    expect(remoteMcpCacheDirectory("/data/remote-mcp-cache", "/home/person")).toBe("/data/remote-mcp-cache");
-  });
-
-  it.each([
-    ["/tmp/dusk-remote-cache-fixture", "/tmp/dusk-test-home-fixture"],
-    ["/tmp/custom-cache", "/tmp/engine-home"],
-    ["/data/remote-mcp-cache", "/data/person-home"],
-    ["/data/remote-mcp-cache", "/data/engine-homes-other/member-a"],
-    ["/data/remote-mcp-cache", "/data/remote-mcp-cache"],
-  ])("preserves the configured cache %s for home %s", (directory, home) => {
-    expect(remoteMcpCacheDirectory(directory, home)).toBe(directory);
   });
 });

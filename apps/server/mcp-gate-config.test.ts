@@ -1,6 +1,5 @@
 import { join } from "node:path";
 import { DATA_DIR } from "./config.ts";
-import { remoteMcpCacheIdentity, remoteMcpCacheKey } from "./mcp-remote-proxy-cache.ts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { customServerGate, gateServer, hasOwnResultBudget, mcpStdioServer, resultBudget, serverResultBudget } from "./mcp-gate-config.ts";
@@ -49,15 +48,6 @@ describe("result budget", () => {
 });
 
 describe("tool directory configuration", () => {
-  it("preserves the original cache identity through a brokered server spread and private env", () => {
-    const identity = remoteMcpCacheKey(remote, {});
-    const brokered = { ...remote, url: "http://127.0.0.1:18080/b/fixture/mcp-notes", headers: {}, [remoteMcpCacheIdentity]: identity };
-    const record = `DUSK_REMOTE_MCP_CONFIG_${"a".repeat(64)}`;
-    const proxy = mcpStdioServer({ ...brokered }, { configEnvName: record })!;
-    expect(JSON.parse(proxy.env![record]!)).toMatchObject({ DUSK_REMOTE_MCP_CACHE_ID: identity, DUSK_REMOTE_MCP_CACHE_DIR: join(DATA_DIR, "remote-mcp-cache") });
-    expect(JSON.stringify(proxy)).not.toContain("disposable-remote-token");
-  });
-
   it("asks the remote proxy for a directory only when the caller does", () => {
     expect(mcpStdioServer(remote)!.env).not.toHaveProperty("DUSK_REMOTE_MCP_DIRECTORY");
     const scope = { allow: ["mcp:whop:*"], deny: ["mcp:whop:payments_create"] };

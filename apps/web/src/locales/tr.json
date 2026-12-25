@@ -825,7 +825,6 @@
   "chat.line.appAdded": "{name} uygulaması eklendi",
   "chat.line.appUpdated": "{name} uygulaması güncellendi",
   "chat.line.appRemoved": "{name} uygulaması kaldırıldı",
-  "chat.line.appOffline": "{name} bağlanmadı",
   "chat.line.deviceOff": "{name} kapalı veya uykuda",
   "chat.line.deviceLost": "{name} ile bağlantı koptu",
   "chat.line.deviceLocked": "{name} kilitli",
