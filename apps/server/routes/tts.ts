@@ -1,3 +1,5 @@
+// The voice routes: whether a voice is ready, the provider's voices (searched, or one pasted by ID or link), adding an
+// ElevenLabs Voice Library voice to My Voices, speaking a line, and hearing speech with the first key that can listen. Scopes are keyed by path in apps/server/request-auth.ts.
 import type { AppConfig } from "../config.ts";
 import { KEY_IS_AWAY, anyKeyMustComeFromHome } from "../keys-away.ts";
 import { redactSecretsInText } from "../redact.ts";
