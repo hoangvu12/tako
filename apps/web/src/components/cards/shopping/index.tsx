@@ -77,7 +77,7 @@ function Rows({ products, openItem }: { products: Product[]; openItem(item: Card
       {(unfolded ? products : products.slice(0, ROWS.folded)).map((product) => (
         <ListRow key={product.id} onOpen={() => openItem(itemOf(product))} title={product.title} line={storeOf(product)}
           picture={<Photo src={product.photo} fit="whole" className="size-10 rounded-[6px] shadow-[0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_8%,transparent)]" />}>
-          {product.badge && <span dir="auto" className="max-w-24 truncate text-[12px] font-semibold leading-4">{product.badge}</span>}
+          {product.badge && <span dir="auto" className="max-w-28 truncate px-2 text-[12px] font-semibold leading-[22px]">{product.badge}</span>}
           <span className="tabular-nums">{priceText(product)}<OldPrice product={product} /></span>
         </ListRow>
       ))}
