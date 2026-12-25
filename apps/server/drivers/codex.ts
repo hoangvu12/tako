@@ -1612,7 +1612,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
     return { turnId };
   };
 
-  const versionOf = cliVersionReader(config.cli);
+  const versionOf = cliVersionReader(config.cli, config.cli === "codex"
+    ? "Tako can't find Codex on this computer. Install your own copy with npm install -g @openai/codex, then check again." : undefined);
   const snapshot = async (): Promise<ProviderSnapshot> => {
     const env = childEnv();
     const probe = await new Promise<ReturnType<typeof versionOf>>((resolve) => {

@@ -2563,6 +2563,7 @@
   "engineSetup.appCopy.title": "{name} is installed",
   "engineSetup.appCopy.description": "{name} works with its free models, so choose check again to load them. To use your own account instead, add your {name} API key in settings → API keys.",
   "engineSetup.standaloneDownloadNote": "About {mb} MB download. {app} checks it before installing.",
+  "engineSetup.codexOwnCopy": "{app} uses your own copy of Codex, and this computer has none. Install Codex to use it here.",
   "engineSetup.serverInstallDesc": "{app} installs {name} on the computer your bots run on. Sign-in follows.",
   "engineSetup.installFailed": "{name} couldn't be installed on the computer your bots run on. Try again in a moment.",
   "engineSetup.installProblem.network": "{name} couldn't download from Google. Check your connection, VPN or firewall, then try again.",
