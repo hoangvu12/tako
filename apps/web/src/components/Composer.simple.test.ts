@@ -202,7 +202,18 @@ describe("the Simple composer in a bot chat", () => {
     expect(ghost.querySelector(".composer-glyph-out")).not.toBeNull();
   });
 
-  it("lets go of a held Send when the send fails, and on its own after a send the server never answers", () => {
+  it("gives the words and a working Send back when the send fails", () => {
+    restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "hello", attachments: [] });
+    render({ bot });
+    click(sendButton());
+    expect(sendButton()!.disabled).toBe(true);
+    const sent = fixture.dispatch.mock.calls.map(([action]) => action).find((action) => action.type === "send")!;
+    flushSync(() => { sent.onError(); sent.onSettled(); });
+    expect(container.querySelector("textarea")!.value).toBe("hello");
+    expect(sendButton()!.disabled).toBe(false);
+  });
+
+  it("lets go of a held Send on its own after a send the server never answers", () => {
     vi.useFakeTimers();
     try {
       restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "hello", attachments: [] });
