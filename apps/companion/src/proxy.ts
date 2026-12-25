@@ -15,7 +15,7 @@ import {
   isCloudDesktopAccess,
   isMessageFileDownload,
 } from "../../server/device-link/companion-routes.ts";
-import { CompanionViewerRelay, requestTarget } from "./viewer-relay.ts";
+import { CompanionViewerRelay, handshakeHeaders, requestTarget } from "./viewer-relay.ts";
 import { createSseScrubber, isJson, scrub } from "./wire.ts";
 import { hasTokenPrefix } from "../../desktop/app-names.mjs";
 
@@ -69,7 +69,7 @@ function forwardHook(req: IncomingMessage, res: ServerResponse, port: number): v
 function hookHeaders(req: IncomingMessage): Record<string, string> {
   const kept: Record<string, string> = {};
   for (const name of ["content-type", "content-length", "user-agent", "idempotency-key", "x-webhook-id", "x-github-delivery", "webhook-id",
-    "x-github-event", "x-webhook-event", "x-event-type", "ce-type", "authorization", "x-tako-secret", "x-tako-mail-check"]) {
+    "x-github-event", "x-webhook-event", "x-event-type", "ce-type", "authorization", "x-tako-secret"]) {
     const value = req.headers[name];
     if (typeof value === "string") kept[name] = value;
   }
@@ -92,31 +92,17 @@ const MAX_JSON_BODY_BYTES = 32 * 1024 * 1024;
 
 /** Bounded: an unbounded read on an unauthenticated route is a
  * memory-exhaustion vector. */
-const readJson = (req: IncomingMessage, limit = 64 * 1024): Promise<Record<string, unknown>> =>
-  new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks: Buffer[] = [];
-    req.on("data", (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > limit) {
-        reject(new Error("body too large"));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on("error", reject);
-    req.on("end", () => {
-      const text = Buffer.concat(chunks).toString("utf8").trim();
-      if (!text) return resolve({});
-      try {
-        const parsed: unknown = JSON.parse(text);
-        resolve(parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {});
-      } catch {
-        reject(new Error("invalid JSON body"));
-      }
-    });
-  });
+const readJson = async (req: IncomingMessage): Promise<Record<string, unknown>> => {
+  const text = (await readBytes(req, 64 * 1024)).toString("utf8").trim();
+  if (!text) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("invalid JSON body");
+  }
+  return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+};
 
 const isPlainValue = (value: unknown): value is string | number | null | undefined =>
   value == null || typeof value === "string" || typeof value === "number";
@@ -142,6 +128,9 @@ const sendJson = (res: ServerResponse, status: number, body: unknown): void => {
   res.writeHead(status, { "content-type": "application/json", ...PRIVATE_RESPONSE_HEADERS, "content-length": Buffer.byteLength(text) });
   res.end(text);
 };
+
+const sendNoAnswer = (res: ServerResponse, timedOut: boolean): void =>
+  sendJson(res, timedOut ? 504 : 502, { error: timedOut ? "Tako did not respond" : "Tako is not running on this computer" });
 
 export function companionIdentityHeaders(authenticatedDeviceId?: string, mutationToken?: string): Record<string, string> {
   const out: Record<string, string> = {
@@ -297,14 +286,12 @@ function forwardMobile(req: IncomingMessage, res: ServerResponse, options: Proxy
     timedOut = true;
     upstream.destroy();
   }, proxyHeadersTimeoutMs(req.url ?? "", options.headersTimeoutMs));
-  deadline.unref?.();
+  deadline.unref();
   upstream.on("close", () => clearTimeout(deadline));
   upstream.on("error", () => {
     clearTimeout(deadline);
     if (res.destroyed || res.writableEnded) return;
-    sendJson(res, timedOut ? 504 : 502, {
-      error: timedOut ? "Tako did not respond" : "Tako is not running on this computer",
-    });
+    sendNoAnswer(res, timedOut);
   });
   res.on("close", () => {
     if (!res.writableEnded) upstream.destroy();
@@ -327,11 +314,8 @@ function upgradeMobile(req: IncomingMessage, socket: Duplex, head: Buffer, optio
     upgrade: String(req.headers.upgrade ?? "websocket"),
     connection: "Upgrade",
     ...remoteHeaders(req),
+    ...handshakeHeaders(req),
   };
-  for (const name of ["sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol", "sec-websocket-extensions"]) {
-    const value = req.headers[name];
-    if (value !== undefined) headers[name] = String(value);
-  }
   const writeHeaders = (harness: IncomingMessage, status: string, upgraded = true): void => {
     const lines = [`HTTP/1.1 ${status}`];
     if (upgraded) {
@@ -356,7 +340,7 @@ function upgradeMobile(req: IncomingMessage, socket: Duplex, head: Buffer, optio
     headers,
   });
   const deadline = setTimeout(() => upstream.destroy(), proxyHeadersTimeoutMs(req.url ?? "", options.headersTimeoutMs));
-  deadline.unref?.();
+  deadline.unref();
   upstream.on("upgrade", (harness, peer, harnessHead) => {
     clearTimeout(deadline);
     writeHeaders(harness, "101 Switching Protocols");
@@ -397,14 +381,12 @@ function harnessControlCheck(options: ProxyOptions) {
     const mutationToken = options.mutationToken?.();
     if (options.mutationToken && !mutationToken) return resolve(false);
     const body = JSON.stringify({ action: "check", controlLeaseId });
-    const headers: Record<string, string> = {
+    const headers = {
       accept: "application/json",
       "content-type": "application/json",
       "content-length": String(Buffer.byteLength(body)),
-      "x-tako-companion": "1",
-      "x-tako-companion-device": deviceId,
+      ...companionIdentityHeaders(deviceId, mutationToken ?? undefined),
     };
-    if (mutationToken) headers["x-tako-companion-auth"] = mutationToken;
     const request = httpRequest({
       hostname: "127.0.0.1",
       port: options.harnessPort,
@@ -453,7 +435,7 @@ async function admitMobile(options: ProxyOptions, admission: Admission, req: Inc
 
 export function createProxyHandler(options: ProxyOptions) {
   const admission = createMobileAdmission({ harnessPort: options.harnessPort });
-  const viewers = new CompanionViewerRelay({ checkControl: harnessControlCheck(options) });
+  const viewers = new CompanionViewerRelay(harnessControlCheck(options));
   const capabilityStreams = new Map<string, Set<() => void>>();
   const handle = function handle(req: IncomingMessage, res: ServerResponse): void {
     const target = requestTarget(req.url);
@@ -474,12 +456,6 @@ export function createProxyHandler(options: ProxyOptions) {
     }
 
     if (method === "POST" && path === "/api/mobile/redeem") {
-      if (!options.mobile) {
-        const authenticated = Boolean(options.authenticate(token));
-        return sendJson(res, authenticated ? 404 : 401, {
-          error: authenticated ? `no route: ${method} ${path}` : "pair this device from Remote access settings on the host computer",
-        });
-      }
       const now = Date.now();
       while (redeemCalls.length && redeemCalls[0] <= now - 60_000) redeemCalls.shift();
       if (redeemCalls.length >= 20) return sendJson(res, 429, { error: "too many mobile pairing attempts" });
@@ -681,7 +657,7 @@ export function createProxyHandler(options: ProxyOptions) {
             connection: "keep-alive",
             "x-accel-buffering": "no",
           });
-          res.flushHeaders?.();
+          res.flushHeaders();
           res.socket?.setNoDelay(true);
           // TCP keepalive, so a vanished phone cannot leave the desktop
           // indicator green on a half-open connection.
@@ -813,7 +789,7 @@ export function createProxyHandler(options: ProxyOptions) {
       timedOut = true;
       upstream.destroy(new Error("the harness sent no response headers"));
     }, headersTimeoutMs);
-    headersDeadline.unref?.();
+    headersDeadline.unref();
 
     upstream.on("error", () => {
       clearTimeout(headersDeadline);
@@ -823,13 +799,7 @@ export function createProxyHandler(options: ProxyOptions) {
         res.destroy();
         return;
       }
-      sendJson(
-        res,
-        timedOut ? 504 : 502,
-        timedOut
-          ? { error: "Tako did not respond" }
-          : { error: "Tako is not running on this computer" },
-      );
+      sendNoAnswer(res, timedOut);
     });
     req.pipe(upstream);
   };

@@ -86,19 +86,18 @@ function socketError(socket: Duplex, status: number, message: string): void {
   );
 }
 
-function websocketHeaders(req: IncomingMessage): Record<string, string> | null {
-  if (req.method !== "GET" || String(req.headers.upgrade ?? "").toLowerCase() !== "websocket") return null;
-  const headers: Record<string, string> = { connection: "Upgrade", upgrade: "websocket" };
-  for (const name of [
-    "sec-websocket-key",
-    "sec-websocket-version",
-    "sec-websocket-protocol",
-    "sec-websocket-extensions",
-  ]) {
+export function handshakeHeaders(req: IncomingMessage): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const name of ["sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol", "sec-websocket-extensions"]) {
     const value = req.headers[name];
     if (typeof value === "string") headers[name] = value;
   }
   return headers;
+}
+
+function websocketHeaders(req: IncomingMessage): Record<string, string> | null {
+  if (req.method !== "GET" || String(req.headers.upgrade ?? "").toLowerCase() !== "websocket") return null;
+  return { connection: "Upgrade", upgrade: "websocket", ...handshakeHeaders(req) };
 }
 
 function acceptUpgrade(socket: Duplex, response: IncomingMessage): void {
@@ -122,12 +121,12 @@ function acceptUpgrade(socket: Duplex, response: IncomingMessage): void {
 export class CompanionViewerRelay {
   readonly #sessions = new Map<string, ViewerSession>();
   readonly #upgrades = new Set<Duplex>();
-  readonly #checkControl?: ControlCheck;
+  readonly #checkControl: ControlCheck;
   readonly #checkMs: number;
 
-  constructor(options: { checkControl?: ControlCheck; checkIntervalMs?: number } = {}) {
-    this.#checkControl = options.checkControl;
-    this.#checkMs = options.checkIntervalMs ?? CONTROL_CHECK_MS;
+  constructor(checkControl: ControlCheck, checkMs = CONTROL_CHECK_MS) {
+    this.#checkControl = checkControl;
+    this.#checkMs = checkMs;
   }
 
   #prune(): void {
@@ -136,9 +135,7 @@ export class CompanionViewerRelay {
       if (session.expiresAt <= now) this.#remove(session);
     }
     while (this.#sessions.size >= MAX_SESSIONS) {
-      const oldest = this.#sessions.values().next().value as ViewerSession | undefined;
-      if (!oldest) break;
-      this.#remove(oldest);
+      this.#remove(this.#sessions.values().next().value!);
     }
   }
 
@@ -183,9 +180,9 @@ export class CompanionViewerRelay {
     if (!deviceId) throw new Error("the paired device has no viewer identity");
     // A Local VM viewer is bound to the control lease that asked for it, and
     // is closed the moment that lease stops holding the computer. Without a
-    // lease, or nothing to check it with, it is never handed out at all.
+    // lease it is never handed out at all.
     const localVm = join[2] === "local-computer";
-    if (localVm && (!controlLeaseId || !CONTROL_LEASE.test(controlLeaseId) || !this.#checkControl)) {
+    if (localVm && (!controlLeaseId || !CONTROL_LEASE.test(controlLeaseId))) {
       throw new Error("a Local VM viewer needs a control lease");
     }
 
@@ -202,20 +199,19 @@ export class CompanionViewerRelay {
     };
     this.#sessions.set(id, session);
     if (localVm) {
-      const check = this.#checkControl!;
       const lease = controlLeaseId!;
       let checking = false;
       session.watch = setInterval(() => {
         if (checking) return;
         checking = true;
-        check(deviceId, botId, lease)
+        this.#checkControl(deviceId, botId, lease)
           .catch(() => false)
           .then((owned) => {
             checking = false;
             if (!owned && this.#isActive(session)) this.#remove(session);
           });
       }, this.#checkMs);
-      session.watch.unref?.();
+      session.watch.unref();
     }
 
     const settings = new URLSearchParams(viewer.hash.slice(1));
@@ -233,7 +229,7 @@ export class CompanionViewerRelay {
     const match = incoming && VIEWER_PATH.exec(incoming.pathname);
     if (!match) return null;
     const session = this.#sessions.get(match[1]);
-    if (!session || session.deviceId !== device.id || session.expiresAt <= Date.now()) return null;
+    if (!session || session.deviceId !== device.id) return null;
     const suffix = match[2] || "/";
     let target: URL;
     try {
