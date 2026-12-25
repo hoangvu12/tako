@@ -10,8 +10,6 @@ export interface DeviceSpeakOptions {
   language?: string;
   /** 1 is the voice's normal pace. */
   rate?: number;
-  /** A Web Speech voiceURI or name picked on this device; native voices pick their own. */
-  voiceId?: string;
   onStart?: () => void;
 }
 
@@ -134,14 +132,13 @@ const speaking = new Set<SpeechSynthesisUtterance>();
 const pendingWeb = new Set<(result: DeviceSpeakResult) => void>();
 
 export const webSpeaker: DeviceSpeaker = {
-  speak(text, { language, rate = 1, voiceId, onStart } = {}) {
+  speak(text, { language, rate = 1, onStart } = {}) {
     const speech = synth();
     const value = text.trim();
     if (!speech || !value) return Promise.resolve(value ? "failed" : "done");
     return new Promise((resolve) => {
       const utterance = new window.SpeechSynthesisUtterance(value);
-      const voices = speech.getVoices();
-      const voice = (voiceId ? voices.find((one) => one.voiceURI === voiceId || one.name === voiceId) : undefined) ?? bestSystemVoice(voices, language);
+      const voice = bestSystemVoice(speech.getVoices(), language);
       if (voice) utterance.voice = voice;
       if (voice?.lang) utterance.lang = voice.lang;
       else if (language) utterance.lang = language;

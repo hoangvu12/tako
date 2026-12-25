@@ -48,16 +48,15 @@ export const MINT_RETRY_MS = [1_500, 4_000] as const;
 
 export type NoRoute = "server" | "computer";
 
-export function noRouteFix(remote: boolean): NoRoute {
-  return remote || typeof window === "undefined" || !window.duskDesktop || desktopShowsOtherServer() ? "server" : "computer";
+export function noRouteFix(): NoRoute {
+  return typeof window === "undefined" || !window.duskDesktop || desktopShowsOtherServer() ? "server" : "computer";
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const retryable = (cause: unknown) => !(cause instanceof ApiError && cause.status >= 400 && cause.status < 500);
 
-export function MobilePairingCard({ remote, direct, thisComputer }: {
-  remote: boolean;
+export function MobilePairingCard({ direct, thisComputer }: {
   thisComputer?: Pick<PhoneSetupController, "state" | "busy" | "act">;
   direct?: { onDone(): void };
 }) {
@@ -125,7 +124,7 @@ export function MobilePairingCard({ remote, direct, thisComputer }: {
     moved.current = false;
     void loadDevices(epoch);
     return () => { generation.current += 1; };
-  }, [loadDevices, remote]);
+  }, [loadDevices]);
 
   useRereadOn(["phones"], () => void loadDevices(generation.current));
 
@@ -185,7 +184,7 @@ export function MobilePairingCard({ remote, direct, thisComputer }: {
       setNow(Date.now());
     } catch (cause) {
       if (generation.current !== epoch) return;
-      setUnreachable(cause instanceof ApiError && cause.body?.code === "unreachable" ? noRouteFix(remote) : null);
+      setUnreachable(cause instanceof ApiError && cause.body?.code === "unreachable" ? noRouteFix() : null);
       setError(friendlyError(cause, t("settings.mobile.error")));
       haptic("error");
     } finally {
@@ -208,7 +207,7 @@ export function MobilePairingCard({ remote, direct, thisComputer }: {
 
   async function mint(): Promise<Offer> {
     const request: MobilePairingRequest = {};
-    const companion = remote ? null : companionBridge();
+    const companion = companionBridge();
     if (companion) {
       try {
         request.companion = (await companion.start()).endpoints;

@@ -37,17 +37,7 @@ export function openSettings(target: SettingsPane | AdvancedPage | keyof typeof 
 }
 
 export function modelsPageHere(): boolean {
-  return !phoneApp() && globalThis.window?.duskDesktop?.remoteClient?.active !== true;
-}
-
-const REMOTE_SECTIONS: readonly AppSettingsSection[] = ["appearance", "companion", "desktopWorkspaces", "looks", "voice", "updates", "about"];
-
-export function sectionHere(section: AppSettingsSection): boolean {
-  return globalThis.window?.duskDesktop?.remoteClient?.active !== true || REMOTE_SECTIONS.includes(section);
-}
-
-export function placeOpensHere({ target }: AppPlace): boolean {
-  return !phoneApp() && (target.kind === "apps" || sectionHere(target.kind === "bot" ? "bots" : target.section));
+  return !phoneApp();
 }
 
 export type SettingsBotTarget = { id: string; row: BotSettingsRow; nonce: number };

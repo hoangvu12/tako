@@ -6,13 +6,11 @@ afterEach(() => {
 });
 
 describe("the bridge that resets a switch's approval to Ask", () => {
-  it("is the desktop's own bridge, except on a paired desktop, where the host takes the switch", async () => {
+  it("is the desktop's own bridge, and none in a browser", async () => {
     const approvals = { setMode: vi.fn() };
     const { askResetBridge } = await import("./desktop");
     vi.stubGlobal("window", { duskDesktop: { approvals } });
     expect(askResetBridge()).toBe(approvals);
-    vi.stubGlobal("window", { duskDesktop: { approvals, remoteClient: { active: true } } });
-    expect(askResetBridge()).toBeUndefined();
     vi.stubGlobal("window", {});
     expect(askResetBridge()).toBeUndefined();
   });

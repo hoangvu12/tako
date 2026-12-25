@@ -109,12 +109,6 @@ const __APP_VERSION__: string;
     /** when this computer last went to sleep, in this app run, with a routine enabled here and keep awake while plugged in off */
     sleptAt?: number | null;
   }
-  interface DesktopRemoteClientState {
-    active: boolean;
-    endpoint?: string;
-    serverName?: string;
-    deviceId?: string;
-  }
 
   interface Window {
     duskDesktop?: {
@@ -204,12 +198,6 @@ const __APP_VERSION__: string;
        * desktop builds. `reason` completes "dusk bot wants to …". */
       requireUserPresence?(reason: string): Promise<boolean>;
       getCapabilities(): Promise<DesktopCapabilities>;
-      remoteClient?: {
-        active: boolean;
-        state(): Promise<DesktopRemoteClientState>;
-        pair(endpoint: string, code: string): Promise<DesktopRemoteClientState>;
-        disconnect(): Promise<DesktopRemoteClientState>;
-      };
       /** Keep this computer awake for scheduled routines; absent on remote
        * server pages and in older desktop builds. */
       routines?: {
@@ -277,7 +265,7 @@ const __APP_VERSION__: string;
       /** Relaunch the local desktop app through its normal shutdown cleanup. */
       relaunch?(): Promise<boolean>;
       /** This computer's own page only: hands the local server the desktop key again; false while the server is not ready, null when this window's page is not this computer's own server. */
-      ownerResync?(): Promise<boolean | null>;
+      ownerResync?(): Promise<boolean>;
       /** Copies an engine install command and opens a blank terminal. False
        * when no terminal could be launched; the clipboard still has it. */
       openInstallTerminal?(command: string): Promise<boolean>;

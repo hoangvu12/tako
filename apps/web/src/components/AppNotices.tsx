@@ -18,7 +18,6 @@ import { FirewallCard, useFirewallBlock } from "./FirewallNotice";
 
 export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { quiet?: boolean; viewer?: WelcomeViewer | null; now?: () => number }) {
   const { state, dispatch } = useStore();
-  const remote = window.duskDesktop?.remoteClient?.active === true;
   const local = localDesktopPage();
   const [closed, setClosed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -31,10 +30,10 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   // other AI tools here with memory or skills never brought in: the import, offered once
   const bring = useBringNotice();
   const welcomeCovers = useWelcomeOnScreen();
-  const firewall = useFirewallBlock(local && !remote && window.duskDesktop?.platform === "win32");
+  const firewall = useFirewallBlock(local && window.duskDesktop?.platform === "win32");
   const record = state.config?.onboarding;
   const waits = cornerPopupWaits(state, { quiet, idle: true, viewer, duringFirstChat: true }) || welcomeCovers;
-  const sleepOpen = local && !remote && !noticeSeen(record, ROUTINE_SLEEP_NOTICE);
+  const sleepOpen = local && !noticeSeen(record, ROUTINE_SLEEP_NOTICE);
   const routinesBridge = sleepOpen && window.duskDesktop?.routines?.keepAwakePluggedIn ? window.duskDesktop.routines : undefined;
   const [wake] = useRoutineWake(routinesBridge);
   const runsHere = <T extends { botId: string }>(rows: readonly T[]) => rows.filter((row) => !state.bots.find((bot) => bot.id === row.botId)?.device);

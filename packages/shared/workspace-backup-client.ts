@@ -16,7 +16,6 @@ export const WORKSPACE_BACKUP_CLIENT_KEYS = [
   "duskbot.sidebarCollapsedSections.v1",
   "duskbot.sidebarSectionOrder.v1",
   "dusk-analytics-opt-out",
-  "duskbot.remote-voice.v1",
 ] as const;
 
 export type WorkspaceBackupClientState = Partial<Record<(typeof WORKSPACE_BACKUP_CLIENT_KEYS)[number], string>>;

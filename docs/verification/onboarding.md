@@ -89,8 +89,8 @@ What each first-run surface depends on, and how it was checked:
 
 | Who opens the app | What they get | Checked by |
 |---|---|---|
-| Desktop app, own server (full bridge, `remoteClient` present) | The current first run, decided without a new request | `apps/web/src/components/onboarding/WelcomeGate.test.ts`, `apps/web/src/components/onboarding/WelcomeFlow.test.ts` |
-| Hosted workspace opened inside the desktop app (reduced bridge, no `remoteClient`) | Treated like a browser: the server is asked | `apps/web/src/components/onboarding/WelcomeGate.test.ts` |
+| Desktop app, own server (full bridge, `app.ownPage` true) | The current first run, decided without a new request | `apps/web/src/components/onboarding/WelcomeGate.test.ts`, `apps/web/src/components/onboarding/WelcomeFlow.test.ts` |
+| Hosted workspace opened inside the desktop app (reduced bridge, `app.ownPage` false) | Treated like a browser: the server is asked | `apps/web/src/components/onboarding/WelcomeGate.test.ts` |
 | Browser, admin of a hosted workspace | The first screen only, with the shared-workspace line, then the chat | `apps/web/src/components/onboarding/WelcomeGate.test.ts`, `apps/web/src/components/onboarding/WelcomeFlow.test.ts`, `apps/web/src/lib/onboarding.test.ts` |
 | Browser, hosted member (no admin scope) | No welcome flow; one dismissible note kept in browser storage; no first-conversation spotlights | `apps/web/src/components/onboarding/WelcomeGate.test.ts` |
 | Browser, client-scope session on a server that is not hosted | Nothing new: the flow does not open itself (it could not be saved); Settings replay and spotlights as before | `apps/web/src/components/onboarding/WelcomeGate.test.ts`, `apps/web/src/lib/onboarding.test.ts` |

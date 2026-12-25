@@ -30,7 +30,6 @@ export const SAVED_NAMES = {
   "duskbot.rightSide.v1": "the person's choice",
   "duskbot.voiceCall.v1": "the person's choice",
   "duskbot.voice-input.v1": "the person's choice",
-  "duskbot.remote-voice.v1": "the person's choice",
   "duskbot.frameMeter": "the person's choice",
   "dusk.mobile.textSize": "the person's choice",
   "dusk.mobile.haptics": "the person's choice",

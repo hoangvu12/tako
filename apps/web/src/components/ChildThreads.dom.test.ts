@@ -14,7 +14,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 
 const { ConversationsCard } = await import("./bot-panel/ConversationsCard");
 const { BotConversations } = await import("./bot-panel/Conversations");
-const { ParentThread } = await import("./ChildThreads");
+const { ParentThreadShortcut } = await import("./ChildThreads");
 const { BotDmsCard } = await import("./BotDms");
 
 const task = (threadId: string, title: string, extra: Partial<Task> = {}): Task => ({ threadId, title, createdAt: 1, updatedAt: 1, ...extra });
@@ -105,23 +105,15 @@ describe("child threads", () => {
     expect(host.innerHTML).toBe("");
   });
 
-  it("links a child back to the thread that started it, wherever the child runs", () => {
-    show(createElement(ParentThread, { bot: { ...elsewhere, threadId: "count" }, drawLink: true }));
-    const link = host.querySelector('[data-parent-thread="plan"]')!;
-    expect(link.textContent).toBe("From #Plan the release");
-    click(link);
-    expect(switched()).toContainEqual({ type: "select", id: "helper" });
-  });
-
-  it("goes up to the thread that started this one on Alt+Left, with or without the link drawn", () => {
-    show(createElement(ParentThread, { bot: { ...elsewhere, threadId: "count" }, drawLink: false }));
+  it("goes up to the thread that started this one on Alt+Left, drawing nothing", () => {
+    show(createElement(ParentThreadShortcut, { bot: { ...elsewhere, threadId: "count" } }));
     expect(host.innerHTML).toBe("");
     expect(altLeft().defaultPrevented).toBe(true);
     expect(switched()).toEqual(toPlan);
   });
 
   it("leaves Alt+Left to a field that holds text, and to a thread nothing started", () => {
-    show(createElement(ParentThread, { bot: { ...elsewhere, threadId: "count" }, drawLink: false }));
+    show(createElement(ParentThreadShortcut, { bot: { ...elsewhere, threadId: "count" } }));
     const field = document.createElement("textarea");
     host.append(field);
     field.value = "half a sentence";
@@ -132,14 +124,12 @@ describe("child threads", () => {
     expect(switched()).toEqual(toPlan);
     field.remove();
     fixture.dispatch.mockReset();
-    show(createElement(ParentThread, { bot: ada, drawLink: false }));
+    show(createElement(ParentThreadShortcut, { bot: ada }));
     expect(altLeft().defaultPrevented).toBe(false);
     expect(switched()).toEqual([]);
   });
 
   it("leaves threads with no parent as they were", () => {
-    show(createElement(ParentThread, { bot: ada, drawLink: true }));
-    expect(host.innerHTML).toBe("");
     show(createElement(ConversationsCard, { bot: bot("two", "Two", [task("two-main", "Two"), task("two-side", "Side", { side: true })]) }));
     expect(host.querySelector("[data-fold-tree]")).toBeNull();
     expect(host.querySelectorAll("[data-conversation]")).toHaveLength(2);

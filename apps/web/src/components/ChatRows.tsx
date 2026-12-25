@@ -136,7 +136,7 @@ const Bubble = memo(function Bubble({
   onReply: (message: Message) => void;
 }) {
   const { botId, threadId, botName, voiceId, tts, localVoice, bots, mentionPeers, mentionPerson, focus, dispatch, bubbleStyle, conversational, canReact, openedAt, viewerPersonKey } = useChatRows(), busy = onRegenerate || versions ? use(ChatBusyContext) : false;
-  const remoteClient = window.duskDesktop?.remoteClient?.active === true, offline = useOtherDevice()?.offline, quoted = useQuotedMessage(threadId, message.replyToId, loadedReplyTarget), replyTarget = message.allowedRequest ? undefined : quoted;
+  const offline = useOtherDevice()?.offline, quoted = useQuotedMessage(threadId, message.replyToId, loadedReplyTarget), replyTarget = message.allowedRequest ? undefined : quoted;
   const peer = peerLine(message) ?? peerRequest(message, botId);
   const user = message.role === "user" && !peer;
   const speaker = user ? otherSpeaker(message, viewerPersonKey ?? null) : null;
@@ -159,10 +159,10 @@ const Bubble = memo(function Bubble({
     canSpeak: message.kind === "text" && !peer,
     onRegenerate: !busy && !offline ? onRegenerate : undefined,
     onTruncate: peer ? undefined : truncate,
-    pin: remoteClient || offline ? undefined : {
+    pin: offline ? undefined : {
       pinned,
       onToggle: () => dispatch({ type: "updateTask", botId, threadId, patch: { pinnedMessageId: pinned ? "" : message.id } }),
-    }, onStopSending: message.automation && !remoteClient && !offline ? () => void api("/api/proactive/stop", { method: "POST", body: JSON.stringify({ threadId, messageId: message.id }) }).catch(() => {}) : undefined,
+    }, onStopSending: message.automation && !offline ? () => void api("/api/proactive/stop", { method: "POST", body: JSON.stringify({ threadId, messageId: message.id }) }).catch(() => {}) : undefined,
   });
   noteMediaSizes(message.media);
   const attached = useMemo(() => splitMessageAttachments(message.attachments), [message.attachments]);
@@ -256,7 +256,7 @@ const Bubble = memo(function Bubble({
                 onEdit: !offline && !speaker && message.kind === "text" && !webhookView && !hasAttachments && !message.id.startsWith("optimistic-")
                   ? () => onStartEdit(message.id) : undefined,
                 onTruncate: !speaker ? truncate : undefined,
-                pin: remoteClient || offline ? undefined : { pinned, onToggle: togglePin },
+                pin: offline ? undefined : { pinned, onToggle: togglePin },
               }),
             ]}
           >

@@ -63,14 +63,6 @@ import {
   withPhoneSecretIdentity,
 } from "./phone-secret-identity.mjs";
 import { ensureSavedSecretsKey, savedSecretsKeyMessage } from "./saved-secrets-key.mjs";
-import {
-  desktopCompanionAccess,
-  desktopCompanionRendererArguments,
-  pairDesktopCompanion,
-  startDesktopCompanionRelay,
-  withDesktopCompanionAccess,
-  withoutDesktopCompanionAccess,
-} from "./desktop-companion-client.mjs";
 import { isKnownSkin, skinChrome, skinIsLight } from "./skin-overlay.cjs";
 import { createCredentialFile, dropRetiredCredentials, secureWorkspaceConfig } from "./secure-credentials.mjs";
 import capabilitiesModule from "./capabilities.cjs";
@@ -115,7 +107,6 @@ const localUi = process.env.DUSK_REMOTE_UI === "server" ? null : createLocalUi({
     let saved = [];
     // module-level state below this line is not initialised until main has run once
     try {
-      if (desktopRemoteAccess) return [];
       saved = environmentsState.environments.map((entry) => entry.origin);
     } catch {}
     return servedOrigins([...saved, ...visitedPlaces], [DEV_URL, rendererOrigin(), `http://127.0.0.1:${SERVER_PORT}`, `http://localhost:${SERVER_PORT}`]);
@@ -324,7 +315,7 @@ const serverSupervisor = createServerSupervisor({
   onExhausted() {
     slog("server recovery paused after repeated failures; quit and reopen to retry");
     serverFailure = "crashed";
-    if (app.isPackaged && !desktopRemoteAccess && showsLocalPage(mainWindow)) return void serverFailurePage(mainWindow);
+    if (app.isPackaged && showsLocalPage(mainWindow)) return void serverFailurePage(mainWindow);
     void offerRestart({ dialog, app });
   },
   log: slog,
@@ -354,8 +345,6 @@ async function stopUtilityServer(proc, timeoutMs = UTILITY_SERVER_STOP_TIMEOUT_M
 }
 let phoneSecretIdentity = null;
 let savedSecretsKey = null;
-let desktopRemoteAccess = null;
-let desktopCompanionRelay = null;
 
 const CREDENTIALS_FILE = path.join(app.getPath("userData"), "credentials.bin");
 
@@ -526,14 +515,6 @@ setCompanionLifecycleListener(({ expected, pid, code }) => {
   syncCompanionKeepAwake(false, false);
 });
 
-function installationDisplayName() {
-  const hostname = [...os.hostname()]
-    .filter((character) => character.codePointAt(0) >= 32 && character.codePointAt(0) !== 127)
-    .join("")
-    .trim();
-  return hostname.slice(0, 80) || "this computer";
-}
-
 // Everything the bug-report bundle needs: config is booleans only and the log is redacted, since it is pasted into public issues.
 async function gatherLogs(usageLog) {
   const serverStatus = await fetch(`http://127.0.0.1:${SERVER_PORT}/api/config`, {
@@ -578,7 +559,7 @@ function serverFailurePage(win, { starting = false } = {}) {
 
 /** Try again on the failure page: the server starts once more in this same app; the page comes back if it fails again. */
 function restartLocalServer(win) {
-  if (serverRestarting || serverReady || desktopRemoteAccess || !app.isPackaged) return serverRestarting;
+  if (serverRestarting || serverReady || !app.isPackaged) return serverRestarting;
   serverFailurePage(win, { starting: true });
   serverRestarting = startServerPackaged().catch((error) => {
     slog(`server restart failed: ${error?.message ?? error}`);
@@ -812,7 +793,7 @@ async function startDevServer() {
 }
 
 function rendererOrigin() {
-  return new URL(app.isPackaged || desktopRemoteAccess ? `http://127.0.0.1:${SERVER_PORT}` : DEV_URL).origin;
+  return new URL(app.isPackaged ? `http://127.0.0.1:${SERVER_PORT}` : DEV_URL).origin;
 }
 
 function confirmedRendererOrigin() {
@@ -1031,7 +1012,7 @@ function persistEnvironments(next, why = null) {
   environmentsStore.write(next);
   environmentsState = next;
   refreshApplicationMenu();
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setTitle(workspaceWindowTitle(environmentsState, desktopRemoteAccess));
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setTitle(workspaceWindowTitle(environmentsState));
   try { ownServers.refresh(); railChanged(); } catch {}
 }
 
@@ -1071,7 +1052,7 @@ function navigateMainWindow(url) {
 /** A page at this computer's address while its server isn't up: whatever else answers there (another install on the
  * same port) or nothing at all would stand in for it. */
 function localPageNeedsServer(url) {
-  if (!app.isPackaged || desktopRemoteAccess || serverReady) return false;
+  if (!app.isPackaged || serverReady) return false;
   try { return new URL(url).origin === rendererOrigin(); } catch { return false; }
 }
 
@@ -1267,7 +1248,7 @@ function newMainWindow(restored) {
       nodeIntegration: false,
       webviewTag: false,
       preload: path.join(__dirname, "preload.cjs"),
-      additionalArguments: [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess),
+      additionalArguments: [`--dusk-local-origin=${rendererOrigin()}`,
         "--dusk-current-local-origin=1",
         `--dusk-app-version=${app.getVersion()}`],
     },
@@ -1293,10 +1274,10 @@ function createWindow() {
       desktopTray.hide(win);
     }
   });
-  const title = () => workspaceWindowTitle(environmentsState, desktopRemoteAccess);
+  const title = () => workspaceWindowTitle(environmentsState);
   win.setTitle(title());
   win.webContents.on("page-title-updated", event => {
-    if (!desktopRemoteAccess && !activeEnvironment(environmentsState)) return;
+    if (!activeEnvironment(environmentsState)) return;
     event.preventDefault();
     win.setTitle(title());
   });
@@ -1442,10 +1423,8 @@ function createWindow() {
   }
 
   const remote = activeEnvironment(environmentsState);
-  if (!serverReady && (desktopRemoteAccess || (app.isPackaged && !remote))) serverUnavailableWindows.add(win);
-  if (desktopRemoteAccess) {
-    win.loadURL(serverReady ? `http://127.0.0.1:${SERVER_PORT}` : buildErrorPage({ reason: serverFailure, logDir: LOG_DIR, dark: appIsDark() }));
-  } else if (remote) {
+  if (!serverReady && app.isPackaged && !remote) serverUnavailableWindows.add(win);
+  if (remote) {
     void localUiReady.then(() => win.loadURL(remote.origin)).catch(() => {});
   } else if (app.isPackaged) {
     win.loadURL(serverReady ? `http://127.0.0.1:${SERVER_PORT}` : buildErrorPage({ reason: serverFailure, logDir: LOG_DIR, dark: appIsDark() }));
@@ -1494,10 +1473,7 @@ ipcMain.handle("desktop:save-file", localOnly("desktop:save-file", async (event,
     return choice.filePath;
   });
 }));
-ipcMain.handle("desktop:reveal-file", localOnly("desktop:reveal-file", async (_event, rawPath) => {
-  if (desktopRemoteAccess) throw new Error("That file is on the computer this app is connected to");
-  return revealInFolder(rawPath, { reveal: (target) => shell.showItemInFolder(target) });
-}));
+ipcMain.handle("desktop:reveal-file", localOnly("desktop:reveal-file", async (_event, rawPath) => revealInFolder(rawPath, { reveal: (target) => shell.showItemInFolder(target) })));
 ipcMain.handle("desktop:open-html", localOnly("desktop:open-html", (_event, source, name) => openHtmlCopy(source, name, { dir: path.join(app.getPath("userData"), "open-html"), open: (file) => shell.openPath(file) })));
 ipcMain.handle("desktop:open-logs", localOnly("desktop:open-logs", () => openLogsFolder(LOG_DIR, { open: (folder) => shell.openPath(folder) })));
 const startupThemeFile = () => path.join(app.getPath("userData"), "startup-theme.json");
@@ -1638,7 +1614,7 @@ ipcMain.handle("perm:open-settings", localOnly("perm:open-settings", (_event, pa
 
 ipcMain.handle("desktop:relaunch", localOnly("desktop:relaunch", (event) => {
   requireMainWindowSender(event);
-  relaunchAfterDesktopRemoteChange();
+  relaunchApp();
   return true;
 }));
 
@@ -1692,17 +1668,6 @@ ipcMain.handle("companion:revoke", localOnly("companion:revoke", (_event, device
   companionRevoke(deviceId).then(() => desktopCompanionState()),
 ));
 
-function publicDesktopRemoteState() {
-  return desktopRemoteAccess
-    ? {
-        active: true,
-        endpoint: desktopRemoteAccess.endpoint,
-        serverName: desktopRemoteAccess.serverName,
-        deviceId: desktopRemoteAccess.deviceId,
-      }
-    : { active: false };
-}
-
 function requireMainWindowSender(event) {
   const sender = BrowserWindow.fromWebContents(event.sender);
   if (!sender || sender !== mainWindow || sender.isDestroyed() ||
@@ -1711,7 +1676,7 @@ function requireMainWindowSender(event) {
   }
 }
 
-function relaunchAfterDesktopRemoteChange() {
+function relaunchApp() {
   if (desktopShutdownStarted) return;
   desktopShutdownStarted = true;
   const timer = setTimeout(() => {
@@ -1725,27 +1690,6 @@ function relaunchAfterDesktopRemoteChange() {
   }, 250);
   timer.unref?.();
 }
-
-ipcMain.handle("desktop-remote:state", () => publicDesktopRemoteState());
-ipcMain.handle("desktop-remote:pair", localOnly("desktop-remote:pair", async (event, endpoint, code) => {
-  requireMainWindowSender(event);
-  const access = await pairDesktopCompanion({
-    endpoint,
-    code,
-    deviceName: `${installationDisplayName()} desktop`,
-  });
-  await updateSecureCredentialDocument((credentials) => withDesktopCompanionAccess(credentials, access));
-  desktopRemoteAccess = access;
-  relaunchAfterDesktopRemoteChange();
-  return publicDesktopRemoteState();
-}));
-ipcMain.handle("desktop-remote:disconnect", localOnly("desktop-remote:disconnect", async (event) => {
-  requireMainWindowSender(event);
-  await updateSecureCredentialDocument(withoutDesktopCompanionAccess);
-  desktopRemoteAccess = null;
-  relaunchAfterDesktopRemoteChange();
-  return { active: false };
-}));
 
 const workspaceOnly = (handler) => (event, ...args) => {
   if (!workspaceSenderAllowed(event, mainWindow?.webContents, environmentsState, rendererOrigin(), [RECONNECT_PATH])) throw new Error("These controls are only available in the main desktop window");
@@ -1764,18 +1708,18 @@ const localServerRequest = async (route, init = {}) => {
 };
 const loginHandoff = createLoginHandoffClient();
 const handoff = what => loginHandoff.request(serverProc, what);
-const lastInput = watchTyping(() => (desktopRemoteAccess ? null : mainWindow));
+const lastInput = watchTyping(() => mainWindow);
 const ownServers = createOwnServers({ fetch: windowFetch, environments: () => environmentsState.environments, log: slog });
 const placeSync = { localRequest: localServerRequest, handoff, fetch: windowFetch, environments: () => environmentsState.environments, ownServers, log: slog };
 installConnectorSyncMain(placeSync);
 const settingsSyncMain = installSettingsSyncMain({ ...placeSync, saveSecret: saveSyncedSecret });
-if (!desktopRemoteAccess) installVaultCopyMain({ ...placeSync, ipcMain, isLocal: event => senderIsLocal(event), pageOrigin: activePageOrigin });
+installVaultCopyMain({ ...placeSync, ipcMain, isLocal: event => senderIsLocal(event), pageOrigin: activePageOrigin });
 trailMain = installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, logDir: LOG_DIR, writer: trailWriter, report: gatherLogs,
   accept: event => senderIsLocal(event) || Boolean(activePageOrigin(event)) });
 const railList = () => railPlaces({ saved: environmentsState });
 // The accounts sheet's page over the window (chrome-rail.mjs).
 const chromeRail = createChromeRail({ createView: options => new WebContentsView(options), preload: path.join(__dirname, "preload.cjs"), log: slog,
-  args: () => [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess), "--dusk-current-local-origin=1", `--dusk-app-version=${app.getVersion()}`],
+  args: () => [`--dusk-local-origin=${rendererOrigin()}`, "--dusk-current-local-origin=1", `--dusk-app-version=${app.getVersion()}`],
   url: () => `${rendererOrigin()}${CHROME_RAIL_PATH}` });
 chromeRail.install(ipcMain);
 function railChanged() { chromeRail.refresh(); rail.changed(); void localUi?.refresh(); }
@@ -1787,15 +1731,15 @@ const startFresh = createStartFresh({
     }
   },
   markLocal: () => markDesktopStartFresh(app.getPath("userData")),
-  relaunch: () => relaunchAfterDesktopRemoteChange(),
+  relaunch: relaunchApp,
   changed: view => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("start-fresh:changed", view); },
   log: slog,
 });
 const startFreshPage = (channel, handler) => (event, ...args) => {
-  if (desktopRemoteAccess || !ownPageAsking(event)) throw new Error(`${channel} is only available in this app's window`);
+  if (!ownPageAsking(event)) throw new Error(`${channel} is only available in this app's window`);
   return handler(...args);
 };
-ipcMain.handle("start-fresh:available", event => !desktopRemoteAccess && ownPageAsking(event));
+ipcMain.handle("start-fresh:available", ownPageAsking);
 ipcMain.handle("start-fresh:preview", startFreshPage("start-fresh:preview", () => startFresh.preview()));
 ipcMain.handle("start-fresh:run", startFreshPage("start-fresh:run", typed => startFresh.run(typeof typed === "string" ? typed : "")));
 ipcMain.handle("start-fresh:retry", startFreshPage("start-fresh:retry", () => startFresh.retry()));
@@ -1805,8 +1749,7 @@ const rail = installCloudRail({ ipcMain,
   trusted: event => chromeRail.owns(event) || senderIsLocal(event),
   targets: () => [mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null, { send: channel => chromeRail.send(channel), isDestroyed: () => false }],
   places: railList, open: id => workspaceMenuAction(() => switchEnvironment(id)), forget: id => forgetEnvironment(id, true),
-  add: { choices: () => ({ link: !desktopRemoteAccess, address: !desktopRemoteAccess }),
-    run: (choice, link) => (choice === "link" ? (link ? connectHostedWorkspace(link) : addServerFromClipboard()) : openWorkspaceSettings()) } });
+  add: (choice, link) => (choice === "link" ? (link ? connectHostedWorkspace(link) : addServerFromClipboard()) : openWorkspaceSettings()) });
 const desktopNotifications = installDesktopNotifications({ ipcMain, Notification, nativeImage, fetch: windowFetch, window: () => mainWindow, mayNotify: (contents, url) => appPermissions?.check(contents, "notifications", url, { isMainFrame: true }) === true, reveal: revealForLink, powerMonitor, openPlace: origin => workspaceMenuAction(() => switchEnvironment(origin === rendererOrigin() ? LOCAL_ID : environmentsState.environments.find(entry => entry.origin === origin)?.id)) });
 installBotsElsewhere({ ipcMain, guard: localWorkspaceOnly, places: () => placesElsewhere(environmentsState.environments),
   open: id => workspaceMenuAction(() => switchEnvironment(id)), chosen: placesChosen, log: slog,
@@ -1986,7 +1929,7 @@ app.whenReady().then(async () => {
   installServerSessions({ app, defaultSession: session.defaultSession, serverPort: () => SERVER_PORT,
     ownerToken: () => (!app.isPackaged || serverReady ? desktopMutationToken : null),
     // in development the page is Vite's, which proxies /api to the server child that holds this same token
-    uiPort: () => (app.isPackaged || desktopRemoteAccess ? null : Number(new URL(DEV_URL).port) || null) }); installOwnerResync({ ipcMain, localOnly, requireMainWindowSender, remote: () => Boolean(desktopRemoteAccess), ready: () => (serverReady && serverProc ? serverProc : null), resync: syncDesktopMutationToken, log: slog });
+    uiPort: () => (app.isPackaged ? null : Number(new URL(DEV_URL).port) || null) }); installOwnerResync({ ipcMain, localOnly, requireMainWindowSender, ready: () => (serverReady && serverProc ? serverProc : null), resync: syncDesktopMutationToken, log: slog });
   if (app.isPackaged) for (const scheme of ["duskbot", LEGACY.protocol]) app.setAsDefaultProtocolClient(scheme);
   // a packaged app keeps its bundle icon in the Dock, which macOS 26+ redraws for the dark, tinted and clear icon styles
   if (process.platform === "darwin" && !app.isPackaged) app.dock.setIcon(APP_ICON);
@@ -2002,7 +1945,6 @@ app.whenReady().then(async () => {
   secureCredentials = secureCredentialState.read();
   if (app.isPackaged) await ensurePhoneSecretIdentity();
   savedSecretsKey = await ensureSavedSecretsKey(() => secureCredentialState?.read() ?? secureCredentials, (derive) => updateSecureCredentialDocument(derive));
-  desktopRemoteAccess = desktopCompanionAccess(secureCredentials);
   startupTrace.mark("credentials");
   desktopPrefs = createDesktopPrefs(jsonFile(path.join(app.getPath("userData"), "desktop-prefs.json")));
   registerDesktopPrefs({ ipcMain, prefs: desktopPrefs, localConfig: jsonFile(path.join(desktopDataDir(), "config.json")).read,
@@ -2011,7 +1953,7 @@ app.whenReady().then(async () => {
       chromeRail.send("desktop-language:changed", language);
     },
     page: event => senderIsLocal(event) ? "local" : activePageOrigin(event) ? "server" : null });
-  talk.start({ globalShortcut, screen, prefs: desktopPrefs, remote: () => Boolean(desktopRemoteAccess), starting: () => !serverReady, localRequest: localServerRequest, dataDir: desktopDataDir });
+  talk.start({ globalShortcut, screen, prefs: desktopPrefs, starting: () => !serverReady, localRequest: localServerRequest, dataDir: desktopDataDir });
   ambientSurfaces.start(screen);
   pointAndChat.start({ screen, globalShortcut, powerMonitor, prefs: desktopPrefs });
   ownOriginSettled();
@@ -2024,22 +1966,8 @@ app.whenReady().then(async () => {
   }); if (app.isPackaged) appImageMenuEntry.sync(); if (!app.isPackaged) startDemoUpdates(); else startAppUpdates(createUpdateNotice({ request: localServerRequest, open: url => void shell.openExternal(url), memory: jsonFile(path.join(app.getPath("userData"), "update-notice.json")), held: noticePolicy().held, log: slog, notify: ({ title, body, click }) => { if (!Notification.isSupported()) return; const note = new Notification({ title, body }); note.on("click", click); note.show(); } }));
   session.defaultSession.setPermissionRequestHandler(appPermissions.request);
   session.defaultSession.setPermissionCheckHandler(appPermissions.check);
-  if (app.isPackaged && !desktopRemoteAccess) prepareMainWindow();
-  if (desktopRemoteAccess) {
-    try {
-      desktopCompanionRelay = await startDesktopCompanionRelay({
-        access: desktopRemoteAccess,
-        staticDir: app.isPackaged
-          ? path.join(process.resourcesPath, "ui")
-          : path.join(app.getAppPath(), "dist"),
-      });
-      SERVER_PORT = desktopCompanionRelay.port;
-      serverReady = true;
-    } catch (error) {
-      serverReady = false;
-      slog(`desktop companion relay failed: ${error?.message ?? error}`);
-    }
-  } else if (devOwnServerWanted(process.env, app.isPackaged)) {
+  if (app.isPackaged) prepareMainWindow();
+  if (devOwnServerWanted(process.env, app.isPackaged)) {
     if (!(await startDevServer())) {
       app.quit();
       return;
@@ -2051,7 +1979,7 @@ app.whenReady().then(async () => {
   }
   startupTrace.mark(serverReady ? "server" : "server-failed");
   if (desktopShutdownStarted) return;
-  if (!desktopRemoteAccess && serverReady && companionEnabledAtRest()) {
+  if (serverReady && companionEnabledAtRest()) {
     // Retries stop once the person turns the phone off, starts it by hand or quits.
     const wanted = () => !desktopShutdownStarted && companionEnabledAtRest() && !companionRunning();
     void autoStartCompanion({ start:() => startDesktopCompanion({ remember: false }), wanted, log: slog });
@@ -2098,7 +2026,7 @@ const appUpdatePage = event => Boolean(activePageOrigin(event)), localOrAppPage 
 function startDemoUpdates() {
   const flag = demoUpdateFlag(app.getPath("userData"));
   if (!fs.existsSync(flag)) return;
-  appUpdater = createDemoUpdater({ flag, relaunch: relaunchAfterDesktopRemoteChange, onState: tellAppUpdate }); appUpdateMode = "self";
+  appUpdater = createDemoUpdater({ flag, relaunch: relaunchApp, onState: tellAppUpdate }); appUpdateMode = "self";
   appUpdater.start();
 }
 function noticePolicy() { return createPolicyGuard({ bucket: () => storedBucket(path.join(app.getPath("userData"), "update-bucket.json")) }); }
@@ -2159,9 +2087,6 @@ app.on("before-quit", (e) => {
   const stoppingServer = browsersQuit.then(() => Promise.all([serverSupervisor.shutdown(), devServer?.stop() ?? true])).then((all) => all.every(Boolean));
   companionWake.stop();
   routineWake.stop();
-  try {
-    desktopCompanionRelay?.close?.();
-  } catch {}
   stopSpeech();
   const companionStopped = Promise.race([
     stopDesktopCompanion({ remember: false }).catch(() => {}),

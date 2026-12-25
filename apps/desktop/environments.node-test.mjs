@@ -152,10 +152,9 @@ test("native workspace choices use saved IDs and connect opens settings without 
   assert.equal(state.activeId, "cloud");
 });
 
-test("native window identity distinguishes hosted HTML, companion data, and the local workspace", () => {
+test("native window identity distinguishes hosted HTML and the local workspace", () => {
   const state = { environments: [{ id: "old", name: "Old team", origin: "https://old.example" }], activeId: "old" };
   assert.equal(env.workspaceWindowTitle(state), "Tako · Hosted: Old team (old.example)");
-  assert.equal(env.workspaceWindowTitle(state, { serverName: "Office", endpoint: "https://c-office.cloud.dusk.bot" }), "Tako · Connected to: Office (c-office.cloud.dusk.bot)");
   assert.equal(env.workspaceWindowTitle(env.withActive(state, "local")), "Tako");
 });
 

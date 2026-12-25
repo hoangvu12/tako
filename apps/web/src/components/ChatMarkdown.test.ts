@@ -846,24 +846,13 @@ describe("ChatMarkdown attachments", () => {
     const revealInFolder = vi.fn(async () => "shown" as const);
 
     it("offers Show in folder in the local desktop app, without printing the path", () => {
-      vi.stubGlobal("window", { duskDesktop: { revealInFolder, remoteClient: { active: false } } });
+      vi.stubGlobal("window", { duskDesktop: { revealInFolder } });
       try {
         const html = render(true);
         expect(html).toContain("This file is outside this chat&#x27;s working folder, so it can&#x27;t be saved from here");
         expect(html).not.toContain("the linked file is outside");
         expect(html).toContain("Show in folder");
         expect(html).not.toContain("<code");
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    });
-
-    it("shows the full path as selectable text to a remote client instead", () => {
-      vi.stubGlobal("window", { duskDesktop: { revealInFolder, remoteClient: { active: true } } });
-      try {
-        const html = render(true);
-        expect(html).not.toContain("Show in folder");
-        expect(html).toMatch(/<code[^>]*select-all[^>]*>C:\\Users\\Maus\\_draft\\ollama-gen\.js<\/code>/);
       } finally {
         vi.unstubAllGlobals();
       }
@@ -880,7 +869,7 @@ describe("ChatMarkdown attachments", () => {
     });
 
     it("leaves other failures alone", () => {
-      vi.stubGlobal("window", { duskDesktop: { revealInFolder, remoteClient: { active: false } } });
+      vi.stubGlobal("window", { duskDesktop: { revealInFolder } });
       try {
         const html = render(false);
         expect(html).toContain("the linked file is outside this conversation&#x27;s workspace");

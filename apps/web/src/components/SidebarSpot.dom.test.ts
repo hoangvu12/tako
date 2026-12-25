@@ -141,8 +141,8 @@ describe("the sidebar's update spot", () => {
     expect(spot()).toBeNull();
   });
 
-  it("offers the app's own restart on a client of another server, and is empty in a browser", async () => {
-    (window as unknown as { duskDesktop: unknown }).duskDesktop = { appUpdate: bridge, remoteClient: { active: true } };
+  it("offers the app's own restart in the desktop app, and is empty in a browser", async () => {
+    (window as unknown as { duskDesktop: unknown }).duskDesktop = { appUpdate: bridge };
     now = { ready: "0.2.7", available: "0.2.7", progress: null, mode: "self" };
     await mount();
     expect(spot()?.dataset.sidebarSpot).toBe("update");

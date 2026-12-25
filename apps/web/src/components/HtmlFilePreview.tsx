@@ -22,11 +22,8 @@ export function htmlPreviewDocument(source: string): string {
   return `<meta http-equiv="Content-Security-Policy" content="${HTML_PREVIEW_CSP}"><base target="_blank">${source}`;
 }
 
-/** The desktop app opens a copy of the page in this computer's default browser. Security: never on the web or in the
- * Cloud app, where a page would have to run on the app's own origin, nor while the window shows another computer. */
 export function htmlBrowserBridge(): ((source: string, name: string) => Promise<unknown>) | undefined {
-  const duskDesktop = typeof window === "undefined" ? undefined : window.duskDesktop;
-  return duskDesktop?.remoteClient?.active ? undefined : duskDesktop?.openHtmlInBrowser;
+  return typeof window === "undefined" ? undefined : window.duskDesktop?.openHtmlInBrowser;
 }
 
 export function useFilePreview(path: string, name: string, message?: MessageAttachmentContext) {

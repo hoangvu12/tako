@@ -31,7 +31,7 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
   const [making, setMaking] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ id: string; reason: string } | null>(null);
   const team = useTeamPeople();
-  useEffect(() => { if (!window.duskDesktop?.remoteClient?.active) prefetchBotDefaults(); }, []);
+  useEffect(() => prefetchBotDefaults(), []);
   const fail = (id: string, reason: string) => { setFailure({ id, reason }); dispatch({ type: "error", message: reason }); };
   const ask = (id: string | null) => { setConfirming(id); onDialog(id !== null); };
   // one click makes the bot, as Grok's create does; it is tuned afterwards in its settings
@@ -39,8 +39,6 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
     const ready = readyBot(id);
     if (!ready || making || state.botCreationPending) return;
     setFailure(null);
-    // a paired device may not read the host's New bot defaults the bot is filled from
-    if (window.duskDesktop?.remoteClient?.active) { dispatch({ type: "newBot", onCreated: onAdded, onError: (reason) => fail(id, reason) }); return; }
     setMaking(id);
     dispatch({ type: "botCreationPending", on: true });
     try {

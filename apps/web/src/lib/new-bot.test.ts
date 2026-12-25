@@ -141,21 +141,4 @@ describe("new bot", () => {
     expect(sent.at(-1)).toEqual({ type: "notice", notice: { kind: "note", botName: null,
       text: "Pixel will ask before acting. To let it act on this computer by itself, choose Decide for me in its settings." } });
   });
-
-  it("from a paired device, sends one request and leaves the defaults to the host", async () => {
-    vi.stubGlobal("window", { duskDesktop: { remoteClient: { active: true } } });
-    const { calls, request } = server();
-    const sent = await newBot(request, { section: "Sales" });
-    expect(calls).toEqual([{ method: "POST", path: "/api/bots", body: { greeting: false, section: "Sales" } },
-      { method: "POST", path: "/api/bots/created/intro", body: {} }]);
-    expect(sent.map((action) => action.type)).toEqual(["botAdded"]);
-  });
-
-  it("from a paired device, sends Create New Bot's name, look and colour in the one create request", async () => {
-    vi.stubGlobal("window", { duskDesktop: { remoteClient: { active: true } } });
-    const { calls, request } = server();
-    await newBot(request, { choices: { name: "Ada", color: "blue", look: "halo", body: "squat" } });
-    expect(calls).toEqual([{ method: "POST", path: "/api/bots", body: { greeting: false, name: "Ada", look: "halo", takoBody: "squat", settings: { color: "blue" } } },
-      { method: "POST", path: "/api/bots/created/intro", body: {} }]);
-  });
 });

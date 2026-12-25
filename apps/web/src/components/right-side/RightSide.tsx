@@ -96,7 +96,7 @@ function Strip({ tabs, front, bot, loading, chatId, expanded }: { tabs: SideTab[
       {bot && <PlusButton isFront={!front} />}
       <div style={noDragStyle} className="ms-auto flex shrink-0 items-center gap-2">
         <div className="flex w-9">
-          {front?.kind === "bot" && bot && !bot.fromIndex && !window.duskDesktop?.remoteClient?.active && <OnBotDevice of={bot}><PanelShareMenu bot={bot} /></OnBotDevice>}
+          {front?.kind === "bot" && bot && !bot.fromIndex && <OnBotDevice of={bot}><PanelShareMenu bot={bot} /></OnBotDevice>}
           {front && kindOf(front).expands(front) && (
             <button type="button" data-side-expand aria-pressed={expanded} aria-label={t(expanded ? "side.collapse" : "side.expand")} title={t(expanded ? "side.collapse" : "side.expand")}
               onClick={() => dispatch({ type: "expandSide", expanded: !expanded })} className={cn(roundButtonCls, "max-md:hidden")}>

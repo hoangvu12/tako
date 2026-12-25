@@ -125,7 +125,7 @@ person's own treg key saved, tested and removed, against a loopback stand-in
 for treg.
 
 The [desktop server connection smoke](desktop-server-connection.md) mounts the
-real Settings connection component in disposable Electron windows.
+real server switcher and Settings in disposable Electron windows.
 
 The [loading screen and tray smoke](startup-tray.md) checks the startup close
 button, hidden handoff, tray restore, and Quit in a disposable Electron profile.

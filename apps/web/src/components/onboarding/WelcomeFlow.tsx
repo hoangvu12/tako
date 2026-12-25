@@ -28,7 +28,7 @@ type Config = ReturnType<typeof useStore>["state"]["config"];
 async function nameFromComputer(config: Config, done: (config: NonNullable<Config>) => void): Promise<void> {
   const bridge = window.duskDesktop;
   if (!config || config.onboarding?.completedAt || config.profile?.name?.trim() || config.team) return;
-  if (!localDesktopPage() || bridge?.remoteClient?.active) return;
+  if (!localDesktopPage()) return;
   const name = await bridge?.desktopProfile?.systemName().catch(() => null);
   if (!name) return;
   try {
@@ -57,7 +57,7 @@ export function WelcomeFlow({
   record.current = state.config?.onboarding;
 
   const atNow = useRef<FunnelStep>("welcome");
-  const desktop = !embedded && localDesktopPage() && window.duskDesktop?.remoteClient?.active !== true;
+  const desktop = !embedded && localDesktopPage();
   const draft = useMemo(() => (keepsDraft ? readWelcomeDraft() : null), [keepsDraft]);
   useFreeWarmup(state.instances, desktop && !replay);
   const [notesLine, setNotesLine] = useState<string | null>(null);
@@ -68,7 +68,7 @@ export function WelcomeFlow({
   const resumedPast = useRef(Boolean(saved && saved !== "welcome"));
   if (!resumedPast.current && atNow.current === "welcome") aiFound.current = Boolean(tested && tested.state !== "failed") && !replay;
   const { skills, looked } = useSkillsHere();
-  const stepsWith = (found: typeof skills) => funnelSteps({ hello: window.duskDesktop?.remoteClient?.active !== true, aiFound: aiFound.current, skillsFound: found.length > 0 });
+  const stepsWith = (found: typeof skills) => funnelSteps({ aiFound: aiFound.current, skillsFound: found.length > 0 });
   const steps = stepsWith(skills);
 
   const [at, setAt] = useState<FunnelStep>(() => resumeBeat(steps, saved));
