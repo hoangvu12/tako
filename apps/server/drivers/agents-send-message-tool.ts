@@ -20,9 +20,9 @@ export const SEND_MESSAGE_TOOL_DEFINITION = {
     type: "object",
     additionalProperties: false,
     properties: {
-      text: { type: "string", minLength: 1, maxLength: SEND_MESSAGE_MAX },
+      text: { type: "string", maxLength: SEND_MESSAGE_MAX, description: "Left out, with end_turn: true: the turn ends and the person sees nothing." },
       end_turn: { type: "boolean", description: "true ends the turn right there, with no step after it: send it last, after any call it reports on. false while work or a result is still to come, so on an ack too, unless you only wait for what you already started." },
     },
-    required: ["text", "end_turn"],
+    required: ["end_turn"],
   },
 };

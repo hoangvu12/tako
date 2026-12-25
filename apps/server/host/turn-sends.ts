@@ -2,7 +2,7 @@ import type { ServerResponse } from "node:http";
 
 import type { RuntimeEvent } from "../contracts.ts";
 import { SEND_MESSAGE_PATH } from "../drivers/agents-send-message-tool.ts";
-import { sendCall, type SentMessage } from "../harness/status-calls.ts";
+import { endsTurn, type SentMessage } from "../harness/status-calls.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { PASS } from "../routes/table.ts";
 
@@ -41,8 +41,6 @@ export interface TurnSendsDeps {
 
 const fresh = (turnId: string | undefined, recovery: boolean): Turn =>
   ({ turnId, recovery, outcomes: [], privateText: "", endSent: false, sentAny: false, endArmed: false, heldForBackground: false, woken: false, startedItems: new Set(), interrupted: false });
-
-const endsTurn = (title: string | undefined, input: unknown) => { const send = sendCall(title, input); return send.kind === "send" && send.endTurn; };
 
 const replyStayedPrivate = (turn: Turn) => !turn.endArmed && !turn.endSent && turn.privateText.trim() !== "";
 
@@ -177,8 +175,11 @@ export function createTurnSends(deps: TurnSendsDeps) {
     async route(ctx: { method: string; path: string; res: ServerResponse; json: typeof sendJson; threadId: string; readBody: () => Promise<unknown> }): Promise<typeof PASS | void> {
       if (ctx.method !== "POST" || ctx.path !== SEND_MESSAGE_PATH) return PASS;
       const body = await ctx.readBody().catch(() => null) as Record<string, unknown> | null;
-      if (typeof body?.text !== "string" || !body.text.trim()) return void ctx.json(ctx.res, 400, { error: "text must be the message to send." });
-      return void ctx.json(ctx.res, 200, deliver(ctx.threadId, { text: body.text, endTurn: body.end_turn === true }));
+      const text = body?.text ?? "", endTurn = body?.end_turn === true;
+      if (typeof text !== "string" || (!text.trim() && !endTurn)) return void ctx.json(ctx.res, 400, { error: "text must be the message to send." });
+      if (text.trim()) return void ctx.json(ctx.res, 200, deliver(ctx.threadId, { text, endTurn }));
+      turnOf(ctx.threadId).endSent = true;
+      return void ctx.json(ctx.res, 200, { text: "Turn ended, nothing sent." });
     },
   };
 }

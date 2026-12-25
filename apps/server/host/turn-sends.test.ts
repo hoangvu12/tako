@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+import type { ServerResponse } from "node:http";
 import type { RuntimeEvent } from "../contracts.ts";
+import { SEND_MESSAGE_PATH } from "../drivers/agents-send-message-tool.ts";
 import { createTurnSends } from "./turn-sends.ts";
 
 const THREAD = "th";
@@ -106,6 +108,29 @@ describe("what a send_message call is told", () => {
   });
 });
 
+describe("a send_message call without text", () => {
+  const post = async (sends: ReturnType<typeof createTurnSends>, body: Record<string, unknown>) => {
+    const answers: unknown[] = [];
+    await sends.route({ method: "POST", path: SEND_MESSAGE_PATH, res: {} as ServerResponse, threadId: THREAD, readBody: async () => body, json: (_res, status, answer) => { answers.push([status, answer]); } });
+    return answers;
+  };
+
+  it.each([{ end_turn: true }, { text: " ", end_turn: true }])("ends the turn with nothing posted and no resume, on an engine that never reported the call: %j", async (body) => {
+    const { sends, published } = fixture();
+    sends.mark(started);
+    sends.privateText(THREAD, "One report is in, the other is still out.");
+    expect(await post(sends, body)).toEqual([[200, { text: "Turn ended, nothing sent." }]]);
+    expect(published).toEqual([]);
+    expect(sends.endedNeedingResume(THREAD, "codex")).toBe(false);
+  });
+
+  it("is refused when the turn goes on", async () => {
+    const { sends } = fixture();
+    sends.mark(started);
+    expect(await post(sends, { end_turn: false })).toEqual([[400, { error: "text must be the message to send." }]]);
+  });
+});
+
 describe("a send that ends its turn", () => {
   it("stops the engine at its next step and finishes the turn as one that ran to its end", () => {
     const { sends, interrupted } = fixture();
@@ -126,6 +151,17 @@ describe("a send that ends its turn", () => {
     const error = at({ type: "runtime.error", message: "interrupted" });
     expect(sends.isEndSendStopError(error)).toBe(true);
     expect(sends.mark(at({ type: "turn.completed", ok: false, stopReason: "interrupted" }))).toMatchObject({ type: "turn.completed", ok: true, stopReason: "end_turn" });
+  });
+
+  it.each([{ end_turn: true }, { text: " ", end_turn: true }])("stops the engine after a send that only ends the turn, and owes the person nothing: %j", (input) => {
+    const { sends, interrupted } = fixture();
+    sends.mark(started);
+    sends.privateText(THREAD, "One report is in, the other is still out.");
+    sends.mark(call("end", input));
+    sends.mark(call("end", input, true));
+    sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "Anything" }));
+    expect(interrupted).toEqual([THREAD]);
+    expect(sends.endedNeedingResume(THREAD, "codex")).toBe(false);
   });
 
   it("lets a call already running in the send's step finish, and stops the engine at its next step", () => {
@@ -274,6 +310,8 @@ describe("a send that ends its turn", () => {
     const { sends } = fixture();
     expect(sends.stopsAfterPostToolUse({ tool_name: "mcp__agents__send_message", tool_input: { text: "Done.", end_turn: true } })).toBe(true);
     expect(sends.stopsAfterPostToolUse({ tool_name: "mcp__agents__send_message", tool_input: { text: "On it." } })).toBe(false);
+    expect(sends.stopsAfterPostToolUse({ tool_name: "mcp__agents__send_message", tool_input: { end_turn: true } })).toBe(true);
+    expect(sends.stopsAfterPostToolUse({ tool_name: "mcp__agents__send_message", tool_input: { end_turn: false } })).toBe(false);
     expect(sends.stopsAfterPostToolUse({ tool_name: "Bash", tool_input: { text: "Done.", end_turn: true } })).toBe(false);
   });
 });
