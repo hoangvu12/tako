@@ -65,12 +65,25 @@ function htmlText(html: string): string {
   return decodeEntities(text);
 }
 
+const cellText = (html: string) => htmlText(html.replace(/<(?!\/?(?:br|p|div|script|style)\b)[^>]+>/gi, "")).replace(/\s+/g, " ").trim();
+
+function htmlTable(html: string): Block[] {
+  const caption = /<caption\b[^>]*>([\s\S]*?)<\/caption>/i.exec(html);
+  const rows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)(?=<\/tr>|<tr\b|<\/table>)/gi)]
+    .map(([, row]) => [...row!.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)(?=<\/t[hd]>|<t[hd]\b|$)/gi)].map(([, cell]) => cellText(cell!)))
+    .filter((row) => row.length);
+  return [...(caption ? [{ type: "paragraph" as const, text: cellText(caption[1]!) }] : []), ...(rows.length ? [{ type: "table" as const, rows }] : [])];
+}
+
+const htmlBlocks = (html: string): Block[] => html.split(/(<table\b[\s\S]*?<\/table>)/i)
+  .flatMap((part) => (/^<table\b/i.test(part) ? htmlTable(part) : markdownBlocks(htmlText(part))));
+
 export function documentBlocks(kind: DocumentKind, title: string, content: string): Block[] {
-  const body = kind === "sheet" ? [{ type: "table", rows: parseSheet(content) } as Block] : markdownBlocks(kind === "html" ? htmlText(content) : content);
+  const body = kind === "sheet" ? [{ type: "table", rows: parseSheet(content) } as Block] : kind === "html" ? htmlBlocks(content) : markdownBlocks(content);
   return body[0]?.type === "heading" && body[0].text === title ? body : [{ type: "heading", level: 1, text: title }, ...body];
 }
 
-/** The first table in a document, for a spreadsheet: a sheet's own rows, or a Markdown table. */
+/** The first table in a document, for a spreadsheet: a sheet's own rows, or a table in the text. */
 export function documentTable(kind: DocumentKind, content: string): string[][] | null {
   if (kind === "sheet") return parseSheet(content);
   const table = documentBlocks(kind, "", content).find((block) => block.type === "table");

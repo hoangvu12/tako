@@ -44,6 +44,20 @@ describe("a document as a file", () => {
     expect(body).toContain("<w:tbl>");
   });
 
+  it("keeps a web page's table a table, in a Word file and as a spreadsheet", async () => {
+    const page = { title: "Prices", kind: "html" as const, content: `<h1>Prices</h1><p>Per month.</p><table class="t"><caption>In euro</caption><thead><tr><th>Plan</th><th>Seats | places</th></tr></thead>
+      <tbody><tr><td><b>Small</b></td><td>12</td></tr><tr><td>Large<br>team</td><td>30</td></tr></tbody></table><p>Ask us for more.</p>` };
+    const word = await renderDocument(page, "docx", PRINTER);
+    if ("error" in word) throw new Error(word.error);
+    const body = unzip(word.bytes).get("word/document.xml")!;
+    const cells = [...body.matchAll(/<w:tc>.*?<w:t [^>]*>([^<]*)<\/w:t>/g)].map((cell) => cell[1]);
+    expect(cells).toEqual(["Plan", "Seats | places", "Small", "12", "Large team", "30"]);
+    for (const around of ["Per month.", "In euro", "Ask us for more."]) expect(body).toContain(around);
+    const csv = await renderDocument(page, "csv", PRINTER);
+    if ("error" in csv) throw new Error(csv.error);
+    expect(csv.bytes.toString("utf8")).toBe("Plan,Seats | places\r\nSmall,12\r\nLarge team,30");
+  });
+
   it("shows the codes a web page about HTML explains, instead of the signs they stand for", async () => {
     const made = await renderDocument({ title: "Escaping", kind: "html", content: "<p>Write &amp;lt; for a less-than sign, as in 1 &lt; 2 &ndash; always.</p>" }, "docx", PRINTER);
     if ("error" in made) throw new Error(made.error);
