@@ -368,7 +368,7 @@ export function usePhoneSetupController(): PhoneSetupController {
     setProvisioning(true);
     setSetupTimedOut(false);
     void openPairing(route, generation);
-  }, [flow.active, openPairing, state?.devices]);
+  }, [flow.active, flow.pairedDeviceName, openPairing, state?.devices]);
 
   // One OS check per pairing flow: it starts the flow, and Cancel or Done ends it, so the next flow asks again.
   const presence = useRef<"none" | "asking" | "granted">("none");

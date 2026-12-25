@@ -44,8 +44,8 @@ export function ServerPairingCard() {
   async function loadDevices() {
     try {
       const body = await api("/api/auth/sessions");
-      setDevices(body.sessions);
-      setCurrent(body.current);
+      setDevices(Array.isArray(body?.sessions) ? body.sessions : []);
+      setCurrent(typeof body?.current === "string" ? body.current : null);
       setSessionError(null);
     } catch (e) {
       setSessionError(t("remote.serverPairing.error", { error: friendlyError(e) }));

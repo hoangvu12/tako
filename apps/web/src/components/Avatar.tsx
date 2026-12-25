@@ -103,7 +103,7 @@ function TakoAvatarComponent(
         ref={inner}
         look={lookId}
         body={body}
-        colour={ink ?? MASCOT_INK[color]}
+        colour={ink ?? MASCOT_INK[color] ?? MASCOT_INK.green}
         eyes={faceInk ?? undefined}
         state={state}
         size={size}

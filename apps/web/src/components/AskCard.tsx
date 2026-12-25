@@ -382,7 +382,7 @@ export function returnFocusToComposer(): void {
 }
 
 export function focusComposerWhenShown(frames = 60): void {
-  if (window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
+  if (typeof requestAnimationFrame !== "function" || window.matchMedia?.("(hover: none) and (pointer: coarse)").matches) return;
   const attempt = (left: number) => requestAnimationFrame(() => {
     const input = document.querySelector<HTMLTextAreaElement>('[data-tour="composer"] textarea');
     const active = document.activeElement;
