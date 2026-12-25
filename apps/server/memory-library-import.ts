@@ -205,7 +205,7 @@ function insertItems(scope: Scope, items: readonly ImportItem[], ledger = false)
   const report: ImportReport = { inputs: items.length, mapped: 0, history: 0, quarantined: 0, skipped: 0, duplicates: 0 };
   for (const item of items) {
     const outcome = insertFact(scope, {
-      type: item.type, meta: item.name ? { name: item.name } : {}, text: redactSecretsInText(item.text), state: item.state, learnedAt: item.learnedAt, importKey: item.key,
+      type: item.type, meta: item.name ? { name: redactSecretsInText(item.name) } : {}, text: redactSecretsInText(item.text), state: item.state, learnedAt: item.learnedAt, importKey: item.key,
       writer: item.writerName ? { id: item.writerId ?? "", name: item.writerName } : null, source: "import", ...(item.messageId ? { messageId: item.messageId } : {}),
     }, { ledger });
     if (outcome.status === "known") report.duplicates++;

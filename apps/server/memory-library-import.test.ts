@@ -128,6 +128,14 @@ it("leaves what the person wants to hear about, and their promises, in the files
   expect(factsIn([botScope("scout")]).map((fact) => fact.text)).toEqual(["Kyoto with Sam"]);
 });
 
+it("masks a key in the title of imported notes", () => {
+  const key = `sk-ant-api03-${"a1B2".repeat(12)}`;
+  importMemoryText("quill", "memory/setup.md", `---\ntitle: Staging ${key}\n---\nDeploys on Fridays\n`, "2026-06-01");
+  const [fact] = factsIn([botScope("quill")], ["live", "quarantine"]);
+  expect(fact!.name).toContain("Staging");
+  expect(JSON.stringify(fact)).not.toContain(key);
+});
+
 it("masks a key inside imported notes", () => {
   const key = `sk-ant-api03-${"a1B2".repeat(12)}`;
   importMemoryText("quill", "memory/setup.md", `The staging key is ${key}\n`, "2026-06-01");
