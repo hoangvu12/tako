@@ -223,11 +223,7 @@ export class AppConnections {
     const key = this.key(name, server);
     let slot = this.slots.get(key);
     if (!slot) {
-      while (this.slots.size >= this.max) {
-        const oldest = [...this.slots.entries()].filter(([, open]) => open.running === 0).sort((a, b) => a[1].used - b[1].used)[0];
-        if (!oldest) break;
-        this.drop(oldest[0]);
-      }
+      this.closeIdleAbove(this.max - 1);
       const opening = this.open(server, {
         onNotification: (method) => {
           if (method === "notifications/tools/list_changed") {
@@ -248,6 +244,14 @@ export class AppConnections {
     return slot;
   }
 
+  private closeIdleAbove(count: number): void {
+    while (this.slots.size > count) {
+      const oldest = [...this.slots.entries()].filter(([, open]) => open.running === 0).sort((a, b) => a[1].used - b[1].used)[0];
+      if (!oldest) return;
+      this.drop(oldest[0]);
+    }
+  }
+
   private drop(key: string): void {
     const slot = this.slots.get(key);
     if (!slot) return;
@@ -260,6 +264,11 @@ export class AppConnections {
 
   /** A connection that failed (not a JSON-RPC error answer) is closed, so the next request opens a new one. */
   async request(name: string, server: McpServerSpec, method: string, params: unknown, signal: AbortSignal, extension = true): Promise<unknown> {
+    try { return await this.ask(name, server, method, params, signal, extension); }
+    finally { this.closeIdleAbove(this.max); }
+  }
+
+  private async ask(name: string, server: McpServerSpec, method: string, params: unknown, signal: AbortSignal, extension: boolean): Promise<unknown> {
     const key = this.key(name, server);
     const slot = this.slot(name, server, extension);
     slot.running++;
@@ -285,7 +294,7 @@ export class AppConnections {
       const cursors = new Set<string>();
       let cursor: string | undefined;
       for (let page = 0; page < TOOL_PAGES; page += 1) {
-        const result = await this.request(name, server, "tools/list", cursor === undefined ? {} : { cursor }, signal, extension);
+        const result = await this.ask(name, server, "tools/list", cursor === undefined ? {} : { cursor }, signal, extension);
         if (!isRecord(result) || !Array.isArray(result.tools)) throw new McpHttpError("protocol", "invalid tool list");
         for (const tool of result.tools) if (isRecord(tool) && typeof tool.name === "string" && tool.name) tools.push(tool);
         const next = result.nextCursor;
@@ -298,7 +307,7 @@ export class AppConnections {
       return tools;
     })();
     slot.tools = { at: this.now(), list };
-    void list.catch(() => { if (slot.tools?.list === list) delete slot.tools; });
+    void list.catch(() => { if (slot.tools?.list === list) delete slot.tools; }).finally(() => this.closeIdleAbove(this.max));
     return list;
   }
 
