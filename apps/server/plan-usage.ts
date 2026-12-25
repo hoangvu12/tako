@@ -413,7 +413,9 @@ async function fetchProviderForLogin(
   }
   if (outcome.kind === "rate_limit") {
     recordRateLimit(loginKey, outcome.retryAfterMs ?? null, now);
-    return cachedRowOr(outcome.row);
+    const row = cachedRowOr(outcome.row);
+    if (row.ok) lastGoodRows.set(loginKey, row);
+    return row;
   }
   if (outcome.kind === "transient") return cachedRowOr(outcome.row);
   return outcome.row;
@@ -554,13 +556,16 @@ async function fetchGrok(
   if (authRejected(credits.status) || (authRejected(billing.status) && !credits.ok)) {
     return { kind: "auth", row: errorRow(account, signInAgain("grok")) };
   }
-  if (credits.status === 429 && !billing.ok) {
-    return { kind: "rate_limit", retryAfterMs: credits.retryAfterMs, row: errorRow(account, rateLimitedError("grok")) };
+  const limited = credits.status === 429;
+  if (limited || credits.status === 0 || credits.status >= 500) {
+    const row = billing.ok ? okRow(account, parseGrokUsage(null, billing.body, settings.ok ? settings.body : undefined))
+      : errorRow(account, limited ? rateLimitedError("grok") : couldNotReach("grok"));
+    return { kind: limited ? "rate_limit" : "transient", retryAfterMs: credits.retryAfterMs, row };
   }
   const creditsBody = credits.ok ? credits.body : null;
   const billingBody = billing.ok && !authRejected(billing.status) ? billing.body : null;
   if (creditsBody === null && billingBody === null) {
-    const transient = credits.status === 0 || credits.status >= 500 || billing.status === 0 || billing.status >= 500;
+    const transient = billing.status === 0 || billing.status >= 500;
     return { kind: transient ? "transient" : "other", row: errorRow(account, transient ? couldNotReach("grok") : unexpectedUsage("grok")) };
   }
   const windows = parseGrokUsage(creditsBody, billingBody ?? undefined, settings.ok ? settings.body : undefined);

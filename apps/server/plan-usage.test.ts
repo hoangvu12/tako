@@ -537,6 +537,43 @@ describe("plan usage fetcher", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
+  it("keeps Grok's weekly reading while its credits check is limited and only billing answers", async () => {
+    let limited = false;
+    const fetchImpl = vi.fn<PlanFetch>(async (url) => {
+      if (url.includes("format=credits")) return limited ? jsonResponse({}, 429)
+        : jsonResponse({ config: { creditUsagePercent: 8, currentPeriod: { type: "WEEK", end: new Date(NOW + 86_400_000).toISOString() } } });
+      if (url.endsWith("/v1/settings")) return jsonResponse({});
+      return jsonResponse({ config: { creditUsagePercent: 40, currentPeriod: { type: "MONTH", end: new Date(NOW + 20 * 86_400_000).toISOString() } } });
+    });
+    const read = () => fetchPlanUsage([account("grok")], { fetch: fetchImpl, now: () => NOW, credentials: { read: () => ({ token: SECRET, accountId: null, expired: false }) } });
+    expect((await read()).providers[0]).toMatchObject({ ok: true, weekly: { usedPercent: 8 } });
+    limited = true;
+    expect((await read()).providers[0]).toMatchObject({ ok: true, weekly: { available: true, usedPercent: 8 } });
+  });
+
+  it("keeps Grok's weekly reading while its credits check fails and only billing answers", async () => {
+    let down = false;
+    const fetchImpl = vi.fn<PlanFetch>(async (url) => {
+      if (url.includes("format=credits")) return down ? jsonResponse({}, 503)
+        : jsonResponse({ config: { creditUsagePercent: 8, currentPeriod: { type: "WEEK", end: new Date(NOW + 86_400_000).toISOString() } } });
+      if (url.endsWith("/v1/settings")) return jsonResponse({});
+      return jsonResponse({ config: { creditUsagePercent: 40, currentPeriod: { type: "MONTH", end: new Date(NOW + 20 * 86_400_000).toISOString() } } });
+    });
+    const read = () => fetchPlanUsage([account("grok")], { fetch: fetchImpl, now: () => NOW, credentials: { read: () => ({ token: SECRET, accountId: null, expired: false }) } });
+    await read();
+    down = true;
+    expect((await read()).providers[0]).toMatchObject({ ok: true, weekly: { available: true, usedPercent: 8 } });
+  });
+
+  it("goes on showing Grok's billing reading while its credits check has been limited from the start", async () => {
+    const fetchImpl = vi.fn<PlanFetch>(async (url) => url.includes("format=credits") ? jsonResponse({}, 429)
+      : url.endsWith("/v1/settings") ? jsonResponse({})
+      : jsonResponse({ config: { creditUsagePercent: 40, currentPeriod: { type: "MONTH", end: new Date(NOW + 20 * 86_400_000).toISOString() } } }));
+    const read = (at: number) => fetchPlanUsage([account("grok")], { fetch: fetchImpl, now: () => at, credentials: { read: () => ({ token: SECRET, accountId: null, expired: false }) } });
+    await read(NOW);
+    expect((await read(NOW + 60_000)).providers[0]).toMatchObject({ ok: true, extra: [{ label: "Monthly", usedPercent: 40 }] });
+  });
+
   it("does not share the cache when GROK_HOME changes", async () => {
     const fetchImpl = vi.fn<PlanFetch>(async () => jsonResponse({
       five_hour: { utilization: 25, resets_at: "2026-09-26T12:00:00.000Z" },
