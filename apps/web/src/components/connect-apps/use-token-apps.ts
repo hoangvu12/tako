@@ -37,6 +37,8 @@ export function useTokenApps(): TokenApps {
   const [status, setStatus] = useState<TokenAppsStatus | null>(() => remembered.get(here) ?? null);
   const [device, setDevice] = useState<DeviceFlow | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const signIn = useRef(0);
+  const endSignIn = useCallback(() => { signIn.current += 1; clearTimeout(timer.current); }, []);
   const save = useCallback((next: TokenAppsStatus) => {
     // a server without this route answers something else: nothing is connected that way there
     const native = next?.native && typeof next.native === "object" ? Object.fromEntries(Object.entries(next.native).map(([id, ready]) => [id, ready === true])) : {};
@@ -50,8 +52,8 @@ export function useTokenApps(): TokenApps {
     (request("/api/app-tokens") as Promise<TokenAppsStatus>)
       .then((next) => { if (alive && next) save(next); })
       .catch(() => {});
-    return () => { alive = false; clearTimeout(timer.current); };
-  }, [request, save]);
+    return () => { alive = false; endSignIn(); };
+  }, [request, save, endSignIn]);
 
   useRereadOn(["connected-apps"], () => { (request("/api/app-tokens") as Promise<TokenAppsStatus>).then(save, () => {}); });
 
@@ -70,16 +72,18 @@ export function useTokenApps(): TokenApps {
     save(await request(`/api/app-tokens/accounts/${id}`, { method: "DELETE" }) as TokenAppsStatus);
   }, [request, save]);
 
-  const stopDevice = useCallback(() => { clearTimeout(timer.current); setDevice(null); }, []);
+  const stopDevice = useCallback(() => { endSignIn(); setDevice(null); }, [endSignIn]);
 
   const startDevice = useCallback(async (app: TokenAppId, replaces?: string) => {
-    clearTimeout(timer.current);
+    endSignIn();
+    const mine = signIn.current;
     let start: DeviceStart;
     try {
       start = await request(`/api/app-tokens/${app}/device`, { method: "POST", ...(replaces ? { body: JSON.stringify({ replaces }) } : {}) }) as DeviceStart;
     } catch (cause) {
       return message(cause);
     }
+    if (mine !== signIn.current) return null;
     setDevice({ app, start, state: "waiting" });
     // a browser sign-in has no code to read first: its page opens right away
     if (!start.userCode) void openExternalLink(start.verificationUrl);
@@ -88,6 +92,7 @@ export function useTokenApps(): TokenApps {
       let answer: DevicePoll;
       try { answer = await request(`/api/app-tokens/device/${start.handle}`) as DevicePoll; }
       catch { answer = { status: "waiting" }; }
+      if (mine !== signIn.current) return;
       if (answer.status === "connected") {
         setDevice(null);
         save(await request("/api/app-tokens") as TokenAppsStatus);
@@ -101,7 +106,7 @@ export function useTokenApps(): TokenApps {
     };
     timer.current = setTimeout(() => void poll(), start.interval * 1000);
     return null;
-  }, [request, save]);
+  }, [request, save, endSignIn]);
 
   return { status, accounts, connect, remove, device, startDevice, stopDevice };
 }

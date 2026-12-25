@@ -173,3 +173,26 @@ it("disconnecting the account that was being signed in again doesn't say the app
   expect(card().textContent).not.toContain("Acme");
   expect(card().querySelector("[data-guide-finished]")).toBeNull();
 });
+
+describe("a sign-in with a code, while Tako waits for it", () => {
+  const start = { handle: "h".repeat(32), userCode: "ABCD-EFGH", verificationUrl: "https://www.google.com/device", expiresIn: 1800, interval: 0.01 };
+  const pause = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
+
+  it("asks no more once cancelled, even when a check was already on its way", async () => {
+    let asked = 0;
+    let answer!: (poll: unknown) => void;
+    fixture.api.mockImplementation(async (path: string) => {
+      if (path === "/api/app-tokens/googledrive/device") return start;
+      if (path.startsWith("/api/app-tokens/device/")) { asked += 1; return new Promise((resolve) => { answer = resolve; }); }
+      return status({ googledrive: true });
+    });
+    await mount("googledrive");
+    await act(async () => { button("Sign in with Google Drive").click(); });
+    await pause();
+    await act(async () => { button("Cancel").click(); });
+    answer({ status: "waiting" });
+    await pause();
+    expect(asked).toBe(1);
+    expect(steps()).toEqual(["sign-in:current", "finish:next"]);
+  });
+});
