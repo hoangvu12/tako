@@ -10,8 +10,6 @@ export interface BotMoveLook {
   grok: GrokLook;
 }
 
-export const NOTHING: BotMoveLook = { bots: EMPTY_LOOK, grok: { files: [], bots: [] } };
-
 export async function lookForOtherBots(ms = BOTS_LOOK_TIME_BOX_MS, options: { downloads?: boolean } = {}): Promise<BotMoveLook & { incomplete: boolean }> {
   let incomplete = false;
   const unread = <T>(empty: T) => () => {

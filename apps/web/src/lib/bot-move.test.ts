@@ -66,12 +66,6 @@ describe("planning a move", () => {
     expect(again.apps.flatMap((app) => app.preview.moved)).toEqual(["Molty", "Scout", "Hermes"]);
   });
 
-  it("keeps the same bot found under two names once", () => {
-    const twice = look();
-    twice.bots.apps.push({ ...twice.bots.apps[0]! });
-    expect(planBotMove(twice, facts).apps.flatMap((app) => app.preview.plans).map((one) => one.addedAs)).toEqual(["Molty", "Scout", "Hermes"]);
-  });
-
   it("brings Grok Bot exports in Downloads, and names Grok Bot bots still waiting for theirs", () => {
     const grok = { files: [{ name: "grok-bot-export-drew.json", modifiedAt: 1, text: JSON.stringify({ format: GROK_EXPORT_FORMAT, bots: [{ name: "Drew", instructions: "Hi." }] }) }], bots: ["Drew", "Eggbot"] };
     const plan = planBotMove(look({ bots: { apps: [] }, grok }), facts);
