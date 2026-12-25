@@ -65,12 +65,11 @@ const DEFAULT_MODELS: ModelCatalog = {
   default: "meta-llama/llama-3.3-70b-instruct",
   options: [
     { id: "meta-llama/llama-3.3-70b-instruct", label: "Llama 3.3 70B (OpenRouter)", custom: true },
-    { id: "llama-3.3-70b-versatile", label: "Llama 3.3 70B (Groq)", custom: true },
   ],
 };
 
 /** Groq's name for the same model; any other server's models are unknown until its /models answers. */
-const GROQ_MODELS: ModelCatalog = { default: "llama-3.3-70b-versatile", options: [DEFAULT_MODELS.options[1]!] };
+const GROQ_MODELS: ModelCatalog = { default: "llama-3.3-70b-versatile", options: [{ id: "llama-3.3-70b-versatile", label: "Llama 3.3 70B (Groq)", custom: true }] };
 const NO_MODELS: ModelCatalog = { default: "", options: [] };
 const seedFor = (url: string): ModelCatalog => isOpenRouterOrigin(url) ? DEFAULT_MODELS : url.startsWith("https://api.groq.com/") ? GROQ_MODELS : NO_MODELS;
 
