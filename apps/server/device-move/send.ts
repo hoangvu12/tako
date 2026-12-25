@@ -292,9 +292,11 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       store: { read: () => null, write: () => {} },
       bot,
     });
-    await engine.send();
+    const { result } = await engine.send();
     const gone = link.lost();
     if (gone) throw gone;
+    const noFiles = result.failed.find((failure) => failure.key === "files");
+    if (noFiles) throw new Error(noFiles.error);
     await sendFolder(bot, team, link, foldersOf(bot)).catch((error: unknown) => {
       if (error instanceof DeviceLinkError) throw error;
       console.warn(`device move: ${bot}'s files changed while they were copied: ${sentence(error)}`);
