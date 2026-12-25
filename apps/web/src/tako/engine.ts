@@ -7,7 +7,7 @@ import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks.t
 import { loadedMove, type MoveName } from "./moves/index.ts";
 import { between, createNonRepeatingPick, type Choices, type NonRepeatingPick } from "./pick.ts";
 import { REST } from "./puppet/rest.ts";
-import { redraw } from "./redraw.ts";
+import { patchToMarkup } from "./patch-to-markup.ts";
 import { blinkShows } from "./puppet/tako.ts";
 import { ANY_ROOM, FULL_TRAVEL, fitFor, shiftInRoom, type Fit, type Room } from "./room.ts";
 
@@ -191,7 +191,7 @@ function draw(live: Live) {
   live.drawnStanding = frame.key.outline === REST.outline;
   const shift = live.drawnStanding ? undefined : shiftInRoom(frame.key, takoBodyId(live.paint.body), live.fit, live.room);
   const markup = takoMarkup(frame, live.paint, live.node.id, shift);
-  if (markup !== live.drawn) redraw(live.node, live.drawn = markup);
+  if (markup !== live.drawn) patchToMarkup(live.node, live.drawn = markup);
   live.drawnAt = ticks;
   live.stale = false;
 }

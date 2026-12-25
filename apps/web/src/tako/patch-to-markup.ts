@@ -26,8 +26,7 @@ function carryParts(drawn: Element, next: Element): void {
   }
 }
 
-/** Leaves `node` holding exactly what `node.innerHTML = markup` would, changing only the attributes and parts that differ from what it holds. */
-export function redraw(node: SVGGElement, markup: string): void {
+export function patchToMarkup(node: SVGGElement, markup: string): void {
   const next = document.createElementNS(SVG, "g");
   next.innerHTML = markup;
   if (node.childNodes.length === next.childNodes.length) carryParts(node, next);
