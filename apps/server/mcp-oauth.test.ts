@@ -236,6 +236,16 @@ describe("McpOAuthManager tokens", () => {
     expect(await manager.accessToken("docs", mcp.url)).toBeNull();
   });
 
+  it("keeps a new sign-in that lands while the old one is still being signed out", async () => {
+    await signedIn();
+    oauth.options.beforeRevoke = async () => {
+      manager.adopt("docs", mcp.url, { url: mcp.url, state: "signed-in", tokens: { access: "newer" } }, () => true);
+    };
+    await manager.signOut("docs", mcp.url);
+    expect(oauth.counts.revoke).toBe(1);
+    expect(await manager.accessToken("docs", mcp.url)).toBe("newer");
+  });
+
   it("remembers a server that needs sign-in until it is forgotten", async () => {
     await setup();
     manager.markNeedsSignIn("docs", mcp.url);

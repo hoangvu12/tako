@@ -354,11 +354,12 @@ export class McpOAuthManager {
     this.cancel(name);
     const record = this.store.get(name, url);
     const token = record?.tokens?.refresh ?? record?.tokens?.access;
+    const client = record && this.recordClient(name, record);
+    this.store.delete(name);
     // a lent token is the holder's own: the holder revokes it when the sign-out reaches it (connector-sync)
     if (record?.revocationEndpoint && token && !record.lent) {
-      await postForm(record.revocationEndpoint, { token }, this.recordClient(name, record) ?? undefined).catch(() => undefined);
+      await postForm(record.revocationEndpoint, { token }, client ?? undefined).catch(() => undefined);
     }
-    this.store.delete(name);
   }
 
   forget(name: string): void {
