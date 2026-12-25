@@ -50,8 +50,13 @@ export class MessengerSecretStore {
     try { return this.key.get(); } catch { return null; }
   }
 
-  ready(): boolean {
+  hasKey(): boolean {
     return this.keyValue() !== null;
+  }
+
+  ready(): boolean {
+    if (!this.hasKey()) return false;
+    try { this.read(); return true; } catch { return false; }
   }
 
   private read(): StoreFile {
@@ -60,8 +65,10 @@ export class MessengerSecretStore {
     if (key === null) return empty();
     let data = empty();
     if (existsSync(this.file)) {
+      let sealed: Buffer;
+      try { sealed = readFileSync(this.file); } catch { throw new MessengerSecretsUnavailable(); }
       try {
-        data = fileSchema.parse(withKnownPlatforms(JSON.parse(decryptBrowserState(readFileSync(this.file), key))));
+        data = fileSchema.parse(withKnownPlatforms(JSON.parse(decryptBrowserState(sealed, key))));
       } catch {
         try { renameSync(this.file, `${this.file}.unreadable-${Date.now()}`); } catch {}
         console.warn("Chat apps: the saved tokens file could not be opened; it was set aside and a new one started.");

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { listChanged } from "../list-changes.ts";
@@ -39,17 +39,31 @@ const MAX_OFFERS = 300;
 
 export class MessengerState {
   private readonly path: string;
-  private data: Data = { version: 1, conversations: {}, offsets: {}, knocks: [], offers: [], listening: [] };
+  private loaded: Data | null = null;
 
   constructor(dataDir: string) {
     mkdirSync(dataDir, { recursive: true });
     this.path = join(dataDir, MESSENGER_STATE_FILE);
+  }
+
+  ready(): boolean {
+    try { return Boolean(this.data); } catch { return false; }
+  }
+
+  private get data(): Data {
+    return this.loaded ??= this.load();
+  }
+
+  private load(): Data {
+    const empty: Data = { version: 1, conversations: {}, offsets: {}, knocks: [], offers: [], listening: [] };
+    if (!existsSync(this.path)) return empty;
+    const text = readFileSync(this.path, "utf8");
     try {
-      this.data = schema.parse(currentRows(JSON.parse(readFileSync(this.path, "utf8"))));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
-      try { renameSync(this.path, `${this.path}.unreadable-${Date.now()}`); } catch {}
+      return schema.parse(currentRows(JSON.parse(text)));
+    } catch {
+      renameSync(this.path, `${this.path}.unreadable-${Date.now()}`);
       console.warn("Chat apps: the saved state could not be read. Starting empty.");
+      return empty;
     }
   }
 

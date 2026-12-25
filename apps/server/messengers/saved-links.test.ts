@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
@@ -38,6 +38,51 @@ describe("chat apps connected before", () => {
     state.setListening("telegram:nova:-5", true);
     expect(new MessengerState(dataDir).listens("telegram:nova:-5")).toBe(true);
     expect(JSON.parse(readFileSync(file, "utf8"))).not.toHaveProperty("pending");
+  });
+});
+
+describe("a disk that fails to read a file for a moment", () => {
+  function refuseReading(file: string): () => void {
+    renameSync(file, `${file}.kept`);
+    mkdirSync(file);
+    return () => { rmdirSync(file); renameSync(`${file}.kept`, file); };
+  }
+
+  it("keeps the saved tokens, and saves nothing over them meanwhile", () => {
+    const link = { botId: "nova", platform: "telegram" as const, token: "t".repeat(20), account: { id: "1", username: "nova", name: "Nova" }, allowed: [], connectedAt: 1 };
+    const open = () => new MessengerSecretStore({ dataDir, key: { get: () => KEY, peek: () => KEY } });
+    open().put(link);
+    const store = open();
+    const readAgain = refuseReading(join(dataDir, MESSENGER_SECRETS_FILE));
+    expect(store.ready()).toBe(false);
+    expect(() => store.put({ ...link, botId: "mira" })).toThrow("Try again in a moment");
+    readAgain();
+    expect(store.links()).toEqual([link]);
+  });
+
+  it.each([MESSENGER_SECRETS_FILE, MESSENGER_STATE_FILE])("answers on Telegram again, from where it stopped, once %s can be read", async (name) => {
+    const token = "7000001:AAH" + "x".repeat(32);
+    const fake = await startFakeTelegram({ token });
+    const rig = chatAppRig({ env: { TAKO_TELEGRAM_API_URL: fake.origin, TAKO_TELEGRAM_POLL_SECONDS: "0.05" } });
+    try {
+      await rig.host.connect(rig.bot.id, "telegram", token);
+      fake.message({ from: { id: 777, first_name: "Mallory" }, text: "hello" });
+      const file = join(rig.dataDir, MESSENGER_STATE_FILE);
+      const offset = () => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).offsets[rig.bot.id] : undefined);
+      await expect.poll(offset).toBeGreaterThan(0);
+      const readTo = offset();
+      await rig.host.stop();
+      const readAgain = refuseReading(join(rig.dataDir, name));
+      await rig.restart();
+      expect(rig.status("telegram").state).toBe("not_connected");
+      readAgain();
+      fake.calls.length = 0;
+      await expect.poll(() => rig.status("telegram").state, { timeout: 10_000 }).toBe("online");
+      expect(fake.sent("getUpdates")[0]!.params.offset).toBe(readTo);
+    } finally {
+      await rig.close();
+      await fake.close();
+    }
   });
 });
 

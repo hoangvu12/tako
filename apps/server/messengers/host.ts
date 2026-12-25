@@ -95,7 +95,8 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   const runtime = new Map<string, Runtime>();
   const channelNames = new Map<string, string>();
   const ownerChats = new Map<string, string>();
-  const link = (botId: string, platform: MessengerPlatform): MessengerLink | null => (secrets.ready() ? secrets.link(botId, platform) : null);
+  const ready = () => secrets.ready() && state.ready();
+  const link = (botId: string, platform: MessengerPlatform): MessengerLink | null => (ready() ? secrets.link(botId, platform) : null);
   const token = (platform: MessengerPlatform) => (botId: string) => link(botId, platform)?.token ?? null;
   const transports: Record<MessengerPlatform, MessengerTransport> = {
     telegram: hidingSecrets(createTelegramTransport(telegram, token("telegram"))),
@@ -270,6 +271,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
         ? "That isn't a Telegram bot token. BotFather gives one like 123456789:AA… when you create a bot with /newbot."
         : "That isn't a Discord bot token. Copy it from the Developer Portal, your app, Bot, Reset Token.");
     }
+    if (!ready()) throw new MessengerSecretsUnavailable();
     let account;
     try { account = platform === "telegram" ? await telegramMe(telegram, value) : await discordMe(discord, value); }
     catch (error) { throw platformError(platform, error); }
@@ -471,12 +473,12 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   let readyTimer: ReturnType<typeof setTimeout> | null = null;
   let stopReadyWait: (() => void) | null = null;
   function begin(): void {
-    if (!secrets.ready()) {
-      if (deps.key.onReady) {
+    if (!ready()) {
+      if (deps.key.onReady && !secrets.hasKey()) {
         if (!stopReadyWait) {
           stopReadyWait = deps.key.onReady(() => {
             stopReadyWait = null;
-            if (stopWatching && secrets.ready()) begin();
+            if (stopWatching && secrets.hasKey()) begin();
           });
         }
         return;
@@ -499,7 +501,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   return {
     routes,
     internal,
-    isEarlierThread: (threadId: string) => state.isEarlierThread(threadId),
+    isEarlierThread: (threadId: string) => state.ready() && state.isEarlierThread(threadId),
     connect,
     allow,
     disconnect,
@@ -519,7 +521,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     start(): void {
       if (stopWatching) return;
       stopWatching = deps.onStoreChange((change) => {
-        if (change.type === "thread.deleted" && change.threadId) bridge.forgetThread(change.threadId);
+        if (change.type === "thread.deleted" && change.threadId && state.ready()) bridge.forgetThread(change.threadId);
         if (change.type === "bot.left" && change.botId) leaveMoved(change.botId);
         if (change.type === "bot.deleted" && change.botId) {
           for (const platform of MESSENGER_PLATFORMS) if (link(change.botId, platform)) disconnect(change.botId, platform);

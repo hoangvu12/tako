@@ -193,8 +193,9 @@ export class SavedSecretStore {
     if (!key) throw new SavedSecretsUnavailable();
     let data: SavedFile = { version: 1, secrets: [] };
     if (existsSync(this.file)) {
+      const sealed = readFileSync(this.file);
       try {
-        data = fileSchema.parse(JSON.parse(decryptBrowserState(readFileSync(this.file), key)));
+        data = fileSchema.parse(JSON.parse(decryptBrowserState(sealed, key)));
       } catch {
         // A file this key cannot open is kept aside, never overwritten, and its contents are never logged.
         const aside = `${this.file}.unreadable-${this.now()}`;
