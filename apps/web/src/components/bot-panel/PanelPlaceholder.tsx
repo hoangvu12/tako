@@ -7,8 +7,6 @@ import { SIDE_PANEL_CLS } from "./side-panel";
 
 const bar = "block rounded-md bg-ink/[0.06] motion-safe:animate-pulse";
 
-/** The docked bot panel while the window loads: its frame and the shapes of what it will hold, never a guess at which
- * bot it will show. */
 export function PanelPlaceholder() {
   useEffect(() => {
     void PanelDetailsTab.preload().catch(() => {});

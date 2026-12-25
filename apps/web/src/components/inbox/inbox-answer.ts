@@ -6,10 +6,8 @@ import { t } from "@/lib/i18n";
 import { cardQuestions } from "../QuestionCard";
 import { senderLabel, subjectOf } from "./inbox-view";
 
-/** How a line is answered: by what it waits on the person for, else a reply to news that waits on one, or nothing but Done. */
 export type InboxAnswerKind = PersonWaitKind | "reply" | "none";
 
-/** The line as the chat shows it, so it answers here with the very card it asks with in the chat. */
 export const asMessage = (row: InboxRow): Message => ({
   id: row.id, role: "bot", kind: row.secret ? "secret" : row.signIn ? "signin" : row.connector ? "connector" : "options", text: row.text, at: row.at,
   ...(row.card ? { card: row.card } : {}), ...(row.secret ? { secret: row.secret } : {}), ...(row.signIn ? { signIn: row.signIn } : {}),
@@ -27,20 +25,17 @@ export function answerKindOf(row: InboxRow): InboxAnswerKind {
 
 const RECOMMENDED = /\s*[([]\s*recommended\s*[)\]]\s*$/i;
 
-/** A choice as offered, with the "(Recommended)" a bot writes after the one it would pick taken off as a mark. */
 export function recommendedOf(label: string): { label: string; recommended: boolean } {
   const bare = label.replace(RECOMMENDED, "");
   return bare && bare !== label ? { label: bare, recommended: true } : { label, recommended: false };
 }
 
-/** The one question a line asks when it asks just one; a set of several keeps the chat's own card with its tabs. */
 export function singleQuestion(row: InboxRow): AskQuestion | null {
   if (!row.card) return null;
   const questions = cardQuestions(row.card);
   return questions.length === 1 ? questions[0]! : null;
 }
 
-/** A question's choices on one line: "Small team (recommended) / Enterprise / Solo developer". */
 export function choicesLine(row: InboxRow): string | null {
   if (answerKindOf(row) !== "question") return null;
   const question = singleQuestion(row);
@@ -53,8 +48,6 @@ export function choicesLine(row: InboxRow): string | null {
 
 const firstLine = (text: string) => text.split("\n").map((line) => line.replace(/^[#>*\-\s]+/, "").trim()).find(Boolean) ?? "";
 
-/** What a line is about, in a few words: a question's short header or its first line, what an approval asks for, the
- * password or site asked for, else the first line of what it says. */
 export function headlineOf(row: InboxRow): string {
   if (row.secret) return row.secret.label;
   if (row.signIn) return t("inbox.headline.signIn", { site: row.signIn.site });
@@ -69,7 +62,6 @@ export function headlineOf(row: InboxRow): string {
   return firstLine(row.text) || subjectOf(row);
 }
 
-/** The muted line under the headline when there is more to say and no choices to show. */
 export function snippetOf(row: InboxRow): string | null {
   const text = row.text.replace(/\s+/g, " ").trim();
   const headline = headlineOf(row);
@@ -77,7 +69,6 @@ export function snippetOf(row: InboxRow): string | null {
   return text.startsWith(headline) ? text.slice(headline.length).trim() || null : text;
 }
 
-/** The search box keeps a line whose sender, conversation, headline, words or choices hold every word typed. */
 export function matchesSearch(row: InboxRow, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
@@ -85,7 +76,6 @@ export function matchesSearch(row: InboxRow, query: string): boolean {
   return words.every((word) => hay.includes(word));
 }
 
-/** Where the reading view goes once a line is answered: the next line down, else the one above, else back to the list. */
 export function nextAfter(ids: readonly string[], id: string): string | null {
   const at = ids.indexOf(id);
   const rest = ids.filter((one) => one !== id);

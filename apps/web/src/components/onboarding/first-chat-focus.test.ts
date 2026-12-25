@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// The first run closes on the chat with the message box ready to type in, even when the chat is drawn a few frames
-// after the welcome goes, and never over a field the person has moved to.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { focusComposerWhenShown } from "../AskCard";
 

@@ -1,5 +1,4 @@
 
-/** Every state a bot's mark can be asked to show. */
 export const MARK_STATES = [
   "idle", "listening", "thinking", "streaming", "searching", "reading", "working", "coding", "running",
   "computing", "controlling", "waiting", "blocked", "finished", "failed", "sleeping", "waking", "happy",

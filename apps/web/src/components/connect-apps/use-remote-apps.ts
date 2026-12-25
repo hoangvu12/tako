@@ -15,12 +15,10 @@ import { SIGN_IN_DEADLINE_MS, OFFER_RETRY_AFTER_MS, watchReturn } from "./sign-i
 import { friendlyError } from "@/lib/plain-error";
 
 let directory: Promise<DirectoryApp[]> | null = null;
-// kept across opens, so the window's first frame already has them
 let directoryApps: DirectoryApp[] | null = null;
 let directoryFailed = false;
 const serverLists = new Map<string, McpServerListing[]>();
 
-/** The vendors' own MCP servers the directory kept, read once per session. */
 function loadRemoteApps(): Promise<DirectoryApp[]> {
   directory ??= whenServerHas("connectorDirectory", () => api("/api/connectors/directory") as Promise<DirectoryAnswer>)
     .then((answer) => (directoryApps = (answer?.apps ?? []).filter((app) => app.source === "remote-mcp" && typeof app.url === "string")))
@@ -28,7 +26,6 @@ function loadRemoteApps(): Promise<DirectoryApp[]> {
   return directory;
 }
 
-/** Reads the directory and the MCP servers ahead of the window, for its first frame. */
 export function prefetchRemoteApps(): Promise<unknown> {
   return Promise.allSettled([
     loadRemoteApps(),
@@ -36,7 +33,6 @@ export function prefetchRemoteApps(): Promise<unknown> {
   ]);
 }
 
-/** The same endpoint: origin and path, a trailing slash either way. */
 export function sameEndpoint(a: string, b: string): boolean {
   try {
     const left = new URL(a), right = new URL(b);
@@ -49,7 +45,6 @@ export function sameEndpoint(a: string, b: string): boolean {
 
 const isServerOf = (app: DirectoryApp, server: McpServerListing) => isRemoteMcpListing(server) && server.type === "http" && sameEndpoint(server.url, app.url!);
 
-/** `linear`, then `linear-2`…: never an existing server's name. */
 export function freeServerName(id: string, servers: ReadonlyArray<{ name: string }>): string {
   const names = new Set(servers.map((server) => server.name));
   let name = id;
@@ -61,13 +56,10 @@ export function remoteConnection(app: DirectoryApp, server: RemoteMcpListing | u
   return server && appServerWorks(app, server) ? "connected" : "disconnected";
 }
 
-/** A turned-on entry whose sign-in is one to redo: it was signed in (an entry is turned on only once it is) and the
- * app refused it since, expired or revoked. Signing in again keeps its name, so every bot keeps its access. */
 export function needsReconnect(app: DirectoryApp, server: RemoteMcpListing): boolean {
   return app.auth === "oauth" && server.enabled && server.auth === "needs-sign-in";
 }
 
-/** One of the app's entries, as its page lists it. */
 export interface RemoteAccount {
   name: string;
   account?: string;
@@ -79,25 +71,17 @@ export interface RemoteSignIn { againTo?: string }
 
 export interface RemoteApps {
   apps: DirectoryApp[];
-  /** The directory and the servers have answered (or failed): the list will not grow on its own any more. */
   settled: boolean;
-  /** Apps signing in right now, each on its own: one slow sign-in never holds another row. */
   busy: Record<string, RemoteSignIn>;
-  /** Sign-ins the person came back from without finishing, or that were given up: their row says Retry, and Connect
-   * starts a fresh sign-in in place of the one still out. */
   stalled: Record<string, true>;
   error: string | null;
   clearError: () => void;
   connection: (id: string) => Connection;
-  /** Each entry the app has, the first one added first. */
   accounts: (id: string) => RemoteAccount[];
-  /** The app's entry to sign in to again, when none of its entries works any more. */
   toReconnect: (id: string) => RemoteAccount | undefined;
   appServerNames: ReadonlySet<string>;
-  /** Signs in: `server` again to that entry, `account` to a new entry of its own named so, else to the app's entry. */
   connect: (app: DirectoryApp, target?: { server?: string; account?: string }) => Promise<void>;
   disconnect: (server: string) => Promise<void>;
-  /** Stops the app's sign-in where it is and puts its row back to Connect. */
   cancel: (id: string) => void;
 }
 
@@ -131,7 +115,6 @@ export function useRemoteApps(): RemoteApps {
 
   const serversOf = (app: DirectoryApp) => (servers ?? []).filter((server): server is RemoteMcpListing => isServerOf(app, server));
   const appServerNames = useMemo(() => new Set((servers ?? []).filter((server) => apps.some((app) => isServerOf(app, server))).map((server) => server.name)), [apps, servers]);
-  // the entry that answers for the app: one that works, else the first
   const serverOf = (app: DirectoryApp) => {
     const all = serversOf(app);
     return all.find((server) => remoteConnection(app, server) === "connected") ?? all[0];
@@ -159,8 +142,6 @@ export function useRemoteApps(): RemoteApps {
     mark(app.id, { againTo: target.server });
     stall(app.id, false);
     setError(null);
-    // left unfinished: back here a little while, the row offers Retry; a while longer, or past the link's life, it ends
-    // with a line to retry, never a spinner
     let gaveUp = false;
     const giveUp = () => { gaveUp = true; stall(app.id, true); controller.abort(); };
     const unwatch = watchReturn(giveUp);

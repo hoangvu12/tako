@@ -31,7 +31,6 @@ const webhook = { id: "hook-1", endpointId: "wh_abc", name: "Sales form leads", 
 let root: Root | null = null;
 let container: HTMLElement;
 const render = () => flushSync(() => root!.render(createElement(BotRoutines, { bot: scout })));
-/** The card, re-rendered from the store each time it changes, as the app's provider would. */
 function mount() {
   container = document.createElement("div");
   document.body.append(container);

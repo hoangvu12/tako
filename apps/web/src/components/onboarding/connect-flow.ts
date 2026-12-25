@@ -1,7 +1,3 @@
-// One AI being connected, as stages with a deadline each: waking the cloud, getting the AI ready (a fresh status read,
-// then the provider's official helper downloaded when it is missing), opening its sign-in, waiting for the person, and
-// confirming. A stage that runs past its deadline ends in a plain message with Try again, never a spinner left alone.
-// Kept free of React so a remount (StrictMode, a closed dialog) can't strand it and each transition is testable.
 import type { InstallFailReason } from "../../../../../packages/shared/install-fail-reasons";
 import { installReasonOf } from "@/lib/install-failure";
 import { deviceSignInLink, isDeviceSignInCode, type DeviceSignInProvider } from "../../../../../packages/shared/device-sign-in";
@@ -25,14 +21,12 @@ export type ConnectState =
   | { stage: "connected"; reused: boolean }
   | { stage: "failed"; at: ConnectStageName; reason: FailReason; message: string | null; link: string | null; installReason?: InstallFailReason | null };
 
-/** What the server measured of an install: bytes of a known total while downloading, then setup. */
 export interface InstallProgress {
   phase: "download" | "setup";
   received: number;
   total: number | null;
 }
 
-/** A known-total reading worth drawing as a bar, or null for the elapsed-time fallback. */
 export function measured(progress: InstallProgress | null | undefined): (InstallProgress & { total: number }) | null {
   if (!progress || typeof progress.total !== "number" || !(progress.total > 0)) return null;
   if (progress.phase !== "download" && progress.phase !== "setup") return null;
@@ -42,7 +36,6 @@ export function measured(progress: InstallProgress | null | undefined): (Install
 
 export const INSTALL_POLL_MS = 1_000;
 
-/** Why a stage ended: a timeout, the sign-in lost, the AI unusable here, or the provider's own refusal (its `message`). */
 export type FailReason = "timeout" | "lost" | "unavailable" | "error";
 
 export interface ConnectInstance {
@@ -66,7 +59,6 @@ export interface ConnectTimeouts {
 export const CONNECT_TIMEOUTS: ConnectTimeouts = {
   waking: 3 * 60_000,
   preparing: 45_000,
-  // the server gives npm 10 minutes; a download that slow is better retried by the person than watched
   installing: 8 * 60_000,
   opening: 60_000,
   // device codes last 15 minutes (Codex, GitHub, Grok)
@@ -75,28 +67,22 @@ export const CONNECT_TIMEOUTS: ConnectTimeouts = {
 };
 
 export const POLL_MS = 2_000;
-/** Status checks in a row that got no answer before the sign-in says it lost track. */
 export const LOST_AFTER = 5;
 const CHECKING = /^Checking engine status$/;
 
 export interface ConnectDeps {
   api<T = unknown>(path: string, init?: { method?: string; body?: string; signal?: AbortSignal }): Promise<T>;
   refresh(onlyEngine?: string): Promise<readonly ConnectInstance[]>;
-  /** Opens a link in the person's browser; false when it could not. */
   open(link: string): Promise<boolean>;
   trail(ev: string, fields: Record<string, string | number | boolean | null | undefined>): void;
-  /** The desktop app listening on a loopback port for a provider's browser sign-in on a remote workspace. */
   relay?: LoopbackRelay;
-  /** The cloud is asleep or waking right now. */
   waking?(): boolean;
   now?(): number;
   timeouts?: Partial<ConnectTimeouts>;
 }
 
 export interface LoopbackRelay {
-  /** False when the port is taken on this computer. */
   open(port: number, path: string): Promise<boolean>;
-  /** The callback the browser brought back, or null once closed. */
   next(port: number): Promise<string | null>;
   done(port: number, result: { ok: boolean; location?: string | null }): Promise<unknown>;
   close(port: number): Promise<unknown>;
@@ -106,9 +92,7 @@ type Loopback = { authorizationUrl: string; port: number; path: string };
 type StartAnswer = { auth: { phase: string; flowId?: string | null; authorizationUrl?: string | null; userCode?: string; message?: string; loopback?: Loopback }; sameMachine?: boolean };
 
 export interface ConnectTarget {
-  /** The card's name for the trail and the messages ("chatgpt"). */
   tile: string;
-  /** The instances that are this AI, best first: the first usable one is connected, a signed-in one is reused. */
   candidates: readonly string[];
 }
 
@@ -116,7 +100,6 @@ export function ready(instance: ConnectInstance): boolean {
   return instance.snapshot.state === "available" && (instance.access === "custom" || instance.snapshot.authenticated !== false);
 }
 
-/** Whether this AI can get from where it is to signed in without leaving the app. */
 export function connectsInApp(instance: ConnectInstance): boolean {
   if (instance.snapshot.authenticationUnavailableReason) return false;
   if (instance.snapshot.state === "available") return instance.snapshot.authenticated === false ? Boolean(instance.authentication) : true;
@@ -185,7 +168,6 @@ const messageOf = (cause: unknown): string | null => (cause instanceof Error && 
 
 type Listener = (state: ConnectState) => void;
 
-/** Runs one connect at a time; `start` on a running one cancels it first. */
 export class ConnectFlow {
   state: ConnectState = { stage: "idle" };
   target: ConnectTarget | null = null;
@@ -209,7 +191,6 @@ export class ConnectFlow {
     return () => { this.listeners.delete(listener); };
   }
 
-  /** The instance the flow is connecting now. */
   get instance(): string { return this.instanceId; }
 
   get running(): boolean {
@@ -244,7 +225,6 @@ export class ConnectFlow {
     if (this.target) this.start(this.target);
   }
 
-  /** Stops what is running; a sign-in under way is cancelled on the server too, so its helper doesn't linger. */
   cancel(): void {
     const state = this.state;
     if (!this.running && state.stage !== "failed") return;
@@ -254,7 +234,6 @@ export class ConnectFlow {
     this.pasteDone = null;
     this.closeRelay();
     if (state.stage === "waiting" && this.instanceId) this.cancelOnServer(this.instanceId, { flowId: state.flowId });
-    // a start the server is still running would otherwise wait out its 15 minutes with the helper holding the sign-in
     else if (state.stage === "opening" && this.instanceId) this.cancelOnServer(this.instanceId, { flowId: "", pending: true });
     if (this.running) this.deps.trail("connect.cancel", { tile: this.target?.tile, instance: this.instanceId, stage: state.stage });
     this.run = run;
@@ -262,7 +241,6 @@ export class ConnectFlow {
     for (const listener of this.listeners) listener(this.state);
   }
 
-  /** Opens the sign-in page again; false when the browser would not open it. */
   async openAgain(): Promise<boolean> {
     const state = this.state;
     const link = state.stage === "waiting" || state.stage === "failed" ? state.link : null;
@@ -290,7 +268,6 @@ export class ConnectFlow {
     this.relayPort = null;
   }
 
-  /** Races `work` against this stage's deadline and a cancel. */
   private within<T>(stage: ConnectStageName, signal: AbortSignal, work: (stageSignal: AbortSignal) => Promise<T>): Promise<T> {
     const stageAbort = new AbortController();
     const relay = () => stageAbort.abort();
@@ -304,7 +281,6 @@ export class ConnectFlow {
     });
   }
 
-  /** One request that waits out a cloud waking up (stage "waking", then back to `stage`), within the waking deadline. */
   private async awake<T>(run: number, signal: AbortSignal, back: ConnectState, request: () => Promise<T>): Promise<T> {
     const wakeUntil = this.now() + this.limits.waking;
     for (;;) {
@@ -322,7 +298,6 @@ export class ConnectFlow {
     }
   }
 
-  /** Reads the install's progress until `signal` ends; a server without the reading stops being asked. */
   private async watchInstall(path: string, signal: AbortSignal, report: (progress: InstallProgress) => void): Promise<void> {
     while (!signal.aborted) {
       await sleep(INSTALL_POLL_MS, signal).catch(() => {});
@@ -355,7 +330,6 @@ export class ConnectFlow {
       const preparing: ConnectState = { stage: "preparing", since: this.now() };
       this.set(this.deps.waking?.() ? { stage: "waking", since: this.now() } : preparing, run);
 
-      // a fresh read first: a login that already works is reused, an install that is there is not downloaded again
       let found = await this.awake(run, signal, preparing, () => this.within("preparing", signal, async (stageSignal) => {
         let now = await read();
         while (!now.reused && now.usable && CHECKING.test(now.usable.snapshot.reason ?? "")) {
@@ -394,7 +368,6 @@ export class ConnectFlow {
               try {
                 return await this.deps.api(`${base(installId)}/install`, { method: "POST", signal: stageSignal });
               } catch (cause) {
-                // the server keeps installing when the request drops (the computer slept); asking again joins that run
                 if (stageSignal.aborted || resumed >= INSTALL_RESUMES || !droppedRequest(cause)) throw cause;
                 this.deps.trail("connect.install.resume", { tile: target.tile, instance: installId, resumed: resumed + 1 });
                 await sleep(INSTALL_RESUME_MS, stageSignal);
@@ -417,7 +390,6 @@ export class ConnectFlow {
         this.instanceId = instance.instanceId;
       }
 
-      // in order: a ChatGPT plan sign-in refused on a remote machine falls back to the Codex code sign-in
       const signIns = [instance, ...target.candidates
         .filter((id) => id !== instance!.instanceId)
         .map((id) => latest.find((candidate) => candidate.instanceId === id))
@@ -464,7 +436,6 @@ export class ConnectFlow {
       const kind: WaitKind = pasteBack ? "redirect" : viaLoopback ? (method === "browser" ? "callback" : "browser")
         : method === "browser-pkce" ? "browser" : method === "paste-code" ? "paste" : method === "browser" ? "callback" : "device";
       const manualOpen = instance.driverKind === "antigravityAgent" && kind === "paste" && Boolean(link);
-      // a device code shows first: the person copies it, then opens the page with one press (Copy code and open)
       const opened = link && !code && !manualOpen ? await this.deps.open(link).catch(() => false) : false;
       if (signal.aborted) return;
       if (!manualOpen) this.deps.trail("connect.open", { tile: target.tile, instance: instance.instanceId, opened, again: false });
@@ -486,8 +457,6 @@ export class ConnectFlow {
     }
   }
 
-  /** Asks for the provider's browser sign-in when this desktop can relay it; a CLI whose browser sign-in did not
-   * start, or a loopback this computer cannot listen on, gets its device-code sign-in instead. */
   private async browserStart(candidate: ConnectInstance, browser: boolean, startOnce: (candidate: ConnectInstance, browser: boolean) => Promise<StartAnswer>, signal: AbortSignal): Promise<StartAnswer> {
     if (!browser || candidate.authentication?.method !== "device-code") return startOnce(candidate, browser);
     let answer: StartAnswer;
@@ -515,7 +484,6 @@ export class ConnectFlow {
     return ok;
   }
 
-  /** The browser came back to this computer's loopback: the workspace's CLI gets it and finishes the sign-in. */
   private async relayed(run: number, signal: AbortSignal, base: string, flowId: string, quiet: { relaying: boolean }): Promise<void> {
     const port = this.relayPort;
     const relay = this.deps.relay;
@@ -541,7 +509,6 @@ export class ConnectFlow {
     void this.cancelOnServer(this.instanceId, { flowId: this.flowId });
   }
 
-  /** Until the sign-in finishes: polling the server's flow, or the AI's status for a callback, or the pasted code. */
   private async wait(run: number, signal: AbortSignal, instance: ConnectInstance, flowId: string, kind: WaitKind, provider: DeviceSignInProvider, target: ConnectTarget): Promise<void> {
     const base = `/api/instances/${encodeURIComponent(instance.instanceId)}`;
     if (kind === "paste" || kind === "redirect") return this.pasted(run, signal, base, flowId, kind, provider, target);
@@ -583,7 +550,6 @@ export class ConnectFlow {
           await this.deps.api(`${base}/auth/complete`, { method: "POST", body: JSON.stringify(body), signal });
           return;
         } catch (cause) {
-          // 400: the server turned the paste away before using it, so the same sign-in still takes another one
           if (signal.aborted || (cause as { status?: number }).status !== 400 || waiting.stage !== "waiting") throw cause;
           this.set({ ...waiting, since: this.now(), problem: messageOf(cause) }, run);
         }
@@ -626,7 +592,6 @@ export class ConnectFlow {
     }
   }
 
-  /** The sign-in finished: read the AI again until it says it is ready. */
   private async confirm(run: number, signal: AbortSignal, target: ConnectTarget, reused: boolean): Promise<void> {
     if (this.state.stage !== "confirming") this.set({ stage: "confirming", since: this.now() }, run);
     await this.within("confirming", signal, async (stageSignal) => {

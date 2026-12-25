@@ -1,4 +1,3 @@
-// Settings > Voice, "On this computer": the chosen speech model's download, made only when the person asks for it.
 import { useEffect, useState } from "react";
 import { CircleAlert } from "../icons";
 import { t } from "@/lib/i18n";

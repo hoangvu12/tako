@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// The engines' usage limits on screen: the warning with "Move to after reset", the usage bars in the model button with
-// their card, the stopped turn's Continue button, and the calendar's reset marker that a bot or an automation is dropped on.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -54,7 +52,6 @@ function mount(element: ReturnType<typeof createElement>) {
   return container;
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-/** What the app already knows and what the next poll answers. */
 const serve = (engines: EngineLimit[]) => {
   fixture.api.mockImplementation(async () => ({ checkedAt: NOW, engines }));
   limits.rememberLimits({ checkedAt: NOW, engines });

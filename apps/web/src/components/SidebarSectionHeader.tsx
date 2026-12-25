@@ -11,7 +11,6 @@ import {
 } from "@/lib/sidebar-attention";
 import type { SectionNaming } from "./SidebarBotDrag";
 
-/** grok's section header is one 30px button: 8px around, 6px under, 6px round, grey on hover; its name and count are 12px */
 const LINE_BOX = "flex h-[30px] min-w-0 flex-1 items-center gap-1.5 rounded-[6px] px-2 pb-1.5 pt-2 text-[13px] leading-[18px]";
 
 export function SidebarSectionHeader({
@@ -47,11 +46,8 @@ export function SidebarSectionHeader({
   line?: boolean;
   onMenu?: (button: HTMLButtonElement) => void;
   menuOpen?: boolean;
-  /** How many rows the section holds, shown while it is collapsed where the chevron shows on hover (Simple). */
   count?: number;
-  /** A name field in place of the name, for a department being made or renamed. */
   naming?: SectionNaming;
-  /** A dragged bot would go into this department. */
   dropInto?: boolean;
 }) {
   const reorderable = canReorder && !naming;
@@ -75,7 +71,6 @@ export function SidebarSectionHeader({
       ? t("sidebar.section.expand", { name })
       : t("sidebar.section.collapse", { name });
 
-  // a folded section a dragged bot would go into: the grey wash a hovered row gets, no outline
   const dropMark = dropInto ? "bg-ink/[0.06]" : undefined;
 
   if (line) {
@@ -127,7 +122,6 @@ export function SidebarSectionHeader({
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             onClick={(event) => onMenu(event.currentTarget)}
-            // out of the line's flow and shown for the keyboard or an open menu only: the line itself matches grok's
             className="absolute inset-y-0 right-1 my-auto flex h-[18px] w-[22px] shrink-0 items-center justify-center rounded-[5px] bg-[color-mix(in_srgb,var(--color-raised)_75%,var(--color-panel))] pointer-events-none text-ink-tertiary opacity-0 transition-opacity hover:bg-raised hover:text-ink focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus section-focus-seen:pointer-events-auto section-focus-seen:opacity-100 touch:pointer-events-auto touch:static touch:bg-transparent touch:opacity-100"
           >
             <MoreHorizontal size={15} aria-hidden="true" />
@@ -186,7 +180,6 @@ function SectionNameField({ value, label, onCommit, onCancel, line = false }: Se
   const [draft, setDraft] = useState(value);
   const field = useRef<HTMLInputElement>(null);
   const settled = useRef(false);
-  // A menu that just closed hands focus back to its opener after this field mounts.
   useEffect(() => {
     field.current?.focus();
     field.current?.select();

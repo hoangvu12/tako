@@ -108,7 +108,6 @@ describe("Start fresh", () => {
     expect(failed.dataset.status).toBe("failed");
     expect(failed.textContent).toContain("The keychain answered locked.");
     expect($("[data-start-fresh-step=local]")?.dataset.status).toBe("done");
-    // no close button, Escape and the scrim do nothing
     expect($("[aria-label=Close]")).toBeNull();
     act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
     act(() => { $("[data-modal-scrim]")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });

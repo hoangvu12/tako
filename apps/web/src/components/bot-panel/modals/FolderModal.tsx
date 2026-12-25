@@ -9,8 +9,6 @@ import { useWorkingFolder } from "../../bot-settings/AccessSection";
 import { Card, CheckRow, FormDialog, FormField, NoteRow, SheetPane } from "../../ListRows";
 import { textFieldCls } from "../../ui/GrokDialog";
 
-/** Where the bot keeps and edits files: its own private folder, or one the person picks (typed in a small form where
- * there is no folder picker). */
 export function FolderModal({ bot }: { bot: Bot; onClose: () => void }) {
   const { capabilities } = useDesktopCapabilities();
   const home = capabilities.host?.homeDir;
@@ -56,7 +54,6 @@ export function FolderModal({ bot }: { bot: Bot; onClose: () => void }) {
   );
 }
 
-/** A folder typed in as a path, for a computer without a folder picker. It closes once the folder is saved. */
 export function FolderPathDialog({ title, initial, saving, error, onSave, onClose }: {
   title: string;
   initial: string;

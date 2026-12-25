@@ -89,12 +89,10 @@ export function widgetIcon(name: unknown): GlyphIcon {
   return typeof name === "string" && Object.hasOwn(WIDGET_ICONS, name) ? WIDGET_ICONS[name]! : Dot;
 }
 
-/** the filled star is the star drawn solid. */
 export function widgetIconFilled(name: unknown): boolean {
   return name === "star-filled";
 }
 
-/** the widget's dot is the 7px status dot, not the glyph. */
 export function isWidgetDot(name: unknown): boolean {
   return widgetIcon(name) === Dot;
 }

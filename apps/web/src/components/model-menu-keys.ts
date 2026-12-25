@@ -5,8 +5,6 @@ import { nextMenuIndex } from "./SidebarPopoverMenu";
 const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]";
 const FORWARD_ROWS = "[data-simple-sign-in], [data-picker-connect], [data-picker-more]";
 
-/** A model menu's keys other than Escape: Tab past its last stop closes it; the arrows, Home and End move between its
- * rows, its search box and its thinking and scope pills; Enter picks; typing jumps to a row, or into the search box. */
 export function modelMenuKey(event: ReactKeyboardEvent<HTMLElement>, { query, typed, close }: {
   query: string;
   typed: { current: Typeahead | null };
@@ -67,7 +65,6 @@ export function modelMenuKey(event: ReactKeyboardEvent<HTMLElement>, { query, ty
       row?.focus({ preventScroll: true });
       return;
     }
-    // up and down carry on from this row; Enter and Space press the star itself
     if (event.key === "ArrowUp" || event.key === "ArrowDown" || event.key === "Home" || event.key === "End") {
       const at = row ? rows.indexOf(row) : -1;
       const next = nextMenuIndex(event.key, at, rows.length);
@@ -108,7 +105,6 @@ export function modelMenuKey(event: ReactKeyboardEvent<HTMLElement>, { query, ty
   if (match !== null) goTo(rows[match]);
 }
 
-/** A mouse moving over a model menu's rows takes keyboard focus with it, once a row already has it. */
 export function modelMenuPointerMove(event: ReactPointerEvent<HTMLElement>): void {
   if (event.pointerType !== "mouse" || !(event.target instanceof Element)) return;
   const row = event.target.closest<HTMLElement>("[data-menu-row]");

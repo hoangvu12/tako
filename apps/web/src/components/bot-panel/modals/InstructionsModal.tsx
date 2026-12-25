@@ -8,14 +8,12 @@ import type { Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { CardLabel, pillPrimaryCls, SheetPane } from "../../ListRows";
 
-// unsaved instructions per bot, kept until saved or the app reloads, so leaving the page never loses them
 const drafts = new Map<string, string>();
 
 export function clearInstructionDrafts(): void {
   drafts.clear();
 }
 
-/** The bot's instructions in one calm card: a draft until Save, kept for the session when the page or sheet closes. */
 export function InstructionsModal({ bot, derived }: {
   bot: Bot;
   derived: ReturnType<typeof useBotSettingsDerived>;
@@ -64,7 +62,6 @@ export function InstructionsModal({ bot, derived }: {
   );
 }
 
-/** A whole setting that is a few paragraphs of text: one card under its label, the text filling it and Save at its foot. */
 export function InstructionsCard({ label, value, disabled, invalid, placeholder, onChange, onSave, canSave, saved, note, showSave = true, dir }: {
   label: string;
   value: string;
@@ -85,7 +82,6 @@ export function InstructionsCard({ label, value, disabled, invalid, placeholder,
       <div
         data-instructions-card
         className={cn(
-          // no fill, and a hairline that stays as it is while you type; the caret shows where
           "flex min-h-[240px] flex-1 flex-col rounded-[12px] border bg-transparent",
           invalid ? "border-danger/60" : "border-ink/10",
         )}

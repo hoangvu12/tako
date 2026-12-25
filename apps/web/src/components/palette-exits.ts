@@ -3,9 +3,6 @@ import { cssCurve, desktopMotion } from "@/lib/desktop-motion";
 import { motionReduced, playGhostExit } from "@/lib/ghost-exit";
 import { pacedMs } from "@/lib/motion-speed";
 
-/** The palette's way out at a desktop pick that has one: the palette fades from where it is when it closes, and a row a
- * new query drops fades where it stood. Spread `wrap` on the palette's layer and `list` on its rows' column; each row
- * carries its key in data-palette-row. */
 export function usePaletteExits(open: boolean) {
   const wrap = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);

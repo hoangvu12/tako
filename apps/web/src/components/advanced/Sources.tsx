@@ -16,7 +16,6 @@ export function SiteIcon({ url, size = 14 }: { url: string; size?: number }) {
   );
 }
 
-/** Up to three site icons overlapping: the pages a search found, at a glance. */
 export function SiteStack({ sources }: { sources: readonly WebSource[] }) {
   return (
     <span className="adv-site-stack" aria-hidden="true">
@@ -25,7 +24,6 @@ export function SiteStack({ sources }: { sources: readonly WebSource[] }) {
   );
 }
 
-/** Each page as one line: its icon, its title, its site; opens in the browser. */
 export function SourceList({ sources }: { sources: readonly WebSource[] }) {
   return (
     <ul className="adv-sources">

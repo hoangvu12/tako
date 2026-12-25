@@ -1,9 +1,7 @@
-/* rows arriving in an open conversation move in use-arrival-flow.ts; reduced motion's status line borrows this fade */
 @keyframes chat-row-fade {
   from { opacity: 0; }
 }
 
-/* a link reads in the skin's link colour and medium weight, and shows its pill on hover (.link-pill in styles.css) */
 .chat-link.link-pill {
   color: var(--color-accent-text);
 }
@@ -12,7 +10,6 @@
   overflow-wrap: anywhere;
   unicode-bidi: isolate;
 }
-/* the site's mark rides on the link's first word so the two never wrap apart */
 .chat-link-lead {
   white-space: nowrap;
 }
@@ -61,14 +58,12 @@
   }
 }
 
-/* lists sit tight, one line height apart, with markers a step quieter than the words */
 [data-chat-bubble="simple"] .chat-md :is(ul, ol) > li {
   margin-block: 0;
 }
 .chat-md li::marker {
   color: color-mix(in srgb, var(--color-ink) var(--chat-ts), transparent);
 }
-/* a nested list starts 4px under its item, 16px in, on hollow bullets */
 [data-chat-bubble="simple"] .chat-md li > :is(ul, ol) {
   margin-top: 4px;
   padding-inline-start: 16px;
@@ -77,7 +72,6 @@
   list-style-type: circle;
 }
 
-/* the transcript's ink steps: grok's light values here, its dark ones below, where a 16% gloss would read as a shine */
 :root {
   --chat-wash: 6%;
   --chat-gloss: 0.16;
@@ -103,7 +97,6 @@
   --chat-ts: 54%;
 }
 
-/* grok's bubbles: an ink wash (or the bot's colour) under a faint top gloss, with hairline highlights top and bottom */
 [data-chat-bubble="simple"].chat-bubble-bot {
   background-color: color-mix(in srgb, var(--color-ink) var(--chat-wash), transparent);
   background-image: linear-gradient(rgb(255 255 255 / var(--chat-gloss)), transparent);
@@ -116,7 +109,6 @@
 :root:is([data-skin="grok"], [data-skin="grok-dark"]) [data-chat-bubble="simple"] {
   --grok-bubble: var(--grok-bubble-fill);
 }
-/* grok's New line is always in the bot's colour, its text tone for that hue */
 :root:is([data-skin="grok"], [data-skin="grok-dark"]) [data-unread-divider] {
   --grok-new: var(--grok-new-fill);
 }
@@ -132,7 +124,6 @@
   background-image: linear-gradient(rgb(255 255 255 / 0.01), transparent);
 }
 
-/* every chat type style carries its own 0.01em, as grok's kit text does, instead of the body's inherited pixels */
 :where([data-chat-bubble="simple"], [data-chat-bubble="simple"] *, [data-ask-card], [data-ask-card] *, [data-chathead-pill], [data-chathead-pill] *, [data-day-stamp]) {
   letter-spacing: 0.01em;
 }
@@ -140,7 +131,6 @@
   letter-spacing: normal;
 }
 
-/* grok's prose: blocks 10px apart, headings 8px further from what they follow */
 [data-chat-bubble="simple"] .chat-md > :where(:not(:first-child)) {
   margin-top: 10px;
 }
@@ -206,7 +196,6 @@
   white-space: pre-wrap;
 }
 
-/* code: a plain fence is a quiet 4% block in the bubble's grey ink; a fence with a language is a white card */
 [data-chat-bubble="simple"] .chat-code-block {
   margin-block: 0;
   border-radius: 8px;
@@ -230,7 +219,6 @@
   font-weight: 400;
   letter-spacing: 0.15px;
 }
-/* a code block and a rule keep the 10px every block has from the one before */
 [data-chat-bubble="simple"] .chat-md > * + :is(.chat-code-block, hr) {
   margin-top: 10px;
 }
@@ -239,7 +227,6 @@
   line-height: 18px;
 }
 
-/* grok's timestamps wait past the column's edge; a sideways swipe slides your bubbles over and draws them in */
 @property --chat-ts-peek {
   syntax: "<length>";
   inherits: true;
@@ -250,8 +237,6 @@
   inherits: true;
   initial-value: 0;
 }
-/* the timestamp waits past the row's edge; the row clips it there, so it never widens the conversation and a scroll into
-   view never slides the chat sideways */
 [data-message-row]:has(> .chat-row-ts) {
   overflow-x: clip;
 }
@@ -284,7 +269,6 @@
   transform: translate3d(var(--chat-ts-peek, 0px), 0, 0);
 }
 
-/* the header pill darkens through a 6% ink veil on hover, as grok's does; with the panel open it stays white */
 .chat-head-pill::before {
   content: "";
   position: absolute;
@@ -304,7 +288,6 @@
   position: relative;
 }
 
-/* the composer's voice and send button in grok's colour for the bot on the grok skins */
 :root:is([data-skin="grok"], [data-skin="grok-dark"]) .bot-button.grok-cta:enabled {
   background-color: var(--grok-cta-fill);
 }
@@ -321,13 +304,11 @@
   }
 }
 
-/* grok's first day stamp sits 14px lower under the header than one between rows */
 [data-simple-rows]::before {
   content: "";
   margin-top: -2px;
 }
 
-/* your own words sit on grok's 20px line, a bot's prose on 22px */
 [data-chat-bubble="simple"].chat-bubble-user .chat-text,
 [data-chat-bubble="simple"].chat-bubble-user.chat-text {
   line-height: 20px;
@@ -341,7 +322,6 @@
   color: var(--color-ink);
 }
 
-/* the jump-to-latest pill rises 6px into place, as grok's centred floating pill does */
 @keyframes chat-jump-in {
   from { opacity: 0; transform: translateY(6px); }
 }
@@ -355,7 +335,6 @@
   .chat-jump { --tw-shadow: 0 2px 10px rgb(0 0 0 / 0.6), 0 1px 2px rgb(0 0 0 / 0.5); }
 }
 
-/* grok's tapback pill: a hairline inside and a ring of the page colour cut around it where it overlaps the bubble */
 [data-chat-bubble="simple"][data-reacted] {
   position: relative;
 }
@@ -372,7 +351,6 @@
   .chat-reaction-pop { animation: chat-row-fade 0.12s ease-out backwards; }
 }
 
-/* grok's file card and its paper glyph */
 /* the page's palette, resolved on the root before a coloured bubble repaints ink for its own text */
 :root {
   --page-ink: var(--color-ink);
@@ -384,7 +362,6 @@
 .chat-file-card {
   box-shadow: 0 1px 4px color-mix(in srgb, var(--color-ink) 7%, transparent);
 }
-/* a file sent with words sits in the person's coloured bubble: the white card keeps the page's dark ink */
 [data-chat-bubble] .chat-file-card {
   --color-ink: var(--page-ink);
   --color-ink-secondary: var(--page-ink-secondary);
@@ -410,7 +387,6 @@
   color: var(--color-ink);
 }
 
-/* grok's + does not shrink on press */
 .composer-press[data-composer-plus]:active:not(:disabled) {
   transform: none;
 }
@@ -445,7 +421,6 @@
 .turn-label-in {
   animation: turn-label-rise 180ms var(--tako-ease-out) backwards;
 }
-/* after a Stop: one quiet word where the line was, faded in once the line has left */
 .turn-stopped {
   animation: tako-fade-in 180ms var(--tako-ease-out) backwards;
 }
@@ -467,7 +442,6 @@
   .status-shimmer { animation: none; opacity: 1; }
 }
 
-/* the working line's versions (apps/web/src/lib/working-line.ts): each sets how the line comes and goes over the shared sheen */
 [data-working-line] { --line-ms: calc(1ms * var(--motion-scale, 1)); }
 [data-working-line] .status-shimmer {
   --status-shimmer-dim: color-mix(in srgb, var(--color-ink) 40%, transparent);
@@ -478,8 +452,6 @@
   background-clip: text;
   animation: working-line-sheen var(--sheen-ms, 3.4s) linear infinite;
 }
-/* the old eased sweep with its fast middle held to an even 1.2 word widths a second: the slow drift at either end keeps
-   its own pace, only the band whipping across the words is slower */
 @keyframes working-line-sheen {
   0% { background-position: 200% 0; }
   4% { background-position: 197.3% 0; }
@@ -547,7 +519,6 @@
   [data-working-line] .status-shimmer { color: CanvasText; background-image: none; }
 }
 
-/* grok's 16px pane inset for the composer and the rows riding above it */
 .chat-column-dock[data-grok-inset] {
   max-width: calc(var(--chat-column-max) + 2rem);
 }

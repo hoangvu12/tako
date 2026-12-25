@@ -18,7 +18,6 @@ export interface RemoteMcpListing extends McpResultBudgetListing {
   enabled: boolean;
   auth?: "signed-in" | "needs-sign-in";
   oauth?: McpOAuthClientListing;
-  /** Which of the person's accounts it signs in as, when the app has more than one. */
   account?: string;
 }
 export interface McpOAuthClientListing {
@@ -29,9 +28,7 @@ export interface McpOAuthClientListing {
 }
 export type McpServerListing = (StdioMcpListing | RemoteMcpListing) & {
   runsOn?: { environmentId: string; label: string }; apps?: boolean;
-  /** The bot whose own server this is. */
   bot?: string;
-  /** The bots it is off for, because it doesn't start for them. */
   offFor?: string[];
 };
 
@@ -119,7 +116,6 @@ export function draftFromPaste(server: PastedMcpServer): McpDraft {
   return { ...emptyDraft(), name: server.name, transport: "stdio", command: server.command, args: server.args.join("\n"), env: pastedRows(server.env) };
 }
 
-/** What a row saves: for a value that was a variable, what was pasted put back between the text around it. */
 export function rowValue(row: SecretRow): string {
   const typed = row.value.trim();
   if (!row.gap || !typed) return row.value;

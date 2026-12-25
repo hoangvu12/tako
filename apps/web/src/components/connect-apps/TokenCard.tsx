@@ -19,8 +19,6 @@ const FIELD_LABEL: Record<TokenField["key"], LocaleKey> = {
   token: "tokenApps.field.token", key: "tokenApps.field.key", email: "tokenApps.field.email", site: "tokenApps.field.site", shop: "tokenApps.field.shop",
 };
 
-/** One app connected with the person's own token or a sign-in to Tako's own app: its accounts, then a guide.
- * `preferToken` picks the token steps over a ready sign-in; the page's other ways switch it. */
 export function TokenCard({ app, tokens, replacing: startReplacing, preferToken = false, say }: { app: TokenAppId; tokens: TokenApps; replacing?: string; preferToken?: boolean; say: (result: string | null) => void }) {
   const spec = tokenApp(app)!;
   const [values, setValues] = useState<Record<string, string>>({});
@@ -29,7 +27,6 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
   const [adding, setAdding] = useState(false);
   const [opened, setOpened] = useState(false);
   const [justConnected, setJustConnected] = useState(false);
-  // the refused account a new token takes over, so bots keep their access to it
   const [replacing, setReplacing] = useState<string | undefined>(startReplacing);
   const accounts = tokens.accounts(app);
   const nativeReady = spec.native === true && tokens.status?.native[app] === true;
@@ -40,7 +37,6 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
     setReplacing(undefined);
     setJustConnected(true);
   }, [replaced]);
-  // switching ways means connecting that way now: its steps show, even beside accounts already there
   const [shownWay, setShownWay] = useState(preferToken);
   if (shownWay !== preferToken) {
     setShownWay(preferToken);

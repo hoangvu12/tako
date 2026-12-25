@@ -1,4 +1,3 @@
-// The model picker looks for an engine's local models with a refresh that never holds it past the timeout.
 import type { InstanceInfo } from "@/state/store";
 import { needsCli } from "@/lib/engine-needs";
 

@@ -1,7 +1,3 @@
-// Settings > Voice: which recognizer hears the person on this device, its key or program, the language, the microphone,
-// a short test, and the optional clean-up. Everything here is this device's own (prefs.ts, keys.ts), but for the rows
-// about the bots' server (VoiceServerRows.tsx); the desktop and web
-// Settings pane and the phone's settings sheet both draw this.
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, CircleAlert, ExternalLink } from "../icons";
 import { VOICE_PROVIDERS, VOICE_PROVIDER_INFO, type VoiceProvider } from "../../../desktop/voice-catalog.mjs";
@@ -49,8 +45,6 @@ export const VOICE_LANGUAGES = [
 
 const FIRST_SERVICES: ReadonlySet<VoiceProvider> = new Set(["local", "elevenlabs", "openai", "groq"]);
 
-/** The built-in recognizer, named for this device, then every service that can run here (and the chosen one, so the
- * menu always shows what is picked). */
 export function engineOptions(device: VoiceDevice, current: Engine): SettingsSelectOption[] {
   const services = VOICE_PROVIDERS.filter((provider) => providerRunsOn(provider, device) || provider === current);
   return [
@@ -62,13 +56,11 @@ export function engineOptions(device: VoiceDevice, current: Engine): SettingsSel
 export function engineNote(engine: ResolvedEngine, prefs: Pick<VoicePrefs, "engine">, device: VoiceDevice): string | null {
   if (engine.kind === "none") return t(device.providers ? "settings.voice.noRecognizer" : "settings.voice.noneHere");
   if (device.kind === "browser") return t("settings.voice.browserNote");
-  // a bare remote page has no speech services: say so even when the menu already shows the built-in one
   if (device.kind === "desktop" && !device.providers) return t("settings.voice.remoteNote");
   if (engine.kind !== "system" || prefs.engine === "system" || !engine.fellBack) return null;
   return t(engine.fellBack === "not-set-up" ? "settings.voice.fellBack" : "settings.voice.notHere", { service: VOICE_PROVIDER_INFO[prefs.engine].name });
 }
 
-/** The AI connections that can write a one-off line: available, able to write in the background, not blocked by policy. */
 export function cleanupConnections(instances: readonly InstanceInfo[]): InstanceInfo[] {
   return instances.filter((instance) => instance.snapshot.state === "available" && instance.capabilities?.backgroundText !== false);
 }
@@ -92,7 +84,6 @@ function languageLabel(tag: string): string {
   }
 }
 
-/** The device voice runs on, read again when the desktop's capabilities arrive and when the phone registers itself. */
 function useVoiceDevice(): VoiceDevice {
   useDesktopCapabilities();
   useSyncExternalStore(onPhoneVoice, phoneVoice, () => null);
@@ -144,7 +135,6 @@ function Problem({ children }: { children: ReactNode }) {
   );
 }
 
-/** A path, an address or a model name: kept as typed, saved when the field is left or Enter is pressed. */
 function TextField({ title, hint, value, placeholder, mono = false, inputMode, onCommit, action }: {
   title: string;
   hint?: string;
@@ -203,7 +193,6 @@ export function VoiceKeyField({ provider, saved, optional = false, onDone }: {
   provider: VoiceProvider;
   saved: boolean;
   optional?: boolean;
-  /** opened from "Change key" on a saved key: it starts on the field, and closes when saved, removed or cancelled */
   onDone?: () => void;
 }) {
   const id = useId();
@@ -392,7 +381,6 @@ function ServiceFields({ provider, prefs, keys, changingKey, onKeyDone }: {
 
 function MicrophoneRow({ device }: { device: VoiceDevice }) {
   const { state, refresh } = useMicPermission();
-  // an allowed (or unreadable) microphone needs nothing from the person, so it takes no row
   if (state !== "denied" && state !== "prompt") return null;
   const desktop = device.kind === "desktop" ? window.takoDesktop : undefined;
   const phoneSettings = device.kind === "phone" ? phoneVoice()?.openSettings : undefined;
@@ -414,7 +402,6 @@ function MicrophoneRow({ device }: { device: VoiceDevice }) {
   );
 }
 
-/** Three seconds through the engine in use, the words it heard shown under the row. Runs only when pressed. */
 function TestRow({ prefs, keys, device, serverListens }: { prefs: VoicePrefs; keys: KeyState; device: VoiceDevice; serverListens: boolean }) {
   const [listening, setListening] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: ReactNode } | null>(null);
@@ -520,7 +507,6 @@ export function VoiceInputSettings() {
   const keyed = service !== null && service !== "whisper-cpp" && keys[service] === true;
   const [changingKey, setChangingKey] = useState<VoiceProvider | null>(null);
   const changing = changingKey !== null && changingKey === service;
-  // a service's model is a choice of the engine, so it sits beside it once the service is ready to use
   const models = service !== "openai-compatible" && (keyed || service === "local") && info && info.models.length > 1 ? info.models : null;
   const languages = prefs.language && !(VOICE_LANGUAGES as readonly string[]).includes(prefs.language) ? [prefs.language, ...VOICE_LANGUAGES] : VOICE_LANGUAGES;
   const engineHint = keyed && !changing && info

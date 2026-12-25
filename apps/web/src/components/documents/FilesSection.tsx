@@ -25,8 +25,6 @@ const PREVIEW = 3;
 const rowCls = "group relative flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-[18px] tracking-[0.015em] text-ink";
 const smallButton = "tako-press inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-[13px] leading-[18px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-50";
 
-/** One file: its name opens it; a right click, a hold or the menu key opens its menu, which renames, downloads or deletes
- * it, each in place. */
 function FileRow({ bot, doc, now, onOpen, onChanged }: {
   bot: Bot;
   doc: DocumentMeta;
@@ -130,8 +128,6 @@ function FileRow({ bot, doc, now, onOpen, onChanged }: {
 
 const menuRows = (menu: HTMLElement | null) => (menu ? [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')] : []);
 
-/** The row's menu, drawn above the panel so the card never cuts it: under the row at its end edge, above it when the
- * window has no room below. */
 function FileRowMenu({ open, anchorRef, label, items, onClose }: {
   open: boolean;
   anchorRef: RefObject<HTMLElement | null>;
@@ -219,7 +215,6 @@ export function useFiles(bot: Bot, onOpenPage: (page: SimplePageId) => void) {
   return { ...files, open, changed };
 }
 
-/** The Advanced tab's Files: the documents the bot keeps, newest first, and View all. Nothing until there is one. */
 export function FilesSection({ bot, files, onOpen }: { bot: Bot; files: ReturnType<typeof useFiles>; onOpen: (page: SimplePageId) => void }) {
   const { documents, open, changed } = files;
   if (!documents?.length) return null;
@@ -235,7 +230,6 @@ export function FilesSection({ bot, files, onOpen }: { bot: Bot; files: ReturnTy
   );
 }
 
-/** Every document the bot keeps. */
 export function FilesPage({ bot, onOpen }: { bot: Bot; onOpen: (page: SimplePageId) => void }) {
   const { documents, failed, reload, open, changed } = useFiles(bot, onOpen);
   const now = Date.now();

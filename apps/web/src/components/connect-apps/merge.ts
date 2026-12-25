@@ -1,14 +1,11 @@
 import type { AppEntry } from "./catalog";
 
-/** Known pairs that share no slug, name or domain: our id, then the other sources' names for the same app. */
 export const ALIASES: Readonly<Record<string, readonly string[]>> = {
   x: ["twitter"],
 };
 
-/** Look-alikes that are different apps. */
 export const DISTINCT: ReadonlyArray<readonly [string, string]> = [["gender_api", "genderapi_io"]];
 
-/** Domains several apps share, so a match on them proves nothing. */
 const SHARED_DOMAINS = new Set(["atlassian.com", "google.com", "microsoft.com", "zoho.com", "amazon.com", "github.io", "vercel.app"]);
 
 const VARIANT = /[_-](mcp|io|ai|us|tool)$/;
@@ -20,7 +17,6 @@ const slugKey = (id: string) => appKeyFromName(id.toLowerCase().replace(/^_+/, "
 const nameKey = (label: string) => appKeyFromName(label.replace(/\s+mcp$/i, ""));
 const host = (website: string | undefined) => website?.toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^(www|mcp)\./, "");
 
-/** What a row is matched on: its slug and name without the flavour suffixes, its known aliases, and its own domain. */
 export function matchKeys(entry: AppEntry): string[] {
   const keys = [slugKey(entry.id), nameKey(entry.label), ...(ALIASES[entry.id] ?? []).map(nameKey)];
   const domain = host(entry.website);

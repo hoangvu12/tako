@@ -2,8 +2,6 @@ import { useLayoutEffect, useRef } from "react";
 
 const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 
-/** A card answered on screen shrinks into its settled row: the open card fades and shrinks a hair from its top while the
- * height folds to the row's and the corners tighten with it, then the row's summary slides in beside its name. */
 export const SETTLE_FOLD = {
   shrink: { duration: 160, easing: EASE_OUT },
   shrinkTo: 0.98,
@@ -15,8 +13,6 @@ export const SETTLE_FOLD = {
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
-/** The open card is kept, out of React's tree, over the row until the fold is over. A card that was already settled when
- * it mounted stays still; under reduced motion the row's summary only fades in. */
 export function useSettleFold<T extends HTMLElement>(settled: boolean) {
   const ref = useRef<T>(null);
   const open = useRef<{ card: HTMLElement | null; height: number } | null>(null);

@@ -1,7 +1,5 @@
 import { t } from "@/lib/i18n";
 
-/** The run's one quiet line at the foot of every step after the bring step: bringing in, then what came in, and notes
- * from another AI pasted on a step. */
 export function BringStatus({ line, working = false }: { line: string | null; working?: boolean }) {
   if (!line && !working) return null;
   return (

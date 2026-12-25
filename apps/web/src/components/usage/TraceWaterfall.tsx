@@ -126,7 +126,6 @@ function Badge({ kind }: { kind: "slowest" | "costliest" }) {
   );
 }
 
-/** Where a bar's label fits: after the bar, before it, or over its end. */
 export function labelPlace(startPct: number, endPct: number, labelPx: number, trackPx: number): "after" | "before" | "inside" {
   const room = (pct: number) => (pct / 100) * trackPx;
   if (trackPx - room(endPct) >= labelPx + 12) return "after";
@@ -167,7 +166,6 @@ function RowBar({ row, origin, axisMax, badges, now, trackPx }: {
   );
 }
 
-/** The trace waterfall: a stat strip, then a collapsible span tree beside a time axis. */
 export function TraceWaterfall({ detail, now, actions }: { detail: TraceDetail; now: number; actions?: ReactNode }) {
   const { state } = useStore();
   const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());

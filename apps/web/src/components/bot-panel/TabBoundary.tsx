@@ -2,8 +2,6 @@ import { Component, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
 import { rowButtonCls } from "../ui/GrokDialog";
 
-/** One tab that fails to draw (its screen's code did not load, a bad answer) says so in place, with a way to try again;
- * the panel and the window around it stay. */
 export class TabBoundary extends Component<{ name: string; children: ReactNode }, { error: Error | null; attempt: number }> {
   state: { error: Error | null; attempt: number } = { error: null, attempt: 0 };
 

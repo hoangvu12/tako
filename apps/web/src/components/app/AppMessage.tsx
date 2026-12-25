@@ -12,7 +12,6 @@ import { AppFrame, type AppFrameHandle, type AppFrameProblem } from "./AppFrame"
 import { PAGE_HEIGHT, PageFullScreen, PageNotes, PageToolbar, usePagePoint, usePageVersion } from "./PageTools";
 import { SIMPLE_BUBBLE_MAX } from "../chat-bubble";
 
-// a page or visualization stops where a message bubble does (full screen still opens it wide)
 const WIDTH = SIMPLE_BUBBLE_MAX;
 const DOC_REUSE_MS = 60_000;
 
@@ -44,7 +43,6 @@ function useAutoMount(botId: string, threadId: string | undefined, messageId: st
     const ids = messages.filter((message) => message.kind === "app").map((message) => message.id);
     return new Set(ids.slice(-APP_POOL_LIMITS.autoMountNewest));
   }, [messages]);
-  // a row the store does not hold (a test page, a row just arrived) is new
   return !newest || newest.has(messageId) || !messages?.some((message) => message.id === messageId);
 }
 

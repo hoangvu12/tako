@@ -5,17 +5,12 @@ import { APP_FRAME_LIMITS, createAppBridge, type AppBridgeAdapter, type AppHostC
  * attribute. */
 export const APP_FRAME_SANDBOX = "allow-scripts allow-forms";
 
-/** Focus that entered the frame within this long after a Tab press came
- * from the keyboard. */
 const TAB_ENTRY_MS = 1_000;
 /** How close to the frame the host last saw the pointer, for a frame in a
  * process of its own (px). */
 const NEAR_PX = 40;
 
 export interface AppEngagement {
-  /** The person is interacting with this frame now: focus entered it while
-   * the pointer was over it (or by Tab), has not left it, and the window
-   * has focus. */
   engaged(): boolean;
   dispose(): void;
 }
@@ -29,8 +24,6 @@ export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
   const doc = iframe.ownerDocument;
   const win = doc.defaultView;
   let over = false;
-  /** Where this page last saw the pointer, in viewport coordinates; null
-   * once it left the window. */
   let last: { x: number; y: number } | null = null;
   let tabAt = -Infinity;
   let entered = false;
@@ -98,7 +91,6 @@ export interface AppFrameHostOptions {
   hostVersion: string;
   adapter: AppFrameAdapter;
   log?(params: unknown): void;
-  /** The frame fills its container and the page scrolls inside it: the size the View reports is ignored. */
   fill?: boolean;
 }
 
@@ -223,7 +215,6 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
         return;
       }
       try {
-        // keep its size, so the View does not reflow while it closes
         iframe.style.width = `${Math.round(iframe.getBoundingClientRect().width) || 0}px`;
         place.moveBefore(iframe, null);
       } catch {

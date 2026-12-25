@@ -21,7 +21,6 @@ import { kids } from "./widget-style";
 import { newWidgetSendId, sendWidgetAction, type WidgetSendResult } from "./widget-send";
 
 const WIDTH: Record<string, string> = { sm: "max-w-[360px]", md: "max-w-[440px]", lg: "max-w-[560px]", full: "max-w-[560px]" };
-/** Grok's card frame, the question card's: 24px corners, its 0.5px ring and the light skin's lift. */
 const SURFACE = `w-full overflow-hidden rounded-[24px] transition-opacity ${ASK_CARD_RING} ${ASK_CARD_LIFT}`;
 const SENT_MS = 1600;
 
@@ -44,7 +43,6 @@ export function WidgetMessage({ botId, threadId, message }: { botId: string; thr
       ? <div data-chat-bubble="simple" className={plainBotBubble()}>{message.text}</div>
       : null;
   }
-  // Replacing a widget renumbers node ids, so a new revision remounts the card.
   return <WidgetCard key={payload.rev ?? 0} botId={botId} threadId={threadId} messageId={message.id} payload={payload} />;
 }
 
@@ -53,10 +51,6 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
   const { state, dispatch, flushBotPatches } = useStore();
   const botColor = state.bots?.find((candidate) => candidate.id === botId)?.color;
   const [settledHere, setSettledHere] = useState<WidgetSettled>();
-  /**
-   * Once the row has spoken since this card's last press, only the row decides, whichever of the patch frame and the
-   * POST answer lands first.
-   */
   const [rowSpoke, setRowSpoke] = useState(false);
   if (payload.settled !== undefined && !rowSpoke) setRowSpoke(true);
   const settled = payload.settled ?? (rowSpoke ? undefined : settledHere);
@@ -84,10 +78,8 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
   const [problem, setProblem] = useState<{ text: string; field?: string }>();
   const [details, setDetails] = useState(false);
   const [imagesAllowed, setImagesAllowed] = useState(false);
-  /** A press that got no answer goes again under the same sendId, so the server counts it once. */
   const retry = useRef<{ key: string; sendId: string }>(undefined);
   const answering = useRef(false);
-  /** Set as the send starts, not on the next render: two presses in one tick are one press. */
   const sendingNow = useRef(false);
   const mounted = useRef(true);
   const sentTimer = useRef<number>(undefined);
@@ -150,7 +142,6 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
     setProblem(undefined);
     setSent(undefined);
     setPending(ref);
-    // Pending bot settings save before the press starts a turn; if that save fails, nothing is posted.
     const saved: Promise<unknown> = Promise.resolve().then(() => flushBotPatches(botId));
     const unsaved = (): WidgetSendResult => ({ ok: false, refused: false });
     void saved.then(() => sendWidgetAction({ botId, threadId, messageId, ref, rev: payload.rev ?? 0, values: sending, other: sendingOther, sendId }), unsaved).then((result) => {
@@ -269,7 +260,6 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
   if (!settled) return card;
   const run = choices.get(settled.ref);
   if (run) {
-    // grok keeps an answered pick-one in place: its title greys and only the picked option stays
     return <AnsweredQuestion question={title ?? caption ?? name} answer={settled.label} letter={choiceLetter(run.indexOf(settled.ref))} color={botColor} own={false} />;
   }
   const detailsId = `${uid}-details`;

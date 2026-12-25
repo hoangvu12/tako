@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// The inbox panel as a tab: a searchable list of three-line rows, and a line read in full with the bot's words in context,
-// answered there (a question's choices as cards, a note, send), which then gives way to the next line.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";

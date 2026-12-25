@@ -1,6 +1,3 @@
-/* The bot's panel on a phone, as Grok's phone screens draw a page: a light grey page, group labels at
-   14px semibold grey 16px in, and each group a stack of white segments 2px apart (16px outer corners, 4px inner), rows
-   52px tall at 15px type. The docked desktop panel keeps its own cards. */
 @media (max-width: 767.98px) {
   [data-skin="grok-dark"] .side-panel { --color-menu: #2a2a2d; }
   .side-panel {
@@ -51,6 +48,5 @@
 }
 
 @media (max-width: 767.98px) {
-  /* the bot's screen sits on the page as one white segment */
   .side-panel [data-panel-screen]:not([data-stage="live"]) { border-radius: 16px; background-color: var(--color-menu); }
 }

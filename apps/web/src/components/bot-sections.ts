@@ -5,13 +5,10 @@ import { friendlyError } from "@/lib/plain-error";
 
 const failure = (cause: unknown) => (friendlyError(cause));
 
-/** Whether this person may move bots, from a menu or by dragging: into or out of a department, or to another place in
- * a list. */
 export function useMayMoveBots(): boolean {
   return useOwnerOrAdmin() !== false;
 }
 
-/** Every department in use, in the order the workspace lists them. */
 export function departmentNames(state: Pick<AppState, "sections" | "bots">): string[] {
   return [...new Set([
     ...(state.sections ?? []),
@@ -23,7 +20,6 @@ export function moveBotsToSection(dispatch: Dispatch<Action>, botIds: string[], 
   for (const botId of botIds) dispatch({ type: "updateBot", botId, patch: { section } });
 }
 
-/** Shows `botIds` in this order at once and saves it; every other bot keeps its place in the fleet. */
 export function saveBotOrder(dispatch: Dispatch<Action>, bots: readonly Pick<Bot, "id">[], botIds: string[]): void {
   const before = bots.filter((bot) => botIds.includes(bot.id)).map((bot) => bot.id);
   if (before.length === botIds.length && before.every((id, index) => id === botIds[index])) return;

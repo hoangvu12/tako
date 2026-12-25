@@ -21,7 +21,6 @@ function sentBubble(): HTMLElement {
   return bubble;
 }
 
-// a native composer is only ever the phone's
 beforeEach(() => { document.documentElement.dataset.mobileApp = "ios"; });
 afterEach(() => {
   delete document.documentElement.dataset.mobileApp;

@@ -17,7 +17,6 @@ const PLACE_LINE: Partial<Record<PlaceChoice, (name: string) => string>> = {
   off: (name) => t("botPanel.where.off", { name }),
 };
 
-// steps choosing the cloud row carries out by itself
 const ON_CHOOSE: ReadonlySet<PlaceActionId> = new Set(["watch", "open-computer-panel", "turn-on-browser", "start", "wake", "try-again"]);
 
 export function WhereModal({ bot, derived, onClose }: {

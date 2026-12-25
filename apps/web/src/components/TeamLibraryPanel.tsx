@@ -93,7 +93,6 @@ export function TeamLibraryPanel({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<TeamTab>("explore");
   const [handoff] = useState(takeTemplatesHandoff);
-  // the page slides in once, on arrival from Connect apps; a page swapped in later (a preview, back to the list) stays still
   const [slideIn, setSlideIn] = useState(handoff);
   const [pending, setPending] = useState<PendingTeamImport | null>(null);
   const [retimedRoutines, setRetimedRoutines] = useState<ReadonlySet<string>>(new Set());
@@ -106,7 +105,6 @@ export function TeamLibraryPanel({
   const [scoutFolder, setScoutFolder] = useState("");
   const [scouting, setScouting] = useState(false);
   const [scouted, setScouted] = useState<ScoutResult | null>(null);
-  // The folder the current result was read from: the import points the bots at this, never to the input's current value.
   const [scoutedFolder, setScoutedFolder] = useState("");
   const [directory, setDirectory] = useState<DirectoryCandidate[] | null>(null);
   const [pickedDirectory, setPickedDirectory] = useState<Set<string>>(new Set());
@@ -115,7 +113,6 @@ export function TeamLibraryPanel({
   const [leaving, setLeaving] = useState(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  // a close the person asks for fades out first; adding a bot closes at once, as its chat opens behind
   const leaveTimer = useRef<number | null>(null);
   const leave = useCallback(() => {
     if (leaveTimer.current !== null) return;
@@ -123,7 +120,6 @@ export function TeamLibraryPanel({
     leaveTimer.current = window.setTimeout(() => closeRef.current(), LEAVE_MS);
   }, []);
   useEffect(() => () => { if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current); }, []);
-  // Monotonic scout token: a late response from an older scout must never overwrite a newer one's state.
   const scoutRequest = useRef(0);
 
   const currentBotCount = state.bots.filter((bot) => !bot.hidden).length;
@@ -336,7 +332,6 @@ export function TeamLibraryPanel({
         aria-labelledby="team-library-title"
         tabIndex={-1}
         className="templates-sheet settings-dialog"
-        // Connect apps' window is 700px inside its 1px edge
         style={{ height: handoff ? "min(702px, 100vh - 32px)" : "min(700px, 100vh - 32px)" }}
         data-wipe-in={slideIn ? "push" : undefined}
         onAnimationEnd={(event) => { if ((event.target as Element).parentElement === event.currentTarget) setSlideIn(false); }}

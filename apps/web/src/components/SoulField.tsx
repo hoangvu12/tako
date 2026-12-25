@@ -31,7 +31,6 @@ export function SoulField({
     setDraft(bot.soul ?? "");
   }, [bot.id, bot.soul]);
 
-  // Must not key off bot.soul: onPatch updates it on every keystroke, which would refetch per keystroke.
   const refresh = () => {
     return flushBotPatches(bot.id)
       .then(() => api(`/api/bots/${bot.id}/soul`))

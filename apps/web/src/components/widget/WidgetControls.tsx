@@ -12,7 +12,6 @@ export interface WidgetForm {
   uid: string;
   values: WidgetValues;
   setValue: (name: string, value: string | boolean) => void;
-  /** A name is here while Other is the choice for that field, with the words typed so far. */
   other: WidgetOther;
   chooseOther: (name: string) => void;
   setOther: (name: string, text: string) => void;
@@ -29,7 +28,6 @@ export interface WidgetForm {
   labelled: ReadonlySet<string>;
   compact: boolean;
   name: string;
-  /** Each pick-one Button's whole run (widgetChoiceRuns), drawn as grok's lettered rows. */
   choices: ReadonlyMap<string, readonly string[]>;
 }
 
@@ -122,12 +120,8 @@ export function WidgetButton({ actionRef, label, look, iconStart, iconEnd, block
 }
 
 
-/** A widget is a card in the chat, so its fields are the cards' one field (AskCard CARD_FIELD); a refused value keeps its
- * danger line, drawn inside the field so nothing reflows. */
 export const WIDGET_FIELD =
   `block w-full min-w-0 ${CARD_FIELD} disabled:cursor-not-allowed user-invalid:shadow-[inset_0_0_0_1px_var(--color-danger)] aria-[invalid=true]:shadow-[inset_0_0_0_1px_var(--color-danger)]`;
-/** A value set beside its label: no fill until the pointer or the keyboard is on it. No `border` class, which styles.css
- * would paint as a page field's grey fill. */
 export const WIDGET_BARE =
   "h-9 min-w-0 max-w-full cursor-pointer rounded-lg bg-transparent text-[14px] font-medium leading-5 text-ink enabled:hover:bg-ink/[0.07] focus-visible:bg-ink/[0.07] disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:shadow-[inset_0_0_0_1px_var(--color-danger)]";
 export const WIDGET_FIELD_ACTION =
@@ -171,7 +165,6 @@ function optionsOf(node: WidgetNode): Array<{ label: string; value: string }> {
   });
 }
 
-/** Canonical option values are trimmed, so no bot's option can be this one. */
 const OTHER_OPTION = " other";
 
 export function WidgetSelect({ node, bare }: { node: WidgetNode; bare: boolean }) {
@@ -202,7 +195,6 @@ export function WidgetSelect({ node, bare }: { node: WidgetNode; bare: boolean }
   );
 }
 
-/** Where the person types their own answer once Other is their choice. */
 export function WidgetOtherInput({ name, disabled, focus, ref }: { name: string; disabled: boolean; focus: boolean; ref?: Ref<HTMLInputElement> }) {
   const form = useWidgetForm();
   const invalid = form.invalid === name;

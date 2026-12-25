@@ -25,14 +25,12 @@ export interface StripTab {
   active: boolean;
 }
 
-/** The frame around the browser: the tabs and the toolbar sit in it, the page is cut from the composer's surface. */
 export const FRAME_TONE = "bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 const ICON_BUTTON = cn("flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-ink-secondary transition-[background-color,color] duration-[120ms] ease-[ease]",
   "enabled:hover:bg-ink/6 enabled:hover:text-ink disabled:cursor-default disabled:opacity-40", FOCUS);
 const SLIDE = "cubic-bezier(0.2, 0, 0, 1)";
 
-/** Every tab is as wide as the next, so the shown tab's highlight only slides. */
 export const TAB_WIDTH = { narrow: 84, wide: 160 } as const;
 export const TAB_GAP = 2;
 
@@ -56,7 +54,6 @@ export function SiteMark({ title, url }: { title: string; url: string }) {
   );
 }
 
-/** Tabs that moved slide from where they were; a tab that just opened grows in. Transform and opacity only. */
 function useTabMotion(box: RefObject<HTMLDivElement | null>, order: string) {
   const lefts = useRef<Map<string, number> | null>(null);
   useLayoutEffect(() => {
@@ -76,10 +73,6 @@ function useTabMotion(box: RefObject<HTMLDivElement | null>, order: string) {
   }, [box, order]);
 }
 
-/**
- * The bot's tabs, each its site's icon and a short title, the shown one raised in the panel's tone. The strip scrolls
- * sideways (a wheel's up and down scrolls it too), fades at an edge with more beyond, and keeps the shown tab in view.
- */
 export function TabStrip({ bot, tabs, selected, wide, ready, onSelect, onClose, onNew }: {
   bot: Pick<Bot, "name">; tabs: readonly StripTab[]; selected: string | null; wide: boolean; ready: boolean;
   onSelect: (tab: StripTab) => void; onClose: (tab: StripTab) => void; onNew: () => void;
@@ -103,7 +96,6 @@ export function TabStrip({ bot, tabs, selected, wide, ready, onSelect, onClose, 
     return () => { strip.removeEventListener("scroll", edges); watch.disconnect(); };
   }, [tabs.length, width]);
 
-  // only the strip scrolls, never the panel around it
   useEffect(() => {
     const strip = box.current;
     const tab = index < 0 ? null : strip?.querySelector<HTMLElement>(`[data-local-browser-tab-item="${CSS.escape(selected ?? "")}"]`);
@@ -154,13 +146,11 @@ export function TabStrip({ bot, tabs, selected, wide, ready, onSelect, onClose, 
   );
 }
 
-/** An address as it reads at rest: no scheme, no lone trailing slash. */
 export function addressText(url: string): string {
   if (blankPage(url)) return "";
   return url.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
 }
 
-/** Back, forward, reload and the address of the shown tab; Enter goes to what was typed. */
 export const BrowserToolbar = forwardRef<HTMLInputElement, {
   nav: BrowserNav; ready: boolean; onHistory: (delta: -1 | 1) => void; onReload: () => void; onAddress: (text: string) => void;
 }>(function BrowserToolbar({ nav, ready, onHistory, onReload, onAddress }, ref) {
@@ -233,7 +223,6 @@ function CloseBrowser({ bot, closing, onClose }: { bot: Bot; closing: boolean; o
     cancel.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (!popoverClosesOnKey(event)) return;
-      // the confirm closes first; the wide panel's Escape waits for the next press
       event.preventDefault();
       event.stopImmediatePropagation();
       setAsking(false);
@@ -280,7 +269,6 @@ function CloseBrowser({ bot, closing, onClose }: { bot: Bot; closing: boolean; o
   );
 }
 
-/** The gray pill a closed browser leaves: the sidebar spot's size and type, in the browser frame's own tone. */
 export const StartPill = forwardRef<HTMLButtonElement, { onStart: () => void }>(function StartPill({ onStart }, ref) {
   return (
     <button ref={ref} type="button" data-local-browser-action="start" onClick={onStart}

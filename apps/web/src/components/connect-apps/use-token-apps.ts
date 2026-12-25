@@ -7,7 +7,6 @@ import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import type { DevicePoll, DeviceStart, TokenAccountView, TokenAppId, TokenAppsStatus } from "../../../../../packages/shared/app-tokens";
 import { friendlyError } from "@/lib/plain-error";
 
-// kept across opens, so the window's first frame already knows what is connected
 const remembered = new Map<string, TokenAppsStatus>();
 
 export interface DeviceFlow {
@@ -20,7 +19,6 @@ export interface DeviceFlow {
 export interface TokenApps {
   status: TokenAppsStatus | null;
   accounts: (app: string) => TokenAccountView[];
-  /** `replaces`: the refused account this one takes over, keeping its server so every bot keeps its access. */
   connect: (app: TokenAppId, fields: Record<string, string>, replaces?: string) => Promise<string | null>;
   remove: (id: string) => Promise<void>;
   device: DeviceFlow | null;
@@ -30,7 +28,6 @@ export interface TokenApps {
 
 const message = (cause: unknown) => (friendlyError(cause));
 
-/** Apps connected with the person's own token or a device code: what is connected, and connecting one. */
 export function useTokenApps(): TokenApps {
   const here = useOtherDevice()?.id ?? THIS_DEVICE;
   const request = useDeviceApi();
@@ -81,7 +78,6 @@ export function useTokenApps(): TokenApps {
       return message(cause);
     }
     setDevice({ app, start, state: "waiting" });
-    // a browser sign-in has no code to read first: its page opens right away
     if (!start.userCode) void openExternalLink(start.verificationUrl);
     const deadline = Date.now() + start.expiresIn * 1000;
     const poll = async () => {

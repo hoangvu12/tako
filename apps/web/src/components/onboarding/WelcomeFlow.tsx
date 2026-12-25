@@ -92,7 +92,6 @@ export function WelcomeFlow({
     if (!replay && !embedded) void nameFromComputer(state.config, (config) => dispatch({ type: "configStatus", config }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // each step's title takes focus, so a screen reader hears where it is
   useEffect(() => {
     const title = root.current?.querySelector<HTMLElement>("#welcome-title");
     if (title && !root.current?.querySelector("[autofocus]")) title.focus({ preventScroll: true });
@@ -117,12 +116,10 @@ export function WelcomeFlow({
     [dispatch, onDone, replay, embedded, keepsDraft],
   );
 
-  // where it fits, Tako becomes the Chief of Staff and greets in its chat, with no screen to ask
   const toChat = useCallback(() => {
     if (finishing.current) return;
     const chief = Boolean(tako && chiefStepFits(state.bots, tako));
     if (chief && tako) dispatch({ type: "updateBot", botId: tako.id, patch: createChiefPatch(tako, chiefFor(state.bots)) });
-    // Tako's first chat runs on the AI found here, where it would otherwise start on the free model
     const own = tested && tested.state !== "failed" ? tested.instance : null;
     const onFree = !tako?.modelSelection.instanceId || state.instances.some((instance) => instance.instanceId === tako.modelSelection.instanceId && freeFallback(instance));
     if (tako && own && onFree && !replay) dispatch({ type: "updateBot", botId: tako.id, patch: { modelSelection: { instanceId: own.instanceId, model: own.models.default } } });
@@ -131,8 +128,6 @@ export function WelcomeFlow({
     void finish(botId);
   }, [tako, state.bots, state.instances, tested, dispatch, finish, replay]);
 
-  // the AIs found here are marked as the person's own before the chat opens (in the background when the AI step was
-  // skipped), so the first send has an AI
   const markFound = useCallback(async () => {
     const picks = autoConnects(state.instances, engineReady, tested?.state === "failed" ? [tested.instance.instanceId] : []);
     if (!picks.length) return;
@@ -150,7 +145,6 @@ export function WelcomeFlow({
 
   const placeSheet = usePlaceSetupOpen();
 
-  // notes from another AI pasted on any step come in from here too (the bring step takes them itself, and says so there)
   const takeNotes = useNotesIntake();
   const onPaste = (event: ReactClipboardEvent<HTMLDivElement>) => {
     const pasted = event.clipboardData.getData("text/plain");
@@ -205,7 +199,6 @@ export function WelcomeFlow({
       <div key={at} data-from={from} className="place-step relative flex min-h-full w-full flex-col">
         {body}
       </div>
-      {/* notes pasted from another AI say how they came in */}
       <BringStatus line={notesLine} />
     </div>
   );

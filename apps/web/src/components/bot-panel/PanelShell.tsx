@@ -44,7 +44,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   bot: Bot;
   derived: ReturnType<typeof useBotSettingsDerived>;
   linkedSection: BotSettingsSection | null;
-  /** Each request to show the bot's computer lands on the Computer tab, even when the panel was already open. */
   computerRequest?: number;
   onClose: () => void;
 }) {
@@ -77,7 +76,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
     setEditingInstructions(Boolean(target.editInstructions));
     scrollTop();
   };
-  // only a tab picked from the tabs swaps in; coming back from a page, the list is simply there under the wipe
   const [tabSwapped, setTabSwapped] = useState(false);
   const openTab = (next: PanelTab) => {
     wakeSystemControls();
@@ -95,7 +93,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   const closeEditor = useCallback(() => {
     setEditorOpen(false);
     wakeSystemControls();
-    // The card held focus: hand it back to the avatar that opened it, before the card goes, not to the page body.
     editorRef.current?.querySelector<HTMLElement>("[data-panel-avatar]")?.focus();
   }, []);
   const phone = phoneApp();
@@ -107,7 +104,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
     scrollTop();
   };
 
-  // A new link re-runs this even when it names the section already linked, so a repeated link lands there again.
   const followed = useRef(left);
   useEffect(() => {
     if (followed.current?.section === linkedSection && followed.current.link === link) return;
@@ -143,8 +139,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
     if (event.key !== "Escape" || event.defaultPrevented) return;
     const target = event.target as Partial<Element> | null;
     const inDialog = typeof target?.closest === "function" ? target.closest('[role="dialog"], [role="alertdialog"]') : null;
-    // A dialog of its own (one this panel opened, perhaps portaled) owns its Escape; the settings dialog this panel
-    // sits in, and the avatar editor, do not.
     const ownDialog = inDialog && !inDialog.contains(event.currentTarget) && inDialog !== editorRef.current && !editorRef.current?.contains(inDialog);
     if (ownDialog) return;
     if (editorOpen) closeEditor();
@@ -156,7 +150,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
 
   const backLabel = stack.length > 1 ? t(PAGES[stack[stack.length - 2]!].title, { name: bot.name }) : t(TAB_LABEL[tab]);
 
-  // a deeper page pushes in from the right, a shallower one slides back: Grok's wipe navigation
   const depth = stack.length;
   const nav = useRef({ depth, direction: 1 });
   if (nav.current.depth !== depth) nav.current = { depth, direction: depth > nav.current.depth ? 1 : -1 };

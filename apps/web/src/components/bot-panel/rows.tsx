@@ -14,10 +14,8 @@ export {
   Card, CardLabel, CheckRow, ItemRow, LabelAction, NavRow, NoteRow, PanelEmpty, PanelSections, RowIcon, RowText, roundButtonCls, rowCls, sectionGapCls,
 } from "../ListRows";
 
-/** the panel's small row pill: 28px, an ink/6 wash, a hairline inset, ink/10 on hover */
 export const buttonCls =
   "tako-press inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full bg-ink/6 px-2.5 text-[13px] leading-[18px] text-ink shadow-[inset_0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_6%,transparent)] enabled:hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50";
-/** a field with no fill and one quiet hairline that stays put on hover and focus */
 export const fieldCls =
   "h-7 min-w-0 flex-1 rounded-lg border-[0.5px] border-ink/12 bg-transparent px-2 text-[13px] leading-[18px] text-ink outline-none placeholder:text-ink/40 disabled:opacity-50";
 
@@ -74,7 +72,6 @@ export function LinkRow({ children, onClick, icon: Icon = ChevronRight, ...rest 
   );
 }
 
-/** Arrow keys move through a radiogroup's rows and pick the one they land on, as native radios do. */
 export function radioArrows(event: KeyboardEvent<HTMLElement>) {
   const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
   if (!step) return;
@@ -100,7 +97,6 @@ export function Segmented<V extends string>({ options, value, onChange, label, a
   onChange: (value: V) => void;
   label: string;
   attr: string;
-  /** Grok's tab pills instead of a filled track: 26px, the chosen one on a 6% ink wash. */
   compact?: boolean;
 }) {
   const room = useRef<HTMLDivElement>(null);

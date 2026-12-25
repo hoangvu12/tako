@@ -4,10 +4,8 @@ import { Icon } from "../Icon";
 
 export interface GuideStep {
   key: string;
-  /** One short line: what to do. */
   text: string;
   done?: boolean;
-  /** The button, link or field that does it. */
   action?: ReactNode;
   /** Data attributes a caller marks the step with. */
   attrs?: Record<`data-${string}`, string>;

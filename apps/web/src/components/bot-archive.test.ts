@@ -59,7 +59,6 @@ describe("archiving a bot", () => {
     expect(archivableChief([tako, scout], "tako"), "the place's own Tako is never deleted or archived").toBeUndefined();
     expect(archivableChief([chief, scout], "scout"), "only a Chief is offered this").toBeUndefined();
     expect(botConfirmCopy("delete", "Chief", true).body).toContain("Archive it instead to keep its chats");
-    // the Chief's dialog still says deleting is permanent
     expect(botConfirmCopy("delete", "Chief", true).body).toContain("This can't be undone.");
     expect(botConfirmCopy("delete", "Scout").body).not.toContain("Archive it instead");
     fixture.api.mockResolvedValue({ bot: { ...chief, hidden: true, chiefOfStaff: false } });

@@ -88,7 +88,6 @@ describe("lazyScreen", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
     const reload = vi.spyOn(window.location, "reload").mockImplementation(() => {});
-    // the quiet reload already ran a moment ago, so this failure shows the notice
     sessionStorage.setItem("tako.screenReload", String(Date.now()));
     const load = vi.fn((): Loaded => Promise.reject(new TypeError("Failed to fetch dynamically imported module")));
     const Screen = lazyScreen("TeamMapPage", load);
@@ -266,7 +265,6 @@ describe("launch bundle", () => {
     return null;
   };
   const staticImports = /(?:^|[\n;])\s*(?:import|export)\s+(?!type\s)(?:[^"'`;]*?\sfrom\s+)?["']([^"']+)["']/g;
-  // The app's launch is main.tsx and App.tsx, whose fetch main.tsx starts at once on every path but /pair and /home.
   const launchModules = (...entries: string[]) => {
     const seen = new Set<string>();
     const queue = (entries.length ? entries : ["main.tsx", "App.tsx"]).map((entry) => join(srcRoot, entry));

@@ -18,7 +18,6 @@ type BackupStatus = { busy: boolean; pendingRestore?: boolean; lastRestoreId?: s
 const buttonClass = cn("cursor-pointer inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2 text-[13px] font-medium text-accent-ink disabled:opacity-40", GROK_HOVER_TINT);
 const validPassword = (value: string) => value.length >= 12 && value.length <= 1024;
 
-/** A renderer reload cannot apply a restore; the owning server must restart. */
 export function WorkspaceBackupRestartNotice({ onRetry }: { onRetry?: () => void } = {}) {
   const [restarting, setRestarting] = useState(false);
   const [error, setError] = useState(false);
@@ -143,8 +142,6 @@ export function WorkspaceBackupSettings() {
 
   const restoreBackup = () => perform("restore", async () => {
     if (!preview || confirmation !== "REPLACE") return;
-    // The stage ID is the restore ID: persist it before the request so a lost response still lets this browser recover
-    // its drafts at boot.
     if (!elsewhere) savedHere().setItem(WORKSPACE_RESTORE_MARKER, preview.id);
     try {
       await api("/api/workspace-backup/restore", {
@@ -161,7 +158,6 @@ export function WorkspaceBackupSettings() {
 
   const disabled = busy !== null || !status || status.busy || Boolean(status.pendingRestore);
   const exportReady = validPassword(exportPassword) && exportPassword === confirmPassword;
-  // closing the import dialog drops the chosen file, its upload and any validated stage
   const closeImport = () => { setFile(null); setUploadedId(null); setPreview(null); setConfirmation(""); setImportPassword(""); setError(null); };
   return <>
     {status?.pendingRestore ? <RowsCard data-settings-block="workspace-backup"><div className="px-2 py-1.5 text-[13px] leading-[18px]"><WorkspaceBackupRestartNotice /></div></RowsCard> : <>
@@ -176,7 +172,6 @@ export function WorkspaceBackupSettings() {
           const link = document.createElement("a"); link.href = download.url; link.download = download.filename; document.body.append(link); link.click(); link.remove();
         }} />}
         <ItemRow title={t("backup.import")} hint={t("settings.s2.backup.importHint")}>
-          {/* the native picker, drawn as the row's pill */}
           <label className={cn("ui-button cursor-pointer", disabled && "pointer-events-none opacity-45")}>
             {t("settings.s2.backup.chooseFile")}
             <input type="file" accept=".takobackup" disabled={disabled} className="sr-only"
@@ -219,7 +214,6 @@ function pendingRestoreId(): string | null {
   try { return savedHere().getItem(WORKSPACE_RESTORE_MARKER); } catch { return null; }
 }
 
-/** Do not mount stale composer caches before the initiating browser recovers. */
 export function WorkspaceBackupRecovery({ children }: { children: ReactNode }) {
   const [restoreId] = useState(pendingRestoreId);
   const [ready, setReady] = useState(!restoreId);

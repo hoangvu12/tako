@@ -32,8 +32,6 @@ function failureOf(error: unknown): AppFetchFailure {
   return { offline: true };
 }
 
-/** `rev`: an earlier version of a bot's page; the current one when omitted. A folder page's files load from this
- * window's own origin, which is where /api answers. */
 export async function fetchAppDocument(threadId: string, messageId: string, signal?: AbortSignal, rev?: number): Promise<AppDocument> {
   const query = new URLSearchParams({ origin: window.location.origin, ...(rev === undefined ? {} : { rev: String(rev) }) });
   try {
@@ -50,9 +48,7 @@ export async function fetchAppDocument(threadId: string, messageId: string, sign
 export interface AppRpcRefusal {
   status: number;
   error: JsonRpcError;
-  /** 401: the person must sign in to this server again. */
   signIn?: { server: string };
-  /** 410: the server is gone, off, or its apps are switched off. */
   blocked?: { reason: AppBlockedReason; text?: string };
 }
 
@@ -102,7 +98,6 @@ export async function postAppContext(args: { botId: string; threadId: string; me
 
 export const newAppSendId = (): string => randomUuid();
 
-/** Rejects with the server's sentence, or "Offline". */
 export async function sendAppMessage(args: { botId: string; threadId: string; messageId: string; text: string; sendId: string }): Promise<void> {
   try {
     await api(`/api/bots/${encodeURIComponent(args.botId)}/messages`, {

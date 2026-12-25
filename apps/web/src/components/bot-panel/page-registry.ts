@@ -21,8 +21,6 @@ export type PageId =
   | "overview" | "prompt" | "history"
   | "backups" | "threads" | "library" | "files" | "document";
 
-/** The pages Simple mode draws; a link to any other page lands where its section does. Bot settings is an alias: it
- * lands on the Advanced tab, which holds its rows. Library is everything the bot made, opened from Advanced. */
 export const SIMPLE_PAGES = ["settings", "routines", "memory", "folder", "instructions", "backups", "threads", "library", "files", "document"] as const satisfies readonly PageId[];
 export type SimplePageId = (typeof SIMPLE_PAGES)[number];
 
@@ -72,7 +70,6 @@ export interface PanelTarget {
   anchor?: string;
   /** Opens the Instructions editor in place on the Bot settings page. */
   editInstructions?: boolean;
-  /** A page of the bot's settings to open in Settings' Bots page. */
   sheet?: SheetPage;
 }
 
@@ -97,8 +94,6 @@ export function sectionTarget(section: BotSettingsSection): PanelTarget {
   return SECTION_TARGET[section];
 }
 
-/** A target as the panel draws it: the Bot settings page is the Advanced tab now, and a page that opens as a dialog
- * lands on the Advanced tab, which holds its row, with the dialog asked for over it. */
 export function resolveTarget(target: PanelTarget): PanelTarget {
   if (target.sheet) requestPanelModal(target.sheet);
   else if (isModalPage(target.page)) requestPanelModal(target.page);

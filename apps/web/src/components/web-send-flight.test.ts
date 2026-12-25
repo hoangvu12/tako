@@ -22,7 +22,6 @@ const parse = (transform: unknown): Matrix => {
   return { tx: Number(match[1]), ty: Number(match[2]), sx: Number(match[3]), sy: Number(match[4]) };
 };
 
-/** Where a child's travelling point lands on screen, given the ground's frame and its own (both origin 0 0). */
 function onScreen(input: FlightInput, i: number, frames: ReturnType<typeof flightFrames>, which: "bubbleInk" | "fieldInk") {
   const g = parse(frames.ground[i]!.transform);
   const c = parse(frames[which][i]!.transform);
@@ -50,7 +49,6 @@ describe("flightFrames", () => {
     expect(first.sx * base.to.w).toBeCloseTo(120);
     expect(parse(frames.ground.at(-1)!.transform)).toEqual({ tx: 0, ty: 0, sx: 1, sy: 1 });
     const [horizontal, vertical] = String(frames.ground[0]!.borderRadius).split(" / ").map((side) => side.split(" ").map(parseFloat));
-    // a pill: every corner half the ground's height, drawn through the ground's scale
     for (const r of horizontal!) expect(r * first.sx).toBeCloseTo(20);
     for (const r of vertical!) expect(r * first.sy).toBeCloseTo(20);
   });
@@ -98,7 +96,6 @@ describe("the flight following its bubble", () => {
   it("adds nothing for a bubble that only rides the column's glide home, at any frame: the glide runs on the list's clock", () => {
     const to = { x: 250, y: 500 };
     for (const ms of [50, 150, 190, 250, 400, 600]) {
-      // the column is drawn where its own spring has it now, the bubble with it
       const glide = 60 * (1 - sendRowsEase(ms / PHONE_SEND_FLOW.duration));
       const shift = followShift({ left: to.x, top: to.y + glide }, to, ms / SEND_FLIGHT_MS, glide, 0);
       expect(Math.abs(shift.top), `${ms}ms`).toBeLessThan(0.01);

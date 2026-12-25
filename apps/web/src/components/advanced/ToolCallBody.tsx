@@ -12,7 +12,6 @@ const TAIL_LINES = 6;
 const LIST_LIMIT = 12;
 const DIFF_LIMIT = 160;
 
-/** What an opened call shows: the terminal for a command, the diff for an edit, the hits for a search, else its input and result. */
 export type SavedOutput = { bytes: number; lines: number; cut: boolean };
 
 export function ToolCallBody({ view, full, saved, liveTail, frozen = false }: { view: CallView; full: FullOutput; saved?: SavedOutput; liveTail?: readonly string[]; frozen?: boolean }) {
@@ -165,7 +164,6 @@ function InputOutput({ view }: { view: CallView }) {
 
 export type FullOutput = { state: "idle" | "loading" | "done" | "failed"; output?: string };
 
-/** The whole output of a clipped call, fetched while it is open: kept once it arrives, asked again after a failure. */
 export function useFullOutput(source: MessageAttachmentContext | undefined, preview: string | undefined): FullOutput {
   const url = source && `/api/threads/${encodeURIComponent(source.threadId)}/messages/${encodeURIComponent(source.messageId)}/tool`;
   const key = url && `${url}#${preview?.length ?? 0}`;

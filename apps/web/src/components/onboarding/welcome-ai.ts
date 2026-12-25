@@ -16,21 +16,15 @@ const runs = (instance: InstanceInfo) =>
  * check, so a slow cold start (Claude Code on Windows) is answered by the server, never cut off here. */
 export const WELCOME_CHECK_MS = 100_000;
 
-/** A check that ran out of time is an AI that didn't answer (the cards, with Check again); any other failure to ask trusts it. */
 export function checkFailed(error: unknown): Known {
   return error instanceof DOMException && error.name === "TimeoutError" ? { state: "failed" } : { state: "untestable" };
 }
 
 export type WelcomeAiNow = NonNullable<ReturnType<typeof welcomeAi<InstanceInfo>>> & {
-  /** The plain reason its test failed, when it gave one (signed out, a used-up limit…). */
   error?: string;
-  /** Check again: one more test message. */
   retry(): void;
 };
 
-/** The AI the welcome stands on (welcomeAi), after one tiny test message through the server's check when this sign-in
- * hasn't had one: the server shares a test already under way, and its result also settles the new-bot default. A check
- * that can't be made trusts the AI as before. `enabled` is false for a viewer who can't run checks. */
 export function useWelcomeAi(instances: readonly InstanceInfo[], enabled = true): WelcomeAiNow | null {
   const [answers, setAnswers] = useState<Record<string, Known>>({});
   const asked = useRef(new Set<string>());

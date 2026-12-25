@@ -6,7 +6,6 @@ import { turnNowPhrases } from "@/lib/live-activity";
 import { friendlyNowPhrases, plainWord, startsAnywhere } from "@/lib/friendly-activity";
 import { WorkingMascot } from "./WorkingMascot";
 
-/** The conversation a working bot's row speaks for: the open one when it is working, else the first one that is. */
 export function workingThreadId(bot: Pick<Bot, "threadId" | "tasks">): string {
   const tasks = bot.tasks ?? [];
   if (tasks.some((task) => task.threadId === bot.threadId && task.busy)) return bot.threadId;
@@ -15,7 +14,6 @@ export function workingThreadId(bot: Pick<Bot, "threadId" | "tasks">): string {
 
 const statusLabel = (live: TurnLive): string | undefined => live.label?.trim() || undefined;
 
-/** The status the bot set for its running turn, when it set one: grok's row says it while the bot works. */
 export function useWorkingLabel(bot: Pick<Bot, "threadId" | "tasks">, working: boolean): string | undefined {
   const live = useTurnLive(working ? workingThreadId(bot) : null);
   return working ? statusLabel(live) : undefined;
@@ -28,11 +26,8 @@ export function SidebarWorkingStep({ bot, last }: { bot: Pick<Bot, "threadId" | 
   return <span dir="auto" data-sidebar-working-phrase="" className="truncate">{phrase ?? t("chat.activity.thinking")}</span>;
 }
 
-/** The longest word a row's working line says: it fits the narrowest sidebar (and the phone list beside its mascot) without being cut. */
 export const SIDEBAR_WORD_MAX = 21;
 
-/** One short word for what a working bot does now: its own label when that is short, else the step's plain word, else
- * "Thinking" or "Working". Never a playful word. */
 export function sidebarWorkingWord(status: LiveStatus | null, label: string | undefined, message?: Message): string {
   const own = label?.trim();
   if (own && own.length <= SIDEBAR_WORD_MAX) return own;

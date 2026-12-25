@@ -1,5 +1,3 @@
-// Settings > Voice rows that belong to the server the bots run on, not this device: what a call says while a bot
-// works, and whether the bots have a voice at all.
 import { useEffect, useId, useState } from "react";
 import { ExternalLink } from "../icons";
 import { SPOKEN_PROGRESS, spokenProgressOf } from "../../../../packages/shared/spoken-progress";
@@ -24,12 +22,10 @@ const VOICE_KEYS: Partial<Record<NonNullable<VoiceStatus["provider"]>, KeyId>> =
   elevenlabs: "elevenlabs", fish: "fishAudio", gemini: "geminiTts", deepgram: "deepgram", cartesia: "cartesia", openai: "openai", xai: "xai",
 };
 
-/** True when the bots' server cannot speak at all: no key for its voice service, and no computer voice standing in. */
 export function botsHaveNoVoice(tts: ConfigStatus["tts"]): tts is VoiceStatus {
   return Boolean(tts && !tts.configured && !tts.standIn);
 }
 
-/** The key that gives the bots a voice: the one their service needs, else ElevenLabs, which the server then switches to. */
 export function botVoiceKey(tts: VoiceStatus): { id: KeyId; switchTo?: "elevenlabs" } {
   const id = tts.provider ? VOICE_KEYS[tts.provider] : "elevenlabs";
   return id ? { id } : { id: "elevenlabs", switchTo: "elevenlabs" };

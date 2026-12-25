@@ -25,14 +25,12 @@ vi.mock("@/state/store", async (original) => {
     },
   };
 });
-// sealing has its own tests (apps/web/src/lib/sealed-send.test.ts): here the patch the row asked to save is what the server gets
 vi.mock("@/lib/sealed-send", () => ({
   putConfig: (patch: unknown) => fx.api("/api/config", { method: "PUT", body: JSON.stringify(patch) }),
   sendSealed: (_purpose: unknown, _target: unknown, _values: unknown, send: (sealed: null) => unknown) => send(null),
 }));
 vi.mock("@/lib/live-call-media", () => ({ dismissLiveNotice: vi.fn() }));
 
-// these cover live calls, which ship behind a switch that is off
 vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
 const { KeysPage } = await import("./KeysPage");
 const { LiveKeyNeeded } = await import("../LiveKeyNeeded");
@@ -52,7 +50,6 @@ const page = () => render(() => createElement(KeysPage, { key: "page" }));
 const row = (id: string) => host.querySelector<HTMLElement>(`[data-key-row="${id}"]`);
 const rowsShown = () => [...host.querySelectorAll<HTMLElement>("[data-key-row]")].filter((element) => !element.closest("[hidden]")).map((element) => element.dataset.keyRow);
 const section = (id: string) => host.querySelector<HTMLElement>(`[data-keys-section="${id}"]`)!;
-// a row's field and extra settings open in a compact dialog, drawn over the page from the body
 const dialog = (id: string) => [...document.querySelectorAll<HTMLElement>(`[data-key-dialog="${id}"]`)].find((el) => !el.closest("[data-leaving]")) ?? null;
 const openDialog = (id: string) => {
   flushSync(() => row(id)!.querySelector<HTMLButtonElement>("[data-key-add], [data-key-replace], [data-key-open]")!.click());
@@ -138,7 +135,6 @@ describe("the keys page", () => {
     setConfig({ ...fx.config, live: { configured: false, provider: "azure", voice: "", readTypedReplies: true, idleMinutes: 5 } });
     page();
     expect(row("liveKey")!.querySelector('[role="combobox"]')).toBeNull();
-    // the Service row is a Settings select chip: it shows the chosen service and lists both when opened
     const chip = openDialog("liveKey").querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Service"]')!;
     expect(chip.textContent).toBe("Azure OpenAI");
     flushSync(() => chip.click());

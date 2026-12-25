@@ -7,7 +7,6 @@ import { lastNonReceipt } from "@/lib/receipts";
 import type { MarkState } from "./mascot-engine";
 import { presenceKind, TYPING_MARK, useHeldPresence, workingMark } from "@/lib/presence-mark";
 
-/** A turn's finished or failed state shows this long after it settles. */
 export const SETTLED_HOLD_MS = 8000;
 
 export type TurnOutcome = "success" | "error" | "cancelled";
@@ -19,9 +18,7 @@ export interface TurnFacts {
   composing: boolean;
   /** What the running turn reports doing now. */
   activity?: LiveStatus["activity"] | null;
-  /** A card or question waits on the person, with no turn running. */
   awaiting: boolean;
-  /** The newest turn's end, held for 8 s. */
   settled?: { at: number; outcome: TurnOutcome } | null;
 }
 
@@ -97,7 +94,6 @@ export function useBotMarkState(bot: MarkBot): MarkState {
     setSettled(running ? null : { at: now, outcome: stopped ? "cancelled" : failed ? "error" : "success" });
   }
   useRerenderAt(settled ? settled.at + SETTLED_HOLD_MS : -Infinity);
-  // a running turn shows the typing dots only while its reply is being written, and the bot's own mascot at work otherwise
   const activity = live.status?.activity;
   const presence = useHeldPresence(running && !awaiting ? presenceKind({ writing: composing, activity, worked: true }) : null);
   if (presence) return presence === "typing" ? TYPING_MARK : workingMark(activity);

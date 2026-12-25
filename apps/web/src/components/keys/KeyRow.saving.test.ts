@@ -31,7 +31,6 @@ vi.mock("@/state/store", async (original) => {
   const store = await original<typeof import("@/state/store")>();
   return { ...store, api: fixture.api, useStore: () => ({ state: { ...store.initialState, config: fixture.config, instances: [] }, dispatch: fixture.dispatch }) };
 });
-// sealing has its own tests (apps/web/src/lib/sealed-send.test.ts): here the patch the row asked to save is what the server gets
 vi.mock("@/lib/sealed-send", () => ({
   putConfig: (patch: unknown) => fixture.api("/api/config", { method: "PUT", body: JSON.stringify(patch) }),
   sendSealed: (_purpose: unknown, _target: unknown, _values: unknown, send: (sealed: null) => unknown) => send(null),

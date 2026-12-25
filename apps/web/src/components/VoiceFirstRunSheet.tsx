@@ -1,5 +1,3 @@
-// The first tap on the mic: which recognizer listens, and a quiet way to choose a service instead. Shown once; the
-// parent keeps it in an AnimatePresence so it eases out as it eased in.
 import { useIsPresent } from "motion/react";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
@@ -23,7 +21,6 @@ export function VoiceFirstRunSheet({ where, onContinue, onSetUp, onClose }: {
   onSetUp: () => void;
   onClose: () => void;
 }) {
-  // answered once: while it eases out a second press (or a click that lands on it) does nothing
   const present = useIsPresent();
   const once = (act: () => void) => () => { if (present) act(); };
   return (

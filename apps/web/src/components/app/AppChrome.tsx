@@ -109,7 +109,6 @@ export function AppStrip({ text, action, bordered, tone = "warning" }: {
   );
 }
 
-/** Keeps the frame's height while no frame runs, so the transcript does not jump. */
 export function AppPlaceholder({ height, loading, open, label, children }: {
   height: number;
   loading?: boolean;

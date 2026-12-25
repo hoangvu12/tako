@@ -16,7 +16,6 @@ function Drum({ digit, index, still }: { digit: number; index: number; still: bo
   </span>;
 }
 
-/** runs of text and single digits, keyed by their distance from the end */
 function pieces(text: string): { key: string; digit?: number; text?: string }[] {
   const chars = [...text];
   const out: { key: string; digit?: number; text?: string }[] = [];

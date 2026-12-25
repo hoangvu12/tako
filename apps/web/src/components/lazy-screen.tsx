@@ -49,8 +49,6 @@ export function lazyScreen<Props>(
 
 const RELOADED_KEY = "tako.screenReload";
 
-// a failed chunk is usually a stale build or a file caught mid-edit; one quiet reload fetches it fresh, and only a
-// second failure within a minute shows the notice
 function reloadOnce(name: string) {
   try {
     const last = Number(savedInWindow().getItem(RELOADED_KEY) ?? 0);

@@ -2,8 +2,6 @@ import { useLayoutEffect, useRef } from "react";
 
 type Resting = { el: HTMLElement; fill: string; ink: string };
 
-/** The round button at the end of the phone's bar is a different control from one moment to the next (Send, Stop, the
- * mic, the keep tick): each newcomer takes over the last one's fill and glyph colour and turns to its own together. */
 export function useSlotHandoff(on: boolean) {
   const actionsRef = useRef<HTMLDivElement>(null);
   const was = useRef<Resting | null>(null);
@@ -16,7 +14,6 @@ export function useSlotHandoff(on: boolean) {
     buttons.current = now;
     const before = was.current;
     if (!before) {
-      // nothing to hand over yet: the first colours are read once the page has drawn, when they cost nothing
       const timer = setTimeout(() => { if (!was.current) was.current = resting(now); });
       return () => clearTimeout(timer);
     }

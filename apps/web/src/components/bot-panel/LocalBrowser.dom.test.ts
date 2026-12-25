@@ -123,7 +123,6 @@ describe("the compact browser in the Computer tab", () => {
 
     await click('[data-local-browser-tab="b"]');
     expect(f.sent.at(-1)).toEqual({ type: "tabSelect", tabId: "b" });
-    // chosen at once, before the browser answers
     expect(q('[data-local-browser-tab="b"]')!.getAttribute("aria-selected")).toBe("true");
 
     await click('[data-local-browser-tab-close="c"]');
@@ -160,7 +159,6 @@ describe("the compact browser in the Computer tab", () => {
   });
 
   it("never navigates the bot's own browser, revealed, shown again or between tabs", async () => {
-    // the bot's browser revealed as its turn starts: a blank tab is the one it is about to load
     await render();
     await message({ type: "tabs", tabs: [{ tabId: "t1", title: "", url: "about:blank", active: true }] });
     await message({ type: "tabs", tabs: [{ tabId: "t1", title: "X", url: "https://x.com/home", active: true }] });

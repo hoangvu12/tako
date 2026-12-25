@@ -8,10 +8,6 @@ import { WhatsNewDialog } from "./WhatsNewDialog";
 let shownThisLaunch = false;
 export function resetUpdatedDialogForTests() { shownThisLaunch = false; }
 
-/**
- * After this app updated itself, What's new opens once for that version, over the app. With no notes for it yet, nothing
- * shows until they are written. A launch that already showed another popup leaves it for the next launch.
- */
 export function UpdatedDialog({ updated, seen }: { updated: string | null; seen: () => void }) {
   const before = updatedThisLaunch("desktop", window.takoDesktop?.app?.version ?? appVersion());
   const [notes, setNotes] = useState<{ version: string; releases: Release[] } | null>(null);

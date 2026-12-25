@@ -18,7 +18,6 @@ import { KeyActionLabel, KeyMarkIcon, KeyPlainRow, KeyRow } from "./KeyRow";
 import { SIMPLE_CARD } from "../SettingsPrimitives";
 
 const HIGHLIGHT_MS = 1600;
-// these rows repeat another row's name, so their purpose line is what tells them apart
 const PURPOSE_SHOWN: ReadonlySet<KeyId> = new Set<KeyId>(["liveCalls", "liveKey"]);
 const quiet = (entry: KeyEntry) => !PURPOSE_SHOWN.has(entry.id);
 
@@ -32,7 +31,6 @@ const EXTRAS: Partial<Record<KeyId, () => ReactNode>> = {
   openaiCompat: () => <><OpenAiCompatUrl /><BuiltInReplyWait /></>,
   liveKey: () => <LiveProviderSettings />,
 };
-// rows whose dialog holds settings of their own besides the key
 const SET_UP: ReadonlySet<KeyId> = new Set<KeyId>(["openaiCompat", "liveKey"]);
 
 function connected(entry: KeyEntry, config: ConfigStatus | null | undefined): boolean {
@@ -41,7 +39,6 @@ function connected(entry: KeyEntry, config: ConfigStatus | null | undefined): bo
   return saved.configured;
 }
 
-/** A row of settings that aren't one key: its state on the quiet line, Set up opens them in a dialog. */
 function PanelRow({ entry }: { entry: KeyEntry }) {
   const { state } = useStore();
   const titleId = useId();
@@ -152,7 +149,6 @@ export function KeysPage() {
     return () => window.cancelAnimationFrame(frame);
   }, [focus]);
 
-  // With Azure chosen, Live calls do not use the OpenAI key that row points at.
   const azureLive = state.config?.live?.provider === "azure";
   const live = liveCallEnabled();
   const rows = KEY_CATALOG.filter((entry) => keyMatches(entry, q) && !(azureLive && entry.id === "liveCalls")

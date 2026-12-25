@@ -8,7 +8,6 @@ import { queueComputerWake, takeQueuedComputerWake } from "./computer-wake-queue
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** A stand-in for the screen: it wakes and connects once when it mounts and disconnects when it unmounts. */
 const log: string[] = [];
 function Screen({ botId }: { botId: string }) {
   const [session] = useState(() => { log.push(`wake ${botId}`); return `${botId}#${log.length}`; });

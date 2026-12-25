@@ -54,7 +54,6 @@ export type BotPatch = Partial<
   connectorTools?: Bot["connectorTools"] | null;
   connectorScopes?: Bot["connectorScopes"] | null;
   peers?: string[] | null;
-  /** null: back to the automatic backup */
   fallback?: Bot["fallback"] | null;
   acknowledgeLocalAuto?: boolean;
   acknowledgePeerScope?: boolean;

@@ -11,11 +11,8 @@ import { SCREEN_GROW_MS } from "./ComputerFullscreen";
 import { useComputerTakeover } from "./computer-takeover";
 
 
-/** A computer can sleep while its card waits for the person (idle sleep): it is woken before its screen is asked for. */
 const WAKE_TIMEOUT_MS = 180_000;
 
-/** The live desktop a sign-in card can hand over: the bot's cloud computer or its Local VM; null for anywhere else. A
- * cloud computer that went to sleep while the card waited is woken first (`onWaking` says so on the card). */
 async function liveTargetFor(place: string, botId: string, threadId: string, signal: AbortSignal, onWaking: () => void): Promise<string | null> {
   const bot = encodeURIComponent(botId), thread = encodeURIComponent(threadId);
   if (place === "cloud") {
@@ -31,11 +28,6 @@ async function liveTargetFor(place: string, botId: string, threadId: string, sig
   return status?.viewer_url && typeof status.target_key === "string" ? viewerTargetId({ key: status.target_key }) : null;
 }
 
-/**
- * Take over from the sign-in card itself: the card's picture becomes the bot's live desktop, control is taken the moment
- * it paints, and the full view opens over the window with input going to the bot's computer. Closing the full view
- * keeps control in the card; I'm done shrinks the view back first, then answers the card, which gives control back.
- */
 export function useSignInTakeover({ botId, threadId, name, place, poster, onDone }: {
   botId: string;
   threadId: string;
@@ -52,7 +44,6 @@ export function useSignInTakeover({ botId, threadId, name, place, poster, onDone
   const [taking, setTaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [waking, setWaking] = useState(false);
-  // a take the person asked for, run once the live desktop paints
   const wanted = useRef(false);
   const resolving = useRef<AbortController | null>(null);
   useEffect(() => () => resolving.current?.abort(), []);
@@ -81,7 +72,6 @@ export function useSignInTakeover({ botId, threadId, name, place, poster, onDone
     if (ready && wanted.current && !takeover.here && !taking) void take();
   }, [ready, take, takeover.here, taking]);
 
-  /** Take over: the live desktop replaces the picture, and control follows as soon as it paints. */
   const open = async () => {
     setError(null);
     if (takeover.here) return takeover.setExpanded(true);
@@ -113,7 +103,6 @@ export function useSignInTakeover({ botId, threadId, name, place, poster, onDone
   };
 
   const [finishing, setFinishing] = useState(false);
-  /** I'm done: the full view shrinks back into the card before the card answers and settles. */
   const done = async () => {
     if (finishing) return;
     setFinishing(true);
@@ -134,7 +123,6 @@ export function useSignInTakeover({ botId, threadId, name, place, poster, onDone
     setReady(false);
     wanted.current = false;
     if (takeover.here) takeover.leave();
-    // back to the card's own picture (never a dead box), with what went wrong under it; a retry wakes it again
     setShown(false);
     setTarget(null);
     setError(friendlyError(new Error(t("computer.err.openDesktop"))));

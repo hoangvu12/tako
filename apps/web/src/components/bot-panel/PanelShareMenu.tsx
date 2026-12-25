@@ -31,7 +31,6 @@ const SHARE_SYMBOL: Record<string, string> = {
   usage: "gauge.with.needle",
 };
 
-/** Grok's icon tile: a 36px elevated circle in a 40px slot. */
 function IconTile({ name }: { name: IconName }) {
   return (
     <span aria-hidden="true" className="relative flex size-10 shrink-0 items-center justify-center">
@@ -43,7 +42,6 @@ function IconTile({ name }: { name: IconName }) {
 }
 
 export function PanelShareMenu({ bot }: { bot: Bot }) {
-  // a "Copied" note never follows the panel into another conversation
   return <ShareMenu key={bot.threadId} bot={bot} />;
 }
 

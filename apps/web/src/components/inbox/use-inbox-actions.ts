@@ -7,8 +7,6 @@ import type { CardResponse } from "@/lib/card-answer";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { closeResponse, type QuickAction } from "./inbox-view";
 
-/** What a row's buttons do. An ask is answered where it was asked, as its
- * buttons in the chat do; a line of news is done, or opened where it came from. */
 export function useInboxActions() {
   const { state, dispatch } = useStore();
   const answerFailed = useAnswerFailed();
@@ -45,7 +43,6 @@ export function useInboxActions() {
     else { readInboxRow(row); openInbox(dispatch, { reading: row.id }); }
   }, [answer, openInChat, dispatch]);
 
-  /** The bot a line is from: its face leads the line's card and its colour is on the card's answer. */
   const askerOf = (row: InboxRow) => (row.from.botId ? state.bots.find((bot) => bot.id === row.from.botId) : undefined);
   const colorOf = (row: InboxRow) => askerOf(row)?.color;
 

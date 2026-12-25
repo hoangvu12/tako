@@ -27,7 +27,6 @@ export interface KeyTarget {
   placeholder: string;
   placeholderKey?: LocaleKey;
   href?: string;
-  /** where the provider's account takes credit, when a key has none */
   creditHref?: string;
   test?: TestableProvider;
   verifiedOnSave?: boolean;
@@ -173,7 +172,6 @@ export function keyEntry(id: KeyId): KeyEntry {
   return entry;
 }
 
-/** With Live calls off the OpenAI key promises none. With Azure OpenAI chosen for Live calls, the row for their key is about the Azure resource: required, and no OpenAI key. */
 export function shownKeyEntry(id: KeyId, config: ConfigStatus | null | undefined): KeyEntry {
   const entry = keyEntry(id);
   if (id === "openai" && !liveCallEnabled()) return { ...entry, purposeKey: "keys.purpose.openaiNoLive" };

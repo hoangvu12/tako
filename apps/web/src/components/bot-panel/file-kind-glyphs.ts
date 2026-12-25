@@ -16,7 +16,6 @@ const label = (color: string, text: string) => {
 
 const VIEW = "0 0 24 24";
 
-/** Our file glyphs: a folded page, and for the kinds people tell apart at a glance a coloured tag on its foot. */
 export const FILE_KIND_SVG: Record<FileKind, { viewBox: string; body: string }> = {
   pdf: { viewBox: VIEW, body: label("#d23b45", "PDF") },
   docx: { viewBox: VIEW, body: label("#2c6fdb", "DOC") },

@@ -23,7 +23,6 @@ describe("Settings > Voice", () => {
     expect(phone[0]!.label).toBe(t("settings.voice.builtIn.iphone"));
     expect(phone.map((option) => option.value)).not.toContain("whisper-cpp");
     expect(engineOptions(browser, "system")).toEqual([{ value: "system", label: t("settings.voice.builtIn.browser") }]);
-    // a service picked elsewhere stays visible as the choice, with the note saying it is not used here
     expect(engineOptions(iphone, "whisper-cpp").map((option) => option.value)).toContain("whisper-cpp");
   });
 
@@ -74,7 +73,6 @@ describe("Settings > Voice", () => {
       expect(saved).toContain("data-voice-key-replace");
       expect(saved).toContain("data-voice-key-remove");
       expect(renderToStaticMarkup(createElement(VoiceKeyField, { provider: "openai-compatible", saved: false, optional: true }))).toContain(t("settings.voice.compatKey"));
-      // "Change key" on a saved key opens straight on the field, with Cancel and Remove beside Save
       const changing = renderToStaticMarkup(createElement(VoiceKeyField, { provider: "openai", saved: true, onDone: () => {} }));
       expect(changing).toContain('type="password"');
       expect(changing).toContain("data-voice-key-remove");

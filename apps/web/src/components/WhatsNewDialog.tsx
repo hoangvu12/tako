@@ -47,7 +47,6 @@ export function UpdateArt({ updated, className, children }: { updated: boolean; 
   );
 }
 
-/** "Updated to 0.2.32", then the changes under New, Better and Fixed: the first few, and the rest a press away */
 export function UpdateNotes({ releases, label, heading, phone = false }: { releases: readonly Release[]; label: string; heading?: string; phone?: boolean }) {
   const all = useMemo(() => changesIn(releases), [releases]);
   const [expanded, setExpanded] = useState(false);
@@ -82,7 +81,6 @@ export function UpdateNotes({ releases, label, heading, phone = false }: { relea
   );
 }
 
-/** What's new for this app: shown once after an update, and from Settings > Updates */
 export function WhatsNewDialog({ open, releases, version, updated = false, onClose }: { open: boolean; releases: readonly Release[]; version: string; updated?: boolean; onClose: () => void }) {
   return <AnimatePresence>{open && releases.length > 0 && <WhatsNewSheet key="whats-new" releases={releases} version={version} updated={updated} onClose={onClose} />}</AnimatePresence>;
 }

@@ -15,7 +15,6 @@ import { ModelBadges } from "./ModelBadges";
 
 const STATUS = "shrink-0 text-[12px] leading-4";
 
-/** A catalog provider that is not one of ours, connected the same way with its own address. */
 const moreProvider = (entry: ProvidersAnswer["more"][number]): ProviderInfo => ({
   id: entry.id, label: entry.label, section: "more", wire: "openai", baseUrl: "", listModels: "openai", offered: true, modelCount: entry.modelCount, connected: [],
 });
@@ -105,8 +104,6 @@ function ProviderSectionRows({ section, providers, onOpen }: { section: Provider
   );
 }
 
-/** Providers whose name or id has every word of the search, connected first: "minimax" finds MiniMax itself, not only
- *  its models through a router. */
 export function matchingProviders(providers: readonly ProviderInfo[], query: string): ProviderInfo[] {
   const tokens = searchTokens(query);
   if (!tokens.length) return [];
@@ -115,7 +112,6 @@ export function matchingProviders(providers: readonly ProviderInfo[], query: str
     .filter((provider) => {
       if (seen.has(provider.id)) return false;
       seen.add(provider.id);
-      // a word has to start with each search word: "llama" is a model family, not Ollama
       const words = `${provider.label} ${provider.id}`.toLowerCase().replace(/[-_./:()[\]]+/gu, " ").split(/\s+/u);
       return tokens.every((token) => words.some((word) => word.startsWith(token)));
     })

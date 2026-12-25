@@ -4,7 +4,6 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { isTableNumber } from "@/lib/table-data";
 
-/** Rows drawn at once; a longer sheet says how many are left and is still saved whole. */
 export const SHEET_ROWS_SHOWN = 1000;
 
 const columnName = (index: number): string => {
@@ -15,8 +14,6 @@ const columnName = (index: number): string => {
 
 const cellCls = "h-8 min-w-[96px] max-w-[280px] px-2.5 text-[13px] leading-8 shadow-[inset_-0.5px_-0.5px_0_color-mix(in_srgb,var(--color-ink)_9%,transparent)]";
 
-/** A sheet as a grid: the first row is the header. Editing, every cell is a field; Enter moves down a row, as in a
- * spreadsheet, and the grid gains a row or a column from its own buttons. */
 export function SheetGrid({ grid, editing, title, onChange }: {
   grid: string[][];
   editing: boolean;

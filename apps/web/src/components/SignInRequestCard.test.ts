@@ -137,7 +137,6 @@ describe("SignInRequestCard while it waits", () => {
     takeOver.props.onClick!();
     await settle();
     expect(dispatch).not.toHaveBeenCalled();
-    // the card's own live desktop is pointed at the bot's computer
     expect(fixture.setters.some((setter) => setter.mock.calls.some(([value]) => value === target))).toBe(true);
     expect(storeApi).toHaveBeenCalledTimes(1);
   });
@@ -227,7 +226,6 @@ describe("the sign-in card's screen", () => {
 });
 
 describe("SignInRequestCard once settled", () => {
-  // the first node is the box the card settles in; the row sits inside it
   const row = (signIn: Record<string, unknown>) => tree(signIn)[1]!.props as unknown as { summary: string; title: string; detail: ReactNode; tone: string };
   const detailText = (signIn: Record<string, unknown>) => renderToStaticMarkup(createElement("div", null, row(signIn).detail));
 

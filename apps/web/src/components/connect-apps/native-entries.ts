@@ -10,7 +10,6 @@ import { grokCategories, type AppEntry } from "./catalog";
 import { appLogoAddress, listingDomain } from "@/lib/site-icon";
 import { appLogo } from "./logos";
 
-/** Any MCP server by its URL, kept with the MCP servers Settings has. */
 export const CUSTOM_MCP = "custom-mcp";
 export const GMAIL = "gmail";
 export const EMAIL = "email";
@@ -34,7 +33,6 @@ export function listingEntry(listing: AppListing): AppEntry {
   };
 }
 
-/** Our bundled logo when we have one, else the vendor site's own icon through /api/site-icon. */
 export function remoteIcon(app: DirectoryApp): AppEntry["icon"] {
   const known = logoIcon(app.id, app.label);
   return known.image ? known : { domain: app.domain };

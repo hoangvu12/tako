@@ -28,7 +28,6 @@ import type { LiveStreamClient } from "@/lib/browser-stream-v1";
 import { copyText } from "@/lib/copy-text";
 
 export interface StreamSurfaceHandle {
-  /** The canvas once it shows a frame, to seed picture in picture. */
   readonly canvas: () => HTMLCanvasElement | null;
   readonly viewport: () => PreviewStreamViewport | null;
   readonly focusPage: () => void;
@@ -54,7 +53,6 @@ type WheelInput = Extract<PreviewStreamInput, { type: "wheel" }>;
 interface PagePoint {
   readonly x: number;
   readonly y: number;
-  /** Page CSS px per client px. */
   readonly scale: number;
 }
 
@@ -78,7 +76,6 @@ const buttonOf = (button: number): PreviewStreamMouseButton =>
 const pressedButtonOf = (buttons: number): PreviewStreamMouseButton =>
   buttons & 1 ? "left" : buttons & 2 ? "right" : buttons & 4 ? "middle" : "none";
 
-/** A viewer that may act, unless another viewer holds the browser; its first press takes it. */
 const PLAIN_KEY = /^(?:Key([A-Z])|Digit([0-9]))$/;
 /** A key pressed with AltGr, which Chrome on Windows reports as Ctrl+Alt: it makes a character of the layout's (a Ctrl+Alt
  * shortcut on a letter or digit still reads as that letter or digit). */
@@ -91,7 +88,6 @@ export function isAltGraph(event: Pick<KeyboardEvent, "key" | "code" | "ctrlKey"
 export const operable = (control: PreviewStreamControl | null): boolean =>
   control !== null && control.canOperate && control.controller !== "another-viewer";
 
-/** How a frame of `canvas` px sits in a box of `box` px: scaled to fit and centred, as `object-contain` draws it. */
 export function letterbox(box: { width: number; height: number }, canvas: { width: number; height: number }) {
   const fit = Math.min(box.width / canvas.width, box.height / canvas.height);
   const width = canvas.width * fit;
@@ -99,7 +95,6 @@ export function letterbox(box: { width: number; height: number }, canvas: { widt
   return { width, height, left: (box.width - width) / 2, top: (box.height - height) / 2 };
 }
 
-/** A client point in the box as a page point in CSS px, or null outside the picture (unless clamped). */
 export function mapToPage(
   rect: { left: number; top: number; width: number; height: number },
   canvas: { width: number; height: number },
@@ -120,23 +115,18 @@ export function mapToPage(
 
 export function StreamSurface(props: {
   readonly connect: SurfaceConnect;
-  /** Page input and toolbar commands, through the panel's control rules. */
   readonly input: (input: PreviewStreamInput) => void;
   readonly label?: string;
   readonly onClient?: (client: LiveStreamClient | null) => void;
   readonly onControl?: (control: PreviewStreamControl | null) => void;
   readonly onMessage?: (message: Readonly<Record<string, unknown>>) => void;
-  /** True for a notice the view answers itself (a step it took on its own), which is never shown as an error. */
   readonly quietNotice?: (message: string) => boolean;
   readonly onConnectedChange?: (connected: boolean) => void;
   readonly onFirstFrame?: () => void;
   readonly onViewport?: (viewport: PreviewStreamViewport) => void;
   readonly onGone?: (reason?: string) => void;
-  /** Keep the remote browser at a fixed desktop viewport (e.g. 1280x800) instead of matching the container's phone size. */
   readonly fixedViewport?: { readonly width: number; readonly height: number };
-  /** Overrides default clipboard handling when the server sends copied text back. */
   readonly onClipboard?: (text: string) => void;
-  /** Hide the built-in connecting spinner when an outer viewer renders its own connecting screen. */
   readonly suppressConnectingSpinner?: boolean;
   readonly className?: string;
   readonly ref?: Ref<StreamSurfaceHandle>;
@@ -200,7 +190,6 @@ export function StreamSurface(props: {
     if (wheel) send(wheel);
   }, [send]);
 
-  // Coalesce moves and wheel deltas to one message each per animation frame.
   const scheduleFlush = useCallback(() => {
     inputFrameRef.current ??= requestAnimationFrame(flushInput);
   }, [flushInput]);
@@ -250,8 +239,6 @@ export function StreamSurface(props: {
       else clientRef.current?.send({ type: "resize", ...size });
     };
     const observer = new ResizeObserver(() => {
-      // A pending measure reads the latest size when it fires, so a drag resizes the page at most every
-      // RESIZE_THROTTLE_MS and still ends on the final size.
       if (timer !== null) return;
       timer = setTimeout(measure, sizeRef.current === null ? 0 : RESIZE_THROTTLE_MS);
     });

@@ -28,7 +28,6 @@ export type Backup = NonNullable<Bot["fallback"]>[number];
 export const MAX_BACKUPS = 5;
 
 const NO_SELECTION = { instanceId: "", model: "" };
-/** One model of one account: a bot's backups may share an account, never a model. */
 export const modelKey = (instanceId: string, model: string) => `${instanceId}\u0000${model}`;
 const NOTHING_PROBED: ReadonlySet<string> = new Set();
 
@@ -42,10 +41,7 @@ export function BackupChooser({ bot, current, exclude, onPick, label, title, but
   buttonRef?: RefObject<HTMLButtonElement | null>;
   className: string;
   children: ReactNode;
-  /** Automatic and No backup above the models, with the one in effect checked; `follow` names the Automatic row as
-   * following someone else's choice instead, and `none: false` leaves No backup out. */
   modes?: { current: "automatic" | "none" | null; onPick: (mode: "automatic" | "none") => void; follow?: string; none?: false };
-  /** It picks a main AI, not a backup: no row is marked as sharing the main AI's account. */
   main?: boolean;
   disabled?: boolean;
   menuLabel?: string;

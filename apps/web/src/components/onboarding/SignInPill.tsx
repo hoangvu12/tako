@@ -15,7 +15,6 @@ import { ConnectFlow, measured, type ConnectInstance, type ConnectState, type Co
 const QUIET = "min-h-8 rounded-full px-3 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
 const SECONDARY = "inline-flex min-h-8 items-center gap-1.5 rounded-full bg-ink/[0.06] px-3 text-[13px] leading-[18px] text-ink transition-colors hover:bg-ink/[0.1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
 
-/** The page a sign-in finishes on, by what people call it. */
 export function siteName(driverKind: string): string {
   switch (driverKind) {
     case "codex": return "ChatGPT";
@@ -29,7 +28,6 @@ export function siteName(driverKind: string): string {
   }
 }
 
-/** One connect at a time for a whole grid: a new one cancels the running one, and leaving the grid cancels it too. */
 export function useConnectFlow() {
   const { dispatch, refreshModels } = useStore();
   const request = useDeviceApi();
@@ -112,8 +110,6 @@ function Busy({ label, hint, seconds }: { label: string; hint?: string | null; s
 
 const MB = 1024 * 1024;
 
-/** A measured install: the calm line with a percent, one thin bar that glides between readings, and the megabytes or
- * setup under it. */
 export function InstallBusy({ label, progress, align = "center" }: { label: string; progress: InstallProgress & { total: number }; align?: "center" | "start" }) {
   const setup = progress.phase === "setup";
   const fraction = setup ? 1 : progress.received / progress.total;
@@ -136,7 +132,6 @@ export function InstallBusy({ label, progress, align = "center" }: { label: stri
   );
 }
 
-/** a sign-in that waits on the person's browser: what to do there, then a calm elapsed line once it has been a while */
 const STILL_WAITING_AFTER = 20;
 const OTHER_WAY_AFTER = 45;
 function WaitHelp({ guide, seconds }: { guide: string; seconds: number }) {
@@ -152,7 +147,6 @@ function OtherWay({ seconds, onTrouble }: { seconds: number; onTrouble?: () => v
   return <button type="button" onClick={onTrouble} className={QUIET} data-connect-other="">{t("connect.trouble")}</button>;
 }
 
-/** A link by its site and, for a code page, its path ("github.com/login/device"); a sign-in link by its site alone. */
 const linkText = (link: string, withPath: boolean) => {
   try {
     const url = new URL(link);
@@ -160,9 +154,6 @@ const linkText = (link: string, withPath: boolean) => {
   } catch { return link; }
 };
 
-/** The one sign-in step every machine shows: where to finish (a blue link), the device code when there is one, one
- * button that copies the code (or the link) and opens the site, and a quiet waiting line. A browser that opened by
- * itself and needs no code shows the same step, so a cloud and this computer only differ by the code. */
 function CodeStep({ code, site, link, onOpen, cancel, guide, seconds, onTrouble, opened = true }: { code: string | null; site: string; link: string | null; onOpen: (() => void) | null; cancel: React.ReactNode;
   guide: string; seconds: number; onTrouble?: () => void; opened?: boolean }) {
   const { state, copy } = useCopyFeedback(code ?? "");
@@ -171,7 +162,6 @@ function CodeStep({ code, site, link, onOpen, cancel, guide, seconds, onTrouble,
     <LoaderCircle size={13} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none" />
     {code ? t("connect.stage.waiting") : t("connect.stage.finishInBrowser", { site })}
   </div>;
-  // no code: the browser already opened, so one line on what to do there, a way back to it and out
   if (!code) return <>
     {waiting}
     <WaitHelp guide={guide} seconds={seconds} />
@@ -224,7 +214,6 @@ function CopyLinkButton({ link, prominent = false }: { link: string; prominent?:
   );
 }
 
-/** The pressed AI's connect, stage by stage: honest progress, a deadline on each step, and a way out of every one. */
 export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
   flow: ConnectFlowHandle;
   name: string;
@@ -299,7 +288,6 @@ export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
       } else {
         const shut = !state.code && !state.opened && Boolean(state.link);
         body = <CodeStep code={state.code} site={site} link={state.link} onOpen={state.link ? () => void flow.openAgain() : null} cancel={cancel} opened={!shut}
-          // a shown code already says where to enter it above, so it gets no second line
           guide={state.code ? "" : t(shut ? "connect.guide.browserNotOpened" : "connect.guide.browser", { site })} seconds={seconds} onTrouble={onTrouble} />;
       }
       break;

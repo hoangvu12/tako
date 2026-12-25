@@ -10,7 +10,6 @@ import { MentionCardButton } from "../MentionCardButton";
 import { DocumentPage } from "./DocumentPage";
 import { documentApi, documentShapeLine, downloadDocument, glyphName, type ChatDocumentCard } from "./document-data";
 
-/** The card's peek at the file: the top of the page, fading out where the card ends. Spans only, inside the button. */
 function Peek({ card }: { card: ChatDocumentCard }) {
   if (card.kind === "markdown" && card.lines?.length) {
     return (

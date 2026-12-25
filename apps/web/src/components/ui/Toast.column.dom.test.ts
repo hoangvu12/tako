@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// a toast in a narrow window with the sidebar open sits over the chat, not half over the sidebar's footer
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";

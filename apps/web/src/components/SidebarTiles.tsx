@@ -128,7 +128,6 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
   );
 });
 
-/** The sidebar while the first run's Chief step is open over an app with no bots of the person's own yet. */
 export function SidebarNoBots() {
   const { state } = useStore();
   const chiefStep = useChiefStepOpen();

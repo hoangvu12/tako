@@ -13,7 +13,6 @@ import { Collapse } from "./Collapse";
 import { LineStats, ToolCallRow } from "./ToolCallRow";
 import "./advanced.css";
 
-/** Elapsed time that counts up once a second while `on`. */
 function useElapsed(since: number, on: boolean): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -24,8 +23,6 @@ function useElapsed(since: number, on: boolean): number {
   return Math.max(0, now - since);
 }
 
-/** A turn's tool calls behind one line: "Working for 42s" and what it is doing while it runs, "Worked for 2m 13s" and
- * what it came to once it ends. Open while it runs, folded once it ends unless the person opened it. */
 export function AdvancedTurn({ turnId, messages, label, startedAt, unended = false, threadId, forceOpen = false, trace, cancelTool }: {
   turnId: string;
   messages: Message[];
@@ -34,9 +31,7 @@ export function AdvancedTurn({ turnId, messages, label, startedAt, unended = fal
   unended?: boolean;
   threadId: string;
   forceOpen?: boolean;
-  /** The finished turn's usage trace, opened from the line. */
   trace?: { id: string; at: number };
-  /** Stops one running call by its item id; absent when the engine cannot. */
   cancelTool?: (itemId: string) => void;
 }) {
   const liveIds = use(LiveToolsContext);
@@ -49,8 +44,6 @@ export function AdvancedTurn({ turnId, messages, label, startedAt, unended = fal
   const { kept, quiet } = useFoldOutOfSight(section, live, picked === null);
   const open = picked ?? (live || kept);
   const id = useId();
-  // a turn on screen keeps every call on its own row: folding reads into "Explored" there would turn a row already
-  // drawn into another; a turn folded out of sight groups them
   const groups = useMemo(() => groupCalls(messages, liveIds, { explore: !live && !kept }), [messages, liveIds, live, kept]);
   const tally = useMemo(() => tallyCalls(messages, liveIds), [messages, liveIds]);
   const elapsed = useElapsed(startedAt, live);
@@ -86,15 +79,11 @@ export function AdvancedTurn({ turnId, messages, label, startedAt, unended = fal
   );
 }
 
-/** A turn that ran on screen stays open once it ends, so the reply landing never pulls the chat around; it folds only
- * once it has scrolled out of sight above, at once and with the scroll moved by what it gave up, so nothing in view
- * moves. A turn the person opened or closed themselves is theirs. */
 function useFoldOutOfSight(section: RefObject<HTMLElement | null>, live: boolean, automatic: boolean): { kept: boolean; quiet: boolean } {
   const [kept, setKept] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [wasLive, setWasLive] = useState(live);
   const before = useRef({ height: 0, scroll: 0 });
-  // decided in the same render the turn ends in, so no frame draws it folded or regrouped first
   if (wasLive !== live) {
     setWasLive(live);
     if (wasLive && !live && automatic) setKept(true);
@@ -134,7 +123,6 @@ function StepGroupRow({ group, threadId, liveTail, cancelTool }: { group: StepGr
   );
 }
 
-/** A run of reads, searches and fetches as one line, "Explored 4 files, 2 searches", that opens to each call. */
 function ExploreGroup({ items, threadId }: { items: Array<{ message: Message; view: CallView }>; threadId: string }) {
   const [open, setOpen] = useState(false);
   const id = useId();

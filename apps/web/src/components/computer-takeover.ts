@@ -5,17 +5,14 @@ import { COMPUTER_CONTROL_HEARTBEAT_MS } from "../../../../packages/shared/wire"
 
 export interface TakeoverSnapshot {
   held: boolean;
-  /** This view's lease holds the computer; absent from a plain take or release. */
   owned?: boolean;
 }
 
-/** Another device's hand-back and this view's next take can arrive out of order; only a release that lasts ends a session. */
 const RELEASE_SETTLE_MS = 1_500;
 
 /** `crypto.randomUUID` exists only in secure contexts, and a phone may reach the app over plain LAN http. */
 const newLeaseId = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
-/** `cid` names this take-over in the trail on both ends (sent as x-tako-trail) */
 type Request = (action: "take" | "release", controlLeaseId?: string, cid?: string) => Promise<TakeoverSnapshot>;
 
 function post(path: string, body: unknown, cid?: string): void {
@@ -23,18 +20,11 @@ function post(path: string, body: unknown, cid?: string): void {
     .catch(() => {});
 }
 
-/**
- * Taking control where the person watches: the panel's own picture becomes the live, drivable desktop at once, and the
- * bot's computer calls wait. Leaving it in any way (Hand back, closing the panel or the page, another conversation)
- * gives the computer back, but only a hold this view took: another device's stays.
- */
 export function useComputerTakeover({ botId, session, held, request, viewerClose }: {
   botId: string;
-  /** The bot, conversation and computer being watched; a new one ends a session started on the old. */
   session: string;
   held: boolean;
   request: Request;
-  /** A VPS keeps its viewer tunnel until told; the Local VM's viewer runs with the VM. */
   viewerClose: string | null;
 }) {
   const [here, setHere] = useState(false);

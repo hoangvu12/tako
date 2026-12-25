@@ -55,7 +55,6 @@ function type(input: HTMLTextAreaElement, value: string) {
   });
 }
 
-/** A keydown as the browser delivers it; prevented means the box sent. */
 function press(input: Element, init: KeyboardEventInit & { keyCode?: number } = {}) {
   const event = new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true, cancelable: true, ...init });
   flushSync(() => input.dispatchEvent(event));
@@ -156,7 +155,6 @@ describe("an input method in the composer's menus", () => {
       expect(textarea().value).toBe("/go");
     }
     expect(press(textarea()).defaultPrevented).toBe(true);
-    // the picked /goal stays in the field as text, waiting for what to finish
     expect(textarea().value).toBe("/goal ");
     expect(sends()).toEqual([]);
   });
@@ -329,7 +327,6 @@ describe("a message sent while a one-to-one bot works", () => {
     expect(followUps()).toEqual(["steer", "queue"]);
   });
 
-  // while the bot works it is only voice and send: no steer, queue or restart menu
   it("offers no menu of ways to send beside Send, only Send itself", () => {
     fixture.instances = [steers];
     render(createElement(Composer, { bot: working }));

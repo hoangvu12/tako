@@ -37,7 +37,6 @@ async function mount() {
   return { input, page: host.querySelector("textarea")! };
 }
 
-/** what reached the page as typed characters: key events carrying text, and text inputs */
 const typed = (input: ReturnType<typeof vi.fn>) => input.mock.calls.map(([m]) => m as PreviewStreamInput)
   .map((m) => m.type === "text" ? m.text : m.type === "key" && m.action === "down" && "text" in m && m.text ? m.text : "").join("");
 

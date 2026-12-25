@@ -16,7 +16,6 @@ function* sources(dir: string): Generator<string> {
   }
 }
 
-/** A fixed element pinned to the left edge: `left-<n>`, `left-[…]` or `inset-x-<n>`, but not centred (`left-1/2`). */
 // placed by a translate taken from getBoundingClientRect, which is already past the rail: its left-0 is the origin
 const MEASURED = new Set(["components/SidebarBotDrag.tsx: pointer-events-none fixed left-0 top-0 z-[60] h-0.5 rounded-full bg-accent"]);
 

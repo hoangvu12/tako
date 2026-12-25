@@ -53,7 +53,6 @@ function VpsAliasField({ bot }: { bot: Bot }) {
   const defaultAlias = state.config?.vps?.sshAlias ?? "";
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Set when the old server could not be reached: the move went ahead, and this says what may be left there.
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const save = async (alias: string | null) => {

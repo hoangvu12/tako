@@ -1,10 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
-/**
- * Simple: the pill's height in pixels, set from its content in the same frame the content changes. Opening to the
- * expanded layout and closing back to one row animate on the pill's spring; once open, the pill follows its text at
- * once, as grok's composer does (`heightSnap`), and so does an expansion made while an input method is composing.
- */
 export function usePillHeight(shellRef: RefObject<HTMLDivElement | null>, contentRef: RefObject<HTMLDivElement | null>, on: boolean, expanded: boolean, composing = false): number | undefined {
   const [height, setHeight] = useState<number | undefined>(undefined);
   const live = useRef<{ expanded: boolean; composing: boolean; settled: boolean } | null>(null);
@@ -70,19 +65,12 @@ export function usePillHeight(shellRef: RefObject<HTMLDivElement | null>, conten
   return on ? height : undefined;
 }
 
-/**
- * Advanced: a message past one line takes the composer's full width above the buttons instead of wrapping in the gap
- * between them. `wrapAt` is the length at which the one-row field wrapped; the field goes back beside the buttons
- * only below it, so wider text on its own line cannot flip back and forth. With `holdUntilEmpty` (Simple, as grok's
- * composer) it stays stacked until the field is empty.
- */
 export function useStackedField(inputRef: RefObject<HTMLTextAreaElement | null>, on: boolean, text: string, holdUntilEmpty = false): boolean {
   const [wrapAt, setWrapAt] = useState<number | null>(null);
   const [held, setHeld] = useState(false);
   const stacked = on && (text.includes("\n") || (wrapAt !== null && text.length >= wrapAt) || (holdUntilEmpty && held && text.length > 0));
   const holds = holdUntilEmpty && stacked;
   if (holds !== held) setHeld(holds);
-  // Width changes (a resized window, a panel opening) can wrap the one-row field too, so watch its size, not just the text.
   useLayoutEffect(() => {
     const input = inputRef.current;
     if (!on || stacked || !input || typeof ResizeObserver === "undefined") return;
@@ -107,9 +95,6 @@ export function movesLess(): boolean {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 }
 
-/** Slides an element from where it was to where it is whenever `key` changes, on the pill's own spring. Its box is read
- * only when `key` changes: once while rendering, before React moves anything, and once after; a box read on every commit
- * forced a layout of the whole page each time a chat's rows mounted. */
 export function useSlideOnChange(target: () => HTMLElement | null | undefined, key: unknown, on: boolean): void {
   const lastKey = useRef(key);
   const before = useRef<DOMRect | null>(null);

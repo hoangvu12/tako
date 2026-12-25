@@ -84,7 +84,6 @@ describe("Settings > Models", () => {
     const providers = host.querySelector("[data-model-directory-providers]")!;
     expect(providers.querySelectorAll("[data-provider-row]")).toHaveLength(1);
     expect(providers.querySelector('[data-provider-row="groq"]')?.textContent).toContain("Connect");
-    // one from the long list is found too
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "venice");
     flushSync(() => input.dispatchEvent(new Event("input", { bubbles: true })));
     await new Promise((resolve) => setTimeout(resolve, 250));

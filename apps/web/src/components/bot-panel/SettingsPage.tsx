@@ -30,8 +30,6 @@ function useMemoryLine(bot: Bot): string {
   return notes === 0 ? t("botPanel.memory.nothingYet") : notes === 1 ? t("botPanel.memory.note") : t("botPanel.memory.notes", { count: notes });
 }
 
-/** The bot's settings as Grok-style list rows: what it knows, then what it can reach, each row opening its page of the
- * bot's settings in Settings (its Bots page); then its rare actions. The Advanced tab draws it; the model lives on Details. */
 export function SettingsPage({ bot, derived, onOpen, more }: {
   bot: Bot;
   derived: Derived;
@@ -55,7 +53,6 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
   return (
     <div data-panel-settings className="contents">
       <Card label={t("botPanel.section.thisBot")} anchor="uses">
-        {/* grok's one-line rows: what it is on the left, its value on the right, as the Voice row is */}
         <NavRow data-panel-page="identity" title={t("botPanel.ui.botSettingsSectionsIdentity")} value={bot.title?.trim() || undefined} onClick={open("identity")} />
         <NavRow data-panel-page="instructions" title={t("botPanel.ui.botSettingsSimpleInstructions")} value={(bot.soul ?? "").trim() ? undefined : t("botPanel.none")} onClick={open("instructions")} />
         <NavRow data-panel-page="memory" title={t("botPanel.memoryRow")} value={memoryLine} onClick={open("memory")} />
@@ -106,7 +103,6 @@ const LIMIT_MODE_TEXT = {
   free: { title: "botPanel.limitMode.free", hint: "botPanel.limitMode.freeHint" },
 } as const;
 
-/** "When the AI hits a limit": wait for the reset, ask, or the free model. */
 export function LimitModeCard({ bot, derived }: { bot: Bot; derived: Derived }) {
   const mode = bot.limitMode ?? "wait";
   return (

@@ -86,7 +86,6 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const scrim = useDialogExit<HTMLDivElement>(".ca-dialog");
   const layout = useRef<FrozenRowOrder | null>(null);
   const scrollOf = useRef(new WeakMap<ConnectAppsPage, number>());
-  // back from Templates' arrow: the same window going back a page, so the dim stays and the page slides in from the left
   const [returning] = useState(takeConnectAppsReturn);
   const [slidesOnArrival, setSlidesOnArrival] = useState(returning);
 

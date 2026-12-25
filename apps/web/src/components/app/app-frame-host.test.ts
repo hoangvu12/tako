@@ -66,7 +66,6 @@ describe("the frame element", () => {
     expect(host.iframe.style.colorScheme).toBe("light");
     host.contextChanged({ theme: "dark" });
     expect(host.iframe.style.colorScheme).toBe("dark");
-    // a change that is not a theme leaves it alone
     host.contextChanged({ containerDimensions: { width: 600, maxHeight: 500 } });
     expect(host.iframe.style.colorScheme).toBe("dark");
     host.contextChanged({ theme: "light" });
@@ -81,7 +80,6 @@ describe("the bridge on the desktop", () => {
     const view = host.iframe.contentWindow!;
     const posted = vi.spyOn(view, "postMessage");
     const request = { jsonrpc: "2.0", id: 1, method: "ui/initialize", params: { protocolVersion: "2026-01-26", appInfo: { name: "x", version: "1" }, appCapabilities: {} } };
-    // another window: dropped without an answer
     window.dispatchEvent(new MessageEvent("message", { data: request, source: window }));
     expect(posted).not.toHaveBeenCalled();
     window.dispatchEvent(new MessageEvent("message", { data: request, source: view as unknown as MessageEventSource }));
@@ -89,7 +87,6 @@ describe("the bridge on the desktop", () => {
     const [answer, target] = posted.mock.calls[0]! as [any, string];
     expect(target).toBe("*");
     expect(answer).toMatchObject({ jsonrpc: "2.0", id: 1, result: { hostInfo: { name: "tako", version: "9.9.9" }, hostContext: { theme: "dark" } } });
-    // a bot's page has no server tools
     expect(answer.result.hostCapabilities.serverTools).toBeUndefined();
     expect(answer.result.hostCapabilities.sandbox).toEqual({ permissions: {}, csp: { connectDomains: doc.network.connect, resourceDomains: doc.network.resources } });
     host.destroy();
@@ -157,11 +154,9 @@ describe("a row leaving the page", () => {
     expect(iframe.style.width).not.toBe(width);
     expect(place.getAttribute("aria-hidden")).toBe("true");
     expect(place.hasAttribute("inert")).toBe(true);
-    // the View is asked, and is not engaged while it closes
     const request = teardownRequest();
     expect(request).toBeTruthy();
     expect(host.engaged()).toBe(false);
-    // a size it reports while closing is not the row's any more
     send({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { height: 300 } });
     expect(calls.resize).not.toHaveBeenCalled();
     send({ jsonrpc: "2.0", id: request.id, result: {} });
@@ -205,19 +200,16 @@ describe("engagement", () => {
   it("is off until focus enters the frame while the pointer is over it", async () => {
     const { iframe, engagement } = setup();
     expect(engagement.engaged()).toBe(false);
-    // focus moves into the frame with the pointer elsewhere: not engaged
     iframe.focus();
     window.dispatchEvent(new Event("blur"));
     await tick();
     expect(document.activeElement).toBe(iframe);
     expect(engagement.engaged()).toBe(false);
-    // the pointer over it, focus entering again: engaged
     window.dispatchEvent(new Event("focus"));
     iframe.dispatchEvent(new Event("pointerenter"));
     window.dispatchEvent(new Event("blur"));
     await tick();
     expect(engagement.engaged()).toBe(true);
-    // focus back in the app: not any more
     window.dispatchEvent(new Event("focus"));
     expect(engagement.engaged()).toBe(false);
     engagement.dispose();
@@ -241,19 +233,16 @@ describe("engagement", () => {
     const { iframe, engagement } = setup();
     vi.spyOn(iframe, "getBoundingClientRect").mockReturnValue({ left: 100, top: 200, right: 700, bottom: 400, width: 600, height: 200, x: 100, y: 200, toJSON() {} } as DOMRect);
     const move = (x: number, y: number) => document.dispatchEvent(Object.assign(new Event("pointermove", { bubbles: true }), { clientX: x, clientY: y }));
-    // last seen far above the frame: focus entering it is not the person's
     move(300, 20);
     iframe.focus();
     window.dispatchEvent(new Event("blur"));
     await tick();
     expect(engagement.engaged()).toBe(false);
-    // last seen at its top edge, on the way in: it is
     window.dispatchEvent(new Event("focus"));
     move(300, 198);
     window.dispatchEvent(new Event("blur"));
     await tick();
     expect(engagement.engaged()).toBe(true);
-    // the pointer left the window since: not any more
     window.dispatchEvent(new Event("focus"));
     document.documentElement.dispatchEvent(new Event("mouseleave"));
     window.dispatchEvent(new Event("blur"));

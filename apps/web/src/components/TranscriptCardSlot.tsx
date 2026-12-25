@@ -4,16 +4,11 @@ import { NOTICE_MOTION } from "./ComposerNoticeSlot";
 
 export type CardSlotChange = "appear" | "leave";
 
-/** One change of the slot: the slot's height keyframes (none: it takes its natural height at once) and the card's fade. */
 export interface CardSlotPlan {
   height: { from: number; to: number; ms: number; easing: string } | null;
   fade: { from: number; to: number; ms: number; delay: number; easing: string };
 }
 
-/** How the card in the transcript comes and goes. Coming: the slot opens on the collapse curve, then the card fades in.
- * Going: the card fades where it is while the slot collapses under it, as the notice above the composer leaves. A change
- * that interrupts another starts from the height the slot is drawn at. Reduced motion keeps the fades and moves nothing:
- * the space opens at once before a fade in, and holds through a fade out. */
 export function cardSlotPlan(change: CardSlotChange, from: number, to: number, reduced: boolean): CardSlotPlan {
   const { fadeOutMs, collapseMs, collapseEase, ease } = NOTICE_MOTION;
   if (change === "appear") {
@@ -33,12 +28,8 @@ export function cardSlotPlan(change: CardSlotChange, from: number, to: number, r
 
 const canAnimate = (node: Element) => typeof (node as HTMLElement).animate === "function";
 
-// the column's 16px gap above the slot moves inside it, so an empty slot takes no room and the gap opens and closes
-// with the card
 const CARD_ROW = "pt-4 [&>[data-failed-reply]]:mb-0 [&>[data-failed-reply]]:px-0";
 
-/** A card at the end of the transcript (one root element, or nothing). A card that leaves is kept, out of React's tree,
- * until its exit has played; a card there when the slot mounts (a chat opened) just shows. */
 export function TranscriptCardSlot({ children }: { children: ReactNode }) {
   const outer = useRef<HTMLDivElement | null>(null);
   const inner = useRef<HTMLDivElement | null>(null);

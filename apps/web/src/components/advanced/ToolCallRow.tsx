@@ -36,7 +36,6 @@ export function LineStats({ added, removed }: { added?: number; removed?: number
   );
 }
 
-/** The status a row's words do not already say: running is in the verb, a failure and a call with no result say so. */
 function StatusWord({ view }: { view: CallView }) {
   if (view.state === "unknown") return <span className="adv-meta">{t("advanced.noResult")}</span>;
   if (view.state === "failed") return <span className="adv-meta adv-failed-text">{t("advanced.failed")}</span>;
@@ -47,24 +46,18 @@ function StatusWord({ view }: { view: CallView }) {
 
 const statusKey = (view: CallView) => view.state === "running" ? "toolDetail.running" : view.state === "failed" ? "toolDetail.failed" : view.state === "stopped" ? "advanced.stopped" : view.state === "unknown" ? "toolDetail.unverified" : "toolDetail.completed";
 
-/** One tool call on the row grid: icon, verb and what it worked on, line counts, duration, chevron. Opens to what went in
- * and came out. */
 export function ToolCallRow({ view, source, clipped, saved, place, liveTail, onCancel }: {
   view: CallView;
   source?: MessageAttachmentContext;
   clipped?: boolean;
   saved?: SavedOutput;
   place?: Place | null;
-  /** A running command's newest output lines: the row opens to them until the person folds it. */
   liveTail?: readonly string[];
-  /** Stops this call alone while it runs; the turn goes on. */
   onCancel?: () => void;
 }) {
   const [picked, setPicked] = useState<boolean | null>(null);
   const open = picked ?? Boolean(liveTail?.length);
   const full = useFullOutput(open && clipped ? source : undefined, view.output);
-  // a row the live output opened folds itself when the call ends: it keeps showing that output while it closes, so
-  // the result arriving never makes it grow on the way
   const lastTail = useRef<readonly string[] | undefined>(undefined);
   if (liveTail?.length) lastTail.current = liveTail;
   const shownTail = picked === null ? lastTail.current : liveTail;

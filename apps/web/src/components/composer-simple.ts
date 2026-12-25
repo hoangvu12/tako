@@ -10,13 +10,10 @@ import { cn } from "@/lib/cn";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
 
 // inset-ring, not ring-inset: the --color-inset token turns ring-inset into a ring colour that beats ring-ink
-/** Simple mode's composer pill on a wider screen: the field, the mic and the round button in one shell. */
 export const SIMPLE_COMPOSER = "composer-pill flex flex-col justify-end bg-composer px-[9px] pt-[7px] pb-[9px] inset-ring-[0.5px] inset-ring-ink/[0.12] hover:inset-ring-ink/[0.24] focus-within:inset-ring-ink/[0.24] data-[drag-over]:inset-ring-accent shadow-[0_2px_8px_-1px_rgb(0_0_0/0.05),0_1px_2px_rgb(0_0_0/0.03),0_0_0_1px_rgb(228_228_228/0.04)]";
 
-/** Simple mode's small round controls in the composer: the +, the mic and Stop beside the round button. */
 export const SIMPLE_CONTROL = "composer-press size-7 rounded-full bg-ink/[0.06] inset-ring-[0.5px] inset-ring-ink/[0.08] text-ink/[0.56] hover:bg-ink/10 hover:text-ink";
 
-/** The round call, Send and Stop button: the bot's own button. */
 export function slotColors(color: Bot["color"] | undefined): { fill: string; ink: string; button: BotButton; vars?: CSSProperties } {
   const own = color ?? "green";
   const tone = botButtonTone(own);
@@ -27,9 +24,7 @@ export function slotColors(color: Bot["color"] | undefined): { fill: string; ink
 }
 
 export function composerPlaceholder({ approval, attaching, attached = false, listening, replying, busy, goal, botName, invitation, setupHint, question = false, narrow = false }: {
-  /** A question card waits for the person's answer: grok says the field answers it, or talks past it. */
   question?: boolean;
-  /** A phone's field: too narrow for the longer hints, so it keeps to the short ones. */
   narrow?: boolean;
   approval: boolean;
   attaching: boolean;
@@ -53,7 +48,6 @@ export function composerPlaceholder({ approval, attaching, attached = false, lis
   return invitation ?? t("composer.placeholder.bot", { name: botName });
 }
 
-/** The round Send button's name: what pressing it does now, in the bot's terms. */
 export function sendLabels({ busy, canSteer, name, sendLabel }: { busy: boolean; canSteer: boolean; name: string; sendLabel: string }): { label: string; title: string } {
   if (busy && canSteer) {
     const steer = t("composer.send.steerSimple", { name });
@@ -66,7 +60,6 @@ export function sendLabels({ busy, canSteer, name, sendLabel }: { busy: boolean;
   return { label: t("composer.send.message"), title: `${t("chat.send")} (${sendLabel})` };
 }
 
-/** "↵ Queue · ⌘↵ Steer": what Enter does to a message typed while the bot works, then what Ctrl/⌘ with it does. */
 export function followUpHintWords(enter: FollowUpDefault, sendKey: SendKey): { text: string; aria: string } {
   const keys = followUpKeyGlyphs(sendKey);
   const words = {
@@ -76,7 +69,6 @@ export function followUpHintWords(enter: FollowUpDefault, sendKey: SendKey): { t
   return { text: t("composer.followUp.keyHint", words), aria: t("composer.followUp.keyHintAria", words) };
 }
 
-/** The newest question card still waiting on the person, in the bot's own conversation. */
 export function pendingQuestion(messages: readonly Message[] | undefined): boolean {
   if (!messages) return false;
   for (let index = messages.length - 1; index >= 0; index--) {

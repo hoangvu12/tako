@@ -22,7 +22,6 @@ vi.mock("react", async (original) => ({
 const store = vi.hoisted(() => ({ state: {} as Record<string, unknown>, dispatch: vi.fn(), api: vi.fn() }));
 vi.mock("@/state/store", () => ({ api: store.api, useStore: () => ({ state: store.state, dispatch: store.dispatch }) }));
 vi.mock("@/lib/email-gate", () => ({ emailGateDone: () => false }));
-// The gate's job is choosing; the flow itself has its own recipe.
 vi.mock("./WelcomeFlow", () => ({ WelcomeFlow: () => null }));
 vi.mock("@/components/Avatar", () => ({ TakoAvatar: () => null }));
 import { useWelcomeViewer, welcomeHoldsCover, WelcomeFlowScreen, WelcomeGate } from "./WelcomeGate";
@@ -55,7 +54,6 @@ function storage() {
 
 const fresh = { onboarding: EMPTY_ONBOARDING };
 const LOCAL_PAGE = { takoDesktop: { platform: "darwin", app: { ownPage: true }, workspaces: {} } };
-// remote pages get only the bridge's reduced subset.
 const REMOTE_PAGE = { takoDesktop: { platform: "darwin", workspaces: {}, getCapabilities: () => ({}) } };
 beforeEach(() => {
   fixture.values = [];

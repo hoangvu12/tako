@@ -22,7 +22,6 @@ import { useSignInTakeover } from "./SignInTakeover";
 // Security: a saved login is encrypted on the server and filled by fill_login; neither the bot nor any screen ever gets
 // it back.
 
-/** Grok's titlebar names where the step happens. */
 const SOURCE = {
   browser: "signIn.source.browser",
   vm: "botPanel.tab.computer",
@@ -47,8 +46,6 @@ type CardProps = {
   message: Message;
 };
 
-/** The card settling (answered, skipped, superseded) eases from its full height to its one-line row instead of jumping;
- * reduced motion fades the row in. */
 function useSettleMotion(settled: boolean) {
   const box = useRef<HTMLDivElement>(null);
   const height = useRef(0);

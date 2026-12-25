@@ -1,6 +1,5 @@
 import { t } from "@/lib/i18n";
 
-/** The server's plain answer for a pasted key. */
 export type KeyCheckOutcome = "works" | "busy" | "wrong_key" | "no_credit" | "wrong_model" | "unreachable";
 
 export interface KeyCheckAnswer { ok?: unknown; reason?: unknown; result?: unknown; model?: unknown; suggestedModel?: unknown }
@@ -10,11 +9,8 @@ export interface KeyCheckView {
   tone: "ok" | "warn" | "bad";
   title: string;
   line: string;
-  /** wrong key or wrong model: nothing is saved */
   blocks: boolean;
-  /** no credit or not checked: saved only after Save anyway */
   confirm: boolean;
-  /** the address was refused before the key went anywhere */
   address: boolean;
   suggestedModel?: string;
 }

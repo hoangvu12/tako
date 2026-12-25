@@ -12,7 +12,6 @@ export interface SelectPillOption<V extends string> {
   value: V;
   label: ReactNode;
   disabled?: boolean;
-  /** a native tooltip on the row, such as why it cannot be chosen */
   title?: string;
   /** a leading glyph in the menu row, as Grok's menus have; the pill shows the label alone */
   icon?: IconName;
@@ -38,9 +37,6 @@ export function placeMenu(box: { top: number; bottom: number; right: number }, h
   return { right: viewport.width - box.right, up, maxHeight, ...(up ? { bottom: viewport.height - box.top + GAP } : { top: box.bottom + GAP }) };
 }
 
-/** Grok's ghost select in a pane row ("Liora", "1x", "Auto-detect"): a 24px hairline pill sized to its value, and the
- * white 200px listbox under its right edge, 30px rows 2px apart with an inset highlight and a check on the chosen one.
- * Settings draws it as its filled chip (settings.css, [data-select-pill]). */
 export function SelectPill<V extends string>({ value, options, onChange, disabled, className, title, placeholder, "aria-label": label, ...rest }: {
   value: V;
   placeholder?: string;
@@ -127,7 +123,6 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
     if (open && place && active >= 0) document.getElementById(`${id}-${active}`)?.scrollIntoView?.({ block: "nearest" });
   }, [open, place, active, id]);
 
-  // the listbox mounts once it is placed: focus it then, so its keys (and Escape) are its own
   useEffect(() => {
     if (open && place) list.current?.focus({ preventScroll: true });
   }, [open, place]);

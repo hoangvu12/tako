@@ -50,7 +50,6 @@ describe("TurnPresence phrases", () => {
   });
 
   it("swaps one phrase for the next and never draws two at once", () => {
-    // The fading old phrase sat out of flow: a longer one drew over the size beside it ("Piecing it together" over "· 2 KB").
     render({ label: "Working", phrases: thinking, phase: "think", since: Date.now(), size: "2 KB" });
     act(() => void vi.advanceTimersByTime(phraseHoldMs(`${seed}|think`, 0)));
     const drawn = () => Array.from(host.querySelectorAll("[data-turn-now] .thinking-shimmer")).map((node) => node.textContent);
@@ -142,7 +141,6 @@ describe("a long step's quiet part", () => {
   });
 });
 
-/** What the line says now: a word still blurring out is the old one, not part of it. */
 const saying = () => {
   const shown = host.querySelector("[data-turn-status]")?.cloneNode(true) as HTMLElement | undefined;
   shown?.querySelectorAll("[data-word-out]").forEach((word) => word.remove());
@@ -293,7 +291,6 @@ describe("the working line swapping words", () => {
     matches: on && query.includes("reduce"), media: query, addEventListener: () => {}, removeEventListener: () => {},
   }) as unknown as MediaQueryList);
   const words = () => [...host.querySelectorAll<HTMLElement>("[data-turn-status] .status-shimmer")];
-  /** The line says "Running a command", then a step later "Writing the reply". */
   const swap = () => {
     vi.setSystemTime(10_000);
     render({ simple: true, since: 10_000, phrases: ["Running a command"], phase: "step" });

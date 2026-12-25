@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// A conversation's or routine's own AI and backup, picked with the bot's backup menu.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";

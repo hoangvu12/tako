@@ -4,25 +4,20 @@ import { barTargets, breath, ease, followLevel, mixRgb, parseRgb } from "@/lib/v
 const BAR_W = 3;
 const GAP = 2.5;
 const DOT = 3;
-/** A level is kept every this many ms, so a sound takes about half a second to ripple to the ends. */
 const HISTORY_STEP_MS = 36;
 
 export type WaveSource = () => { level: number; who: "bot" | "person" | "none" };
 
-/** What the call's other moving parts read each frame: the smoothed level and who it belongs to (0 person, 1 bot). */
 export interface WaveFrame {
   level: number;
   bot: number;
   person: number;
 }
 
-/** Bars that ripple out from whoever is talking, in their colour, and breathe as dots in silence. Drawn on a canvas
- * each frame from an envelope follower (40 ms attack, 180 ms release), so nothing in React re-renders at 60 fps. */
 export function VoiceCallWave({ source, bars = 26, height = 30, botColor, onFrame, className }: {
   source: WaveSource;
   bars?: number;
   height?: number;
-  /** CSS colour of the bot's voice; the person's voice is ink. */
   botColor: string;
   onFrame?: (frame: WaveFrame) => void;
   className?: string;

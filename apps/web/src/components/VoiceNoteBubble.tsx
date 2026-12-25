@@ -13,7 +13,6 @@ export interface VoiceNoteAttachment {
   path: string;
   mime: string;
   durationMs?: number;
-  /** The words the note speaks; shown behind a collapsed Transcript, never as message body. */
   text?: string;
 }
 
@@ -89,7 +88,6 @@ export function VoiceNoteBubble({
       return;
     }
     if (onLiveCall) return;
-    // Claim before play: the Speaker's stop() silences call mode and any other note first.
     releaseRef.current?.();
     const release = speaker.claimExternalVoice(() => audio.pause());
     releaseRef.current = release;

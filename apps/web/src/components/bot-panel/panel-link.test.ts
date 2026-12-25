@@ -28,7 +28,6 @@ describe("named links into a bot's settings", () => {
 
   it("lands the access callers on the page or dialog that holds what they are about, else on Where it works", () => {
     expect(linkTarget("access", link({ section: "access", page: "library" }))).toEqual({ tab: "advanced", page: "library" });
-    // the working folder and Where it works are dialogs over the Advanced tab
     expect(linkTarget("access", link({ section: "access", page: "folder" }))).toEqual({ tab: "advanced" });
     expect(asked()).toBe("folder");
     expect(linkTarget("access", link({ section: "access", page: "mcp" }))).toEqual({ tab: "advanced", sheet: "tools" });

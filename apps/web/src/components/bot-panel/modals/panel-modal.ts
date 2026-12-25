@@ -4,7 +4,6 @@ import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { BOT_SETTINGS_LABELS } from "../../../../../../packages/shared/app-places";
 
-/** The bot's own settings that open as a centred dialog over the panel instead of a page inside it. */
 export const MODAL_PAGES = ["instructions", "memory", "folder", "backups"] as const;
 export type ModalPage = (typeof MODAL_PAGES)[number];
 
@@ -30,13 +29,11 @@ const watchers = new Set<() => void>();
 // a request can be made while the panel renders: tell the watchers after it
 const notify = () => queueMicrotask(() => { for (const watch of Array.from(watchers)) watch(); });
 
-/** Asks the Advanced tab to open `page`'s dialog; a deep link lands there and the tab picks the request up. */
 export function requestPanelModal(page: SheetPage): void {
   pending = { page, nonce: ++count };
   notify();
 }
 
-/** Marks a request as handled, unless a newer one came meanwhile. */
 export function takePanelModalRequest(request: ModalRequest): void {
   if (pending !== request) return;
   pending = null;

@@ -26,8 +26,6 @@ const VARIABLES: ReadonlyArray<readonly [string, string]> = [
   ["--color-text-warning", "var(--color-warning)"],
   ["--color-text-disabled", "var(--color-ink-tertiary)"],
   ["--color-text-ghost", "var(--color-ink-tertiary)"],
-  // Lines are a tint of the ink over the card, not the skin's hairline: the
-  // dark skins' hairline is within a few steps of their card and vanishes there.
   ["--color-border-primary", "color-mix(in srgb, var(--color-ink) 20%, var(--color-composer))"],
   ["--color-border-secondary", "color-mix(in srgb, var(--color-ink) 13%, var(--color-composer))"],
   ["--color-border-tertiary", "color-mix(in srgb, var(--color-ink) 8%, var(--color-composer))"],
@@ -77,7 +75,6 @@ const VARIABLES: ReadonlyArray<readonly [string, string]> = [
 
 const TOKEN = /var\((--[\w-]+)\)/g;
 
-/** A variable whose token this document does not define is left out, so the View's own default applies. */
 export function appStyleVariables(root: Element | null = typeof document === "undefined" ? null : document.documentElement): Record<string, string> {
   const style = root && typeof getComputedStyle === "function" ? getComputedStyle(root) : null;
   const out: Record<string, string> = {};
@@ -102,7 +99,6 @@ function matches(query: string): boolean {
   try { return typeof matchMedia === "function" && matchMedia(query).matches; } catch { return false; }
 }
 
-/** "desktop" in the Electron app, "web" in a browser reaching a server remotely. */
 export function appPlatform(): "desktop" | "web" {
   return typeof window !== "undefined" && window.takoDesktop ? "desktop" : "web";
 }

@@ -78,7 +78,6 @@ describe("the inbox panel", () => {
 
 describe("answer buttons on an ask", () => {
   const reporter = { id: "reporter", name: "Reporter", color: "orange" } as Bot;
-  /** The answer under a line, not the quick action on the row itself. */
   const answer = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((button) => !button.closest("[data-inbox-row]"))!;
   const ink = (selector: string) => {
     const button = answer(selector);

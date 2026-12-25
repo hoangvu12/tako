@@ -69,7 +69,6 @@ export function threadByline(task: Pick<Task, "openedBy" | "closedBy" | "archive
   return isSnoozed(task) ? t("task.snoozed") : threadOpenerLabel(task);
 }
 
-/** Present, not truthy: a thread stored with archivedAt: 0 is archived. */
 export const isArchived = (task: Pick<Task, "archivedAt">): boolean => task.archivedAt !== undefined;
 
 const nextSixPm = () => {
@@ -121,7 +120,6 @@ export function orderedSidebarThreads<T extends ThreadRowTask>(tasks: T[], activ
     .map((entry) => entry.task);
 }
 
-/** The store actions behind a bot's thread-row menu, for every list that draws that bot's threads. */
 export function threadRowActions(botId: string, dispatch: Dispatch<Action>, generatedTitles: boolean) {
   return {
     onRename: (task: { threadId: string }, title: string) => dispatch({ type: "renameTask", botId, threadId: task.threadId, title }),
@@ -153,8 +151,6 @@ type ThreadRowProps = {
   onSnooze?: (task: ThreadRowTask, snoozedUntil: number | null) => void;
   onLink?: (task: ThreadRowTask, link: string | null) => void;
   onRefreshPermissions?: (task: ThreadRowTask) => void;
-  /** The bot panel's taller row: `preview` (the conversation's last line) under the title, and how long a running turn
-   * has worked. */
   panel?: boolean;
   preview?: string;
 };

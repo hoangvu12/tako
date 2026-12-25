@@ -2,8 +2,6 @@ import { useSyncExternalStore } from "react";
 import type { Action } from "@/state/store";
 import { keyEntry, type KeyId } from "./key-catalog";
 
-/** A named open of the keys page: `row` is where it lands, the key's own row or a row in another section that uses it.
- * Every request is a new object, so following the same link again lands there again. */
 export interface KeyFocusRequest { id?: KeyId; row?: KeyId; nonce: number }
 
 const OPEN_KEYS = { type: "toggleAppSettings", open: true, section: "connections" } as const satisfies Action;

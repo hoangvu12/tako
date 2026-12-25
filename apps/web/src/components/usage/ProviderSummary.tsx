@@ -19,7 +19,6 @@ const DRIVER_MARK: Record<EngineLimit["driver"], string> = {
   opencode: "opencodeGo",
 };
 
-/** "2d 4h", "3h 10m" or "12m" until a reset; null once it has passed or is unknown. */
 export function resetDistance(at: number | null, now: number): string | null {
   if (at === null || at <= now) return null;
   const minutes = Math.max(1, Math.floor((at - now) / 60_000));
@@ -29,7 +28,6 @@ export function resetDistance(at: number | null, now: number): string | null {
   return `${mins}m`;
 }
 
-/** A slim meter: neutral ink all the way, red only once the window is at its limit. */
 function Meter({ percent, out, label }: { percent: number; out: boolean; label: string }) {
   const reduce = useReducedMotion();
   const share = Math.min(100, Math.max(0, percent)) / 100;
@@ -89,7 +87,6 @@ function ProviderCell({ limit, now, display }: { limit: EngineLimit; now: number
   );
 }
 
-/** Each signed-in AI plan at a glance: its mark, the share of its deciding window used or left, when that resets. */
 export function ProviderSummary({ limits, now = Date.now() }: { limits: readonly EngineLimit[]; now?: number }) {
   const display = useUsageDisplay();
   if (!limits.length) return null;

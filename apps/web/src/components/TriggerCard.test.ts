@@ -45,7 +45,6 @@ const webhookCard = card({ tool: "create_trigger", webhookRequest: { ...base, re
 
 const render = (message: Message) => renderToStaticMarkup(createElement(ApprovalCard, { bot: { name: "Scout" }, message, threadId: "thread-1" }));
 let root: Root | null = null;
-/** Mounts the card for real and clicks the button with this label, so the click runs through React as a person's would. */
 function click(message: Message, label: string) {
   const container = document.createElement("div");
   document.body.append(container);

@@ -13,14 +13,10 @@ import {
 const DEFAULT_WIDTH = 288;
 const MAX_WIDTH = 400;
 
-/** Narrower than this, the sidebar's dragged edge leaves its column of avatars; wider again, the sidebar opens. */
 export const AVATARS_BELOW = 160;
 
-/** Where a drag of the sidebar's edge has it: its column of avatars, or open; open, at the width it had until the
- * pointer reaches that edge (`following` false), then wherever the pointer is. */
 export interface EdgeDrag { avatars: boolean; following: boolean }
 
-/** The drag after the pointer moved to `wanted` pixels from the sidebar's left; `from` is the width it opens at. */
 export function nextEdgeDrag(drag: EdgeDrag, wanted: number, from: number): EdgeDrag {
   if (wanted < AVATARS_BELOW) return { avatars: true, following: false };
   if (drag.avatars) return { avatars: false, following: false };
@@ -65,14 +61,11 @@ export function useSidebarWidth({ sidePanelOpen, sidebarRef }: {
     defaultWidth,
     maxWidth,
     resizing,
-    /** A drag just took the sidebar to its avatars or back: its width animates, mid-drag too. */
     snapping,
     valueNow: Math.min(savedWidth ?? defaultWidth, maxWidth),
     atMinimum: () => current() <= SIDEBAR_MIN_WIDTH,
-    /** A drag begins: the width the sidebar has now. */
     startResize: () => { setResizing(true); return current(); },
     resizeTo,
-    /** Back to `width`, unsaved: the drag ends where the sidebar was. */
     restore: (width: number) => {
       widthRef.current = width;
       sidebarRef.current?.style.setProperty("--sidebar-width", `${width}px`);
@@ -82,7 +75,6 @@ export function useSidebarWidth({ sidePanelOpen, sidebarRef }: {
       setSnapping(true);
       snapTimer.current = setTimeout(() => setSnapping(false), 220);
     },
-    /** The drag ends, and the width it left is kept. */
     finishResize: () => {
       setResizing(false);
       if (widthRef.current !== null) save(widthRef.current);
@@ -94,8 +86,6 @@ export function useSidebarWidth({ sidePanelOpen, sidebarRef }: {
   };
 }
 
-/** The sidebar's edge: a 12px strip centred on the sidebar's hairline that draws nothing of its own. Dragged, it resizes the sidebar, and past AVATARS_BELOW it leaves the column of avatars or opens
- * the sidebar again at its last width. The arrow keys do the same, a step at a time. */
 export function SidebarResizeHandle({ sizing, sidebarRef, avatars, avatarsWidth, onAvatars, style }: {
   sizing: SidebarSizing;
   sidebarRef: RefObject<HTMLElement | null>;

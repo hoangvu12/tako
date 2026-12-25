@@ -186,7 +186,6 @@ export function RunRow({ root, onOpen }: { root: TraceRootSummary; onOpen: () =>
   );
 }
 
-/** The Usage page: a period's totals, where the money went, and every run as a trace. */
 export function UsageSection() {
   const [period, setPeriod] = useState<UsagePeriod>("month");
   const range = useMemo(() => usagePeriodRange(period), [period]);

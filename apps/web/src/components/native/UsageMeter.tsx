@@ -27,12 +27,10 @@ export function resetsIn(at: number, now = Date.now(), window?: Parameters<typeo
   return window ? upperFirst(t("nativeUsage.windowResets", { window: windowLabel(window), when })) : t("nativeUsage.resets", { when });
 }
 
-/** The window's reset line, or just its name when the reset time is unknown. */
 function windowLine(window: Parameters<typeof windowLabel>[0], resetsAt: number | null, now: number): string {
   return resetsAt !== null && resetsAt > now ? resetsIn(resetsAt, now, window) : windowName(window);
 }
 
-/** Grok's 4px meter: a 6% ink track and the switch blue fill, red only at the limit. */
 export function UsageBar({ share, warn, className }: { share: number; warn?: boolean; className?: string }) {
   return (
     <div aria-hidden="true" data-usage-meter="" className={cn("h-1 overflow-hidden rounded-full bg-ink/[0.06]", className)}>
@@ -92,7 +90,6 @@ export function UsageMeterCard({ limit, now = Date.now() }: { limit: EngineLimit
   );
 }
 
-/** The panel row under the model: "Usage", its window and reset, the share used or left on the right, then the meter. */
 export function UsageMeterRow({ engine }: { engine: string | undefined }) {
   const limit = useEngineLimits().find((candidate) => candidate.engine === engine);
   const display = useUsageDisplay();
@@ -120,7 +117,6 @@ export function UsageMeterRow({ engine }: { engine: string | undefined }) {
 const dismissed = new Set<string>();
 const dismissKey = (limit: EngineLimit) => `${limit.engine}:${limit.resetsAt ?? ""}`;
 
-/** Grok's composer-dock usage warning, shown near or at the engine's limit until dismissed for that reset. */
 export function UsageBanner({ engine, onSeeUsage }: { engine: string | undefined; onSeeUsage: () => void }) {
   const limit = useEngineLimits().find((candidate) => candidate.engine === engine);
   const display = useUsageDisplay();

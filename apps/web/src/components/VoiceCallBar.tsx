@@ -24,9 +24,7 @@ import { pendingApprovals, spokenApprovalPrompt } from "./PendingApproval";
 import { VoiceCallWave, type WaveFrame, type WaveSource } from "./VoiceCallWave";
 import { voiceVocabulary } from "@/lib/voice-input/vocabulary";
 
-/** The sheet curve's exit (spec: sheetOut): accelerating, gone in 200 ms. */
 const LEAVE_MS = 200;
-/** Borderless tonal contrast: the pill is a step of ink over the page, its buttons another step. */
 export const CALL_TONE = "bg-[color-mix(in_srgb,var(--color-ink)_5.5%,var(--color-app))]";
 const BUTTON_TONE = "bg-ink/[0.07] text-ink-secondary hover:bg-ink/[0.11] hover:text-ink";
 const VOICE_SERVICES: Record<string, string> = {
@@ -34,7 +32,6 @@ const VOICE_SERVICES: Record<string, string> = {
   xai: "Grok", gemini: "Gemini", deepgram: "Deepgram", cartesia: "Cartesia",
 };
 
-/** The server speaks with a voice service, not the computer's own voice standing in. */
 function voiceServiceSpeaks(tts: { ready?: boolean; provider?: string; standIn?: string } | undefined): boolean {
   return tts?.ready === true && (tts.provider ?? "elevenlabs") !== "system" && tts.standIn !== "system";
 }
@@ -127,7 +124,6 @@ export function VoiceCall({ bot }: { bot: Bot }) {
     const id = bot.id;
     return () => {
       alive.current = false;
-      // Handing the call to Take turns (the built-in voice cannot run here) keeps it open.
       deferCallCleanup(id, () => alive.current || localVoiceCallKnown() === false);
     };
   }, [bot.id]);
@@ -184,7 +180,6 @@ function CallSurface({ bot, session, transcript, voice, speed, account, onRetry 
   return (
     <>
       {!transcript && <CallStage bot={bot} snap={snap} leaving={leaving} />}
-      {/* covers the composer while the call holds the floor, so nothing under the pill shows or moves */}
       <div data-call-surface="" data-call-leaving={leaving ? "" : undefined} className={cn("voice-call-dock pointer-events-auto absolute inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 bg-[linear-gradient(to_top,var(--color-app)_72%,transparent)] px-3 pb-5 pt-10 sm:px-4", leaving && "voice-call-dock-out")}>
         <HeardLine snap={snap} />
         <CallPill bot={bot} snap={snap} session={session} wave={wave} transcript={transcript} voice={voice} speed={speed} account={account} onRetry={onRetry} onHangUp={leave} leaving={leaving} />
@@ -211,7 +206,6 @@ function phaseLabel(snap: CallSnapshot, name: string): string {
   return t("call.voice.listening");
 }
 
-/** The mascot's mood for the phase; how it moves while talking or listening comes from the voice itself. */
 function mascotMood(snap: CallSnapshot): "idle" | "listening" | "thinking" {
   if (snap.phase === "hearing") return "listening";
   if (snap.phase === "thinking") return "thinking";
@@ -228,7 +222,6 @@ function RoundButton({ label, pressed, filled, className, disabled, onClick, chi
   buttonRef?: React.Ref<HTMLButtonElement>;
   expanded?: boolean;
   popup?: "dialog";
-  /** a solid disc (hanging up, a muted mic): the phone draws every other control as a plain glyph */
   filled?: boolean;
 }) {
   return (
@@ -303,7 +296,6 @@ function CallPill({ bot, snap, session, wave, transcript, voice, speed, account,
     };
   }, [menu, closeMenu]);
 
-  // The mascot talks with the bot's voice (a small bounce and squash on its loudness) and leans in while the person talks.
   const onFrame = useCallback((frame: WaveFrame) => {
     const el = face.current;
     if (!el) return;
@@ -406,9 +398,7 @@ function CallSettings({ voice, speed, closing, narrow, account, onVoice, onSpeed
   voice: CallVoiceId;
   speed: number;
   closing: boolean;
-  /** A phone-width pill has no room left of the gear: the menu sits over the pill's left edge instead. */
   narrow: boolean;
-  /** The voice service set up in Settings, when there is one with a voice ready. */
   account: string | null;
   onVoice: (id: CallVoiceId) => void;
   onSpeed: (value: number) => void;
@@ -498,7 +488,6 @@ function CallSettings({ voice, speed, closing, narrow, account, onVoice, onSpeed
   );
 }
 
-/** What the person is saying, shown while they say it: it lands in the chat once it is sent. */
 function HeardLine({ snap }: { snap: CallSnapshot }) {
   const text = snap.phase === "hearing" ? snap.heard : "";
   return (
@@ -508,7 +497,6 @@ function HeardLine({ snap }: { snap: CallSnapshot }) {
   );
 }
 
-/** Without the transcript, the chat steps back and the bot is the call. */
 function CallStage({ bot, snap, leaving }: { bot: Bot; snap: CallSnapshot; leaving: boolean }) {
   return (
     <div className={cn("voice-call-stage absolute inset-0 z-[29] flex flex-col items-center justify-center gap-5 bg-app px-6 pb-24", leaving && "voice-call-dock-out")}>

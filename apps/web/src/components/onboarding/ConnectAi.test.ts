@@ -14,7 +14,6 @@ const f = vi.hoisted(() => ({
 vi.mock("@/state/store", () => ({
   api: async (path: string, init?: { method?: string }) => {
     if (f.fail && path.startsWith("/api/instances")) { f.fail = false; throw new Error("503"); }
-    // an install that keeps running, part way through its download
     if (path.endsWith("/install")) return init?.method === "POST" ? new Promise(() => {}) : { progress: { phase: "download", received: 68 * 2 ** 20, total: 82 * 2 ** 20 } };
     if (path === "/api/instances/hidden") return { instances: [] };
     if (!path.endsWith("/check")) return { instances: f.instances };
@@ -36,7 +35,6 @@ const { ConnectAi, ConnectAiDialog, DIALOG_LEAVE_MS } = await import("./ConnectA
 const { useWelcomeAi } = await import("./welcome-ai");
 const { useStore } = await import("@/state/store");
 
-/** As the first screen has it: the AI it stands on, tested once, handed to the block. */
 function FirstScreenAi() {
   const { state } = useStore();
   return createElement(ConnectAi, { tested: useWelcomeAi(state.instances), onMore: () => {} });
@@ -55,9 +53,7 @@ const show = async () => {
 const otherWays = async () => {
   await act(async () => {});
 };
-/** The AIs the server lists, as cards, in their order. */
 const cards = () => [...document.body.querySelectorAll<HTMLElement>("[data-funnel-ai]:not([data-missing])")].map((card) => card.dataset.funnelAi);
-/** Every card shown, the ones the server doesn't list included. */
 const allCards = () => [...document.body.querySelectorAll<HTMLElement>("[data-funnel-ai]")].map((card) => card.dataset.funnelAi);
 const EIGHT = ["chatgpt", "claude", "grok", "antigravity", "cursor", "copilot", "openrouter", "local"];
 const press = async (selector: string) => {
@@ -85,7 +81,6 @@ afterEach(async () => {
 
 describe("connecting an AI on the first screen", () => {
   it("says when it could not check the AIs, keeps the cards it already shows, and checks again", async () => {
-    // Was a step of scripts/verify-onboarding-ui.ts, whose fixture no longer reaches this step (its AI already works).
     f.fail = true;
     await show();
     expect(text()).toContain("Couldn't check your AI connections");
@@ -154,7 +149,6 @@ describe("connecting an AI on the first screen", () => {
     expect(document.body.querySelector("button[data-funnel-ai=chatgpt]"), "another AI is still a card to press").not.toBeNull();
     await otherWays();
     expect(document.body.querySelector("[data-ai-more]")).not.toBeNull();
-    // The next ready AI gets its own test.
     f.instances = [...f.instances, engine("grok", "grokAgent", "Grok", true)];
     f.check = () => Promise.resolve({ ok: true });
     await show();
@@ -184,7 +178,6 @@ describe("connecting an AI on the first screen", () => {
     await show();
     expect(f.checks).toEqual([]);
     expect(document.body.querySelector("[data-ai-reason]")?.textContent).toBe("Your Claude usage limit has been reached.");
-    // With no reason given, the plain line.
     f.instances = [{ ...engine("claude", "claudeAgent", "Claude", true), aiTest: "failed" }];
     await show();
     expect(document.body.querySelector("[data-ai-reason]")?.textContent).toBe("Claude is signed in but didn't answer. Try another way.");
@@ -217,7 +210,6 @@ describe("connecting an AI on the first screen", () => {
     expect(pressed.every((value) => value === "false")).toBe(true);
     expect(document.body.querySelector("[data-funnel-ai-connect]")).toBeNull();
     expect(onConnected).not.toHaveBeenCalled();
-    // the AI it was opened for only takes the focus
     if (start) expect(document.activeElement).toBe(document.body.querySelector(`button[data-funnel-ai="${start}"]`));
     else expect(document.activeElement).toBe(document.body.querySelector("[data-connect-ai]"));
   });
@@ -272,7 +264,6 @@ describe("connecting an AI on the first screen", () => {
     await act(async () => { dialog.querySelector<HTMLButtonElement>("[data-connect-ai-back]")!.click(); });
     expect(dialog.querySelector("h2")?.textContent).toBe("Connect an AI");
     await act(async () => { dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-    // it fades out first, then closes
     expect(dialog.classList.contains("animate-pop-out")).toBe(true);
     expect(dialog.parentElement!.hasAttribute("data-leaving")).toBe(true);
     expect(onClose).not.toHaveBeenCalled();
@@ -282,8 +273,6 @@ describe("connecting an AI on the first screen", () => {
     expect(onClose, "a click outside stays").toHaveBeenCalledOnce();
   });
 
-  // a phone opens it from the model picker's Connect: a card 680px tall left a strip of app under it that took no taps,
-  // and its close sat under the status bar, so the app looked frozen
   it("takes the whole phone screen with its close below the status bar, and stays a card in a window", async () => {
     await act(async () => { root.render(createElement(ConnectAiDialog, { tested: null, onClose: () => {} })); });
     const dialog = document.body.querySelector<HTMLElement>("[data-connect-ai]")!;

@@ -20,7 +20,6 @@ const BOX = "flex size-6 shrink-0 items-center justify-center rounded-md border 
 
 let cards: ReadonlyMap<string, AppCard> | null = null;
 
-/** The connected-app catalog's cards, fetched once for every trace on the page. */
 export function useAppCards(): ReadonlyMap<string, AppCard> {
   const [loaded, setLoaded] = useState(cards ?? new Map<string, AppCard>());
   useEffect(() => {

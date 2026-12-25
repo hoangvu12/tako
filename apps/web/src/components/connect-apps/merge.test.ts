@@ -6,7 +6,6 @@ import { idsOf, mergeEntries } from "./merge";
 const entry = (id: string, kind: AppEntry["kind"], label: string, patch: Partial<AppEntry> = {}): AppEntry =>
   ({ id, kind, label, description: `${label} from ${kind}`, categories: ["other"], icon: {}, ...patch });
 
-// our own cards, as nativeEntries() lists them
 const OWN: AppEntry[] = [
   entry("1password", "logins", "1Password", { categories: ["credentials"], website: "1password.com", icon: { image: "1password.svg" } }),
   entry("email", "native", "Email"),

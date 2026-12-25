@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 
-// the last picture of each bot's screen in this window, so its view coming back (another tab, the sheet opened again,
-// the live screen reconnecting) starts on that picture instead of an empty frame
 const pictures = new Map<string, string>();
 const KEPT = 12;
 
@@ -21,7 +19,6 @@ export function forgetScreens(): void {
   pictures.clear();
 }
 
-/** A picture that changes without a blank frame between: the next one is decoded before it replaces the one shown. */
 export function SteadyImage({ src, alt, className, draggable }: { src: string; alt: string; className?: string; draggable?: boolean }) {
   const [shown, setShown] = useState(src);
   useEffect(() => {

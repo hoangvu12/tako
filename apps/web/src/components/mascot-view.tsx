@@ -26,7 +26,6 @@ export interface TakoMarkProps {
   state?: string;
   size?: number;
   animated?: boolean;
-  /** Where the mark looks, -1..1 on each axis with y down; null looks about on its own. */
   gaze?: MarkGaze | null;
   /** Index into the older expression list, held until it changes. */
   expression?: number;

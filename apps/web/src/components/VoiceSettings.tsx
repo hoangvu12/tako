@@ -166,7 +166,6 @@ export function VoiceSettings({
 
   const chooseVoice = (voiceId: string) => onPatch({ voice: voiceId });
 
-  // An add that settles after the bot or the provider changed belongs to neither: it must not set this voice.
   useEffect(() => {
     addGeneration.current += 1;
     setAddingVoice(null);

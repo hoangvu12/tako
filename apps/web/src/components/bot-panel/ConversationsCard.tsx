@@ -14,7 +14,6 @@ const SHOWN = 5;
 
 export interface ConversationsListProps {
   botId: string;
-  /** Named in the search placeholder: the bot's. */
   name: string;
   conversations: readonly BotConversation[];
   onOpen: (threadId: string) => void;
@@ -24,8 +23,6 @@ export interface ConversationsListProps {
   onDelete?: (conversation: BotConversation) => void;
 }
 
-/** A bot's conversations as the panel's card lists them: search, the newest few, then the rest. Absent with
- * one conversation, where the chat itself is the whole list. */
 export function ConversationsList({ botId, name, conversations, onOpen, onSetMain, onRename, onArchive, onDelete }: ConversationsListProps) {
   const { state } = useStore();
   const [expanded, setExpanded] = useState(false);
@@ -78,7 +75,6 @@ export function ConversationsList({ botId, name, conversations, onOpen, onSetMai
   );
 }
 
-/** The bot's conversations in its panel, once it has more than one: the same rows as the header switcher. */
 export function ConversationsCard({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
   const askConfirm = useAskOnBotDevice();

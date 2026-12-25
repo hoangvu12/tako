@@ -1,4 +1,3 @@
-// Under the inbox's lines: what else is going on, each opening where it is. The conversations at work.
 import type { InboxView } from "../../../../../packages/shared/inbox";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";

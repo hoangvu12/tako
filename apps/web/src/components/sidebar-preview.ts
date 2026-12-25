@@ -33,7 +33,6 @@ export function sidebarPreviewMessages(owner: { threadId?: string; tasks?: Bot["
   if (inGroupChat(owner)) return owner.previewMessages ?? [];
   if (!owner.previewMessages?.length) return owner.messages;
   if (owner.transcriptStale) {
-    // a held transcript may predate the snapshot's preview: the newer of the two, by time, is the row's last line
     const known = new Set(owner.messages.map((message) => message.id));
     const newer = owner.previewMessages.filter((message) => !known.has(message.id));
     return newer.length ? [...owner.messages, ...newer].sort((a, b) => a.at - b.at) : owner.messages;
@@ -44,7 +43,6 @@ export function sidebarPreviewMessages(owner: { threadId?: string; tasks?: Bot["
   return [...rows.values()];
 }
 
-/** A row's thread plus any newer message the row learned of from another of its threads (a task, a routine run). */
 export function withNewerPreview(messages: Message[], previewMessages: Message[] | undefined): Message[] {
   if (!previewMessages?.length) return messages;
   const known = new Set(messages.map((message) => message.id));
@@ -70,12 +68,10 @@ export function botPreview(bot: Bot, visible: Message[], instances: InstanceInfo
 function plainStep(message: Message): boolean {
   const tool = message.kind === "activity" ? message.tool : undefined;
   if (!tool || isLineOfItsOwn(message)) return false;
-  // a partly done turn whose reply says what failed shows no card, so the preview quotes that reply too
   if (tool.partial && tool.owned) return true;
   return failedTurnCause(tool.name) === null && !isStoppedTurnName(tool.name) && !STATUS_MARKER.test(tool.name);
 }
 
-/** A preview quotes the bot: a step that went fine gives way to the newest thing said since the person last wrote. */
 function quotedLine(messages: readonly Message[], last: Message): Message {
   if (!plainStep(last)) return last;
   for (let index = messages.length - 1; index >= 0; index--) {
@@ -87,12 +83,10 @@ function quotedLine(messages: readonly Message[], last: Message): Message {
   return last;
 }
 
-/** The ask a bot's chat rests on: while a turn runs, any open card; once it ends, only the ones that outlive it. */
 export function openWait(bot: Pick<Bot, "busy">, visible: Message[]): PersonWait | undefined {
   return bot.busy ? openPersonWait(visible) : restingOnPerson(visible);
 }
 
-/** What an open ask says it needs, in the person's words, or "" when it names nothing. */
 export function askLine(wait: PersonWait): string {
   const name = plainPreviewText(wait.label);
   if (!name) return "";
@@ -129,13 +123,11 @@ function plainText(message: Message): string {
   return plain;
 }
 
-/** The conversation's newest line as a preview shows it, whatever the bot is doing now. */
 export function lastLine(bot: Bot, visible: Message[], instances: InstanceInfo[]): string {
   const newest = lastPreviewable(visible);
   if (!newest) return "";
   const last = quotedLine(visible, newest);
   if (last.kind === "options" && last.card) {
-    // Tako's intro by the line its chat opens with
     if (last.helperIntro) return t(bot.chiefOfStaff ? "helperIntro.single" : "helperIntro.hi.helper", { name: bot.name });
     return (last.card.requestId && last.card.tool && !last.card.questionRequest && approvalCardOutcome(last.card)) || last.card.title;
   }
@@ -174,7 +166,6 @@ function sentKind(attachment: NonNullable<Message["attachments"]>[number]): Sent
   return "file";
 }
 
-/** grok's line for a message that is only files: "Sent 1 PDF", "Sent 2 images", and "Sent 3 files" for a mix. */
 export function sentPreview(attachments: Message["attachments"]): string {
   if (!attachments?.length) return "";
   const kinds = new Set(attachments.map(sentKind));
@@ -188,7 +179,6 @@ const RUN_PREVIEW = {
   cancelled: "automations.preview.stopped", missed: "automations.preview.missed", running: "automations.preview.running", queued: "automations.preview.running",
 } as const satisfies Record<RoutineRunCardData["status"], string>;
 
-/** "“Morning summary” finished": an automation's run, in the page's words. */
 export function automationRunPreview(run: Pick<RoutineRunCardData, "routineName" | "status">): string {
   return t(RUN_PREVIEW[run.status], { name: run.routineName });
 }
