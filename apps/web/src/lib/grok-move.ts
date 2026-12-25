@@ -94,8 +94,7 @@ export interface GrokMovedBot {
   memoryLost?: true;
 }
 
-/** Adds facts about the person to About me, each once; resolves false when it couldn't. */
-export type SaveFacts = (facts: readonly string[], from: string) => Promise<boolean>;
+export type SaveFacts = (facts: readonly string[], from: string) => Promise<{ noRoomFor: readonly string[] }>;
 
 export interface GrokReport {
   bots: GrokMovedBot[];
@@ -127,10 +126,10 @@ export async function runGrokMove(preview: GrokPreview, dispatch: (action: Actio
       let memoryLost = false;
       const loseMemory = () => { memoryLost = true; };
       let facts = plan.facts;
-      if (facts.length && !(saveFacts && await saveFacts(plan.facts, from).catch(() => false))) {
-        // About me couldn't take them: the bot keeps them, so nothing it knew is lost
-        await api(`/api/bots/${encodeURIComponent(bot.id)}/library/notes`, { method: "POST", body: JSON.stringify({ path: "memory/about-you.md", text: factsTopic(plan.facts, { name: from, key: "" }) }) }).catch(() => {
-          facts = [];
+      const unsaved = facts.length && saveFacts ? await saveFacts(facts, from).then(({ noRoomFor }) => noRoomFor, () => facts) : facts;
+      if (unsaved.length) {
+        await api(`/api/bots/${encodeURIComponent(bot.id)}/library/notes`, { method: "POST", body: JSON.stringify({ path: "memory/about-you.md", text: factsTopic(unsaved, { name: from, key: "" }) }) }).catch(() => {
+          facts = plan.facts.filter((fact) => !unsaved.includes(fact));
           loseMemory();
         });
       }

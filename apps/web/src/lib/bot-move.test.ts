@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const fixture = vi.hoisted(() => ({ requests: [] as string[], failImport: "", failNotes: "" }));
+const fixture = vi.hoisted(() => ({ requests: [] as string[], notes: [] as string[], failImport: "", failNotes: "" }));
 
 vi.mock("@/state/store", () => ({
   api: vi.fn(async (path: string, init: { method?: string; body?: string } = {}) => {
@@ -11,6 +11,7 @@ vi.mock("@/state/store", () => ({
       return { bots: [{ id: `id-${body.package.name}`, name: body.package.name, section: body.package.name }], routines: [], connections: [] };
     }
     if (path === `/api/bots/id-${fixture.failNotes}/library/notes`) throw new Error("busy");
+    if (path.endsWith("/library/notes")) fixture.notes.push(body.text);
     if (path === "/api/sidebar-sections") return { bots: body.botIds.map((id: string) => ({ id, section: body.name })) };
     if (path.startsWith("/api/sidebar-sections?")) return { sections: [] };
     return {};
@@ -40,6 +41,7 @@ const facts: Parameters<typeof planBotMove>[1] = { bots: [], servers: new Set<st
 
 beforeEach(() => {
   fixture.requests = [];
+  fixture.notes = [];
   fixture.failImport = "";
   fixture.failNotes = "";
 });
@@ -94,6 +96,16 @@ describe("moving", () => {
       bot("Scout", { userFacts: ["Lives in Pune with a sister", "Works nights at the bakery"] }),
     ] }] }, grok: { files: [], bots: [] } }, facts);
     expect(factsBrought(await runBotMove(plan, vi.fn()))).toBe(2);
+  });
+
+  it("leaves with the bot only the facts About me had no room for", async () => {
+    const plan = planBotMove({ bots: { apps: [{ source: "openclaw", app: "OpenClaw", where: "~/.openclaw", channels: [], unreadable: [], bots: [
+      bot("Molty", { userFacts: ["Lives in Pune with a sister", "Allergic to hazelnuts and walnuts"] }),
+    ] }] }, grok: { files: [], bots: [] } }, facts);
+    const reports = await runBotMove(plan, vi.fn(), undefined, async (all) => ({ noRoomFor: all.slice(1) }));
+    expect(fixture.notes).toEqual([expect.stringContaining("Allergic to hazelnuts and walnuts")]);
+    expect(fixture.notes[0]).not.toContain("Lives in Pune");
+    expect(factsBrought(reports)).toBe(2);
   });
 
   it("moves bot by bot with progress, and one that fails costs the others nothing", async () => {

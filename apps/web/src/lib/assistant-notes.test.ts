@@ -109,7 +109,26 @@ describe("facts the moved bots knew about the person", () => {
 
   it("are handed back to the bot when About me is full", async () => {
     const save = aboutMeSaver({ aboutMe: "x".repeat(23_990), dispatch: vi.fn() });
-    expect(await save(["Name: Priya Lennox"], "Grok Bot")).toBe(false);
+    expect(await save(["Name: Priya Lennox"], "Grok Bot")).toEqual({ noRoomFor: ["Name: Priya Lennox"] });
+  });
+
+  it("have the same room after a save that failed", async () => {
+    const facts = Array.from({ length: 40 }, (_, i) => `Fact number ${i} about the bakery`);
+    const save = aboutMeSaver({ aboutMe: "", dispatch: vi.fn() });
+    f.api.mockRejectedValueOnce(new Error("offline"));
+    await expect(save(facts, "Grok Bot")).rejects.toThrow("offline");
+    f.api.mockResolvedValue({ profile: {} });
+    expect(await save(facts, "Grok Bot")).toEqual({ noRoomFor: [] });
+  });
+
+  it("are handed back past the 40 one move may add, each either in About me or with the bot, never both", async () => {
+    let about = "";
+    f.api.mockImplementation(async (_path: string, init?: { body?: string }) => ({ profile: { aboutMe: about = JSON.parse(init!.body!).profile.aboutMe as string } }));
+    const save = aboutMeSaver({ aboutMe: "", dispatch: vi.fn() });
+    const facts = Array.from({ length: 45 }, (_, i) => `Fact number ${i} about the bakery`);
+    expect(await save(facts.slice(0, 25), "Grok Bot")).toEqual({ noRoomFor: [] });
+    expect(await save(facts.slice(25), "Grok Bot")).toEqual({ noRoomFor: facts.slice(40) });
+    expect(about.split("\n").map((line) => line.split(" · ").at(-1))).toEqual(facts.slice(0, 40));
   });
 });
 
@@ -222,11 +241,31 @@ describe("bringing notes in", () => {
 
   it("keeps a fact a full About me has no room for in the first bot's memory, and leaves About me as it was", async () => {
     const library = notesLibrary();
-    f.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => library.answer(path, init) ?? { ok: true });
-    const outcome = await importNotes(notes({ instructions: "", bots: [] }), { bots: [], aboutMe: "x".repeat(23_990), firstBotId: "tako", dispatch: vi.fn() });
+    let aboutMe = "x".repeat(23_990);
+    f.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => {
+      if (path === "/api/config") return { profile: { aboutMe: aboutMe = JSON.parse(init!.body!).profile.aboutMe as string } };
+      return library.answer(path, init) ?? { ok: true };
+    });
+    const outcome = await importNotes(notes({ instructions: "", bots: [] }), { bots: [], aboutMe, firstBotId: "tako", dispatch: vi.fn() });
     expect(library.kept.get("tako:memory/about-you-from-claude.md")).toEqual(["- Name is Sam."]);
-    expect(f.api.mock.calls.filter(([path]) => path === "/api/config")).toEqual([]);
+    expect(aboutMe).toBe("x".repeat(23_990));
     expect(outcome).toMatchObject({ facts: 0, aboutInMemory: 1 });
+  });
+
+  it("brings in every long memory, however many requests that takes", async () => {
+    const memories = Array.from({ length: 15 }, (_, i) => `Passage ${i}: ${Array.from({ length: 380 }, (_, k) => `story${i}x${k}`).join(" ")}`);
+    const held: string[] = [];
+    f.api.mockImplementation(async (path: string, init?: { body?: string }) => {
+      if (path !== "/api/bots/tako/library/held") return { ok: true };
+      const { chunks } = JSON.parse(init!.body!) as { chunks: string[] };
+      if (chunks.length > 10) throw new Error("too many");
+      held.push(...chunks);
+      return { ok: true };
+    });
+    await importNotes(notes({ about_me: [], instructions: "", bots: [], memories }), { bots: [], aboutMe: "", firstBotId: "tako", dispatch: vi.fn() });
+    expect(held.length).toBeGreaterThan(10);
+    const words = held.join(" ").split(/\s+/);
+    expect(memories.join(" ").split(/\s+/).filter((word) => !words.includes(word))).toEqual([]);
   });
 
   it("makes the person's own routines real, paused routines and their skills switched-off skills of the first bot, once", async () => {

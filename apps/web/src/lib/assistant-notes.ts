@@ -254,11 +254,12 @@ export function aboutMeSaver(context: Pick<NotesContext, "aboutMe" | "dispatch">
   return (facts, from) => {
     const next = queue.then(async () => {
       // each fact once, near-repeats of what About me says already left out, and only so many from one move
-      const kept = distillLines(facts, { cap: Math.max(0, room), seen: aboutLines(current) }).keep;
-      room -= kept.length;
-      const about = aboutMeWithNotes(current, { from: { name: from, key: "" }, aboutMe: kept, instructions: "" });
-      if (about?.added) current = await writeAboutMe(about.text, context);
-      return !about?.leftOut.length;
+      const { keep, later } = distillLines(facts, { cap: room, seen: aboutLines(current) });
+      const about = aboutMeWithNotes(current, { from: { name: from, key: "" }, aboutMe: keep, instructions: "" });
+      if (!about) return { noRoomFor: later };
+      if (about.added) current = await writeAboutMe(about.text, context);
+      room -= about.added;
+      return { noRoomFor: [...about.leftOut, ...later] };
     });
     queue = next.catch(() => {});
     return next;
