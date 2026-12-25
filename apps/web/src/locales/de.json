@@ -1840,7 +1840,6 @@
   "settings.threadCleanup.retention.help": "Standardmäßig aus. Wenn aktiviert, löscht ein täglicher Durchlauf die Ereignisprotokolldateien von Threads, die vor mehr als dieser Anzahl von Tagen geschlossen oder archiviert wurden. Es werden nur Ereignisprotokolldateien entfernt, niemals Threads oder Transkripte.",
   "settings.threadCleanup.cap.enable": "Jedes Ereignisprotokoll kürzen auf",
   "settings.threadCleanup.cap.unit": "MiB",
-  "settings.threadCleanup.cap.help": "Standardmäßig aus. Wenn aktiviert, bleibt das Ereignisprotokoll jedes Threads höchstens so groß. Die Bereinigung entfernt nur Ereignisprotokolldateien, niemals Threads oder Transkripte.",
   "settings.threadCleanup.invalidRetention": "Gib eine Anzahl von Tagen zwischen 1 und 3650 ein.",
   "settings.threadCleanup.invalidCap": "Gib eine Größe zwischen 0,25 und 4096 MiB ein.",
   "settings.threadCleanup.saving": "Wird gespeichert…",
