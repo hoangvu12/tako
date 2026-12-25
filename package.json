@@ -191,6 +191,7 @@
     "fast-check": "^4.11.0",
     "happy-dom": "^21.0.4",
     "lucide-react": "^0.539.0",
+    "qr": "0.7.2",
     "ssh2": "1.17.0",
     "tailwindcss": "^4.1.11",
     "tsrs": "7.1.0",
