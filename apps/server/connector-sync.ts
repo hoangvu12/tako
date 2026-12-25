@@ -179,7 +179,7 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
       if (!NAME.test(name)) return refuse(400, "bad name");
       const parsed = parseMcpServerMutation(name, mcpServerBody(body), remote(name) ?? undefined);
       if (!parsed.ok) return refuse(400, parsed.error);
-      const server = parsed.server;
+      const server = { ...parsed.server, enabled: (body as { enabled?: unknown }).enabled === true };
       if (!syncable(server)) return refuse(400, "Only a server every place reaches by its address follows the person.");
       const here = remote(name);
       if ((deps.config().mcpServers?.[name] !== undefined && !here) || (here && here.url !== server.url)) return refuse(409, "Another server here has this name.");

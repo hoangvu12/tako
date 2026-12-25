@@ -5298,5 +5298,11 @@
   "chatApps.sentTo": "已发送到 {app}",
   "chatApps.notSentTo": "未发送到 {app}",
   "settings.bots.hint.chatApps": "从 Telegram 或 Discord 和它聊天",
-  "appSkills.instructions": "指令"
+  "appSkills.instructions": "指令",
+  "kept.value": "来自 {device}，{date}：{value}",
+  "kept.value.undated": "来自 {device}：{value}",
+  "kept.version": "{device} 上的另一个版本，保存于 {date}",
+  "kept.version.undated": "{device} 上的另一个版本",
+  "kept.use": "使用这个",
+  "kept.remove": "移除"
 }

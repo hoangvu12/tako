@@ -206,6 +206,13 @@ describe("a turn's Email tools", () => {
     expect((await two.call("EMAIL_LIST_MESSAGES", { account: "other@shop.example" })).content[0]!.text).toContain("No mailbox other@shop.example");
   });
 
+  it("a bot allowed to use Email reads a mailbox the person connected on another device", async () => {
+    const { service, call } = await fixture(ALL_READS);
+    const saved = service.store.exportAll();
+    service.store.importAll({ ...saved, accounts: [...saved.accounts, { ...saved.accounts[0]!, address: "studio@shop.example", connectedOn: { id: "laptop", name: "Laptop" } }] });
+    expect(JSON.parse((await call("EMAIL_LIST_MESSAGES", { account: "studio@shop.example" })).content[0]!.text)).toMatchObject({ account: "studio@shop.example", total: 1 });
+  });
+
   it("re-reads the bot on every call: a bot gone or narrowed is refused, before any mail is read", async () => {
     const gone = await fixture(ALL_READS, null);
     expect((await gone.call("EMAIL_LIST_MESSAGES")).content[0]!.text).toBe("This bot no longer exists.");

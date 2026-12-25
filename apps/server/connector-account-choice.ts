@@ -1,6 +1,6 @@
 // Which connected account each app uses when it has more than one: a default per app, and a bot's own pick over it,
 // kept in the person's own data folder beside config.json.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
@@ -21,16 +21,20 @@ export type AccountChoices = z.infer<typeof choicesSchema>;
 
 const file = (dir: string) => join(dir, "connector-accounts.json");
 
+export function accountChoicesOrThrow(dir = DATA_DIR): AccountChoices {
+  if (!existsSync(file(dir))) return { defaults: {}, bots: {} };
+  return choicesSchema.parse(JSON.parse(readFileSync(file(dir), "utf8")));
+}
+
 export function readAccountChoices(dir = DATA_DIR): AccountChoices {
   try {
-    const parsed = choicesSchema.safeParse(JSON.parse(readFileSync(file(dir), "utf8")));
-    if (parsed.success) return parsed.data;
-  } catch { /* none yet */ }
-  return { defaults: {}, bots: {} };
+    return accountChoicesOrThrow(dir);
+  } catch {
+    return { defaults: {}, bots: {} };
+  }
 }
 
 const listeners = new Set<() => void>();
-/** Settings sync hears when an app's default account changes. */
 export function onAccountChoice(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };

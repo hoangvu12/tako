@@ -3822,5 +3822,11 @@
   "chatApps.sentTo": "{app} uygulamasına gönderildi",
   "chatApps.notSentTo": "{app} uygulamasına gönderilmedi",
   "settings.bots.hint.chatApps": "Telegram veya Discord'dan konuşun",
-  "appSkills.instructions": "Talimatlar"
+  "appSkills.instructions": "Talimatlar",
+  "kept.value": "{device}, {date}: {value}",
+  "kept.value.undated": "{device}: {value}",
+  "kept.version": "{device} cihazındaki başka sürüm, kaydedildi: {date}",
+  "kept.version.undated": "{device} cihazındaki başka sürüm",
+  "kept.use": "Bunu kullan",
+  "kept.remove": "Kaldır"
 }

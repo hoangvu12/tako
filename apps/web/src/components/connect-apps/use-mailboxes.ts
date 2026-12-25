@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useRereadOn } from "@/lib/list-changes";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
+import { useHome } from "@/lib/use-home";
+import { api } from "@/state/store";
 import type { EmailAccountView, EmailStatus } from "../../../../../packages/shared/email";
 
 const GMAIL_ADDRESS = /@(gmail|googlemail)\.com$/i;
@@ -11,6 +13,7 @@ const remembered = new Map<string, EmailStatus>();
 export interface Mailboxes {
   status: EmailStatus | null;
   failed: boolean;
+  request: typeof api;
   reload: () => Promise<void>;
   show: (status: EmailStatus) => void;
 }
@@ -18,8 +21,10 @@ export interface Mailboxes {
 export const gmailBoxes = (accounts: readonly EmailAccountView[]): EmailAccountView[] => accounts.filter(({ address }) => GMAIL_ADDRESS.test(address));
 
 export function useMailboxes(): Mailboxes {
-  const device = useOtherDevice()?.id ?? THIS_DEVICE;
-  const request = useDeviceApi();
+  const sharedByAllDevices = useHome() !== null;
+  const otherDevice = useOtherDevice()?.id, askOtherDevice = useDeviceApi();
+  const device = sharedByAllDevices ? THIS_DEVICE : otherDevice ?? THIS_DEVICE;
+  const request = sharedByAllDevices ? api : askOtherDevice;
   const [status, setStatus] = useState<EmailStatus | null>(() => remembered.get(device) ?? null);
   const [failed, setFailed] = useState(false);
   const show = useCallback((next: EmailStatus) => {
@@ -30,5 +35,5 @@ export function useMailboxes(): Mailboxes {
   const reload = useCallback(() => request<EmailStatus>("/api/email").then(show, () => setFailed(true)), [request, show]);
   useEffect(() => { void reload(); }, [reload]);
   useRereadOn(["mailboxes"], () => void reload());
-  return { status, failed, reload, show };
+  return { status, failed, request, reload, show };
 }

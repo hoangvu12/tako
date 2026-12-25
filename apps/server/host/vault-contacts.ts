@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
+import { forgetKept, keptSchema, type KeptIn } from "../home/kept-values.ts";
 import { listChanged } from "../list-changes.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
@@ -24,9 +25,12 @@ const contactSchema = z.object({
   phones: values,
   addresses: values,
   updatedAt: z.number(),
+  changedOn: z.string().optional(),
 });
-const fileSchema = z.object({ version: z.literal(1), contacts: z.array(contactSchema) });
-type Stored = z.infer<typeof contactSchema>;
+export const contactsFile = z.object({ version: z.literal(1), contacts: z.array(contactSchema), kept: z.array(keptSchema(contactSchema)).default([]) });
+export type ContactsFile = z.infer<typeof contactsFile>;
+export type StoredContact = z.infer<typeof contactSchema>;
+type Stored = StoredContact;
 
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/u;
 const PHONE = /(?:\+|\b)\d[\d\s().-]{6,}\d\b/;
@@ -58,7 +62,7 @@ export function createVaultContacts(options: { dataDir: string; now?: () => numb
   const file = join(options.dataDir, CONTACTS_FILE);
   const keyFile = join(options.dataDir, CONTACTS_KEY_FILE);
   const now = options.now ?? Date.now;
-  let cache: Stored[] | null = null;
+  let cache: ContactsFile | null = null;
 
   const key = (create: boolean): string | null => {
     try {
@@ -73,23 +77,35 @@ export function createVaultContacts(options: { dataDir: string; now?: () => numb
     return made;
   };
 
-  const read = (): Stored[] => {
+  const readAll = (): ContactsFile => {
     if (cache) return cache;
-    if (!existsSync(file)) return (cache = []);
+    if (!existsSync(file)) return (cache = { version: 1, contacts: [], kept: [] });
     const sealed = key(false);
     if (!sealed) throw new Error("The Vault contacts key is missing.");
-    cache = fileSchema.parse(JSON.parse(decryptBrowserState(readFileSync(file), sealed))).contacts;
+    cache = contactsFile.parse(JSON.parse(decryptBrowserState(readFileSync(file), sealed)));
     return cache;
   };
+  const read = () => readAll().contacts;
 
-  const write = (contacts: Stored[]): void => {
-    const parsed = fileSchema.parse({ version: 1, contacts });
+  const writeAll = (value: unknown): void => {
+    const parsed = contactsFile.parse(value);
     writeFileAtomic(file, encryptBrowserState(JSON.stringify(parsed), key(true)!), { mode: 0o600 });
-    cache = parsed.contacts;
+    cache = parsed;
     listChanged("contacts");
   };
+  const write = (contacts: Stored[]) => writeAll({ ...readAll(), contacts });
 
-  const shown = ({ owner: _owner, ...contact }: Stored): VaultContact => contact;
+  const kept: KeptIn = {
+    list: () => readAll().kept.map(({ id, value, from, at }) => ({ id, of: "contact", name: value.name, entry: value.id, from, at })),
+    use(id) {
+      const chosen = readAll().kept.find((one) => one.id === id)!.value;
+      const { changedOn: _elsewhere, ...contact } = chosen;
+      writeAll({ version: 1, contacts: [...read().filter((one) => one.id !== contact.id), { ...contact, updatedAt: now() }], kept: forgetKept(readAll().kept, id) });
+    },
+    remove: (id) => writeAll({ ...readAll(), kept: forgetKept(readAll().kept, id) }),
+  };
+
+  const shown = ({ owner: _owner, changedOn: _device, ...contact }: Stored): VaultContact => contact;
   const brief = (contact: Stored) => ({ id: contact.id, name: contact.name, relation: contact.relation });
 
   function matches(owner: string, name: string): Stored[] {
@@ -100,6 +116,10 @@ export function createVaultContacts(options: { dataDir: string; now?: () => numb
   }
 
   return {
+    kept,
+    exportAll: readAll,
+    importAll: writeAll,
+
     list(owner: string): VaultContact[] {
       return read().filter((contact) => contact.owner === owner).map(shown).sort((a, b) => a.name.localeCompare(b.name));
     },
@@ -129,7 +149,7 @@ export function createVaultContacts(options: { dataDir: string; now?: () => numb
       const all = read();
       const kept = all.filter((contact) => !(contact.owner === owner && contact.id === id));
       if (kept.length === all.length) return false;
-      write(kept);
+      writeAll({ version: 1, contacts: kept, kept: readAll().kept.filter((one) => one.value.id !== id) });
       return true;
     },
 

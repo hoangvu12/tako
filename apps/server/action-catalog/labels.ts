@@ -250,6 +250,8 @@ export const ACTION_LABELS = {
   "updates.digest-seen": { noControl: "the app does it when the updated line has been shown" },
   "config.set-profile": ["settings.profile.nameLabel", "settings.profile.forBots", "settings.profile.avatar.choose"],
   "ui.set": { choices: UI_SET },
+  "kept.use": ["kept.use"],
+  "kept.remove": [["kept.use", "kept.remove"]],
   "config.set-talking-style": ["settings.talkingStyle.title"],
   "config.set-spoken-progress": ["settings.voice.progress"],
   "config.set-language": ["settings.language.title"],
