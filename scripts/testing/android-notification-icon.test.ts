@@ -12,7 +12,7 @@ describe("Android notification monochrome icon", () => {
     const [frame, tako] = [...drawable.matchAll(/android:pathData="([^"]+)"/g)].map((found) => found[1]!);
     const { pixels, width } = new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${view} ${view}" width="${view}" height="${view}">`
       + `<g transform="translate(${margin} ${attribute("translateY")})"><clipPath id="frame"><path d="${frame}"/></clipPath>`
-      + `<path clip-path="url(#frame)" fill="#ffffff" fill-rule="evenodd" d="${tako}"/></g></svg>`).render();
+      + `<path clip-path="url(#frame)" fill="#ffffff" fill-rule="${attribute("fillType").toLowerCase()}" d="${tako}"/></g></svg>`).render();
     const alphaAt = (x: number, y: number) => pixels[(Math.round(y) * width + Math.round(x)) * 4 + 3];
     const inFrame = (x: number, y: number) => alphaAt(x + margin, y + margin);
     expect(inFrame(300, 300), "body").toBe(255);

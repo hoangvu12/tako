@@ -17,7 +17,7 @@ describe("Android Material You monochrome launcher icon", () => {
     const scale = 4;
     const { pixels, width } = new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">`
       + `<g transform="translate(${attribute("translateX")} ${attribute("translateY")}) scale(${attribute("scaleX")} ${attribute("scaleY")})">`
-      + `<path fill="#ffffff" fill-rule="evenodd" d="${attribute("pathData")}"/></g></svg>`, { fitTo: { mode: "width", value: 108 * scale } }).render();
+      + `<path fill="#ffffff" fill-rule="${attribute("fillType").toLowerCase()}" d="${attribute("pathData")}"/></g></svg>`, { fitTo: { mode: "width", value: 108 * scale } }).render();
     const alphaAt = (x: number, y: number) => pixels[(Math.round(y * scale) * width + Math.round(x * scale)) * 4 + 3];
     expect(alphaAt(54, 54), "body at the centre").toBe(255);
     expect(alphaAt(56.9, 40.8), "upper eye").toBe(0);

@@ -119,7 +119,6 @@ for (const [density, size, short, long] of [["mdpi", 48, 320, 480], ["hdpi", 72,
   write(join(android, `drawable-port-${density}/splash.png`), png(launch(short, long), short));
   write(join(android, `drawable-land-${density}/splash.png`), png(launch(long, short), long));
 }
-// Android 13+ draws a themed launcher icon from one single-colour layer on the same 108 dp canvas as the colour layers
 const THEMED_FRAME = 72 * FRAME_SHARE_KEEPING_EARS_IN_CIRCLE, THEMED_CORNER = +((108 - THEMED_FRAME) / 2).toFixed(3);
 const monochromeLauncher = [
   `<vector xmlns:android="http://schemas.android.com/apk/res/android"`,
