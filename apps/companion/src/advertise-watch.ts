@@ -57,7 +57,7 @@ export function createAddressWatcher(options: AddressWatchOptions): AddressWatch
     start: (intervalMs = DEFAULT_INTERVAL_MS) => {
       if (timer) return;
       timer = setInterval(() => void check(), intervalMs);
-      timer.unref?.();
+      timer.unref();
     },
     stop: () => {
       if (timer) clearInterval(timer);

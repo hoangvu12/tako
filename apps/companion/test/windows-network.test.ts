@@ -45,7 +45,7 @@ describe("createPublicNetworkCheck", () => {
     let clock = 0;
     let output = "Wi-Fi\tPublic";
     const run = vi.fn(async () => output);
-    const check = createPublicNetworkCheck({ platform: "win32", run, now: () => clock, maxAgeMs: 15_000 });
+    const check = createPublicNetworkCheck({ platform: "win32", run, now: () => clock });
 
     expect(check().size).toBe(0);
     expect(check().size).toBe(0);
@@ -65,10 +65,10 @@ describe("createPublicNetworkCheck", () => {
   it("says nothing when PowerShell fails", async () => {
     let clock = 0;
     const run = vi.fn<() => Promise<string>>().mockResolvedValueOnce("Wi-Fi\tPublic").mockRejectedValueOnce(new Error("timed out"));
-    const check = createPublicNetworkCheck({ platform: "win32", run, now: () => clock, maxAgeMs: 1 });
+    const check = createPublicNetworkCheck({ platform: "win32", run, now: () => clock });
     check();
     await settle();
-    clock = 1;
+    clock = 15_000;
     expect([...check()]).toEqual(["Wi-Fi"]);
     await settle();
     expect(check().size).toBe(0);

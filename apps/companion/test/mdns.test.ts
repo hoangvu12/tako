@@ -6,7 +6,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { lanAddresses, tailscaleAddress } from "../../server/device-link/network-addresses.ts";
 import {
-  advertisableAddresses,
   announcement,
   answersFor,
   clampBytes,
@@ -22,6 +21,7 @@ import {
   TYPE,
   type ServiceInfo,
 } from "../src/mdns.ts";
+import { askResponder, query } from "./mdns-query.ts";
 
 const service: ServiceInfo = {
   name: "Milind's computer",
@@ -34,17 +34,6 @@ const service: ServiceInfo = {
 
 const INSTANCE = "Milind's computer._tako._tcp.local";
 const SERVICE_NAME = "_tako._tcp.local";
-
-function query(name: string, type: number, opts: { id?: number; unicast?: boolean } = {}): Buffer {
-  const header = Buffer.alloc(12);
-  header.writeUInt16BE(opts.id ?? 0, 0);
-  header.writeUInt16BE(0, 2); // QR=0, a question
-  header.writeUInt16BE(1, 4);
-  const suffix = Buffer.alloc(4);
-  suffix.writeUInt16BE(type, 0);
-  suffix.writeUInt16BE(opts.unicast ? 0x8001 : 1, 2);
-  return Buffer.concat([header, encodeName(name), suffix]);
-}
 
 function parseResponse(buf: Buffer) {
   const questionCount = buf.readUInt16BE(4);
@@ -248,38 +237,10 @@ describe("naming", () => {
     expect(defaultHostName("another-machine")).not.toBe(name);
     expect(name).not.toContain("Milinds-MacBook-Pro");
   });
-
-  it("publishes only routable IPv4 addresses", () => {
-    for (const address of advertisableAddresses()) {
-      expect(address).toMatch(/^\d+\.\d+\.\d+\.\d+$/);
-      expect(address.startsWith("127.")).toBe(false);
-      expect(address.startsWith("169.254.")).toBe(false);
-    }
-  });
 });
 
 // Over unicast on an ephemeral port: CI containers rarely route multicast.
 describe("MdnsResponder", () => {
-  const askResponder = (port: number, packet: Buffer) =>
-    new Promise<Buffer>((resolve, reject) => {
-      const socket = createSocket("udp4");
-      const timer = setTimeout(() => {
-        socket.close();
-        reject(new Error("no response from the responder"));
-      }, 5_000);
-      timer.unref?.();
-      socket.on("message", (buf) => {
-        clearTimeout(timer);
-        socket.close();
-        resolve(buf);
-      });
-      socket.on("error", (err) => {
-        clearTimeout(timer);
-        reject(err);
-      });
-      socket.bind(0, "127.0.0.1", () => socket.send(packet, port, "127.0.0.1"));
-    });
-
   it("answers a real query on a real socket", async () => {
     const responder = new MdnsResponder({ port: 0, multicast: false });
     expect(await responder.advertise(service)).toBe(true);

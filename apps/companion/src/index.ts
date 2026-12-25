@@ -16,7 +16,6 @@ import { createMobileSessions } from "./mobile.ts";
 import { DATA_DIR } from "./state.ts";
 import { lanAddresses, refreshTailnetName, tailnetName, tailscaleAddress } from "../../server/device-link/network-addresses.ts";
 import {
-  advertisableAddresses,
   clampBytes,
   defaultHostName,
   dnsLabel,
@@ -26,7 +25,6 @@ import {
 import { notifyDeviceRevoked } from "./harness-notice.ts";
 import { createProxyHandler } from "./proxy.ts";
 import { normalizedPhoneSecretPublicKey } from "./phone-secret-key.ts";
-import { machineNameFromConfig } from "./machine-name.ts";
 
 // Only Electron supplies this port; Electron children fail closed until initialized.
 const parentPort = (process as NodeJS.Process & {
@@ -87,7 +85,8 @@ async function refreshMachineName(): Promise<boolean> {
       signal: AbortSignal.timeout(3000),
     });
     if (!res.ok) return false;
-    const next = machineNameFromConfig(await res.json());
+    const { computerName } = (await res.json()) as { computerName?: unknown };
+    const next = typeof computerName === "string" ? computerName.trim() : "";
     if (next === cachedName) return false;
     cachedName = next;
     return true;
@@ -104,7 +103,7 @@ const mobile = createMobileSessions({ file: join(DATA_DIR, "mobile-sessions.json
 const mdns = new MdnsResponder();
 
 const watcher = createAddressWatcher({
-  addresses: advertisableAddresses,
+  addresses: lanAddresses,
   name: machineName,
   advertise: () => mdns.advertise(service()),
   withdraw: () => mdns.stop(),
@@ -116,7 +115,7 @@ const service = (): ServiceInfo => ({
   type: SERVICE_TYPE,
   port: COMPANION_PORT,
   host: defaultHostName(),
-  addresses: advertisableAddresses(),
+  addresses: lanAddresses(),
   txt: ["v=1", `name=${clampBytes(machineName(), 200)}`],
 });
 
@@ -208,7 +207,7 @@ async function main(): Promise<void> {
   await watcher.check();
   watcher.start();
   nameTimer = setInterval(() => void refreshMachineName().then((changed) => (changed && !stopping ? watcher.check() : undefined)), 30_000);
-  nameTimer.unref?.();
+  nameTimer.unref();
 
   const addresses = lanAddresses();
   const tailscale = tailscaleAddress(addresses);
@@ -231,8 +230,8 @@ const shutdown = async (signal: string): Promise<void> => {
   await mdns.stop().catch(() => {});
   // close() waits for open connections, and an SSE stream never ends on its own.
   proxy.closeViewers();
-  companion.closeAllConnections?.();
-  control.closeAllConnections?.();
+  companion.closeAllConnections();
+  control.closeAllConnections();
   await Promise.all([
     new Promise<void>((r) => companion.close(() => r())),
     new Promise<void>((r) => control.close(() => r())),
