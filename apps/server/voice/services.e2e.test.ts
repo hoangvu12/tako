@@ -24,6 +24,8 @@ const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts"), FAKE_ACP = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
 const OFFER = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=mid:0\r\na=setup:actpass\r\n";
 const { good: key } = STAND_IN_KEYS;
+const TURN_SETTLES_MS = 1_500, CUT_VOICE_LINGERS_MS = 300;
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const SPEEDS: Record<VoiceServiceId, string> = { deepgram: "range", gemini: "words", elevenlabs: "range", openai: "words", xai: "range" };
 
 describe.skipIf(process.platform === "win32")("the voice services on the home server", () => {
@@ -144,12 +146,14 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     const remote = await opening;
     const answered = async () => (await chatOf(bot.threadId)).find(({ card }) => card?.requestId)?.card?.answered;
     remote.person("run the check", { delegate: "Run the check" });
-    await remote.asksToSay("Yes or no?");
+    await remote.asksToSay("need the user's permission");
     await expect.poll(() => remote.talking).toBe(false);
-    remote.say("It wants to run a check. Shall it, yes or no?");
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    remote.echo("yes");
-    await new Promise((resolve) => setTimeout(resolve, CONSENT_SETTLE_MS + 1_500));
+    remote.say("It wants to run a check. Shall it go on and run that now, yes or no?");
+    await pause(200);
+    remote.echo("It wants");
+    await pause(CUT_VOICE_LINGERS_MS + 50);
+    remote.echo(" yes");
+    await pause(TURN_SETTLES_MS + CONSENT_SETTLE_MS + 1_000);
     expect(await answered()).toBeUndefined();
     remote.person("no");
     await expect.poll(answered, { timeout: 15_000 }).toBe("deny");

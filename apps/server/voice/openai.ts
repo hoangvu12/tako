@@ -162,7 +162,7 @@ class OpenAiLine implements CallLine {
   /** GPT-Live sends bits of words with their time and no turns, and both sides may talk at once. */
   private words(side: Side, other: Side, { delta, start_ms: start = side.endMs, end_ms: end = start }: ServerMessage): void {
     if (!delta) return;
-    const otherHadATurnBetween = other.startMs >= side.endMs && start >= other.endMs;
+    const otherHadATurnBetween = other.startMs >= side.endMs && start >= (side.who === "person" ? other.startMs : other.endMs);
     if (!side.open || start - side.endMs > NEW_TURN_AFTER_MS || otherHadATurnBetween) {
       this.finish(side);
       Object.assign(side, { id: `${side.who}-${++this.turns}`, text: "", startMs: start, open: true });
