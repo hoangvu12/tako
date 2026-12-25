@@ -763,7 +763,6 @@ export class WebhookManager {
       if (!threadId) fail(503, "This server could not resolve a destination thread for this delivery");
       if (threadId !== trigger.resultsThreadId) {
         trigger.resultsThreadId = threadId;
-        trigger.updatedAt = now;
       }
       const raw = event.payload as { text?: unknown } | null;
       const text =
@@ -773,7 +772,6 @@ export class WebhookManager {
       if (this.deliveries.length > MAX_DELIVERIES) this.deliveries.splice(0, this.deliveries.length - MAX_DELIVERIES);
       trigger.lastReceivedAt = now;
       trigger.deliveryCount += 1;
-      trigger.updatedAt = now;
       this.appendAttempt(trigger, event, { outcome: "accepted", statusCode: 202, deliveryId, reason: "Posted to chat (no task run)" });
       this.save();
       this.emit(trigger);
@@ -795,7 +793,6 @@ export class WebhookManager {
     trigger.lastReceivedAt = now;
     trigger.lastRunId = run.id;
     trigger.deliveryCount += 1;
-    trigger.updatedAt = now;
     this.appendAttempt(trigger, event, {
       outcome: "accepted",
       statusCode: 202,
@@ -813,7 +810,6 @@ export class WebhookManager {
     trigger.verificationPending = false;
     trigger.verifiedAt = receivedAt;
     trigger.lastReceivedAt = receivedAt;
-    trigger.updatedAt = receivedAt;
     const sample: WebhookVerificationSample = {
       receivedAt,
       preview: previewPayload(event.payload),
