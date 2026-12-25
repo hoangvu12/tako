@@ -71,7 +71,7 @@ export async function measure(path: string, budget = { entries: WALK_MAX_ENTRIES
 }
 
 async function profileRunning(profile: string): Promise<boolean> {
-  for (const lock of ["SingletonLock", "SingletonSocket"]) { try { await lstat(join(profile, lock)); return true; } catch {} }
+  for (const lock of ["SingletonLock", "SingletonSocket", "lockfile"]) { try { await lstat(join(profile, lock)); return true; } catch {} }
   return false;
 }
 
