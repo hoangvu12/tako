@@ -13,7 +13,7 @@ const CLEARED_BY: Record<OptionalField, ClearedBy> = {
   toolScope: "full record", computer: "full record", cloudBackend: "full record", autoStartVps: "full record", vpsAlias: "full record", cwd: "full record",
   autoApprove: "full record", approvalMode: "full record", alwaysAllow: "full record", approvePeerComms: "full record", peers: "full record",
   speakReplies: "full record", replyStyle: "full record", voice: "full record", voiceSpeed: "full record", voiceLanguage: "full record", voiceNotes: "full record",
-  xResearch: "full record", suggestions: "full record", memoryEnabled: "full record", memoryUpkeep: "full record", readsOtherChats: "full record",
+  xResearch: "full record", memoryEnabled: "full record", memoryUpkeep: "full record", readsOtherChats: "full record",
   composio: "full record", connectorTools: "full record", connectorScopes: "full record", outbound: "full record", emailReview: "full record",
   fallback: "full record", limitMode: "full record", threadsUse: "full record", cacheKeepWarm: "full record", helperModel: "full record",
   browser: "full record", browserProfile: "full record", recordBrowserSteps: "full record", mcpServers: "full record", mcpServersOff: "full record",

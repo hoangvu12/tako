@@ -29,7 +29,6 @@ export type BotUpdatePatch = Partial<
     | "voiceSpeed"
     | "voiceLanguage"
     | "xResearch"
-    | "suggestions"
     | "pinned"
     | "hidden"
     | "sidebarHidden"

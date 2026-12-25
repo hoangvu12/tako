@@ -57,7 +57,6 @@ export const BOT_SETTINGS = {
   speakReplies: { label: "voice.readReplies", shows: "switch", whenUnset: false },
   voiceNotes: { label: "voice.notes", shows: "switch", whenUnset: true },
   notifications: { label: "voice.notifications.title", shows: "switch", whenUnset: true },
-  suggestions: { label: "botSettings.suggestions.title", shows: "switch", whenUnset: true },
   memoryEnabled: { label: "botSettings.sections.memory", shows: "switch", whenUnset: true },
   xResearch: { label: "botPanel.sheet.research", shows: "switch", whenUnset: true },
   browser: { label: "botAccess.browser.title", shows: "switch", whenUnset: true },
@@ -163,7 +162,6 @@ export const CONFIG_SETTINGS = {
   features: { fields: {
     quickUpdates: { label: "settings.quickUpdates.title", settingsPage: GENERAL, shows: "switch" },
     compactIdleChats: { label: "settings.compactIdleChats.title", settingsPage: GENERAL, shows: "switch" },
-    suggestions: { label: "settings.suggestions.title", settingsPage: GENERAL, shows: "switch" },
     browser: { label: "settings.experimental.browser", settingsPage: COMPUTER, shows: "switch" },
     skillAuthoring: advanced("settings.experimental.skillAuthoring"),
     advancedMode: advanced("settings.advancedMode.title"),
@@ -181,7 +179,6 @@ export const CONFIG_SETTINGS = {
     llmThreadTitles: NO_ROW,
     smartSetupChoices: NO_ROW,
     agentsToolBridge: NO_ROW,
-    suggestionsPerDay: NO_ROW,
     routineWakeAgain: NO_ROW,
   } },
   browserEngine: { notOnCard: "how bots' browsers run, with its own card" },

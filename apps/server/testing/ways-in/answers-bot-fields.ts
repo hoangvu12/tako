@@ -15,7 +15,6 @@ export const BOT_FIELD_ANSWERS = answers(
   [action("bot.set-main-thread"), fields("mainThreadChoice")],
   [action("bot.set-peers"), fields("peers approvePeerComms")],
   [action("bot.set-reads-other-chats"), fields("readsOtherChats")],
-  [action("bot.set-suggestions"), fields("suggestions")],
   [action("bot.set-visibility"), fields("visibility")],
   [action("bot.set-always-allow"), fields("alwaysAllow")],
   [action("bot.set-approval-mode"), fields("approvalMode")],

@@ -38,7 +38,7 @@ const WHOLE = ["language", "talkingStyle", "spokenProgress", "voiceInput", "defa
 const FIELDS = [
   "profile.name", "profile.aboutMe", "profile.avatarUrl",
   ...["skillAuthoring", "showToolCalls", "advancedMode", ...ADVANCED_FEATURE_KEYS, "browser", "llmThreadTitles", "quickUpdates", "smartSetupChoices",
-    "acpPlanLines", "threadSteps", "agentsToolBridge", "suggestions", "suggestionsPerDay", "routineWakeAgain"].map((name) => `features.${name}`),
+    "acpPlanLines", "threadSteps", "agentsToolBridge", "routineWakeAgain"].map((name) => `features.${name}`),
   "onboarding.hintsSeen", "onboarding.reelSeen",
   "anthropic.everyClaudeBot",
   "tts.provider", "tts.voice", "tts.model", "tts.fishModel",

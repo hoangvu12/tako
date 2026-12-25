@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -1597,6 +1597,17 @@ describe("credential env preference", () => {
     saveConfig({ profile: { name: "Ada" } });
     expect(readFileSync(file, "utf8")).not.toContain("box_retired_fixture");
     expect(loadConfig().profile).toEqual({ name: "Ada" });
+  });
+
+  it("removes the settings and files of Suggestions at startup, and nothing beside them", () => {
+    const file = join(DATA_DIR, "config.json");
+    const retired = ["offers.json", "suggestion-goals.md"], kept = "watch.json";
+    writeFileSync(file, JSON.stringify({ features: { suggestions: false, suggestionsPerDay: 3, quickUpdates: true }, profile: { name: "Ada" } }));
+    for (const name of [...retired, kept]) writeFileSync(join(DATA_DIR, name), "{}");
+    dropRetiredSettings(DATA_DIR);
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ features: { quickUpdates: true }, profile: { name: "Ada" } });
+    expect([...retired, kept].filter((name) => existsSync(join(DATA_DIR, name)))).toEqual([kept]);
+    rmSync(join(DATA_DIR, kept));
   });
 
   it("prefers env for active credentials and ignores a retired provider override", () => {

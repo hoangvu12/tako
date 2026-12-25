@@ -96,7 +96,7 @@ it.runIf(process.platform === "linux")("copies the old main bot's whole folder t
   const before = await memoryOf(home, main.id);
 
   await ok(serverA, "PUT", "connectors/gmail/account-choice", { accountId: "ca_work", botId: old.id });
-  await ok(serverA, "PATCH", `bots/${old.id}`, { suggestions: false, readsOtherChats: false, limitMode: "ask" });
+  await ok(serverA, "PATCH", `bots/${old.id}`, { readsOtherChats: false, limitMode: "ask" });
 
   const { routine } = await ok(serverA, "POST", "routines", { name: "Morning note", prompt: "Say good morning.", botId: old.id, schedule: { type: "daily", time: "09:00", weekdays: [1] } });
   const blocker = folderOf(home, main.id, "memory/short.md");
@@ -121,7 +121,7 @@ it.runIf(process.platform === "linux")("copies the old main bot's whole folder t
   delete sent[SECRET];
   expect(Object.keys(copy).sort()).toEqual([...Object.keys(sent), "memory/short.md"].sort());
   for (const [path, text] of Object.entries(sent)) expect(copy[path]!.equals(text), path).toBe(true);
-  expect(JSON.parse(readFileSync(folderOf(home, main.id, "From server-a/Settings.json"), "utf8"))).toMatchObject({ appAccounts: { gmail: "ca_work" }, suggestions: false, readsOtherChats: false, limitMode: "ask" });
+  expect(JSON.parse(readFileSync(folderOf(home, main.id, "From server-a/Settings.json"), "utf8"))).toMatchObject({ appAccounts: { gmail: "ca_work" }, readsOtherChats: false, limitMode: "ask" });
   const { files, facts } = await memoryOf(home, main.id);
   expect(files).toEqual({ ...before.files, "MEMORY.md": "The gate code is on the fridge.\n", "memory/plants.md": "- 2026-10-01 \u00b7 Mint spreads\n- 2026-11-02 \u00b7 Basil likes sun\n" });
   expect(facts).toContain("Sam drinks green tea.");
