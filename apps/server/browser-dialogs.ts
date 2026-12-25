@@ -27,8 +27,7 @@ export function localDevToolsUrl(value: unknown): string | null {
 const MESSAGE_LIMIT = 2_000;
 type Open = { session: string; dialog: PageDialog } | null;
 
-/** One browser's open page dialog, and with `onHistory` each tab's way back and forward, watched over its own DevTools connection. */
-export class DialogWatch {
+export class PageWatch {
   readonly #onChange: (dialog: PageDialog | null) => void;
   readonly #closesAlerts: boolean;
   readonly #onHistory: (() => void) | undefined;
@@ -185,7 +184,7 @@ export function withoutDialogWarning(result: unknown): unknown {
 
 /** The DevTools address of a session's running browser, or null when it has none to watch. */
 export type DevToolsOf = () => Promise<string | null>;
-type Watched = { watch: DialogWatch; call: (DialogAnswer & { asked: PageDialog[] }) | null };
+type Watched = { watch: PageWatch; call: (DialogAnswer & { asked: PageDialog[] }) | null };
 type Connect = (url: string, timeoutMs: number, listeners: CdpListeners) => Promise<Cdp>;
 const RETRY_MS = 15_000;
 /** How long a back, forward or reload waits for a site before dusk bot stops loading it. */
@@ -226,7 +225,7 @@ export class BotDialogs {
     const url = localDevToolsUrl(await devTools().catch(() => null));
     if (!url) return null;
     this.#tried.delete(session);
-    const entry: Watched = { watch: new DialogWatch((dialog) => {
+    const entry: Watched = { watch: new PageWatch((dialog) => {
       const call = entry.call;
       if (!dialog || !call || this.#personHolds(session)) return;
       call.asked.push(dialog);

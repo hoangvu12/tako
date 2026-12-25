@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { BotDialogs, dialogAnswerOf, dialogNote, DialogWatch, localDevToolsUrl, stoppedLoad, withoutDialogAnswer, withoutDialogWarning } from "./browser-dialogs.ts";
+import { BotDialogs, dialogAnswerOf, dialogNote, PageWatch, localDevToolsUrl, stoppedLoad, withoutDialogAnswer, withoutDialogWarning } from "./browser-dialogs.ts";
 import type { Cdp, CdpListeners } from "./browser-sites.ts";
 
 async function watching(options?: { closesAlerts: boolean }) {
   let listeners: CdpListeners = {};
   const cdp: Cdp = { send: vi.fn(async () => ({})), close: vi.fn() };
   const changes: unknown[] = [];
-  const watch = new DialogWatch((dialog) => changes.push(dialog), options);
+  const watch = new PageWatch((dialog) => changes.push(dialog), options);
   await watch.start("ws://127.0.0.1:9222/devtools/browser/x", async (_url, _timeout, given) => { listeners = given; return cdp; });
   const emit = (method: string, params: Record<string, unknown>, sessionId?: string) => listeners.event?.({ method, params, sessionId });
   return { watch, cdp, changes, emit, closed: () => listeners.closed?.() };
