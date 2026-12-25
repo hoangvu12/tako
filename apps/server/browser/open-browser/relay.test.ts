@@ -198,14 +198,21 @@ it("is not taken for open after a crash, when another program has its relay's ol
   expect(await openBrowsers(folder)).toEqual([]);
 });
 
-it("is still open while its relay is too busy to answer", async () => {
+it("is not taken for open when another program answers on its port, which never gets its secret", async () => {
   const folder = folderForAddresses();
-  const busy = createServer(() => {}).listen(0, "127.0.0.1");
-  cleanups.push(() => { busy.closeAllConnections(); busy.close(); });
-  await once(busy, "listening");
-  const address = { browser: "chrome", instance: "one", port: (busy.address() as AddressInfo).port, secret: "a".repeat(64), pid: process.pid };
+  const heard: string[] = [];
+  const other = createServer((request, response) => {
+    heard.push(JSON.stringify([request.url, request.headers]));
+    response.end("hello");
+  }).listen(0, "127.0.0.1");
+  cleanups.push(() => { other.closeAllConnections(); other.close(); });
+  await once(other, "listening");
+  const address = { browser: "chrome", instance: "one", port: (other.address() as AddressInfo).port, secret: "a".repeat(64), pid: process.pid };
   saveAddress(folder, address);
-  expect(await openBrowsers(folder)).toEqual([address]);
+  expect(await openBrowsers(folder)).toEqual([]);
+  await endRelay(address);
+  expect(heard).toHaveLength(2);
+  expect(heard.join()).not.toContain(address.secret);
 });
 
 it("has an extension of another version of the app reload itself, and takes no bot for it", async () => {
