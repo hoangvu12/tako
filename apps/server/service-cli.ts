@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -20,6 +20,8 @@ export interface ServiceInstallInput {
   sentinelOut?: string;
   env?: NodeJS.ProcessEnv;
   exists?: (path: string) => boolean;
+  /** Whether a bundled CLI knows the sentinel command. */
+  hasSentinel?: (script: string) => boolean;
   script: string;
   node: string;
   platform?: NodeJS.Platform;
@@ -83,6 +85,14 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
   return 0;
 }
 
+function bundleHasSentinel(script: string): boolean {
+  try {
+    return readFileSync(script, "utf8").includes("--check-install");
+  } catch {
+    return false;
+  }
+}
+
 function runSentinelService(input: ServiceInstallInput, platform: NodeJS.Platform, home: string, io: ServiceIo): number {
   const out = input.sentinelOut ?? defaultSentinelOut(input.dataDir, platform, home, input.env ?? process.env);
   const plan = sentinelServicePlan(platform, out, home);
@@ -104,7 +114,7 @@ function runSentinelService(input: ServiceInstallInput, platform: NodeJS.Platfor
     io.error(refusal);
     return 1;
   }
-  const shipped = shippedSentinelCli(platform, home, input.exists ?? existsSync);
+  const shipped = shippedSentinelCli(platform, home, input.exists ?? existsSync, input.hasSentinel ?? bundleHasSentinel);
   if (!shipped) {
     const warning = unstableInstallWarning(input.script);
     if (warning) {
