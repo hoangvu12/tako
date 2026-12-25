@@ -140,6 +140,18 @@ describe("hermesConfiguredModel", () => {
     expect(config.model).toEqual({ default: "z-ai/glm-5.2" });
   });
 
+  it.each([
+    ["a section elsewhere has the same name", "providers: {}\nauxiliary:\n  ollama:\n    timeout: 30 # theirs\n", { auxiliary: { ollama: { timeout: 30 } } }, ["ollama"]],
+    ["the providers are written on one line", "providers: { work: { base_url: https://llm.example.test/v1 } }\nagent:\n  max_turns: 5\n", { agent: { max_turns: 5 } }, ["ollama", "work"]],
+  ])("adds a picked local model and keeps the rest of the file when %s", (_case, text, rest, expected) => {
+    const env = home("", text);
+    ensureHermesInjectProvider("ollama::qwen3", env);
+    const { providers, ...others } = parseYaml(readFileSync(join(env.HERMES_HOME, "config.yaml"), "utf8")) as { providers: Record<string, unknown> };
+    expect(Object.keys(providers).sort()).toEqual(expected);
+    expect(providers.ollama).toMatchObject({ base_url: "http://127.0.0.1:11434/v1" });
+    expect(others).toEqual(rest);
+  });
+
   it("does not treat an inject-only config.yaml as hosted configuration", () => {
     const env = home("", "providers:\n  ollama:\n    base_url: http://127.0.0.1:11434/v1\n");
     expect(hermesConfiguredModel(env)).toBeNull();
