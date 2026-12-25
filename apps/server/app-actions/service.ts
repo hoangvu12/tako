@@ -18,7 +18,7 @@ const ENDED = {
   "not-started": { why: "not-started", message: "The action couldn't be started." },
 } as const;
 
-const ACTIONS_OF = /^\/api\/connectors\/apps\/([\w-]+)\/actions$/u;
+const ACTIONS_OF = /^\/api\/connectors\/apps\/([^/]+)\/actions$/u;
 
 const messageOf = (error: unknown) => error instanceof Error ? error.message : String(error);
 
