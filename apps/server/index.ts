@@ -259,6 +259,7 @@ import { escapeNotes, labelledLine, oneLineJson, OUTSIDE, peerLineText, reportNo
 import { messagePages, pageMessage, pageSize, slimMessage } from "./host/message-pages.ts";
 import { createPersonBehind } from "./host/person-behind.ts";  import { createQueuedReason } from "./host/queued-reason.ts";
 import { ReplayBuffer } from "./host/sse-replay.ts";
+import { createRuntimeFrames } from "./host/runtime-frames.ts";
 import {
   sectionKey,
   Store,
@@ -3362,6 +3363,7 @@ store.onChange((change) => {
       directRequestOwners.delete(change.threadId);
       stoppedTurns.delete(change.threadId);
       turnStops.forget(change.threadId);
+      runtimeFrames.forget(change.threadId);
       repeats.settle(change.threadId);
       routines?.forgetRoutineRequestReceiptsForThread(change.threadId);
       routines?.forgetResultsThread(change.threadId);
@@ -3779,6 +3781,7 @@ function requestBehavior(value: unknown): "allow" | "deny" | "answer" | null {
 
 const lastReply = new Map<string, string>();
 const stoppedTurns = new Map<string, string | undefined>(), personStops = new PersonStops();
+const runtimeFrames = createRuntimeFrames();
 const streamedReplies = createStreamedReply({
   store,
   speaksBySend: ({ threadId, providerInstanceId }) => registry.get(providerInstanceId ?? "")?.adapter.capabilities.agentsMcp === true && Boolean(store.botByThread(threadId)) && speaksToPerson(threadId) && !lockedThread(threadId) && !openedThread(threadId) && (!coordinator.worksForBot(threadId) || runsNotice(coordinator.active(), threadId)),
@@ -5442,8 +5445,8 @@ bus.subscribe((event: RuntimeEvent) => {
   const afterPersonStop = replyText && personStops.stopped(event.threadId, event.turnId);
   const shownEvent = streamedReplies.shown(event, afterPersonStop);
   if (!privateImageEvent && shownEvent) {
-    // Exact executable input is internal; the bus's persistence redactor does not scrub the live event.
-    broadcast({ kind: "runtime", event: shownEvent.type === "request.opened" ? { ...shownEvent, command: undefined, commandLine: undefined, reads: undefined } : threadContexts.withWindow(shownEvent) });
+    const frameEvent = runtimeFrames.frameForPages(threadContexts.withWindow(shownEvent));
+    if (frameEvent) broadcast({ kind: "runtime", event: frameEvent });
   }
   const routineRun = privateImageEvent ? null : (routines?.handleRuntimeEvent(event) ?? null);
   limitClock.noteRuntimeEvent(runningTurnEngines.get(event.threadId)?.instanceId, event);
