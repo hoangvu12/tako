@@ -383,7 +383,9 @@ export class WebhookManager {
     try {
       const key = readFileSync(path, "utf8").trim();
       if (/^[a-f0-9]{64}$/u.test(key)) return Buffer.from(key, "hex");
-    } catch {}
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") fail(503, "The key that opens webhook secrets could not be read. Try again in a moment.");
+    }
     if (!create) return null;
     const key = randomBytes(32);
     mkdirSync(dirname(path), { recursive: true });
@@ -578,9 +580,7 @@ export class WebhookManager {
     const trigger = this.webhooks.find((candidate) => candidate.id === id);
     if (!trigger) return null;
     const secret = newSecret();
-    trigger.secretHash = hashSecret(secret);
-    Object.assign(trigger, this.seal(secret));
-    trigger.updatedAt = this.now();
+    Object.assign(trigger, this.seal(secret), { secretHash: hashSecret(secret), updatedAt: this.now() });
     this.save();
     this.emit(trigger);
     return { webhook: publicTrigger(trigger), secret };

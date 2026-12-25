@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -182,6 +182,25 @@ describe("WebhookManager", () => {
     const current = address();
     expect(manager.restore(old)).toBeNull();
     expect(manager.list().map((webhook) => webhook.id)).toEqual([current]);
+  });
+
+  it("makes no webhook and no new key, and replaces or disowns no address, while the key cannot be read", () => {
+    const h = harness();
+    const kept = create(h.manager);
+    h.manager.setSigning(kept.webhook.id, { scheme: "github" });
+    const keyFile = join(h.file, "..", WEBHOOK_KEY_FILE);
+    const key = readFileSync(keyFile, "utf8");
+    rmSync(keyFile);
+    symlinkSync(keyFile, keyFile);
+    expect(() => create(h.manager)).toThrow();
+    expect(() => h.manager.rotateSecret(kept.webhook.id)).toThrow("Try again in a moment");
+    expect(h.manager.authorize(kept.webhook.endpointId, kept.secret)).toBe(true);
+    expect(() => h.manager.currentSecret(kept.webhook.id, true)).toThrow("Try again in a moment");
+    expect(() => h.manager.signatureProblem(kept.webhook.endpointId, Buffer.from("{}"), {})).toThrow("Try again in a moment");
+    rmSync(keyFile);
+    writeFileSync(keyFile, key);
+    expect(h.manager.list()).toHaveLength(1);
+    expect(h.manager.currentSecret(kept.webhook.id, false)?.secret).toBe(kept.secret);
   });
 
   it("turns an authenticated delivery into a queued, untrusted-data task", () => {
