@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { cameraPermission, distinctCodes, scannerCamera, type ScanDriver } from "../../../mobile/src/native-platform";
+import { qrPhoto } from "../testing/qr-photo";
 import { webPlatform } from "./platform";
 
-const readQr = vi.hoisted(() => vi.fn<(video: HTMLVideoElement) => string | undefined>());
-vi.mock("./read-qr", () => ({ readQr }));
+let inView = qrPhoto(null);
+const canvas = { width: 0, height: 0, getContext: () => ({ canvas, drawImage() {}, getImageData: () => inView }) };
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  readQr.mockReset();
+  inView = qrPhoto(null);
 });
 
 describe("camera permission mapping", () => {
@@ -48,6 +49,7 @@ function webCamera(torch = false) {
   const query = vi.fn().mockResolvedValue({ state: "prompt" });
   const readText = vi.fn().mockResolvedValue("pair-code");
   vi.stubGlobal("navigator", { mediaDevices: { getUserMedia }, permissions: { query }, clipboard: { readText } });
+  vi.stubGlobal("document", { createElement: () => canvas });
   const frames = new Map<number, FrameRequestCallback>();
   let nextFrame = 0;
   vi.stubGlobal("requestAnimationFrame", vi.fn((callback: FrameRequestCallback) => {
@@ -56,7 +58,7 @@ function webCamera(torch = false) {
   }));
   const cancel = vi.fn((id: number) => frames.delete(id));
   vi.stubGlobal("cancelAnimationFrame", cancel);
-  const element = { muted: false, playsInline: false, autoplay: false, srcObject: null, readyState: 2, play: vi.fn().mockResolvedValue(undefined), pause: vi.fn() };
+  const element = { muted: false, playsInline: false, autoplay: false, srcObject: null, readyState: 2, videoWidth: inView.width, videoHeight: inView.height, play: vi.fn().mockResolvedValue(undefined), pause: vi.fn() };
   const video = element as unknown as HTMLVideoElement;
   return {
     platform: webPlatform(), track, stream, getUserMedia, query, readText, element, video, cancel, frames,
@@ -108,15 +110,15 @@ describe("web camera", () => {
     const onCode = vi.fn();
     const session = await platform.camera!.start({ video, onCode });
     expect(element).toMatchObject({ muted: true, playsInline: true, autoplay: true, srcObject: stream });
-    readQr.mockReturnValue("first");
+    inView = qrPhoto("first");
     await frame(0);
-    readQr.mockReturnValue("second");
+    inView = qrPhoto("second");
     await frame(149);
     expect(onCode.mock.calls).toEqual([["first"]]);
     await frame(150);
-    readQr.mockReturnValue("first");
+    inView = qrPhoto("first");
     await frame(300);
-    readQr.mockReturnValue(undefined);
+    inView = qrPhoto(null);
     await frame(450);
     expect(onCode.mock.calls).toEqual([["first"], ["second"]]);
     await Promise.all([session.stop(), session.stop()]);
