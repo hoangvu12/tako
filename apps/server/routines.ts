@@ -325,6 +325,7 @@ export class RoutineManager {
     for (const run of cut) {
       if (run.threadId) this.options.onRunCut?.(run);
       this.notifyRunChanged(run);
+      this.settleChecks(run);
       if (run.status === "failed") this.options.onRunFailed?.(run);
     }
   }
@@ -1429,11 +1430,15 @@ export class RoutineManager {
   private emitRun(run: RoutineRun) {
     this.timer?.poke(); this.options.emit?.({ kind: "routine.run", run: cloneRun(run) });
     this.notifyRunChanged(run);
-    if (run.checkKey && !["queued", "running", "waiting"].includes(run.status)) this.options.checks?.settled(cloneRun(run));
+    this.settleChecks(run);
     if (run.status === "completed" || run.status === "failed") {
       const routine = this.routines.find(candidate => candidate.id === run.routineId);
       if (routine) this.emitRoutine(routine);
     }
+  }
+
+  private settleChecks(run: RoutineRun) {
+    if (run.checkKey && !["queued", "running", "waiting"].includes(run.status)) this.options.checks?.settled(cloneRun(run));
   }
 
   private notifyRunChanged(run: RoutineRun) {
