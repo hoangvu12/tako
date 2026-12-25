@@ -50,7 +50,7 @@ async function mount(bots: AmbientBot[]) {
       document.dispatchEvent(new MouseEvent("mousemove", { clientX: 400, clientY: 360 }));
     });
   };
-  return { host, acts, seen, opened, settledCount: () => settled, cell, hover, unmount: () => act(async () => root.unmount()) };
+  return { host, acts, seen, opened, feed: (next: AmbientBot[]) => act(async () => feed({ lang: "en", labels: LABELS, bots: next })), settledCount: () => settled, cell, hover, unmount: () => act(async () => root.unmount()) };
 }
 
 afterEach(() => { document.body.innerHTML = ""; });
@@ -194,9 +194,20 @@ it("on the way out the card goes almost at once, and the column only a good whil
 });
 
 it("shows nothing at all with no bots, and every bot once they come", async () => {
-  const { host, unmount } = await mount([]);
+  const { host, feed, unmount } = await mount([]);
   expect(host.querySelector(".amb-stage")?.hasAttribute("data-empty")).toBe(true);
   expect(host.querySelectorAll("[data-row]")).toHaveLength(0);
+  await feed([bot("Ada", {}), bot("Nova", {})]);
+  expect(host.querySelector(".amb-stage")?.hasAttribute("data-empty")).toBe(false);
+  expect([...host.querySelectorAll("[data-row]")].map((row) => row.getAttribute("data-row"))).toEqual(["Ada", "Nova"]);
+  await unmount();
+});
+
+it("draws a bot's new body shape when only that changed", async () => {
+  const { cell, feed, unmount } = await mount([bot("Ada", { body: "regular" })]);
+  const before = cell("Ada").innerHTML;
+  await feed([bot("Ada", { body: "tall" })]);
+  expect(cell("Ada").innerHTML).not.toBe(before);
   await unmount();
 });
 
