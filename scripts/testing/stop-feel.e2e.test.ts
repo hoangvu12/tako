@@ -29,7 +29,7 @@ type Message = { role: string; kind: string; text?: string };
     if (!tools.chrome) throw new Error("needs the pinned Chrome for Testing");
     fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_REPLIES: JSON.stringify([PARTS]), FAKE_CLAUDE_STREAM_CADENCE: "3:30" });
     const api = fixtureApi(fixture.info.url);
-    await api("PATCH", "/api/config", { language: "en" });
+    await api("PATCH", "/api/config", { language: "en", features: { advancedMode: true } });
     const visible = async () => (await api("GET", "/api/bots?messages=200")).bots.find((bot: { hidden?: boolean }) => !bot.hidden);
     await api("PATCH", `/api/bots/${(await visible()).id}`, { welcomed: true });
     preview = await mountPreview(fixture, { entry: "/scripts/testing/stop-feel-preview.tsx", route: "/__stop-feel.html", title: "Stop", logLevel: "warn", hmr: false });
@@ -45,13 +45,12 @@ type Message = { role: string; kind: string; text?: string };
 
     await request("Page.navigate", { url: preview.previewUrl });
     await expect.poll(() => evaluate(`Boolean(document.querySelector("textarea"))`), { timeout: 60_000 }).toBe(true);
-    const before = (await shown()).length;
     await evaluate(`document.querySelector("textarea").focus()`);
     await request("Input.insertText", { text: "Tell me how cheese is made" });
     await request("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
     await request("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
-    await expect.poll(async () => (await shown()).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(before + 2);
-    await expect.poll(stopIsOffered).toBe(true);
+    await expect.poll(async () => (await shown()).at(-1), { timeout: 30_000 }).toContain(PARTS[1]!.slice(0, 20));
+    expect(await stopIsOffered()).toBe(true);
 
     await evaluate(`document.querySelector("${STOP}").click()`);
     await expect.poll(stopIsOffered).toBe(false);

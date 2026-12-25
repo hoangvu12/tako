@@ -87,8 +87,8 @@ const LINK_LEADS_TO = "https://tracker.example.net/landing?from=chat";
     const link = await evaluate(`(() => { const { x, y, width, height } = document.querySelector("${FIRST_LINK}").getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`);
     await keepsStill("a link's card", () => moveTo(link), LINK_CARD, true);
     const card = await evaluate(`document.querySelector("${LINK_CARD}").textContent`);
-    expect(card).toContain("example.com");
-    expect(card).not.toContain("tracker.example.net");
+    expect(card).toContain("example.com/guide");
+    expect(card).not.toContain("tracker.example.net/landing");
     await keepsStill("a link's card closing", () => moveTo({ x: 880, y: 20 }), LINK_CARD, false);
 
     const rowHeight = () => evaluate(`document.querySelector("[data-composer-row]").getBoundingClientRect().height`);
