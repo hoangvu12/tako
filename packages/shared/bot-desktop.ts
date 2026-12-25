@@ -1,5 +1,5 @@
-export const BOT_DESKTOP_VERSION = "7";
-export const BOT_DESKTOP_IMAGE = "ghcr.io/hoangvu12/tako-desktop:v7";
+export const BOT_DESKTOP_VERSION = "8";
+export const BOT_DESKTOP_IMAGE = "ghcr.io/hoangvu12/tako-desktop:v8";
 
 /** Image label carrying BOT_DESKTOP_VERSION; containers made from the image carry it too. */
 export const BOT_DESKTOP_LABEL = DOCKER_NAMES.label("bot-desktop");

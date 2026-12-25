@@ -6,7 +6,7 @@ import { WAIT_HOURS, WAIT_KINDS, type WaitKind, type WaitsFor } from "../../../p
 import type { Surface } from "../../../packages/shared/wire.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { expandHome } from "../wait-probes.ts";
-import { waitList, type WaitManager } from "../waits.ts";
+import { waitList, type WaitManager, type WaitRecord } from "../waits.ts";
 import { PASS } from "./table.ts";
 
 const WAITS = "/api/internal/waits";
@@ -25,6 +25,11 @@ export const WAIT_MESSAGES = {
   none: "You are not waiting for anything in this chat.",
   noneToCancel: "You are not waiting for anything in this chat, so there is nothing to cancel.",
 } as const;
+
+const waitsAnswer = (waits: readonly WaitRecord[]) => ({
+  text: waits.length ? waitList(waits) : WAIT_MESSAGES.none,
+  data: { waits: waits.map(({ id, threadId, label, condition, followUp, createdAt, expiresAt }) => ({ id, threadId, label, condition, followUp, createdAt, expiresAt })) },
+});
 
 export interface WaitRequest {
   label: string; kind: WaitKind; url?: string; text?: string; path?: string; process?: string; bot?: string; followUp?: string; hours: number;
@@ -194,13 +199,13 @@ export function createWaitRoutes(deps: { waits: Pick<WaitManager, "create" | "li
     if (ctx.method === "GET" && ctx.path === WAITS) {
       if (ctx.sourceRefusal() === WAIT_MESSAGES.notYours) return void json(res, 403, { error: WAIT_MESSAGES.notYours });
       const mine = here();
-      return void json(res, 200, { text: mine.length ? waitList(mine) : WAIT_MESSAGES.none });
+      return void json(res, 200, waitsAnswer(mine));
     }
     if (ctx.method === "GET" && ctx.path === EVERY_CHAT) {
       // Security: a wait's label can say what the owner is watching in another chat; only the owner's own turn lists them.
       if (ctx.sourceRefusal() !== null) return void json(res, 403, { error: WAIT_MESSAGES.notYours });
       const mine = deps.waits.list(ctx.botId);
-      return void json(res, 200, { text: mine.length ? waitList(mine) : WAIT_MESSAGES.none });
+      return void json(res, 200, waitsAnswer(mine));
     }
     if (ctx.method !== "POST" || (ctx.path !== WAITS && ctx.path !== CANCEL)) return PASS;
 

@@ -443,7 +443,7 @@ async function request(body: Json, context: ToolCallContext, done: string): Prom
     const error = typeof r.error === "string" ? r.error : `HTTP ${status}`;
     return { text: `The trigger change did not apply: ${error}\n\nDo not claim it was applied. Fix what the error says, or tell the person plainly what is missing.`, isError: true };
   }
-  if (r.state === "pending") return { text: "Not applied yet: this check runs a command with no AI, so a card in this chat now asks the person to allow it, showing the exact command. It applies once they confirm. Tell them in one sentence and end your turn; do not set it up again." };
+  if (r.state === "pending") return { text: "Not applied yet: this check runs a command with no AI, so a card in this chat now asks the person to allow it, showing the exact command. It applies once they confirm. Tell them in one sentence and end your turn; do not set it up again.", waitsForPerson: true };
   if (r.state === "suggested") return { text: "Nothing is set up yet: this chat now shows it as a Suggested routine card with Add and Dismiss. Say in one sentence what you suggest, and don't bring it up again. If they say yes in words, create it without suggest." };
   const action = String(body.action ?? "");
   const id = typeof body.triggerId === "string" ? body.triggerId : resultIdOf(r);
@@ -517,16 +517,17 @@ async function listTriggers(args: Json, forBotId: string | undefined, context: T
   }
   if (forBotId) query.set("forBotId", forBotId);
   const everything = !query.has("triggerId") && !forBotId;
-  const [r, others] = await Promise.all([context.client.api(`${LIST_ROUTE}?${query.toString()}`), everything ? alsoRunning(context) : ""]);
+  const [r, others] = await Promise.all([context.client.api(`${LIST_ROUTE}?${query.toString()}`), everything ? alsoRunning(context) : { text: "", data: {} }]);
   const now = typeof r.now === "string" ? r.now : new Date().toISOString();
   const timeZone = typeof r.timeZone === "string" && r.timeZone ? r.timeZone : "local computer timezone";
   const clock = `current time: ${now}; timezone: ${timeZone}`;
   if (typeof r.error === "string") return { text: `${r.error} (${clock})`, isError: true };
-  if (Array.isArray(r.bots)) return { text: `Automations of every bot you set up, on every Device (${clock}):\n${JSON.stringify(r.bots, null, 2)}${unreachableText(r)}` };
-  if (r.trigger) return { text: `Trigger (${clock}):\n${JSON.stringify(r.trigger, null, 2)}` };
+  if (Array.isArray(r.bots)) return { text: `Automations of every bot you set up, on every Device (${clock}):\n${JSON.stringify(r.bots, null, 2)}${unreachableText(r)}`, structured: { now, timeZone, bots: r.bots, unreachable: r.unreachable, incomplete: r.incomplete } };
+  if (r.trigger) return { text: `Trigger (${clock}):\n${JSON.stringify(r.trigger, null, 2)}`, structured: { now, timeZone, trigger: r.trigger } };
   const triggers = Array.isArray(r.triggers) ? r.triggers : [];
-  if (!triggers.length) return { text: `This bot has no triggers. Current time: ${now}. Timezone: ${timeZone}.${others}` };
-  return { text: `This bot's triggers (${clock}):\n${JSON.stringify(triggers, null, 2)}${concernsText(triggers)}${others}` };
+  const structured = { now, timeZone, triggers, ...others.data };
+  if (!triggers.length) return { text: `This bot has no triggers. Current time: ${now}. Timezone: ${timeZone}.${others.text}`, structured };
+  return { text: `This bot's triggers (${clock}):\n${JSON.stringify(triggers, null, 2)}${concernsText(triggers)}${others.text}`, structured };
 }
 
 function unreachableText(r: Json): string {
@@ -552,21 +553,24 @@ async function withConcerns(result: ToolCallResult, forBotId: string | undefined
 
 /** The rest of what runs on its own for this bot, so "what's running for me" is one call: its background jobs and its
  * waits in every chat. A part that cannot be read here (a guest's turn) is left out, never reported as none. */
-async function alsoRunning(context: ToolCallContext): Promise<string> {
+async function alsoRunning(context: ToolCallContext): Promise<{ text: string; data: Json }> {
   const [jobs, waits] = await Promise.all([
     context.client.apiResponse(JOB_LIST_ROUTE, { method: "POST", body: JSON.stringify({ action: "list" }) }).catch(() => null),
     context.client.apiResponse(EVERY_WAIT_ROUTE).catch(() => null),
   ]);
   const part = (title: string, reply: { ok: boolean; body: Json } | null) =>
     reply?.ok && typeof reply.body.text === "string" && reply.body.text.trim() ? `\n\n${title}:\n${reply.body.text.trim()}` : "";
-  return part("Background jobs (background_job)", jobs) + part("Waits, in every chat (wait_until)", waits);
+  return {
+    text: part("Background jobs (background_job)", jobs) + part("Waits, in every chat (wait_until)", waits),
+    data: Object.assign({}, ...[jobs, waits].map((reply) => reply?.ok ? reply.body.data : undefined)) as Json,
+  };
 }
 
 async function listUsage(context: ToolCallContext): Promise<ToolCallResult> {
   const query = new URLSearchParams({ fromBotId: context.botId, fromThreadId: context.threadId });
   const { ok, body: r } = await context.client.apiResponse(`${USAGE_ROUTE}?${query.toString()}`, { method: "GET" });
   if (!ok || typeof r.error === "string") return { text: typeof r.error === "string" ? r.error : "The usage could not be read.", isError: true };
-  return { text: `What your automations used, runs and ${r.basis === "usd" ? "approximate dollars" : "tokens"} over the last 7 and 30 days:\n${JSON.stringify(r.automations, null, 2)}\n\n${String(r.note ?? "")}` };
+  return { text: `What your automations used, runs and ${r.basis === "usd" ? "approximate dollars" : "tokens"} over the last 7 and 30 days:\n${JSON.stringify(r.automations, null, 2)}\n\n${String(r.note ?? "")}`, structured: { basis: r.basis, automations: r.automations, note: r.note } };
 }
 
 async function createTrigger(args: Json, forBotId: string | undefined, context: ToolCallContext): Promise<ToolCallResult> {
