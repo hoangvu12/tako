@@ -34,7 +34,7 @@ export function excludedWorkspaceAuthPath(path: string): boolean {
   if (/^(?:app-tokens\.json\.enc|app-tokens-key)(?:$|\.unreadable-\d+$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   if (/^(?:app-accounts\.json\.enc|app-accounts-seen\.json)(?:$|\.unreadable-\d+$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   // Saved website logins and their key never leave the computer they were saved on, nor does the key sealing webhook secrets.
-  if (/^(?:logins\.json\.enc|logins-key|webhook-key)(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
+  if (/^(?:logins\.json\.enc|logins-key|webhook-key)(?:$|\.unreadable-\d+$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   // Secrets saved to the Vault from a bot's card stay sealed on the computer they were saved on (their key is not in this folder either).
   if (/^(?:saved-secrets|api-keys|api-keys-of-this-device)\.json\.enc(?:$|\.unreadable-\d+$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   if (/^(?:email\.json\.enc|email-key|contacts\.json\.enc|contacts-key|messenger-secrets\.json\.enc)(?:$|\.unreadable-\d+$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;

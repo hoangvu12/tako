@@ -90,6 +90,19 @@ describe("the saved logins store", () => {
     warn.mockRestore();
   });
 
+  it("keeps logins it could not open, and their key, when another login is saved", () => {
+    const quiet = [vi.spyOn(console, "warn"), vi.spyOn(console, "error")].map((spy) => spy.mockImplementation(() => undefined));
+    new LoginStore({ dataDir: dir }).create({ ...at("example.com"), username: "a", password: PASSWORD, source: "card", bots: ["b1"] });
+    const key = readFileSync(join(dir, LOGINS_KEY_FILE), "utf8").trim();
+    writeFileSync(join(dir, LOGINS_KEY_FILE), "damaged");
+    new LoginStore({ dataDir: dir }).create({ ...at("example.org"), username: "b", password: "fake-other", source: "card", bots: ["b1"] });
+    const aside = readdirSync(dir).filter((name) => name.includes(".unreadable-"));
+    expect(aside).toHaveLength(2);
+    expect(decryptBrowserState(readFileSync(join(dir, aside.find((name) => name.startsWith(LOGINS_FILE))!)), key)).toContain("example.com");
+    expect(new LoginStore({ dataDir: dir }).list().map((login) => login.site)).toEqual(["example.org"]);
+    for (const spy of quiet) spy.mockRestore();
+  });
+
   it("gives a login saved for one host its site, so it fills on www and other subdomains, and keeps the file readable by the previous release", () => {
     writeFileSync(join(dir, LOGINS_KEY_FILE), `${KEY}\n`, { mode: 0o600 });
     writeFileSync(join(dir, LOGINS_FILE), encryptBrowserState(JSON.stringify({ version: 1, logins: [
