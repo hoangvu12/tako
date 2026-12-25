@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { createSpend, runsPerWeek, validCap, type CapHit } from "./spend.ts";
+import { routineUsageReport } from "./routine-usage-report.ts";
 import { dailyStart, dailyUsage } from "./usage-daily.ts";
 import { appendUsage, flushUsageLedger, readUsage, type UsageRow } from "./usage-ledger.ts";
 
@@ -179,10 +180,24 @@ describe("routine usage", () => {
     await flushUsageLedger(data);
     const spend = createSpend({ dataDir: data, now: () => NOW, routineOfAddress: (id) => (id === "hook" ? "r" : undefined) });
     const forecast = spend.forecast({ id: "r", botId: "b", schedule: { type: "daily", time: "09:00", weekdays: [1] } });
-    expect(forecast.usage?.week).toEqual({ runs: 2, usd: 0.4, tokens: 2_200 });
+    expect(forecast.usage?.week).toEqual({ runs: 2, usd: 0.4, tokens: 2_200, unpricedTokens: 0 });
     expect(forecast.usage?.month.runs).toBe(3);
     expect(forecast.usage?.month.usd).toBeCloseTo(1.4);
     expect(spend.routineUsage().map((one) => [one.routineId, one.month.runs])).toEqual([["other", 1], ["r", 2], ["hook", 1]]);
+  });
+
+  it("reports an automation as partly priced when one run used a model with a price and one without", () => {
+    const spend = createSpend({ dataDir: dir(), now: () => NOW });
+    const turn = { ...routineRow("r", "a", HOUR, 1), input: 100, output: 0 };
+    spend.booked(turn);
+    spend.booked({ ...turn, model: "unlisted", costUsd: null, input: 900 });
+    spend.booked({ ...routineRow("priced", "b", HOUR, 2), input: 50, output: 0 });
+    const report = routineUsageReport({ rows: spend.routineUsage(), bots: new Map([["b", "Scout"]]), automations: [], runsRoutine: new Map() });
+    expect(report.basis).toBe("tokens");
+    expect(report.automations.map((one) => one.last30Days)).toEqual([
+      { runs: 1, usd: 1, tokens: 1_000, partlyPriced: true },
+      { runs: 1, usd: 2, tokens: 50 },
+    ]);
   });
 
   it("reads the ledger once, then keeps its last 30 days from booked turns", async () => {

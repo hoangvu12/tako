@@ -17,7 +17,9 @@ export interface UsageReportInput {
 
 const rounded = (period: UsagePeriod, priced: boolean) => ({
   runs: period.runs,
-  ...(priced ? { usd: Math.round(period.usd * 100) / 100 } : { tokens: period.tokens }),
+  ...(priced || period.usd > 0 ? { usd: Math.round(period.usd * 100) / 100 } : {}),
+  ...(priced ? {} : { tokens: period.tokens }),
+  ...(period.usd > 0 && period.unpricedTokens > 0 ? { partlyPriced: true } : {}),
 });
 
 export function routineUsageReport(input: UsageReportInput) {
@@ -28,10 +30,11 @@ export function routineUsageReport(input: UsageReportInput) {
     const held = merged.get(id);
     if (!held) { merged.set(id, { botId: row.botId, name: row.name, week: { ...row.week }, month: { ...row.month } }); continue; }
     for (const key of ["week", "month"] as const) {
-      held[key].runs += row[key].runs; held[key].usd += row[key].usd; held[key].tokens += row[key].tokens;
+      held[key].runs += row[key].runs; held[key].usd += row[key].usd; held[key].tokens += row[key].tokens; held[key].unpricedTokens += row[key].unpricedTokens;
     }
   }
-  const priced = [...merged.values()].some((row) => row.month.usd > 0);
+  const used = [...merged.values()];
+  const priced = used.some((row) => row.month.usd > 0) && used.every((row) => row.month.unpricedTokens === 0);
   const ranked = [...merged.entries()]
     .sort(([, a], [, b]) => (priced ? b.month.usd - a.month.usd : b.month.tokens - a.month.tokens) || b.week.runs - a.week.runs)
     .slice(0, SHOWN)

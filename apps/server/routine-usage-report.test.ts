@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { routineUsageReport } from "./routine-usage-report.ts";
 
-const period = (runs: number, usd: number, tokens = 100) => ({ runs, usd, tokens });
+const period = (runs: number, usd: number, tokens = 100, unpricedTokens = usd > 0 ? 0 : tokens) => ({ runs, usd, tokens, unpricedTokens });
 
 describe("what is using my usage", () => {
   it("ranks a bot's automations by 30-day use, folds a routine's address into it, and leaves other bots out", () => {

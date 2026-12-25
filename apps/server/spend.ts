@@ -43,6 +43,7 @@ export interface Entry {
   runId?: string;
   usd: number;
   tokens: number;
+  unpricedTokens: number;
 }
 
 export const carriedCapSchema = z.object({
@@ -92,13 +93,14 @@ export interface SpendDeps {
 
 function periodOf(entries: readonly Entry[]): UsagePeriod {
   const runs = new Set<string>();
-  let usd = 0, tokens = 0;
+  let usd = 0, tokens = 0, unpricedTokens = 0;
   for (const entry of entries) {
     if (entry.runId) runs.add(entry.runId);
     usd += entry.usd;
     tokens += entry.tokens;
+    unpricedTokens += entry.unpricedTokens;
   }
-  return { runs: runs.size, usd, tokens };
+  return { runs: runs.size, usd, tokens, unpricedTokens };
 }
 
 export interface ForecastRoutine {
@@ -113,6 +115,7 @@ const finite = (value: unknown): number => (typeof value === "number" && Number.
 function entryOf(row: UsageRow): Entry {
   const trigger = row.trigger;
   const routine = trigger.kind === "routine" ? trigger : null;
+  const tokens = finite(row.input) + finite(row.output);
   return {
     at: Date.parse(row.at),
     botId: row.botId,
@@ -120,7 +123,8 @@ function entryOf(row: UsageRow): Entry {
     ...(routine?.routineId ? { routineId: routine.routineId, routineName: routine.label ?? routine.routineId } : {}),
     ...(routine?.runId ? { runId: routine.runId } : {}),
     usd: finite(row.costUsd),
-    tokens: finite(row.input) + finite(row.output),
+    tokens,
+    unpricedTokens: row.costUsd === null ? tokens : 0,
   };
 }
 

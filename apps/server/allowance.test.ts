@@ -23,7 +23,7 @@ function harness(options: { skipped?: Array<{ routineId: string; name: string; a
   });
   let allowance = make();
   const spend = (usd: number, botId = "research", routineId?: string) => {
-    const entry: Entry = { at: now, botId, botName: botId, usd, tokens: 10, ...(routineId ? { routineId, routineName: routineId, runId: `run-${entries.length}` } : {}) };
+    const entry: Entry = { at: now, botId, botName: botId, usd, tokens: 10, unpricedTokens: 0, ...(routineId ? { routineId, routineName: routineId, runId: `run-${entries.length}` } : {}) };
     entries.push(entry);
     allowance.booked(entry);
   };
@@ -125,9 +125,9 @@ describe("the weekly allowance", () => {
 
   it("ranks a routine's spend apart from its bot's other work", () => {
     const entries = [
-      { at: 1, botId: "chief", botName: "Chief", usd: 1, tokens: 0 },
-      { at: 2, botId: "chief", botName: "Chief", usd: 2, tokens: 0, routineId: "inbox", routineName: "Inbox" },
-      { at: 3, botId: "research", botName: "Research", usd: 0.5, tokens: 0 },
+      { at: 1, botId: "chief", botName: "Chief", usd: 1, tokens: 0, unpricedTokens: 0 },
+      { at: 2, botId: "chief", botName: "Chief", usd: 2, tokens: 0, unpricedTokens: 0, routineId: "inbox", routineName: "Inbox" },
+      { at: 3, botId: "research", botName: "Research", usd: 0.5, tokens: 0, unpricedTokens: 0 },
     ];
     expect(topSpenders(entries, { bot: () => undefined, routine: () => undefined }).map((one) => [one.kind, one.name, one.usd])).toEqual([["routine", "Inbox", 2], ["bot", "Chief", 1]]);
   });
