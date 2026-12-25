@@ -35,7 +35,6 @@ async function open(checks: Answer[]) {
   });
   await act(async () => root.render(createElement(VoiceLocalModelRow, { model: "moonshine-base", language: "" })));
   await pass(0);
-  return () => asked;
 }
 
 it("keeps following a download after one failed check", async () => {
@@ -64,10 +63,17 @@ it("offers the model once a check gets through, though the first one failed", as
   expect(shown()).toBe("missing");
 });
 
-it("stops asking a computer that says it can't run a speech model", async () => {
-  const asked = await open([started, async () => new Response(JSON.stringify({ available: false, models: [] }))]);
+it("says the download stopped after ten failed checks in a row, and Download starts it again", async () => {
+  await open([started, ...Array<Answer>(10).fill(failed), started, ready]);
+  await pass(9_000);
+  expect(host.textContent).toContain("10%");
   await pass(1_000);
-  expect(host.textContent).toContain("can't run a speech model");
-  await pass(5_000);
-  expect(asked()).toBe(2);
+  expect(host.querySelector("[role=alert]")?.textContent).toBe("The download stopped. Try again.");
+  await pass(60_000);
+  expect(shown()).toBe("missing");
+  await act(async () => { host.querySelector<HTMLButtonElement>("[data-voice-local-download]")!.click(); });
+  await pass(0);
+  expect(host.textContent).toContain("10%");
+  await pass(1_000);
+  expect(shown()).toBe("ready");
 });
