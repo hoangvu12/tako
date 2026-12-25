@@ -7075,6 +7075,7 @@ async function beginTurn(
         skillAuthoring ? ["skillAuthoring"] : [],
         skills,
       );
+      const vaultRead = vaultLines(bot.id);
       const appBot = instance.adapter.capabilities.appsMcp === true ? botWithLimitsHere(bot.id, threadId) : null;
       if (appBot && appBot.composio !== false && appsHost.available()) {
         const names = instance.adapter.capabilities.mcpToolsFoundByName ? "dotted" : "plain";
@@ -7489,7 +7490,7 @@ async function beginTurn(
       applyAgentsBridge(threadId, integrations, cfg, bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd));
       const confined = proactive.fence.confines(threadId), groupFenced = lockedThread(threadId); if (confined || groupFenced) for (const key of Object.keys(integrations) as Array<keyof typeof integrations>) if (!(groupFenced ? GROUP_ALLOWED_TOOLS : READ_AND_DRAFT_TOOLS).has(key)) delete integrations[key];
       const heldTurnMemory = memoryParts(bot, threadId, { tools: Boolean(integrations.agents), compacting: Boolean(opts?.compact) });
-      const vaultSays = await vaultLines(bot.id);
+      const vaultSays = await vaultRead;
       const prompt = buildSystemPrompt(persona, carried?.soul ?? liveBot?.soul ?? bot.soul ?? "", [
         // right after the standing instructions it overrides, ahead of the about-you block
         { id: "setup", label: "Setup", text: setupSystemPrompt(setupMode, {
@@ -9207,8 +9208,12 @@ function browserPromptFor(place: Surface | null, agentsMounted: boolean, vaultSa
 
 type VaultLines = { logins: string; secrets: string };
 
+const VAULT_WAIT_MS = 3_000;
+
 async function vaultLines(botId: string): Promise<VaultLines> {
-  const [sites, labels] = await Promise.all([botLogins.sitesFor(botId).catch(() => []), vault.secretLabels(botId).catch(() => [])]);
+  const late = new Promise<never[]>((resolve) => { setTimeout(resolve, VAULT_WAIT_MS, []).unref(); });
+  const inTime = <T>(read: Promise<T[]>) => Promise.race([read.catch((): T[] => []), late]);
+  const [sites, labels] = await Promise.all([inTime(botLogins.sitesFor(botId)), inTime(vault.secretLabels(botId))]);
   return { logins: savedLoginsPrompt(sites), secrets: savedSecretsPrompt(labels, sites) };
 }
 
