@@ -89,6 +89,9 @@ function withoutUndefined<T extends object>(record: T, keys: ReadonlyArray<keyof
   return record;
 }
 
+export const isRetiredDayWatch = (routine: Routine): boolean =>
+  routine.name === "Keep an eye on my day" && (routine as { deliver?: unknown }).deliver === "brief";
+
 /** Null when its schedule cannot load: the caller keeps it on disk, unscheduled. */
 export function loadRoutine(routine: Routine, now: number): Routine | null {
   const schedule = loadSchedule(routine.schedule, now);

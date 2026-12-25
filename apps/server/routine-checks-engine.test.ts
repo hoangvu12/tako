@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -425,6 +425,26 @@ describe("routines with checks", () => {
     const plain = h.manager.update(routine.id, { checks: null, access: null })!;
     expect(plain.checks).toBeUndefined();
     expect(plain.access).toBeUndefined();
+  });
+
+  it("removes the day watch Tako set up by itself, with its waiting run, and keeps the person's own routines", async () => {
+    const h = harness();
+    const mine = h.watch({ name: "Keep an eye on my day" }), renamed = h.watch({ name: "My morning" }), takos = h.watch({ name: "Keep an eye on my day" });
+    h.manager.runNow(takos.id);
+    h.manager.close();
+    const disk = JSON.parse(readFileSync(h.file, "utf8"));
+    for (const routine of disk.routines) if (routine.id !== mine.id) routine.deliver = "brief";
+    writeFileSync(h.file, JSON.stringify(disk));
+    h.restart();
+    await h.settle();
+    const kept = [mine.id, renamed.id].sort();
+    expect(h.manager.listRoutines().map((routine) => routine.id).sort()).toEqual(kept);
+    expect(JSON.parse(readFileSync(h.file, "utf8")).routines.map((routine: Routine) => routine.id).sort()).toEqual(kept);
+    expect(h.manager.listRuns()).toEqual([expect.objectContaining({ routineId: takos.id, status: "cancelled" })]);
+    await past(h, CHECK_BOOT_HOLD_MS);
+    expect(h.asked).toEqual([]);
+    await past(h, 15 * MINUTE);
+    expect(h.asked.map((asked) => asked.name).sort()).toEqual(["Keep an eye on my day", "My morning"]);
   });
 
   it("refuses checks it does not know, and checks on a routine that runs once", () => {

@@ -29,7 +29,7 @@ import { answeredInChat, matchesAsk, openAsk, settleAsk, stopDue, waitingFor, ty
 import { failsLikeLastOutcome, outcomesNewestFirst } from "./routine-outcomes.ts"; import { againRefusal, type AgainOutcome } from "./routine-again.ts";
 import { EVENT_RETRY_WINDOW_MS, loadEventReceipts, MAX_EVENT_RECEIPTS, type EventRunReceipt } from "./routine-event-receipts.ts";
 import { attachmentPathsOf, attachmentsMalformed } from "./routine-attachments.ts";
-import { loadInstalledPackage, loadRequestReceipts, loadRoutine, loadRun, type RoutineFile } from "./routine-load.ts";
+import { loadInstalledPackage, loadRequestReceipts, loadRoutine, loadRun, isRetiredDayWatch, type RoutineFile } from "./routine-load.ts";
 import { endAway, pauseRoutines } from "./routine-away.ts"; import { sanitizeInput } from "./routine-input.ts"; import { dropOwnModels, ownModelsPatch, type OwnModels, type OwnModelsInput } from "./own-models.ts";
 import { carryOn, chainReads, checksAfterChainPatch, type ChainHost } from "./routine-chain.ts"; import { routineRunContext } from "./routine-chat-since.ts"; import type { Message } from "./store.ts";
 import type { RoutineRequestCommit, RoutineChangeSource, RoutineRequestCommitFor, RoutineRequestReceipt } from "./routine-request-receipt.ts";
@@ -268,6 +268,7 @@ export class RoutineManager {
     this.file = options.file ?? join(DATA_DIR, "routines.json"); this.disk = new OwnedFile(this.file, { mode: 0o600 });
     this.now = options.now ?? Date.now;
     this.bootedAt = this.now();
+    const retired = new Set<string>();
     try {
       const text = readFileSync(this.file, "utf8"), disk = JSON.parse(text) as Partial<RoutineFile>; this.disk.loaded(text);
       if (disk === null || typeof disk !== "object" || Array.isArray(disk)) throw new Error("Invalid routines file");
@@ -275,6 +276,7 @@ export class RoutineManager {
         if (key in disk && !Array.isArray(disk[key])) throw new Error(`Invalid routines file: ${key} is not a list`);
       }
       this.routines = Array.isArray(disk.routines) ? disk.routines.flatMap((routine) => {
+        if (isRetiredDayWatch(routine)) { retired.add(routine.id); return []; }
         const loaded = loadRoutine(routine, this.now());
         if (!loaded) {
           console.warn(`routines: keeping ${String(routine.id)} on disk unscheduled; its schedule could not load`);
@@ -299,6 +301,13 @@ export class RoutineManager {
       }
     }
     const cut: RoutineRun[] = [];
+    for (const run of this.runs.filter((candidate) => retired.has(candidate.routineId))) {
+      if (["queued", "running", "waiting"].includes(run.status)) {
+        settleAsk(run, undefined, this.now());
+        Object.assign(run, { status: "cancelled", attention: undefined, finishedAt: this.now() } satisfies Partial<RoutineRun>);
+        cut.push(cloneRun(run));
+      } else if (!run.seenAt && isRoutineProblemRun(run)) run.seenAt = this.now();
+    }
     for (const run of this.runs.filter((candidate) => candidate.status === "running" || candidate.status === "waiting")) {
       settleAsk(run, undefined, this.now());
       if (run.threadId && run.target === "bot" && this.options.hasPendingDelegations?.(run.threadId) === true) {
@@ -311,7 +320,7 @@ export class RoutineManager {
       }
       cut.push(cloneRun(run));
     }
-    if (cut.length > 0) this.saveLater();
+    if (cut.length > 0 || retired.size > 0) this.saveLater();
     for (const run of cut) {
       if (run.threadId) this.options.onRunCut?.(run);
       this.notifyRunChanged(run);
