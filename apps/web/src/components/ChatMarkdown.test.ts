@@ -122,6 +122,22 @@ describe("mention highlighting", () => {
   });
 });
 
+describe("a mention of a bot that changes while the chat is open", () => {
+  it("is drawn with the bot's new look, then with its new picture", () => {
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const draw = (scout: object) => flushSync(() => root.render(createElement(ChatMarkdown, { text: "Ask @Scout", mentionPeers: [{ name: "Scout", color: "teal", ...scout }] })));
+    const face = () => host.querySelector("[data-bot-color]")!.innerHTML;
+    draw({});
+    const plain = face();
+    draw({ look: "cape" });
+    expect(face()).not.toBe(plain);
+    draw({ avatarUrl: "/api/attachments/scout.png", avatarCrop: "circle" });
+    expect(host.querySelector("img")?.getAttribute("src")).toBe("/api/attachments/scout.png");
+    flushSync(() => root.unmount());
+  });
+});
+
 describe("math before katex loads", () => {
   it("keeps the formula as source until katex is loaded, then typesets it", async () => {
     expect(messageNeedsKatex("Inline $x$.")).toBe(true);
@@ -1089,11 +1105,6 @@ describe("mention roster comparison", () => {
     expect(samePeers(roster, [{ name: "Eve" }, { name: "Scout-2", color: "teal" as const }])).toBe(false);
     expect(samePeers(roster, [{ name: "Eve", hidden: true }, roster[1]!])).toBe(false);
     expect(samePeers(roster, [{ name: "Eve" }, { name: "Scout", color: "coral" as const }])).toBe(false);
-  });
-
-  it("notices a peer's new look or picture", () => {
-    expect(samePeers(roster, [roster[0]!, { ...roster[1]!, look: "wizard" }])).toBe(false);
-    expect(samePeers(roster, [roster[0]!, { ...roster[1]!, avatarUrl: "/api/avatars/scout.png" }])).toBe(false);
   });
 
   it("notices a peer joining or leaving", () => {
