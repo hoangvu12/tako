@@ -174,7 +174,6 @@ export const SHELL_ANSWERS = answers(
     menu.mjs: about
     menu.mjs: close
     menu.mjs: editMenu
-    menu.mjs: fileMenu
     menu.mjs: forceReload
     menu.mjs: hide
     menu.mjs: hideOthers
