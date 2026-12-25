@@ -1,14 +1,10 @@
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { nativeRequire } from "../data/engine.ts";
+import type { Tensor } from "onnxruntime-common";
 import { normalizeLoudness, normalizePeak } from "./wav.ts";
 import { createG2p, type LexiconTable } from "./g2p.ts";
-import type { HearModel, ModelStore } from "./models.ts";
+import { RUNTIME_ADDON, type HearModel, type ModelStore } from "./models.ts";
+import { loadOnnxRuntime, type OnnxRuntime, type Session } from "./onnx-runtime.ts";
 import { joinTokens, parseVocab, tdtGreedy } from "./parakeet.ts";
-
-type Ort = typeof import("onnxruntime-node");
-type Session = import("onnxruntime-node").InferenceSession;
 
 export const KOKORO_RATE = 24_000;
 export const MOONSHINE_RATE = 16_000;
@@ -34,24 +30,6 @@ export const DEFAULT_VOICE: BuiltInVoice = "af_heart";
 
 export function isBuiltInVoice(value: unknown): value is BuiltInVoice {
   return BUILT_IN_VOICES.some((voice) => voice.id === value);
-}
-
-/** Whether this platform's ONNX Runtime binding is installed, without loading it. */
-export function ortInstalled(): boolean {
-  try {
-    const root = path.dirname(nativeRequire().resolve("onnxruntime-node/package.json"));
-    return existsSync(path.join(root, "bin", "napi-v6", process.platform, process.arch, "onnxruntime_binding.node"));
-  } catch {
-    return false;
-  }
-}
-
-let ortLoad: Promise<Ort | null> | null = null;
-/** Null where no native build exists for this platform. Loaded from the packaged app's staged native modules, like
- * DuckDB, since a native addon cannot be bundled. */
-export function loadOrt(): Promise<Ort | null> {
-  ortLoad ??= Promise.resolve().then(() => nativeRequire()("onnxruntime-node") as Ort).catch(() => null);
-  return ortLoad;
 }
 
 /** Inference runs one job at a time: two models at once would fight for the same cores. */
@@ -116,6 +94,7 @@ interface Parakeet {
 
 export class LocalVoiceEngine {
   private readonly serial = new Serial();
+  private runtime: OnnxRuntime | null = null;
   private parakeet: Promise<Parakeet> | null = null;
   private kokoro: Promise<{ session: Session; vocab: Record<string, number>; g2p: (text: string) => string }> | null = null;
   private moonshine: Promise<{ encoder: Session; decoder: Session; tokenizer: Tokenizer }> | null = null;
@@ -127,17 +106,15 @@ export class LocalVoiceEngine {
     this.models = models;
   }
 
-  private async ort(): Promise<Ort> {
-    const ort = await loadOrt();
-    if (!ort) throw new Error("the built-in voice cannot run on this computer");
-    return ort;
+  private ort(): OnnxRuntime {
+    return (this.runtime ??= loadOnnxRuntime(this.models.file(RUNTIME_ADDON)));
   }
 
   private async loadKokoro() {
-    const ort = await this.ort();
+    const ort = this.ort();
     const json = async (file: string) => JSON.parse(await readFile(this.models.file(file), "utf8"));
     const [session, tokenizer, gold, silver, extra] = await Promise.all([
-      ort.InferenceSession.create(this.models.file("kokoro/model_quantized.onnx"), { intraOpNumThreads: THREADS }),
+      ort.open(this.models.file("kokoro/model_quantized.onnx"), { intraOpNumThreads: THREADS }),
       json("kokoro/tokenizer.json"),
       json("lexicon/us_gold.json") as Promise<LexiconTable>,
       json("lexicon/us_silver.json") as Promise<LexiconTable>,
@@ -147,18 +124,18 @@ export class LocalVoiceEngine {
   }
 
   private async loadMoonshine() {
-    const ort = await this.ort();
+    const ort = this.ort();
     const [encoder, decoder, tokenizer] = await Promise.all([
-      ort.InferenceSession.create(this.models.file("moonshine/encoder_model_quantized.onnx"), { intraOpNumThreads: THREADS }),
-      ort.InferenceSession.create(this.models.file("moonshine/decoder_model_merged_quantized.onnx"), { intraOpNumThreads: THREADS }),
+      ort.open(this.models.file("moonshine/encoder_model_quantized.onnx"), { intraOpNumThreads: THREADS }),
+      ort.open(this.models.file("moonshine/decoder_model_merged_quantized.onnx"), { intraOpNumThreads: THREADS }),
       readFile(this.models.file("moonshine/tokenizer.json"), "utf8").then((text) => moonshineTokenizer(JSON.parse(text))),
     ]);
     return { encoder, decoder, tokenizer };
   }
 
   private async loadParakeet(): Promise<Parakeet> {
-    const ort = await this.ort();
-    const session = (file: string) => ort.InferenceSession.create(this.models.file(`parakeet/${file}`), { intraOpNumThreads: THREADS });
+    const ort = this.ort();
+    const session = (file: string) => ort.open(this.models.file(`parakeet/${file}`), { intraOpNumThreads: THREADS });
     const [preprocessor, encoder, decoder, vocab] = await Promise.all([
       session("nemo128.onnx"),
       session("encoder-model.int8.onnx"),
@@ -230,7 +207,7 @@ export class LocalVoiceEngine {
 
   /** Mono float samples at KOKORO_RATE. */
   async speak(text: string, voice: BuiltInVoice, speed: number): Promise<Float32Array> {
-    const ort = await this.ort();
+    const ort = this.ort();
     const { session, vocab, g2p } = await this.kokoroReady();
     const table = await this.style(voice);
     const ids = [...g2p(text)].map((c) => vocab[c]).filter((id): id is number => id !== undefined).slice(0, MAX_PHONEMES);
@@ -251,7 +228,7 @@ export class LocalVoiceEngine {
   async transcribe(samples: Float32Array, model: HearModel = "moonshine-base"): Promise<string> {
     if (samples.length < MOONSHINE_RATE * 0.15) return "";
     if (model === "parakeet-v3") return this.transcribeParakeet(samples);
-    const ort = await this.ort();
+    const ort = this.ort();
     const { encoder, decoder, tokenizer } = await this.moonshineReady();
     return this.serial.run(async () => {
       const encoded = await encoder.run({ input_values: new ort.Tensor("float32", normalizePeak(samples), [1, samples.length]) });
@@ -260,7 +237,7 @@ export class LocalVoiceEngine {
       const headDim = 52;
       const heads = 8;
       const empty = () => new ort.Tensor("float32", new Float32Array(0), [1, heads, 0, headDim]);
-      const past: Record<string, import("onnxruntime-node").Tensor> = {};
+      const past: Record<string, Tensor> = {};
       for (let layer = 0; layer < layers; layer += 1) {
         for (const kind of ["decoder", "encoder"]) {
           past[`past_key_values.${layer}.${kind}.key`] = empty();
@@ -298,7 +275,7 @@ export class LocalVoiceEngine {
   }
 
   private async transcribeParakeet(samples: Float32Array): Promise<string> {
-    const ort = await this.ort();
+    const ort = this.ort();
     const { preprocessor, encoder, decoder, vocab } = await this.parakeetReady();
     return this.serial.run(async () => {
       const features = await preprocessor.run({
@@ -316,7 +293,7 @@ export class LocalVoiceEngine {
         return new ort.Tensor("float32", column, [1, dim, 1]);
       };
       const state = () => new ort.Tensor("float32", new Float32Array(PARAKEET_LAYERS * PARAKEET_HIDDEN), [PARAKEET_LAYERS, 1, PARAKEET_HIDDEN]);
-      const tokens = await tdtGreedy<import("onnxruntime-node").Tensor[]>({
+      const tokens = await tdtGreedy<Tensor[]>({
         frames,
         vocabSize: vocab.length,
         blank: vocab.length - 1,
