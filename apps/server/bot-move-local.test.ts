@@ -253,6 +253,14 @@ describe("chat apps that move along", () => {
   const TG = "7000001:AAH" + "x".repeat(32);
   const DC = `${"M".repeat(26)}.Gabcde.${"z".repeat(38)}`;
 
+  it("keeps who may message a Hermes bot whose token is in config.yaml", () => {
+    const home = newHome();
+    const put = putter(home);
+    put(".hermes/.env", "TELEGRAM_ALLOWED_USERS=501, 502\n");
+    put(".hermes/config.yaml", `telegram:\n  token: "${TG}"\n`);
+    expect(channelLinks(machineAt(home), `hermes:${join(home, ".hermes")}`)).toEqual([{ platform: "telegram", token: TG, allowed: ["501", "502"] }]);
+  });
+
   it("marks the bot without reading a token, and only the carry reads its Telegram and Discord bots", () => {
     const home = newHome();
     const put = putter(home);

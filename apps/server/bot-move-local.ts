@@ -695,10 +695,6 @@ function envKeys(machine: SetupMachine, file: string): Map<string, string> {
   }
   return out;
 }
-function hermesEnvKeys(machine: SetupMachine, dir: string): Map<string, string> {
-  const keys = envKeys(machine, join(dir, ".env"));
-  return keys.has("TELEGRAM_BOT_TOKEN") || keys.has("DISCORD_BOT_TOKEN") ? keys : new Map();
-}
 const ids = (value: unknown): string[] => (Array.isArray(value) ? value : typeof value === "string" ? value.split(/[\s,]+/) : [])
   .map((one) => String(one).replace(/^(?:tg|telegram|discord|user):/i, "").trim()).filter((one) => /^-?\d{1,24}$/.test(one));
 const tokenOf = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -711,7 +707,7 @@ export function channelLinks(machine: SetupMachine, ref: string): ChannelLink[] 
   const links: ChannelLink[] = [];
   const add = (platform: ChannelLink["platform"], token: string, allowed: string[]) => { if (token && !links.some((one) => one.platform === platform)) links.push({ platform, token, allowed: [...new Set(allowed)].slice(0, 200) }); };
   if (match[1] === "hermes") {
-    const keys = hermesEnvKeys(machine, dir);
+    const keys = envKeys(machine, join(dir, ".env"));
     const info = machine.fs.lstat(join(dir, "config.yaml"));
     const raw = info?.isFile() && info.size <= CONFIG_MAX ? utf8(machine.fs.read(join(dir, "config.yaml"), CONFIG_MAX, false)) : null;
     const config = raw ? loose(() => parseYaml(raw, { maxAliasCount: 50 })) : null;
