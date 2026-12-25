@@ -82,14 +82,17 @@ function DeviceSettings({ device, change, onRenamed }: {
   );
 }
 
+const POLL_MS = 3_000;
 const askSharing = (deviceId: string, change: Partial<ScreenSharing>) => api<ScreenSharing>(`/api/screens/${deviceId}/sharing`, { method: "POST", body: JSON.stringify(change) });
 
 function ShareScreenRow({ device, onError }: { device: WireDevice; onError: (error?: string) => void }) {
   const [shared, setShared] = useState<boolean>();
   useEffect(() => {
     let live = true;
-    void askSharing(device.id, {}).then(({ on }) => { if (live) setShared(on); }, () => {});
-    return () => { live = false; };
+    const read = () => void askSharing(device.id, {}).then(({ on }) => { if (live) setShared(on); }, () => {});
+    read();
+    const timer = setInterval(read, POLL_MS);
+    return () => { live = false; clearInterval(timer); };
   }, [device.id]);
   async function share() {
     onError(undefined);

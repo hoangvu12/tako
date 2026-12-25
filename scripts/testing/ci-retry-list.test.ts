@@ -65,16 +65,17 @@ describe("the job summary", () => {
   it("lists each retried test with its owner, and warns about it", () => {
     const entry = list[0]!;
     const log = [
-      JSON.stringify({ file: entry.file, test: entry.test, retries: 1, state: "pass", platform: "win32" }),
-      JSON.stringify({ file: "apps/server/x.test.ts", test: "a > b", retries: 2, state: "fail", platform: "linux" }),
+      JSON.stringify({ file: entry.file, test: entry.test, retries: 1, state: "pass", error: "too | late", platform: "win32" }),
+      JSON.stringify({ file: "apps/server/x.test.ts", test: "a > b", retries: 2, state: "fail", error: "never came up", platform: "linux" }),
       "not json",
     ].join("\n");
     const { markdown, annotations } = retrySummary(log, list);
-    expect(markdown).toContain("### Flaky tests that needed a retry");
-    expect(markdown).toContain(`| \`${entry.file}\` > ${entry.test.replace(/\|/g, "\\|")} | 1 | passed on a retry | ${entry.owner} |`);
-    expect(markdown).toContain("| `apps/server/x.test.ts` > a > b | 2 | failed every attempt | unlisted |");
+    expect(markdown).toContain("### SHAKY: listed tests that were red first");
+    expect(markdown).toContain(`| \`${entry.file}\` > ${entry.test.replace(/\|/g, "\\|")} | 1 | passed on a retry | too \\| late | ${entry.owner} |`);
+    expect(markdown).toContain("| `apps/server/x.test.ts` > a > b | 2 | failed every attempt | never came up | unlisted |");
     expect(annotations).toHaveLength(2);
-    expect(annotations[0]).toMatch(new RegExp(`^::warning file=${entry.file.replace(/[.]/g, "\\.")},title=Flaky test retried::`));
+    expect(annotations[1]).toContain("First error: never came up");
+    expect(annotations[0]).toMatch(new RegExp(`^::warning file=${entry.file.replace(/[.]/g, "\\.")},title=SHAKY::`));
   });
 
   it("reports an unreadable list as a warning, apart from the retries", () => {
@@ -83,7 +84,7 @@ describe("the job summary", () => {
     expect(annotations).toHaveLength(1);
     expect(annotations[0]).toMatch(/^::warning title=Flaky-test list unreadable::/);
     expect(markdown).toContain("The flaky-test list could not be read");
-    expect(markdown).not.toContain("needed a retry");
+    expect(markdown).not.toContain("SHAKY");
   });
 
   it("says nothing when no test needed a retry", () => {
@@ -106,7 +107,7 @@ describe("the runner", () => {
       "",
     ].join("\n"));
     writeFileSync(join(directory, "vitest.config.mjs"), `export default { test: { globals: true, include: ["flaky.test.mjs"], runner: ${JSON.stringify(RUNNER)} } };\n`);
-    writeFileSync(join(directory, "list.json"), JSON.stringify({ tests: [{ file: "flaky.test.mjs", test: "group > fails once", owner: "o", reason: "r", since: "2026-10-08" }] }));
+    writeFileSync(join(directory, "list.json"), JSON.stringify({ tests: [{ file: "flaky.test.mjs", test: "group > fails once", owner: "o", reason: "r", since: "2026-10-08", expires: "9999-12-31" }] }));
     return directory;
   }
 
@@ -129,7 +130,15 @@ describe("the runner", () => {
     await vitest(directory, { CI: "true" });
     expect(results(directory)).toEqual({ "fails once": "passed", "fails always": "failed" });
     const lines = readFileSync(join(directory, "retries.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
-    expect(lines).toEqual([{ file: "flaky.test.mjs", test: "group > fails once", retries: 1, state: "pass", platform: process.platform }]);
+    expect(lines).toEqual([{ file: "flaky.test.mjs", test: "group > fails once", retries: 1, state: "pass", error: "first attempt", platform: process.platform }]);
+  }, 60_000);
+
+  it("gives a listed test no retry once its entry has expired", async () => {
+    const directory = project();
+    const list = join(directory, "list.json");
+    writeFileSync(list, readFileSync(list, "utf8").replace("9999-12-31", "2026-10-09"));
+    await vitest(directory, { CI: "true" });
+    expect(results(directory)).toEqual({ "fails once": "failed", "fails always": "failed" });
   }, 60_000);
 
   it("stops retrying a file's listed tests once one of them fails every attempt", async () => {
@@ -145,7 +154,7 @@ describe("the runner", () => {
       "",
     ].join("\n"));
     writeFileSync(join(directory, "vitest.config.mjs"), `export default { test: { globals: true, include: ["broken.test.mjs"], runner: ${JSON.stringify(RUNNER)} } };\n`);
-    writeFileSync(join(directory, "list.json"), JSON.stringify({ tests: ["first", "second"].map((test) => ({ file: "broken.test.mjs", test, owner: "o", reason: "r", since: "2026-10-08" })) }));
+    writeFileSync(join(directory, "list.json"), JSON.stringify({ tests: ["first", "second"].map((test) => ({ file: "broken.test.mjs", test, owner: "o", reason: "r", since: "2026-10-08", expires: "9999-12-31" })) }));
     await vitest(directory, { CI: "true" });
     expect(results(directory)).toEqual({ first: "failed", second: "failed" });
     expect(readFileSync(join(directory, "attempts"), "utf8").trim().split("\n")).toEqual(["first", "first", "first", "second"]);

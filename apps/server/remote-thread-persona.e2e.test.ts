@@ -11,6 +11,7 @@ import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { startFakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
 import { agentsEnv, type McpMount } from "./testing/mounted-mcp.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { signInAsPerson } from "./testing/your-computer.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-claude-cli.ts");
 const FAKE_MCP = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-mcp-server.ts");
@@ -311,6 +312,35 @@ describe("a bot's thread on another device", () => {
       await Promise.all([almanac.close(), serverAOwn.close()]);
     }
   }, 120_000);
+
+  it("has the skill and the tool server it was started with, though the bot has both off, and a thread started without them has neither", async () => {
+    const almanac = await startFakeHttpMcp({ tools: [{ name: "read_notes", inputSchema: { type: "object", properties: {} } }] });
+    try {
+      const text = "---\nname: packing-list\ndescription: Packs a bag the way this person does.\n---\nRoll the shirts first.\n";
+      expect((await fetch(`${desktopD.url}/api/bots/${nova}/skill-template`, { method: "POST", ...json({ name: "packing-list", description: "Packs a bag the way this person does.", source: "test", text, enabled: false }) })).status).toBe(201);
+      expect((await fetch(`${desktopD.url}/api/mcp/servers`, { method: "POST", ...json({ name: "timetable", type: "http", url: almanac.url }) })).status).toBe(201);
+      expect((await fetch(`${desktopD.url}/api/mcp/servers/timetable`, { method: "PATCH", ...json({ enabled: true }) })).status).toBe(200);
+      expect((await fetch(`${desktopD.url}/api/bots/${nova}`, { method: "PATCH", ...json({ mcpServers: [] }) })).status).toBe(200);
+      const [packed] = await desktopDTurn([startOnServerA("Pack the bag", "quiet", { skills: ["packing-list"], mcp_servers: ["timetable"] }), startOnServerA("Air the room", "quiet")]);
+      expect(packed).toContain("timetable: A card is now visible to the person.");
+      const has = async (words: string) => {
+        const dump = await dumpWith(words);
+        return { skill: dump.includes("- packing-list: Packs a bag the way this person does."), server: Object.hasOwn((JSON.parse(dump) as { mcpConfig: { mcpServers: object } }).mcpConfig.mcpServers, "timetable") };
+      };
+      expect(await has("Do Pack the bag.")).toEqual({ skill: true, server: false });
+      expect(await has("Do Air the room.")).toEqual({ skill: false, server: false });
+
+      const main = (await bots(desktopD)).find((bot) => bot.id === nova)!.threadId;
+      const { messages: shown } = await (await fetch(`${desktopD.url}/api/threads/${main}/messages`)).json() as { messages: Array<{ card?: { tool: string; requestId: string; subtitle?: string } }> };
+      const card = shown.findLast((line) => line.card?.tool === "mcp_server")!.card!;
+      expect(card.subtitle).toContain("Pack the bag");
+      expect((await fetch(`${desktopD.url}/api/threads/${main}/respond`, { method: "POST", headers: { "content-type": "application/json", ...await signInAsPerson(desktopD.url) }, body: JSON.stringify({ requestId: card.requestId, behavior: "allow" }) })).status).toBe(200);
+      expect((await followUp(threadIdOf(packed), "Now the shoes.")).status).toBe(202);
+      expect(await has("Now the shoes.")).toEqual({ skill: true, server: true });
+    } finally {
+      await almanac.close();
+    }
+  }, 180_000);
 
   it("with the bot's device offline, refuses the bot's thread a turn and says why, while a plain thread still runs", async () => {
     const [persona, plain] = (await desktopDTurn([startOnServerA("Water the ferns", "quiet"), startOnServerA("Sweep the porch", "quiet", { plain: true })])).map(threadIdOf);

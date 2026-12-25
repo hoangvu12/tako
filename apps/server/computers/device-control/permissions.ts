@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { COMPUTER_MAY, COMPUTER_STOPS, type ComputerAnswer, type ComputerMay, type ComputerStop, type ComputerUseView } from "../../../../packages/shared/computer-use.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../../atomic.ts";
+import { listChanged } from "../../list-changes.ts";
 
 const saved = z.object({
   bots: z.record(z.string(), z.enum(COMPUTER_MAY)),
@@ -15,7 +16,10 @@ export interface BotTurn { bot: string; chat: string; turn: string }
 export function computerPermissions(dataDir: string) {
   const file = join(dataDir, "computer-use.json");
   const read = () => readSavedStateOrEmpty<Saved>(file, saved, { bots: {}, chats: {} });
-  const write = (next: Saved) => { writeFileAtomicIfChanged(file, `${JSON.stringify(next, null, 2)}\n`); };
+  const write = (next: Saved) => {
+    writeFileAtomicIfChanged(file, `${JSON.stringify(next, null, 2)}\n`);
+    listChanged("computer-permissions");
+  };
 
   return {
     refusal({ bot, chat, turn }: BotTurn): "ask" | "never" | { stopped: ComputerStop } | null {

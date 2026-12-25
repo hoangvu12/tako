@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { listChanged } from "../list-changes.ts";
 import type { ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import { SavedSecretsUnavailable, type SavedSecretsKey } from "../saved-secrets.ts";
 import { SealedFile } from "../sealed-file.ts";
@@ -61,6 +62,7 @@ export class AppAccountStore {
     if (accounts.length) this.file.write({ version: 1, accounts });
     else this.file.remove();
     this.changed();
+    listChanged("connected-apps");
   }
 
   list(): readonly StoredAccount[] {

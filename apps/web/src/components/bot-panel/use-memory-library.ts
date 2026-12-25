@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { useRereadOn } from "@/lib/list-changes";
 import { t } from "@/lib/i18n";
 import {
   fetchDigests, fetchLibrary, forgetFact, importLibrary, keepFact, libraryGroups, rollBackLibrary, saveFact, searchLibrary, undoForget,
@@ -33,6 +34,7 @@ export function useMemoryLibrary(bot: Pick<Bot, "id" | "memoryEnabled" | "busy">
     void reload(() => cancelled);
     return () => { cancelled = true; };
   }, [bot.id, memoryOn, busy]);
+  useRereadOn(["memory"], () => { if (memoryOn) void reload(); });
 
   const act = async (change: () => Promise<unknown>): Promise<string | null> => {
     setWorking(true);

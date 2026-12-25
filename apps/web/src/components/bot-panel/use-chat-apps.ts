@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { useRereadOn } from "@/lib/list-changes";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import type { Bot } from "@/state/store";
@@ -49,6 +50,8 @@ export function useChatApps(bot: Pick<Bot, "id">, everyMs?: number) {
     const timer = setInterval(() => void load(), everyMs);
     return () => clearInterval(timer);
   }, [load, everyMs]);
+
+  useRereadOn(["chat-apps"], () => void load());
 
   const change = async (app: MessengerPlatform, what: ChatAppChange): Promise<string | null> => {
     const { path: rest, ...init } = requestFor(what);

@@ -7,7 +7,6 @@ import type { Sources } from "./page-sources.ts";
 const SEVERAL_CHOICES = [
   { name: "duskbot.rightSide.v1", file: "apps/web/src/state/right-side.ts", type: "RightSide" },
   { name: "duskbot.voiceCall.v1", file: "apps/web/src/lib/voice-call/prefs.ts", type: "CallPrefs" },
-  { name: "duskbot.voicePrefs.v1:<id>", file: "apps/web/src/components/bot-panel/voice-prefs.ts", type: "VoicePrefs" },
   { name: "duskbot.voice-input.v1", file: "apps/web/src/lib/voice-input/prefs.ts", type: "VoicePrefs" },
   { name: "duskbot.remote-voice.v1", file: "apps/web/src/lib/local-voice.ts", type: "Preferences" },
 ] as const satisfies readonly { name: SavedChoice; file: string; type: string }[];
@@ -25,7 +24,6 @@ const PERSONS: Readonly<Record<string, Answer>> = {
   ...fromPerson({ place: "voice-language" }, VOICE, ["duskbot.voice-input.v1: language"]),
   ...fromPerson({ place: "voice-cleanup" }, VOICE, ["duskbot.voice-input.v1: cleanup"]),
   ...fromPerson({ spot: "call-bar" }, VOICE, ["duskbot.voiceCall.v1: speed", "duskbot.voiceCall.v1: transcript", "duskbot.voiceCall.v1: voices"]),
-  ...fromPerson({ spot: "bot-voice" }, VOICE, ["duskbot.voicePrefs.v1:<id>: language", "duskbot.voicePrefs.v1:<id>: speed"]),
   ...fromPerson({ spot: "panel-edge" }, LAYOUT, ["dusk-composer-height", "duskbot.sidebarWidth", "duskbot.sidebarWidth.simple", "duskbot.rightSide.v1: draggedWidth"]),
   ...fromPerson({ spot: "right-side-tabs" }, LAYOUT, ["duskbot.rightSide.v1: appTabs", "duskbot.rightSide.v1: chats"]),
   ...fromPerson({ spot: "sidebar" }, LAYOUT, ["duskbot.pinnedCircleOrder.v1", "duskbot.sidebarArchivedOpen"]),

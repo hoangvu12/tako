@@ -61,7 +61,7 @@ export function ImportSkills({ found, request }: { found: Read<{ skills: Importa
   const [importing, setImporting] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const ticked = useTicked();
-  if (!found.value) return found.failed && <LoadFailed reload={found.reload} />;
+  if (!found.value) return found.failed && <Card><LoadFailed reload={found.reload} /></Card>;
   const skills = found.value.skills, shown = skills.filter(matchesSearch(query)), chosen = skills.filter((skill) => ticked.ids.has(skill.id));
 
   async function bringIn() {
@@ -78,7 +78,7 @@ export function ImportSkills({ found, request }: { found: Read<{ skills: Importa
       {skills.length >= SEARCH_FROM && <SearchField value={query} onChange={setQuery} label={t("appSkills.search")} />}
       {note && <Card><NoteRow tone="warn">{note}</NoteRow></Card>}
       {skills.length === 0 && !note && <Card><EmptyNote tako={{ look: "book" }} title={t("appSkills.import.nothing.title")} className="py-6">{t("appSkills.import.nothing.hint")}</EmptyNote></Card>}
-      {skills.length > 0 && shown.length === 0 && <NoMatches query={query} onClear={() => setQuery("")} />}
+      {skills.length > 0 && shown.length === 0 && <Card><NoMatches query={query} onClear={() => setQuery("")} /></Card>}
       {byApp(shown).map(([app, ofApp]) => {
         const ids = ofApp.map((skill) => skill.id), all = ids.every((id) => ticked.ids.has(id));
         return (

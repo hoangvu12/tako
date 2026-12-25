@@ -4,6 +4,7 @@ import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalSt
 import { MotionConfig } from "motion/react";
 import { openBot, openBotThread, rereadWithoutStream, StoreProvider, useStore, type LostRow } from "@/state/store";
 import { useTeamChats } from "@/state/team-chats";
+import { OnBotDevice } from "@/components/OnBotDevice";
 import { useWarmChatImages } from "@/components/use-warm-chat-images";
 import { ThreadRefsProvider } from "@/components/ThreadRefs";
 import { FailedAnswerToast } from "@/components/FailedAnswerToast";
@@ -400,7 +401,7 @@ function Shell() {
       <MessageHold rootRef={rootRef} />
       <ViewerHost rootRef={rootRef} />
       {browserTakeover && takeoverBot && (
-        <PhoneBrowserTakeover bot={takeoverBot} signIn={browserTakeover.signIn} onClose={() => setBrowserTakeover(null)} />
+        <OnBotDevice of={takeoverBot}><PhoneBrowserTakeover bot={takeoverBot} signIn={browserTakeover.signIn} onClose={() => setBrowserTakeover(null)} /></OnBotDevice>
       )}
       <PhoneUpdatedLine />
       <Sheet open={desktopOnly} onClose={() => setDesktopOnly(false)} title={t("mobile.desktopOnly.title")}>

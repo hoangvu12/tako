@@ -184,6 +184,54 @@
       "reason": "takodachi: failed in nightly runs 50171131910 and 50420464659 with the file unchanged; passed alone on E2B.",
       "since": "2026-12-19",
       "expires": "2027-02-17"
+    },
+    {
+      "file": "apps/server/surface-pins.e2e.test.ts",
+      "test": "surface pin provenance against the real server > clears a select_computer pin to a cloud computer that fails, and keeps a person's pin, its first call saying why",
+      "owner": "hoangvu12",
+      "reason": "'Fixture wait expired' in release runs 51028384636, 51054461864 and 51061135334 (Dec 22), green on a rerun of the same commits; cause not known.",
+      "since": "2026-12-24",
+      "expires": "2027-01-07"
+    },
+    {
+      "file": "apps/server/bot-move-everything.e2e.test.ts",
+      "test": "knows every place that holds something of a bot, and brings along what goes along: saved data, documents and pages open after the move, there and back",
+      "owner": "hoangvu12",
+      "reason": "409 instead of 202 in release runs 51148129758 (Dec 22) and 51548840287 (Dec 24), green on a rerun of the same commit and 12 of 12 alone; cause not known.",
+      "since": "2026-12-24",
+      "expires": "2027-01-07"
+    },
+    {
+      "file": "apps/server/routine-wait-restart.e2e.test.ts",
+      "test": "keeps a routine waiting through a restart, reruns its cut teammate once, and completes it",
+      "owner": "hoangvu12",
+      "reason": "Red once in release run 51548840287 (Dec 24), green on the rerun and 12 of 12 alone; cause not known.",
+      "since": "2026-12-24",
+      "expires": "2027-01-07"
+    },
+    {
+      "file": "apps/server/vps-lifecycle.e2e.test.ts",
+      "test": "closes the primary browser at 3h, stops only its owned container at 24h, and records the 48h stage idempotently",
+      "owner": "hoangvu12",
+      "reason": "Red in attempt 2 of release run 51658864774 (Dec 24), green in attempts 1 and 3 of the same commit; cause not known.",
+      "since": "2026-12-24",
+      "expires": "2027-01-07"
+    },
+    {
+      "file": "apps/server/vps-lifecycle.e2e.test.ts",
+      "test": "retires only an idle bot screen at 24h, ignores passive watch activity, and protects a held sibling through the 48h deadline",
+      "owner": "hoangvu12",
+      "reason": "Red in release runs 51133461844 (Dec 22) and 51248941612 (Dec 23) with 'expected false to be true', green in the runs since; cause not known.",
+      "since": "2026-12-24",
+      "expires": "2027-01-07"
+    },
+    {
+      "file": "apps/server/bot-jobs-elsewhere.e2e.test.ts",
+      "test": "wakes a bot's thread there with its subagent's result once the bot's own device answers, also after a restart there or while it still counts as online, at the thread's own level, and passes on a refusal",
+      "owner": "hoangvu12",
+      "reason": "Its late-refused turn did not run within 60 s in release run 51658864774 (Dec 24); green on the rerun and 36 of 36 alone (runs 51661181738, 51661185286, 51661188823); cause not known.",
+      "since": "2026-12-24",
+      "expires": "2027-01-07"
     }
   ]
 }

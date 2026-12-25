@@ -35,6 +35,7 @@ import type { NotificationLogEntry, NotifyPhoneState } from "./notification.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 import type { WebhookAttempt, WebhookTrigger } from "./webhooks.ts";
 import type { InboxItem, InboxTask } from "./inbox.ts";
+import type { ChangedList, LIST_CHANGED_FRAME } from "./list-changes.ts";
 import type { TRACKED_TASKS_FRAME } from "./tracked-task-view.ts";
 import type { SKILLS_FRAME } from "./app-skills.ts";
 import type { LiveCallRecord, LiveCallState } from "./live-call-wire.ts";
@@ -352,6 +353,8 @@ export interface WireBot extends DefaultBotFields, BotAccessFields, SkillSwitche
   replyStyle?: ReplyStyle;
   /** This bot's own voice id, so bots don't all sound like one person. */
   voice?: string;
+  voiceSpeed?: string;
+  voiceLanguage?: string;
   /** Whether this bot may send voice notes. Absent/true = allowed; false
    * hides the tool and refuses the route even with a voice configured. */
   voiceNotes?: boolean;
@@ -921,6 +924,9 @@ export type ServerFrame =
   | { kind: "webhook.deleted"; webhookId: string }
   /** Another Device's routines and webhooks may have changed unseen: read the lists again. */
   | { kind: "automations.stale" }
+  | { kind: "waits" }
+  | { kind: "ui-prefs" }
+  | { kind: typeof LIST_CHANGED_FRAME; list: ChangedList }
   /** Another Device answered late, stopped answering, came back or was unlinked: read notifications, the inbox and Needs you again.
    * `chats`: messages there may have gone by unheard too, so read the chats again. */
   | { kind: "lists.stale"; chats?: true }

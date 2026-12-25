@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { ChevronRight, KeyRound, Plus } from "../../icons";
+import { useRereadOn } from "@/lib/list-changes";
 import { t } from "@/lib/i18n";
 import { deleteLogin, listLogins } from "@/lib/logins";
 import { systemDialogs } from "@/lib/system-dialog";
@@ -79,6 +80,7 @@ export function VaultSheet({ open, onClose }: SheetPageProps<"vault">) {
     finally { if (version === requestVersion.current) setLoading(false); }
   }, []);
   useEffect(() => { if (open) { setSelected(null); setConfirming(false); void load(); } return () => { requestVersion.current++; }; }, [open, load]);
+  useRereadOn(["logins", "saved-secrets"], () => { if (open) void load(); });
   useEffect(() => { if (!confirming) return; const timer = window.setTimeout(() => setConfirming(false), 3000); return () => window.clearTimeout(timer); }, [confirming]);
   const who = (bots: LoginBots) => {
     if (bots === "all") return t("mobile.vault.allBots");
