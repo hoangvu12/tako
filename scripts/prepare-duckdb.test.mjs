@@ -166,6 +166,17 @@ describe("staging from an install", () => {
     await expect(verifyDuckdbTree(tree, "linux", "x64", PIN, RESVG_PIN)).rejects.toThrow(/resvg-js-linux-x64-gnu/);
   });
 
+  it("leaves typings, source maps, C++ sources and readmes out, and keeps every license text", async () => {
+    const { root, nodeModules } = flatInstall();
+    writePackage(path.join(nodeModules, "node-datachannel"), "node-datachannel", DC_PIN, {
+      "LICENSE.md": "MPL", "README.md": "", "src/cpp/main.cpp": "", "src/cpp/main.h": "", "src/index.ts": "", "dist/types/index.d.cts": "", "dist/cjs/lib/index.cjs.map": "",
+    }, "");
+    const [tree] = await stageDuckdb({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null });
+    const files = fs.readdirSync(path.join(tree, "node_modules", "node-datachannel"), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile()).map((entry) => entry.name).sort();
+    expect(files).toEqual(["LICENSE.md", "index.cjs", "package.json"]);
+  });
+
   it("finds the 1Password core beside the SDK in pnpm's store, and refuses a tree without the core it needs", async () => {
     const root = temporary("tako-duckdb-pnpm-1p-");
     const nodeModules = path.join(root, "node_modules");
