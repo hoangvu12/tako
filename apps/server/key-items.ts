@@ -27,12 +27,11 @@ const KEY_KINDS: Readonly<Record<string, KeyKind>> = {
   liveKey: { name: "Live calls", secret: "live.key", address: "live.azureEndpoint", with: ["live.keyFor", "live.provider", "live.azureDeployment"] },
 };
 const PROVIDER_KEYS = "opencodeGo.providerKeys";
-/** A model connection the person added: the whole entry is one value, since its key means nothing without its address. */
-const CONNECTIONS = "instances.";
+const CONNECTION_ID_PREFIX = "instances.";
 const ADDED_CONNECTION = /^(?:openai-compat|claude-api|api)-/u;
 const KEY_IS_ON_HOME = "kept-on-home";
-export const connectionId = (instanceId: string): string => `${CONNECTIONS}${instanceId}`;
-export const isConnection = (id: string): boolean => id.startsWith(CONNECTIONS);
+export const connectionId = (instanceId: string): string => `${CONNECTION_ID_PREFIX}${instanceId}`;
+export const isConnection = (id: string): boolean => id.startsWith(CONNECTION_ID_PREFIX);
 
 export const keyItemSchema = z.object({ id: z.string(), values: z.record(z.string(), z.string()), at: z.number(), from: z.string() });
 export type KeyItem = z.infer<typeof keyItemSchema>;
@@ -42,7 +41,7 @@ export const keyName = ({ id, values }: Pick<KeyItem, "id" | "values">): string 
 export const keyPath = (id: string): string => kindOf(id).secret;
 export const pathsOf = (id: string): string[] => { const { secret, address, with: along = [] } = kindOf(id); return [secret, ...(address ? [address] : []), ...along]; };
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-const partsOf = (path: string): string[] => isConnection(path) ? ["instances", path.slice(CONNECTIONS.length)] : path.split(".");
+const partsOf = (path: string): string[] => isConnection(path) ? ["instances", path.slice(CONNECTION_ID_PREFIX.length)] : path.split(".");
 const valueAt = (root: unknown, path: string) => partsOf(path).reduce<unknown>((node, part) => isRecord(node) ? node[part] : undefined, root);
 export const keyIn = (config: unknown, path: string): string => { const value = valueAt(config, path); return typeof value === "string" ? value.trim() : ""; };
 function setAt(root: Record<string, unknown>, path: string, value: string | undefined): void {
@@ -59,8 +58,7 @@ export function setConnectionKey(entry: InstanceConfig, key: string): void {
   else entry.environment = { ...entry.environment, ANTHROPIC_API_KEY: key, ...(entry.environment?.ANTHROPIC_AUTH_TOKEN ? { ANTHROPIC_AUTH_TOKEN: key } : {}) };
 }
 
-/** The connection as it stands while Home, which has its key, can't be reached. */
-export function withoutItsKey({ id, values }: Pick<KeyItem, "id" | "values">): Record<string, string> {
+export function withKeyPlaceholder({ id, values }: Pick<KeyItem, "id" | "values">): Record<string, string> {
   if (!isConnection(id)) return {};
   const entry = connectionIn(values[id]!);
   setConnectionKey(entry, KEY_IS_ON_HOME);

@@ -14,8 +14,7 @@ const SETTING_BY_CREDENTIAL = {
   opencodeGoApiKey: "opencodeGo.apiKey",
 };
 
-/** The API keys an earlier version kept in credentials.bin, for the server to seal; null when there are none. */
-export function apiKeysToSeal(credentials) {
+export function sealMessageFor(credentials) {
   const keys = Object.fromEntries(Object.entries(SETTING_BY_CREDENTIAL).flatMap(([name, setting]) => (credentials?.[name] ? [[setting, credentials[name]]] : [])));
   return Object.keys(keys).length ? { type: API_KEYS_TO_SEAL_MESSAGE, keys } : null;
 }

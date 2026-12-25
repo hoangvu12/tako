@@ -26,7 +26,7 @@ import {
   installDesktopCrashListeners,
   readSafeLogTail,
 } from "./diagnostics.mjs";
-import { API_KEYS_SEALED_MESSAGE, apiKeyPatch, apiKeysToSeal, withoutApiKeys } from "./workspace-credentials.mjs";
+import { API_KEYS_SEALED_MESSAGE, apiKeyPatch, sealMessageFor, withoutApiKeys } from "./workspace-credentials.mjs";
 import { evictStartupCacheOnce } from "./startup-cache-eviction.mjs";
 import { bringToFront, windowToReveal } from "./single-instance.mjs";
 import { createWindowPlacement } from "./window-placement.mjs";
@@ -584,7 +584,7 @@ function receiveApiKeysSealed(message) {
 
 function syncSavedSecretsKey(proc) {
   try {
-    const keys = apiKeysToSeal(secureCredentials);
+    const keys = sealMessageFor(secureCredentials);
     if (keys) proc.postMessage(keys);
     proc.postMessage(savedSecretsKeyMessage(savedSecretsKey));
   } catch (error) {

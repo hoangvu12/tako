@@ -109,7 +109,6 @@ it("saves every kind of credential, reads it back and shows it masked to its las
     expect(JSON.stringify(config), entry.id).not.toContain(key);
     view.config = config;
     const html = renderToStaticMarkup(createElement(KeyCatalogRow, { entry }));
-    // a key row shows the key masked; a row set up on its own page (Workers AI, dee732089) says only that it is connected
     if (entry.target) expect(html, entry.id).toContain(`••••••••${last4}`);
     expect(html, entry.id).toMatch(/>(Connected|Saved)</);
     expect(html, entry.id).not.toContain(key);

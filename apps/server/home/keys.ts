@@ -7,7 +7,7 @@ import { readSavedStateOrEmpty, writeFileAtomic, writeFileAtomicIfChanged } from
 import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
 import { addressHere } from "../cloud-connections.ts";
 import type { InstanceConfigMap } from "../contracts.ts";
-import { addressOf, filled, idsIn, isConnection, keyItemSchema, keyName, pathsOf, valuesIn, withoutItsKey, withoutKeys, type KeyItem } from "../key-items.ts";
+import { addressOf, filled, idsIn, isConnection, keyItemSchema, keyName, pathsOf, valuesIn, withKeyPlaceholder, withoutKeys, type KeyItem } from "../key-items.ts";
 import { SavedSecretsUnavailable, type SavedSecretsKey } from "../saved-secrets.ts";
 import { fileStamp, mergeEntries, seenOf, type Entries, type SharedDoc } from "./docs.ts";
 import { forgetKept, keep, keptSchema, mergeKept, seenKept, type Kept, type KeptIn } from "./kept-values.ts";
@@ -23,8 +23,7 @@ const fileSchema = z.object({ version: z.literal(1), items: z.array(keyItemSchem
 type KeysFile = z.infer<typeof fileSchema>;
 const EMPTY: KeysFile = { version: 1, items: [], kept: [] };
 
-/** An address no other device reaches: a loopback, private-network, Tailscale or single-label host. */
-export function reachedOnlyHere(item: Pick<KeyItem, "id" | "values">): boolean {
+export function onlyThisDeviceReaches(item: Pick<KeyItem, "id" | "values">): boolean {
   const url = addressOf(item);
   return Boolean(url?.trim()) && addressHere(url!);
 }
@@ -78,9 +77,7 @@ export interface SharedKeysDeps {
   self(): { name: string };
   vault: HomeVault;
   home(): HomeState;
-  /** Home's file changed on this device. */
   changedOnHome(): void;
-  /** The keys in use on this device are other ones now. */
   changed(): void;
   now?(): number;
 }
@@ -126,7 +123,7 @@ export function createSharedKeys(deps: SharedKeysDeps) {
   const idsFile = join(deps.dataDir, KEYS_ON_HOME_FILE);
   let keptOnHome = readSavedStateOrEmpty(idsFile, z.array(keyItemSchema.pick({ id: true, values: true })), []);
   function rememberWithoutKeys(items: readonly KeyItem[]): void {
-    keptOnHome = items.map((item) => ({ id: item.id, values: withoutItsKey(item) }));
+    keptOnHome = items.map((item) => ({ id: item.id, values: withKeyPlaceholder(item) }));
     writeFileAtomicIfChanged(idsFile, JSON.stringify(keptOnHome));
   }
   function hold(next: Held): void {
@@ -175,8 +172,7 @@ export function createSharedKeys(deps: SharedKeysDeps) {
     remove: async (id) => holdFromHome(await onHome.removeKeptApiKey(id)),
   };
 
-  /** Connections known without Home, whose key it has. */
-  const withKeyAway = (): KeyItem[] => {
+  const connectionsMissingTheirKey = (): KeyItem[] => {
     const here = new Set(inUse().map(({ id }) => id));
     return homeElsewhere() ? keptOnHome.filter(({ id }) => isConnection(id) && !here.has(id)).map((item) => ({ ...item, at: 0, from: "" })) : [];
   };
@@ -185,9 +181,9 @@ export function createSharedKeys(deps: SharedKeysDeps) {
     const at = now(), from = deps.self().name, touched = changes.map((change): KeyItem => ({ ...change, at, from }));
     const mine = ofThisDevice.read();
     const isMine = ({ id }: KeyItem) => mine.items.some((item) => item.id === id), cleared = ({ values }: KeyItem) => !Object.keys(values).length;
-    const here = touched.filter(reachedOnlyHere), toHome = touched.filter((item) => !reachedOnlyHere(item) && !(isMine(item) && cleared(item)));
+    const here = touched.filter(onlyThisDeviceReaches), toHome = touched.filter((item) => !onlyThisDeviceReaches(item) && !(isMine(item) && cleared(item)));
     if (toHome.length) holdFromHome(await onHome.saveApiKeys(toHome));
-    const nowElsewhere = touched.filter((item) => isMine(item) && !reachedOnlyHere(item));
+    const nowElsewhere = touched.filter((item) => isMine(item) && !onlyThisDeviceReaches(item));
     if (here.length || nowElsewhere.length) ofThisDevice.write(put({ ...mine, items: mine.items.filter(({ id }) => !nowElsewhere.some((item) => item.id === id)) }, here));
     hold(held);
   }
@@ -204,10 +200,9 @@ export function createSharedKeys(deps: SharedKeysDeps) {
     kept,
     inUse,
 
-    /** Seals the keys `config` holds in the open; the caller takes them out of there once this returns. */
-    takeOver(config: unknown): void {
+    sealKeysFrom(config: unknown): void {
       const items = itemsIn(config, timesBefore(), deps.self().name);
-      const toHome = items.filter((item) => !reachedOnlyHere(item)), here = items.filter(reachedOnlyHere);
+      const toHome = items.filter((item) => !onlyThisDeviceReaches(item)), here = items.filter(onlyThisDeviceReaches);
       if (here.length) ofThisDevice.write(put(ofThisDevice.read(), here));
       if (toHome.length) {
         shared.write(doc.merge(shared.read(), { ...EMPTY, items: toHome }));
@@ -216,8 +211,7 @@ export function createSharedKeys(deps: SharedKeysDeps) {
       hold(heldNow());
     },
 
-    /** Saves the keys and addresses in a settings patch, and answers what else is in it. Throws HomeOffline. */
-    async save<T extends object>(patch: T): Promise<T> {
+    async saveKeysAndReturnRest<T extends object>(patch: T): Promise<T> {
       const touched = idsIn(patch).filter((id) => Object.keys(valuesIn(patch, id)).length)
         .map((id) => ({ id, values: filled({ ...inUse().find((item) => item.id === id)?.values, ...valuesIn(patch, id) }) }));
       if (!touched.length) return patch;
@@ -225,9 +219,8 @@ export function createSharedKeys(deps: SharedKeysDeps) {
       return withoutKeys(patch);
     },
 
-    /** Saves the added connections in `instances` that are new or changed, and removes those no longer in it; answers whether any did. Throws HomeOffline. */
-    async saveConnections(instances: InstanceConfigMap): Promise<boolean> {
-      const before = new Map([...inUse(), ...withKeyAway()].filter(({ id }) => isConnection(id)).map(({ id, values }) => [id, values[id]]));
+    async replaceConnections(instances: InstanceConfigMap): Promise<boolean> {
+      const before = new Map([...inUse(), ...connectionsMissingTheirKey()].filter(({ id }) => isConnection(id)).map(({ id, values }) => [id, values[id]]));
       const after = new Map(idsIn({ instances }).filter(isConnection).map((id) => [id, valuesIn({ instances }, id)[id]!]));
       const touched = [...new Set([...before.keys(), ...after.keys()])].filter((id) => !sameConnection(before.get(id), after.get(id)))
         .map((id) => ({ id, values: after.has(id) ? { [id]: after.get(id)! } : {} }));
@@ -241,13 +234,12 @@ export function createSharedKeys(deps: SharedKeysDeps) {
       else hold(held);
     },
 
-    /** The keys this device has only while Home answers; known without Home, also after a restart. */
-    onlyFromHome(): string[] {
+    idsOnlyHomeHolds(): string[] {
       if (!homeElsewhere()) return [];
       const here = new Set([...own, ...(shared.exists() ? notHandedOver : [])].map(({ id }) => id));
       return keptOnHome.map(({ id }) => id).filter((id) => !here.has(id));
     },
-    withKeyAway,
+    connectionsMissingTheirKey,
     ofThisDevice: (): string[] => own.map(({ id }) => id),
   };
 }

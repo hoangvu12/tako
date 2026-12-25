@@ -1,6 +1,6 @@
 import type { ApiKeysStatus } from "../../../packages/shared/api-keys.ts";
 import type { BusyFlag } from "../routes/config.ts";
-import { changedInstanceIds, configFileProblem, configFromFile, engineLaunches, forgetKeysInFile, instanceConfigs, loadConfig, operatorGives, useSealedKeys, type AppConfig } from "../config.ts";
+import { changedInstanceIds, configFileProblem, configFromFile, engineLaunches, forgetKeysInFile, instanceConfigs, loadConfig, isSetByOperatorEnv, useSealedKeys, type AppConfig } from "../config.ts";
 import { setKeysAway } from "../keys-away.ts";
 import { createSharedKeys, itemsIn, type SharedKeysDeps } from "../home/keys.ts";
 import { connectionId, isConnection, keyIn, keyPath, withKeys, type KeyItem } from "../key-items.ts";
@@ -19,8 +19,7 @@ export interface ApiKeysDeps extends Pick<SharedKeysDeps, "dataDir" | "sealingKe
   reloadProviders(before: Record<string, unknown>): Promise<void>;
   showConfig(): void;
   drainQueuedSends(): void;
-  /** The desktop app may drop the keys it kept itself. */
-  sealed(): void;
+  desktopMayDropItsKeys(): void;
 }
 
 export function createApiKeys(deps: ApiKeysDeps) {
@@ -31,13 +30,12 @@ export function createApiKeys(deps: ApiKeysDeps) {
   let notSealed: KeyItem[] = [];
   let inUse = new Set<string>(), sealed = false, used = "[]";
 
-  /** Answers whether these are other keys than the ones in use. */
   function use(): boolean {
-    const items = [...notSealed, ...keys.inUse()], all = [...items, ...keys.withKeyAway()], before = used;
+    const items = [...notSealed, ...keys.inUse()], all = [...items, ...keys.connectionsMissingTheirKey()], before = used;
     used = JSON.stringify(all.map(({ id, values }) => [id, values]));
     useSealedKeys(all);
     inUse = new Set(items.map(({ id }) => id));
-    setKeysAway(keys.onlyFromHome().filter((id) => !inUse.has(id)));
+    setKeysAway(keys.idsOnlyHomeHolds().filter((id) => !inUse.has(id)));
     Object.assign(cfg, loadConfig());
     return used !== before;
   }
@@ -78,9 +76,9 @@ export function createApiKeys(deps: ApiKeysDeps) {
 
   function seal(): void {
     try {
-      keys.takeOver(inTheOpen());
+      keys.sealKeysFrom(inTheOpen());
       if (!configFileProblem()) forgetKeysInFile();
-      if (Object.keys(fromDesktop).length) deps.sealed();
+      if (Object.keys(fromDesktop).length) deps.desktopMayDropItsKeys();
       fromDesktop = {};
       notSealed = [];
       sealed = true;
@@ -96,7 +94,7 @@ export function createApiKeys(deps: ApiKeysDeps) {
   const homeElsewhere = () => { const { home, isHome } = deps.home(); return home !== null && !isHome; };
   const away = (): string[] => {
     const { reachable } = deps.home();
-    return keys.onlyFromHome().filter((id) => !reachable || !inUse.has(id));
+    return keys.idsOnlyHomeHolds().filter((id) => !reachable || !inUse.has(id));
   };
 
   let readVersion = "";
@@ -113,8 +111,8 @@ export function createApiKeys(deps: ApiKeysDeps) {
   const api = {
     doc: keys.doc,
     kept: keys.kept,
-    save: keys.save,
-    saveConnections: keys.saveConnections,
+    saveKeysAndReturnRest: keys.saveKeysAndReturnRest,
+    replaceConnections: keys.replaceConnections,
     use,
 
     start(): void {
@@ -133,14 +131,12 @@ export function createApiKeys(deps: ApiKeysDeps) {
       void readAgain().catch((error: unknown) => console.warn(`api keys: could not read Home's: ${(error as Error).message}`));
     },
 
-    /** False until the sealed keys were read once: a connection missing from the engines may still be among them. */
-    known: () => sealed,
+    sealedKeysRead: () => sealed,
 
-    /** This engine runs on a key only Home can give out, and Home can't be reached. */
-    engineWaits(instanceId: string): boolean {
+    engineNeedsKeyFromOfflineHome(instanceId: string): boolean {
       const onHome = away();
       if (onHome.includes(connectionId(instanceId))) return true;
-      const gone = onHome.filter((id) => !isConnection(id)).map((id): KeyItem => ({ id, values: { [keyPath(id)]: "on-home" }, at: 0, from: "" })).filter((item) => !operatorGives(item));
+      const gone = onHome.filter((id) => !isConnection(id)).map((id): KeyItem => ({ id, values: { [keyPath(id)]: "on-home" }, at: 0, from: "" })).filter((item) => !isSetByOperatorEnv(item));
       if (!gone.length) return false;
       const given = engineLaunches(instanceConfigs(withKeys(cfg, gone))), without = engineLaunches(instanceConfigs(withKeys(cfg, gone.map((item) => ({ ...item, values: { [keyPath(item.id)]: "" } })))));
       return changedInstanceIds(given, without).includes(instanceId);

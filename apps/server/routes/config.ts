@@ -76,7 +76,7 @@ export interface ConfigRouteDeps {
   reloadProviders(before: Record<string, unknown>): Promise<void>;
   broadcast(payload: Record<string, unknown>): void;
   drainQueuedSends(): void;
-  apiKeys: Pick<ApiKeys, "save" | "use">;
+  apiKeys: Pick<ApiKeys, "saveKeysAndReturnRest" | "use">;
   /** Opens API keys a remote app sealed for this server; a plain one comes only from this computer's own app. */
   sealer: CardSealer;
 }
@@ -245,7 +245,7 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         const merged = mergeOpenCodeProviderKeys(cfg, patch.opencodeGo.providerKeys);
         if (!merged.ok) return json(res, 400, { error: merged.error });
       }
-      const plain = await apiKeys.save(patch);
+      const plain = await apiKeys.saveKeysAndReturnRest(patch);
       if (patch.browserProfiles !== undefined) {
         // Revalidated: the awaits above let a turn claim a profile. No awaits from here through the save.
         const retained = new Set(patch.browserProfiles.map((profile) => profile.id));
@@ -289,7 +289,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         saveConfig(plain, { sharedServerMoved: patch.openaiCompat?.url !== undefined });
         configWriteCommitted = true;
         apiKeys.use();
-        // loadConfig prefers env over the file for credentials, so the env must follow the save.
         syncCredentialEnv(patch);
         Object.assign(cfg, loadConfig());
       } catch (error) {

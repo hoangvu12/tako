@@ -1,7 +1,7 @@
 import type { LiveKeySource, LiveSettings } from "../../packages/shared/wire.ts";
 import { saveConfig, syncCredentialEnv, type AppConfig } from "./config.ts";
 import type { ApiKeys } from "./host/api-keys.ts";
-import { KEY_IS_AWAY, keyIsAway } from "./keys-away.ts";
+import { KEY_IS_AWAY, anyKeyMustComeFromHome } from "./keys-away.ts";
 import { azureLiveEndpoint, LIVE_NEEDS_AZURE, LIVE_NEEDS_KEY, openAiLiveEndpoint, type LiveEndpoint } from "./live-call.ts";
 import { liveSavePatch, usableLiveKey, type LiveConfig as LiveConfigSection } from "./live-config.ts";
 
@@ -27,15 +27,15 @@ export function liveCallEndpoint(cfg: LiveConfig, env: NodeJS.ProcessEnv = proce
 
 export function liveSetupProblem(cfg: LiveConfig): string | null {
   const azure = cfg.live?.provider === "azure";
-  if (!liveCallKey(cfg) && keyIsAway("liveKey", "openai")) return KEY_IS_AWAY;
+  if (!liveCallKey(cfg) && anyKeyMustComeFromHome("liveKey", "openai")) return KEY_IS_AWAY;
   if (!liveCallKey(cfg)) return azure ? LIVE_NEEDS_AZURE : LIVE_NEEDS_KEY;
   return liveCallEndpoint(cfg) ? null : LIVE_NEEDS_AZURE;
 }
 
 /** The environment follows the save, as for PUT /api/config: loadConfig prefers it over the file. */
-export async function saveLiveSettings(cfg: Pick<AppConfig, "live">, patch: LiveConfigSection, keys: Pick<ApiKeys, "save" | "use">): Promise<void> {
+export async function saveLiveSettings(cfg: Pick<AppConfig, "live">, patch: LiveConfigSection, keys: Pick<ApiKeys, "saveKeysAndReturnRest" | "use">): Promise<void> {
   const live = liveSavePatch(cfg.live, patch);
-  saveConfig(await keys.save({ live }));
+  saveConfig(await keys.saveKeysAndReturnRest({ live }));
   keys.use();
   syncCredentialEnv({ live });
 }

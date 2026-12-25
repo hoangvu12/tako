@@ -650,7 +650,6 @@ export function loadConfig(): AppConfig {
   const file: AppConfig = structuredClone(storedConfig.read() ?? {});
   if (sealedKeys.some(({ id }) => isConnection(id)) && !Object.keys(file.instances ?? {}).length) file.instances = persistableInstanceConfigs({});
   const cfg = withKeys(file, sealedKeys);
-  // Env wins over the file for every credential: the desktop shell injects them as env at spawn.
   for (const [name, env] of [["mistral", "MISTRAL_API_KEY"], ["cerebras", "CEREBRAS_API_KEY"], ["groq", "DUSK_GROQ_API_KEY"], ["meta", "DUSK_META_API_KEY"],
     ["deepseek", "DUSK_DEEPSEEK_API_KEY"], ["greenference", "DUSK_GREENFERENCE_API_KEY"], ["xai", "XAI_API_KEY"]] as const) {
     cfg[name] = { ...cfg[name], ...(process.env[env] !== undefined ? { key: process.env[env] } : {}) };
@@ -708,7 +707,6 @@ export function syncCredentialEnv(patch: Partial<Omit<AppConfig, "threads" | "ne
 
 let setByOperator: Set<string> | null = null;
 
-/** The keys that live sealed, for loadConfig and the environment. A variable the operator set stays theirs. */
 export function useSealedKeys(items: readonly KeyItem[]): void {
   setByOperator ??= new Set(credentialEnv({}).flatMap(([, name]) => (process.env[name] === undefined ? [] : [name])));
   const before = credentialEnv(withKeys({}, sealedKeys)), after = credentialEnv(withKeys({}, items));
@@ -720,8 +718,7 @@ export function useSealedKeys(items: readonly KeyItem[]): void {
   });
 }
 
-/** The operator gives this device this key in its environment. */
-export const operatorGives = (item: KeyItem): boolean =>
+export const isSetByOperatorEnv = (item: KeyItem): boolean =>
   credentialEnv(withKeys({}, [item])).some(([value, name]) => value !== undefined && setByOperator?.has(name));
 
 function credentialEnv(patch: Partial<Omit<AppConfig, "threads" | "newBots">>): Array<[value: string | undefined, name: string]> {

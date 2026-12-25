@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { z } from "zod";
 import type { json as sendJson } from "../harness/http.ts";
-import { KEY_IS_AWAY, keyIsAway } from "../keys-away.ts";
+import { KEY_IS_AWAY, anyKeyMustComeFromHome } from "../keys-away.ts";
 import type { ServiceCredential } from "../service-credentials.ts";
 import { costLine, createResearchClient, RESEARCH_ID, RESEARCH_SEARCH_MAX, type ResearchClient } from "../research.ts";
 import {
@@ -133,13 +133,13 @@ export function createXResearchInternalRoutes(deps: XResearchDeps) {
     const action = prefix ? ctx.path.slice(prefix.length) : "";
     if (!prefix || !(prefix === X_PREFIX ? X_ACTIONS : RESEARCH_ACTIONS).has(action)) return PASS;
     const credential = deps.credential();
-    if (!credential && prefix === RESEARCH_PREFIX && action === "web-search-many") return void ctx.json(ctx.res, 200, { message: keyIsAway("treg") ? KEY_IS_AWAY : WEB_SEARCH_NOT_CONFIGURED });
-    if (!credential && prefix === RESEARCH_PREFIX) return void ctx.json(ctx.res, 403, { error: keyIsAway("treg") ? KEY_IS_AWAY : X_MESSAGES.noKey });
+    if (!credential && prefix === RESEARCH_PREFIX && action === "web-search-many") return void ctx.json(ctx.res, 200, { message: anyKeyMustComeFromHome("treg") ? KEY_IS_AWAY : WEB_SEARCH_NOT_CONFIGURED });
+    if (!credential && prefix === RESEARCH_PREFIX) return void ctx.json(ctx.res, 403, { error: anyKeyMustComeFromHome("treg") ? KEY_IS_AWAY : X_MESSAGES.noKey });
     if (!deps.botEnabled(ctx.botId)) return void ctx.json(ctx.res, 403, { error: X_MESSAGES.botOff });
     const body = await ctx.readBody();
     try {
       if (prefix === X_PREFIX) return void ctx.json(ctx.res, 200, await run(action, body, xClientFor(credential, { botId: ctx.botId, ...(ctx.threadId ? { threadId: ctx.threadId } : {}) })));
-      if (!credential) return void ctx.json(ctx.res, 403, { error: keyIsAway("treg") ? KEY_IS_AWAY : X_MESSAGES.noKey });
+      if (!credential) return void ctx.json(ctx.res, 403, { error: anyKeyMustComeFromHome("treg") ? KEY_IS_AWAY : X_MESSAGES.noKey });
       if (action === "web-search-many") return void ctx.json(ctx.res, 200, await webSearchMany(body, researchClientFor(credential),
         { store: searches, credential: createHash("sha256").update(JSON.stringify(credential)).digest("hex") }));
       ctx.json(ctx.res, 200, await research(action, body, researchClientFor(credential)));

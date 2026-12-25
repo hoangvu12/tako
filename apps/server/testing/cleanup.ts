@@ -1,6 +1,7 @@
 // Teardown primitives for suites that spawn a real process against a throwaway home.
 import type { ChildProcess } from "node:child_process";
 import { rmSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 /** How long a SIGKILLed child gets to report its exit before the wait gives up and says so. */
 const KILL_WAIT_MS = 10_000;
@@ -49,6 +50,9 @@ export function waitForExit(
   });
 }
 
+/** Beside the data folder, in a folder of its own: the server refuses a sealing key inside its data or in a folder of another user. */
+export const fixtureSealingKeyFile = (dataDir: string): string => join(`${dataDir}.keys`, "saved-secrets.key");
+
 /** A just-killed child lets go of its files a beat later, and rmSync's maxRetries misses EACCES/EPERM on
  * the directory itself: retry briefly, then warn and leave it. */
 export async function removeTempDir(dir: string): Promise<void> {
@@ -56,7 +60,7 @@ export async function removeTempDir(dir: string): Promise<void> {
   for (let i = 0; i < 20; i++) {
     try {
       rmSync(dir, { recursive: true, force: true });
-      rmSync(`${dir}.keys`, { recursive: true, force: true });
+      rmSync(dirname(fixtureSealingKeyFile(dir)), { recursive: true, force: true });
       return;
     } catch (error) {
       lastError = error;

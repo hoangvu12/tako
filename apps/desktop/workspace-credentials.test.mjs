@@ -1,12 +1,12 @@
 import { expect, it } from "vite-plus/test";
 
-import { apiKeyPatch, apiKeysToSeal, withoutApiKeys } from "./workspace-credentials.mjs";
+import { apiKeyPatch, sealMessageFor, withoutApiKeys } from "./workspace-credentials.mjs";
 
 const SAVED = { xaiApiKey: "xai-secret", openaiLiveKey: "live-secret", opencodeGoApiKey: "ocg-secret", savedSecretsKey: "sealing-key", ttsKey: "" };
 
 it("hands the server the API keys kept here, by setting, and nothing else", () => {
-  expect(apiKeysToSeal(SAVED)?.keys).toEqual({ "xai.key": "xai-secret", "live.key": "live-secret", "opencodeGo.apiKey": "ocg-secret" });
-  expect(apiKeysToSeal({ savedSecretsKey: "sealing-key" })).toBeNull();
+  expect(sealMessageFor(SAVED)?.keys).toEqual({ "xai.key": "xai-secret", "live.key": "live-secret", "opencodeGo.apiKey": "ocg-secret" });
+  expect(sealMessageFor({ savedSecretsKey: "sealing-key" })).toBeNull();
 });
 
 it("drops only the API keys once they are sealed", () => {
