@@ -3339,6 +3339,15 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(await instance.snapshot()).toMatchObject({ state: "unavailable" });
   });
 
+  it.skipIf(process.platform === "win32")("tells the person to install their own Codex when none answers on this computer", async () => {
+    writeFileSync(join(scratch, "codex"), "#!/bin/sh\nexit 127\n", { mode: 0o755 });
+    registerPathDir(scratch);
+    try {
+      instance = await CodexDriver.create({ instanceId: "codex-none", displayName: undefined, environment: {}, enabled: true, config: { cli: "codex", fullAuto: false } });
+      expect(await instance.snapshot()).toMatchObject({ state: "unavailable", reason: "Tako can't find Codex on this computer. Install your own copy with npm install -g @openai/codex, then check again." });
+    } finally { resetPathCacheForTests(); }
+  });
+
   it("counts an API-key login as signed in", async () => {
     await create({ mode: "api-key-configured" });
     await expect(instance.snapshot()).resolves.toMatchObject({
