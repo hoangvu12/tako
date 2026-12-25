@@ -25,7 +25,7 @@ export const SITE_ICON_SIZE = 96;
 const MAX_PAGE = 512 * 1024, MAX_ICON = 1024 * 1024, MAX_HOPS = 3, TIMEOUT_MS = 8_000, DEADLINE_MS = 20_000;
 const MAX_PIXELS = 16e6, MAX_SIDE = 8192;
 const FOUND_FOR = 30 * 864e5, MISSING_FOR = 864e5;
-const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+export const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 export function normalizeSiteDomain(value: unknown): string | null {
   const domain = String(value ?? "").trim().toLowerCase().replace(/\.$/, "");
@@ -117,7 +117,7 @@ export function rasterInfo(bytes: Buffer): Raster | null {
   return { mime, width, height, bytes };
 }
 
-function pngChunk(type: string, data: Buffer): Buffer {
+export function pngChunk(type: string, data: Buffer): Buffer {
   const head = Buffer.alloc(8);
   head.writeUInt32BE(data.length, 0);
   head.write(type, 4, "latin1");

@@ -8,6 +8,7 @@ import { COMPUTER_USE_STOPPED, createDesktopCommands } from "../../../desktop/de
 import { newSecret, openBrowsers, saveAddress } from "../../browser/open-browser/address.ts";
 import { createDeviceBrowser } from "../../browser/open-browser/device-browser.ts";
 import { createDesktopApp, type ParentPort } from "../../desktop-app.ts";
+import { rasterInfo } from "../../site-icons.ts";
 import { computerApp } from "./computer-app.ts";
 import { startDeviceControl, type DeviceBrowser } from "./device-control.ts";
 
@@ -89,6 +90,15 @@ describe("the picture on the chat's card", () => {
     expect(JSON.parse(asked.at(-1)!)).toEqual({ tool: "desktop_screenshot", arguments: { screen: 0 } });
     cancelDebugging([OPEN.chat]);
     expect(await control.picture("pc", OPEN)).toBeNull();
+  });
+
+  it("shows a window without the invisible edge that the bot's own screenshot of it has", async () => {
+    const { control } = device(null);
+    await control.allow("pc", BOT.id, OPEN.chat, "chat");
+    const ofTheWindow = { ...OPEN, tool: "desktop_observe", arguments: { command: "screenshot", window_id: "w-1" } };
+    expect(await control.call("pc", ofTheWindow, signal)).toMatchObject({ content: [{ text: expect.stringContaining('"width":15,"height":8') }, { type: "image" }] });
+    const taken = await control.picture("pc", OPEN), takenLater = await control.picture("pc", OPEN);
+    expect([taken, takenLater].map((small) => rasterInfo(Buffer.from(small!.replace("small ", ""), "base64")))).toMatchObject([{ width: 1, height: 1 }, { width: 1, height: 1 }]);
   });
 });
 
