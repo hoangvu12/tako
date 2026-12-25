@@ -177,7 +177,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
           hasOwn(entry.pending, "approvalMode") &&
           isAbortError(caught);
         if (supersededApproval) {
-          const { approvalMode: _mode, acknowledgeLocalAuto: _ack, applyToAllThreads: _all, ...unsaved } = patch;
+          const { approvalMode: _mode, applyToAllThreads: _all, ...unsaved } = patch;
           entry.pending = { ...unsaved, ...entry.sentLeaving, ...entry.pending };
           return;
         }
