@@ -352,6 +352,7 @@ export class AppMessageRate {
     const entry = { at: now, ...(sendId ? { sendId } : {}) };
     recent.push(entry);
     this.sent.set(key, recent);
+    if (this.sent.size > 2_000) for (const [other, list] of this.sent) if (!list.some(({ at }) => now - at < this.windowMs)) this.sent.delete(other);
     return {
       release: () => {
         const list = this.sent.get(key);
