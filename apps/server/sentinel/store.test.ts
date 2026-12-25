@@ -78,12 +78,12 @@ describe("sentinel issue store", () => {
     expect(readState(dir)).toEqual(emptyState());
     expect([...readIssues(dir).keys()]).toEqual(["cost:1"]);
     // the right version with a field of the wrong shape would fail every scan
-    for (const damaged of [{ seen: null }, { logs: [] }, { seen: [] }, { lastScanAt: "x" }, { fingerprint: 1 }]) {
+    for (const damaged of [{ seen: null }, { logs: [] }, { seen: [] }, { running: null }, { lastScanAt: "x" }, { fingerprint: 1 }]) {
       writeFileSync(join(dir, STATE_FILE), JSON.stringify({ ...emptyState(), lastScanAt: 5, ...damaged }));
       expect(readState(dir)).toEqual(emptyState());
     }
     // 1e309 parses to Infinity: no finite scan window can start there
-    for (const damaged of ["null", "[]", "1", `{"version":${STATE_VERSION},"lastScanAt":1e309,"fingerprint":null,"logs":{},"seen":{}}`]) {
+    for (const damaged of ["null", "[]", "1", `{"version":${STATE_VERSION},"lastScanAt":1e309,"fingerprint":null,"logs":{},"running":[],"seen":{}}`]) {
       writeFileSync(join(dir, STATE_FILE), damaged);
       expect(readState(dir)).toEqual(emptyState());
     }

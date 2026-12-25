@@ -9,6 +9,7 @@ import { createRoutineEvents, withEvents, type RoutineEventsDeps } from "../rout
 import { createRoutineProbes, withProbes } from "../routine-probe.ts";
 import { saveScriptOutput } from "../routine-save.ts";
 import { runCheckScript, scriptRunOptions } from "../routine-script.ts";
+import type { RunHold } from "../routine-outcomes.ts";
 import { useFreeReruns } from "../routine-quiet.ts";
 import { nextOccurrence } from "../routine-schedules.ts";
 import { createRoutineSelfCap } from "../routine-self-cap.ts";
@@ -170,10 +171,10 @@ export function createRoutineHost(deps: RoutineHostDeps) {
       return started;
     },
     /** Why a run may not start for the allowance, or null: a free re-run always may. */
-    allowanceHeld(run: Pick<RoutineRun, "id">, language: string | undefined): string | null {
+    allowanceHeld(run: Pick<RoutineRun, "id">, language: string | undefined): RunHold | null {
       const held = isFree(run.id) ? null : allowance.held(language);
       if (held && !isSkipped(run.id)) { skipped = [...skipped, run.id].slice(-FREE_KEPT); saveIds(join(deps.dataDir, SKIPPED_FILE), skipped); }
-      return held;
+      return held ? { error: held, weeklyLimit: true } : null;
     },
     /** A run the weekly limit skipped: it posts no card, raises no alert and counts as seen. */
     limitSkipped: isSkipped,

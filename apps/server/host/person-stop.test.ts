@@ -1,9 +1,13 @@
-import { describe, expect, it } from "vite-plus/test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
 
+import { RoutineManager } from "../routines.ts";
 import type { Message } from "../store.ts";
 import { createPersonStop, type PersonStopDeps, type TypedStop } from "./person-stop.ts";
 
-function world(over: { working?: string[]; asking?: boolean; threads?: string[]; jobRuns?: boolean } = {}) {
+function world(over: { working?: string[]; asking?: boolean; threads?: string[]; jobRuns?: boolean; routines?: RoutineManager } = {}) {
   const rows: Partial<Message>[] = [], stopped: string[] = [], workersStopped: string[] = [];
   const stop = createPersonStop({
     store: {
@@ -11,7 +15,7 @@ function world(over: { working?: string[]; asking?: boolean; threads?: string[];
       bot: () => ({ name: "Ada" }), botByThread: () => undefined, taskByThread: () => undefined,
       tasks: () => (over.threads ?? ["t", "other"]).map((threadId) => ({ threadId })),
     } as unknown as PersonStopDeps["store"],
-    routines: () => null, handoffs: () => ({ stoppedByPerson: () => {} }) as never, interruptDirectThread: async (_botId, threadId) => { stopped.push(threadId); },
+    routines: () => over.routines ?? null, handoffs: () => ({ stoppedByPerson: () => {} }) as never, interruptDirectThread: async (_botId, threadId) => { stopped.push(threadId); },
     clearUnattended: () => {}, markStopped: () => {}, stopGoal: () => {}, stopRunningJob: () => over.jobRuns === true,
     working: (_botId, threadId) => (over.working ?? []).includes(threadId), asking: () => over.asking === true, language: () => undefined,
     stopWorkers: async (_botId, threadId) => { workersStopped.push(threadId); },
@@ -118,11 +122,22 @@ describe("Stop means stop everything the request started", () => {
 });
 
 describe("a Stop on a routine's run", () => {
+  it("cancels the run in that thread while another run of the same bot goes on", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tako-person-stop-"));
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+    let threads = 0;
+    const manager = new RoutineManager({ file: join(dir, "routines.json"), botState: () => "ready", createTask: () => ({ threadId: `t${++threads}` }), startTurn: async () => {} });
+    for (const name of ["First", "Second"]) manager.runNow(manager.create({ name, prompt: "Work.", botId: "b", schedule: { type: "daily", time: "09:00", weekdays: [] } }).id);
+    await manager.tick();
+    await world({ working: ["t1", "t2"], routines: manager }).stop.stopThreadForPerson("b", "t2");
+    expect(manager.listRuns().map((run) => [run.threadId, run.status]).sort()).toEqual([["t1", "running"], ["t2", "cancelled"]]);
+  });
+
   it("gives the routine's thread the Stop grace too, so a run whose engine never confirms still frees the chat", async () => {
     const graced: string[] = [], cancelled: string[] = [];
     const stop = createPersonStop({
       store: { appendMessage: () => ({}) as Message, bot: () => ({ name: "Ada" }), botByThread: () => undefined, taskByThread: () => undefined, tasks: () => [] } as unknown as PersonStopDeps["store"],
-      routines: () => ({ activeBotRunForBot: () => ({ id: "run-1", threadId: "t" }), cancelRun: async (id: string) => { cancelled.push(id); } }) as never,
+      routines: () => ({ activeBotRunInThread: () => ({ id: "run-1", threadId: "t" }), cancelRun: async (id: string) => { cancelled.push(id); } }) as never,
       handoffs: () => ({ stoppedByPerson: () => {} }) as never, interruptDirectThread: async () => {}, clearUnattended: () => {}, markStopped: () => {}, stopGoal: () => {}, stopRunningJob: () => false,
       stopGrace: (threadId) => { graced.push(threadId); }, working: () => true, asking: () => false, language: () => undefined,
     });

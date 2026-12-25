@@ -47,6 +47,8 @@ describe("a script check's save_to", () => {
     mkdirSync(workspace, { recursive: true });
     symlinkSync(outside, join(workspace, "out"));
     expect(saveScriptOutput(workspace, "out/x.md", "secret")).toMatch(/outside/);
+    expect(saveScriptOutput(workspace, "out/new/x.md", "secret")).toMatch(/outside/);
+    expect(existsSync(join(outside, "new"))).toBe(false);
     writeFileSync(join(outside, "target.md"), "keep");
     symlinkSync(join(outside, "target.md"), join(workspace, "link.md"));
     expect(saveScriptOutput(workspace, "link.md", "overwrite")).toMatch(/plain file/);
