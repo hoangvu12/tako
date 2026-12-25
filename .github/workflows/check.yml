@@ -26,7 +26,7 @@ on:
       os:
         description: Runner to use
         type: choice
-        options: [ubuntu-24.04, windows-latest]
+        options: [ubuntu-24.04, ubuntu-24.04-arm, windows-latest]
         default: ubuntu-24.04
 
 permissions:
