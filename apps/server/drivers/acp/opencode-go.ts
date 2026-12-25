@@ -1,4 +1,5 @@
 // OpenCode over ACP; Zen, Go, OpenRouter and local providers are models it discovers, not separate drivers.
+import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -240,7 +241,8 @@ function refreshOpenCodeModelCache(cli: string, environment: Record<string, stri
 }
 
 function accountKey(cli: string, env: Record<string, string | undefined>): string {
-  return JSON.stringify([cli, opencodeConfigDir(env), storedAuthPaths(env), ["OPENCODE_API_KEY", ...OPENCODE_PROVIDER_ENV].map((key) => env[key] ?? "")]);
+  const logins = ["OPENCODE_API_KEY", "OPENCODE_AUTH_CONTENT", ...OPENCODE_PROVIDER_ENV].map((key) => env[key] ?? "");
+  return createHash("sha256").update(JSON.stringify([cli, opencodeConfigDir(env), storedAuthPaths(env), logins])).digest("hex");
 }
 
 function sameModelIds(left: ModelCatalog | undefined, right: ModelCatalog): boolean {

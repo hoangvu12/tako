@@ -136,6 +136,14 @@ describe("OpenCode Refresh", () => {
     expect(openCodeSpawnFingerprint(theirs.env, FAKE_CLI)).toBe(before);
   });
 
+  it.each(["OPENCODE_AUTH_CONTENT", "OPENCODE_API_KEY"])("keeps two logins given by %s apart in the same folders", async (name) => {
+    const { env } = home(STALE, STALE);
+    const nothing = async () => ({ default: "", options: [] });
+    await discoverOpenCodeModels({ ...env, [name]: '{"openrouter":{"key":"one"}}' }, FAKE_CLI);
+    expect(await canRunOpenCode({ ...env, [name]: '{"openrouter":{"key":"one"}}' }, FAKE_CLI, nothing)).toBe(true);
+    expect(await canRunOpenCode({ ...env, [name]: '{"openrouter":{"key":"two"}}' }, FAKE_CLI, nothing)).toBe(false);
+  });
+
   it("runs a newly offered model on the turn right after the refresh", async () => {
     const { env, upstream } = home(STALE, STALE);
     const { instance, run } = await start("opencode-refresh-turn", env);
