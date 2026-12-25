@@ -17,7 +17,8 @@ export function avatarLook(bot: AvatarBot): string {
   return [bot.id, bot.avatarUrl ?? "", bot.avatarCrop ?? "", bot.avatarZoom ?? "", bot.avatarFocusX ?? "", bot.avatarFocusY ?? "", bot.color, bot.look ?? "", bot.takoBody ?? "", bot.mascotFaceColor ?? ""].join("|");
 }
 
-export function mascotSvg(bot: AvatarBot, size = NOTIFICATION_AVATAR_PX): string {
+export function mascotSvg(bot: AvatarBot): string {
+  const size = NOTIFICATION_AVATAR_PX;
   const mark = renderToStaticMarkup(createElement(BotAvatar, { bot: { ...bot, avatarUrl: null }, size, animated: false }));
   const inner = mark.match(/<svg[\s\S]*<\/svg>/)?.[0];
   if (!inner) return "";
@@ -29,7 +30,6 @@ export function mascotSvg(bot: AvatarBot, size = NOTIFICATION_AVATAR_PX): string
 }
 
 function fitMascotSvg(svg: string): string {
-  if (typeof document === "undefined" || !svg) return svg;
   const host = document.createElement("div");
   host.style.cssText = "position:fixed;left:-10000px;top:0;visibility:hidden";
   host.innerHTML = svg;
@@ -48,11 +48,6 @@ function fitMascotSvg(svg: string): string {
   } finally {
     host.remove();
   }
-}
-
-async function bitmapOf(blob: Blob): Promise<CanvasImageSource | null> {
-  if (typeof createImageBitmap === "function") return await createImageBitmap(blob).catch(() => null);
-  return null;
 }
 
 async function imageOf(svg: string): Promise<CanvasImageSource | null> {
@@ -75,22 +70,22 @@ export async function drawNotificationAvatar(bot: AvatarBot): Promise<string | n
   const context = canvas.getContext("2d");
   if (!context) return null;
   const { avatarUrl } = botAvatarProfile(bot);
-  let photo: CanvasImageSource | null = null;
+  let photo: ImageBitmap | null = null;
   if (avatarUrl) {
     try {
       const response = await fetch(avatarUrl, { signal: AbortSignal.timeout(15_000) });
-      if (response.ok) photo = await bitmapOf(await response.blob());
+      if (response.ok) photo = await createImageBitmap(await response.blob());
     } catch { photo = null; }
   }
-  if (photo && "width" in photo && typeof photo.width === "number" && typeof photo.height === "number" && photo.width > 0) {
-    const width = photo.width, height = photo.height as number;
+  if (photo) {
+    const { width, height } = photo;
     const zoom = clampAvatarZoom(bot.avatarZoom ?? 1);
     const cover = Math.max(size / width, size / height) * zoom;
     const fx = clampAvatarFocus(bot.avatarFocusX ?? 0.5), fy = clampAvatarFocus(bot.avatarFocusY ?? 0.5);
     const drawnW = width * cover, drawnH = height * cover;
     context.drawImage(photo, (size - drawnW) * fx, (size - drawnH) * fy, drawnW, drawnH);
   } else {
-    const svg = fitMascotSvg(mascotSvg(bot, size));
+    const svg = fitMascotSvg(mascotSvg(bot));
     const image = svg ? await imageOf(svg) : null;
     if (!image) return null;
     context.drawImage(image, 0, 0, size, size);

@@ -48,7 +48,6 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
   useNativeBar(BAR_RANK.chat, leaving || split ? null : "none", {});
   const pressedAt = useRef(-Infinity);
   const glass = usePlatform().glass;
-  const more = !glass;
   const chatRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const chat = chatRef.current;
@@ -64,7 +63,7 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
       <nav
         aria-label={t("mobile.chat.nav", { name })}
         data-glass-nav=""
-        className={`pointer-events-none absolute inset-x-0 top-0 z-30 grid items-center gap-2 px-4 pt-[var(--m-safe-top)] ${more ? "grid-cols-[minmax(44px,1fr)_minmax(0,auto)_minmax(96px,1fr)]" : "grid-cols-[1fr_auto_1fr]"}`}
+        className={`pointer-events-none absolute inset-x-0 top-0 z-30 grid items-center gap-2 px-4 pt-[var(--m-safe-top)] ${!glass ? "grid-cols-[minmax(44px,1fr)_minmax(0,auto)_minmax(96px,1fr)]" : "grid-cols-[1fr_auto_1fr]"}`}
       >
         {split ? <span aria-hidden /> : (
           <RoundButton floating glass data-glass="back" label={t("mobile.chat.back")} onClick={onBack} className="pointer-events-auto">
@@ -72,7 +71,7 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
           </RoundButton>
         )}
         <div ref={pillAnchor} className="relative flex min-w-0 justify-center">
-          {crumb && !glass && bot ? (
+          {crumb && !glass ? (
             <div data-glass="title" data-phone-crumb-pill="" className="m-glass pointer-events-auto flex h-11 min-w-0 max-w-[calc(100vw-136px)] items-center rounded-full text-ink">
               <button
                 type="button"
@@ -113,11 +112,11 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
             <span data-glass-name="" className="min-w-0 truncate text-[17px] font-medium">{crumb ? `${name} \u203a ${crumb}` : name}</span>
           </button>
           )}
-          {bot && crumb && !glass && <ConversationSwitcher bot={bot} open={switching} onClose={closeSwitcher} anchor={pillAnchor} />}
+          {crumb && !glass && <ConversationSwitcher bot={bot} open={switching} onClose={closeSwitcher} anchor={pillAnchor} />}
           <ConnectionPill notice={linkNotice} trying={link.trying} onRetry={link.retry} testId="mobile-chat-cloud-status" className="absolute top-[calc(100%+8px)] h-8 px-3" />
         </div>
         <div className="flex justify-end gap-2">
-          {more && bot && <PhoneChatMenu bot={bot} />}
+          {!glass && <PhoneChatMenu bot={bot} />}
           <RoundButton floating glass data-glass="right" label={live ? `${t("mobile.chat.computer")}, ${t("place.live")}` : t("mobile.chat.computer")} onClick={() => onComputer(Boolean(using))} className="pointer-events-auto">
             <Monitor size={19} strokeWidth={1.8} />
             {live && <span aria-hidden data-glass-live="" className="absolute right-2.5 top-2.5 size-2 rounded-full bg-success" />}

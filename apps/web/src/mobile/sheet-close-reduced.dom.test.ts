@@ -11,7 +11,6 @@ let root: Root;
 let host: HTMLDivElement;
 let frames: FrameRequestCallback[];
 let runs: Array<{ el: Element; frames: Keyframe[]; animation: { onfinish: (() => void) | null } }>;
-let drawn: string;
 
 function render(open: boolean) {
   act(() => root.render(createElement(Sheet, { open, onClose: () => {}, title: "settings", children: createElement("p", null, "rows") })));
@@ -24,11 +23,10 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce"), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
   frames = [];
   runs = [];
-  drawn = "none";
   vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { frames.push(fn); return frames.length; });
   vi.stubGlobal("cancelAnimationFrame", () => {});
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ height: HEIGHT, width: 390, top: 0, left: 0, right: 390, bottom: HEIGHT, x: 0, y: 0, toJSON() {} } as DOMRect);
-  vi.spyOn(window, "getComputedStyle").mockImplementation(() => ({ transform: drawn, getPropertyValue: () => "" }) as unknown as CSSStyleDeclaration);
+  vi.spyOn(window, "getComputedStyle").mockImplementation(() => ({ transform: "none", getPropertyValue: () => "" }) as unknown as CSSStyleDeclaration);
   vi.spyOn(HTMLElement.prototype, "animate").mockImplementation(function (this: Element, keyframes) {
     const animation = { commitStyles() {}, cancel() {}, onfinish: null };
     runs.push({ el: this, frames: keyframes as Keyframe[], animation });

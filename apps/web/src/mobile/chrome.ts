@@ -28,7 +28,7 @@ let queued = false;
 let covered = false;
 let homeBarShown = false;
 let homeBarMeasure = 0;
-let stopWatching: (() => void) | null = null;
+let watching = false;
 
 function top(): Owner | null {
   let best: Owner | null = null;
@@ -97,7 +97,7 @@ export function resendBar(): void {
   publish();
 }
 
-function watch(target: MobileChrome): () => void {
+function watch(target: MobileChrome): void {
   let frame = 0;
   const check = () => {
     frame = 0;
@@ -105,13 +105,10 @@ function watch(target: MobileChrome): () => void {
     if (next !== covered) { covered = next; publish(); }
   };
   const later = () => { if (!frame) frame = requestAnimationFrame(check); };
-  const onResize = () => { if (homeBarShown) scheduleHomeBarMeasure(); };
-  const observer = new MutationObserver(later);
-  observer.observe(document.body, { childList: true, subtree: true });
-  window.addEventListener("resize", onResize);
-  const stopPress = target.onBarPress((id) => top()?.press(id));
-  const stopPictures = target.onPictureTaken((key) => { taken.add(key); for (const listener of pictureListeners) listener(); });
-  return () => { observer.disconnect(); window.removeEventListener("resize", onResize); cancelAnimationFrame(frame); cancelAnimationFrame(homeBarMeasure); stopPress(); stopPictures(); };
+  new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener("resize", () => { if (homeBarShown) scheduleHomeBarMeasure(); });
+  target.onBarPress((id) => top()?.press(id));
+  target.onPictureTaken((key) => { taken.add(key); for (const listener of pictureListeners) listener(); });
 }
 
 export function useNativeBar(rank: number, config: OwnerBar | null, handlers: Record<string, () => void>): boolean {
@@ -123,7 +120,7 @@ export function useNativeBar(rank: number, config: OwnerBar | null, handlers: Re
   useEffect(() => {
     if (!target || !json) return;
     chrome = target;
-    stopWatching ??= watch(target);
+    if (!watching) { watching = true; watch(target); }
     owners.set(key.current, { rank, config: JSON.parse(json) as OwnerBar, press: (id) => latest.current[id]?.() });
     covered = isCovered();
     publish();

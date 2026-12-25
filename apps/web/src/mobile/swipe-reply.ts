@@ -51,7 +51,7 @@ export function replyRowAt(target: EventTarget | null, x: number): HTMLElement |
 function anchorFor(row: HTMLElement): { restX: number; y: number } {
   const bubble = (row.querySelector<HTMLElement>("[data-chat-bubble]") ?? row).getBoundingClientRect();
   const restX = bubble.left - ICON / 2 - 6;
-  const viewH = typeof window === "undefined" ? 0 : window.innerHeight;
+  const viewH = window.innerHeight;
   const visTop = viewH > 220 ? Math.max(bubble.top, 88) : bubble.top;
   const visBottom = viewH > 220 ? Math.min(bubble.bottom, viewH - 104) : bubble.bottom;
   const y = bubble.height > 0 && visBottom > visTop
@@ -177,9 +177,9 @@ export function installSwipeReply(chat: HTMLElement, glass?: GlassBridge): () =>
         nativeBadge(null, instant || prefersReducedMotion());
       } else if (instantRelease) {
         leaving?.remove();
-      } else {
-        const fade = leaving?.animate([{ opacity: leaving.style.opacity, scale: leaving.style.scale, translate: leaving.style.translate }, { opacity: 0, scale: 0.2, translate: "0 0" }], { duration: 300, easing: "ease-out" });
-        if (fade) fade.onfinish = () => leaving?.remove(); else leaving?.remove();
+      } else if (leaving) {
+        const fade = leaving.animate([{ opacity: leaving.style.opacity, scale: leaving.style.scale, translate: leaving.style.translate }, { opacity: 0, scale: 0.2, translate: "0 0" }], { duration: 300, easing: "ease-out" });
+        fade.onfinish = () => leaving.remove();
       }
       if (armed) {
         const button = replyButton(row);

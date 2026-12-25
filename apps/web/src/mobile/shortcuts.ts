@@ -3,6 +3,7 @@ import { askForCall } from "@/lib/call";
 import { offerComposerFiles } from "@/lib/composer-offers";
 import { appendComposerDraft } from "@/lib/drafts";
 import { t } from "@/lib/i18n";
+import type { LocaleKey } from "@/locales";
 import { systemDialogs } from "@/lib/system-dialog";
 import type { Action, AppState } from "@/state/store";
 import type { MobileConnectionRecord } from "../../../../packages/shared/mobile-link";
@@ -118,6 +119,11 @@ export function useShortcuts({ platform, state, dispatch, place, connections, lo
 
   const run = useCallback((action: ShortcutAction) => {
     const { state: now, environment: here, connections: linked } = latest.current;
+    const explain = (key: LocaleKey) => {
+      const message = t(key);
+      dispatch({ type: "error", message });
+      void systemDialogs()?.alert({ title: message, confirmLabel: t("common.ok"), singleAction: true, tone: "neutral" });
+    };
     if (action.kind === "share" && !action.place) {
       const bot = shareBot(now.bots);
       if (!bot) return;
@@ -129,21 +135,13 @@ export function useShortcuts({ platform, state, dispatch, place, connections, lo
       const elsewhere = action === held ? undefined : linked.find((one) => one.environmentId === action.place);
       if (elsewhere) {
         if (hold(action)) void switchTo(elsewhere.id);
-        else {
-          const message = t("mobile.shortcut.handoffFailed");
-          dispatch({ type: "error", message });
-          void systemDialogs()?.alert({ title: message, confirmLabel: t("common.ok"), singleAction: true, tone: "neutral" });
-        }
+        else explain("mobile.shortcut.handoffFailed");
       }
       return;
     }
     const bot = now.bots.find((one) => one.id === action.botId);
     if (!bot) {
-      if (action.kind === "share") {
-        const message = t("mobile.share.botUnavailable");
-        dispatch({ type: "error", message });
-        void systemDialogs()?.alert({ title: message, confirmLabel: t("common.ok"), singleAction: true, tone: "neutral" });
-      }
+      if (action.kind === "share") explain("mobile.share.botUnavailable");
       return;
     }
     openChat(bot.id);

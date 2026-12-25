@@ -6,28 +6,28 @@ export function composerHandoff(now: () => number = () => performance.now()) {
   let wanted = false;
   let askedAt = 0;
   let confirmed = false;
-  let refused: string | null = null;
+  let refused = false;
   return {
     want(next: boolean): void {
       if (next === wanted) return;
       wanted = next;
       confirmed = false;
-      refused = null;
+      refused = false;
       askedAt = now();
     },
     ack(answer: ComposerAck): void {
       if (!wanted || refused) return;
       if (answer.shown) confirmed = true;
-      else { confirmed = false; refused = answer.reason ?? "not drawn"; }
+      else { confirmed = false; refused = true; }
     },
     recheck(): void {
       confirmed = false;
-      refused = null;
+      refused = false;
       askedAt = now();
     },
     native(): boolean {
       if (!wanted || refused) return false;
-      if (!confirmed && now() - askedAt > COMPOSER_ACK_MS) refused = "no answer";
+      if (!confirmed && now() - askedAt > COMPOSER_ACK_MS) refused = true;
       return !refused;
     },
     pageHidden(): boolean {
@@ -35,9 +35,6 @@ export function composerHandoff(now: () => number = () => performance.now()) {
     },
     pending(): boolean {
       return wanted && !confirmed && !refused;
-    },
-    refusal(): string | null {
-      return refused;
     },
   };
 }

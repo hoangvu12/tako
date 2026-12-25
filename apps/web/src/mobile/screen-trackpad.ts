@@ -15,13 +15,13 @@ export type Button = "left" | "right";
 
 export type TrackpadAction =
   | { kind: "move"; dx: number; dy: number; dt: number }
-  | { kind: "press"; button: Button; down: boolean; hold?: boolean }
+  | { kind: "press"; button: Button; down: boolean }
   | { kind: "click"; button: Button; count: 1 | 2 }
   | { kind: "scroll"; dx: number; dy: number }
   | { kind: "zoom"; factor: number; cx: number; cy: number; dx: number; dy: number };
 
 type Mode = "idle" | "one" | "move" | "hold" | "two" | "scroll" | "pinch" | "done";
-interface Touch { x: number; y: number; startX: number; startY: number; at: number }
+interface Touch { x: number; y: number; startX: number; startY: number }
 
 const distance = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 
@@ -39,8 +39,6 @@ export class TrackpadGestures {
   private lastTap: { at: number; count: 1 | 2 } | null = null;
   private holdId: number | undefined;
 
-  get state(): Mode { return this.mode; }
-
   holdDueAt(): number | null {
     return this.mode === "one" ? this.startAt + HOLD_MS : null;
   }
@@ -50,7 +48,7 @@ export class TrackpadGestures {
   }
 
   down(id: number, x: number, y: number, at: number): TrackpadAction[] {
-    this.touches.set(id, { x, y, startX: x, startY: y, at });
+    this.touches.set(id, { x, y, startX: x, startY: y });
     const count = this.touches.size;
     if (count === 1) {
       this.mode = "one";
@@ -139,7 +137,7 @@ export class TrackpadGestures {
     this.mode = "hold";
     this.holdId = this.firstId();
     this.lastTap = null;
-    return [{ kind: "press", button: "left", down: true, hold: true }];
+    return [{ kind: "press", button: "left", down: true }];
   }
 
   /** the system took the touches (a notification, the app switcher): a held button lets go */
@@ -190,10 +188,10 @@ export function trackpadGain(speed: number): number {
   return 1 + Math.min(1, Math.max(0, (speed - 0.25) / 1.1)) * 1.4;
 }
 
-export function wheelSteps(rest: number, fingerDelta: number, step = WHEEL_STEP): { steps: number; rest: number } {
+export function wheelSteps(rest: number, fingerDelta: number): { steps: number; rest: number } {
   const total = rest - fingerDelta;
-  const steps = Math.trunc(total / step);
-  return { steps, rest: total - steps * step };
+  const steps = Math.trunc(total / WHEEL_STEP);
+  return { steps, rest: total - steps * WHEEL_STEP };
 }
 
 export interface ScreenView { scale: number; x: number; y: number }
@@ -214,7 +212,8 @@ export function zoomView(view: ScreenView, action: { factor: number; cx: number;
   return clampView({ scale, x: action.cx - (fromX - view.x) * ratio, y: action.cy - (fromY - view.y) * ratio }, width, height);
 }
 
-export function followCursor(view: ScreenView, cursorX: number, cursorY: number, width: number, height: number, margin = 36): ScreenView {
+export function followCursor(view: ScreenView, cursorX: number, cursorY: number, width: number, height: number): ScreenView {
+  const margin = 36;
   if (view.scale <= 1) return view;
   const onX = view.x + cursorX * view.scale;
   const onY = view.y + cursorY * view.scale;
@@ -256,9 +255,6 @@ export function wheelEvents(steps: number, horizontal: boolean, x: number, y: nu
 }
 
 export function containRect(el: FrameRect, content: FrameSize): FrameRect {
-  if (el.width <= 0 || el.height <= 0 || content.w <= 0 || content.h <= 0) {
-    return { left: el.left, top: el.top, width: 0, height: 0 };
-  }
   const scale = Math.min(el.width / content.w, el.height / content.h);
   const width = content.w * scale;
   const height = content.h * scale;
@@ -271,7 +267,6 @@ export function containRect(el: FrameRect, content: FrameSize): FrameRect {
 }
 
 export function clampRemotePoint(p: Point2D, remote: FrameSize): Point2D {
-  if (remote.w <= 0 || remote.h <= 0) return { x: 0, y: 0 };
   return {
     x: Math.min(remote.w - 1, Math.max(0, p.x)),
     y: Math.min(remote.h - 1, Math.max(0, p.y)),
@@ -279,7 +274,6 @@ export function clampRemotePoint(p: Point2D, remote: FrameSize): Point2D {
 }
 
 export function clientToRemote(p: Point2D, box: FrameRect, remote: FrameSize): Point2D {
-  if (box.width <= 0 || box.height <= 0 || remote.w <= 0 || remote.h <= 0) return { x: 0, y: 0 };
   return clampRemotePoint({
     x: ((p.x - box.left) * remote.w) / box.width,
     y: ((p.y - box.top) * remote.h) / box.height,
@@ -287,62 +281,36 @@ export function clientToRemote(p: Point2D, box: FrameRect, remote: FrameSize): P
 }
 
 export function remoteToClient(p: Point2D, box: FrameRect, remote: FrameSize): Point2D {
-  if (box.width <= 0 || box.height <= 0 || remote.w <= 0 || remote.h <= 0) return { x: box.left, y: box.top };
   return {
     x: box.left + (p.x * box.width) / remote.w,
     y: box.top + (p.y * box.height) / remote.h,
   };
 }
 
-/** Outbound pointer event with monotonic sequence number for ordered transport delivery. */
-export interface SequencedPointerMessage {
-  seq: number;
-  kind: "move" | "button" | "scroll";
-  x: number;
-  y: number;
-  mask: number;
-}
-
 export class PointerDispatchQueue {
-  private seq = 0;
   private pendingMove: { x: number; y: number; mask: number } | null = null;
   private sentMove: { x: number; y: number; mask: number } | null = null;
 
-  constructor(private readonly emit: (msg: SequencedPointerMessage) => void) {}
+  constructor(private readonly emit: (x: number, y: number, mask: number) => void) {}
 
-  queueMove(x: number, y: number, mask: number, remote?: FrameSize | null): void {
-    const pt = remote ? clampRemotePoint({ x, y }, remote) : { x, y };
-    this.pendingMove = { x: pt.x, y: pt.y, mask };
+  queueMove(x: number, y: number, mask: number): void {
+    this.pendingMove = { x, y, mask };
   }
 
-  flushMove(): SequencedPointerMessage | null {
+  flushMove(): void {
     const next = this.pendingMove;
-    if (!next) return null;
+    if (!next) return;
     this.pendingMove = null;
-    if (this.sentMove && this.sentMove.x === next.x && this.sentMove.y === next.y && this.sentMove.mask === next.mask) {
-      return null;
-    }
+    if (this.hasSent(next.x, next.y, next.mask)) return;
     this.sentMove = next;
-    const msg: SequencedPointerMessage = { seq: ++this.seq, kind: "move", ...next };
-    this.emit(msg);
-    return msg;
+    this.emit(next.x, next.y, next.mask);
   }
 
-  sendButton(x: number, y: number, mask: number, remote?: FrameSize | null): SequencedPointerMessage {
+  send(x: number, y: number, mask: number, remote: FrameSize | null): void {
     this.flushMove();
     const pt = remote ? clampRemotePoint({ x, y }, remote) : { x, y };
-    this.sentMove = { x: pt.x, y: pt.y, mask };
-    const msg: SequencedPointerMessage = { seq: ++this.seq, kind: "button", x: pt.x, y: pt.y, mask };
-    this.emit(msg);
-    return msg;
-  }
-
-  sendScroll(x: number, y: number, mask: number, remote?: FrameSize | null): SequencedPointerMessage {
-    this.flushMove();
-    const pt = remote ? clampRemotePoint({ x, y }, remote) : { x, y };
-    const msg: SequencedPointerMessage = { seq: ++this.seq, kind: "scroll", x: pt.x, y: pt.y, mask };
-    this.emit(msg);
-    return msg;
+    this.sentMove = { ...pt, mask };
+    this.emit(pt.x, pt.y, mask);
   }
 
   hasSent(x: number, y: number, mask: number): boolean {

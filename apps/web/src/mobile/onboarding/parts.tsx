@@ -24,11 +24,11 @@ export function StepPane({ id, children }: { id: string; children: ReactNode }) 
   );
 }
 
-export function Screen({ top, art, children, actions, align = "center" }: { top?: ReactNode; art?: ReactNode; children: ReactNode; actions: ReactNode; align?: "center" | "top" }) {
+export function Screen({ top, art, children, actions }: { top?: ReactNode; art?: ReactNode; children: ReactNode; actions: ReactNode }) {
   return (
     <>
       <div className="mobile-screen-top flex h-[calc(var(--m-safe-top)+60px)] shrink-0 items-end px-4 pb-2">{top}</div>
-      <div className={`flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-7 text-center ${align === "center" ? "justify-center" : "pt-4"} ${actions ? "" : "pb-[calc(max(var(--m-kb,0px),var(--m-safe-bottom))+16px)]"}`}>
+      <div className={`flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-7 text-center justify-center ${actions ? "" : "pb-[calc(max(var(--m-kb,0px),var(--m-safe-bottom))+16px)]"}`}>
         {art && <div className="mb-7 flex justify-center">{art}</div>}
         {children}
       </div>
@@ -45,15 +45,15 @@ export function BackButton({ onClick, close = false }: { onClick: () => void; cl
   } : null, { leave: onClick });
   if (system) return null;
   return (
-    <button type="button" onClick={onClick} aria-label={t(close ? "mobile.sheet.close" : "mobile.sheet.back")} className="mobile-press flex size-11 items-center justify-center rounded-full bg-ink/[0.06] text-ink">
+    <button type="button" onClick={onClick} aria-label={label} className="mobile-press flex size-11 items-center justify-center rounded-full bg-ink/[0.06] text-ink">
       {close ? <X size={20} /> : <ChevronLeft size={21} />}
     </button>
   );
 }
 
-export function ErrorLine({ id, children, action }: { id?: string; children: ReactNode; action?: ReactNode }) {
+export function ErrorLine({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div id={id} role="alert" className="mt-3 flex w-full items-start gap-2 text-left text-[15px] leading-[1.45] text-danger">
+    <div role="alert" className="mt-3 flex w-full items-start gap-2 text-left text-[15px] leading-[1.45] text-danger">
       <CircleAlert size={18} aria-hidden className="mt-px shrink-0" />
       <div className="min-w-0 flex-1">{children}{action}</div>
     </div>

@@ -5,13 +5,13 @@ import { WorkingDots } from "@/components/WorkingIndicator";
 import { t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { THEME_SKINS } from "@/lib/skins";
-import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
+import type { MobileConnectionRecord, MobilePairingPayload } from "../../../../../packages/shared/mobile-link";
 import { RELEASES_PAGE } from "../../../../../packages/shared/release-notes";
 import { haptic } from "../haptics";
 import { TakoPicture } from "@/components/ui/TakoPicture";
 import { useKeyboardSync } from "../keyboard";
 import { usePlatform, type CameraPermission } from "../platform";
-import { LINK_DEADLINE_MS, linkDeadline, PairError, pairingLinkIsNewer, readScanned, redeemPairing, type TypedPairing } from "../connection/pair";
+import { LINK_DEADLINE_MS, linkDeadline, PairError, pairingLinkIsNewer, readScanned, redeemPairing } from "../connection/pair";
 import { Scanner } from "./Scanner";
 import { MascotTrio } from "./SkyScene";
 import { BackButton, ErrorLine, FIELD, HEADLINE, LINE, PRIMARY, QUIET, Screen, StepPane } from "./parts";
@@ -19,7 +19,7 @@ import { BackButton, ErrorLine, FIELD, HEADLINE, LINE, PRIMARY, QUIET, Screen, S
 export type Step = "welcome" | "confirm" | "scan" | "paste";
 type Failure = { code: PairError["code"]; name: string; companion: boolean };
 
-function installationName(payload: TypedPairing | null, fallback = t("mobile.pair.workspace")): string {
+function installationName(payload: MobilePairingPayload | null, fallback = t("mobile.pair.workspace")): string {
   if (payload?.name) return payload.name;
   try { return new URL(payload?.origin ?? "").host; } catch { return fallback; }
 }
@@ -34,16 +34,15 @@ function Failed({ failure }: { failure: Failure }) {
   );
 }
 
-export function Onboarding({ initial = null, reason = null, startAtLink = false, onLinked, onCancel }: {
-  initial?: TypedPairing | null;
+export function Onboarding({ initial = null, startAtLink = false, onLinked, onCancel }: {
+  initial?: MobilePairingPayload | null;
   startAtLink?: boolean;
-  reason?: "revoked" | null;
   onLinked(record: MobileConnectionRecord, token: string, name: string): void | Promise<void>;
   onCancel?: () => void;
 }) {
   const platform = usePlatform();
   const [step, setStep] = useState<Step>(initial ? "confirm" : "welcome");
-  const [confirm, setConfirm] = useState<TypedPairing | null>(initial);
+  const [confirm, setConfirm] = useState<MobilePairingPayload | null>(initial);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [scanFailed, setScanFailed] = useState(false);
@@ -69,7 +68,7 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
   const go = (next: Step) => { cancelLink(); setFailure(null); setScanFailed(false); setValue(""); setStep(next); };
   const [cameraDenied, setCameraDenied] = useState(false);
 
-  const redeem = async (text: string | TypedPairing, from: Step) => {
+  const redeem = async (text: string | MobilePairingPayload, from: Step) => {
     if (locked.current) return;
     locked.current = true;
     const controller = new AbortController();
@@ -78,7 +77,7 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
     setBusy(true);
     setFailure(null);
     setScanFailed(false);
-    let payload: TypedPairing | null = typeof text === "string" ? null : text;
+    let payload: MobilePairingPayload | null = typeof text === "string" ? null : text;
     try {
       if (typeof text === "string") {
         const scanned = readScanned(text);
@@ -151,7 +150,7 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
   const firstScreen = step === "welcome" && !busy && !(startAtLink && onCancel);
   useEffect(() => platform.backAtRoot?.(backListener.current, firstScreen), [platform, firstScreen]);
 
-  const back = (to: Step = "welcome") => <BackButton onClick={() => go(to)} />;
+  const back = <BackButton onClick={() => go("welcome")} />;
   const close = startAtLink && onCancel ? <BackButton close onClick={leave} /> : null;
   const download = (
     <p className="mt-5 text-[14px] leading-5 text-ink-secondary">
@@ -169,8 +168,7 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
               <button type="button" data-entry="scan" className={PRIMARY} onClick={() => void openScanner()}><QrCode size={20} />{t("mobile.entry.scan")}</button>
               <button type="button" data-entry="paste" className={`${QUIET} gap-2`} onClick={() => go("paste")}><ClipboardPaste size={18} />{t("mobile.onboarding.pasteLink")}</button>
             </>}>
-              {reason === "revoked" && <ErrorLine>{t("mobile.pair.revoked")}</ErrorLine>}
-              <h1 className={`${HEADLINE} ${reason === "revoked" ? "mt-5" : ""}`}>{t(startAtLink ? "mobile.entry.addTitle" : "mobile.entry.title")}</h1>
+              <h1 className={HEADLINE}>{t(startAtLink ? "mobile.entry.addTitle" : "mobile.entry.title")}</h1>
               <p className={LINE}>{t("mobile.entry.body")}</p>
               {cameraLine}
               {download}
@@ -194,7 +192,7 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
         {step === "paste" && (
           <StepPane id={step}>
             <form className="flex min-h-0 flex-1 flex-col" noValidate onSubmit={(event) => { event.preventDefault(); if (value.trim()) void redeem(value, step); }}>
-              <div className="flex h-[calc(var(--m-safe-top)+60px)] shrink-0 items-end px-4 pb-2">{back()}</div>
+              <div className="flex h-[calc(var(--m-safe-top)+60px)] shrink-0 items-end px-4 pb-2">{back}</div>
               <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 pt-4 in-data-[keyboard=open]:pt-0 text-center">
                 <span className="mb-5 flex in-data-[keyboard=open]:hidden"><TakoPicture look="laptop" size={96} /></span>
                 <h1 className={HEADLINE}>{t("mobile.onboarding.pasteTitle")}</h1>

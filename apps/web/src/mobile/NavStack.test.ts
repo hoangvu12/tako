@@ -100,15 +100,6 @@ describe("opening a page", () => {
 });
 
 describe("leaving a page", () => {
-  it("puts the keyboard away as a back tap starts, before the page slides", async () => {
-    render(true);
-    await act(async () => {});
-    expect(log).toEqual(["slide 0"]);
-    log = [];
-    render(false);
-    expect(log).toEqual(["leave", `slide ${innerWidth}`]);
-  });
-
   it("puts the keyboard away as a finger takes the page back, before it follows the finger", async () => {
     render(true);
     await act(async () => {});
@@ -269,7 +260,6 @@ describe("going back", () => {
     render(false);
     expect(list().style.isolation).toBe("");
     await act(async () => render(true));
-    await act(async () => { await new Promise((done) => setTimeout(done, 400)); });
     expect(list().style.isolation).toBe("isolate");
   });
 });

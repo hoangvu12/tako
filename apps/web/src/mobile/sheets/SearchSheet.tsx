@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search, X } from "../../icons";
 import { BotAvatar, TakoAvatar } from "@/components/Avatar";
 import { botPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/sidebar-preview";
@@ -52,18 +52,13 @@ export function searchSnippetParts(text: string, query: string): Array<{ text: s
   return parts;
 }
 
-/** A message as a search result shows it: one plain line, the markdown marks gone. */
-export function searchSnippetText(snippet: string): string {
-  return plainPreviewText(snippet).replace(/\s+/g, " ").trim();
-}
-
 function activity(bot: Bot): number {
   return Math.max(lastPreviewable(sidebarPreviewMessages(bot))?.at ?? 0, ...(bot.tasks ?? []).map((task) => task.updatedAt ?? task.createdAt ?? 0));
 }
 
 type Results = { query: string; status: "loading" | "ready" | "error"; hits: SearchHit[] } & MissingDevices;
 
-export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onClose, onOpenChat }) => {
+export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"search">) => {
   const { state, dispatch } = useStore();
   const chrome = useChrome();
   const nativeSearch = Boolean(chrome?.onSearchChange && chrome.onSearchCancel);
@@ -192,7 +187,7 @@ export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onC
                 <span className="shrink-0">{bot ? <BotAvatar bot={bot} size={40} animated={false} label="" /> : <TakoAvatar color="blue" size={40} animated={false} label="" />}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2"><span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink">{hit.name}</span><time dateTime={new Date(hit.at).toISOString()} className="shrink-0 text-[14px] font-medium tabular-nums text-ink-secondary">{listTime(hit.at)}</time></span>
-                  <span className="mt-1 line-clamp-2 text-[15px] leading-5 text-ink-secondary">{searchSnippetParts(searchSnippetText(hit.snippet), q).map((part, index) => <span key={index} className={part.matched ? "font-semibold text-ink" : undefined}>{part.text}</span>)}</span>
+                  <span className="mt-1 line-clamp-2 text-[15px] leading-5 text-ink-secondary">{searchSnippetParts(plainPreviewText(hit.snippet), q).map((part, index) => <span key={index} className={part.matched ? "font-semibold text-ink" : undefined}>{part.text}</span>)}</span>
                 </span>
               </button></li>;
             })}

@@ -50,12 +50,6 @@ export function slideOnCompositor(layers: SheetLayers, y: MotionValue<number>, t
   return { stop: () => { if (!over) hand(new DOMMatrixReadOnly(getComputedStyle(layers.sheet).transform).m42); } };
 }
 
-/** A sheet rising from below the screen at the system's speed. */
-export function riseOnCompositor(layers: SheetLayers, y: MotionValue<number>, height: number, onDone: () => void): Run {
-  y.set(height);
-  return slideOnCompositor(layers, y, 0, -system.push * height, height, onDone);
-}
-
 export function closesOnBack(close: () => void): () => void {
   OPEN_SHEETS.push(close);
   layersChanged();
@@ -96,8 +90,6 @@ interface SheetProps {
   flush?: boolean;
   systemBar?: boolean;
   search?: BarSearchConfig;
-  /** False for a sheet over another sheet: the page behind already stepped back for the first one. */
-  recede?: boolean;
   layerClassName?: string;
 }
 
@@ -113,10 +105,10 @@ export function Sheet(props: SheetProps) {
 function SheetHeader({ title, back, onClose, trailing, className }: Pick<SheetProps, "title" | "back" | "onClose" | "trailing"> & { className: string }) {
   return (
     <div className={cn("flex min-h-[52px] shrink-0 items-center gap-3 px-4 pb-2", className)}>
-      {back && <RoundButton label={t("mobile.sheet.back")} onClick={back} size={44}><BackGlyph /></RoundButton>}
+      {back && <RoundButton label={t("mobile.sheet.back")} onClick={back}><BackGlyph /></RoundButton>}
       <div className={cn("min-w-0 flex-1 truncate text-[17px] font-semibold text-ink", !back && "ps-1")}>{title}</div>
       {trailing}
-      {!back && <RoundButton label={t("mobile.sheet.close")} onClick={onClose} size={44}><X size={18} /></RoundButton>}
+      {!back && <RoundButton label={t("mobile.sheet.close")} onClick={onClose}><X size={18} /></RoundButton>}
     </div>
   );
 }
@@ -305,14 +297,13 @@ export function StackPage({ title, label, children, back, onClose, trailing, act
   );
 }
 
-function ModalSheet({ open, onClose, title, label, children, full = false, back, trailing, bodyClassName, flush = false, recede = full, layerClassName }: SheetProps) {
+function ModalSheet({ open, onClose, title, label, children, full = false, back, trailing, bodyClassName, flush = false, layerClassName }: SheetProps) {
   const [mounted, setMounted] = useState(open);
   const closing = useRef(false);
   const fade = useMotionValue(1);
   const sheetRef = useRef<HTMLDivElement>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
   const height = useRef(800);
-  const y = useMotionValue(typeof window === "undefined" ? 800 : window.innerHeight);
+  const y = useMotionValue(window.innerHeight);
   const scrim = useTransform(y, (value) => Math.max(0, Math.min(1, 1 - value / Math.max(1, height.current))));
   const run = useRef<Run | null>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
@@ -336,14 +327,14 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
     if (nav.style.transformOrigin !== "50% 0px") nav.style.transformOrigin = "50% 0";
   });
   useLayoutEffect(() => {
-    if (!mounted || !recede) return;
+    if (!mounted || !full) return;
     page.current = sheetRef.current?.closest(".tako-mobile")?.querySelector<HTMLElement>(":scope > .mobile-nav") ?? null;
     return () => {
       const nav = page.current;
       if (nav) { nav.style.transform = ""; nav.style.borderRadius = ""; }
       page.current = null;
     };
-  }, [mounted, recede]);
+  }, [mounted, full]);
 
   if (open && !mounted) setMounted(true);
 
@@ -369,8 +360,8 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
       run.current = { stop: () => controls.stop() };
       return;
     }
-    run.current = slideOnCompositor({ sheet: el, scrim: scrimRef.current, page: recede ? page.current : null }, y, to, velocity, height.current, finish);
-  }, [y, fade, reduced, recede]);
+    run.current = slideOnCompositor({ sheet: el, scrim: scrimRef.current, page: full ? page.current : null }, y, to, velocity, height.current, finish);
+  }, [y, fade, reduced, full]);
 
   useLayoutEffect(() => {
     if (!mounted) return;
@@ -403,7 +394,7 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
         opener.current?.focus({ preventScroll: true });
       });
     }
-  }, [open, mounted]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, mounted]);
 
   useEffect(() => {
     if (!open) return;
@@ -458,7 +449,7 @@ function ModalSheet({ open, onClose, title, label, children, full = false, back,
       >
         <div aria-hidden className={cn("mx-auto h-[5px] w-9 shrink-0 rounded-full bg-ink/[0.14]", flush ? "pointer-events-none absolute inset-x-0 top-2 z-50" : "mt-2")} />
         {!flush && <SheetHeader title={title} back={back} onClose={onClose} trailing={trailing} className="pt-1.5" />}
-        <div ref={bodyRef} className={cn("mobile-sheet-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)]", bodyClassName)}>
+        <div className={cn("mobile-sheet-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)]", bodyClassName)}>
           {children}
         </div>
       </motion.div>

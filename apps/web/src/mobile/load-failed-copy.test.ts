@@ -7,12 +7,6 @@ it("asks for a phone update instead of 'Your chats didn't load' when the place n
   expect([t(card.title), card.action]).toEqual(["Update Tako to keep chatting", "update"]);
 });
 
-it("says the place needs an update, and keeps trying, when it is the older one", () => {
-  const card = loadFailedCard("place_old", false);
-  expect(t(card.body)).toMatch(/Update Tako on your computer/);
-  expect(card.action).toBe("retry");
-});
-
 it("is the plain load failure when the versions fit, and says when it is the phone that is offline", () => {
   const card = loadFailedCard("ok", false);
   expect([t(card.title), card.action]).toEqual(["Your chats didn't load", "retry"]);

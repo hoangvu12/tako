@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { motion, useMotionValue, useReducedMotion, type MotionValue } from "motion/react";
+import { motion, useMotionValue, type MotionValue } from "motion/react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { wakeSystemControls } from "@/lib/system-control";
 import { BAR_RANK, PushDepthContext, sheetStep, useChrome, useNativeBar, useSheetPushDepth } from "./chrome";
 import { canScroll, ownsDrag, useDrag } from "./gesture";
-import { dur, ease, prefersReducedMotion, projectRelease, settleTo, sheetNav, springPath } from "./motion";
+import { prefersReducedMotion, projectRelease, settleTo, sheetNav, springPath } from "./motion";
 import { dropNativePage, popNativePage, pushNativePage, type PushedPage } from "./native-push";
 import type { MobileChrome } from "./platform";
 import { BackGlyph, RoundButton } from "./RoundButton";
@@ -278,6 +278,8 @@ function NativeSheetPush({
   );
 }
 
+const isReduced = () => prefersReducedMotion() || document.documentElement.dataset.reducedMotion === "true";
+
 function WebSheetPush({
   open,
   onClose,
@@ -288,7 +290,6 @@ function WebSheetPush({
   bodyClassName,
   flush = false,
   bare = false,
-  actions,
   webBarActions,
   swipeBack = true,
   onBack,
@@ -300,8 +301,7 @@ function WebSheetPush({
   const [settled, setSettled] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [moving, setMoving] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const widthRef = useRef(typeof window === "undefined" ? 390 : window.innerWidth);
+  const widthRef = useRef(window.innerWidth);
   const x = useMotionValue(widthRef.current);
   const pageOpacity = useMotionValue(1);
   const pageRef = useRef<HTMLDivElement | null>(null);
@@ -313,11 +313,6 @@ function WebSheetPush({
   closeRef.current = onClose;
   const backRef = useRef(onBack ?? onClose);
   backRef.current = onBack ?? onClose;
-  const prefersReduced = useRef(false);
-  prefersReduced.current = Boolean(useReducedMotion());
-  const isReduced = useCallback(() => prefersReduced.current || prefersReducedMotion()
-    || (typeof document !== "undefined" && document.documentElement.dataset.reducedMotion === "true"), []);
-
   if (open && !mounted) setMounted(true);
 
   const setRefs = useCallback((el: HTMLDivElement | null) => {
@@ -380,7 +375,7 @@ function WebSheetPush({
     if (!baseRef.current) baseRef.current = underlyingSheet(page);
     if (baseRef.current) baseRef.current.style.willChange = "transform";
     runRef.current = slidePushLayers({ page, base: baseRef.current, dim: dimRef.current }, x, width, from, target, speed, finish);
-  }, [x, pageOpacity, clearBase, syncBaseFor, isReduced]);
+  }, [x, pageOpacity, clearBase, syncBaseFor]);
 
   useLayoutEffect(() => {
     if (!mounted) return;
@@ -406,21 +401,6 @@ function WebSheetPush({
       setMoving(true);
       const frame = requestAnimationFrame(() => {
         if (pageRef.current) delete pageRef.current.dataset.preparing;
-        if (reduced) {
-          const el = pageRef.current;
-          if (el && typeof el.animate === "function") {
-            const anim = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur.fast * 1000, easing: `cubic-bezier(${ease.out.join(",")})`, fill: "forwards" });
-            if (dimRef.current) dimRef.current.style.opacity = "1";
-            anim.onfinish = () => { pageOpacity.set(1); anim.cancel(); setMoving(false); setSettled(true); wakeSystemControls(); };
-            runRef.current = { stop: () => { anim.cancel(); return 0; } };
-          } else {
-            pageOpacity.set(1);
-            setMoving(false);
-            setSettled(true);
-            wakeSystemControls();
-          }
-          return;
-        }
         go(0, null, () => setSettled(true));
       });
       return () => { cancelAnimationFrame(frame); };
@@ -429,20 +409,6 @@ function WebSheetPush({
     setLeaving(true);
     if (poppingRef.current) return;
     poppingRef.current = true;
-    const reduced = isReduced();
-    if (reduced) {
-      clearBase();
-      const el = pageRef.current;
-      const done = () => { poppingRef.current = false; setLeaving(false); setMounted(false); wakeSystemControls(); };
-      if (el && typeof el.animate === "function") {
-        const anim = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur.fast * 1000, easing: `cubic-bezier(${ease.out.join(",")})`, fill: "forwards" });
-        anim.onfinish = () => { anim.cancel(); done(); };
-        runRef.current = { stop: () => { anim.cancel(); return 0; } };
-      } else {
-        done();
-      }
-      return;
-    }
     go(width, null, () => {
       poppingRef.current = false;
       clearBase();
@@ -450,7 +416,7 @@ function WebSheetPush({
       setMounted(false);
       wakeSystemControls();
     });
-  }, [open, mounted, go, x, pageOpacity, clearBase, isReduced]);
+  }, [open, mounted, go, x, pageOpacity, clearBase]);
 
   useEffect(() => () => {
     runRef.current?.stop();
@@ -458,24 +424,12 @@ function WebSheetPush({
     wakeSystemControls();
   }, [clearBase]);
 
-  useEffect(() => { setScrolled(false); }, [open, title]);
-
   useEffect(() => {
     if (!open) return;
     return closesOnBack(() => backRef.current());
   }, [open]);
 
   const handleBack = useCallback(() => backRef.current(), []);
-  const rank = BAR_RANK.sheetPushed + nextDepth * 0.01;
-  const systemBar = useNativeBar(rank, !bare && mounted && open && !leaving ? {
-    title: title || undefined,
-    leading: [{ id: "back", symbol: "chevron.backward", label: t("mobile.sheet.back") }],
-    trailing: (actions ?? []).map((action) => ({ id: `action:${action.key}`, symbol: action.symbol, label: action.label, disabled: action.disabled })),
-  } : null, {
-    back: handleBack,
-    ...Object.fromEntries((actions ?? []).map((action) => [`action:${action.key}`, action.onPress])),
-  });
-
   useDrag(pageRef, {
     axis: "x",
     enabled: mounted && open && swipeBack && !isReduced(),
@@ -542,32 +496,23 @@ function WebSheetPush({
           inert={leaving || undefined}
           style={{ x, opacity: pageOpacity, zIndex: zBase, willChange: moving ? "transform" : undefined }}
           onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); handleBack(); } }}
-          onScrollCapture={(event) => {
-            const area = event.target as HTMLElement;
-            if (area.scrollHeight > area.clientHeight + 1) setScrolled(area.scrollTop > 2);
-          }}
           className="fixed inset-0 flex flex-col bg-(--m-sheet-page) shadow-[-12px_0_32px_rgb(10_10_12/0.14)] outline-none"
         >
           {bare ? (
             children
           ) : (
             <>
-              {systemBar && (
-                <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+20px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />
-              )}
-              {!systemBar && (
-                <div className="flex min-h-[52px] shrink-0 items-center gap-3 px-4 pb-2 pt-[max(var(--m-safe-top),16px)]">
-                  <RoundButton label={t("mobile.sheet.back")} onClick={handleBack} size={44}><BackGlyph /></RoundButton>
-                  {title && <div className="min-w-0 flex-1 truncate text-[17px] font-semibold text-ink">{title}</div>}
-                  {webBarActions}
-                </div>
-              )}
+              <div className="flex min-h-[52px] shrink-0 items-center gap-3 px-4 pb-2 pt-[max(var(--m-safe-top),16px)]">
+                <RoundButton label={t("mobile.sheet.back")} onClick={handleBack}><BackGlyph /></RoundButton>
+                {title && <div className="min-w-0 flex-1 truncate text-[17px] font-semibold text-ink">{title}</div>}
+                {webBarActions}
+              </div>
               {flush ? (
-                <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden pb-[var(--m-safe-bottom)]", systemBar && "pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
+                <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden pb-[var(--m-safe-bottom)]", bodyClassName)}>
                   {children}
                 </div>
               ) : (
-                <div className={cn("mobile-sheet-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)]", systemBar && "pt-[max(var(--m-safe-top),16px)]", bodyClassName)}>
+                <div className={cn("mobile-sheet-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(var(--m-safe-bottom),16px)]", bodyClassName)}>
                   {children}
                 </div>
               )}

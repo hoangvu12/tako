@@ -38,7 +38,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(
 async function launch(id: string, kept: string | null, platform: Partial<MobilePlatform> = {}) {
   if (kept) rememberOpenChat(kept, id);
   await preloadSavedStart(id, (list) => (kept && list.bots.some((bot) => bot.id === kept) ? kept : list.bots[0]!.id), {
-    read: async () => Object.values(transcripts), readList: async () => ({ bots: [nova, moss], sections: [], savedAt: 2 }),
+    read: async () => Object.values(transcripts), readList: async () => ({ bots: [nova, moss], sections: [] }),
     readOne: async (threadId) => transcripts[threadId], write: async () => {},
   })!.started;
   await act(async () => {

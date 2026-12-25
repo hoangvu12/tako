@@ -16,7 +16,6 @@ import {
   type TakeoverGlassState,
   type ViewerGlassState,
 } from "./native-glass-overlays";
-import { kbTrace } from "./keyboard";
 
 /** A rect in css px from the top left of the screen, which on the phone is the native view's own point space. */
 export interface GlassFrame { x: number; y: number; w: number; h: number }
@@ -517,15 +516,6 @@ function readComposer(
   };
 }
 
-function handoffReason(shell: HTMLElement | null, chat: HTMLElement, allowReply: boolean, allowAttachments: boolean): string {
-  if (callHoldsComposer(chat)) return "call";
-  if (!shell) return "no composer";
-  if (covered(shell, chat)) return "covered";
-  if (hasStrips(shell, allowReply, allowAttachments)) return "strip";
-  if (!composerButtons(shell.querySelector("[data-composer-actions]"))) return "button without a twin";
-  return "no field";
-}
-
 export function slideStart(now = performance.timeOrigin + performance.now()): number {
   return Math.round(now);
 }
@@ -651,7 +641,6 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
     const emptyNativeAfterSend = () => {
       const took = sends.taken(liveField()?.value ?? "", performance.now());
       if (!took) return;
-      kbTrace("send taken", { id: took.id, length: took.text.length });
       fromNative = null;
       toNative = "";
       glass.clearText?.(took.id, took.edit);
@@ -731,7 +720,6 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
       flag("nativeGlassJump", jumpNative);
       if (nativeOwns !== composerShown) {
         composerShown = nativeOwns;
-        kbTrace(composerShown ? "native composer" : "page composer", { why: composerShown ? "shown" : handoff.refusal() ?? (chatEl ? handoffReason(shellEl, chatEl, allowReply, allowAttachments) : "chat closed") });
         if (composerShown && field && document.activeElement === field) glass.focus();
       }
       if (JSON.stringify(last) !== JSON.stringify(next) || (!slide && !dragged && now - sentAt > REASSERT_MS)) {
@@ -759,7 +747,6 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
         }
         case "button": {
           if (event.kind === "send") {
-            kbTrace("send tap", { kind: event.kind, keyboard: root.dataset.keyboard ?? "down" });
             sends.tapped(liveField()?.value ?? "", performance.now(), nativeEdit, event.flight);
             forgetFlightPlan();
           }
@@ -811,7 +798,6 @@ export function useNativeGlass(platform: MobilePlatform, rootRef: RefObject<HTML
           if (event.text) noteComposerWords(event.text);
           handoff.ack(event);
           fresh = FRESH_FRAMES;
-          kbTrace("composer ack", { shown: event.shown ? 1 : 0, reason: event.reason ?? "" });
           break;
         }
       }

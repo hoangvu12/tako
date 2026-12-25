@@ -3,7 +3,7 @@ import { createElement, useRef } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { noteLaunchScreenGone, resetLaunchScreen } from "./first-content";
+import { noteLaunchScreenGone } from "./first-content";
 import type { MobilePlatform } from "./platform";
 import { readHomeGlass, useNativeHomeGlass } from "./native-home-glass";
 
@@ -51,7 +51,6 @@ it("keeps drawing them while a chat page slides over the list, which clips them 
 });
 
 it("draws nothing natively until the launch screen has gone, while the page's own buttons already stay unseen", () => {
-  resetLaunchScreen();
   const { root, search, plus } = home();
   document.elementFromPoint = (x: number) => (x < 330 ? search : plus);
   const frames: FrameRequestCallback[] = [];
@@ -77,5 +76,4 @@ it("draws nothing natively until the launch screen has gone, while the page's ow
   expect(home$.mock.calls[0]![0].buttons.map((b: { kind: string }) => b.kind)).toEqual(["search", "newBot"]);
   flushSync(() => react.unmount());
   window.requestAnimationFrame = raf;
-  resetLaunchScreen();
 });

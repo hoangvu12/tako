@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { initialState, StoreProvider, useStore, type Action } from "@/state/store";
 import { installSendOutbox, type OutboxSend } from "@/state/send-outbox";
-import { createOutbox, onBackOnline, OUTBOX_MAX_AGE_MS, OUTBOX_MAX_TRIES, replayAction } from "./outbox";
+import { createOutbox, OUTBOX_MAX_AGE_MS, OUTBOX_MAX_TRIES, replayAction } from "@/state/outbox-queue";
+import { onBackOnline } from "./outbox";
 
 function memoryPrefs() {
   const values = new Map<string, string>();
@@ -128,9 +129,10 @@ describe("outbox", () => {
 
   it("tries again when the network returns, not only on resume, until stopped", () => {
     const network = new EventTarget();
+    vi.stubGlobal("window", network);
     let resume: (() => void) | null = null;
     const run = vi.fn();
-    const stop = onBackOnline({ onResume: (listener) => { resume = listener; return () => { resume = null; }; } }, run, network);
+    const stop = onBackOnline({ onResume: (listener) => { resume = listener; return () => { resume = null; }; } }, run);
     network.dispatchEvent(new Event("online"));
     resume!();
     expect(run).toHaveBeenCalledTimes(2);

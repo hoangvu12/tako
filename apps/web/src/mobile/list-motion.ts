@@ -15,7 +15,7 @@ export function useListFlip(listRef: RefObject<HTMLElement | null>, signature: s
     const now = new Map(rows.map((row) => [row.getAttribute(KEY)!, row.offsetTop - (row.parentElement?.offsetTop ?? 0)]));
     const prev = last.current;
     last.current = { signature, at: now, drawn: new Map(rows.map((row) => [row.getAttribute(KEY)!, { row, top: row.offsetTop, left: row.offsetLeft, width: row.offsetWidth }])) };
-    if (!prev || prev.signature === signature || prefersReducedMotion()) return;
+    if (!prev || prefersReducedMotion()) return;
     const before = prev.at;
     let entered = 0;
     for (const row of rows) {

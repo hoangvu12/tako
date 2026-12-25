@@ -50,9 +50,3 @@ export function whenLaunchScreenGone(run: () => void): () => void {
   afterLaunch.add(run);
   return () => { afterLaunch.delete(run); };
 }
-
-/** Tests only. */
-export function resetLaunchScreen(): void {
-  launchGone = false;
-  afterLaunch.clear();
-}

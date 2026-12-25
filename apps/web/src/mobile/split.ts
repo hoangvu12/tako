@@ -6,7 +6,6 @@ export const SPLIT_MIN_WIDTH = 700;
 const query = () => window.matchMedia?.(`(min-width: ${SPLIT_MIN_WIDTH}px)`);
 
 function read(): boolean {
-  if (typeof window === "undefined") return false;
   return document.documentElement.dataset.foldable !== undefined && query()?.matches === true;
 }
 

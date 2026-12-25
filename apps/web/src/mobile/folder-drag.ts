@@ -7,9 +7,7 @@ import { prefersReducedMotion } from "./motion";
 const LIFT_SCALE = "1.02";
 
 type Session = {
-  name: string;
   from: number;
-  pointerId: number;
   section: HTMLElement;
   scroller: HTMLElement;
   others: { el: HTMLElement; top: number; height: number; index: number }[];
@@ -119,7 +117,7 @@ export function useFolderDrag({ enabled, names, onOrder }: { enabled: boolean; n
     };
     const top = toContent(rect.top);
     const s: Session = {
-      name, from, pointerId, section, scroller, others, top, height: rect.height, grab: toContent(clientY) - top,
+      from, section, scroller, others, top, height: rect.height, grab: toContent(clientY) - top,
       view: { top: box.top, bottom: box.bottom }, clientY, slot: from, frame: 0, restore,
     };
     session.current = s;

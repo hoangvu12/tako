@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
 import { Bell, BookOpen, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, ZoomIn } from "../../icons";
@@ -68,8 +68,10 @@ export function settingsIdentity(input: { name?: string | null; identity: PhoneI
   return { title, subtitle };
 }
 
+const SETTINGS_PAGES = ["aboutYou", "language", "textSize", "voice", "notifications", "routines", "skills", "vault", "updates", "whatsNew", "advanced"] as const;
+
 type SettingsPage =
-  | "aboutYou" | "language" | "textSize" | "voice" | "notifications" | "routines" | "skills" | "vault" | "updates" | "whatsNew" | "advanced"
+  | (typeof SETTINGS_PAGES)[number]
   | { kind: "renamePlace"; place: Place }
   | { kind: "removePlace"; place: Place };
 
@@ -78,15 +80,15 @@ export function removePlaceCopy(place: Pick<Place, "name">): { heading: string; 
   return { heading: t("mobile.settings.removeComputerTitle", { name }), body: t("mobile.settings.removeComputerBody", { name }) };
 }
 
-const SETTINGS_PAGES: readonly string[] = ["aboutYou", "language", "textSize", "voice", "notifications", "routines", "skills", "vault", "updates", "whatsNew", "advanced"];
+const linkedPage = (page: string | undefined): SettingsPage | null => SETTINGS_PAGES.find((one) => one === page) ?? null;
 
-export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet, open, onClose, onOpenSheet, onOpenChat }) => {
+export const SettingsSheet = ({ sheet, open, onClose, onOpenSheet, onOpenChat }: SheetPageProps<"settings">) => {
   const { state } = useStore();
   const placesState = usePlaces(state.connected === true);
-  const [page, setPage] = useState<SettingsPage | null>(SETTINGS_PAGES.includes(sheet.page ?? "") ? sheet.page as SettingsPage : null);
+  const [page, setPage] = useState<SettingsPage | null>(() => linkedPage(sheet.page));
   const wasOpen = useRef(open);
   useEffect(() => {
-    if (open && !wasOpen.current) setPage(SETTINGS_PAGES.includes(sheet.page ?? "") ? sheet.page as SettingsPage : null);
+    if (open && !wasOpen.current) setPage(linkedPage(sheet.page));
     wasOpen.current = open;
   }, [open, sheet.page]);
   const [pageHolds, setPageHolds] = useState(false);
@@ -110,16 +112,14 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
     : shownPage === "vault" ? <VaultSheet sheet={{ kind: "vault" }} {...pageProps} />
     : shownPage === "language" ? <LanguagePage />
     : shownPage === "textSize" ? <TextSizePage />
-    : shownPage && typeof shownPage === "object" && shownPage.kind === "renamePlace" ? <NamePage key={shownPage.place.key} title={t("mobile.settings.renamePlace")} label={t("mobile.settings.placeName")} placeholder={t("mobile.settings.placeNamePlaceholder")}
+    : shownPage && typeof shownPage === "object" && shownPage.kind === "renamePlace" ? <NamePage key={shownPage.place.id} title={t("mobile.settings.renamePlace")} label={t("mobile.settings.placeName")} placeholder={t("mobile.settings.placeNamePlaceholder")}
       value={shownPage.place.name} maxLength={60} action={t("mobile.settings.save")} errorMessage={t("mobile.settings.renamePlaceError", { name: shownPage.place.name })}
       onSave={async (name) => { const ok = await placesState.rename(shownPage.place, name); if (ok) pop(); return ok ? "saved" : "failed"; }} onCancel={pop} />
-    : removeTarget && removeCopy ? <ConfirmPage key={removeTarget.key} title={t("mobile.settings.removePlace")} heading={removeCopy.heading}
+    : removeTarget && removeCopy ? <ConfirmPage key={removeTarget.id} title={t("mobile.settings.removePlace")} heading={removeCopy.heading}
       body={removeCopy.body} action={t("mobile.settings.removeComputerAction")} errorMessage={t("mobile.settings.removePlaceError", { name: removeTarget.name })}
       onConfirm={async () => {
-        const outcome = await placesState.remove(removeTarget);
-        if (!outcome.ok) return false;
-        if (outcome.reload) { window.location.reload(); return true; }
-        pop();
+        if (await placesState.remove(removeTarget)) window.location.reload();
+        else pop();
         return true;
       }} onCancel={pop} />
     : shownPage === "updates" ? <UpdatesPage onClose={pop} />
@@ -128,7 +128,7 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
     : shownPage === "voice" ? <Sheet open onClose={pop} title={t("settings.voice.title")}><div data-settings-look="simple" className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}><VoiceInputSettings /></div></Sheet>
     : null;
   const skills = <PhoneSettingsPage open={page === "skills"} pageId="skills" onClose={pop}><SkillsSheet /></PhoneSettingsPage>;
-  const pageKey = page === "skills" ? null : typeof page === "string" ? page : page ? `${page.kind}:${page.place.key}` : null;
+  const pageKey = page === "skills" ? null : typeof page === "string" ? page : page ? `${page.kind}:${page.place.id}` : null;
   const base = <StackPage open title={t("mobile.settings.title")} onClose={onClose}><SettingsList onClose={onClose} push={setPage} placesState={placesState} /></StackPage>;
   if (nativePush) {
     return (
@@ -184,7 +184,7 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
   const choosePlace = async (place: Place) => {
     if (opening || place.active) return;
     haptic("pick");
-    setOpening(place.key);
+    setOpening(place.id);
     setError(null);
     try {
       await openPlace(place);
@@ -233,8 +233,8 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
       tone: "danger",
     }).then(async (choice) => {
       if (choice !== "confirm") return;
-      const outcome = await placesState.remove(place).catch(() => ({ ok: false as const }));
-      if (!outcome.ok) {
+      const reload = await placesState.remove(place).catch(() => null);
+      if (reload === null) {
         haptic("error");
         void dialogs.alert({
           title: t("mobile.settings.removePlace"),
@@ -244,7 +244,7 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
         });
         return;
       }
-      if (outcome.reload) window.location.reload();
+      if (reload) window.location.reload();
     });
   };
 
@@ -383,10 +383,10 @@ function PlacesList({ places, expected, opening, onChoose, onRename, onRemove }:
   return (
     <motion.ul initial={drawnAtOnce.current ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : dur.base, ease: ease.out }}>
       {places.map((place) => (
-        <li key={place.key} className="flex min-h-[52px] items-center">
+        <li key={place.id} className="flex min-h-[52px] items-center">
           <PlaceRow
             place={place}
-            working={opening === place.key}
+            working={opening === place.id}
             disabled={Boolean(opening)}
             onChoose={() => onChoose(place)}
             onRename={() => onRename(place)}
@@ -494,7 +494,7 @@ function PlaceMenuButton({ place, disabled, onRename, onRemove }: { place: Place
       >
         <MoreHorizontal size={18} aria-hidden />
       </button>
-      {typeof document !== "undefined" && menuMotion.shown && coords && createPortal(
+      {menuMotion.shown && coords && createPortal(
         <div className={cn("tako-mobile-overlay fixed inset-0 z-[75]", menuMotion.closing && "pointer-events-none")}>
           <div aria-hidden className="absolute inset-0" onClick={() => close(false)} />
           <div

@@ -28,7 +28,6 @@ describe("who draws the chat's composer", () => {
     time.pass(COMPOSER_ACK_MS + 1);
     expect(handoff.native()).toBe(false);
     expect(handoff.pageHidden()).toBe(false);
-    expect(handoff.refusal()).toBe("no answer");
     handoff.ack({ shown: true });
     expect(handoff.pageHidden()).toBe(false);
   });
@@ -40,7 +39,6 @@ describe("who draws the chat's composer", () => {
     handoff.ack({ shown: false, reason: "no host" });
     expect(handoff.native()).toBe(false);
     expect(handoff.pageHidden()).toBe(false);
-    expect(handoff.refusal()).toBe("no host");
 
     const later = composerHandoff(time.now);
     later.want(true);

@@ -1,28 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vite-plus/test";
-import { feel, springEasing, springKeyframes, springPath } from "./motion";
+import { feel, springKeyframes, springPath } from "./motion";
 import { finishesBack } from "./NavStack";
 import { placeContextMenu } from "./ContextMenu";
 import { cardRowTarget, installPress, pressScale, pressTarget } from "./press";
 
 const view = { width: 393, height: 852 };
-
-describe("springEasing", () => {
-  it("ends at rest and gives a little past it for the press release", () => {
-    const { duration, easing } = springEasing(feel.press.release.stiffness, feel.press.release.damping);
-    const points = easing.slice("linear(".length, -1).split(",").map(Number);
-    expect(points.at(-1)).toBe(1);
-    expect(Math.max(...points)).toBeGreaterThan(1);
-    expect(Math.max(...points)).toBeLessThan(1.12);
-    expect(duration).toBeGreaterThan(150);
-    expect(duration).toBeLessThan(700);
-  });
-
-  it("never overshoots when critically damped", () => {
-    const points = springEasing(400, 40).easing.slice("linear(".length, -1).split(",").map(Number);
-    expect(Math.max(...points)).toBeLessThanOrEqual(1);
-  });
-});
 
 describe("springPath", () => {
   it("pushes a page in from the edge without overshoot and lands exactly", () => {
@@ -138,9 +121,8 @@ describe("press", () => {
 });
 
 describe("springKeyframes", () => {
-  it("plays the same spring as springEasing as evenly spaced linear keyframes", () => {
-    const { keyframes, duration } = springKeyframes(620, 30, (p) => ({ scale: String(0.96 + 0.04 * p) }));
-    expect(duration).toBe(springEasing(620, 30).duration);
+  it("plays the spring as evenly spaced linear keyframes", () => {
+    const { keyframes } = springKeyframes(620, 30, (p) => ({ scale: String(0.96 + 0.04 * p) }));
     expect(keyframes[0]).toEqual({ scale: "0.96", offset: 0 });
     expect(keyframes.at(-1)).toEqual({ scale: "1", offset: 1 });
     expect(keyframes.every((frame) => !("easing" in frame))).toBe(true);

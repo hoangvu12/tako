@@ -232,8 +232,8 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
     key: (_keysym, code) => {
       const info = SPECIAL_KEYS[code];
       if (!info) return;
-      send({ type: "key", action: "down", key: info.key, code: info.code, keyCode: info.keyCode, ...(info.text ? { text: info.text } : {}), modifiers: 0 });
-      send({ type: "key", action: "up", key: info.key, code: info.code, keyCode: info.keyCode, modifiers: 0 });
+      send({ type: "key", action: "down", key: code, code, keyCode: info.keyCode, ...(code === "Enter" ? { text: "\r" } : {}), modifiers: 0 });
+      send({ type: "key", action: "up", key: code, code, keyCode: info.keyCode, modifiers: 0 });
     },
     text: (typed) => {
       if (typed) send({ type: "text", text: typed });

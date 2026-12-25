@@ -6,14 +6,12 @@ export const RoundButton = forwardRef<HTMLButtonElement, {
   label: string;
   onClick?: () => void;
   children: ReactNode;
-  size?: number;
   floating?: boolean;
   glass?: boolean;
   className?: string;
   pressed?: boolean;
-  disabled?: boolean;
   [data: `data-${string}`]: string | undefined;
-}>(function RoundButton({ label, onClick, children, size = 44, floating = false, glass = false, className, pressed, disabled, ...data }, ref) {
+}>(function RoundButton({ label, onClick, children, floating = false, glass = false, className, pressed, ...data }, ref) {
   return (
     <button
       {...data}
@@ -21,14 +19,12 @@ export const RoundButton = forwardRef<HTMLButtonElement, {
       type="button"
       aria-label={label}
       aria-pressed={pressed}
-      disabled={disabled}
       onClick={onClick}
       className={cn(
-        "mobile-press relative inline-flex shrink-0 items-center justify-center rounded-full text-ink disabled:opacity-40",
+        "mobile-press relative inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink",
         glass ? "m-glass" : floating ? "mobile-float mobile-glass bg-composer" : "bg-menu",
         className,
       )}
-      style={{ width: size, height: size }}
     >
       {children}
     </button>

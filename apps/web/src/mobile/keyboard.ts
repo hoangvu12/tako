@@ -1,8 +1,8 @@
 import { useEffect, type RefObject } from "react";
 import { keyboardInset } from "@/lib/phone-viewport";
 import { keyboardCurve, prefersReducedMotion } from "./motion";
+import { cssPx } from "./native-glass-overlays";
 import type { KeyboardFrame, MobilePlatform } from "./platform";
-import { savedHere } from "@/lib/saved";
 
 function scroller(root: HTMLElement): HTMLElement | null {
   return root.querySelector<HTMLElement>("[data-mobile-chat] .glass-scroller");
@@ -121,16 +121,6 @@ export function useKeyboardDismiss(platform: MobilePlatform, rootRef: RefObject<
   }, [platform, rootRef]);
 }
 
-/** Each keyboard, composer and send step with its page clock, in the console, when localStorage has tako.kbtrace. */
-export function kbTrace(step: string, detail: Record<string, number | string>): void {
-  try {
-    if (!savedHere().getItem("tako.kbtrace")) return;
-  } catch {
-    return;
-  }
-  console.info(`[kb] ${performance.now().toFixed(1)} ${step}`, JSON.stringify(detail));
-}
-
 const MAX_CATCH_UP_MS = 150;
 
 export function keyboardRide(frame: KeyboardFrame, fallback: number, now = Date.now()): { duration: number; delayMs: number } {
@@ -139,14 +129,7 @@ export function keyboardRide(frame: KeyboardFrame, fallback: number, now = Date.
   return { duration, delayMs };
 }
 
-function safeBottom(root: HTMLElement): number {
-  const probe = document.createElement("div");
-  probe.style.cssText = "position:absolute;visibility:hidden;height:var(--m-safe-bottom)";
-  root.appendChild(probe);
-  const value = probe.getBoundingClientRect().height;
-  probe.remove();
-  return value;
-}
+const safeBottom = (root: HTMLElement) => cssPx(root, "var(--m-safe-bottom)");
 
 /** In a browser the visual viewport is the only signal and the browser already animates it, so the inset simply follows. */
 export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTMLElement | null>) {
@@ -193,7 +176,6 @@ export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTM
     let nativeRide = false;
     const liftedInset = (height: number, lift: number) => {
       const inset = Math.max(0, height - lift);
-      kbTrace("page inset", { height, lift, inset });
       delete root.dataset.kbMoving;
       if (height > 0) root.dataset.keyboard = "open";
       else delete root.dataset.keyboard;
@@ -219,7 +201,6 @@ export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTM
         const { phase } = frame;
         let { height } = frame;
         if (frame.lift !== undefined) {
-          kbTrace(phase === "did" ? "native settled" : "native will", { height, lift: frame.lift });
           nativeRide = true;
           if (phase === "will") announced = height;
           root.style.setProperty("--m-lift", `${height > 0 ? frame.lift : 0}px`);
@@ -233,10 +214,7 @@ export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTM
         // first keyboard after an install as its QuickType bar alone (reported as 0) after the full keyboard was
         // announced: the field would be left under it. Android's settled insets are the system's own and stand.
         if (phase === "will") announced = height;
-        else if (platform.kind === "ios" && announced !== null && announced !== height) {
-          kbTrace("settle disagrees", { settled: height, announced });
-          height = announced;
-        }
+        else if (platform.kind === "ios" && announced !== null && announced !== height) height = announced;
         root.style.setProperty("--m-lift", "0px");
         if (height > 0) {
           if (phase === "did") { commitShown(height); return; }

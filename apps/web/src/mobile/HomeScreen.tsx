@@ -153,8 +153,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
   const quiet = useCallback(() => {}, []);
   const botDrag = useSidebarBotDrag({ dispatch, announce: quiet, onNamed: quiet, onRenamed: quiet, onError: quiet, onCancelled: quiet });
   const botsOf = (list: readonly Entry[]) => list.map((entry) => entry.bot);
-  const departments = folders.map((folder) => folder.name);
-  const drops = botDrag.arrange({ enabled: reordering, main: botsOf(loose), sectioned: folders.flatMap((folder) => botsOf(folder.entries)), departments, bots: state.bots, taken: departments });
+  const drops = botDrag.arrange({ enabled: reordering, main: botsOf(loose), sectioned: folders.flatMap((folder) => botsOf(folder.entries)), departments: shownFolders, bots: state.bots, taken: shownFolders });
   const dropZone = (sectionId: string) => ({ "data-sidebar-section-id": sectionId, ...(reordering && drops.list(sectionId) !== undefined ? { "data-bot-drop-list": drops.list(sectionId) } : {}) });
   const dragRow = (entry: Entry) => {
     if (!reordering) return {};
@@ -363,7 +362,7 @@ const CHAT_SYMBOLS: Record<string, string> = { move: "folder", read: "checkmark.
 function heldChatMenu(entry: Entry, actions: ContextAction[]): HeldMenu {
   const pinned = entry.bot.pinned;
   return {
-    content: { items: actions.map((action) => ({ key: action.key, title: action.label, icon: action.key === "pin" ? (pinned ? "pin.slash" : "pin") : CHAT_SYMBOLS[action.key], danger: action.danger, disabled: action.disabled })) },
+    content: { items: actions.map((action) => ({ key: action.key, title: action.label, icon: action.key === "pin" ? (pinned ? "pin.slash" : "pin") : CHAT_SYMBOLS[action.key], disabled: action.disabled })) },
     select: (key) => actions.find((action) => action.key === key)?.onSelect(),
   };
 }

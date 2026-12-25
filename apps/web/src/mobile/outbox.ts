@@ -5,8 +5,6 @@ import { createOutbox } from "@/state/outbox-queue";
 import { ActiveConnection, outboxKey } from "./connection/active";
 import { usePlatform, type MobilePlatform } from "./platform";
 
-export { createOutbox, OUTBOX_MAX_AGE_MS, OUTBOX_MAX_TRIES, replayAction } from "@/state/outbox-queue";
-
 export function useOutbox() {
   const platform = usePlatform();
   const connection = useContext(ActiveConnection);
@@ -18,8 +16,8 @@ export function useOutbox() {
   useEffect(() => onBackOnline(platform, () => { if (outbox && state.hydrated && state.connected) void outbox.flush(dispatch); }), [platform, outbox, state.hydrated, state.connected, dispatch]);
 }
 
-export function onBackOnline(platform: Pick<MobilePlatform, "onResume">, run: () => void, network: Pick<EventTarget, "addEventListener" | "removeEventListener"> = window): () => void {
+export function onBackOnline(platform: Pick<MobilePlatform, "onResume">, run: () => void): () => void {
   const stopResume = platform.onResume?.(run);
-  network.addEventListener("online", run);
-  return () => { stopResume?.(); network.removeEventListener("online", run); };
+  window.addEventListener("online", run);
+  return () => { stopResume?.(); window.removeEventListener("online", run); };
 }

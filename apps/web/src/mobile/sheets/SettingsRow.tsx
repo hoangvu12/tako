@@ -14,18 +14,16 @@ export function SettingsSection({ title, hint, card = false, children }: { title
   );
 }
 
-export function SettingsRow({ icon, label, detail, value, onClick, href, chevron = Boolean(onClick || href), danger = false, expanded }: {
+export function SettingsRow({ icon, label, detail, value, onClick, chevron = Boolean(onClick), expanded }: {
   icon?: ReactNode;
   label: string;
   detail?: string;
   value?: ReactNode;
   onClick?: () => void;
-  href?: string;
   chevron?: boolean;
-  danger?: boolean;
   expanded?: boolean;
 }) {
-  const className = cn("flex min-h-[52px] w-full items-center gap-4 rounded-2xl px-4 py-3 text-left", (onClick || href) && "mobile-row", danger ? "text-danger" : "text-ink");
+  const className = cn("flex min-h-[52px] w-full items-center gap-4 rounded-2xl px-4 py-3 text-left text-ink", onClick && "mobile-row");
   const content = <>
     {icon && <span aria-hidden className="flex size-6 shrink-0 items-center justify-center text-ink-secondary [&>svg]:size-5">{icon}</span>}
     <span className="min-w-0 flex-1">
@@ -35,17 +33,16 @@ export function SettingsRow({ icon, label, detail, value, onClick, href, chevron
     {value != null && <span className="max-w-[45%] shrink-0 truncate text-[15px] text-ink-secondary">{value}</span>}
     {chevron && <ChevronRight aria-hidden size={18} className={cn("shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--tako-ease-out) motion-reduce:transition-none", expanded && "rotate-90")} />}
   </>;
-  if (href) return <a href={href} onClick={onClick} data-settings-row="" className={className}>{content}</a>;
   if (onClick) return <button type="button" aria-expanded={expanded} onClick={onClick} data-settings-row="" className={className}>{content}</button>;
   return <div data-settings-row="" className={className}>{content}</div>;
 }
 
-export function SettingsSwitch({ icon, label, detail, checked, onChange, disabled = false, ...rest }: { icon?: ReactNode; label: string; detail?: ReactNode; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; "data-advanced-switch"?: string }) {
+export function SettingsSwitch({ icon, label, detail, checked, onChange, ...rest }: { icon?: ReactNode; label: string; detail?: ReactNode; checked: boolean; onChange: (checked: boolean) => void; "data-advanced-switch"?: string }) {
   const id = useId();
   const room = useRef<HTMLSpanElement>(null);
-  const system = useSystemControl(room, { kind: "switch", on: checked, disabled, label }, (on) => { if (on !== checked) onChange(Boolean(on)); });
+  const system = useSystemControl(room, { kind: "switch", on: checked, label }, (on) => { if (on !== checked) onChange(Boolean(on)); });
   return (
-    <button {...rest} type="button" role="switch" aria-checked={checked} aria-labelledby={id} aria-describedby={detail ? `${id}-detail` : undefined} disabled={disabled} onClick={() => onChange(!checked)} className="mobile-row flex min-h-[52px] w-full items-center gap-4 rounded-2xl px-4 py-3 text-left text-ink disabled:opacity-50">
+    <button {...rest} type="button" role="switch" aria-checked={checked} aria-labelledby={id} aria-describedby={detail ? `${id}-detail` : undefined} onClick={() => onChange(!checked)} className="mobile-row flex min-h-[52px] w-full items-center gap-4 rounded-2xl px-4 py-3 text-left text-ink">
       {icon && <span aria-hidden className="flex size-6 shrink-0 items-center justify-center text-ink-secondary [&>svg]:size-5">{icon}</span>}
       <span className="min-w-0 flex-1">
         <span id={id} className="block text-[16px] font-medium leading-[22px]">{label}</span>

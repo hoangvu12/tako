@@ -27,7 +27,7 @@ export function cardRowTarget(target: EventTarget | null, root: Element): HTMLEl
 export function pressTarget(target: EventTarget | null, root: Element, own = OWN_PRESS): HTMLElement | null {
   if (!(target instanceof Element)) return null;
   const el = target.closest<HTMLElement>(TAPPABLE);
-  if (!el || !root.contains(el) || el.matches(own) || el.closest(own)) return null;
+  if (!el || !root.contains(el) || el.closest(own)) return null;
   if (el.matches(":disabled, [aria-disabled='true']") || el.closest("[data-no-press]")) return null;
   if (el.closest(CARD_CONTAINER)) return null;
   return el;
@@ -40,7 +40,7 @@ export function pressScale(width: number): number {
 export function installPress(root: HTMLElement): () => void {
   if (document.documentElement.dataset.mobileApp === "android") return installRipple(root);
   let held: { el: HTMLElement; anim: Animation; to: number } | null = null;
-  let rowTouch: { el: HTMLElement; x: number; y: number; timer: number; highlighted: boolean; cancelled: boolean } | null = null;
+  let rowTouch: { el: HTMLElement; x: number; y: number; timer: number; highlighted: boolean } | null = null;
   let flashTimer = 0;
   let flashing: HTMLElement | null = null;
 
@@ -73,9 +73,9 @@ export function installPress(root: HTMLElement): () => void {
     clearFlash();
     const row = cardRowTarget(event.target, root);
     if (row) {
-      const state = { el: row, x: event.clientX, y: event.clientY, timer: 0, highlighted: false, cancelled: false };
+      const state = { el: row, x: event.clientX, y: event.clientY, timer: 0, highlighted: false };
       state.timer = window.setTimeout(() => {
-        if (rowTouch !== state || state.cancelled) return;
+        if (rowTouch !== state) return;
         state.timer = 0;
         state.highlighted = true;
         row.dataset.rowHighlighted = "";
@@ -93,10 +93,7 @@ export function installPress(root: HTMLElement): () => void {
 
   const move = (event: PointerEvent) => {
     if (!rowTouch) return;
-    if (Math.hypot(event.clientX - rowTouch.x, event.clientY - rowTouch.y) > ROW_SCROLL_SLOP_PX) {
-      rowTouch.cancelled = true;
-      cancelRow();
-    }
+    if (Math.hypot(event.clientX - rowTouch.x, event.clientY - rowTouch.y) > ROW_SCROLL_SLOP_PX) cancelRow();
   };
 
   const up = () => {
@@ -106,7 +103,7 @@ export function installPress(root: HTMLElement): () => void {
       if (state.timer) window.clearTimeout(state.timer);
       if (state.highlighted) {
         delete state.el.dataset.rowHighlighted;
-      } else if (!state.cancelled) {
+      } else {
         clearFlash();
         flashing = state.el;
         state.el.dataset.rowHighlighted = "";
@@ -120,7 +117,6 @@ export function installPress(root: HTMLElement): () => void {
   };
 
   const onScroll = () => {
-    if (rowTouch) rowTouch.cancelled = true;
     clearFlash();
     letGo();
   };
@@ -130,7 +126,6 @@ export function installPress(root: HTMLElement): () => void {
   window.addEventListener("pointerup", up, { passive: true });
   window.addEventListener("pointercancel", letGo, { passive: true });
   root.addEventListener("scroll", onScroll, { passive: true, capture: true });
-  root.addEventListener("tako-press-release", letGo);
   return () => {
     clearFlash();
     letGo();
@@ -139,7 +134,6 @@ export function installPress(root: HTMLElement): () => void {
     window.removeEventListener("pointerup", up);
     window.removeEventListener("pointercancel", letGo);
     root.removeEventListener("scroll", onScroll, { capture: true });
-    root.removeEventListener("tako-press-release", letGo);
   };
 }
 
@@ -185,13 +179,11 @@ export function installRipple(root: HTMLElement): () => void {
   window.addEventListener("pointerup", letGo, { passive: true });
   window.addEventListener("pointercancel", letGo, { passive: true });
   root.addEventListener("scroll", letGo, { passive: true, capture: true });
-  root.addEventListener("tako-press-release", letGo);
   return () => {
     letGo();
     root.removeEventListener("pointerdown", down);
     window.removeEventListener("pointerup", letGo);
     window.removeEventListener("pointercancel", letGo);
     root.removeEventListener("scroll", letGo, { capture: true });
-    root.removeEventListener("tako-press-release", letGo);
   };
 }

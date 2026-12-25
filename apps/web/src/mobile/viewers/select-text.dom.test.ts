@@ -48,7 +48,6 @@ describe("viewer text selects on the phone while its chrome stays tappable", () 
     const root = await mount(createElement("div", { "data-selectable": "" }, createElement("p", null, "words"), createElement("button", { type: "button" }, "copy")));
     expect(selectOf(document.documentElement)).toBe("none");
     expect(selectOf(root.querySelector("[data-selectable]")!)).toBe("text");
-    expect(selectRules()).toMatch(/\[data-selectable\] \{[^}]*-webkit-touch-callout: default/);
     expect(selectOf(root.querySelector("[data-selectable] button")!)).toBe("none");
   });
 

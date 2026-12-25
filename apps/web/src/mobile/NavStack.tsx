@@ -55,14 +55,14 @@ function whenPainted(el: HTMLElement, signal: { cancelled: boolean }): Promise<v
 }
 
 function useWidth(ref: RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(() => (typeof window === "undefined" ? 390 : window.innerWidth));
+  const [width, setWidth] = useState(() => window.innerWidth);
   useLayoutEffect(() => {
     const measure = () => setWidth(ref.current?.clientWidth || window.innerWidth);
     measure();
     window.addEventListener("resize", measure);
-    const observer = typeof ResizeObserver === "function" && ref.current ? new ResizeObserver(measure) : null;
-    if (observer && ref.current) observer.observe(ref.current);
-    return () => { window.removeEventListener("resize", measure); observer?.disconnect(); };
+    const observer = new ResizeObserver(measure);
+    observer.observe(ref.current!);
+    return () => { window.removeEventListener("resize", measure); observer.disconnect(); };
   }, [ref]);
   return width;
 }
@@ -164,10 +164,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     waiting.current.clear();
     for (const step of steps) step();
   }, [unlockSafeTop]);
-  const gone = useCallback(() => {
-    sliding.current = false;
-    waiting.current.clear();
-  }, []);
   const staging = useMemo<TranscriptStaging>(() => ({
     afterSlide: (step) => {
       if (!sliding.current) { step(); return () => {}; }
@@ -187,16 +183,11 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
       run.current = { stop: () => { fade.stop(); return 0; } };
       return;
     }
-    const page = pageRef.current;
+    const page = pageRef.current!;
     const springConfig = snappy ? SNAPPY_NAV : NAV;
     const pushSpeed = snappy ? sheetNav.push : system.push;
     const toward = Math.sign(target - x.get());
     const speed = velocity ?? (carried !== 0 ? carried : toward * width * pushSpeed);
-    if (!page || typeof page.animate !== "function") {
-      run.current = { stop: () => { controls.stop(); return 0; } };
-      const controls = settleTo(x, target, speed, finish, springConfig);
-      return;
-    }
     const path = springPath(x.get(), target, speed, springConfig);
     run.current = slideLayers({ page, base: baseRef.current, dim: dimRef.current }, x, width, path, finish, () => slid.current?.(null));
     slid.current?.(path);
@@ -250,9 +241,10 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     setCovered(false);
     setShownKey(null);
     lastPage.current = null;
-    gone();
+    sliding.current = false;
+    waiting.current.clear();
     settled.current?.(false);
-  }, [gone, unlockSafeTop]);
+  }, [unlockSafeTop]);
   const pop = useCallback(() => {
     if (preparing.current) preparing.current.cancelled = true;
     preparing.current = null;

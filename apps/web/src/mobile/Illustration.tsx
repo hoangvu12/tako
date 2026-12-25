@@ -6,12 +6,8 @@ import { TakoAvatar } from "@/components/Avatar";
 import type { TakoColor } from "@/lib/mascot";
 import { spring } from "./motion";
 
-export function PixelMascot({ color = "blue", size = 64 }: { color?: TakoColor; size?: number }) {
-  return <TakoAvatar color={color} size={size} state="idle" label="" />;
-}
-
-export function LoadingMascot({ size = 56, color = "green" }: { size?: number; color?: TakoColor }) {
-  return <span aria-hidden className="inline-flex shrink-0"><TakoAvatar color={color} size={size} state="loading" trackPointer={false} label="" /></span>;
+export function LoadingMascot({ size }: { size: number }) {
+  return <span aria-hidden className="inline-flex shrink-0"><TakoAvatar color="green" size={size} state="loading" trackPointer={false} label="" /></span>;
 }
 
 export function EmptyState({ tako, mascot, title, body, action, secondary, tone = "empty", className }: {
@@ -34,7 +30,7 @@ export function EmptyState({ tako, mascot, title, body, action, secondary, tone 
       transition={{ ...spring.settle, opacity: { duration: 0.2 } }}
       className={cn("mx-auto flex w-full max-w-[300px] flex-col items-center px-6 py-10 text-center", className)}
     >
-      {tako ? <TakoPicture size={96} {...tako} /> : mascot ? <PixelMascot color={mascot} /> : null}
+      {tako ? <TakoPicture size={96} {...tako} /> : mascot ? <TakoAvatar color={mascot} size={64} state="idle" label="" /> : null}
       <h2 className="mt-5 text-[18px] font-semibold leading-6 text-ink">{title}</h2>
       {body && <p className="mt-1.5 text-[15px] leading-[22px] text-ink-secondary">{body}</p>}
       {action && (

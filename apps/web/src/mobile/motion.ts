@@ -1,21 +1,8 @@
 import { animate, type AnimationPlaybackControls, type MotionValue } from "motion/react";
+import { BENCHO } from "@/lib/motion-presets";
 import { MOTION, pacedSpring } from "@/lib/motion-speed";
 
-export const dur = { fast: 0.16, base: 0.22, slow: 0.42, long: 0.6 } as const;
-export const ease = {
-  out: [0.22, 1, 0.36, 1] as const,
-  pop: [0.24, 1.34, 0.38, 1] as const,
-  release: [0.28, 1.4, 0.36, 1] as const,
-  menuIn: [0.16, 1, 0.3, 1] as const,
-};
-export const spring = {
-  settle: { type: "spring", stiffness: 380, damping: 34 } as const,
-  lively: { type: "spring", stiffness: 500, damping: 18 } as const,
-  modal: { type: "spring", stiffness: 340, damping: 30, mass: 0.8 } as const,
-  popover: { type: "spring", stiffness: 420, damping: 34, mass: 0.7 } as const,
-  panel: { type: "spring", stiffness: 320, damping: 32, mass: 0.7 } as const,
-};
-export const withFade = <T extends object>(s: T) => ({ ...s, opacity: { duration: dur.fast } });
+export const { dur, ease, spring } = BENCHO;
 
 export const feel = {
   press: { scale: 0.96, wide: 0.985, inMs: 110, release: { stiffness: 620, damping: 30 } },
@@ -87,11 +74,6 @@ function springProgress(stiffness: number, damping: number): { duration: number;
   return { duration: Math.round(end * 1000), points };
 }
 
-export function springEasing(stiffness: number, damping: number): { duration: number; easing: string } {
-  const { duration, points } = springProgress(stiffness, damping);
-  return { duration, easing: `linear(${points.join(", ")})` };
-}
-
 /** A spring as WAAPI keyframes, one per sample, eased linearly between them: WebKit before Safari 27.3 plays an
  * animation whose easing is linear() on the page's thread, but this one on the compositor. `frame` draws the keyframe
  * for a progress from 0 to 1 (past 1 where the spring overshoots). */
@@ -100,10 +82,10 @@ export function springKeyframes(stiffness: number, damping: number, frame: (prog
   return { keyframes: points.map((p, i) => ({ ...frame(p), offset: i / (points.length - 1) })), duration };
 }
 
-export function springPath(from: number, to: number, velocity: number, { stiffness, damping, mass = 1 }: { stiffness: number; damping: number; mass?: number }, rest = 0.25): { duration: number; points: number[] } {
-  const step = 1000 / 60;
-  const w = Math.sqrt(stiffness / mass);
-  const z = damping / (2 * Math.sqrt(stiffness * mass));
+export function springPath(from: number, to: number, velocity: number, { stiffness, damping }: { stiffness: number; damping: number }): { duration: number; points: number[] } {
+  const step = 1000 / 60, rest = 0.25;
+  const w = Math.sqrt(stiffness);
+  const z = damping / (2 * w);
   const d0 = from - to;
   const offset = (t: number): number => {
     if (Math.abs(z - 1) < 1e-4) return (d0 + (velocity + w * d0) * t) * Math.exp(-w * t);
@@ -126,12 +108,11 @@ export function springPath(from: number, to: number, velocity: number, { stiffne
   return { duration: Math.round((points.length - 1) * step), points };
 }
 
-const IOS_KEYBOARD = springEasing(555.027, 47.118);
 /** The software keyboard's own curve: iOS 26 slides it on a critically damped spring (mass 1, stiffness 555.027, damping
  * 47.118, about 0.383 s, as Telegram iOS reads it off UIKit), Android on its emphasized decelerate. On iOS the spring is
  * the cubic-bezier within 2.3% of it: WebKit before Safari 27.3 runs a linear() transition on the page's thread. */
 export const keyboardCurve = {
-  ios: { duration: IOS_KEYBOARD.duration / 1000, css: "cubic-bezier(.29,.51,.03,1)" },
+  ios: { duration: springProgress(555.027, 47.118).duration / 1000, css: "cubic-bezier(.29,.51,.03,1)" },
   android: { duration: 0.28, css: "cubic-bezier(.2,0,0,1)" },
 };
 
@@ -148,7 +129,8 @@ export function rubberband(overshoot: number, limit: number, coefficient = 0.55)
 }
 
 /** Where a released gesture would come to rest if left to decelerate: UIScrollView's normal rate, in px and px/s. */
-export function projectRelease(position: number, velocity: number, decelerationRate = 0.998): number {
+export function projectRelease(position: number, velocity: number): number {
+  const decelerationRate = 0.998;
   return position + (velocity / 1000) * decelerationRate / (1 - decelerationRate);
 }
 

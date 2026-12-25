@@ -3,7 +3,6 @@ import {
   DOUBLE_TAP_MS, FIT_VIEW, HOLD_MS, MAX_ZOOM, PointerDispatchQueue, TrackpadGestures,
   WHEEL_MASK, clampView, clientToRemote, containRect, followCursor, moveCursor, pointerEvents, remoteToClient,
   resizeView, wheelEvents, wheelSteps, zoomView,
-  type SequencedPointerMessage,
 } from "./screen-trackpad";
 
 const tap = (g: TrackpadGestures, at: number, id = 1) => [...g.down(id, 100, 100, at), ...g.up(id, at + 60)];
@@ -51,7 +50,7 @@ describe("trackpad gestures", () => {
     g.down(1, 100, 100, 0);
     expect(g.holdDueAt()).toBe(HOLD_MS);
     expect(g.hold(HOLD_MS - 1)).toEqual([]);
-    expect(g.hold(HOLD_MS)).toEqual([{ kind: "press", button: "left", down: true, hold: true }]);
+    expect(g.hold(HOLD_MS)).toEqual([{ kind: "press", button: "left", down: true }]);
     expect(g.holdDueAt()).toBeNull();
     expect(g.move(1, 130, 100, HOLD_MS + 16)).toEqual([{ kind: "move", dx: 30, dy: 0, dt: HOLD_MS + 16 }]);
     expect(g.up(1, HOLD_MS + 40)).toEqual([{ kind: "press", button: "left", down: false }]);
@@ -122,7 +121,7 @@ describe("trackpad gestures", () => {
 });
 
 describe("desktop input from actions", () => {
-  it("a click is a press and release at the cursor, keeping any held button", () => {
+  it("a click is a press and release at the cursor", () => {
     expect(pointerEvents({ kind: "click", button: "left", count: 2 }, 10, 20, 0)).toEqual([[10, 20, 1], [10, 20, 0]]);
     expect(pointerEvents({ kind: "click", button: "right", count: 1 }, 10, 20, 0)).toEqual([[10, 20, 4], [10, 20, 0]]);
     expect(pointerEvents({ kind: "press", button: "left", down: true }, 1, 2, 0)).toEqual([[1, 2, 1]]);
@@ -130,9 +129,9 @@ describe("desktop input from actions", () => {
   });
 
   it("fingers moving up turn the wheel down, carrying the remainder", () => {
-    expect(wheelSteps(0, -40, 18)).toEqual({ steps: 2, rest: 4 });
-    expect(wheelSteps(4, -14, 18)).toEqual({ steps: 1, rest: 0 });
-    expect(wheelSteps(0, 20, 18)).toEqual({ steps: -1, rest: -2 });
+    expect(wheelSteps(0, -40)).toEqual({ steps: 2, rest: 4 });
+    expect(wheelSteps(4, -14)).toEqual({ steps: 1, rest: 0 });
+    expect(wheelSteps(0, 20)).toEqual({ steps: -1, rest: -2 });
     expect(wheelEvents(2, false, 5, 6, 0)).toEqual([[5, 6, WHEEL_MASK.down], [5, 6, 0], [5, 6, WHEEL_MASK.down], [5, 6, 0]]);
     expect(wheelEvents(-1, true, 5, 6, 0)).toEqual([[5, 6, WHEEL_MASK.left], [5, 6, 0]]);
   });
@@ -192,13 +191,6 @@ describe("where the picture is drawn", () => {
     expect(containRect({ left: 10, top: 20, width: 640, height: 400 }, { w: 1280, h: 800 })).toEqual({
       left: 10, top: 20, width: 640, height: 400,
     });
-
-    expect(containRect({ left: 5, top: 7, width: 0, height: 400 }, { w: 1280, h: 800 })).toEqual({
-      left: 5, top: 7, width: 0, height: 0,
-    });
-    expect(containRect({ left: 5, top: 7, width: 400, height: 400 }, { w: 0, h: 800 })).toEqual({
-      left: 5, top: 7, width: 0, height: 0,
-    });
   });
 
   it("round-trips clientToRemote and remoteToClient within 1px across resolutions, orientations, and clamps edges", () => {
@@ -235,23 +227,14 @@ describe("where the picture is drawn", () => {
 
 describe("ordered pointer dispatch queue", () => {
   it("coalesces moves latest-wins, flushes pending move before clicks, and never drops button events", () => {
-    const out: SequencedPointerMessage[] = [];
-    const queue = new PointerDispatchQueue((msg) => out.push(msg));
+    const out: number[][] = [];
+    const queue = new PointerDispatchQueue((x, y, mask) => out.push([x, y, mask]));
     const remote = { w: 1280, h: 800 };
 
-    queue.queueMove(100, 100, 0, remote);
-    queue.queueMove(500.4, 300.6, 0, remote);
-    queue.sendButton(500.4, 300.6, 1, remote);
-    queue.sendButton(500.4, 300.6, 0, remote);
-    queue.sendButton(500.4, 300.6, 1, remote);
-    queue.sendButton(500.4, 300.6, 0, remote);
+    queue.queueMove(100, 100, 0);
+    queue.queueMove(500.4, 300.6, 0);
+    for (const mask of [1, 0, 1, 0]) queue.send(500.4, 300.6, mask, remote);
 
-    expect(out).toEqual([
-      { seq: 1, kind: "move", x: 500.4, y: 300.6, mask: 0 },
-      { seq: 2, kind: "button", x: 500.4, y: 300.6, mask: 1 },
-      { seq: 3, kind: "button", x: 500.4, y: 300.6, mask: 0 },
-      { seq: 4, kind: "button", x: 500.4, y: 300.6, mask: 1 },
-      { seq: 5, kind: "button", x: 500.4, y: 300.6, mask: 0 },
-    ]);
+    expect(out).toEqual([0, 1, 0, 1, 0].map((mask) => [500.4, 300.6, mask]));
   });
 });

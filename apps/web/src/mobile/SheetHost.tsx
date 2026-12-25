@@ -1,5 +1,5 @@
 import { botAccentScope } from "@/lib/bot-accent";
-import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useStore, type Action } from "@/state/store";
 import { BotSettingsDialog } from "@/components/lazy-screens";
 import { t } from "@/lib/i18n";
@@ -55,7 +55,7 @@ function PanelSheet({ sheet, open, onClose }: { sheet: Extract<MobileSheet, { ki
     if (open) return;
     wasOpen.current = false;
     if (state.settingsOpen) dispatch({ type: "toggleSettings", open: false });
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const { setRoot, bar, press } = usePanelBar();
   return (
@@ -90,6 +90,5 @@ export function SheetHost({ sheet, open, onClose, onOwnerGone, onOpenSheet, onOp
   if (!sheet) return null;
   if (sheet.kind === "profile" || sheet.kind === "computer") return <PanelSheet sheet={sheet} open={open} onClose={onClose} />;
   const Page = SHEET_PAGES[sheet.kind];
-  const content: ReactNode = Page ? <Page sheet={sheet as never} onClose={onClose} onOpenSheet={onOpenSheet} onOpenChat={onOpenChat} open={open} /> : null;
-  return <>{content}</>;
+  return <Page sheet={sheet as never} onClose={onClose} onOpenSheet={onOpenSheet} onOpenChat={onOpenChat} open={open} />;
 }

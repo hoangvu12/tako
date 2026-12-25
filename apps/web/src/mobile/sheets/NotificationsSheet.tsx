@@ -1,5 +1,5 @@
 import { plainPreviewText } from "@/lib/plain-preview";
-import { useMemo, useState, type ComponentType } from "react";
+import { useMemo, useState } from "react";
 import { BotAvatar, TakoAvatar } from "@/components/Avatar";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -28,7 +28,7 @@ export type NotificationStack = { key: string; latest: NotificationLogEntry; ent
 
 export function stackByOwner(entries: readonly NotificationLogEntry[]): NotificationStack[] {
   const stacks = new Map<string, NotificationStack>();
-  for (const entry of [...entries].sort((a, b) => b.at - a.at)) {
+  for (const entry of entries) {
     const key = entry.botId ?? entry.id;
     const stack = stacks.get(key);
     if (stack) { stack.entries.push(entry); stack.unread ||= !entry.read; }
@@ -37,7 +37,7 @@ export function stackByOwner(entries: readonly NotificationLogEntry[]): Notifica
   return [...stacks.values()];
 }
 
-export const NotificationsSheet: ComponentType<SheetPageProps<"notifications">> = ({ open, onClose, onOpenChat }) => {
+export const NotificationsSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"notifications">) => {
   const { state, dispatch } = useStore();
   const [reading, setReading] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);

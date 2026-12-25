@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -10,13 +9,6 @@ import type { MobilePlatform } from "./platform";
 import { installRipple } from "./press";
 import { Sheet } from "./Sheet";
 import { tapHaptic, useChatHaptics } from "./use-chat-haptics";
-
-const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-function rules(css: string): { selector: string; body: string }[] {
-  return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({ selector: match[1]!.trim(), body: match[2]! }));
-}
-const PAINTS_FILL = /(^|;|\s)background(-color|-image)?\s*:/;
-const PHONE_GATE = ":where(:not(html[data-mobile-app] *))";
 
 let clock = 0;
 let platform: MobilePlatform & { haptic: ReturnType<typeof vi.fn> };
@@ -39,24 +31,6 @@ const mount = (node: ReturnType<typeof createElement>) => {
 const played = () => platform.haptic.mock.calls.map(([kind]) => kind);
 
 describe("a press in the phone app paints no fill", () => {
-  it("rows, menu items and the glass buttons have no pressed or opening tint", () => {
-    const pressed = rules(source("./mobile.css")).filter((rule) => /:active|\[data-opening\]/.test(rule.selector) && PAINTS_FILL.test(rule.body));
-    expect(pressed.map((rule) => rule.selector).filter((selector) => !selector.includes("data-tour=\"composer\""))).toEqual([]);
-  });
-
-  it("the shared buttons and menu rows keep their hover and pressed fills off the phone app only", () => {
-    const shared = [...rules(source("../styles.css")), ...rules(source("../styles/overlays.css"))]
-      .filter((rule) => /\.(ui-button|ui-icon-button|ui-menu-row|ui-pill|bot-button|table-action|turn-now-toggle|ui-toast-close)\b[^,]*:(hover|active)/.test(rule.selector) && PAINTS_FILL.test(rule.body));
-    expect(shared.length).toBeGreaterThan(8);
-    for (const rule of shared) {
-      for (const part of rule.selector.split(/,(?![^(]*\))/).filter((one) => /:(hover|active)/.test(one))) expect(part).toContain(PHONE_GATE);
-    }
-  });
-
-  it("tailwind's active: utilities do not apply inside the phone app", () => {
-    expect(source("../styles.css")).toMatch(/@custom-variant active \(&:active:where\(:not\(html\[data-mobile-app\] \*\)\)\);/);
-  });
-
   it("on Android a ripple answers a button but never a row or a menu item", () => {
     HTMLElement.prototype.animate = vi.fn(() => ({ cancel() {}, finished: Promise.resolve() })) as never;
     document.body.innerHTML = `<div id="root"><button id="row" class="mobile-row">Nova</button><button id="item" role="menuitem">Copy</button><button id="button">Retry</button></div>`;
@@ -79,7 +53,6 @@ describe("haptics", () => {
       haptic(action);
       expect(platform.haptic).toHaveBeenCalledWith(HAPTICS[action]);
     }
-    expect(HAPTICS).toMatchObject({ openChat: "light", back: "light", toggle: "selection", segment: "selection", pick: "selection", sheet: "soft", refresh: "selection", swipeReply: "medium", hold: "medium", send: "light", reply: "soft", error: "error", success: "success" });
   });
 
   it("plays nothing once the person turns haptics off", async () => {

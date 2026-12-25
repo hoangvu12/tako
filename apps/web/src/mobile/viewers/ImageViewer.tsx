@@ -95,14 +95,14 @@ export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: {
   const to = (...run: Parameters<typeof spring>) => { runs.current.push(spring(...run)); };
 
   const closing = useRef(false);
-  const close = useCallback((velocity = 0) => {
+  const close = (velocity = 0) => {
     if (closing.current) return;
     closing.current = true;
     setChrome(false);
     const away = dragY.get() !== 0 ? Math.sign(dragY.get()) * stage.h : 0;
     if (away && !reduced) animate(dragY, away, { type: "spring", stiffness: 300, damping: 36, velocity });
     animate(shown, 0, { duration: reduced ? dur.fast : dur.base, ease: ease.out, onComplete: onClose });
-  }, [dragY, shown, stage.h, reduced, onClose]);
+  };
   const closeRef = useRef(close);
   closeRef.current = close;
 
@@ -118,12 +118,12 @@ export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: {
 
   const picture = () => fitted(naturals.current.get(images[index]!.src) ?? stage, stage);
   const resetZoom = () => { to(scale, 1); to(panX, 0); to(panY, 0); };
-  const go = useCallback((step: -1 | 0 | 1, velocity = 0) => {
+  const go = (step: -1 | 0 | 1, velocity = 0) => {
     const next = Math.max(0, Math.min(images.length - 1, index + step));
     if (next !== index) { haptic("pick"); scale.set(1); panX.set(0); panY.set(0); }
     to(track, -next * stage.w, { type: "spring", stiffness: 380, damping: 40, velocity });
     if (next !== index) setPicked(images[next]!);
-  }, [index, images, stage.w]);
+  };
   const pick = useCallback((next: number) => {
     if (next === index) return;
     haptic("pick");
