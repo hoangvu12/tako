@@ -89,8 +89,8 @@ export interface GrokMovedBot {
   notes: number;
   memories: number;
   apps: number;
-  /** Facts about the person it knew: in About me, or its own memory when About me couldn't take them. */
-  facts: number;
+  /** Facts about the person that were saved: in About me, or its own memory when About me couldn't take them. */
+  facts: string[];
   memoryLost?: true;
 }
 
@@ -126,15 +126,19 @@ export async function runGrokMove(preview: GrokPreview, dispatch: (action: Actio
       const from = plan.document.package.author.name;
       let memoryLost = false;
       const loseMemory = () => { memoryLost = true; };
-      if (plan.facts.length && !(saveFacts && await saveFacts(plan.facts, from).catch(() => false))) {
+      let facts = plan.facts;
+      if (facts.length && !(saveFacts && await saveFacts(plan.facts, from).catch(() => false))) {
         // About me couldn't take them: the bot keeps them, so nothing it knew is lost
-        await api(`/api/bots/${encodeURIComponent(bot.id)}/library/notes`, { method: "POST", body: JSON.stringify({ path: "memory/about-you.md", text: factsTopic(plan.facts, { name: from, key: "" }) }) }).catch(loseMemory);
+        await api(`/api/bots/${encodeURIComponent(bot.id)}/library/notes`, { method: "POST", body: JSON.stringify({ path: "memory/about-you.md", text: factsTopic(plan.facts, { name: from, key: "" }) }) }).catch(() => {
+          facts = [];
+          loseMemory();
+        });
       }
       await holdMemory(bot.id, from, plan.distill).catch(loseMemory);
       if (plan.channelRef) {
         await api("/api/setup-import/channels", { method: "POST", body: JSON.stringify({ ref: plan.channelRef, botId: bot.id }) }).catch(() => {});
       }
-      report.bots.push({ id: bot.id, name: bot.name, ...(bot.section ? { section: bot.section } : {}), skills: plan.skills.length, skillsOff, routines: plan.routines, notes: plan.notes, memories: plan.memories, apps: plan.apps, facts: plan.facts.length, ...(memoryLost ? { memoryLost: true as const } : {}) });
+      report.bots.push({ id: bot.id, name: bot.name, ...(bot.section ? { section: bot.section } : {}), skills: plan.skills.length, skillsOff, routines: plan.routines, notes: plan.notes, memories: plan.memories, apps: plan.apps, facts, ...(memoryLost ? { memoryLost: true as const } : {}) });
     } catch {
       report.failed.push(plan.name);
     }
