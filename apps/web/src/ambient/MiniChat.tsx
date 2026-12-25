@@ -209,7 +209,6 @@ export function MiniChat({ bot, labels, lang, now, sent, fresh, maxHeight, onAct
           send={say(labels, "send")}
           focus={false}
           onPin={onPin}
-          onCancel={() => {}}
           onSend={send}
         />
       </div>

@@ -4,6 +4,7 @@ import type { Message } from "@/state/store";
 
 const found = new Map<string, Message | null>();
 const reading = new Set<string>();
+const RETRY_MS = 5_000;
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {
@@ -11,15 +12,18 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-async function read(threadId: string, messageId: string, key: string): Promise<void> {
+async function read(threadId: string, messageId: string, key: string): Promise<"settled" | "ask again"> {
   reading.add(key);
   try {
     const page = await api<{ messages?: Message[] }>(
       `/api/threads/${encodeURIComponent(threadId)}/messages?around=${encodeURIComponent(messageId)}&limit=1`,
     );
     found.set(key, page.messages?.find((message) => message.id === messageId) ?? null);
+    return "settled";
   } catch (error) {
-    if ((error as { status?: number })?.status === 404) found.set(key, null);
+    const status = (error as { status?: number })?.status;
+    if (status === 404) found.set(key, null);
+    return !status || status >= 500 || status === 408 || status === 429 ? "ask again" : "settled";
   } finally {
     reading.delete(key);
     for (const listener of listeners) listener();
@@ -33,7 +37,16 @@ export function useQuotedMessage(threadId: string, replyToId: string | undefined
   const snapshot = () => (key ? found.get(key) : undefined);
   const fetched = useSyncExternalStore(subscribe, snapshot, snapshot);
   useEffect(() => {
-    if (key && replyToId && !found.has(key) && !reading.has(key)) void read(threadId, replyToId, key);
+    if (!key || !replyToId) return;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let left = false;
+    const attempt = async () => {
+      if (found.has(key)) return;
+      const again = reading.has(key) || await read(threadId, replyToId, key) === "ask again";
+      if (!left && again) retry = setTimeout(() => void attempt(), RETRY_MS);
+    };
+    void attempt();
+    return () => { left = true; clearTimeout(retry); };
   }, [key, threadId, replyToId]);
   return loaded ?? fetched ?? undefined;
 }
