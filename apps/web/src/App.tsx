@@ -269,7 +269,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         }}
       />
       <div data-canvas-stage className="relative flex min-w-0 flex-1">
-        <div className="contents" inert={sideCovers} style={sideOpen ? { "--caption-room": "0px" } as CSSProperties : undefined}>
+        <div className="contents" inert={sideCovers} style={sideOpen ? { "--caption-room": "0px", "--divider-room": "6px" } as CSSProperties : undefined}>
         {noEngines ? (
           <NoEngines />
         ) : bot ? (

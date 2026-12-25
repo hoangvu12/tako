@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { verifyBrowserBundle } from "./prepare-browser.mjs";
 import { parsePartsManifest } from "../apps/server/app-parts.ts";
 import { pinnedOnePasswordVersion, pinnedResvgVersion, verifyDuckdbTree } from "./prepare-duckdb.mjs";
-import { trimWindowsPackage } from "./windows-package-trim.mjs";
+import { checkWindowsServer } from "./windows-package-trim.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -43,12 +43,11 @@ async function validateDuckdb(resources, platform, arch, required) {
   await verifyDuckdbTree(duckdb, platform, arch, pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
 }
 
-async function stripLinuxAddons(resources) {
+async function stripLinuxAddon(resources) {
   const modules = path.join(resources, "duckdb", "node_modules");
   await promisify(execFile)("strip", [
     "--strip-unneeded",
     path.join(modules, "@node-datachannel", "linux-x64-gnu", "node_datachannel.node"),
-    path.join(modules, "onnxruntime-node", "bin", "napi-v6", "linux", "x64", "onnxruntime_binding.node"),
   ]);
 }
 
@@ -62,7 +61,7 @@ export default async function afterPack(context) {
       ? path.join(context.appOutDir, "Tako.app", "Contents", "Resources")
       : path.join(context.appOutDir, "resources")
   );
-  if (context.electronPlatformName === "win32") await trimWindowsPackage(resources, Boolean(context.packager));
+  if (context.electronPlatformName === "win32") await checkWindowsServer(resources, Boolean(context.packager));
   const browserRoot = path.join(resources, "browser-engine");
   const hasBrowser = await lstat(browserRoot).then(() => true, (error) => {
     if (error?.code === "ENOENT") return false;
@@ -77,7 +76,7 @@ export default async function afterPack(context) {
     if (!arch) throw new Error(`Unsupported desktop browser package architecture: ${context.arch}`);
     await verifyBrowserBundle(browserRoot, `${context.electronPlatformName}-${arch}`);
   }
-  if (context.packager && context.electronPlatformName === "linux") await stripLinuxAddons(resources);
+  if (context.packager && context.electronPlatformName === "linux") await stripLinuxAddon(resources);
   await validateDuckdb(resources, context.electronPlatformName, arch, Boolean(context.packager));
 
   if (context.electronPlatformName !== "linux") return;

@@ -79,7 +79,7 @@ export function FolderPage({ bot }: PageContext) {
         <Card>
           {canPick ? (
             <div className={rowCls}>
-              <div className="min-w-0 flex-1 truncate px-0.5 font-mono text-[13px] leading-[18px] text-ink" title={bot.cwd}>
+              <div data-selectable="" className="min-w-0 flex-1 truncate px-0.5 font-mono text-[13px] leading-[18px] text-ink" title={bot.cwd}>
                 {bot.cwd ? shortPath(bot.cwd, home) : <span className="text-ink-secondary">{t("botPanel.ui.botAccessFolderPrivate")}</span>}
               </div>
               <button type="button" data-panel-action="pick-folder" disabled={saving} onClick={() => void pick()} className={buttonCls}>
