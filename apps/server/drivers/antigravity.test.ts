@@ -1048,7 +1048,7 @@ describe("Antigravity driver over shared ACP", () => {
     expect(dumpState.env.SSH_CONNECTION).toBe("127.0.0.1 0 127.0.0.1 0");
     expect(dumpState.env.GEMINI_API_KEY).toBeUndefined();
     expect(dumpState.env.GOOGLE_API_KEY).toBeUndefined();
-    expect(dumpState.env.AGY_ACP_DEFAULT_MODEL).toBeUndefined();
+    expect(dumpState.env.AGY_ACP_DEFAULT_MODEL).toBe("gemini-3.8-flash");
     const calls = JSON.parse(readFileSync(`${dump}.config.json`, "utf8"));
     expect(calls).toEqual([
       { method: "session/set_config_option", params: { sessionId: "fake-acp-session", configId: "mode", value: approvalMode === "edits" ? "accept-edits" : approvalMode === "auto" ? "auto" : "default" } },
