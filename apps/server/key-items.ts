@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import type { AppConfig } from "./config.ts";
-import { setConnectionKey } from "./connection-key.ts";
 import type { InstanceConfig } from "./contracts.ts";
 
 interface KeyKind { name: string; secret: string; address?: string; with?: readonly string[] }
@@ -55,6 +54,11 @@ function setAt(root: Record<string, unknown>, path: string, value: string | unde
 
 const connectionIn = (value: string): InstanceConfig => JSON.parse(value) as InstanceConfig;
 const hasOwnKey = (entry: unknown): boolean => keyIn(entry, "config.key") !== "" || keyIn(entry, "environment.ANTHROPIC_API_KEY") !== "";
+export function setConnectionKey(entry: InstanceConfig, key: string): void {
+  if (entry.driver === "openai-compat") entry.config = { ...entry.config as Record<string, unknown>, key };
+  else entry.environment = { ...entry.environment, ANTHROPIC_API_KEY: key, ...(entry.environment?.ANTHROPIC_AUTH_TOKEN ? { ANTHROPIC_AUTH_TOKEN: key } : {}) };
+}
+
 /** The connection as it stands while Home, which has its key, can't be reached. */
 export function withoutItsKey({ id, values }: Pick<KeyItem, "id" | "values">): Record<string, string> {
   if (!isConnection(id)) return {};

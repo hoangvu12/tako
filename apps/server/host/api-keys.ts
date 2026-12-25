@@ -1,6 +1,7 @@
 import type { ApiKeysStatus } from "../../../packages/shared/api-keys.ts";
 import type { BusyFlag } from "../routes/config.ts";
 import { changedInstanceIds, configFileProblem, configFromFile, engineLaunches, forgetKeysInFile, instanceConfigs, loadConfig, operatorGives, useSealedKeys, type AppConfig } from "../config.ts";
+import { setKeysAway } from "../keys-away.ts";
 import { createSharedKeys, itemsIn, type SharedKeysDeps } from "../home/keys.ts";
 import { connectionId, isConnection, keyIn, keyPath, withKeys, type KeyItem } from "../key-items.ts";
 
@@ -36,6 +37,7 @@ export function createApiKeys(deps: ApiKeysDeps) {
     used = JSON.stringify(all.map(({ id, values }) => [id, values]));
     useSealedKeys(all);
     inUse = new Set(items.map(({ id }) => id));
+    setKeysAway(keys.onlyFromHome().filter((id) => !inUse.has(id)));
     Object.assign(cfg, loadConfig());
     return used !== before;
   }

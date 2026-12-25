@@ -1,6 +1,7 @@
 // The voice routes: whether a voice is ready, the provider's voices (searched, or one pasted by ID or link), adding an
 // ElevenLabs Voice Library voice to My Voices, speaking a line, and hearing speech with the first key that can listen. Scopes are keyed by path in apps/server/request-auth.ts.
 import type { AppConfig } from "../config.ts";
+import { KEY_IS_AWAY, keyIsAway } from "../keys-away.ts";
 import { redactSecretsInText } from "../redact.ts";
 import * as listen from "../tts/listen.ts";
 import * as tts from "../tts/index.ts";
@@ -84,7 +85,7 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
       if (!hearer) {
         req.resume();
         return json(res, 409, {
-          error: "Add a key that can hear you to talk to your bots here: a Fish Audio key, or one from Deepgram, ElevenLabs, OpenAI, Groq, Cartesia or AssemblyAI.",
+          error: keyIsAway("fishAudio", "deepgram", "elevenlabs", "openai", "groq", "cartesia", "assemblyAi") ? KEY_IS_AWAY : "Add a key that can hear you to talk to your bots here: a Fish Audio key, or one from Deepgram, ElevenLabs, OpenAI, Groq, Cartesia or AssemblyAI.",
         });
       }
       const declared = Number(req.headers["content-length"] ?? 0);
