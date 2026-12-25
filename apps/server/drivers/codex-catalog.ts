@@ -188,11 +188,7 @@ export function readCodexAppServerModelCatalog(
 }
 
 function unquote(raw: string): string {
-  let value = raw.trim();
-  const hash = value.indexOf(" #");
-  if (hash !== -1 && !(value.startsWith('"') || value.startsWith("'"))) {
-    value = value.slice(0, hash).trim();
-  }
+  const value = tomlValueWithoutComment(raw);
   if (value.length >= 2) {
     const quote = value[0];
     if ((quote === '"' || quote === "'") && value.endsWith(quote)) {
