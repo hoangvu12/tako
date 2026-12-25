@@ -1310,50 +1310,35 @@
       }
     },
     {
-      "name": "show_products",
-      "description": "Show shopping results as cards: photo, name, price, link, instead of the one-per-line list when each has a photo and price. Real products from pages you read, https links and image addresses.",
+      "name": "show_cards",
+      "description": "Show what you found as cards in the chat instead of a list in text: links (web pages), x (a post or profile), shopping (products), places (on a map), dining (restaurants), hotels, flights, cars (rentals), weather, events. Call it with only kind to get that kind's fields, then with fields. Give only what you read: a price, rating or count needs the source page it came from, and what you did not read is left out.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "title": {
-            "type": "string"
+          "kind": {
+            "type": "string",
+            "enum": [
+              "links",
+              "x",
+              "shopping",
+              "places",
+              "dining",
+              "hotels",
+              "flights",
+              "cars",
+              "weather",
+              "events"
+            ]
           },
-          "products": {
-            "type": "array",
-            "maxItems": 12,
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "price": {
-                  "type": "string"
-                },
-                "url": {
-                  "type": "string"
-                },
-                "image": {
-                  "type": "string"
-                },
-                "merchant": {
-                  "type": "string"
-                },
-                "note": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "name",
-                "url"
-              ]
-            }
+          "fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "That kind's fields."
           }
         },
         "required": [
-          "products"
+          "kind"
         ]
       }
     },

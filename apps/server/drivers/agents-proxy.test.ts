@@ -592,7 +592,7 @@ describe("agents-proxy MCP surface", () => {
       "show_html",
       "show_ui",
       "confirm_purchase",
-      "show_products",
+      "show_cards",
       "create_bot",
       "list_team_setup",
       "list_team_library",

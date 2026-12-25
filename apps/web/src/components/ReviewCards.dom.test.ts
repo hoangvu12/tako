@@ -10,7 +10,6 @@ vi.mock("@/state/store", async (original) => ({ ...await original<typeof import(
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 import { PendingApprovalActions, PendingApprovalPanel, pendingApprovals } from "./PendingApproval";
 import { ApprovalCard } from "./ApprovalCard";
-import { ProductsMessage } from "./ReviewCards";
 import { optionsCardRow } from "./OptionsCardRow";
 
 const purchase = { merchant: "Acme Kitchen", items: [{ name: "Electric kettle", quantity: 2, price: "$40.00" }], total: "$85.00", shipping: "$5.00", paymentMethod: "Visa •••• 4242", address: "1 Main St, Springfield", delivery: "Fri, Nov 21" };
@@ -274,32 +273,5 @@ describe("the message card", () => {
     act(() => root.render(createElement(ApprovalCard, { message: card({ title: "Send this message?", messageReview: slack, answered: "deny" }) })));
     expect(container.querySelector("[data-review-record]")?.getAttribute("data-review-record")).toBe("message");
     for (const part of ["Message via Slack", "#launch", "Shipping at 5", "Not sent"]) expect(container.textContent).toContain(part);
-  });
-});
-
-describe("product cards", () => {
-  it("lists each product with its price and link, and loads photos only when asked", () => {
-    const message = { id: "p1", at: 1, role: "bot", kind: "widget", text: "", products: { title: "Kettles", items: [
-      { name: "Steel kettle", price: "$39", url: "https://shop.example/a", image: "https://shop.example/a.jpg", merchant: "Acme" },
-      { name: "Glass kettle", price: "$45", url: "https://shop.example/b" },
-    ] } } as Message;
-    act(() => root.render(createElement(ProductsMessage, { message })));
-    expect(container.querySelectorAll("li")).toHaveLength(2);
-    expect(container.textContent).toContain("Steel kettle$39Acme");
-    expect(container.querySelectorAll("img")).toHaveLength(0);
-    act(() => [...container.querySelectorAll("button")].find((node) => node.textContent === "Show photos")!.click());
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("https://shop.example/a.jpg");
-    expect(container.querySelector('a[href="https://shop.example/b"]')).not.toBeNull();
-  });
-
-  it("a photo the shop will not serve falls back to the shop mark, never a broken image", () => {
-    const message = { id: "p2", at: 1, role: "bot", kind: "widget", text: "", products: { items: [
-      { name: "Steel kettle", price: "$39", url: "https://shop.example/a", image: "https://shop.example/a.jpg" },
-    ] } } as Message;
-    act(() => root.render(createElement(ProductsMessage, { message })));
-    act(() => [...container.querySelectorAll("button")].find((node) => node.textContent === "Show photos")!.click());
-    act(() => { container.querySelector("img")!.dispatchEvent(new Event("error")); });
-    expect(container.querySelector("img")).toBeNull();
-    expect(container.querySelector("li svg")).not.toBeNull();
   });
 });

@@ -32,6 +32,7 @@ import { callUsageLimitsTool, USAGE_LIMITS_TOOL } from "./agents-usage-tool.ts";
 import { callTakoScript, TAKO_SCRIPT_TOOL } from "./agents-script-tool.ts";
 import { callChecklistTool, CHECKLIST_TOOL } from "./agents-checklist-tool.ts";
 import { callReactTool, REACT_TOOL } from "./agents-react-tool.ts";
+import { callCardsTool, CARDS_TOOL } from "./agents-cards-tool.ts";
 import { callPurchaseTool, PURCHASE_TOOL_NAMES } from "./agents-purchase-tools.ts";
 import { callDesignTool, DESIGN_TOOL_NAMES } from "./agents-design-tools.ts";
 import { callDocumentTool, DOCUMENT_TOOL_NAMES } from "./agents-document-tools.ts";
@@ -306,7 +307,8 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === TAKO_SCRIPT_TOOL) return callTakoScript(args, context);
   if (name === CHECKLIST_TOOL) return callChecklistTool(args, context);
   if (name === REACT_TOOL) return callReactTool(args, context);
-  if (PURCHASE_TOOL_NAMES.has(name)) return callPurchaseTool(name, args, context);
+  if (PURCHASE_TOOL_NAMES.has(name)) return callPurchaseTool(args, context);
+  if (name === CARDS_TOOL) return callCardsTool(args, context);
   if (DOCUMENT_TOOL_NAMES.has(name)) return callDocumentTool(name, args, context);
   if (DESIGN_TOOL_NAMES.has(name)) return callDesignTool(name, args, context);
   if (name === STATUS_TOOL) return callStatusTool();

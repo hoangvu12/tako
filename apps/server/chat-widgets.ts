@@ -1,5 +1,4 @@
 import { isRecord } from "../../packages/shared/json.ts";
-import { parseProductsCard, productsText } from "../../packages/shared/products.ts";
 // A bot's widget tree is normalised, scrubbed of secrets and given its text fallback here, once; everything after reads the stored message.
 import {
   parseWidgetInput, resolveWidgetAction, widgetActions, widgetFields, widgetToText, WIDGET_LIMITS,
@@ -8,6 +7,7 @@ import {
 import type { TakoColor } from "../../packages/shared/wire.ts";
 import type { ChatApps } from "./chat-apps.ts";
 import type { BotFolders } from "./pages/bundle.ts";
+import { makeCard } from "./cards/index.ts";
 import { createOptionsCard } from "./options-card.ts";
 import { isSecretName, mask, redactSecretsInText } from "./redact.ts";
 import type { Message } from "./store.ts";
@@ -105,9 +105,18 @@ export interface AgentCardArgs {
   folders?: BotFolders;
 }
 
-export type McpAppCardInput = { tool: "mcp_app" } & Record<string, unknown>;
+async function showCards({ store, threadId, authored }: AgentCardArgs, { kind, fields }: Record<string, unknown>): Promise<AgentCardResult> {
+  const made = await makeCard(kind, fields);
+  if (!made.ok) return { ok: false, status: 400, error: made.error };
+  const message = store.appendMessage(threadId, { role: "bot", kind: "widget", text: made.text, cards: made.card });
+  authored?.(message.id);
+  return { ok: true, messageId: message.id };
+}
 
-export function createAgentCard(args: AgentCardArgs & { input: McpAppCardInput }): Promise<AgentCardResult>;
+export type McpAppCardInput = { tool: "mcp_app" } & Record<string, unknown>;
+export type ShowCardsInput = { tool: "show_cards"; kind?: unknown; fields?: unknown };
+
+export function createAgentCard(args: AgentCardArgs & { input: McpAppCardInput | ShowCardsInput }): Promise<AgentCardResult>;
 export function createAgentCard(args: AgentCardArgs & { folders: BotFolders }): AgentCardResult | Promise<AgentCardResult>;
 export function createAgentCard(args: AgentCardArgs): AgentCardResult;
 export function createAgentCard(args: AgentCardArgs): AgentCardResult | Promise<AgentCardResult> {
@@ -121,13 +130,7 @@ export function createAgentCard(args: AgentCardArgs): AgentCardResult | Promise<
     if (!args.apps) return { ok: false, status: 400, error: "Pages are not available on this computer." };
     return args.apps.createAppCard({ bot, threadId, input, ...(args.authored ? { authored: args.authored } : {}), ...(args.folders ? { folders: args.folders } : {}) });
   }
-  if (input.tool === "show_products") {
-    const parsed = parseProductsCard(input);
-    if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
-    const message = store.appendMessage(threadId, { role: "bot", kind: "widget", text: productsText(parsed.value), products: parsed.value });
-    args.authored?.(message.id);
-    return { ok: true, messageId: message.id };
-  }
+  if (input.tool === "show_cards") return showCards(args, input);
   if (input.tool === "show_ui") return showUiCard({ store, threadId, input, ...(args.authored ? { authored: args.authored } : {}) });
   if (input.tool !== "show_widget" && input.tool !== "update_widget") {
     return { ok: false, status: 400, error: "tool: must be show_widget or update_widget." };

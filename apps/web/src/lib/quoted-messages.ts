@@ -26,14 +26,18 @@ async function read(threadId: string, messageId: string, key: string): Promise<v
   }
 }
 
-/** The message a reply quotes: the loaded one, or else read on its own from the server, so a quote shows however far
- * back the quoted message is from the rows a client holds. */
-export function useQuotedMessage(threadId: string, replyToId: string | undefined, loaded: Message | undefined): Message | undefined {
-  const key = replyToId && !loaded ? `${threadId}\n${replyToId}` : "";
+/** A message however far back it is: the loaded one, or else read on its own from the server. Null once the server says it
+ * is gone, undefined while it is being read. */
+export function useMessage(threadId: string, messageId: string | undefined, loaded: Message | undefined): Message | null | undefined {
+  const key = messageId && !loaded ? `${threadId}\n${messageId}` : "";
   const snapshot = () => (key ? found.get(key) : undefined);
   const fetched = useSyncExternalStore(subscribe, snapshot, snapshot);
   useEffect(() => {
-    if (key && replyToId && !found.has(key) && !reading.has(key)) void read(threadId, replyToId, key);
-  }, [key, threadId, replyToId]);
-  return loaded ?? fetched ?? undefined;
+    if (key && messageId && !found.has(key) && !reading.has(key)) void read(threadId, messageId, key);
+  }, [key, threadId, messageId]);
+  return loaded ?? fetched;
 }
+
+/** The message a reply quotes. */
+export const useQuotedMessage = (threadId: string, replyToId: string | undefined, loaded: Message | undefined): Message | undefined =>
+  useMessage(threadId, replyToId, loaded) ?? undefined;

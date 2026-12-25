@@ -1,13 +1,11 @@
-import { useState, useSyncExternalStore } from "react";
-import { Check, Clock, CreditCard, ExternalLink, Image as ImageIcon, MapPin, Store, TriangleAlert, X } from "../icons";
+import { useSyncExternalStore } from "react";
+import { Check, Clock, CreditCard, MapPin, Store, TriangleAlert, X } from "../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { openExternalLink } from "@/lib/app-links";
-import type { Message, OptionCardData } from "@/state/store";
+import type { OptionCardData } from "@/state/store";
 import type { EmailEdits, EmailReview } from "../../../../packages/shared/email-review";
 import type { MessageEdits, MessageReview } from "../../../../packages/shared/message-review";
 import type { PurchaseSummary } from "../../../../packages/shared/purchase";
-import type { ProductsCard } from "../../../../packages/shared/products";
 import { formatAppBytes } from "./app/AppChrome";
 import { AskDetail } from "./AskCard";
 
@@ -231,48 +229,3 @@ export function ReviewRecord({ card }: { card: OptionCardData }) {
 
 export const showsReviewRecord = (card: OptionCardData | undefined): boolean =>
   Boolean(card && (card.purchase || card.email || card.messageReview || card.waits) && (card.answered || card.expired || card.dismissed));
-
-/** Products a bot found, side by side: photo, name, price, shop and a link. Photos load once the person asks. */
-export function ProductsMessage({ message }: { message: Message }) {
-  const card: ProductsCard | undefined = message.products;
-  const [photos, setPhotos] = useState(false);
-  const [broken, setBroken] = useState<ReadonlySet<number>>(new Set());
-  if (!card?.items.length) return null;
-  const hasPhotos = card.items.some((item) => item.image);
-  return (
-    <div data-products="" className="w-full min-w-0 max-w-full">
-      {(card.title || (hasPhotos && !photos)) && (
-        <div className="mb-1.5 flex items-center gap-2 px-1">
-          {card.title && <p dir="auto" className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink-secondary">{card.title}</p>}
-          {hasPhotos && !photos && (
-            <button type="button" onClick={() => setPhotos(true)} title={t("attach.externalHidden")}
-              className="ms-auto inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-              <ImageIcon size={12} aria-hidden="true" />{t("products.showPhotos")}
-            </button>
-          )}
-        </div>
-      )}
-      <ul role="list" aria-label={card.title ?? t("products.label")} className="-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
-        {card.items.map((item, index) => (
-          <li key={index} className="flex w-44 shrink-0 snap-start flex-col overflow-hidden rounded-[16px] bg-panel pointer-coarse:w-40">
-            <div className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-(--card-fill)">
-              {item.image && photos && !broken.has(index)
-                ? <img src={item.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setBroken((gone) => new Set(gone).add(index))} className="size-full object-contain" />
-                : <Store size={22} aria-hidden="true" className="text-ink-tertiary" />}
-            </div>
-            <div className="flex min-h-0 flex-1 flex-col gap-0.5 px-2.5 pb-2.5 pt-2">
-              <p dir="auto" className="line-clamp-2 text-[13px] font-medium leading-[18px] text-ink" title={item.name}>{item.name}</p>
-              {item.price && <p className="text-[14px] font-semibold tabular-nums leading-5 text-ink">{item.price}</p>}
-              {(item.merchant || item.note) && <p dir="auto" className="line-clamp-2 text-[12px] leading-4 text-ink-tertiary">{[item.merchant, item.note].filter(Boolean).join(" · ")}</p>}
-              <a href={item.url} target="_blank" rel="noopener noreferrer"
-                onClick={(event) => { event.preventDefault(); void openExternalLink(item.url); }}
-                className="mt-auto inline-flex items-center gap-1 self-start rounded-full pt-1.5 text-[12px] font-medium text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                {t("products.view")}<ExternalLink size={11} aria-hidden="true" />
-              </a>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
