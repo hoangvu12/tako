@@ -6,13 +6,12 @@ import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { z } from "zod";
 
-import { namedUploadPaths, sweepNamedCopies } from "../../browser-upload.ts";
+import { namedUploadPaths, safeFileName, sweepNamedCopies } from "../../browser-upload.ts";
 import type { BotTurn } from "../../computers/device-control/permissions.ts";
 import type { DeviceLink } from "../../device-link/link.ts";
 import { DeviceLinkError } from "../../device-link/route.ts";
 import { json, readBody } from "../../harness/http.ts";
 import { openFileSavedSince } from "../../message-file.ts";
-import { safeFileName } from "../cdp/downloads.ts";
 
 const ROUTE = "device-browser-upload";
 const ABOUT = "x-tako-upload";

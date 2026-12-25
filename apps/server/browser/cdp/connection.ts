@@ -27,13 +27,6 @@ interface Message {
   sessionId?: string;
 }
 
-export function sessionKindOf(targetType: string): SessionKind {
-  if (targetType === "page") return "page";
-  if (targetType === "iframe") return "frame";
-  if (targetType === "worker" || targetType === "service_worker" || targetType === "shared_worker") return "worker";
-  return "other";
-}
-
 /** Ids, flat sessions, timeouts and the method guard over one transport. */
 export class CdpConnection {
   readonly root: CdpSession;
@@ -41,7 +34,6 @@ export class CdpConnection {
   readonly #defaultTimeoutMs: number;
   readonly #pending = new Map<number, Pending>();
   readonly #sessions = new Map<string, CdpSession>();
-  readonly #closeListeners = new Set<(reason: string) => void>();
   #nextId = 0;
   #closeReason: string | null = null;
 
@@ -52,23 +44,6 @@ export class CdpConnection {
     this.root = new CdpSession(this, null, "browser");
     transport.onMessage((text) => this.#receive(text));
     transport.onClose((reason) => this.#closed(reason));
-  }
-
-  get closed(): boolean {
-    return this.#closeReason !== null;
-  }
-
-  get closeReason(): string | null {
-    return this.#closeReason;
-  }
-
-  onClose(listener: (reason: string) => void): () => void {
-    if (this.#closeReason !== null) {
-      listener(this.#closeReason);
-      return () => {};
-    }
-    this.#closeListeners.add(listener);
-    return () => this.#closeListeners.delete(listener);
   }
 
   session(sessionId: string): CdpSession | undefined {
@@ -122,16 +97,14 @@ export class CdpConnection {
     if (!session) return;
     const params = message.params ?? {};
     // A child's events can follow its attach event in the same read: it must exist before anyone hears of it.
-    if (message.method === "Target.attachedToTarget") this.#attach(params, session);
+    if (message.method === "Target.attachedToTarget") this.#attach(params);
     session.emit(message.method, params);
     if (message.method === "Target.detachedFromTarget" && typeof params.sessionId === "string") this.#detach(params.sessionId);
   }
 
-  #attach(params: Params, parent: CdpSession): void {
-    const sessionId = params.sessionId;
-    const info = params.targetInfo as { type?: unknown } | undefined;
+  #attach({ sessionId }: Params): void {
     if (typeof sessionId !== "string" || this.#sessions.has(sessionId)) return;
-    this.#sessions.set(sessionId, new CdpSession(this, sessionId, sessionKindOf(typeof info?.type === "string" ? info.type : ""), parent));
+    this.#sessions.set(sessionId, new CdpSession(this, sessionId, "page"));
   }
 
   #detach(sessionId: string): void {
@@ -158,28 +131,22 @@ export class CdpConnection {
     for (const session of this.#sessions.values()) session.markDetached();
     this.#sessions.clear();
     this.root.markDetached();
-    for (const listener of this.#closeListeners) {
-      try { listener(reason); } catch {}
-    }
-    this.#closeListeners.clear();
   }
 }
 
-/** One flat session: the browser itself (id null), a page, a frame or a worker. */
+/** One flat session: the browser itself (id null) or a page. */
 export class CdpSession {
   readonly connection: CdpConnection;
   readonly id: string | null;
   readonly kind: SessionKind;
-  readonly parent: CdpSession | null;
   readonly #listeners = new Map<string, Set<EventListener>>();
   readonly #detachListeners = new Set<() => void>();
   #detached = false;
 
-  constructor(connection: CdpConnection, id: string | null, kind: SessionKind, parent: CdpSession | null = null) {
+  constructor(connection: CdpConnection, id: string | null, kind: SessionKind) {
     this.connection = connection;
     this.id = id;
     this.kind = kind;
-    this.parent = parent;
   }
 
   get detached(): boolean {

@@ -26,7 +26,7 @@ describe("derivedLabel", () => {
 
   it("names pages, sites, files and commands", () => {
     expect(derivedLabel(call("WebFetch", { url: "https://www.theverge.com/reviews/keyboards" }), undefined)?.label).toBe("Reading theverge.com");
-    const opened = derivedLabel(call("mcp__browser__agent_browser_navigate", { url: "https://news.ycombinator.com/" }), undefined);
+    const opened = derivedLabel(call("mcp__browser__agent_browser_open", { url: "https://news.ycombinator.com/" }), undefined);
     expect(opened).toEqual({ label: "Opening news.ycombinator.com", site: "news.ycombinator.com" });
     expect(derivedLabel(call("agent_browser_click", { ref: "e12" }), undefined, opened?.site)?.label).toBe("Checking news.ycombinator.com");
     expect(derivedLabel(call("agent_browser_click", { ref: "e12" }), undefined)?.label, "the turn's first browser step").toBe("Opening the browser");

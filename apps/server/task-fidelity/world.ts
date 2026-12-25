@@ -1,7 +1,7 @@
 // A scripted workspace for the task-fidelity eval: the system prompt a turn would get, built from the same builders the
 // server uses, the tools that turn would see, and mocked answers for every tool, so no real app is ever reached.
-import { TOOL_LIST as BROWSER_TOOLS } from "../browser/tools.ts";
-import { CHROME_BROWSER_SYSTEM_PROMPT } from "../browser/prompt.ts";
+import { withDuskTools } from "../browser/offered-tools.ts";
+import { BUILT_IN_BROWSER_SYSTEM_PROMPT } from "../browser-engine.ts";
 import { surfacePrompt } from "../surface.ts";
 import {
   botPersona, buildSystemPrompt, computerPrompt, connectedAppsPrompt, CREDENTIAL_PROMPT, JUST_DO_IT_PROMPT, longCommandsPrompt,
@@ -67,6 +67,20 @@ const DUSK_TOOLS: Tool[] = [
   { name: "request_sign_in", description: "Post a card asking the person to sign in to a site where you work.", input_schema: SCHEMA({ site: str("Site"), reason: str("Why") }, ["site"]) },
 ];
 
+/** agent-browser's own tools, as it lists them. */
+const AGENT_BROWSER_TOOLS = [
+  { name: "agent_browser_open", description: "Open an address in your browser and return the page's snapshot.", inputSchema: SCHEMA({ url: str("The address") }, ["url"]) },
+  { name: "agent_browser_snapshot", description: "Read the page's accessibility tree, with a ref for each element.", inputSchema: SCHEMA({}) },
+  { name: "agent_browser_click", description: "Click an element of the page.", inputSchema: SCHEMA({ selector: str("A ref such as @e12, or a CSS selector") }, ["selector"]) },
+  { name: "agent_browser_fill", description: "Clear a field and fill in text.", inputSchema: SCHEMA({ selector: str("A ref or a CSS selector"), text: str("Text") }, ["selector", "text"]) },
+  { name: "agent_browser_press", description: "Press a key, such as Enter.", inputSchema: SCHEMA({ key: str("Key") }, ["key"]) },
+  { name: "agent_browser_select", description: "Choose an option of a dropdown.", inputSchema: SCHEMA({ selector: str("A ref or a CSS selector"), values: { type: "array", items: { type: "string" } } }, ["selector", "values"]) },
+  { name: "agent_browser_get_text", description: "Read an element's text.", inputSchema: SCHEMA({ selector: str("A ref or a CSS selector") }, ["selector"]) },
+  { name: "agent_browser_screenshot", description: "Take a picture of the page.", inputSchema: SCHEMA({}) },
+  { name: "agent_browser_wait_for_text", description: "Wait until the page shows a text.", inputSchema: SCHEMA({ text: str("Text") }, ["text"]) },
+];
+const BROWSER_TOOLS = (withDuskTools({ tools: AGENT_BROWSER_TOOLS }) as { tools: Parameters<typeof toTool>[0][] }).tools;
+
 /** The person's own screen, as the computer driver offers it. */
 const COMPUTER_TOOLS: Tool[] = [
   { name: "list_apps", description: "List apps on this computer and which are running.", input_schema: SCHEMA({}) },
@@ -99,7 +113,7 @@ export function worldPrompt(world: World): string {
     { id: "computer", label: "Computer", text: computerPrompt(kind) },
     { id: "plan", label: "Surface", text: surfacePrompt({ computer: kind, browser: world.browser }, { browserInComputerTab: true }) },
     { id: "apps", label: "Connected apps", text: appsIn(world).length ? connectedAppsPrompt({}, world.browser) : "" },
-    { id: "browser", label: "Browser", text: world.browser ? CHROME_BROWSER_SYSTEM_PROMPT : "" },
+    { id: "browser", label: "Browser", text: world.browser ? BUILT_IN_BROWSER_SYSTEM_PROMPT : "" },
     { id: "credential", label: "Credentials", text: CREDENTIAL_PROMPT + WIDGET_PROMPT },
     { id: "workspace", label: "Workspace", text: workspacePrompt(false) },
     { id: "just-do-it", label: "Just do it", text: world.fullAccess ? JUST_DO_IT_PROMPT : "" },

@@ -221,9 +221,7 @@ export const API_ANSWERS = answers(
     POST /api/health
     POST /api/threads/([\w-]+)/commands/([\w-]+)/output
     POST /api/webhooks/([\w-]+)(?:/address)?
-    POST /api/bots/([\w-]+)/browser/download/([\w-]{1,64})
     POST /api/bots/([\w-]+)/browser/recent(?:/(\d{1,2}))?
-    POST /api/bots/([\w-]+)/browser/stream
     POST /api/devices/([\w-]+)
     POST /api/mobile/push
     POST /api/saved-secrets/([\w-]{1,128})
@@ -253,5 +251,4 @@ export const OTHER_ANSWERS = answers(
   [no("part of a link being checked, not an address of this server"), each(`
     / in mobile/link.ts
     / in team-library.ts`)],
-  [no("a test site for measuring the browser, which the app never starts"), [String.raw`^/r/([a-z0-9-]+)/(.*)$ in browser-bench/site.ts`]],
 );

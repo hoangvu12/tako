@@ -30,7 +30,7 @@ export function createXRouter(deps: XRouterDeps = {}): XRouter {
   });
 }
 
-/** The server's router: the session route reads through the bot's browser (BrowserService.readResponses) and asks on a
+/** The server's router: the session route reads through the bot's browser and asks on a
  * card in the conversation; its answers and pacing are kept in the data folder. */
 export function createServerXRouter(deps: {
   dataDir: string;

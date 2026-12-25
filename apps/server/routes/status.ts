@@ -59,10 +59,10 @@ export function startBrowserEngineInstall({ browserEngineInstall, browserEngineI
 /** A workspace without the built-in browser's engine gets it by itself, as the packaged app ships it: a source checkout, a
  * fresh workspace after Start fresh, or a self-hosted server. Not again within minutes of a failed try, nor in sealed test servers. */
 export function browserNeedsAutoInstall(input: {
-  enabled: boolean; engine: "agent-browser" | "chrome"; status: { kind: string; installable?: boolean };
+  enabled: boolean; status: { kind: string; installable?: boolean };
   installing: boolean; failed: boolean; sealedTest: boolean; optedOut: boolean;
 }): boolean {
-  return input.enabled && input.engine === "agent-browser" && input.status.kind === "unavailable" && input.status.installable === true
+  return input.enabled && input.status.kind === "unavailable" && input.status.installable === true
     && !input.installing && !input.failed && !input.sealedTest && !input.optedOut;
 }
 

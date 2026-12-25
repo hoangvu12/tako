@@ -13,9 +13,9 @@ import { needsNoSandbox, type ChromeIdentity } from "./identity.ts";
 import { installChromeForTesting, type ChromeForTestingPin, type DownloadProgress } from "./install.ts";
 import { chromeHost, legacyBrowserFound, resolveChromePlan, type ChromeEngine, type ChromeHost, type ChromePlan, type FoundChrome } from "./resolve.ts";
 import { IdentitySidecars } from "./sidecar.ts";
-import { browserLanguage, browserTimeZone, languageList, launcherFlags, launcherPath, primaryScreen, writeLauncher, type LauncherBox, type LauncherSettings, type Screen } from "./wrapper.ts";
+import { browserLanguage, browserTimeZone, languageList, launcherFlags, launcherPath, primaryScreen, writeLauncher, type LauncherSettings, type Screen } from "./wrapper.ts";
 
-type Ready = { kind: "ready"; chrome: FoundChrome; identity: ChromeIdentity; product: string; fingerprint: string; launcher?: LauncherSettings };
+type Ready = { kind: "ready"; chrome: FoundChrome; identity: ChromeIdentity; product: string; fingerprint: string; launcher: LauncherSettings };
 type State =
   | { kind: "idle" }
   | { kind: "preparing" }
@@ -64,10 +64,6 @@ export interface ChromeLauncherOptions {
   sidecars?: IdentitySidecars;
   readyWaitMs?: number;
   log?: (line: string) => void;
-  /** False for dusk bot's own driver, which needs the binary and its identity but no launcher for agent-browser. */
-  wrapper?: boolean;
-  /** Chrome's sandbox while its identity is read; by default off only where agent-browser turns it off. */
-  sandbox?: boolean;
 }
 
 export class ChromeLauncher implements BrowserLaunch {
@@ -79,7 +75,6 @@ export class ChromeLauncher implements BrowserLaunch {
   private readonly options: Required<Pick<ChromeLauncherOptions, "dataDir" | "env" | "platform" | "readyWaitMs">> & ChromeLauncherOptions;
   private readonly host: ChromeHost;
   private readonly sidecars: IdentitySidecars;
-  private box: (() => LauncherBox | null) | null = null;
 
   constructor(options: ChromeLauncherOptions) {
     const env = options.env ?? process.env;
@@ -88,21 +83,6 @@ export class ChromeLauncher implements BrowserLaunch {
     this.host = options.host ?? chromeHost({ dataDir: options.dataDir, env, platform, arch: options.arch });
     this.sidecars = options.sidecars ?? new IdentitySidecars();
     this.path = launcherPath(options.dataDir, platform);
-  }
-
-  /** Every Chrome started from now on runs in the box this returns (a Team Cloud's); the launcher is written again. */
-  boxWith(box: () => LauncherBox | null): void {
-    this.box = box;
-    if (this.state.kind === "ready" && this.state.launcher) {
-      const launcher = { ...this.state.launcher, ...this.boxed() };
-      writeLauncher(this.path, launcher, this.options.platform);
-      this.state = { ...this.state, launcher };
-    }
-  }
-
-  private boxed(): { box?: LauncherBox } {
-    const box = this.box?.() ?? null;
-    return box ? { box } : {};
   }
 
   plan(): ChromePlan {
@@ -129,7 +109,7 @@ export class ChromeLauncher implements BrowserLaunch {
    * line when it starts, which AGENT_BROWSER_USER_AGENT's per-page override does not reach. */
   private direct(): Record<string, string> | null {
     const state = this.state;
-    if (this.options.platform !== "win32" || state.kind !== "ready" || !state.launcher) return null;
+    if (this.options.platform !== "win32" || state.kind !== "ready") return null;
     return { AGENT_BROWSER_EXECUTABLE_PATH: state.chrome.path, AGENT_BROWSER_USER_AGENT: state.launcher.userAgent, AGENT_BROWSER_ARGS: launcherFlags(state.launcher, "win32").join("\n"), AGENT_BROWSER_HIDE_SCROLLBARS: "0" };
   }
 
@@ -144,7 +124,7 @@ export class ChromeLauncher implements BrowserLaunch {
    * time in it too, rather than the zone the server had when the launcher was written. */
   private followTimeZone(): void {
     const state = this.state;
-    if (state.kind !== "ready" || !state.launcher) return;
+    if (state.kind !== "ready") return;
     const timeZone = browserTimeZone(this.options.env, this.options.platform);
     if (timeZone === state.launcher.timeZone) return;
     const launcher = { ...state.launcher, timeZone };
@@ -250,19 +230,15 @@ export class ChromeLauncher implements BrowserLaunch {
       identity = await this.identityOf(chrome);
     }
     const { env, platform } = this.options;
-    let launcher: LauncherSettings | undefined;
-    if (this.options.wrapper !== false) {
-      this.screen ??= this.options.screen ? this.options.screen() : primaryScreen(platform, env);
-      launcher = {
-        chrome: chrome.path, userAgent: identity.userAgent, screen: await this.screen,
-        language: browserLanguage(env), timeZone: browserTimeZone(env, platform),
-        ...(platform === "darwin" ? { home: userInfo().homedir } : {}),
-        ...this.boxed(),
-      };
-      writeLauncher(this.path, launcher, platform);
-      if (platform !== "win32") await (this.options.checkLauncher ?? runsLauncher)(this.path, this.chromeEnv());
-    }
-    return { kind: "ready", chrome, identity: { userAgent: identity.userAgent, userAgentMetadata: identity.userAgentMetadata }, product: identity.product, fingerprint: chromeFingerprint(chrome.path), ...(launcher ? { launcher } : {}) };
+    this.screen ??= this.options.screen ? this.options.screen() : primaryScreen(platform, env);
+    const launcher: LauncherSettings = {
+      chrome: chrome.path, userAgent: identity.userAgent, screen: await this.screen,
+      language: browserLanguage(env), timeZone: browserTimeZone(env, platform),
+      ...(platform === "darwin" ? { home: userInfo().homedir } : {}),
+    };
+    writeLauncher(this.path, launcher, platform);
+    if (platform !== "win32") await (this.options.checkLauncher ?? runsLauncher)(this.path, this.chromeEnv());
+    return { kind: "ready", chrome, identity: { userAgent: identity.userAgent, userAgentMetadata: identity.userAgentMetadata }, product: identity.product, fingerprint: chromeFingerprint(chrome.path), launcher };
   }
 
   private async download(pin: ChromeForTestingPin): Promise<FoundChrome> {
@@ -285,11 +261,11 @@ export class ChromeLauncher implements BrowserLaunch {
       }
       : calibrateIdentity;
     const host = this.options.platform === "linux" && existsSync("/.dockerenv") ? "container" : "desktop";
-    const options = { executablePath: chrome.path, host, env, sandbox: this.options.sandbox ?? !needsNoSandbox(env) } as const;
+    const options = { executablePath: chrome.path, host, env, sandbox: !needsNoSandbox(env) } as const;
     return (await loadOrCalibrateIdentity(this.options.dataDir, options, calibrate)).identity;
   }
 
-  /** The Chrome and its identity for dusk bot's own driver: found or downloaded once, and read once per version. */
+  /** The Chrome and its identity: found or downloaded once, and read once per version. */
   async binary(): Promise<{ path: string; identity: ChromeIdentity; product: string; source: FoundChrome["source"] }> {
     const plan = this.plan();
     if (plan.kind === "legacy") throw new Error(`no Chrome to run here (${plan.reason})`);
