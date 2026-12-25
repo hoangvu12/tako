@@ -48,6 +48,11 @@ describe("attached documents in the turn", () => {
     expect((await read(tag(path, "agenda.docx"))).text).toContain("\nAgenda\nBudget\n");
   });
 
+  it("leaves tab stops out when their list carries a namespace, and keeps the text after an empty list", async () => {
+    const path = upload(".docx", buildZip([{ name: "word/document.xml", data: '<w:p><w:pPr><w:tabs /></w:pPr><w:r><w:t>Agenda</w:t></w:r></w:p><w:p><w:pPr><w:tabs xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr><w:r><w:t>Budget</w:t></w:r></w:p>' }]));
+    expect((await read(tag(path, "agenda.docx"))).text).toContain("\nAgenda\nBudget\n");
+  });
+
   it("keeps cells on their own text past an empty shared one, and leaves out Japanese reading aids", async () => {
     const path = upload(".xlsx", buildZip([
       { name: "xl/workbook.xml", data: '<workbook><sheets><sheet name="Kunden" sheetId="1" r:id="rId1"/></sheets></workbook>' },
