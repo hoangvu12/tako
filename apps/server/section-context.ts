@@ -61,6 +61,10 @@ export function readSections(): string[] {
   return loadFile().sections;
 }
 
+export function readSectionsOrThrow(): string[] {
+  return loadFile(true).sections;
+}
+
 export function ensureSections(names: (string | undefined)[]): boolean {
   const data = loadFile(true);
   const sections = [...new Set([...data.sections, ...names.map(sectionName).filter(Boolean)])];

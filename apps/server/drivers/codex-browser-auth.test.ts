@@ -66,7 +66,7 @@ describe("Codex normal browser sign-in through a relayed callback", () => {
     expect((await login.get(start.flowId!)).phase).toBe("succeeded");
   });
 
-  it("keeps the device code when the browser cannot reach a loopback", async () => {
+  it("refuses a callback for a sign-in it did not start", async () => {
     const login = create();
     await expect(login.complete("nope", "http://localhost:1455/auth/callback?code=GOOD&state=xyz")).rejects.toThrow(/no longer available/);
   });

@@ -227,7 +227,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "fetched for this app",
     routes: [
       "GET /api/link-preview", "POST /api/link-preview", "PUT /api/link-preview", "PATCH /api/link-preview", "DELETE /api/link-preview",
-      "GET /api/link-preview(?:/image/[a-f0-9]{32})?", "GET /api/site-icon", "GET /api/web-panels/framing",
+      "GET /api/link-preview(?:/image/[a-f0-9]{32})?", "GET /api/web-panels/framing",
     ],
   },
   {
@@ -423,7 +423,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "this device's microphone and speaker",
     routes: [
-      "POST /api/voice/clean", "GET /api/voice/local", "POST /api/voice/local/(?:prepare|speak|transcribe)", "GET /api/voice/local/hear",
+      "POST /api/voice/clean", "GET /api/voice/local", "DELETE /api/voice/local", "POST /api/voice/local/cancel", "POST /api/voice/local/(?:prepare|speak|transcribe)", "GET /api/voice/local/hear",
       "DELETE /api/voice/local/hear/([^/]+)", "POST /api/voice/local/hear/prepare", "POST /api/voice/local/prepare", "POST /api/voice/local/speak",
       "POST /api/voice/local/transcribe",
     ],

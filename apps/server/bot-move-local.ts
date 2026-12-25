@@ -144,6 +144,13 @@ function headingName(body: string | null): string {
   return !heading || /\.md\b|who (?:you are|am i)|^soul\b/i.test(heading) ? "" : heading.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 }
 
+function notesOutsideOpenClawTemplate(user: string): string[] {
+  return user.split(/\r?\n/).filter((line) => {
+    const trimmed = line.trim();
+    return trimmed && !trimmed.startsWith("#") && !/^-+$|^The more you know, the better you can help\./.test(trimmed) && !/^\s*[-*]\s*\*{0,2}[\p{L}][\p{L}\s/'-]{0,40}?\*{0,2}\s*:/u.test(line) && !/^_?\(.*\)_?$|^_.*_$/.test(trimmed);
+  });
+}
+
 /** The filled fields of a key-value file (USER.md, IDENTITY.md): "Name: Sam". A field left empty, a placeholder in
  * brackets or italics, headings and the template's guidance prose are not facts. */
 function filledFields(body: string): string[] {
@@ -194,7 +201,7 @@ function movedChannels(labels: string[], app: string): string {
   const carried = labels.filter((label) => label === "Telegram" || label === "Discord");
   const left = labels.filter((label) => label !== "Telegram" && label !== "Discord");
   return [
-    carried.length ? ` ${carried.join(" and ")} came along: the same bot answers here now. Turn ${carried.length > 1 ? "them" : "it"} off in ${app}, or both apps answer and each gets only some of the messages.` : "",
+    carried.length ? ` ${carried.join(" and ")} answer${carried.length > 1 ? "" : "s"} here only once connected to this bot in Tako. Then turn ${carried.length > 1 ? "them" : "it"} off in ${app}, or both apps answer and each gets only some of the messages.` : "",
     left.length ? ` ${left.join(", ")} stay${left.length > 1 ? "" : "s"} in ${app}.` : "",
   ].join("");
 }
@@ -297,11 +304,14 @@ function openClawAgents(config: Record<string, unknown>): { agents: OpenClawAgen
   return { defaultId, agents: all.map((one) => (one.id === defaultId && !isRecord(one.entry.identity) && isRecord(config.identity) ? { ...one, entry: { ...one.entry, identity: config.identity } } : one)) };
 }
 
+const absolute = (value: unknown) => (typeof value === "string" && isAbsolute(value.trim()) ? value.trim() : "");
+const openClawConfigFile = (machine: SetupMachine, root: string) =>
+  [absolute(machine.env.OPENCLAW_CONFIG_PATH), ...OPENCLAW_CONFIGS.map((name) => join(root, name))].find((path) => path && machine.fs.lstat(path)?.isFile());
+
 function readOpenClaw(machine: SetupMachine, now: number): FoundApp[] {
   const found: FoundApp[] = [];
   const seen = new Set<string>();
   const env = machine.env;
-  const absolute = (value: unknown) => (typeof value === "string" && isAbsolute(value.trim()) ? value.trim() : "");
   const home = absolute(env.OPENCLAW_HOME) || machine.home;
   const profile = text(env.OPENCLAW_PROFILE);
   const homes = [
@@ -314,8 +324,7 @@ function readOpenClaw(machine: SetupMachine, now: number): FoundApp[] {
     if (!machine.fs.lstat(place.root)?.isDirectory() || seen.has(place.root)) continue;
     seen.add(place.root);
     const reader = new Reader(machine, place.root);
-    const configFile = [absolute(env.OPENCLAW_CONFIG_PATH), ...OPENCLAW_CONFIGS.map((name) => join(place.root, name))]
-      .find((path) => path && machine.fs.lstat(path)?.isFile());
+    const configFile = openClawConfigFile(machine, place.root);
     const config = configFile ? reader.readObject(configFile, "json") ?? {} : {};
     const { agents, defaultId } = openClawAgents(config);
     const defaults = isRecord(config.agents) && isRecord(config.agents.defaults) ? config.agents.defaults : {};
@@ -377,14 +386,9 @@ function openClawBot(reader: Reader, workspace: string, entry: Record<string, un
     if (body && hasContent(body) && !openClawStock(file, body)) files[`memory/${topic}.md`] = `# ${heading}\n\n${body.trim()}\n`;
   };
   // what it knew about the person goes to About me, every bot's, rather than this bot's notebook: only fields filled in
-  // the rest of a USER.md the person filled in (its notes, its context) is kept as imported notes; one never filled in
-  // is still OpenClaw's template, and says nothing
   const user = at("USER.md");
   if (user) bot.userFacts = filledFields(user);
-  const userNotes = user && bot.userFacts.length ? user.split(/\r?\n/).filter((line) => {
-    const trimmed = line.trim();
-    return trimmed && !trimmed.startsWith("#") && !/^\s*[-*]\s*\*{0,2}[\p{L}][\p{L}\s/'-]{0,40}?\*{0,2}\s*:/u.test(line) && !/^_?\(.*\)_?$|^_.*_$/.test(trimmed);
-  }) : [];
+  const userNotes = user ? notesOutsideOpenClawTemplate(user) : [];
   const picture = text(identity.avatar) || identityField(identityText, "Avatar");
   const avatar = picture ? folderPicture(reader, workspace, picture) : undefined;
   if (avatar) bot.avatar = avatar;
@@ -695,10 +699,6 @@ function envKeys(machine: SetupMachine, file: string): Map<string, string> {
   }
   return out;
 }
-function hermesEnvKeys(machine: SetupMachine, dir: string): Map<string, string> {
-  const keys = envKeys(machine, join(dir, ".env"));
-  return keys.has("TELEGRAM_BOT_TOKEN") || keys.has("DISCORD_BOT_TOKEN") ? keys : new Map();
-}
 const ids = (value: unknown): string[] => (Array.isArray(value) ? value : typeof value === "string" ? value.split(/[\s,]+/) : [])
   .map((one) => String(one).replace(/^(?:tg|telegram|discord|user):/i, "").trim()).filter((one) => /^-?\d{1,24}$/.test(one));
 const tokenOf = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -709,29 +709,37 @@ export function channelLinks(machine: SetupMachine, ref: string): ChannelLink[] 
   if (!match || !isAbsolute(match[2]!) || !machine.fs.lstat(match[2]!)?.isDirectory()) return [];
   const dir = match[2]!;
   const links: ChannelLink[] = [];
-  const add = (platform: ChannelLink["platform"], token: string, allowed: string[]) => { if (token && !links.some((one) => one.platform === platform)) links.push({ platform, token, allowed: [...new Set(allowed)].slice(0, 200) }); };
+  const add = (platform: ChannelLink["platform"], section: Record<string, unknown>, token: string, allowed: string[]) => { if (section.enabled !== false && token && !links.some((one) => one.platform === platform)) links.push({ platform, token, allowed: [...new Set(allowed)].slice(0, 200) }); };
   if (match[1] === "hermes") {
-    const keys = hermesEnvKeys(machine, dir);
+    const keys = envKeys(machine, join(dir, ".env"));
     const info = machine.fs.lstat(join(dir, "config.yaml"));
     const raw = info?.isFile() && info.size <= CONFIG_MAX ? utf8(machine.fs.read(join(dir, "config.yaml"), CONFIG_MAX, false)) : null;
     const config = raw ? loose(() => parseYaml(raw, { maxAliasCount: 50 })) : null;
     const places = isRecord(config) ? [config, config.platforms, isRecord(config.gateway) ? config.gateway.platforms : undefined].filter(isRecord) : [];
-    const entry = (name: string) => places.map((place) => place[name]).find(isRecord) ?? {};
-    add("telegram", keys.get("TELEGRAM_BOT_TOKEN") || tokenOf(entry("telegram").token), ids(keys.get("TELEGRAM_ALLOWED_USERS") ?? entry("telegram").allowed_users));
-    add("discord", keys.get("DISCORD_BOT_TOKEN") || tokenOf(entry("discord").token), ids(keys.get("DISCORD_ALLOWED_USERS") ?? entry("discord").allowed_users));
+    const entry = (name: string) => {
+      const sections = places.map((place) => place[name]).filter(isRecord);
+      return sections.find((section) => section.enabled !== false) ?? sections[0] ?? {};
+    };
+    add("telegram", entry("telegram"), keys.get("TELEGRAM_BOT_TOKEN") || tokenOf(entry("telegram").token), ids(keys.get("TELEGRAM_ALLOWED_USERS") ?? entry("telegram").allowed_users));
+    add("discord", entry("discord"), keys.get("DISCORD_BOT_TOKEN") || tokenOf(entry("discord").token), ids(keys.get("DISCORD_ALLOWED_USERS") ?? entry("discord").allowed_users));
     return links;
   }
-  const configFile = OPENCLAW_CONFIGS.map((name) => join(dir, name)).find((path) => machine.fs.lstat(path)?.isFile());
+  const configFile = openClawConfigFile(machine, dir);
   const info = configFile ? machine.fs.lstat(configFile) : null;
   const raw = configFile && info && info.size <= CONFIG_MAX ? utf8(machine.fs.read(configFile, CONFIG_MAX, false)) : null;
   const config = raw ? looseJson(raw) : null;
   const env = envKeys(machine, join(dir, ".env"));
   const channels = isRecord(config) ? (isRecord(config.channels) ? config.channels : config) : {};
   const telegram = isRecord(channels.telegram) ? channels.telegram : {};
-  const firstAccount = (section: Record<string, unknown>) => (isRecord(section.accounts) ? Object.values(section.accounts).find(isRecord) : undefined) ?? {};
+  const accountsOf = (section: Record<string, unknown>) => (isRecord(section.accounts) ? Object.values(section.accounts).filter(isRecord) : []);
+  const firstAccount = (section: Record<string, unknown>) => accountsOf(section).find((account) => account.enabled !== false) ?? {};
+  const envToken = (section: Record<string, unknown>, key: string) => {
+    const accounts = accountsOf(section);
+    return accounts.length && accounts.every((account) => account.enabled === false) ? "" : env.get(key) ?? "";
+  };
   const discord = isRecord(channels.discord) ? channels.discord : {};
-  add("telegram", tokenOf(telegram.botToken) || tokenOf(firstAccount(telegram).botToken) || env.get("TELEGRAM_BOT_TOKEN") || "", ids(telegram.allowFrom ?? firstAccount(telegram).allowFrom));
-  add("discord", tokenOf(discord.token) || tokenOf(firstAccount(discord).token) || env.get("DISCORD_BOT_TOKEN") || "",
+  add("telegram", telegram, tokenOf(telegram.botToken) || tokenOf(firstAccount(telegram).botToken) || envToken(telegram, "TELEGRAM_BOT_TOKEN"), ids(telegram.allowFrom ?? firstAccount(telegram).allowFrom));
+  add("discord", discord, tokenOf(discord.token) || tokenOf(firstAccount(discord).token) || envToken(discord, "DISCORD_BOT_TOKEN"),
     ids(discord.allowFrom ?? (isRecord(discord.dm) ? discord.dm.allowFrom : undefined) ?? firstAccount(discord).allowFrom));
   return links;
 }

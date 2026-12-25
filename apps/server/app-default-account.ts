@@ -1,7 +1,7 @@
 import { accountForBotWithoutPick, workingAccountsOldestFirst, type ConnectedAccount } from "../../packages/shared/connected-apps.ts";
 import { appServerWorks } from "../../packages/shared/connector-directory.ts";
 import { DATA_DIR } from "./config.ts";
-import { isDirectLink, readAccountChoices, writeAccountChoices, type AccountChoices } from "./connector-account-choice.ts";
+import { accountChoicesToChange, isDirectLink, readAccountChoices, writeAccountChoices, type AccountChoices } from "./connector-account-choice.ts";
 import { remoteMcpAppFor } from "./remote-mcp-label.ts";
 
 const VENDOR_SERVERS = /^mcp-(.+)$/;
@@ -41,7 +41,7 @@ const pinnedTo = (account: string, slug: string, bots: Array<{ id: string }>, pi
 
 export async function changeDefaultKeepingBots({ slug, accountId }: { slug: string; accountId: string | null }, deps: DefaultAccountDeps, dir = DATA_DIR): Promise<AccountChoices> {
   const before = await accountInUse(slug, readAccountChoices(dir).defaults[slug], deps);
-  const { defaults: { [slug]: _before, ...defaults }, bots } = readAccountChoices(dir);
+  const { defaults: { [slug]: _before, ...defaults }, bots } = accountChoicesToChange(dir);
   const kept = before && before !== accountId ? pinnedTo(before, slug, deps.bots(), bots) : {};
   const choices = { defaults: accountId ? { ...defaults, [slug]: accountId } : defaults, bots: { ...bots, ...kept } };
   writeAccountChoices(choices, dir);

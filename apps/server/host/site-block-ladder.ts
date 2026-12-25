@@ -53,7 +53,7 @@ export async function runSiteBlockLadder(deps: LadderDeps, { quick = false }: { 
   if (!first) return { outcome: "unreadable" };
   let last = wallState(first);
   if (last === "clear") return quick ? { outcome: "cleared", via: "wait", waitedMs: 0 } : { outcome: "none" };
-  if (quick) return { outcome: last === "blocked" ? "blocked" : "check", homeTried: true, waitedMs: 0 };
+  if (quick) return { outcome: last === "blocked" ? "blocked" : "check", homeTried: false, waitedMs: 0 };
 
   /** Polls for `limitMs`, reloading once at `reloadAtMs`; true once the wall is gone. */
   async function watch(limitMs: number, reloadAtMs: number): Promise<boolean> {

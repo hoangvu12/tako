@@ -136,11 +136,13 @@ export function createVaultContacts(options: { dataDir: string; now?: () => numb
       const found = Array.isArray(existing) ? existing : existing ? [existing] : [];
       if (found.length > 1) return { ok: false, error: `More than one contact is named ${name}; change the right one in Settings → Vault → Contacts.` };
       const before = found[0];
-      const merged = (old: string[] | undefined, next: string[]) => mode === "merge" ? [...new Set([...(old ?? []), ...next])].slice(0, CONTACT_VALUES_MAX) : next;
+      const merged = (old: string[] | undefined, next: string[]) => mode === "merge" ? [...new Set([...(old ?? []), ...next])] : next;
       const contact: Stored = {
         id: before?.id ?? randomUUID(), owner, name, relation: relation || (mode === "merge" ? before?.relation ?? "" : ""),
         emails: merged(before?.emails, lists.emails), phones: merged(before?.phones, lists.phones), addresses: merged(before?.addresses, lists.addresses), updatedAt: now(),
       };
+      const full = (["emails", "phones", "addresses"] as const).find((key) => contact[key].length > CONTACT_VALUES_MAX);
+      if (full) return { ok: false, error: `${name} already has ${before?.[full].length} ${full} and a contact holds ${CONTACT_VALUES_MAX}, so nothing was saved. Ask the person which one to remove in Settings → Vault → Contacts.` };
       write([...all.filter((one) => one.id !== contact.id), contact]);
       return { ok: true, contact: shown(contact), created: !before };
     },

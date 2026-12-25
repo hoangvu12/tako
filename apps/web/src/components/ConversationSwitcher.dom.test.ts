@@ -88,6 +88,24 @@ describe("a bot's conversations", () => {
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "switchTask", botId: "pepper", threadId: "older" });
   });
 
+  it("leaves Home and End to the search field, and Up from it goes to the last row", () => {
+    show(pill(bot("main", many)));
+    click(host.querySelector("[data-chathead-crumb]"));
+    const search = host.querySelector<HTMLInputElement>("[data-conversation-search]")!;
+    const press = (key: string) => {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      flushSync(() => search.dispatchEvent(event));
+      return event;
+    };
+    search.focus();
+    for (const key of ["Home", "End"]) {
+      expect(press(key).defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(search);
+    }
+    press("ArrowUp");
+    expect(document.activeElement).toBe([...host.querySelectorAll("[data-conversation-switcher] [role^=menuitem]")].at(-1));
+  });
+
   it("starts a new conversation from the bottom of the switcher", () => {
     show(pill(bot("main", two)));
     click(host.querySelector("[data-chathead-crumb]"));

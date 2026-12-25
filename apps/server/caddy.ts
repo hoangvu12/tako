@@ -1,9 +1,8 @@
 // `serve --domain`: a pinned Caddy, run as a child, gets and renews the Let's Encrypt certificate and forwards with the real
 // Host and forwarded headers; the loopback bind never changes. The operator owns DNS and reachable ports 80 and 443.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 
 export const CADDY_VERSION = "2.11.4";
@@ -79,16 +78,15 @@ export async function ensureCaddy(options: {
   }
   const digest = createHash("sha512").update(body).digest("hex");
   if (digest !== asset.sha512) throw new Error("the Caddy download failed its SHA-512 check; nothing was installed");
-  const scratch = mkdtempSync(join(tmpdir(), "tako-caddy-"));
+  const scratch = mkdtempSync(`${destination}.`);
   try {
     const archive = join(scratch, asset.name);
     writeFileSync(archive, body, { mode: 0o600 });
     const extracted = spawnSync("tar", ["-xzf", archive, "-C", scratch, "caddy"], { stdio: "ignore" });
     if (extracted.status !== 0) throw new Error("the Caddy archive could not be extracted (is `tar` installed?)");
-    const staging = `${destination}.${randomBytes(6).toString("hex")}.part`;
-    renameSync(join(scratch, "caddy"), staging);
-    chmodSync(staging, 0o755);
-    renameSync(staging, destination);
+    const extractedBinary = join(scratch, "caddy");
+    chmodSync(extractedBinary, 0o755);
+    renameSync(extractedBinary, destination);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

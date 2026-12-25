@@ -168,6 +168,7 @@ export async function runVerb(ctx: VerbContext): Promise<VerbOutcome> {
   const mode = oneOf(flag(ctx.flags, "wait"), "--wait", ["job", "turn", "none"] as const, "job");
   waitPolicy(ctx);
   const out = flag(ctx.flags, "export")?.trim();
+  if (out && mode === "none") throw usageError("--export writes the finished job, so it needs a run that waits", "drop --wait none, or run tako export once the job is done");
   if (out) exportFolder(out, ctx.flags.force === true);
   const task = flag(ctx.flags, "task")?.trim() || (flag(ctx.flags, "thread") ? undefined : "new");
   const target = await resolveTarget({ ...ctx, flags: { ...ctx.flags, task: undefined } }, named ? undefined : first);

@@ -16,7 +16,7 @@ function nativelyRequired() {
   const names = new Set();
   for (const file of readdirSync(join(root, "apps", "server"), { recursive: true })) {
     if (!file.endsWith(".ts") || file.endsWith(".test.ts")) continue;
-    for (const [, name] of readFileSync(join(root, "apps", "server", file), "utf8").matchAll(/nativeRequire\([^)]*\)\(\s*"([^"]+)"\s*\)/g)) names.add(name);
+    for (const [, name] of readFileSync(join(root, "apps", "server", file), "utf8").matchAll(/nativeRequire\([^)]*\)(?:\.resolve)?\(\s*"([^"]+)"\s*\)/g)) names.add(name);
   }
   return [...names].sort();
 }

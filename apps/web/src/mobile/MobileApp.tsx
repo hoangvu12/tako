@@ -78,7 +78,7 @@ function Shell() {
   const [sheet, setSheet] = useState<MobileSheet | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   useWarmChatImages(state.bots);
-  useNotificationAvatars(platform, state.bots);
+  useNotificationAvatars(platform, state.bots, state.connected);
   usePageLanguage(effectiveLanguage(useLanguageChoice(), state.config?.language));
   useKeyboardSync(platform, rootRef);
   useExternalPages(platform);

@@ -39,29 +39,44 @@ function runs(pid: number | null): boolean {
   catch { return false; }
 }
 
+const signed = (secret: string, text: string) => createHmac("sha256", secret).update(text).digest("hex");
+
+/** Security: these texts hold a space, which no bot's encoded id does, so neither answer is ever a bot's key. */
+export const relayProof = (secret: string, challenge: string) => signed(secret, `relay ${challenge}`);
+export const endKey = (secret: string) => signed(secret, "end relay");
+
+/** After a crash a saved pid and port can both be another program's, so the relay has to prove that it holds the secret. */
+async function isRelay({ port, secret }: OpenBrowser): Promise<boolean> {
+  const challenge = randomBytes(16).toString("hex");
+  try {
+    const answer = await fetch(`http://127.0.0.1:${port}/${challenge}`, { redirect: "error", signal: AbortSignal.timeout(2000) });
+    return await answer.text() === relayProof(secret, challenge);
+  } catch { return false; }
+}
+
 /** The browsers a bot can work in now. */
-export function openBrowsers(folder: string): OpenBrowser[] {
+export async function openBrowsers(folder: string): Promise<OpenBrowser[]> {
   let names: string[];
   try { names = readdirSync(folder).filter((name) => name.endsWith(".json")); }
   catch { return []; }
-  return names.map((name) => read(join(folder, name))).filter((address): address is OpenBrowser => address !== null && runs(address.pid));
+  const saved = names.map((name) => read(join(folder, name))).filter((address): address is OpenBrowser => address !== null && runs(address.pid));
+  const open = await Promise.all(saved.map(isRelay));
+  return saved.filter((_address, at) => open[at]);
 }
-
-const keyOf = (secret: string, encodedId: string) => createHmac("sha256", secret).update(encodedId).digest("hex");
 
 /** Where agent-browser reaches a bot's own tabs in that browser. A secret: it goes in the environment, never on a command line. */
 export function botAddress({ port, secret }: OpenBrowser, bot: { id: string; name: string }): string {
   const id = encodeURIComponent(bot.id);
-  return `ws://127.0.0.1:${port}/${id}/${keyOf(secret, id)}/${encodeURIComponent(bot.name)}`;
+  return `ws://127.0.0.1:${port}/${id}/${signed(secret, id)}/${encodeURIComponent(bot.name)}`;
 }
 
 export function botOf(path: string, secret: string): { id: string; name: string } | null {
   const [, id = "", key = "", name = ""] = path.split("/");
   const given = Buffer.from(key);
-  const right = Buffer.from(keyOf(secret, id));
+  const right = Buffer.from(signed(secret, id));
   return given.length === right.length && timingSafeEqual(given, right) ? { id: decodeURIComponent(id), name: decodeURIComponent(name) } : null;
 }
 
 export async function endRelay({ port, secret }: OpenBrowser): Promise<void> {
-  await fetch(`http://127.0.0.1:${port}/`, { method: "DELETE", headers: { authorization: secret }, signal: AbortSignal.timeout(2000) }).catch(() => {});
+  await fetch(`http://127.0.0.1:${port}/`, { method: "DELETE", headers: { authorization: endKey(secret) }, signal: AbortSignal.timeout(2000) }).catch(() => {});
 }

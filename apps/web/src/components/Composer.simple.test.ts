@@ -200,7 +200,22 @@ describe("the Simple composer in a bot chat", () => {
     expect(ghost.querySelector(".composer-glyph-out")).not.toBeNull();
   });
 
-  it("lets go of a held Send when the send fails, and on its own after a send the server never answers", () => {
+  it("gives the words and a working Send back when the send fails", () => {
+    restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "hello", attachments: [] });
+    render({ bot });
+    click(sendButton());
+    expect(sendButton()!.disabled).toBe(true);
+    const sent = fixture.dispatch.mock.calls.map(([action]) => action).find((action) => action.type === "send")!;
+    flushSync(() => { sent.onError(); sent.onSettled(); });
+    const field = container.querySelector("textarea")!;
+    expect(field.value).toBe("hello");
+    expect(sendButton()!.disabled).toBe(false);
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "");
+    flushSync(() => field.dispatchEvent(new Event("input", { bubbles: true })));
+    expect(sendButton(), "nothing left to send").toBeNull();
+  });
+
+  it("lets go of a held Send on its own after a send the server never answers", () => {
     vi.useFakeTimers();
     try {
       restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "hello", attachments: [] });

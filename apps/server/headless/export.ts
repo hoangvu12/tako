@@ -25,6 +25,7 @@ export interface ExportOptions {
 
 const TRANSCRIPT_MESSAGES = 2_000;
 const MESSAGE_TEXT_MAX = 50_000;
+const GIVE_UP_AFTER_QUIET_MS = 60_000;
 const enc = encodeURIComponent;
 
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "conversation";
@@ -105,6 +106,25 @@ function removeEarlierExport(out: string): void {
 
 const OVER_LIMIT = Symbol("over the byte limit");
 
+async function downloadUntilQuiet(client: HeadlessClient, path: string, init: RequestInit): Promise<Response> {
+  const quiet = new AbortController();
+  const timer = setTimeout(() => quiet.abort(new Error("nothing arrived for a minute")), GIVE_UP_AFTER_QUIET_MS);
+  try {
+    const response = await client.raw(path, { ...init, stream: true, signal: quiet.signal });
+    timer.refresh();
+    if (!response.body) return response;
+    const body = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) { timer.refresh(); controller.enqueue(chunk); },
+      flush() { clearTimeout(timer); },
+    }));
+    timer.unref();
+    return new Response(body, response);
+  } catch (error) {
+    clearTimeout(timer);
+    throw error;
+  }
+}
+
 /** A length header is not trusted: a proxy in front of the server may send the body without one. */
 async function writeCapped(response: Response, file: string, limit: number): Promise<number | typeof OVER_LIMIT> {
   let written = 0;
@@ -163,7 +183,12 @@ export async function exportJob(client: HeadlessClient, options: ExportOptions, 
     }
     mkdirSync(dir, { recursive: true });
     const file = join(dir, unused(dir, wanted, taken));
-    const written = await writeCapped(response, file, left);
+    const written = await writeCapped(response, file, left).catch((error: unknown) => {
+      if ((error as NodeJS.ErrnoException).syscall) throw error;
+      skipped.push({ ...about, reason: `the download broke off: ${error instanceof Error ? error.message : String(error)}` });
+      return null;
+    });
+    if (written === null) return;
     if (written === OVER_LIMIT) {
       skipped.push({ ...about, reason: `more than --max-bytes ${maxBytes}` });
       return;
@@ -172,7 +197,7 @@ export async function exportJob(client: HeadlessClient, options: ExportOptions, 
     into.push({ ...about, file: relative(out, file).split(sep).join("/"), bytes: written });
   };
   const fileRoute = (threadId: string, messageId: string, body: Rec) =>
-    client.raw(`/api/threads/${enc(threadId)}/messages/${enc(messageId)}/file`, {
+    downloadUntilQuiet(client, `/api/threads/${enc(threadId)}/messages/${enc(messageId)}/file`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
     }).catch(() => null);
 

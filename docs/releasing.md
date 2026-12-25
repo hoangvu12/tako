@@ -91,7 +91,7 @@ node scripts/release-notes.ts 0.2.32 --apply     # --since v0.2.31 --to HEAD by 
 It writes `release/notes/0.2.32.md` (the GitHub release body: what's new by area with issue and PR links, a downloads
 table with every file including the CLI and the APK's version, how each kind of install updates, and every merged PR,
 closed issue and uncurated commit folded away) and moves the curated lines into
-the changelog (`changelog.json`), which dusk.bot/changelog, the apps' What's new and `tako update`
+the changelog (`changelog.json`), which dusk.bot/changelog and the apps' What's new
 read. Draft lines from commits stay in the folded part until someone writes them in user words. `release-all.ts`
 refuses a version with no changelog entry; release.yml uses the generated body for the draft (falling back to GitHub's
 generated notes).
