@@ -33,7 +33,7 @@ data folder; results hold transcripts, so keep `--out` outside the repo.
   key, needs the network) swap the engine; those servers set `TAKO_ALLOW_REAL_ENGINES=1`.
 - **Computer and developer work** (`scenarios3.ts`, `--set cu`): the headless browser on a site the eval serves
   (`site.ts`: a support form that rejects a badly written phone once, a three-page shop with a cart, a CSV report, a
-  JSON API) and, with `--engine codex`, writing, running and testing code in the bot's own folder (Works on Auto,
+  JSON API) and, with `--engine codex`, writing, running and testing code in the bot's own folder (All computers,
   approval Auto, so Codex stays in its sandbox). The site's record of form posts, cart and downloads goes to the judge.
   Browser scenarios need `--browser-bin` (or `STRESS_AGENT_BROWSER`) and may name Chrome with `--chrome-bin`
   (`STRESS_CHROME`); each server gets a short socket folder under /tmp for agent-browser. `rejudge.ts <results.jsonl>

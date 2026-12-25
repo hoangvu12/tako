@@ -6,7 +6,7 @@ import { CHECKOUT_PAGE, finishesPurchase } from "../../packages/shared/purchase.
 import { programTool } from "./computers/device-control/desktop-tools.ts";
 import { PURCHASE_PASS_MS } from "./purchase-gate.ts";
 
-export const COMPUTER_PURCHASE_REFUSAL = "Tako did not do this: the screen or your browser is at the last step of a purchase or payment, which needs the person's confirmation first. Call confirm_purchase with the order summary on screen (items and quantities, total with shipping, masked payment method, delivery address, expected delivery). It shows the person a card and waits for their tap; once they confirm, take this step again. If they cancel, do not buy. If this step has nothing to do with it, open another page in your browser first.";
+export const COMPUTER_PURCHASE_REFUSAL = "Tako did not do this: the screen or your browser is at the last step of a purchase or payment, which needs the person's confirmation first. Call confirm_purchase with the order summary on screen (items and quantities, total with shipping, masked payment method, delivery address, expected delivery). It shows the person a card and waits for their tap; once they confirm, take this step again. If they cancel, do not buy. If this step has nothing to do with it, open another page in that browser tab first.";
 
 type Args = Record<string, unknown>;
 
@@ -85,11 +85,11 @@ export function createComputerPurchases(now: () => number = Date.now) {
     seen(threadId: string, answer: { content: readonly { type: string }[] }): void {
       screenOf(threadId).see(partsOf(answer));
     },
-    async refusal(threadId: string, args: Args, browserAtCheckout: () => Promise<boolean>): Promise<string | null> {
+    async refusal(threadId: string, args: Args, refusalInBrowser: () => Promise<string | null>): Promise<string | null> {
       if ((confirmedUntil.get(threadId) ?? 0) > now()) return null;
       const screen = screenOf(threadId);
-      const finishes = screen.finishesPurchase(args) || screen.finishesPurchase(args, "checkout") && await browserAtCheckout();
-      return finishes ? COMPUTER_PURCHASE_REFUSAL : null;
+      if (screen.finishesPurchase(args)) return COMPUTER_PURCHASE_REFUSAL;
+      return screen.finishesPurchase(args, "checkout") ? refusalInBrowser() : null;
     },
   };
 }

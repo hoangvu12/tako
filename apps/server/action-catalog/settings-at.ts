@@ -17,9 +17,7 @@ export const SETTINGS_BY_PATH: Readonly<Record<string, { store: SettingStore; id
 export const DESKTOP = "/api/desktop-app/";
 export const SCREEN_PATH = "/api/settings-sync/ui";
 const PROFILE_FIELDS = new Set(["name", "title", "description"]);
-const ALSO_SENT: Readonly<Record<string, Record<string, true>>> = {
-  "bot.peers": { acknowledgePeerScope: true }, "bot.computer": { acknowledgeLocalAuto: true }, "bot.approvalMode": { acknowledgeLocalAuto: true },
-};
+const ALSO_SENT: Readonly<Record<string, Record<string, true>>> = { "bot.peers": { acknowledgePeerScope: true } };
 
 interface SettingWrite { path: string; method: string; body: Record<string, unknown> }
 export function writesOf(row: SettingChange): SettingWrite[] {
