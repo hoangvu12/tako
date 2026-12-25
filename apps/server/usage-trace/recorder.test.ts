@@ -235,6 +235,7 @@ describe("trace recorder", () => {
     tokensOfTurn("t1", 0, 5_000, 100);
     expect(tokensOfTurn("t2", 1_000, 1_200, 40)).toMatchObject({ tokens: { input: 1_200, output: 40 } });
     expect(tokensOfTurn("t3", 2_000, 9_000, 60)).toMatchObject({ tokens: { input: 9_000, output: 60 } });
+    expect(tokensOfTurn("t4", 2_500, 9_000, 80)).toMatchObject({ tokens: { input: 9_000, output: 80 } });
   });
 
   it("records 2,000 tool calls in one turn without holding up the event loop", async () => {

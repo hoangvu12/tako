@@ -267,7 +267,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
       // Codex reports a thread's running total beside the last call's own size: equal ones mean this call was the thread's first.
       const before = threadTotals.get(turn.threadId);
       threadTotals.set(turn.threadId, reported);
-      const delta = event.contextTokens === event.input && before?.input !== reported.input ? reported : before && difference(reported, before);
+      const delta = event.contextTokens === event.input && JSON.stringify(before) !== JSON.stringify(reported) ? reported : before && difference(reported, before);
       if (delta) addTokens(step, delta);
     } else if (TURN_TOTALS.has(turn.provider)) {
       const delta = difference(reported, turn.turnTotals ?? zero());
