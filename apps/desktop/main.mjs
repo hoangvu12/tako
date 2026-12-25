@@ -1604,7 +1604,7 @@ ipcMain.handle("perm:status", (event) => ({
   pageMic: appPermissions?.pageMicrophone(event) ?? "refused",
 }));
 ipcMain.handle("perm:request-mic", localOnly("perm:request-mic", () => askForMicrophone({ available: nativeActions.appleMediaPermissions, systemPreferences })));
-ipcMain.handle("perm:open-settings", localOnly("perm:open-settings", (_event, pane) => openPrivacySettings(pane, { available: nativeActions.applePrivacySettings, openExternal: url => shell.openExternal(url) })));
+ipcMain.handle("perm:open-settings", localOnly("perm:open-settings", (_event, pane) => openPrivacySettings(pane, { available: nativeActions.applePrivacySettings, windows: process.platform === "win32", openExternal: url => shell.openExternal(url) })));
 
 ipcMain.handle("desktop:relaunch", localOnly("desktop:relaunch", (event) => {
   requireMainWindowSender(event);

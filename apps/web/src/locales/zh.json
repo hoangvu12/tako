@@ -5236,5 +5236,7 @@
   "keys.onlyHere": "仅此设备",
   "keys.homeOffline": "Home 处于离线状态。恢复之前无法添加或更改 API 密钥。",
   "kept.key": "{device} 上的另一个密钥，保存于 {date}",
-  "kept.key.undated": "{device} 上的另一个密钥"
+  "kept.key.undated": "{device} 上的另一个密钥",
+  "voice.call.switch": "要结束与 {from} 的通话并呼叫 {to} 吗?",
+  "voice.call.wordsFailed": "无法加载通话内容。"
 }

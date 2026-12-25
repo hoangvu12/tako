@@ -3800,5 +3800,7 @@
   "keys.onlyHere": "Yalnızca bu cihaz",
   "keys.homeOffline": "Home çevrimdışı. Geri gelene kadar API anahtarı eklenemez veya değiştirilemez.",
   "kept.key": "{device} cihazından başka bir anahtar, {date} kaydedildi",
-  "kept.key.undated": "{device} cihazından başka bir anahtar"
+  "kept.key.undated": "{device} cihazından başka bir anahtar",
+  "voice.call.switch": "{from} ile görüşme bitirilip {to} aransın mı?",
+  "voice.call.wordsFailed": "Söylenenler yüklenemedi."
 }

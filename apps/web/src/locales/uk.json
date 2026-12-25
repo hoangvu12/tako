@@ -2919,5 +2919,7 @@
   "server.call.review": "Це треба подивитися на екрані: {title}.",
   "server.call.connector": "Під'єднай {name} у чаті, і я зможу продовжити.",
   "server.call.secret": "Введи {name} у чаті. Не кажи цього вголос.",
-  "server.call.signIn": "Увійди в {name} у чаті, і я зможу продовжити."
+  "server.call.signIn": "Увійди в {name} у чаті, і я зможу продовжити.",
+  "voice.call.switch": "Завершити дзвінок із {from} і зателефонувати {to}?",
+  "voice.call.wordsFailed": "Не вдалося завантажити сказане."
 }

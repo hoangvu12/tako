@@ -4368,5 +4368,7 @@
   "keys.onlyHere": "このデバイスのみ",
   "keys.homeOffline": "Home がオフラインです。戻るまで API キーの追加や変更はできません。",
   "kept.key": "{device} の別のキー（{date} に保存）",
-  "kept.key.undated": "{device} の別のキー"
+  "kept.key.undated": "{device} の別のキー",
+  "voice.call.switch": "{from}との通話を終了して、{to}に電話しますか?",
+  "voice.call.wordsFailed": "話した内容を読み込めませんでした。"
 }

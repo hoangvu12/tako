@@ -3800,5 +3800,7 @@
   "keys.onlyHere": "Chỉ thiết bị này",
   "keys.homeOffline": "Home đang ngoại tuyến. Chưa thể thêm hay đổi khóa API cho đến khi Home hoạt động lại.",
   "kept.key": "Khóa khác từ {device}, lưu {date}",
-  "kept.key.undated": "Khóa khác từ {device}"
+  "kept.key.undated": "Khóa khác từ {device}",
+  "voice.call.switch": "Kết thúc cuộc gọi với {from} và gọi {to}?",
+  "voice.call.wordsFailed": "Không tải được những gì đã nói."
 }

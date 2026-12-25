@@ -4242,5 +4242,7 @@
   "keys.onlyHere": "Solo questo dispositivo",
   "keys.homeOffline": "Home è offline. Le chiavi API non si possono aggiungere o modificare finché non torna.",
   "kept.key": "Un'altra chiave da {device}, salvata il {date}",
-  "kept.key.undated": "Un'altra chiave da {device}"
+  "kept.key.undated": "Un'altra chiave da {device}",
+  "voice.call.switch": "Terminare la chiamata con {from} e chiamare {to}?",
+  "voice.call.wordsFailed": "Impossibile caricare ciò che è stato detto."
 }

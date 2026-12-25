@@ -4334,5 +4334,7 @@
   "keys.onlyHere": "僅限這部裝置",
   "keys.homeOffline": "Home 目前離線。恢復之前無法新增或變更 API 金鑰。",
   "kept.key": "{device} 上的另一個金鑰，儲存於 {date}",
-  "kept.key.undated": "{device} 上的另一個金鑰"
+  "kept.key.undated": "{device} 上的另一個金鑰",
+  "voice.call.switch": "要結束與 {from} 的通話並撥給 {to} 嗎?",
+  "voice.call.wordsFailed": "無法載入通話內容。"
 }

@@ -4354,5 +4354,7 @@
   "keys.onlyHere": "Только это устройство",
   "keys.homeOffline": "Home не в сети. Добавить или изменить ключи API можно будет, когда он вернётся.",
   "kept.key": "Другой ключ с {device}, сохранён {date}",
-  "kept.key.undated": "Другой ключ с {device}"
+  "kept.key.undated": "Другой ключ с {device}",
+  "voice.call.switch": "Завершить звонок с {from} и позвонить {to}?",
+  "voice.call.wordsFailed": "Не удалось загрузить сказанное."
 }

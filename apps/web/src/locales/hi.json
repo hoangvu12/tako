@@ -2691,5 +2691,7 @@
   "server.call.review": "इसे स्क्रीन पर देखना होगा: {title}.",
   "server.call.connector": "कृपया चैट में {name} जोड़ें, फिर मैं आगे बढ़ सकता हूँ.",
   "server.call.secret": "कृपया {name} चैट में डालें. इसे बोलकर न बताएँ.",
-  "server.call.signIn": "कृपया चैट में {name} में साइन इन करें, फिर मैं आगे बढ़ सकता हूँ."
+  "server.call.signIn": "कृपया चैट में {name} में साइन इन करें, फिर मैं आगे बढ़ सकता हूँ.",
+  "voice.call.switch": "{from} के साथ कॉल खत्म करके {to} को कॉल करें?",
+  "voice.call.wordsFailed": "जो कहा गया था, वह लोड नहीं हो सका।"
 }

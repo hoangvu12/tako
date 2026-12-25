@@ -6714,5 +6714,7 @@
   "keys.onlyHere": "Nur dieses Gerät",
   "keys.homeOffline": "Home ist offline. API-Schlüssel lassen sich erst wieder hinzufügen oder ändern, wenn es zurück ist.",
   "kept.key": "Anderer Schlüssel von {device}, gespeichert {date}",
-  "kept.key.undated": "Anderer Schlüssel von {device}"
+  "kept.key.undated": "Anderer Schlüssel von {device}",
+  "voice.call.switch": "Den Anruf mit {from} beenden und {to} anrufen?",
+  "voice.call.wordsFailed": "Das Gesagte konnte nicht geladen werden."
 }

@@ -46,6 +46,8 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
   const call = useCall();
   const elsewhere = call && call.phase !== "trouble" && call.botId !== bot.id ? call.botId : null;
   const active = useOnCall() === bot.id;
+  const hangsUp = active && !live;
+  const inTheBar = active && live && call?.phase !== "trouble";
   const capabilityHelp = phoneListener() || browserListener() ? null : capabilitiesReady
     ? callCapabilityHelp(capabilities, Boolean(speechBridge()?.speechStart), serverListeningReady(state.config))
     : null;
@@ -71,9 +73,11 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
   const elsewhereName = elsewhere ? state.bots.find((candidate) => candidate.id === elsewhere)?.name : undefined;
   const composer = placement === "composer";
   const round = Boolean(fill) || Boolean(inverse) || placement === "panel";
-  const label = active
+  const label = hangsUp
     ? t("call.hangUpOn", { name: bot.name })
-    : elsewhere
+    : inTheBar
+      ? t("call.onCall")
+    : elsewhere && !live
       ? elsewhereName ? t("call.live.with", { name: elsewhereName }) : t("call.onCall")
       : live || builtInVoice
       ? t("call.callWith", { name: bot.name })
@@ -137,7 +141,7 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
     <div ref={rootRef} className="relative flex items-center gap-0.5">
       <button
         ref={buttonRef}
-        disabled={elsewhere !== null}
+        disabled={live ? inTheBar : elsewhere !== null}
         onClick={() => {
           if (unavailable) setHelpOpen((open) => !open);
           else start();
@@ -148,13 +152,15 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
         title={label}
         data-call-button={placement}
         data-call-active={active ? "" : undefined}
-        style={fill && !active ? { backgroundColor: fill, color: ink } : undefined}
+        style={fill && !hangsUp && !inTheBar ? { backgroundColor: fill, color: ink } : undefined}
         className={cn(
           "relative flex shrink-0 items-center justify-center disabled:opacity-60",
           round ? "rounded-full transition-[color,background,filter]" : "rounded-l-3xl rounded-r-lg active:rounded-3xl transition-[color,background,border-radius]",
           composer && fill ? "size-7" : "size-8",
-          active
+          hangsUp
             ? "bg-danger text-white hover:brightness-110"
+            : inTheBar
+              ? "bg-control text-ink-tertiary"
             : inverse
               ? "size-8 text-ink-tertiary hover:text-ink"
             : fill
@@ -164,7 +170,7 @@ export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff",
               : unavailable ? "bg-ink/[0.06] text-ink-tertiary hover:text-ink-secondary" : "bg-ink/[0.06] text-ink hover:bg-ink/[0.11]",
         )}
       >
-        {active
+        {hangsUp
           ? <PhoneOff size={15} />
           : composer ? fill ? <Icon name="waveform" variant="filled" size={16} className="composer-glyph" /> : <AudioLines size={16} aria-hidden="true" /> : <Phone size={15} />}
       </button>

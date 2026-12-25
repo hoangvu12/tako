@@ -29,7 +29,7 @@ It is POSIX-only: its fakes are shebang scripts.
 ## The page
 
 ```sh
-pnpm exec vp test run apps/web/src/components/LiveCallBar.dom.test.ts apps/web/src/lib/call-record.test.ts apps/web/src/components/ChatView.via-call.test.ts
+pnpm exec vp test run apps/web/src/components/voice/call/call.dom.test.ts apps/web/src/components/CallRecordRow.test.ts apps/web/src/components/ChatView.via-call.test.ts
 ```
 
 ## Sound, in Google Chrome

@@ -1,0 +1,120 @@
+import type { CSSProperties, ReactNode } from "react";
+
+import { PhoneOff, RotateCw, TriangleAlert, X } from "../../../icons";
+import { currentLink, type CallTrouble, type CallView } from "@/lib/call/link";
+import { answerSwitch } from "@/lib/call/press";
+import { cn } from "@/lib/cn";
+import { t } from "@/lib/i18n";
+import { openSettings } from "@/lib/open-settings";
+import type { LocaleKey } from "@/locales";
+import { api, liveCallFromFrame, nextLiveCallLookup, useStore, type Action, type Bot } from "@/state/store";
+import { VOICE_COMPANIES } from "../../../../../../packages/shared/voice-services";
+import type { LiveCallState, LiveClient } from "../../../../../../packages/shared/wire";
+import { useDesktopCapabilities } from "../../DesktopCapabilities";
+import { openKeySettings } from "../../keys/key-focus";
+import { CallFace, RoundButton } from "./CallBar";
+import { CallShape, type CallSeat, type Shape } from "./morph";
+import "./call.css";
+
+type Seat = Exclude<CallSeat, "pill">;
+
+interface Placed {
+  bot: Bot;
+  seat: Seat;
+  foldingAway: boolean;
+  nameShape?: () => Shape | null;
+  className?: string;
+  style?: CSSProperties;
+}
+
+const FIX = "flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium leading-[18px] text-app transition-[filter] hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+
+function Notice({ bot, seat, foldingAway, nameShape, className, style, warns, text, fix, last, ...marks }: Placed & {
+  warns: boolean;
+  text: string;
+  fix?: { label: string; icon?: ReactNode; run(): void };
+  last: ReactNode;
+  "data-call-trouble"?: string;
+}) {
+  return (
+    <CallShape seat={seat} nameShape={nameShape} foldingAway={foldingAway} className={className} style={style} role="status" {...marks}
+      shapeClassName={seat === "dock" ? "h-[52px] w-full gap-1.5 p-1.5" : "h-14 gap-1.5 p-2"}>
+      <CallFace bot={bot} size={40} />
+      {warns && <TriangleAlert size={16} fill="currentColor" className="ml-1 shrink-0 text-warning" />}
+      <span className={cn("min-w-0 truncate pl-1 pr-1.5 text-[13px] leading-[18px] text-ink", !warns && "relative top-[0.5px]")}>{text}</span>
+      {seat === "dock" && <span className="min-w-0 flex-1" />}
+      {fix && <button type="button" className={FIX} onClick={fix.run}>{fix.icon}{fix.label}</button>}
+      {last}
+    </CallShape>
+  );
+}
+
+const closeButton = (run: () => void) => <RoundButton label={t("call.trouble.close")} onClick={run}><X size={18} /></RoundButton>;
+
+type Remedy = "again" | "voice-settings" | "key" | "microphone";
+const TROUBLES: Record<CallTrouble, { text: LocaleKey; remedy: Remedy; label: LocaleKey }> = {
+  "nothing-set-up": { text: "call.trouble.nothingSetUp", remedy: "voice-settings", label: "call.trouble.openVoiceSettings" },
+  key: { text: "call.trouble.key", remedy: "key", label: "call.trouble.checkKey" },
+  network: { text: "call.trouble.network", remedy: "again", label: "call.trouble.tryAgain" },
+  "mic-refused": { text: "call.trouble.micRefused", remedy: "microphone", label: "call.trouble.tryAgain" },
+  "mic-missing": { text: "call.trouble.micMissing", remedy: "again", label: "call.trouble.tryAgain" },
+  allowance: { text: "call.trouble.allowance", remedy: "voice-settings", label: "call.trouble.pickAnother" },
+  service: { text: "call.trouble.service", remedy: "again", label: "call.trouble.tryAgain" },
+  busy: { text: "call.trouble.busy", remedy: "again", label: "call.trouble.tryAgain" },
+};
+const KEY_OF = { deepgram: "deepgram", gemini: "geminiTts", elevenlabs: "elevenlabs", openai: "openai", xai: "xai" } as const;
+const SYSTEM_SETTINGS: Partial<Record<string, LocaleKey>> = { win32: "call.trouble.openWindowsSettings", darwin: "permissions.openSystemSettings" };
+
+export function TroubleNotice({ call, trouble, ...placed }: Placed & { call: CallView; trouble: CallTrouble }) {
+  const { dispatch } = useStore();
+  const { capabilities } = useDesktopCapabilities();
+  const { text, remedy, label } = TROUBLES[trouble];
+  const service = call.service ? VOICE_COMPANIES[call.service].name : t("call.trouble.theService");
+  const openSystem = window.takoDesktop?.permOpenSettings;
+  const systemLabel = remedy === "microphone" && openSystem ? SYSTEM_SETTINGS[capabilities.host?.platform ?? ""] : undefined;
+  const leaveFor = (action: Action) => {
+    currentLink()?.hangUp();
+    dispatch(action);
+  };
+  const fix = systemLabel
+    ? { label: t(systemLabel), run: () => void openSystem!("mic").catch(() => {}) }
+    : remedy === "voice-settings" ? { label: t(label), run: () => leaveFor(openSettings("voice")) }
+    : remedy === "key" ? { label: t(label), run: () => leaveFor(call.service ? openKeySettings(KEY_OF[call.service]) : openSettings("voice")) }
+    : { label: t(label), icon: <RotateCw size={13} aria-hidden="true" />, run: () => currentLink()?.retry() };
+  return <Notice {...placed} warns data-call-trouble={trouble} text={t(text, { service, name: placed.bot.name })} fix={fix} last={closeButton(() => currentLink()?.hangUp())} />;
+}
+
+export function SwitchNotice({ from, ...placed }: Placed & { from: string }) {
+  return (
+    <Notice {...placed} warns={false} text={t("voice.call.switch", { from, to: placed.bot.name })}
+      fix={{ label: t("call.callWith", { name: placed.bot.name }), run: () => answerSwitch(true) }} last={closeButton(() => answerSwitch(false))} />
+  );
+}
+
+const DEVICE = {
+  ios: "call.live.device.ios",
+  android: "call.live.device.android",
+  desktop: "call.live.device.desktop",
+  web: "call.live.device.web",
+} as const satisfies Record<LiveClient, LocaleKey>;
+
+async function hangUpRemoteCall(callId: string, since: number, dispatch: (action: Action) => void): Promise<void> {
+  try {
+    await api("/api/voice/call/end", { method: "POST", body: JSON.stringify({ callId }) });
+  } catch {
+    try {
+      const seq = nextLiveCallLookup();
+      const answer = liveCallFromFrame(await api<unknown>("/api/voice/call"));
+      if (answer) dispatch({ type: "liveCallLookup", call: answer.call, since, seq });
+    } catch {
+    }
+  }
+}
+
+export function OtherDeviceNotice({ remote, ...placed }: Placed & { remote: LiveCallState }) {
+  const { state, dispatch } = useStore();
+  return (
+    <Notice {...placed} warns={false} text={t("call.live.onPhone", { name: placed.bot.name, device: t(DEVICE[remote.client]) })}
+      last={<RoundButton label={t("call.live.hangUp")} look="danger" onClick={() => void hangUpRemoteCall(remote.callId, state.liveCallVersion, dispatch)}><PhoneOff size={18} /></RoundButton>} />
+  );
+}

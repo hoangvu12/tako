@@ -1,23 +1,113 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 
-import { Phone } from "../../../icons";
-import { useCall } from "@/lib/call/link";
+import { useCall, type CallView } from "@/lib/call/link";
+import { useCallAwaitingSwitch } from "@/lib/call/press";
+import { cn } from "@/lib/cn";
 import { liveCallEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
-import type { Bot } from "@/state/store";
+import { openThread, useStore, type Bot } from "@/state/store";
 import type { LiveCallState } from "../../../../../../packages/shared/wire";
-import { LiveCallBar } from "../../LiveCallBar";
+import { Icon } from "../../Icon";
+import { botColorOf, CallBar, CallFace } from "./CallBar";
+import { OtherDeviceNotice, SwitchNotice, TroubleNotice } from "./CallNotice";
+import { CallShape, shapeOf, type CallSeat, type Shape } from "./morph";
+import { useCallClock, useCallPlace, useShownCall } from "./shown-call";
+import "./call.css";
 
-export function CallInName({ children }: { bot: Bot; children: ReactNode }) {
-  return children;
+function CallHere({ bot, call, ...placed }: { bot: Bot; call: CallView; seat: Exclude<CallSeat, "pill">; foldingAway: boolean; nameShape?: () => Shape | null; className?: string; style?: CSSProperties }) {
+  return call.trouble ? <TroubleNotice bot={bot} call={call} trouble={call.trouble} {...placed} /> : <CallBar bot={bot} call={call} {...placed} />;
+}
+
+const IN_NAME = "absolute left-1/2 top-1/2 z-10 w-max -translate-x-1/2 -translate-y-1/2";
+
+export function CallInName({ bot, children }: { bot: Bot; children: ReactNode }) {
+  const { state } = useStore();
+  const name = useRef<HTMLDivElement>(null);
+  const shown = useShownCall();
+  const place = useCallPlace(bot, shown?.call);
+  const wanted = useCallAwaitingSwitch();
+  const heldHere = useRef<string>(undefined);
+  if (shown?.call.callId) heldHere.current = shown.call.callId;
+  const onServer = state.liveCall;
+  const remote = onServer && onServer.status !== "ended" && onServer.botId === bot.id && onServer.threadId === bot.threadId && onServer.callId !== heldHere.current ? onServer : null;
+  const nameShape = () => {
+    const pill = name.current?.querySelector("[data-chathead-group], [data-chathead-pill]");
+    return pill ? shapeOf(pill, pill.querySelector("[data-chathead-pill] > :first-child") ?? pill.firstElementChild) : null;
+  };
+  const from = shown && place === "elsewhere" && wanted?.botId === bot.id && wanted.threadId === bot.threadId
+    ? state.bots.find((other) => other.id === shown.call.botId)?.name
+    : undefined;
+  const inName = !liveCallEnabled() ? null
+    : shown && place === "name" ? <CallHere bot={bot} call={shown.call} seat="top" foldingAway={shown.foldingAway} nameShape={nameShape} className={IN_NAME} />
+    : from !== undefined ? <SwitchNotice bot={bot} from={from} seat="top" foldingAway={false} nameShape={nameShape} className={IN_NAME} />
+    : !shown && remote ? <OtherDeviceNotice bot={bot} remote={remote} seat="top" foldingAway={false} nameShape={nameShape} className={IN_NAME} />
+    : null;
+  return (
+    <div ref={name} className="relative flex min-w-0 max-w-full">
+      <div inert={inName !== null} className={cn("flex min-w-0 max-w-full", inName && "invisible")}>{children}</div>
+      {inName}
+    </div>
+  );
+}
+
+function useMessageBoxSpan(slot: RefObject<HTMLDivElement | null>, watching: boolean): { left: number; width: number } | null {
+  const [span, setSpan] = useState<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = slot.current;
+    const box = watching ? el?.parentElement?.querySelector(".composer-pill") : null;
+    if (!el || !box) return setSpan(null);
+    const measure = () => {
+      const within = el.getBoundingClientRect(), of = box.getBoundingClientRect();
+      setSpan((was) => (was && was.left === of.left - within.left && was.width === of.width ? was : { left: of.left - within.left, width: of.width }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [slot, watching]);
+  return span;
 }
 
 export function CallOnMessageBox({ bot }: { bot: Bot }) {
-  return liveCallEnabled() ? <LiveCallBar bot={bot} /> : null;
+  const slot = useRef<HTMLDivElement>(null);
+  const shown = useShownCall();
+  const place = useCallPlace(bot, shown?.call);
+  const docked = shown && place === "message-box" ? shown : null;
+  const span = useMessageBoxSpan(slot, shown !== null && place !== "elsewhere");
+  if (!liveCallEnabled()) return null;
+  return (
+    <>
+      <div ref={slot} data-call-dock-slot="" data-open={docked && !docked.foldingAway ? "" : undefined} className="call-dock-slot pointer-events-auto relative">
+        {docked && <CallHere bot={bot} call={docked.call} seat="dock" foldingAway={docked.foldingAway} className="absolute top-0" style={span ?? { left: 20, right: 20 }} />}
+      </div>
+      {shown && place === "over-picture" && createPortal(
+        <CallHere bot={bot} call={shown.call} seat="dock" foldingAway={shown.foldingAway} className="fixed bottom-4 left-1/2 z-[71] w-[min(892px,calc(100vw-40px))] -translate-x-1/2" />,
+        document.body,
+      )}
+    </>
+  );
 }
 
-export function CallElsewhere(_place: { bot: Bot }) {
-  return null;
+export function CallElsewhere({ bot }: { bot: Bot }) {
+  const { state, dispatch } = useStore();
+  const shown = useShownCall();
+  const place = useCallPlace(bot, shown?.call);
+  const clock = useCallClock(place === "elsewhere" ? shown?.call.startedAt : undefined);
+  const onCall = shown && state.bots.find((other) => other.id === shown.call.botId);
+  if (!liveCallEnabled() || !shown || !onCall || place !== "elsewhere") return null;
+  const label = t("call.backTo", { name: onCall.name });
+  return (
+    <CallShape seat="pill" foldingAway={shown.foldingAway} className="relative flex shrink-0" shapeClassName="h-10" data-flat="">
+      <button type="button" data-call-back="" aria-label={label} title={label} onClick={() => openThread(dispatch, { botId: shown.call.botId, threadId: shown.call.threadId }, state)}
+        className="flex h-10 items-center gap-2 rounded-full pl-2 pr-3.5 text-[13px] font-medium leading-[18px] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+        <Icon name="waveform" variant="filled" size={13} className="shrink-0" style={{ color: botColorOf(onCall) }} />
+        <CallFace bot={onCall} size={24} />
+        {clock && <span className="relative top-[0.5px] tabular-nums">{clock}</span>}
+      </button>
+    </CallShape>
+  );
 }
 
 export function useBotOnCall(botId: string, onServer: LiveCallState | null): boolean {
@@ -26,11 +116,19 @@ export function useBotOnCall(botId: string, onServer: LiveCallState | null): boo
   return onServer?.botId === botId && onServer.status !== "ended";
 }
 
-export function OnCallMark({ size }: { size: "row" | "icon" | "tile" }) {
-  if (size === "tile") return <Phone size={9} strokeWidth={2.5} aria-hidden="true" />;
+type OnCallMarkProps = { size: "tile" } | { size: "icon"; bot: Pick<Bot, "color"> } | { size: "row"; bot: Pick<Bot, "color">; since?: number };
+
+export function OnCallMark(mark: OnCallMarkProps) {
+  const here = useCall()?.startedAt;
+  const clock = useCallClock(mark.size === "row" ? here ?? mark.since : undefined);
+  if (mark.size === "tile") return <Icon name="waveform" variant="filled" size={9} />;
+  const color = botColorOf(mark.bot);
+  if (mark.size === "icon") return <span role="img" aria-label={t("call.onCall")} data-testid="live-call-badge" className="flex" style={{ color }}><Icon name="waveform" variant="filled" size={12} /></span>;
   return (
-    <Phone className="size-3 shrink-0 text-success" role="img" aria-label={t("call.onCall")} data-testid="live-call-badge">
-      {size === "row" && <title>{t("call.onCall")}</title>}
-    </Phone>
+    <span role="img" aria-label={t("call.onCall")} title={t("call.onCall")} data-testid="live-call-badge" style={{ color, backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)` }}
+      className="flex h-5 shrink-0 items-center gap-1 rounded-full pl-1.5 pr-[7px] text-[12px] font-medium leading-4 tabular-nums">
+      <Icon name="waveform" variant="filled" size={11} />
+      {clock}
+    </span>
   );
 }
