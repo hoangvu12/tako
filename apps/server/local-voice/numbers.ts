@@ -36,7 +36,10 @@ export function cardinal(n: number): string {
 }
 
 export function ordinal(n: number): string {
-  const words = cardinal(n);
+  return ordinalOf(cardinal(n));
+}
+
+function ordinalOf(words: string): string {
   const cut = Math.max(words.lastIndexOf(" "), words.lastIndexOf("-"));
   const head = words.slice(0, cut + 1);
   const last = words.slice(cut + 1);
@@ -57,6 +60,12 @@ function digits(text: string): string {
   return [...text].map((d) => ONES[Number(d)]).join(" ");
 }
 
+const MAX_NAMED_DIGITS = 3 * SCALES.length;
+
+function wholeNumber(text: string): string {
+  return text.length > MAX_NAMED_DIGITS ? digits(text) : cardinal(Number(text));
+}
+
 const SCALE_LETTERS: Record<string, string> = { k: "thousand", m: "million", b: "billion", bn: "billion" };
 
 function money(symbol: string, amount: string, scale?: string): string {
@@ -66,7 +75,7 @@ function money(symbol: string, amount: string, scale?: string): string {
   const major = Number(whole);
   const minor = fraction ? Number(fraction.padEnd(2, "0").slice(0, 2)) : 0;
   const parts: string[] = [];
-  if (major || !minor) parts.push(`${cardinal(major)} ${major === 1 ? unit : units}`);
+  if (major || !minor) parts.push(`${wholeNumber(whole)} ${major === 1 ? unit : units}`);
   if (minor) parts.push(`${cardinal(minor)} ${minor === 1 ? sub : subs}`);
   return parts.join(" and ");
 }
@@ -75,13 +84,12 @@ function plainNumber(raw: string): string {
   const clean = raw.replace(/,/g, "");
   if (clean.includes(".")) {
     const [whole = "0", fraction = ""] = clean.split(".");
-    return `${cardinal(Number(whole || "0"))} point ${digits(fraction)}`;
+    return `${wholeNumber(whole || "0")} point ${digits(fraction)}`;
   }
   if (/^0\d+/.test(clean)) return digits(clean);
-  if (clean.length > 15) return digits(clean);
   const n = Number(clean);
   if (!raw.includes(",") && clean.length === 4 && n >= 1100 && n < 2100) return year(n);
-  return cardinal(n);
+  return wholeNumber(clean);
 }
 
 const WHOLE = "(?:\\d{1,3}(?:,\\d{3})+(?!\\d)|\\d+)";
@@ -100,7 +108,7 @@ export function wordsForNumbers(text: string): string {
       if (minutes === 0) return `${cardinal(Number(h))} o'clock`;
       return `${cardinal(Number(h))} ${minutes < 10 ? `oh ${ONES[minutes]}` : cardinal(minutes)}`;
     })
-    .replace(ORDINAL, (_, n: string) => ordinal(Number(n.replace(/,/g, ""))))
+    .replace(ORDINAL, (_, n: string) => ordinalOf(wholeNumber(n.replace(/,/g, ""))))
     .replace(PERCENT, (_, n: string) => `${plainNumber(n)} percent`)
     .replace(NUMBER, plainNumber)
     .replace(/\s&\s/g, " and ")
