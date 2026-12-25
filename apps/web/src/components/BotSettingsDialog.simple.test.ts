@@ -184,7 +184,6 @@ const panelWrappers = new Map<unknown, unknown>([[DetailsTab, PanelDetailsTab], 
 const ofType = (rendered: { nodes: Node[] }, type: unknown) => rendered.nodes.find((node) => node.type === type || node.type === panelWrappers.get(type));
 const click = (node: Node, detail = 1) => (node.props.onClick as (event: { detail: number }) => void)({ detail });
 const change = (node: Node, value: string) => (node.props.onChange as (event: unknown) => void)({ target: { value } });
-const submit = (node: Node) => (node.props.onSubmit as (event: unknown) => void)({ preventDefault: () => {} });
 const key = (node: Node, name: string) => {
   const event = { key: name, defaultPrevented: false, target: { closest: () => null }, preventDefault: vi.fn(), stopPropagation: vi.fn() };
   (node.props.onKeyDown as (event: unknown) => void)(event);

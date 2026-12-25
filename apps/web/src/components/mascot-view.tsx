@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 import { markMoves, markState } from "@/tako/director";
-import { SMALL_SLOT_PX, TAKO_VIEW, TAKO_VIEWBOX, smallSlotGrowth, surfaceInk } from "@/tako/draw";
+import { SMALL_SLOT_PX, TAKO_LINE, TAKO_VIEW, TAKO_VIEWBOX, smallSlotGrowth, surfaceInk } from "@/tako/draw";
 import { holdTako, stillTakoMarkup, takoSourceId, type TakoHold } from "@/tako/engine";
 import type { MoveName } from "@/tako/moves";
 import { roomAround } from "@/tako/room";
@@ -120,6 +120,7 @@ export const TakoMark = forwardRef<TakoMarkHandle, TakoMarkProps>(function TakoM
       data-body={bodyId}
       data-state={state}
       data-colour={colour}
+      data-eyes={eyes || TAKO_LINE}
       role={label ? "img" : undefined}
       aria-label={label || undefined}
       aria-hidden={label ? undefined : true}

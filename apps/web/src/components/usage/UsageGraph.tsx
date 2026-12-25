@@ -76,7 +76,7 @@ const HeldNames = ({ names }: { names: readonly string[] }) => names.map((name) 
 
 export function UsageGraph() {
   const { state } = useStore();
-  const { value: report, failed, retry } = useDeviceParts<DailyUsageReport>(`/api/usage/daily?days=${DAYS}&tz=${new Date().getTimezoneOffset()}`);
+  const { value: report, failed, retry } = useDeviceParts<DailyUsageReport>(`/api/usage/daily?days=${DAYS}&tz=${new Date().getTimezoneOffset()}`, 0);
   const reduce = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(560);

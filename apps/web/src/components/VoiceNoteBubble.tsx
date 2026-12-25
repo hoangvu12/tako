@@ -106,7 +106,7 @@ export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachmen
 
   return (
     <div
-      className={cn("flex w-[400px] max-w-full flex-col overflow-hidden rounded-[26px] bg-ink/[0.06]", className)}
+      className="flex w-[400px] max-w-full flex-col overflow-hidden rounded-[26px] bg-ink/[0.06]"
       data-test-voice-note=""
     >
       <div className="flex h-12 w-full items-center gap-3 px-2">

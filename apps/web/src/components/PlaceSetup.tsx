@@ -10,7 +10,7 @@ import { Card, CopyRow, fieldRowCls, NoteRow } from "./ListRows";
 import { fieldLabelCls, textFieldCls } from "./ui/GrokDialog";
 import { SteadyLabel } from "./ui/SteadyLabel";
 import { Choice, RailSheet } from "./PlaceAddSheet";
-import { message } from "./vps-link/parts";
+import { ipcErrorText } from "@/lib/plain-error";
 import { Icon } from "./Icon";
 import "../styles/place-setup.css";
 
@@ -74,7 +74,7 @@ export function OwnServerSetup({ inline, title, onBack, onClose }: { inline?: bo
     try {
       if (await window.takoDesktop?.workspaces?.add?.("link", made.link) !== false) onClose();
     } catch (cause) {
-      setError({ field: null, text: message(cause) });
+      setError({ field: null, text: ipcErrorText(cause) ?? String(cause) });
     } finally {
       setBusy(false);
     }

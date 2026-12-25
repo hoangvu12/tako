@@ -432,7 +432,7 @@ function CallSettings({ voice, speed, closing, narrow, account, onVoice, onSpeed
     >
       <div className="px-2.5 pb-1 pt-1.5 text-[12px] font-medium text-ink-secondary">{t("call.voice.voice")}</div>
       <div role="radiogroup" aria-label={t("call.voice.voice")} className="grid grid-cols-2 gap-0.5">
-        {[...(account ? [{ id: ACCOUNT_VOICE, label: t("call.voice.account", { provider: account }) }] : []), ...CALL_VOICES].map((entry) => (
+        {[...(account ? [{ id: ACCOUNT_VOICE as CallVoiceId, label: t("call.voice.account", { provider: account }) }] : []), ...CALL_VOICES].map((entry) => (
           <button
             key={entry.id}
             type="button"

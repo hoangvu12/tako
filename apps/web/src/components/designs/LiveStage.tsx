@@ -4,6 +4,7 @@ import type { DesignCardPayload } from "../../../../../packages/shared/design/ca
 import type { Design } from "../../../../../packages/shared/design/design";
 import { useMotionReduced } from "../ui/SheetMotion";
 import { cameraOn, follow, isGliding, showsAll, viewAt, type Camera } from "./camera";
+import { around, type Size } from "./canvas-view";
 import { useNow, usePlayedDesign } from "./use-played-design";
 import { useRenderer } from "./use-renderer";
 import { nextWord, wantedWord, type HeldWord, type Word } from "./word";

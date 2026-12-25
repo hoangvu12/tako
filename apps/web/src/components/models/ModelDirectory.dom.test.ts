@@ -83,10 +83,7 @@ describe("Settings > Models", () => {
     const providers = host.querySelector("[data-model-directory-providers]")!;
     expect(providers.querySelectorAll("[data-provider-row]")).toHaveLength(1);
     expect(providers.querySelector('[data-provider-row="groq"]')?.textContent).toContain("Connect");
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "venice");
-    flushSync(() => input.dispatchEvent(new Event("input", { bubbles: true })));
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    await settle();
+    await search("venice");
     expect(host.querySelector('[data-model-directory-providers] [data-provider-row="catalog:venice"]')).not.toBeNull();
     flushSync(() => host.querySelector<HTMLElement>('[data-provider-row="catalog:venice"]')!.click());
     await settle();

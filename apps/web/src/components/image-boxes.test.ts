@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { __resetImageCacheForTests, knownImageSize, noteMediaSizes, rememberRenderedSize, renderedSize } from "@/lib/image-cache";
+import { __resetImageCacheForTests, knownImageSize, noteMediaSizes } from "@/lib/image-cache";
 import { AttachmentGallery } from "./AttachmentGallery";
 import { markdownImageBox, MarkdownImagePreview } from "./AttachmentPreview";
 

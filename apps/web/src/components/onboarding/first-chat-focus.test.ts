@@ -36,7 +36,7 @@ describe("focusComposerWhenShown", () => {
     const other = document.createElement("input");
     document.body.append(other);
     other.focus();
-    const field = composer();
+    composer();
     focusComposerWhenShown();
     await frame(3);
     expect(document.activeElement).toBe(other);
