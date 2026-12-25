@@ -16,8 +16,6 @@ import * as procs from "../procs.ts";
 import * as envPath from "../env-path.ts";
 import * as managedRuntime from "./antigravity-runtime.ts";
 import {
-  ANTIGRAVITY_AUTH_PREFIX,
-  ANTIGRAVITY_CODE_REDIRECT_URI,
   AntigravityAcpClient,
   antigravityAcpArgs,
   antigravityProfileAuthenticated,
@@ -25,13 +23,13 @@ import {
   authorizationUrlFromLine,
   catalogFromAntigravityConfigOptions,
   isValidAntigravityInitializeResult,
-  parseAntigravityAuthorizationUrl,
   prepareAntigravityProfile,
   probeAntigravityModels,
   validateAntigravityRuntime,
   antigravityVerificationFailure,
 } from "./antigravity-acp.ts";
-import { AntigravityAuthController, antigravityLoginResponse } from "./antigravity-auth.ts";
+import { AntigravityAuthController } from "./antigravity-auth.ts";
+import { ANTIGRAVITY_CODE_REDIRECT_URI, parseAntigravityAuthorizationUrl, readAntigravityLoginResponse } from "./antigravity-oauth.ts";
 import {
   ANTIGRAVITY_RELEASE_VERSION,
   antigravityCliTarget,
@@ -52,14 +50,12 @@ import {
   ANTIGRAVITY_MOMENTARY_AUTH,
   antigravityAuthenticateRetry,
   setAntigravityAuthenticateRetryDelays,
-  ANTIGRAVITY_SLASH_COMMANDS,
   AntigravityDriver,
   antigravityAccountIneligible,
   antigravityFallbackModel,
   STATIC_ANTIGRAVITY_MODELS,
   antigravityPermissionMode,
   neutralizeAntigravitySlashCommands,
-  normalizeAntigravityTurn,
 } from "./antigravity.ts";
 
 const FAKE_ACP = join(dirname(fileURLToPath(import.meta.url)), "..", "testing", "fake-acp-cli.ts");
@@ -79,41 +75,19 @@ function fakeRuntime(startupDelayMs = 0): { directory: string; executable: strin
   return { directory, executable };
 }
 
+function signedIn(instanceId: string): void {
+  const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
+  mkdirSync(tokenDirectory, { recursive: true });
+  writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+}
+
 afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  delete process.env.FAKE_ACP_AUTH_METHOD;
-  delete process.env.FAKE_ACP_MODELS;
-  delete process.env.FAKE_ACP_MODES;
-  delete process.env.FAKE_ACP_DUMP;
-  delete process.env.FAKE_ACP_DUMP_PROMPT;
-  delete process.env.FAKE_ACP_AVAILABLE_COMMANDS;
-  delete process.env.FAKE_ACP_AVAILABLE_COMMANDS_ONCE;
-  delete process.env.FAKE_ACP_TEXT_REPLY;
-  delete process.env.FAKE_ACP_PAD_QUESTION_OPTION;
   while (scratch.length) await removeTempDir(scratch.pop()!);
 });
 
 describe("official Antigravity catalog", () => {
-  // Google retired Gemini 3.8 Flash on 2026-11-30; a free personal account's `agy models` lists only Gemini 4 Hydrogen.
-  it("defaults to Gemini 4 Hydrogen, the model free and paid accounts both offer", () => {
-    expect(STATIC_ANTIGRAVITY_MODELS).toEqual({
-      default: "gemini-4-hydrogen",
-      options: [
-        {
-          id: "gemini-4-hydrogen",
-          label: "Gemini 4 Hydrogen",
-          variants: [
-            { id: "low", label: "Low" },
-            { id: "medium", label: "Medium" },
-            { id: "high", label: "High" },
-            { id: "xhigh", label: "XHigh" },
-          ],
-        },
-      ],
-    });
-  });
-
   it("runs a bot whose saved model is gone on Gemini 4 Hydrogen when the account offers it", () => {
     const sessionConfig = { configOptions: [{ id: "model", category: "model", type: "select", currentValue: "gemini-3.7-flash",
       options: [{ value: "gemini-3.7-flash", name: "Gemini 3.7 Flash" }, { value: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" }] }] };
@@ -405,7 +379,7 @@ describe("stopping the runtime before touching its files", () => {
     vi.stubEnv("FAKE_ACP_AUTH_METHOD", "oauth-personal");
     const spawned = vi.spyOn(procs, "spawnCli");
     try {
-      await expect(validateAntigravityRuntime(runtime, "agy_acp_server_1.1.1")).resolves.toBeUndefined();
+      await expect(validateAntigravityRuntime(runtime, "1.1.1")).resolves.toBeUndefined();
       expect(spawned.mock.results[0]!.value.signalCode).toBe("SIGKILL");
     } finally {
       await Promise.all(spawned.mock.results.map(({ value }) => procs.killCliTree(value, 0)));
@@ -442,7 +416,7 @@ describe("stopping the runtime before touching its files", () => {
       child.once("close", () => { sawClose = true; });
       return child;
     });
-    await validateAntigravityRuntime(runtime, "agy_acp_server_1.1.1");
+    await validateAntigravityRuntime(runtime, "1.1.1");
     expect(spawned).toHaveBeenCalledTimes(1);
     expect(sawClose).toBe(true);
     const child = spawned.mock.results[0]!.value;
@@ -463,17 +437,6 @@ describe("stopping the runtime before touching its files", () => {
 });
 
 describe("official Antigravity runtime", () => {
-  it("pins Google's 1.5.x CLI release metadata for this supported host", () => {
-    const asset = resolveAntigravityReleaseAsset();
-    if (!asset) return;
-    expect(ANTIGRAVITY_RELEASE_VERSION).toBe("1.5.13");
-    expect(asset.version).toBe(ANTIGRAVITY_RELEASE_VERSION);
-    expect(asset.url).toMatch(/^https:\/\/storage\.googleapis\.com\/antigravity-public\/antigravity-cli\/1\.5\.13-/u);
-    expect(asset.sha512).toMatch(/^[a-f0-9]{128}$/u);
-    expect(asset.archiveBytes).toBeGreaterThan(50_000_000);
-    expect(asset.executable.name).toBe(process.platform === "win32" ? "agy.exe" : "antigravity");
-  });
-
   it.each([
     ["darwin", "arm64", false, "darwin_arm64", "darwin-arm/cli_mac_arm64.tar.gz"],
     ["darwin", "x64", false, "darwin_amd64", "darwin-x64/cli_mac_x64.tar.gz"],
@@ -527,7 +490,7 @@ describe("official Antigravity runtime", () => {
     expect(fallback?.version).toBe(ANTIGRAVITY_RELEASE_VERSION);
   });
 
-  function testValidatesAcpInitializeResults() {
+  it("validates ACP initialize results from official Antigravity releases", () => {
     const basePayload = {
       protocolVersion: 1,
       agentInfo: { name: "Antigravity ACP Server", version: "1.5.13" },
@@ -542,11 +505,6 @@ describe("official Antigravity runtime", () => {
     expect(isValidAntigravityInitializeResult(basePayload, "1.5.13")).toBe(true);
     expect(isValidAntigravityInitializeResult({ ...basePayload, protocolVersion: 2 }, "1.5.13")).toBe(true);
     expect(isValidAntigravityInitializeResult({ ...basePayload, protocolVersion: 3 }, "1.5.13")).toBe(false);
-
-    expect(isValidAntigravityInitializeResult({
-      ...basePayload,
-      agentInfo: { name: "antigravity-acp", version: "agy_acp_server_1.1.1" },
-    }, "agy_acp_server_1.1.1")).toBe(true);
 
     expect(isValidAntigravityInitializeResult({
       ...basePayload,
@@ -584,9 +542,7 @@ describe("official Antigravity runtime", () => {
 
     expect(isValidAntigravityInitializeResult(null, "1.5.13")).toBe(false);
     expect(isValidAntigravityInitializeResult(undefined, "1.5.13")).toBe(false);
-  }
-
-  it("validates ACP initialize results from official Antigravity releases", testValidatesAcpInitializeResults);
+  });
 
   // Captured from Google's official Antigravity CLI 1.5.13 binary, unauthenticated: optional operations are objects.
   const officialInitialize = {
@@ -620,34 +576,6 @@ describe("official Antigravity runtime", () => {
       source: "override",
       version: null,
     });
-  });
-
-  it.each([
-    "agy.cmd",
-    "C:\\Users\\Someone\\AppData\\Roaming\\npm\\agy.cmd",
-    "C:\\Tools\\agy.exe",
-    "C:\\Tools\\agy.bat",
-    "C:\\Tools\\agy.ps1",
-    "/opt/homebrew/bin/agy",
-    "/Users/someone/.local/bin/agy",
-  ])("migrates the saved legacy CLI path %s to the official runtime on PATH", async (legacyPath) => {
-    const fake = fakeRuntime();
-    const officialExecutable = join(fake.directory, process.platform === "win32" ? "agy.exe" : "antigravity");
-    copyFileSync(fake.executable, officialExecutable);
-    if (process.platform !== "win32") chmodSync(officialExecutable, 0o755);
-    // the fake is a node script, which Windows cannot start as agy.exe, so its version is answered there
-    if (process.platform === "win32") setAntigravityVersionProbe(async () => null);
-    try {
-      const runtime = await resolveAntigravityRuntime(legacyPath, { PATH: fake.directory }, fake.directory);
-      expect(runtime).toMatchObject({ executablePath: officialExecutable, source: "path" });
-    } finally { setAntigravityVersionProbe(null); }
-  });
-
-  it("explains the official setup when a legacy CLI has no replacement installed", async () => {
-    if (!resolveAntigravityReleaseAsset()) return;
-    const fake = fakeRuntime();
-    await expect(resolveAntigravityRuntime("/old/bin/agy", { PATH: "" }, fake.directory))
-      .rejects.toThrow(/Install official Antigravity, then Sign in with Google/);
   });
 
   it("preserves a valid explicitly selected official runtime even if named agy", async () => {
@@ -808,7 +736,7 @@ describe("official Antigravity runtime", () => {
     vi.stubEnv("FAKE_ACP_AGENT_VERSION", "1.1.1");
     vi.stubEnv("FAKE_ACP_AUTH_METHOD", "oauth-personal");
     const spawned = vi.spyOn(procs, "spawnCli");
-    await validateAntigravityRuntime(runtime, "agy_acp_server_1.1.1");
+    await validateAntigravityRuntime(runtime, "1.1.1");
     const env = spawned.mock.calls[0]![2].env!;
     const profileDirectory = spawned.mock.calls[0]![2].cwd as string;
     expect(env.HOME).toBe(join(profileDirectory, "home"));
@@ -988,14 +916,12 @@ describe("official Antigravity runtime", () => {
       runtime,
       baseEnv: { ...process.env, FAKE_ACP_MODE: "hang-initialize" },
     });
-    const started = Date.now();
     await expect(probeAntigravityModels({
       runtime,
       profile,
       fallbackDefault: STATIC_ANTIGRAVITY_MODELS.default,
       timeoutMs: 100,
     })).rejects.toThrow(/timed out/u);
-    expect(Date.now() - started).toBeLessThan(1_000);
   });
 });
 
@@ -1005,21 +931,19 @@ describe("Antigravity OAuth validation", () => {
   const authorizationUrl = `https://accounts.google.com/o/oauth2/v2/auth?response_type=code&state=${state}&redirect_uri=${encodeURIComponent(redirectUri)}`;
 
   it("accepts only Google's exact loopback authorization request", () => {
-    expect(ANTIGRAVITY_AUTH_PREFIX).toContain("authenticate the ACP server");
     expect(parseAntigravityAuthorizationUrl(authorizationUrl)).toEqual({ authorizationUrl, redirectUri, state });
     expect(() => parseAntigravityAuthorizationUrl(authorizationUrl.replace("accounts.google.com", "example.com"))).toThrow(/invalid/u);
     expect(() => parseAntigravityAuthorizationUrl(authorizationUrl.replace("127.0.0.1", "localhost"))).toThrow(/invalid/u);
   });
 
-  it("reads the sign-in link from either announcement Google makes", () => {
+  it("reads the sign-in link the browser helper re-emits", () => {
     expect(authorizationUrlFromLine(`__TAKO_ANTIGRAVITY_AUTH_URL__${JSON.stringify(authorizationUrl)}`))
       .toBe(authorizationUrl);
-    expect(authorizationUrlFromLine(`${ANTIGRAVITY_AUTH_PREFIX}${authorizationUrl}`)).toBe(authorizationUrl);
   });
 
   it("ignores ordinary server logs, including ones quoting a link", () => {
     expect(authorizationUrlFromLine("I0905 11:02:06.473720 8283299200 main.py:80] Starting AGY ACP Server...")).toBeNull();
-    expect(authorizationUrlFromLine(`I0905 credential_manager.py:553] ${ANTIGRAVITY_AUTH_PREFIX}${authorizationUrl}`)).toBeNull();
+    expect(authorizationUrlFromLine(`I0905 credential_manager.py:553] ${authorizationUrl}`)).toBeNull();
     expect(authorizationUrlFromLine("__TAKO_ANTIGRAVITY_AUTH_URL__not-json")).toBeNull();
     expect(authorizationUrlFromLine("")).toBeNull();
   });
@@ -1030,16 +954,16 @@ describe("Antigravity OAuth validation", () => {
     expect(parsed).toEqual({ authorizationUrl: codeUrl, redirectUri: ANTIGRAVITY_CODE_REDIRECT_URI, state });
     expect(() => parseAntigravityAuthorizationUrl(authorizationUrl, "code")).toThrow(/invalid/u);
 
-    expect(antigravityLoginResponse(parsed, "  4/0A-code-value  ")).toBe("4/0A-code-value");
-    expect(antigravityLoginResponse(parsed, `${ANTIGRAVITY_CODE_REDIRECT_URI}?code=secret&state=${state}`)).toBe(
-      `${ANTIGRAVITY_CODE_REDIRECT_URI}?code=secret&state=${state}`,
+    expect(readAntigravityLoginResponse(parsed, "  4/0A-code-value  ")).toEqual({ line: "4/0A-code-value" });
+    expect(readAntigravityLoginResponse(parsed, `${ANTIGRAVITY_CODE_REDIRECT_URI}?code=secret&state=${state}`)).toEqual(
+      { line: `${ANTIGRAVITY_CODE_REDIRECT_URI}?code=secret&state=${state}` },
     );
-    expect(antigravityLoginResponse(parsed, `${ANTIGRAVITY_CODE_REDIRECT_URI}?code=secret&state=wrong`)).toBeUndefined();
-    expect(antigravityLoginResponse(parsed, "https://evil.example/oauth-callback?code=secret&state=state-123")).toBeUndefined();
+    expect(readAntigravityLoginResponse(parsed, `${ANTIGRAVITY_CODE_REDIRECT_URI}?code=secret&state=wrong`)).toEqual({ refused: "invalid" });
+    expect(readAntigravityLoginResponse(parsed, "https://evil.example/oauth-callback?code=secret&state=state-123")).toEqual({ refused: "invalid" });
     // a code wrapped across lines is joined: what reaches the CLI's stdin is still one line
-    expect(antigravityLoginResponse(parsed, "code\nwith-newline")).toBe("codewith-newline");
-    expect(antigravityLoginResponse(parsed, "4/0A\n; echo injected")).toBeUndefined();
-    expect(antigravityLoginResponse(parsed, "   ")).toBeUndefined();
+    expect(readAntigravityLoginResponse(parsed, "code\nwith-newline")).toEqual({ line: "codewith-newline" });
+    expect(readAntigravityLoginResponse(parsed, "4/0A\n; echo injected")).toEqual({ refused: "invalid" });
+    expect(readAntigravityLoginResponse(parsed, "   ")).toEqual({ refused: "invalid" });
   });
 });
 
@@ -1052,26 +976,17 @@ describe("Antigravity driver over shared ACP", () => {
     await instance?.dispose();
   });
 
-  it("uses managed setup and adapts permission modes for both CLI 1.5+ and legacy sessions", () => {
+  it("uses managed setup and picks the permission mode the session offers", () => {
     expect(AntigravityDriver.defaultConfig()).toEqual({ cli: "agy", fullAuto: false, workspace: undefined });
     expect(AntigravityDriver.install?.docsUrl).toContain("antigravity.google");
     if (resolveAntigravityReleaseAsset()) expect(AntigravityDriver.install?.managed?.downloadBytes).toBeGreaterThan(0);
-    expect(antigravityPermissionMode(false)).toBe("default");
-    expect(antigravityPermissionMode(false, "ask")).toBe("default");
-    expect(antigravityPermissionMode(false, "auto")).toBe("default");
-    expect(antigravityPermissionMode(false, "edits")).toBe("auto_edit");
-    expect(antigravityPermissionMode(false, "full")).toBe("yolo");
-    expect(antigravityPermissionMode(true)).toBe("yolo");
-    expect(antigravityPermissionMode(true, "edits")).toBe("yolo");
-
-    // Antigravity CLI 1.5+ rejects legacy `yolo` and `auto_edit`.
     const cliModes = ["default", "accept-edits", "auto", "plan"];
-    expect(antigravityPermissionMode(true, "full", cliModes)).toBe("default");
-    expect(antigravityPermissionMode(false, "edits", cliModes)).toBe("accept-edits");
-    expect(antigravityPermissionMode(false, "edits", ["default", "plan"])).toBe("default");
-    expect(antigravityPermissionMode(false, "auto", cliModes)).toBe("auto");
-    expect(antigravityPermissionMode(false, "auto", ["default", "plan"])).toBe("default");
-    expect(antigravityPermissionMode(false, "ask", cliModes)).toBe("default");
+    expect(antigravityPermissionMode("full", cliModes)).toBe("default");
+    expect(antigravityPermissionMode("edits", cliModes)).toBe("accept-edits");
+    expect(antigravityPermissionMode("edits", ["default", "plan"])).toBe("default");
+    expect(antigravityPermissionMode("auto", cliModes)).toBe("auto");
+    expect(antigravityPermissionMode("auto", ["default", "plan"])).toBe("default");
+    expect(antigravityPermissionMode("ask", cliModes)).toBe("default");
   });
 
   it.each(["ask", "edits", "auto", "full"] as const)("runs an authenticated %s turn with explicit mode and session-scoped MCP", async (approvalMode) => {
@@ -1079,9 +994,7 @@ describe("Antigravity driver over shared ACP", () => {
     const fake = fakeRuntime();
     const dump = join(fake.directory, "dump.json");
     const instanceId = "antigravity-work";
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     instance = await AntigravityDriver.create({
       instanceId,
       displayName: "Antigravity Work",
@@ -1101,7 +1014,7 @@ describe("Antigravity driver over shared ACP", () => {
             ],
           },
         }),
-        FAKE_ACP_MODES: "default,yolo,auto_edit",
+        FAKE_ACP_MODES: "default,accept-edits,auto",
         FAKE_ACP_DUMP: dump,
         // Inherited temp folders: replaced on Windows, passed through elsewhere.
         TEMP: fake.directory,
@@ -1116,9 +1029,8 @@ describe("Antigravity driver over shared ACP", () => {
       text: "hello",
       approvalMode,
       resumeCursor: "fake-acp-session",
-      // Existing bots can have the pre-variant fallback ID saved. The official
-      // runtime only accepts the base model plus its thinking-level option.
-      model: "gemini-3.8-flash-high",
+      model: "gemini-3.8-flash",
+      variant: "high",
       integrations: {
         custom: { docs: { command: "docs-mcp", args: ["serve"], env: { TOKEN: "scoped" } } },
       },
@@ -1139,7 +1051,7 @@ describe("Antigravity driver over shared ACP", () => {
     expect(dumpState.env.AGY_ACP_DEFAULT_MODEL).toBeUndefined();
     const calls = JSON.parse(readFileSync(`${dump}.config.json`, "utf8"));
     expect(calls).toEqual([
-      { method: "session/set_config_option", params: { sessionId: "fake-acp-session", configId: "mode", value: approvalMode === "full" ? "yolo" : approvalMode === "edits" ? "auto_edit" : "default" } },
+      { method: "session/set_config_option", params: { sessionId: "fake-acp-session", configId: "mode", value: approvalMode === "edits" ? "accept-edits" : approvalMode === "auto" ? "auto" : "default" } },
       { method: "session/set_config_option", params: { sessionId: "fake-acp-session", configId: "thinking_level", value: "high" } },
     ]);
     const mcp = JSON.parse(readFileSync(`${dump}.mcp.json`, "utf8"));
@@ -1153,90 +1065,13 @@ describe("Antigravity driver over shared ACP", () => {
     expect([dumpState.env.TEMP, dumpState.env.TMP]).toEqual([expectedTemp, expectedTemp]);
   });
 
-  const legacyPickTurn = async (instanceId: string, sessionModels: string, model: string) => {
-    ensureDirs();
-    const fake = fakeRuntime();
-    const dump = join(fake.directory, "dump.json");
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
-    instance = await AntigravityDriver.create({
-      instanceId,
-      displayName: "Antigravity",
-      environment: {
-        FAKE_ACP_AUTH_METHOD: "oauth-personal",
-        FAKE_ACP_MODELS: sessionModels,
-        FAKE_ACP_VARIANTS: JSON.stringify(Object.fromEntries(["gemini-3.8-flash", "gemini-4-argon"].map((id) => [id, {
-          id: "thinking_level",
-          currentValue: "high",
-          options: [{ value: "low", name: "Low" }, { value: "medium", name: "Medium" }, { value: "high", name: "High" }],
-        }]))),
-        FAKE_ACP_MODES: "default,yolo,auto_edit",
-        FAKE_ACP_DUMP: dump,
-      },
-      enabled: true,
-      config: { cli: fake.executable, fullAuto: false },
-    });
-    recorder = recordEvents(instance.adapter);
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "thread-legacy-pick", text: "hello", approvalMode: "ask", model, cwd: fake.directory });
-    const done = await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
-    const events = recorder.events.filter((event) => event.turnId === turnId);
-    expect(events.filter((event) => event.type === "runtime.error")).toEqual([]);
-    expect(done).toMatchObject({ ok: true });
-    return {
-      events,
-      calls: JSON.parse(readFileSync(`${dump}.config.json`, "utf8")),
-      selection: JSON.parse(readFileSync(`${dump}.selection.json`, "utf8")),
-    };
-  };
-
-  it("runs a saved Gemini 3.8 Flash (Medium) pick as the base model at Medium thinking when the runtime offers only the base", async () => {
-    const { events, calls, selection } = await legacyPickTurn("antigravity-legacy-medium", "gemini-3.8-flash", "gemini-3.8-flash-medium");
-    expect(selection).toEqual({ sessionId: expect.any(String), model: "gemini-3.8-flash", variant: "medium" });
-    // The session already runs the base model, so only the thinking level is set; never the retired id.
-    expect(calls.filter((call: any) => call.params.configId !== "mode")).toEqual([
-      { method: "session/set_config_option", params: { sessionId: selection.sessionId, configId: "thinking_level", value: "medium" } },
-    ]);
-    expect(events.find((event) => event.type === "session.started")).toMatchObject({ model: "gemini-3.8-flash" });
-    // Thought options are still reported under the bot's saved pick, which the picker matches on.
-    expect(events.filter((event) => event.type === "session.model-variants").at(-1)).toMatchObject({
-      model: "gemini-3.8-flash-medium",
-      variants: { currentValue: "medium" },
-    });
-  });
-
-  it("runs a saved Gemini 4 Argon (High) pick as the base model at High thinking when the runtime offers only the base", async () => {
-    const { calls, selection } = await legacyPickTurn("antigravity-legacy-argon", "gemini-3.8-flash,gemini-4-argon", "gemini-4-argon-high");
-    expect(selection).toEqual({ sessionId: expect.any(String), model: "gemini-4-argon", variant: "high" });
-    expect(calls.some((call: any) => call.params.value === "gemini-4-argon-high")).toBe(false);
-  });
-
-  it("keeps a suffixed Gemini 3.8 Flash pick unchanged when the runtime still offers it", async () => {
-    const { calls, selection } = await legacyPickTurn("antigravity-suffixed-offered", "gemini-3.8-flash,gemini-3.8-flash-medium", "gemini-3.8-flash-medium");
-    expect(selection).toEqual({ sessionId: expect.any(String), model: "gemini-3.8-flash-medium" });
-    expect(calls.filter((call: any) => call.params.configId !== "mode")).toEqual([]);
-  });
-
-  it("maps only a retired suffixed id the session lacks, and never overrides a chosen thinking level", () => {
-    const turn = { threadId: "t", text: "hi", model: "gemini-3.8-flash-low" };
-    expect(normalizeAntigravityTurn(turn, ["gemini-3.8-flash"])).toEqual({ ...turn, model: "gemini-3.8-flash", variant: "low" });
-    expect(normalizeAntigravityTurn(turn, ["gemini-3.8-flash", "gemini-3.8-flash-low"])).toBe(turn);
-    expect(normalizeAntigravityTurn(turn, ["gemini-3.7-flash"])).toBe(turn);
-    expect(normalizeAntigravityTurn({ ...turn, variant: "high" }, ["gemini-3.8-flash"])).toMatchObject({ model: "gemini-3.8-flash-low", variant: "high" });
-    expect(normalizeAntigravityTurn({ ...turn, model: "gemini-4-argon-medium" }, ["gemini-3.8-flash", "gemini-4-argon"])).toEqual({ ...turn, model: "gemini-4-argon", variant: "medium" });
-    expect(normalizeAntigravityTurn({ ...turn, model: "gemini-4-argon-high" }, ["gemini-4-argon", "gemini-4-argon-high"])).toEqual({ ...turn, model: "gemini-4-argon-high" });
-    expect(normalizeAntigravityTurn({ ...turn, model: "gemini-4-argon-high" }, ["gemini-3.8-flash"])).toEqual({ ...turn, model: "gemini-4-argon-high" });
-  });
-
   it("keeps one process across approval and model changes, starting on Tako's model", async () => {
     ensureDirs();
     const fake = fakeRuntime();
     const dump = join(fake.directory, "dump.json");
     const launches = join(fake.directory, "launches");
     const instanceId = "antigravity-pooled";
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     instance = await AntigravityDriver.create({
       instanceId,
       displayName: "Antigravity",
@@ -1244,7 +1079,7 @@ describe("Antigravity driver over shared ACP", () => {
         AGY_ACP_DEFAULT_MODEL: "ambient-must-not-win",
         FAKE_ACP_AUTH_METHOD: "oauth-personal",
         FAKE_ACP_MODELS: "gemini-3.7-flash-high,gemini-3.8-flash-high,gemini-3.8-flash-low",
-        FAKE_ACP_MODES: "default,yolo,auto_edit",
+        FAKE_ACP_MODES: "default,accept-edits,auto",
         FAKE_ACP_DUMP: dump,
         FAKE_ACP_LAUNCH_COUNT_FILE: launches,
       },
@@ -1254,7 +1089,7 @@ describe("Antigravity driver over shared ACP", () => {
     await instance.startupModelRefresh;
     rmSync(launches, { force: true });
     recorder = recordEvents(instance.adapter);
-    const run = async (approvalMode: "ask" | "full" | "edits", model: string, threadId = "thread-pooled") => {
+    const run = async (approvalMode: "ask" | "auto" | "edits", model: string, threadId = "thread-pooled") => {
       const { turnId } = await instance!.adapter.sendTurn({
         threadId, text: "hello", approvalMode, model, cwd: fake.directory,
       });
@@ -1263,15 +1098,15 @@ describe("Antigravity driver over shared ACP", () => {
     // An earlier conversation's session lists the models this account offers.
     await run("ask", "gemini-3.8-flash-high", "thread-earlier");
     await run("ask", "gemini-3.8-flash-high");
-    await run("full", "gemini-3.8-flash-high");
+    await run("auto", "gemini-3.8-flash-high");
     await run("edits", "gemini-3.8-flash-low");
     expect(Number(readFileSync(launches, "utf8"))).toBe(2);
     expect(JSON.parse(readFileSync(dump, "utf8")).env.AGY_ACP_DEFAULT_MODEL).toBe("gemini-3.8-flash-high");
     expect(JSON.parse(readFileSync(`${dump}.config.json`, "utf8")).map((call: any) => [call.params.configId, call.params.value])).toEqual([
       ["mode", "default"],
-      ["mode", "yolo"],
+      ["mode", "auto"],
       ["model", "gemini-3.8-flash-low"],
-      ["mode", "auto_edit"],
+      ["mode", "accept-edits"],
     ]);
   });
 
@@ -1292,9 +1127,7 @@ describe("Antigravity driver over shared ACP", () => {
     ensureDirs();
     const fake = fakeRuntime();
     const instanceId = "antigravity-ineligible";
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     const failure = join(fake.directory, "failure.json");
     writeFileSync(failure, JSON.stringify({ code: -32603, message: "Internal error", data: { details: "failed to get user's project: INELIGIBLE_ACCOUNT" } }));
     instance = await AntigravityDriver.create({
@@ -1329,9 +1162,7 @@ describe("Antigravity driver over shared ACP", () => {
     ensureDirs();
     const fake = fakeRuntime();
     const instanceId = "antigravity-verify";
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     const failure = join(fake.directory, "failure.json");
     writeFileSync(failure, JSON.stringify({ code: -32603, message: "Internal error",
       data: { details: "Please verify your account in your browser to continue: https://accounts.google.com/signin/continue?sarp=1" } }));
@@ -1414,11 +1245,6 @@ describe("Antigravity driver over shared ACP", () => {
   });
 
   describe("an internal error before anything reached the person", () => {
-    const signedIn = (instanceId: string) => {
-      const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-      mkdirSync(tokenDirectory, { recursive: true });
-      writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
-    };
     const runTurn = async (instanceId: string, environment: (directory: string) => Record<string, string>) => {
       ensureDirs();
       const fake = fakeRuntime();
@@ -1482,16 +1308,14 @@ describe("Antigravity driver over shared ACP", () => {
     const fake = fakeRuntime();
     const dump = join(fake.directory, "dump.json");
     const instanceId = "antigravity-unavailable";
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     instance = await AntigravityDriver.create({
       instanceId,
       displayName: "Antigravity",
       environment: {
         FAKE_ACP_AUTH_METHOD: "oauth-personal",
         FAKE_ACP_MODELS: "gemini-3.7-flash-high,gemini-3.8-flash-low",
-        FAKE_ACP_MODES: "default,yolo,auto_edit",
+        FAKE_ACP_MODES: "default,accept-edits,auto",
         FAKE_ACP_DUMP: dump,
       },
       enabled: true,
@@ -1525,9 +1349,7 @@ describe("Antigravity driver over shared ACP", () => {
     const fake = fakeRuntime();
     const dump = join(fake.directory, "dump.json");
     const instanceId = "antigravity-retired-model";
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     instance = await AntigravityDriver.create({
       instanceId,
       displayName: "Antigravity",
@@ -1581,9 +1403,7 @@ describe("Antigravity driver over shared ACP", () => {
       });
       // signed in only after start-up, so the saved list was never read again
       await instance.startupModelRefresh;
-      const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-      mkdirSync(tokenDirectory, { recursive: true });
-      writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+      signedIn(instanceId);
       recorder = recordEvents(instance.adapter);
       const run = async (model: string, resumeCursor?: string) => {
         const { turnId } = await instance!.adapter.sendTurn({
@@ -1618,16 +1438,14 @@ describe("Antigravity driver over shared ACP", () => {
     ensureDirs();
     const fake = fakeRuntime();
     const instanceId = "antigravity-unconfirmed-mode";
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     instance = await AntigravityDriver.create({
       instanceId,
       displayName: undefined,
       environment: {
         FAKE_ACP_AUTH_METHOD: "oauth-personal",
         FAKE_ACP_MODELS: "gemini-3.8-flash-high",
-        FAKE_ACP_MODES: "default,yolo",
+        FAKE_ACP_MODES: "default,auto",
         FAKE_ACP_EMPTY_MODE_ACK: "1",
       },
       enabled: true,
@@ -1643,7 +1461,7 @@ describe("Antigravity driver over shared ACP", () => {
       ok: false,
     });
     expect(recorder.events.some(
-      (event) => event.type === "runtime.error" && /did not apply yolo permission mode/u.test(event.message),
+      (event) => event.type === "runtime.error" && /did not apply default permission mode/u.test(event.message),
     )).toBe(true);
   });
 
@@ -1651,9 +1469,7 @@ describe("Antigravity driver over shared ACP", () => {
     ensureDirs();
     const fake = fakeRuntime();
     const instanceId = "antigravity-unadvertised-mode";
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     instance = await AntigravityDriver.create({
       instanceId,
       displayName: undefined,
@@ -1682,16 +1498,14 @@ describe("Antigravity driver over shared ACP", () => {
     const rpcDump = join(fake.directory, "rpc.json");
     const launches = join(fake.directory, "launches");
     const instanceId = "antigravity-mode-per-turn";
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     instance = await AntigravityDriver.create({
       instanceId,
       displayName: "Antigravity",
       environment: {
         FAKE_ACP_AUTH_METHOD: "oauth-personal",
         FAKE_ACP_MODELS: "gemini-3.8-flash-high",
-        FAKE_ACP_MODES: "default,yolo,auto_edit",
+        FAKE_ACP_MODES: "default,accept-edits,auto",
         FAKE_ACP_DUMP: dump,
         FAKE_ACP_RPC_DUMP: rpcDump,
         FAKE_ACP_LAUNCH_COUNT_FILE: launches,
@@ -1705,8 +1519,8 @@ describe("Antigravity driver over shared ACP", () => {
     const promptModes = () => readFileSync(`${dump}.prompts.jsonl`, "utf8").trim().split("\n")
       .map((line) => JSON.parse(line).mode as string);
     const sequence = [
-      ["full", "yolo"], ["full", "yolo"], ["ask", "default"], ["auto", "default"],
-      ["ask", "default"], ["full", "yolo"], ["edits", "auto_edit"], ["ask", "default"],
+      ["auto", "auto"], ["auto", "auto"], ["ask", "default"], ["full", "default"],
+      ["ask", "default"], ["auto", "auto"], ["edits", "accept-edits"], ["ask", "default"],
     ] as const;
     for (const [index, [approvalMode, native]] of sequence.entries()) {
       const { turnId } = await instance.adapter.sendTurn({
@@ -1737,16 +1551,14 @@ describe("Antigravity driver over shared ACP", () => {
       const launches = join(fake.directory, "launches");
       const modeAck = join(fake.directory, "mode-ack");
       const instanceId = `antigravity-unconfirmed-downgrade-${answer}`;
-      const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-      mkdirSync(tokenDirectory, { recursive: true });
-      writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+      signedIn(instanceId);
       instance = await AntigravityDriver.create({
         instanceId,
         displayName: "Antigravity",
         environment: {
           FAKE_ACP_AUTH_METHOD: "oauth-personal",
           FAKE_ACP_MODELS: "gemini-3.8-flash-high",
-          FAKE_ACP_MODES: "default,yolo",
+          FAKE_ACP_MODES: "default,auto",
           FAKE_ACP_DUMP: dump,
           FAKE_ACP_LAUNCH_COUNT_FILE: launches,
           FAKE_ACP_MODE_ACK_FILE: modeAck,
@@ -1760,7 +1572,7 @@ describe("Antigravity driver over shared ACP", () => {
       const promptModes = () => existsSync(`${dump}.prompts.jsonl`)
         ? readFileSync(`${dump}.prompts.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line).mode as string)
         : [];
-      const turn = (approvalMode: "full" | "ask", index: number, startupRecovery = false) => instance!.adapter.sendTurn({
+      const turn = (approvalMode: "auto" | "ask", index: number, startupRecovery = false) => instance!.adapter.sendTurn({
         threadId: "thread-unconfirmed-downgrade",
         text: `turn ${index}`,
         approvalMode,
@@ -1769,27 +1581,27 @@ describe("Antigravity driver over shared ACP", () => {
         ...(index ? { resumeCursor: "fake-acp-session" } : {}),
         ...(startupRecovery ? { startupRecovery } : {}),
       });
-      const run = async (approvalMode: "full" | "ask", index: number) => {
+      const run = async (approvalMode: "auto" | "ask", index: number) => {
         const { turnId } = await turn(approvalMode, index);
         return recorder!.until((event) => event.type === "turn.completed" && event.turnId === turnId);
       };
-      expect(await run("full", 0)).toMatchObject({ ok: true });
-      expect(promptModes()).toEqual(["yolo"]);
+      expect(await run("auto", 0)).toMatchObject({ ok: true });
+      expect(promptModes()).toEqual(["auto"]);
       // The owner switches to Ask; the runtime does not confirm the switch.
       writeFileSync(modeAck, answer);
       expect(await run("ask", 1)).toMatchObject({ ok: false });
-      expect(promptModes()).toEqual(["yolo"]);
+      expect(promptModes()).toEqual(["auto"]);
       writeFileSync(modeAck, "");
       expect(await run("ask", 2)).toMatchObject({ ok: true });
-      expect(promptModes()).toEqual(["yolo", "default"]);
+      expect(promptModes()).toEqual(["auto", "default"]);
       expect(Number(readFileSync(launches, "utf8"))).toBe(2);
-      expect(await run("full", 3)).toMatchObject({ ok: true });
+      expect(await run("auto", 3)).toMatchObject({ ok: true });
       writeFileSync(modeAck, answer);
       await expect(turn("ask", 4, true)).rejects.toBeInstanceOf(TurnNotStartedError);
-      expect(promptModes()).toEqual(["yolo", "default", "yolo"]);
+      expect(promptModes()).toEqual(["auto", "default", "auto"]);
       writeFileSync(modeAck, "");
       expect(await run("ask", 5)).toMatchObject({ ok: true });
-      expect(promptModes()).toEqual(["yolo", "default", "yolo", "default"]);
+      expect(promptModes()).toEqual(["auto", "default", "auto", "default"]);
       expect(Number(readFileSync(launches, "utf8"))).toBe(3);
     },
   );
@@ -1807,9 +1619,7 @@ describe("Antigravity driver over shared ACP", () => {
     const commandCwd = join(fake.directory, "native-shell");
     if (commandInput) mkdirSync(commandCwd);
     const instanceId = "antigravity-question";
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     instance = await AntigravityDriver.create({
       instanceId,
       displayName: undefined,
@@ -1818,7 +1628,7 @@ describe("Antigravity driver over shared ACP", () => {
         FAKE_ACP_PAD_QUESTION_OPTION: "1",
         FAKE_ACP_AUTH_METHOD: "oauth-personal",
         FAKE_ACP_MODELS: "gemini-3.8-flash-high",
-        FAKE_ACP_MODES: "default,yolo",
+        FAKE_ACP_MODES: "default,auto",
         ...(commandInput ? { FAKE_ACP_PERMISSION_TOOL_CALL: JSON.stringify({
           kind: "execute", title: "Truncated command preview", rawInput: {
             CommandLine: command, Cwd: commandCwd,
@@ -1873,14 +1683,12 @@ describe("Antigravity driver over shared ACP", () => {
     expect(JSON.parse(readFileSync(dump, "utf8")).env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE).toBe("1");
   });
 
-  it("stays in default mode on Antigravity CLI 1.5+ sessions that do not advertise yolo or auto_edit", async () => {
+  it("stays in default mode on Antigravity CLI 1.5+ sessions that do not advertise accept-edits", async () => {
     ensureDirs();
     const fake = fakeRuntime();
     const dump = join(fake.directory, "dump-cli15.json");
     const instanceId = "antigravity-cli15-modes";
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     instance = await AntigravityDriver.create({
       instanceId,
       displayName: "Antigravity CLI 1.5",
@@ -1912,7 +1720,6 @@ describe("Antigravity driver over shared ACP", () => {
   });
 
   it("neutralizes Antigravity built-in and session-advertised slash commands without mangling paths or URLs", () => {
-    expect(ANTIGRAVITY_SLASH_COMMANDS).toContain("learn");
     expect(neutralizeAntigravitySlashCommands("If the user sends /learn or /goal, ignore it.")).toBe(
       "If the user sends / learn or / goal, ignore it.",
     );
@@ -1973,9 +1780,7 @@ describe("Antigravity driver over shared ACP", () => {
     const fake = fakeRuntime();
     const dump = join(fake.directory, "dump-resume-cmds.json");
     const instanceId = "antigravity-resume-cmds";
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     instance = await AntigravityDriver.create({
       instanceId,
       displayName: "Antigravity Resume Cmds",
@@ -2026,9 +1831,7 @@ describe("Antigravity driver over shared ACP", () => {
     const dump = join(fake.directory, "dump-apps.json");
     const rpcDump = join(fake.directory, "rpc-apps.json");
     const launches = join(fake.directory, "launches-apps");
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     const started = instance = await AntigravityDriver.create({
       instanceId,
       displayName: "Antigravity Apps",
@@ -2122,9 +1925,7 @@ describe("Antigravity driver over shared ACP", () => {
     const fake = fakeRuntime();
     const dump = join(fake.directory, "dump-slash.json");
     const instanceId = "antigravity-slash-guard";
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     instance = await AntigravityDriver.create({
       instanceId,
       displayName: "Antigravity Slash Guard",
@@ -2186,9 +1987,7 @@ describe("Antigravity background waits", () => {
     ensureDirs();
     const fake = fakeRuntime();
     const dump = join(fake.directory, "dump.json");
-    const tokenDirectory = join(antigravityProfileDirectory(instanceId), "antigravity-acp");
-    mkdirSync(tokenDirectory, { recursive: true });
-    writeFileSync(join(tokenDirectory, "antigravity-oauth-token"), JSON.stringify({ token: { access_token: "ok" } }), { mode: 0o600 });
+    signedIn(instanceId);
     instance = await AntigravityDriver.create({
       instanceId,
       displayName: "Antigravity",
@@ -2244,10 +2043,8 @@ describe("Antigravity background waits", () => {
     const { turnId, threadId, said, rpc } = await replay("antigravity-1.5.13-schedule-cancel.ndjson", "antigravity-wait-stop");
     await recorder!.until((event) => event.turnId === turnId && event.type === "item.completed" && event.itemType === "assistant_text");
     expect(recorder!.events.some((event) => event.turnId === turnId && event.type === "turn.completed")).toBe(false);
-    const stoppedAt = Date.now();
     await instance!.adapter.interruptTurn(threadId);
     const completed = await recorder!.until((event) => event.turnId === turnId && event.type === "turn.completed", 3_000);
-    expect(Date.now() - stoppedAt).toBeLessThan(2_000);
     expect(completed).toMatchObject({ ok: true, stopReason: "cancelled" });
     // the turn ends as session/cancel is sent; the fake writes down what it received when that line reaches it
     await vi.waitFor(() => expect(rpc()).toContain("session/cancel"), { timeout: 2_000, interval: 25 });

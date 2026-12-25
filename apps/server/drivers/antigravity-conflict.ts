@@ -24,8 +24,8 @@ export function foreignAntigravityIn(commandLines: readonly string[], ownRoot: s
 }
 
 /** Windows lists image names without folders, so Tako's own agy.exe could not be told apart there. */
-function processList(platform: NodeJS.Platform): Promise<string[]> {
-  if (platform === "win32") return Promise.resolve([]);
+function processList(): Promise<string[]> {
+  if (process.platform === "win32") return Promise.resolve([]);
   return new Promise((resolveList) => {
     try {
       execFile("ps", ["-A", "-o", "command="], { timeout: 5_000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout) => {
@@ -37,11 +37,6 @@ function processList(platform: NodeJS.Platform): Promise<string[]> {
   });
 }
 
-export async function foreignAntigravityRunning(options: {
-  dataDir?: string;
-  platform?: NodeJS.Platform;
-  list?: () => Promise<string[]>;
-} = {}): Promise<ForeignAntigravity[]> {
-  const lines = await (options.list ?? (() => processList(options.platform ?? process.platform)))();
-  return foreignAntigravityIn(lines, antigravityRuntimesRoot(options.dataDir ?? DATA_DIR));
+export async function foreignAntigravityRunning(): Promise<ForeignAntigravity[]> {
+  return foreignAntigravityIn(await processList(), antigravityRuntimesRoot(DATA_DIR));
 }

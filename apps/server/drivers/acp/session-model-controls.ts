@@ -120,7 +120,7 @@ export interface SessionModelPick {
 }
 
 export function pickSessionModel(
-  support: Pick<AcpSupport, "displayName" | "normalizeSessionSelection" | "fallbackModel" | "sessionModelEnv">,
+  support: Pick<AcpSupport, "displayName" | "fallbackModel" | "sessionModelEnv">,
   input: {
     configId: string;
     session: Pick<AcpSession, "sessionConfigResult" | "launchModel" | "fallbackNotice">;
@@ -139,11 +139,6 @@ export function pickSessionModel(
   const { session, requested, catalog } = input;
   let { turn, variant, reportedModel } = input;
   const offered = offeredModels(session.sessionConfigResult, input.configId);
-  const normalized = support.normalizeSessionSelection?.(turn, offered) ?? turn;
-  if (normalized !== turn) {
-    turn = normalized;
-    variant = turn.variant;
-  }
   const wanted = turn.model;
   // Only a process started for this turn lists the account's models as they are now; one started on a default it took
   // unchecked may list that default too, unless the default is plainly missing.

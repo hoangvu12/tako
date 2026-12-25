@@ -125,10 +125,6 @@ async function entryKind(path: string): Promise<"directory" | "gone" | "other"> 
   }
 }
 
-async function realDirectory(path: string): Promise<boolean> {
-  return (await entryKind(path)) === "directory";
-}
-
 async function listDirectory(path: string): Promise<Dirent[]> {
   try {
     return await readdir(path, { withFileTypes: true });
@@ -282,7 +278,6 @@ export function scheduleAntigravityTempSweep(instanceId: string, options: Antigr
 export interface LeftoverOptions extends AntigravityTempOptions {
   systemTemp?: string;
   platform?: NodeJS.Platform;
-  now?: number;
   budgetMs?: number;
 }
 
@@ -295,8 +290,8 @@ async function leftoverCandidates(options: LeftoverOptions): Promise<Array<{ pat
   if ((options.platform ?? process.platform) === "win32") {
     // TEMP itself may legitimately be a junction; what is inside it may not.
     const systemTemp = await realpath(resolve(options.systemTemp ?? tmpdir())).catch(() => null);
-    if (systemTemp && await realDirectory(systemTemp)) {
-      for (const path of await systemLeftovers(systemTemp, isAlive, options.now ?? Date.now())) {
+    if (systemTemp && (await entryKind(systemTemp)) === "directory") {
+      for (const path of await systemLeftovers(systemTemp, isAlive, Date.now())) {
         candidates.push({ path, where: "system" });
       }
     }

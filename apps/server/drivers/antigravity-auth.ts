@@ -8,27 +8,24 @@ import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 
-import { killCliTree, spawnCli } from "../procs.ts";
+import { spawnCli } from "../procs.ts";
 import { StderrTail, exitDetail } from "./acp/exit-report.ts";
 import {
-  GRACEFUL_EXIT_MS,
   MAX_DIAGNOSTIC_LINE_CHARS,
   STARTUP_TIMEOUT_MS,
   antigravityAcpArgs,
   antigravityProfileAuthenticated,
+  stopGracefully,
   takeLines,
   type AntigravityProfile,
 } from "./antigravity-acp.ts";
 import {
-  antigravityLoginResponse,
   parseAntigravityAuthorizationUrl,
   readAntigravityLoginResponse,
   type AntigravityAuthorizationUrl,
 } from "./antigravity-oauth.ts";
 import { acceptNewAntigravitySignIn } from "./antigravity-signin.ts";
 import { markAntigravityRuntimeOutdated, type AntigravityRuntime } from "./antigravity-runtime.ts";
-
-export { antigravityLoginResponse };
 
 async function rmLegacyAndKeep(profile: AntigravityProfile): Promise<void> {
   await rm(profile.legacyTokenPath, { force: true, maxRetries: 4, retryDelay: 250 }).catch(() => {});
@@ -60,7 +57,6 @@ interface LoginFlow {
   child: ChildProcess;
   profile: AntigravityProfile;
   completed: Promise<void>;
-  exited: Promise<void>;
   pending: AntigravityAuthorizationUrl;
   startedAt: number;
   expiresAt: number;
@@ -136,12 +132,11 @@ export class AntigravityAuthController {
     let stdoutBuffer = "";
     let stderrBuffer = "";
     const stderrTail = new StderrTail();
-    let settledUrl = false;
     let foundUrl!: (value: AntigravityAuthorizationUrl) => void;
     let failUrl!: (error: Error) => void;
     const urlPromise = new Promise<AntigravityAuthorizationUrl>((resolveUrl, reject) => {
-      foundUrl = (value) => { if (!settledUrl) { settledUrl = true; resolveUrl(value); } };
-      failUrl = (error) => { if (!settledUrl) { settledUrl = true; reject(error); } };
+      foundUrl = resolveUrl;
+      failUrl = reject;
     });
 
     let resolveExited!: () => void;
@@ -158,19 +153,7 @@ export class AntigravityAuthController {
     const stop = (): Promise<boolean> => {
       if (stopping) return stopping;
       closed = true;
-      stopping = (async () => {
-        try { child.stdin?.end(); } catch {}
-        let timer: NodeJS.Timeout | undefined;
-        await Promise.race([
-          exited,
-          new Promise<void>((resolveWait) => {
-            timer = setTimeout(resolveWait, GRACEFUL_EXIT_MS);
-            timer.unref?.();
-          }),
-        ]);
-        clearTimeout(timer);
-        return killCliTree(child);
-      })();
+      stopping = stopGracefully(child, exited);
       return stopping;
     };
     this.startingStop = stop;
@@ -262,7 +245,6 @@ export class AntigravityAuthController {
         child,
         profile,
         completed,
-        exited,
         pending: outcome.request,
         startedAt,
         expiresAt,
@@ -313,7 +295,7 @@ export class AntigravityAuthController {
   async complete(flowId: string, response: string): Promise<void> {
     const flow = this.flow;
     if (!flow || flow.id !== flowId || Date.now() >= flow.expiresAt) {
-      if (flow?.id === flowId) this.cancel();
+      if (flow?.id === flowId) void this.cancelAndWait();
       throw Object.assign(new Error(ANTIGRAVITY_SIGNIN_ENDED), { status: 404 });
     }
     if (flow.submitted) {
@@ -354,18 +336,6 @@ export class AntigravityAuthController {
       if (this.flow === flow) this.flow = null;
       await flow.stop();
     }
-  }
-
-  cancel(): void {
-    const starting = this.startingStop;
-    this.startingStop = null;
-    if (starting) void starting();
-    const flow = this.flow;
-    if (!flow) return;
-    this.flow = null;
-    clearTimeout(flow.expiryTimer);
-    this.ended(flow);
-    void flow.stop();
   }
 
   async cancelAndWait(): Promise<void> {
