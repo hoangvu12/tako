@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { useStore, type ConfigStatus } from "@/state/store";
 import { liveDisclosure } from "@/lib/call-mode";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { putConfig } from "@/lib/sealed-send";
 import { friendlyError } from "@/lib/plain-error";
 
-export function LiveKeySetup({ onSaved, compact = false }: { onSaved: () => void; compact?: boolean }) {
+export function LiveKeySetup({ onSaved }: { onSaved: () => void }) {
   const { state, dispatch } = useStore();
   const azure = state.config?.live?.provider === "azure";
   const [key, setKey] = useState("");
@@ -37,10 +36,7 @@ export function LiveKeySetup({ onSaved, compact = false }: { onSaved: () => void
   };
   return (
     <form
-      className={cn(
-        "flex flex-col gap-2.5 rounded-xl border border-transparent bg-panel p-4 text-left",
-        compact ? "w-full" : "w-[420px] max-w-[90vw]",
-      )}
+      className="flex w-full flex-col gap-2.5 rounded-xl border border-transparent bg-panel p-4 text-left"
       onSubmit={(event) => {
         event.preventDefault();
         void save();
@@ -65,7 +61,7 @@ export function LiveKeySetup({ onSaved, compact = false }: { onSaved: () => void
         disabled={!key.trim() || saving}
         className="self-start rounded-lg bg-ink px-3 py-1.5 text-[13px] font-medium text-app hover:bg-ink/85 disabled:opacity-50"
       >
-        {saving ? t("call.live.keySaving") : compact ? t("common.save") : t("call.live.keySaveAndCall")}
+        {saving ? t("call.live.keySaving") : t("common.save")}
       </button>
     </form>
   );

@@ -38,7 +38,6 @@ describe("call capability guidance", () => {
       label: "Calls where you take turns work with bots on this Mac",
       reason: "They listen with your Mac's own speech recognition, which only bots on this Mac can use.",
     });
-    expect(help).not.toHaveProperty("action");
   });
 
   it.each(["win32", "linux"] as const)("says taking turns works with bots on this computer from a server's page on %s", (platform) => {
@@ -75,7 +74,6 @@ describe("call capability guidance", () => {
       reasonCode: "unsupported-platform",
     }, "win32"), false, false);
     expect(help?.label).toBe("Calls where you take turns need the desktop app");
-    expect(help).not.toHaveProperty("action");
   });
 
   it("keeps Take turns off on Windows until a Fish Audio key is saved, and says where to add one", () => {

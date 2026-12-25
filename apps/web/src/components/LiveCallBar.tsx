@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import type { LiveCallState, LiveClient } from "../../../../packages/shared/wire";
 import { LiveCallSettings } from "./LiveCallSettings";
 import { OpenSystemSettings } from "./OpenSystemSettings";
+import { clock } from "./VoiceNoteBubble";
 
 export type LiveCallBarView =
   | { kind: "local"; title: string; caption: string; heard: string; muted: boolean; ending: boolean; hint: string | null }
@@ -25,11 +26,6 @@ const DEVICE_KEY = {
   web: "call.live.device.web",
 } as const satisfies Record<LiveClient, string>;
 
-function clock(ms: number): string {
-  const seconds = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 export function liveCallBarView({ bot, media, server, now }: {
   bot: { id: string; threadId: string; name: string };
   media: LiveMediaState;
@@ -41,7 +37,7 @@ export function liveCallBarView({ bot, media, server, now }: {
     return { kind: "notice", text: media.notice, action: media.phase === "failed" ? media.action : null, ...(media.micSettings ? { micSettings: true } : {}) };
   }
   if (here && isLiveCallRunning(media.phase)) {
-    const when = media.startedAt !== null ? clock(now - media.startedAt) : t("call.live.connecting");
+    const when = media.startedAt !== null ? clock((now - media.startedAt) / 1000) : t("call.live.connecting");
     return {
       kind: "local",
       title: media.hangingUp ? t("call.live.hangingUp") : `${t("call.live.with", { name: bot.name })} · ${when}`,

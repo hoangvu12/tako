@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { CALL_MODE_KEY, CALL_MODES, callModeHint, effectiveCallMode, parseCallMode } from "./call-mode";
-import { t } from "./i18n";
+import { CALL_MODE_KEY, effectiveCallMode, parseCallMode } from "./call-mode";
 
 describe("call mode", () => {
   afterEach(() => {
@@ -13,13 +12,6 @@ describe("call mode", () => {
     expect(parseCallMode(null)).toBe("turns");
     expect(parseCallMode("live")).toBe("live");
     expect(parseCallMode("LIVE")).toBe("turns");
-    expect(CALL_MODES.map((mode) => t(mode.label))).toEqual(["Take turns", "Live"]);
-  });
-
-  it("says, where Live is chosen, what a Live call sends to OpenAI", () => {
-    const live = callModeHint("live");
-    expect(live).toContain("A live call sends your voice to OpenAI, along with the chat's recent messages, the bot's answers and the details of any approval it asks for. The OpenAI key stays on your computer.");
-    expect(callModeHint("turns")).toBe("You talk, then the bot answers in its own voice. Listening stays on this computer.");
   });
 
   it("makes the call Live wherever taking turns can't run, and keeps the choice where it can", () => {

@@ -23,7 +23,7 @@ export function LiveKeyNeeded() {
     </div>
     <LiveProviderSettings />
     {azure && <DismissWhenReady ready={live?.configured === true} />}
-    {keyForm && <LiveKeySetup compact onSaved={() => {}} />}
+    {keyForm && <LiveKeySetup onSaved={() => {}} />}
     {!azure && <button type="button" className="ui-button ui-button-primary self-start" onClick={() => { dismissLiveNotice(); dispatch(openKeySettings("openai", "liveCalls")); }}>{t("call.live.openApiKeys")}</button>}
     <p className="text-[12px] leading-[1.45] text-ink-tertiary">{!keyForm && `${liveDisclosure({ azure })} `}{t(azure ? "call.live.azureCost" : "call.live.cost")}</p>
   </section>;

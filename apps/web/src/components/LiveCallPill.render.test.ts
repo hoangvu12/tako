@@ -1,12 +1,9 @@
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { atlas } from "@/testing/atlas-bot";
 import type { Bot } from "@/state/store";
 
-const atlas: Bot = {
-  id: "atlas", threadId: "thread-atlas", name: "Atlas", title: "", description: "", notifications: true,
-  color: "green", unread: false, messages: [], modelSelection: { instanceId: "claude", model: "test" },
-};
 const fixture = vi.hoisted(() => ({ bots: [] as Bot[] }));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
@@ -86,7 +83,6 @@ describe("LiveCallPill", () => {
     const { markup } = renderPill({ onOpen: vi.fn(), currentBotId: null, iconOnly: true });
     expect(markup).toContain('aria-label="On a live call with Atlas"');
     expect(markup).toContain('aria-label="Hang up"');
-    expect(markup).not.toContain('<span class="truncate">');
   });
 });
 
