@@ -28,7 +28,11 @@ function deferred<T = void>() {
   const promise = new Promise<T>((done) => { resolve = done; });
   return { promise, resolve };
 }
-afterEach(async () => { await Promise.all(runtimes.splice(0).map((value) => value.closeAll())); });
+afterEach(async () => { vi.useRealTimers(); await Promise.all(runtimes.splice(0).map((value) => value.closeAll())); });
+const clockThatOnlyMovesWhenTold = () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  return (ms: number) => { vi.setSystemTime(Date.now() + ms); };
+};
 /** A refusal the bot reads as its call's result, never a thrown error the route turns into a 500. */
 const refusedWith = (pattern: RegExp) => ({ isError: true, content: [{ type: "text", text: expect.stringMatching(pattern) }] });
 
@@ -718,11 +722,12 @@ describe("server-owned browser MCP runtime", () => {
   });
 
   it("never closes a browser in use: a bot's call, a person's hold or input", async () => {
+    const pass = clockThatOnlyMovesWhenTold();
     const closeBrowser = vi.fn(async () => true);
     const value = runtime({ closeBrowser });
     await value.agentRpc("s", spec(), "tools/list", {});
-    const idle = async () => { await new Promise((resolve) => setTimeout(resolve, 15)); return value.closeIfIdle("s", 10); };
-    await new Promise((resolve) => setTimeout(resolve, 15));
+    const idle = async () => { pass(15); return value.closeIfIdle("s", 10); };
+    pass(15);
     const listing = value.agentRpc("s", spec(), "tools/list", {});
     expect(await value.closeIfIdle("s", 10)).toBe(false);
     await expect(listing).resolves.toMatchObject({ tools: expect.arrayContaining([expect.objectContaining({ name: "echo" })]) });
@@ -745,22 +750,23 @@ describe("server-owned browser MCP runtime", () => {
   });
 
   it("closes a browser people only watch once it sat unused since the view opened, telling its views first, and never the person's own Chrome", async () => {
+    const pass = clockThatOnlyMovesWhenTold();
     const order: string[] = [];
     const closeBrowser = vi.fn(async (session: string) => { order.push(`close ${session}`); return true; });
     const value = runtime({ closeBrowser });
     value.onIdleClose((session) => order.push(`views ${session}`));
     await value.agentRpc("s", spec(), "tools/call", { name: "echo" });
-    await new Promise((resolve) => setTimeout(resolve, 15));
+    pass(15);
     const unwatch = value.watch("s", spec());
     expect(await value.closeIfIdle("s", 10)).toBe(false);
-    await new Promise((resolve) => setTimeout(resolve, 15));
+    pass(15);
     expect(await value.closeIfIdle("s", 10)).toBe(true);
     expect(order).toEqual(["views s", "close s"]);
     unwatch();
     const mine = { ...spec(), env: { ...spec().env, AGENT_BROWSER_CDP: "9333" } };
     await value.agentRpc("mine", mine, "tools/call", { name: "echo" });
     const unwatchMine = value.watch("mine", mine);
-    await new Promise((resolve) => setTimeout(resolve, 15));
+    pass(15);
     expect(await value.closeIfIdle("mine", 10, mine)).toBe(false);
     unwatchMine();
     expect(order).toEqual(["views s", "close s"]);
@@ -1392,6 +1398,7 @@ describe("around each bot call (browser-steps.ts)", () => {
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   it("never closes a browser while a call's page reads over the relay are in flight, and starts its idle time once they end", async () => {
+    const pass = clockThatOnlyMovesWhenTold();
     const relay = await new FakeRelay("s").start();
     let release!: () => void;
     const reading = new Promise<void>((resolve) => { release = resolve; });
@@ -1404,16 +1411,16 @@ describe("around each bot call (browser-steps.ts)", () => {
       const value = runtime({ steps: new BrowserSteps({ ports: new RelayPorts(), evidence: null }), closeBrowser });
       const engine = { ...spec(), env: { ...spec().env, AGENT_BROWSER_SOCKET_DIR: join(relay.dir, "s") } };
       await value.agentRpc("s", engine, "tools/list", {});
-      await sleep(15);
+      pass(15);
       const click = value.agentRpc("s", engine, "tools/call", { name: "agent_browser_click", arguments: { selector: "@e1" } }, undefined, { ...ctx, record: false });
       await vi.waitFor(() => expect(held).toBe(true));
-      await sleep(15); // longer than the idle window, with only the page read running
+      pass(15);
       expect(await value.closeIfIdle("s", 10)).toBe(false);
       release();
       await expect(click).resolves.not.toMatchObject({ isError: true });
       expect(relay.actions()).toEqual(expect.arrayContaining(["console", "console:clear"]));
       expect(await value.closeIfIdle("s", 10)).toBe(false);
-      await sleep(15);
+      pass(15);
       expect(await value.closeIfIdle("s", 10)).toBe(true);
       expect(closeBrowser).toHaveBeenCalledTimes(1);
     } finally {
