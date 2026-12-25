@@ -1,14 +1,11 @@
-// "Bring your bots": the bots a person kept in another agent app on this computer (OpenClaw and its old names Clawdbot
-// and Moltbot, Hermes Agent, Claude Code's and Gemini CLI's own agents, and dusk bot's own earlier builds), as the
-// desktop app's server reads them, before they move in as packages.
 import type { GrokBot, MoveFrom } from "./grok-import.ts";
 
-export type BotMoveSource = "openclaw" | "hermes" | "openmausbot" | "claudeCode" | "gemini";
-const SOURCES: readonly string[] = ["openclaw", "hermes", "openmausbot", "claudeCode", "gemini"] satisfies BotMoveSource[];
+export type BotMoveSource = "openclaw" | "hermes" | "claudeCode" | "gemini";
+const SOURCES: readonly string[] = ["openclaw", "hermes", "claudeCode", "gemini"] satisfies BotMoveSource[];
 
 export interface FoundApp {
   source: BotMoveSource;
-  /** The name it was installed under (OpenClaw, Clawdbot, Moltbot, Hermes Agent), or "your earlier dusk bot" for dusk bot's own old data folders. */
+  /** The name it was installed under: OpenClaw, Clawdbot, Moltbot, Hermes Agent, Claude Code or Gemini CLI. */
   app: string;
   /** The folder it was read from, written with ~. */
   where: string;

@@ -8,13 +8,11 @@ import { activeLocale, t } from "@/lib/i18n";
 import { copyNotesPrompt, looksLikeNotes, notesInFiles } from "@/lib/assistant-notes";
 import { NOTES_PROMPT } from "../../../../packages/shared/assistant-notes";
 import { amountLine, bringFocus, broughtIds, knowsLine, memorySource, type BringRun, type LocalFind } from "@/lib/first-run-import";
-import { MausAvatar } from "./Avatar";
 import { GrokBotMark } from "./GrokBotMark";
 import { useNotesIntake, type NotesSay } from "./NotesWaiting";
 import { ClaudeMark, CodexMark, CursorMark, GeminiMark, HermesMark } from "./ProviderIcons";
 import { OpenClawMark } from "./OpenClawMark";
 
-/** The app's own mark, by the find's tool or app name; dusk bot's earlier self is its mascot. */
 function FindMark({ find, size = 18 }: { find: LocalFind; size?: number }) {
   const name = `${find.source ?? ""} ${find.bots?.from.key ?? ""} ${find.app}`.toLowerCase();
   if (/claude/.test(name)) return <ClaudeMark size={size} />;
@@ -23,7 +21,6 @@ function FindMark({ find, size = 18 }: { find: LocalFind; size?: number }) {
   if (/gemini/.test(name)) return <GeminiMark size={size} />;
   if (/codex/.test(name)) return <CodexMark size={size} />;
   if (/cursor/.test(name)) return <CursorMark size={size} />;
-  if (/dusk|openmausbot|opengrokbot/.test(name)) return <MausAvatar color="chrome" size={size + 4} trackPointer={false} animated={false} label="" />;
   if (/grok/.test(name)) return <GrokBotMark size={size} />;
   return <Laptop size={size} className="text-ink-secondary" />;
 }

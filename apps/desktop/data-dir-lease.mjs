@@ -1,7 +1,7 @@
 import { SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "./legacy-names.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, readdirSync, readFileSync, readlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { hostname, uptime } from "node:os";
 import { join } from "node:path";
 
@@ -388,18 +388,8 @@ function validateDataDir(dataDir) {
   return dataDir;
 }
 
-function prepareDataDir(dataDir, legacyDataDir) {
+function prepareDataDir(dataDir) {
   validateDataDir(dataDir);
-  if (legacyDataDir !== undefined) {
-    validateDataDir(legacyDataDir);
-    // Before acquiring: creating the new directory first would turn the one-time legacy rename into a no-op.
-    if (!existsSync(dataDir) && existsSync(legacyDataDir)) {
-      try {
-        renameSync(legacyDataDir, dataDir);
-      } catch {
-      }
-    }
-  }
   try {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   } catch (error) {
@@ -482,7 +472,7 @@ function validateChildDelegation(dataDir, encoded) {
 }
 
 function acquireDataDirLeaseInternal(dataDir, options = {}) {
-  const leasePath = prepareDataDir(dataDir, options.legacyDataDir);
+  const leasePath = prepareDataDir(dataDir);
   if (options.guardDelegatedChild !== false) assertNoLiveDelegatedChild(dataDir);
   const owner = {
     version: 1,
@@ -561,8 +551,8 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
   });
 }
 
-export function acquireDataDirLease(dataDir, options = {}) {
-  return acquireDataDirLeaseInternal(dataDir, options);
+export function acquireDataDirLease(dataDir) {
+  return acquireDataDirLeaseInternal(dataDir);
 }
 
 /**
