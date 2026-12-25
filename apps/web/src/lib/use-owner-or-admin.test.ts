@@ -74,4 +74,20 @@ describe("useOwnerOrAdmin", () => {
     expect(seen.at(-1)).toBe(true);
     expect(fetch).toHaveBeenCalledOnce();
   });
+
+  it("asks the new place after a move, and ignores the old place's late answer", async () => {
+    let answerOldPlace: (answer: Response) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>(() => new Promise((resolve) => { answerOldPlace = resolve; })));
+    await mount();
+
+    vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>(async () => new Response(JSON.stringify({ kind: "loopback" }), { status: 200 })));
+    const { forgetOwnerOrAdmin } = await import("./use-owner-or-admin");
+    await act(async () => forgetOwnerOrAdmin());
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(seen.at(-1)).toBe(true);
+
+    await act(async () => answerOldPlace(new Response("{}", { status: 401 })));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(seen.at(-1)).toBe(true);
+  });
 });
