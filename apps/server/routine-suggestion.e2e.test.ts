@@ -118,7 +118,7 @@ it("a test run, then a real run, still reports the new item and keeps the notes"
   const origin = `http://127.0.0.1:${(pages.address() as AddressInfo).port}`;
   const scratch = mkdtempSync(join(tmpdir(), "dusk-test-run-"));
   const tools = join(scratch, "tools.json");
-  const server = await launchRestartableServer({ env: { DUSK_PROBE_LOOPBACK_ORIGIN: origin, FAKE_CLAUDE_MCP_TOOLS_FILE: tools, FAKE_CLAUDE_REPLIES: JSON.stringify(["Version 1.1 adds dark mode."]) } });
+  const server = await launchRestartableServer({ env: { DUSK_PROBE_LOOPBACK_ORIGIN: origin, FAKE_CLAUDE_MCP_TOOLS_FILE: tools, FAKE_CLAUDE_REPLIES: JSON.stringify(Array(4).fill("Version 1.1 adds dark mode.")) } });
   const { api, finished, say } = client(server.url);
   try {
     const { bot } = await api<{ bot: WireBot }>("/api/bots", "POST", { name: "Watcher" });
