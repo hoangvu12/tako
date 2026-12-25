@@ -6,7 +6,7 @@ import { TOOL_SCHEMA_PROFILE_ENV } from "../tool-schema-profile.ts";
 import { TOOL_BRIDGE_ENV } from "./agents-bridge.ts";
 import { toolCallContextFromEnv } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
-import { agentsMcp, agentsToolList } from "./agents-mcp.ts";
+import { agentsMcp, agentsToolList, type AgentsMcpOptions } from "./agents-mcp.ts";
 import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts";
 import { sendToolReceipt } from "./agents-timing.ts";
 import { commandName, TAKO_ACTION_TOOL, TAKO_CLI_ENV, TAKO_COMMANDS, TAKO_REFUSED_CODE } from "./tako-commands.ts";
@@ -27,13 +27,13 @@ export interface TakoTurn {
 
 const record = (value: unknown): value is Json => value !== null && typeof value === "object" && !Array.isArray(value);
 
-export function takoCommandsMcp(turn: TakoTurn): (frame: Json) => Promise<Json | undefined> {
+export function takoCommandsMcp(turn: TakoTurn, options: AgentsMcpOptions = {}): (frame: Json) => Promise<Json | undefined> {
   const env: Record<string, string> = { ...turn.env, [TAKO_CLI_ENV]: "commands" };
   for (const key of [TOOL_BRIDGE_ENV, AGENTS_DEFER_ENV, TOOL_LIMIT_ENV, TOOL_SCHEMA_PROFILE_ENV]) delete env[key];
-  const answer = agentsMcp(env);
+  const answer = agentsMcp(env, options);
   const permitted = (name: string, args?: unknown) => allowsTool(turn.toolScope, { kind: "mcp", server: "agents", name }, args);
   const listed = new Set(agentsToolList(env).available.map((tool) => tool.name).filter((name) => permitted(name)));
-  const context = toolCallContextFromEnv(env);
+  const context = toolCallContextFromEnv(env, options.stop);
 
   function refusal(name: string, args: Json): string | null {
     const runs = resolveAgentsCall(name, args).name;

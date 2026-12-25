@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { looksLikeInstruction, personsOwnWords, readOutsideContent, saidByPerson } from "./memory-trust.ts";
+import { toolDetailPreview } from "./tool-summary.ts";
 
 describe("what memory refuses to keep", () => {
   it("catches planted instructions and leaves ordinary facts alone", () => {
@@ -67,6 +68,13 @@ describe("whether a turn read outside content", () => {
     for (const name of ["desktop_observe", "run_script", "mcp__computer__desktop_observe", "computer.run_script"]) {
       expect(readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name } }]), name).toBe(true);
     }
+  });
+
+  it("judges a script by the Tako tools it calls, and one too long to read as outside", () => {
+    const script = (code: string) => readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name: "mcp__agents__run_tako_script", input: toolDetailPreview({ script: code }) } }]);
+    expect(script('await tako("web_search_many", { queries: ["tides"] })')).toBe(true);
+    expect(script('await tako("session_search", { query: "tides" }); await tako("list_bots")')).toBe(false);
+    expect(script(`${"// notes\n".repeat(1_000)}await tako("web_search_many", { queries: ["tides"] })`)).toBe(true);
   });
 
   it("counts whatever a connected app answered, under any engine's spelling", () => {

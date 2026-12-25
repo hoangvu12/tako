@@ -335,7 +335,10 @@ export function createJobsHost(deps: JobsHostDeps) {
     }
     if (body.action === "list") {
       const mine = supervisor.list(ctx.botId);
-      return void json(res, 200, { text: mine.length ? mine.map(describeJob).join("\n") : JOB_MESSAGES.none });
+      return void json(res, 200, {
+        text: mine.length ? mine.map(describeJob).join("\n") : JOB_MESSAGES.none,
+        data: { jobs: mine.map(({ id, label, state, starts, lastStartAt, command, cwd }) => ({ id, label, state, starts, lastStartAt, command, cwd })) },
+      });
     }
     if (body.action === "stop") {
       const stopped = supervisor.stop(body.id, ctx.botId);

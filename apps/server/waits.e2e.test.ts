@@ -91,7 +91,7 @@ it("refuses a new wait in the run a wait's follow-up started, so a wait never re
     await expect.poll(turnPrompt, { timeout: 40_000 }).toContain("[Wait finished: the build] Wait for the build again.");
     expect(await busy()).toBe(true);
     const followUp = await turnToken();
-    expect(await api("GET", "/api/internal/waits", undefined, 200, followUp)).toEqual({ text: WAIT_MESSAGES.none });
+    expect(await api("GET", "/api/internal/waits", undefined, 200, followUp)).toEqual({ text: WAIT_MESSAGES.none, data: { waits: [] } });
     const again = { label: "the build", kind: "file_changed", path: build, follow_up: "Wait for the build again." };
     expect(await api("POST", "/api/internal/waits", again, 403, followUp)).toEqual({ error: WAIT_MESSAGES.notPerson });
     expect(await api("POST", "/api/internal/waits/cancel", { id: "any" }, 403, followUp)).toEqual({ error: WAIT_MESSAGES.notPerson });

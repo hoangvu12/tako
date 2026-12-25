@@ -4,7 +4,7 @@
 // when it calls it.
 import { AGENTS_PROXY_ENV } from "./agents-bridge-switch.ts";
 import { roleToolEnv } from "./chief-level.ts";
-import { TAKO_CLI_ENV } from "./drivers/tako-commands.ts";
+import { TAKO_CLI_ENV, TAKO_SCRIPT_ENV } from "./drivers/tako-commands.ts";
 
 /** The facts of a conversation that decide its agents tools. A settings change may change them; a turn never does. */
 export interface AgentsConversation {
@@ -18,6 +18,7 @@ export interface AgentsConversation {
   /** The engine's driver kind: it decides whether the engine searches and reads the web on its own. */
   engine?: string;
   takoCli?: boolean;
+  takoScript?: boolean;
 }
 
 /** Engines with their own free web search and fetch (Claude Code, Codex): the person never pays treg for a search there. */
@@ -58,6 +59,7 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
     ...roleToolEnv(bot),
     DUSK_COMPUTER_SELECTION: flag(bot.computer !== "off" && !conversation.teamComputer),
     ...(conversation.takoCli ? { [TAKO_CLI_ENV]: "tools" } : {}),
+    ...(conversation.takoScript ? { [TAKO_SCRIPT_ENV]: "1" } : {}),
   };
 }
 

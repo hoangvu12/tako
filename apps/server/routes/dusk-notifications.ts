@@ -74,7 +74,7 @@ export function createDuskNotificationRoutes(deps: LiveNotificationsDeps | Notif
       failed ? `${failed} of them belong to a device that did not answer, so those are still unread.` : "",
       missing.length ? `Not included, because these devices did not answer: ${missing.join(", ")}.` : "",
     ].filter(Boolean);
-    if (result.ok) return void ctx.json(ctx.res, 200, { text: [result.text, ...notes].join("\n") });
+    if (result.ok) return void ctx.json(ctx.res, 200, { text: [result.text, ...notes].join("\n"), ...(result.data ? { data: { ...result.data, unansweredDevices: missing } } : {}) });
     return void ctx.json(ctx.res, result.error.startsWith("Only the person's helper") ? 403 : 400, { error: result.error });
   };
 }

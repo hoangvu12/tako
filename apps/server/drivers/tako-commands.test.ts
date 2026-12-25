@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { takoReadCommand } from "../own-file-reads.ts";
 import { loadBundledSkills } from "../skill-library.ts";
-import { TAKO_CLI_PROMPT } from "../system-prompt.ts";
+import { TAKO_CLI_BESIDE_TOOLS_PROMPT, TAKO_CLI_PROMPT } from "../system-prompt.ts";
 import { parseArguments, type Schema } from "../tako-cli-args.ts";
 import { agentsToolList } from "./agents-mcp.ts";
 import { toolName } from "./tako-commands.ts";
@@ -76,7 +76,7 @@ describe("the tako guide", () => {
   it("shows only command lines the parser and the catalog accept", () => {
     const tools = agentsToolList({ ...FULL, DUSK_TAKO_CLI: "commands" }).available;
     const guide = loadBundledSkills(join(import.meta.dirname, "..", "..", "..", "skills")).find((skill) => skill.manifest.id === "tako")!.instructions;
-    const lines = [...`${guide}\n${TAKO_CLI_PROMPT}`.matchAll(/`(tako [^`]+)`/g)]
+    const lines = [...`${guide}\n${TAKO_CLI_PROMPT}\n${TAKO_CLI_BESIDE_TOOLS_PROMPT}`.matchAll(/`(tako [^`]+)`/g)]
       .flatMap(([, code]) => code!.split(/\s*(?:&&|\|)\s*/))
       .filter((line) => line.startsWith("tako ") && !line.includes("<command>"));
     expect(lines.length).toBeGreaterThan(6);

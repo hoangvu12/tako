@@ -57,5 +57,5 @@ export async function callEngineList(name: "list_engines" | "list_models", args:
     query.set("engine", engine);
   }
   const { ok, body } = await context.client.apiResponse(`/api/internal/engines?${query.toString()}`);
-  return ok ? { text: String(body.text) } : { text: String(body.error ?? "Couldn't read the engines."), isError: true };
+  return ok ? { text: String(body.text), structured: body.data as Json | undefined } : { text: String(body.error ?? "Couldn't read the engines."), isError: true };
 }

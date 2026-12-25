@@ -170,7 +170,7 @@ import {
 import { serveStatic } from "./static-files.ts";
 import { startUpkeep } from "./host/start-upkeep.ts"; import { afterFirstPaint, whenFirstSnapshotServed } from "./after-first-paint.ts";
 import { CONTROL_SILENCE_MS, ComputerControl, createControlSilenceSweeper } from "./computer-control.ts";
-import { resetPathCache } from "./env-path.ts"; import { createVaultPlaceholders, maskHeld, TOOL_ARGUMENTS } from "./host/vault-placeholders.ts"; import { createEngineShellIntegrations } from "./host/engine-shell-integrations.ts"; import { takoBotCliOn } from "./drivers/tako-commands.ts"; import type { TakoTurn } from "./drivers/tako-commands-mcp.ts"; import { TAKO_COMMAND, takoTokenFile } from "./secret-run-command.ts"; import { createVaultPlaceholderRoutes, SECRET_RUN_PATH } from "./routes/vault-placeholders.ts";
+import { resetPathCache } from "./env-path.ts"; import { createVaultPlaceholders, maskHeld, TOOL_ARGUMENTS } from "./host/vault-placeholders.ts"; import { createEngineShellIntegrations } from "./host/engine-shell-integrations.ts"; import { takoBotCliKeepsTools, takoBotCliOn, takoBotScriptOn } from "./drivers/tako-commands.ts"; import type { TakoTurn } from "./drivers/tako-commands-mcp.ts"; import { TAKO_COMMAND, takoTokenFile } from "./secret-run-command.ts"; import { createVaultPlaceholderRoutes, SECRET_RUN_PATH } from "./routes/vault-placeholders.ts";
 import { registerEnginesBinDir } from "./engine-install.ts";
 import { freeBackupArriving, freeBackupDownloading, startFreeBackupPreinstall } from "./free-backup.ts";
 import { appendUsage, flushUsageLedger, queuedTurnTrigger, usageTriggerFor, type UsageRow, type UsageTrigger } from "./usage-ledger.ts"; import { createUsageAttribution } from "./usage-attribution.ts";
@@ -340,7 +340,7 @@ import {
   WIDGET_PROMPT, JUST_DO_IT_PROMPT, EXECUTION_PROMPT,
   LEARN_PROMPT,
   PROFILE_PROMPT,
-  TRIGGER_PROMPT, TAKO_CLI_PROMPT,
+  TRIGGER_PROMPT, TAKO_CLI_BESIDE_TOOLS_PROMPT, TAKO_CLI_PROMPT, TAKO_SKILL_BESIDE_TOOLS,
   workspacePrompt,
   OPENED_THREAD_PROMPT,
   ROUTINE_EXECUTION_PROMPT, SAVE_SCRIPT_PROMPT, READ_ONLY_ROUTINE_EXECUTION_PROMPT, NOT_YET_PROMPT,
@@ -532,7 +532,7 @@ import { createLiveRoutes } from "./routes/live.ts";
 import { createNotificationRoutes } from "./routes/notifications.ts";
 import { createTodayRoutes } from "./routes/today.ts"; import { createInboxRoutes } from "./routes/inbox.ts"; import { createSidebarSectionRoutes } from "./routes/sidebar-sections.ts";
 import { createTrackedTaskRoute } from "./routes/tracked-tasks.ts"; import { WORKER_WRITE_REFUSAL, workerWriteRefused } from "./agent-tool-policy.ts"; import { createTrackedTaskViewRoutes } from "./routes/tracked-task-view.ts"; import { TRACKED_TASKS_FRAME } from "../../packages/shared/tracked-task-view.ts"; import { createTrackedTaskLifecycle } from "./host/tracked-task-lifecycle.ts"; import type { LedgerContext } from "./tracked-tasks.ts";
-import { createToolTimingRoute, createUsageRoutes } from "./routes/usage.ts"; import { createSpendRoutes } from "./routes/spend.ts"; import { createSpend } from "./spend.ts"; import { createRoutineGuard } from "./host/routine-guard.ts"; import { testRunMounts } from "./dry-run-mounts.ts"; import { createRoutineHost } from "./host/routine-quiet-host.ts"; import { reconnectCard, signedOutApps } from "./host/routine-auth.ts";
+import { createToolTimingRoute, createUsageRoutes } from "./routes/usage.ts"; import { createTakoScriptRoute } from "./routes/tako-script.ts"; import { createSpendRoutes } from "./routes/spend.ts"; import { createSpend } from "./spend.ts"; import { createRoutineGuard } from "./host/routine-guard.ts"; import { testRunMounts } from "./dry-run-mounts.ts"; import { createRoutineHost } from "./host/routine-quiet-host.ts"; import { reconnectCard, signedOutApps } from "./host/routine-auth.ts";
 import { createReconnectResume } from "./host/reconnect-resume.ts"; import { createSilenceRestart } from "./host/silence-restart.ts"; import { mcpServerLabel } from "./remote-mcp-label.ts"; import { tokenApp as tokenAppSpec } from "../../packages/shared/app-tokens.ts";
 import { LIST_CHANGED_FRAME } from "../../packages/shared/list-changes.ts"; import { listChanged, onListChanged } from "./list-changes.ts"; import { createCutOffContinue } from "./host/cut-off-continue.ts"; import { connectedTools, createToolFirst } from "./tools-before-computer.ts"; import { createTurnWorkers } from "./host/turn-workers.ts"; import { runsCommands } from "./bot-reach.ts"; import { createLimitHold, probeEngine, refusedStartWaits } from "./host/limit-hold.ts"; import { createBatchContinue } from "./host/batch-continue.ts"; import { checklistDir, readChecklist } from "./batch-checklist.ts"; import { createChecklistRoutes } from "./routes/checklist.ts"; import { createDocumentRoutes } from "./routes/bot-documents.ts"; import { BotDocuments } from "./bot-documents.ts"; import { carryIntoNextTurn } from "./drivers/openai-chat-carry.ts";
 import { createBrowserLoops } from "./host/browser-loops.ts"; import { createBotMessageRoutes, type CompactOutcome } from "./routes/bot-messages.ts";
@@ -936,7 +936,8 @@ const mcpOAuth = new McpOAuthManager({
 const connections = createConnectionsHost({ mcpOAuth, botMcp: (bot) => mcpServersHost.mounted(bot) });
 const firstEngineRead = holdUntilFirstEngineRead();
 await registry.load(instanceConfigs(cfg));
-const bundledSkills = loadBundledSkills().filter((skill) => skill.manifest.id !== TAKO_COMMAND || takoBotCliOn());
+const bundledSkills = loadBundledSkills().filter((skill) => skill.manifest.id !== TAKO_COMMAND || takoBotCliOn())
+  .map((skill) => skill.manifest.id === TAKO_COMMAND && takoBotCliKeepsTools() ? { ...skill, instructions: skill.instructions + TAKO_SKILL_BESIDE_TOOLS } : skill);
 const availableSkills = () => mergeSkills(bundledSkills, loadUserSkills(join(DATA_DIR, "skills")));
 
 type DesktopPrivateMessage = BrowserCleanupWireRequest | BrowsersFlushReply | CompanionEndpointsRequest | import("./login-handoff.ts").LoginHandoffResult | { type: "duskbot:settings-changed" } | {
@@ -1283,12 +1284,13 @@ function agentsIntegration(
   hostFiles = false,
   engine?: string,
   takoCli = false,
+  takoScript = false,
 ) {
   const bot = store.bot(botId), speaking = botForThread(botId, threadId) ?? bot;
   // Only advertises the tools; the routes behind them refuse regardless.
   const host = { skillAuthoring: skillAuthoringEnabled(cfg),
     voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, x: true, research: researchCredential(cfg.treg?.key) !== null, devices: deviceLink.devices().length > 1, browser: builtInBrowserEnabled(cfg) };
-  return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: speaking ?? { id: botId }, opened: openedThread(threadId), teamComputer: Boolean(bot && inheritedTeamComputer(bot)?.scope !== "workspace" && inheritedTeamComputer(bot)), host, engine, takoCli },
+  return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: speaking ?? { id: botId }, opened: openedThread(threadId), teamComputer: Boolean(bot && inheritedTeamComputer(bot)?.scope !== "workspace" && inheritedTeamComputer(bot)), host, engine, takoCli, takoScript },
     { generation, depth, skillAuthoring, handoffId, ...(hostFiles ? { deliversSavedFiles: true } : {}) },
     (turn) => mintInternalCapability({ botId, threadId, kind: "agents", createdBots: 0, ...turn }), `http://127.0.0.1:${PORT}`) };
 }
@@ -7543,9 +7545,12 @@ async function beginTurn(
       }
       // One reachability rule: a bot is never told about a peer that coordinate_bots would refuse.
       const sectionPeers = reachablePeers(botsHere(), bot);
-      const takoCli = takoBotCliOn() && instance.adapter.capabilities.takoCli === true && !guestConfined && !proactive.fence.confines(threadId) && !lockedThread(threadId);
+      const takoAllowed = !guestConfined && !proactive.fence.confines(threadId) && !lockedThread(threadId);
+      const takoCli = takoBotCliOn() && instance.adapter.capabilities.takoCli === true && takoAllowed;
+      const takoScript = takoBotScriptOn() && instance.driverKind === "claudeAgent" && takoAllowed;
       if (agentsMounted) {
-        integrations.agents = agentsIntegration(bot.id, threadId, commsDepth, skillAuthoring, dispatchClaimId, opts?.coordination?.id, worksInWorkspace, instance.driverKind, takoCli);
+        integrations.agents = agentsIntegration(bot.id, threadId, commsDepth, skillAuthoring, dispatchClaimId, opts?.coordination?.id, worksInWorkspace, instance.driverKind, takoCli && !takoBotCliKeepsTools(), takoScript);
+        if (takoScript) internalCapabilities.get(integrations.agents.env.DUSK_COMMS_TOKEN!)!.tako = { env: integrations.agents.env, ...(toolScope ? { toolScope } : {}) };
       }
       if (instance.adapter.capabilities.hooks === true && hooksEnabled()) {
         integrations.hooks = shellIntegrations.hooks(bot.id, threadId, dispatchClaimId);
@@ -7665,7 +7670,7 @@ async function beginTurn(
         { id: "credential", label: "Credentials", text: credentialPrompt + (integrations.agents ? vaultSays.secrets : "") }, { id: "just-do-it", label: "Just do it", text: liveApprovalMode(bot, threadId, commsDepth > 0) === "full" && !isUnattended(bot.id, threadId) && coordinationNode?.origin?.kind !== "outside" ? JUST_DO_IT_PROMPT : "" },
         { id: "recall", label: "Recall", text: recallPrompt },
         { id: "routine", label: "Routines", text: routinePrompt },
-        { id: "tako", label: "tako command", text: integrations.takoCli ? TAKO_CLI_PROMPT : "" },
+        { id: "tako", label: "tako command", text: !integrations.takoCli ? "" : takoBotCliKeepsTools() ? TAKO_CLI_BESIDE_TOOLS_PROMPT : TAKO_CLI_PROMPT },
         { id: "routine-execution", label: "Routine execution", text: opts?.automationSource === "schedule" || opts?.automationSource === "manual" || opts?.automationSource === "startup" ? (confined ? READ_ONLY_ROUTINE_EXECUTION_PROMPT : ROUTINE_EXECUTION_PROMPT) + (opts?.automationSource === "schedule" && !confined ? NOT_YET_PROMPT + (routineOfRun(threadId, runMaySaveScript) ? SAVE_SCRIPT_PROMPT : "") : "") : "" },
         { id: "profile", label: "Profile changes", text: profilePrompt },
         { id: "learn", label: "Skill authoring", text: learnPrompt },
@@ -10793,7 +10798,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         shown: (id) => !proactive.fence.confines(id) && !lockedThread(id),
         threadBusy, queuedThreadPosition, queuedReason: queuedStatus, jobState: jobLines.stateOf, inReach: (job) => jobInReach(internalCapability.threadId, job), name: nameOfBot,
         questionsChiefMayAnswer: () => personBehind.actsForPerson(internalSender, internalCapability.threadId) ? questionRouting.waitingForPerson(internalSender, store.bots.filter((teammate) => teammate.id !== internalSender.id && !teammate.hidden && canManage(internalSender, teammate)), threadReadable) : [],
-      }), createToolTimingRoute(usageTrace, internalCapability.threadId), createTrackedTaskRoute({ from: internalSender, fromThreadId: internalCapability.threadId, ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), context: trackedTaskContext(internalSender, internalCapability.threadId), members: () => store.bots.filter((bot) => !bot.hidden).map((bot) => ({ id: bot.id, name: bot.name })), readBody: readInternalBody, changed: (botId) => broadcast({ kind: TRACKED_TASKS_FRAME, botId }) }), createAssignmentControlRoute({ from: internalSender, fromThreadId: internalCapability.threadId, ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), readBody: readInternalBody, handle: assignmentControl.handle }), createDeviceToolRoutes({ link: deviceLink, home: () => home?.home() ?? null, ask: askPerson, secretsFor: (command) => vaultPlaceholders.forCommand(internalCapability, command) }), botDirectory.internalRoutes(internalSender), engineListRoutes({ link: deviceLink, engines: deviceEngines, context: selectionContext }), remoteThreads.internalRoutes({ from: internalSender, fromThreadId: internalCapability.threadId, jobId: jobHelpers.jobOf(internalCapability.handoffId), origin: () => turnOrigin(internalCapability), personWords: (select) => personWordsFor(internalCapability, select), ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), startRefusal: () => outsideWorkStaysHere(internalCapability.threadId) ? OUTSIDE_STAYS_HERE : threadDepthHere(internalCapability.threadId) >= MAX_THREAD_DEPTH ? THREAD_DEPTH_REFUSAL : null, ask: askPerson, stopJobs: () => coordinator.stopFromTurn(internalCapability.threadId, internalCapability.generation).map((handOff) => store.bot(handOff.botId)?.name ?? teammateAway(handOff.botId)?.name ?? handOff.botId) })], { req, res, url, path, method, auth, json, readBody })) return;
+      }), createToolTimingRoute(usageTrace, internalCapability.threadId), createTakoScriptRoute({ turn: internalCapability.tako, live: () => internalCapabilityIsActive(internalCapability), readBody: readInternalBody }), createTrackedTaskRoute({ from: internalSender, fromThreadId: internalCapability.threadId, ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), context: trackedTaskContext(internalSender, internalCapability.threadId), members: () => store.bots.filter((bot) => !bot.hidden).map((bot) => ({ id: bot.id, name: bot.name })), readBody: readInternalBody, changed: (botId) => broadcast({ kind: TRACKED_TASKS_FRAME, botId }) }), createAssignmentControlRoute({ from: internalSender, fromThreadId: internalCapability.threadId, ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), readBody: readInternalBody, handle: assignmentControl.handle }), createDeviceToolRoutes({ link: deviceLink, home: () => home?.home() ?? null, ask: askPerson, secretsFor: (command) => vaultPlaceholders.forCommand(internalCapability, command) }), botDirectory.internalRoutes(internalSender), engineListRoutes({ link: deviceLink, engines: deviceEngines, context: selectionContext }), remoteThreads.internalRoutes({ from: internalSender, fromThreadId: internalCapability.threadId, jobId: jobHelpers.jobOf(internalCapability.handoffId), origin: () => turnOrigin(internalCapability), personWords: (select) => personWordsFor(internalCapability, select), ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), startRefusal: () => outsideWorkStaysHere(internalCapability.threadId) ? OUTSIDE_STAYS_HERE : threadDepthHere(internalCapability.threadId) >= MAX_THREAD_DEPTH ? THREAD_DEPTH_REFUSAL : null, ask: askPerson, stopJobs: () => coordinator.stopFromTurn(internalCapability.threadId, internalCapability.generation).map((handOff) => store.bot(handOff.botId)?.name ?? teammateAway(handOff.botId)?.name ?? handOff.botId) })], { req, res, url, path, method, auth, json, readBody })) return;
       if (method === "POST" && path === "/api/internal/attach-file") {
         const from = internalSender;
         const threadId = internalCapability.threadId;

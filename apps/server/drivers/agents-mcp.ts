@@ -8,6 +8,7 @@ import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 import { callTool, capResult, toolCallContextFromEnv, type McpImage } from "./agents-call.ts";
 import { DEVICE_INSTRUCTIONS } from "./agents-device-tools.ts";
 import { sendToolReceipt } from "./agents-timing.ts";
+import { TAKO_SCRIPT_TOOL } from "./tako-commands.ts";
 import type { Json } from "./agents-client.ts";
 import { fitToolListResult } from "../mcp-tool-schema.ts";
 import { capToolListResult, toolLimitFromEnv } from "../tool-count-limit.ts";
@@ -22,13 +23,17 @@ export function agentsToolList(env: NodeJS.ProcessEnv) {
   const available = availableTools(catalogProfileFromEnv(env));
   const bridge = env[TOOL_BRIDGE_ENV] === "1" ? createToolBridge(available) : undefined;
   const listed = bridge ? bridge.listed : env[AGENTS_DEFER_ENV] === "1"
-    ? available.map((tool) => BRIDGE_HOT_TOOL_NAMES.has(tool.name) ? tool : { ...tool, _meta: { [ALWAYS_LOAD_META]: false } })
+    ? available.map((tool) => BRIDGE_HOT_TOOL_NAMES.has(tool.name) || tool.name === TAKO_SCRIPT_TOOL ? tool : { ...tool, _meta: { [ALWAYS_LOAD_META]: false } })
     : available;
   return { available, bridge, listed };
 }
 
-/** `stop` ends the harness requests of calls still running, for a server answered inside the harness's own process. */
-export function agentsMcp(env: NodeJS.ProcessEnv, stop?: AbortSignal): (msg: Json) => Promise<Json | undefined> {
+export interface AgentsMcpOptions {
+  stop?: AbortSignal;
+  wholeResults?: boolean;
+}
+
+export function agentsMcp(env: NodeJS.ProcessEnv, { stop, wholeResults = false }: AgentsMcpOptions = {}): (msg: Json) => Promise<Json | undefined> {
   const { available, bridge, listed } = agentsToolList(env);
   const limit = toolLimitFromEnv(env);
   const schemaProfile = toolSchemaProfileFromEnv(env);
@@ -36,9 +41,10 @@ export function agentsMcp(env: NodeJS.ProcessEnv, stop?: AbortSignal): (msg: Jso
   const context = toolCallContextFromEnv(env, stop);
   const ok = (id: unknown, result: unknown): Json => ({ jsonrpc: "2.0", id, result } as Json);
   const rpcErr = (id: unknown, code: number, message: string): Json => ({ jsonrpc: "2.0", id, error: { code, message } } as Json);
-  const textResult = (id: unknown, text: string, isError = false, structuredContent?: Json, images: McpImage[] = []) =>
-    ok(id, { content: [{ type: "text", text }, ...images], isError, ...(structuredContent ? { structuredContent } : {}) });
-  const structuredCommands = catalogProfileFromEnv(env).takoCli === "commands";
+  const textResult = (id: unknown, text: string, isError = false, more: Json = {}, images: McpImage[] = []) =>
+    ok(id, { content: [{ type: "text", text }, ...images], isError, ...more });
+  const fitted = async (text: string, force = false) => wholeResults ? text : capResult(text, context, force);
+  const answersCommands = catalogProfileFromEnv(env).takoCli === "commands";
   return async (msg) => {
     const id = msg.id;
     const method = msg.method as string | undefined;
@@ -74,13 +80,14 @@ export function agentsMcp(env: NodeJS.ProcessEnv, stop?: AbortSignal): (msg: Jso
         }
         const startedAt = Date.now();
         try {
-          const { text, isError, images, structured } = await callTool(name, args, context);
+          const { text, isError, images, structured, waitsForPerson } = await callTool(name, args, context);
           await sendToolReceipt(context, name, args, startedAt, { ok: !isError, error: text });
-          const shown = await capResult(text, context, !isError && bridged?.writeToFile === true);
-          return textResult(id, isError ? withNextStep(shown) : shown, isError, structuredCommands && !isError ? structured : undefined, images);
+          const shown = await fitted(text, !isError && bridged?.writeToFile === true);
+          const more = answersCommands && !isError ? { ...(structured ? { structuredContent: structured } : {}), ...(waitsForPerson ? { waitsForPerson } : {}) } : {};
+          return textResult(id, isError ? withNextStep(shown) : shown, isError, more, images);
         } catch (e) {
           await sendToolReceipt(context, name, args, startedAt, { ok: false, error: (e as Error).message });
-          return textResult(id, withNextStep(await capResult((e as Error).message, context)), true);
+          return textResult(id, withNextStep(await fitted((e as Error).message)), true);
         }
       }
       default:

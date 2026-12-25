@@ -40,6 +40,6 @@ export function createEngineLimitsRoutes(deps: EngineLimitsDeps) {
     const configs = deps.configs();
     const report = await deps.load(planAccountsFromInstances(configs)).catch(() => null);
     const accounts = engineLimitsFor({ instances: deps.instances(), configs, status: deps.status, report, turn: deps.audienceOf(ctx.threadId), dataDir: deps.dataDir });
-    return void ctx.json(ctx.res, 200, { text: JSON.stringify({ accounts }) });
+    return void ctx.json(ctx.res, 200, { text: JSON.stringify({ accounts }), data: { accounts } });
   };
 }

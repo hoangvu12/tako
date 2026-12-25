@@ -1,6 +1,8 @@
 import { nameIsCommand } from "../../packages/shared/tool-name.ts";
 import { routineStartOf } from "../../packages/shared/routine-run.ts";
+import { TAKO_COMMANDS, TAKO_SCRIPT_TOOL } from "./drivers/tako-commands.ts";
 import type { FactSource } from "./memory-facts.ts";
+import { previewIsPartial } from "./tool-summary.ts";
 
 // Memory loads into every later turn, so it is where a planted instruction would persist (SpAIware, 2024; MINJA,
 // arXiv 2503.03704). Security invariant: text that reached a turn from a web page, a tool, an email, a webhook or
@@ -55,6 +57,10 @@ const PULL_FROM_OWN_REMOTE = /\bgit\s+(?:pull|fetch)\b/gi;
 function readsOutside(tool: NonNullable<PathMessage["tool"]>, pullsAreOwn: boolean): boolean {
   const name = (tool.name ?? "").replace(OWN_SERVER, "");
   if (!name || OWN_TOOL.test(name)) return false;
+  if (name === TAKO_SCRIPT_TOOL) {
+    const script = typeof tool.input === "string" ? tool.input : JSON.stringify(tool.input ?? "");
+    return previewIsPartial(script) || [...TAKO_COMMANDS].some((called) => script.includes(called) && readsOutside({ name: called }, pullsAreOwn));
+  }
   if (OUTSIDE_TOOL.test(name)) return true;
   const command = `${name} ${typeof tool.input === "string" ? tool.input : JSON.stringify(tool.input ?? "")}`;
   return (SHELL_TOOL.test(name) || nameIsCommand(name)) && NETWORK_COMMAND.test(pullsAreOwn ? command.replace(PULL_FROM_OWN_REMOTE, "") : command);

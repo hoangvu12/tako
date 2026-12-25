@@ -18,7 +18,7 @@ It runs in your own shell only: run_command, vm_exec and other computers don't h
 - Text, numbers and enums: `--name value` or `--name=value`.
 - Booleans: `--flag` for true, `--no-flag` or `--flag=false` for false.
 - Lists: repeat the flag (`--ids a --ids b`) or pass JSON (`--ids '["a","b"]'`). Objects take JSON: `--schedule '{"type":"daily","time":"09:00"}'`.
-- `--json` prints the result as JSON: data for the lookups that have it (list-bots, list-threads), `{"text": ...}` for the rest.
+- `--json` prints the result as JSON: data for the lookups that list things (list-bots, trigger-info, list-documents), `{"text": ...}` for the rest.
 
 ## Exit codes
 - 0: done; the result is on stdout.
@@ -38,7 +38,7 @@ Keep a chain to reads and quiet changes; anything that reaches a person or asks 
 - Look things up: list-bots, get-bot, list-devices, list-threads, read-thread, list-documents,
   list-engines, list-models, usage-limits, assignment-status, trigger-info, list-waits, list-tracked-tasks, skills-list,
   read-skill, list-team-setup, list-team-library, tell-me-about, read-file, read-pages, list-unread-notifications.
-- Search and research: web-search-many, x-search, research-search, research-endpoint, research-call, extract, decide,
+- Search and research: web-search-many, x-search, research-search, research-endpoint, research-call,
   session-search, recall-memory.
 - Quiet changes: create-document, update-document, create-tracked-tasks, update-tracked-tasks, trigger, delete-trigger,
   wait-until, cancel-wait, memory-update, skill-manage, manage-bot-skills, start-thread, message-thread, stop-thread,

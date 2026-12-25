@@ -311,7 +311,7 @@ export function ownServerAnswer(server: Server): ((stop: AbortSignal) => Answer)
   if (server.args.length === 1 && server.args[0] === SPAWNED_PROXIES.agents) {
     if (!env.DUSK_COMMS_TOKEN) return undefined;
     return (stop) => {
-      const answer = agentsMcp(env, stop);
+      const answer = agentsMcp(env, { stop });
       return (frame) => answer(frame as Json);
     };
   }

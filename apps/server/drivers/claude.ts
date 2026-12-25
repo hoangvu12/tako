@@ -1020,7 +1020,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       const cwd = turn.cwd ?? homedir();
       // Every MCP server without alwaysLoad loads on demand behind ToolSearch (claude-tool-search.ts).
       const toolSearch = claudeToolSearchSetting(cwd, env);
-      const own: Record<string, unknown> = { ...(apiKeyHelper ? { apiKeyHelper } : {}), env: { ENABLE_TOOL_SEARCH: toolSearch, ...claudeMcpWait(cliVersion), ...(isolated ? CLAUDE_OWN_MEMORY_OFF : {}) } };
+      const own: Record<string, unknown> = { ...(apiKeyHelper ? { apiKeyHelper } : {}), env: { ENABLE_TOOL_SEARCH: toolSearch, ...(process.env.TAKO_BOT_CODE_MODE === "1" ? { CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: "1" } : {}), ...claudeMcpWait(cliVersion), ...(isolated ? CLAUDE_OWN_MEMORY_OFF : {}) } };
       // Project-only settings still find the personal memory via ancestors when the bot lives under HOME.
       if (isolated) own.claudeMdExcludes = [join(homedir(), ".claude", "CLAUDE.md")];
       if (hooks) own.hooks = claudeHookSettings(HOOK_HELPER_PATH);

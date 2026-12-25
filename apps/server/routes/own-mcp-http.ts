@@ -51,7 +51,7 @@ export function createOwnMcpHttpRoutes(bearer: OwnMcpBearer): RouteHandler {
     const body = await readBody(req, MAX_INPUT_BYTES);
     const harness = `http://127.0.0.1:${req.socket.localPort}`;
     const answer: (frame: Json) => Promise<unknown> = session
-      ?? (kind === "cli" ? takoCommandsMcp(tako!)
+      ?? (kind === "cli" ? takoCommandsMcp(tako!, { wholeResults: true })
         : kind === "agents" ? agentsMcp(agentsEnv(req.headers, token, harness, owner!))
         : (frame) => harnessMcpRequest(frame, { url: `${harness}/`, token, kind: kind!, toolLimit: parseToolLimit(req.headers[TOOL_LIMIT_HEADER]) }));
     const frames: Json[] = Array.isArray(body) ? body : [body];

@@ -17,7 +17,7 @@ const TESTING = join(dirname(fileURLToPath(import.meta.url)), "testing");
 const keepToken = (into: string) => `"${process.execPath}" -e 'require("fs").copyFileSync(process.env.DUSK_TAKO_FILE, process.argv[1])' "${into}"`;
 
 type Bot = { id: string; threadId: string };
-type Dump = { env: Record<string, string>; systemPrompt: string; askSocket: string; mcpConfig: { mcpServers: Record<string, { url?: string; headers?: Record<string, string> }> } };
+type Dump = { env: Record<string, string>; settings: { env: Record<string, string> }; systemPrompt: string; askSocket: string; mcpConfig: { mcpServers: Record<string, { url?: string; headers?: Record<string, string> }> } };
 type ToolList = { result: { tools: Array<{ name: string; _meta?: unknown }> } };
 
 const turnsOf = (node: TraceNode): TraceTurn[] => node.kind === "turn" ? [node, ...node.children.flatMap(turnsOf)] : [];
@@ -57,7 +57,7 @@ function fixture(env: NodeJS.ProcessEnv) {
       server = await launchRestartableServer({
         env,
         instances: {
-          claude: engine({ FAKE_CLAUDE_TOOL_CALLS_FILE: file("tool-calls.json"), FAKE_CLAUDE_RUN_BASH: "1", FAKE_CLAUDE_SHELL_LOG: file("shell.jsonl"), FAKE_CLAUDE_DUMP: file("claude-dump.json") }),
+          claude: engine({ FAKE_CLAUDE_TOOL_CALLS_FILE: file("tool-calls.json"), FAKE_CLAUDE_RUN_BASH: "1", FAKE_CLAUDE_SHELL_LOG: file("shell.jsonl"), FAKE_CLAUDE_TOOL_RESULTS: file("results.jsonl"), FAKE_CLAUDE_DUMP: file("claude-dump.json") }),
           hold: engine({ FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_DUMP: file("hold-dump.json") }),
           codex: { driver: "codex", config: { cli: join(TESTING, "fake-codex-app-server.ts") }, environment: {
             FAKE_CODEX_MODE: "approval", FAKE_CODEX_DUMP: file("codex-dump.json"),
@@ -81,6 +81,20 @@ function fixture(env: NodeJS.ProcessEnv) {
       await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", server.url]);
       await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", server.url]);
       return readFileSync(file("shell.jsonl"), "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as { command: string; output: string });
+    },
+    async script(bot: Bot, script: string): Promise<{ ok: boolean; text: string }> {
+      writeFileSync(file("tool-calls.json"), JSON.stringify([{ server: "agents", name: "run_tako_script", input: { script } }]));
+      rmSync(file("results.jsonl"), { force: true });
+      await runControlDusk(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Run it.", "--url", server.url]);
+      await expect.poll(() => existsSync(file("results.jsonl")), { timeout: 30_000 }).toBe(true);
+      const { ok, content } = JSON.parse(readFileSync(file("results.jsonl"), "utf8")) as { ok: boolean; content: Array<{ text: string }> | string };
+      return { ok, text: typeof content === "string" ? content : content.map((part) => part.text).join("\n") };
+    },
+    async listed(): Promise<ToolList["result"]["tools"]> {
+      const agents = dumpOf("claude-dump.json").mcpConfig.mcpServers.agents!;
+      const answer = await fetch(agents.url!, { method: "POST", headers: { "content-type": "application/json", ...agents.headers },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });
+      return (await answer.json() as ToolList).result.tools;
     },
     async receipts(): Promise<TraceTool[]> {
       const today = new Date().toISOString().slice(0, 10);
@@ -236,6 +250,110 @@ describe.skipIf(process.platform === "win32")("the tako command in a bot's shell
   }, 90_000);
 });
 
+describe.skipIf(process.platform === "win32")("the switches beside TAKO_BOT_CLI", () => {
+  const server = fixture({ TAKO_BOT_CLI: "1", TAKO_BOT_CLI_KEEP_TOOLS: "1", TAKO_BOT_CODE_MODE: "1" });
+
+  beforeAll(() => server.start(), 120_000);
+  afterAll(() => server.close(), 60_000);
+
+  it("runs tako while every tool stays on MCP, and switches on Claude Code's Code Mode", async () => {
+    const [bots, guide] = await server.turn(await server.create("Atlas"), "Who is on the team?", ["tako list-bots --json", "tako read-skill --name tako"]);
+    expect(bots!.output).toMatch(/^\{/);
+    expect(guide!.output).toContain("Every command here is also one of your tools");
+    const { mcpConfig, settings, systemPrompt } = server.dump();
+    expect(systemPrompt).toContain("most of the Tako app's tools also run in your own shell");
+    expect(systemPrompt).not.toContain("tools not in your tool list");
+    const agents = mcpConfig.mcpServers.agents!;
+    const listed = await fetch(agents.url!, { method: "POST", headers: { "content-type": "application/json", ...agents.headers },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }).then((response) => response.json()) as ToolList;
+    expect(listed.result.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(["list_bots", "trigger_info", "session_search", "send_message"]));
+    expect(settings.env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE).toBe("1");
+  }, 90_000);
+
+  it("prints a listed document's data with --json, and the whole of one too long for a tool answer", async () => {
+    const [printed] = await server.turn(await server.create("Bea"), "Keep the log.", [
+      `tako create-document --title Log --kind markdown --content "$("${process.execPath}" -e 'console.log("tide ".repeat(6000) + "last line")')" > /dev/null; ` +
+      `id=$(tako list-documents --json | "${process.execPath}" -e 'console.log(JSON.parse(require("fs").readFileSync(0, "utf8")).documents[0].id)'); tako list-documents --id "$id"`,
+    ]);
+    expect(printed!.output.length).toBeGreaterThan(30_000);
+    expect(printed!.output.trim().slice(-9)).toBe("last line");
+  }, 90_000);
+});
+
+describe.skipIf(process.platform === "win32")("a script that calls Tako's tools (TAKO_BOT_SCRIPT=1)", () => {
+  const server = fixture({ TAKO_BOT_SCRIPT: "1" });
+
+  beforeAll(() => server.start(), 120_000);
+  afterAll(() => server.close(), 60_000);
+
+  it("returns what two tools answered, leaves a receipt for each, and keeps every tool beside it", async () => {
+    const atlas = await server.create("Atlas");
+    const bea = await server.create("Bea");
+    const { ok, text } = await server.script(atlas, `
+      const { bots } = await tako("list_bots");
+      const bea = bots.find((bot) => bot.name === "Bea");
+      return { id: bea.id, settings: await tako("get_bot", { bot: bea.id }) };`);
+    expect(ok, text).toBe(true);
+    const returned = JSON.parse(/^Returned: (.*)$/m.exec(text)![1]!) as { id: string; settings: string };
+    expect(returned.id).toBe(bea.id);
+    expect(returned.settings).toContain("Bea");
+    expect(text).toContain("2 steps ran.");
+    await expect.poll(async () => (await server.receipts()).filter((tool) => tool.status === "ok").map((tool) => tool.name).sort(), { timeout: 20_000 })
+      .toEqual(["get_bot", "list_bots", "run_tako_script"]);
+    const listed = await server.listed();
+    expect(listed.map((tool) => tool.name)).toEqual(expect.arrayContaining(["list_bots", "get_bot", "trigger", "send_message"]));
+    expect(listed.find((tool) => tool.name === "run_tako_script")).not.toHaveProperty("_meta");
+  }, 90_000);
+
+  it("gets data, not text, from the lookups that list things", async () => {
+    const { ok, text } = await server.script(await server.create("Finn"), `
+      await tako("create_document", { title: "Log", kind: "markdown", content: "High tide" });
+      await tako("create_tracked_tasks", { tasks: [{ title: "Check the tide", body: "Every morning" }] });
+      const { documents } = await tako("list_documents");
+      return {
+        document: (await tako("list_documents", { id: documents[0].id })).document.content,
+        task: (await tako("list_tracked_tasks")).open[0].title,
+        device: (await tako("list_devices")).devices[0].self,
+        engine: (await tako("list_engines")).engines.some((engine) => engine.id === "claude"),
+        lists: await Promise.all([["list_waits", "waits"], ["usage_limits", "accounts"], ["assignment_status", "jobs"], ["list_team_library", "bots"], ["trigger_info", "triggers"], ["skills_list", "skills"]]
+          .map(async ([tool, key]) => Array.isArray((await tako(tool))[key]))),
+        jobs: (await tako("background_job", { action: "list" })).jobs,
+      };`);
+    expect(ok, text).toBe(true);
+    expect(JSON.parse(/^Returned: (.*)$/m.exec(text)![1]!)).toEqual({ document: "High tide", task: "Check the tide", device: true, engine: true, lists: [true, true, true, true, true, true], jobs: [] });
+  }, 90_000);
+
+  it("ends at a tool that stays a direct call, even when the script catches errors", async () => {
+    const { ok, text } = await server.script(await server.create("Cleo"), `for (;;) { try { await tako("send_message", { message: "hi" }); } catch {} }`);
+    expect(ok).toBe(false);
+    expect(text).toContain("call send_message from your tool list.\nSteps:\n1. tako send_message: refused");
+    await expect.poll(async () => (await server.receipts()).find((tool) => tool.name === "send_message")?.error ?? "", { timeout: 20_000 }).toContain("tako refused");
+  }, 90_000);
+
+  it("ends at a call that waits for the person's approval, with its card in the chat and nothing after it run", async () => {
+    const dana = await server.create("Dana");
+    expect((await server.api(`/api/bots/${dana.id}`, { method: "PATCH", body: { approvalMode: "ask" } })).status).toBe(200);
+    const { ok, text } = await server.script(dana, `
+      await tako("background_job", { action: "start", label: "Shelves", command: "sleep 30" });
+      await tako("create_document", { title: "After", content: "Too late" });`);
+    expect(ok).toBe(false);
+    expect(text).toContain("A card now asks the person");
+    expect(text).toContain("Steps:\n1. tako background_job: refused");
+    expect(text).not.toContain("create_document");
+    const { messages } = (await server.api(`/api/threads/${dana.threadId}/messages?limit=100`)).body as { messages: Array<{ card?: { tool?: string; answered?: string } }> };
+    expect(messages.filter((message) => message.card?.tool === "background_job" && !message.card.answered)).toHaveLength(1);
+  }, 90_000);
+
+  it("refuses a tool the person took from the bot", async () => {
+    const eve = await server.create("Eve");
+    expect((await server.api(`/api/bots/${eve.id}`, { method: "PATCH", body: { toolScope: { deny: ["mcp:agents:get_bot"] } } })).status).toBe(200);
+    const { ok, text } = await server.script(eve, `await tako("list_bots"); await tako("get_bot", { bot: "${eve.id}" });`);
+    expect(ok).toBe(false);
+    expect(text).toContain("get-bot is not available in this conversation.");
+    expect(text).toContain("1. tako list_bots: done\n2. tako get_bot: refused");
+  }, 90_000);
+});
+
 describe.skipIf(process.platform === "win32")("a bot's shell without TAKO_BOT_CLI", () => {
   const armA = fixture({});
 
@@ -247,6 +365,8 @@ describe.skipIf(process.platform === "win32")("a bot's shell without TAKO_BOT_CL
     const [ran] = await armA.turn(atlas, "Who is on the team?", ["tako list-bots; echo exit=$?"]);
     expect(ran!.output).toContain("exit=127");
     expect(armA.dump().env.DUSK_TAKO_FILE).toBeUndefined();
+    expect(armA.dump().settings.env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE).toBeUndefined();
+    expect((await armA.listed()).map((tool) => tool.name)).not.toContain("run_tako_script");
     expect(await armA.asksFor(await armA.create("Cleo", "hold"), "ask", "tako list-bots")).toBe("asked");
   }, 120_000);
 });

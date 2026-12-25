@@ -1,6 +1,10 @@
 export const takoBotCliOn = (): boolean => process.env.TAKO_BOT_CLI === "1";
+export const takoBotCliKeepsTools = (): boolean => process.env.TAKO_BOT_CLI_KEEP_TOOLS === "1";
+export const takoBotScriptOn = (): boolean => process.env.TAKO_BOT_SCRIPT === "1";
 
 export const TAKO_CLI_ENV = "DUSK_TAKO_CLI";
+export const TAKO_SCRIPT_ENV = "DUSK_TAKO_SCRIPT";
+export const TAKO_SCRIPT_TOOL = "run_tako_script";
 
 export type TakoSurface = "tools" | "commands";
 
