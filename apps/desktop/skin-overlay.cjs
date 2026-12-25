@@ -1,25 +1,23 @@
 "use strict";
 
 const SKIN_CHROME = Object.freeze({
-  midnight: Object.freeze({ color: "#121212", symbolColor: "#b5b5b5" }),
-  atelier: Object.freeze({ color: "#f5f1eb", symbolColor: "#6b6559" }),
-  foundry: Object.freeze({ color: "#100e0b", symbolColor: "#b0a696" }),
-  lagoon: Object.freeze({ color: "#dfeceb", symbolColor: "#4d5c5b" }),
-  graphite: Object.freeze({ color: "#111214", symbolColor: "#b3b8c2" }),
-  linen: Object.freeze({ color: "#eceff3", symbolColor: "#59616c" }),
-  tako: Object.freeze({ color: "#121014", symbolColor: "#b9afbd" }),
-  daylight: Object.freeze({ color: "#fdfdfd", symbolColor: "#575757" }),
-  meadow: Object.freeze({ color: "#ffffff", symbolColor: "#4d5a52" }),
-  pop: Object.freeze({ color: "#fdf5ea", symbolColor: "#3a322d" }),
-  grok: Object.freeze({ color: "#fdfdfd", symbolColor: "#575757" }),
-  "grok-dark": Object.freeze({ color: "#121212", symbolColor: "#b5b5b5" }),
-  halloween: Object.freeze({ color: "#110d16", symbolColor: "#c2b3cc" }),
+  midnight: Object.freeze({ color: "#121212" }),
+  atelier: Object.freeze({ color: "#f5f1eb" }),
+  foundry: Object.freeze({ color: "#100e0b" }),
+  lagoon: Object.freeze({ color: "#dfeceb" }),
+  graphite: Object.freeze({ color: "#111214" }),
+  linen: Object.freeze({ color: "#eceff3" }),
+  tako: Object.freeze({ color: "#121014" }),
+  daylight: Object.freeze({ color: "#fdfdfd" }),
+  meadow: Object.freeze({ color: "#ffffff" }),
+  pop: Object.freeze({ color: "#fdf5ea" }),
+  grok: Object.freeze({ color: "#fdfdfd" }),
+  "grok-dark": Object.freeze({ color: "#121212" }),
+  halloween: Object.freeze({ color: "#110d16" }),
 });
 
-const DEFAULT_SKIN = "midnight";
-
 function skinChrome(skin) {
-  return Object.hasOwn(SKIN_CHROME, skin) ? SKIN_CHROME[skin] : SKIN_CHROME[DEFAULT_SKIN];
+  return SKIN_CHROME[skin];
 }
 
 function isKnownSkin(skin) {
@@ -32,4 +30,4 @@ function skinIsLight(skin) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 127.5;
 }
 
-module.exports = { SKIN_CHROME, DEFAULT_SKIN, skinChrome, isKnownSkin, skinIsLight };
+module.exports = { SKIN_CHROME, skinChrome, isKnownSkin, skinIsLight };

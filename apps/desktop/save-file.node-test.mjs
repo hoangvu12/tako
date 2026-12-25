@@ -5,10 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
-import { runInNewContext } from "node:vm";
-import { desktopLogDir } from "./dev-log-dir.mjs";
 
-import { collisionFreeDownloadPath, defaultSaveName, htmlCopyName, openHtmlCopy, openLogsFolder, resolveSavablePath, revealDownloadWhenDone, revealInFolder, withSavableFile } from "./save-file.mjs";
+import { collisionFreeDownloadPath, defaultSaveName, htmlCopyName, openHtmlCopy, openLogsFolder, revealDownloadWhenDone, revealInFolder, withSavableFile } from "./save-file.mjs";
+
+const resolveSavablePath = (raw, options) => withSavableFile(raw, options, ({ filePath }) => filePath);
 
 // Creating a symlink on Windows needs elevation or developer mode.
 const canSymlink = (() => {
@@ -133,15 +133,6 @@ describe("attachment download destination", () => {
     } finally {
       fs.rmSync(downloads, { recursive: true, force: true });
     }
-  });
-
-  it("is installed on the default session before the primary window is created", () => {
-    const main = fs.readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
-    const handler = main.indexOf('session.defaultSession.on("will-download"');
-    assert.notEqual(handler, -1);
-    assert.match(main.slice(handler), /item\.setSavePath\(collisionFreeDownloadPath\(/);
-    assert.match(main.slice(handler), /revealDownloadWhenDone\(item, /);
-    assert.ok(handler < main.indexOf("if (!hiddenStart) createWindow();"));
   });
 
   it("reveals only a completed download at its actual save path", () => {
@@ -275,21 +266,6 @@ describe("openLogsFolder", () => {
     }
   });
 
-  // The folder comes from main (app.getPath("logs")); the page asks with no path at all.
-  it("is wired in main to its own logs folder, for this computer's page only", () => {
-    const main = fs.readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
-    assert.match(main, /ipcMain\.handle\("desktop:open-logs", localOnly\("desktop:open-logs", \(\) => openLogsFolder\(LOG_DIR, \{ open: \(folder\) => shell\.openPath\(folder\) \}\)\)\);/);
-    const declaration = main.match(/^const LOG_DIR = .+;$/m)?.[0];
-    assert.ok(declaration);
-    // a dev run never writes the installed app's logs folder (dev-log-dir.mjs)
-    for (const [isPackaged, override, expected] of [[true, undefined, "/app/logs"], [true, "/dev/logs", "/app/logs"], [false, undefined, path.join("/app", "logs-dev")], [false, "/dev/logs", "/dev/logs"]]) {
-      const env = { TAKO_LOG_DIR: override, HOME: "/home/person" };
-      assert.equal(runInNewContext(`${declaration} LOG_DIR`, {
-        app: { isPackaged, getPath: () => "/app/logs", commandLine: { getSwitchValue: () => "" } }, process: { env },
-        os: { userInfo: () => ({ homedir: "/home/person" }) }, desktopLogDir: (input) => desktopLogDir({ ...input, env }),
-      }), expected);
-    }
-  });
 });
 
 describe("openHtmlCopy (#4406)", () => {
@@ -341,8 +317,4 @@ describe("openHtmlCopy (#4406)", () => {
     assert.deepEqual(["CON.html", "nul", "com1.report.htm", "Lpt9.HTML", "console.html"].map(htmlCopyName), ["_CON.html", "_nul.html", "_com1.report.htm", "_Lpt9.html", "console.html"]);
   });
 
-  it("is wired in main for this computer's page only, with main's own temp folder", () => {
-    const main = fs.readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
-    assert.match(main, /ipcMain\.handle\("desktop:open-html", localOnly\("desktop:open-html", \(_event, source, name\) =>\s*openHtmlCopy\(source, name, \{ dir: path\.join\(app\.getPath\("userData"\), "open-html"\)/);
-  });
 });

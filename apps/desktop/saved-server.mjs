@@ -1,5 +1,4 @@
-export const SERVER_LOOK_MS = 3_000;
-const LOOK_AGAIN_MS = 1_000;
+const SERVER_LOOK_MS = 3_000;
 
 export async function serverAnswers(origin, fetchImpl, timeoutMs = SERVER_LOOK_MS) {
   try {
@@ -10,17 +9,6 @@ export async function serverAnswers(origin, fetchImpl, timeoutMs = SERVER_LOOK_M
     return response.status < 500;
   } catch {
     return false;
-  }
-}
-
-/** Whether `origin` answers within `withinMs`, looked at again every second until then. */
-export async function serverAnswersWithin(origin, fetchImpl, { withinMs, timeoutMs = SERVER_LOOK_MS, everyMs = LOOK_AGAIN_MS, now = Date.now, sleep = (ms) => new Promise((done) => setTimeout(done, ms)) }) {
-  const until = now() + withinMs, looks = Math.max(1, Math.floor(withinMs / everyMs) + 1);
-  for (let look = 1; ; look++) {
-    if (await serverAnswers(origin, fetchImpl, timeoutMs)) return true;
-    // by the clock, and by count too, so a stopped clock never looks forever
-    if (look >= looks || now() + everyMs > until) return false;
-    await sleep(everyMs);
   }
 }
 

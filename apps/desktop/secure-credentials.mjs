@@ -5,7 +5,7 @@ import { writeFileDurably } from "./desktop-prefs.mjs";
 
 // "unavailable" (could not read) must never look like "empty": a caller would register a fresh installation over the real one.
 // macOS says "temporarily unavailable. Please try again." for a keychain that is busy at launch, so retry briefly first.
-export const CREDENTIAL_READ_DELAYS_MS = [100, 200, 400, 800];
+const CREDENTIAL_READ_DELAYS_MS = [100, 200, 400, 800];
 
 const message = (error) => (error instanceof Error ? error.message : String(error));
 
@@ -18,7 +18,6 @@ export async function readSecureCredentials({
   decrypt,
   sleep,
   roundTrips = async () => false,
-  delays = CREDENTIAL_READ_DELAYS_MS,
 }) {
   if (!exists()) return { status: "empty", credentials: {} };
   const unreadable = async (error) => ((await roundTrips().catch(() => false))
@@ -26,8 +25,8 @@ export async function readSecureCredentials({
     : { status: "unavailable", credentials: {}, error });
 
   let lastError = "the operating-system credential store is unavailable";
-  for (let attempt = 0; attempt <= delays.length; attempt++) {
-    if (attempt > 0) await sleep(delays[attempt - 1]);
+  for (let attempt = 0; attempt <= CREDENTIAL_READ_DELAYS_MS.length; attempt++) {
+    if (attempt > 0) await sleep(CREDENTIAL_READ_DELAYS_MS[attempt - 1]);
     try {
       if (!(await isAvailable())) {
         lastError = "the operating-system credential store is unavailable";
@@ -35,8 +34,7 @@ export async function readSecureCredentials({
       }
       const encrypted = readFile();
       if (!encrypted?.length) return unreadable("the credential store file is empty");
-      const decrypted = await decrypt(encrypted);
-      const text = typeof decrypted === "string" ? decrypted : decrypted?.result;
+      const text = await decrypt(encrypted);
       try {
         const parsed = JSON.parse(text);
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return unreadable("the credential store is not readable");
@@ -58,12 +56,12 @@ export function createCredentialFile({ file, safeStorage, log }) {
       exists: () => fs.existsSync(file),
       isAvailable: () => safeStorage.isAsyncEncryptionAvailable(),
       readFile: () => fs.readFileSync(file),
-      decrypt: (buffer) => safeStorage.decryptStringAsync(buffer),
+      decrypt: async (buffer) => (await safeStorage.decryptStringAsync(buffer)).result,
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       roundTrips: async () => {
         const probe = randomUUID();
         const opened = await safeStorage.decryptStringAsync(await safeStorage.encryptStringAsync(probe));
-        return (typeof opened === "string" ? opened : opened?.result) === probe;
+        return opened.result === probe;
       },
     });
     if (result.status === "unreadable") {

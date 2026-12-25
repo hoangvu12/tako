@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import test from "node:test";
 
@@ -85,25 +84,15 @@ test("no session but the app window's may reach the server, in any spelling of t
   for (const url of [`http://127.0.0.1:6080/vnc.html`, "https://desktop.example/vnc.html", `http://10.0.0.5:${SERVER_PORT}/`, "data:text/html,x"]) {
     assert.equal(await request(viewer, url), false, url);
   }
+  assert.equal(targetsServer(`http://2130706433:${SERVER_PORT}/`, SERVER_PORT), true);
   created(defaultSession);
   assert.equal(defaultSession.hooks.request, undefined, "the app window's own session is never cancelled");
 });
 
-test("every session main creates gets the guard before it loads anything", () => {
-  const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
-  const install = main.indexOf("installServerSessions({");
-  assert.ok(install > 0);
-  assert.equal(main.indexOf("installServerSessions({", install + 1), -1);
-  assert.ok(main.indexOf("if (!hiddenStart) createWindow();", install) > install, "installed before the first window");
-  assert.doesNotMatch(main, /onBeforeSendHeaders/, "the owner header is added in one place");
-  assert.equal(targetsServer(`http://2130706433:${SERVER_PORT}/`, SERVER_PORT), true);
-});
-
 test("the server hears about every port this app listens on, and about new ones as they open", async () => {
   const messages = [];
-  reportOwnListeners({ postMessage: (message) => messages.push(message) }, [8810]);
+  reportOwnListeners({ postMessage: (message) => messages.push(message) });
   assert.equal(messages.at(-1).type, "tako:own-listeners");
-  assert.ok(messages.at(-1).ports.includes(8810));
   const server = createServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {

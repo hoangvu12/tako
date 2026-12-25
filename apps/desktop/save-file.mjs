@@ -69,10 +69,6 @@ async function resolveSource(rawPath, { home, fsp, platform }) {
   return { filePath, stats };
 }
 
-export async function resolveSavablePath(rawPath, { home, fsp = fs.promises, platform = process.platform } = {}) {
-  return (await resolveSource(rawPath, { home, fsp, platform })).filePath;
-}
-
 async function openSavableFile(rawPath, { home, fsp, platform }) {
   const source = await resolveSource(rawPath, { home, fsp, platform });
   const noFollow = platform === "win32" ? 0 : fs.constants.O_NOFOLLOW ?? 0;

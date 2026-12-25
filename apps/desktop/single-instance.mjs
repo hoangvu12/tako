@@ -10,17 +10,17 @@ export function windowToReveal({ splash = null, main = null, others = [] }) {
 /** `win` in front where the person is: out of the Dock if minimized, unhidden after Hide (cmd+H), whole on a display
  * (`fit`), on macOS moved onto the current Space rather than the screen sliding off to another, then shown and focused
  * with the app active. A full-screen window keeps its own Space. */
-export function bringToFront(win, { app = null, platform = process.platform, fit = null } = {}) {
+export function bringToFront(win, { app, platform = process.platform, fit = null }) {
   if (!alive(win)) return false;
   const mac = platform === "darwin";
-  if (mac) app?.show?.();
+  if (mac) app.show();
   if (win.isMinimized()) win.restore();
   fit?.(win);
-  const toThisSpace = mac && !win.isFullScreen?.() && !(win.isVisible() && win.isFocused()) && typeof win.setVisibleOnAllWorkspaces === "function";
+  const toThisSpace = mac && !win.isFullScreen() && !(win.isVisible() && win.isFocused());
   if (toThisSpace) win.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });
   win.show();
   if (toThisSpace) win.setVisibleOnAllWorkspaces(false, { skipTransformProcessType: true });
   win.focus();
-  if (mac) app?.focus?.({ steal: true });
+  if (mac) app.focus({ steal: true });
   return true;
 }

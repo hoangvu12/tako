@@ -87,8 +87,7 @@ subscribe("tracing:net.server.listen:asyncEnd", ({ server }) => {
   report();
 });
 
-export function reportOwnListeners(proc, ports = []) {
-  for (const port of ports) ownPorts.add(port);
+export function reportOwnListeners(proc) {
   reportTo = proc;
   report();
 }

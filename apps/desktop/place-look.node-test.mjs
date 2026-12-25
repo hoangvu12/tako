@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import vm from "node:vm";
 
 import environments from "./environments.cjs";
 import { railPlaces } from "./cloud-rail.mjs";

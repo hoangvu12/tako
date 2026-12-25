@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import net from "node:net";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 const CONNECT_MS = 400;
 const REAP_WAIT_MS = 3_000;
@@ -73,7 +74,7 @@ export async function strandedServerOn(port, { execPath, platform = process.plat
   return null;
 }
 
-export async function reapServer(pid, port, { kill = process.kill.bind(process), taken = portTaken, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), waitMs = REAP_WAIT_MS } = {}) {
+export async function reapServer(pid, port, { kill = process.kill.bind(process), taken = portTaken, sleep = setTimeout, waitMs = REAP_WAIT_MS } = {}) {
   for (const signal of ["SIGTERM", "SIGKILL"]) {
     try { kill(pid, signal); } catch { return !(await taken(port)); }
     for (let waited = 0; waited < waitMs; waited += REAP_POLL_MS) {
