@@ -124,10 +124,10 @@ when it has one.
 
 A bot can never take its own VPS down:
 
-- **Lazy wake.** On Auto (and on a computer the bot picked itself earlier), a chat turn never wakes a
+- **Lazy wake.** With all computers allowed (and on a computer the bot picked itself earlier), a chat turn never wakes a
   sleeping desktop or takes a shared-computer screen: the bot gets `select_computer` and wakes it only
   when the task needs the screen. An awake desktop is mounted as usual. A computer the person chose
-  (Works on, their own pin, a routine) and turns that cannot pick (schedules, handoffs) start it as before.
+  (the only one the bot may use, their own pin, a routine) and turns that cannot pick start it as before.
 - **Idle sleep by default.** Browsers close and desktops sleep after 10 idle minutes, a shared computer
   after 15. A legacy `vps.idleTimeoutMinutes: 0` no longer disables sleep; set
   `vps.lifecycle.{browser,screen,computer}IdleMinutes` to `0` to keep a stage awake on purpose.

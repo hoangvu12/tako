@@ -16,7 +16,7 @@ import type { TeamSetupFields, TeamSetupOperation, TeamSetupRequest, TeamSetupRe
 const section = (value?: string) => value?.trim() || "";
 const teamName = z.string().trim().min(1).max(60).refine(fitsOnOneLine).refine((value) => redactSecretsInText(value) === value, "Team names cannot contain credentials");
 const FIELD_LABELS: Record<string, string> = { name: "Name", title: "Title", description: "Description", section: "Sidebar section", cwd: "Working folder", mcpServers: "MCP servers",
-  computer: "Works on (your New bot default)", autoStartVps: "Auto may start its cloud computer (your New bot default)" };
+  computer: "Use computer (your New bot default)", autoStartVps: "Auto may start its cloud computer (your New bot default)" };
 const modelSelectionText = (selection: ModelSelection) =>
   `${selection.instanceId}/${selection.model}${selection.variant ? ` (variant ${selection.variant})` : " (no variant)"}${selection.effort ? ` (effort ${selection.effort})` : ""}`;
 const fieldsSchema = z.object({

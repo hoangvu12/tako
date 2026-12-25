@@ -138,6 +138,26 @@ it("changes its own model while it works, and Undo puts back the bot's and the o
   expect(await models()).toEqual(before);
 }, 60_000);
 
+it("waits for the person before it allows itself more computers, with Full access too", async () => {
+  const mayUse = async (computer: string | null) => { await api("PATCH", `/api/bots/${bot.id}`, { computer }); return (to: string | null) => act({ action: "bot.set-computer", input: { id: bot.id, computer: to } }); };
+  const { devices: [device] } = await api<{ devices: Array<{ id: string; name: string }> }>("GET", "/api/devices");
+  await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "full", applyToAllThreads: true });
+
+  for (const [from, to] of [["off", device!.id], ["off", null], [device!.id, null]] as const) {
+    const change = (await mayUse(from))(to);
+    await answer(await asked(), "deny");
+    expect(await change).toContain("did not allow this");
+    expect((await ofBot()).computer).toBe(from);
+  }
+
+  expect(await (await mayUse(device!.id))("off")).toContain("Off");
+  expect(await (await mayUse(null))(device!.id)).toContain(device!.name);
+  expect((await ofBot()).computer).toBe(device!.id);
+  expect(await openCard()).toBeUndefined();
+
+  await api("PATCH", `/api/bots/${bot.id}`, { computer: null, approvalMode: "ask", applyToAllThreads: true });
+}, 60_000);
+
 it("is answered by the person only: a routine's run and a bot handed work can't press it or switch on Always allow settings", async () => {
   const { bot: helper } = await api<{ bot: { id: string } }>("POST", "/api/bots", { name: "Helper" });
   const turnOf = async (mine: (env: Record<string, string>) => boolean): Promise<McpConnection> => {

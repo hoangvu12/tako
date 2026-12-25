@@ -13,7 +13,7 @@ const send = async (url: string, method: string, path: string, body?: unknown) =
   return { status: response.status, body: await response.json() as any };
 };
 
-it("moves bots and conversations saved on a Private desktop or the browser to Auto, with one line in each bot's chat", async () => {
+it("reads a bot saved on a place instead of a computer as free to use all, with one line in the chat where that place is gone", async () => {
   const server = await launchRestartableServer();
   try {
     const make = async (name: string, computer: string) => {
@@ -33,7 +33,7 @@ it("moves bots and conversations saved on a Private desktop or the browser to Au
     const after = (bot: Bot) => bots.find((one) => one.id === bot.id)!;
     expect(after(desktop)).not.toHaveProperty("computer");
     expect(after(browser)).not.toHaveProperty("computer");
-    expect(after(local).computer).toBe("local");
+    expect(after(local)).not.toHaveProperty("computer");
     expect(after(local).tasks.find((task) => task.threadId === local.threadId)).not.toHaveProperty("surface");
     const notes = async (bot: Bot) => ((await send(server.url, "GET", `/api/threads/${bot.threadId}/messages`)).body.messages as Line[])
       .filter((line) => line.kind === "activity" && line.tool?.name.startsWith("This bot worked ")).map((line) => line.tool!.name);

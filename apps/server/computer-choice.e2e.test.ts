@@ -14,6 +14,7 @@ const E2B_KEY = `e2b_${randomBytes(20).toString("hex")}`;
 const BOX_KEY = `-----BEGIN OPENSSH PRIVATE KEY-----\n${randomBytes(48).toString("base64")}\n-----END OPENSSH PRIVATE KEY-----`;
 
 type Bot = { id: string; threadId: string; computer?: string };
+const look = { server: "computer", tool: "desktop_observe", arguments: { command: "list-windows" } };
 
 let fake: Awaited<ReturnType<typeof startFakeE2b>>;
 let server: RestartableServer;
@@ -56,6 +57,8 @@ async function selectComputerAnswer(bot: Bot, threadId: string, text: string, to
   await runControlTako(["wait", "--bot", bot.id, "--task", threadId, "--timeout", "60", "--for", "job", "--url", server.url]);
   const call = (await activities(threadId)).slice(before).find((line) => line.tool?.name === "mcp__agents__select_computer");
   if (call?.tool?.output === undefined) return undefined;
+  const cutOff = /"text": *"((?:[^"\\]|\\.)*)$/.exec(call.tool.output);
+  if (cutOff) return JSON.parse(`"${cutOff[1]}"`) as string;
   return (JSON.parse(call.tool.output) as Array<{ text: unknown }>).map((part) => typeof part.text === "string" ? part.text : JSON.stringify(part.text)).join("");
 }
 
@@ -96,7 +99,7 @@ describe("Auto picks the owner's SSH box first and E2B when it can't, and select
     const before = fake.sshdConnections();
     const picked = resultJson(await selectComputerAnswer(bot, bot.threadId, "Open the booking site on your own screen", [
       { server: "agents", tool: "select_computer", arguments: { surface: "cloud" } },
-      { server: "computer", tool: "desktop_observe", arguments: { command: "list-windows" } },
+      look,
     ]));
     expect(picked).toMatchObject({ status: "ready", surface: "cloud" });
     await expect.poll(() => sandboxesOf(bot.id).length, { timeout: 60_000 }).toBe(1);
@@ -118,14 +121,14 @@ describe("Auto picks the owner's SSH box first and E2B when it can't, and select
     const unknown = await selectComputerAnswer(bot, bot.threadId, "Use the attic box", [{ server: "agents", tool: "select_computer", arguments: { computer: "Attic" } }]);
     expect(unknown).toContain("No computer has that name. The person's computers: Studio box, E2B.");
 
-    const onBox = await selectComputerAnswer(bot, bot.threadId, "Use the studio box for this", [{ server: "agents", tool: "select_computer", arguments: { computer: "Studio box" } }]);
-    expect(resultJson(onBox)).toMatchObject({ status: "pending", computer: "Studio box" });
-    await expect.poll(async () => (await notes(bot.threadId)).some((line) => line?.includes("Docker on Studio box can't be reached")), { timeout: 60_000 }).toBe(true);
-    expect(sandboxesOf(bot.id), "the next screen action went to the chosen box, not to E2B").toHaveLength(0);
+    const onBox = await selectComputerAnswer(bot, bot.threadId, "Use the studio box for this", [{ server: "agents", tool: "select_computer", arguments: { computer: "Studio box" } }, look]);
+    expect(resultJson(onBox)).toMatchObject({ status: "ready", computer: "Studio box" });
+    expect(JSON.stringify(await activities(bot.threadId)), "the call says why it could not work there").toContain("Docker on Studio box can't be reached");
+    expect(sandboxesOf(bot.id), "the turn's next screen action went to the chosen box, not to E2B").toHaveLength(0);
 
-    const chosen = await selectComputerAnswer(bot, bot.threadId, "Use E2B for this", [{ server: "agents", tool: "select_computer", arguments: { computer: "e2b" } }]);
-    expect(resultJson(chosen)).toMatchObject({ status: "pending", computer: "E2B" });
-    await expect.poll(() => sandboxesOf(bot.id).length, { timeout: 60_000, message: "the next screen action uses E2B" }).toBe(1);
+    const chosen = await selectComputerAnswer(bot, bot.threadId, "Use E2B for this", [{ server: "agents", tool: "select_computer", arguments: { computer: "e2b" } }, look]);
+    expect(resultJson(chosen)).toMatchObject({ status: "ready", computer: "E2B" });
+    await expect.poll(() => sandboxesOf(bot.id).length, { timeout: 60_000, message: "the turn's next screen action uses E2B" }).toBe(1);
     expect((await notes(bot.threadId)).some((line) => line?.includes("runs on E2B instead")), "a chosen computer is no fallback").toBe(false);
     const again = await selectComputerAnswer(bot, bot.threadId, "Which computer now?", [{ server: "agents", tool: "select_computer", arguments: {} }]);
     expect(resultJson(again)).toMatchObject({ chosenComputer: "E2B" });

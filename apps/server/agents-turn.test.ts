@@ -89,6 +89,6 @@ describe("what a turn that may not use a listed tool is told", () => {
     expect(computerPickRefusal("handoff")).toBe("Picking a computer works only on a person's own message. This turn is a teammate's hand-off, so carry on with the computer already in use.");
     expect(computerPickRefusal("continuation")).toBe("Picking a computer works only on a person's own message. This turn continues earlier work, so carry on with the computer already in use.");
     expect(computerPickRefusal(undefined)).toMatch(/^Picking a computer works only once per request, on a person's own message\. Carry on with/);
-    expect(COMPUTER_OFF_REFUSAL).toMatch(/Works on setting is Off/);
+    expect(COMPUTER_OFF_REFUSAL).toMatch(/"Use computer" setting is Off/);
   });
 });

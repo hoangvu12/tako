@@ -31,5 +31,16 @@ export interface NewComputer {
   secret: string;
 }
 
+const DEVICE_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const CONNECTED_COMPUTER_ID = /^[0-9a-f]{12}$/;
+
+export function onlyComputer(setting: string | undefined): { id: string; place: "local" | "cloud" } | null {
+  if (setting === undefined) return null;
+  if (DEVICE_ID.test(setting)) return { id: setting, place: "local" };
+  return CONNECTED_COMPUTER_ID.test(setting) ? { id: setting, place: "cloud" } : null;
+}
+
+export const hasOwnBrowser = (bot: { browser?: boolean; computer?: string }): boolean => bot.browser !== false && bot.computer !== "off";
+
 export const COMPUTER_ALIAS_PREFIX = "tako-computer-";
 export const E2B_COMPUTER_ALIAS_PREFIX = "tako-e2b-";

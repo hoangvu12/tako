@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useComputers } from "@/lib/computers";
 import { t } from "@/lib/i18n";
-import type { Place } from "@/lib/place";
+import { effectivePlace, type Place } from "@/lib/place";
 import { useOtherDevice } from "@/lib/other-device";
 import { placeHasIssue } from "@/lib/place-view";
 import { usePlaceViews } from "@/lib/use-place-views";
@@ -31,10 +31,11 @@ export function usePlaceChoices(bot: Bot) {
   const device = useOtherDevice();
   const placeViews = usePlaceViews(bot);
   const [computers] = useComputers();
-  const onComputer = bot.computer === "cloud" ? computers?.find((computer) => computer.alias === bot.vpsAlias) : undefined;
+  const place = effectivePlace(bot);
+  const onComputer = computers?.find((computer) => computer.id === bot.computer || (bot.computer === "cloud" && computer.alias === bot.vpsAlias));
   const thisComputerGone = bot.computer === "local" && !placeViews.local.offered;
-  const current: PlaceChoice = onComputer ? `computer:${onComputer.id}` : thisComputerGone ? "auto" : bot.computer ?? "auto";
-  const placeLabel = (place: Place) => (place === "local" ? device?.name ?? t(platform === "darwin" ? "botPanel.place.thisMac" : platform === "win32" ? "botPanel.place.thisPc" : "botPanel.place.thisComputer") : t(PANEL_PLACE_LABEL[place]));
+  const current: PlaceChoice = onComputer ? `computer:${onComputer.id}` : thisComputerGone ? "auto" : place;
+  const placeLabel = (one: Place) => (one === "local" ? device?.name ?? t(platform === "darwin" ? "botPanel.place.thisMac" : platform === "win32" ? "botPanel.place.thisPc" : "botPanel.place.thisComputer") : t(PANEL_PLACE_LABEL[one]));
   const choice = (place: Place): PlaceOption => {
     const { view, reachable } = placeViews[place];
     return { value: place, label: placeLabel(place), disabled: !reachable, hint: !reachable || placeHasIssue(view) ? view.line : undefined };
@@ -51,7 +52,7 @@ export function usePlaceChoices(bot: Bot) {
   const liveSurface = bot.tasks?.find((task) => task.threadId === bot.threadId)?.surface;
   const usingNow = liveSurface && liveSurface !== current ? placeLabel(liveSurface) : null;
   const currentLabel = options.find((option) => option.value === current)?.label
-    ?? onComputer?.name ?? (bot.computer && bot.computer !== "off" ? placeLabel(bot.computer) : undefined);
+    ?? onComputer?.name ?? (place !== "auto" && place !== "off" ? placeLabel(place) : undefined);
   return { options, current, currentLabel, usingNow, liveSurface, computers, thisComputerGone };
 }
 

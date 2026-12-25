@@ -5,6 +5,7 @@ import { landingSite, siteNotes, withSiteNotes } from "../browser-site-notes.ts"
 import { BROWSER_UPLOAD_TOOL } from "../browser-runtime.ts";
 import { BrowserUploadRefusal, eachUploadable, uploadableFiles } from "../browser-upload.ts";
 import { BROWSER_GUIDE_TOOL, browserGuide } from "../browser/guide.ts";
+import { hasOwnBrowser } from "../../../packages/shared/computers.ts";
 import { withPasskeyNotice } from "../browser/passkey-notice.ts";
 import type { UploadInDevice } from "../browser/open-browser/device-uploads.ts";
 import { BATCH_TOOL } from "../browser/tools.ts";
@@ -49,6 +50,8 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   device(turn: Turn): ComputerTarget | null;
   uploadToDevice(turn: Turn, files: UploadInDevice[]): Promise<string[]>;
   computerOfBrowser(turn: Turn): Promise<RunOnComputer | null>;
+  whyNotAllowed(turn: Turn): string | null;
+  whyNoBrowser(turn: Turn): string | null;
   liveTurn(threadId: string): string | null;
   messageFileRootsForThread(botId: string, threadId: string): string[];
   attachmentNameInThread(threadId: string, path: string): string | null;
@@ -60,7 +63,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
 export function createBrowserCall<Turn extends BrowserTurn>({
   cfg, store, browserToolCall, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
   withSecrets, requireActive, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
-  device, uploadToDevice, computerOfBrowser, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines,
+  device, uploadToDevice, computerOfBrowser, whyNotAllowed, whyNoBrowser, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines,
 }: BrowserCallDeps<Turn>) {
   const refused = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
 
@@ -119,7 +122,11 @@ export function createBrowserCall<Turn extends BrowserTurn>({
       const waits = await browserSeats.take(turn, turn.browserSession, signal); requireActive(turn);
       if (waits) return refused(waits);
     }
-    const browser = await browserIntegration(bot.id, bot.browserProfile, { threadId: turn.threadId, generation: turn.generation }, { connect: frame.method === "tools/call" });
+    const calls = frame.method === "tools/call", owner = { threadId: turn.threadId, generation: turn.generation };
+    const own = await browserIntegration(bot.id, bot.browserProfile, owner, { connect: calls });
+    const nowhere = own ? null : whyNoBrowser(turn);
+    if (nowhere && calls) return { ...refused(nowhere), endsScript: true };
+    const browser = nowhere ? await browserIntegration(bot.id, bot.browserProfile, owner, { connect: false, listOnly: true }) : own;
     if (!browser && onVirtualComputer(turn)) throw Object.assign(new Error("The computer's browser can't be reached right now. Try again in a moment."), { status: 503 });
     if (!browser || browser.session !== turn.browserSession) throw Object.assign(new Error("this browser profile changed; start a new turn"), { status: 409 });
     let params = frame.params;
@@ -131,7 +138,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     const result = await browserToolCall(browser.session, browser.spec, frame.method, params, () => {
       requireActive(turn);
       const current = store.bot(bot.id);
-      if (!current || current.browser === false || current.computer === "off" || !browserToolsEnabled(cfg) ||
+      if (!current || !hasOwnBrowser(current) || !browserToolsEnabled(cfg) ||
           currentBrowserSession(current.id, current.browserProfile) !== browser.session) {
         throw Object.assign(new Error("Browser access changed while connecting."), { status: 409 });
       }
@@ -155,12 +162,14 @@ export function createBrowserCall<Turn extends BrowserTurn>({
   return async function browserCall(internalCapability: Turn, frame: BrowserFrame, signal: AbortSignal): Promise<unknown> {
     const body = await withSecrets(internalCapability, frame);
     const bot = store.bot(internalCapability.botId);
-    if (!bot || bot.browser === false || bot.computer === "off" || !browserToolsEnabled(cfg)) {
+    if (!bot || !hasOwnBrowser(bot) || !browserToolsEnabled(cfg)) {
       throw Object.assign(new Error("browser tools are not enabled for this bot"), { status: 403 });
     }
     if (body?.method !== "tools/list" && body?.method !== "tools/call") throw Object.assign(new Error("unsupported browser method"), { status: 400 });
     const { name = "", arguments: args = {} } = body.params as { name?: string; arguments?: Record<string, unknown> } ?? {};
     if (name === BROWSER_GUIDE_TOOL) return browserGuide();
+    const limit = body.method === "tools/call" ? whyNotAllowed(internalCapability) : null;
+    if (limit) return { ...refused(limit), endsScript: true };
     const computer = body.method === "tools/call" ? device(internalCapability) : null;
     if (computer || (body.method === "tools/call" && onVirtualComputer(internalCapability))) {
       const whyNot = computer ? null : await wakeOrSayWhyNot(internalCapability, signal);

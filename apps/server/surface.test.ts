@@ -1,21 +1,28 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { hasOwnBrowser } from "../../packages/shared/computers.ts";
 import {
   browserIsThePlace,
   chosenPin,
   cloudPlaceRefusal,
   computerSkippedNote,
   computerToolsRefusal,
+  destinationOf,
   followedPin,
   isHandedWork,
   mountsBrowser,
   parseSurface,
+  pickPrompt,
   pinSource,
   placeUnavailable,
-  resolveSurface,
+  resolveSurface as resolvePlaceOfTurn,
   surfaceOfComputerKind,
   surfacePrompt,
 } from "./surface.ts";
+
+const DEVICE = "0b6f2c1e-6d8a-4c47-9a53-1f0e5c7d2b90", CONNECTED = "0123456789ab";
+const resolveSurface = (input: Omit<Parameters<typeof resolvePlaceOfTurn>[0], "botId">) => resolvePlaceOfTurn({ botId: "miso", ...input });
+const OFF = { destination: "off", browserOn: hasOwnBrowser({ computer: "off" }) } as const;
 
 describe("browserIsThePlace", () => {
   it("is true only where the conversation works on the built-in browser", () => {
@@ -24,7 +31,7 @@ describe("browserIsThePlace", () => {
     expect(browserIsThePlace(resolveSurface({ destination: undefined, browserOn: true }))).toBe(false);
     expect(browserIsThePlace(resolveSurface({ destination: "browser", browserOn: false }))).toBe(false);
     expect(browserIsThePlace(resolveSurface({ destination: "local", browserOn: true }))).toBe(false);
-    expect(browserIsThePlace(resolveSurface({ destination: "off", browserOn: true }))).toBe(false);
+    expect(browserIsThePlace(resolveSurface(OFF))).toBe(false);
   });
 });
 
@@ -121,7 +128,7 @@ describe("resolveSurface", () => {
     }
     expect(resolveSurface({ destination: undefined, pinnedSurface: "vm", browserOn: true, botOpened: true })).toMatchObject({ computer: "vm", browser: true, pinned: "vm" });
     expect(resolveSurface({ destination: undefined, browserOn: true, botOpened: true })).toMatchObject({ computer: undefined, browser: true, botOpened: true });
-    expect(resolveSurface({ destination: "off", browserOn: true, botOpened: true })).toMatchObject({ computer: "off", browser: false });
+    expect(resolveSurface({ ...OFF, botOpened: true })).toMatchObject({ computer: "off", browser: false });
   });
 
   it("a chat on a computer has that computer's browser even where this server offers none of its own", () => {
@@ -137,27 +144,20 @@ describe("resolveSurface", () => {
     expect(mountsBrowser(resolveSurface({ destination: "browser", browserOn: true }), null)).toBe(true);
   });
 
-  it("Off mounts no computer and no browser, and says which setting did it", () => {
-    const plan = resolveSurface({ destination: "off", browserOn: true });
+  it("Off mounts no computer and no browser, and has the bot ask for one instead of sending the person to a page", () => {
+    const plan = resolveSurface(OFF);
     expect(plan).toMatchObject({ computer: "off", browser: false, pinned: null });
-    expect(plan.note).toMatch(/"Works on" setting is Off/);
-    expect(plan.note).toMatch(/no computer or built-in browser is mounted/);
-    expect(plan.note).toContain("Everything else works (automations, waits, memory, connected apps, teammates, files you make here): do the job with those, and look for a file of theirs there first");
-    expect(plan.note).toContain("finish everything else now");
-    expect(plan.note).toContain("in one plain sentence (attach the file here, or turn on Works on");
-    expect(plan.note).toContain("give the person that step's exact command or clicks");
-    expect(plan.note).not.toContain("tell them Works on is Off");
-    expect(resolveSurface({ destination: "off", browserOn: false })).toEqual(plan);
+    expect(plan.note).toContain('Your "Use computer" setting is Off, so no computer or built-in browser is mounted this turn.');
+    expect(plan.note).toContain('call tako_action with action bot.set-computer and input {"id":"miso","computer":null}');
+    expect(plan.note).toContain("After a no, finish what needs no screen");
     expect(surfacePrompt({ computer: null, browser: false }, { note: plan.note })).toBe(plan.note);
   });
 
   it("Off on an engine with its own shell keeps that shell and says so", () => {
-    const plan = resolveSurface({ destination: "off", browserOn: true, engineShell: true });
+    const plan = resolveSurface({ ...OFF, engineShell: true });
     expect(plan).toMatchObject({ computer: "off", browser: false, pinned: null });
-    expect(plan.note).toMatch(/"Works on" setting is Off/);
     expect(plan.note).toContain("Your own shell and files in your working folder still work");
-    expect(plan.note).not.toContain("needs a screen, a shell or");
-    expect(resolveSurface({ destination: "off", browserOn: true }).note).toContain("needs a screen, a shell or a file found nowhere else is out");
+    expect(resolveSurface(OFF).note).not.toContain("Your own shell");
   });
 
   it("a Problems to look at turn that lost its computer is told why and that it has none", () => {
@@ -171,9 +171,9 @@ describe("resolveSurface", () => {
   });
 
   it("Off is the one setting a conversation pin cannot override", () => {
-    expect(resolveSurface({ destination: "off", pinnedSurface: "browser", browserOn: true }))
+    expect(resolveSurface({ ...OFF, pinnedSurface: "browser" }))
       .toMatchObject({ computer: "off", browser: false, pinned: null });
-    expect(resolveSurface({ destination: "off", pinnedSurface: "cloud", browserOn: true }))
+    expect(resolveSurface({ ...OFF, pinnedSurface: "cloud" }))
       .toMatchObject({ computer: "off", browser: false, pinned: null });
   });
 
@@ -260,10 +260,10 @@ describe("surfacePrompt", () => {
 
   it("moves to another computer through select_computer, and through the person's settings where it can't pick", () => {
     const picks = surfacePrompt({ computer: "local", browser: false }, { deviceName: "Studio PC", canSelect: true });
-    expect(picks).toContain("A request that names another computer does not move them: choose it with select_computer and end this turn on a pending result");
+    expect(picks).toContain("A request that names another computer does not move them: pick it with select_computer and go on there; only when the answer is pending, end this turn");
     expect(picks).not.toContain("ask the user to change where this conversation works");
     expect(surfacePrompt({ computer: "cloud", browser: false }))
-      .toContain("does not move them: say so and ask the user to change where this conversation works in your settings, under where you work");
+      .toContain("does not move them: say so and ask the user to change where this conversation works in your settings, under Use computer");
   });
 
   it("tells a bot in a thread a bot opened to report back, not to wait for a person", () => {
@@ -275,6 +275,34 @@ describe("surfacePrompt", () => {
     expect(none).not.toContain("ask the user to choose where this conversation works");
     expect(surfacePrompt({ computer: "vm", browser: false }, { botOpened: true, canSelect: true }))
       .toBe(surfacePrompt({ computer: "vm", browser: false }, { canSelect: true }));
+  });
+});
+
+describe("pickPrompt", () => {
+  const computers = [{ name: "Studio", self: true }, { name: "Laptop", self: false }];
+
+  it("names the computers to pick, and promises no screen or browser before that", () => {
+    const text = pickPrompt(computers, { place: null, hasOwnCloud: false });
+    expect(text).toContain('"Studio" (the one you run on), "Laptop"');
+    expect(text).toContain("pick it with select_computer by name and go on in the same turn");
+    expect(text).toContain("Until you pick one you have no screen and no browser");
+    expect(text).not.toContain("brings you back");
+  });
+
+  it("says how to get back to the bot's own cloud computer once the chat works on another", () => {
+    const text = pickPrompt(computers, { place: "local", hasOwnCloud: true });
+    expect(text).toContain("surface cloud brings you back to your own cloud computer");
+    expect(text).not.toContain("Until you pick one");
+  });
+});
+
+describe("destinationOf", () => {
+  it("reads the setting as Off, one computer's place, or nowhere yet", () => {
+    expect(destinationOf("off")).toBe("off");
+    expect(destinationOf(DEVICE)).toBe("local");
+    expect(destinationOf(CONNECTED)).toBe("cloud");
+    expect(destinationOf(undefined)).toBeUndefined();
+    expect(destinationOf("nonsense")).toBeUndefined();
   });
 });
 

@@ -1,6 +1,7 @@
 import { activeLocale, t } from "@/lib/i18n";
 import { engineSignedOut } from "@/lib/failed-turn";
 import { browserAvailable, builtInBrowserEnabled, type FeatureFlagConfig } from "@/lib/feature-flags";
+import { effectivePlace } from "@/lib/place";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { openBotSettings } from "@/components/bot-panel/panel-link";
 import type { Action, Bot, ConfigStatus, InstanceInfo } from "@/state/store";
@@ -130,8 +131,9 @@ export const SIMPLE_PLACE_LABEL = {
 } as const satisfies Record<string, LocaleKey>;
 
 export function worksOnSimpleLabel(computer: Bot["computer"], platform: DesktopCapabilities["host"]["platform"], device?: { name: string } | null): string {
-  if (computer === "local") return device?.name ?? t(platform === "darwin" ? "computer.simple.dest.thisMac" : platform === "win32" ? "computer.simple.dest.thisPc" : "computer.simple.dest.thisComputer");
-  return t(SIMPLE_PLACE_LABEL[computer ?? "auto"]);
+  const place = effectivePlace({ computer });
+  if (place === "local") return device?.name ?? t(platform === "darwin" ? "computer.simple.dest.thisMac" : platform === "win32" ? "computer.simple.dest.thisPc" : "computer.simple.dest.thisComputer");
+  return t(SIMPLE_PLACE_LABEL[place]);
 }
 
 export function useWorksOnInline(computer: Bot["computer"]): string {

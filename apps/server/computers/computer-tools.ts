@@ -11,6 +11,8 @@ export interface ComputerTurn { botId: string; threadId: string; generation: str
 export interface ComputerToolsDeps<Turn extends ComputerTurn> {
   desktopTools: readonly OfferedTool[];
   target(turn: Turn): ComputerTarget | null;
+  whyNoTarget(turn: Turn): string;
+  where(turn: Turn): string | null;
   browser(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult>;
   /** Waits its share for the person or another turn, then says why this call must not run, or null. */
   refusal(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<string | null>;
@@ -21,12 +23,14 @@ export interface ComputerToolsDeps<Turn extends ComputerTurn> {
 }
 
 export const NO_COMPUTER = "This turn has no computer, so nothing ran.";
+export const sayWhere = (result: ToolResult, where: string | null): ToolResult =>
+  where && !result.endsScript ? { ...result, content: [...result.content, { type: "text", text: where }] } : result;
 const said = (text: string, more: Partial<ToolResult> = {}): ToolResult => ({ content: [{ type: "text", text }], isError: true, ...more });
 
 export function createComputerTools<Turn extends ComputerTurn>(deps: ComputerToolsDeps<Turn>) {
   async function onComputer(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult> {
     const target = deps.target(turn);
-    if (!target) return said(NO_COMPUTER, { endsScript: true });
+    if (!target) return said(deps.whyNoTarget(turn), { endsScript: true });
     if (!deps.desktopTools.some((tool) => tool.name === name)) return said(`There is no ${name} tool.`);
     const refused = await deps.refusal(turn, name, args, signal);
     deps.requireActive(turn);
@@ -43,11 +47,12 @@ export function createComputerTools<Turn extends ComputerTurn>(deps: ComputerToo
   return {
     list: (): { tools: unknown[] } => ({ tools: [...deps.desktopTools, RUN_SCRIPT_DEFINITION] }),
     async call(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<Pick<ToolResult, "content" | "isError">> {
+      const where = deps.where(turn);
       const result = name === RUN_SCRIPT_TOOL
         ? await callRunScript(args, { desktop: deps.desktopTools, call: step(turn) }, signal)
         : await onComputer(turn, name, args, signal);
       const readsApps = name === "desktop_observe" && args.command !== "skills get";
-      const { content, isError } = readsApps ? windowRecords(result) : result;
+      const { content, isError } = sayWhere(readsApps ? windowRecords(result) : result, where);
       return isError ? { content, isError } : { content };
     },
   };

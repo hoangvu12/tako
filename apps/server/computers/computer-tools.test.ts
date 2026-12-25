@@ -17,6 +17,8 @@ function computer(change: Partial<ComputerToolsDeps<ComputerTurn>> = {}) {
   const tools = createComputerTools<ComputerTurn>({
     desktopTools: DESKTOP_TOOLS,
     target: () => ({ call: async (name, args) => { reached.push([name, args]); return words(`typed ${String(args.text)}`); } }),
+    whyNoTarget: () => NO_COMPUTER,
+    where: () => null,
     browser: async (_turn, name, args) => { reached.push([name, args]); return words("page"); },
     refusal: async () => null,
     withSecrets: async (_turn, args) => JSON.parse(JSON.stringify(args).replaceAll("{{key}}", "s3cret")) as Record<string, unknown>,
@@ -66,6 +68,13 @@ describe("a bot's calls on a computer", () => {
   it("answers a bot once, though the program sends its data twice", async () => {
     const { call } = computer({ target: () => ({ call: async () => ({ ...words('{"ok":true}'), structuredContent: { ok: true } }) }) });
     expect(await call("desktop_act", { command: "click" })).toEqual(words('{"ok":true}'));
+  });
+
+  it("says after the answer which computer it acted on, once for a whole script", async () => {
+    const { call } = computer({ where: () => "This was on Studio." });
+    expect(await call("desktop_act", { command: "type", text: "hi" })).toEqual({ content: [{ type: "text", text: "typed hi" }, { type: "text", text: "This was on Studio." }] });
+    const script = await call("run_script", { script: `await desktop("type", { text: "a" }); await desktop("type", { text: "b" });` });
+    expect(textOf(script).split("This was on Studio.")).toHaveLength(2);
   });
 
   it("marks what the apps show as data, and neither the program's guide nor a refusal", async () => {

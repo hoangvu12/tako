@@ -448,11 +448,6 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/computer-wait.ts", "Computer free: continuing after waiting  …  …"],
     ["apps/server/computer-wait.ts", "Stopped waiting for the computer after  …  … ."],
     ["apps/server/computer-wait.ts", "Computer still busy after  …  … . Parked: it continues automatically"],
-    ["apps/server/index.ts", "Could not continue on  … :  …"],
-    ["apps/server/surface.ts", "the cloud computer"],
-    ["apps/server/surface.ts", "the Local VM"],
-    ["apps/server/surface.ts", "this computer"],
-    ["apps/server/surface.ts", "the built-in browser"],
   ],
   "questions, approvals and setup cards": [
     ["apps/server/auto-approve.ts", "the saved command permission"],

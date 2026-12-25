@@ -161,7 +161,7 @@ describe("surface pin provenance against the real server", () => {
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Work slowly.", threadId: task.threadId });
     await busy(bot.id, task.threadId);
-    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: expect.stringContaining(`"title":"fixture-vps ${bot.id}"`) }] });
+    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: expect.stringContaining(`"title":"fixture-vps ${bot.id}"`) }, { text: "This was on the cloud computer." }] });
     await until(() => savedTask(bot.id, task.threadId)?.surface === "cloud", Boolean);
     const refused = await api("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { surface: "local" });
     expect(refused.status).toBe(409);
@@ -232,15 +232,14 @@ describe("surface pin provenance against the real server", () => {
     await stop();
   });
 
-  it("mounts the cloud computer for a turn into a thread auto-pinned to this computer", async () => {
+  it("moves a thread at boot, once, off the computer its bot picked and may no longer use", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Incident Bot" });
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
     await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { surface: "local" });
-    await boxRunningFor(bot.id);
     await stop();
     editSavedBot(bot.id, saved => {
-      saved.computer = "cloud";
+      saved.computer = "off";
       saved.tasks.find((entry: any) => entry.threadId === task.threadId).surfaceSource = "auto";
     });
     await start();
@@ -248,17 +247,8 @@ describe("surface pin provenance against the real server", () => {
     await stop();
     await start();
     expect(output).not.toContain("auto-pinned thread");
-    resetTurn();
-    await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Work where you should.", threadId: task.threadId });
-    const sent = await dump();
-    expect(mountedComputer(sent), "the turn is offered the cloud computer's tools").toBeTruthy();
-    expect((await apiOk("GET", `/api/bots/${bot.id}/computer?threadId=${task.threadId}`)).surface).toBe("cloud");
-    expect(sent.systemPrompt).not.toContain("one of the person's own computers");
-    writeFileSync(finishFile, "finish");
-    await idle(bot.id, task.threadId);
     expect(savedTask(bot.id, task.threadId)?.surface).toBeUndefined();
     await apiOk("DELETE", `/api/bots/${bot.id}`);
-    await noBox();
     await stop();
   });
 
@@ -270,7 +260,7 @@ describe("surface pin provenance against the real server", () => {
     resetTurn();
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Use the available computer.", threadId: task.threadId });
     expect(savedTask(bot.id, task.threadId)).not.toHaveProperty("surface");
-    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: expect.stringContaining(`"title":"fixture-vps ${bot.id}"`) }] });
+    expect((await callComputer(await dump())).result).toMatchObject({ content: [{ text: expect.stringContaining(`"title":"fixture-vps ${bot.id}"`) }, { text: "This was on the cloud computer." }] });
     await until(() => savedTask(bot.id, task.threadId)?.surface === "cloud", Boolean);
     expect(savedTask(bot.id, task.threadId)).toMatchObject({ surface: "cloud", surfaceSource: "auto" });
     expect(await threadState(bot.id, task.threadId)).not.toHaveProperty("surfaceSource");
@@ -310,7 +300,7 @@ describe("surface pin provenance against the real server", () => {
     await stop();
   });
 
-  it("clears a select_computer pin to a cloud computer that fails, and keeps a person's pin, its first call saying why", async () => {
+  it("says in the first call why a cloud computer fails, whether the bot picked it in the turn or the person did", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Failed place bot" });
     await apiOk("PATCH", `/api/bots/${bot.id}`, { autoStartVps: false });
@@ -326,22 +316,13 @@ describe("surface pin provenance against the real server", () => {
     const token = agentsEnv(sent.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     const selected = await fetch(base + "/api/internal/computer/select", { method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ surface: "cloud" }) });
-    expect(await selected.json()).toMatchObject({ status: "pending", surface: "cloud" });
+    expect(await selected.json()).toMatchObject({ status: "ready", surface: "cloud" });
     vpsState({ unreachable: "the fixture VPS does not answer" });
-    writeFileSync(finishFile, "finish");
-    await until(() => lastRow(), row => row.startsWith("error:"));
-    await idle(bot.id, task.threadId);
-    expect(await lastRow()).toBe("error: The fixture VPS does not answer. This conversation is back on auto. Send your message again.");
-    const cleared = savedTask(bot.id, task.threadId)!;
-    expect(cleared.surface).toBeUndefined();
-    expect(cleared.surfaceSource).toBeUndefined();
-    resetTurn();
-    await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Carry on where you can.", threadId: task.threadId });
-    const next = await dump();
-    expect(mountedComputer(next)?.args ?? []).not.toContain("computer");
+    expect(JSON.stringify(await callComputer(sent))).toContain("the fixture VPS does not answer");
     writeFileSync(finishFile, "finish");
     await idle(bot.id, task.threadId);
     expect(await lastRow()).not.toMatch(/^error:/);
+    expect((await apiOk("GET", `/api/bots/${bot.id}/computer?threadId=${task.threadId}`)).surface).toBe("cloud");
 
     await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { surface: "cloud" });
     resetTurn();

@@ -71,6 +71,8 @@ function settingsOf({ action, input }: SettingStep): Array<Pick<SettingChange, "
 export const isAlreadySo = (row: SettingChange): boolean => !row.everyChat && same(row.from, row.to);
 
 export const changesWhatTheBotMayDo = (rows: readonly SettingChange[]): boolean => rows.some((row) => appSetting(row.setting)?.alwaysAsks);
+const allowsMoreComputers = (row: SettingChange): boolean => row.setting === "bot.computer" && !isAlreadySo(row) && !same(row.from, null) && row.to !== "off";
+export const allowMoreComputers = (rows: readonly SettingChange[]): boolean => rows.some(allowsMoreComputers);
 
 export function createSettingsCards(deps: SettingsCardsDeps) {
   function reader(auth: RequestAuth) {

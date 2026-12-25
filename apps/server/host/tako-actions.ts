@@ -14,7 +14,7 @@ import { TAKO_ACTION_PATH } from "../drivers/agents-manage-tool.ts";
 import { staysBehindText } from "../device-move/stays-behind.ts";
 import { PASS } from "../routes/table.ts";
 import { conversationLanguage } from "../server-lines.ts";
-import { finishingAfterTheirAnswerLast, groupedByPlace, changesWhatTheBotMayDo, isAlreadySo, same, settingsInWords, type SettingsCards, type SettingStep } from "./settings-card.ts";
+import { finishingAfterTheirAnswerLast, allowMoreComputers, groupedByPlace, changesWhatTheBotMayDo, isAlreadySo, same, settingsInWords, type SettingsCards, type SettingStep } from "./settings-card.ts";
 import type { RequestAuth } from "../request-auth.ts";
 
 const MAX_ANSWER = 6_000;
@@ -53,6 +53,7 @@ export interface TakoActionsDeps {
   decided(row: ActionDecision): void;
   cardInWords(threadId: string, requestId: string): string | undefined;
   settings: Pick<SettingsCards, "rowsOf" | "rowsAsSavedNow">;
+  continueWithComputers(turn: { threadId: string; generation: string }): boolean;
   showChangedSettings(bot: { id: string; name: string }, threadId: string, cardRequestId: string, change: SettingsChange): void;
 }
 
@@ -141,7 +142,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const widens = changesWhatTheBotMayDo(wanted.rows);
     const asked = widens || calls.some(({ action, input }) => action.asksFirst(input)) ? await ctx.ask({
       tool: TAKO_ACTION_CARD, subject: words.title, change: words.subtitle, requestId, settingsChange: wanted,
-      ...(leavesBehind ? { evenWithFullAccess: true } : widens ? {} : { allowKey: SETTINGS_ALLOW_KEY }),
+      ...(leavesBehind || allowMoreComputers(wanted.rows) ? { evenWithFullAccess: true } : widens ? {} : { allowKey: SETTINGS_ALLOW_KEY }),
     }) : undefined;
     if (asked === "deny") return ctx.json(ctx.res, 403, { error: NOT_ALLOWED });
     const afterTheirAnswer = asked === "allow" ? await deps.settings.rowsOf(calls, auth) : perCall;
@@ -154,7 +155,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
     let refused: { status: number; error: string } | undefined;
     const inOrder = finishingAfterTheirAnswerLast(calls.map((call, index) => ({ call, rows: perCall[index]!, refusal: leftAlone(index) })), ({ rows }) => rows[0]!);
     for (const { call, rows: own, refusal } of inOrder) {
-      const answer = refusal ?? await run(auth, call);
+      const answer = refusal ?? await run(auth.kind === "loopback" ? { ...auth, askedInThread: ctx.threadId } : auth, call);
       if (went(answer)) made.push(call);
       if (went(answer) && call.action.done) notes.push(call.action.done);
       if (went(answer)) deps.decided({ threadId: ctx.threadId, botId: ctx.bot.id, botName: ctx.bot.name, tool: "tako_action", summary: `${call.title}: ${changeInWords(call).replace(/\n/g, "; ")}`, asked });
@@ -164,6 +165,9 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const change: SettingsChange = { rows: groupedByPlace(await deps.settings.rowsAsSavedNow(calls.flatMap((call) => outcomes.get(call)!), auth)), ...extraFor(made), applied: true };
     if (asked !== undefined || change.rows.some((row) => !row.failure)) deps.showChangedSettings(ctx.bot, ctx.threadId, requestId, change);
     if (refused && change.rows.every((row) => row.failure)) return ctx.json(ctx.res, refused.status, { error: refused.error });
+    if (change.rows.some((row) => row.setting === "bot.computer" && row.owner?.id === ctx.bot.id && row.from === "off" && row.to !== "off" && !row.failure)) {
+      notes.push(deps.continueWithComputers(ctx) ? "You may use computers now. End this turn now: Tako goes on with the request in a new turn that has the computer tools." : "You have the computer tools from your next turn on.");
+    }
     const { title, subtitle } = settingsInWords(change, undefined);
     return ctx.json(ctx.res, 200, { text: [`${title}:\n${subtitle}`, ...notes, "The person sees this on a card in the chat, so don't list it again."].join("\n") });
   }

@@ -39,44 +39,15 @@ command without starting a turn.
   selected idle task, leaving other tasks unchanged.
 - `needs-user`, `failed`, and `stalled` are results, not successful settlement.
 
-## Surface gating: one place per turn
+## Use computer: all, one or off
 
-A turn mounts one place. An explicit Works on mounts only that computer, and
-web work happens in its own browser; Browser mounts only the built-in browser;
-Auto pins the conversation to whatever its first turn reached. A conversation
-pinned from the composer chip wins over the bot's Works on, except Off.
-
-```sh
-node --experimental-strip-types scripts/control-tako.ts launch
-pnpm control:tako new-bot --name Orbit --url http://127.0.0.1:PORT
-curl -s -X PATCH "http://127.0.0.1:PORT/api/bots/BOT_ID" \
-  -H 'content-type: application/json' -d '{"computer":"cloud"}'
-pnpm control:tako send --bot BOT_ID --text "compare shipping prices on two sites" --url http://127.0.0.1:PORT
-pnpm control:tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
-# pin this conversation to the browser, the way the composer chip does
-curl -s -X PATCH "http://127.0.0.1:PORT/api/bots/BOT_ID/tasks/THREAD_ID" \
-  -H 'content-type: application/json' -d '{"surface":"browser"}'
-pnpm control:tako send --bot BOT_ID --text "compare shipping prices on two sites" --url http://127.0.0.1:PORT
-pnpm control:tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
-```
-
-In `fake-claude-dump.json` the Cloud turn's `systemPrompt` must say everything
-on screen happens on the cloud computer, web pages included, carry the
-restate-first sentence, and hold no agent_browser paragraph; the pinned turn's
-prompt must name the built-in browser tab and no computer, and its `mcpConfig`
-must hold no computer server. The task in `GET /api/bots?messages=0` carries
-`surface: "browser"` after the pin and loses it after `{"surface": null}`.
-
-### Last exercised
-
-Not yet exercised against a live fixture. Covered by `apps/server/surface.test.ts`
-and the `pins where a conversation works` case in `apps/server/index.test.ts`.
-
-## Surface gating: Works on = Off
-
-Off withholds both surfaces. No other path may hand that bot the built-in
-browser, and the turn must tell the model it has no screen rather than leave
-it to narrate a browser it cannot call.
+A bot's Use computer setting is unset (all computers), `off`, or one
+computer's id. With all of them, a turn carries the computer and browser tools
+from its start, and they answer with the computers' names until the bot picks
+one with `select_computer`: a pick moves both there in the same turn. A bot
+limited to one computer is on it from the start, and the server refuses
+every other one. Off withholds both, and the turn must tell the model so rather
+than leave it to narrate a browser it cannot call.
 
 ```sh
 node --experimental-strip-types scripts/control-tako.ts launch
@@ -84,7 +55,7 @@ node --experimental-strip-types scripts/control-tako.ts launch
 pnpm control:tako new-bot --name Orbit --url http://127.0.0.1:PORT
 pnpm control:tako send --bot BOT_ID --text "list my calendar events" --url http://127.0.0.1:PORT
 pnpm control:tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
-# the fixture's own API sets the destination the Works on picker sets
+# the fixture's own API sets what the Use computer picker sets
 curl -s -X PATCH "http://127.0.0.1:PORT/api/bots/BOT_ID" \
   -H 'content-type: application/json' -d '{"computer":"off"}'
 pnpm control:tako send --bot BOT_ID --text "open a browser and check my calendar" --url http://127.0.0.1:PORT
@@ -93,9 +64,9 @@ pnpm control:tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
 
 After each settled turn read `fake-claude-dump.json` in the fixture's printed
 `dataDir`: it holds the exact `systemPrompt` and `mcpConfig` that engine run
-received. The Auto turn must carry no Works-on sentence. The Off turn's prompt
-must say the setting is Off and that no computer and no built-in browser are
-mounted.
+received. The first turn's prompt names the computers to pick from, when there
+are any, and never says the setting is Off. The Off turn's prompt must say that
+Use computer is Off and that no computer and no built-in browser are mounted.
 
 Proving the browser server's own absence from `mcpConfig` needs a fixture with
 a real browser engine. The

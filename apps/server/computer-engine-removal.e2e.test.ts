@@ -198,7 +198,6 @@ describe("removing the Computer engine", () => {
 
     const movedStarter = await server.bot(starter.id);
     expect(movedStarter.modelSelection).toEqual(replacement);
-    expect(movedStarter.computer).toBe("cloud");
     expect(movedStarter.fallback ?? []).toEqual([]);
     expect(movedStarter.threadId).toBe(main);
     expect(movedStarter.tasks.find((task: any) => task.threadId === other).modelSelection).toEqual(replacement);
@@ -209,7 +208,6 @@ describe("removing the Computer engine", () => {
 
     const movedAuto = await server.bot(auto.id);
     expect(movedAuto.modelSelection).toEqual(replacement);
-    expect(movedAuto.computer).toBe("cloud");
     expect(await server.moveLines(auto.threadId)).toEqual([`Atlas now uses ${ENGINE_NAME}. ${REMOVED} Atlas still works on its cloud desktop.`]);
 
     const movedMixed = await server.bot(mixed.id);

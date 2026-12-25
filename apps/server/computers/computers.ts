@@ -224,7 +224,7 @@ export function startComputers(deps: ComputersDeps) {
     },
     hostsChanged: () => writeSshHosts(current()),
   });
-  const choice = createComputerChoice({ dataDir: deps.dataDir, computers: () => current().computers.map(wire), devices: deps.devices });
+  const choice = createComputerChoice({ dataDir: deps.dataDir, setting: (botId) => deps.store.bot(botId)?.computer, computers: () => current().computers.map(wire), devices: deps.devices });
   serveSshLogins(sshLogin);
   serveComputerHosts({
     async wake(computerId, botId) {
@@ -236,6 +236,7 @@ export function startComputers(deps: ComputersDeps) {
     settleAuto: (botId) => auto.settle(botId),
     autoActivity: (botId) => auto.activity(botId),
     threadComputerAlias: (botId, threadId) => choice.alias(botId, threadId),
+    aliasOf: (computerId) => current().computers.map(wire).find((one) => one.id === computerId)?.alias,
     label(host, owner) {
       const computers = current().computers;
       const decided = owner?.kind === "auto" ? auto.choices().get(owner.botId)?.computerId : owner?.computerId;
@@ -260,7 +261,7 @@ export function startComputers(deps: ComputersDeps) {
     if (!bot) return deps.movedAway(botId) ? "leave" : "remove";
     if (bot.movedTo) return "leave";
     const onCloud = bot.computer === undefined || bot.computer === "cloud";
-    const onThisE2b = onCloud && (!bot.vpsAlias || bot.vpsAlias === aliasOf({ id: computerId, kind: "e2b" }));
+    const onThisE2b = bot.computer === computerId || (onCloud && (!bot.vpsAlias || bot.vpsAlias === aliasOf({ id: computerId, kind: "e2b" })));
     return onThisE2b || choice.chosenByThreadsOf(botId).has(computerId) ? "keep" : "pause";
   };
 
@@ -385,6 +386,6 @@ export function startComputers(deps: ComputersDeps) {
     if (known && versionOnHome() !== knownVersion) nextRound();
   }
 
-  return { doc, routes, synced, choice: choice.route, threadComputers: { of: choice.of, keep: choice.keep, deviceId: choice.deviceId }, computerName: (computerId: string) => current().computers.find((one) => one.id === computerId)?.name,
+  return { doc, routes, synced, choice: choice.route, threadComputers: { of: choice.of, keep: choice.keep, deviceId: choice.deviceId, names: choice.names, refusal: choice.refusal, cloudName: choice.cloudName }, computerName: choice.nameOf,
     autoChoice: (botId: string) => auto.choices().get(botId), keepAutoChoice: auto.keep };
 }

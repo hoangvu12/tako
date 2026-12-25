@@ -72,17 +72,21 @@ const refuse = (text: string): ToolResult => ({ content: [{ type: "text", text }
 
 const LONG_CALL_MS = 2_000;
 
+export interface ChatOnDevice extends ComputerTurn { deviceId: string; worksThere: boolean }
+
 interface OpenTurn {
   turn: ComputerTurn;
   computer: ComputerQuestion;
   asking?: Promise<string | null>;
   watch?: ComputerInUse["watch"];
   troubles: Set<ComputerTrouble>;
+  callsRunning: number;
   stopped: boolean;
 }
 
 export function createDeviceComputers(deps: DeviceComputersDeps) {
   const open = new Map<string, OpenTurn>();
+  const leftInTurn = new Map<string, OpenTurn[]>();
   const of = (turn: Pick<ComputerTurn, "threadId" | "generation">) => {
     const entry = open.get(turn.threadId);
     return entry?.turn.generation === turn.generation ? entry : undefined;
@@ -139,6 +143,11 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     return no;
   }
 
+  async function counted<T>(entry: OpenTurn, work: Promise<T>): Promise<T> {
+    entry.callsRunning += 1;
+    try { return await work; } finally { entry.callsRunning -= 1; }
+  }
+
   async function call(entry: OpenTurn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult> {
     const { turn, computer } = entry;
     const asked: DeviceCall = { chat: turn.threadId, turn: turn.generation, bot: deps.bot(turn.botId), tool: name, arguments: args };
@@ -160,17 +169,32 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     return result;
   }
 
+  function leave(turn: Pick<ComputerTurn, "threadId" | "generation">): void {
+    const entry = of(turn);
+    if (!entry) return;
+    open.delete(turn.threadId);
+    leftInTurn.set(turn.generation, [...leftInTurn.get(turn.generation) ?? [], entry]);
+    deps.control.turnOver(entry.computer.deviceId, { chat: turn.threadId, turn: turn.generation, stopped: entry.stopped });
+    noLongerUses(entry);
+  }
+
   return {
     open(turn: ComputerTurn, deviceId: string): void {
-      open.set(turn.threadId, { turn, computer: { deviceId, name: deps.nameOf(deviceId) }, troubles: new Set(), stopped: false });
+      if (of(turn)?.computer.deviceId === deviceId) return;
+      leave(turn);
+      const before = leftInTurn.get(turn.generation)?.find((one) => one.computer.deviceId === deviceId);
+      open.set(turn.threadId, before ?? { turn, computer: { deviceId, name: deps.nameOf(deviceId) }, troubles: new Set(), callsRunning: 0, stopped: false });
     },
+    leave,
+    deviceOf: (turn: Pick<ComputerTurn, "threadId" | "generation">): string | null => of(turn)?.computer.deviceId ?? null,
+    chats: (): ChatOnDevice[] => [...open.values()].map(({ turn, computer, watch, callsRunning }) => ({ ...turn, deviceId: computer.deviceId, worksThere: Boolean(watch || callsRunning) })),
     turnCutOff(threadId: string): void {
       const entry = open.get(threadId);
       if (entry) entry.stopped = true;
     },
     target(turn: Pick<ComputerTurn, "threadId" | "generation">): ComputerTarget | null {
       const entry = of(turn);
-      return entry ? { call: (name, args, signal) => call(entry, name, args, signal) } : null;
+      return entry ? { call: (name, args, signal) => counted(entry, call(entry, name, args, signal)) } : null;
     },
     inUse(threadId: string): ComputerInUse | null {
       const entry = open.get(threadId);
@@ -183,11 +207,8 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
       return deps.control.picture(computer.deviceId, { chat: turn.threadId, turn: turn.generation, bot: deps.bot(turn.botId) });
     },
     close(turn: Pick<ComputerTurn, "threadId" | "generation">): void {
-      const entry = of(turn);
-      if (!entry) return;
-      open.delete(turn.threadId);
-      deps.control.turnOver(entry.computer.deviceId, { chat: turn.threadId, turn: turn.generation, stopped: entry.stopped });
-      noLongerUses(entry);
+      leave(turn);
+      leftInTurn.delete(turn.generation);
     },
   };
 }

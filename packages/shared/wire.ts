@@ -321,8 +321,8 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   /** The bot's model: every thread without a model of its own runs on it
    * and moves with it. Navigating tasks never changes this value. */
   modelSelection: ModelSelection;
-  /** where the bot works ("Works on"). Unset = auto. */
-  computer?: Surface | "off";
+  /** "Use computer": "off", or the id of the one Device or connected computer it may use. Unset = all of them. */
+  computer?: string;
   /** The remote computer backend. Legacy "box" input is normalized to the user's VPS. */
   cloudBackend?: CloudBackend;
   /** Auto mode may prepare/start this bot's managed VPS container. */

@@ -7,6 +7,7 @@ import { parseToolScope, type ToolScope } from "../../packages/shared/tool-scope
 import type { TeamSetupFields } from "../../packages/shared/team-setup.ts";
 import { RELEASED_TAKO_LOOK_IDS, takoLookId } from "../../packages/shared/tako-looks.ts";
 import type { AppConfig } from "./config.ts";
+import { destinationOf } from "./surface.ts";
 
 const strings = (max: number, length: number) => z.array(z.string().max(length)).max(max);
 const clock = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
@@ -29,7 +30,7 @@ const strictBotDefaultsProfileSchema = profilePatchSchema.extend({
   color: z.enum(TAKO_COLOR_NAMES).optional(),
   mascotExpression: z.string().max(60).nullable().optional(),
   modelSelection: botDefaultModelSchema.optional(),
-  computer: z.enum(["cloud", "vm", "local", "browser", "off"]).nullable().optional(),
+  computer: z.string().refine((value) => destinationOf(value) !== undefined, "computer must be off or a computer's id").nullable().optional(),
   cloudBackend: z.enum(["box", "vps"]).transform(() => "vps" as const).optional(),
   autoStartVps: z.boolean().optional(),
   cwd: z.string().max(4096).nullable().optional(),

@@ -502,19 +502,17 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
         const availability = await (await fetch(`${BASE}/api/internal/computer/select`, { headers: { authorization: `Bearer ${token}` } })).json() as any;
         expect(availability.options.find((option: any) => option.surface === "cloud")).toMatchObject({ available: true, ready: false,
           canStart: state !== "missing", canCreate: state === "missing" });
-        const selected = await fetch(`${BASE}/api/internal/computer/select`, { method: "POST",
-          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ surface: "auto" }) });
-        expect(await selected.json()).toMatchObject({ status: "pending", surface: "cloud" });
         const before = readFileSync(dockerLog, "utf8").length;
-        writeFileSync(gateFile, "open");
-        await until(async () => {
-          const saved = await botById(bot.id);
-          return !saved?.busy && saved.messages.filter((message: any) => message.text?.startsWith("echo: ")).length >= 2;
-        }, "the switched VPS turn");
-        const commands = readFileSync(dockerLog, "utf8").slice(before).split("\n")
+        const commandsSince = () => readFileSync(dockerLog, "utf8").slice(before).split("\n")
           // a start names the container by id, which every fixture container shares; a run names it, so another bot's run is not this one's
           .filter((line) => line.includes(" start ") || line.includes(vpsContainerName(bot.id))).join("\n");
-        expect(commands).toContain(state === "missing" ? " run " : " start ");
+        const selected = await fetch(`${BASE}/api/internal/computer/select`, { method: "POST",
+          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ surface: "auto" }) });
+        expect(await selected.json()).toMatchObject({ status: "ready", surface: "cloud" });
+        await until(async () => commandsSince().includes(state === "missing" ? " run " : " start "), "the picked VPS");
+        writeFileSync(gateFile, "open");
+        await until(async () => !(await botById(bot.id))?.busy, "the turn's end");
+        const commands = commandsSince();
         expect(commands).not.toMatch(/ssh:\/\/production-vps (?:pull|build) /);
         if (state !== "missing") expect(commands).not.toContain(" run ");
         const saved = await botById(bot.id);

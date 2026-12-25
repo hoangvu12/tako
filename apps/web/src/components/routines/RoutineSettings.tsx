@@ -6,6 +6,7 @@ import { isDone, plainWhen } from "@/lib/automations";
 import { activeLocale, t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { lowerFirst, upperFirst } from "@/lib/lower-first";
+import { effectivePlace } from "@/lib/place";
 import { clockText, probeLine, routineRunsOn } from "@/lib/routine-display";
 import { scheduleFromDraft, whenDraftFor, type WhenDraft, type WhenPreset } from "@/lib/routine-when";
 import type { Routine, RoutineIntervalWindow, RoutineProbe } from "@/lib/routines";
@@ -212,7 +213,7 @@ function More({ bot, routine, saves, forecast, when }: { bot: Bot; routine: Rout
   const [main, pickMain] = useOptimisticPick(routine.modelSelection, (next) => saves.routine("ai", routine.id, { modelSelection: next ?? null }));
   const [backups, pickBackups] = useOptimisticPick(routine.fallback, (next) => saves.routine("backup", routine.id, { fallback: next ?? null }));
   const [timing, pickTiming] = useOptimisticPick<"exact" | "around">(routine.timing === "around" ? "around" : "exact", (next) => saves.routine("timing", routine.id, { timing: next === "around" ? next : null }));
-  const worksOn = routineRunsOn({ runOn: routine.runOn, computer: bot.computer });
+  const worksOn = routineRunsOn({ runOn: routine.runOn, computer: effectivePlace(bot) });
   const saveWeekly = (text: string) => {
     const usd = text ? Number(text) : null;
     if (usd !== null && !(Number.isFinite(usd) && usd > 0)) return saves.fail("cap", t("usage.cap.invalid"));
