@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
@@ -18,7 +18,7 @@ const SCRIPT = `return (await app("stand-in", "list_notes", {})).map((note) => n
 
 interface Served { Web?: Record<string, { Handlers: Record<string, { Proxy: string }> }>; AllowFunnel?: Record<string, boolean> }
 
-let app: StandInApp, root: string, home: LinkedDevice, laptop: LinkedDevice;
+let app: StandInApp, closeDevices: () => Promise<void>, home: LinkedDevice, laptop: LinkedDevice;
 let onHome: InstantEventsHost, onLaptop: InstantEventsHost;
 let world: ReturnType<typeof createEventWorld>;
 let start: (device: LinkedDevice, events: () => ReturnType<typeof createEventWorld>["events"] | undefined) => InstantEventsHost;
@@ -27,7 +27,7 @@ beforeEach(async () => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   app = await startStandInApp();
   const linked = await linkDevices(["home-server", "laptop"], () => "device-home-server");
-  root = linked.root;
+  closeDevices = linked.close;
   [home, laptop] = linked.devices as [LinkedDevice, LinkedDevice];
   await vi.waitFor(() => { for (const { link } of linked.devices) expect(link.devices().filter((device) => device.online)).toHaveLength(2); }, SOON);
   const port = await freePortBlock([0]);
@@ -46,7 +46,7 @@ afterEach(async () => {
   for (const host of [onHome, onLaptop]) host?.stop();
   world.remove();
   await app.close();
-  rmSync(root, { recursive: true, force: true });
+  await closeDevices();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });

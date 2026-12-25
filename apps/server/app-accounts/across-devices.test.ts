@@ -6,7 +6,6 @@ import type { ConnectedAccount } from "../../../packages/shared/connected-apps.t
 import { savedHome } from "../home/home.ts";
 import { HomeOffline } from "../home/vault.ts";
 import { appAccountsDevice, request, type AppAccountsDevice } from "../testing/app-accounts-device.ts";
-import { removeTempDir } from "../testing/cleanup.ts";
 import { fakeActivepieces } from "../testing/fake-activepieces.ts";
 import { linkDevices, type LinkedDevice } from "../testing/linked-devices.ts";
 
@@ -18,7 +17,7 @@ const activepieces = fakeActivepieces();
 const printed: string[] = [];
 const refusals: string[] = [];
 let ahead = 0;
-let root: string;
+let closeDevices: () => Promise<void>;
 let desktop: Device, server: Device, laptop: Device;
 
 const minutes = (count: number) => count * 60_000;
@@ -37,7 +36,7 @@ async function connect(device: Device, person: string): Promise<ConnectedAccount
 beforeAll(async () => {
   for (const method of ["log", "warn", "error"] as const) vi.spyOn(console, method).mockImplementation((...line) => { printed.push(line.map(String).join(" ")); });
   const linked = await linkDevices(["desktop", "server", "laptop"], savedHome);
-  root = linked.root;
+  closeDevices = linked.close;
   const started = await Promise.all(linked.devices.map(async (device) => ({ ...device, ...await appAccountsDevice({ ...device, activepieces, now: () => Date.now() + ahead }) })));
   [desktop, server, laptop] = started as [Device, Device, Device];
   await vi.waitFor(() => { for (const { link } of started) expect(link.devices().filter((device) => device.online)).toHaveLength(3); }, SOON);
@@ -48,7 +47,7 @@ beforeEach(() => { for (const device of [desktop, server, laptop]) device.change
 afterAll(async () => {
   for (const device of [desktop, server, laptop]) device?.server.close();
   vi.restoreAllMocks();
-  await removeTempDir(root);
+  await closeDevices();
 });
 
 describe("connected accounts on several devices", { timeout: 60_000 }, () => {

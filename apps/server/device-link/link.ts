@@ -52,6 +52,7 @@ export interface DeviceLink {
   rawRequest(deviceId: string, name: string, request: { headers: OutgoingHttpHeaders; body?: Readable }): Promise<IncomingMessage>;
   handleRawRequest(name: string, handler: RawHandler): void;
   routes: RouteHandler;
+  stop(): Promise<void>;
 }
 
 export const onlineNow = (devices: readonly WireDevice[]) =>
@@ -334,9 +335,12 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     announceLeft();
   }
 
+  let stopped = false;
+  let nextRefresh: NodeJS.Timeout | undefined;
+  let refreshing: Promise<void>;
   const loop = async () => {
     await refresh().catch((error: unknown) => console.warn(`device link: refresh failed: ${(error as Error).message}`));
-    setTimeout(() => void loop(), REFRESH_MS).unref();
+    if (!stopped) nextRefresh = setTimeout(() => { refreshing = loop(); }, REFRESH_MS).unref();
   };
 
   const link: DeviceLink = {
@@ -379,9 +383,15 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
       }
       return json(res, 200, devices().find((device) => device.id === deviceId));
     },
+    async stop() {
+      stopped = true;
+      clearTimeout(nextRefresh);
+      await refreshing;
+      listener.close();
+    },
   };
   link.handle(identity, async () => ({ ...selfIdentity(), checksRecipient: true, webAddresses: deps.webAddresses() }));
   link.handle(settings, async (change) => applySelf(change));
-  void loop();
+  refreshing = loop();
   return link;
 }
