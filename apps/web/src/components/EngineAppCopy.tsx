@@ -33,23 +33,20 @@ export function AppCopyNotice({ instance, className }: { instance: InstanceInfo;
 /** Installed but not signed in. Only OpenCode ships such a build today, and its free models need no account. */
 export function AppCopySetup({ instance, className, unframed, rows }: { instance: InstanceInfo; className?: string; unframed: boolean; rows: boolean }) {
   const { dispatch } = useStore();
-  const remote = window.duskDesktop?.remoteClient?.active === true;
   return (
     <SetupFrame data-engine-setup-app-copy="" rows={rows} unframed={unframed} className={className}>
       <SetupHead rows={rows} icon={Check} title={t("engineSetup.appCopy.title", { name: instance.displayName })}
-        description={t(remote ? "engineSetup.appCopy.remote" : "engineSetup.appCopy.description", { name: instance.displayName })} />
+        description={t("engineSetup.appCopy.description", { name: instance.displayName })} />
       <AppCopyNotice instance={instance} className="mt-2" />
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {!remote && (
-          <button
-            type="button"
-            onClick={() => dispatch(openKeySettings(keyForInstance(instance.instanceId)))}
-            className={rows ? "ui-button" : "flex items-center gap-1.5 rounded-lg bg-raised px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-raised-hover"}
-          >
-            <KeyRound size={13} aria-hidden="true" />
-            {t("engineSetup.apiKey.open")}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => dispatch(openKeySettings(keyForInstance(instance.instanceId)))}
+          className={rows ? "ui-button" : "flex items-center gap-1.5 rounded-lg bg-raised px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-raised-hover"}
+        >
+          <KeyRound size={13} aria-hidden="true" />
+          {t("engineSetup.apiKey.open")}
+        </button>
         <RefreshEngines key={instance.instanceId} />
       </div>
     </SetupFrame>

@@ -1,5 +1,4 @@
-import { useState, type ReactNode } from "react";
-import { Lock, UserRound, Users } from "../icons";
+import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { savedHereIfAllowed, type SavedStorage } from "@/lib/saved";
 
@@ -17,30 +16,9 @@ export function teamPrivateChatsLineDue(teamId: string, storage: Pick<SavedStora
   }
 }
 
-/** In every private chat with a team's bot, beside its name: who can see it. */
-export function TeamPrivateHeader() {
-  return <ChatHeadAudience icon={<Lock size={12} aria-hidden="true" className="shrink-0" />} label={t("team.privateHeader")} data-chathead-private="" />;
-}
-
 /** Who can read a team bot's shared chats (its main chat, a routine's report). */
 export function sharedChatAudience(team: string, onlyPeopleAdded?: boolean): string {
   return onlyPeopleAdded ? t("team.sharedHeaderPeople") : t("team.sharedHeader", { team });
-}
-
-export function TeamSharedHeader({ team, onlyPeopleAdded }: { team: { name: string }; onlyPeopleAdded?: boolean }) {
-  return <ChatHeadAudience icon={<Users size={12} aria-hidden="true" className="shrink-0" />} label={sharedChatAudience(team.name, onlyPeopleAdded)} data-chathead-shared="" />;
-}
-
-/** On a narrow header only the icon shows, so the bot's name keeps its room. */
-function ChatHeadAudience({ icon, label, ...data }: { icon: ReactNode; label: string } & Record<`data-${string}`, string>) {
-  return <span {...data} title={label} className="flex min-w-0 items-center gap-1 text-[12px] text-ink-secondary">
-    {icon}<span className="truncate @max-[30rem]/chathead:sr-only">{label}</span>
-  </span>;
-}
-
-/** In a member's own Dusk's chats: that member's helper, which other members never see. */
-export function TeamOwnHelperHeader() {
-  return <ChatHeadAudience icon={<UserRound size={12} aria-hidden="true" className="shrink-0" />} label={t("team.ownHelperHeader")} data-chathead-own-helper="" />;
 }
 
 /** Above the first private chat with any of the team's bots on this device, once: the same thing as a sentence. */

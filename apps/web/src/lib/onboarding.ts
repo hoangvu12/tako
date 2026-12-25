@@ -37,9 +37,8 @@ export function welcomeViewer(session: unknown): WelcomeViewer {
 
 export function welcomeDue(
   config: { onboarding?: OnboardingStatus } | null | undefined,
-  options: { remoteClient: boolean; legacyDone: boolean; canSave?: boolean },
+  options: { legacyDone: boolean; canSave?: boolean },
 ): boolean {
-  if (options.remoteClient) return false;
   if (options.canSave === false) return false;
   if (!config) return false;
   const record = config.onboarding ?? EMPTY_ONBOARDING;

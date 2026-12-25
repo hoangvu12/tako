@@ -374,9 +374,7 @@ on the server page. The app stays signed in across restarts. The workspace
 dropdown switches between **This computer** and saved hosted workspaces, without
 moving bots or chats. The **Server** menu and **Add Server from Copied Pairing
 Link…** remain available there too (on Windows and Linux press Alt to show
-the menu bar). The separate **Desktop companion** option in Settings is for
-the six-digit code from another desktop app, not a self-hosted server's
-12-character code. Older hosted UIs may not show the dropdown; use the native
+the menu bar). Older hosted UIs may not show the dropdown; use the native
 Server menu to switch back until the server is updated.
 
 After pairing, **Share this computer?** offers **Choose access** or **Not now**.

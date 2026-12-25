@@ -19,15 +19,13 @@ export function UpdateRow({ title, hint, action, disabled, onClick, ...rest }: {
   );
 }
 
-/** this app's own updater: main hands it to this computer's page (also while it is a client of another server), My Cloud's
- * home page, and a place of the person's own open in the window */
 function ownBridge() {
   return window.duskDesktop?.appUpdate;
 }
 
 /** the page shows a server other than this app's own: the app's row is named as the app, and the server keeps its own row */
 export function showsOtherServer(): boolean {
-  return window.duskDesktop?.app?.ownPage === false || window.duskDesktop?.remoteClient?.active === true;
+  return window.duskDesktop?.app?.ownPage === false;
 }
 
 /**

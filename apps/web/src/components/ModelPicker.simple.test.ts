@@ -1012,26 +1012,4 @@ describe("every capability of the picker stays reachable", () => {
     expect(list(onMissing).current).toMatchObject({ meta: "Setup required", warning: true });
   });
 
-  it.each([false])("on a paired desktop (Advanced: %s), still picks models but leaves provider settings to the host", (advanced) => {
-    fixture.advanced = advanced;
-    fixture.instances = rich();
-    const forBot = followed();
-    window.duskDesktop = { remoteClient: { active: true } } as NonNullable<Window["duskDesktop"]>;
-    try {
-      const html = menu(open(forBot).html);
-      expect(html).toContain("Sonnet 5.5");
-      for (const hostOnly of ["data-picker-more", "More providers or use an API key"]) {
-        expect(html, hostOnly).not.toContain(hostOnly);
-      }
-      // Nothing follows the thinking levels, so no divider hangs under them.
-      if (!advanced) {
-        const band = region(html, "data-simple-effort-band");
-        expect(html).toContain("data-effort-trigger");
-        expect(band).not.toContain('role="separator"');
-      }
-    } finally {
-      delete window.duskDesktop;
-    }
-  });
-
 });

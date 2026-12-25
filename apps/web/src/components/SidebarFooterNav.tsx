@@ -11,9 +11,8 @@ export interface AutomationNeedingYou {
 
 export function useAutomationNeedingYou(): AutomationNeedingYou | null {
   const { state } = useStore();
-  const routinesOnly = typeof window !== "undefined" && window.duskDesktop?.remoteClient?.active === true;
   const found = useMemo(() => automationsFrom({
-    routines: state.routines, webhooks: routinesOnly ? [] : state.webhooks, runs: state.routineRuns, bots: state.bots,
-  }).find((automation) => hasUnseenProblemRun([automation])), [state.routines, state.webhooks, state.routineRuns, state.bots, routinesOnly]);
+    routines: state.routines, webhooks: state.webhooks, runs: state.routineRuns, bots: state.bots,
+  }).find((automation) => hasUnseenProblemRun([automation])), [state.routines, state.webhooks, state.routineRuns, state.bots]);
   return found ? { kind: found.kind, id: found.id, botId: found.botId } : null;
 }

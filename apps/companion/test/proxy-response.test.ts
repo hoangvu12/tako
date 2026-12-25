@@ -288,7 +288,7 @@ describe("preparing a harness response for a device", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
 
-  it("relays generated speech to a paired desktop byte for byte", async () => {
+  it("relays generated speech to a paired device byte for byte", async () => {
     const audio = Uint8Array.from([0x49, 0x44, 0x33, 0x00, 0xff, 0x17]);
     respond = (res) => {
       res.writeHead(200, {

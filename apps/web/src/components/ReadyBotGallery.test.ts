@@ -108,17 +108,6 @@ describe("ready-made bots gallery", () => {
     expect(made.create.mock.calls[0][0].consent).toEqual({ acknowledgeLocalAuto: true });
   });
 
-  it("on a paired device, which cannot read the host's defaults, makes the bot at once and says on its card when that fails", () => {
-    vi.stubGlobal("duskDesktop", { remoteClient: { active: true } });
-    render();
-    flushSync(() => button("Add Penny, Bookkeeper").click());
-    expect(opened.props).toBeNull();
-    const request = opened.dispatch.mock.calls.map(([action]) => action).find((action) => action.type === "newBot");
-    expect(request.onCreated).toBe(onAdded);
-    flushSync(() => request.onError("The host is offline"));
-    expect(host.querySelector('[data-ready-bot="bookkeeper"] [role=alert]')?.textContent).toBe("The host is offline");
-  });
-
   it("gives Templates its keys back when the question is declined, and makes nothing", async () => {
     made.defaults = { profile: { approvalMode: "auto", computer: "local" }, memory: {}, skills: [], routines: [] };
     render();

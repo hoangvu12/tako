@@ -412,8 +412,7 @@ export function ModelPicker({
     if (offersLocalModels(instance, instance.models.options.filter((option) => option.custom).length)) lookForLocal(instance);
   };
 
-  const remote = window.duskDesktop?.remoteClient?.active === true;
-  const canOpenDirectory = !remote && !phoneApp();
+  const canOpenDirectory = !phoneApp();
   const openModelSettings = () => {
     close(false);
     dispatch({ type: "toggleAppSettings", open: true, section: "engines" });

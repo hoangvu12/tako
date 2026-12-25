@@ -17,7 +17,7 @@ const kimi = (snapshot: InstanceInfo["snapshot"]): InstanceInfo => ({
 });
 const missing = kimi({ state: "unavailable", reason: "`kimi` isn't installed, or isn't on this app's PATH." });
 const signedOut = kimi({ state: "available", authenticated: false, version: "2.4.1" });
-const desktop = { platform: "darwin", openInstallTerminal: vi.fn(async () => true), remoteClient: { active: false } };
+const desktop = { platform: "darwin", openInstallTerminal: vi.fn(async () => true) };
 
 let host: HTMLDivElement;
 let root: Root;

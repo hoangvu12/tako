@@ -1,6 +1,6 @@
 # Desktop server connection
 
-Run the real Settings connection component in disposable Electron windows:
+Run the real server switcher and Settings in disposable Electron windows:
 
 ```sh
 node scripts/verify-server-connection.mjs
@@ -13,15 +13,11 @@ profile. It accepts no server URL and blocks requests outside that preview
 and the isolated fake-engine server it starts.
 It never opens the operator's app, server list, credentials or browser profile.
 
-The smoke mounts `RemoteComputerSection` and `DesktopWorkspaceSwitcher` with
+The smoke mounts `DesktopWorkspaceSwitcher` with
 the real styles and `apps/desktop/preload.cjs`.
 It also opens the real app shell against a disposable fake-engine server.
 It checks:
 
-- **Pair with another desktop** opens the companion form, which sends a
-  normalized six-digit code through `desktop-remote:pair`; a rejection shows
-  Electron-free text and leaves the form usable for a retry.
-- The 390px layout has no horizontal document overflow.
 - The production native menu's Connect item requests Settings; its saved
   workspace items dispatch fixed IDs and switch there and back.
 - In the real app shell, connecting a server opens the guided setup, never
@@ -45,10 +41,9 @@ It checks:
   revokes the registration. Its cookie is never copied into renderer JavaScript.
 
 The printed evidence directory retains `receipt.json`, `electron.log`, and
-desktop/narrow/in-app screenshots. A run without `receipt.json` fails, so an
+an in-app screenshot. A run without `receipt.json` fails, so an
 Electron window that quits early never counts as a pass. Successful cleanup removes only the
-temporary home, profile and server data. Expected fake IPC rejection messages
-appear in the log.
+temporary home, profile and server data.
 
 This verifies actual renderer/preload dispatch, with fixture IPC handlers
 substituting native confirmation, server persistence and navigation. It does

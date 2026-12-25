@@ -352,7 +352,6 @@ function usePlanUsageSummary(enabled: boolean, display: UsageDisplay): UsageSumm
 
 export function profileMenuItems({
   phone,
-  usage,
   usageSummary = null,
   update,
   updateTop = null,
@@ -363,7 +362,6 @@ export function profileMenuItems({
   onAbout,
 }: {
   phone: SidebarMenuItem[];
-  usage: boolean;
   usageSummary?: UsageSummary | null;
   update: SidebarMenuItem | null;
   updateTop?: { label: string; action: string } | null;
@@ -385,7 +383,7 @@ export function profileMenuItems({
     { key: "about", label: t("sidebar.menu.about"), icon: <Info size={18} />, onSelect: onAbout },
     ...devItems(<Icon name="code" size={18} />),
   ];
-  const usageItem: SidebarMenuItem | null = usage ? {
+  const usageItem: SidebarMenuItem = {
     key: "usage",
     label: usageSummary?.weekly ? t("sidebar.menu.weeklyUsage") : t("settings.section.usage"),
     ...(usageSummary ? { value: usageSummary.value } : {}),
@@ -393,10 +391,10 @@ export function profileMenuItems({
     ...(simple ? { chevron: true } : {}),
     icon: <Gauge size={18} />,
     onSelect: onUsage,
-  } : null;
+  };
   const settings: SidebarMenuItem = { key: "settings", label: t("sidebar.menu.settings"), icon: <SettingsIcon size={18} />, onSelect: onSettings };
   const present = (...items: Array<SidebarMenuItem | null | false>) => items.filter((item): item is SidebarMenuItem => Boolean(item));
-  if (!simple) return [...present(usageItem), ...phone, ...local, settings, ...present(update)];
+  if (!simple) return [usageItem, ...phone, ...local, settings, ...present(update)];
   const raised: SidebarMenuItem | null = update && updateTop ? {
     ...update,
     label: updateTop.label,
@@ -406,7 +404,7 @@ export function profileMenuItems({
   } : null;
   const groups = [
     present(raised),
-    [...present(usageItem), ...phone, ...local, settings, ...(raised ? [] : present(update))],
+    [usageItem, ...phone, ...local, settings, ...(raised ? [] : present(update))],
     simple.tools,
     simple.places,
   ].filter((group) => group.length > 0);
@@ -471,7 +469,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   const simple = account !== undefined;
   const [menuOpen, setMenuOpen] = useState(false);
   const usageDisplay = useUsageDisplay();
-  const engineUsage = usePlanUsageSummary(simple && menuOpen && window.duskDesktop?.remoteClient?.active !== true, usageDisplay);
+  const engineUsage = usePlanUsageSummary(simple && menuOpen, usageDisplay);
   const phone = useSidebarPhoneStatus();
   const connectPhone = useConnectPhoneEntry();
   const update = useServerUpdateItem(true);
@@ -493,7 +491,6 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   // grok's footer falls back to the computer's account: its initial in the grey circle, its name beside it
   const computer = useComputerName(simple && !profile?.name?.trim() && !profile?.email?.trim());
   const name = computer ?? profileLabel(profile);
-  const remote = window.duskDesktop?.remoteClient?.active === true;
   const phoneApp = phoneAppEnabled();
 
   // a team's place pairs from Settings, where its policy is said; anywhere else the dialog shows the code at once
@@ -524,7 +521,6 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
         connected: phone.kind === "connected",
         onConnect: getApp,
       }),
-    usage: !remote,
     usageSummary: engineUsage,
     update: update?.item ?? null,
     updateTop: simple ? simpleUpdateTop(update) : null,
@@ -612,7 +608,6 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
         key="phone"
         open
         onClose={() => setPhoneAppOpen(false)}
-        remote={remote}
       />}</AnimatePresence>
     </>
   );

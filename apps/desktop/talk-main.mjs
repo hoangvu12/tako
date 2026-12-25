@@ -52,7 +52,7 @@ export function installTalk({ ipcMain, localOnly, placePage, BrowserWindow, appl
 
   return {
     setShortcut,
-    start({ globalShortcut, screen, prefs, remote, starting, localRequest, dataDir }) {
+    start({ globalShortcut, screen, prefs, starting, localRequest, dataDir }) {
       const request = (route, init) => (packaged ? localRequest(route, init) : fetch(new URL(route, devUrl), init));
       try {
         panel = createTalkPanel({ BrowserWindow, screen, nativeImage, iconPath, theme, onOpen: logged("open", () => session.open()), onDismiss: logged("dismiss", () => session.dismiss()) });
@@ -64,7 +64,7 @@ export function installTalk({ ipcMain, localOnly, placePage, BrowserWindow, appl
           release: () => shortcut.releaseModifiers(),
           openChat: chat => (chat ? openLink(`duskbot://thread/${encodeURIComponent(chat.threadId)}?bot=${encodeURIComponent(chat.botId)}`) : reveal()),
         });
-        shortcut = createTalkShortcut({ globalShortcut, prefs, available: () => appleSpeech && !remote(), onPress: logged("press", () => session.press()) });
+        shortcut = createTalkShortcut({ globalShortcut, prefs, available: () => appleSpeech, onPress: logged("press", () => session.press()) });
       } catch (error) {
         session = null;
         log(`talk shortcut unavailable: ${error?.message ?? error}`);

@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { VoiceProbeSample } from "../../../../../packages/shared/voice-latency-probe";
 
+import { noteHostVoice } from "../local-voice";
 import { Speaker } from "./index";
 
 class FakeAudio {
@@ -589,11 +590,13 @@ describe("local system voice stream", () => {
     synth = makeSynth();
     spoken = [];
     vi.stubGlobal("window", {
-      duskDesktop: { remoteClient: { active: true }, platform: "darwin" },
+      duskDesktop: { platform: "darwin" },
       speechSynthesis: synth,
       SpeechSynthesisUtterance: FakeUtterance,
     });
+    noteHostVoice({ configured: false, ready: false });
   });
+  afterEach(() => noteHostVoice(undefined));
 
   it("resets the preparing state when nothing was ever pushed", async () => {
     const speaker = new Speaker();

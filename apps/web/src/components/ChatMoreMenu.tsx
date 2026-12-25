@@ -35,7 +35,6 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
     const timer = window.setTimeout(() => setCopyStatus(null), COPY_FEEDBACK_MS);
     return () => window.clearTimeout(timer);
   }, [copyStatus]);
-  const remoteClient = window.duskDesktop?.remoteClient?.active === true;
   const usage = usageSummary(bot, state.instances);
   const hasMessages = messages.length > 0;
   const transcript = () => formatTranscriptMarkdown({ title: bot.name, messages, botName: bot.name });
@@ -51,14 +50,14 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
     },
   ] : [];
   const phoneScreen: SidebarMenuItem[] = phoneHeader ? [
-    ...(remoteClient ? [] : [{
+    {
       key: "model",
       label: t("chat.model"),
       icon: <Cpu size={16} />,
       value: modelName,
       trailing: <UsageBars engine={selection?.instanceId} hover={false} />,
       onSelect: () => openBotSettings(dispatch, "model"),
-    } satisfies SidebarMenuItem]),
+    },
     {
       key: "computer",
       label: t("chat.computer"),
@@ -177,31 +176,6 @@ function ShareMenu({ bot, className }: { bot: Bot; className: string }) {
       renderTrigger={({ open }) => (
         <span data-panel-share className={cn(className, open && ELEVATED_OPEN)}>
           <Share size={16} aria-hidden="true" />
-        </span>
-      )}
-    />
-  );
-}
-
-/** The same menu as the remote client chat header's plain ⋯, opening on hover below the header. */
-export function ChatHeaderMenu({ bot }: { bot: Bot }): JSX.Element {
-  const { items, on } = useChatMoreItems(bot);
-  return (
-    <SidebarPopoverMenu
-      items={items}
-      ariaLabel={t("chat.more")}
-      openOnHover
-      placement="below"
-      renderTrigger={({ open }) => (
-        <span
-          data-testid="chat-more"
-          className={cn(
-            "flex size-8 items-center justify-center rounded-full transition-colors hover:bg-ink/[0.06]",
-            open || on ? "text-accent" : "text-ink-secondary hover:text-ink",
-          )}
-          title={t("chat.more")}
-        >
-          <MoreHorizontal size={18} />
         </span>
       )}
     />

@@ -54,7 +54,7 @@ function storage() {
 }
 
 const fresh = { onboarding: EMPTY_ONBOARDING };
-const LOCAL_PAGE = { duskDesktop: { platform: "darwin", remoteClient: { active: false }, workspaces: {} } };
+const LOCAL_PAGE = { duskDesktop: { platform: "darwin", app: { ownPage: true }, workspaces: {} } };
 // remote pages get only the bridge's reduced subset.
 const REMOTE_PAGE = { duskDesktop: { platform: "darwin", workspaces: {}, getCapabilities: () => ({}) } };
 beforeEach(() => {
@@ -165,11 +165,8 @@ describe("who gets the welcome flow", () => {
     expect(replay.props).toMatchObject({ replay: true });
   });
 
-  it("shows nothing to a remote client member or while a browser's session is unknown", () => {
+  it("shows nothing while a browser's session is unknown", () => {
     expect(gate(null).tree).toBeNull();
-    vi.stubGlobal("window", { duskDesktop: { remoteClient: { active: true } } });
-    expect(gate({ canSave: false }).tree).toBeNull();
-    expect(gate(LOCAL_VIEWER).tree).toBeNull();
   });
 
   it("stays closed after the admin finished it", () => {

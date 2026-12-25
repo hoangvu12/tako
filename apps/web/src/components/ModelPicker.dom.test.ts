@@ -525,10 +525,12 @@ describe("a ChatGPT plan account that can't sign in here", () => {
     await openWith("click");
     return menu()?.textContent ?? "";
   };
-  afterEach(() => { delete (window as { duskDesktop?: unknown }).duskDesktop; });
+  const own = globalThis.location;
+  const fromAnotherHost = () => vi.stubGlobal("location", new URL("https://bots.example/"));
+  afterEach(() => { vi.stubGlobal("location", own); });
 
-  it("is not offered from a desktop connected to a server, where its sign-in never completes", async () => {
-    (window as { duskDesktop?: unknown }).duskDesktop = { remoteClient: { active: true } };
+  it("is not offered on a page from another host, where its sign-in never completes", async () => {
+    fromAnotherHost();
     fixture.instances = [claude(three), plan(false)];
     expect(await menuText()).not.toContain("ChatGPT");
   });
@@ -536,7 +538,7 @@ describe("a ChatGPT plan account that can't sign in here", () => {
   it("stays where it can sign in, and anywhere once signed in", async () => {
     fixture.instances = [claude(three), plan(false)];
     expect(await menuText()).toContain("ChatGPTNeeds sign-in");
-    (window as { duskDesktop?: unknown }).duskDesktop = { remoteClient: { active: true } };
+    fromAnotherHost();
     fixture.instances = [claude(three), plan(true)];
     expect(await menuText()).toContain("GPT-6 Sol");
   });

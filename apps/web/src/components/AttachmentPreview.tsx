@@ -315,8 +315,7 @@ export function MessageFolderFiles({ folderPath, listing, message }: {
 
 const REVEALABLE_PATH = /^(?:\/(?!\/)|[a-zA-Z]:[\\/])/;
 function revealBridge(): NonNullable<Window["duskDesktop"]>["revealInFolder"] {
-  const duskDesktop = typeof window === "undefined" ? undefined : window.duskDesktop;
-  return duskDesktop?.remoteClient?.active ? undefined : duskDesktop?.revealInFolder;
+  return typeof window === "undefined" ? undefined : window.duskDesktop?.revealInFolder;
 }
 
 export function OutsideWorkspaceFile({ filePath }: { filePath: string }) {

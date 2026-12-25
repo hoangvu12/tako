@@ -56,7 +56,7 @@ test("an early window trusts only the confirmed local port on each new navigatio
   const from = main.indexOf("function rendererOrigin() {");
   const to = main.indexOf("\nfunction notifyDesktopViewer", from);
   const context = { app: { isPackaged: true }, serverReady: false, SERVER_PORT: 8799,
-    desktopRemoteAccess: null, DEV_URL: "http://localhost:5173", URL, createLocalOriginAnswer, held: [], setLocalOrigin: () => {},
+    DEV_URL: "http://localhost:5173", URL, createLocalOriginAnswer, held: [], setLocalOrigin: () => {},
     ipcMain: { on: (_channel, handler) => { context.originHandler = handler; } } };
   runInNewContext(main.slice(from, to), context);
   function bridge(origin, unavailable = false) {
