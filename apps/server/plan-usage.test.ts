@@ -914,6 +914,19 @@ describe("plan usage fetcher", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("asks Antigravity again five minutes after a failed read, and at once when its program path changes", async () => {
+    let next: AntigravityUsageRead = { kind: "failed" };
+    const antigravityUsage = vi.fn<AntigravityUsageReader>(async () => next);
+    const read = (now: number, extras: Partial<PlanAccount> = {}) => loadPlanUsage({ accounts: [account("antigravity", extras)], now,
+      fetch: async () => jsonResponse({}, 404), credentials: { read: () => ({ token: SECRET, accountId: null, expired: false }) }, antigravityUsage });
+    expect((await read(NOW)).providers[0]).toMatchObject({ ok: false });
+    next = { kind: "ok", body: AGY_USAGE_PRO };
+    expect((await read(NOW + 60_000)).providers[0]).toMatchObject({ ok: false });
+    expect((await read(NOW + 6 * 60_000)).providers[0]).toMatchObject({ ok: true, weekly: { usedPercent: 30 } });
+    next = { kind: "ok", body: AGY_USAGE_FREE };
+    expect((await read(NOW + 7 * 60_000, { cli: "/opt/agy" })).providers[0]).toMatchObject({ ok: true, weekly: { usedPercent: 0 } });
+  });
+
   it("shows no Antigravity row when its CLI cannot read usage, a sign-in prompt when signed out, and the last reading while it fails", async () => {
     const fetchImpl = vi.fn<PlanFetch>(async () => jsonResponse({}, 404));
     const credentials = { read: () => ({ token: SECRET, accountId: null, expired: false }) };

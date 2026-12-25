@@ -113,7 +113,7 @@ const PRODUCT_NAME: Record<PlanDriver, string> = {
 
 const rateLimitCooldowns = new Map<string, { until: number; streak: number }>();
 const lastGoodRows = new Map<string, PlanProviderRow>();
-const antigravityReadings = new Map<string, { at: number; row: PlanProviderRow | null }>();
+const antigravityReadings = new Map<string, { until: number; row: PlanProviderRow | null }>();
 let defaultAntigravityUsage: AntigravityUsageReader | null = null;
 const cursorPlanInfoCache = new Map<string, Record<string, unknown>>();
 const inFlightReports = new Map<string, Promise<PlanUsageReport>>();
@@ -599,9 +599,9 @@ async function fetchGrok(
 
 /** No sign-in token passes through Tako: the CLI reads and renews the profile's own sign-in. */
 async function fetchAntigravity(account: PlanAccount, now: number, deps: PlanUsageDeps): Promise<PlanProviderRow | null> {
-  const loginKey = createHash("sha256").update(`antigravity\0${account.id}`).digest("hex");
+  const loginKey = createHash("sha256").update(`antigravity\0${planUsageCacheKey([account])}`).digest("hex");
   const recent = antigravityReadings.get(loginKey);
-  if (!deps.refresh && recent && now - recent.at < ANTIGRAVITY_USAGE_CACHE_MS) {
+  if (!deps.refresh && recent && now < recent.until) {
     return recent.row ? { ...recent.row, id: account.id, name: account.name } : null;
   }
   const cachedRowOr = (fallback: PlanProviderRow): PlanProviderRow => {
@@ -633,7 +633,8 @@ async function fetchAntigravity(account: PlanAccount, now: number, deps: PlanUsa
   } else {
     row = cachedRowOr(errorRow(account, couldNotReach("antigravity")));
   }
-  antigravityReadings.set(loginKey, { at: now, row });
+  const answered = read.kind !== "failed" && read.kind !== "rate-limited";
+  antigravityReadings.set(loginKey, { until: now + (answered ? ANTIGRAVITY_USAGE_CACHE_MS : RATE_LIMIT_DEFAULT_MS), row });
   return row;
 }
 
