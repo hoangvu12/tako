@@ -31,17 +31,22 @@ function script(server: LinkedServer, bot: Bot, words: string, reply: string, st
   writeFileSync(server.planPath, JSON.stringify(plan));
 }
 
-async function tell(server: LinkedServer, bot: Bot, words: string, reply: string, steps: Step[] = []): Promise<string[]> {
-  script(server, bot, words, reply, steps);
-  expect((await api(server, "POST", `bots/${bot.id}/messages`, { text: words })).status).toBeLessThan(300);
+async function turnsOn(server: LinkedServer, words: string): Promise<string[]> {
   const evidence = `${server.planPath}.evidence.jsonl`;
   const taken = await vi.waitFor(() => {
     const turn = existsSync(evidence) ? readFileSync(evidence, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as Turn).find(({ planKey }) => planKey === words) : undefined;
-    if (!turn) throw new Error(`${bot.name} has not taken the turn "${words}"`);
+    if (!turn) throw new Error(`no turn "${words}" yet`);
     return turn;
   }, POLL);
-  await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", server.url]);
   return taken.evidence.flatMap(({ step, response }) => (step && response?.result ? [response.result.content.map(({ text }) => text).join("\n")] : []));
+}
+
+async function tell(server: LinkedServer, bot: Bot, words: string, reply: string, steps: Step[] = []): Promise<string[]> {
+  script(server, bot, words, reply, steps);
+  expect((await api(server, "POST", `bots/${bot.id}/messages`, { text: words })).status).toBeLessThan(300);
+  const said = await turnsOn(server, words);
+  await runControlDusk(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", server.url]);
+  return said;
 }
 
 beforeAll(async () => {
@@ -101,3 +106,41 @@ it("lists and marks read a notification of a bot on another device", async () =>
   expect(marked).toContain("Marked 1 read");
   expect((await there()).find((entry) => entry.id === id)?.read).toBe(true);
 }, 120_000);
+
+it("starts a thread on another device with the skill, the folder and the task it was given, and says which tool server stayed behind", async () => {
+  const text = "---\nname: packing-list\ndescription: Packs a bag the way this person does.\n---\nRoll the shirts first.\n";
+  expect((await api(home, "POST", `bots/${helper.id}/skill-template`, { name: "packing-list", description: "Packs a bag the way this person does.", source: "test", text, enabled: true })).status).toBe(201);
+  expect((await api(home, "POST", "mcp/servers", { name: "desknotes", command: process.execPath, args: ["--version"] })).status).toBe(201);
+  const { project } = await api(home, "POST", `bots/${planner.id}/projects`, { name: "Trips" });
+  script(laptop, planner, "PACK-THE-BAG", "Packed.", [{ tool: "read_skill", arguments: { name: "packing-list" } }]);
+  script(home, planner, "#Pack finished", "It is packed.");
+  const start = { title: "Pack", message: "PACK-THE-BAG", device: "laptop-c" };
+  const [, started] = await tell(home, planner, "Pack on the laptop", "On it.", [
+    { tool: "create_tracked_tasks", arguments: { tasks: [{ title: "Pack for Lisbon" }] } },
+    { tool: "start_thread", arguments: { ...start, skills: ["packing-list"], folder: "Trips", task_id: "PLA-1", mcp_servers: ["desknotes"] } },
+  ]);
+  const threadId = /thread id: ([\w-]+)/.exec(started!)![1]!;
+  expect(started).toContain("Task PLA-1.");
+  expect(started).toMatch(/desknotes: not on that thread/);
+
+  expect((await turnsOn(laptop, "PACK-THE-BAG"))[0]).toContain("Roll the shirts first.");
+  await expect.poll(async () => (await api(home, "GET", "tracked-tasks")).tasks.find((task: { key: string }) => task.key === "PLA-1"), POLL)
+    .toMatchObject({ title: "Pack for Lisbon", status: "review", workerThreadId: threadId });
+  const folderOfThread = async () => ((await api(home, "GET", "bots?messages=0")).bots.find((bot: Bot) => bot.id === planner.id).tasks as Array<{ threadId: string; projectId?: string }>)
+    .find((task) => task.threadId === threadId)?.projectId;
+  await expect.poll(folderOfThread, POLL).toBe(project.id);
+  const { project: later } = await api(home, "POST", `bots/${planner.id}/projects`, { name: "Later" });
+  expect(await api(home, "PATCH", `bots/${planner.id}/tasks/${threadId}`, { projectId: later.id, title: "Pack light" })).toMatchObject({ status: 200, task: { projectId: later.id, title: "Pack light" } });
+  await expect.poll(folderOfThread, POLL).toBe(later.id);
+
+  const [again, noSkill, noFolder, plain] = await tell(home, planner, "Pack it once more", "Asked.", [
+    { tool: "start_thread", arguments: { ...start, task_id: "PLA-1" } },
+    { tool: "start_thread", arguments: { ...start, skills: ["no-such-skill"] }, expectError: true },
+    { tool: "start_thread", arguments: { ...start, folder: "Nowhere" }, expectError: true },
+    { tool: "start_thread", arguments: { ...start, plain: true, skills: ["packing-list"] }, expectError: true },
+  ]);
+  expect(again).toContain(`already has thread #Pack light [thread id: ${threadId}]`);
+  expect(noSkill).toContain("no skill named no-such-skill");
+  expect(noFolder).toContain('no folder named "Nowhere", the folders are: Trips, Later');
+  expect(plain).toContain("leave skills and mcp_servers out");
+}, 180_000);

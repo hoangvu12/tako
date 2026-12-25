@@ -10,9 +10,11 @@ import { THREADS_USE, type ThreadsUse } from "../../../packages/shared/wire.ts";
 import { botScope, userScope } from "../memory-library.ts";
 import { memoryProjection, memoryRecall, memoryUpdate, type MemoryTurn } from "../memory-library-tools.ts";
 import type { WriteTrust } from "../memory-trust.ts";
+import { threadSkillsBlock, type AppSkillsHost } from "../host/app-skills.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { botPersona } from "../system-prompt.ts";
+import { threadSkills } from "../thread-picks.ts";
 
 const SKILLS_MAX_CHARS = 16_000;
 
@@ -40,29 +42,35 @@ const recallForPersona = linkRoute("remote-persona-recall",
   z.object({ text: z.string(), isError: z.literal(true).optional() }));
 
 const readPersona = linkRoute("remote-persona-read",
-  z.object({ botId: z.string().min(1) }),
+  z.object({ botId: z.string().min(1), threadId: z.string().min(1) }),
   z.object({
     name: z.string(), persona: z.string(), soul: z.string(), memory: z.string(), skills: z.array(z.object({ name: z.string(), text: z.string() })),
+    threadSkills: z.array(z.object({ name: z.string(), description: z.string() })),
     mcp: z.record(z.string(), z.object({ type: z.enum(["http", "sse"]), url: z.string(), headers: z.record(z.string(), z.string()) })),
     mcpServersOff: z.array(z.string()).default([]), threadsUse: z.enum(THREADS_USE).optional(), apps: botApps, toolScope: remoteScope.nullable().optional(),
   }));
 
+const readForThread = linkRoute("remote-persona-skill",
+  z.object({ botId: z.string().min(1), threadId: z.string().min(1), name: z.string().min(1), file: z.string().optional() }),
+  z.object({ text: z.string(), isError: z.literal(true).optional() }));
+
 export type PersonaRead = Promise<z.output<typeof readPersona.output>>;
 type ReadPersona = Omit<z.output<typeof readPersona.output>, "apps" | "toolScope">;
-export interface TurnPersona { name?: string; persona: string; soul: string; memory: string; skills: string; mcp: Record<string, RemoteMcpSpec>; mcpServersOff?: string[]; threadsUse?: ThreadsUse }
+type SkillRequest = { name?: string; file?: string; query?: string };
+export interface TurnPersona { name?: string; persona: string; soul: string; memory: string; skills: string; threadSkills: string; threadSkillNames: string[]; mcp: Record<string, RemoteMcpSpec>; mcpServersOff?: string[]; threadsUse?: ThreadsUse }
 
 export interface PersonasDeps {
   link: DeviceLink;
   store: Pick<Store, "ownBot">;
   ownerNow(botId: string): string | undefined;
   movedOut: Pick<MovedOutEntries, "get">;
-  skills: { listBotSkills(bot: BotRecord): Array<{ name: string; enabled: boolean }>; readBotSkillFile(bot: BotRecord, name: string): string | null };
-  mcp(bot: BotRecord): Promise<Record<string, McpServerSpec>>;
+  skills: { listBotSkills(bot: BotRecord): Array<{ name: string; enabled: boolean }>; readBotSkillFile(bot: BotRecord, name: string): string | null } & Pick<AppSkillsHost, "namedSkills" | "readSkillTool">;
+  mcp(bot: BotRecord, threadId: string): Promise<Record<string, McpServerSpec>>;
   drainQueue(): void;
 }
 
 export const UNKNOWN_LIMITS: BotLimits = { apps: { composio: false }, toolScope: { allow: ["native:*"] } };
-const PLAIN: TurnPersona = { persona: "You run one task another device sent here.", soul: "", memory: "", skills: "", mcp: {}, threadsUse: "bot" };
+const PLAIN: TurnPersona = { persona: "You run one task another device sent here.", soul: "", memory: "", skills: "", threadSkills: "", threadSkillNames: [], mcp: {}, threadsUse: "bot" };
 
 const statusOf = (result: Record<string, unknown>) => result.ok === true ? 200 : 400;
 const hostedTurn = (bot: Pick<BotRecord, "id" | "name">, trust: WriteTrust): MemoryTurn =>
@@ -72,7 +80,7 @@ const outOfReach = (error: unknown) => error instanceof DeviceLinkError && (erro
 
 interface CarriedThread { bot?: HostedBot; plain?: boolean; kept?: true; learn(limits: Partial<BotLimits>): void }
 
-export function createPersonas({ link, store, ownerNow, movedOut, skills, mcp, drainQueue }: PersonasDeps, hosted: (threadId: string) => CarriedThread | undefined) {
+export function createPersonas({ link, store, ownerNow, movedOut, skills, mcp, drainQueue }: PersonasDeps, hosted: (threadId: string) => CarriedThread | undefined, startedFrom: (threadId: string) => string | undefined) {
   const deviceName = (id: string) => link.devices().find((device) => device.id === id)?.name ?? id;
   const away = (id: string) => whyNotOnline(link.devices().find((device) => device.id === id) ?? { name: id }).replace(/\.$/, "");
   const ownerOf = (bot: HostedBot) => ownerNow(bot.botId) ?? bot.ownerDeviceId;
@@ -107,7 +115,16 @@ export function createPersonas({ link, store, ownerNow, movedOut, skills, mcp, d
     return memoryRecall(hostedTurn(bot, { from: "person" }), ask);
   });
 
-  link.handle(readPersona, async ({ botId }) => {
+  const openedIn = (bot: BotRecord, threadId: string) => startedFrom(threadId) ?? bot.threadId;
+
+  link.handle(readForThread, async ({ botId, threadId, name, file }) => {
+    const bot = ownBot(botId), named = threadSkills(bot.id, threadId);
+    if (!named.includes(name)) throw new DeviceLinkError(404, `That thread was not opened with a skill named "${name}".`);
+    const read = await skills.readSkillTool(bot, openedIn(bot, threadId), { name, file }, named);
+    return read.isError || file ? read : { text: `${read.text}\n\nThat folder is on ${link.name}, not on the device you run on: open a page with read_skill and file, and run a script it names there with run_command.` };
+  });
+
+  link.handle(readPersona, async ({ botId, threadId }) => {
     const bot = ownBot(botId);
     let room = SKILLS_MAX_CHARS;
     const enabled = skills.listBotSkills(bot).filter((skill) => skill.enabled).flatMap((skill) => {
@@ -116,17 +133,19 @@ export function createPersonas({ link, store, ownerNow, movedOut, skills, mcp, d
       room -= text.length;
       return [{ name: skill.name, text }];
     });
+    const inPrompt = new Set(bot.threadsUse === "bot" ? enabled.map((skill) => skill.name) : []);
     return {
+      threadSkills: skills.namedSkills(bot, openedIn(bot, threadId), threadSkills(bot.id, threadId)).filter((skill) => !inPrompt.has(skill.name)),
       name: bot.name, persona: botPersona(bot), soul: bot.soul ?? "", memory: bot.memoryEnabled === false ? "" : memoryProjection(hostedTurn(bot, { from: "person" }), { tools: true }), skills: enabled,
-      mcp: Object.fromEntries(Object.entries(await mcp(bot)).filter((entry): entry is [string, RemoteMcpSpec] => "url" in entry[1])),
+      mcp: Object.fromEntries(Object.entries(await mcp(bot, threadId)).filter((entry): entry is [string, RemoteMcpSpec] => "url" in entry[1])),
       mcpServersOff: bot.mcpServersOff ?? [], threadsUse: bot.threadsUse,
       apps: appsOf(bot), toolScope: bot.toolScope ?? null,
     };
   });
 
-  function shown(owner: string, { name, persona, soul, memory, skills: enabled, mcp, mcpServersOff, threadsUse }: ReadPersona): TurnPersona {
+  function shown(owner: string, { name, persona, soul, memory, skills: enabled, threadSkills: named, mcp, mcpServersOff, threadsUse }: ReadPersona): TurnPersona {
     return {
-      name, mcp, mcpServersOff, threadsUse,
+      name, mcp, mcpServersOff, threadsUse, threadSkills: threadSkillsBlock(named.map((skill) => ({ ...skill, uses: 0 }))), threadSkillNames: named.map((skill) => skill.name),
       persona: `${persona} This thread runs on this device for you; you live on ${owner}.`,
       soul,
       memory: memory ? `${memory}\n\nYour memory lives on ${owner}: when it is offline, memory_update reports a fact as not saved, so put it in your result instead.` : "",
@@ -139,21 +158,21 @@ export function createPersonas({ link, store, ownerNow, movedOut, skills, mcp, d
     return Object.assign(new Error(`the bot's instructions and memory can't be read: ${why}`), { status: 409 });
   };
 
-  const readNow = (bot: HostedBot): PersonaRead => link.call(ownerOf(bot), readPersona, { botId: bot.botId });
+  const readNow = (bot: HostedBot, threadId: string): PersonaRead => link.call(ownerOf(bot), readPersona, { botId: bot.botId, threadId });
 
-  async function tryRead(bot: HostedBot): Promise<{ personaRead: PersonaRead; tryLater: boolean }> {
-    const personaRead = readNow(bot);
+  async function tryRead(bot: HostedBot, threadId: string): Promise<{ personaRead: PersonaRead; tryLater: boolean }> {
+    const personaRead = readNow(bot, threadId);
     return { personaRead, tryLater: await personaRead.then(() => false, outOfReach) };
   }
 
   async function readToOpen(threadId: string) {
     const bot = livesElsewhere(threadId);
-    return bot && tryRead(bot);
+    return bot && tryRead(bot, threadId);
   }
 
   async function readForQueue(threadId: string, bot: HostedBot): Promise<void> {
     reading.add(threadId);
-    const { personaRead, tryLater } = await tryRead(bot);
+    const { personaRead, tryLater } = await tryRead(bot, threadId);
     reading.delete(threadId);
     if (tryLater) return;
     readAhead.set(threadId, personaRead);
@@ -187,7 +206,7 @@ export function createPersonas({ link, store, ownerNow, movedOut, skills, mcp, d
     if (!record?.bot || record.plain) return;
     const owner = ownerOf(record.bot);
     try {
-      const { apps, toolScope, ...persona } = await (ahead ?? readNow(record.bot));
+      const { apps, toolScope, ...persona } = await (ahead ?? readNow(record.bot, threadId));
       thisTurn.set(threadId, shown(deviceName(owner), persona));
       record.learn({ apps, ...(toolScope === undefined ? {} : { toolScope: toolScope ?? undefined }) });
     } catch (error) {
@@ -202,6 +221,18 @@ export function createPersonas({ link, store, ownerNow, movedOut, skills, mcp, d
     const record = hosted(threadId);
     if (!record?.bot) return undefined;
     return record.plain ? PLAIN : thisTurn.get(threadId);
+  }
+
+  async function readThreadSkill(threadId: string, { name, file }: SkillRequest): Promise<{ text: string; isError?: true } | undefined> {
+    const record = hosted(threadId);
+    if (!record?.bot || !name || !of(threadId)?.threadSkillNames.includes(name)) return undefined;
+    const ownerId = ownerOf(record.bot);
+    try {
+      return await link.call(ownerId, readForThread, { botId: record.bot.botId, threadId, name, file });
+    } catch (error) {
+      if (!(error instanceof DeviceLinkError)) throw error;
+      return { text: `The skill "${name}" lives on ${deviceName(ownerId)} and can't be read now: ${outOfReach(error) ? away(ownerId) : error.message}`, isError: true };
+    }
   }
 
   const memoryRoutes = (scope: { threadId: string; trust(): WriteTrust; readBody(): Promise<Record<string, unknown>> }): RouteHandler =>
@@ -227,5 +258,5 @@ export function createPersonas({ link, store, ownerNow, movedOut, skills, mcp, d
       }
     };
 
-  return { readToOpen, queueWaitsForRead, readAhead: (threadId: string) => readAhead.get(threadId), ownerOffline, assertOwnerOnline, read, of, memoryRoutes };
+  return { readToOpen, queueWaitsForRead, readAhead: (threadId: string) => readAhead.get(threadId), ownerOffline, assertOwnerOnline, read, of, readThreadSkill, memoryRoutes };
 }
