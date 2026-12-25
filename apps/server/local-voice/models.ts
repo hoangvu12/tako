@@ -46,7 +46,6 @@ export const MODEL_FILES: readonly ModelFile[] = [
 
 export const TOTAL_BYTES = MODEL_FILES.reduce((sum, file) => sum + file.bytes, 0);
 
-/** The multilingual hearing model: only fetched when the person picks it. */
 export const PARAKEET_FILES: readonly ModelFile[] = [
   { path: "parakeet/nemo128.onnx", url: `${PARAKEET}/nemo128.onnx`, bytes: 139764, sha256: "a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f" },
   { path: "parakeet/vocab.txt", url: `${PARAKEET}/vocab.txt`, bytes: 93939, sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d" },
@@ -147,7 +146,6 @@ export class ModelStore {
     }, 0);
   }
 
-  /** Starts or joins the download; resolves when every file is present and verified. */
   ensure(): Promise<void> {
     if (this.status().phase === "ready") return Promise.resolve();
     this.running ??= this.download().finally(() => {
