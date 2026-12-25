@@ -16,31 +16,13 @@ import type { RequestAuth } from "../request-auth.ts";
 import { SECRET_VALUE_MAX_BYTES } from "../secret-vault.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
-/** Whose a conversation is, for who may type a secret into its card. */
-export interface SecretAnswerContext {
-  /** Other people sign in here too (a Team Cloud, or a server with members). */
-  shared: boolean;
-  /** The person the conversation belongs to, when it names one. */
-  owner: string | null;
-  /** The person this session is. */
-  person: string | null;
-}
-
-/** Stricter than an ordinary card: only the conversation's own person, never another member or an admin on their behalf. */
-export function secretAnswerRefusal(auth: RequestAuth, context: SecretAnswerContext): string | null {
-  if (auth.kind === "loopback") return auth.trust === "service" ? "A local service cannot enter a secret. Enter it in Tako." : null;
-  const admin = auth.scopes.includes("admin");
-  if (!context.shared) return null;
-  if (context.owner) return context.owner === context.person ? null : "Only the person this conversation belongs to can enter this secret.";
-  return admin ? null : "Only a workspace admin can enter this secret.";
+export function secretAnswerRefusal(auth: RequestAuth): string | null {
+  return auth.kind === "loopback" && auth.trust === "service" ? "A local service cannot enter a secret. Enter it in Tako." : null;
 }
 
 export interface SecretCardRouteDeps {
   cards: SecretCards;
   phoneSecretSubmissions: Pick<PhoneSecretSubmissionRegistry, "has">;
-  /** A member reaches a card only in a thread shown to them. */
-  threadVisible(auth: RequestAuth, threadId: string): boolean;
-  answerContext(auth: RequestAuth, threadId: string): SecretAnswerContext;
   backup: Pick<ChatBackup, "start" | "cancel">;
 }
 
@@ -57,8 +39,8 @@ export function createSecretCardRoutes(deps: SecretCardRouteDeps): RouteHandler 
       const raw = await readBody(req, SECRET_VALUE_MAX_BYTES * 4);
       const fields = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
       const threadId = String(fields.threadId ?? "");
-      if (!deps.threadVisible(auth, threadId) || !secretMessage(m[1]!, threadId, m[2]!)) return json(res, 404, { error: "no such credential request" });
-      const refusal = secretAnswerRefusal(auth, deps.answerContext(auth, threadId));
+      if (!secretMessage(m[1]!, threadId, m[2]!)) return json(res, 404, { error: "no such credential request" });
+      const refusal = secretAnswerRefusal(auth);
       if (refusal) return json(res, 403, { error: refusal });
       if (fields.prepare === true) return json(res, 200, { sealKey: deps.cards.sealKey() });
       const remember = fields.remember === true;
@@ -106,7 +88,7 @@ export function createSecretCardRoutes(deps: SecretCardRouteDeps): RouteHandler 
         return json(res, 400, { error: "The encrypted credential request is invalid" });
       }
       if (parsed.data.target === CUSTOM_SECRET_TARGET) {
-        const refusal = secretAnswerRefusal(auth, deps.answerContext(auth, parsed.data.threadId));
+        const refusal = secretAnswerRefusal(auth);
         if (refusal) return json(res, 403, { error: refusal });
       }
       const state = await provideSecretFromPhone({

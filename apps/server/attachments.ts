@@ -23,13 +23,12 @@ export const ATTACHMENTS_DIR = join(DATA_DIR, "attachments");
 export const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 
 export const DEFAULT_ATTACHMENTS_MAX_BYTES = 512 * 1024 * 1024;
-export const TEAM_ATTACHMENTS_MAX_BYTES = 8 * 1024 * 1024 * 1024;
 
 export function attachmentsMaxBytes(env: NodeJS.ProcessEnv = process.env): number {
   const raw = env.DUSK_ATTACHMENTS_MAX_BYTES?.trim();
   const parsed = raw ? Number(raw) : NaN;
   if (Number.isSafeInteger(parsed) && parsed > 0) return parsed;
-  return env.DUSK_CLOUD_ROLE === "team" ? TEAM_ATTACHMENTS_MAX_BYTES : DEFAULT_ATTACHMENTS_MAX_BYTES;
+  return DEFAULT_ATTACHMENTS_MAX_BYTES;
 }
 
 /** Never evict: prompts refer to attachment paths, so at this ceiling a new upload gets an explicit 507. */

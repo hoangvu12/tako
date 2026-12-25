@@ -6,8 +6,7 @@ import { offlineState, whyNotOnline, type DeviceLink } from "../device-link/link
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
 import { indexRead, type BotRow } from "../home-index/rows.ts";
 import type { Teammate } from "../teammates/teammates.ts";
-import { hasAuthority, peerAllowed, peerStatus, reachablePeers, resolveTeammate, type LookedAfterBy, type PeerStatus, type RosterMember } from "../peer-roster.ts";
-import { chiefLevel } from "../chief-level.ts";
+import { peerStatus, reachablePeers, resolveTeammate, type PeerStatus, type RosterMember } from "../peer-roster.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { BotRecord } from "../store.ts";
 
@@ -21,8 +20,8 @@ const MANAGED_BOT_FIELDS = [
 ] as const;
 
 const now = z.object({
-  id: z.string(), name: z.string(), title: z.string().optional(), hidden: z.boolean().optional(), visibility: z.unknown().optional(), section: z.string().optional(),
-  defaultBot: z.object({ person: z.string().optional() }).optional(), chiefOfStaff: z.boolean().optional(),
+  id: z.string(), name: z.string(), title: z.string().optional(), hidden: z.boolean().optional(), section: z.string().optional(),
+  defaultBot: z.object({}).optional(), chiefOfStaff: z.boolean().optional(),
   status: z.enum(["available", "working", "waiting-on-user", "not-responding", "unavailable"]), threads: z.number(), since: z.number().optional(), thread: z.string().optional(),
   model: z.string().optional(), runsCommands: z.boolean(),
 });
@@ -68,8 +67,8 @@ function nowOf(bot: BotRecord, runsCommands: boolean): Now {
   const since = status === "working" ? (started.length ? Math.min(...started) : undefined) : status === "waiting-on-user" ? waiting?.updatedAt : status === "available" && lastActive ? lastActive : undefined;
   const thread = status === "working" ? busy[0]?.title : status === "waiting-on-user" ? waiting?.title : undefined;
   return {
-    id: bot.id, name: bot.name, ...(bot.title ? { title: bot.title } : {}), ...(bot.hidden ? { hidden: true } : {}), visibility: bot.visibility, ...(bot.section ? { section: bot.section } : {}),
-    ...(bot.defaultBot ? { defaultBot: bot.defaultBot } : {}), ...(bot.chiefOfStaff ? { chiefOfStaff: true } : {}),
+    id: bot.id, name: bot.name, ...(bot.title ? { title: bot.title } : {}), ...(bot.hidden ? { hidden: true } : {}), ...(bot.section ? { section: bot.section } : {}),
+    ...(bot.defaultBot ? { defaultBot: {} } : {}), ...(bot.chiefOfStaff ? { chiefOfStaff: true } : {}),
     status, threads: busy.length, ...(since !== undefined ? { since } : {}), ...(thread ? { thread } : {}), model: bot.modelSelection.model, runsCommands,
   };
 }
@@ -161,7 +160,7 @@ export function createBotDirectory(deps: BotDirectoryDeps) {
       const device = deviceName(row.owner, view.devices.find((one) => one.id === row.owner)?.name);
       const listed = typeof read === "object" ? read.find((one) => one.id === row.id) : undefined;
       return {
-        id: row.id, owner: row.owner, device, name: text(row.name) ?? row.id, title: text(row.title), hidden: row.hidden === true, section: text(row.section), visibility: row.visibility,
+        id: row.id, owner: row.owner, device, name: text(row.name) ?? row.id, title: text(row.title), hidden: row.hidden === true, section: text(row.section),
         defaultBot: row.defaultBot as Member["defaultBot"], ...(listed ? { now: listed, chiefOfStaff: listed.chiefOfStaff } : {}),
         ...(typeof read === "string" ? { offline: read } : read && !listed ? { offline: `not listed on ${device} now` } : {}),
       };
@@ -176,18 +175,17 @@ export function createBotDirectory(deps: BotDirectoryDeps) {
     return { members: [...members, ...deps.lastKnown().filter((bot) => !members.some((one) => one.id === bot.id))], ...rest };
   }
 
-  function named(from: BotRecord, members: readonly Member[], raw: string): Member | string {
-    const sameAudience = (bot: Member) => peerAllowed({ visibility: from.visibility }, bot);
+  function named(members: readonly Member[], raw: string): Member | string {
     const byId = members.find((bot) => bot.id === raw);
-    if (byId) return sameAudience(byId) ? byId : `@${byId.name} is seen by different people than you, so read it in its own settings.`;
-    const matches = members.filter((bot) => sameAudience(bot) && bot.name.trim().toLowerCase() === raw.toLowerCase());
+    if (byId) return byId;
+    const matches = members.filter((bot) => bot.name.trim().toLowerCase() === raw.toLowerCase());
     if (matches.length === 1) return matches[0]!;
     return matches.length ? `${matches.length} bots are named "${raw}": pass the id from list_bots.` : `No bot "${raw}": pass an id from list_bots.`;
   }
 
   async function getBot(from: BotRecord, raw: string | undefined): Promise<{ status: number; text: string }> {
     const wanted = raw?.trim();
-    const target = !wanted || wanted === from.id ? { ...from, owner: link.id, device: link.name } : named(from, (await directory(false)).members, wanted);
+    const target = !wanted || wanted === from.id ? { ...from, owner: link.id, device: link.name } : named((await directory(false)).members, wanted);
     if (typeof target === "string") return { status: 404, text: target };
     const local = target.owner === link.id ? deps.bots().find((bot) => bot.id === target.id) : undefined;
     if (local) return { status: 200, text: detailText(target, await localDetail(local)) };
@@ -202,10 +200,10 @@ export function createBotDirectory(deps: BotDirectoryDeps) {
   }
 
   return {
-    async resolver(from: RosterMember, lookedAfterBy: LookedAfterBy) {
+    async resolver(from: RosterMember) {
       const { members } = await everyBot(), known = deps.lastKnown();
       return (raw: string): { id: string } | { error: string } => {
-        const resolved = resolveTeammate(members, from, raw, lookedAfterBy);
+        const resolved = resolveTeammate(members, from, raw);
         if ("error" in resolved) return resolved;
         const member = members.find((bot) => bot.id === resolved.id)!;
         if (member.owner === link.id || known.some((bot) => bot.id === member.id)) return resolved;
@@ -226,7 +224,6 @@ export function createBotDirectory(deps: BotDirectoryDeps) {
           const { id, name, title, section, device, owner, now: at, offline, chiefOfStaff } = member;
           return {
             id, name, ...(title ? { title } : {}), ...(section ? { section } : {}), device, online: owner === link.id || offline === undefined, ...(chiefOfStaff ? { chiefOfStaff: true } : {}),
-            ...(chiefLevel(from) && !hasAuthority(from, member) ? { othersTeam: true } : {}),
             state: at ? stateText(at) : offline, ...(at ? { status: at.status, busy: at.status === "working", model: at.model, runsCommands: at.runsCommands } : {}),
           };
         });

@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { TeamSetupError, TeamSetupRequestService } from "./team-setup-requests.ts";
-import { hasTeamAuthority } from "./peer-roster.ts";
 import type { BotRecord, OptionCardData } from "./store.ts";
 import type { TeamSetupRequest, TeamSetupResult } from "../../packages/shared/team-setup.ts";
 import type { DirectApply } from "./direct-apply.ts";
@@ -47,7 +46,7 @@ function harness(caps?: Record<string, { driverKind: string; agentsMcp: boolean 
   const targetBusy = vi.fn((id: string, _sourceThreadId?: string) => Boolean(store.bot(id)?.busy));
   const validateChange = vi.fn();
   const canPersist = vi.fn((): { ok: true } | { ok: false; status: number; error: string } => ({ ok: true }));
-  const service = new TeamSetupRequestService({ store, teams: () => teams, maxBots: 100, hasTeamAuthority,
+  const service = new TeamSetupRequestService({ store, teams: () => teams, maxBots: 100,
     canPersist, ownsThread: () => sourceExists, targetBusy, deleteBot, autoApply, validateChange, newBotDefaults: () => ({}),
     validateModel: (selection, current) => {
       if (!({ claude: ["sonnet", "opus"], codex: ["gpt-fixture"] }[selection.instanceId]?.includes(selection.model))) return "Model is not in the current catalog";
@@ -647,13 +646,6 @@ describe("Dusk's Chief-level team setup", () => {
       expect(() => h.service.propose({ botId: maus.id, threadId: maus.threadId,
         plan: plan([{ action: "update", botId: target, fields: { chiefOfStaff: target !== h.chief.id } }]) })).toThrow(/Only the Chief of Staff changes who the Chief is/);
     }
-  });
-
-  it("refuses a Team Cloud User's Dusk, which holds no more than its member", () => {
-    const h = harness();
-    const maus = h.bot("Maus", { defaultBot: { person: "user@example.com" } });
-    expect(() => h.service.propose({ botId: maus.id, threadId: maus.threadId, plan: plan([specialist("Scout", "Work")]) }))
-      .toThrow(/Only an active Chief of Staff can propose team setup/);
   });
 
   it("never lets a Chief delete Dusk", () => {

@@ -42,7 +42,7 @@ function wear(name: SyncedUiPref, value: string | null): void {
 }
 
 let off = false;
-/** A place that keeps no person's preferences (a Team Cloud, a phone's link), or a computer whose bots moved away. */
+/** A place that keeps no person's preferences (a phone's link), or a computer whose bots moved away. */
 export const keepsNone = (error: unknown): boolean => {
   const { status, body } = error as { status?: number; body?: { code?: unknown } };
   return status === 403 || status === 404 || (status === 409 && body?.code === "moved");

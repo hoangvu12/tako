@@ -16,14 +16,12 @@ export function contextBefore(messages: readonly Message[]): Message[] {
 }
 
 export function useAskContext(row: Pick<InboxRow, "id" | "origin">): Message[] {
-  const threadId = row.origin?.threadId;
-  const messageId = row.origin?.messageId;
+  const { threadId, messageId } = row.origin;
   const [context, setContext] = useState<{ key: string; messages: Message[] } | null>(null);
-  const key = threadId && messageId ? `${threadId}:${messageId}` : "";
+  const key = `${threadId}:${messageId}`;
   useEffect(() => {
-    if (!key) return;
     let live = true;
-    void api<{ messages?: Message[] }>(`/api/threads/${threadId}/messages?limit=${CONTEXT_PAGE}&before=${encodeURIComponent(messageId!)}`, { background: true })
+    void api<{ messages?: Message[] }>(`/api/threads/${threadId}/messages?limit=${CONTEXT_PAGE}&before=${encodeURIComponent(messageId)}`, { background: true })
       .then((page) => { if (live) setContext({ key, messages: contextBefore(page?.messages ?? []) }); })
       .catch(() => { if (live) setContext({ key, messages: [] }); });
     return () => { live = false; };

@@ -20,17 +20,17 @@ const sonnet: ModelSelection = { instanceId: "claude", model: "claude-sonnet-5" 
 const servers: Server[] = [];
 const OWNER: RequestAuth = { kind: "loopback", scopes: ["admin", "client"] };
 const BOT_SHELL: RequestAuth = { kind: "loopback", scopes: ["client"], trust: "service" };
-const session = (email: string, admin = false) =>
-  ({ kind: "session", via: "cookie", scopes: admin ? ["admin", "client"] : ["client"], session: { email } }) as unknown as RequestAuth;
+const session = (admin: boolean) =>
+  ({ kind: "session", via: "cookie", scopes: admin ? ["admin", "client"] : ["client"], session: { id: "s1" } }) as unknown as RequestAuth;
 
 beforeEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
 });
 
-async function fixture(person?: string) {
+async function fixture() {
   const store = new Store(() => sonnet);
-  const maus = createDefaultBot(store, person ? { person } : {});
+  const maus = createDefaultBot(store);
   const routines = [{ botId: maus.id, enabled: true }, { botId: maus.id, enabled: false }, { botId: "elsewhere", enabled: true }];
   const deps = { store, routines: () => ({ listRoutines: () => routines }) } as unknown as BotMessageRouteDeps;
   const routes = [createBotMessageRoutes(deps)];
@@ -91,15 +91,12 @@ describe("Dusk's follow-up", () => {
     expect(written.body.message?.helperFollowup).toBeTruthy();
   });
 
-  it("is Dusk's own person's only: never a bot's shell, nor another signed-in person", async () => {
+  it("needs full access: never a bot's shell, nor a chat-only device", async () => {
     const place = await fixture();
     expect((await place.post({ ai: "own" }, BOT_SHELL)).status).toBe(403);
-    expect((await place.post({ ai: "own" }, session("someone@example.com"))).status).toBe(403);
+    expect((await place.post({ ai: "own" }, session(false))).status).toBe(403);
     expect(place.store.messagesFor(place.maus.threadId)).toHaveLength(1);
-
-    const team = await fixture("ada@example.com");
-    expect((await team.post({ ai: "own" }, session("bob@example.com", true))).status, "not even an admin").toBe(403);
-    expect((await team.post({ ai: "own" }, session("Ada@Example.com"))).status).toBe(201);
+    expect((await place.post({ ai: "own" }, session(true))).status).toBe(201);
   });
 
   it("asks the person to sign in to an AI when none answers yet", async () => {

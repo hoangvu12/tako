@@ -26,7 +26,6 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 
 const { BotContextMenu } = await import("./Sidebar");
-const { setTeamPeople } = await import("@/state/team-people");
 const bot: Bot = {
   id: "dumpling", threadId: "Thread", name: "Dumpling", title: "", description: "", notifications: true,
   color: "green", unread: false, messages: [], modelSelection: { instanceId: "test", model: "test" },
@@ -44,7 +43,7 @@ beforeEach(() => {
     removeEventListener: (name: string) => listeners.delete(name),
   });
 });
-afterEach(() => { vi.unstubAllGlobals(); setTeamPeople(null); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 function render(x = 990, y = 795) {
   return renderToStaticMarkup(createElement(BotContextMenu, {

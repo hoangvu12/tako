@@ -9,7 +9,6 @@ vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => false }));
 
 const { BotEditorStore, initialState } = await import("@/state/store");
 const { PermissionsSection } = await import("./PermissionsSection");
-const { setTeamPeople } = await import("@/state/team-people");
 const { t } = await import("@/lib/i18n");
 type Derived = Parameters<typeof PermissionsSection>[0]["derived"];
 
@@ -86,18 +85,14 @@ describe("Just do it in bot settings", () => {
   });
 });
 
-describe("on a team", () => {
+describe("the Chief of Staff card", () => {
   const chief: Bot = { ...base, chiefOfStaff: true };
-  afterEach(() => setTeamPeople(null));
 
-  it("offers no Chief of Staff card; off a team it stays, overseeing every bot with no departments", () => {
+  it("says the Chief oversees every bot, with no departments", () => {
     render(chief);
     expect(host.textContent).toContain(t("permissions.chief.title"));
     expect(host.textContent).toContain(t("permissions.chief.overseesAll"));
     expect(host.textContent).not.toMatch(/department|in charge of/i);
-    setTeamPeople({ people: [], me: null, admin: true, needsYou: [] });
-    render(chief);
-    expect(host.textContent).not.toContain(t("permissions.chief.title"));
   });
 });
 

@@ -17,7 +17,6 @@ import { outboundSummary } from "@/lib/approval-summary";
 import { reviewedSkillSha256 } from "../../../../packages/shared/skill-request";
 import { routineSetsScript } from "../../../../packages/shared/routine-request";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { useInboxOrigin } from "./InboxLine";
 import { EmailApprovalMenu } from "./EmailApprovalMenu";
 import { yourComputerAsk } from "@/lib/your-computer";
 import { settingsTitle, settingWords } from "@/lib/settings-change";
@@ -189,18 +188,6 @@ function approvalWords(pending: Pending, botName?: string): { line: string; summ
   return { line: botName ? t("approval.card.namedWantsTo", { name: botName, action: lowerFirst(action) }) : label(pending), inline: detail, detail };
 }
 
-/** An inbox's copy names the conversation it was asked in, as the way back there. */
-function CopyOrigin({ message }: { message: Message }) {
-  const origin = useInboxOrigin(message);
-  if (!origin) return null;
-  return (
-    <button type="button" onClick={origin.open} aria-label={origin.hint} title={origin.hint}
-      className="-ms-1 min-w-0 shrink truncate rounded-md px-1 text-[13px] leading-[18px] text-ink-tertiary hover:bg-ink/[0.06] hover:text-ink-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-      · {origin.label}
-    </button>
-  );
-}
-
 /** Grok's permission card: who asks in the titlebar, the question, the command in a quiet block, three answers. */
 export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   pending,
@@ -258,7 +245,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
       }
       data-ask-card="approval"
     >
-      {titled && <CardTitlebar icon={askerNamedAbove ? null : icon} label={askerNamedAbove ? "" : <>{source}{pending.message.inbox?.origin && <> <CopyOrigin message={pending.message} /></>}</>} trailing={hasMore ? <>
+      {titled && <CardTitlebar icon={askerNamedAbove ? null : icon} label={askerNamedAbove ? "" : source} trailing={hasMore ? <>
         {waits && bot && <EmailApprovalMenu bot={bot} />}
         {(hidden || skill || more) && (
           <button

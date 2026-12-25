@@ -102,6 +102,6 @@ function VpsAliasField({ bot }: { bot: Bot }) {
 
 export function BotServerField({ bot }: { bot: Bot }) {
   const { draft } = useBotEditor();
-  if (draft || bot.yourAccess === "view") return null;
+  if (draft) return null;
   return <VpsAliasField bot={bot} />;
 }

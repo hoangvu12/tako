@@ -47,10 +47,6 @@ export function excludedWorkspaceAuthPath(path: string): boolean {
   if (/^phone-relay\.json(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   // A Cloud home's connected-apps installation: its connected accounts belong to it, so a copy would share them.
   if (/^connected-apps-installation\.json(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
-  // A Team Cloud's kept rules: a restored Cloud asks the Admin for the ones in force now.
-  if (/^team-policy\.json(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
-  // A Team Cloud member's own installation, keys and sign-ins: theirs, never in the team's backup.
-  if (/^people-connections(?:\/|$)/.test(path)) return true;
   return /^(?:(?:providers|caddy|chrome-profile|\.agent-browser)(?:\/|$)|workspace-credentials\.json$|external-runtimes\.json$|browser-engine-key$)/.test(path) ||
     /^(?:config\.json|webhooks\.json|workspace-credentials\.json|external-runtimes\.json|browser-engine-key|sessions\.json|tunnel-account\.json)\.\d+(?:\.[0-9a-f-]+)?\.tmp$/.test(path) ||
     /^(?:vm-home|vm-homes\/[^/]+)\/\.browser-profiles(?:\/|$)/.test(path);
@@ -65,7 +61,7 @@ export function redownloadedModelPath(path: string): boolean {
 }
 
 export function ephemeralWorkspaceTokenPath(path: string): boolean {
-  return /^(?:(?:hook|placeholder)-tokens(?:\/|$)|sessions\.json\.open$)/i.test(path);
+  return /^(?:hook|placeholder)-tokens(?:\/|$)/i.test(path);
 }
 
 /** Not a consistent snapshot while the engine holds it open (unflushed WAL), and reloadable from its sources. */

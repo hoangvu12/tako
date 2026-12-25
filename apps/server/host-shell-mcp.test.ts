@@ -21,21 +21,13 @@ describe("mountsHostShell", () => {
       expect(mountsHostShell({ ...desktopTurn, ...change })).toBe(false);
     }
   });
-  it("lends it on a server others sign in to only for its owner's and admins' own lines", () => {
-    const own = { ...desktopTurn, desktopApp: false, selfHosted: true, shared: true, ownerOrAdminRequest: true };
-    expect(mountsHostShell(own)).toBe(true);
-    expect(mountsHostShell({ ...own, ownerOrAdminRequest: false })).toBe(false);
-    expect(mountsHostShell({ ...own, ownerOrAdminRequest: undefined })).toBe(false);
+  it("keeps a tako serve server's unsandboxed shell from routines, webhooks and messengers", () => {
+    const own = { ...desktopTurn, desktopApp: false, selfHosted: true, platform: "linux" as const };
     expect(mountsHostShell({ ...own, watched: false })).toBe(false);
+    expect(mountsHostShell(own)).toBe(true);
     for (const change of [{ engineHasShell: true }, { worksOn: "off" }, { remoteComputer: true }, { guest: true }, { testRun: true }]) {
       expect(mountsHostShell({ ...own, ...change })).toBe(false);
     }
-  });
-  it("keeps a tako serve server's unsandboxed shell from routines, webhooks and messengers, and from a server others sign in to", () => {
-    const own = { ...desktopTurn, desktopApp: false, selfHosted: true, platform: "linux" as const };
-    expect(mountsHostShell({ ...own, watched: false })).toBe(false);
-    expect(mountsHostShell({ ...own, shared: true })).toBe(false);
-    expect(mountsHostShell({ ...own, shared: false })).toBe(true);
   });
   it("lends a local model the shell only from this machine, off Windows and on a turn a person is behind", () => {
     const local = { ...desktopTurn, model: "loopback" as const };

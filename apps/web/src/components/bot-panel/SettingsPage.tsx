@@ -51,7 +51,6 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
   const backupChain = bot.fallback ?? automaticBackupList(bot, state.instances, MAX_BACKUPS);
   const backups = backupChain.length === 0 ? t("botPanel.none")
     : bot.fallback ? t("botPanel.backups.count", { count: backupChain.length }) : t("botPanel.backupModel.automatic");
-  const editable = bot.yourAccess !== "view";
 
   return (
     <div data-panel-settings className="contents">
@@ -62,7 +61,7 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
         <NavRow data-panel-page="memory" title={t("botPanel.memoryRow")} value={memoryLine} onClick={open("memory")} />
         <NavRow data-panel-page="skills" title={t("botPanel.ui.botSettingsSimpleSkills")} value={skillsLine} onClick={open("skills")} />
         <PillRow row="threads-use" label={t("appSkills.threads.title")}>
-          <SelectPill data-panel-select="threads-use" aria-label={t("appSkills.threads.title")} value={bot.threadsUse ?? "engine"} disabled={!editable}
+          <SelectPill data-panel-select="threads-use" aria-label={t("appSkills.threads.title")} value={bot.threadsUse ?? "engine"}
             options={THREADS_USE.map((value) => ({ value, label: t(THREADS_USE_WORDS[value]) }))} onChange={(threadsUse) => derived.patch({ threadsUse })} />
         </PillRow>
       </Card>
@@ -76,12 +75,10 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
           <NavRow data-panel-page="backups" title={t("botPanel.page.backups")} value={backups} onClick={open("backups")} />
         </Card>
 
-        {editable && (
-          <Card label={t("botPanel.section.actions")} anchor="actions">
-            <NavRow data-panel-row="duplicate" drill={false} title={t("botPanel.actions.duplicate")} onClick={() => dispatch({ type: "duplicateBot", botId: bot.id })} />
-            <NavRow data-panel-row="delete-all" drill={false} danger title={t("botPanel.ui.taskDeleteAllConversations")} onClick={() => clearThreads.ask(bot.id)} />
-          </Card>
-        )}
+        <Card label={t("botPanel.section.actions")} anchor="actions">
+          <NavRow data-panel-row="duplicate" drill={false} title={t("botPanel.actions.duplicate")} onClick={() => dispatch({ type: "duplicateBot", botId: bot.id })} />
+          <NavRow data-panel-row="delete-all" drill={false} danger title={t("botPanel.ui.taskDeleteAllConversations")} onClick={() => clearThreads.ask(bot.id)} />
+        </Card>
         {more}
       {clearThreads.dialog}
     </div>
@@ -112,7 +109,6 @@ const LIMIT_MODE_TEXT = {
 /** "When the AI hits a limit": wait for the reset, ask, or the free model. */
 export function LimitModeCard({ bot, derived }: { bot: Bot; derived: Derived }) {
   const mode = bot.limitMode ?? "wait";
-  const editable = bot.yourAccess !== "view";
   return (
     <Card label={t("botPanel.limitMode.title")} anchor="limit-mode" data-sheet-group="limit-mode" footnote={t("botPanel.limitMode.hint")}>
       <div role="radiogroup" aria-label={t("botPanel.limitMode.title")} onKeyDown={radioArrows} className="contents">
@@ -125,7 +121,6 @@ export function LimitModeCard({ bot, derived }: { bot: Bot; derived: Derived }) 
             hint={t(LIMIT_MODE_TEXT[choice].hint)}
             checked={mode === choice}
             tabIndex={mode === choice ? 0 : -1}
-            disabled={!editable}
             onClick={() => { if (mode !== choice) derived.patch({ limitMode: choice }); }}
           />
         ))}

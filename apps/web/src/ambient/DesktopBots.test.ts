@@ -46,7 +46,7 @@ describe("the asks main closes banners by", () => {
     const bot = (id: string, fields: Record<string, unknown> = {}) => ({ id, name: id, threadId: `${id}-t`, messages: [], busy: false, ...fields }) as never;
     const asking = bot("scout", { messages: [{ id: "m1", at: 1, role: "bot", kind: "options", card: { title: "Run", subtitle: "npm test", options: ["allow", "deny"], requestId: "r1", tool: "Bash" } }] });
     const answered = bot("echo", { messages: [{ id: "m2", at: 1, role: "bot", kind: "options", card: { title: "Run", subtitle: "npm test", options: ["allow", "deny"], requestId: "r2", tool: "Bash", answered: "allow" } }] });
-    const elsewhere = bot("nova", { tasks: [{ threadId: "n2", openAsks: 1 }] });
+    const elsewhere = bot("nova", { tasks: [{ threadId: "n2", activity: "waiting-on-you" }] });
     expect(askReport([asking, answered, elsewhere, bot("idle")])).toEqual({ waiting: ["scout", "nova"], settled: ["echo", "idle"] });
   });
 });

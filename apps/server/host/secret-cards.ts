@@ -73,8 +73,7 @@ export interface SecretCardsDeps {
   /** A newer card replaced `from`: a turn parked on it waits on `to`. */
   followCard(threadId: string, from: string, to: string): void;
   dataDir: string;
-  /** Admin manages this server's models: an AI provider key cannot be saved here. */
-  /** The bot's own folder a turn in this conversation writes to (on a Team Cloud, the member's layer). */
+  /** The bot's own folder a turn in this conversation writes to. */
   layerFolder(botId: string, threadId: string): string;
   /** The Local VM (its target key) this conversation's turn holds right now, if any. */
   turnVm(threadId: string): string | undefined;

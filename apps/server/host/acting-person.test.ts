@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
@@ -7,8 +7,8 @@ import { OUTSIDE, workOriginSchema, type WorkOrigin } from "../peer-provenance.t
 import { personKey } from "../person-key.ts";
 import { createActingPeople, HandedPeople, onlyTheirs, withPerson, type ActingLine, type DirectRequest } from "./acting-person.ts";
 
-const ADA = personKey({ id: "", email: "ada@acme.test" });
-const BEN = personKey({ id: "", email: "ben@acme.test" });
+const ADA = personKey({ id: "ada" });
+const BEN = personKey({ id: "ben" });
 const said = (id: string, at: number, person: string | undefined, more: Partial<ActingLine> = {}): ActingLine =>
   ({ id, at, role: "user", ...(person ? { sender: { id: person } } : {}), ...more });
 const botLine = (id: string, at: number): ActingLine => ({ id, at, role: "bot" });
@@ -101,7 +101,6 @@ describe("the record of handed-on work", () => {
     const file = join(dir, "handed-people.json");
     if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(new HandedPeople(file).get("node-1")?.person).toBe(ADA);
-    expect(readFileSync(file, "utf8")).not.toContain("ada@acme.test");
   });
 
   it("holds nobody when its file is damaged, and refuses ids and people it can't read", () => {

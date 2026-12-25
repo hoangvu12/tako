@@ -10,9 +10,8 @@ import {
 import { saysText } from "../delta-context.ts";
 import { deliveredCopy } from "../bot-attachment.ts";
 import { attachmentImageSize } from "../media-size.ts";
-import { memberBot, type Viewer, type VisibleSet } from "../bot-visibility.ts";
 import type { ComputerControl } from "../computer-control.ts";
-import { speakerOf, type PersonName } from "../replies.ts";
+import { speakerOf } from "../replies.ts";
 import type { Coordinator } from "../coordinator.ts";
 import { readMessage, searchMessagesAsync } from "../message-db.ts";
 import { pageMessage } from "../host/message-pages.ts";
@@ -64,8 +63,7 @@ export interface ThreadRouteDeps {
     | "onChange" | "sections" | "taskByThread" | "tasks" | "threadPreviews" | "withMediaSizes">;
   coordinator: Pick<Coordinator, "job">;
   pullRequest(address: PullRequestAddress): Promise<Look>;
-  /** What people's lines are called in this conversation (replies.ts PersonName). */
-  userName(threadId: string): PersonName;
+  userName(): string;
   sessions: ResolveOptions["sessions"];
   sessionCookie: string;
   loopback: { trust: ResolveOptions["loopbackTrust"]; localBrowsers: boolean };
@@ -86,8 +84,6 @@ export interface ThreadRouteDeps {
   messageFileRootsForThread(senderId: string, threadId: string): string[];
   /** The folders a message in `threadId` may point at files in with @, for the bots in it. */
   referenceFileRoots?(auth: RequestAuth, threadId: string, botIds: readonly string[]): string[] | null;
-  viewerFor(auth: RequestAuth): Viewer;
-  visibleTo(viewer: Viewer): VisibleSet;
   /** Who uploaded each file: only its uploader discards it, and only while nothing uses it. */
   uploads: { note(auth: RequestAuth, name: string): void; owns(auth: RequestAuth, name: string): boolean };
   attachmentInUse(name: string): boolean;
@@ -99,12 +95,11 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
     store, userName: userNameFor, sessions,
     sessionCookie: SESSION_COOKIE, loopback: LOOPBACK, defaultPage: DEFAULT_PAGE,
     pageSize, messagePage, olderPage, messageWindow, publicBotQueuedMessages, wireBot, wireBots,
-    botComputerControlSnapshot, messageFileRootsForThread, viewerFor, visibleTo,
+    botComputerControlSnapshot, messageFileRootsForThread,
   } = deps;
-  const jobs = createJobRoutes({ store, coordinator: deps.coordinator, viewerFor, visibleTo, sessions });
+  const jobs = createJobRoutes({ store, coordinator: deps.coordinator, sessions });
   const handle = async ({ req, res, url, path, method, auth, json, readBody }: RouteContext): Promise<unknown> => {
     let m: RegExpMatchArray | null = null;
-    const visible = visibleTo(viewerFor(auth));
     const desktopMutationToken = deps.desktopMutationToken();
     const companionMutationToken = deps.companionMutationToken();
     const cliOwnerToken = deps.cliOwnerToken();
@@ -113,7 +108,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       const limit = pageSize(url.searchParams.get("messages"));
       if (limit === null) return json(res, 400, { error: "messages must be a non-negative whole number" });
       // tasks stays explicit: clients expect [] where wireBot() would omit the key.
-      const shownBots = store.bots.filter((bot) => visible.bot(bot.id));
+      const shownBots = store.bots;
       const selective = url.searchParams.has("selected");
       const requested = url.searchParams.get("selected");
       const selected = shownBots.some((bot) => bot.id === requested)
@@ -122,8 +117,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       const wiredBots = wireBots(shownBots);
       const botViews = shownBots.map((bot, index) => {
         const wired = wiredBots[index]!;
-        // Narrowed first: on a Team Cloud the selected conversation may be someone else's, and its words never go out.
-        const shown = memberBot({ ...wired, tasks: wired.tasks ?? [] }, visible);
+        const shown = { ...wired, tasks: wired.tasks ?? [] };
         const inGroup = wired.tasks?.some((task) => task.threadId === shown.threadId && task.chatGroup);
         return { bot, shown, rowThread: inGroup && typeof shown.mainThreadId === "string" ? shown.mainThreadId : undefined };
       });
@@ -147,13 +141,11 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         bots: botViews.map(({ bot, shown, rowThread }) =>
           ({ ...shown, ...(typeof shown.threadId === "string" ? snapshotPage(bot.id, shown.threadId) : { messages: [], hasMore: false, activeLeafId: null }),
             ...(selective && rowThread ? { previewMessages: previewOf(rowThread) } : {}) })),
-        botQueuedMessages: visible.everything ? queued : Object.fromEntries(Object.entries(queued).filter(([threadId]) => visible.thread(threadId))),
-        sections: visible.sections(store.sections),
+        botQueuedMessages: queued,
+        sections: [...store.sections],
         computerControl: Object.fromEntries(
           shownBots.map((bot) => {
             const snapshot = botComputerControlSnapshot(bot.id);
-            // A plea from someone else's private chat (a Team Cloud) names its site and reason: held is all that is shared.
-            if (snapshot.help && visible.hides(snapshot.help.threadId)) return [bot.id, { held: snapshot.held, helpReason: null }];
             return [bot.id, { held: snapshot.held, helpReason: snapshot.helpReason, ...(snapshot.help ? { help: snapshot.help } : {}) }];
           }),
         ),
@@ -164,9 +156,9 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
 
     if (method === "GET" && (m = path.match(/^\/api\/bots\/([\w-]+)$/))) {
       const bot = store.bot(m[1]!);
-      if (!bot || !visible.bot(bot.id)) return json(res, 404, { error: "no such bot" });
+      if (!bot) return json(res, 404, { error: "no such bot" });
       const wired = wireBot(bot);
-      return json(res, 200, { bot: memberBot({ ...wired, tasks: wired.tasks ?? [] }, visible) });
+      return json(res, 200, { bot: { ...wired, tasks: wired.tasks ?? [] } });
     }
 
     if (method === "GET" && path === "/api/transcripts") {
@@ -181,9 +173,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         const page = messagePage(threadId, limit);
         threads.push({ threadId, messages: page.messages, hasMore: page.hasMore, activeLeafId: page.activeLeafId });
       };
-      for (const wired of wireBots(store.bots.filter((bot) => visible.bot(bot.id)))) {
-        // narrowed first, as for the list of bots: a conversation this person may not read never goes out
-        const shown = memberBot(wired, visible) as { threadId?: unknown; mainThreadId?: unknown; tasks?: Array<{ threadId?: unknown }> };
+      for (const shown of wireBots(store.bots)) {
         if (typeof shown.threadId === "string") add(shown.threadId);
         // the conversation the bot's chat opens to, when another of its threads is current
         const main = shown.mainThreadId;
@@ -532,7 +522,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       const rawLimit = url.searchParams.get("limit");
       const limit = rawLimit ? Math.min(Math.max(Number(rawLimit) || 0, 1), 100) : 40;
       const threadId = url.searchParams.get("threadId")?.trim() || undefined;
-      if (threadId && (!store.botByThread(threadId) || !visible.thread(threadId))) {
+      if (threadId && !store.botByThread(threadId)) {
         return json(res, 404, { error: "no such conversation" });
       }
       const activePaths = new Map<string, Set<string>>();
@@ -541,19 +531,15 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         if (!ids) activePaths.set(threadId, (ids = new Set(store.activePath(threadId).map((m) => m.id))));
         return ids.has(messageId);
       };
-      const found = await searchMessagesAsync(q, visible.everything ? limit : Math.min(limit * 10, 1_000), threadId);
-      // A scan may outlive a revocation or audience edit: authorize again after the await.
+      const found = await searchMessagesAsync(q, limit, threadId);
+      // A scan may outlive a revocation: authorize again after the await.
       const current = resolveRequestAuth(req, {
         sessions, cookieName: SESSION_COOKIE, streamPath: "/api/events", url,
         loopbackMutationToken: desktopMutationToken, companionMutationToken,
         loopbackTrust: LOOPBACK.trust, cliOwnerToken, trustLocalBrowser: LOOPBACK.localBrowsers,
       });
       if (!current.auth) return json(res, current.status, { error: current.error });
-      const currentVisible = visibleTo(viewerFor(current.auth));
-      if (threadId && !currentVisible.thread(threadId)) return json(res, 404, { error: "no such conversation" });
       const hits = found
-        .filter((hit) => currentVisible.thread(hit.threadId))
-        .slice(0, limit)
         .map((hit) => {
           const bot = store.botByThread(hit.threadId);
           if (!bot) return null;
@@ -568,7 +554,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
     if (m && method === "GET") {
       const threadId = m[1]!;
       const bot = store.botByThread(threadId);
-      if (!bot || !visible.thread(threadId)) return json(res, 404, { error: "no such conversation" });
+      if (!bot) return json(res, 404, { error: "no such conversation" });
       const query = (url.searchParams.get("q") ?? "").slice(0, 80);
       const roots = deps.referenceFileRoots?.(auth, threadId, [bot.id]) ?? null;
       if (!roots) return json(res, 403, { error: "only the owner or an admin can point at this computer's files" });
@@ -596,7 +582,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         });
         return res.end(JSON.stringify({ name: title, threadId, messages: slim }, null, 2));
       }
-      const userName = userNameFor(threadId);
+      const userName = userNameFor();
       const lines: string[] = [`# ${title}`, ""];
       for (const msg of messages) {
         const sentBy = speakerOf(userName, msg);

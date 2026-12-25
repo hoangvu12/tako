@@ -47,7 +47,6 @@ export interface JobView {
   conversation: ConversationState;
   roots: string[];
   nodes: JobNode[];
-  hidden: number;
   counts: Record<"queued" | "running" | "waiting" | "needsInput" | "completed" | "failed" | "cancelled", number>;
   needsInput: Array<{ id: string; botId: string; botName: string; threadId: string; question: string }>;
 }
@@ -63,7 +62,6 @@ export interface JobInput {
   activityOf(row: Assignment): string | undefined;
   nameOf(botId: string): string | undefined;
   titleOf(row: Assignment): string | undefined;
-  visible(threadId: string): boolean;
   full?: boolean;
 }
 
@@ -79,9 +77,7 @@ const names = (rows: readonly Assignment[], label: (row: Assignment) => string) 
 
 export function jobView(input: JobInput): JobView {
   const nameOf = (botId: string) => input.nameOf(botId) ?? botId;
-  // The reason never names or quotes work in a conversation the reader may not open.
-  const shows = (row: Assignment) => input.visible(row.assignee.destination.threadId);
-  const label = (row: Assignment) => shows(row) ? nameOf(row.assignee.botId) : "a teammate";
+  const label = (row: Assignment) => nameOf(row.assignee.botId);
   const byId = new Map(input.rows.map((row) => [row.id, row]));
   const starts = new Set(input.scopes);
   const awaited = new Map<string, boolean>();
@@ -110,8 +106,7 @@ export function jobView(input: JobInput): JobView {
     state = "needs-input";
     const first = parked[0] ?? asking[0];
     reason = !first ? `${leadName} is waiting for your answer in this conversation`
-      : shows(first) ? `${nameOf(first.assignee.botId)} needs you: ${first.question ?? "an approval is waiting in its conversation"}`
-      : "A teammate needs an answer in a conversation you cannot open";
+      : `${nameOf(first.assignee.botId)} needs you: ${first.question ?? "an approval is waiting in its conversation"}`;
   } else if (conversation.activity === "dead") {
     state = "failed";
     reason = `${leadName}'s engine stopped unexpectedly`;
@@ -137,8 +132,7 @@ export function jobView(input: JobInput): JobView {
     reason = `${leadName}'s work ended ${lead.status === "cancelled" || lead.outcome === "stopped" ? "because it was stopped" : `as ${lead.outcome ?? lead.status}`}${lead.outcomeDetail ? `: ${lead.outcomeDetail}` : ""}`;
   }
 
-  const shown = input.rows.filter(shows);
-  const listed = shown.slice(-NODES_SHOWN);
+  const listed = input.rows.slice(-NODES_SHOWN);
   const ordered = [...listed.filter((row) => starts.has(row.id)), ...listed.filter((row) => !starts.has(row.id))];
   const tally = { queued: 0, running: 0, waiting: 0, needsInput: 0, completed: 0, failed: 0, cancelled: 0 };
   for (const row of input.rows) {
@@ -168,8 +162,8 @@ export function jobView(input: JobInput): JobView {
   };
   return {
     threadId: input.threadId, scope: input.scope, since: input.since, now: input.now, state, reason, version, conversation,
-    roots: [...input.scopes], nodes: ordered.map(node), hidden: input.rows.length - shown.length, counts: tally,
-    needsInput: [...parked, ...asking].filter((row) => input.visible(row.assignee.destination.threadId)).map((row) => ({
+    roots: [...input.scopes], nodes: ordered.map(node), counts: tally,
+    needsInput: [...parked, ...asking].map((row) => ({
       id: row.id, botId: row.assignee.botId, botName: nameOf(row.assignee.botId), threadId: row.assignee.destination.threadId,
       question: row.question ?? "An approval is waiting in its conversation",
     })),

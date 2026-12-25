@@ -1,4 +1,4 @@
-import { namesTeammate, reachesInAudience, unreachableTeammate, type RosterMember } from "../peer-roster.ts";
+import { namesTeammate, unreachableTeammate, type RosterMember } from "../peer-roster.ts";
 import { serverLine } from "../server-lines.ts";
 
 type Refused = { target: RosterMember; from: RosterMember };
@@ -15,13 +15,7 @@ export function createRefusedHandoffs(deps: RefusedHandoffDeps) {
   const refused = new Map<string, Map<string, Refused>>();
 
   function words(threadId: string, seen: readonly Refused[]): string {
-    const language = deps.language(threadId), bot = seen[0]!.from.name;
-    const named = (some: readonly Refused[]) => some.map(({ target }) => target.name).join(", ");
-    const apart = seen.filter(({ from, target }) => !reachesInAudience(from, target)), listed = seen.filter(({ from, target }) => reachesInAudience(from, target));
-    return [
-      ...(apart.length ? [serverLine(language, "server.runs.handoffApart", { bot, target: named(apart) })] : []),
-      ...(listed.length ? [serverLine(language, "server.runs.handoffNotListed", { bot, target: named(listed) })] : []),
-    ].join(" ");
+    return serverLine(deps.language(threadId), "server.runs.handoffNotListed", { bot: seen[0]!.from.name, target: seen.map(({ target }) => target.name).join(", ") });
   }
 
   return {

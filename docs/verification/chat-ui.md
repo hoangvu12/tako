@@ -253,8 +253,7 @@ working line and the Now card.
 The checks are `apps/server/step-summary.test.ts` (the words and their redaction),
 `apps/server/harness/live-steps.test.ts` and `apps/server/harness/bus.test.ts` (one path
 for every engine, the sign of life, the output's last lines),
-`apps/server/bot-visibility.test.ts` (a step reaches only someone who may see the
-chat), `apps/web/src/components/TurnPresence.test.ts`,
+`apps/web/src/components/TurnPresence.test.ts`,
 `apps/web/src/components/ChatView.live-status.test.ts` (the line and the card) and
 `apps/web/src/components/Sidebar.simple-mode.test.ts` (the sidebar row).
 

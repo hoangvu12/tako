@@ -8,8 +8,6 @@ export interface NotificationsHost {
   markRead(ids: readonly string[]): void;
   announceRead(threadId: string, ids: string[]): void;
   now(): number;
-  /** A shared workspace (a Team Cloud, or sign-in members): the feed is filtered per viewer by the app, which a bot cannot be. */
-  team(): boolean;
 }
 
 type Lean = "needs-you" | "fyi";
@@ -53,11 +51,8 @@ function age(ms: number): string {
 
 export type NotificationsResult = { ok: true; text: string } | { ok: false; error: string };
 
-/** The feed is the personal install's alone. */
 function refusal(host: NotificationsHost, botId: string): string | null {
-  const bot = host.bot(botId);
-  if (!holdsDuskTools(bot)) return "Only the person's helper reads notifications in chat.";
-  return host.team() ? "Where several people share this workspace, notifications are read in the app; I cannot go through them for you." : null;
+  return holdsDuskTools(host.bot(botId)) ? null : "Only the person's helper reads notifications in chat.";
 }
 
 export function listUnread(host: NotificationsHost, botId: string): NotificationsResult {

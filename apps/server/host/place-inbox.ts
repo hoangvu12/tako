@@ -1,5 +1,3 @@
-// Security: a guest's conversation stays out of the owner's lines, and the owner's stays out of a guest's. An ask is listed
-// only for someone who may answer it, so a guest's questions reach the owner labelled with who asked, never as their own.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -11,7 +9,7 @@ import type { OptionCardData } from "../../../packages/shared/wire.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
-import type { Message, Store, StoreChange } from "../store.ts";
+import type { Store, StoreChange } from "../store.ts";
 import { clip, oneLine } from "./text-clip.ts";
 
 export const PLACE_INBOX_FILE = "place-inbox.json";
@@ -32,8 +30,6 @@ const id = z.string().min(1).max(512);
 const lineSchema = z.object({
   id, botId: id, threadId: id, kind: z.enum(["message", "result", "notice"]),
   from: z.string().max(200), workingFor: z.object({ botId: id, name: z.string().max(200) }).optional(),
-  /** The guest whose conversation this is: it is theirs, not the owner's. */
-  guest: id.optional(),
   text: z.string().max(NOTICE_TEXT_MAX), at: z.number(), seen: z.boolean().optional(), done: z.boolean().optional(),
 });
 const fileSchema = z.object({ version: z.literal(1), lines: z.array(lineSchema).max(MAX_LINES), seenAsks: z.array(id).max(MAX_SEEN_ASKS) });
@@ -42,28 +38,15 @@ type Line = z.infer<typeof lineSchema>;
 /** An open card as the messages table holds it. */
 export interface OpenCardRow { threadId: string; id: string; at: number; card: string | null; fromBotId: string | null }
 
-/** Who is asking for the inbox: its owner (on a server with members, a member), a guest on someone's Cloud, or nobody it
- * belongs to (a bot's shell on a Cloud, a local service). */
-export type InboxViewer = { kind: "owner" } | { kind: "guest"; key: string } | { kind: "nobody" };
-
-/** Who is asking on this server. Security: on someone's Cloud loopback is a bot's shell, never its owner, and a session that
- * isn't the owner's is a guest; a local service is nobody's either. */
-export function placeInboxViewer(auth: RequestAuth): InboxViewer {
-  return auth.kind === "loopback" && auth.trust === "service" ? { kind: "nobody" } : { kind: "owner" };
-}
+/** Security: a local service, such as a bot's shell on a server, is not the person, so the inbox is empty for it. */
+const theirs = (auth: RequestAuth): boolean => !(auth.kind === "loopback" && auth.trust === "service");
 
 export interface PlaceInboxDeps {
   dataDir: string;
   store: Pick<Store, "bot" | "botByThread" | "taskByThread" | "appendMessage" | "patchTask" | "messagesFor" | "onChange">;
   openCards(): OpenCardRow[];
-  viewer(auth: RequestAuth): InboxViewer;
-  sees(auth: RequestAuth, threadId: string): boolean;
   /** Whose answer counts on this card; decided where cards are answered, so a row never offers what the answer would refuse. */
   mayAnswer(auth: RequestAuth, threadId: string, requestId: string): boolean;
-  /** The guest this conversation is for; null for the owner's own, and for work no guest asked for. */
-  guestOf(threadId: string): string | null;
-  /** The name the guest wrote under in this conversation. */
-  guestName(threadId: string): string | undefined;
   /** The bot that handed this conversation's work on. */
   handedBy(threadId: string): string | null;
   /** Sends a notification as it is. */
@@ -73,7 +56,6 @@ export interface PlaceInboxDeps {
   waiting?(): Array<PersonWait & { threadId: string }>;
   now?: () => number;
 }
-
 
 export function createPlaceInbox(deps: PlaceInboxDeps) {
   const { store } = deps;
@@ -117,36 +99,27 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
   }
 
   const lineTab = (line: Line): InboxRow["tab"] => (line.done || answeredThere(line) ? "done" : "info");
-  const lineFor = (auth: RequestAuth, line: Line): boolean => {
-    const viewer = deps.viewer(auth);
-    if (viewer.kind === "nobody" || !deps.sees(auth, line.threadId)) return false;
-    return viewer.kind === "guest" ? line.guest === viewer.key : line.guest === undefined;
-  };
 
   function askRows(auth: RequestAuth): InboxRow[] {
-    if (deps.viewer(auth).kind === "nobody") return [];
+    if (!theirs(auth)) return [];
     const rows = new Map<string, InboxRow>();
     for (const row of deps.openCards()) {
       let card: OptionCardData | null = null;
       try { card = row.card ? JSON.parse(row.card) as OptionCardData : null; } catch { continue; }
-      if (!card || !personWait({ id: row.id, at: row.at, kind: "options", card }) || !deps.sees(auth, row.threadId) || !deps.mayAnswer(auth, row.threadId, card.requestId!)) continue;
+      if (!card || !personWait({ id: row.id, at: row.at, kind: "options", card }) || !deps.mayAnswer(auth, row.threadId, card.requestId!)) continue;
       const bot = (row.fromBotId ? store.bot(row.fromBotId) : undefined) ?? store.botByThread(row.threadId);
       if (!bot) continue;
-      const guest = deps.guestOf(row.threadId);
       const handed = workingFor(row.threadId);
       rows.set(`${row.threadId}\u0000${card.requestId}`, {
         id: row.id, kind: "ask", tab: "needs-you", from: { name: bot.name, botId: bot.id },
-        ...(handed ? { workingFor: handed } : {}), ...(guest ? { askedBy: { name: deps.guestName(row.threadId) ?? "" } } : {}),
+        ...(handed ? { workingFor: handed } : {}),
         origin: { botId: bot.id, threadId: row.threadId, title: titleOf(bot.id, row.threadId), messageId: row.id },
         text: clip(card.subtitle || card.title || "", ROW_TEXT_MAX), at: row.at, unread: !seenAsks.has(row.id), card,
       });
     }
     const listed = new Set([...rows.values()].map((row) => row.id));
-    const viewer = deps.viewer(auth);
     for (const wait of deps.waiting?.() ?? []) {
-      if (listed.has(wait.messageId) || !deps.sees(auth, wait.threadId)) continue;
-      const guest = deps.guestOf(wait.threadId);
-      if (viewer.kind === "guest" ? guest !== viewer.key : guest !== null) continue;
+      if (listed.has(wait.messageId)) continue;
       const said = store.messagesFor(wait.threadId).find((one) => one.id === wait.messageId);
       const bot = store.botByThread(wait.threadId);
       if (!said || !bot) continue;
@@ -170,8 +143,8 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
   });
 
   function view(auth: RequestAuth): InboxView {
-    const rows = [...askRows(auth), ...lines.filter((line) => lineFor(auth, line)).map(lineRow)].sort((a, b) => b.at - a.at).slice(0, VIEW_ROWS);
-    return { botId: null, threadId: null, rows, anchor: null };
+    const rows = [...askRows(auth), ...(theirs(auth) ? lines.map(lineRow) : [])].sort((a, b) => b.at - a.at).slice(0, VIEW_ROWS);
+    return { rows };
   }
 
   function addLine(line: Line): Line {
@@ -191,13 +164,12 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
     if (recent(threadId).length >= PLACE_MESSAGES_HOURLY) return { status: 429, text: `You have sent ${PLACE_MESSAGES_HOURLY} messages from this conversation in the last hour, the most allowed. Don't retry: put it in your reply.` };
     sent.set(threadId, [...recent(threadId), now()]);
     const handed = workingFor(threadId);
-    const guest = deps.guestOf(threadId);
     const wire: InboxItem = { kind: "message", from: { name: bot.name, botId: bot.id }, replies: true };
     const posted = store.appendMessage(threadId, { role: "bot", kind: "text", text, inbox: wire });
     addLine({ id: posted.id, botId: bot.id, threadId, kind: "message", from: bot.name.slice(0, 200), ...(handed ? { workingFor: handed } : {}),
-      ...(guest ? { guest } : {}), text: clip(text, NOTICE_TEXT_MAX), at: now() });
+      text: clip(text, NOTICE_TEXT_MAX), at: now() });
     store.patchTask(bot.id, threadId, { unread: true });
-    if (!guest && bot.notifications !== false) {
+    if (bot.notifications !== false) {
       deps.send({ kind: "mention", botId: bot.id, botName: bot.name, threadId, title: handed ? serverLine(conversationLanguage(threadId), "server.notify.workingFor", { who: bot.name, other: handed.name }) : serverLine(conversationLanguage(threadId), "server.notify.message", { who: bot.name }), body: oneLine(text, 200),
         ...(bot.avatarUrl ? { avatarUrl: bot.avatarUrl } : {}) });
     }
@@ -212,9 +184,8 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
     const bot = result || notice ? store.bot(botId) : undefined;
     if (bot) {
       const handed = workingFor(threadId);
-      const guest = deps.guestOf(threadId);
       addLine({ id: crypto.randomUUID(), botId: bot.id, threadId, kind: result ? "result" : "notice", from: bot.name.slice(0, 200),
-        ...(handed ? { workingFor: handed } : {}), ...(guest ? { guest } : {}), text: clip(notification.body || notification.title, NOTICE_TEXT_MAX), at: now() });
+        ...(handed ? { workingFor: handed } : {}), text: clip(notification.body || notification.title, NOTICE_TEXT_MAX), at: now() });
     }
     return notification;
   }
@@ -235,7 +206,7 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
       return view(auth).rows.filter((row) => row.tab === "needs-you" || (row.tab === "info" && row.unread)).length;
     },
     markRead(auth: RequestAuth, lineId: string): boolean {
-      const line = lines.find((one) => one.id === lineId && lineFor(auth, one));
+      const line = theirs(auth) ? lines.find((one) => one.id === lineId) : undefined;
       if (line) {
         if (!line.seen) { line.seen = true; save(); }
         return true;
@@ -245,7 +216,7 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
       return true;
     },
     markDone(auth: RequestAuth, lineId: string): "done" | "unknown" | "an ask" {
-      const line = lines.find((one) => one.id === lineId && lineFor(auth, one));
+      const line = theirs(auth) ? lines.find((one) => one.id === lineId) : undefined;
       if (line) {
         if (!line.done) { line.done = true; line.seen = true; save(); }
         return "done";
@@ -254,8 +225,9 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
     },
     /** The person opened this conversation: what waited there for them is read. */
     seen(auth: RequestAuth, threadId: string): void {
+      if (!theirs(auth)) return;
       let changed = false;
-      for (const line of lines) if (line.threadId === threadId && !line.seen && lineFor(auth, line)) { line.seen = true; changed = true; }
+      for (const line of lines) if (line.threadId === threadId && !line.seen) { line.seen = true; changed = true; }
       if (changed) save();
     },
     stop: unsubscribe,
@@ -263,7 +235,3 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
 }
 
 export type PlaceInbox = ReturnType<typeof createPlaceInbox>;
-
-/** The name a guest wrote under last in a conversation. */
-export const guestNameIn = (lines: readonly Pick<Message, "role" | "peerAsk" | "sender">[]): string | undefined =>
-  lines.findLast((line) => line.role === "user" && !line.peerAsk && line.sender?.name)?.sender?.name;

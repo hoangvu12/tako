@@ -18,12 +18,12 @@ const CHAT_FIELDS: Record<keyof TaskRecord, Where> = {
   threadId: "travels", title: "travels", titleFromFirstMessage: "travels", createdAt: "travels", updatedAt: "travels", lastThreadOrderAt: "travels", askedAt: "travels",
   openedBy: "travels", closedBy: "travels", archivedAt: "travels", pinned: "travels", pinnedMessageId: "travels", snoozedUntil: "travels", projectId: "travels",
   unread: "travels", lastReadMessageId: "travels", rewound: "travels", link: "travels", linkAuto: "travels",
-  parent: "travels", subagent: "travels", side: "travels", background: "travels", routineRunId: "travels", outside: "travels", chatGroup: "travels", private: "travels", inbox: "travels",
+  parent: "travels", subagent: "travels", side: "travels", background: "travels", routineRunId: "travels", outside: "travels", chatGroup: "travels",
   modelSelection: "travels", modelChosen: "travels", fallback: "travels", approvalMode: "travels", autoApprove: "travels", alwaysAllow: "travels",
   surface: "travels", surfaceSource: "travels", cwd: "travels", usage: "travels", compactIdle: "travels", setupRequest: "travels",
   busy: "this device only", activity: "this device only", turnStartedAt: "this device only", resumeCursors: "this device only", lastInstanceId: "this device only", handedMessages: "this device only", appliedCompactionId: "this device only",
   contextFloor: "this device only", lastContextModel: "this device only", cacheExpiresAt: "this device only", cacheKeepWarm: "this device only", commands: "this device only", hostedOn: "this device only",
-  waitingForTeammates: "worked out again", botJobs: "worked out again", sharedChat: "worked out again", openAsks: "worked out again", inboxChangedAt: "worked out again",
+  waitingForTeammates: "worked out again", botJobs: "worked out again",
 };
 
 const only = (record: object, fits: (where: Where | undefined) => boolean) =>

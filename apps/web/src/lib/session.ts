@@ -8,24 +8,17 @@ export interface EnvironmentDescriptor {
   capabilities: { api?: number; remoteSessions: true; selfUpdate: "desktop-managed" | "operator" };
 }
 
-/** A Team Cloud's session: the team and this person's role in it (owner, admin or member). */
-export interface TeamSession { id: string; name: string; role: string }
-
 export type SessionState =
   | { kind: "loopback"; trust?: "service" }
-  | { kind: "session"; id: string; label: string; email?: string; scopes: string[]; expiresAt: number; openedThreads?: string[]; reactor?: string; team?: TeamSession }
+  | { kind: "session"; id: string; label: string; scopes: string[]; expiresAt: number }
   | { kind: "unauthenticated"; error: string }
   | { kind: "unreachable"; error: string };
 
 type SessionProfile = { name?: string; email?: string; avatarUrl?: string; accountFace?: import("../../../../packages/shared/user-avatar").SyncedAccountFace };
 
 export function profileForSession(profile: SessionProfile | undefined, sessionState: SessionState | null): SessionProfile | undefined {
-  if (!sessionState) return undefined;
-  if (sessionState.kind !== "session") return sessionState.kind === "loopback" ? profile : undefined;
-  if (sessionState.team || sessionState.scopes.includes("admin")) return profile;
-  const email = sessionState.email;
-  if (!email?.trim()) return undefined;
-  return profile?.email?.trim().toLowerCase() === email.trim().toLowerCase() ? profile : { email };
+  if (sessionState?.kind === "loopback") return profile;
+  return sessionState?.kind === "session" && sessionState.scopes.includes("admin") ? profile : undefined;
 }
 
 let inflight: { fetchImpl: typeof fetch; read: Promise<SessionState> } | null = null;
@@ -58,19 +51,11 @@ async function fetchSessionState(fetchImpl: typeof fetch): Promise<SessionState>
       kind: "session",
       id: record.id,
       label: typeof record.label === "string" ? record.label : "",
-      ...(typeof record.email === "string" ? { email: record.email } : {}),
       scopes: Array.isArray(record.scopes) ? record.scopes.filter((s): s is string => typeof s === "string") : [],
       expiresAt: typeof record.expiresAt === "number" ? record.expiresAt : 0,
-      ...(typeof record.reactor === "string" ? { reactor: record.reactor } : {}),
-      ...(teamSessionOf(record.team) ? { team: teamSessionOf(record.team)!, openedThreads: Array.isArray(record.openedThreads) ? record.openedThreads.filter((id): id is string => typeof id === "string") : [] } : {}),
     };
   }
   return record.trust === "service" ? { kind: "loopback", trust: "service" } : { kind: "loopback" };
-}
-
-function teamSessionOf(value: unknown): TeamSession | null {
-  const team = Object(value) as { id?: unknown; name?: unknown; role?: unknown };
-  return typeof team.id === "string" && typeof team.name === "string" && typeof team.role === "string" ? { id: team.id, name: team.name, role: team.role } : null;
 }
 
 export const SERVICE_TRUST_REASON = "this server does not treat this computer as its owner. sign in or pair this browser to continue.";

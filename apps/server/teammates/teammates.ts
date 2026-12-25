@@ -20,7 +20,7 @@ export function createTeammates({ link, rows }: { link: Pick<DeviceLink, "device
     const devices = new Map(link.devices().map((device) => [device.id, device]));
     return rows().map((row) => ({
       id: row.id, owner: row.owner, name: text(row.name) ?? row.id, title: text(row.title), hidden: row.hidden === true, section: text(row.section),
-      visibility: row.visibility, defaultBot: row.defaultBot as DefaultBotFields["defaultBot"], busy: row.busy === true, activity: text(row.activity) as BotActivity | undefined,
+      defaultBot: row.defaultBot as DefaultBotFields["defaultBot"], busy: row.busy === true, activity: text(row.activity) as BotActivity | undefined,
       color: (text(row.color) ?? "blue") as BotRecord["color"], model: text((row.modelSelection as { model?: unknown } | undefined)?.model),
       device: devices.get(row.owner)?.name ?? row.owner, online: devices.get(row.owner)?.online === true,
     }));

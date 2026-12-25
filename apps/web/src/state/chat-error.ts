@@ -15,7 +15,7 @@ export function refusalFoundAi(error: ApiError): { instanceId: string; name: str
   return typeof found?.instanceId === "string" && typeof found.name === "string" ? { instanceId: found.instanceId, name: found.name } : undefined;
 }
 
-/** A no-AI refusal the person can fix here by connecting one (never a team member's, whose owner connects it). */
+/** A no-AI refusal the person can fix here by connecting one. */
 export function refusalConnects(error: ApiError): boolean {
   return error.body?.connect === true;
 }

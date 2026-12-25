@@ -6,7 +6,6 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStore, type Bot } from "@/state/store";
-import { useTeamPeople } from "@/state/team-people";
 import type { ApprovalMode } from "../../../../../../packages/shared/approval-mode";
 import { effectiveOutboundPolicy, reviewsEmail, type OutboundPolicy } from "../../../../../../packages/shared/outbound";
 import { allowedName } from "@/lib/settings-change";
@@ -22,7 +21,6 @@ type Derived = ReturnType<typeof useBotSettingsDerived>;
 export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived }) {
   const { patch, engine, canCoordinate, approvalMode, trustedModesAvailable, currentChief } = derived;
   const { state, dispatch } = useStore();
-  const team = useTeamPeople();
   const sub = useSubPage();
   const ownerOrAdmin = useOwnerOrAdmin();
   const [localAutoWarning, setLocalAutoWarning] = useState<string | null>(null);
@@ -45,21 +43,19 @@ export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived 
 
   return (
     <>
-      {!team && (
-        <Card data-sheet-group="chief">
-          <SwitchRow
-            data-sheet-row="chief"
-            title={t("botPanel.ui.permissionsChiefTitle")}
-            hint={!canCoordinate ? t("botPanel.sheet.chiefNoModel")
-              : !bot.chiefOfStaff && otherChief ? t("botPanel.sheet.chiefTakesOver", { current: otherChief.name })
-                : t("botPanel.sheet.chiefHint")}
-            label={t("botPanel.ui.permissionsChiefTitle")}
-            checked={Boolean(bot.chiefOfStaff)}
-            disabled={!bot.chiefOfStaff && !canCoordinate}
-            onChange={() => patch({ chiefOfStaff: !bot.chiefOfStaff })}
-          />
-        </Card>
-      )}
+      <Card data-sheet-group="chief">
+        <SwitchRow
+          data-sheet-row="chief"
+          title={t("botPanel.ui.permissionsChiefTitle")}
+          hint={!canCoordinate ? t("botPanel.sheet.chiefNoModel")
+            : !bot.chiefOfStaff && otherChief ? t("botPanel.sheet.chiefTakesOver", { current: otherChief.name })
+              : t("botPanel.sheet.chiefHint")}
+          label={t("botPanel.ui.permissionsChiefTitle")}
+          checked={Boolean(bot.chiefOfStaff)}
+          disabled={!bot.chiefOfStaff && !canCoordinate}
+          onChange={() => patch({ chiefOfStaff: !bot.chiefOfStaff })}
+        />
+      </Card>
 
       <Card label={t("botPanel.sheet.peers")} data-sheet-group="peers">
         <SwitchRow

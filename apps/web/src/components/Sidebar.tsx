@@ -53,7 +53,6 @@ import { GlassBar, GlassScrollFrame, GlassScroller } from "./GlassScrollFrame";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { SectionRows } from "./SidebarSectionRows";
 import { Icon } from "./Icon";
-import { NeedsYouButton } from "./TeamOwner"; import { SidebarPeople } from "./SidebarPeople";
 import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
 import { SidebarMoreUnreads } from "./SidebarMoreUnreads";
@@ -79,7 +78,7 @@ import { useLiveMedia } from "@/lib/live-call-media";
 import { MASCOT_INK } from "@/lib/mascot";
 import { LiveCallPill, liveBadgeFor } from "./LiveCallPill";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
-import { myDefaultBot, useViewerEmail, useWelcomingBot } from "@/lib/default-bot";
+import { myDefaultBot, useWelcomingBot } from "@/lib/default-bot";
 import { PinnedBotRoster, PinnedCircleThreadSection } from "./PinnedCircleThreads";
 import { archiveBotWithNotice, onArchiveNotice } from "./bot-archive";
 import { SidebarEmpty } from "./SidebarEmpty";
@@ -589,9 +588,8 @@ export function Sidebar({ open, onClose, beside }: {
   const matchingBots = state.bots
     .filter((b) => !b.hidden)
     .filter((b) => !q || botMatches(b, visibleMessages(b), state.instances, q));
-  const viewerEmail = useViewerEmail();
-  const parts = partitionSidebarBots(botDrag.preview(matchingBots), { viewerEmail, welcoming: useWelcomingBot() });
-  const mainBotId = myDefaultBot(state.bots, viewerEmail)?.id ?? parts.unsectionedChief?.id ?? parts.sectionChiefs[0]?.id;
+  const parts = partitionSidebarBots(botDrag.preview(matchingBots), { welcoming: useWelcomingBot() });
+  const mainBotId = myDefaultBot(state.bots)?.id ?? parts.unsectionedChief?.id ?? parts.sectionChiefs[0]?.id;
   // grok keeps its main bot a row like any other, in its own section, marked with a star
   const placed = simpleDesk
     ? { ...parts, primary: null, unsectionedChief: null, unsectionedBots: parts.unsectionedChief ? [parts.unsectionedChief, ...parts.unsectionedBots] : parts.unsectionedBots }
@@ -809,7 +807,6 @@ export function Sidebar({ open, onClose, beside }: {
           )}
           {simpleDesk && <SidebarMoreUnreads edge="top" />}
           {!q && !rail && state.sharedList && <p data-sidebar-shared-list={state.sharedList} role="status" className="m-0 px-3 py-1 text-[12px] leading-4 text-ink-secondary">{t(`sidebar.sharedList.${state.sharedList}`)}</p>}
-          {!q && <NeedsYouButton compact={rail} />}{!q && <SidebarPeople compact={rail} />}
           {primary && !primaryHeadless && <BotListItem {...botRow(primary)} />}
           {unsectionedChief && (phone ? (
             <PhoneHero bot={unsectionedChief} selected={botRow(unsectionedChief).selected} onOpen={() => openListedBot(dispatch, unsectionedChief, botRow(unsectionedChief).selected)} onMenu={setMenu} />

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { myDefaultBot, useViewerEmail } from "@/lib/default-bot";
+import { myDefaultBot } from "@/lib/default-bot";
 import { bringChosen, forgetBringRun, localFinds, useBringRun, type LocalFind } from "@/lib/first-run-import";
 import { t } from "@/lib/i18n";
 import { localSetupImport, lookForSetup, setupImportApi, type SetupImportClient } from "@/lib/setup-import";
@@ -14,7 +14,7 @@ const LOOK_MS = 4_000;
 
 export function ImportSettings({ client = setupImportApi }: { client?: SetupImportClient }) {
   const { state, dispatch } = useStore();
-  const first = myDefaultBot(state.bots, useViewerEmail());
+  const first = myDefaultBot(state.bots);
   // only the desktop app on the computer running dusk bot can read what that computer holds
   const local = localSetupImport();
   const move = useBotMove({ look: local });
@@ -51,7 +51,7 @@ export function ImportSettings({ client = setupImportApi }: { client?: SetupImpo
   const choice = useBringChoice(finds);
 
   const bring = (chosen: readonly LocalFind[]) => {
-    void bringChosen(chosen, { client, dispatch, firstBotId: first?.id ?? null, aboutMe: state.config?.profile?.aboutMe ?? "", team: Boolean(state.config?.team) });
+    void bringChosen(chosen, { client, dispatch, firstBotId: first?.id ?? null, aboutMe: state.config?.profile?.aboutMe ?? "" });
   };
 
   return (

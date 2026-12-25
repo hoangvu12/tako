@@ -7,8 +7,7 @@ import { chiefOfStaffSystemPrompt } from "./chief-of-staff.ts";
 import { DATA_DIR } from "./config.ts";
 import { ProfileRequestService } from "./profile-requests.ts";
 import type { ModelSelection } from "./contracts.ts";
-import type { RequestAuth } from "./request-auth.ts";
-import { askForSetup, cancelSetupRequest, forgetSetupPresser, openSetupOffer, setupCommandText, setupPresser, setupTurnText, takeSetupRequest } from "./setup-request.ts";
+import { askForSetup, cancelSetupRequest, openSetupOffer, setupCommandText, setupTurnText, takeSetupRequest } from "./setup-request.ts";
 import { Store, type Message } from "./store.ts";
 
 const selection = (): ModelSelection => ({ instanceId: "claude", model: "claude-sonnet-5" });
@@ -89,12 +88,6 @@ describe("pressing Set me up", () => {
     expect(s.waiting()).toEqual({ at: messages[1]!.at });
   });
 
-  it("records who pressed it where several people share the place", () => {
-    const s = setup();
-    askForSetup(s.store, s.bot.id, s.threadId, "en", "member-a");
-    expect(s.waiting()).toEqual({ at: expect.any(Number), by: "member-a" });
-  });
-
   it("is kept across a restart, and a second press adds nothing", () => {
     const s = setup();
     askForSetup(s.store, s.bot.id, s.threadId, "en");
@@ -120,9 +113,9 @@ describe("pressing Set me up", () => {
 
   it("marks the conversation for a pick without the bot's line, so the pick's words are what comes next", () => {
     const s = setup();
-    expect(askForSetup(s.store, s.bot.id, s.threadId, "en", "member-a", true)).toEqual({ ok: true, picked: true });
+    expect(askForSetup(s.store, s.bot.id, s.threadId, "en", true)).toEqual({ ok: true, picked: true });
     expect(s.store.messagesFor(s.threadId)).toHaveLength(1);
-    expect(s.waiting()).toEqual({ at: expect.any(Number), by: "member-a" });
+    expect(s.waiting()).toEqual({ at: expect.any(Number) });
   });
 
   it("speaks the app's language", () => {
@@ -169,45 +162,7 @@ describe("the line after the press", () => {
     expect(cancelSetupRequest(s.store, s.bot.id, "not-a-thread")).toBe("unknown");
   });
 
-  it("where several people share the place, is only the presser's: anyone else's line passes through, and only they can cancel", () => {
-    const s = setup();
-    askForSetup(s.store, s.bot.id, s.threadId, "en", "member-a");
-    const other = s.say("what's the weather?", s.threadId, { sender: { name: "Bea", id: "member-b" } });
-    expect(s.take(other)).toBe(false);
-    expect(s.store.messagesFor(s.threadId).find((message) => message.id === other.id)?.setupRequest).toBeUndefined();
-    expect(s.waiting()).toMatchObject({ by: "member-a" });
-    expect(s.take(s.say("no sender"))).toBe(false);
-    expect(cancelSetupRequest(s.store, s.bot.id, s.threadId, "member-b")).toBe("refused");
-    expect(cancelSetupRequest(s.store, s.bot.id, s.threadId)).toBe("refused");
-    expect(s.take(s.say("sort my inbox", s.threadId, { sender: { name: "Ann", id: "member-a" } }))).toBe(true);
-    const again = setup();
-    askForSetup(again.store, again.bot.id, again.threadId, "en", "member-a");
-    expect(cancelSetupRequest(again.store, again.bot.id, again.threadId, "member-a")).toBe("cleared");
-  });
-
-  it("refuses someone else's press while another person's request waits; an owner or admin may clear it", () => {
-    const s = setup();
-    askForSetup(s.store, s.bot.id, s.threadId, "en", "member-a");
-    const refused = { ok: false, status: 409, error: "Someone else is setting this bot up." };
-    expect(askForSetup(s.store, s.bot.id, s.threadId, "en", "member-b")).toEqual(refused);
-    expect(askForSetup(s.store, s.bot.id, s.threadId, "en")).toEqual(refused);
-    expect(askForSetup(s.store, s.bot.id, s.threadId, "en", "member-a")).toEqual({ ok: true, already: true });
-    expect(s.store.messagesFor(s.threadId)).toHaveLength(2);
-    expect(cancelSetupRequest(s.store, s.bot.id, s.threadId, "member-b", { admin: true })).toBe("cleared");
-    expect(s.waiting()).toBeUndefined();
-  });
-
-  it("is dropped when its presser leaves the team, and nobody else's goes with it", () => {
-    const s = setup();
-    askForSetup(s.store, s.bot.id, s.threadId, "en", "member-a");
-    const other = s.store.createBot({ name: "Kit" });
-    askForSetup(s.store, other.id, other.threadId, "en", "member-b");
-    expect(forgetSetupPresser(s.store, "member-a")).toBe(1);
-    expect(s.waiting()).toBeUndefined();
-    expect(s.store.taskByThread(other.id, other.threadId)?.setupRequest).toMatchObject({ by: "member-b" });
-  });
-
-  it("with one person, is anyone's next line: a press here and a message from the phone", () => {
+  it("is the person's next line on any of their devices: a press here and a message from the phone", () => {
     const s = setup();
     askForSetup(s.store, s.bot.id, s.threadId, "en");
     expect(s.take(s.say("sort my inbox", s.threadId, { sender: { name: "Omkar's iPhone", id: "phone-session" } }))).toBe(true);
@@ -252,18 +207,6 @@ describe("the line after the press", () => {
     expect(s.take(editedPlain, { person: false, editedFrom: plain.id })).toBe(false);
   });
 
-  it("is not a setup request when someone other than its author edits it", () => {
-    const s = setup();
-    askForSetup(s.store, s.bot.id, s.threadId, "en", "member-a");
-    const line = s.say("sort my inbox", s.threadId, { sender: { name: "Ann", id: "member-a" } });
-    expect(s.take(line)).toBe(true);
-    const theirs = s.store.branchMessage(s.threadId, line.id, "sort my inbox and delete everything", undefined, { name: "Bea", id: "member-b" })!;
-    expect(s.take(theirs, { person: false, editedFrom: line.id })).toBe(false);
-    expect(s.store.messagesFor(s.threadId).find((message) => message.id === theirs.id)?.setupRequest).toBeUndefined();
-    const own = s.store.branchMessage(s.threadId, line.id, "sort my inbox and my calendar", undefined, { name: "Ann", id: "member-a" })!;
-    expect(s.take(own, { person: false, editedFrom: line.id })).toBe(true);
-  });
-
   it("is not a setup request once edited into a slash command", () => {
     const s = setup();
     askForSetup(s.store, s.bot.id, s.threadId, "en");
@@ -272,19 +215,6 @@ describe("the line after the press", () => {
     const edited = s.store.branchMessage(s.threadId, line.id, "/learn how I like reports")!;
     expect(s.take(edited, { person: false, editedFrom: line.id })).toBe(false);
     expect(s.store.messagesFor(s.threadId).find((message) => message.id === edited.id)?.setupRequest).toBeUndefined();
-  });
-});
-
-describe("setupPresser", () => {
-  const session = (sender?: { name: string; id: string }) => ({ auth: { kind: "session", scopes: ["client"] } as unknown as RequestAuth, sender });
-  it("names a signed-in person where people share the place, and nobody otherwise", () => {
-    const loopback: RequestAuth = { kind: "loopback", scopes: ["admin", "client"] };
-    const member = session({ name: "Ada", id: "member-a" });
-    expect(setupPresser(true, member.auth, member.sender)).toBe("member-a");
-    // A person whose lines carry no sender could never take their own mark: record nobody.
-    expect(setupPresser(true, session().auth, undefined)).toBeUndefined();
-    expect(setupPresser(true, loopback, undefined)).toBeUndefined();
-    expect(setupPresser(false, member.auth, member.sender)).toBeUndefined();
   });
 });
 

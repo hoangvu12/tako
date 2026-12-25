@@ -37,14 +37,9 @@ describe("Allow all", () => {
     expect(offeredOn("a", [inApp("a", "Calendar"), ask("command", { tool: "Bash" })])).toEqual([]);
   });
 
-  it("keeps to one bot and one conversation", () => {
-    const from = (botId: string, threadId: string): Partial<Message> => ({ inbox: { kind: "ask", from: { name: botId, botId }, origin: { botId, threadId, title: "" } } });
-    const waiting = [
-      inApp("a", "Calendar", {}, from("nova", "one")),
-      inApp("b", "Calendar", {}, from("nova", "one")),
-      inApp("elsewhere", "Calendar", {}, from("nova", "two")),
-      inApp("other", "Calendar", {}, from("quill", "one")),
-    ];
+  it("keeps to one bot", () => {
+    const from = (botId: string): Partial<Message> => ({ from: { botId, name: botId, color: "blue" } });
+    const waiting = [inApp("a", "Calendar", {}, from("nova")), inApp("b", "Calendar", {}, from("nova")), inApp("other", "Calendar", {}, from("quill"))];
     expect(ids(offeredOn("a", waiting))).toEqual(["a", "b"]);
     expect(offeredOn("other", waiting)).toEqual([]);
   });

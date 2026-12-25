@@ -86,18 +86,12 @@ function site(pages: Record<string, string>) {
 const LINK = "https://raw.githubusercontent.com/acme/skills/main/SKILL.md";
 
 describe("manage_bot_skills: which turns and bots", () => {
-  it("targets itself or another bot of the same owner, never another owner's bot or one off its peers list", () => {
+  it("targets itself or another bot, never one off its peers list", () => {
     const chief = newBot({ name: "Chief", chiefOfStaff: true });
     const writer = newBot({ name: "Content Writer" });
     expect(skillTarget([chief, writer], chief, writer.id)).toMatchObject({ ok: true, target: { id: writer.id } });
     expect(skillTarget([chief, writer], chief, "Content Writer")).toMatchObject({ ok: true, target: { id: writer.id } });
     for (const self of [chief.id, "Chief", undefined]) expect(skillTarget([chief, writer], chief, self)).toMatchObject({ ok: true, target: { id: chief.id } });
-
-    const mine = newBot({ name: "Mine", createdBy: "a@example.test" });
-    const theirs = newBot({ name: "Theirs", createdBy: "b@example.test" });
-    expect(skillTarget([mine, theirs], mine, theirs.id)).toMatchObject({ ok: false, status: 403 });
-    const myChief = newBot({ name: "My Chief", chiefOfStaff: true, createdBy: "a@example.test" });
-    expect(skillTarget([myChief, theirs], myChief, theirs.id)).toMatchObject({ ok: false, status: 403 });
 
     const narrow = newBot({ name: "Narrow", peers: [] });
     expect(skillTarget([narrow, writer], narrow, writer.id)).toMatchObject({ ok: false, status: 403, error: expect.stringContaining("is not one of the bots Narrow is set to talk to, so nothing was changed") });
@@ -266,19 +260,17 @@ describe("manage_bot_skills: what a person asks for", () => {
     expect(uses(writer)).toEqual([]);
   });
 
-  it("carries a skill to a bot on another device, whose own device refuses it for someone else's bot", async () => {
+  it("carries a skill to a bot on another device", async () => {
     const [laptop, server] = linkedDevices("Laptop", "Server") as [Link, Link];
-    const chief = newBot({ name: "Chief" }), courier = newBot({ name: "Courier" }), theirs = newBot({ name: "Theirs", createdBy: "b@example.test" });
-    conversation([courier, theirs], { link: server });
-    const { ask, undoLast } = conversation([chief], { link: laptop, elsewhere: [courier, theirs].map(({ id, name }) => ({ id, name, owner: "Server", device: "Server" })) });
+    const chief = newBot({ name: "Chief" }), courier = newBot({ name: "Courier" });
+    conversation([courier], { link: server });
+    const { ask, undoLast } = conversation([chief], { link: laptop, elsewhere: [courier].map(({ id, name }) => ({ id, name, owner: "Server", device: "Server" })) });
     skillInApp("travel");
     expect((await ask(chief, { action: "enable", skills: ["travel"], bots: ["Courier"] })).said).toContain("travel is now on for Courier");
     expect(uses(courier)).toEqual(["travel"]);
     expect((await ask(chief, { action: "list" })).said).toContain("travel (on for Courier)");
     await undoLast(chief);
     expect(uses(courier)).toEqual([]);
-    expect(await ask(chief, { action: "enable", skills: ["travel"], bots: ["Theirs"] })).toMatchObject({ status: 409, said: expect.stringContaining("belongs to someone else") });
-    expect(uses(theirs)).toEqual([]);
   });
 });
 

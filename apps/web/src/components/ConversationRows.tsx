@@ -71,7 +71,7 @@ function ConversationRow({ conversation, menu, now, onOpen, onSetMain, onDelete,
   const rowMenuRef = useRef<HTMLDivElement>(null);
   const [rowMenu, setRowMenu] = useState<{ left: number; top: number } | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
-  const rename = !conversation.main && !conversation.shared ? onRename : undefined;
+  const rename = !conversation.main ? onRename : undefined;
   const archive = !conversation.main ? onArchive : undefined;
   const hasMenu = Boolean(onDelete || rename || archive);
   const rowMenuMotion = useHeldMenuMotion(rowMenu);

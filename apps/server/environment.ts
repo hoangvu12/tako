@@ -128,7 +128,7 @@ export function serverVersion(root = SERVER_ROOT): string {
 
 export const environmentLabel = (): string => process.env.DUSK_ENVIRONMENT_LABEL?.trim() || hostname();
 
-export function environmentDescriptor(input: { environmentId: string; desktopManaged: boolean; ownHome?: boolean }): EnvironmentDescriptor {
+export function environmentDescriptor(input: { environmentId: string; desktopManaged: boolean }): EnvironmentDescriptor {
   return {
     environmentId: input.environmentId,
     label: environmentLabel(),
@@ -138,8 +138,7 @@ export function environmentDescriptor(input: { environmentId: string; desktopMan
       api: SERVER_API_LEVEL,
       minMobile: MIN_MOBILE_APP_LEVEL,
       remoteSessions: true,
-      // Never advertise a protocol this server would refuse.
-      ...(input.ownHome === true ? { move: 1 as const } : {}),
+      move: 1,
       selfUpdate: input.desktopManaged ? "desktop-managed" : "operator",
       jobs: true,
     },

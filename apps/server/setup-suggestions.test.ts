@@ -102,17 +102,15 @@ describe("what is sent", () => {
     expect(worthAsking({ ...nothing, languageCode: "de" }, null)).toBe(true);
   });
 
-  it("sends a typed name, the title, the department and what the other bots do, and on a shared place no About me or other bots", () => {
+  it("sends a typed name, the title, the department and what the other bots do", () => {
     const bot = (extra: Record<string, unknown>) => ({ id: "b", name: "Pesto", title: "", description: "", ...extra }) as unknown as BotRecord;
     const made = bot({ id: "new", name: "Ledger", title: "Bookkeeper", section: "Finance" });
     const bots = [made, bot({ id: "a", title: "Travel planner" }), bot({ id: "b", description: "Plans meals\nand shops" }),
       bot({ id: "c", title: "Hidden", hidden: true }), bot({ id: "d", title: "Default", defaultBot: {} }),
       bot({ id: "e", title: "Chief", chiefOfStaff: true }), bot({ id: "f", title: "Moved", movedTo: { team: { id: "t", name: "Team" }, state: "moved", at: 1 } })];
-    const place = { bots, shared: false, aboutMe: "I keep the books for a bakery.", languageCode: "pt-BR", canBrowse: true };
+    const place = { bots, aboutMe: "I keep the books for a bakery.", languageCode: "pt-BR", canBrowse: true };
     expect(suggestionBasis(made, place)).toEqual({ name: "Ledger", title: "Bookkeeper", department: "Finance", aboutMe: "I keep the books for a bakery.",
       otherJobs: ["Travel planner", "Plans meals"], language: "Brazilian Portuguese", languageCode: "pt-BR", canBrowse: true });
-    expect(suggestionBasis(bot({ id: "new", name: "Pesto 2" }), { ...place, shared: true })).toEqual({ otherJobs: [], language: "Brazilian Portuguese",
-      languageCode: "pt-BR", canBrowse: true });
   });
 });
 
@@ -265,7 +263,7 @@ describe("renaming a new bot before its card is answered", () => {
     const suggestions = createSetupSuggestions({
       store, enabled: () => true, canSetUp: () => options.canSetUp?.() ?? true,
       writer: () => writer, apps: () => null,
-      facts: (of) => suggestionBasis(of, { bots: store.bots, shared: false, languageCode: "en", canBrowse: true }),
+      facts: (of) => suggestionBasis(of, { bots: store.bots, languageCode: "en", canBrowse: true }),
     });
     suggestions.personalise(bot.id);
     const greeting = () => store.messagesFor(bot.threadId)[0]!;

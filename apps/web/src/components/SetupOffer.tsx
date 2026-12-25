@@ -7,7 +7,6 @@ import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Sparkles, X } from "../icons";
 
-import { currentReactor, useReactor } from "@/lib/cloud-guest";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
@@ -151,28 +150,20 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
   );
 }
 
-/** Waiting here, for this viewer: where people share the place only the presser sees it. `viewer` is read only then,
- * as the viewer's reactor key ("user" where one person uses the place). */
-function waiting(bot: Bot | undefined, threadId: string, viewer: () => string): boolean {
-  const request = bot?.tasks?.find((task) => task.threadId === threadId)?.setupRequest;
-  return Boolean(request && (!request.by || request.by === viewer()));
-}
+const waiting = (bot: Bot, threadId: string): boolean => Boolean(bot.tasks?.find((task) => task.threadId === threadId)?.setupRequest);
 
-/** The message box's hint while the bot waits to hear what to set itself up for. Read during the composer's render,
- * so it takes the viewer's key without a hook; the chat view subscribes to it, so it is known by then. */
+/** The message box's hint while the bot waits to hear what to set itself up for. */
 export function setupRequestPlaceholder(bot: Bot | undefined, threadId: string): string | undefined {
-  return bot && waiting(bot, threadId, () => currentReactor()) ? t("composer.setupRequest.placeholder", { name: bot.name }) : undefined;
+  return bot && waiting(bot, threadId) ? t("composer.setupRequest.placeholder", { name: bot.name }) : undefined;
 }
 
 /** "Ava is ready to be set up ×" above the message box, while this conversation waits. */
 export function SetupRequestChip({ bot, threadId }: { bot: Bot; threadId: string }) {
-  return bot.tasks?.find((task) => task.threadId === threadId)?.setupRequest ? <WaitingChip bot={bot} threadId={threadId} /> : null;
+  return waiting(bot, threadId) ? <WaitingChip bot={bot} threadId={threadId} /> : null;
 }
 
 function WaitingChip({ bot, threadId }: { bot: Bot; threadId: string }) {
   const [stopping, setStopping] = useState(false);
-  const viewer = useReactor();
-  if (!waiting(bot, threadId, () => viewer)) return null;
   const stop = () => {
     if (stopping) return;
     setStopping(true);

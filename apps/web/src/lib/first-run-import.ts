@@ -206,7 +206,7 @@ export async function bringChosen(finds: readonly LocalFind[], context: {
     try {
       const plan: BotMovePlan = { apps, grokWaiting: [] };
       if (movable(plan)) {
-        const saveFacts = aboutMeSaver({ aboutMe: context.aboutMe ?? "", team: Boolean(context.team), dispatch: context.dispatch });
+        const saveFacts = aboutMeSaver({ aboutMe: context.aboutMe ?? "", dispatch: context.dispatch });
         const reports = await runBotMove(plan, context.dispatch, undefined, context.aboutMe === undefined ? undefined : saveFacts);
         const moved = reports.flatMap((one) => one.report.bots);
         bots = moved.length;

@@ -5,7 +5,7 @@ type UnreadBot = {
   unread?: boolean;
   threadId?: string;
   mainThreadId?: string;
-  tasks?: ReadonlyArray<{ threadId?: string; unread?: boolean; routineRunId?: string; background?: true; archivedAt?: number; openAsks?: number; chatGroup?: unknown }> | null;
+  tasks?: ReadonlyArray<{ threadId?: string; unread?: boolean; routineRunId?: string; background?: true; archivedAt?: number; chatGroup?: unknown }> | null;
 };
 
 /** Whether the one conversation a bot's chat shows (its main thread, else its current one) has a reply not yet read.
@@ -16,16 +16,6 @@ export function botShowsUnread(bot: UnreadBot): boolean {
   const shown = home === undefined ? undefined : bot.tasks.find((task) => task.threadId === home);
   if (!shown) return bot.tasks.some((task) => Boolean(task.unread) && onBotRow(task) && task.archivedAt === undefined);
   return Boolean(shown.unread) && onBotRow(shown) && shown.archivedAt === undefined;
-}
-
-/** The asks waiting on the person in a bot's conversations: on a team, the ones in their inbox. */
-export function openAsksOf(bot: Pick<UnreadBot, "tasks">): number {
-  return (bot.tasks ?? []).reduce((sum, task) => sum + (task.openAsks ?? 0), 0);
-}
-
-/** What one bot adds to the unread count: one while it shows unread, or each ask waiting in it when they are more. */
-export function botUnreadCount(bot: UnreadBot): number {
-  return Math.max(botShowsUnread(bot) ? 1 : 0, openAsksOf(bot));
 }
 
 const SHOWN_COUNT = /^\(\d+\) /;

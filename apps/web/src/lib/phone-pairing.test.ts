@@ -40,13 +40,6 @@ describe("connect your phone in the account menu", () => {
     expect(connectPhoneEntry("computer", access(chatOnly, false))?.target).toBe("computer");
   });
 
-  it("on a Team Cloud: to the team, for every member, whatever their role", () => {
-    const member = { kind: "session" as const, id: "s", label: "Desktop", scopes: ["client"], expiresAt: 1, team: { id: "team-acme-1", name: "Acme", role: "member" } };
-    const entry = connectPhoneEntry("server", access(member, false));
-    expect(entry).toMatchObject({ target: "server", team: "Acme" });
-    expect(t("sidebar.menu.connectPhone.team", { team: entry!.team! })).toBe("To Acme");
-  });
-
   it("on another server: to the bots here, only for a session that may make a pairing code", () => {
     expect(subtitle(connectPhoneEntry("server", access(admin)))).toBe("To the bots here");
     expect(subtitle(connectPhoneEntry("server", access(owner)))).toBe("To the bots here");

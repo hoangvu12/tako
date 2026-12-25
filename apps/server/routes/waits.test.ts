@@ -64,7 +64,7 @@ describe("the waits route", () => {
     }
     expect((await call("POST", "/api/internal/waits", { label: "l", kind: "time", at })).payload.text).toContain("Then a reminder lands in this chat.");
   });
-  it("names no chat for a follow-up whose run works apart, as on a Team Cloud", async () => {
+  it("names no chat for a follow-up whose run works apart", async () => {
     const apart = { followUpHere: () => false };
     const page = (await call("POST", "/api/internal/waits", { ...FILE_WAIT, follow_up: "Deploy it." }, apart)).payload.text!;
     expect(page).toContain("lands in this chat, and a run of yours then does what you wrote in follow_up.");

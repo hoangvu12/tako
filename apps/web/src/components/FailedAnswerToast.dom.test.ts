@@ -110,7 +110,7 @@ const show = async (props: Parameters<typeof Screen>[0] = {}) => {
 };
 const inbox = async (first: Partial<InboxRow>, second = first) => {
   rows = [row("atlas", "Atlas", 2, first), row("juniper", "Juniper", 1, second)];
-  setInboxView({ rows, botId: null, threadId: null, anchor: null });
+  setInboxView({ rows });
   await act(async () => openInbox(dispatch, { reading: "atlas-ask" }));
   await show();
 };
@@ -136,7 +136,7 @@ beforeEach(async () => {
     if (path.startsWith("/api/bots?")) return Response.json({ bots: [bot("atlas", "Atlas"), bot("juniper", "Juniper")] });
     if (inboxDown && path.startsWith("/api/inbox")) return Response.json({ error: "Server error" }, { status: 503 });
     if (path === "/api/connectors/apps") return Response.json([gmail]);
-    if (path === "/api/inbox") return Response.json({ rows, botId: null, threadId: null, anchor: null });
+    if (path === "/api/inbox") return Response.json({ rows });
     return Response.json({ devices: [], instances: [], routines: [], runs: [], webhooks: [], attempts: [], messages: [], site: "shop.test" });
   });
   root = createRoot(document.body.appendChild(document.createElement("div")));

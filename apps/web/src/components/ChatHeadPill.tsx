@@ -1,5 +1,5 @@
 import { localizedTaskTitle } from "@/lib/task-title";
-import { Ellipsis, Lock, UserRound, Users } from "../icons";
+import { Ellipsis } from "../icons";
 import { Fragment, useCallback, useEffect, useRef, useState, type ComponentProps, type MouseEvent, type RefObject } from "react";
 
 import { cn } from "@/lib/cn";
@@ -12,7 +12,6 @@ import { awayFromMainThread } from "@/state/thread-navigation";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { RIGHT_SIDE_ID } from "./bot-panel/side-panel";
-import { sharedChatAudience } from "./TeamPrivateChatsLine";
 import { botConversations, conversationLabel } from "@/lib/bot-conversations";
 import { ConversationSwitcher, menuKeyDown } from "./ConversationSwitcher";
 import { MENU_LABEL, MENU_ROW, MENU_SHEET } from "./menu-recipe";
@@ -23,43 +22,26 @@ export const HEAD_COLUMNS = "grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax
 /** The factory title a new conversation starts with. */
 const UNTITLED = "New thread";
 
-export type ChatHeadPrivacy = { kind: "private" } | { kind: "ownHelper" } | { kind: "shared"; team: string; onlyPeopleAdded?: boolean } | null;
-
-const PRIVACY_ICONS = { private: Lock, ownHelper: UserRound, shared: Users } as const;
-
-function privacyLabelOf(privacy: ChatHeadPrivacy): string | null {
-  switch (privacy?.kind) {
-    case "private": return t("team.privateHeader");
-    case "ownHelper": return t("team.ownHelperHeader");
-    case "shared": return sharedChatAudience(privacy.team, privacy.onlyPeopleAdded);
-    default: return null;
-  }
-}
-
 // grok's pill: a half-pixel ink/8 edge; under the pointer or keyboard a 3.5% ink tint, at once
 const CHAT_HEAD_PILL = "chat-head-pill group relative isolate flex min-w-0 max-w-full items-center gap-2 rounded-full border-[0.5px] border-transparent bg-composer py-[7.5px] pl-[7.5px] pr-[13.5px] text-ink shadow-(--shadow-float) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-ink/[0.035] before:opacity-0 before:content-[''] hover:before:opacity-100 focus-visible:before:opacity-100";
-
 
 interface ChatHeadPillProps {
   bot?: Bot;
   avatar?: Pick<ComponentProps<typeof BotAvatar>, "state" | "motion" | "motionKey" | "animated">;
-  privacy?: ChatHeadPrivacy;
   onToggle: (event: MouseEvent<HTMLButtonElement>) => void;
 }
 
 /** Simple mode's whole chat header: the bot's face and name in one pill, which opens and closes the bot panel. Away from
- * the bot's main conversation it also names the one on screen; a team chat says who can read it with one quiet glyph.
+ * the bot's main conversation it also names the one on screen.
  * No dot: the sidebar says which of the bot's other conversations need a look. */
-export function ChatHeadPill({ bot, avatar, privacy = null, onToggle }: ChatHeadPillProps) {
+export function ChatHeadPill({ bot, avatar, onToggle }: ChatHeadPillProps) {
   const { state } = useStore();
   const panel = useBotPanel();
   const open = panel.shown;
-  const privacyLabel = privacyLabelOf(privacy);
-  const PrivacyIcon = privacy ? PRIVACY_ICONS[privacy.kind] : Users;
   const shown = bot?.tasks?.find((task) => task.threadId === bot.threadId);
   const title = shown?.title;
   // Simple mode calls an untitled conversation what it is, never a "thread"; a teammate's work is never named as one.
-  const conversation = !bot ? null : !awayFromMainThread(bot) || shown?.openedBy?.kind === "work" ? (privacy?.kind === "shared" ? t("task.sharedChat") : null)
+  const conversation = !bot ? null : !awayFromMainThread(bot) || shown?.openedBy?.kind === "work" ? null
     : !title || title === UNTITLED ? t("task.untitledConversation") : localizedTaskTitle(title);
   const label = t("chat.openProfileAria", { name: bot?.name ?? "" });
   const conversations = bot ? botConversations(bot) : [];
@@ -67,9 +49,8 @@ export function ChatHeadPill({ bot, avatar, privacy = null, onToggle }: ChatHead
   const namesConversation = bot && (conversations.length > 1 || ancestors.length > 0);
   if (namesConversation) {
     const current = conversations.find((entry) => entry.current);
-    const crumb = conversation ?? (ancestors.length > 0 ? conversationLabel({ main: false, title: title ?? "" })
-      : privacy?.kind === "shared" ? t("task.sharedChat") : conversationLabel(current ?? { main: true, title: "" }));
-    return <ChatHeadPathPill bot={bot} avatar={avatar} privacy={privacy} privacyLabel={privacyLabel} open={open} label={conversation ? `${label}, ${crumb}` : label} crumb={crumb} ancestors={ancestors} onToggle={onToggle} />;
+    const crumb = conversation ?? (ancestors.length > 0 ? conversationLabel({ main: false, title: title ?? "" }) : conversationLabel(current ?? { main: true, title: "" }));
+    return <ChatHeadPathPill bot={bot} avatar={avatar} open={open} label={conversation ? `${label}, ${crumb}` : label} crumb={crumb} ancestors={ancestors} onToggle={onToggle} />;
   }
   return (
     <button
@@ -90,12 +71,6 @@ export function ChatHeadPill({ bot, avatar, privacy = null, onToggle }: ChatHead
           <span data-chathead-conversation dir="auto" className="min-w-0 max-w-[180px] truncate text-[14px] font-medium leading-5 text-ink-secondary">{conversation}</span>
         </>
       )}
-      {privacyLabel && (
-        <span data-chathead-privacy={privacy?.kind} title={privacyLabel} className="flex shrink-0 text-ink-tertiary">
-          <PrivacyIcon size={13} aria-hidden="true" />
-          <span className="sr-only">{privacyLabel}</span>
-        </span>
-      )}
     </button>
   );
 }
@@ -109,11 +84,9 @@ const levelName = (level: ThreadAncestor) => {
   return main || level.title ? conversationLabel({ main, title: level.title ?? "" }) : t("threads.elsewhere");
 };
 
-function ChatHeadPathPill({ bot, avatar, privacy, privacyLabel, open, label, crumb, ancestors, onToggle }: {
+function ChatHeadPathPill({ bot, avatar, open, label, crumb, ancestors, onToggle }: {
   bot: Bot;
   avatar: ChatHeadPillProps["avatar"];
-  privacy: ChatHeadPrivacy;
-  privacyLabel: string | null;
   open: boolean;
   label: string;
   crumb: string;
@@ -125,7 +98,6 @@ function ChatHeadPathPill({ bot, avatar, privacy, privacyLabel, open, label, cru
   const anchor = useRef<HTMLDivElement>(null);
   const fold = useRef<HTMLDivElement>(null);
   const crumbButton = useRef<HTMLButtonElement>(null);
-  const PrivacyIcon = privacy ? PRIVACY_ICONS[privacy.kind] : Users;
   const closeSwitcher = useCallback((restoreFocus: boolean) => {
     setMenu(null);
     if (restoreFocus) crumbButton.current?.focus();
@@ -206,12 +178,6 @@ function ChatHeadPathPill({ bot, avatar, privacy, privacyLabel, open, label, cru
             </>
           )}
           <span data-chathead-conversation dir="auto" className={cn("min-w-0 max-w-[240px] truncate text-[14px] font-medium leading-5", ancestors.length > 0 ? "text-ink" : "text-ink-secondary")}>{crumb}</span>
-          {privacyLabel && (
-            <span data-chathead-privacy={privacy?.kind} title={privacyLabel} className="flex shrink-0 text-ink-tertiary">
-              <PrivacyIcon size={13} aria-hidden="true" />
-              <span className="sr-only">{privacyLabel}</span>
-            </span>
-          )}
         </button>
       </div>
       <ConversationSwitcher bot={bot} open={menu === "switcher"} onClose={closeSwitcher} anchor={anchor} />

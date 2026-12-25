@@ -1,5 +1,5 @@
 // A bot's question to the person, whatever asked it: a pick from its choices, its own words, or both. The same card
-// answers in the chat, in the inbox's copy of it and in the inbox panel.
+// answers in the chat and in the inbox panel.
 import { useMemo, useState } from "react";
 import { Check } from "../icons";
 import { useStore, type Message } from "@/state/store";
@@ -17,7 +17,6 @@ import {
   AskCard,
   AskChoices,
   AskError,
-  AskHeader,
   AskReply,
   AskSettledLine,
   ASK_CARD_LIFT,
@@ -35,7 +34,6 @@ import { ExpandableText } from "./ExpandableText";
 import { GROK_BOT_FILLS } from "./chat-bubble";
 import { botButtonTone } from "@/lib/bot-button";
 import type { MausColor } from "@/lib/mascot";
-import { useInboxOrigin } from "./InboxLine";
 
 export { isQuestionCard } from "@/lib/question-card";
 
@@ -103,7 +101,6 @@ export function QuestionCard({
 }) {
   const { dispatch } = useStore();
   const answerFailed = useAnswerFailed();
-  const origin = useInboxOrigin(message);
   const { card, id: requestMessage } = message;
   const questions = useMemo(() => (card ? cardQuestions(card) : []), [card]);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
@@ -164,16 +161,11 @@ export function QuestionCard({
     if (questions.every((_, index) => answersOf(next[index] ?? EMPTY).length > 0)) send(next);
   };
 
-  // in the asker's own conversation its name is already in the header pill; a copy elsewhere says who asks
-  const header = asker && origin
-    ? <AskHeader asker={asker} line={t("ask.header.asks", { name: asker.name })} origin={origin} />
-    : undefined;
   const needsSubmit = !oneTap || multi || questions.length > 1;
 
   return (
     <AskCard
       ariaLabel={t("question.aria.card")}
-      header={header}
       title={title ?? (asker ? t("question.card.named", { name: asker.name }) : t("question.card.title"))}
       meta={!single ? t("question.progress", { answered: answered.filter(Boolean).length, count: questions.length }) : undefined}
       footer={needsSubmit && current.options.length > 0 ? (

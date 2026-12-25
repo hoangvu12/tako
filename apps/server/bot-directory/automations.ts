@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { WireDevice } from "../../../packages/shared/device-link.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute, type LinkRoute } from "../device-link/route.ts";
-import { canManage, type RosterMember } from "../peer-roster.ts";
+import { canReach, type RosterMember } from "../peer-roster.ts";
 import { appScriptIn, appScriptRefusal } from "../routine-app-script.ts";
 import { setsScript } from "../routine-script.ts";
 import type { UsageParts } from "../routine-usage-report.ts";
@@ -128,7 +128,7 @@ export function createAutomationsAcross(deps: AutomationsAcrossDeps) {
 
   return {
     async usageElsewhere(from: BotRecord) {
-      const members = (await deps.directory()).members.filter((one) => one.owner !== link.id && canManage(from, one));
+      const members = (await deps.directory()).members.filter((one) => one.owner !== link.id && canReach(from, one));
       const answers = await Promise.all([...new Set(members.map(({ owner }) => owner))].map((owner) => {
         const placed = members.filter((one) => one.owner === owner);
         return ask(owner, placed[0]!.device, automationsUsage, { botIds: placed.map(({ id }) => id) });

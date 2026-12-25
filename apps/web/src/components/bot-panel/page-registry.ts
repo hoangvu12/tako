@@ -17,7 +17,7 @@ export type PageId =
   | "setup" | "model" | "instructions" | "approvals" | "always" | "routines"
   | "memory"
   | "folder" | "android"
-  | "voice" | "blurb" | "team" | "mcp" | "tools" | "webhooks" | "visibility"
+  | "voice" | "blurb" | "team" | "mcp" | "tools" | "webhooks"
   | "overview" | "prompt" | "history"
   | "backups" | "threads" | "library" | "files" | "document";
 
@@ -54,7 +54,6 @@ export const PAGES: Record<PageId, PageMeta> = {
   tools: { title: "botPanel.ui.botAccessToolsTitle", home: "details" },
   webhooks: { title: "botPanel.page.webhooks", home: "details" },
   always: { title: "botPanel.page.always", home: "details" },
-  visibility: { title: "botPanel.ui.botSettingsVisibilityTitle", home: "details" },
   overview: { title: "botPanel.page.overview", home: "details" },
   prompt: { title: "botPanel.page.prompt", home: "details" },
   history: { title: "botPanel.page.history", home: "details" },
@@ -89,7 +88,6 @@ const SECTION_TARGET: Record<BotSettingsSection, PanelTarget> = {
   model: { tab: "details", anchor: "model" },
   permissions: { tab: "advanced", sheet: "permissions" },
   voice: { tab: "advanced", anchor: "call" },
-  visibility: { tab: "details" },
   history: { tab: "details" },
   usage: { tab: "details", anchor: "model" },
   computer: { tab: "computer" },

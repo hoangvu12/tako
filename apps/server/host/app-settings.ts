@@ -9,8 +9,8 @@ import { PASS } from "../routes/table.ts";
 import type { SharedSettings } from "../home/settings.ts";
 
 export interface AppSettingsDeps {
-  sync: () => Pick<SharedSettings, "ui" | "setUi"> | null;
-  /** Why this turn may not change the person's preferences (a Team Cloud, a guest, a routine), or null. */
+  sync: () => Pick<SharedSettings, "ui" | "setUi">;
+  /** Why this turn may not change the person's preferences (a guest, a routine), or null. */
   refusal(botId: string, threadId: string): string | null;
   changed(): void;
   showChangedSettings(botId: string, threadId: string, change: SettingsChange): void;
@@ -35,7 +35,6 @@ export function createAppSettings(deps: AppSettingsDeps) {
       const parsed = bodySchema.safeParse(await ctx.readBody());
       if (!parsed.success) return ctx.json(ctx.res, 400, { error: `app_settings set needs setting (${APP_PREF_NAMES.join(", ")}) and value.` });
       const sync = deps.sync();
-      if (!sync) return ctx.json(ctx.res, 409, { error: "This place keeps no personal app preferences (a Team Cloud). Tell the person to change it in Settings on their own screen." });
       if (parsed.data.action === "list") return ctx.json(ctx.res, 200, { text: `The person's app preferences:\n${listing(sync)}` });
       const refused = deps.refusal(ctx.botId, ctx.threadId);
       if (refused) return ctx.json(ctx.res, 403, { error: refused });

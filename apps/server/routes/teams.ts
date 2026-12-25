@@ -1,9 +1,8 @@
-import type { BotVisibility, WireBot } from "../../../packages/shared/wire.ts";
+import type { WireBot } from "../../../packages/shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { fetchBotDirectory, matchDirectoryBots, type MatchedDirectoryBot } from "../bot-directory.ts";
 import { MAX_TEAM_FILE_BYTES } from "../../../packages/shared/package-format.ts";
 import { isBotPackage, parsePackageDocument, renderBotPackageMarkdown, type PackageDocument } from "../bot-package.ts";
-import { parseVisibility } from "../bot-visibility.ts";
 import type { ModelSelection } from "../contracts.ts";
 import {
   createBotPackageExport,
@@ -24,14 +23,12 @@ import { fetchGithubTeam, fetchLibraryTeam, fetchTeamCatalog } from "../team-lib
 import { GrokMarketplaceError, grokMarketplaceImport, type ScheduleWriter } from "../grok-marketplace.ts";
 import type { GrokImportReply } from "../../../packages/shared/grok-marketplace.ts";
 import { createTeamManifest, parseTeamManifest } from "../team-manifest.ts";
-import type { RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 import { withCurrentFormat } from "../../desktop/legacy-names.mjs";
 
 export interface TeamRouteDeps {
   store: Store;
-  /** The exporting person's name, as a package's author: the server's profile's, or on a Team Cloud the person's own. */
-  authorName(auth: RequestAuth): string | undefined;
+  authorName(): string | undefined;
   routines(): RoutineManager | null;
   broadcast(payload: Record<string, unknown>): void;
   publicBot(bot: BotRecord): WireBot;
@@ -48,13 +45,13 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
     store, broadcast, publicBot, defaultSelection,
     packageImportDeps, checkedExportSkillNames, collectExportSkills,
   } = deps;
-  return async ({ req, res, url, path, method, auth, json, readBody }) => {
+  return async ({ req, res, url, path, method, json, readBody }) => {
     let m: RegExpMatchArray | null = null;
     const routines = deps.routines();
     if (method === "POST" && path === "/api/teams/export") {
       const body = await readBody(req, 8 * 1024 * 1024);
       if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "Send what to export as a JSON object" });
-      const profileName = deps.authorName(auth);
+      const profileName = deps.authorName();
       if (body.format === "package" && body.version === 2) return json(res, 410, { error: "Sharing a section is no longer available." });
       const name =
         typeof body.name === "string" && body.name.trim()
@@ -179,27 +176,12 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
           projectCwd = validated.cwd;
         }
       }
-      // The admin's choice, never the file's.
-      const rawVisibility = url.searchParams.get("visibility");
-      let importVisibility: BotVisibility | undefined;
-      if (rawVisibility !== null) {
-        let value: unknown = rawVisibility;
-        if (rawVisibility.trim().startsWith("{")) {
-          try {
-            value = JSON.parse(rawVisibility);
-          } catch {
-          }
-        }
-        const parsed = parseVisibility(value);
-        if (!parsed.ok) return json(res, 400, { error: parsed.error });
-        importVisibility = parsed.visibility;
-      }
       const library = url.searchParams.get("library");
       const body = library ? await fetchLibraryTeam(library) : await readBody(req, MAX_TEAM_FILE_BYTES);
       if (withCurrentFormat(body)?.format === "dusk.backup") {
         if (importMode !== "add") return json(res, 400, { error: "Import backups alongside your existing bots; project mode is only for templates" });
         try {
-          const imported = importTeamBackup(store, routines!, body, await defaultSelection(), { visibility: importVisibility });
+          const imported = importTeamBackup(store, routines!, body, await defaultSelection());
           // A restore writes transcripts without store events: these frames carry the restored pages to other clients.
           const bots = imported.bots.map((bot) => publicBot(bot));
           for (const bot of bots) broadcast({ kind: "bot", bot });
@@ -221,7 +203,6 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
       const options = {
         mode: importMode as "add" | "project",
         cwd: projectCwd,
-        ...(importVisibility ? { visibility: importVisibility } : {}),
       };
       let imported: PackageImportResult;
       try {

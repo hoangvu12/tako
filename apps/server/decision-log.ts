@@ -44,7 +44,7 @@ export type DecisionSource =
 
 /** Who answered a card: a signed-in session, `loopback`, or `worker`. */
 export type DecisionActor =
-  | { kind: "session"; sessionId: string; label: string; email?: string; userId?: string }
+  | { kind: "session"; sessionId: string; label: string }
   | { kind: "loopback" }
   | { kind: "worker" };
 

@@ -74,7 +74,7 @@ describe("bringing in what other AIs and agent apps hold, on a real server", () 
   };
   let first: ServerBot;
   const realFetch = globalThis.fetch;
-  const context = async (): Promise<NotesContext> => ({ bots: await bots() as never, aboutMe: await aboutMe(), team: false, firstBotId: first.id, dispatch: () => {} });
+  const context = async (): Promise<NotesContext> => ({ bots: await bots() as never, aboutMe: await aboutMe(), firstBotId: first.id, dispatch: () => {} });
 
   beforeAll(async () => {
     setLocale("en");

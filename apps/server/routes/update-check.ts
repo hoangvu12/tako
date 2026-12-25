@@ -55,7 +55,7 @@ export function createUpdateCheckRoutes(deps: UpdateCheckRouteDeps): RouteHandle
 }
 
 export function serverUpdatesFor(where: { desktopManaged: boolean; dataDir: string }, owner: (auth: RequestAuth) => boolean,
-  eligible: () => boolean, busy: () => string[], maintenance: WorkspaceBackupMaintenance, restart: () => void) {
+  busy: () => string[], maintenance: WorkspaceBackupMaintenance, restart: () => void) {
   const image = process.env.DUSK_COMPOSE_IMAGE;
   const install = installKind({ ...where, serverRoot: SERVER_ROOT });
   const released = createUpdateChecker({ current: serverVersion(), composeImage: image, releaseImage: process.env.DUSK_RELEASE_IMAGE, install });
@@ -73,7 +73,7 @@ export function serverUpdatesFor(where: { desktopManaged: boolean; dataDir: stri
     return self?.on() ? { ...result, automatic: true } : result;
   };
   const compose = install === "docker" && tracksOfficialLatest(image)
-    ? createComposeUpdates({ check, eligible, idle, reserve: () => maintenance.reserveUpdate(idle) }) : undefined;
+    ? createComposeUpdates({ check, idle, reserve: () => maintenance.reserveUpdate(idle) }) : undefined;
   if (compose) setInterval(() => { void compose.tick().catch(error => console.warn("Compose update check:", error.message)); }, 5 * 60_000).unref();
 
   async function hostRoute(req: IncomingMessage, res: ServerResponse, path: string) {

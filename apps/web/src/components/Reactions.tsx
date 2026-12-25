@@ -3,7 +3,6 @@ import { REACTIONS, reactorBotId, type Reaction } from "../../../../packages/sha
 import { messageActionClass } from "@/components/MessageActions";
 import { Icon } from "./Icon";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
-import { useReactor } from "@/lib/cloud-guest";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
@@ -11,6 +10,7 @@ import { api, type Bot, type Message } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import { friendlyError } from "@/lib/plain-error";
 
+const ME = "user";
 
 const LABEL: Record<Reaction, LocaleKey> = {
   "👍": "chat.reaction.yes",
@@ -26,8 +26,8 @@ const labelOf = (emoji: string) => (Object.hasOwn(LABEL, emoji) ? t(LABEL[emoji 
 type Entry = NonNullable<Message["reactions"]>[number];
 const sameEntry = (a: Entry | null | undefined, b: Entry | null | undefined) => a?.emoji === b?.emoji && a?.at === b?.at;
 
-function withOwn(message: Message, by: string, entry: Entry | null | undefined): Message {
-  const reactions = [...(message.reactions ?? []).filter((reaction) => reaction.by !== by), ...(entry ? [entry] : [])];
+function withOwn(message: Message, entry: Entry | null | undefined): Message {
+  const reactions = [...(message.reactions ?? []).filter((reaction) => reaction.by !== ME), ...(entry ? [entry] : [])];
   return { ...message, reactions: reactions.length ? reactions : undefined };
 }
 
@@ -37,19 +37,18 @@ let taps = 0;
 
 function useReaction(threadId: string, message: Message) {
   const { dispatch } = useStoreRef();
-  const me = useReactor();
   const latest = useRef(message);
   useLayoutEffect(() => { latest.current = message; });
-  const own = message.reactions?.find((reaction) => reaction.by === me);
+  const own = message.reactions?.find((reaction) => reaction.by === ME);
   const mine = own?.emoji ?? null;
   const react = (emoji: Reaction) => {
     const on = mine !== emoji;
-    const shown = on ? { emoji, by: me, at: Date.now() } : null;
+    const shown = on ? { emoji, by: ME, at: Date.now() } : null;
     const key = `${threadId}:${message.id}`;
     const tap = ++taps;
     newestTap.set(key, tap);
     const newest = () => newestTap.get(key) === tap;
-    dispatch({ type: "messagePatched", threadId, message: withOwn(message, me, shown) });
+    dispatch({ type: "messagePatched", threadId, message: withOwn(message, shown) });
     api<{ message?: Message }>(`/api/threads/${threadId}/messages/${message.id}/reactions`, {
       method: "POST",
       body: JSON.stringify({ emoji, on }),
@@ -58,13 +57,13 @@ function useReaction(threadId: string, message: Message) {
         if (body.message && newest()) dispatch({ type: "messagePatched", threadId, message: body.message });
       })
       .catch((error: unknown) => {
-        const now = latest.current.reactions?.find((reaction) => reaction.by === me);
-        if (newest() && (sameEntry(now, shown) || sameEntry(now, own))) dispatch({ type: "messagePatched", threadId, message: withOwn(latest.current, me, own) });
+        const now = latest.current.reactions?.find((reaction) => reaction.by === ME);
+        if (newest() && (sameEntry(now, shown) || sameEntry(now, own))) dispatch({ type: "messagePatched", threadId, message: withOwn(latest.current, own) });
         dispatch({ type: "error", message: friendlyError(error), threadId });
       })
       .finally(() => { if (newest()) newestTap.delete(key); });
   };
-  return { me, mine, react };
+  return { mine, react };
 }
 
 export function ReactAction({ threadId, message }: { threadId: string; message: Message }) {
@@ -171,10 +170,10 @@ export function ReactionChips(props: ChipProps) {
 }
 
 function Chips({ threadId, message, bots = [], align = "start", canReact = true, float = false }: ChipProps) {
-  const { me, mine, react } = useReaction(threadId, message);
+  const { mine, react } = useReaction(threadId, message);
   const reactions = message.reactions ?? [];
   const nameOf = (reaction: NonNullable<Message["reactions"]>[number]) => {
-    if (reaction.by === me) return t("chat.you");
+    if (reaction.by === ME) return t("chat.you");
     const botId = reactorBotId(reaction.by) ?? reaction.by;
     return bots.find((bot) => bot.id === botId)?.name ?? reaction.name ?? t("approval.someone");
   };

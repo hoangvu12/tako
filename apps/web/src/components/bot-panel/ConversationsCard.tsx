@@ -83,7 +83,7 @@ export function ConversationsCard({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
   const askConfirm = useAskOnBotDevice();
   const phone = usePhoneLayout();
-  const readOnly = bot.yourAccess === "view" || bot.deviceOffline;
+  const readOnly = bot.deviceOffline;
   return (
     <ConversationsList
       botId={bot.id}

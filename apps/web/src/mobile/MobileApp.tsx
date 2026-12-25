@@ -3,7 +3,6 @@ import { PhoneUpdatedLine } from "./PhoneUpdatedLine";
 import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { MotionConfig } from "motion/react";
 import { openBot, openBotThread, rereadWithoutStream, StoreProvider, useStore, type LostRow } from "@/state/store";
-import { useTeamChats } from "@/state/team-chats";
 import { OnBotDevice } from "@/components/OnBotDevice";
 import { useWarmChatImages } from "@/components/use-warm-chat-images";
 import { ThreadRefsProvider } from "@/components/ThreadRefs";
@@ -80,7 +79,6 @@ function Shell() {
   useEffect(() => { if (!restoring.current) rememberOpenChat(chatId, place); }, [chatId, place]);
   const [sheet, setSheet] = useState<MobileSheet | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  useTeamChats(state.config);
   useWarmChatImages(state.bots);
   useNotificationAvatars(platform, state.bots);
   usePageLanguage(effectiveLanguage(useLanguageChoice(), state.config?.language));

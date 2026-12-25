@@ -109,8 +109,8 @@ host is unknown simply fails until you have done this once.
   port open, so anything else open is pure attack surface.
 - **Nothing sensitive is stored.** The only thing dusk bot persists is the alias name itself
   (`~/.duskbot/config.json`, plus a bot's own alias in `bots.json` when it has one); keys, passphrases,
-  and agent state stay with SSH. Aliases are also kept out of the settings and bot records that paired phones
-  and members of a shared workspace receive — they get configured-or-not, never the name. An SSH or Docker
+  and agent state stay with SSH. Aliases are also kept out of the settings and bot records that chat-only
+  devices receive — they get configured-or-not, never the name. An SSH or Docker
   error that a bot reports in its conversation can still quote a server's name.
 - The container itself runs hardened: capabilities dropped, private network/IPC/cgroup namespaces, no host
   mounts or devices, and no automatic removal. Ownership, pinned-image and isolation checks still apply

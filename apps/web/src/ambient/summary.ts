@@ -2,7 +2,7 @@
 // on the person. Read from the store and the live turn statuses the page already keeps.
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { TurnLive } from "@/state/turn-status";
-import { botShowsUnread, openAsksOf } from "@/lib/bot-unread";
+import { botShowsUnread } from "@/lib/bot-unread";
 import { MASCOT_INK, stateForBot } from "@/lib/mascot";
 import { t } from "@/lib/i18n";
 import { turnNowPhrases } from "@/lib/live-activity";
@@ -17,7 +17,7 @@ import { isQuestionCard } from "@/lib/question-card";
 import { ambientLabels } from "./labels";
 import type { AmbientBot, AmbientMessage, AmbientSnapshot, AmbientStatus, AmbientStep, AmbientViewing, AmbientWait } from "./types";
 import { liveReply, shownReplyText } from "@/state/live-reply";
-import { chiefFor, hiddenFromSidebar, myDefaultBot } from "@/lib/default-bot";
+import { chiefFor, myDefaultBot } from "@/lib/default-bot";
 import { isReceipt } from "@/lib/receipts";
 import { withoutCitationMarkers } from "@/lib/citations";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
@@ -61,7 +61,7 @@ export function questionOf(visible: Message[]): { card: NonNullable<Message["car
 
 /** Whether the bot waits on the person: a question, an approval or a card of choices in any of its chats. */
 export function waitsOnPerson(bot: Bot, visible: Message[] = sidebarPreviewMessages(bot)): boolean {
-  return bot.activity === "waiting-on-you" || (bot.tasks ?? []).some((task) => task.activity === "waiting-on-you") || openAsksOf(bot) > 0 || pendingApprovals(visible).length > 0 || Boolean(openWait(bot, visible));
+  return bot.activity === "waiting-on-you" || (bot.tasks ?? []).some((task) => task.activity === "waiting-on-you") || pendingApprovals(visible).length > 0 || Boolean(openWait(bot, visible));
 }
 
 const STEPS = new Set<AmbientStep>(["thinking", "reply", "read", "fetch", "web", "search", "command", "write", "edit", "tool"]);
@@ -111,7 +111,6 @@ export function fromRoutine(visible: readonly Message[]): boolean {
 export function ambientBot(bot: Bot, instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, viewed = 0, written = false): AmbientBot {
   const visible = sidebarPreviewMessages(bot);
   const approvals = pendingApprovals(visible);
-  const asks = Math.max(openAsksOf(bot), approvals.length);
   const newest = lastPreviewable(visible);
   const waiting = waitsOnPerson(bot, visible);
   const workingOn = bot.busy ? workingThreadId(bot) : bot.threadId;
@@ -140,7 +139,7 @@ export function ambientBot(bot: Bot, instances: InstanceInfo[], turnLive: (threa
     line: lastLine(bot, visible, instances),
     at: Math.max(newest?.at ?? 0, bot.turnStartedAt ?? 0),
     unread: botShowsUnread(bot),
-    asks,
+    asks: approvals.length,
     approval: inPlace ? { requestId: inPlace.requestId, threadId: bot.threadId, title: inPlace.detail || toolLabel(inPlace.tool) } : null,
     waits,
     question: answerable
@@ -179,12 +178,12 @@ function watching(key: string, ambient: AmbientBot, watch: Watch, viewed: boolea
   return watch.watched.get(id) === key ? { ...ambient, quiet: true } : ambient;
 }
 
-export function ambientSnapshot(bots: Bot[], instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, lang: string, watch?: Watch, viewing?: AmbientViewing | null, viewer?: string | null, welcoming?: string | null): AmbientSnapshot {
+export function ambientSnapshot(bots: Bot[], instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, lang: string, watch?: Watch, viewing?: AmbientViewing | null, welcoming?: string | null): AmbientSnapshot {
   const shown = bots.filter((bot) => !bot.hidden && !bot.movedTo);
   const viewedOf = (id: string) => (viewing?.botId === id ? viewing.limit : 0);
-  const listed = shown.filter((bot) => !hiddenFromSidebar(bot, viewer) && bot.id !== welcoming);
-  const own = myDefaultBot(listed, viewer);
-  const main = chiefFor(listed, own) ?? own ?? listed[0];
+  const listed = shown.filter((bot) => !bot.sidebarHidden && bot.id !== welcoming);
+  const own = myDefaultBot(listed);
+  const main = chiefFor(listed) ?? own ?? listed[0];
   return {
     bots: shown.map((bot) => {
       const ambient = { ...ambientBot(bot, instances, turnLive, viewedOf(bot.id), viewing?.written), ...(listed.includes(bot) && { inSidebar: true }) };
@@ -192,6 +191,6 @@ export function ambientSnapshot(bots: Bot[], instances: InstanceInfo[], turnLive
     }),
     labels: ambientLabels(),
     lang,
-    ...(main && viewer !== undefined ? { main: main.id } : {}),
+    ...(main ? { main: main.id } : {}),
   };
 }

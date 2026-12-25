@@ -25,7 +25,6 @@ import {
 } from "../../../packages/shared/mobile-link.ts";
 import type { CompanionEndpoint } from "../../../packages/shared/pairing-link.ts";
 import { DESKTOP_PRESENCE_LEASE_MS, NOTIFY_GRACE_MS, type NotificationLogEntry, type NotifyPhoneState } from "../../../packages/shared/notification.ts";
-import { personKey } from "../person-key.ts";
 import { labelFromUserAgent, ownerOrAdmin, requestSource, type RequestAuth } from "../request-auth.ts";
 import type { Scope, SessionRegistry } from "../sessions.ts";
 import { createDesktopHolds, type HeldPush } from "./desktop-holds.ts";
@@ -107,18 +106,17 @@ export interface PhonePushLog {
   forgetDevice(deviceId: string): void;
 }
 
-/** Whose a session is: by its email, else a paired phone or desktop with admin scope is the owner's. Another session
+/** Whose a session is: a paired phone or desktop with admin scope is the owner's. Another session
  * is its own person, so it never quiets the owner's devices nor they its. */
-export function sessionPerson(session: { id: string; email?: string | null; scopes: readonly string[] }): string {
-  return session.email ? personKey({ id: session.id, email: session.email }) : session.scopes.includes("admin") ? OWNER : `session:${session.id}`;
+export function sessionPerson(session: { id: string; scopes: readonly string[] }): string {
+  return session.scopes.includes("admin") ? OWNER : `session:${session.id}`;
 }
 
 let activePhones: ((threadId: string, adminOnly: boolean) => Record<string, NotifyPhoneState>) | null = null;
 
-/** the `phones` field of a notify frame, by the person token each desktop learns from PUT /api/mobile/desktop; a
- * notification for one teammate on a Team Cloud is not the phones' */
-export function phoneFrame(notification: Pick<NotificationLogEntry, "threadId" | "forPerson">, options: { adminOnly?: boolean } = {}): { phones?: Record<string, NotifyPhoneState> } {
-  const phones = notification.forPerson ? {} : activePhones?.(notification.threadId, options.adminOnly === true) ?? {};
+/** the `phones` field of a notify frame, by the person token each desktop learns from PUT /api/mobile/desktop */
+export function phoneFrame(notification: Pick<NotificationLogEntry, "threadId">, options: { adminOnly?: boolean } = {}): { phones?: Record<string, NotifyPhoneState> } {
+  const phones = activePhones?.(notification.threadId, options.adminOnly === true) ?? {};
   return Object.keys(phones).length ? { phones } : {};
 }
 
@@ -473,7 +471,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
     if (own) return { status: 200, body: { device: publicDevice(own) } };
     if (auth.kind !== "session" || auth.via !== "bearer") return { status: 403, body: { error: "Only the phone app's own sign-in can become a paired phone.", code: "not_adoptable" } };
     const session = auth.session;
-    if (!deps.adoptSessions && (session.email || session.owner || session.cookieOnly)) {
+    if (!deps.adoptSessions && (session.owner || session.cookieOnly)) {
       return { status: 403, body: { error: "This sign-in cannot become a paired phone. Pair the phone from the computer instead.", code: "not_adoptable" } };
     }
     prune();
@@ -514,7 +512,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
   }
 
   async function notify(notification: NotificationLogEntry, options: NotifyPhonesOptions = {}) {
-    if (options.person || notification.forPerson || pushed.has(notification.id)) return;
+    if (pushed.has(notification.id)) return;
     pushed.add(notification.id);
     if (pushed.size > 500) pushed.delete(pushed.values().next().value!);
     const elsewhere = new Set(options.relayedPushedTo);
@@ -731,7 +729,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
       if (path === "/api/mobile/desktop" && method === "PUT") { const answer = desktopReport(auth, await body()); json(res, answer.status, answer.body); return true; }
       return false;
     },
-    notify: (notification: NotificationLogEntry, options?: { adminOnly?: boolean; person?: string }) => notify(notification, options),
+    notify: (notification: NotificationLogEntry, options?: { adminOnly?: boolean }) => notify(notification, options),
     /** these notifications were read somewhere: their pushes still waiting out the grace never go */
     read,
     turnActivity: (threadId: string, event: TurnActivityEvent, context?: { attributes?: TurnActivityAttributes; reply?: string }) => activities.event(threadId, event, context),

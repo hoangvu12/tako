@@ -268,27 +268,21 @@ export async function findFiles(
   return { text: `The file search could not run on this computer (${clip(failure, 300)}). Use run_command to look in a likely folder instead, with a depth limit.`, isError: true };
 }
 
-/** The desktop app's own server lends its computer's shell, a dusk cloud home its own and a server the person runs on a
- * computer of theirs with `tako serve` its own to its owner and admins (where Claude Code and Codex run their shell
- * too), only to an engine
- * that has none, in a turn that works on this computer: never Off, a VPS or team computer, a policy that bars this
+/** The desktop app's own server lends its computer's shell, and a server the person runs on a computer of theirs with `tako serve`
+ * its own (where Claude Code and Codex run their shell too), only to an engine that has none, in a turn that works on this computer: never Off, a VPS or team computer, a policy that bars this
  * computer, a guest's or a confined turn, or an automation's test run. */
 export function mountsHostShell(input: {
   engineHasShell: boolean; desktopApp: boolean; worksOn: "off" | string | undefined;
   selfHosted?: boolean;
-  /** The line was not typed by a member, a chat-only device or another app relaying for someone. */
-  ownerOrAdminRequest?: boolean;
   remoteComputer: boolean; thisComputerRefused: boolean; guest: boolean; testRun: boolean;
   /** Where the model runs (agents-bridge-switch modelPlace). */
   model: "hosted" | "loopback" | "network";
   platform: NodeJS.Platform;
   /** A person's own request or its continuation: not a routine, webhook or a teammate's hand-off. */
   watched: boolean;
-  /** The server lets people other than its owner in (a sign-in allow list or a team). */
-  shared?: boolean;
 }): boolean {
-  // security: a self-hosted server's shell is unsandboxed and runs as the server's user, so only its owner's and admins' own turns get it
-  const selfHosted = input.selfHosted === true && input.watched && (input.shared !== true || input.ownerOrAdminRequest === true);
+  // security: a self-hosted server's shell is unsandboxed and runs as the server's user, so only the person's own turns get it
+  const selfHosted = input.selfHosted === true && input.watched;
   const lent = !input.engineHasShell && (input.desktopApp || selfHosted) && input.worksOn !== "off"
     && !input.remoteComputer && !input.thisComputerRefused && !input.guest && !input.testRun;
   if (input.model === "hosted") return lent;

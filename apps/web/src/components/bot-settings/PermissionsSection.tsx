@@ -1,5 +1,4 @@
 // LocalComputerAutoWarning remembers its bot, so a bot switch while it is up never applies the choice to the new bot.
-import { useTeamPeople } from "@/state/team-people";
 import { useEffect, useState } from "react";
 import { Crown } from "../../icons";
 
@@ -29,7 +28,6 @@ export function PermissionsSection({
   parts?: readonly PermissionsPart[];
 }) {
   const { patch, engine, canCoordinate, approvalMode, trustedModesAvailable, currentChief } = derived;
-  const team = useTeamPeople();
   const { state, dispatch } = useStore();
   const ownerOrAdmin = useOwnerOrAdmin();
   const { draft } = useBotEditor();
@@ -53,7 +51,7 @@ export function PermissionsSection({
 
   return (
     <div className="flex flex-col gap-4">
-      {shows("chief") && !team && <div
+      {shows("chief") && <div
         className={cn(
           "rounded-xl border p-4",
           bot.chiefOfStaff ? "border-accent/40 bg-accent/10" : "border-transparent bg-card",
@@ -118,7 +116,7 @@ export function PermissionsSection({
         </div>
         {Array.isArray(bot.peers) && <PeersListNote peers={bot.peers} bots={state.bots}
           onOpen={() => patch({ peers: null, acknowledgePeerScope: true })} />}
-        {!state.config?.team && <div className="mt-3 flex items-center justify-between gap-4 pt-3">
+        <div className="mt-3 flex items-center justify-between gap-4 pt-3">
           <div>
             <div className="text-[14px] font-medium text-ink">{t("permissions.readsOtherChats.title")}</div>
             <div className="mt-0.5 text-[13px] text-ink-secondary">
@@ -130,7 +128,7 @@ export function PermissionsSection({
             aria-label={t("permissions.readsOtherChats.title")}
             onClick={() => patch({ readsOtherChats: bot.readsOtherChats === false })}
           />
-        </div>}
+        </div>
       </div>}
 
       {shows("approval") && <div className="rounded-xl bg-card p-4">

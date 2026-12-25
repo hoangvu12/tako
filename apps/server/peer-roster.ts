@@ -1,5 +1,4 @@
-import { botOwner } from "../../packages/shared/bot-owner.ts";
-import { sameAudience } from "./bot-visibility.ts"; import type { DefaultBotFields } from "../../packages/shared/default-bot.ts";
+import type { DefaultBotFields } from "../../packages/shared/default-bot.ts";
 import type { BotActivity } from "./store.ts";
 
 export interface RosterMember extends Pick<DefaultBotFields, "defaultBot"> {
@@ -11,49 +10,18 @@ export interface RosterMember extends Pick<DefaultBotFields, "defaultBot"> {
   hidden?: boolean;
   section?: string;
   chiefOfStaff?: boolean;
-  createdBy?: string;
-  reportsTo?: string;
   /** Unset: every visible bot; a list narrows to those ids; [] cuts the bot off from peers. */
   peers?: string[];
   activity?: BotActivity;
-  visibility?: unknown;
 }
 
-export const PEER_ACCESS_HELP = "Every bot can reach every other bot. A bot list_bots does not show is archived or shared with different people, so it cannot be reached. Never use computer control to get around this.";
+export const PEER_ACCESS_HELP = "Every bot can reach every other bot. A bot list_bots does not show is archived, so it cannot be reached. Never use computer control to get around this.";
 
 /** The sender's own peers list is the one reach limit a person sets, so only then does the help name a setting. */
 export function peerAccessHelp(from: Pick<RosterMember, "name" | "peers">): string {
   if (!Array.isArray(from.peers)) return PEER_ACCESS_HELP;
   const name = peerName(from.name) || "This bot";
   return `${name} is set to talk only to certain bots, so list_bots shows just those. Tell the person in one plain sentence; they can let ${name} talk to every bot in ${name}'s settings, under Permissions. Never use computer control to get around this.`;
-}
-
-// Authority (supervising, setup changes, automations, a person's brief) spans the whole workspace, narrowed only by
-// Team Cloud ownership. Sidebar sections are folders and grant nothing. Reach below never widens it.
-
-/** The Chief of Staff oversees every bot: no sidebar section is out of its reach. */
-export function hasTeamAuthority(_from: Pick<RosterMember, "section" | "chiefOfStaff">, _section?: string): boolean {
-  return true;
-}
-
-/** A Team Cloud Chief its person owns: that person's email. */
-const ownedChief = (bot: Pick<RosterMember, "chiefOfStaff" | "createdBy" | "reportsTo">): string | null => bot.chiefOfStaff ? botOwner(bot) : null;
-
-/** A Chief someone owns has authority over exactly the bots that person owns, and they answer only to it; between
- * other bots ownership draws the line on a Team Cloud, and everywhere else the Chief oversees every bot. */
-export function hasAuthority(from: RosterMember, target: RosterMember): boolean {
-  const chiefOf = ownedChief(from);
-  if (chiefOf) return botOwner(target) === chiefOf;
-  const targetChiefOf = ownedChief(target);
-  if (targetChiefOf) return botOwner(from) === targetChiefOf;
-  const [mine, theirs] = [botOwner(from), botOwner(target)];
-  if (mine || theirs) return mine === theirs;
-  return hasTeamAuthority(from, target.section);
-}
-
-/** May change `target`'s setup, automations or threads: authority, and never past what reach allows. */
-export function canManage(from: RosterMember, target: RosterMember): boolean {
-  return canReach(from, target) && hasAuthority(from, target);
 }
 
 export type PeerStatus = "available" | "working" | "waiting-on-user" | "not-responding" | "unavailable";
@@ -74,36 +42,18 @@ export function peerStatus(activity: BotActivity | undefined, busy: boolean | un
 }
 
 /** Only the sender's list counts: reading the target's would let a bot refuse work from its own Chief. */
-export const peerAllowed = (
-  from: { peers?: string[]; visibility?: unknown },
-  target: string | { id: string; visibility?: unknown },
-): boolean => {
-  const targetId = typeof target === "string" ? target : target.id;
-  if (Array.isArray(from.peers) && !from.peers.includes(targetId)) return false;
-  // Same audience too: a teammate others can see would carry this bot's words to people who cannot see it.
-  return typeof target === "string" || sameAudience(from.visibility, target.visibility);
-};
+export const peerAllowed = (from: { peers?: string[] }, targetId: string): boolean =>
+  !Array.isArray(from.peers) || from.peers.includes(targetId);
 
-/** Any bot reaches any other visible bot, a Chief someone owns included. Only the
- * sender's own peers list and the bots' audiences narrow it, and reaching a bot grants no authority over it. */
 export function canReach(from: RosterMember, target: RosterMember): boolean {
-  return from.id !== target.id && !target.hidden && peerAllowed(from, target);
+  return from.id !== target.id && !target.hidden && peerAllowed(from, target.id);
 }
 
-/** The name of the person who looks after a bot, or null when nobody does. */
-export type LookedAfterBy = (bot: RosterMember) => string | null;
-
 /** Why `from` cannot reach `target`, in words for the bot: null when it can. */
-export function reachRefusal(from: RosterMember, target: RosterMember, lookedAfterBy?: LookedAfterBy): string | null {
+export function reachRefusal(from: RosterMember, target: RosterMember): string | null {
   if (canReach(from, target)) return null;
-  if (Array.isArray(from.peers) && !from.peers.includes(target.id)) {
+  if (!peerAllowed(from, target.id)) {
     return `${peerName(target.name)} is not one of the bots ${peerName(from.name)} is set to talk to, so nothing was sent. ${peerAccessHelp(from)}`;
-  }
-  if (!target.hidden && !sameAudience(from.visibility, target.visibility)) {
-    const name = peerName(target.name);
-    const who = lookedAfterBy?.(target);
-    const ask = who ? `ask ${peerName(who)}, who looks after it` : "ask an admin";
-    return `${name} is shared with different people from ${peerName(from.name)}, so nothing was sent. Tell the person in one plain sentence: "${name} isn't shared here; ${ask}." Never use computer control to get around this.`;
   }
   return `${peerName(target.name)} cannot be reached from ${peerName(from.name)}. ${PEER_ACCESS_HELP}`;
 }
@@ -123,13 +73,10 @@ export function namesTeammate(target: Pick<RosterMember, "id" | "name">, raw: st
   return target.id === wanted || foldedName(target.name) === foldedName(wanted) || looseName(target.name) === looseName(wanted);
 }
 
-/** Their audiences alone would let `from` reach `target`, whatever its own list of peers says. */
-export const reachesInAudience = (from: RosterMember, target: RosterMember): boolean => sameAudience(from.visibility, target.visibility);
-
-/** The teammate `raw` names when `from` may not reach it. A person's own Dusk is never named to anyone else. */
+/** The teammate `raw` names when `from` may not reach it. */
 export function unreachableTeammate<T extends RosterMember>(bots: readonly T[], from: RosterMember, raw: string): T | null {
   const target = bots.find((bot) => bot.id === raw.trim()) ?? bots.find((bot) => namesTeammate(bot, raw));
-  return target && target.id !== from.id && !target.hidden && !target.defaultBot && !canReach(from, target) ? target : null;
+  return target && target.id !== from.id && !target.hidden && !canReach(from, target) ? target : null;
 }
 
 /** A name resolves only inside reachablePeers, so it can never reach a bot its id could not. */
@@ -137,7 +84,6 @@ export function resolveTeammate<T extends RosterMember>(
   bots: readonly T[],
   from: RosterMember,
   raw: string,
-  lookedAfterBy?: LookedAfterBy,
 ): { id: string; byName: boolean } | { error: string } {
   const wanted = raw.trim();
   if (bots.some(bot => bot.id === wanted)) return { id: wanted, byName: false };
@@ -154,10 +100,8 @@ export function resolveTeammate<T extends RosterMember>(
   const near = reachable.filter(bot => loose(bot.name) === loose(wanted));
   if (near.length === 1) return { id: near[0]!.id, byName: true };
   const offList = Array.isArray(from.peers) ? bots.find(bot => bot.id !== from.id && !bot.hidden && !from.peers!.includes(bot.id) &&
-    sameAudience(from.visibility, bot.visibility) && (fold(bot.name) === name || loose(bot.name) === loose(wanted))) : undefined;
+    (fold(bot.name) === name || loose(bot.name) === loose(wanted))) : undefined;
   if (offList) return { error: reachRefusal(from, offList)! };
-  const apart = bots.find(bot => bot.id !== from.id && !bot.hidden && !bot.defaultBot && !sameAudience(from.visibility, bot.visibility) && (fold(bot.name) === name || loose(bot.name) === loose(wanted)));
-  if (apart) return { error: reachRefusal(from, apart, lookedAfterBy)! };
   return { error: `No bot with id or name "${shown}": call list_bots and copy the exact id from the result.${teammateChoices(reachable)} ${peerAccessHelp(from)}` };
 }
 

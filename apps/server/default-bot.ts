@@ -3,15 +3,14 @@ import { join } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { serverLine } from "./server-lines.ts";
-import { DEFAULT_BOT_COLOR, DEFAULT_BOT_NAME, defaultBotPerson } from "../../packages/shared/default-bot.ts";
+import { DEFAULT_BOT_COLOR, DEFAULT_BOT_NAME } from "../../packages/shared/default-bot.ts";
 import { takeImportName } from "../../packages/shared/import-name.ts";
 import type { BotRecord, Message, Store } from "./store.ts";
 
 export type DefaultBotStore = Pick<Store, "bots" | "bot" | "createBot" | "patchBot" | "appendMessage" | "messagesFor" | "setChiefOfStaff">;
 export type LegacyNameStore = Pick<Store, "bots" | "patchBot" | "patchTask" | "messagesFor" | "patchMessage">;
 
-/** Where each place (key "") and Team Cloud member (their email) is recorded as having had its Dusk, so one that is
- * gone is never made twice. */
+/** Where this place (key "") is recorded as having had its Dusk, so one that is gone is never made twice. */
 const LEDGER = "default-bot.json";
 
 /** The colour a new install gave its Dusk before Chrome, which an adopted Dusk trades for Chrome. */
@@ -35,10 +34,6 @@ export function defaultBotPatchRefusal(bot: BotRecord | null, body: Record<strin
   if ((body.sidebarHidden !== undefined || body.welcomed !== undefined) && !bot?.defaultBot) return "Only your helper is hidden this way; archive or delete other bots.";
   if (body.hidden !== true || !bot?.defaultBot) return null;
   return defaultBotRefusal(body.chiefOfStaff === false ? { ...bot, chiefOfStaff: false } : bot, bots);
-}
-
-export function ownsDefaultBot(bot: BotRecord | null | undefined, email: string | undefined): boolean {
-  return Boolean(email && bot?.defaultBot && defaultBotPerson(bot) === email.trim().toLowerCase());
 }
 
 /** The English intro: who Dusk is, what it does here, and what to start with, its options the first jobs. Clients that
@@ -69,18 +64,9 @@ function ledger(dataDir: string): Record<string, string> {
   }
 }
 
-function remember(dataDir: string, person: string, botId: string): void {
-  const places = ledger(dataDir);
-  if (places[person] === botId) return;
-  writeFileAtomic(join(dataDir, LEDGER), JSON.stringify({ v: 1, places: { ...places, [person]: botId } }), { mode: 0o600 });
-}
-
-/** A member who left: should they join again, they are given a Dusk of their own again. */
-export function forgetDefaultBot(dataDir: string, person: string): void {
-  const places = ledger(dataDir);
-  if (!person || !Object.hasOwn(places, person)) return;
-  delete places[person];
-  writeFileAtomic(join(dataDir, LEDGER), JSON.stringify({ v: 1, places }), { mode: 0o600 });
+function remember(dataDir: string, botId: string): void {
+  if (ledger(dataDir)[""] === botId) return;
+  writeFileAtomic(join(dataDir, LEDGER), JSON.stringify({ v: 1, places: { "": botId } }), { mode: 0o600 });
 }
 
 export function seededDusk(bots: readonly BotRecord[], legacy = false): BotRecord | undefined {
@@ -95,16 +81,14 @@ function introduce(store: DefaultBotStore, bot: BotRecord): void {
   store.appendMessage(bot.threadId, helperIntroMessage(bot));
 }
 
-export function createDefaultBot(store: DefaultBotStore, options: { person?: string; chief?: (id: string) => void } = {}): BotRecord {
-  const person = options.person?.trim().toLowerCase() ?? "";
-  const taken = new Set(person ? [] : store.bots.map((bot) => bot.name.trim().toLowerCase()));
+export function createDefaultBot(store: DefaultBotStore, options: { chief?: (id: string) => void } = {}): BotRecord {
+  const taken = new Set(store.bots.map((bot) => bot.name.trim().toLowerCase()));
   const created = store.createBot({
     name: takeImportName(DEFAULT_BOT_NAME, taken),
     color: DEFAULT_BOT_COLOR,
-    ...(person ? { visibility: { people: [person] } } : {}),
   }, { seedMessages: false });
   options.chief?.(created.id);
-  const bot = store.patchBot(created.id, { defaultBot: person ? { person } : {} }) ?? created;
+  const bot = store.patchBot(created.id, { defaultBot: {} }) ?? created;
   store.appendMessage(bot.threadId, helperIntroMessage(bot));
   return bot;
 }
@@ -137,32 +121,31 @@ export function renameLegacyDefaultBots(store: LegacyNameStore): number {
   return renamed;
 }
 
-/** Makes sure this place (no `person`) or this Team Cloud member has had its Dusk once: the one it has, the new
+/** Makes sure this place has had its Dusk once: the one it has, the new
  * install's own adopted, or a new one. A Dusk that is gone is never made again. Two marked ones keep the oldest. A
  * place with no Chief of Staff at all gets Dusk as its Chief, so someone keeps an eye on the day; one that has a
  * Chief keeps it. */
 
-export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: string; person?: string }): BotRecord | null {
-  const person = options.person?.trim().toLowerCase() ?? "";
-  const marked = store.bots.filter((bot) => bot.defaultBot && defaultBotPerson(bot) === person)
+export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: string }): BotRecord | null {
+  const marked = store.bots.filter((bot) => bot.defaultBot)
     .sort((a, b) => a.createdAt - b.createdAt);
   for (const extra of marked.slice(1)) store.patchBot(extra.id, { defaultBot: undefined, sidebarHidden: undefined });
   if (marked[0]) {
-    remember(options.dataDir, person, marked[0].id);
+    remember(options.dataDir, marked[0].id);
     return marked[0];
   }
-  if (Object.hasOwn(ledger(options.dataDir), person)) return null;
-  const adoptable = person ? undefined : seededDusk(store.bots);
-  const chief = !person && !store.bots.some((bot) => bot.chiefOfStaff && !bot.hidden) ? (id: string) => store.setChiefOfStaff(id) : undefined;
+  if (Object.hasOwn(ledger(options.dataDir), "")) return null;
+  const adoptable = seededDusk(store.bots);
+  const chief = !store.bots.some((bot) => bot.chiefOfStaff && !bot.hidden) ? (id: string) => store.setChiefOfStaff(id) : undefined;
   let bot: BotRecord;
   if (adoptable) {
     bot = store.patchBot(adoptable.id, { defaultBot: {}, ...(adoptable.color === STARTER_COLOR ? { color: DEFAULT_BOT_COLOR } : {}) }) ?? adoptable;
     chief?.(bot.id);
     introduce(store, bot);
   } else {
-    bot = createDefaultBot(store, { person, chief });
+    bot = createDefaultBot(store, { chief });
   }
-  remember(options.dataDir, person, bot.id);
+  remember(options.dataDir, bot.id);
   return bot;
 }
 
@@ -172,9 +155,9 @@ export function takeArrivingDefaultBot(store: Pick<Store, "bots" | "patchBot">, 
   const arriving = store.bots.find((bot) => bot.id === id);
   if (!arriving) return;
   for (const bot of store.bots) {
-    if (bot.id !== id && bot.defaultBot && !defaultBotPerson(bot)) store.patchBot(bot.id, { defaultBot: undefined, sidebarHidden: undefined });
+    if (bot.id !== id && bot.defaultBot) store.patchBot(bot.id, { defaultBot: undefined, sidebarHidden: undefined });
   }
-  if (!arriving.defaultBot || defaultBotPerson(arriving)) store.patchBot(id, { defaultBot: {} });
+  if (!arriving.defaultBot) store.patchBot(id, { defaultBot: {} });
 }
 
 /** After a bot arrives by a move: the Dusk this place made for itself (by id, from the ledger), once it is neither

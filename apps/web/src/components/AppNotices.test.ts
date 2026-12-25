@@ -20,7 +20,6 @@ vi.mock("react", async original => ({ ...await original<typeof import("react")>(
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: f.state, dispatch: f.dispatch }), api: vi.fn().mockResolvedValue({}) }));
 vi.mock("@/lib/email-gate", () => ({ emailGateDone: () => false }));
 // Who Dusk belongs to: unknown (as before the session answers) unless a test says otherwise.
-vi.mock("@/lib/default-bot", async original => ({ ...await original<typeof import("@/lib/default-bot")>(), useViewerEmail: () => f.viewerEmail }));
 vi.mock("@/lib/brand", () => ({ productName: () => "dusk bot" }));
 vi.mock("./mascot-view", () => ({ DuskMark: () => null }));
 vi.mock("./Avatar", async original => ({ ...await original<typeof import("./Avatar")>(), MausAvatar: () => null }));

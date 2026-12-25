@@ -41,18 +41,16 @@ export function createTraceService(deps: TraceServiceDeps) {
     return asked.text ? clip(asked.text) : "";
   }
 
-  /** Visible roots, newest first, each limited to the turns in threads the viewer may see. */
-  async function roots(from: number, to: number, visible: (threadId: string) => boolean): Promise<TurnNode[]> {
+  /** Roots, newest first. */
+  async function roots(from: number, to: number): Promise<TurnNode[]> {
     const rows = await ledgerRows(deps.dataDir, from - LINK_SLACK_MS, to + LINK_SLACK_MS);
-    const prune = (node: TurnNode) => { node.children = node.children.filter((child) => visible(child.threadId)); node.children.forEach(prune); };
     return linkTurns(rows, deps.recorder.liveTurns(), deps.liveBot)
-      .filter((root) => root.startedAt >= from && root.startedAt <= to && visible(root.threadId))
-      .map((root) => { prune(root); return root; })
+      .filter((root) => root.startedAt >= from && root.startedAt <= to)
       .sort((a, b) => b.startedAt - a.startedAt);
   }
 
-  async function list(range: { from: Date; to: Date }, page: { offset: number; limit: number }, visible: (threadId: string) => boolean): Promise<TraceList> {
-    const found = await roots(range.from.getTime(), range.to.getTime(), visible);
+  async function list(range: { from: Date; to: Date }, page: { offset: number; limit: number }): Promise<TraceList> {
+    const found = await roots(range.from.getTime(), range.to.getTime());
     const totals = emptyTotals();
     const at = now();
     const summaries: TraceRootSummary[] = [];
@@ -67,10 +65,10 @@ export function createTraceService(deps: TraceServiceDeps) {
   }
 
   /** The tree of the root holding `id`, which names a root or any turn under one; `around` is when it ran. */
-  async function detail(id: string, around: number | null, visible: (threadId: string) => boolean): Promise<TraceDetail | null> {
+  async function detail(id: string, around: number | null): Promise<TraceDetail | null> {
     const at = now();
     const center = around ?? at;
-    const found = await roots(center - LINK_SLACK_MS, Math.min(at, center + DAY_MS), visible);
+    const found = await roots(center - LINK_SLACK_MS, Math.min(at, center + DAY_MS));
     const key = id.startsWith("row~") ? `row:${decodeURIComponent(id.slice(4))}` : id.split("~").map(decodeURIComponent).join(":");
     const root = found.find((candidate) => subtree(candidate).some((node) => node.key === key));
     if (!root) return null;
