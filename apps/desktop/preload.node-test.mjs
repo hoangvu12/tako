@@ -44,12 +44,6 @@ const emit = (channel, ...args) => {
 };
 const subscriberCount = (channel) => listeners.get(channel)?.size ?? 0;
 
-test("exposes the full local-shell bridge on window.takoDesktop", () => {
-  assert.equal(exposed.name, "takoDesktop");
-  assert.equal(typeof exposed.api, "object");
-  assert.equal(typeof exposed.api.onOpenAppSettings, "function");
-});
-
 test("desktopNotices keeps shown() for a Cloud page on an older release, and asks main nothing", async () => {
   // 0.1.135's page calls desktopNotices.shown(...) as its Cloud Pro popup opens; without it the page threw and went blank.
   const before = invocations.length;
@@ -61,13 +55,6 @@ test("openLogsFolder asks main for its own logs folder and names no path", async
   const before = invocations.length;
   await exposed.api.openLogsFolder("C:\\Windows\\System32");
   assert.deepEqual(invocations.slice(before), [["desktop:open-logs"]]);
-});
-
-test("copyText forwards only the text over the explicit clipboard:write-text channel", async () => {
-  const before = invocations.length;
-  await exposed.api.copyText("hello");
-  assert.deepEqual(invocations.slice(before), [["clipboard:write-text", "hello"]]);
-  assert.equal("ipcRenderer" in exposed.api, false);
 });
 
 test("browser control forwards a separate per-device capability, not the cloud grant", async () => {

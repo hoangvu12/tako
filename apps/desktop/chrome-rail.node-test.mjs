@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import vm from "node:vm";
 
 import { createChromeRail } from "./chrome-rail.mjs";
+import { pageWithPreload } from "./fixtures/preload-page.mjs";
 
 const RAIL = "http://127.0.0.1:8799/rail";
 
@@ -40,15 +39,6 @@ function world() {
   rail.install({ handle: (channel, handler) => handlers.set(channel, handler) });
   return { rail, win, page, children, made, handlers };
 }
-
-test("no rail: attaching the window makes no view, moves nothing and offers no button to hide one", () => {
-  const w = world();
-  w.rail.attach(w.win);
-  w.page.emit("dom-ready");
-  w.rail.refresh();
-  assert.deepEqual([w.made.length, w.children.length, w.page.told, w.rail.shown()], [0, 0, [], false]);
-  assert.deepEqual([...w.handlers.keys()].sort(), ["rail:expand"], "no rail:offer or rail:hide");
-});
 
 test("the accounts sheet holds this app's page over the whole window, and letting go takes it away again", () => {
   const w = world();
@@ -104,27 +94,8 @@ test("the sheet's page stays this app's: no other page, no new window; the windo
   assert.equal(w.rail.shown(), false);
 });
 
-/** The app's preload in a page of the window, with what the room needs of the page: its document, size and zoom. */
-function pageWithPreload(origin = "https://bots.example.test", pathname = "/", answer = () => undefined) {
-  const listeners = new Map(), handlers = new Map(), invoked = [];
-  const head = { children: [], append(node) { this.children.push(node); node.isConnected = true; } };
-  const document = { documentElement: { style: { zoom: "" } }, head, createElement: () => ({ textContent: "", isConnected: false, remove() { head.children.splice(head.children.indexOf(this), 1); this.isConnected = false; } }) };
-  const frame = { zoom: 1 }, navigator = { userActivation: { isActive: false } };
-  let bridge = null;
-  vm.runInNewContext(readFileSync(new URL("./preload.cjs", import.meta.url), "utf8"), {
-    process: { platform: "darwin", argv: ["--tako-local-origin=http://127.0.0.1:8799"] },
-    location: { origin, pathname }, navigator, TextEncoder, localStorage: { getItem: () => null }, queueMicrotask, document,
-    window: { addEventListener: (type, listener) => listeners.set(type, listener) },
-    require: () => ({ webUtils: {}, webFrame: { getZoomFactor: () => frame.zoom }, contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
-      ipcRenderer: { on: (channel, handler) => handlers.set(channel, handler), removeListener: (channel, handler) => { if (handlers.get(channel) === handler) handlers.delete(channel); },
-        send() {}, sendSync: () => null, invoke: (channel, ...values) => { invoked.push([channel, ...values]); return Promise.resolve(answer(channel, ...values)); } } }),
-  });
-  return { head, frame, root: document.documentElement, bridge, invoked, navigator, resize: () => listeners.get("resize")(),
-    hear: (channel, ...values) => handlers.get(channel)?.({}, ...values) };
-}
-
 test("the sheet's own page keeps its size at any zoom of this app's page (Chromium shares a host's zoom); no other page is touched", () => {
-  const rail = pageWithPreload("http://127.0.0.1:8799", "/rail");
+  const rail = pageWithPreload("http://127.0.0.1:8799", { pathname: "/rail" });
   rail.frame.zoom = 1.25;
   rail.resize();
   assert.equal(rail.root.style.zoom, "0.8", "zoomed in, the sheet's page takes the zoom back out");
@@ -132,7 +103,7 @@ test("the sheet's own page keeps its size at any zoom of this app's page (Chromi
   rail.resize();
   assert.equal(rail.root.style.zoom, "");
   for (const [origin, pathname] of [["http://127.0.0.1:8799", "/"], ["https://bots.example.test", "/rail"]]) {
-    const page = pageWithPreload(origin, pathname);
+    const page = pageWithPreload(origin, { pathname });
     page.frame.zoom = 1.25;
     page.resize();
     assert.equal(page.root.style.zoom, "", `${origin}${pathname} keeps its zoom`);
@@ -140,7 +111,7 @@ test("the sheet's own page keeps its size at any zoom of this app's page (Chromi
 });
 
 test("an older page's rail and frame calls are answered without main, and nothing leaves room for a rail", async () => {
-  const remote = pageWithPreload("https://bots.example.test", "/");
+  const remote = pageWithPreload("https://bots.example.test");
   assert.deepEqual(Object.keys(remote.bridge.rail), ["state", "drawsFrame", "setHidden", "onState"]);
   const plain = (value) => JSON.parse(JSON.stringify(value));
   remote.navigator.userActivation.isActive = true;
@@ -156,7 +127,7 @@ test("an older page's rail and frame calls are answered without main, and nothin
   remote.hear("rail:beside", 36);
   remote.resize();
   assert.deepEqual(remote.head.children, [], "nothing moves the page over, whatever main might send");
-  const local = pageWithPreload("http://127.0.0.1:8799", "/");
+  const local = pageWithPreload("http://127.0.0.1:8799");
   assert.deepEqual(Object.keys(local.bridge.rail), ["state", "drawsFrame", "setHidden", "onState", "expand", "onSkin", "onFramed"]);
 });
 

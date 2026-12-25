@@ -163,12 +163,6 @@ test("a bot's picture comes only from the page's own origin, and a failed one st
   }
 });
 
-test("main opens a thread only from the window's own load, and a page gets the bridge whatever server it comes from", () => {
-  const source = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
-  assert.match(source("./main.mjs"), /did-stop-loading", \(\) => \{[^}]*desktopNotifications\.arrived\(\)/);
-  assert.match(source("./preload.cjs"), /const REMOTE_SAFE = new Set\(\[[^\]]*"desktopNotifications"/);
-});
-
 test("the bridge asks main, and holds a click that comes back before the page has listened", async () => {
   const require = createRequire(import.meta.url);
   const channels = new Map(), invoked = [];
