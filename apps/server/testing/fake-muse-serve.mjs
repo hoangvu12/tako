@@ -7,7 +7,7 @@ if (process.argv.includes("--version")) {
 }
 const log = (entry) => appendFileSync(process.env.FAKE_MUSE_LOG, JSON.stringify(entry) + "\n");
 log({ argv: process.argv.slice(2), home: process.env.HOME });
-const { FAKE_MUSE_TURN, FAKE_MUSE_INTERRUPT, FAKE_MUSE_EXIT_DELAY_MS } = process.env;
+const { FAKE_MUSE_TURN, FAKE_MUSE_INTERRUPT, FAKE_MUSE_EXIT_DELAY_MS, FAKE_MUSE_INIT_DELAY_MS } = process.env;
 const savedNames = process.env.FAKE_MUSE_SAVED_NAMES;
 const resumeNames = process.env.FAKE_MUSE_RESUME_NAMES;
 const send = (frame) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...frame }) + "\n");
@@ -16,7 +16,12 @@ if (FAKE_MUSE_EXIT_DELAY_MS) input.on("close", () => setTimeout(() => process.ex
 input.on("line", (line) => {
   const { id, method, params = {} } = JSON.parse(line);
   if (id === undefined) return;
-  if (method === "initialize") return send({ id, result: { schema: { fingerprint: "sha256:fake" }, grantedCapabilities: savedNames ? ["sessionMcp"] : [] } });
+  if (method === "initialize") {
+    const ready = () => send({ id, result: { schema: { fingerprint: "sha256:fake" }, grantedCapabilities: savedNames ? ["sessionMcp"] : [] } });
+    if (FAKE_MUSE_INIT_DELAY_MS) setTimeout(ready, Number(FAKE_MUSE_INIT_DELAY_MS));
+    else ready();
+    return;
+  }
   if (method === "model/list") return send({ id, result: { models: [{ modelId: "muse-fake-1.0", isDefault: true }] } });
   if (method === "session/read") {
     log({ method, params });
