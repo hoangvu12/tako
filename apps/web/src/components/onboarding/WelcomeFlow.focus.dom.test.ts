@@ -16,6 +16,13 @@ const store = {
 };
 let root: Root;
 
+/** What a browser does with Enter on the focused button, which happy-dom leaves out. */
+const pressEnter = () => {
+  const focused = document.activeElement!;
+  const goes = focused.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  if (goes && focused instanceof HTMLButtonElement) focused.click();
+};
+
 beforeEach(() => {
   setLocale("en");
   HTMLElement.prototype.animate = vi.fn(() => ({ onfinish: null, oncancel: null, cancel() {} }) as unknown as Animation);
@@ -27,6 +34,6 @@ afterEach(async () => { await act(async () => root.unmount()); document.body.inn
 it("Enter goes on from each step: the focus lands on its button, not on the title", async () => {
   await act(async () => { root.render(createElement(BotEditorStore, { value: store, children: createElement(WelcomeFlow, { onDone: vi.fn() }) })); });
   expect(document.activeElement?.textContent).toBe("Get started");
-  await act(async () => { (document.activeElement as HTMLButtonElement).click(); await new Promise((resolve) => setTimeout(resolve, 20)); });
-  expect(document.activeElement?.textContent).toBe("Continue");
+  await act(async () => { pressEnter(); });
+  await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("Continue"));
 });

@@ -25,6 +25,8 @@ const check = async (asked: number) => {
   await act(async () => { document.querySelector<HTMLButtonElement>("[data-connect-check]")!.click(); });
   await vi.waitFor(() => expect(checks).toHaveLength(asked));
 };
+const answer = (index: number, result: unknown) => act(async () => { checks[index]!(result); });
+const resultNote = () => document.querySelector("[data-connect-check-result]")?.textContent ?? "";
 const noCredit = { ok: true, models: [], source: "provider", result: "no_credit" };
 
 beforeEach(async () => {
@@ -40,9 +42,13 @@ it("shows nothing about a key that was changed while it was being checked", asyn
   await type("gsk_first");
   await check(1);
   await type("gsk_second");
-  await act(async () => { checks[0]!(noCredit); await new Promise((resolve) => setTimeout(resolve, 0)); });
-  expect(document.querySelector("[data-connect-check-result]")).toBeNull();
+  const shown = new Set<string>();
+  const watch = new MutationObserver(() => { if (resultNote()) shown.add(resultNote()); });
+  watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+  await answer(0, noCredit);
   await check(2);
-  await act(async () => { checks[1]!(noCredit); await new Promise((resolve) => setTimeout(resolve, 0)); });
-  expect(document.querySelector("[data-connect-check-result]"), "the new key's own check still shows").not.toBeNull();
+  await answer(1, { ok: true, models: [], source: "provider", result: "works" });
+  await vi.waitFor(() => expect(resultNote()).toContain("Key works"));
+  watch.disconnect();
+  expect([...shown]).toEqual([resultNote()]);
 });

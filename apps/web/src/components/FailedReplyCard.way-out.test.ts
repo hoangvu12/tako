@@ -159,9 +159,9 @@ it("offers to continue again when the same open chat hits a later limit", async 
   const limited = (resetsAt: number) => failed("You've hit your usage limit", { limitResetsAt: resetsAt });
   const buttons = await show(limited(Date.now() + 3_600_000));
   expect(labels(buttons)[0]).toMatch(/^Continue at /);
-  await act(async () => { buttons[0]!.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  await act(async () => { buttons[0]!.click(); });
   const now = () => labels([...document.querySelectorAll<HTMLButtonElement>("[data-chat-error] button:not([aria-label])")]);
-  expect(now().join()).not.toContain("Continue at");
+  await vi.waitFor(async () => { await act(async () => {}); expect(now().join()).not.toContain("Continue at"); });
   await act(async () => { root!.render(createElement(FailedReplyCard, { rows: trailingRows([ask, limited(Date.now() + 7_200_000)]), botId: "echo", threadId: "main" })); });
   expect(now().join()).toContain("Continue at");
 });

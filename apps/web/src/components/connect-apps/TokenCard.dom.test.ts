@@ -177,24 +177,31 @@ it("disconnecting the account that was being signed in again doesn't say the app
 describe("a sign-in with a code, while Tako waits for it", () => {
   const start = { handle: "h".repeat(32), userCode: "ABCD-EFGH", verificationUrl: "https://www.google.com/device", expiresIn: 1800, interval: 0.01 };
   const drive = { id: "d1d1d1d1d1d1d1d1", app: "googledrive", label: "ada@acme.test", server: "drive", via: "device", connectedAt: "2026-11-13T00:00:00Z" };
-  const pause = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
+  const see = (check: () => void) => vi.waitFor(async () => { await act(async () => {}); check(); });
+  const signInPressed = () => act(async () => { button("Sign in with Google Drive").click(); });
+  const code = () => card().querySelector("[data-device-code]")?.textContent;
 
   it("asks no more once cancelled, even when a check was already on its way", async () => {
-    let asked = 0;
-    let answer!: (poll: unknown) => void;
+    const asked = { first: 0, second: 0 };
+    let answerFirst!: (poll: unknown) => void;
+    const starts = [{ ...start, handle: "first" }, { ...start, handle: "second", userCode: "WXYZ-2345" }];
     fixture.api.mockImplementation(async (path: string) => {
-      if (path === "/api/app-tokens/googledrive/device") return start;
-      if (path.startsWith("/api/app-tokens/device/")) { asked += 1; return new Promise((resolve) => { answer = resolve; }); }
+      if (path === "/api/app-tokens/googledrive/device") return starts.shift();
+      if (path.endsWith("/device/first")) { asked.first += 1; return new Promise((resolve) => { answerFirst = resolve; }); }
+      if (path.endsWith("/device/second")) { asked.second += 1; return { status: "waiting" }; }
       return status({ googledrive: true });
     });
     await mount("googledrive");
-    await act(async () => { button("Sign in with Google Drive").click(); });
-    await pause();
+    await signInPressed();
+    await see(() => expect(asked.first).toBe(1));
     await act(async () => { button("Cancel").click(); });
-    answer({ status: "waiting" });
-    await pause();
-    expect(asked).toBe(1);
     expect(steps()).toEqual(["sign-in:current", "finish:next"]);
+    await signInPressed();
+    await see(() => expect(code()).toBe("WXYZ-2345"));
+    await act(async () => { answerFirst({ status: "waiting" }); });
+    const before = asked.second;
+    await see(() => expect(asked.second).toBeGreaterThan(before + 3));
+    expect(asked.first).toBe(1);
   });
 
   it("asks for the list again when it can't be read right after the sign-in", async () => {
@@ -207,9 +214,8 @@ describe("a sign-in with a code, while Tako waits for it", () => {
       return status({ googledrive: true }, signedIn ? [drive] : []);
     });
     await mount("googledrive");
-    await act(async () => { button("Sign in with Google Drive").click(); });
-    await pause();
+    await signInPressed();
+    await see(() => expect(card().textContent).toContain("ada@acme.test"));
     expect(failedOnce).toBe(true);
-    expect(card().textContent).toContain("ada@acme.test");
   });
 });

@@ -13,6 +13,7 @@ const linked = (id: string, name: string) => ({ id, name, platform: "android", c
 const pairedHere = (id: string, name: string, more: object = {}) => ({ id, name, createdAt: 1, lastSeenAt: Date.now(), cloudDesktopAccess: true, ...more });
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 
+const LOOKS_FOR_A_PHONE_EVERY_MS = 1_000;
 let root: Root;
 let container: HTMLDivElement;
 let phones: ReturnType<typeof linked>[];
@@ -44,6 +45,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 async function show(signedIn: typeof phones, paired: ReturnType<typeof pairedHere>[]) {
@@ -97,7 +99,7 @@ describe("pairing from the connection's own page", () => {
     root = createRoot(container);
     await act(async () => { root.render(createElement(SubPageContext, { value: { at: PHONE_ADVANCED_PAGE, open: () => {}, back: () => {} } as never }, createElement(CompanionSection))); });
   }
-  const waitFor = (check: () => void, timeout = 1_000) => vi.waitFor(async () => { await act(async () => {}); check(); }, { timeout });
+  const waitFor = (check: () => void) => vi.waitFor(async () => { await act(async () => {}); check(); });
 
   it("Pair over Wi-Fi brings the steps into view and moves the focus there", async () => {
     const seen = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
@@ -110,14 +112,16 @@ describe("pairing from the connection's own page", () => {
   });
 
   it("Pair after a phone was linked shows a code for the next phone", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     const code = () => container.querySelector('[aria-label="Device pairing QR code"]');
     await showAdvanced();
     await act(async () => { pairButtons().at(-1)!.click(); });
     await waitFor(() => expect(code()).not.toBeNull());
     computer = { ...computer, pairing: null, devices: [pairedHere("c1", "Pixel")] };
-    await waitFor(() => expect(container.textContent).toContain("Your device is ready"), 4_000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(LOOKS_FOR_A_PHONE_EVERY_MS); });
+    await waitFor(() => expect(container.textContent).toContain("Your device is ready"));
     await act(async () => { pairButtons().at(-1)!.click(); });
     await waitFor(() => expect(code()).not.toBeNull());
     expect(container.textContent).not.toContain("Your device is ready");
-  }, 10_000);
+  });
 });

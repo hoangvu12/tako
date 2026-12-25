@@ -7,43 +7,47 @@ import { WorkspaceBackupSettings } from "./WorkspaceBackupSettings";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const summary = { format: "tako.workspace-backup", version: 1, id: "archive-id", createdAt: "2026-09-11T00:00:00Z", appVersion: "1.0.0", files: 9, directories: 3, bytes: 1234, bots: 2, threads: 4, messages: 8, warnings: [], exclusions: [] };
 let root: Root;
-let finishCheck: (stage: unknown) => void;
-const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+let answers: Record<string, (answer: Response) => void>;
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const open = (name: string) => [...document.querySelectorAll(`[data-panel-modal="${name}"]`)].filter((dialog) => !dialog.closest("[data-leaving]"));
 const button = (name: string, label: string) => [...open(name)[0]!.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.textContent === label)!;
-const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
+const chooser = () => document.querySelector<HTMLInputElement>("input[type=file]")!;
+const see = (check: () => void) => vi.waitFor(async () => { await act(async () => {}); check(); });
+const answer = async (request: "upload" | "preview", response: Response) => {
+  await see(() => expect(answers[request], `${request} was asked for`).toBeDefined());
+  await act(async () => answers[request]!(response));
+};
+const cancel = () => act(async () => { button("backup-import", "Cancel").click(); });
 
 beforeEach(async () => {
-  vi.stubGlobal("fetch", async (path: string) => {
-    if (path.endsWith("/status")) return json({ busy: false });
-    if (path.endsWith("/upload")) return json({ id: "upload" });
-    return new Promise((resolve) => { finishCheck = (stage) => resolve(json(stage)); });
-  });
+  answers = {};
+  vi.stubGlobal("fetch", async (path: string) => path.endsWith("/status") ? json({ busy: false })
+    : new Promise((resolve) => { answers[path.split("/").at(-1)!] = resolve; }));
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root.render(createElement(WorkspaceBackupSettings)));
-  await settle();
-  const picker = document.querySelector<HTMLInputElement>("input[type=file]")!;
-  Object.defineProperty(picker, "files", { value: [new File(["archive"], "mine.takobackup")] });
-  await act(async () => { picker.dispatchEvent(new Event("change", { bubbles: true })); });
+  await see(() => expect(chooser().disabled).toBe(false));
+  Object.defineProperty(chooser(), "files", { value: [new File(["archive"], "mine.takobackup")] });
+  await act(async () => { chooser().dispatchEvent(new Event("change", { bubbles: true })); });
   const password = open("backup-import")[0]!.querySelector<HTMLInputElement>("input[type=password]")!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(password, "correct horse battery");
     password.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => { button("backup-import", "Check this file").click(); });
-  await settle();
 });
 afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
-it("asks to replace everything once the file is checked", async () => {
-  await act(async () => finishCheck({ id: "stage", summary }));
-  await settle();
-  expect(open("backup-restore")).toHaveLength(1);
+it("asks to replace everything once the file is checked, unless the import was closed during the check", async () => {
+  await answer("upload", json({ id: "upload" }));
+  await answer("preview", json({ id: "stage", summary }));
+  await see(() => expect(open("backup-restore")).toHaveLength(1));
 });
 
 it("doesn't ask to replace everything when the import was closed during the check", async () => {
-  await act(async () => { button("backup-import", "Cancel").click(); });
-  await act(async () => finishCheck({ id: "stage", summary }));
-  await settle();
+  await answer("upload", json({ id: "upload" }));
+  await see(() => expect(answers.preview).toBeDefined());
+  await cancel();
+  await answer("preview", json({ id: "stage", summary }));
+  await see(() => expect(chooser().disabled).toBe(false));
   expect(open("backup-restore")).toEqual([]);
 });

@@ -13,7 +13,13 @@ const totals = { durationMs: 0, costUsd: null, tokens: 0, input: 0, cachedInput:
 const run = { id: "run-1", title: "Morning summary", source: "chat", bots: [], startedAt: 1, timed: true, ...totals };
 let root: Root;
 let moreFails = false;
-const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
+const see = (check: () => void) => vi.waitFor(async () => { await act(async () => {}); check(); });
+const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.textContent === label)!;
+const pickAnotherPeriod = async () => {
+  await act(async () => { document.querySelector<HTMLButtonElement>("[role=combobox]")!.click(); });
+  await act(async () => { document.querySelector<HTMLElement>("[role=option][aria-selected=false]")!.click(); });
+  await see(() => expect(text()).toContain("Morning summary"));
+};
 const text = () => document.body.textContent ?? "";
 
 beforeEach(async () => {
@@ -31,19 +37,15 @@ beforeEach(async () => {
   root = createRoot(document.body.appendChild(document.createElement("div")));
   const value = { state: { ...initialState, connected: true }, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   await act(async () => root.render(createElement(BotEditorStore, { value, children: createElement(UsageSection) })));
-  await settle();
+  await see(() => expect(button("Show more")).toBeDefined());
 });
 afterEach(async () => { await act(async () => root.unmount()); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
 it("drops the error of an older period's Show more once another period is chosen", async () => {
   moreFails = true;
-  await act(async () => { [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Show more")!.click(); });
-  await settle();
-  expect(text()).toContain("The usage log is busy.");
+  await act(async () => { button("Show more").click(); });
+  await see(() => expect(text()).toContain("The usage log is busy."));
   moreFails = false;
-  await act(async () => { document.querySelector<HTMLButtonElement>("[role=combobox]")!.click(); });
-  await act(async () => { document.querySelector<HTMLElement>("[role=option][aria-selected=false]")!.click(); });
-  await settle();
-  expect(text()).toContain("Morning summary");
+  await pickAnotherPeriod();
   expect(text()).not.toContain("The usage log is busy.");
 });
