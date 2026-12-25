@@ -19,7 +19,7 @@ export function slimMessage(message: Message): Message | Record<string, unknown>
 export function pageMessage(message: Message): Message | Record<string, unknown> {
   const slim = slimMessage(message);
   const tool = message.tool;
-  if (!tool || message.kind !== "activity" || message.roomRequest || message.threadRef) return slim;
+  if (!tool || message.kind !== "activity" || message.threadRef) return slim;
   const output = tool.output;
   if (output === undefined || output.length <= TOOL_OUTPUT_PREVIEW) return slim;
   const head = output.slice(0, TOOL_OUTPUT_PREVIEW);

@@ -110,7 +110,7 @@ suite("bot walls on real Chrome", () => {
         appendMessage: ((_t: string, row: Partial<Message>) => { const message = { id: `m${messages.length + 1}`, at: Date.now(), ...row } as Message; messages.push(message); return message; }) as never,
         activePath: () => messages, patchMessage: (() => null) as never,
       },
-      connectorThread: () => ({ bot: nova, group: undefined }), signInPlace: () => "cloud", threadLanguage: () => undefined, followCard: () => undefined,
+      connectorThread: () => ({ bot: nova }), signInPlace: () => "cloud", threadLanguage: () => undefined, followCard: () => undefined,
       computerControl: { requestHelp: () => ({ held: false, helpReason: null, heldSinceMs: null }), settleHelp: () => [] }, signInControlKey: () => "b1",
       recoverCheck: (ref, { quick }) => runSiteBlockLadder({
         read, reload: () => page.evaluate(RELOAD_PAGE).catch(() => null),

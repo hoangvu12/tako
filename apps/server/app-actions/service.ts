@@ -87,14 +87,13 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
       return schemaOf(id, "events", event);
     },
 
-    async runEvent({ app: id, signal, beforeStart, ...step }): Promise<AppEventResult> {
+    async runEvent({ app: id, signal, ...step }): Promise<AppEventResult> {
       let app: CatalogApp, folder: string;
       try {
         app = appOf(id);
         eventOf(id, step.event);
         folder = await packages.folder(app);
         signal?.throwIfAborted();
-        beforeStart?.();
       } catch (error) {
         return { ok: false, why: "not-started", message: messageOf(error) };
       }

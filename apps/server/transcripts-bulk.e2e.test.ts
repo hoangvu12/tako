@@ -1,4 +1,3 @@
-import { gzipSync } from "node:zlib";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import type { BackupTask, TeamBackup } from "../../packages/shared/team-backup.ts";
@@ -22,7 +21,7 @@ it("sends every conversation's newest page in one reply, and only the ones asked
     });
     const text = await response.text();
     expect(response.ok, text.slice(0, 300)).toBe(true);
-    return { body: JSON.parse(text), bytes: Buffer.byteLength(text), gzipped: gzipSync(text).byteLength };
+    return { body: JSON.parse(text) };
   };
   try {
     const backup: TeamBackup = {
@@ -59,7 +58,6 @@ it("sends every conversation's newest page in one reply, and only the ones asked
     const picked = [imported.bots[1]!.threadId!, imported.bots[3]!.threadId!];
     const some = (await request(`/api/transcripts?limit=50&threads=${picked.join(",")}`)).body.threads as Array<{ threadId: string }>;
     expect(some.map((thread) => thread.threadId).sort()).toEqual([...picked].sort());
-    console.info(`bulk transcripts: ${threads.length} conversations, ${bulk.bytes} bytes, ${bulk.gzipped} gzipped`);
   } finally {
     await fixture.close();
   }

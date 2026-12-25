@@ -9,6 +9,7 @@ import {
   PageHealthReader, healthLine, reduceRequest, sanitizePageText, unansweredWorthSaying,
   type FailedRequest, type HealthDelta, type RelayRead,
 } from "./browser-page-health.ts";
+import { asRecord as record } from "./plan-usage-types.ts";
 import { RelayPorts, RelayTimeout, relay, relayPorts, relayTarget, type RelayTarget } from "./browser-relay.ts";
 import type { BrowserSpawnSpec } from "./browser-runtime.ts";
 import { sanitizeUrl, scrubBrowserResult } from "./browser-tool-shape.ts";
@@ -21,7 +22,6 @@ export interface StepContext {
   generation: string;
   turnId: () => string | null;
   record: boolean;
-  label?: string;
 }
 
 export function stepContext(bot: { id: string; name: string; recordBrowserSteps?: boolean }, turn: { threadId: string; generation: string }, turnId: () => string | null): StepContext {
@@ -153,9 +153,6 @@ const PAGE_SCRIPT = "JSON.stringify({ url: location.href, loadedAt: performance.
 
 const FRAME_SCRIPT = "new Promise((r) => { const t = setTimeout(() => r(0), 250); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(1); })); })";
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
-}
 const finite = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) ? value : null;
 
 function parseGeometry(value: unknown): Geometry | null {
@@ -321,16 +318,15 @@ function engineData(result: unknown): Record<string, unknown> | null {
 
 export class BrowserSteps {
   readonly ports: RelayPorts;
-  readonly health: PageHealthReader;
+  readonly health = new PageHealthReader();
   readonly evidence: BrowserEvidence | null;
   private sessions = new Map<string, SessionSteps>();
   private now: () => number;
   private sleep: (ms: number) => Promise<void>;
 
-  constructor(options: { ports: RelayPorts; evidence: BrowserEvidence | null; health?: PageHealthReader; now?: () => number; sleep?: (ms: number) => Promise<void> }) {
+  constructor(options: { ports: RelayPorts; evidence: BrowserEvidence | null; now?: () => number; sleep?: (ms: number) => Promise<void> }) {
     this.ports = options.ports;
     this.evidence = options.evidence;
-    this.health = options.health ?? new PageHealthReader();
     this.now = options.now ?? Date.now;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
@@ -504,7 +500,7 @@ export class BrowserSteps {
       if (!list) break;
       pending = list.flatMap((raw) => {
         const at = finite(record(raw)?.timestamp);
-        const request = reduceRequest(raw, site, this.now());
+        const request = reduceRequest(raw, site);
         if (!request?.pending || (at !== null && at < since - 50)) return [];
         return request.type.toLowerCase() === "document" || (request.method !== "GET" && request.firstParty) ? [request] : [];
       });
@@ -570,7 +566,7 @@ export class BrowserSteps {
       v: 1, step, at: state.startedAt, botId: ctx.botId, botName: sanitizePageText(ctx.botName, 100),
       threadId: ctx.threadId, generation: ctx.generation, turnId: ctx.turnId(),
       tool: call.tool, kind: call.tool.replace(/^agent_browser_/u, ""),
-      action: ctx.label ? sanitizePageText(ctx.label, 200) : stepLabel(call.tool, call.args, ref, labelFocus(state.geometry?.focus ?? null, geometry?.focus ?? null)),
+      action: stepLabel(call.tool, call.args, ref, labelFocus(state.geometry?.focus ?? null, geometry?.focus ?? null)),
       ok: facts.ok,
       target: state.target ? { ...state.target, box: state.box } : null,
       page: geometry ? {

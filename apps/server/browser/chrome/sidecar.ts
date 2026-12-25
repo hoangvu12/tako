@@ -91,7 +91,6 @@ export class IdentitySidecars {
     this.start = options.start ?? startIdentitySidecar;
   }
 
-  attached(session: string): boolean { return this.live.has(session); }
 
   ensure(session: string, spec: LaunchSpec, identity: SidecarIdentity): Promise<void> {
     if (this.live.has(session)) return Promise.resolve();

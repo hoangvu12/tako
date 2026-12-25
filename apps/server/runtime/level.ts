@@ -16,8 +16,7 @@ const rank = (level: Level): number => TRAVELS.indexOf(level);
 function engineRuns(level: Level, driverKind: string | undefined): boolean {
   if (level === "full") return supportsApprovalMode(driverKind, "full");
   if (level === "auto") return hasNativeAutoReview(driverKind);
-  if (level === "edits") return supportsApprovalMode(driverKind, "edits");
-  return level === "ask";
+  return level === "edits" && supportsApprovalMode(driverKind, "edits");
 }
 
 function engineCap(inherited: Level, driverKind: string | undefined): Level {
@@ -29,7 +28,7 @@ function engineCap(inherited: Level, driverKind: string | undefined): Level {
 
 export function askerCap(level: Level, asker: Level | undefined, driverKind: string | undefined): Level {
   if (asker === undefined || !approvalModeWidens(asker, level)) return level;
-  return engineRuns(asker, driverKind) ? asker : engineCap(asker, driverKind);
+  return engineCap(asker, driverKind);
 }
 
 export function assignmentLevel(input: LevelInput): { level: Level; source: LevelSource } {

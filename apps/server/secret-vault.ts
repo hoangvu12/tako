@@ -12,7 +12,6 @@ import { secretForms } from "./login-store.ts";
 import { HELD_SECRET_MASK } from "./redact.ts";
 import { inSecretFolder, SECRET_FOLDER } from "./secret-folder.ts";
 
-export { inSecretFolder, SECRET_FOLDER };
 export const SECRET_REF_TTL_MS = 60 * 60 * 1000;
 export const SECRET_FILE_TTL_MS = 24 * 60 * 60 * 1000;
 export const SECRET_VALUE_MAX_BYTES = 4_096;
@@ -213,9 +212,7 @@ export class SecretVault {
             if (at === null || now - at >= SECRET_FILE_TTL_MS || !lstatSync(file).isFile()) rmSync(file, { recursive: true, force: true });
           }
           if (readdirSync(threadFolder).length === 0) rmSync(threadFolder, { recursive: true, force: true });
-        } catch {
-          continue;
-        }
+        } catch {}
       }
     }
     for (const [ref, entry] of this.refs) if (entry.expiresAt <= now || !threadExists(entry.owner.threadId)) this.refs.delete(ref);

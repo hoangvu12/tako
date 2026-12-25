@@ -77,7 +77,6 @@ it("carries a Chief's level down every hop it hands out, in threads, and never a
 
     expect(readFileSync(logPath, "utf8")).not.toMatch(/ReferenceError|change listener threw|Unexpected extra fixture turn/);
   } finally {
-    console.info(JSON.stringify({ logPath, providerTurns: providerTurns().map(turn => ({ botId: turn.botId, threadId: turn.threadId, permissionMode: turn.permissionMode })) }));
     await fixture.close();
   }
 }, 150_000);

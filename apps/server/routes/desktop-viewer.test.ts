@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { createServer, request, type IncomingHttpHeaders, type Server } from "node:http";
+import { createServer, request, type IncomingHttpHeaders, type IncomingMessage, type Server } from "node:http";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -77,6 +77,11 @@ function open(path = `${base}/websockify`, overrides: Record<string, string | un
   });
 }
 
+function acceptUpgrade(req: IncomingMessage, socket: Duplex): void {
+  const accept = createHash("sha1").update(`${req.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
+  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+}
+
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "tako-viewer-"));
   now = Date.now();
@@ -93,8 +98,7 @@ beforeEach(async () => {
   desktop.on("upgrade", (req, socket) => {
     peers.add(socket);
     seenHeaders = req.headers; seenPath = req.url;
-    const accept = createHash("sha1").update(`${req.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
-    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    acceptUpgrade(req, socket);
     // Bytes are opaque to the proxy; echo them to check both directions.
     socket.on("data", data => socket.write(data));
     socket.on("error", () => {});
@@ -506,8 +510,7 @@ it("dials a VPS desktop again while it is still waking up, until its viewer port
   const awake = createServer((_req, res) => res.writeHead(404).end());
   awake.on("upgrade", (req, socket) => {
     peers.add(socket);
-    const accept = createHash("sha1").update(`${req.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
-    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    acceptUpgrade(req, socket);
   });
   await new Promise<void>(resolve => awake.listen(port, "127.0.0.1", resolve));
   try {
@@ -522,8 +525,7 @@ it("answers a VPS desktop's handshake on the server when the viewer asks, so the
   desktop.removeAllListeners("upgrade");
   desktop.on("upgrade", (req, socket) => {
     peers.add(socket);
-    const accept = createHash("sha1").update(`${req.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
-    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    acceptUpgrade(req, socket);
     // a desktop with no password: version, None, an OK result, then ServerInit once ClientInit arrives
     let raw = Buffer.alloc(0);
     let step = 0;

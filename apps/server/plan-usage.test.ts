@@ -6,20 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
   clearPlanUsageCache,
   fetchPlanUsage,
-  fileCredentialReader,
   loadPlanUsage,
-  parseAntigravityCliUsage,
-  parseClaudeUsage,
-  parseCodexUsage,
-  parseCursorDashboardUsage,
-  parseCursorUsage,
-  parseGrokUsage,
-  parseOpenCodeUsage,
   planAccountsFromInstances,
   type PlanAccount,
   type PlanFetch,
-  type PlanResponse,
 } from "./plan-usage.ts";
+import type { PlanHttpResponse } from "./plan-usage-renewal.ts";
+import { fileCredentialReader } from "./plan-usage-credentials.ts";
+import { parseAntigravityCliUsage, parseClaudeUsage, parseCodexUsage, parseCursorDashboardUsage, parseCursorUsage, parseGrokUsage, parseOpenCodeUsage } from "./plan-usage-parsers.ts";
 import type { AntigravityUsageRead, AntigravityUsageReader } from "./drivers/antigravity-usage.ts";
 import { asciiJson, codexKeychainItem, codexUsesKeyring, readCursorStateDb, readOpenCodeGoDbKey, renewClaudeToken } from "./plan-usage-renewal.ts";
 import { DatabaseSync } from "node:sqlite";
@@ -95,7 +89,7 @@ function makeJwt(payload: Record<string, unknown>): string {
   return `${head}.${body}.sig`;
 }
 
-function jsonResponse(body: unknown, status = 200, headers?: Record<string, string>): PlanResponse {
+function jsonResponse(body: unknown, status = 200, headers?: Record<string, string>): PlanHttpResponse {
   const lower = Object.fromEntries(Object.entries(headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
   return {
     ok: status >= 200 && status < 300,
@@ -364,11 +358,11 @@ describe("plan usage fetcher", () => {
         now: () => NOW,
         env: { HOME: tmpdir(), USERPROFILE: tmpdir() },
         readText: () => null,
-        readClaudeKeychain: async (service) => {
+        readClaudeKeychainWithAccount: async (service) => {
           services.push(service);
-          return service === "Claude Code-credentials"
+          return { raw: service === "Claude Code-credentials"
             ? JSON.stringify({ claudeAiOauth: { accessToken: token } })
-            : null;
+            : null };
         },
       }),
     });
@@ -393,11 +387,11 @@ describe("plan usage fetcher", () => {
         now: () => NOW,
         env: { HOME: tmpdir(), USERPROFILE: tmpdir() },
         readText: () => null,
-        readClaudeKeychain: (service) => {
+        readClaudeKeychainWithAccount: async (service) => {
           services.push(service);
-          return service === suffixed
+          return { raw: service === suffixed
             ? JSON.stringify({ claudeAiOauth: { accessToken: token } })
-            : null;
+            : null };
         },
       }),
     });
@@ -419,11 +413,11 @@ describe("plan usage fetcher", () => {
         now: () => NOW,
         env: { HOME: tmpdir(), USERPROFILE: tmpdir() },
         readText: () => null,
-        readClaudeKeychain: (service) => {
+        readClaudeKeychainWithAccount: async (service) => {
           services.push(service);
-          return service === "Claude Code-credentials"
+          return { raw: service === "Claude Code-credentials"
             ? JSON.stringify({ claudeAiOauth: { accessToken: defaultToken } })
-            : null;
+            : null };
         },
       }),
     });

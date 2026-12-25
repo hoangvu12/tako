@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { NEXT_STEP_LEAD, nextStepHint, toolFailureKind, withNextStep, withNextStepResult } from "./tool-next-step.ts";
+import { NEXT_STEP_LEAD, nextStepHint, withNextStep, withNextStepResult } from "./tool-next-step.ts";
 
 describe("tool failure next steps", () => {
   it("names the common failures", () => {
@@ -19,8 +19,8 @@ describe("tool failure next steps", () => {
   });
 
   it("puts the rate limit ahead of a timeout and an expired sign-in ahead of a refusal", () => {
-    expect(toolFailureKind("429: too many requests, request timed out")).toBe("rate-limited");
-    expect(toolFailureKind("401 Unauthorized, access denied")).toBe("auth-expired");
+    expect(nextStepHint("429: too many requests, request timed out")).toContain("limiting requests");
+    expect(nextStepHint("401 Unauthorized, access denied")).toContain("sign-in behind this");
   });
 
   it("appends one hint, never to a failure that already says what to do", () => {

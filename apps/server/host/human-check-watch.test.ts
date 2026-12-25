@@ -96,7 +96,7 @@ describe("where a check card's page is read", () => {
     const deps = {
       browserEval: async (_ref: HumanCheckRef, expression: string) => { evals.push(expression); return JSON.stringify(challenge); },
       boxChrome: async (botId: string) => (botId === "b1" ? "http://127.0.0.1:9/" : null),
-      open: (async () => ({ url: "https://pastebin.com/", close: () => { closed++; },
+      open: (async () => ({ close: () => { closed++; },
         input: { engine: async () => ({ result: JSON.stringify(page()) }), insertText: async () => {}, press: async () => {}, click: async () => {} } })) as never,
     };
     expect(await readHumanCheckPage(ref, deps)).toMatchObject({ title: "Just a moment..." });

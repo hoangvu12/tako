@@ -13,17 +13,14 @@ const tokensSchema = z.object({
   access: z.string().min(1),
   refresh: z.string().min(1).optional(),
   expiresAt: z.number().optional(),
-  scope: z.string().optional(),
 });
 
 const recordSchema = z.object({
   url: z.string(),
   state: z.enum(["needs-sign-in", "signed-in"]),
-  issuer: z.string().optional(),
   clientId: z.string().optional(),
   /** The secret stays in config.json; it is never kept here. */
   tokenAuth: z.enum(["client_secret_post", "client_secret_basic"]).optional(),
-  redirectUri: z.string().optional(),
   tokenEndpoint: z.string().optional(),
   revocationEndpoint: z.string().optional(),
   tokens: tokensSchema.optional(),

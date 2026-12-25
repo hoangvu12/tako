@@ -243,10 +243,10 @@ source_env APPLE_API_ISSUER | gh secret set APPLE_API_ISSUER_ID -R hoangvu12/tak
 ### 3. `TAKO_RELEASE_SIGNING_KEY`
 
 The Ed25519 release key (`kid:<pkcs8 base64url>`) whose public half is pinned in
-`apps/server/release-signing.ts` and `apps/server/update-check.ts` (a test keeps them equal). The assemble job
+`apps/server/release-signing.ts`. The assemble job
 signs `latest.json` with it; without it the release still builds but apps never hear about it. A new key:
-`node scripts/release-keygen.mjs rel-2027-01 ~/.config/tako/keys`, pin the printed public key in both
-files, ship an app with it, and only then switch the secret.
+`node scripts/release-keygen.mjs rel-2027-01 ~/.config/tako/keys`, pin the printed public key in that
+file, ship an app with it, and only then switch the secret.
 
 ### Entitlements
 

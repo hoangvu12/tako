@@ -473,7 +473,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
         if (state === "stopped") writeFileSync(template, original.replace('"Running":true', '"Running":false'));
         else if (state === "missing") writeFileSync(missing, vpsContainerName(bot.id));
         writeFileSync(join(dirname(dockerLog), "container.name"), vpsContainerName(bot.id));
-        rmSync(gateFile, { force: true }); rmSync(`${acpDump}.mcp.json`, { force: true });
+        rmSync(gateFile, { force: true });
         await api("PATCH", `/api/bots/${bot.id}`, { browser: false, cloudBackend: "vps", computer: null, autoStartVps: false,
           modelSelection: { instanceId: "vps", model: "fake-model" } });
         expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Open Chrome on the available remote VM" })).status).toBe(202);
@@ -690,17 +690,10 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       writeFileSync(join(fixtureDir, "hold"), "hold");
       rmSync(join(fixtureDir, "started"), { force: true });
       const provisioning = api("POST", `/api/bots/${bot.id}/computer/provision`, {});
-      await until(async () => {
-        try {
-          readFileSync(join(fixtureDir, "started"));
-          return true;
-        } catch {
-          return false;
-        }
-      }, "the held VPS lifecycle call");
+      await until(async () => existsSync(join(fixtureDir, "started")), "the held VPS lifecycle call");
       const lifecycleRace = await api("PUT", "/api/config", { vps: { sshAlias: "other-vps" } });
       expect(lifecycleRace.status).toBe(409);
-      expect(lifecycleRace.body.error).toMatch(/cloud computer actions|VPS computer actions/i);
+      expect(lifecycleRace.body.error).toMatch(/VPS computer actions/i);
       rmSync(join(fixtureDir, "hold"), { force: true });
       expect((await provisioning).status).toBe(200);
       expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: null })).status).toBe(200);
@@ -713,7 +706,6 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       const aliasChange = await api("PUT", "/api/config", { vps: { sshAlias: "other-vps" } });
       expect(aliasChange.status).toBe(409);
       expect(aliasChange.body.error).toMatch(/active VPS turn/);
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "box" })).status).toBe(409);
 
       writeFileSync(gateFile, "open");
       let snapshot: any;
@@ -789,14 +781,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       writeFileSync(join(fixtureDir, "hold"), "hold");
       rmSync(join(fixtureDir, "started"), { force: true });
       const changing = api("PUT", "/api/config", { vps: { sshAlias: "other-vps" } });
-      await until(async () => {
-        try {
-          readFileSync(join(fixtureDir, "started"));
-          return true;
-        } catch {
-          return false;
-        }
-      }, "the held VPS alias validation");
+      await until(async () => existsSync(join(fixtureDir, "started")), "the held VPS alias validation");
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "do not cross hosts" })).status).toBe(409);
       expect((await api("POST", `/api/bots/${bot.id}/computer/provision`, {})).status).toBe(409);
       expect((await api("DELETE", `/api/bots/${bot.id}`)).status).toBe(409);
@@ -812,7 +797,6 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     async () => {
       writeFileSync(dockerLog, "");
       rmSync(gateFile, { force: true });
-      rmSync(`${acpDump}.mcp.json`, { force: true });
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps", mode: "per-bot" } })).status).toBe(200);
       const bot = (await api("POST", "/api/bots")).body.bot;
       writeFileSync(join(dirname(dockerLog), "container.name"), vpsContainerName(bot.id));
@@ -931,7 +915,6 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       writeFileSync(join(dirname(dockerLog), "container.name.alpha-vps"), alphaName);
       writeFileSync(join(dirname(dockerLog), "container.name.production-vps"), betaName);
 
-      expect((await api("PATCH", `/api/bots/${alpha.id}`, { cloudBackend: "vps" })).status).toBe(200);
       expect((await api("PATCH", `/api/bots/${alpha.id}`, { vpsAlias: "alpha-vps" })).status).toBe(200);
       expect((await api("PATCH", `/api/bots/${beta.id}`, { cloudBackend: "vps" })).status).toBe(200);
       expect((await botById(alpha.id)).vpsAlias).toBe("alpha-vps");
@@ -1002,12 +985,11 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     60_000,
   );
 
-  it("never keeps a bot on a server that is gone: it moves off, switches computer and is deleted", async () => {
+  it("never keeps a bot on a server that is gone: it moves off and is deleted", async () => {
     expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps", mode: "per-bot" } })).status).toBe(200);
     const leaving = (await api("POST", "/api/bots")).body.bot;
     const switching = (await api("POST", "/api/bots")).body.bot;
     for (const bot of [leaving, switching]) {
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "vps" })).status).toBe(200);
       expect((await api("PATCH", `/api/bots/${bot.id}`, { vpsAlias: "gone-vps" })).status).toBe(200);
     }
     // The provider cancelled the server, or the alias left ~/.ssh/config: nothing answers for gone-vps any more.
@@ -1020,7 +1002,6 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       expect(moved.body.notice).toContain("gone-vps could not be reached");
       expect(moved.body.notice).toContain(`ssh gone-vps docker rm -f ${vpsContainerName(leaving.id)}`);
 
-      expect((await api("PATCH", `/api/bots/${switching.id}`, { cloudBackend: "box" })).status).toBe(200);
       const deleted = await api("DELETE", `/api/bots/${switching.id}`);
       expect(deleted.status, JSON.stringify(deleted.body)).toBe(200);
       expect(deleted.body.notice).toContain("gone-vps could not be reached");

@@ -2,7 +2,8 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { DATA_DIR } from "./config.ts";
-import { Store, UNTITLED_TASK } from "./store.ts";
+import { Store } from "./store.ts";
+import { UNTITLED_TASK } from "./thread-title.ts";
 import { RoutineManager } from "./routines.ts";
 import { importTeamBackup } from "./team-backup.ts";
 import { parseTeamBackup, type BackupTask, type TeamBackup } from "../../packages/shared/team-backup.ts";
@@ -240,7 +241,7 @@ describe("importing a team backup an older version saved", () => {
     backup.bots[0]!.tasks.push(chat("payroll", "Audit the payroll export", [], { titleFromFirstMessage: true }));
     const restoredBot = importTeamBackup(store, routines, backup, selection()).bots.find((bot) => bot.name === "Mira 2")!;
     const restored = restoredBot.tasks!.find((task) => task.title === "Audit the payroll export")!;
-    store.renameTask(restoredBot.id, restored.threadId, UNTITLED_TASK);
+    store.patchTask(restoredBot.id, restored.threadId, { title: UNTITLED_TASK });
     expect(store.titleTaskFromFirstMessage(restoredBot.id, "A later message", restored.threadId)).toBeNull();
     expect(restoredBot.tasks!.find((task) => task.title === "First conversation")).not.toHaveProperty("titleFromFirstMessage");
   });

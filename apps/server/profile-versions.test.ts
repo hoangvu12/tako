@@ -134,7 +134,6 @@ describe("profile history", () => {
     for (let i = 0; i < 5; i++) recordProfileChange(id, "user", "ui", { ...base, name: `n${i}` }, { ...base, name: `n${i + 1}` });
     await flushProfileHistory(id);
     expect(readHistory(id, 2).map((r) => r.after)).toEqual(["n5", "n4"]);
-    const { appendFileSync } = await import("node:fs");
     appendFileSync(historyFile(id), '{"at":1,"acto');
     expect(readHistory(id)).toHaveLength(5);
   });

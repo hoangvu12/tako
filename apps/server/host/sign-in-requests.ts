@@ -5,7 +5,7 @@ import type { Surface } from "../../../packages/shared/wire.ts";
 import { toolSurfaceKind } from "../../../packages/shared/tool-surface.ts";
 import { isPendingSignInRequest, normalizeSignInSite } from "../../../packages/shared/sign-in-request.ts";
 import type { ComputerControl } from "../computer-control.ts";
-import { humanCheckCardText, signInCardText } from "../connector-card-text.ts";
+import { serverLine } from "../server-lines.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 import { withoutCheckAsk } from "./check-ask-filter.ts";
 import { otherRoutesHint, type LadderResult } from "./site-block-ladder.ts";
@@ -71,7 +71,7 @@ export function createSignInRequests(deps: SignInRequestDeps) {
     const card = {
       role: "bot" as const,
       kind: "signin" as const,
-      text: check ? humanCheckCardText(from.name, target.site, language) : signInCardText(from.name, target.site, language),
+      text: serverLine(language, check ? "server.connect.humanCheckCard" : "server.connect.signInCard", { bot: from.name, site: target.site }),
       signIn: { url: target.url, site: target.site, place, ...(reason ? { reason } : {}), ...(check ? { check: true as const } : {}) },
     };
     // a check's ask is the card's alone: the bot's own lines this turn that only said it go, and one that said nothing

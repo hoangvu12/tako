@@ -127,23 +127,14 @@ export function createLoopGuard(deps: LoopGuardDeps): LoopGuard {
 
   const steer = (threadId: string, note: string, streak: number) => {
     // One attempt: an indeterminate or failed steer may have been delivered, and a second could land twice.
-    try {
-      void Promise.resolve(deps.steer(threadId, note)).then(
-        (outcome) => log(outcome === "steered" ? "steer sent" : `steer ${outcome}`, threadId, streak),
-        () => log("steer rejected", threadId, streak),
-      );
-    } catch {
-      log("steer rejected", threadId, streak);
-    }
+    void deps.steer(threadId, note).then(
+      (outcome) => log(outcome === "steered" ? "steer sent" : `steer ${outcome}`, threadId, streak),
+      () => log("steer rejected", threadId, streak),
+    );
   };
 
   const stop = (threadId: string, cause: string, streak: number) => {
-    let stopping: Promise<unknown>;
-    try {
-      stopping = Promise.resolve(deps.interrupt(threadId, cause));
-    } catch {
-      return log("stop not sent", threadId, streak);
-    }
+    const stopping = deps.interrupt(threadId, cause);
     log("stop sent", threadId, streak);
     deps.append(threadId, failedTurnRow(cause));
     void stopping.catch(() => log("stop rejected", threadId, streak));

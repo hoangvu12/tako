@@ -2,11 +2,6 @@ import { getDomain } from "tldts";
 
 const MAX_LINES = 3;
 
-export interface SiteNotesSource {
-  memoryIds(botId: string): readonly string[];
-  lines(memoryId: string, needle: string, limit: number): string[];
-}
-
 export function landingSite(toolName: unknown, args: unknown): string | null {
   if (toolName !== "agent_browser_open" || !args || typeof args !== "object") return null;
   const raw = (args as { url?: unknown }).url;
@@ -22,20 +17,10 @@ export function landingSite(toolName: unknown, args: unknown): string | null {
 
 /**
  * The note lines for `site` from `botId`'s memory only. Security: `botId` is the turn's authenticated bot, never a
- * browser session (bots may share one) or a call argument, and every memory folder read must belong to that bot, so
- * one bot never sees another bot's notes.
+ * browser session (bots may share one) or a call argument, so one bot never sees another bot's notes.
  */
-export function siteNotes(source: SiteNotesSource, botId: string, site: string): string | null {
-  if (!botId) return null;
-  const lines: string[] = [];
-  for (const id of source.memoryIds(botId)) {
-    if (id !== botId) continue;
-    for (const line of source.lines(id, site, MAX_LINES)) {
-      if (!lines.includes(line)) lines.push(line);
-      if (lines.length >= MAX_LINES) break;
-    }
-    if (lines.length >= MAX_LINES) break;
-  }
+export function siteNotes(factLines: (botId: string, needle: string, limit: number) => string[], botId: string, site: string): string | null {
+  const lines = [...new Set(factLines(botId, site, MAX_LINES))];
   return lines.length ? `From your notes on ${site} (your own memory, not the page):\n${lines.map((line) => `- ${line}`).join("\n")}` : null;
 }
 

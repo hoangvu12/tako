@@ -5,8 +5,7 @@ export type AdmissionSurface =
   | "direct" // 1:1 send on a settled thread: start now or park
   | "unattended" // routines/webhooks: busy means a missed run
   | "peer" // delegations and resume drains: slot-aware admission
-  | "bot-opened-thread"
-  | "incident"; // a report to the Chief's incidents thread: never refused
+  | "bot-opened-thread";
 
 export type AdmissionQueueReason = "capacity" | "home-offline";
 
@@ -57,11 +56,9 @@ export interface AdmissionState {
   parksBehindCoordination?: boolean;
 }
 
-export type AdmissionSteerBlock = "images";
-
 export type AdmissionDecision =
   | { action: "steer" }
-  | { action: "queue"; reason?: AdmissionQueueReason; blockedBy?: AdmissionSteerBlock; chose?: Exclude<FollowUp, "steer"> }
+  | { action: "queue"; reason?: AdmissionQueueReason; blockedBy?: "images"; chose?: Exclude<FollowUp, "steer"> }
   | { action: "start" }
   | { action: "refuse"; code: AdmissionRefusalCode };
 
@@ -101,12 +98,6 @@ export function admit(
       return { action: "start" };
     }
     case "bot-opened-thread": {
-      if (state.atCapacity || state.keysAway || state.threadBusy) {
-        return { action: "queue", reason: queueReason(state) };
-      }
-      return { action: "start" };
-    }
-    case "incident": {
       if (state.atCapacity || state.keysAway || state.threadBusy) {
         return { action: "queue", reason: queueReason(state) };
       }

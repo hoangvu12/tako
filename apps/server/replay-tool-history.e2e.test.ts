@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
@@ -16,10 +16,8 @@ it("names earlier tool calls in a rebuilt session only when switched on", async 
       { name: "Read", input: { file_path: "/fixture/notes.md", limit: 40 }, output: "RESULT_BODY notes", ok: true },
     ]),
   }, undefined, undefined, undefined, undefined, ["codex"]);
-  const evidence: unknown[] = [{ fixture: fixture.info }];
   const control = async (...args: string[]) => {
     const result = await runControlTako([...args, "--url", fixture.info.url]) as any;
-    evidence.push({ command: args, result });
     return result;
   };
   try {
@@ -31,7 +29,6 @@ it("names earlier tool calls in a rebuilt session only when switched on", async 
       expect((await control("wait", "--bot", bot.id, "--task", thread, "--timeout", "30")).status).toBe("settled");
     const prompt = () => {
       const text = withoutTurnClock(String(JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).prompt.message.content));
-      evidence.push({ prompt: text });
       return text;
     };
     const send = async (text: string) => {
@@ -81,7 +78,6 @@ it("names earlier tool calls in a rebuilt session only when switched on", async 
     const sent = readFileSync(join(fixture.info.dataDir, "native", `${thread}.ndjson`), "utf8").trim().split("\n")
       .map(line => JSON.parse(line)).findLast(entry => entry.dir === "out" && entry.msg?.method === "turn/start");
     const joined = withoutTurnClock((sent.msg.params.input as Array<{ text?: string }>).map(part => part.text ?? "").join("\n"));
-    evidence.push({ codex: joined });
     expect(joined).toContain("joining this conversation mid-thread");
     expect(toolLines(joined)).toEqual([...toolLines(on), ...toolLines(on), ...toolLines(on)]);
     expect(joined).not.toContain("RESULT_BODY");
@@ -89,10 +85,7 @@ it("names earlier tool calls in a rebuilt session only when switched on", async 
 
     expect(JSON.stringify(await messages())).not.toContain("[ran: ");
   } finally {
-    try {
-      writeFileSync(`${fixture.info.logPath}.replay-tools.json`, JSON.stringify(evidence, null, 2), { mode: 0o600 });
-      console.info(`Replay tool-history evidence: ${fixture.info.logPath}.replay-tools.json`);
-    } finally { await fixture.close(); }
+    await fixture.close();
     expect(existsSync(fixture.info.dataDir)).toBe(false);
   }
 }, 120_000);

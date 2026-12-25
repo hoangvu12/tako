@@ -60,7 +60,7 @@ describe("createLocalVmUpdater", () => {
       workspaceExists: () => true,
       pollMs: 5,
     });
-    return { updater, calls, lifecycle: lifecycleBusy, now: () => current };
+    return { updater, calls, lifecycle: lifecycleBusy };
   };
 
   it("fetches the image, then replaces the desktop while nothing else can start on it", async () => {

@@ -53,9 +53,7 @@ directory and the fake Claude engine. They prove:
 - Backup export omits credentials, restore preserves destination credentials,
   and archives containing those credential paths are rejected.
 
-The shared fixture retains its server log; the main fixture prints an adjacent
-`.external-runtime.json` request/status record. The busy fixture retains
-`.external-busy.json` with queue states and bounded synthetic transcripts.
+The shared fixture retains its server log.
 Cleanup stops only owned processes and removes only their temporary data.
 
 This proves the local server and bundled bridge, not a live Hermes/Slack/Telegram

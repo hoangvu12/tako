@@ -23,13 +23,13 @@ export interface LimitNoticeFacts {
   rate?: boolean;
 }
 
-export function limitNoticeText(facts: LimitNoticeFacts, timeZone?: string): string {
+export function limitNoticeText(facts: LimitNoticeFacts): string {
   if (facts.rate && !facts.credits) {
     const rated = `${facts.engine} hit a rate limit`;
     if (facts.backup) return `${rated}, so ${facts.bot} is using ${facts.backup} meanwhile.`;
-    return facts.resetsAt ? `${rated}, so ${facts.bot} waits and carries on at ${resetClock(facts.resetsAt, timeZone)}.` : `${rated}, so ${facts.bot} waits and carries on by itself.`;
+    return facts.resetsAt ? `${rated}, so ${facts.bot} waits and carries on at ${resetClock(facts.resetsAt)}.` : `${rated}, so ${facts.bot} waits and carries on by itself.`;
   }
-  const until = facts.resetsAt ? ` until ${resetClock(facts.resetsAt, timeZone)}` : "";
+  const until = facts.resetsAt ? ` until ${resetClock(facts.resetsAt)}` : "";
   const what = facts.credits ? `${facts.engine}'s extra usage credits are used up` : `${facts.engine} reached its limit${until}`;
   if (facts.backup) return `${what}, so ${facts.bot} is using ${facts.backup} meanwhile.`;
   return facts.resetsAt && !facts.credits

@@ -117,7 +117,7 @@ export async function openClient(flags: Flags, deps: ClientDeps, mutating: boole
 }
 
 export function serverWords(message: string): string {
-  const body = /^(?:Tako|Takodachi) API error \(\d+\): ([\s\S]*)$/i.exec(message)?.[1];
+  const body = /^Tako API error \(\d+\): ([\s\S]*)$/i.exec(message)?.[1];
   if (body === undefined) return message;
   try {
     const said = (JSON.parse(body) as { error?: unknown }).error;
@@ -144,7 +144,6 @@ export async function explain(error: unknown, baseUrl?: string): Promise<Headles
   if (status === 404 && /^no such (bot|conversation|task|message)\b/i.test(message)) {
     return usageError(message, "tako bots lists the ids");
   }
-  if (/cannot report a conversation's job/.test(message)) return new HeadlessError(message, EXIT.unreachable, "update Tako on the server");
   const cause = (error as { cause?: { code?: unknown } })?.cause?.code;
   if ((error instanceof TypeError && /fetch failed/i.test(message)) || cause === "ECONNREFUSED" || cause === "ENOTFOUND"
     || (error instanceof Error && (error.name === "TimeoutError" || /timed out|aborted due to timeout/i.test(message)))) {
@@ -156,14 +155,5 @@ export async function explain(error: unknown, baseUrl?: string): Promise<Headles
 }
 
 export async function readJob(client: HeadlessClient, threadId: string, query: Record<string, string> = {}): Promise<Record<string, any>> {
-  try {
-    return await client.json(`/api/threads/${encodeURIComponent(threadId)}/job?${new URLSearchParams(query).toString()}`);
-  } catch (error) {
-    const status = (error as { status?: number }).status;
-    const message = error instanceof Error ? error.message : String(error);
-    if (status === 404 && !/no such conversation/.test(message)) {
-      throw new HeadlessError("this Tako server cannot report a conversation's job", EXIT.unreachable, "update Tako on the server");
-    }
-    throw error;
-  }
+  return await client.json(`/api/threads/${encodeURIComponent(threadId)}/job?${new URLSearchParams(query).toString()}`);
 }

@@ -20,7 +20,4 @@ describe("peerBrief", () => {
     expect(PEER_MESSAGE_MAX).toBe(120_000);
   });
 
-  it("ignores fields that are not text", () => {
-    expect(peerBrief("Hi", { expecting: 3, context: { a: 1 } })).toBe("Hi");
-  });
 });

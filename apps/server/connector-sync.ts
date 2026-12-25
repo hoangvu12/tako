@@ -37,8 +37,6 @@ export interface SyncSignIn {
   expiresAt?: number;
   signedInAt?: number;
   madeHere?: true;
-  /** A lent token: the place that lent it. */
-  from?: string;
 }
 
 export interface SyncServer {
@@ -57,10 +55,9 @@ export interface SyncListing {
 export const tokenDigest = (access: string) => createHash("sha256").update(`tako-connector:${access}`).digest("hex");
 
 export function settingsDigest(server: StoredRemoteMcpServer): string {
-  const { runsOn: _runsOn, ...own } = server;
   const sorted = (value: unknown): unknown => Array.isArray(value) ? value.map(sorted)
     : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted((value as Record<string, unknown>)[key])])) : value;
-  return createHash("sha256").update(`tako-connector-settings:${JSON.stringify(sorted({ ...own, apps: own.apps !== false }))}`).digest("hex");
+  return createHash("sha256").update(`tako-connector-settings:${JSON.stringify(sorted({ ...server, apps: server.apps !== false }))}`).digest("hex");
 }
 
 export function syncable(server: unknown): server is StoredRemoteMcpServer {
@@ -122,7 +119,7 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
           ...(times.madeHere[url] ? { madeHere: true as const } : {}) };
       } else {
         forget(times, url);
-        if (role.role === "lent") signIn = { role: "lent", digest: tokenDigest(role.access!), ...(role.expiresAt ? { expiresAt: role.expiresAt } : {}), signedInAt: role.grantAt!, from: role.from! };
+        if (role.role === "lent") signIn = { role: "lent", digest: tokenDigest(role.access!), ...(role.expiresAt ? { expiresAt: role.expiresAt } : {}), signedInAt: role.grantAt! };
       }
       servers.push({ name, url, enabled, addedAt: times.added[url]!, signIn, editedAt: times.edited[url] ?? 0, settings: settingsDigest(parsed.server) });
     }
@@ -227,9 +224,8 @@ export function createConnectorSync(deps: ConnectorSyncDeps) {
     definition(name: string): Done {
       const here = remote(name);
       if (!here || !syncable(here)) return refuse(404, "This server is not here.");
-      const { runsOn: _runsOn, ...server } = here;
       const times = read();
-      return okay({ server: { ...server, bot: server.bot ?? null }, addedAt: times.added[here.url] ?? now(), editedAt: times.edited[here.url] ?? 0 });
+      return okay({ server: { ...here, bot: here.bot ?? null }, addedAt: times.added[here.url] ?? now(), editedAt: times.edited[here.url] ?? 0 });
     },
 
     take(name: string): Done {

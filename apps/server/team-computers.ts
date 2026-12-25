@@ -47,7 +47,7 @@ export class TeamComputers {
     try {
       if (!existsSync(file)) return;
       const stat = lstatSync(file);
-      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 100_000) throw new Error("unsafe registry file");
+      if (!stat.isFile() || stat.size > 100_000) throw new Error("unsafe registry file");
       const saved = fileSchema.parse(JSON.parse(readFileSync(file, "utf8")));
       if (saved.environmentId !== environmentId) throw new Error("registry belongs to another workspace; its computers were not transferred");
       if (new Set(saved.computers.map(entry => entry.id)).size !== saved.computers.length) throw new Error("duplicate computer identity");

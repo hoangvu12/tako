@@ -1,12 +1,13 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
+import { writeFileAtomic } from "./atomic.ts";
 import { createE2bApi, E2B_API_URL, E2bApiError, sandboxAddress, type E2bApi, type E2bEndpoints, type E2bSandbox } from "./e2b-api.ts";
 import { SPAWNED_PROXIES } from "./proxy-paths.ts";
-import { sshConfigPath } from "./vps-ssh.ts";
+import { shellQuote, sshConfigPath } from "./vps-ssh.ts";
 
 export const E2B_TEMPLATE = "tako-desktop";
 export const SSH_BRIDGE_PORT = 8081;
@@ -58,9 +59,7 @@ export function createE2bSandboxes(options: E2bSandboxesOptions) {
   };
   const writeRecords = (records: Record<string, SandboxRecord>) => {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const temp = `${recordsPath}.${process.pid}.tmp`;
-    writeFileSync(temp, JSON.stringify(records, null, 2), { mode: 0o600 });
-    renameSync(temp, recordsPath);
+    writeFileAtomic(recordsPath, JSON.stringify(records, null, 2), { mode: 0o600 });
   };
   const setRecord = (botId: string, record: SandboxRecord | null) => {
     const records = readRecords();
@@ -205,7 +204,7 @@ export function createE2bSandboxes(options: E2bSandboxesOptions) {
     async removeEverywhere(): Promise<void> {
       const { api: e2b } = await api();
       const ids = new Set([...Object.values(readRecords()).map((record) => record.sandboxId), ...await e2b.list({ ...SANDBOX_TAG, ...options.tags })]);
-      for (const id of ids) await e2b.kill(id).catch((error: unknown) => { if (!(error instanceof E2bApiError && error.status === 404)) throw error; });
+      for (const id of ids) await e2b.kill(id);
       running.clear();
       writeRecords({});
     },
@@ -214,7 +213,7 @@ export function createE2bSandboxes(options: E2bSandboxesOptions) {
       running.delete(botId);
       if (record) {
         const { api: e2b } = await api();
-        await e2b.kill(record.sandboxId).catch((error: unknown) => { if (!(error instanceof E2bApiError && error.status === 404)) throw error; });
+        await e2b.kill(record.sandboxId);
         setRecord(botId, null);
       }
       rmSync(botDir(botId), { recursive: true, force: true });
@@ -287,8 +286,6 @@ async function ensureKey(botDir: string): Promise<string> {
   await execFileAsync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C", "tako-e2b", "-f", keyPath], { timeout: 30_000 });
   return readFileSync(`${keyPath}.pub`, "utf8");
 }
-
-const shellQuote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
 
 /** In the desktop app process.execPath is Electron, and ssh gives its ProxyCommand only ssh's own environment. */
 function ensureProxyCommand(dir: string): string {

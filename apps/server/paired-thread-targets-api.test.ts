@@ -1,4 +1,3 @@
-import { writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
@@ -7,17 +6,13 @@ describe("paired thread targets through an isolated HTTP fixture", () => {
   let fixture: VerificationServer;
   let token: string;
   let models: string[];
-  const evidence: unknown[] = [];
   const api = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
     const response = await fetch(`${fixture.info.url}${path}`, {
       method,
       headers: { "content-type": "application/json", origin: fixture.info.url, ...headers },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    const result = { status: response.status, body: await response.json() as any };
-    // Pairing credentials belong to this fixture, but never to its evidence.
-    evidence.push(path.startsWith("/api/auth/") ? { method, path, status: result.status } : { method, path, body, result });
-    return result;
+    return { status: response.status, body: await response.json() as any };
   };
   const paired = (method: string, path: string, body?: unknown) => api(method, path, body, { authorization: `Bearer ${token}` });
   const selection = (model: string) => ({ instanceId: "claude", model });
@@ -38,11 +33,7 @@ describe("paired thread targets through an isolated HTTP fixture", () => {
   });
 
   afterAll(async () => {
-    if (!fixture) return;
-    const evidencePath = `${fixture.info.logPath}.paired-thread-targets.json`;
-    writeFileSync(evidencePath, JSON.stringify({ fixture: fixture.info, requests: evidence }, null, 2));
-    console.info(JSON.stringify({ ...fixture.info, evidencePath }));
-    await fixture.close();
+    await fixture?.close();
   });
 
   it("refuses ambiguous old-phone actions and keeps explicit A actions on A while B is selected", async () => {
@@ -129,13 +120,8 @@ describe("paired thread targets through an isolated HTTP fixture", () => {
     expect((await botState(bot.id)).modelSelection).toEqual(selection(models[2]));
   }, 60_000);
 
-  it("keeps single-thread paired clients compatible and never grants authority to a spoofed marker", async () => {
+  it("never grants authority to a spoofed marker", async () => {
     const bot = (await api("POST", "/api/bots", { name: "Single thread", modelSelection: selection(models[0]) })).body.bot;
-    expect((await paired("PATCH", `/api/bots/${bot.id}/model`, selection(models[1]))).status).toBe(200);
-    expect((await paired("POST", `/api/bots/${bot.id}/messages`, { text: "Single-thread legacy send" })).status).toBe(202);
-    await idle(bot.id);
-    expect((await paired("POST", `/api/bots/${bot.id}/read`)).status).toBe(200);
-    expect((await paired("POST", `/api/bots/${bot.id}/interrupt`)).status).toBe(200);
     const before = await page(bot.threadId);
     const spoofed = await api("POST", `/api/bots/${bot.id}/messages`, { text: "Unauthorized", threadId: bot.threadId }, {
       "x-forwarded-for": "203.0.113.5",

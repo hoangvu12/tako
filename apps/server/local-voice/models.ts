@@ -11,6 +11,7 @@ import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
+import { fileSha256 } from "../app-parts.ts";
 
 const run = promisify(execFile);
 
@@ -134,12 +135,6 @@ export type DownloadState =
 export type RuntimeNeed = "nothing" | "installed-files" | "whole-folder";
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
-
-async function sha256Of(file: string): Promise<string> {
-  const hash = createHash("sha256");
-  await pipeline(createReadStream(file), hash);
-  return hash.digest("hex");
-}
 
 function sizeOf(file: string): number {
   try {

@@ -117,4 +117,3 @@ export function createAppsHost(deps: AppsHostDeps) {
   };
 }
 
-export type AppsHost = ReturnType<typeof createAppsHost>;

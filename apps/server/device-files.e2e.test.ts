@@ -13,7 +13,6 @@ import { buildZip } from "./testing/zip-fixture.ts";
 
 const POLL = { timeout: 60_000, interval: 250 };
 const MB = 1024 * 1024;
-const KNOBS = ["FAKE_CLAUDE_TOOL_CALLS_FILE"] as const;
 const SHEET_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 type Message = { id: string; parentId?: string | null; role: string; kind: string; text?: string; attachments?: Array<{ kind: string; path: string }> };
@@ -106,13 +105,7 @@ function onServerA(uploadId: string): number {
 
 beforeAll(async () => {
   scratch = mkdtempSync(join(tmpdir(), "tako-device-files-"));
-  const before = KNOBS.map((key) => process.env[key]);
-  process.env.FAKE_CLAUDE_TOOL_CALLS_FILE = toolCalls();
-  try {
-    linked = await launchLinkedServers(["desktop-d", "server-a"]);
-  } finally {
-    KNOBS.forEach((key, index) => { if (before[index] === undefined) delete process.env[key]; else process.env[key] = before[index]; });
-  }
+  linked = await launchLinkedServers(["desktop-d", "server-a"], { env: { FAKE_CLAUDE_TOOL_CALLS_FILE: toolCalls() } });
   [desktopD, serverA] = linked.servers as [LinkedServer, LinkedServer];
   expect((await api(desktopD, "PUT", "/api/home", { home: desktopD.id })).status).toBe(200);
   const { id } = (await runControlTako(["new-bot", "--name", "Scout", "--url", serverA.url]) as { bot: { id: string } }).bot;

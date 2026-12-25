@@ -608,18 +608,6 @@ describe("restoring exactly one browser profile", () => {
 });
 
 describe("finding the browser engine", () => {
-  it("does not use the engine an earlier version of the app downloaded", () => {
-    const dataDir = join(tmpdir(), "tako-versioned-browser-fixture");
-    const old = join(dataDir, "tools", "agent-browser", "0.36.0-tako.3", "agent-browser.exe");
-    const pinned = pinnedBinaryPath(dataDir, "win32");
-    const files = new Set([old]);
-    const options = { dataDir, platform: "win32" as const, arch: "x64", env: { PATH: "" }, exists: (file: string) => files.has(file) };
-    expect(resolveAgentBrowserBinary(options)).toBeNull();
-    files.add(pinned);
-    expect(browserEngineStatus(options)).toMatchObject({ kind: "ready", binaryPath: pinned, version: AGENT_BROWSER_VERSION });
-    expect(resolveAgentBrowserBinary({ ...options, env: { PATH: "", TAKO_AGENT_BROWSER_PATH: old } })).toBe(old);
-  });
-
   it.each(SUPPORTED_BROWSER_TARGETS)("uses the complete %s desktop bundle before old downloaded engines", (target) => {
     const [platform, arch] = target.split("-");
     const env = { TAKO_RESOURCES_PATH: join(tmpdir(), "Tako resources"), PATH: "" };
@@ -799,7 +787,7 @@ describe("finding the browser engine", () => {
       expect(asset?.sha256).toMatch(/^[0-9a-f]{64}$/u);
       expect(agentBrowserReleaseUrl(asset!)).toContain(`/v${AGENT_BROWSER_VERSION}/`);
     }
-    expect(resolveAgentBrowserReleaseAsset("linux", "x64", true)?.target).toBe("linux-musl-x64");
+    expect(resolveAgentBrowserReleaseAsset("linux", "x64", true)?.asset).toBe("agent-browser-linux-musl-x64");
     expect(resolveAgentBrowserReleaseAsset("freebsd", "x64")).toBeNull();
     expect(isMusl("linux", (p) => p === "/lib/ld-musl-x86_64.so.1")).toBe(true);
     expect(isMusl("linux", () => false)).toBe(false);
@@ -967,16 +955,6 @@ describe("what a bot gets", () => {
     const spec = agentBrowserIntegration({ binaryPath: "/x/agent-browser", session: "bot-1", encryptionKey: "k".repeat(64), env: { PATH: "/usr/bin" } });
     expect(spec.command).toBe("/x/agent-browser");
     expect(spec.args).toEqual(["mcp", "--tools", "core", "--no-webmcp"]);
-    expect(agentBrowserIntegration({ binaryPath: "/x", session: "s", encryptionKey: "k", headless: false, platform: "darwin" }).env.AGENT_BROWSER_HEADLESS).toBeUndefined();
-  });
-
-  it("pins headless on a displayless Linux host, even for a headed-capable caller (#1383)", () => {
-    const linux = { binaryPath: "/x/agent-browser", session: "s", encryptionKey: "k", platform: "linux" as const, env: { PATH: "/usr/bin" } };
-    expect(agentBrowserIntegration(linux).env).toMatchObject({ AGENT_BROWSER_HEADLESS: "1", AGENT_BROWSER_HEADED: "0" });
-    expect(agentBrowserIntegration({ ...linux, headless: false }).env).toMatchObject({ AGENT_BROWSER_HEADLESS: "1", AGENT_BROWSER_HEADED: "0" });
-    expect(agentBrowserIntegration({ ...linux, headless: false, env: { PATH: "/usr/bin", DISPLAY: ":0" } }).env.AGENT_BROWSER_HEADED).toBeUndefined();
-    expect(agentBrowserIntegration({ ...linux, headless: false, env: { PATH: "/usr/bin", WAYLAND_DISPLAY: "wayland-0" } }).env.AGENT_BROWSER_HEADED).toBeUndefined();
-    expect(agentBrowserIntegration({ ...linux, platform: "darwin", headless: false }).env.AGENT_BROWSER_HEADED).toBeUndefined();
   });
 
   it("keeps saved state separate for different bots and never saves guest state", () => {
@@ -1016,7 +994,6 @@ describe("what a bot gets", () => {
     const fresh = browserEngineEncryptionKey(dataDir);
     expect(fresh).toMatch(/^[0-9a-f]{64}$/u);
     expect(fresh).not.toBe(key);
-    mkdirSync(join(dataDir, "unused"));
   });
 });
 

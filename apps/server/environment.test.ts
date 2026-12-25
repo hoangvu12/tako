@@ -123,7 +123,7 @@ describe("environment identity", () => {
       label: "cab mini",
       platform: process.platform,
       version: "0.1.99",
-      capabilities: { api: SERVER_API_LEVEL, minMobile: MIN_MOBILE_APP_LEVEL, remoteSessions: true, move: 1, selfUpdate: "desktop-managed", jobs: true },
+      capabilities: { api: SERVER_API_LEVEL, minMobile: MIN_MOBILE_APP_LEVEL, move: 1, selfUpdate: "desktop-managed", jobs: true },
     });
     expect(environmentDescriptor({ environmentId: "abc", desktopManaged: false }).capabilities.selfUpdate).toBe("operator");
   });
@@ -146,6 +146,5 @@ describe("environment identity", () => {
     expect(serverVersion(bundle)).toBe("0.1.117");
     process.env.TAKO_APP_VERSION = "0.1.120";
     expect(serverVersion(bundle)).toBe("0.1.120");
-    delete process.env.TAKO_APP_VERSION;
   });
 });

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { removeTempDir } from "./testing/cleanup.ts";
-import { commandKeyRoute, OLDER_DEVICE, runCommandRoute, runOnDevice, serveDeviceCommands } from "./device-commands.ts";
+import { commandKeyRoute, runCommandRoute, runOnDevice, serveDeviceCommands } from "./device-commands.ts";
 import { DeviceLinkError, type LinkRoute } from "./device-link/route.ts";
 
 type Served = (input: { command: string; timeoutSeconds: number }) => Promise<unknown>;
@@ -155,13 +155,6 @@ describe("a command with saved secrets on another Device", () => {
     await expect(replay({ ...(sent as object), command: command("swapped") })).rejects.toThrow("sealed for another command, so nothing was run");
     expect(lines("once")).toEqual(["ran"]);
     expect(lines("swapped")).toEqual([]);
-  });
-
-  it("runs nothing on a Device whose Tako has no way to take secrets, and says to update it", async () => {
-    const older = device("older");
-    older.delete(commandKeyRoute.name);
-    await expect(runOnDevice(linkTo(() => older), "older", { command: command("older"), timeoutSeconds: 30 }, SECRETS, 30_000)).rejects.toThrow(OLDER_DEVICE);
-    expect(lines("older")).toEqual([]);
   });
 });
 

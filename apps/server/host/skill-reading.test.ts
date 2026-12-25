@@ -45,7 +45,7 @@ describe("skills for engines with no file tools", () => {
   });
 
   it("mounts read_skill for every engine, with file tools or without", () => {
-    const conversation = (engine: string) => ({ bot: { id: "b", memoryEnabled: true }, host: { skillAuthoring: true, voiceNotes: false, x: false, research: false }, threadId: "t", room: false, engine });
+    const conversation = (engine: string) => ({ bot: { id: "b", memoryEnabled: true }, host: { skillAuthoring: true, voiceNotes: false, x: false, research: false }, threadId: "t", engine });
     const tools = (engine: string) => availableTools(catalogProfileFromEnv(agentsServerEnv(conversation(engine) as never, { generation: "g", depth: 0, skillAuthoring: true }, () => "token", "http://127.0.0.1:1"))).map((tool) => tool.name);
     expect(tools("openai-compat")).toContain("read_skill");
     expect(tools("claudeAgent")).toContain("read_skill");

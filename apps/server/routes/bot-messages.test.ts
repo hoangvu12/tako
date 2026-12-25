@@ -104,7 +104,6 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
     requestedTaskBot: (botId: string, rawThreadId: unknown) => store.projectBotForTask(botId, String(rawThreadId))!,
     startTurn,
     threadBusy: () => false,
-    activeGroupTurnForBot: () => null,
     phoneSecretSubmissions: { hasThread: () => false },
     turnSelection: () => undefined,
     registry: { get: () => ({ instanceId: "claude", driverKind: "claudeAgent" }) },

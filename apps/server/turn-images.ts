@@ -1,11 +1,11 @@
 import { closeSync, lstatSync, openSync, readSync, realpathSync, statSync } from "node:fs";
-import { dirname, extname, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
 import { fromMarkdown } from "mdast-util-from-markdown";
 
-import { ATTACHMENTS_DIR, IMAGE_MAX_BYTES, imageMimeOf } from "./attachments.ts";
+import { ATTACHMENTS_DIR, IMAGE_MAX_BYTES, imageMimeOf, statusError } from "./attachments.ts";
 import type { TurnImageInput } from "./contracts.ts";
-import { decodeAttachmentAttribute } from "./message-file.ts";
+import { decodeAttachmentAttribute } from "../web/src/lib/composer-attachments.ts";
 
 export const TURN_IMAGE_MAX_COUNT = 10;
 export const TURN_IMAGE_MAX_BYTES = 4 * IMAGE_MAX_BYTES;
@@ -42,17 +42,6 @@ const OWNED_IMAGE_NAME =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(png|jpg|gif|webp)$/;
 const IMAGE_TAG =
   /^<attached-image[\t ]+path="([^"\r\n]*)"(?:[\t ]+name="([^"\r\n]*)")?[\t ]*\/>$/;
-
-const MIME_BY_EXTENSION: Readonly<Record<string, TurnImageInput["mime"]>> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".gif": "image/gif",
-  ".webp": "image/webp",
-};
-
-function statusError(status: number, message: string): Error & { status: number } {
-  return Object.assign(new Error(message), { status });
-}
 
 function walk(node: MarkdownNode, visit: (node: MarkdownNode) => void): void {
   const pending = [node];
@@ -94,13 +83,12 @@ function ownedImage(path: string, attachmentsDir: string): TurnImageInput | type
 
   try {
     const entry = lstatSync(expected);
-    if (!entry.isFile() || entry.isSymbolicLink() || entry.size <= 0 || entry.size > IMAGE_MAX_BYTES) return null;
+    if (!entry.isFile() || entry.size <= 0 || entry.size > IMAGE_MAX_BYTES) return null;
     const canonicalRoot = realpathSync(attachmentsDir);
     const canonicalFile = realpathSync(expected);
     if (dirname(canonicalFile) !== canonicalRoot) return null;
     const finalEntry = statSync(canonicalFile);
     if (!finalEntry.isFile() || finalEntry.size !== entry.size) return null;
-    if (!MIME_BY_EXTENSION[extname(name)]) return null;
     const mime = imageMimeOf(headOf(canonicalFile)) as TurnImageInput["mime"] | null;
     return mime ? { path: expected, mime, bytes: entry.size } : UNREADABLE;
   } catch {

@@ -1,3 +1,4 @@
+import { isRecord } from "../../packages/shared/json.ts";
 import { conversationsDb, transaction } from "./message-db.ts";
 
 export type TrackedStatus = "queued" | "started" | "review" | "done" | "canceled";
@@ -56,7 +57,6 @@ const failed = <T>(errors: string[], message: string, fallback: T): T => {
   errors.push(message);
   return fallback;
 };
-const record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 function rowOf(botId: string, key: string): Row | undefined {
   return db().prepare("SELECT * FROM tracked_tasks WHERE bot_id = ? AND key = ?").get(botId, key) as Row | undefined;
@@ -119,7 +119,7 @@ function links(value: unknown, field: string, errors: string[]): TrackedLink[] |
   if (!Array.isArray(value)) return void errors.push(`${field} must be a list`);
   return value.flatMap((link, index) => {
     const at = `${field}[${index}]`;
-    const raw = record(link) ? (typeof link.pr_url === "string" ? link.pr_url : record(link.url) && typeof link.url.url === "string" ? link.url.url : undefined) : undefined;
+    const raw = isRecord(link) ? (typeof link.pr_url === "string" ? link.pr_url : isRecord(link.url) && typeof link.url.url === "string" ? link.url.url : undefined) : undefined;
     const url = raw && URL.canParse(raw) ? new URL(raw) : undefined;
     if (!record(link) || !url || !/^https?:$/.test(url.protocol)) return failed(errors, `${at} must be { pr_url } or { url: { url, label? } } with an http(s) address`, []);
     if (url.href.length > MAX_LINK) return failed(errors, `${at} must be at most ${MAX_LINK} characters`, []);
@@ -166,7 +166,7 @@ export function createTrackedTasks(context: LedgerContext, input: unknown): Ledg
   if (!Array.isArray(input) || !input.length) return { ok: false, errors: ["tasks must be a non-empty list"] };
   const parsed = input.map((entry, index) => {
     const at = `tasks[${index}]`;
-    if (!record(entry)) return void errors.push(`${at} must be an object`);
+    if (!isRecord(entry)) return void errors.push(`${at} must be an object`);
     const title = text(entry.title, `${at}.title`, errors, MAX_TITLE);
     if (entry.title === undefined) errors.push(`${at}.title is required`);
     const body = entry.body === undefined ? "" : text(entry.body, `${at}.body`, errors, MAX_BODY) ?? "";
@@ -192,14 +192,14 @@ interface ParsedUpdate { key: string; version: number; title?: string; owner?: s
 
 function parseUpdate(entry: unknown, index: number, context: LedgerContext, errors: string[]): ParsedUpdate | undefined {
   const at = `updates[${index}]`;
-  if (!record(entry)) return void errors.push(`${at} must be an object`);
+  if (!isRecord(entry)) return void errors.push(`${at} must be an object`);
   if (typeof entry.key !== "string" || !entry.key) errors.push(`${at}.key is required`);
   if (!Number.isSafeInteger(entry.version)) errors.push(`${at}.version must be the integer version you last read`);
   const status = entry.status === undefined ? undefined : WRITABLE_STATUSES[String(entry.status)];
   if (entry.status !== undefined && !status) errors.push(`${at}.status must be one of ${Object.keys(WRITABLE_STATUSES).join(", ")}`);
   if (entry.body !== undefined && entry.body_edits !== undefined) errors.push(`${at}: give body or body_edits, not both`);
   const bodyEdits = entry.body_edits === undefined ? undefined : Array.isArray(entry.body_edits) ? entry.body_edits.flatMap((edit, editIndex) => {
-    if (record(edit) && typeof edit.old_string === "string" && edit.old_string && typeof edit.new_string === "string") return [{ old: edit.old_string, new: edit.new_string }];
+    if (isRecord(edit) && typeof edit.old_string === "string" && edit.old_string && typeof edit.new_string === "string") return [{ old: edit.old_string, new: edit.new_string }];
     return failed(errors, `${at}.body_edits[${editIndex}] needs old_string (non-empty) and new_string`, []);
   }) : void errors.push(`${at}.body_edits must be a list`);
   const removeLinks = entry.remove_links === undefined ? [] : Array.isArray(entry.remove_links) && entry.remove_links.every((url) => typeof url === "string") ? entry.remove_links as string[] : failed(errors, `${at}.remove_links must be a list of addresses`, []);

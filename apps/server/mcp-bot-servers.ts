@@ -28,7 +28,7 @@ function segments(path: string, root: string): string[] | null {
   return rel.split(sep);
 }
 
-export function botFolderUse(server: StdioMcpSpec, dataDir: string): BotFolderUse | "several" | null {
+export function botFolderUse(server: StdioMcpSpec, dataDir: string): BotFolderUse | null {
   const workspaces = join(dataDir, "workspaces"), tasks = join(dataDir, "task-workspaces");
   let botId: string | null = null;
   const temporary: string[] = [];
@@ -37,7 +37,7 @@ export function botFolderUse(server: StdioMcpSpec, dataDir: string): BotFolderUs
     const own = segments(full, workspaces), task = segments(full, tasks);
     const owner = own?.[0] ?? task?.[0];
     if (!owner || !ID.test(owner)) continue;
-    if (botId && botId !== owner) return "several";
+    if (botId && botId !== owner) return null;
     botId = owner;
     if (task && task.length >= 2 && ID.test(task[1]!)) {
       const entry = join(tasks, owner, task[1]!, ...(task.length >= 3 ? [task[2]!] : []));
@@ -117,7 +117,7 @@ export type BotKept =
 
 export function keepForBot(server: StoredStdioMcpServer, botId: string, dataDir: string): BotKept {
   const use = botFolderUse(server, dataDir);
-  if (!use || use === "several" || use.botId !== botId) return { ok: true, server, moved: [] };
+  if (!use || use.botId !== botId) return { ok: true, server, moved: [] };
   const kept = keepInBotFolder(server, use, dataDir);
   if (!kept.ok) return { ok: false, status: 400, error: `This server could not be kept: ${kept.error}` };
   return { ok: true, server: kept.server, moved: kept.moved };

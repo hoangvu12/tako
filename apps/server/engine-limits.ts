@@ -2,7 +2,7 @@
 // checked, per account. Rows are built field by field from the plan-usage report, so no token, account id, sign-in folder
 // or address can reach a model.
 import type { ProviderSnapshot } from "./contracts.ts";
-import type { PlanProviderRow, PlanUsageReport, PlanWindow } from "./plan-usage.ts";
+import { DRIVER_OF, type PlanProviderRow, type PlanUsageReport, type PlanWindow } from "./plan-usage.ts";
 
 export interface EngineLimitWindow {
   name: string;
@@ -29,14 +29,6 @@ export interface EngineLimitInstance {
   enabled: boolean;
 }
 
-const REPORTING_DRIVERS: ReadonlySet<string> = new Set([
-  "claudeAgent",
-  "codex",
-  "grokAgent",
-  "antigravityAgent",
-  "cursorAgent",
-  "opencodeGo",
-]);
 const UNSUPPORTED_WHY = "This AI does not report usage limits to this app.";
 const NO_WINDOWS_WHY = "The account answered but reported no usage windows.";
 const NOT_CHECKED_WHY = "Usage could not be checked just now. Try again later.";
@@ -75,7 +67,7 @@ export function engineLimitsFor(input: {
       seen.set(name, count);
       return { account: count > 1 ? `${name} ${count}` : name, engine: instance.driverKind };
     })();
-    if (!REPORTING_DRIVERS.has(instance.driverKind) || snapshot.billing === "metered") {
+    if (!Object.hasOwn(DRIVER_OF, instance.driverKind) || snapshot.billing === "metered") {
       return snapshot.authenticated === false ? [] : [{ ...base, status: "unsupported", checkedAt: null, windows: [], why: UNSUPPORTED_WHY }];
     }
     if (!report) return [{ ...base, status: "unknown", checkedAt: null, windows: [], why: NOT_CHECKED_WHY }];

@@ -509,7 +509,7 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
 
   it("counts a test that hangs past its time as a miss, and holds nothing open", async () => {
     vi.useFakeTimers();
-    tested = make({ timeoutMs: 30_000, after: undefined });
+    tested = make({ after: undefined });
     answers.claude = () => new Promise<string>(() => {});
     refresh();
     expect(tested.state(instances[1]!)).toBe("testing");

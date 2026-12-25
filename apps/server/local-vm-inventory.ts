@@ -37,10 +37,7 @@ export async function discoverExistingPerBotLocalVms(
     target: LocalVmTarget,
   ) => Promise<boolean> = containerComputerExists,
 ): Promise<ExistingPerBotLocalVm[]> {
-  const candidates = [...new Map(bots.map((bot) => {
-    const target = perBotLocalVmTarget(bot.id);
-    return [target.key, { bot, target }] as const;
-  })).values()];
+  const candidates = bots.map((bot) => ({ bot, target: perBotLocalVmTarget(bot.id) }));
   const existing = await Promise.all(
     candidates.map(({ target }) => exists(runtime, target)),
   );

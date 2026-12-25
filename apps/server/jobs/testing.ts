@@ -23,8 +23,7 @@ export async function jobsFixture(options: { root?: string; dataDir?: string; se
     if (path === JOB_NOTIFY_PATH) return void host!.notifyRoute(req, res, json, () => readBody(req));
     res.writeHead(404).end();
   });
-  if (options.port) await new Promise<void>((done) => server.listen(options.port, "127.0.0.1", done));
-  else await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const port = (server.address() as AddressInfo).port;
   host = createJobsHost({
     dataDir, port,

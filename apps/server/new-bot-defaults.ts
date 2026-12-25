@@ -5,7 +5,7 @@ import { isModelVariant } from "./contracts.ts";
 import { normalizeCronSchedule } from "../../packages/shared/routine-schedule.ts";
 import { parseToolScope, type ToolScope } from "../../packages/shared/tool-scope.ts";
 import type { TeamSetupFields } from "../../packages/shared/team-setup.ts";
-import { RELEASED_TAKO_LOOK_IDS, takoLookId } from "../../packages/shared/tako-looks.ts";
+import { RELEASED_TAKO_LOOK_IDS } from "../../packages/shared/tako-looks.ts";
 import type { AppConfig } from "./config.ts";
 import { allowsMoreComputers, onlyComputer } from "../../packages/shared/computers.ts";
 
@@ -24,7 +24,7 @@ export const botDefaultModelSchema = z.object({
   "choose either a model variant or an effort level");
 
 // Preferences only: consent flags, live grants, bot IDs and execution state can never be replayed as permission grants.
-const strictBotDefaultsProfileSchema = profilePatchSchema.extend({
+export const botDefaultsProfileSchema = profilePatchSchema.extend({
   name: z.string({ error: "name must be a string" }).max(100, { error: "name must be at most 100 characters" })
     .refine(fitsOnOneLine, "name must fit on one line").optional(),
   section: z.string({ error: "section must be a string" }).trim().max(60, { error: "section must be at most 60 characters" }).optional(),
@@ -51,14 +51,6 @@ const strictBotDefaultsProfileSchema = profilePatchSchema.extend({
   /** At creation, so a copy of a bot kept off the helper model is off it from its first moment. */
   helperModel: z.boolean().optional(),
 }).strict();
-
-const withoutRetiredTemplateFields = (value: unknown) => {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-  const { managedSections: _dropped, ...rest } = value as Record<string, unknown>;
-  return typeof rest.look === "string" ? { ...rest, look: takoLookId(rest.look) } : rest;
-};
-
-export const botDefaultsProfileSchema = z.preprocess(withoutRetiredTemplateFields, strictBotDefaultsProfileSchema);
 
 const scheduleSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("once"), at: timestamp }).strict(),

@@ -86,6 +86,22 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
   } = deps;
   const usage = createComputerUsageRoutes(deps);
   const frames = createComputerFramesRoutes(deps);
+  async function actAndReport(action: Parameters<typeof containerComputerAction>[0], target: LocalVmTarget, auth: RequestAuth) {
+    const status = await containerComputerAction(action, undefined, undefined, target);
+    if (action === "run" || action === "start") {
+      localVmSeen.add(target.key);
+      localVmIdleFor(target).touch();
+    }
+    if (action === "stop" || action === "remove") localVmIdleFor(target).cancel();
+    return {
+      ...localVmViewerStatus(status, auth),
+      commands: setupCommands(status.runtime, process.platform, target),
+      idle_timeout_ms: localVmIdleMs(),
+      mode: localVmMode(cfg),
+      max_instances: localVmMaxInstances(cfg),
+    };
+  }
+
   return async (context) => {
     if (await usage(context) !== PASS) return;
     if (await frames(context) !== PASS) return;
@@ -289,25 +305,13 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
         return json(res, 409, { error: "the Local VM is being used by a bot: stop that turn first" });
       }
       // A lease can lapse under a long, quiet turn, so also refuse while the thread registry or a setup action pins it.
-      if ((action === "stop" || action === "remove") && (localVmActiveThreads.has(SHARED_LOCAL_VM_TARGET.key) || localVmLifecycleBusy.has(SHARED_LOCAL_VM_TARGET.key))) {
-        return json(res, 409, { error: localVmActiveThreads.has(SHARED_LOCAL_VM_TARGET.key) ? "the Local VM is being used by a bot: stop that turn first" : "another Local VM setup action is still running" });
+      if ((action === "stop" || action === "remove") && localVmActiveThreads.has(SHARED_LOCAL_VM_TARGET.key)) {
+        return json(res, 409, { error: "the Local VM is being used by a bot: stop that turn first" });
       }
       if (action === "pull") localVmImageBusy.set(true);
       else localVmLifecycleBusy.add(SHARED_LOCAL_VM_TARGET.key);
       try {
-        const status = await containerComputerAction(action, undefined, undefined, SHARED_LOCAL_VM_TARGET);
-        if (action === "run" || action === "start") {
-          localVmSeen.add(SHARED_LOCAL_VM_TARGET.key);
-          localVmIdleFor(SHARED_LOCAL_VM_TARGET).touch();
-        }
-        if (action === "stop" || action === "remove") localVmIdleFor(SHARED_LOCAL_VM_TARGET).cancel();
-        return json(res, 200, {
-          ...localVmViewerStatus(status, auth),
-          commands: setupCommands(status.runtime, process.platform, SHARED_LOCAL_VM_TARGET),
-          idle_timeout_ms: localVmIdleMs(),
-          mode: localVmMode(cfg),
-          max_instances: localVmMaxInstances(cfg),
-        });
+        return json(res, 200, await actAndReport(action, SHARED_LOCAL_VM_TARGET, auth));
       } finally {
         if (action === "pull") localVmImageBusy.set(false);
         else localVmLifecycleBusy.delete(SHARED_LOCAL_VM_TARGET.key);
@@ -350,8 +354,8 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
       }
       const vmOwner = localVmLeaseFor(target).current(localVmOwnerBusy);
       if (vmOwner) return json(res, 409, { error: "this bot is using its Local VM: stop the turn first" });
-      if ((action === "stop" || action === "remove") && (localVmActiveThreads.has(target.key) || localVmLifecycleBusy.has(target.key))) {
-        return json(res, 409, { error: localVmActiveThreads.has(target.key) ? "this bot is using its Local VM: stop the turn first" : "this bot's Local VM setup action is still running" });
+      if ((action === "stop" || action === "remove") && localVmActiveThreads.has(target.key)) {
+        return json(res, 409, { error: "this bot is using its Local VM: stop the turn first" });
       }
       localVmLifecycleBusy.add(target.key);
       if (action === "run") localVmProvisionBusy.set(true);
@@ -368,19 +372,7 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
             }
           }
         }
-        const status = await containerComputerAction(action, undefined, undefined, target);
-        if (action === "run" || action === "start") {
-          localVmSeen.add(target.key);
-          localVmIdleFor(target).touch();
-        }
-        if (action === "stop" || action === "remove") localVmIdleFor(target).cancel();
-        return json(res, 200, {
-          ...localVmViewerStatus(status, auth),
-          commands: setupCommands(status.runtime, process.platform, target),
-          idle_timeout_ms: localVmIdleMs(),
-          mode: localVmMode(cfg),
-          max_instances: localVmMaxInstances(cfg),
-        });
+        return json(res, 200, await actAndReport(action, target, auth));
       } finally {
         if (action === "run") localVmProvisionBusy.set(false);
         localVmLifecycleBusy.delete(target.key);

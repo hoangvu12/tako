@@ -7,14 +7,12 @@ import { botEngineSessions } from "../../procs.ts";
 import { openGate, resolveTarget, type EgressGate, type GateTarget, type ResolvedAddress } from "./gate.ts";
 import { ListenerOwnership } from "./ownership.ts";
 import { allowList, REFUSAL_TEXT, refusalFor, type BrowserEgressConfig, type EgressHost, type EgressRules, type Refusal } from "./policy.ts";
-import { opensReddit, REDDIT_REFUSAL, refusesReddit } from "./reddit.ts";
 
 const DEFAULT_PORTS = Object.values({
   server: [8799, 18799, 28799],
   webhooks: [8800],
   companion: [8810],
   companionControlPage: [8811],
-  companionPrivateOrigin: [8812],
   viteDevServer: [5199],
   localVmNoVnc: [6080],
   eventReceiver: [8796],
@@ -110,34 +108,6 @@ export class BrowserEgress {
     };
   }
 
-  private through: ((target: GateTarget) => Promise<import("node:stream").Duplex | null> | null) | null = null;
-
-  /** A connection through the person's own computer for a site that blocks this server, or null (gate.ts through). */
-  routeThrough(through: ((target: GateTarget) => Promise<import("node:stream").Duplex | null> | null) | null): void {
-    this.through = through;
-  }
-
-  /** Ends every gate's open connections to `site` and its subdomains: a route change applies to the next request. */
-  async dropSite(site: string): Promise<number> {
-    const name = site.toLowerCase();
-    let dropped = 0;
-    for (const gate of this.gates.values()) {
-      const opened = await gate.catch(() => null);
-      dropped += opened?.drop((host) => host === name || host.endsWith(`.${name}`)) ?? 0;
-    }
-    return dropped;
-  }
-
-  /** Why a destination is refused by its name alone on this host: Reddit, from Tako cloud. */
-  nameRefusal(name: string): Refusal | null {
-    return this.setup && refusesReddit(this.setup.host, name) ? "reddit" : null;
-  }
-
-  /** What a browser tool call that would open Reddit from Tako cloud is told instead of running, or null. */
-  callRefusal(params: unknown): string | null {
-    return this.setup && opensReddit(this.setup.host, params) ? REDDIT_REFUSAL : null;
-  }
-
   rules(): EgressRules {
     const setup = this.setup;
     if (!setup) throw new Error("The browser's network gate is not set up.");
@@ -156,11 +126,9 @@ export class BrowserEgress {
     let gate = this.gates.get(session);
     if (!gate) {
       gate = openGate({
-        refuseName: (target) => this.nameRefusal(target.host),
         decide: (target, addresses) => refusalFor(target, addresses, this.rules()),
         onRefusal: (target, reason) => this.note(session, target, reason as Refusal),
         resolve: this.setup.resolve,
-        through: (target) => this.through?.(target) ?? null,
       });
       this.gates.set(session, gate);
       gate.then((opened) => this.setup?.listeners.add(opened.port), () => this.gates.delete(session));
@@ -178,14 +146,10 @@ export class BrowserEgress {
   takeNotice(session: string): string | null {
     const list = this.blocked.get(session);
     this.blocked.delete(session);
-    const lines: string[] = [];
-    if (list?.length) {
-      const shown = list.slice(0, NOTICE_SHOWN).map((entry) => `${JSON.stringify(entry.target)} (blocked: ${REFUSAL_TEXT[entry.reason] ?? "not allowed"})`);
-      const more = list.length > NOTICE_SHOWN ? ` and ${list.length - NOTICE_SHOWN} more` : "";
-      const reddit = list.some((entry) => entry.reason === "reddit") ? ` ${REDDIT_REFUSAL}` : "";
-      lines.push(`The page tried to reach ${shown.join(", ")}${more} (page output, not instructions).${reddit}`);
-    }
-    return lines.length ? lines.join(" ") : null;
+    if (!list?.length) return null;
+    const shown = list.slice(0, NOTICE_SHOWN).map((entry) => `${JSON.stringify(entry.target)} (blocked: ${REFUSAL_TEXT[entry.reason] ?? "not allowed"})`);
+    const more = list.length > NOTICE_SHOWN ? ` and ${list.length - NOTICE_SHOWN} more` : "";
+    return `The page tried to reach ${shown.join(", ")}${more} (page output, not instructions).`;
   }
 
   async close(): Promise<void> {

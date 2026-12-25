@@ -23,8 +23,7 @@ async function withRecoveryFixture(
     calls: () => Array<{ pid: number; method: string }>;
     backupPrompts: () => any[];
     backupReceipt: () => { argv: string[]; prompt: unknown; systemPrompt: string };
-    dataDir: string; failureFile: string; gateFile: string; evidence: unknown[];
-    restart: (change: () => void) => Promise<void>;
+    dataDir: string; failureFile: string; gateFile: string;
   }) => Promise<void>,
 ) {
   const fixture = await launchVerificationServer({}, undefined, undefined, undefined,
@@ -34,7 +33,6 @@ async function withRecoveryFixture(
   const gateFile = join(dataDir, "startup-release");
   const rpcFile = join(dataDir, "primary-rpc.jsonl");
   const backupFile = join(dataDir, "backup-prompts.jsonl");
-  const evidence: unknown[] = [{ url, options }];
   let server: ChildProcess | undefined;
   const api = async (method: string, path: string, body?: unknown, expectedStatus?: number) => {
     const response = await fetch(url + path, {
@@ -47,11 +45,7 @@ async function withRecoveryFixture(
     else expect(response.status, context).toBe(expectedStatus);
     return result;
   };
-  const control = async (...args: string[]) => {
-    const result = await runControlTako([...args, "--url", url]) as any;
-    evidence.push({ command: args, result });
-    return result;
-  };
+  const control = async (...args: string[]) => await runControlTako([...args, "--url", url]) as any;
   try {
     await waitForExit(fixture.child, { signal: "SIGTERM" });
     const configPath = join(dataDir, "config.json");
@@ -114,29 +108,17 @@ async function withRecoveryFixture(
         const { argv, prompt, systemPrompt } = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
         return { argv, prompt, systemPrompt };
       },
-      dataDir, failureFile, gateFile, evidence,
-      restart: async (change) => {
-        await waitForExit(server, { signal: "SIGTERM" });
-        const armed = readFileSync(failureFile, "utf8");
-        rmSync(failureFile);
-        change();
-        await start();
-        await catalogRead();
-        writeFileSync(failureFile, armed);
-      },
+      dataDir, failureFile, gateFile,
     });
   } finally {
-    evidence.push({ calls: jsonLines(rpcFile), backupPrompts: jsonLines(backupFile) });
-    const evidencePath = `${logPath}.automatic-recovery.json`;
-    writeFileSync(evidencePath, JSON.stringify(evidence, null, 2));
     await waitForExit(server, { signal: "SIGTERM" });
     await fixture.close();
-    console.info(JSON.stringify({ logPath, evidencePath, fixtureRemoved: !existsSync(dataDir) }));
+    console.info(JSON.stringify({ logPath, fixtureRemoved: !existsSync(dataDir) }));
   }
 }
 
 it("recovers once on the same thread with its history and permissions, leaving the bot default and sibling unchanged", async () => {
-  await withRecoveryFixture({}, async ({ api, control, calls, backupPrompts, backupReceipt, evidence }) => {
+  await withRecoveryFixture({}, async ({ api, control, calls, backupPrompts, backupReceipt }) => {
     const { bot } = await control("new-bot", "--name", "Recover in place");
     const threadId = bot.activeTaskId;
     const route = `/api/bots/${bot.id}/tasks/${threadId}`;
@@ -177,56 +159,15 @@ it("recovers once on the same thread with its history and permissions, leaving t
     expect(after.modelSelection).toEqual(primary);
     expect(after.approvalMode).toBe(before.approvalMode);
     expect(after.tasks.find((entry: any) => entry.threadId === sibling.threadId).modelSelection).toEqual(primary);
-    await control("messages", "--bot", bot.id, "--task", threadId, "--limit", "20");
-    evidence.push({ beforeTask, task, messages, receipt });
   });
 }, 90_000);
 
-it("recovers an older thread that never pinned a working folder instead of failing it with a recovery refusal", async () => {
-  await withRecoveryFixture({}, async ({ api, control, backupPrompts, dataDir, restart, evidence }) => {
-    const { bot } = await control("new-bot", "--name", "Older thread");
-    const threadId = bot.activeTaskId;
-    const route = `/api/bots/${bot.id}/tasks/${threadId}`;
-    const wait = () => control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30");
-    await api("PATCH", route, { modelSelection: { ...primary, instanceId: "history" } });
-    await control("send", "--bot", bot.id, "--task", threadId, "--text", "EARLIER_WORK_3K");
-    expect((await wait()).status).toBe("settled");
-    // a thread from before folders were pinned: it already has an engine session, so it pins no folder from here on
-    const botsFile = join(dataDir, "bots.json");
-    await restart(() => {
-      const saved = JSON.parse(readFileSync(botsFile, "utf8"));
-      const unpin = (value: any): void => {
-        if (Array.isArray(value)) value.forEach(unpin);
-        else if (value && typeof value === "object") {
-          if (value.threadId === threadId && "cwd" in value) delete value.cwd;
-          Object.values(value).forEach(unpin);
-        }
-      };
-      unpin(saved);
-      writeFileSync(botsFile, JSON.stringify(saved));
-    });
-    await api("PATCH", route, { modelSelection: primary, updateBotDefault: true });
-    const text = "RECOVER_OLDER_THREAD_5P";
-    await control("send", "--bot", bot.id, "--task", threadId, "--text", text);
-    const settled = await wait();
-    const { messages } = await api("GET", `/api/threads/${threadId}/messages?limit=100`);
-    const task = (await api("GET", "/api/bots")).bots.find((entry: any) => entry.id === bot.id).tasks.find((entry: any) => entry.threadId === threadId);
-    evidence.push({ settled, messages, task });
-    expect(settled.status).toBe("settled");
-    expect(backupPrompts()).toHaveLength(1);
-    expect(messages.some((message: any) => message.tool?.ok === false)).toBe(false);
-    expect(messages.filter((message: any) => message.tool?.name?.startsWith("recovery:"))).toHaveLength(1);
-    expect(task).toMatchObject({ modelSelection: backup, busy: false });
-  });
-}, 120_000);
-
 it("keeps a Set me up request a setup turn on the backup, and an edit of it too", async () => {
-  await withRecoveryFixture({}, async ({ api, control, calls, backupPrompts, backupReceipt, evidence }) => {
+  await withRecoveryFixture({}, async ({ api, control, calls, backupPrompts, backupReceipt }) => {
     const { bot } = await control("new-bot", "--name", "Recover setup");
     const threadId = bot.activeTaskId;
     const route = `/api/bots/${bot.id}/tasks/${threadId}`;
     const wait = () => control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30");
-    const userText = (prompt: unknown) => JSON.stringify(prompt);
     await api("PATCH", route, { modelSelection: primary, updateBotDefault: true });
     await api("POST", `/api/bots/${bot.id}/setup-request`, { threadId });
     await control("send", "--bot", bot.id, "--task", threadId, "--text", "sort my inbox every morning");
@@ -235,7 +176,7 @@ it("keeps a Set me up request a setup turn on the backup, and an edit of it too"
     expect(backupPrompts()).toHaveLength(1);
     const pressed = backupReceipt();
     expect(pressed.systemPrompt).toContain("The user explicitly asked you to set yourself up");
-    expect(userText(pressed.prompt)).toContain("Set yourself up for this job: sort my inbox every morning");
+    expect(JSON.stringify(pressed.prompt)).toContain("Set yourself up for this job: sort my inbox every morning");
     const messages = async () => (await api("GET", `/api/threads/${threadId}/messages?limit=100`)).messages as any[];
     const line = (await messages()).find((message) => message.role === "user");
     expect(line).toMatchObject({ text: "sort my inbox every morning", setupRequest: true });
@@ -247,13 +188,12 @@ it("keeps a Set me up request a setup turn on the backup, and an edit of it too"
     expect(backupPrompts()).toHaveLength(2);
     const edited = backupReceipt();
     expect(edited.systemPrompt).toContain("The user explicitly asked you to set yourself up");
-    expect(userText(edited.prompt)).toContain("Set yourself up for this job: sort my inbox and my calendar");
-    evidence.push({ pressed, edited, messages: await messages() });
+    expect(JSON.stringify(edited.prompt)).toContain("Set yourself up for this job: sort my inbox and my calendar");
   });
 }, 120_000);
 
 it("recovers a coordinated specialist and returns its result to the Chief exactly once", async () => {
-  await withRecoveryFixture({ scripted: true }, async ({ api, control, calls, dataDir, evidence }) => {
+  await withRecoveryFixture({ scripted: true }, async ({ api, control, calls, dataDir }) => {
     const { bot: chief } = await control("new-bot", "--name", "Recovery Chief", "--section", "Leadership");
     const { bot: specialist } = await control("new-bot", "--name", "Recovery specialist", "--section", "Engineering");
     await api("PATCH", `/api/bots/${chief.id}`, {
@@ -277,7 +217,6 @@ it("recovers a coordinated specialist and returns its result to the Chief exactl
     await control("send", "--bot", chief.id, "--task", chief.activeTaskId, "--text", "Ask Engineering to verify this task and report the result.");
     expect((await control("wait", "--bot", chief.id, "--task", chief.activeTaskId, "--timeout", "30")).status).toBe("settled");
     const nodes = readHandoffs(dataDir);
-    evidence.push({ nodes });
     expect(nodes).toHaveLength(2);
     expect(nodes.every((node) => node.status === "completed" && node.reported)).toBe(true);
     const child = nodes.find((node) => node.botId === specialist.id)!;
@@ -295,7 +234,6 @@ it("recovers a coordinated specialist and returns its result to the Chief exactl
     expect(chiefMessages.filter((message) => message.text === finalReply)).toHaveLength(1);
     expect(chiefMessages.filter((message) => message.botJob?.id === child.id && message.botJob.state === "replied")).toHaveLength(1);
     const specialistMessages = (await api("GET", `/api/threads/${child.threadId}/messages?limit=100`)).messages as any[];
-    evidence.push({ chiefMessages, specialistMessages, turns });
     expect(specialistMessages.filter((message) => message.text === specialistReply)).toHaveLength(1);
     expect(specialistMessages.filter((message) => message.jobPart?.id === child.id && message.jobPart.part === "request" && message.text?.includes(brief))).toHaveLength(1);
     expect(specialistMessages.filter((message) => message.tool?.name?.startsWith("recovery:"))).toHaveLength(1);
@@ -304,13 +242,11 @@ it("recovers a coordinated specialist and returns its result to the Chief exactl
     expect(after.modelSelection).toEqual(primary);
     expect(after.tasks.find((task: any) => task.threadId === child.threadId)).toMatchObject({ modelSelection: backup, approvalMode: "ask", busy: false });
     expect(fleet.bots.find((bot: any) => bot.id === chief.id)).toMatchObject({ busy: false, waitingForTeammates: false });
-    await control("messages", "--bot", chief.id, "--task", chief.activeTaskId, "--limit", "20");
-    await control("messages", "--bot", specialist.id, "--task", child.threadId, "--limit", "20");
   });
 }, 90_000);
 
 it.each([true, false])("uses the ordered bot list only for proven pre-prompt failures and leaves defaults and siblings unchanged (Automatic recovery on: %s)", async (enabled) => {
-  await withRecoveryFixture({ enabled }, async ({ api, control, calls, backupPrompts, evidence }) => {
+  await withRecoveryFixture({ enabled }, async ({ api, control, calls, backupPrompts }) => {
     const { bot } = await control("new-bot", "--name", "Ordered startup fallback");
     const threadId = bot.activeTaskId;
     await api("PATCH", `/api/bots/${bot.id}/tasks/${threadId}`, { modelSelection: primary, updateBotDefault: true });
@@ -329,7 +265,6 @@ it.each([true, false])("uses the ordered bot list only for proven pre-prompt fai
     const { messages } = await control("messages", "--bot", bot.id, "--task", threadId, "--limit", "30");
     expect(messages.filter((message: any) => message.role === "user" && message.text === text)).toHaveLength(1);
     expect(messages.filter((message: any) => message.tool?.name?.startsWith("recovery:"))).toHaveLength(2);
-    evidence.push({ after, messages });
   });
 }, 90_000);
 
@@ -357,7 +292,7 @@ it.each([
 }, 90_000);
 
 it("leaves a prompt the engine accepted to the provider failover, which carries it on the bot's own backups", async () => {
-  await withRecoveryFixture({ method: "session/prompt" }, async ({ api, control, calls, backupPrompts, evidence }) => {
+  await withRecoveryFixture({ method: "session/prompt" }, async ({ api, control, calls, backupPrompts }) => {
     const { bot } = await control("new-bot", "--name", "Accepted prompt");
     const threadId = bot.activeTaskId;
     await api("PATCH", `/api/bots/${bot.id}/tasks/${threadId}`, { modelSelection: primary, updateBotDefault: true });
@@ -370,7 +305,6 @@ it("leaves a prompt the engine accepted to the provider failover, which carries 
     expect(state.tasks.find((task: any) => task.threadId === threadId)).toMatchObject({ modelSelection: backup, busy: false });
     expect(state.modelSelection).toEqual(primary);
     const { messages } = await control("messages", "--bot", bot.id, "--task", threadId, "--limit", "30");
-    evidence.push({ messages });
     expect(messages.some((message: any) => message.tool?.name?.startsWith("recovery:"))).toBe(false);
     expect(messages.filter((message: any) => message.tool?.name?.startsWith("notice:"))).toEqual([]);
     const asked = messages.findIndex((message: any) => message.role === "user" && message.text === "ACCEPTED_PROMPT_4K");
@@ -379,7 +313,7 @@ it("leaves a prompt the engine accepted to the provider failover, which carries 
 }, 90_000);
 
 it("rejects missing or unavailable backup settings through the API without changing the saved recovery choice", async () => {
-  await withRecoveryFixture({ enabled: false }, async ({ api, evidence }) => {
+  await withRecoveryFixture({ enabled: false }, async ({ api }) => {
     const before = (await api("GET", "/api/config")).automaticRecovery;
     const missing = await api("PUT", "/api/config", { automaticRecovery: { enabled: true } }, 400);
     expect(missing.error).toMatch(/backup|automaticRecovery/i);
@@ -393,7 +327,6 @@ it("rejects missing or unavailable backup settings through the API without chang
     expect((await api("GET", "/api/config")).automaticRecovery).toEqual(allowed);
     await api("PUT", "/api/config", { automaticRecovery: { enabled: false } });
     expect((await api("GET", "/api/config")).automaticRecovery).toEqual({ enabled: false });
-    evidence.push({ rejectedSettings: [missing, unavailable], acceptedSettings: allowed });
   });
 }, 90_000);
 
@@ -414,7 +347,7 @@ it("stops after one failed backup instead of looping between engines", async () 
 }, 90_000);
 
 it.each(["workspace", "bot"])("uses the configured %s backup when Claude refuses a turn because it is signed out", async scope => {
-  await withRecoveryFixture({ backupFails: true, codexBackup: true }, async ({ api, control, backupPrompts, evidence }) => {
+  await withRecoveryFixture({ backupFails: true, codexBackup: true }, async ({ api, control, backupPrompts }) => {
     const healthy = { instanceId: "codex", model: "gpt-fake-default" };
     await api("PUT", "/api/config", { automaticRecovery: { enabled: true, backup: healthy } });
     const { bot } = await control("new-bot", "--name", "Signed out primary");
@@ -429,10 +362,8 @@ it.each(["workspace", "bot"])("uses the configured %s backup when Claude refuses
     const text = "RECOVER_SIGNED_OUT_CLAUDE_7A";
     await control("send", "--bot", bot.id, "--task", threadId, "--text", text);
     const wait = await control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30");
-    await control("messages", "--bot", bot.id, "--task", threadId, "--limit", "30");
     const { messages } = await api("GET", `/api/threads/${threadId}/messages?limit=100`);
     const after = (await api("GET", "/api/bots")).bots.find((entry: any) => entry.id === bot.id);
-    evidence.push({ wait, messages, after });
     expect(wait.status).toBe("settled");
     expect(backupPrompts()).toHaveLength(1);
     expect(messages.filter((message: any) => message.role === "user" && message.text === text)).toHaveLength(1);

@@ -1,9 +1,8 @@
 import { z } from "zod";
 
-import { SKILL_FILE_MAX_BYTES } from "../../packages/shared/skill-md.ts";
+import { readSkillFrontmatter, SKILL_FILE_MAX_BYTES } from "../../packages/shared/skill-md.ts";
 
 const MAX_FILES = 30;
-const MAX_FILE_BYTES = SKILL_FILE_MAX_BYTES;
 const API = "https://api.github.com";
 class ImportLimitError extends Error {}
 class MissingOrTooLargeError extends Error {}
@@ -31,7 +30,7 @@ function boundedImportFetch(fetcher: typeof fetch): typeof fetch {
         if (chunk.done) break;
         size += chunk.value.byteLength;
         bytes += chunk.value.byteLength;
-        if (size > (listing ? 1_048_576 : MAX_FILE_BYTES) || bytes > 8 * 1_048_576) {
+        if (size > (listing ? 1_048_576 : SKILL_FILE_MAX_BYTES) || bytes > 8 * 1_048_576) {
           throw new ImportLimitError("Import size limit reached: paste a smaller skill folder instead.");
         }
         chunks.push(chunk.value);
@@ -157,7 +156,7 @@ async function skillNameFrom(entries: ContentEntry[], fetcher: typeof fetch): Pr
   if (!skillMd) return undefined;
   try {
     const text = await fetchText(skillMd.download_url!, fetcher);
-    return text.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1]?.match(/^name:\s*(.+)$/m)?.[1]?.trim();
+    return readSkillFrontmatter(text)?.fields.name;
   } catch (error) {
     if (!(error instanceof MissingOrTooLargeError)) throw error;
     return undefined;

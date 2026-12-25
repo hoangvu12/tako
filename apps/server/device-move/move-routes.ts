@@ -1,6 +1,4 @@
 const ALLOWED: ReadonlyArray<{ methods: readonly string[]; path: RegExp }> = [
-  { methods: ["GET"], path: /^\/api\/auth\/session$/u },
-  { methods: ["POST"], path: /^\/api\/auth\/logout$/u },
   { methods: ["GET"], path: /^\/api\/cloud-send$/u },
   { methods: ["GET"], path: /^\/api\/cloud-send\/manifest$/u },
   { methods: ["GET", "POST"], path: /^\/api\/cloud-send\/files$/u },

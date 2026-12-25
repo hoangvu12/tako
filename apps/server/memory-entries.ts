@@ -62,12 +62,6 @@ export function isExpired(entry: Pick<MemoryEntryLine, "until" | "struck">, toda
   return !entry.struck && entry.until !== null && entry.until < today;
 }
 
-export function withoutExpired(text: string, today: string): { text: string; hidden: number } {
-  const expired = new Set(parseMemoryEntries(text).filter((e) => isExpired(e, today)).map((e) => e.line));
-  if (!expired.size) return { text, hidden: 0 };
-  return { text: text.split("\n").filter((_, index) => !expired.has(index)).join("\n"), hidden: expired.size };
-}
-
 export function factIdentity(text: string): string {
   return text
     .normalize("NFC")

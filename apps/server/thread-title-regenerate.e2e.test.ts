@@ -38,11 +38,7 @@ const taskTitle = async (botId: string, threadId: string): Promise<string | unde
 beforeAll(async () => {
   home = mkdtempSync(join(tmpdir(), "tako-regenerate-title-"));
   const data = join(home, ".tako");
-  const staticDir = join(home, "static");
   mkdirSync(data, { recursive: true });
-  mkdirSync(join(staticDir, "assets"), { recursive: true });
-  writeFileSync(join(staticDir, "index.html"), "<!doctype html><title>Regenerate title test</title>");
-  writeFileSync(join(staticDir, "assets", "smoke.css"), "body{}");
   titleFile = join(home, "title.txt");
   titleDump = join(home, "title-dump.json");
   writeFileSync(join(data, "config.json"), JSON.stringify({
@@ -66,7 +62,6 @@ beforeAll(async () => {
       USERPROFILE: home,
       TAKO_PORT: String(port),
       TAKO_WEBHOOK_PORT: String(port + 1),
-      TAKO_STATIC_DIR: staticDir,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

@@ -70,7 +70,7 @@ export function createMcpChat(deps: McpChatDeps) {
   function mcpServerDeps(bot: BotRecord, threadId: string, openedThread?: OpenedThread): Omit<InternalMcpDeps, "readBody"> {
     const sender = openedThread ? withThreadMcp(bot, openedThread.id) : bot;
     return {
-      sender, threadId, ...(openedThread ? { openedThreadTitle: openedThread.title } : {}),
+      sender, ...(openedThread ? { openedThreadTitle: openedThread.title } : {}),
       fullAccess: () => fullAccessForSource(sender.id, threadId),
       guestDriven: () => cloudGuestDriven(threadId),
       canUse: (name) => canUseMcpServer(sender.toolScope, name),

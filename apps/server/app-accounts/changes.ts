@@ -3,12 +3,12 @@ import { z } from "zod";
 
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import type { DeviceLink } from "../device-link/link.ts";
-import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
+import { linkRoute } from "../device-link/route.ts";
 import type { HomeState } from "../home/vault.ts";
 import type { AppAccountChange } from "./contract.ts";
 
-export const APP_ACCOUNTS_SEEN_FILE = "app-accounts-seen.json";
-export const LOOK_MS = 2_000;
+const APP_ACCOUNTS_SEEN_FILE = "app-accounts-seen.json";
+const LOOK_MS = 2_000;
 
 const accountsChanged = linkRoute("app-accounts-changed", z.object({}), z.object({}));
 
@@ -57,9 +57,8 @@ export function watchAccounts(deps: { dataDir: string; listed: () => Promise<Acc
   function tellOthers(link: DeviceLink): void {
     for (const device of link.devices()) {
       if (!device.online || !toTell.delete(device.id)) continue;
-      link.call(device.id, accountsChanged, {}, { timeoutMs: 5_000 }).catch((error: unknown) => {
-        const doesNotKnowThis = error instanceof DeviceLinkError && error.status === 404;
-        if (!doesNotKnowThis) toTell.add(device.id);
+      link.call(device.id, accountsChanged, {}, { timeoutMs: 5_000 }).catch(() => {
+        toTell.add(device.id);
       });
     }
   }

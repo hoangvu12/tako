@@ -1,16 +1,15 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer } from "../../scripts/control-tako.ts";
+import { launchVerificationServer, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 it("blocks a turn when an offline engine returns without support for its saved variant", async () => {
   const fixture = await launchVerificationServer();
   const { dataDir, url, logPath } = fixture.info;
   let restarted: ChildProcess | undefined;
-  const evidence: unknown[] = [{ fixture: fixture.info }];
   const api = async (method: string, path: string, body?: unknown) => {
     const response = await fetch(`${url}${path}`, {
       method, headers: { "content-type": "application/json", origin: url },
@@ -33,19 +32,7 @@ it("blocks a turn when an offline engine returns without support for its saved v
       config: { cli: fileURLToPath(new URL("./testing/fake-claude-cli.ts", import.meta.url)) },
     };
     writeFileSync(configPath, JSON.stringify(config));
-    const env: NodeJS.ProcessEnv = {
-      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-      HOME: dataDir, USERPROFILE: dataDir, TAKO_DATA_DIR: dataDir,
-      APPDATA: join(dataDir, "AppData", "Roaming"), LOCALAPPDATA: join(dataDir, "AppData", "Local"),
-      XDG_CONFIG_HOME: join(dataDir, ".config"), XDG_CACHE_HOME: join(dataDir, ".cache"),
-      XDG_DATA_HOME: join(dataDir, ".local", "share"), HERMES_HOME: join(dataDir, ".hermes"),
-      TEMP: join(dataDir, "tmp"), TMP: join(dataDir, "tmp"), TMPDIR: join(dataDir, "tmp"),
-      TAKO_PORT: new URL(url).port, TAKO_WEBHOOK_PORT: String(Number(new URL(url).port) + 1),
-      PATH: dirname(process.execPath), FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_DUMP: fixture.fixtureDumpPath,
-    };
-    for (const key of ["SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ"]) {
-      if (process.env[key]) env[key] = process.env[key];
-    }
+    const env = verificationServerEnvironment(process.env, dataDir, Number(new URL(url).port));
     const log = openSync(logPath, "a", 0o600);
     restarted = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
       cwd: fileURLToPath(new URL("../..", import.meta.url)), env, stdio: ["ignore", log, log],
@@ -64,12 +51,9 @@ it("blocks a turn when an offline engine returns without support for its saved v
     expect(direct.status).toBe(409);
     expect(direct.body.error).toContain("saved model variant cannot be applied");
     expect(existsSync(fixture.fixtureDumpPath), "The rejected turn may not reach the fake provider prompt").toBe(false);
-    evidence.push({ selection, returnedCapabilities: returning.capabilities, direct, providerPromptStarted: false });
   } finally {
-    const evidencePath = `${logPath}.model-variant-return.json`;
-    writeFileSync(evidencePath, JSON.stringify(evidence, null, 2));
     await waitForExit(restarted, { signal: "SIGTERM" });
     await fixture.close();
-    console.info(JSON.stringify({ logPath, evidencePath, fixtureRemoved: !existsSync(dataDir) }));
+    console.info(JSON.stringify({ logPath, fixtureRemoved: !existsSync(dataDir) }));
   }
 }, 45_000);

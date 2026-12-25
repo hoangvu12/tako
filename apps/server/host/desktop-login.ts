@@ -19,7 +19,6 @@ export interface DesktopLoginDeps<T extends Turn> {
   touched(turn: T): void;
   holdInBrowserTools(turn: T, held: SecretHold): Promise<void>;
   open?: typeof openBoxLoginPage;
-  log?: (line: string) => void;
 }
 
 export function createDesktopLogin<T extends Turn>(deps: DesktopLoginDeps<T>) {
@@ -72,7 +71,7 @@ export function createDesktopLogin<T extends Turn>(deps: DesktopLoginDeps<T>) {
   function prewarm(botId: string, chrome: () => Promise<string | null>): void {
     void chrome()
       .then((url) => (url ? boxChromeSocket(url) : null))
-      .catch((error: unknown) => (deps.log ?? console.warn)(`vps ${botId}: the desktop's Chromium did not start ahead of use (${error instanceof Error ? error.message : String(error)})`));
+      .catch((error: unknown) => console.warn(`vps ${botId}: the desktop's Chromium did not start ahead of use (${error instanceof Error ? error.message : String(error)})`));
   }
 
   return { openDesktopLogin, prewarm, filling: (threadId: string) => filling.has(threadId), showsSecret: async (threadId: string) => await standing.get(threadId)?.() ?? false };

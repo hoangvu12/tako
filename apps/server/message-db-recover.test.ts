@@ -109,13 +109,7 @@ it("leaves a healthy database alone", () => {
 
 it("finds pages damaged on disk at start, and keeps the rows that can still be read", () => {
   const dir = scratch(), file = join(dir, "messages.db");
-  const old = schema(new DatabaseSync(file));
-  old.exec("PRAGMA journal_mode = DELETE");
-  const insert = old.prepare("INSERT INTO messages VALUES (?, ?, ?)");
-  old.exec("BEGIN");
-  for (let i = 0; i < 2000; i++) insert.run("t1", `m${String(i).padStart(5, "0")}`, JSON.stringify({ text: "y".repeat(300) }));
-  old.exec("COMMIT");
-  old.close();
+  filled(file, 2000).close();
   const bytes = readFileSync(file);
   bytes.fill(0x5a, bytes.length / 2, bytes.length / 2 + 8192);
   writeFileSync(file, bytes);

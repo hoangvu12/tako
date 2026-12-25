@@ -7,8 +7,8 @@ import type { EngineInstall, StandaloneRelease } from "./contracts.ts";
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "./config.ts";
 import { npmEnginesPrefix } from "./engine-roots.ts";
 import { registerStandaloneBinDirs, standaloneAssetFor, standaloneRunEnv } from "./engine-standalone.ts";
-import { STANDALONE_RELEASES } from "./standalone-releases.ts";
-import { scriptInstallerOf } from "./engine-script-install.ts";
+import { OPENCODE_STANDALONE } from "./drivers/acp/opencode-release.ts";
+import { scriptInstallerOf, tail } from "./engine-script-install.ts";
 import { augmentedPath, findCliCandidates, registerPathDir, resetPathCache } from "./env-path.ts";
 import { execCli, killCliTree, spawnCli } from "./procs.ts";
 import { emptyPrefix, parseDryRun, treeBytes, unpackedTotal, watchFolder, type FolderWatch, type ProgressSink } from "./install-progress.ts";
@@ -17,15 +17,11 @@ const MAX_OUTPUT = 64 * 1024;
 const DEFAULT_TIMEOUT_MS = 10 * 60_000;
 export const PROBE_TIMEOUT_MS = 30_000;
 
-export function enginesPrefix(baseDir = DATA_DIR): string {
-  return npmEnginesPrefix(baseDir);
-}
-
 export function enginesBinDir(baseDir = DATA_DIR, platform: NodeJS.Platform = process.platform): string {
-  return platform === "win32" ? enginesPrefix(baseDir) : join(enginesPrefix(baseDir), "bin");
+  return platform === "win32" ? npmEnginesPrefix(baseDir) : join(npmEnginesPrefix(baseDir), "bin");
 }
 
-export function registerEnginesBinDir(baseDir = DATA_DIR, releases: readonly StandaloneRelease[] = STANDALONE_RELEASES): void {
+export function registerEnginesBinDir(baseDir = DATA_DIR, releases: readonly StandaloneRelease[] = [OPENCODE_STANDALONE]): void {
   registerPathDir(enginesBinDir(baseDir));
   registerStandaloneBinDirs(baseDir, releases);
 }
@@ -81,8 +77,6 @@ interface InstallOptions {
   env?: NodeJS.ProcessEnv;
   path?: string;
   onProgress?: ProgressSink;
-  /** An exact release (1.2.3) instead of the latest. */
-  version?: string;
   /** Tests only: what the dry run and the real install run instead of npm. */
   npm?: NpmRunner;
 }
@@ -128,7 +122,7 @@ async function installOnce(pkg: string, options: InstallOptions, watched: Promis
   stripWorkspaceCredentialEnv(env as Record<string, string | undefined>);
   // npm 11 skips a dependency's install script unless the package is named here (Claude Code needs one), and Codex ships
   // its native binary as a platform optional dependency, which a user-level `omit=optional` must not drop.
-  const args = ["install", "-g", "--prefix", prefix, "--loglevel=error", "--include=optional", `--allow-scripts=${pkg}`, `${pkg}@${options.version ?? "latest"}`];
+  const args = ["install", "-g", "--prefix", prefix, "--loglevel=error", "--include=optional", `--allow-scripts=${pkg}`, `${pkg}@latest`];
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   await measuredInstall(pkg, args, env, prefix, timeoutMs, options.npm ?? runNpm, watched);
   const binDir = enginesBinDir(options.baseDir);
@@ -198,13 +192,6 @@ function probeCli(cli: string, env: NodeJS.ProcessEnv): Promise<string | null> {
       resolveProbe(said.slice(0, 400));
     });
   });
-}
-
-function tail(output: string): string {
-  const clean = stripVTControlCharacters(output).trim();
-  if (!clean) return "";
-  const lines = clean.split(/\r?\n/).filter((line) => line.trim()).slice(-6);
-  return `\n${lines.join("\n").slice(-600)}`;
 }
 
 export function runNpm(args: string[], env: NodeJS.ProcessEnv, cwd: string, timeoutMs: number): Promise<{ code: number | null; output: string }> {

@@ -7,7 +7,6 @@ import { waitForExit } from "./cleanup.ts";
 import { AGENTS_ENV_HEADER } from "../routes/own-mcp-http-path.ts";
 import { agentsEnv, connectMcp, type McpMount } from "./mounted-mcp.ts";
 
-type AgentsIntegration = McpMount;
 export type AskPermission = (ask: { tool_name: string; input: Record<string, unknown> }) => Promise<{ behavior: string; message?: string }>;
 
 /** A `script` entry runs on the turn whose own text holds every `match` string, once or, with `repeat`, every time. */
@@ -56,7 +55,7 @@ function readRewritten(path: string): Promise<any> {
   });
 }
 
-async function readPointed(integration: AgentsIntegration, text: string): Promise<string[]> {
+async function readPointed(integration: McpMount, text: string): Promise<string[]> {
   const ids = [...text.matchAll(/ job ([\w-]+)\. Read it with assignment_status/g)].map((match) => match[1]!);
   if (!ids.length) return [];
   const mcp = connectMcp(integration);
@@ -86,7 +85,7 @@ async function harnessPost(agent: Record<string, string>, path: string, body: un
   return { result: { isError: !response.ok, content: [{ type: "text", text: JSON.stringify(await response.json()) }] } };
 }
 
-async function serverToolCall(server: AgentsIntegration, name: string, args: unknown): Promise<any> {
+async function serverToolCall(server: McpMount, name: string, args: unknown): Promise<any> {
   const connection = connectMcp(server);
   try {
     await connection.request("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "claude-code", version: "fixture" } });
@@ -102,16 +101,16 @@ async function serverToolCall(server: AgentsIntegration, name: string, args: unk
  * stream shows the calls a real turn would (the host's claim check reads them). */
 export interface ScriptedToolCall { id: string; tool: string; args: unknown; ok?: boolean; text?: string }
 export async function runRoomHandoffAgent(argv: string[], planPath: string, prompt?: unknown,
-  launch?: { integration: AgentsIntegration; system: string; evidence?: Record<string, unknown> },
+  launch?: { integration: McpMount; system: string; evidence?: Record<string, unknown> },
   progress?: (text: string) => void, steered: () => readonly string[] = () => [],
   toolCall?: (phase: "start" | "end", call: ScriptedToolCall) => void, askPermission?: AskPermission): Promise<string> {
   const arg = (flag: string) => argv[argv.indexOf(flag) + 1];
-  const mounted = launch ? [] : Object.values(JSON.parse(readAtLaunch(arg("--mcp-config"))).mcpServers as Record<string, AgentsIntegration>);
+  const mounted = launch ? [] : Object.values(JSON.parse(readAtLaunch(arg("--mcp-config"))).mcpServers as Record<string, McpMount>);
   // With a tool selection every server sits behind the gate, which names its upstream in TAKO_GATE_UPSTREAM.
-  const agentEnv = (server: AgentsIntegration): Record<string, string> => {
+  const agentEnv = (server: McpMount): Record<string, string> => {
     if (server.url) return server.headers?.[AGENTS_ENV_HEADER] ? agentsEnv(server) : {};
     if (server.env?.TAKO_COMMS_TOKEN || server.env?.TAKO_BOT_ID) return server.env;
-    try { return (JSON.parse(server.env?.TAKO_GATE_UPSTREAM ?? "") as AgentsIntegration).env ?? {}; } catch { return {}; }
+    try { return (JSON.parse(server.env?.TAKO_GATE_UPSTREAM ?? "") as McpMount).env ?? {}; } catch { return {}; }
   };
   const integration = launch?.integration ?? mounted.find(s => agentEnv(s).TAKO_COMMS_TOKEN) ?? mounted.find(s => agentEnv(s).TAKO_BOT_ID);
   if (!integration) {
@@ -210,7 +209,7 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
       const captured: Record<string, string> = {};
       for (const step of steps) {
         if (typeof step.delayMs === "number") await new Promise((resolve) => setTimeout(resolve, step.delayMs));
-        const server = step.server ? (launch ? undefined : JSON.parse(readAtLaunch(arg("--mcp-config"))).mcpServers?.[step.server] as AgentsIntegration | undefined) : undefined;
+        const server = step.server ? (launch ? undefined : JSON.parse(readAtLaunch(arg("--mcp-config"))).mcpServers?.[step.server] as McpMount | undefined) : undefined;
         if (step.server && !server) throw new Error(`A scripted ${step.server} step needs that server mounted for the turn`);
         const args = withCaptured(step.arguments, captured);
         const shown = plan.streamTools && toolCall ? { id: `scripted-${process.pid}-${evidence.length}`, tool: String(step.tool ?? "coordinate_bots"), args } : undefined;
@@ -263,8 +262,7 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
     appendFileSync(`${planPath}.evidence.jsonl`, JSON.stringify({ botId, turnIndex, threadId: agent.TAKO_THREAD_ID, pid: process.pid,
       model: argv.includes("--model") ? arg("--model") : undefined,
       permissionMode: argv.includes("--permission-mode") ? arg("--permission-mode") : undefined,
-      restricted: argv.includes("--restricted"), permissionPromptTool: argv.includes("--permission-prompt-tool"),
-      snapshotMode: argv.includes("--system-prompt-snapshot") ? arg("--system-prompt-snapshot") : undefined,
+      restricted: argv.includes("--restricted"),
       resumed, system, prompt, evidence, reads, ...(entry ? { planKey: entry.key } : {}), ...(approval ? { approval } : {}), ...launch?.evidence }) + "\n");
   }
 }

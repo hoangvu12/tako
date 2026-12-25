@@ -44,15 +44,12 @@ beforeAll(async () => {
     calendar: { url: `${provider.url}/mcp-oauth-dynamic` },
     "old-key": { url: `${provider.url}/mcp-oauth-dynamic?key=old`, headers: { Authorization: "Bearer old" } },
   } }));
-  const config = JSON.parse(readFileSync(join(laptop.dataDir, "config.json"), "utf8"));
-  writeFileSync(join(laptop.dataDir, "config.json"), JSON.stringify({ ...config, features: { ...config.features, claudeUserMcp: false } }));
-  writeFileSync(join(laptop.dataDir, "app-settings.json"), JSON.stringify({ claudeUserMcp: false, claudeUserSetup: false }));
   await laptop.start();
 }, 120_000);
 
 afterAll(async () => { await linked?.close(); await provider?.close(); });
 
-it("a Claude bot follows the person's own CLAUDE.md and has their AI apps' MCP servers, whatever the old switches said, until one is turned off for it", async () => {
+it("a Claude bot follows the person's own CLAUDE.md and has their AI apps' MCP servers until one is turned off for it", async () => {
   await expect.poll(async () => (await writerTurn()).mounted, { timeout: 60_000 }).toContain("journal");
   expect((await writerTurn()).systemPrompt).toContain(RULE);
 

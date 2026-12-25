@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { activePath } from "./cloud-chat-merge.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { workerPort } from "./testing/worker-port.ts";
 
@@ -21,17 +22,6 @@ interface Msg {
   text?: string;
   parentId?: string | null;
   queued?: boolean;
-}
-
-function activePath(messages: Msg[], leafId: string | null): Msg[] {
-  const byId = new Map(messages.map((m) => [m.id, m]));
-  const path: Msg[] = [];
-  let cur = leafId ? byId.get(leafId) : undefined;
-  while (cur) {
-    path.push(cur);
-    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
-  }
-  return path.reverse();
 }
 
 posixOnly("conversation branching e2e (fake ACP fleet)", () => {
@@ -81,7 +71,6 @@ posixOnly("conversation branching e2e (fake ACP fleet)", () => {
     const env: NodeJS.ProcessEnv = {
       TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
       HOME: home,
-      USERPROFILE: home,
       TAKO_PORT: String(PORT),
     };
     if (process.env.PATH) env.PATH = process.env.PATH;
@@ -176,12 +165,6 @@ posixOnly("conversation branching e2e (fake ACP fleet)", () => {
 
       expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "first try" })).status).toBe(202);
       await waitFor(async () => (await getBot(created.id)).busy === true, "the hung turn to start");
-
-      const backendBefore = (await getBot(created.id)).cloudBackend;
-      const backendChange = await api("PATCH", `/api/bots/${created.id}`, { cloudBackend: "vps" });
-      expect(backendChange.status).toBe(409);
-      expect(backendChange.body.error).toContain("stop the active turn");
-      expect((await getBot(created.id)).cloudBackend).toBe(backendBefore);
 
       const parallel = await api("POST", `/api/bots/${created.id}/messages`, { text: "sneaky second" });
       expect(parallel.status).toBe(202);

@@ -21,14 +21,14 @@ describe("speech-to-text on this computer", () => {
     expect(resolveEngine({ ...DEFAULT_VOICE_PREFS, engine: "soniox" }, mac, { soniox: true })).toEqual({ kind: "provider", provider: "soniox" });
   });
 
-  it("sends each piece to the chosen model with the language, and a model not downloaded yet says where to get it", async () => {
+  it("sends each piece to the chosen model, and a model not downloaded yet says where to get it", async () => {
     const calls: Array<[string, RequestInit | undefined]> = [];
     const answers = [json({ text: " ola mundo " }), json({ error: "getting ready" }, 409)];
     const fetchImpl = (async (url: string, init?: RequestInit) => { calls.push([url, init]); return answers.shift()!; }) as typeof fetch;
-    const hear = localTranscriber("parakeet-v3", "pt-BR", fetchImpl);
+    const hear = localTranscriber("parakeet-v3", fetchImpl);
     const wav = new Uint8Array([1, 2, 3]);
     await expect(hear(wav, new AbortController().signal)).resolves.toBe("ola mundo");
-    expect(calls[0]![0]).toBe("/api/voice/local/transcribe?model=parakeet-v3&language=pt-BR");
+    expect(calls[0]![0]).toBe("/api/voice/local/transcribe?model=parakeet-v3");
     expect(calls[0]![1]?.headers).toEqual({ "content-type": "audio/wav" });
     expect(calls[0]![1]?.body).toBe(wav);
     await expect(hear(wav, new AbortController().signal)).rejects.toMatchObject({ reason: "not-set-up" });

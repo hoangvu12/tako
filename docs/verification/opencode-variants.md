@@ -88,8 +88,7 @@ unavailable, stops its owned server, adds a synthetic returning instance with
 no variant support, and restarts the same disposable data directory.
 
 The direct conversation must reject the next turn with HTTP 409 and
-must not start the fake provider prompt. The retained
-`*.model-variant-return.json` contains the refusal. This
+must not start the fake provider prompt. This
 checks the actual dispatch guards, not only the shared validation helper.
 
 ## Renderer verification

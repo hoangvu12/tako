@@ -15,7 +15,7 @@ import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, BOT_DESKTOP_MODE_LABEL, BOT_DESKT
 import { botDesktopVolume, STRICT_CAPABILITIES } from "./bot-desktop.ts";
 import { desktopProbeOn } from "./computers/virtual/virtual-screen.ts";
 import { PIDS_LIMIT } from "./container-limits.ts";
-import { resetVpsCapacityForTests, setVpsCapacityHost } from "./vps-capacity.ts";
+import { setVpsCapacityHost } from "./vps-capacity.ts";
 import type { AppConfig } from "./config.ts";
 import { THIS_SERVER_VPS } from "./vps-local.ts";
 import {
@@ -491,7 +491,6 @@ describe("VPS computer", () => {
   });
 
   it("wakes a stopped desktop under the new limits, and holds it asleep while the host is full of busy desktops", async () => {
-    resetVpsCapacityForTests();
     const fake = fixture({ running: false });
     let busyHost = false;
     const runner: VpsCommandRunner = async (args, options) => {
@@ -502,7 +501,6 @@ describe("VPS computer", () => {
         const others = busyHost ? Array.from({ length: 6 }, (_, index) => `${DOCKER_NAMES.vpsPrefix}-busy${index}-${"b".repeat(11)}${index}\t\t${DOCKER_NAMES.vpsPrefix}-busy${index}-${"b".repeat(11)}${index}`) : [];
         return { stdout: others.join("\n"), stderr: "" };
       }
-      if (command === "update") { fake.calls.push({ args, options }); return { stdout: "", stderr: "" }; }
       return fake.runner(args, options);
     };
     setVpsCapacityHost({ owned: () => new Set(Array.from({ length: 6 }, (_, index) => `${DOCKER_NAMES.vpsPrefix}-busy${index}-${"b".repeat(11)}${index}`)), sleepLeastRecent: async () => false });
@@ -520,7 +518,7 @@ describe("VPS computer", () => {
       const update = commands.findIndex(command => command.startsWith("update --memory 1536m --memory-swap 1536m --cpu-shares 256 --restart no"));
       expect(update).toBeGreaterThanOrEqual(0);
       expect(commands.findIndex(command => command.startsWith("start "))).toBeGreaterThan(update);
-    } finally { vi.useRealTimers(); setVpsCapacityHost(null); resetVpsCapacityForTests(); }
+    } finally { vi.useRealTimers(); setVpsCapacityHost(null); }
   });
 
   it("announces preparation only when the computer must be created or started", async () => {
@@ -811,26 +809,9 @@ describe("VPS computer", () => {
       let entered!: () => void;
       const capturing = new Promise<void>((resolve) => { entered = resolve; });
       let captures = 0;
-      spawnMock.mockImplementation((_command: string, args: string[]) => {
-        const child = Object.assign(new EventEmitter(), {
-          stdin: new Writable({ write: (_chunk, _encoding, callback) => callback() }),
-          stdout: new PassThrough(), stderr: new PassThrough(),
-          kill: () => true,
-        });
-        queueMicrotask(() => {
-          void (async () => {
-            const docker = boxDockerArgs(args);
-            if (takesPicture(docker) && ++captures === 1) { entered(); await gate; }
-            const output = await fake.runner(docker);
-            child.stdout.end(output.stdout);
-            child.stderr.end(output.stderr);
-            child.emit("close", 0, null);
-          })().catch((error: Error) => {
-            child.stderr.end(error.message);
-            child.emit("close", 1, null);
-          });
-        });
-        return child;
+      mockTransport(async (docker) => {
+        if (takesPicture(docker) && ++captures === 1) { entered(); await gate; }
+        return fake.runner(docker);
       });
       const frame = vpsComputerScreenshot(cfg, BOT_ID);
       await capturing;

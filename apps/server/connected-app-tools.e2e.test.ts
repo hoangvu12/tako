@@ -75,12 +75,7 @@ it("a bot given Gmail by its app switch reaches gmail.search_emails by name on C
     await expect.poll(() => {
       try { mounted = (JSON.parse(readFileSync(mounts, "utf8")) as any[]).find((entry) => entry.name === "apps"); } catch { return false; }
       return Boolean(mounted);
-    }, { timeout: 20_000 }).toBe(true).catch(async (error: Error) => {
-      const read = (path: string) => { try { return readFileSync(path, "utf8").slice(-2_000); } catch { return "(none)"; } };
-      const state = await api("GET", "/api/bots");
-      const row = state.bots.find((candidate: any) => candidate.id === bot.id);
-      throw new Error(`${error.message}\nbusy: ${row?.busy}, queued: ${JSON.stringify(state.queued?.[bot.threadId] ?? [])}\nmessages: ${JSON.stringify(row?.messages?.slice(-8).map((m: any) => [m.role, m.kind, String(m.text ?? m.tool?.name ?? "").slice(0, 160)]))}\nmounts: ${read(mounts)}\nserver log: ${read(fixture.info.logPath)}`);
-    });
+    }, { timeout: 20_000 }).toBe(true);
     const onAcp = await ask(acpBridge(mounted), { name: "gmail_search_emails", arguments: { from: "ada@example.test" } });
     const plain = (names: string[]) => names.filter((name) => /^(gmail|googlecalendar)[._]/.test(name)).map((name) => name.replace(".", "_")).sort();
     expect(plain(onAcp.names), "the same tools under the same names").toEqual(plain(onClaude.names));

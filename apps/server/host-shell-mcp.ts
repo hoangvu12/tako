@@ -9,6 +9,7 @@ import { WORKSPACE_CREDENTIAL_ENV } from "./credential-env.ts";
 import { execStopText } from "./exec-outcome.ts";
 import { FILE_MAX_BYTES, saveOutputIn } from "./tool-output-file.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "./proxy-paths.ts";
+import { isRecord } from "../../packages/shared/json.ts";
 
 export const HOST_SHELL_SERVER = "shell";
 export const HOST_SHELL_CWD_ENV = "TAKO_SHELL_CWD";
@@ -25,7 +26,6 @@ const FIND_DEFAULT = 50;
 const FIND_MAX = 200;
 
 type Json = Record<string, unknown>;
-const isRecord = (value: unknown): value is Json => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 const POSIX_SHELL = {
   how: "On macOS and Linux it runs in a sh-compatible shell.",
@@ -76,7 +76,7 @@ export function hostShellTools(platform: NodeJS.Platform = process.platform) {
 
 export interface ExecResult { code: number | null; stdout: string; stderr: string; output: string; timedOut: boolean; signal?: NodeJS.Signals | null }
 
-function clip(text: string, limit = OUTPUT_LIMIT): string {
+function clip(text: string, limit: number): string {
   return text.length > limit ? `${text.slice(0, limit)}\n…(cut at ${limit} characters)` : text;
 }
 
@@ -326,9 +326,7 @@ function main(): void {
     process.stderr.write("host-shell-mcp: invalid working or output folder\n");
     process.exit(2);
   }
-  let hidden: string[] = [];
-  try { hidden = JSON.parse(process.env[HOST_SHELL_HIDDEN_ENV] ?? "[]"); } catch { hidden = []; }
-  const options: HostShellOptions = { cwd, outputDir, hidden: Array.isArray(hidden) ? hidden.filter((path): path is string => typeof path === "string" && isAbsolute(path)) : [] };
+  const options: HostShellOptions = { cwd, outputDir, hidden: JSON.parse(process.env[HOST_SHELL_HIDDEN_ENV]!) as string[] };
   let pending = 0, ended = false;
   createInterface({ input: process.stdin }).on("line", (line) => {
     if (!line.trim()) return;

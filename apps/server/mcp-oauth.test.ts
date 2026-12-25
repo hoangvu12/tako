@@ -60,7 +60,7 @@ afterEach(async () => {
 });
 
 describe("McpOAuthManager sign-in", () => {
-  it("reads where a server signs in once, ahead of the press when warmed, so a start only registers", async () => {
+  it("reads where a server signs in once, so a second start only registers", async () => {
     await setup();
     const reads: string[] = [];
     const real = globalThis.fetch;
@@ -70,12 +70,9 @@ describe("McpOAuthManager sign-in", () => {
       return real(input, init);
     });
     try {
-      manager.warm(mcp.url);
-      await expect.poll(() => reads.filter((url) => url.includes("oauth-authorization-server")).length).toBe(1);
-      const before = reads.length;
       const first = await manager.start("docs", mcp.url);
       expect(first.phase).toBe("waiting");
-      expect(reads.length, "the warmed addresses are used, nothing read again").toBe(before);
+      const before = reads.length;
       expect(oauth.counts.register).toBe(1);
       manager.cancel("docs");
       await manager.start("docs", mcp.url);

@@ -61,11 +61,4 @@ describe("admission golden tables", () => {
     expect(admit("bot-opened-thread", {}, { atCapacity: true })).toEqual({ action: "queue", reason: "capacity" });
     expect(admit("bot-opened-thread", {}, { threadBusy: true })).toEqual({ action: "queue", reason: undefined });
   });
-
-  it("incident: a report to the Chief's reused incidents thread queues behind anything and is never refused", () => {
-    expect(admit("incident", {}, {})).toEqual({ action: "start" });
-    expect(admit("incident", {}, { threadBusy: true })).toEqual({ action: "queue" });
-    expect(admit("incident", {}, { atCapacity: true })).toEqual({ action: "queue", reason: "capacity" });
-    expect(admit("incident", {}, { parksBehindCoordination: true })).toEqual({ action: "start" });
-  });
 });

@@ -102,9 +102,7 @@ export interface OutboundHold {
 }
 
 export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
-  const { store, outboundRequests, outboundCounts, notify } = deps;
-  const DATA_DIR = deps.dataDir;
-  const { holdMs } = deps;
+  const { store, outboundRequests, outboundCounts, notify, dataDir, holdMs } = deps;
   const purchasePasses = new Map<string, number>();
 
   function patchCard(threadId: string, messageId: string, patch: Partial<OptionCardData>): void {
@@ -113,13 +111,13 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   }
 
   async function askOnCard(bot: OutboundHoldBot, threadId: string, tool: string, summary: string, active: () => boolean, input: CardInput): Promise<Asked> {
-    const held = outboundRequests.open({ botId: bot.id, threadId, tool, timeoutMs: holdMs });
+    const held = outboundRequests.open({ threadId, timeoutMs: holdMs });
     const card = store.appendMessage(threadId, {
       role: "bot",
       kind: "options",
       card: { ...input, requestId: held.requestId, tool, held: HELD_NOTE["approval.held.outbound"], heldCode: "approval.held.outbound" },
     });
-    appendDecision(DATA_DIR, {
+    appendDecision(dataDir, {
       threadId, requestId: held.requestId, botId: bot.id, botName: bot.name,
       tool, summary, decision: "card-shown", source: "outbound",
     });
@@ -137,14 +135,11 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
     }
     if (answer === "allow") return { ok: true, messageId: card.id, edits };
     if (answer === "deny" && input.send) {
-      const row = store.messagesFor(threadId).find((message) => message.id === card.id);
-      if (row?.card?.send) store.patchMessage(threadId, row.id, { card: { ...row.card, send: { ...row.card.send, declined: true } } });
+      patchCard(threadId, card.id, { send: { ...input.send, declined: true } });
     }
     if (answer === "timeout" || answer === "replied") {
       const stale = store.messagesFor(threadId).find((message) => message.id === card.id);
-      if (stale?.card && !stale.card.answered) {
-        store.patchMessage(threadId, stale.id, { card: { ...stale.card, answered: "unavailable", dismissed: true } });
-      }
+      if (stale?.card && !stale.card.answered) patchCard(threadId, stale.id, { answered: "unavailable", dismissed: true });
     }
     const what = input.title === PURCHASE_TITLE ? "buy this" : "send this";
     return {
@@ -168,14 +163,14 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         return refuseOutbound(DECLINED_BEFORE);
       }
       if (ask.kind === "email-with-other-calls") {
-        appendDecision(DATA_DIR, { threadId, botId: currentSender.id, botName: currentSender.name, tool: outboundTool, decision: "auto-denied", source: "outbound", rule: "email-alone" });
+        appendDecision(dataDir, { threadId, botId: currentSender.id, botName: currentSender.name, tool: outboundTool, decision: "auto-denied", source: "outbound", rule: "email-alone" });
         return refuseOutbound(EMAIL_ALONE);
       }
       if (ask.kind === "purchase") {
         const until = purchasePasses.get(threadId);
         purchasePasses.delete(threadId);
         const confirmed = until !== undefined && until > Date.now();
-        appendDecision(DATA_DIR, { threadId, botId: currentSender.id, botName: currentSender.name, tool: outboundTool,
+        appendDecision(dataDir, { threadId, botId: currentSender.id, botName: currentSender.name, tool: outboundTool,
           decision: confirmed ? "auto-approved" : "auto-denied", source: "outbound", rule: confirmed ? "purchase-confirmed" : "purchase-needs-summary" });
         return confirmed ? { ok: true, approved: true } : refuseOutbound(APP_PURCHASE_REFUSAL);
       }
@@ -188,7 +183,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         try { today = outboundCounts.today(currentSender.id); }
         catch { return refuseOutbound("Tako did not send this: the daily allowance could not be read. Nothing was sent."); }
         if (today + outboundCalls.length > allowance.cap) {
-          appendDecision(DATA_DIR, {
+          appendDecision(dataDir, {
             threadId, botId: currentSender.id, botName: currentSender.name,
             tool: outboundTool, summary, decision: "auto-denied", source: "outbound", rule: `${allowance.fullAccess ? "full-access-cap" : "daily-cap"}:${allowance.cap}`,
           });
@@ -228,19 +223,16 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       if (cardId) patchCard(threadId, cardId, { sendResult: result });
     },
     reserve({ bot: fresh, threadId, tool: outboundTool, calls: outboundCalls, opaque, fullAccess, approved: outboundApproved }) {
-      const refuseDispatch: (text: string) => never = (text) => {
-        throw new Error(text);
-      };
       const allowance = outboundDailyCap(fresh, fullAccess, opaque, sendingOf(outboundCalls));
       if (allowance && !outboundApproved) {
         let reserved: number | null;
         try { reserved = outboundCounts.reserve(fresh.id, outboundCalls.length, allowance.cap); }
-        catch { refuseDispatch("The daily allowance could not be saved. Nothing was sent."); }
-        if (reserved === null) refuseDispatch("This bot has reached its daily outbound limit. Nothing was sent.");
-        appendDecision(DATA_DIR, { threadId, botId: fresh.id, botName: fresh.name,
+        catch { throw new Error("The daily allowance could not be saved. Nothing was sent."); }
+        if (reserved === null) throw new Error("This bot has reached its daily outbound limit. Nothing was sent.");
+        appendDecision(dataDir, { threadId, botId: fresh.id, botName: fresh.name,
           tool: outboundTool, decision: "auto-approved", source: "outbound", rule: `${allowance.fullAccess ? "full-access" : "daily-allowance"}:${reserved}/${allowance.cap}` });
       } else if (!outboundApproved) {
-        refuseDispatch("The outbound policy changed. Ask for approval again before sending.");
+        throw new Error("The outbound policy changed. Ask for approval again before sending.");
       }
     },
     async confirmPurchase({ bot, threadId, summary, active }) {

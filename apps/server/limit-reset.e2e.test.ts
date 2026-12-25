@@ -2,7 +2,7 @@ import { expect, it } from "vite-plus/test";
 import { codex, withLimitFixture, messagesOf, recoveryLines } from "./testing/limit-reset-fixture.ts";
 
 it("with no other AI to carry on, the stopped turn's Continue sets up a run that continues the conversation once the limit resets", async () => {
-  await withLimitFixture({ codex: false }, async ({ api, control, limit, lift, claudePrompts, evidence }) => {
+  await withLimitFixture({ codex: false }, async ({ api, control, limit, lift, claudePrompts }) => {
     const resetsAt = Math.floor(Date.now() / 1000) + 10;
     limit(resetsAt);
     const { bot } = await control("new-bot", "--name", "Scout");
@@ -34,12 +34,11 @@ it("with no other AI to carry on, the stopped turn's Continue sets up a run that
     expect(JSON.stringify(prompts[1])).toContain("Your previous turn here was cut off because Verification fixture's usage limit was reached");
     const after = await messagesOf(api, threadId);
     expect(after.findLast((message) => message.role === "bot" && message.kind === "text")).toMatchObject({ text: "hello from fake claude" });
-    evidence.push({ stopped, routine, run, after });
   });
 }, 120_000);
 
 it("continues on the backup engine with one line, and goes back to its own engine after the reset", async () => {
-  await withLimitFixture({ recovery: { enabled: true, backup: codex } }, async ({ api, control, limit, lift, claudePrompts, evidence }) => {
+  await withLimitFixture({ recovery: { enabled: true, backup: codex } }, async ({ api, control, limit, lift, claudePrompts }) => {
     const resetsAt = Math.floor(Date.now() / 1000) + 25;
     limit(resetsAt);
     const { bot } = await control("new-bot", "--name", "Planner");
@@ -77,7 +76,6 @@ it("continues on the backup engine with one line, and goes back to its own engin
     expect(claudePrompts()).toHaveLength(2);
     expect(JSON.stringify(claudePrompts()[1])).toContain("Now polish it");
     expect(back.findLast((message) => message.role === "bot" && message.kind === "text")).toMatchObject({ text: "hello from fake claude" });
-    evidence.push({ first, back });
   });
 }, 150_000);
 
@@ -99,7 +97,7 @@ it("never moves to another sign-in of the same engine; the stopped turn offers C
 }, 120_000);
 
 it("a model out of extra-usage credits moves its turns to the backup for a while, but never holds the engine's other models", async () => {
-  await withLimitFixture({ recovery: { enabled: true, backup: codex } }, async ({ api, control, refuse, lift, claudePrompts, evidence }) => {
+  await withLimitFixture({ recovery: { enabled: true, backup: codex } }, async ({ api, control, refuse, lift, claudePrompts }) => {
     const resetsAt = Math.floor(Date.now() / 1000) + 11 * 86_400;
     refuse({ status: "rejected", resetsAt, overageDisabledReason: "out_of_credits", isUsingOverage: false, errorCode: "credits_required" });
     const { bot } = await control("new-bot", "--name", "Hazel");
@@ -125,12 +123,11 @@ it("a model out of extra-usage credits moves its turns to the backup for a while
     expect(claudePrompts()).toHaveLength(2);
     const reply = (await messagesOf(api, other.threadId)).findLast((message) => message.role === "bot" && message.kind === "text");
     expect(reply).toMatchObject({ text: "hello from fake claude" });
-    evidence.push({ reply, model });
   });
 }, 120_000);
 
 it("a turn that works on the engine afterwards ends a refusal's hold long before its reset", async () => {
-  await withLimitFixture({ codex: false }, async ({ api, control, limit, lift, evidence }) => {
+  await withLimitFixture({ codex: false }, async ({ api, control, limit, lift }) => {
     const resetsAt = Math.floor(Date.now() / 1000) + 11 * 86_400;
     limit(resetsAt);
     const { bot } = await control("new-bot", "--name", "Scout");
@@ -144,6 +141,5 @@ it("a turn that works on the engine afterwards ends a refusal's hold long before
     expect((await control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30")).status).toBe("settled");
     const after = await api("GET", "/api/limit-resets");
     expect(after.engines).not.toContainEqual(expect.objectContaining({ engine: "claude", blocked: true }));
-    evidence.push({ after });
   });
 }, 120_000);

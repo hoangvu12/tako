@@ -1,5 +1,6 @@
 import type { ExecFileOptions } from "node:child_process";
 import { dirname } from "node:path";
+import { stderrOf } from "./cli-probe.ts";
 
 import { enginesBinDir, installNpmEngine } from "./engine-install.ts";
 import { findCliCandidates } from "./env-path.ts";
@@ -33,15 +34,6 @@ const appCopy: AppCopy = {
   owns: (cli) => isAppInstalledClaude(cli),
   reinstall: (cli, env) => installNpmEngine(CLAUDE_CODE_PACKAGE, { cli, env }),
 };
-
-function stderrOf(error: unknown): string {
-  const stderr = (error as { stderr?: unknown }).stderr;
-  return typeof stderr === "string"
-    ? stderr
-    : Buffer.isBuffer(stderr)
-      ? stderr.toString("utf8")
-      : "";
-}
 
 function run(
   execute: ExecCli,

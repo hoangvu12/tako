@@ -9,7 +9,6 @@ const wakeBody = z.object({ event: z.enum(["suspend", "resume", "online"]) }).st
 export interface WakeGateOptions {
   onRelease(): void;
   log?(line: string): void;
-  lostResumeMs?: number;
 }
 
 export class WakeGate {
@@ -37,7 +36,7 @@ export class WakeGate {
     if (was !== this.#held) this.#options.log?.(event === "suspend" ? "routines: held while this computer sleeps" : "routines: held until this computer is back on the network");
     // Node's timers stand still while the computer sleeps, so this counts time awake.
     if (this.#lost) clearTimeout(this.#lost);
-    this.#lost = setTimeout(() => this.#release("no word from the desktop app since it woke"), this.#options.lostResumeMs ?? LOST_RESUME_MS);
+    this.#lost = setTimeout(() => this.#release("no word from the desktop app since it woke"), LOST_RESUME_MS);
     this.#lost.unref?.();
   }
 

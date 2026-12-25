@@ -32,9 +32,8 @@ export interface TelegramApi {
   download(token: string, filePath: string, maxBytes: number): Promise<{ bytes: Buffer; mime: string }>;
 }
 
-export function createTelegramApi(options: { env?: NodeJS.ProcessEnv; fetch?: typeof fetch } = {}): TelegramApi {
+export function createTelegramApi(options: { env?: NodeJS.ProcessEnv } = {}): TelegramApi {
   const base = telegramApiBase(options.env);
-  const fetcher = options.fetch ?? fetch;
   async function answer<T>(response: Response): Promise<T> {
     let body: { ok?: boolean; result?: T; error_code?: number; description?: string; parameters?: { retry_after?: number } };
     try { body = await response.json() as typeof body; } catch { throw new TelegramError(response.status || 502, "Telegram answered with something that isn't JSON."); }
@@ -57,13 +56,13 @@ export function createTelegramApi(options: { env?: NodeJS.ProcessEnv; fetch?: ty
       form.set(file.field, new Blob([new Uint8Array(file.bytes)], { type: file.mime }), file.name);
       let response: Response;
       try {
-        response = await fetcher(`${base}/bot${token}/${method}`, { method: "POST", redirect: "error", body: form, signal: AbortSignal.timeout(120_000) });
+        response = await fetch(`${base}/bot${token}/${method}`, { method: "POST", redirect: "error", body: form, signal: AbortSignal.timeout(120_000) });
       } catch { throw new TelegramError(0, "Telegram could not be reached."); }
       return answer(response);
     },
     async download(token, filePath, maxBytes) {
       if (!/^[\w./-]{1,512}$/.test(filePath) || filePath.includes("..")) throw new TelegramError(400, "Bad file path.");
-      const response = await fetcher(`${base}/file/bot${token}/${filePath}`, { redirect: "error", signal: AbortSignal.timeout(120_000) });
+      const response = await fetch(`${base}/file/bot${token}/${filePath}`, { redirect: "error", signal: AbortSignal.timeout(120_000) });
       if (!response.ok) throw new TelegramError(response.status, "The file could not be downloaded.");
       const bytes = Buffer.from(await response.arrayBuffer());
       if (bytes.byteLength > maxBytes) throw new TelegramError(413, "The file is too large.");
@@ -216,8 +215,7 @@ export interface TelegramPollerDeps {
   setOffset(offset: number): void;
   onUpdate(update: Record<string, unknown>): Promise<void>;
   onState(state: "connecting" | "online" | "error", error?: string): void;
-  sleep?: (ms: number) => Promise<void>;
-  log?: (line: string) => void;
+  log: (line: string) => void;
   pollSeconds?: number;
 }
 
@@ -255,7 +253,7 @@ export function createTelegramPoller(deps: TelegramPollerDeps) {
         if (!running) return;
         const id = Number(update.update_id);
         try { await deps.onUpdate(update); }
-        catch { deps.log?.("A Telegram update could not be handled."); failed = true; break; }
+        catch { deps.log("A Telegram update could not be handled."); failed = true; break; }
         if (Number.isSafeInteger(id)) deps.setOffset(id + 1);
       }
       if (failed) await Promise.race([stopped, sleep(2_000)]);

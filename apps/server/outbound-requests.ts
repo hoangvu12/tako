@@ -7,9 +7,7 @@ import { normalizeMessageEdits, type MessageEdits } from "../../packages/shared/
 export type OutboundAnswer = "allow" | "deny" | "timeout" | "replied";
 
 interface Held {
-  botId: string;
   threadId: string;
-  tool: string;
   settle: (answer: OutboundAnswer) => void;
   answered?: OutboundAnswer;
   edits?: MessageEdits;
@@ -24,7 +22,7 @@ export type OutboundResolution =
 export class OutboundRequestService {
   private held = new Map<string, Held>();
 
-  open(input: { botId: string; threadId: string; tool: string; timeoutMs: number }): {
+  open(input: { threadId: string; timeoutMs: number }): {
     requestId: string;
     answer: Promise<OutboundAnswer>;
   } {
@@ -35,7 +33,7 @@ export class OutboundRequestService {
     });
     const timer = setTimeout(() => this.settle(requestId, "timeout"), input.timeoutMs);
     timer.unref?.();
-    this.held.set(requestId, { botId: input.botId, threadId: input.threadId, tool: input.tool, settle, timer });
+    this.held.set(requestId, { threadId: input.threadId, settle, timer });
     return { requestId, answer };
   }
 

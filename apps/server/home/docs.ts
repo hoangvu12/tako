@@ -27,7 +27,7 @@ export interface SharedDoc {
 
 export const digest = (text: string | Buffer) => createHash("sha256").update(text).digest("hex");
 export const fileStamp = (file: string) => (existsSync(file) ? digest(readFileSync(file)) : "");
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export type Entries<T> = Array<[string, T]>;
 interface Versions<T> {
@@ -94,11 +94,9 @@ export interface SharedDocsDeps {
   tokenApps: Pick<TokenApps, "store" | "keep" | "remove">;
   appAccounts: Pick<AppAccountStore, "exportAll" | "importAll" | "heldHere" | "clearHere">;
   newBotDefaults: { here(): Pick<AppConfig, "newBotDefaults" | "defaultModelSelection">; save(value: NewBotDefaults): void };
-  now?(): number;
 }
 
 export function sharedDocs(deps: SharedDocsDeps): SharedDoc[] {
-  const now = deps.now ?? Date.now;
   const plain = (doc: Omit<SharedDoc, "stamp">): SharedDoc => ({ ...doc, stamp: () => digest(JSON.stringify(doc.read())) });
 
   const vault: SharedDoc = {
@@ -144,8 +142,8 @@ export function sharedDocs(deps: SharedDocsDeps): SharedDoc[] {
     write(value) {
       const wanted = servers.parse(value);
       const here = connectors.read() as Record<string, unknown>;
-      for (const [name, server] of Object.entries(wanted)) if (!same(here[name], server)) deps.connectors.put(name, server, now());
-      for (const name of Object.keys(here)) if (!(name in wanted)) deps.connectors.remove(name, now());
+      for (const [name, server] of Object.entries(wanted)) if (!same(here[name], server)) deps.connectors.put(name, server, Date.now());
+      for (const name of Object.keys(here)) if (!(name in wanted)) deps.connectors.remove(name, Date.now());
     },
     ...keyed(servers.parse, Object.entries, (_, kept) => Object.fromEntries(kept), byValue),
   });

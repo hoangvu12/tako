@@ -44,7 +44,7 @@ export interface FillLoginTurnDeps<T extends Turn = Turn> {
   loginInput(session: string, spec: Spec, env: NodeJS.ProcessEnv): LoginInput;
   remember: FillLoginDeps["remember"];
   stepContext(bot: BotRecord, turn: Turn): StepContext;
-  desktop?(bot: BotRecord, turn: T): Promise<DesktopLogin | { refusal: string } | null>;
+  desktop(bot: BotRecord, turn: T): Promise<DesktopLogin | { refusal: string } | null>;
   theirComputer(turn: T): Promise<ComputerTarget | { refusal: string }>;
   requireActive(turn: T): void;
 }
@@ -106,7 +106,6 @@ export function createFillLoginTurn<T extends Turn = Turn>(deps: FillLoginTurnDe
   // the desktop's Chromium answers over DevTools, so the server reads the page's own address before every keystroke,
   // exactly as in the built-in browser; null leaves the request to the plain screen answer
   async function onDesktop(bot: BotRecord, capability: T, rawUsername: unknown, rawSubmit: unknown): Promise<Answer | null> {
-    if (!deps.desktop) return null;
     const current = deps.current(bot, capability.threadId);
     if (!(await deps.logins.sitesFor(bot.id)).length) {
       const trouble = await deps.onePasswordTrouble();

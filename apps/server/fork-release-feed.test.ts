@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { releaseManifest } from "../../scripts/release-manifest.ts";
 import { RELEASE_FEED, runUpdate, type UpdateProbes } from "./cli-update.ts";
-import { createUpdateChecker, DESKTOP_MANIFEST_URL, resetDesktopUpdateCacheForTests } from "./update-check.ts";
+import { LATEST_URL } from "../../packages/shared/release-notes.ts";
+import { createUpdateChecker } from "./update-check.ts";
 
 const FORK = "https://github.com/hoangvu12/tako/releases";
 const RUNNING = "1.0.0";
@@ -55,13 +56,13 @@ const network = (base: string): typeof fetch => (input, init) => {
 };
 
 beforeEach(() => { blocked = []; vi.stubEnv("TAKO_RELEASE_PUBLIC_KEYS", `${ours.kid}:${ours.x}`); });
-afterEach(async () => { await feed?.close(); feed = null; resetDesktopUpdateCacheForTests(); vi.unstubAllEnvs(); });
+afterEach(async () => { await feed?.close(); feed = null; vi.unstubAllEnvs(); });
 
 const signedBy = (key: string) => (sums: string) => releaseManifest(sums, NEXT, key);
 
 describe("updates come from the fork's own releases", () => {
   it("looks for the signed manifest in the fork's feed release", () => {
-    expect(DESKTOP_MANIFEST_URL).toBe(`${FORK}/download/feed/latest.json`);
+    expect(LATEST_URL).toBe(`${FORK}/download/feed/latest.json`);
     expect(RELEASE_FEED).toBe(`${FORK}/download`);
   });
 

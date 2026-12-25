@@ -1,30 +1,11 @@
 import { independentScreenExecArgs, isManagedScreenViewerPort, type IndependentScreenTarget } from "./shared-desktop-screens.ts";
 import type { ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
 import { createConnection, createServer, type AddressInfo, type Socket } from "node:net";
-import { homedir } from "node:os";
-import { join } from "node:path";
 
 export const THIS_SERVER_VPS = "this-server";
 
-const RECHECK_MS = 10_000;
-let known: { at: number; value: boolean } | null = null;
-
-export function detectThisServerVps(
-  env: NodeJS.ProcessEnv = process.env,
-  platform: NodeJS.Platform = process.platform,
-  home: string = env.HOME || homedir(),
-): boolean {
-  if (env.TAKO_VPS_DOCKER === "local") return true;
-  if (env.TAKO_VPS_DOCKER === "ssh" || platform !== "linux") return false;
-  return existsSync(join(home, ".config", "tako-link", "tunnel.json"));
-}
-
-export function vpsIsThisServer(now = Date.now()): boolean {
-  const forced = process.env.TAKO_VPS_DOCKER;
-  if (forced === "local" || forced === "ssh") return forced === "local";
-  if (!known || now - known.at >= RECHECK_MS) known = { at: now, value: detectThisServerVps() };
-  return known.value;
+export function vpsIsThisServer(): boolean {
+  return process.env.TAKO_VPS_DOCKER === "local";
 }
 
 export function isThisServerVps(alias: string | null | undefined): boolean {

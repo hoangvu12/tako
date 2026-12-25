@@ -17,7 +17,7 @@ describe("AppDocs", () => {
     const dir = fresh();
     const docs = new AppDocs(dir);
     const put = docs.put({ source: "html", html: "<p>héllo</p>" });
-    expect(put).toEqual({ ok: true, doc: expect.stringMatching(/^[0-9a-f]{64}$/), bytes: Buffer.byteLength("<p>héllo</p>") });
+    expect(put).toEqual({ ok: true, doc: expect.stringMatching(/^[0-9a-f]{64}$/) });
     if (!put.ok) throw new Error("not stored");
     expect(docs.read(put.doc)).toEqual({ doc: put.doc, source: "html", html: "<p>héllo</p>" });
     // Windows has no POSIX mode bits (every file reads 0o666 there).

@@ -224,22 +224,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 
   it("spawns an upstream named as a bare command on PATH", async () => {
     // `npx -y mcp-remote ...` is an npm shim on Windows, which CreateProcess cannot exec directly.
-    const script = join(scratch, "reply.json");
-    writeFileSync(script, JSON.stringify({ content: [{ type: "text", text: "ok" }] }));
-    const upstreamJs = join(scratch, "upstream.cjs");
-    writeFileSync(upstreamJs, UPSTREAM);
-    gate = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", GATE], {
-      stdio: ["pipe", "pipe", "pipe"],
-      env: {
-        ...process.env,
-        TAKO_GATE_NAME: "shop",
-        TAKO_GATE_UPSTREAM: JSON.stringify({ command: "node", args: [upstreamJs], env: { SCRIPT: script } }),
-      },
-    }) as ChildProcessWithoutNullStreams;
-    createInterface({ input: gate.stdout }).on("line", (line) => {
-      const next = waiting.shift();
-      if (next) next(line);
-      else lines.push(line);
+    start({ content: [{ type: "text", text: "ok" }] }, {
+      TAKO_GATE_UPSTREAM: JSON.stringify({ command: "node", args: [join(scratch, "upstream.cjs")], env: { SCRIPT: join(scratch, "reply.json") } }),
     });
 
     expect((await call("get_food_cart")).result).toEqual({ content: [{ type: "text", text: "ok" }] });

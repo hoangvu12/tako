@@ -43,7 +43,6 @@ async function serve(options: { botInstance?: string; auth?: "session" } = {}) {
     },
     threadBusy: () => false,
     botForThread: () => null,
-    activeGroupTurnForBot: () => null,
   } as unknown as InstanceRouteDeps;
   const routes = [createInstanceRoutes(deps)];
   const server = createServer(async (req, res) => {

@@ -300,11 +300,11 @@ describe("Tako's own tools", () => {
 
   it("shrinks built-in tool schemas materially under Antigravity compaction while keeping every parameter name", () => {
     const rawBytes = fullAgents.tools.reduce((sum, tool) => sum + schemaBytes(tool.inputSchema), 0);
-    const compactBytes = fullAgents.tools.reduce((sum, tool) => sum + schemaBytes(compactToolSchema(tool.inputSchema as Json, ANTIGRAVITY.compact!)), 0);
+    const compactBytes = fullAgents.tools.reduce((sum, tool) => sum + schemaBytes(compactToolSchema(tool.inputSchema as Json)), 0);
     expect(compactBytes).toBeLessThan(rawBytes * 0.6);
     for (const tool of fullAgents.tools) {
       const before = tool.inputSchema as { properties?: Record<string, unknown>; required?: unknown };
-      const after = compactToolSchema(tool.inputSchema as Json, ANTIGRAVITY.compact!) as { properties?: Record<string, unknown>; required?: unknown };
+      const after = compactToolSchema(tool.inputSchema as Json) as { properties?: Record<string, unknown>; required?: unknown };
       expect(Object.keys(after.properties ?? {})).toEqual(Object.keys(before.properties ?? {}));
       expect(after.required).toEqual(before.required);
     }
@@ -331,7 +331,7 @@ describe("Antigravity schema and description compaction", () => {
       },
       required: ["title", "description"],
     };
-    expect(compactToolSchema(schema, ANTIGRAVITY.compact!)).toEqual({
+    expect(compactToolSchema(schema)).toEqual({
       type: "object",
       properties: {
         title: { type: "string" },
@@ -349,7 +349,7 @@ describe("Antigravity schema and description compaction", () => {
 
   it("returns an already-compact schema as the same reference", () => {
     const clean = { type: "object", properties: { query: { type: "string" } }, required: ["query"] };
-    expect(compactToolSchema(clean, ANTIGRAVITY.compact!)).toBe(clean);
+    expect(compactToolSchema(clean)).toBe(clean);
   });
 
   it("flattens and word-wraps long tool descriptions to maxChars without splitting surrogate pairs", () => {

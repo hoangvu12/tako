@@ -41,7 +41,6 @@ it("gives a lead's requester its last reply when that reply repeats the one befo
     expect(adaRead).toContain('What @Ada said: "The checks are in."');
     expect(adaRead).not.toContain("end_turn");
   } finally {
-    console.info(JSON.stringify({ providerTurns: providerTurns().map(turn => ({ botId: turn.botId, threadId: turn.threadId, reads: turn.reads })) }));
     await fixture.close();
   }
 }, 150_000);

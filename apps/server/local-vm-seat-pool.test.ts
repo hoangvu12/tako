@@ -8,7 +8,7 @@ function harness(seatCount: () => number) {
   const now = { value: 1_000 };
   const leases = new LocalVmLeasePool(100);
   const busy = () => true;
-  const seats = new LocalVmSeatPool(seatCount, 30 * 60_000, () => now.value);
+  const seats = new LocalVmSeatPool(seatCount, () => now.value);
   const holderOf = (seat: number) => leases.forTarget("pool:" + seat).current(busy, now.value);
   const claim = (threadId: string, botId: string) => {
     const seat = seats.assign(threadId, holderOf);

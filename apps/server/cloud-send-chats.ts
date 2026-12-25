@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { ApprovalMode } from "../../packages/shared/approval-mode.ts";
 import type { ModelSelection } from "../../packages/shared/wire.ts";
 import { ATTACHMENTS_DIR, FILE_MAX_BYTES, saveNamedAttachment } from "./attachments.ts";
-import { activePath, addSentChats, attachmentNames, ATTACHMENT_NAME, type ChatStore, type SentConversation } from "./cloud-chat-merge.ts";
+import { activePath, addSentChats, attachmentNames, ATTACHMENT_NAME, listedIn, type ChatStore, type SentConversation } from "./cloud-chat-merge.ts";
 import { threadHeads, threadRowNumbers, threadRowsFrom } from "./message-db.ts";
 import { ownerStamp, unstamped, type CloudOwner } from "./cloud-owner-lines.ts";
 import type { RequestAuth } from "./request-auth.ts";
@@ -67,13 +67,7 @@ export function threadRowsAfter(threadId: string, after: number, afterId: string
   }
   const more = found.length > count;
   found.length = count;
-  let previous: string | null = null, previousAt = 0;
-  if (from) for (const [id, at] of numbers) if (at <= from && at > previousAt) { previous = id; previousAt = at; }
-  const rows = found.map(({ message }) => {
-    if (message.parentId === undefined) message.parentId = previous;
-    previous = message.id;
-    return message;
-  });
+  const rows = found.map(({ message }) => message);
   const end = found.at(-1)?.at ?? from;
   let leaf: string | null = null;
   for (const row of onPath) { if (row.highest > end) break; leaf = row.id; }
@@ -164,13 +158,9 @@ export interface CloudSendChatsDeps {
   instanceExists?(id: string): boolean;
   approvalSupported?(selection: ModelSelection, mode: ApprovalMode): boolean;
   bot?: string;
-  /** This Cloud's owner's person key, as their lines here carry it: a bot moving into a team tells the team whose lines
-   * become the mover's. */
-  ownerKey?: string;
 }
 
-const botOf = (store: Pick<ChatStore, "bots">, threadId: string) =>
-  store.bots.find((candidate) => candidate.threadId === threadId || (candidate.tasks ?? []).some((task) => task.threadId === threadId));
+const botOf = (store: Pick<ChatStore, "bots">, threadId: string) => store.bots.find((candidate) => listedIn(candidate, threadId));
 
 export function chatPage({ store, dataDir }: CloudSendChatsDeps, threadId: string, after: number, afterId: string | null) {
   const bot = botOf(store, threadId);
@@ -252,7 +242,7 @@ export async function cloudSendChatsRoute(deps: CloudSendChatsDeps, { req, res, 
   const { store } = deps;
   if (path === PREFIX && method === "GET") {
     const heads = deps.bot ? chatHeads(store.bots.filter((bot) => bot.id === deps.bot)) : chatHeads(store.bots);
-    json(res, 200, { v: 1, dataDir: deps.dataDir, ...(deps.bot && deps.ownerKey ? { owner: deps.ownerKey } : {}), conversations: heads.map((head) => ({ ...head, settings: conversationSettings(store, head) })),
+    json(res, 200, { v: 1, dataDir: deps.dataDir, conversations: heads.map((head) => ({ ...head, settings: conversationSettings(store, head) })),
       ...(url.searchParams.get("attachments") === "1" ? { attachments: await attachmentSizes(store, deps.dataDir, heads) } : {}) });
     return true;
   }

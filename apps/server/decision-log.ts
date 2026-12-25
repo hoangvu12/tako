@@ -3,7 +3,7 @@
 // included), and fire-and-forget: an audit log must never take down the decision it audits. ask_bot peer-approval cards are not covered.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readdirSync, readFileSync } from "node:fs";
-import { appendFile, mkdir, readdir, stat, unlink } from "node:fs/promises";
+import { appendFile, mkdir, readdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { AutoVerdictSource } from "./auto-approve.ts";
@@ -16,16 +16,13 @@ export type DecisionKind =
   | "card-shown"
   | "user-approved"
   | "user-denied"
-  | "user-undone"
-  | "review-would-approve"
-  | "review-would-deny";
+  | "user-undone";
 
 export type DecisionSource =
   | AutoVerdictSource
   | "level"
   | "self"
   | "question"
-  | "auto-fallback"
   | "routine"
   | "skill"
   | "profile"
@@ -33,10 +30,7 @@ export type DecisionSource =
   | "user"
   | "connector-scope"
   | "outbound"
-  | "team-memory"
-  | "outside-write"
-  | "auto-review"
-  | "auto-review-shadow";
+  | "outside-write";
 
 export type DecisionActor =
   | { kind: "session"; sessionId: string; label: string }
@@ -61,7 +55,6 @@ export interface DecisionRow {
 }
 
 const DIR = "decisions";
-const LEGACY_FILE = "decisions.ndjson";
 const MONTH_FILE = /^(\d{4})-(\d{2})\.ndjson$/;
 const DAY_MS = 24 * 60 * 60_000;
 const PRUNE_EVERY_MS = 60 * 60_000;
@@ -124,22 +117,9 @@ export async function flushDecisionLog(dataDir: string): Promise<void> {
   await writeQueues.get(dataDir);
 }
 
-/** Deletes month and legacy files the window no longer covers; never throws. */
+/** Deletes month files the window no longer covers; never throws. */
 export async function pruneDecisions(dataDir: string, days: number, now = new Date()): Promise<string[]> {
-  const cutoff = now.getTime() - days * DAY_MS;
-  const removed = await pruneMonthFiles(join(dataDir, DIR), days, now);
-  for (const name of [`${LEGACY_FILE}.1`, LEGACY_FILE]) {
-    try {
-      if ((await stat(join(dataDir, name))).mtimeMs > cutoff) continue;
-      await unlink(join(dataDir, name));
-      removed.push(name);
-    } catch {
-    }
-  }
-  return removed;
-}
-
-async function pruneMonthFiles(dir: string, days: number, now = new Date()): Promise<string[]> {
+  const dir = join(dataDir, DIR);
   const cutoff = now.getTime() - days * DAY_MS;
   const removed: string[] = [];
   let names: string[] = [];
@@ -192,7 +172,7 @@ function sources(dataDir: string): string[] {
     months = readdirSync(join(dataDir, DIR)).filter((name) => MONTH_FILE.test(name)).sort();
   } catch {
   }
-  return [join(dataDir, `${LEGACY_FILE}.1`), join(dataDir, LEGACY_FILE), ...months.map((name) => join(dataDir, DIR, name))];
+  return months.map((name) => join(dataDir, DIR, name));
 }
 
 export function readDecisions(dataDir: string, limit: number): DecisionRow[] {

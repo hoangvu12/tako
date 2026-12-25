@@ -1,11 +1,9 @@
 import { readFileSync } from "node:fs";
 
 import { writeFileAtomic } from "./atomic.ts";
+import { localDay } from "./local-time.ts";
 
 type Stored = Record<string, { day: string; count: number }>;
-
-const dayKey = (date: Date): string =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 export class OutboundCounts {
   private readonly file: string;
@@ -43,7 +41,7 @@ export class OutboundCounts {
   today(botId: string, now: Date = new Date()): number {
     if (!this.readable) throw new Error("the daily allowance could not be read");
     const entry = this.stored[botId];
-    return entry && entry.day === dayKey(now) ? entry.count : 0;
+    return entry && entry.day === localDay(now.getTime()) ? entry.count : 0;
   }
 
   record(botId: string, now: Date = new Date()): number {
@@ -52,7 +50,7 @@ export class OutboundCounts {
 
   /** Reserve before any provider await; an uncertain send keeps its slot, since a refund could repeat a delivered send. */
   reserve(botId: string, amount: number, cap: number, now: Date = new Date()): number | null {
-    const day = dayKey(now);
+    const day = localDay(now.getTime());
     const entry = this.stored[botId];
     const count = this.today(botId, now) + amount;
     if (count > cap) return null;

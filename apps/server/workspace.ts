@@ -2,8 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
-import { untilMark, withoutExpired, withoutSuperseded } from "./memory-entries.ts";
-import { ARCHIVE_TOPIC, isArchiveTopic } from "../../packages/shared/memory-topics.ts";
+import { untilMark } from "./memory-entries.ts";
 import { indexMemoryFile, indexedMemoryFiles, removeMemoryFile } from "./message-db.ts";
 import { redactSecretsInText } from "./redact.ts";
 
@@ -26,7 +25,6 @@ export function ensureTaskWorkspace(botId: string, threadId: string): string {
 
 export const MEMORY_MAX_LINES = 200;
 export const MEMORY_MAX_BYTES = 24_000;
-export { ARCHIVE_TOPIC, isArchiveTopic };
 
 const MEMORY_SEEDS: Record<string, string> = {
   en: `# Memory
@@ -152,23 +150,17 @@ export function memoryFilesOnDisk(botId: string): Array<{ path: string; mtimeMs:
   });
 }
 
-const memoryIndexDates = new Map<string, string>();
-
 function searchableMemoryText(path: string, text: string): string {
-  if (path === "MEMORY.md" && isMemorySeed(text)) return "";
-  if ((path.startsWith("memory/") && isArchiveTopic(path.slice("memory/".length))) || path.startsWith(`memory/${MEMORY_LOG_DIR}/`)) return text;
-  return withoutSuperseded(withoutExpired(text, memoryDate()).text);
+  return path === "MEMORY.md" && isMemorySeed(text) ? "" : text;
 }
 
 export function syncMemoryIndex(botId: string): void {
-  const today = memoryDate();
-  const dateChanged = memoryIndexDates.get(botId) !== today;
   const onDisk = memoryFilesOnDisk(botId);
   const indexed = new Map(indexedMemoryFiles(botId).map((file) => [file.path, file]));
   for (const file of onDisk) {
     const known = indexed.get(file.path);
     indexed.delete(file.path);
-    if (!dateChanged && known && known.bytes === file.bytes && known.mtimeMs === Math.trunc(file.mtimeMs)) continue;
+    if (known && known.bytes === file.bytes && known.mtimeMs === Math.trunc(file.mtimeMs)) continue;
     try {
       const text = readMemoryText(join(workspaceDir(botId), file.path));
       indexMemoryFile(botId, file.path, searchableMemoryText(file.path, text), file);
@@ -176,7 +168,6 @@ export function syncMemoryIndex(botId: string): void {
     }
   }
   for (const gone of indexed.keys()) removeMemoryFile(botId, gone);
-  memoryIndexDates.set(botId, today);
 }
 
 export interface MemoryUpdateOptions {
@@ -184,10 +175,6 @@ export interface MemoryUpdateOptions {
   now?: Date;
   until?: string;
 }
-
-export type MemoryUpdateResult =
-  | { ok: true; truncated: boolean; entry?: string; moved: string[]; known?: true }
-  | { ok: false; error: string; code: "invalid" | "conflict" };
 
 export function memoryDate(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");

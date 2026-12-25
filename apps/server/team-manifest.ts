@@ -1,11 +1,10 @@
 import { z } from "zod";
 
 import { schemaIssue, type JsonValue } from "./schema.ts";
-import type { TakoColor } from "./store.ts";
 import { botBodyId, type BotBodyId } from "../../packages/shared/bot-body.ts";
 import { takoBodyId, takoLookId, type TakoBodyId, type TakoLookId } from "../../packages/shared/tako-looks.ts";
 import { takeImportName } from "../../packages/shared/import-name.ts";
-import { TAKO_COLOR_NAMES } from "../../packages/shared/wire.ts";
+import { TAKO_COLOR_NAMES, type TakoColor } from "../../packages/shared/wire.ts";
 import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile.ts";
 import { optionalText, requiredText } from "../../packages/shared/package-format.ts";
 
@@ -73,15 +72,7 @@ export interface ParsedTeamManifest {
   };
 }
 
-export interface TeamManifestV2 {
-  format: typeof TEAM_MANIFEST_FORMAT;
-  version: typeof TEAM_MANIFEST_VERSION;
-  team: {
-    name: string;
-    description?: string;
-    members: TeamManifestMember[];
-  };
-}
+export type TeamManifestV2 = Omit<ParsedTeamManifest, "version"> & { version: typeof TEAM_MANIFEST_VERSION };
 
 export type TeamManifestInput = JsonValue | ParsedTeamManifest | TeamManifestV2;
 
@@ -184,15 +175,15 @@ export function importedMemberProfile(
   return profile;
 }
 
-function memberKey(name: string, index: number, used: Set<string>): string {
+export function portableKey(value: string, fallback: string, used: Set<string>): string {
   const stem =
-    name
+    value
       .normalize("NFKD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
-      .slice(0, 48) || `member-${index + 1}`;
+      .slice(0, 48) || fallback;
   let key = stem;
   let suffix = 2;
   while (used.has(key)) key = `${stem}-${suffix++}`;
@@ -207,7 +198,7 @@ export function createTeamManifest(team: ExportableTeam, bots: ExportableBot[]):
   const members = team.memberIds.map((id, index): TeamManifestMember => {
     const bot = byId.get(id);
     if (!bot) throw new Error(`Team member ${id} no longer exists`);
-    const key = memberKey(bot.name, index, usedKeys);
+    const key = portableKey(bot.name, `member-${index + 1}`, usedKeys);
     const appearance: TeamManifestMember["appearance"] = { color: bot.color };
     if (bot.mascotExpression) appearance.mascotExpression = bot.mascotExpression;
     if (bot.mascotBody) appearance.mascotBody = bot.mascotBody;

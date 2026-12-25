@@ -21,7 +21,7 @@ interface DataChannelModule {
 }
 
 const OPEN_DEADLINE_MS = SCREEN_DIRECT_GATHER_MS * 2 + SCREEN_DIRECT_CONNECT_MS + 5_000;
-const DEFAULT_MAX_PEERS = 16;
+const MAX_PEERS = 16;
 const CHANNEL_HIGH = 1024 * 1024;
 const CHANNEL_LOW = 256 * 1024;
 
@@ -87,10 +87,8 @@ const candidateType = (value: string | undefined): ScreenCandidateType | null =>
 export function createScreenDirect(options: {
   load?: () => DataChannelModule | null;
   iceServers?: readonly string[];
-  maxPeers?: number;
   ports?: { portRangeBegin: number; portRangeEnd: number };
   gatherMs?: number;
-  now?: () => Date;
   /** one line per screen: its path and winning candidate types, never an address */
   log?: (line: string) => void;
 } = {}) {
@@ -99,7 +97,7 @@ export function createScreenDirect(options: {
   const lib = () => (module === undefined ? (module = load()) : module);
   const peers = new Set<PeerConnection>();
   const stats: ScreenTransportStats = {
-    since: (options.now?.() ?? new Date()).toISOString(),
+    since: new Date().toISOString(),
     available: false,
     paths: { direct: 0, "cloudflare-turn": 0, "our-relay": 0 },
     pairs: {},
@@ -110,7 +108,7 @@ export function createScreenDirect(options: {
   async function answer(offer: unknown, onChannel: (channel: ScreenChannel) => void): Promise<DirectPeer> {
     const ndc = lib();
     if (!ndc) throw new DirectRefused(503, "direct path is off");
-    if (peers.size >= (options.maxPeers ?? DEFAULT_MAX_PEERS)) throw new DirectRefused(503, "direct path is busy");
+    if (peers.size >= MAX_PEERS) throw new DirectRefused(503, "direct path is busy");
     const sdp = screenOffer(offer);
     if (!sdp) throw new DirectRefused(400, "not a screen offer");
     const pc = new ndc.PeerConnection("tako-screen", { iceServers: [...(options.iceServers ?? SCREEN_DIRECT_ICE_SERVERS)], ...options.ports, maxMessageSize: 256 * 1024 });
@@ -238,7 +236,7 @@ function gathered(pc: PeerConnection, ms: number): Promise<void> {
   });
 }
 
-export function bridgeScreen(channel: ScreenChannel, upstream: Duplex, start: { head: Buffer; opening?: Buffer[]; payload?: Buffer; skip?: number; input?: (bytes: Buffer) => void }, onEnd: () => void): void {
+export function bridgeScreen(channel: ScreenChannel, upstream: Duplex, start: { head: Buffer; opening?: Buffer[]; payload?: Buffer; skip?: number }, onEnd: () => void): void {
   let ended = false;
   const end = () => {
     if (ended) return;
@@ -269,7 +267,7 @@ export function bridgeScreen(channel: ScreenChannel, upstream: Duplex, start: { 
     if (ended) return;
     const dropped = Math.min(skip, bytes.length);
     skip -= dropped;
-    if (bytes.length > dropped) { const rest = bytes.subarray(dropped); upstream.write(writeFrame(rest, true)); start.input?.(rest); }
+    if (bytes.length > dropped) upstream.write(writeFrame(bytes.subarray(dropped), true));
   });
   channel.onClose(end);
   upstream.on("data", (chunk: Buffer) => { raw = raw.length ? Buffer.concat([raw, chunk]) : chunk; parse(); });

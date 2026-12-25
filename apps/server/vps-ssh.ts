@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+
+import { writeFileAtomicIfChanged } from "./atomic.ts";
 
 export const VPS_SSH_DIR = "ssh";
 export const VPS_COMPUTERS_CONFIG = "computers.conf";
@@ -10,7 +12,7 @@ export function sshConfigPath(path: string, platform: NodeJS.Platform = process.
   return JSON.stringify(platform === "win32" ? path.replace(/\\/g, "/") : path);
 }
 
-function shellQuote(value: string): string {
+export function shellQuote(value: string): string {
   return `'${value.replace(/'/g, "'\\''")}'`;
 }
 
@@ -27,13 +29,6 @@ function controlDirectory(sshDir: string): string {
   if (!stat.isDirectory() || stat.uid !== uid) throw new Error("The VPS SSH control directory is not private to this user");
   chmodSync(dir, 0o700);
   return dir;
-}
-
-function writeIfChanged(path: string, content: string, mode: number): void {
-  try { if (readFileSync(path, "utf8") === content) { chmodSync(path, mode); return; } } catch {}
-  const temp = `${path}.${process.pid}.tmp`;
-  writeFileSync(temp, content, { mode });
-  renameSync(temp, path);
 }
 
 /** ssh keeps the first value it sees, so the computers added in Settings go first, then the person's file; -F skips the
@@ -80,7 +75,7 @@ export function prepareVpsSsh(dataDir: string, platform: NodeJS.Platform = proce
   if (sshReadsOnlyPersonsFiles) return null;
   const sshDir = privateSshDir(dataDir, platform);
   const configPath = join(sshDir, "config");
-  writeIfChanged(configPath, configText(sshDir, computers, platform), 0o600);
+  writeFileAtomicIfChanged(configPath, configText(sshDir, computers, platform), { mode: 0o600 });
   return configPath;
 }
 

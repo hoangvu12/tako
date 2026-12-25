@@ -134,7 +134,6 @@ interface SettleReport {
 interface SettleOptions {
   deadline: number;
   fresh?: boolean;
-  now?: () => number;
   cleared?: Set<string>;
 }
 
@@ -156,29 +155,29 @@ export async function settlePage(reader: PageReader, options: SettleOptions): Pr
   return report;
 }
 
-async function tokenWait(reader: PageReader, first: PageProbe, { deadline, now = Date.now }: SettleOptions): Promise<SettleReport["checkbox"]> {
+async function tokenWait(reader: PageReader, first: PageProbe, { deadline }: SettleOptions): Promise<SettleReport["checkbox"]> {
   const vendor = [...first.iframes, ...reader.frameUrls()].map(checkboxVendor).find((found) => found !== null) ?? null;
   if (!vendor) return undefined;
-  const until = Math.min(deadline, now() + CHECKBOX_TOKEN_WAIT_MS);
+  const until = Math.min(deadline, Date.now() + CHECKBOX_TOKEN_WAIT_MS);
   let probe = first;
-  while (probe.answered !== true && now() + TOKEN_POLL_MS <= until && reader.stopped?.() !== true) {
+  while (probe.answered !== true && Date.now() + TOKEN_POLL_MS <= until && reader.stopped?.() !== true) {
     await sleep(TOKEN_POLL_MS);
     probe = await reader.probe() ?? probe;
   }
   return { vendor, answered: probe.answered === true };
 }
 
-async function waitOut(reader: PageReader, { deadline, fresh = false, now = Date.now, cleared }: SettleOptions): Promise<{ report: SettleReport; probe: PageProbe | null }> {
+async function waitOut(reader: PageReader, { deadline, fresh = false, cleared }: SettleOptions): Promise<{ report: SettleReport; probe: PageProbe | null }> {
   const stopped = () => reader.stopped?.() === true;
   const report: SettleReport = {};
   let probe = await reader.probe();
   const met = probe ? classifyChallenge(probe, reader.frameUrls()) : null;
   if (met) {
-    const started = now();
+    const started = Date.now();
     const host = probe?.host;
     const until = Math.min(deadline, started + (host && cleared?.has(host) ? CHALLENGE_REPEAT_WAIT_MS : CHALLENGE_WAIT_MS));
     let current: Challenge | null = met;
-    while (current?.state === "checking" && now() + CHALLENGE_POLL_MS <= until && !stopped()) {
+    while (current?.state === "checking" && Date.now() + CHALLENGE_POLL_MS <= until && !stopped()) {
       await sleep(CHALLENGE_POLL_MS);
       if (stopped()) break;
       const next = await reader.probe();
@@ -188,28 +187,28 @@ async function waitOut(reader: PageReader, { deadline, fresh = false, now = Date
     }
     if (current) {
       const state = current.vendor === "Cloudflare" && current.state === "checking" && turnstileShown(reader, probe) ? "needs-user" : current.state;
-      report.challenge = { ...current, state, cleared: false, waitedMs: now() - started };
+      report.challenge = { ...current, state, cleared: false, waitedMs: Date.now() - started };
       return { report, probe };
     }
-    report.challenge = { ...met, cleared: true, waitedMs: now() - started };
+    report.challenge = { ...met, cleared: true, waitedMs: Date.now() - started };
     if (host) cleared?.add(host);
-    await reader.loaded(Math.max(0, Math.min(5_000, deadline - now()))).catch(() => undefined);
+    await reader.loaded(Math.max(0, Math.min(5_000, deadline - Date.now()))).catch(() => undefined);
     probe = await reader.probe();
   }
   if (!probe || stopped() || !(probe.busy || (fresh && unpainted(probe)))) return { report, probe };
-  const busyUntil = Math.min(deadline, now() + BUSY_WAIT_MS);
-  const emptyUntil = Math.min(deadline, now() + EMPTY_WAIT_MS);
+  const busyUntil = Math.min(deadline, Date.now() + BUSY_WAIT_MS);
+  const emptyUntil = Math.min(deadline, Date.now() + EMPTY_WAIT_MS);
   let signature = `${probe.nodes}:${probe.textLength}`;
-  let quietSince = now();
-  while (now() + BUSY_POLL_MS <= busyUntil) {
+  let quietSince = Date.now();
+  while (Date.now() + BUSY_POLL_MS <= busyUntil) {
     await sleep(BUSY_POLL_MS);
     if (stopped()) return { report, probe };
     const next = await reader.probe();
     if (!next) continue;
     const nextSignature = `${next.nodes}:${next.textLength}`;
-    if (nextSignature !== signature) { signature = nextSignature; quietSince = now(); }
+    if (nextSignature !== signature) { signature = nextSignature; quietSince = Date.now(); }
     probe = next;
-    const waiting = next.busy || now() - quietSince < QUIET_MS || (fresh && unpainted(next) && now() < emptyUntil);
+    const waiting = next.busy || Date.now() - quietSince < QUIET_MS || (fresh && unpainted(next) && Date.now() < emptyUntil);
     if (!waiting) return { report, probe };
   }
   if (probe.busy) report.stillBusy = true;
@@ -219,14 +218,9 @@ async function waitOut(reader: PageReader, { deadline, fresh = false, now = Date
 const BLOCKED_NEXT = "Never click it, solve it or try to hide that you are a bot. Do not wait or reload yourself: call request_sign_in with the site and human_check true now. " +
   "Tako waits it out, reloads once and tries the person's own connection before anyone is asked, and tells you what to do next.";
 
-type CheckStatus = "cleared" | "checking" | "needs one click" | "needs you" | "blocked";
+type CheckStatus = "cleared" | "checking" | "needs you" | "blocked";
 
-interface CheckboxPoint {
-  x: number;
-  y: number;
-}
-
-export function checkStatus(report: SettleReport, point: CheckboxPoint | null = null): { status: CheckStatus; vendor: string | null } | null {
+function checkStatus(report: SettleReport): { status: CheckStatus; vendor: string | null } | null {
   const check = report.challenge;
   const box = report.checkbox;
   const named = (vendor: string | undefined) => (vendor && vendor !== "Site" ? vendor : box?.vendor ?? null);
@@ -234,17 +228,12 @@ export function checkStatus(report: SettleReport, point: CheckboxPoint | null = 
   if (check && check.state !== "needs-user") return { status: check.state, vendor: named(check.vendor) };
   if (!check && !box) return null;
   if (box?.answered) return { status: check ? "checking" : "cleared", vendor: named(check?.vendor) };
-  return { status: point ? "needs one click" : "needs you", vendor: named(check?.vendor) };
+  return { status: "needs you", vendor: named(check?.vendor) };
 }
 
-function oneClick(point: CheckboxPoint): string {
-  return `The checkbox is at ${Math.round(point.x)},${Math.round(point.y)}. You may click that point once with agent_browser_click (x and y), then read the page again. ` +
-    "Never click it a second time, answer a puzzle it shows or try to hide that you are a bot: if the check is still there after that one click, call request_sign_in with the site and human_check true.";
-}
-
-export function settleNote(report: SettleReport, point: CheckboxPoint | null = null): string | null {
+export function settleNote(report: SettleReport): string | null {
   const lines: string[] = [];
-  const status = checkStatus(report, point);
+  const status = checkStatus(report);
   if (status) lines.push(`Bot check: ${status.status}${status.vendor ? ` (${status.vendor})` : ""}.`);
   const check = report.challenge;
   if (check) {
@@ -252,12 +241,11 @@ export function settleNote(report: SettleReport, point: CheckboxPoint | null = n
     const what = check.vendor === "Site" ? "bot check" : `${check.vendor} bot check`;
     if (check.cleared) lines.push(`The site ran a ${what} first; it cleared by itself after ${waited}.`);
     else if (status?.status === "checking" && report.checkbox?.answered) lines.push("Its checkbox ticked itself and the site is letting the browser through: read the page again in a moment.");
-    else lines.push(`The site still shows a ${check.state === "blocked" ? "bot block" : what} after ${waited}. ${status?.status === "needs one click" && point ? oneClick(point) : BLOCKED_NEXT}`);
+    else lines.push(`The site still shows a ${check.state === "blocked" ? "bot block" : what} after ${waited}. ${BLOCKED_NEXT}`);
   } else if (status?.status === "cleared") {
     lines.push("The page's checkbox ticked itself.");
   } else if (status) {
-    lines.push(`The page has a "verify you are human" checkbox, which matters only to submit its form. ${point && status.status === "needs one click"
-      ? oneClick(point) : "If you must submit it, call request_sign_in with the site and human_check true; never solve it or try to hide that you are a bot."}`);
+    lines.push(`The page has a "verify you are human" checkbox, which matters only to submit its form. If you must submit it, call request_sign_in with the site and human_check true; never solve it or try to hide that you are a bot.`);
   }
   if (report.stillBusy) lines.push(`Parts of the page were still loading after ${BUSY_WAIT_MS / 1_000} s (placeholders or spinners). If what you need is missing, wait for it and read again.`);
   return lines.length ? lines.join(" ") : null;

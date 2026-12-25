@@ -121,9 +121,7 @@ describe("E2B added once in Computers", () => {
     const before = await replies();
 
     expect((await api(`/api/bots/${bot.id}/messages`, { method: "POST", body: { text: "what is 2 + 2" } })).status).toBeLessThan(300);
-    const deadline = Date.now() + 30_000;
-    while (await replies() === before && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 250));
-    expect(await replies()).toBeGreaterThan(before);
+    await expect.poll(replies, { timeout: 30_000, interval: 250 }).toBeGreaterThan(before);
     expect(sandbox.state).toBe("paused");
     expect(fake.requests.filter((request) => request.path.endsWith("/connect")).length).toBe(connects);
     expect(fake.sandboxes.size).toBe(existing.size + 1);
@@ -139,9 +137,7 @@ describe("E2B added once in Computers", () => {
     const { devices } = (await api("/api/devices")).body;
     const switched = await api(`/api/bots/${bot.id}`, { method: "PATCH", body: { computer: devices.find((device: { self?: boolean }) => device.self).id } });
     expect(switched.status, JSON.stringify(switched.body)).toBe(200);
-    const deadline = Date.now() + 15_000;
-    while (sandbox.state !== "paused" && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 250));
-    expect(sandbox.state).toBe("paused");
+    await expect.poll(() => sandbox.state, { timeout: 15_000, interval: 250 }).toBe("paused");
   }, 120_000);
 
   it("deletes the bots' sandboxes when E2B is removed, and puts its bots back on choosing for themselves", async () => {
@@ -150,13 +146,7 @@ describe("E2B added once in Computers", () => {
     expect(removed.body.computers).toEqual([]);
     expect(fake.sandboxes.size).toBe(0);
 
-    const deadline = Date.now() + 15_000;
-    let bots: Array<{ vpsAlias?: string; computer?: string }> = [];
-    do {
-      bots = (await api<{ bots: typeof bots }>("/api/bots?messages=0")).body.bots;
-      if (!bots.some((bot) => bot.vpsAlias === computer.alias)) break;
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    } while (Date.now() < deadline);
-    expect(bots.filter((bot) => bot.vpsAlias === computer.alias)).toEqual([]);
+    await expect.poll(async () => (await api<{ bots: Array<{ vpsAlias?: string }> }>("/api/bots?messages=0")).body.bots
+      .filter((bot) => bot.vpsAlias === computer.alias), { timeout: 15_000, interval: 250 }).toEqual([]);
   }, 60_000);
 });

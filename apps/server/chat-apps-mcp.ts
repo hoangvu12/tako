@@ -11,6 +11,8 @@ import { toolUiResource, toolVisibility, uiMeta } from "./mcp-app-observer.ts";
 import { McpHttpError, McpRpcError } from "./mcp-http.ts";
 import type { McpOAuthManager } from "./mcp-oauth.ts";
 import { withMcpSignIn } from "./mcp-oauth.ts";
+import { clip } from "./host/text-clip.ts";
+import { isRecord } from "../../packages/shared/json.ts";
 import { probeMcpServer, sendsCredentials, type McpProbeOptions } from "./mcp-probe.ts";
 import { isRemoteMcpServer, parseStoredMcpServer, type StoredMcpServer } from "./mcp-registry.ts";
 import { lenientToolValidator, schemaProblems } from "./mcp-schema-validator.ts";
@@ -18,7 +20,7 @@ import { redactSecretsInText } from "./redact.ts";
 import type { McpRpcAnswer, McpRpcRequest } from "./routes/chat-apps.ts";
 import type { BotRecord, Message, Store } from "./store.ts";
 
-export const APP_RESOURCE_CACHE_MS = 10 * 60_000;
+const APP_RESOURCE_CACHE_MS = 10 * 60_000;
 const STARTUP_PROBE_DELAY_MS = 20_000;
 const RPC_CALL_MS = 120_000;
 const RPC_OTHER_MS = 30_000;
@@ -29,9 +31,6 @@ const AUTOMATIC_PROBE_EVERY_MS = 10 * 60_000;
 export const APP_WRITE_DECLINED = "This bot asks before it changes anything, so its apps can only look. Ask the bot to make the change, or set it to “Just do it”.";
 
 type Json = Record<string, unknown>;
-function isRecord(value: unknown): value is Json {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
 
 export type ChatAppsMcpStore = Pick<Store, "bot" | "botByThread" | "messagesFor" | "appendMessage" | "patchMessage" | "projectBotForTask">;
 
@@ -44,20 +43,12 @@ export interface ChatAppsMcpDeps {
   mountedServers(bot: BotRecord): Record<string, McpServerSpec>;
   oauth: ChatAppsMcpOAuth;
   dataDir?: string;
-  catalog?: McpAppCatalog;
-  connections?: AppConnections;
   probe?: typeof probeMcpServer;
   startupProbes?: boolean;
   log?(line: string): void;
-  now?(): number;
 }
 
-export interface McpAppCallArgs {
-  bot: { id: string; name: string };
-  threadId: string;
-  input: Record<string, unknown>;
-  authored?(messageId: string): void;
-}
+export type McpAppCallArgs = Parameters<NonNullable<ChatApps["recordMcpAppCall"]>>[0];
 
 export interface ChatAppsMcp {
   readonly catalog: McpAppCatalog;
@@ -87,10 +78,6 @@ function loopbackServer(server: McpServerSpec): boolean {
   } catch { return false; }
 }
 
-function clip(text: string, limit: number): string {
-  return text.length <= limit ? text : `${text.slice(0, limit - 1)}…`;
-}
-
 type ResourceRead =
   | { ok: true; html: string; ui: Json | undefined }
   | { ok: false; reason: AppBlockedReason };
@@ -99,10 +86,9 @@ const rpcError = (status: number, code: number, message: string, extra: Json = {
 
 export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
   const { store, apps } = deps;
-  const now = deps.now ?? Date.now;
   const log = deps.log ?? ((line: string) => console.info(`chat apps: ${line}`));
-  const catalog = deps.catalog ?? new McpAppCatalog(deps.dataDir ? `${deps.dataDir}/mcp-app-catalog.json` : null);
-  const connections = deps.connections ?? new AppConnections({
+  const catalog = new McpAppCatalog(deps.dataDir ? `${deps.dataDir}/mcp-app-catalog.json` : null);
+  const connections = new AppConnections({
     onTools: (name, server, tools, extensions) => {
       if (storedServer(name, deps.storedServers()[name])?.apps === false) return;
       catalog.recordList(name, server, tools, extensions);
@@ -116,14 +102,14 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
 
   const signedIn = async (name: string, server: McpServerSpec): Promise<McpServerSpec | null> => {
     if (!("url" in server)) return server;
-    const out = await withMcpSignIn({ [name]: server }, deps.oauth as McpOAuthManager);
+    const out = await withMcpSignIn({ [name]: server }, deps.oauth);
     return out[name] ?? null;
   };
 
   const readResource = (name: string, server: McpServerSpec, uri: string): Promise<ResourceRead> => {
     const key = `${name}\u0000${mcpServerConfigHash(server)}\u0000${uri}`;
     const cached = resources.get(key);
-    if (cached && now() - cached.at < APP_RESOURCE_CACHE_MS) return cached.read;
+    if (cached && Date.now() - cached.at < APP_RESOURCE_CACHE_MS) return cached.read;
     const read = (async (): Promise<ResourceRead> => {
       try {
         const extension = extensionFor(name, server);
@@ -147,9 +133,9 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
         return { ok: false, reason: error instanceof McpHttpError && error.status === 401 ? "signed-out" : "unavailable" };
       }
     })();
-    resources.set(key, { at: now(), read });
+    resources.set(key, { at: Date.now(), read });
     void read.then((value) => { if (!value.ok && resources.get(key)?.read === read) resources.delete(key); });
-    if (resources.size > 200) for (const [other, entry] of resources) if (now() - entry.at >= APP_RESOURCE_CACHE_MS) resources.delete(other);
+    if (resources.size > 200) for (const [other, entry] of resources) if (Date.now() - entry.at >= APP_RESOURCE_CACHE_MS) resources.delete(other);
     return read;
   };
 
@@ -339,8 +325,8 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
   const lastAutomatic = new Map<string, number>();
   const probeStale = (name: string) => {
     const last = lastAutomatic.get(name);
-    if (last !== undefined && now() - last < AUTOMATIC_PROBE_EVERY_MS) return;
-    lastAutomatic.set(name, now());
+    if (last !== undefined && Date.now() - last < AUTOMATIC_PROBE_EVERY_MS) return;
+    lastAutomatic.set(name, Date.now());
     queueProbe(name);
   };
   const remote = (name: string) => {

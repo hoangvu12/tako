@@ -2,6 +2,7 @@ import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 
+import { isRecord } from "../../../packages/shared/json.ts";
 import { WAIT_HOURS, WAIT_KINDS, type WaitKind, type WaitsFor } from "../../../packages/shared/waits.ts";
 import type { Surface } from "../../../packages/shared/wire.ts";
 import type { json as sendJson } from "../harness/http.ts";
@@ -59,7 +60,6 @@ export function isNetworkPath(path: string): boolean {
   return /^[\\/]{2}/.test(plain);
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const absent = (value: unknown) => value === undefined || value === null;
 const joinWords = (words: readonly string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 const iso = (ms: number) => new Date(ms).toISOString();

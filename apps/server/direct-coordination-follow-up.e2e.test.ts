@@ -13,10 +13,7 @@ it("queues a recipient at capacity, preserving its existing task and resuming on
   await f.cli("send", "--bot", f.lead.id, "--task", f.lead.activeTaskId, "--text", "My unrelated task");
   await f.start();
   await expect.poll(() => f.nodes().find((node: any) => node.parentId)?.status, { timeout: 10_000 }).toBe("queued");
-  await expect.poll(async () => {
-    const chief = (await f.api("/api/bots")).bots.find((bot: any) => bot.id === f.chief.id);
-    return { busy: chief.busy, waitingForTeammates: chief.waitingForTeammates };
-  }, { timeout: 15_000 }).toEqual({ busy: false, waitingForTeammates: true });
+  await assigningTurnEnded(f);
   const next = await f.api(`/api/bots/${f.chief.id}/tasks`, { title: "Other conversation" });
   expect((await f.wait()).status).toBe("settled");
   expect(await f.messages(next.task.threadId)).toEqual([]);

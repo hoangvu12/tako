@@ -1,31 +1,18 @@
 // A stand-in for a Postiz backend, written from Postiz's published behaviour (its OAuth metadata at
 // api.postiz.com, checked 2026-10-29, and its MCP docs), never from its code: RFC 8414 path-based issuer metadata for
-// /mcp-oauth-dynamic, dynamic client registration for https or loopback redirects, an authorize that approves at once
-// (or denies), a PKCE-checked token endpoint that hands out never-expiring `pos_` tokens with no refresh token, and
-// streamable-HTTP MCP at /mcp-oauth-dynamic (sign-in tokens and API keys) and /mcp (a bearer key).
+// /mcp-oauth-dynamic, dynamic client registration for https or loopback redirects, an authorize that approves at once, a PKCE-checked token endpoint that hands out never-expiring `pos_` tokens with no refresh token, and
+// streamable-HTTP MCP at /mcp-oauth-dynamic (sign-in tokens).
 import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-
-export const FAKE_POSTIZ_KEY = "fixture-postiz-org-key-0001";
-
-export interface FakePostizCall { name: string; arguments: Record<string, unknown>; authorization: string }
+import { text } from "node:stream/consumers";
 
 export interface FakePostiz {
   /** The backend address, as a person would enter it (no path). */
   url: string;
-  /** Every Authorization header an MCP request carried. */
-  authorizations: string[];
-  /** Every tools/call, with the credential it came with. */
-  calls: FakePostizCall[];
   /** `pos_` tokens issued by the token endpoint. */
   issued: string[];
-  counts: { register: number; token: number; mcp: number };
-  options: { deny: boolean };
-  /** Revoke a token or key, as Postiz does when a person disconnects the app or regenerates the key. */
-  revoke(credential: string): void;
-  /** Accept a credential again. */
-  grant(credential: string): void;
+  counts: { register: number };
   close(): Promise<void>;
 }
 
@@ -42,15 +29,6 @@ const TOOLS = [
   { name: "postsListTool", description: "List posts scheduled between two dates.", inputSchema: { type: "object", properties: { startDate: { type: "string" }, endDate: { type: "string" } } } },
 ];
 
-function readBody(req: IncomingMessage): Promise<string> {
-  return new Promise((resolve) => {
-    let body = "";
-    req.setEncoding("utf8");
-    req.on("data", (chunk: string) => { body += chunk; });
-    req.on("end", () => resolve(body));
-  });
-}
-
 const json = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) =>
   res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
 
@@ -60,42 +38,23 @@ export async function startFakePostiz(options: { signInPage?: string } = {}): Pr
   let base = "";
   const clients = new Map<string, string[]>();
   const codes = new Map<string, { clientId: string; redirectUri: string; challenge: string }>();
-  const valid = new Set<string>([FAKE_POSTIZ_KEY]);
+  const valid = new Set<string>();
   const fake: Omit<FakePostiz, "url" | "close"> = {
-    authorizations: [], calls: [], issued: [], counts: { register: 0, token: 0, mcp: 0 }, options: { deny: false },
-    revoke: (credential) => { valid.delete(credential); },
-    grant: (credential) => { valid.add(credential); },
+    issued: [], counts: { register: 0 },
   };
 
-  const mcp = async (req: IncomingMessage, res: ServerResponse, path: "/mcp" | "/mcp-oauth-dynamic") => {
+  const mcp = async (req: IncomingMessage, res: ServerResponse) => {
     const authorization = req.headers.authorization ?? "";
-    fake.authorizations.push(authorization);
     const token = authorization.replace(/^Bearer /u, "");
     if (!valid.has(token)) {
-      // The OAuth path points a client at its sign-in; the key path only refuses (Postiz 2.25 does the same).
-      if (path === "/mcp-oauth-dynamic") {
-        return json(res, 401, { error: "invalid_token", error_description: "Invalid API Key or OAuth token" },
-          { "www-authenticate": `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp-oauth-dynamic"` });
-      }
-      res.writeHead(401, { "content-type": "text/html; charset=utf-8" }).end(authorization ? "Invalid API Key or OAuth token" : "Missing Authorization header");
-      return;
+      return json(res, 401, { error: "invalid_token", error_description: "Invalid API Key or OAuth token" },
+        { "www-authenticate": `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp-oauth-dynamic"` });
     }
-    fake.counts.mcp += 1;
-    const frame = JSON.parse(await readBody(req) || "{}") as { id?: unknown; method?: string; params?: { name?: string; arguments?: Record<string, unknown> } };
+    const frame = JSON.parse(await text(req) || "{}") as { id?: unknown; method?: string };
     if (frame.id === undefined) { res.writeHead(202).end(); return; }
     const answer = (result: unknown) => json(res, 200, { jsonrpc: "2.0", id: frame.id, result });
     if (frame.method === "initialize") return answer({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "Postiz MCP", version: "1.0.0" } });
     if (frame.method === "tools/list") return answer({ tools: TOOLS });
-    if (frame.method === "tools/call") {
-      const name = frame.params?.name ?? "";
-      fake.calls.push({ name, arguments: frame.params?.arguments ?? {}, authorization });
-      if (name === "integrationList") return answer({ content: [{ type: "text", text: JSON.stringify([{ id: "int_linkedin", name: "Example Co", identifier: "linkedin" }]) }] });
-      if (name === "schedulePostTool") {
-        const posts = Array.isArray(frame.params?.arguments?.socialPost) ? frame.params!.arguments!.socialPost as Array<{ type?: string }> : [];
-        return answer({ content: [{ type: "text", text: JSON.stringify({ created: posts.map((post, index) => ({ postId: `post_${index + 1}`, type: post.type ?? "draft" })) }) }] });
-      }
-      return answer({ content: [{ type: "text", text: "[]" }] });
-    }
     return json(res, 200, { jsonrpc: "2.0", id: frame.id, error: { code: -32601, message: "Method not found" } });
   };
 
@@ -116,7 +75,7 @@ export async function startFakePostiz(options: { signInPage?: string } = {}): Pr
       }
       if (req.method === "POST" && url.pathname === "/oauth/register") {
         fake.counts.register += 1;
-        const body = JSON.parse(await readBody(req) || "{}") as { redirect_uris?: string[]; token_endpoint_auth_method?: string };
+        const body = JSON.parse(await text(req) || "{}") as { redirect_uris?: string[]; token_endpoint_auth_method?: string };
         const uris = body.redirect_uris ?? [];
         const allowed = uris.length > 0 && uris.every((uri) => {
           try { const parsed = new URL(uri); return parsed.protocol === "https:" || (parsed.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(parsed.hostname)); } catch { return false; }
@@ -134,20 +93,15 @@ export async function startFakePostiz(options: { signInPage?: string } = {}): Pr
         const redirect = new URL(redirectUri);
         const state = url.searchParams.get("state");
         if (state) redirect.searchParams.set("state", state);
-        if (fake.options.deny) {
-          redirect.searchParams.set("error", "access_denied");
-        } else {
-          const code = `pcc_${randomBytes(8).toString("hex")}`;
-          codes.set(code, { clientId, redirectUri, challenge });
-          redirect.searchParams.set("code", code);
-        }
+        const code = `pcc_${randomBytes(8).toString("hex")}`;
+        codes.set(code, { clientId, redirectUri, challenge });
+        redirect.searchParams.set("code", code);
         res.writeHead(302, { location: redirect.toString() }).end();
         return;
       }
       if (req.method === "POST" && url.pathname === "/oauth/token") {
-        const form = new URLSearchParams(await readBody(req));
+        const form = new URLSearchParams(await text(req));
         if (form.get("grant_type") !== "authorization_code") return json(res, 400, { error: "unsupported_grant_type" });
-        fake.counts.token += 1;
         const code = codes.get(form.get("code") ?? "");
         codes.delete(form.get("code") ?? "");
         const verified = code && code.clientId === form.get("client_id") && code.redirectUri === form.get("redirect_uri")
@@ -158,7 +112,7 @@ export async function startFakePostiz(options: { signInPage?: string } = {}): Pr
         fake.issued.push(token);
         return json(res, 200, { id: "org_fixture", access_token: token, token_type: "bearer", scope: "mcp:read mcp:write" });
       }
-      if (req.method === "POST" && (url.pathname === "/mcp" || url.pathname === "/mcp-oauth-dynamic")) return mcp(req, res, url.pathname);
+      if (req.method === "POST" && url.pathname === "/mcp-oauth-dynamic") return mcp(req, res);
       json(res, 404, { message: `Cannot ${req.method} ${url.pathname}`, statusCode: 404 });
     })();
   });

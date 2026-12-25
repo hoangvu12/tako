@@ -7,7 +7,7 @@ import type { Design, DesignSummary } from "../../packages/shared/design/design.
 import { designFilePath, designPath, designPicturePath, designsPath } from "../../packages/shared/design/routes.ts";
 import { encodePng } from "../../scripts/testing/png.ts";
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
-import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { bytesAt, launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 const POLL = { timeout: 60_000, interval: 250 };
 const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
@@ -19,11 +19,6 @@ async function api(server: LinkedServer, method: string, path: string, body?: un
   const text = await response.text();
   expect(response.status, `${method} ${path}: ${text}`).toBeLessThan(300);
   return JSON.parse(text);
-}
-async function bytesAt(server: LinkedServer, path: string): Promise<Buffer> {
-  const response = await fetch(server.url + path);
-  expect(response.status, path).toBe(200);
-  return Buffer.from(await response.arrayBuffer());
 }
 const ownMainBot = async (server: LinkedServer): Promise<{ id: string; threadId: string } | undefined> =>
   (await api(server, "GET", "/api/bots?messages=0", undefined, { [OWN_ONLY_HEADER]: "1" })).bots.find((bot: { defaultBot?: boolean }) => bot.defaultBot);

@@ -84,7 +84,7 @@ function fixture(options: Options = {}) {
   let body: unknown = {};
   const deps: InternalMcpDeps = {
     readBody: async () => body as Record<string, unknown>,
-    sender, threadId: THREAD,
+    sender,
     fullAccess: () => options.full ?? true,
     guestDriven: () => options.guest ?? false,
     canUse: (name) => !options.leftOut?.includes(name),
@@ -140,17 +140,6 @@ function fixture(options: Options = {}) {
   /** A fresh request service over the same chat, as after Tako restarts. */
   const restart = () => { cards = service(); };
   return { cfg, config, mcpOAuth, deps, sender, call, post, stored, ref, listedOn, decided, lines, dataDir, setBusy, chat, card, respond, answers, decisions, later, signIns, restart };
-}
-
-async function createInternalMcpRoutesCall(deps: InternalMcpDeps, payload: Record<string, unknown>) {
-  const json = vi.fn();
-  const res = Object.assign(new EventEmitter(), { writableEnded: false }) as unknown as ServerResponse;
-  await createInternalMcpRoutes({ ...deps, readBody: async () => payload })({
-    req: {} as IncomingMessage, res, path: "/api/internal/mcp-servers", method: "POST", url: new URL("http://fixture.invalid/api/internal/mcp-servers"),
-    auth: { kind: "loopback", scopes: ["admin", "client"] }, readBody: vi.fn(async () => payload), json,
-  });
-  const [, status, body] = json.mock.calls[0]!;
-  return { status, body };
 }
 
 function probeWith(result: probeModule.McpProbeResult) {
@@ -473,7 +462,7 @@ describe("internal mcp_server route, Full access", () => {
 
     const between = fixture();
     between.deps.config = { ...between.config, setEnabled: () => ({ status: 409, error: "MCP servers are already being updated." }) };
-    const out = await createInternalMcpRoutesCall(between.deps, { action: "add", name: "github", url: "https://api.github.example/mcp" });
+    const out = await between.post({ action: "add", name: "github", url: "https://api.github.example/mcp" });
     expect(out).toEqual({ status: 409, body: { error: "Saved github, but it is still off: MCP servers are already being updated. Try again in a moment." } });
   });
 

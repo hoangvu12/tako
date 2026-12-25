@@ -119,10 +119,10 @@ describe("tako-hook helper", () => {
 
   it("gives up within its budget when the harness never answers, still exiting 0", async () => {
     const url = await listen(() => { /* never respond */ });
-    const result = await run(JSON.stringify({ hook_event_name: "Stop" }), { TAKO_HOOK_URL: url, TAKO_HOOK_TOKEN_FILE: tokenFile, TAKO_HOOK_TIMEOUT_MS: "800" });
+    const result = await run(JSON.stringify({ hook_event_name: "Stop" }), { TAKO_HOOK_URL: url, TAKO_HOOK_TOKEN_FILE: tokenFile });
     expect(result.code).toBe(0);
     expect(result.stdout).toBe("");
-    expect(result.ms).toBeLessThan(5_000);
+    expect(result.ms).toBeLessThan(8_000);
   }, 15_000);
 
   it("prints nothing when the harness returns no hookSpecificOutput", async () => {

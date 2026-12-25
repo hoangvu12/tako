@@ -3,7 +3,7 @@ import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile.ts";
 import { isTakoColor, TAKO_COLOR_NAMES } from "../../packages/shared/wire.ts";
 import { REPLY_STYLES, type ReplyStyle } from "../../packages/shared/reply-style.ts";
 import { PINNABLE_TAKO_FACES } from "../../packages/shared/tako-faces.ts";
-import { takoBodyId, takoLookId } from "../../packages/shared/tako-looks.ts";
+import { takoBodyId } from "../../packages/shared/tako-looks.ts";
 import { isProfileRequestToggle, PROFILE_REQUEST_FIELDS, type ProfileRequestCardData, type ProfileRequestChanges } from "../../packages/shared/profile-request.ts";
 import { parseBotProfilePatch, type BotProfilePatchInput } from "./bot-profile.ts";
 import { validateBotCwd } from "./bot-cwd.ts";
@@ -72,7 +72,6 @@ export interface ProfileRequestStore {
 
 export interface ProfileRequestServiceOptions {
   store: ProfileRequestStore;
-  now?: () => number;
   /** Server-owned, never request input. */
   autoApply?: DirectApplyCheck;
   canPersist?: (botId: string, threadId: string, opensCard: boolean) => { ok: true } | { ok: false; status: number; error: string };
@@ -237,14 +236,12 @@ export function profileCardCopy(
 
 export class ProfileRequestService {
   private readonly store: ProfileRequestStore;
-  private readonly now: () => number;
   private readonly canPersist?: ProfileRequestServiceOptions["canPersist"];
   private readonly autoApply?: ProfileRequestServiceOptions["autoApply"];
   validateTarget?: ProfileRequestServiceOptions["validateTarget"];
 
   constructor(options: ProfileRequestServiceOptions) {
     this.store = options.store;
-    this.now = options.now ?? Date.now;
     this.canPersist = options.canPersist;
     this.autoApply = options.autoApply;
     this.validateTarget = options.validateTarget;
@@ -314,7 +311,7 @@ export class ProfileRequestService {
       threadId: args.threadId,
       targetBotId,
       targetName,
-      createdAt: this.now(),
+      createdAt: Date.now(),
       reason,
       changes: finalChanges,
       before,
@@ -418,9 +415,6 @@ export class ProfileRequestService {
     const card = message?.card;
     const payload = card?.profileRequest;
     if (!message || !card || !payload) return { claimed: false, state: "not_found" };
-    if (payload.requestId !== card.requestId) {
-      return { claimed: true, state: "invalid", error: "This profile request does not match its card", status: 409 };
-    }
 
     if (args.behavior !== "allow" && args.behavior !== "deny") {
       return { claimed: true, state: "invalid", error: "Profile confirmations must be confirmed or cancelled", status: 400 };
@@ -435,7 +429,7 @@ export class ProfileRequestService {
       // Profile and receipt share one write: a retry after a failed card save only settles it.
       if (target?.lastProfileRequestId === payload.requestId) {
         const settled = this.store.patchMessage(args.threadId, message.id, {
-          card: { ...card, answered: "allow", held: undefined, profileRequest: { ...payload, appliedAt: payload.appliedAt ?? this.now() } },
+          card: { ...card, answered: "allow", held: undefined, profileRequest: { ...payload, appliedAt: payload.appliedAt ?? Date.now() } },
         });
         if (!settled) throw new ProfileRequestError("This profile confirmation card is no longer available", 409);
         return { claimed: true, state: "already_settled", behavior: "allow" };
@@ -457,8 +451,7 @@ export class ProfileRequestService {
         throw new ProfileRequestError(STALE, 409, { terminal: true });
       }
 
-      const { cwd, look: proposedLook, ...others } = payload.changes;
-      const rest = proposedLook === undefined ? others : { ...others, look: takoLookId(proposedLook) };
+      const { cwd, ...rest } = payload.changes;
       const { color, look, takoBody, mascotExpression, replyStyle, ...validated }: ProfileRequestChanges = Object.keys(rest).length ? parseChanges(rest) : {};
       const patch: Parameters<ProfileRequestStore["patchBotProfile"]>[1] = {
         ...validated, ...(isTakoColor(color) ? { color } : {}), ...(look === undefined ? {} : { look }),
@@ -474,7 +467,7 @@ export class ProfileRequestService {
       if (!this.store.patchBotProfile(target.id, patch)) throw new ProfileRequestError(NO_SUCH_BOT, 404);
       recordProfileChange(target.id, "bot", `card:${message.id}`, payload.before, payload.changes);
 
-      const appliedAt = this.now();
+      const appliedAt = Date.now();
       const settled = this.store.patchMessage(args.threadId, message.id, {
         card: { ...card, answered: "allow", held: undefined, profileRequest: { ...payload, appliedAt } },
       });

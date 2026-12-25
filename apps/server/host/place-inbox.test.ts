@@ -40,7 +40,7 @@ function setup(over: Partial<PlaceInboxDeps> = {}, dataDir = mkdtempSync(join(tm
       said.set(threadId, [...(said.get(threadId) ?? []), posted]);
       return posted;
     },
-    patchTask: () => undefined, patchGroup: () => undefined,
+    patchTask: () => undefined,
     messagesFor: (threadId: string) => said.get(threadId) ?? [],
     onChange: (listener: (change: { type: string; threadId: string }) => void) => { listeners.push(listener); return () => undefined; },
   };

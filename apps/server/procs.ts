@@ -257,9 +257,9 @@ export function cliVersionReader(cli: string, missing = `\`${cli}\` CLI not foun
   };
 }
 
-/** Node reports a missing cwd as the CLI's own ENOENT, so pass `cwd` to tell a moved folder from a missing CLI. */
 type SpawnFailure = { message: string; setup: boolean };
 
+/** Node reports a missing cwd as the CLI's own ENOENT, so pass `cwd` to tell a moved folder from a missing CLI. */
 export function describeSpawnFailure(err: NodeJS.ErrnoException, cli: string, cwd?: string): SpawnFailure {
   if (err.code === "ENOENT") {
     if (cwd && !existsSync(cwd))

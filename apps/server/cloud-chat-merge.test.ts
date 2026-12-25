@@ -56,14 +56,6 @@ describe("one conversation both have", () => {
     expect(mergeThread(thread(desktop), thread(after, first.leaf))).toMatchObject({ added: [], relinked: [], leaf: first.leaf });
   });
 
-  it("keeps an edit branch this computer made as a branch, and its context summary stays behind with its children re-linked", () => {
-    const desktop = [...shared, line("d1", 10, "m2"), line("summary", 11, "d1", "bot", { kind: "compaction" }), line("d2", 12, "summary", "bot"),
-      line("edit", 13, "m2")];
-    const merged = mergeThread(thread(desktop, "d2"), thread(shared));
-    expect(merged.added.map((row) => [row.id, row.parentId])).toEqual([["d1", "m2"], ["d2", "d1"], ["edit", "m2"]]);
-    expect(merged.leaf).toBe("d2");
-  });
-
   it("a desktop path that forks from a row My Cloud is not showing stays that branch, and My Cloud's own view is unchanged", () => {
     const cloud = [...shared, line("c-edit", 5, "m1")];
     const merged = mergeThread(thread([...shared, line("d1", 10, "m2")]), thread(cloud, "c-edit"));
@@ -83,8 +75,7 @@ describe("planning across bots", () => {
       surface: { kind: "this-computer" } as never, handedMessages: {}, appliedCompactionId: "x" });
     const desktop = side(
       [{ ...bots[0]!, tasks: [task("main"), carried, task("in-gone-project", { createdAt: 100, projectId: "gone" })] }, { id: "only-here", threadId: "solo", tasks: [task("solo")] }],
-      { main: chain(["m1", 1]), new: chain(["n1", 100], ["n2", 101]), "in-gone-project": chain(["g1", 100]), solo: chain(["s1", 5]),
-        r9: chain(["h1", 5]), dm: chain(["dm1", 5]) });
+      { main: chain(["m1", 1]), new: chain(["n1", 100], ["n2", 101]), "in-gone-project": chain(["g1", 100]), solo: chain(["s1", 5]) });
     const plan = planChatMerge(desktop, cloudSide({ main: chain(["m1", 1]) }));
     expect(plan).toMatchObject({ conversations: 2, messages: 3, intoExisting: 0, skippedBots: 1, deleted: 0 });
     const added = plan.threads.find((entry) => entry.threadId === "new")!;

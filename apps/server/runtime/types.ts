@@ -17,7 +17,6 @@ export interface Origin {
   /** The person's own request, harness-quoted (at most 400 characters), when kind is "person". Never model text. */
   quote?: string;
   /** Who the work is for when a bot acts for a named person. */
-  onBehalfOf?: string;
 }
 
 export type RequesterKind = "person" | "bot_turn" | "routine_run" | "external_runtime";
@@ -36,7 +35,7 @@ export interface Requester {
   level?: Level;
 }
 
-export type DestinationKind = "work_thread" | "standing_thread" | "room_thread";
+export type DestinationKind = "work_thread" | "standing_thread";
 
 export interface Assignee {
   botId: string;
@@ -70,17 +69,14 @@ export const TERMINAL: readonly Status[] = ["completed", "failed", "cancelled"] 
 export type Outcome =
   | "done"
   | "needs_input"      // ended with a question the person has not answered
-  | "cap_continued"    // a step cap was hit and the work continued in place
   | "stalled"
   | "interrupted"      // a restart, reload or sleep cut it and it was not resumed again
-  | "budget"
   | "provider_error"
   | "host_error"
   | "denied"           // a permission the level did not cover was refused
   | "expired"          // a wait on the person ran out: not run, not refused
   | "stopped"          // the person stopped it
   | "refused"          // validation refused it at dispatch
-  | "duplicate"
   | "no_output";
 
 export type Level = ApprovalMode;
@@ -202,7 +198,7 @@ export interface TurnEvidence {
 export type EventKind =
   | "enqueued" | "refused" | "admitted" | "started" | "progress" | "parked" | "answered"
   | "waiting" | "resume_due" | "settled" | "reported" | "woken" | "cancelled"
-  | "restart_reconciled" | "budget" | "stalled" | "continued" | "held";
+  | "restart_reconciled" | "continued" | "held";
 
 export interface AssignmentEvent {
   id: number;
@@ -284,18 +280,17 @@ export interface RunInput {
 
 export type RunResult =
   /** statusOnly: nothing in `text` for the requester to do (status-reply.ts). */
-  | { kind: "completed"; text: string; evidence?: TurnEvidence; statusOnly?: boolean }
-  | { kind: "failed"; outcome: Exclude<Outcome, "done" | "needs_input">; text: string; evidence?: TurnEvidence }
-  | { kind: "needs_input"; question: string; cards?: string[]; decide?: true; evidence?: TurnEvidence }
+  | { kind: "completed"; text: string; statusOnly?: boolean }
+  | { kind: "failed"; outcome: Exclude<Outcome, "done" | "needs_input">; text: string }
+  | { kind: "needs_input"; question: string; cards?: string[]; decide?: true }
   /** The turn stopped short (a step cap, a seat it could not get) and the
    * same node continues in place with its next execution. */
-  | { kind: "continue"; text: string; note: string; handoffPath?: string; evidence?: TurnEvidence };
+  | { kind: "continue"; text: string; note: string; handoffPath?: string };
 
 /** How a host-run root turn ended (Runtime.end). */
 export interface EndResult {
   ok: boolean;
   text: string;
-  evidence?: TurnEvidence;
   /** The turn left the person something to act on: it parks until they do. */
   needsInput?: { question: string; cards?: string[] };
   /** The turn stopped short and continues in place. */
@@ -357,20 +352,7 @@ export interface TurnRunner {
 export interface Clock {
   /** Wall-clock milliseconds, for timestamps. */
   now(): number;
-  /** Monotonic milliseconds that do not advance while the host sleeps, for
-   * stall windows. */
-  monotonic(): number;
 }
-
-export interface Limits {
-  /** How long a parked assignment waits on the person's words before it expires: not run, not refused. Infinite
-   * unless a host sets it: a question waits for the person. */
-  inputWaitMs: number;
-}
-
-export const DEFAULT_LIMITS: Limits = {
-  inputWaitMs: Number.POSITIVE_INFINITY,
-};
 
 export interface LiveEdge {
   sourceBotId: string;

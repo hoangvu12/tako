@@ -14,12 +14,10 @@ export class DriverError extends Error {
 
 export class CdpProtocolError extends Error {
   readonly method: string;
-  readonly protocolCode: number | undefined;
 
-  constructor(method: string, message: string, protocolCode?: number) {
+  constructor(method: string, message: string) {
     super(`${method}: ${message}`);
     this.name = "CdpProtocolError";
     this.method = method;
-    this.protocolCode = protocolCode;
   }
 }

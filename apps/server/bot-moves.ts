@@ -11,7 +11,6 @@ export interface BotMovesDeps {
   waits(): Pick<WaitManager, "all" | "cancel"> | null;
   busy(botId: string): boolean;
   takoMoves?: true;
-  now?: () => number;
 }
 
 type Team = BotMovedTo["team"];
@@ -43,7 +42,6 @@ export function switchRoutineOn(routines: Pick<RoutineManager, "listRoutines" | 
 }
 
 export function createBotMoves(deps: BotMovesDeps) {
-  const now = deps.now ?? Date.now;
   const automations = (botId: string) => [
     ...(deps.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === botId).map((routine) => ({ key: `routine:${routine.id}`, on: routine.enabled })),
     ...(deps.webhooks()?.list() ?? []).filter((hook) => hook.botId === botId).map((hook) => ({ key: `webhook:${hook.id}`, on: hook.enabled })),
@@ -69,7 +67,7 @@ export function createBotMoves(deps: BotMovesDeps) {
       if (held && held.team.id !== team.id) return { refused: botMoveRefusal(bot)! };
       if (!held && deps.busy(botId)) return { busy: bot.name };
       const off = held?.held ?? [];
-      let movedTo: Held = { team, state: "moving", at: held?.at ?? now(), held: off };
+      let movedTo: Held = { team, state: "moving", at: held?.at ?? Date.now(), held: off };
       deps.store.patchBot(botId, { movedTo });
       for (const automation of automations(botId)) {
         if (!automation.on) continue;

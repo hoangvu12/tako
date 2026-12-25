@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
@@ -10,7 +10,6 @@ it("preserves conversations and scheduled work when deletion cannot save, then s
   const botsFile = join(dataDir, "bots.json");
   const retainedBotsFile = join(dataDir, "bots.before-delete-fixture.json");
   let faultInstalled = false;
-  const evidence: unknown[] = [{ fixture: fixture.info }];
   const api = async (method: string, path: string, body?: unknown, expected = 200) => {
     const response = await fetch(url + path, { method, headers: { "content-type": "application/json", origin: url },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(10_000) });
@@ -18,11 +17,7 @@ it("preserves conversations and scheduled work when deletion cannot save, then s
     expect(response.status, `${method} ${path}: ${JSON.stringify(result)}`).toBe(expected);
     return result;
   };
-  const control = async (...args: string[]) => {
-    const result = await runControlTako([...args, "--url", url]) as any;
-    evidence.push({ command: args, result });
-    return result;
-  };
+  const control = async (...args: string[]) => await runControlTako([...args, "--url", url]) as any;
   const restoreBotsFile = () => {
     if (faultInstalled) {
       rmdirSync(botsFile); // Only the empty fixture directory installed below.
@@ -68,7 +63,6 @@ it("preserves conversations and scheduled work when deletion cannot save, then s
     expect(afterFailure).toEqual(before);
     expect(scheduleDiskHashes()).toEqual(beforeDisk);
     expect(readFileSync(retainedBotsFile, "utf8")).toBe(originalBots);
-    evidence.push({ failedDelete: failure, before, afterFailure, diskUnchanged: true, conversationUnchanged: true });
 
     restoreBotsFile();
     expect(await api("DELETE", `/api/bots/${bot.id}`)).toEqual({ ok: true });
@@ -78,13 +72,10 @@ it("preserves conversations and scheduled work when deletion cannot save, then s
     const afterRetry = await schedules();
     expect(afterRetry.routines.some((item: any) => item.id === routine.id)).toBe(false);
     expect(afterRetry.webhooks.some((item: any) => item.id === webhook.id)).toBe(false);
-    evidence.push({ retryApplied: true, afterRetry, survivingGuest: guest.id });
   } finally {
     restoreBotsFile();
     await fixture.close();
-    const evidencePath = `${logPath}.bot-deletion-write-failure.json`;
-    writeFileSync(evidencePath, JSON.stringify(evidence, null, 2));
     expect(existsSync(dataDir)).toBe(false);
-    console.info(JSON.stringify({ evidencePath, logPath, fixtureRemoved: true }));
+    console.info(JSON.stringify({ logPath, fixtureRemoved: true }));
   }
 }, 60_000);

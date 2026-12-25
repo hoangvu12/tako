@@ -1,5 +1,4 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { runControlTako } from "../../scripts/control-tako.ts";
@@ -170,15 +169,4 @@ describe("a bot that moved to another Device leaves no copy behind", () => {
     expect(await post()).toBe(401);
   }, 240_000);
 
-  it("turns a copy an earlier version left behind into a moved-out entry when the server starts", async () => {
-    const gull = await newBot(deviceA, "Gull");
-    await deviceA.stop();
-    const file = join(deviceA.dataDir, "bots.json");
-    const bots = (JSON.parse(readFileSync(file, "utf8")) as Array<{ id: string }>)
-      .map((bot) => bot.id === gull.id ? { ...bot, hidden: true, movedTo: { team: { id: deviceB.id, name: "device-b" }, state: "moved", at: Date.now() } } : bot);
-    writeFileSync(file, JSON.stringify(bots));
-    await deviceA.start();
-    expect(await ownBot(deviceA, gull.id)).toBeUndefined();
-    expect(await api(deviceA, "POST", `/api/bots/${gull.id}/messages`, { text: "Still there?" }, OWN_ONLY)).toEqual({ status: 409, body: { error: "Gull lives on device-b now." } });
-  }, 240_000);
 });

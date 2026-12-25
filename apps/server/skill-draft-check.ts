@@ -5,8 +5,6 @@ export const DRAFT_BODY_MAX_LINES = 50;
 export const ASKED_BODY_MAX_CHARS = 6_000;
 export const ASKED_BODY_MAX_LINES = 100;
 export const DRAFT_DESCRIPTION_MAX = 200;
-const CODE_BLOCK_MAX_LINES = 25;
-const CODE_TOTAL_MAX_LINES = 40;
 
 export interface DraftNeighbour {
   name: string;
@@ -22,9 +20,6 @@ export interface DraftCheckInput {
 }
 
 export type DraftVerdict = { ok: true } | { ok: false; reason: string };
-
-const GENERIC_HEADING = /^#{1,6}\s*(?:overview|introduction|background|about(?: this skill)?|what is\b.*|conclusion|summary|key concepts|fundamentals|basics|best practices|general tips|tips and tricks|further reading|resources|glossary|why this matters)\s*:?\s*$/im;
-const TUTORIAL = /\b(?:in this (?:skill|guide|tutorial)|this (?:guide|tutorial) (?:will|covers|explains|shows)|let'?s (?:start|begin|dive)|step[- ]by[- ]step guide|for beginners|you will learn|(?:is|are) an? (?:popular|powerful|widely[- ]used|open[- ]source) (?:\w+ ){0,2}(?:library|framework|tool|language))\b/i;
 
 const STOP = new Set(("the and for with that this from into your their about when what how its are was were has have had not but all any can "
   + "will use uses using used each one more most other some such only own same than too very just also then them they you our out get "
@@ -44,21 +39,6 @@ function overlap(a: Set<string>, b: Set<string>): number {
 }
 
 const bodySize = (body: string) => ({ chars: body.trim().length, lines: body.split("\n").filter((line) => line.trim()).length });
-
-function codeLines(body: string): { longest: number; total: number } {
-  let longest = 0, total = 0, open = false, run = 0;
-  for (const line of body.split("\n")) {
-    if (/^\s*(?:```|~~~)/.test(line)) {
-      if (open) {
-        longest = Math.max(longest, run);
-        total += run;
-      }
-      open = !open;
-      run = 0;
-    } else if (open) run += 1;
-  }
-  return { longest, total };
-}
 
 export function sameWorkAs(name: string, description: string, skills: readonly DraftNeighbour[]): DraftNeighbour | null {
   const draft = draftWords(`${name.replace(/-/g, " ")} ${description}`);
@@ -81,14 +61,6 @@ export function checkSkillDraft(input: DraftCheckInput): DraftVerdict {
     if (twin) return fail(`the skill "${twin.name}" already covers this kind of work: update it with action="update" instead of creating another`);
   }
   if (parsed.description.length > DRAFT_DESCRIPTION_MAX) return fail(`the description is over ${DRAFT_DESCRIPTION_MAX} characters: say in one sentence when to use the skill`);
-  const heading = GENERIC_HEADING.exec(parsed.body);
-  if (heading) return fail(`"${heading[0].trim()}" is general background: drop it and keep only the rules and steps specific to this person or task`);
-  const tutorial = TUTORIAL.exec(parsed.body);
-  if (tutorial) return fail(`"${tutorial[0]}" reads as a tutorial: the model already knows the basics, keep only the non-obvious rules`);
-  const code = codeLines(parsed.body);
-  if (code.longest > CODE_BLOCK_MAX_LINES || code.total > CODE_TOTAL_MAX_LINES) {
-    return fail(`the code samples run ${code.total} lines: keep only the exact commands this task needs, not example code`);
-  }
   const size = bodySize(parsed.body);
   const before = input.action === "update" && input.previous ? parseSkillMd(input.previous) : null;
   const was = before && !("error" in before) ? bodySize(before.body) : { chars: 0, lines: 0 };

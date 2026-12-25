@@ -104,7 +104,7 @@ export function createAppLines({ store, language, notify }: AppLinesDeps) {
       store.appendMessage(threadId, row({ name: `notice: ${COMPUTER_TROUBLE[state](name)}`, ok: true }, { event: { kind: "computer", state, name } })),
 
     batch(threadId: string, line: BatchLine) {
-      if (line.kind === "paused") say(threadId, "recovery", translatedLine({ kind: "batch", done: line.done, total: line.total, until: line.until },
+      say(threadId, "recovery", translatedLine({ kind: "batch", done: line.done, total: line.total, until: line.until },
         language(threadId), "server.batch.paused", { progress: line.progress, minutes: line.minutes }));
     },
     reconnected: (threadId: string) => { store.appendMessage(threadId, row({ name: `recovery: ${serverLine(undefined, "server.reconnect.carryOn")}`, ok: true }, { event: { kind: "ai", state: "reconnected" } })); },

@@ -13,12 +13,11 @@ const noScans = { streamPorts: () => [], devToolsPorts: () => [] };
 describe("Tako's own listeners", () => {
   it("lists the default ports everywhere, and a server's edge, Caddy admin ports on servers", () => {
     const desktop = staticOwnPorts("desktop", {});
-    for (const port of [8799, 18799, 28799, 8800, 8810, 8811, 8812, 5199, 6080]) expect(desktop.has(port), String(port)).toBe(true);
+    for (const port of [8799, 18799, 28799, 8800, 8810, 8811, 5199, 6080]) expect(desktop.has(port), String(port)).toBe(true);
     for (const port of [8080, 2019, 8820, 8821]) expect(desktop.has(port), String(port)).toBe(false);
     const server = staticOwnPorts("server", { TAKO_PORT: "9100", TAKO_WEBHOOK_PORT: "9101", TAKO_COMPANION_PORT: "nope" });
     for (const port of [8080, 2019, 8810, 9100, 9101]) expect(server.has(port), String(port)).toBe(true);
     for (const port of [8820, 8821, 9800, 9801]) expect(server.has(port), String(port)).toBe(false);
-    expect(staticOwnPorts("cloud", {}).has(2019)).toBe(true);
   });
 
   it("includes every port this process listens on, the moment it listens", async () => {
@@ -97,9 +96,6 @@ describe("one gate per browser session", () => {
   it("applies the admin allow-list and the owner's local-sites switch only on a self-hosted server", () => {
     const allow = { allow: ["10.0.0.0/8"] };
     expect(egress(allow).rules().allowed("10.1.2.3", 80)).toBe(true);
-    const cloud = new BrowserEgress();
-    cloud.configure({ host: "cloud", config: () => allow, listeners: new OwnListeners("cloud", { env: {}, ...noScans }), ownership });
-    expect(cloud.rules().allowed("10.1.2.3", 80)).toBe(false);
     // On a server the switch is off unless the owner turned it on.
     expect(egress().rules().localNetwork).toBe(false);
     expect(egress({ localNetwork: true }).rules().localNetwork).toBe(true);

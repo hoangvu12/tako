@@ -1,5 +1,5 @@
 import { request } from "node:http";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
@@ -16,43 +16,29 @@ async function withFixture(mode: string, run: (helpers: {
   dump: () => Promise<Dump>;
   clearDump: () => void;
   url: string;
-  evidence: unknown[];
 }) => Promise<void>) {
   const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_MODE: mode });
-  const evidence: unknown[] = [{ fixture: fixture.info }];
   try {
     await run({
       url: fixture.info.url,
-      evidence,
       api: async (method, path, body, headers = {}) => {
         const response = await fetch(`${fixture.info.url}${path}`, {
           method, headers: { "content-type": "application/json", ...headers },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         });
-        const result = { status: response.status, body: await response.json() };
-        // Session responses contain bearer tokens; retain only their status.
-        evidence.push({ method, path, status: result.status, ...(path.startsWith("/api/auth/") ? {} : { body: result.body }) });
-        return result;
+        return { status: response.status, body: await response.json() };
       },
-      control: async (args) => {
-        const result = await runControlTako([...args, "--url", fixture.info.url]);
-        evidence.push({ command: args, result });
-        return result;
-      },
+      control: (args) => runControlTako([...args, "--url", fixture.info.url]),
       dump: async () => {
         await expect.poll(() => existsSync(fixture.fixtureDumpPath), { timeout: 15_000 }).toBe(true);
         const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")) as Dump;
-        evidence.push({ mounted: Object.keys(dump.mcpConfig.mcpServers), pid: dump.pid, system: dump.systemPrompt });
         return dump;
       },
       clearDump: () => rmSync(fixture.fixtureDumpPath, { force: true }),
     });
   } finally {
     await fixture.close();
-    const evidencePath = `${fixture.info.logPath}.mcp-selection.json`;
-    writeFileSync(evidencePath, JSON.stringify(evidence, null, 2));
     expect(existsSync(fixture.info.dataDir)).toBe(false);
-    console.info(JSON.stringify({ ...fixture.info, evidencePath, fixtureRemoved: true, exitCode: fixture.child.exitCode }));
   }
 }
 
@@ -101,7 +87,7 @@ it("imports atomically and mounts the selected MCP servers in fresh sessions", a
 }, 90_000);
 
 it("validates MCP grants, refuses live changes and client sessions, and rechecks delayed imports after revocation", async () => {
-  await withFixture("hang", async ({ api, control, dump, url, evidence }) => {
+  await withFixture("hang", async ({ api, control, dump, url }) => {
     const { bot } = await control(["new-bot", "--name", "Working fixture"]) as { bot: Bot };
     const { bot: idle } = await control(["new-bot", "--name", "Idle fixture"]) as { bot: Bot };
     for (const mcpServers of ["notes", [""], ["bad.name"], ["agents"], [1], Array.from({ length: 21 }, (_, i) => `server-${i}`)]) {
@@ -147,7 +133,6 @@ it("validates MCP grants, refuses live changes and client sessions, and rechecks
       finishBody();
     }
     const lateStatus = await lateResponse;
-    evidence.push({ method: "POST", path: "/api/mcp/servers/import", status: lateStatus, revokedDuringBody: true });
     expect(lateStatus).toBe(401);
     expect((await api("GET", "/api/mcp/servers")).body.servers).toEqual([]);
   });

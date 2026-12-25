@@ -7,7 +7,7 @@ import {
 } from "./model-providers.ts";
 
 const def = (id: string) => modelProvider(id)!;
-const snapshot = () => new ModelCatalogStore({ dataDir: "/nonexistent", fetchDisabled: true, openCodeCachePath: null, log: () => {} }).get();
+const snapshot = () => new ModelCatalogStore({ dataDir: "/nonexistent", env: { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1" }, openCodeCachePath: null, log: () => {} }).get();
 
 describe("the bundled catalog", () => {
   const catalog = snapshot();

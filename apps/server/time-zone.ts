@@ -28,7 +28,7 @@ const sameZone = (one: string, other: string) => {
 
 const savedSchema = z.object({
   timeZone: z.string().refine((zone) => knownTimeZone(zone) !== null),
-  usedAt: z.number().default(0),
+  usedAt: z.number(),
 }).nullable();
 type Saved = z.infer<typeof savedSchema>;
 

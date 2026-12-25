@@ -12,7 +12,6 @@ export interface WaitHostDeps {
   notify(notification: Notification | null): void;
   busyElsewhere(botId: string): boolean | "not known" | undefined;
   enqueue(input: Parameters<RoutineManager["enqueueWebhook"]>[0]): { id: string };
-  now?: () => number;
 }
 
 type CardStore = Pick<Store, "messagesFor" | "patchMessage">;
@@ -37,7 +36,6 @@ export function cancelWaitFromCard(
 
 export function createWaitHost(deps: WaitHostDeps): Pick<WaitManagerOptions, "sourceAlive" | "onItsWayElsewhere" | "botBusy" | "post" | "followUp" | "showCard" | "settleCard"> {
   const { store } = deps;
-  const now = deps.now ?? Date.now;
   return {
     sourceAlive: (botId, threadId) => store.bot(botId) !== null && deps.directChat(botId, threadId),
     onItsWayElsewhere: (botId) => store.bot(botId)?.movedTo !== undefined,
@@ -65,7 +63,7 @@ export function createWaitHost(deps: WaitHostDeps): Pick<WaitManagerOptions, "so
         botId: wait.botId,
         runOn: "here",
         deliveryId: wait.id,
-        receivedAt: now(),
+        receivedAt: Date.now(),
         eventSource: "wait",
         resultsThreadId: wait.threadId,
       });

@@ -207,6 +207,19 @@ export function parseAntigravityCliUsage(body: unknown): PlanWindows | null {
   return { plan: null, fiveHour: main.fiveHour ?? closedWindow(), weekly: main.weekly ?? closedWindow(), extra: [], models };
 }
 
+function addCursorModels(models: PlanModelUsage[], plan: Record<string, unknown>, label: string, resetsAt: string | null): void {
+  const auto = numericValue(plan.autoPercentUsed);
+  const api = numericValue(plan.apiPercentUsed);
+  if (auto == null || api == null || auto + api <= 0) return;
+  addModelWindow(models, "Cursor models", extraLine(label, openWindow(auto, resetsAt)));
+  addModelWindow(models, "Other models", extraLine(label, openWindow(api, resetsAt)));
+}
+
+function addOnDemand(extra: PlanExtra[], used: number, limit: number, resetsAt: string | null): void {
+  const line = budgetLine("On-demand", { usedMinor: Math.max(0, Math.round(used)), limitMinor: Math.round(limit), currency: "USD", exponent: 2 });
+  if (line) extra.push({ ...line, resetsAt });
+}
+
 export function parseCursorUsage(
   usageBody: unknown,
   planInfoBody?: unknown,
@@ -243,13 +256,7 @@ export function parseCursorUsage(
       if (isWeekly) weekly = includedWindow;
       else extra.push(extraLine("Monthly", includedWindow));
     }
-    const auto = numericValue(planUsage.autoPercentUsed);
-    const api = numericValue(planUsage.apiPercentUsed);
-    if (auto != null && api != null && auto + api > 0) {
-      const label = isWeekly ? "Weekly" : "Monthly";
-      addModelWindow(models, "Cursor models", extraLine(label, openWindow(auto, includedReset)));
-      addModelWindow(models, "Other models", extraLine(label, openWindow(api, includedReset)));
-    }
+    addCursorModels(models, planUsage, isWeekly ? "Weekly" : "Monthly", includedReset);
   }
 
   const onDemand = asRecord(usage.spendLimitUsage);
@@ -265,13 +272,7 @@ export function parseCursorUsage(
         ? { limit: pooledLimit, used: pooledUsed ?? totalSpend ?? 0 }
         : null;
     if (scope) {
-      const line = budgetLine("On-demand", {
-        usedMinor: Math.max(0, Math.round(scope.used)),
-        limitMinor: Math.round(scope.limit),
-        currency: "USD",
-        exponent: 2,
-      });
-      if (line) extra.push({ ...line, resetsAt: cycleEnd });
+      addOnDemand(extra, scope.used, scope.limit, cycleEnd);
     }
   }
 
@@ -294,12 +295,7 @@ export function parseCursorDashboardUsage(summaryBody: unknown, requestsBody: un
       hasMonthly = true;
       extra.push(extraLine("Monthly", openWindow(total, end)));
     }
-    const auto = numericValue(plan.autoPercentUsed);
-    const api = numericValue(plan.apiPercentUsed);
-    if (auto != null && api != null && auto + api > 0) {
-      addModelWindow(models, "Cursor models", extraLine("Monthly", openWindow(auto, end)));
-      addModelWindow(models, "Other models", extraLine("Monthly", openWindow(api, end)));
-    }
+    addCursorModels(models, plan, "Monthly", end);
   }
 
   const gpt4 = asRecord(requests?.["gpt-4"]);
@@ -324,13 +320,7 @@ export function parseCursorDashboardUsage(summaryBody: unknown, requestsBody: un
     const usedRaw = numericValue(candidate.used);
     const remaining = numericValue(candidate.remaining);
     const used = usedRaw != null && usedRaw > 0 ? usedRaw : Math.max(0, limit - (remaining ?? limit));
-    const line = budgetLine("On-demand", {
-      usedMinor: Math.max(0, Math.round(used)),
-      limitMinor: Math.round(limit),
-      currency: "USD",
-      exponent: 2,
-    });
-    if (line) extra.push({ ...line, resetsAt: end });
+    addOnDemand(extra, used, limit, end);
     break;
   }
 

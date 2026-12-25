@@ -13,7 +13,6 @@ const PROFILE_ID = /^[a-z0-9_-]{1,40}$/;
 const PROFILE_PARTITION_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const MAX_PENDING = 512;
-const missingFileErrorSchema = z.looseObject({ code: z.literal("ENOENT") });
 
 const browserCleanupTargetSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -124,12 +123,6 @@ type Waiter = {
   timer: ReturnType<typeof setTimeout>;
 };
 
-function validTarget(kind: BrowserCleanupKind, id: string, partitionId: string): boolean {
-  return kind === "bot"
-    ? BOT_ID.test(id)
-    : PROFILE_ID.test(id) && id !== "guest" && PROFILE_PARTITION_ID.test(partitionId) && partitionId !== "guest";
-}
-
 
 export class BrowserCleanupCoordinator {
   readonly #file: string;
@@ -168,7 +161,7 @@ export class BrowserCleanupCoordinator {
       for (const request of journal.data) this.#pending.set(request.requestId, request);
     } catch (caught) {
       // Only a missing journal is empty; replacing any unreadable state could resurrect a deleted login partition.
-      if (missingFileErrorSchema.safeParse(caught).success) return;
+      if ((caught as NodeJS.ErrnoException).code === "ENOENT") return;
       const error = caught instanceof Error ? caught : new Error(String(caught));
       this.#loadFailure = unavailableJournalError(error);
     }
@@ -185,13 +178,12 @@ export class BrowserCleanupCoordinator {
 
   prepare(kind: BrowserCleanupKind, id: string, partitionId = id): BrowserCleanupRequest {
     this.#assertHealthy();
-    if (!validTarget(kind, id, partitionId)) throw new Error(`invalid browser ${kind} cleanup target`);
+    const parsed = browserCleanupTargetSchema.safeParse({ requestId: randomUUID(), kind, id, ...(kind === "bot" ? {} : { partitionId }), phase: "prepared" });
+    if (!parsed.success) throw new Error(`invalid browser ${kind} cleanup target`);
     const existing = [...this.#pending.values()].find((request) => request.kind === kind && request.id === id);
     if (existing) return existing;
     if (this.#pending.size >= MAX_PENDING) throw new Error("too many pending browser data cleanups");
-    const request: BrowserCleanupRequest = kind === "bot"
-      ? { requestId: randomUUID(), kind, id, phase: "prepared" }
-      : { requestId: randomUUID(), kind, id, partitionId, phase: "prepared" };
+    const request = parsed.data;
     this.#pending.set(request.requestId, request);
     try {
       this.#save();
@@ -205,7 +197,7 @@ export class BrowserCleanupCoordinator {
   commit(request: BrowserCleanupRequest): BrowserCleanupRequest {
     this.#assertHealthy();
     const current = this.#pending.get(request.requestId);
-    if (!current || current.kind !== request.kind || current.id !== request.id) {
+    if (!current) {
       throw new Error("unknown browser cleanup request");
     }
     if (current.phase === "committed") return current;
@@ -308,7 +300,7 @@ export class BrowserCleanupCoordinator {
         this.#waiters.delete(request.requestId);
         resolve(false);
       }, this.#timeoutMs);
-      timer.unref?.();
+      timer.unref();
       this.#waiters.set(request.requestId, { resolve, timer });
     });
     const sent = this.#send({
@@ -357,7 +349,7 @@ export class BrowserCleanupCoordinator {
         if (!ok && this.#pending.has(request.requestId)) this.#schedule(request, attempt + 1);
       });
     }, delay);
-    timer.unref?.();
+    timer.unref();
     this.#retryTimers.set(request.requestId, timer);
   }
 
@@ -373,7 +365,7 @@ export class BrowserCleanupCoordinator {
 }
 
 /** Defaults for config.json's browserEngine.idleTimeoutMinutes (1-60); agent-browser's own backstop closes an idle daemon after an hour. */
-export const DEFAULT_BROWSER_IDLE_MINUTES = 40;
+const DEFAULT_BROWSER_IDLE_MINUTES = 40;
 
 export function browserIdleMs(cfg: { browserEngine?: { idleTimeoutMinutes?: number } }): number {
   return (cfg.browserEngine?.idleTimeoutMinutes ?? DEFAULT_BROWSER_IDLE_MINUTES) * 60_000;
@@ -393,7 +385,6 @@ export class BrowserSweep {
   readonly #live: (session: string) => boolean;
   readonly #held: (session: string) => boolean;
   readonly #closeIdle: (session: string) => Promise<boolean>;
-  readonly #intervalMs: number;
   readonly #warned = new Set<string>();
   #timer: ReturnType<typeof setInterval> | undefined;
   #pass: Promise<void> | undefined;
@@ -405,20 +396,18 @@ export class BrowserSweep {
     live: (session: string) => boolean;
     held: (session: string) => boolean;
     closeIdle: (session: string) => Promise<boolean>;
-    intervalMs?: number;
   }) {
     this.#engine = options.engine;
     this.#owns = options.owns;
     this.#live = options.live;
     this.#held = options.held;
     this.#closeIdle = options.closeIdle;
-    this.#intervalMs = options.intervalMs ?? 60_000;
   }
 
   start(): this {
     void this.sweep(true);
-    this.#timer = setInterval(() => void this.sweep(), this.#intervalMs);
-    this.#timer.unref?.();
+    this.#timer = setInterval(() => void this.sweep(), 60_000);
+    this.#timer.unref();
     return this;
   }
 

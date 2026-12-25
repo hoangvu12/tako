@@ -159,7 +159,6 @@ it("denies a never-list command a grant would have allowed at a saved command, l
     expect(await decision(atFull.id)).toEqual([]);
     expect(await notices(bot.threadId)).toHaveLength(1);
     await stop(bot);
-    console.info(`Safety floor real-server verification passed; isolated log: ${logPath}`);
   } finally {
     stream?.close();
     for (const socket of sockets) socket.destroy();

@@ -30,8 +30,6 @@ export interface ModelProviderRouteDeps {
   sealer: CardSealer;
   fetch?: typeof fetch;
   /** How long the local-server probe is reused. */
-  probeTtlMs?: number;
-  now?: () => number;
 }
 
 const fieldsSchema = z.object({
@@ -59,7 +57,7 @@ function publicProvider(def: ModelProviderDef) {
   return shown;
 }
 
-export function keyName(def: ModelProviderDef, given: string | undefined, instances: InstanceConfigMap): string {
+function keyName(def: ModelProviderDef, given: string | undefined, instances: InstanceConfigMap): string {
   const named = given?.trim().slice(0, 80);
   if (named) return named;
   if (def.section === "custom" || def.local) return def.label;
@@ -179,11 +177,10 @@ export function createModelProviderRoutes(deps: ModelProviderRouteDeps): ModelPr
     }
   }
 
-  const now = deps.now ?? Date.now;
   let probe: { at: number; running: Promise<Set<string>> } | undefined;
   const running = () => {
-    if (!probe || now() - probe.at > (deps.probeTtlMs ?? 30_000)) {
-      probe = { at: now(), running: probeLocalProviders(deps.fetch) };
+    if (!probe || Date.now() - probe.at > 30_000) {
+      probe = { at: Date.now(), running: probeLocalProviders(deps.fetch) };
     }
     return probe.running;
   };

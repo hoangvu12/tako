@@ -1,4 +1,4 @@
-import { BOT_PACKAGE_MAX_SKILLS } from "./bot-package.ts";
+import { PACKAGE_V1_MAX_SKILLS } from "../../packages/shared/package-format.ts";
 import type { AppSkillsHost } from "./host/app-skills.ts";
 import type { ExportablePackageSkill } from "./package-export.ts";
 import { isSkillName } from "../../packages/shared/skill-md.ts";
@@ -17,7 +17,7 @@ export function skillExport(host: Pick<AppSkillsHost, "listBotSkills" | "readBot
     }
     const names = [...value] as string[];
     if (new Set(names).size !== names.length) return { ok: false, error: "skillIds must not contain duplicates" };
-    if (names.length > BOT_PACKAGE_MAX_SKILLS) return { ok: false, error: `skillIds must contain at most ${BOT_PACKAGE_MAX_SKILLS} names` };
+    if (names.length > PACKAGE_V1_MAX_SKILLS) return { ok: false, error: `skillIds must contain at most ${PACKAGE_V1_MAX_SKILLS} names` };
     const available = new Set(bots.flatMap((bot) => listBotSkills(bot).map((skill) => skill.name)));
     const unknown = names.find((name) => !available.has(name));
     if (unknown) return { ok: false, error: `None of these bots has the skill "${unknown}" on` };

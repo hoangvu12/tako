@@ -41,13 +41,8 @@ export function scriptInstallerOf(install: EngineInstall | undefined, platform: 
 export interface ScriptInstallOptions {
   cli?: string;
   timeoutMs?: number;
-  env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
-  /** How long the first start of the installed CLI may take (Windows only). */
-  warmUpTimeoutMs?: number;
   platform?: NodeJS.Platform;
-  /** For tests: the program that runs the saved script. */
-  shellCommand?: (installer: ScriptInstaller, file: string) => { command: string; args: string[] };
 }
 
 const running = new Map<string, Promise<void>>();
@@ -85,7 +80,7 @@ async function installOnce(installer: ScriptInstaller, options: ScriptInstallOpt
   const dir = mkdtempSync(join(tmpdir(), "tako-install-"));
   const file = join(dir, installer.shell === "powershell" ? "install.ps1" : "install.sh");
   const env: NodeJS.ProcessEnv = {
-    ...(options.env ?? process.env),
+    ...process.env,
     PATH: augmentedPath(),
     NO_COLOR: "1",
     CI: "1",
@@ -94,7 +89,7 @@ async function installOnce(installer: ScriptInstaller, options: ScriptInstallOpt
   stripWorkspaceCredentialEnv(env as Record<string, string | undefined>);
   try {
     writeFileSync(file, script, { mode: 0o700 });
-    const { command, args } = (options.shellCommand ?? defaultShell)(installer, file);
+    const { command, args } = defaultShell(installer, file);
     const result = await runScript(command, args, env, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     if (result.code !== 0) throw new Error(`The installer stopped before it finished.${tail(result.output)}`);
   } finally {
@@ -105,18 +100,18 @@ async function installOnce(installer: ScriptInstaller, options: ScriptInstallOpt
   if (findCliCandidates(options.cli).length === 0) {
     throw new Error(`The installer finished, but \`${options.cli}\` was not found afterwards.`);
   }
-  if ((options.platform ?? process.platform) === "win32") await warmUp(options.cli, env, options.warmUpTimeoutMs ?? WARM_UP_TIMEOUT_MS);
+  if ((options.platform ?? process.platform) === "win32") await warmUp(options.cli, env);
 }
 
 /** On Windows a freshly installed CLI's first start (antivirus scanning the new files) is the slow one; taking it here, inside
  * the install, keeps the status read after it within its usual window. Its outcome is the status read's to report. */
-function warmUp(cli: string, env: NodeJS.ProcessEnv, timeoutMs: number): Promise<void> {
+function warmUp(cli: string, env: NodeJS.ProcessEnv): Promise<void> {
   return new Promise((resolveWarm) => {
-    execCli(cli, ["--version"], { env: { ...env, PATH: augmentedPath() }, timeout: timeoutMs, killSignal: "SIGKILL", maxBuffer: MAX_OUTPUT }, () => resolveWarm());
+    execCli(cli, ["--version"], { env: { ...env, PATH: augmentedPath() }, timeout: WARM_UP_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: MAX_OUTPUT }, () => resolveWarm());
   });
 }
 
-function tail(output: string): string {
+export function tail(output: string): string {
   const clean = stripVTControlCharacters(output).trim();
   if (!clean) return "";
   return `\n${clean.split(/\r?\n/).filter((line) => line.trim()).slice(-6).join("\n").slice(-600)}`;

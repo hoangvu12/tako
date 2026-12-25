@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { resolveProxy } from "../proxy-paths.ts";
 import { BOT_WORK_ENV } from "../procs.ts";
+import { shellQuote } from "../vps-ssh.ts";
 import { JobRefusal, type JobProcess, type JobRecord } from "./supervisor.ts";
 
 export const JOB_NOTIFY_PATH = "/api/internal/jobs/notify";
@@ -29,8 +30,6 @@ export interface LaunchDeps {
   dataDir: string;
   port: number;
   secret(label: string, botId: string): Promise<string | null>;
-  env?: NodeJS.ProcessEnv;
-  execPath?: string;
 }
 
 export function jobPath(bin: string, serverPath: string | undefined): string {
@@ -38,8 +37,6 @@ export function jobPath(bin: string, serverPath: string | undefined): string {
   for (const system of ["/usr/local/bin", "/usr/bin", "/bin"]) if (!parts.includes(system)) parts.push(system);
   return parts.join(":");
 }
-
-const shellQuote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
 
 export function jobsFolder(dataDir: string, botId: string): string {
   return join(dataDir, "workspaces", botId, ".jobs");
@@ -66,20 +63,18 @@ export function bringStateAlong(dataDir: string, jobs: readonly Pick<JobRecord, 
   }
 }
 
-export function nodeScriptCommand(script: string, execPath = process.execPath): string {
-  return `${shellQuote(execPath)} ${shellQuote(script)}`;
+export function nodeScriptCommand(script: string): string {
+  return `${shellQuote(process.execPath)} ${shellQuote(script)}`;
 }
 
 export function createJobLauncher(deps: LaunchDeps) {
-  const env = deps.env ?? process.env;
-  const execPath = deps.execPath ?? process.execPath;
   return async (job: JobRecord, token: string): Promise<{ process: JobProcess; secrets: string[] }> => {
     if (process.platform === "win32") throw new JobRefusal("Background jobs need a Mac or Linux computer; this one runs Windows.");
     if (!existsSync(job.cwd)) throw new JobRefusal(`The job's folder ${job.cwd} is gone.`);
     const folder = jobsFolder(deps.dataDir, job.botId), bin = join(folder, "bin"), home = join(folder, "home"), state = stateFolder(deps.dataDir, job.botId, labelSlug(job.label));
     for (const dir of [bin, home, state]) mkdirSync(dir, { recursive: true, mode: 0o700 });
     const notify = join(bin, "tako-notify");
-    writeFileSync(notify, `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec ${shellQuote(execPath)} ${shellQuote(NOTIFY_SCRIPT)} "$@"\n`, { mode: 0o755 });
+    writeFileSync(notify, `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec ${shellQuote(process.execPath)} ${shellQuote(NOTIFY_SCRIPT)} "$@"\n`, { mode: 0o755 });
     chmodSync(notify, 0o755);
 
     const secrets: Record<string, string> = {};
@@ -89,19 +84,18 @@ export function createJobLauncher(deps: LaunchDeps) {
       secrets[name] = value;
     }
     const base: Record<string, string> = {};
-    for (const name of BASE_NAMES) if (env[name]) base[name] = env[name]!;
+    for (const name of BASE_NAMES) if (process.env[name]) base[name] = process.env[name]!;
     const childEnv: Record<string, string> = {
       ...base, ...job.env, ...secrets, ...BOT_WORK_ENV,
-      PATH: jobPath(bin, env.PATH),
+      PATH: jobPath(bin, process.env.PATH),
       PYTHONUNBUFFERED: "1",
       ELECTRON_RUN_AS_NODE: "1",
-      TAKO_JOB_ID: job.id,
       TAKO_JOB_DIR: state,
       TAKO_JOB_TOKEN: token,
       TAKO_JOB_NOTIFY_URL: `http://127.0.0.1:${deps.port}${JOB_NOTIFY_PATH}`,
     };
     const child = spawn(existsSync("/usr/bin/nice") ? "/usr/bin/nice" : "nice", ["-n", "10", "sh", "-c", job.command],
-      { cwd: job.cwd, env: { ...childEnv, HOME: env.HOME ?? home }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+      { cwd: job.cwd, env: { ...childEnv, HOME: process.env.HOME ?? home }, stdio: ["ignore", "pipe", "pipe"], detached: true });
     return { process: child, secrets: Object.values(secrets) };
   };
 }

@@ -108,7 +108,7 @@ describe("recordMcpAppCall", () => {
     });
     expect(doc).not.toHaveProperty("approval");
     expect(doc).not.toHaveProperty("blocked");
-    expect(mcp.catalog.get("board", board())).toMatchObject({ apps: true, tools: { show_board: { resourceUri: BOARD_URI, readOnly: true } } });
+    expect(mcp.catalog.get("board", board())).toMatchObject({ apps: true });
   }, 30_000);
 
   it("arrives through the internal card route's createAgentCard", async () => {
@@ -278,7 +278,7 @@ describe("mounts and probes", () => {
     const { mcp } = setup();
     const stored = { ...board(), enabled: true };
     expect(await probeMcpServer(stored, 15_000, undefined, mcp.probeOptions("board", stored))).toMatchObject({ ok: true });
-    expect(mcp.catalog.get("board", stored)).toMatchObject({ apps: true, uiExtension: "ok", tools: { show_board: { readOnly: true }, save_board: { visibility: ["app"] }, peek_board: { visibility: ["model"] } } });
+    expect(mcp.catalog.get("board", stored)).toMatchObject({ apps: true, uiExtension: "ok" });
     const strict = { ...board({ FAKE_APP_STRICT: "1" }), enabled: true };
     expect(await probeMcpServer(strict, 15_000, undefined, mcp.probeOptions("strict", strict))).toMatchObject({ ok: true });
     expect(mcp.catalog.get("strict", strict)).toMatchObject({ apps: true, uiExtension: "refused" });

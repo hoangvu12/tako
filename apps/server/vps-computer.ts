@@ -11,13 +11,13 @@ import { spawn } from "node:child_process";
 import type { Readable } from "node:stream";
 
 import { wholeScreenshot } from "./container-computer.ts";
-import { raisePidsLimit } from "./container-limits.ts";
 import { forceStopContainer, type DockerCall } from "./vps-container-health.ts";
 import { admitVpsDesktop, desktopUpdateArgs, type VpsDesktopLimits } from "./vps-capacity.ts";
 import {
-  BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, botDesktopIsHardened, botDesktopLabelsMatch, botDesktopMountsAreSafe, botDesktopNetworkIsPrivate,
+  botDesktopIsHardened, botDesktopLabelsMatch, botDesktopMountsAreSafe, botDesktopNetworkIsPrivate,
   containerBotDesktopMode, fetchBotDesktopImage, provisionBotDesktop, type BotDesktopProgress, type DockerHostConfig,
 } from "./bot-desktop.ts";
+import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL } from "../../packages/shared/bot-desktop.ts";
 import { DATA_DIR, isValidSshAlias, vpsSshAlias, type AppConfig } from "./config.ts";
 import { augmentedPath } from "./env-path.ts";
 import { sshForConnection, sshHostOf, vpsDockerCommand } from "./vps-ssh.ts"; import { awaitsFirstStart, prepareHostForDesktop } from "./computer-hosts.ts";
@@ -40,7 +40,6 @@ function vpsEnvironmentId(): string {
 }
 const COMMAND_TIMEOUT_KILL_GRACE_MS = REMOTE_EXEC_TEARDOWN_MS + 1_000;
 
-const CONTAINER_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/;
 const CONTAINER_ID = /^[a-f0-9]{12,64}$/i;
 const FULL_CONTAINER_ID = /^[a-f0-9]{64}$/i;
 const IMAGE_ID = /^sha256:[a-f0-9]{64}$/i;
@@ -303,13 +302,11 @@ async function computeVpsComputerStatus(
     try {
       const inspected = JSON.parse((await inspect(["image", "inspect", status.image_ref])).stdout) as Array<{
         Id?: string;
-        id?: string;
         Config?: { Labels?: Record<string, string> };
-        config?: { Labels?: Record<string, string>; labels?: Record<string, string> };
       }>;
       const image = inspected[0];
-      const labels = image?.Config?.Labels ?? image?.config?.Labels ?? image?.config?.labels;
-      const imageId = image?.Id ?? image?.id;
+      const labels = image?.Config?.Labels;
+      const imageId = image?.Id;
       inspectedImageId = imageId && IMAGE_ID.test(imageId) ? imageId : null;
       status.image_id = inspectedImageId;
       status.image = Boolean(inspectedImageId) && botDesktopLabelsMatch(labels);
@@ -341,7 +338,6 @@ async function computeVpsComputerStatus(
         PublishAllPorts?: boolean;
       };
       Id?: string;
-      id?: string;
       Image?: string;
       NetworkSettings?: { Networks?: Record<string, { IPAddress?: string }> | null };
       Mounts?: unknown;
@@ -350,7 +346,7 @@ async function computeVpsComputerStatus(
     const detail = inspected[0];
     const labels = detail?.Config?.Labels;
     status.keepsFiles = Boolean(labels?.[BOT_DESKTOP_LABEL]);
-    const containerId = detail?.Id ?? detail?.id;
+    const containerId = detail?.Id;
     status.container_id = containerId && CONTAINER_ID.test(containerId) ? containerId : null;
     status.container = detail?.State?.Running ? "running" : "stopped";
     const startedAt = vpsContainerStartedAt(detail?.State?.StartedAt);
@@ -368,7 +364,6 @@ async function computeVpsComputerStatus(
       labels?.[VPS_MANAGED_LABEL] === "1" &&
       labels?.[VPS_CONTAINER_LABEL] === status.container_name &&
       (environmentLabel === undefined || environmentLabel === vpsEnvironmentId());
-    if (status.managed && status.imageMatches && status.container_id) raisePidsLimit(status.container_id, detail?.HostConfig?.PidsLimit, run);
     const networks = detail?.NetworkSettings?.Networks;
     status.network = botDesktopNetworkIsPrivate(detail?.HostConfig, networks) ? "private" : "unsafe";
     status.mounts = botDesktopMountsAreSafe(status.container_name, detail ?? {}) ? "none" : "unsafe";
@@ -475,11 +470,12 @@ const VPS_INVENTORY_STATES = new Set<ManagedVpsInventoryInstance["state"]>([
 
 type ManagedVpsAliasScan = Pick<ManagedVpsInventory, "available" | "problem" | "instances"> & { containerIds: Map<string, string> };
 
+function errorLine(error: unknown): string {
+  return (error instanceof Error ? error.message : String(error)).replace(/[\r\n\t]+/g, " ").trim().slice(0, 200);
+}
+
 function inventoryFailure(alias: string, error: unknown): ManagedVpsAliasScan {
-  const detail = (error instanceof Error ? error.message : String(error))
-    .replace(/[\r\n\t]+/g, " ")
-    .trim()
-    .slice(0, 200);
+  const detail = errorLine(error);
   return {
     available: false,
     problem: `Docker over SSH could not list managed computers on ${alias}${detail ? `: ${detail}` : ""}`,
@@ -778,10 +774,7 @@ export async function removeManagedVpsComputer(
       });
     } catch (error) {
       invalidateVpsStatus(key);
-      const detail = (error instanceof Error ? error.message : String(error))
-        .replace(/[\r\n\t]+/g, " ")
-        .trim()
-        .slice(0, 200);
+      const detail = errorLine(error);
       throw Object.assign(
         new Error(`The VPS refused to remove this computer${detail ? `: ${detail}` : ""}`),
         { status: 502 },
@@ -1157,10 +1150,7 @@ export async function vpsComputerScreenshot(
       if (cacheable) statusCache.delete(key);
       throw Object.assign(new Error(status.problem ?? "The VPS computer is not ready"), { status: 409 });
     }
-    const containerRef = status.container_id ?? status.container_name;
-    if (!CONTAINER_ID.test(containerRef) && !CONTAINER_NAME.test(containerRef)) {
-      throw Object.assign(new Error("the VPS container reference is malformed"), { status: 409 });
-    }
+    const containerRef = status.container_id!;
     requireLiveScreen(botId, screen);
     let frame: VpsScreenshot;
     try {

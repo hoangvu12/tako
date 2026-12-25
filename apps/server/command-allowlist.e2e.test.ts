@@ -153,7 +153,6 @@ it("remembers real permission requests, scopes and revokes grants, and preserves
     expect(await restored.reply).toMatchObject({ id: restored.id, behavior: "allow" });
     expect(await card(bot.threadId, restored.id)).toBeUndefined();
     await stop(bot);
-    console.info(`Command allowlist real-server verification passed; isolated log: ${logPath}`);
   } finally {
     for (const socket of sockets) socket.destroy();
     await waitForExit(restarted, { signal: "SIGTERM" });

@@ -9,9 +9,10 @@ export async function fetchSealKey(baseUrl: string, headers: Record<string, stri
 }
 
 /** `patch` with its secrets moved into `sealed` + `sealedPaths`; a patch with none comes back as is. */
-export async function sealConfigPatch(patch: Record<string, unknown>, key: CardSealKey): Promise<Record<string, unknown>> {
+export async function sealedConfigBody(baseUrl: string, patch: Record<string, unknown>, headers: Record<string, string> = {}): Promise<Record<string, unknown>> {
   const secrets = configSecrets(patch);
   if (!secrets.size) return patch;
+  const key = await fetchSealKey(baseUrl, headers);
   const paths = [...secrets.keys()].sort();
   const rest = structuredClone(patch);
   for (const path of paths) {
@@ -21,9 +22,4 @@ export async function sealConfigPatch(patch: Record<string, unknown>, key: CardS
   }
   const sealed = await sealValues(Object.fromEntries(secrets), key, "config", paths);
   return { ...rest, sealed, sealedPaths: paths };
-}
-
-export async function sealedConfigBody(baseUrl: string, patch: Record<string, unknown>, headers: Record<string, string> = {}): Promise<Record<string, unknown>> {
-  if (!configSecrets(patch).size) return patch;
-  return sealConfigPatch(patch, await fetchSealKey(baseUrl, headers));
 }

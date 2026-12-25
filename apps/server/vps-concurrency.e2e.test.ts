@@ -29,7 +29,6 @@ async function harness(options: Parameters<typeof createTeamVpsFixture>[0] = {})
   let fixture: VerificationServer;
   try { fixture = await launchVerificationServer({ TAKO_VPS_MAX_DESKTOPS: "20" }, undefined, vps.localVm); }
   catch (error) { await vps.close(); throw error; }
-  const evidence: Array<Record<string, unknown>> = [];
   const pids = new Set<number>();
   const dockerPids = new Set<number>();
   const sshPids = new Set<number>();
@@ -40,7 +39,6 @@ async function harness(options: Parameters<typeof createTeamVpsFixture>[0] = {})
       ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(15_000),
     });
     const result = { status: response.status, body: await response.json() as any };
-    if (method !== "GET") evidence.push({ method, path, status: response.status });
     return result;
   };
   const wrapper = join(fixture.info.dataDir, "thread-gated.mjs");
@@ -80,23 +78,21 @@ async function harness(options: Parameters<typeof createTeamVpsFixture>[0] = {})
     expect((await api("POST", `/api/bots/${botId}/interrupt`, { threadId })).status).toBe(200);
     await idle(botId, threadId);
   };
-  return { fixture, vps, api, dump, launched, release, tasks, idle, stop, evidence,
+  return { fixture, vps, api, dump, launched, release, tasks, idle, stop,
     async close() {
       if (existsSync(`${vps.hold}.started`)) dockerPids.add(Number(readFileSync(`${vps.hold}.started`, "utf8")));
       for (const line of readFileSync(vps.sshCalls, "utf8").trim().split("\n").filter(Boolean)) sshPids.add(JSON.parse(line).pid);
       rmSync(vps.hold, { force: true });
       for (const name of readdirSync(fixture.info.dataDir).filter(name => name.endsWith(".dump.json"))) dump(name.slice(0, -10));
-      const evidencePath = `${fixture.info.logPath}.concurrency.json`;
       try {
         await fixture.close();
         for (const pid of [...pids, ...dockerPids, ...sshPids]) {
           await expect.poll(() => { try { process.kill(pid, 0); return true; } catch { return false; } }, { timeout: 6_000, interval: 50 }).toBe(false);
         }
         expect(existsSync(fixture.info.dataDir), leftFiles(fixture.info.dataDir)).toBe(false);
-        writeFileSync(evidencePath, JSON.stringify({ passedCleanup: true, actions: evidence, observedEngineProcesses: pids.size, observedBlockedDockerProcesses: dockerPids.size, observedSshProcesses: sshPids.size }, null, 2));
       } finally {
         await vps.close();
-        console.info(JSON.stringify({ fixture: fixture.info.url, evidencePath, serverLog: fixture.info.logPath }));
+        console.info(JSON.stringify({ fixture: fixture.info.url, serverLog: fixture.info.logPath }));
       }
     },
   };
@@ -156,14 +152,13 @@ it.skipIf(process.platform === "win32")("leaves ordinary Auto chats off Docker, 
   const h = await harness();
   try {
     expect((await h.api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: false } })).status).toBe(200);
-    const before = 0;
     const first = (await h.api("POST", "/api/bots", { name: "Shared first" })).body.bot;
     const second = (await h.api("POST", "/api/bots", { name: "Shared second" })).body.bot;
     const third = (await h.api("POST", "/api/bots", { name: "Shared third" })).body.bot;
     const bots = [first, second, third];
     for (const bot of bots) expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: `Ordinary greeting for ${bot.name}` })).status).toBe(202);
     const initial = await Promise.all(bots.map(bot => h.launched(bot.threadId)));
-    expect(readFileSync(h.vps.calls, "utf8").slice(before)).toBe("");
+    expect(readFileSync(h.vps.calls, "utf8")).toBe("");
     for (const turn of initial) {
       expect(turn.mcpConfig.mcpServers.computer).toBeUndefined();
       expect(turn.mcpConfig.mcpServers.browser).toBeUndefined();
@@ -312,8 +307,7 @@ it.skipIf(process.platform === "win32")("runs a routine with no browser when the
     expect(started.status).toBe(201);
     const runThread = async () => (await h.api("GET", "/api/routines")).body.runs.find((run: any) => run.id === started.body.run.id);
     await expect.poll(async () => (await runThread())?.threadId, { timeout: 15_000 }).toBeTypeOf("string");
-    const { threadId, status } = await runThread();
-    h.evidence.push({ threadId, status });
+    const { threadId } = await runThread();
     const sent = await h.launched(threadId);
     expect(sent.mcpConfig.mcpServers.computer).toBeUndefined();
     expect(sent.mcpConfig.mcpServers.browser).toBeUndefined();

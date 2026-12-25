@@ -322,7 +322,6 @@ function powerShellExecutable(token: string, env?: NodeJS.ProcessEnv): string | 
 /** `%SCRIPT_DIR%` and `%~dp0` are the shim directory. A remaining `%VAR%`, `..`, or another directory does not count. */
 function siblingPowerShellScript(operand: string, shimDir: string): string | null {
   const prefix = /^(?:%SCRIPT_DIR%|%~dp0)\\?/i.exec(operand);
-  if (!prefix && /%[^%]+%/.test(operand)) return null;
   const rest = prefix ? operand.slice(prefix[0].length) : operand;
   if (/%[^%]+%/.test(rest)) return null;
   const absolute = /^[a-zA-Z]:[\\/]/.test(rest) || rest.startsWith("\\\\");
@@ -400,10 +399,7 @@ function parseNodeShebang(file: string, env?: NodeJS.ProcessEnv): ResolvedSpawn 
     return null;
   } finally {
     if (fd !== null) {
-      try {
-        closeSync(fd);
-      } catch {
-      }
+      closeSync(fd);
     }
   }
   if (!/^#!.*\bnode(\.exe)?\b/.test(head)) return null;

@@ -122,7 +122,7 @@ export function createDocumentRoutes(deps: DocumentRouteDeps) {
   const routes: RouteHandler = async ({ req, res, path, method, json, readBody }) => {
     const match = /^\/api\/bots\/([\w-]+)\/documents(?:\/(d_[0-9a-f]{12})(\/restore)?)?$/.exec(path);
     if (!match) return PASS;
-    const [, botId, id, restore] = match as unknown as [string, string, string | undefined, string | undefined];
+    const [, botId, id, restore] = match;
     if (!deps.bot(botId)) return json(res, 404, { error: "No such bot." });
     const answer = (result: DocumentResult) => result.ok ? json(res, 200, result.document) : json(res, result.status, { error: result.error });
 

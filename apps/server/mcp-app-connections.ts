@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 
 import { APP_EXTENSION_KEY } from "../../packages/shared/app.ts";
+import { isRecord } from "../../packages/shared/json.ts";
 import type { McpServerSpec, RemoteMcpSpec, StdioMcpSpec } from "./contracts.ts";
 import { createLineSplitter } from "./line-splitter.ts";
 import { UI_EXTENSION, withUiExtension } from "./mcp-app-observer.ts";
@@ -16,9 +17,6 @@ export const APP_TOOLS_CACHE_MS = 60_000;
 const TOOL_PAGES = 100;
 
 type Json = Record<string, unknown>;
-function isRecord(value: unknown): value is Json {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
 
 export interface AppClient {
   request(method: string, params: unknown, signal: AbortSignal): Promise<unknown>;
@@ -175,7 +173,6 @@ export async function openAppClient(server: McpServerSpec, hooks: AppClientHooks
 
 interface Slot {
   name: string;
-  server: McpServerSpec;
   client: Promise<AppClient>;
   opened?: AppClient;
   used: number;
@@ -185,10 +182,6 @@ interface Slot {
 }
 
 export interface AppConnectionsOptions {
-  idleMs?: number;
-  max?: number;
-  now?: () => number;
-  open?: typeof openAppClient;
   onTools?(name: string, server: McpServerSpec, tools: Json[], extensions: "ok" | "refused" | undefined): void;
 }
 
@@ -198,21 +191,11 @@ function connectionLost(error: unknown): boolean {
 
 export class AppConnections {
   private readonly slots = new Map<string, Slot>();
-  private readonly idleMs: number;
-  private readonly max: number;
-  private readonly now: () => number;
-  private readonly open: typeof openAppClient;
   private readonly onTools: AppConnectionsOptions["onTools"];
 
   constructor(options: AppConnectionsOptions = {}) {
-    this.idleMs = options.idleMs ?? APP_CONNECTION_IDLE_MS;
-    this.max = options.max ?? APP_CONNECTIONS_MAX;
-    this.now = options.now ?? Date.now;
-    this.open = options.open ?? openAppClient;
     this.onTools = options.onTools;
   }
-
-  get size(): number { return this.slots.size; }
 
   private key(name: string, server: McpServerSpec): string {
     return `${name}\u0000${createHash("sha256").update(JSON.stringify(server)).digest("hex")}`;
@@ -236,9 +219,9 @@ export class AppConnections {
       this.slots.set(key, created);
       void opening.then((client) => { created.opened = client; }, () => { if (this.slots.get(key) === created) this.slots.delete(key); });
     }
-    slot.used = this.now();
+    slot.used = Date.now();
     if (slot.idle) clearTimeout(slot.idle);
-    slot.idle = setTimeout(() => this.drop(key), this.idleMs);
+    slot.idle = setTimeout(() => this.drop(key), APP_CONNECTION_IDLE_MS);
     slot.idle.unref?.();
     return slot;
   }
@@ -286,7 +269,7 @@ export class AppConnections {
 
   tools(name: string, server: McpServerSpec, signal: AbortSignal, extension = true): Promise<Json[]> {
     const slot = this.slot(name, server, extension);
-    if (slot.tools && this.now() - slot.tools.at < APP_TOOLS_CACHE_MS) return slot.tools.list;
+    if (slot.tools && Date.now() - slot.tools.at < APP_TOOLS_CACHE_MS) return slot.tools.list;
     const list = (async () => {
       const tools: Json[] = [];
       const cursors = new Set<string>();

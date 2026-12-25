@@ -117,8 +117,6 @@ function db(): DatabaseSync {
 }
 
 /** The open database for the memory fact store (memory-facts.ts), which keeps its own statements. */
-export const phonePushDb = (): DatabaseSync => db();
-
 export function memoryStoreDb(): DatabaseSync {
   return db();
 }
@@ -329,10 +327,6 @@ export function chatFollowups(kind?: ChatFollowup["kind"]): ChatFollowup[] {
   });
 }
 
-export function isChatFollowupPending(id: string): boolean {
-  return Boolean(db().prepare("SELECT 1 FROM chat_followups WHERE id = ? AND status = 'pending'").get(id));
-}
-
 export function cancelledChatFollowup(kind: ChatFollowup["kind"], ownerId: string, threadId: string, sendId: string): boolean {
   return Boolean(db().prepare(
     "SELECT 1 FROM chat_followups WHERE kind = ? AND owner_id = ? AND thread_id = ? AND send_id = ? AND status = 'cancelled'",
@@ -446,45 +440,32 @@ export function updateMessage(threadId: string, message: Message): void {
 export const visitMessagesMissingMediaSizes = (maxBlockMs: number, visit: (threadId: string, message: Message) => void) => visitMissingMediaRows(db, maxBlockMs, visit);
 export const setMessageMediaSizes = (threadId: string, messageId: string, media: NonNullable<Message["media"]>) => setMediaRow(db(), threadId, messageId, media);
 
+function threadMessagesFrom(from: string, ...params: string[]): Array<{ threadId: string; message: Message }> {
+  const rows = db().prepare(`SELECT thread_id, json FROM ${from}`).all(...params) as Array<{ thread_id: string; json: string }>;
+  return rows.map((row) => ({ threadId: row.thread_id, message: rowToMessage(row) }));
+}
+
 export function workingGoalRunMessages(): Array<{ threadId: string; message: Message }> {
-  const rows = db()
-    .prepare(
-      `SELECT thread_id, json FROM messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} ` +
-      "AND kind = 'goal.run' AND json_extract(json, '$.goalRun.status') = 'working'",
-    )
-    .all() as Array<{ thread_id: string; json: string }>;
-  return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
+  return threadMessagesFrom(`messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} AND kind = 'goal.run' AND json_extract(json, '$.goalRun.status') = 'working'`);
 }
 
 export function runningCompactionMessages(): Array<{ threadId: string; message: Message }> {
-  const rows = db()
-    .prepare(`SELECT thread_id, json FROM messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} AND kind = 'compacted' AND json_extract(json, '$.compacted.state') = 'running'`)
-    .all() as Array<{ thread_id: string; json: string }>;
-  return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
+  return threadMessagesFrom(`messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} AND kind = 'compacted' AND json_extract(json, '$.compacted.state') = 'running'`);
 }
 
 export function workingDesignCards(): Array<{ threadId: string; message: Message }> {
-  const rows = db()
-    .prepare("SELECT thread_id, json FROM messages WHERE kind = 'design' AND json_extract(json, '$.design.state') = 'working'")
-    .all() as Array<{ thread_id: string; json: string }>;
-  return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
+  return threadMessagesFrom("messages WHERE kind = 'design' AND json_extract(json, '$.design.state') = 'working'");
 }
 
 export function designCards(of: "designId" | "botId", id: string): Array<{ threadId: string; message: Message }> {
-  const rows = db()
-    .prepare("SELECT thread_id, json FROM messages WHERE kind = 'design' AND json_extract(json, '$.design.' || ?) = ?")
-    .all(of, id) as Array<{ thread_id: string; json: string }>;
-  return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
+  return threadMessagesFrom("messages WHERE kind = 'design' AND json_extract(json, '$.design.' || ?) = ?", of, id);
 }
 
 export function openRescueMessages(): Array<{ threadId: string; message: Message }> {
-  const rows = db()
-    .prepare(
-      `SELECT thread_id, json FROM messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} AND kind = 'activity' AND json_extract(json, '$.tool.rescue') IS NOT NULL ` +
-      "AND json_extract(json, '$.tool.rescue.settled') IS NULL AND json_extract(json, '$.tool.rescue.over') IS NULL",
-    )
-    .all() as Array<{ thread_id: string; json: string }>;
-  return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
+  return threadMessagesFrom(
+    `messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} AND kind = 'activity' AND json_extract(json, '$.tool.rescue') IS NOT NULL ` +
+    "AND json_extract(json, '$.tool.rescue.settled') IS NULL AND json_extract(json, '$.tool.rescue.over') IS NULL",
+  );
 }
 
 const APP_ACTION_INPUT = "CASE WHEN json_extract(json, '$.tool.name') LIKE '%run\\_app\\_action' ESCAPE '\\' THEN json_extract(json, '$.tool.input') END AS input";
@@ -598,13 +579,6 @@ export const storedLeaf = (threadId: string): string | null => (prepared(ACTIVE_
 
 export function setActiveLeaf(threadId: string, leafId: string | null): void {
   prepared("INSERT INTO thread_state (thread_id, active_leaf_id) VALUES (?, ?) ON CONFLICT(thread_id) DO UPDATE SET active_leaf_id = excluded.active_leaf_id").run(threadId, leafId);
-}
-
-export function threadsWithPersonMessage(threadIds: readonly string[]): Set<string> {
-  if (!threadIds.length) return new Set();
-  const rows = db().prepare(`SELECT DISTINCT thread_id AS threadId FROM messages WHERE role = 'user' AND thread_id IN (${threadIds.map(() => "?").join(",")})`)
-    .all(...threadIds) as Array<{ threadId: string }>;
-  return new Set(rows.map((row) => row.threadId));
 }
 
 export function threadHeads(): Map<string, { last: number; lastId: string; rows: number }> {
@@ -869,7 +843,7 @@ export function recentMessages(threadIds: readonly string[], range: RecallRange,
   const rows = db()
     .prepare(
       "SELECT m.thread_id, m.id, m.at, m.role, json_extract(m.json, '$.from.name') AS from_name, " +
-        `json_extract(m.json, '$.peerAsk.name') AS peer_name, substr(m.text, 1, ${Math.max(PEER_NOTE_HEAD_CHARS, RECENT_HEAD_CHARS)}) AS head ` +
+        `json_extract(m.json, '$.peerAsk.name') AS peer_name, substr(m.text, 1, ${RECENT_HEAD_CHARS}) AS head ` +
         `FROM messages m WHERE m.kind = 'text' AND m.text IS NOT NULL AND m.thread_id IN (${placeholders}) AND ${afterLatestReset("m")}${window.sql} ` +
         "ORDER BY m.at DESC LIMIT ?",
     )

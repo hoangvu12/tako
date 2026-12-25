@@ -17,7 +17,7 @@ type CardReply = { behavior: "allow" | "deny" | "answer"; message?: string };
 type Entry = NonNullable<Message["reactions"]>[number];
 
 export interface ReactionDeps {
-  store: Pick<Store, "bot" | "botByThread" | "messagesFor" | "setReaction">;
+  store: Pick<Store, "botByThread" | "messagesFor" | "setReaction">;
   reply(input: { auth: RequestAuth; threadId: string; owner: BotRecord; target: ReplyTarget; answer: string; sendId: string }): Promise<{ queued: boolean; repeated?: true }>;
   answerCard(input: { auth: RequestAuth; threadId: string; requestId: string } & CardReply): Promise<{ ok: true } | { ok: false; status: number; error: string }>;
   withdraw(threadId: string, owner: BotRecord, sendId: string): void;
@@ -63,11 +63,6 @@ export function withReactionNotes(text: string, path: readonly Message[], turnId
 export function createReactions(deps: ReactionDeps) {
   const { store } = deps;
 
-  function recipient(message: Message, threadId: string): BotRecord | null {
-    if (message.role !== "bot") return null;
-    return store.botByThread(threadId);
-  }
-
   let lastStamp = 0;
   const stamp = () => (lastStamp = Math.max(Date.now(), lastStamp + 1));
 
@@ -107,7 +102,7 @@ export function createReactions(deps: ReactionDeps) {
     const next = on === true || (on === undefined && previous?.emoji !== emoji) ? emoji : kept;
     if (next === (previous?.emoji ?? null)) return { message: target, delivery: "none" };
 
-    const owner = recipient(target, threadId);
+    const owner = target.role === "bot" ? store.botByThread(threadId) : null;
     const entry: Entry | null = next ? { emoji: next, by: PERSON, at: stamp() } : null;
     const message = store.setReaction(threadId, messageId, PERSON, entry) ?? target;
     if (!owner) return { message, delivery: "none" };

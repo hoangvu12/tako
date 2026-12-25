@@ -28,7 +28,7 @@ const pauseFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resol
 export async function startStoppedPodmanMachine<S extends RuntimeStatus>(
   status: S,
   recheck: () => Promise<S>,
-  onStart: () => void = () => {},
+  onStart: () => void,
   { runner = sh, platform = process.platform, now = Date.now, pause = pauseFor }: Seams = {},
 ): Promise<S> {
   if (platform !== "darwin" || status.runtime !== "podman" || status.daemonUp) return status;

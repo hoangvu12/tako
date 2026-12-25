@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -44,19 +44,9 @@ async function setup(env: NodeJS.ProcessEnv = {}) {
     const dump = existsSync(dumped) ? JSON.parse(readFileSync(dumped, "utf8")) : {};
     return { prompt: lines("prompts.jsonl").slice(before).join("\n"), system: String(dump.systemPrompt ?? ""), results: results().slice(called) };
   };
-  const out = process.env.TAKO_PAST_CHATS_TRANSCRIPTS;
-  const record = (name: string, text: string) => {
-    if (!out) return;
-    mkdirSync(out, { recursive: true });
-    writeFileSync(join(out, name), text);
-  };
-  const log = () => readFileSync(fixture.info.logPath, "utf8");
   const close = async () => { await fixture.close(); await removeTempDir(scratch); };
-  return { fixture, api, turn, nextTurn, results, lines, record, log, close };
+  return { fixture, api, turn, nextTurn, results, lines, close };
 }
-
-const shown = (step: Awaited<ReturnType<Awaited<ReturnType<typeof setup>>["turn"]>>) =>
-  step.results.map((result) => `--- ${result.name} (${result.ok ? "ok" : "failed"})\n${result.output}`).join("\n\n");
 
 it("after /new the bot finds and reads a detail only the old chat has", async () => {
   const f = await setup();
@@ -84,7 +74,6 @@ it("after /new the bot finds and reads a detail only the old chat has", async ()
         agents("session_search", { thread_id: chat1 }),
       ],
     });
-    f.record("3-find-read-and-save.txt", shown(pulled));
     const [all, about, hit, read] = pulled.results;
     expect(pulled.results.map((result) => [result.name, result.ok])).toEqual([["session_search", true], ["session_search", true], ["session_search", true], ["session_search", true]]);
     expect(all!.output).toContain(chat1);
@@ -113,7 +102,6 @@ it("after /new the bot finds and reads a detail only the old chat has", async ()
         agents("session_search", { thread_id: chat1, after: hitId }),
       ],
     });
-    f.record("4-continue-latest-part.txt", shown(resumed));
     expect(resumed.results.every((result) => result.ok)).toBe(true);
     expect(resumed.results[0]!.output).toMatch(/Your conversations since today, 3 chats/);
     expect(resumed.results[1]!.output).toContain("Banner: teal #0FA3A3");
@@ -147,7 +135,6 @@ it("after /new the bot finds and reads a detail only the old chat has", async ()
     });
     expect(on.results[0]!.output).toMatch(/^@Vault's conversations, 1 chat/);
     expect(on.results[1]!.output).toContain("Read only: @Vault's chat");
-    f.record("5-other-bots-fenced.txt", `${shown(fenced)}\n\n=== switch off ===\n${shown(off)}\n\n=== switch on (default) ===\n${shown(on)}`);
   } finally {
     await f.close();
   }
@@ -169,7 +156,6 @@ it("a reset leaves the earlier chat out of the bot's next turn and out of sessio
     expect(fresh.prompt).not.toContain("Earlier conversation summary");
     expect(fresh.results[0]!.output).not.toContain("Banner is teal #0FA3A3.");
     expect(((await f.api(`/api/threads/${chat}/messages?limit=200`)).messages as any[]).some((m) => m.text === "Banner is teal #0FA3A3.")).toBe(true);
-    f.record("6-reset.txt", shown(fresh));
   } finally {
     await f.close();
   }

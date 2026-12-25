@@ -1,21 +1,18 @@
 // Strict providers (OpenAI, xAI, Bedrock, Kimi…) refuse a tool schema whose root is not a plain `type: "object"`, failing
 // the whole turn, and some MCP servers ship such a root. Servers still validate calls against their own.
+import { isRecord } from "../../packages/shared/json.ts";
 import { compactToolDescription, compactToolSchema, fitToolSchema, type ToolSchemaProfile } from "./tool-schema-profile.ts";
 
 type JsonObject = Record<string, unknown>;
 
 const ROOT_COMBINATORS = ["anyOf", "oneOf", "allOf", "not"] as const;
 
-function isObject(value: unknown): value is JsonObject {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
 function branches(value: unknown): JsonObject[] {
-  return Array.isArray(value) ? value.filter(isObject) : [];
+  return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
 function objectShape(schema: JsonObject): { properties: JsonObject; required: string[] } {
-  const properties: JsonObject = isObject(schema.properties) ? { ...schema.properties } : {};
+  const properties: JsonObject = isRecord(schema.properties) ? { ...schema.properties } : {};
   const required = new Set(Array.isArray(schema.required) ? schema.required.filter((key) => typeof key === "string") : []);
 
   const adopt = (shape: { properties: JsonObject }) => {
@@ -43,7 +40,7 @@ function describesObject(type: unknown): boolean {
 }
 
 export function providerSafeInputSchema(schema: unknown): JsonObject {
-  if (!isObject(schema) || !describesObject(schema.type)) return { type: "object", properties: {} };
+  if (!isRecord(schema) || !describesObject(schema.type)) return { type: "object", properties: {} };
   if (schema.type === "object" && ROOT_COMBINATORS.every((keyword) => !(keyword in schema))) return schema;
 
   const { properties, required } = objectShape(schema);
@@ -66,7 +63,7 @@ export function shortenedToolNote(provider: string): string {
 function compactedTool(tool: JsonObject, profile: ToolSchemaProfile): JsonObject {
   const compact = profile.compact;
   if (!compact) return tool;
-  const nextSchema = isObject(tool.inputSchema) ? compactToolSchema(tool.inputSchema, compact) : tool.inputSchema;
+  const nextSchema = isRecord(tool.inputSchema) ? compactToolSchema(tool.inputSchema) : tool.inputSchema;
   const hasDesc = typeof tool.description === "string";
   const nextDesc = hasDesc ? compactToolDescription(tool.description, compact.maxDescriptionChars) : undefined;
   const descChanged = hasDesc && nextDesc !== tool.description;
@@ -81,15 +78,15 @@ function compactedTool(tool: JsonObject, profile: ToolSchemaProfile): JsonObject
 
 function withAlwaysLoadMeta(tool: JsonObject, key: string | undefined): JsonObject {
   if (!key) return tool;
-  if (isObject(tool._meta) && tool._meta[key] === true) return tool;
-  return { ...tool, _meta: { ...(isObject(tool._meta) ? tool._meta : {}), [key]: true } };
+  if (isRecord(tool._meta) && tool._meta[key] === true) return tool;
+  return { ...tool, _meta: { ...(isRecord(tool._meta) ? tool._meta : {}), [key]: true } };
 }
 
 export function fitToolList(tools: readonly unknown[], profile: ToolSchemaProfile, log: (line: string) => void = () => {}): unknown[] {
   const finalize = (next: JsonObject): JsonObject => withAlwaysLoadMeta(compactedTool(next, profile), profile.alwaysLoadMeta);
   const fitted: unknown[] = [];
   for (const tool of tools) {
-    if (!isObject(tool)) {
+    if (!isRecord(tool)) {
       fitted.push(tool);
       continue;
     }
@@ -125,6 +122,6 @@ export function fitToolList(tools: readonly unknown[], profile: ToolSchemaProfil
 }
 
 export function fitToolListResult(result: unknown, profile: ToolSchemaProfile | undefined, log?: (line: string) => void): unknown {
-  if (!profile || !isObject(result) || !Array.isArray(result.tools)) return result;
+  if (!profile || !isRecord(result) || !Array.isArray(result.tools)) return result;
   return { ...result, tools: fitToolList(result.tools, profile, log) };
 }

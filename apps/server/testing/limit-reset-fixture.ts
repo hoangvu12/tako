@@ -17,7 +17,6 @@ interface Fixture {
   lift: () => void;
   claudePrompts: () => unknown[];
   dataDir: string;
-  evidence: unknown[];
   restart: () => Promise<void>;
 }
 
@@ -27,7 +26,6 @@ export async function withLimitFixture(setup: { recovery?: unknown; secondClaude
   const limitedFile = join(dataDir, "claude-limited.json");
   const promptsFile = join(dataDir, "claude-prompts.jsonl");
   const usageFile = join(dataDir, "plan-usage.json");
-  const evidence: unknown[] = [{ url, setup }];
   let server: ChildProcess | undefined;
   const api = async (method: string, path: string, body?: unknown, expectedStatus?: number) => {
     const response = await fetch(url + path, {
@@ -42,7 +40,6 @@ export async function withLimitFixture(setup: { recovery?: unknown; secondClaude
   };
   const control = async (...args: string[]) => {
     const result = await runControlTako([...args, "--url", url]) as any;
-    evidence.push({ command: args, result });
     return result;
   };
   try {
@@ -81,7 +78,7 @@ export async function withLimitFixture(setup: { recovery?: unknown; secondClaude
     const starter = bots.find((bot) => bot.chiefOfStaff)!;
     await api("PATCH", `/api/bots/${starter.id}`, { chiefOfStaff: false });
     await check({
-      api, control, dataDir, evidence,
+      api, control, dataDir,
       restart: async () => {
         await waitForExit(server, { signal: "SIGTERM" });
         await start();
@@ -92,11 +89,9 @@ export async function withLimitFixture(setup: { recovery?: unknown; secondClaude
       claudePrompts: () => jsonLines(promptsFile),
     });
   } finally {
-    const evidencePath = `${logPath}.limit-reset.json`;
-    writeFileSync(evidencePath, JSON.stringify(evidence, null, 2));
     await waitForExit(server, { signal: "SIGTERM" });
     await fixture.close();
-    console.info(JSON.stringify({ logPath, evidencePath, fixtureRemoved: !existsSync(dataDir) }));
+    console.info(JSON.stringify({ logPath, fixtureRemoved: !existsSync(dataDir) }));
   }
 }
 

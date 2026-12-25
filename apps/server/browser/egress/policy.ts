@@ -1,16 +1,13 @@
 import { BlockList, isIP } from "node:net";
 import { z } from "zod";
 
-import { addressClass, listed, ownAddresses, type AddressClass } from "../../../desktop/egress-addresses.mjs";
+import { addressClass, listed, ownAddresses } from "../../../desktop/egress-addresses.mjs";
 import { linkPort } from "../../device-link/link-port.ts";
-
-export { addressClass, ownAddresses, type AddressClass };
 
 /** `desktop`: the app on someone's computer. `server`: self-hosted (Docker, npm). `cloud`: a Tako cloud home. */
 export type EgressHost = "desktop" | "server" | "cloud";
 
-/** `home-network` and `port` come from the person's own computer when My Cloud's browsing goes out through it. */
-export type Refusal = "tako" | "this-computer" | "local-network" | "link-local" | "metadata" | "reserved" | "rebinding" | "reddit" | "home-network" | "port";
+export type Refusal = "tako" | "this-computer" | "local-network" | "link-local" | "metadata" | "reserved" | "rebinding";
 
 export const REFUSAL_TEXT: Record<Refusal, string> = {
   tako: "Tako's own service",
@@ -20,9 +17,6 @@ export const REFUSAL_TEXT: Record<Refusal, string> = {
   metadata: "the cloud metadata service",
   reserved: "a reserved address",
   rebinding: "a web address that points at this computer",
-  reddit: "Reddit",
-  "home-network": "the person's own computer or home network",
-  port: "a port other than 80 and 443, which the person's computer does not open for bots",
 };
 
 const family = (address: string) => (isIP(address) === 6 ? "ipv6" : "ipv4");
@@ -40,13 +34,13 @@ export function namesThisMachine(host: string): boolean {
 export const browserEgressConfigSchema = z.object({
   /** Self-hosted servers only: local-network or this-computer destinations bots' browsers may reach, as
    * `10.0.0.5`, `192.168.1.0/24`, `10.0.0.5:8080`, `fd12::/48` or `[fd12::1]:443`. Tako's own ports,
-   * cloud metadata and link-local addresses stay closed. Tako cloud ignores it. */
+   * cloud metadata and link-local addresses stay closed. */
   allow: z.array(z.string().trim().max(64).refine((entry) => parseAllowEntry(entry) !== null, {
     message: "must be an IP address or CIDR range, with an optional :port",
   })).max(64).optional(),
   /** Desktop: false keeps bots' browsers off the local network (the default lets them reach it). Self-hosted
    * servers: true lets them open this server's own sites and its local network (off by default); Tako's
-   * own ports, cloud metadata and link-local addresses stay closed. Tako cloud ignores it. */
+   * own ports, cloud metadata and link-local addresses stay closed. */
   localNetwork: z.boolean().optional(),
 });
 export type BrowserEgressConfig = z.output<typeof browserEgressConfigSchema>;

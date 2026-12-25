@@ -101,20 +101,18 @@ export class MessengerSecretStore {
     this.write({ ...data, links: [...data.links.filter((one) => one.botId !== link.botId || one.platform !== link.platform), link] });
   }
 
-  patch(botId: string, platform: MessengerPlatform, patch: Partial<MessengerLink>): MessengerLink | null {
+  patch(botId: string, platform: MessengerPlatform, patch: Partial<MessengerLink>): void {
     const current = this.link(botId, platform);
-    if (!current) return null;
+    if (!current) return;
     const next = { ...current, ...patch } as MessengerLink;
     for (const key of Object.keys(next) as (keyof MessengerLink)[]) if (next[key] === undefined) delete next[key];
     this.put(next);
-    return structuredClone(next);
   }
 
-  remove(botId: string, platform?: MessengerPlatform): MessengerLink[] {
+  remove(botId: string, platform: MessengerPlatform): void {
     const data = this.read();
-    const gone = data.links.filter((one) => one.botId === botId && (!platform || one.platform === platform));
+    const gone = data.links.filter((one) => one.botId === botId && one.platform === platform);
     if (gone.length) this.write({ ...data, links: data.links.filter((one) => !gone.includes(one)) });
-    return gone;
   }
 
   secretValues(): string[] {

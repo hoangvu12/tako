@@ -169,7 +169,6 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
         "INSERT INTO chat_followups(id, kind, owner_id, thread_id, send_id, status, payload) VALUES (?, 'bot', ?, ?, NULL, 'dispatching', ?)",
       );
       claim.run("claimed_before_append_named", unappended.id, unappended.threadId, JSON.stringify({ text: "Claimed, never appended", sender: PAIRED_ROW }));
-      claim.run("claimed_before_append_legacy", unappended.id, unappended.threadId, JSON.stringify({ text: "Claimed by an older build" }));
       claim.run("claimed_before_append_call", unappended.id, unappended.threadId, JSON.stringify({ text: "Claimed from a call", via: "call", callId: "call-restart-fixture" }));
       claim.run("claimed_before_append_stray", unappended.id, unappended.threadId, JSON.stringify({ text: "Typed, with a stray call id", callId: "call-stray" }));
     } finally { crashed.close(); }
@@ -184,7 +183,6 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
     });
     expect((await messages(unappended.threadId)).filter((message) => message.role === "user").map((message) => [message.queueId, message.text, message.sender, message.via, message.callId])).toEqual([
       ["claimed_before_append_named", "Claimed, never appended", PAIRED_ROW, undefined, undefined],
-      ["claimed_before_append_legacy", "Claimed by an older build", undefined, undefined, undefined],
       ["claimed_before_append_call", "Claimed from a call", undefined, "call", "call-restart-fixture"],
       ["claimed_before_append_stray", "Typed, with a stray call id", undefined, undefined, undefined],
     ]);

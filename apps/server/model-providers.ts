@@ -92,7 +92,6 @@ export interface ListInput {
   baseUrl: string;
   key?: string;
   fetch?: typeof fetch;
-  timeoutMs?: number;
 }
 
 export type ListResult = { ok: true; models: string[] } | { ok: false; reason: "rejected" | "unreachable" | "unexpected"; status?: number };
@@ -111,7 +110,7 @@ export async function listProviderModels(input: ListInput): Promise<ListResult> 
   if (anthropic) headers["anthropic-version"] = "2023-06-01";
   let response: Response;
   try {
-    response = await (input.fetch ?? fetch)(url, { headers, redirect: "error", signal: AbortSignal.timeout(input.timeoutMs ?? LIST_TIMEOUT_MS) });
+    response = await (input.fetch ?? fetch)(url, { headers, redirect: "error", signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
   } catch {
     return { ok: false, reason: "unreachable" };
   }

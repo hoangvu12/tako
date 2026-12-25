@@ -20,7 +20,7 @@ export interface Audio {
 
 export type VerifyResult = { ok: true } | { ok: false; message: string };
 
-async function safeJson(res: Response): Promise<any> {
+export async function safeJson(res: Response): Promise<any> {
   try {
     return await res.json();
   } catch {

@@ -756,8 +756,7 @@ credentials redacted). Month files are kept for at least 180 days; set
 `decisions.retentionDays` in `config.json` (or through `PUT /api/config`),
 or `TAKO_DECISION_RETENTION_DAYS`, to keep them longer or shorter (1–3650
 days; the environment wins). A month is deleted only once all of it is older
-than the window. An older server's `decisions.ndjson` and `.1` are still read
-and age out the same way. Admins can read it back:
+than the window. Admins can read it back:
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" "https://tako.example.com/api/decisions?limit=200"

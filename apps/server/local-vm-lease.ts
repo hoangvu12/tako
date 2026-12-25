@@ -10,7 +10,6 @@ export class LocalVmLease {
   private readonly ttlMs: number;
 
   constructor(ttlMs: number) {
-    if (!Number.isFinite(ttlMs) || ttlMs <= 0) throw new Error("Local VM lease TTL must be positive");
     this.ttlMs = ttlMs;
   }
 
@@ -49,7 +48,6 @@ export class LocalVmLeasePool {
   private readonly ttlMs: number;
 
   constructor(ttlMs: number) {
-    if (!Number.isFinite(ttlMs) || ttlMs <= 0) throw new Error("Local VM lease TTL must be positive");
     this.ttlMs = ttlMs;
   }
 

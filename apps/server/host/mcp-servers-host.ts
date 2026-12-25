@@ -28,7 +28,7 @@ export interface McpServersHostDeps {
   bots(): readonly Bot[];
   tell(text: string, bot: { id: string; name: string }): void;
   startsServers(botId: string): boolean;
-  checksUrl?(name: string, server: RemoteMcpSpec): boolean;
+  checksUrl(name: string, server: RemoteMcpSpec): boolean;
   own(): OwnMcpServers;
   authState(name: string, url: string): McpAuthState;
   signInRefused(name: string, url: string): void;
@@ -115,8 +115,8 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
   const checks = createMcpHealth({
     file: join(deps.dataDir, "mcp-health.json"),
     servers: () => ({
-      ...Object.fromEntries(Object.entries(ownSpecs()).flatMap(([name, spec]) => ("url" in spec && !deps.checksUrl?.(name, spec) ? [] : [[name, { ...spec, ownApp: true as const }]]))),
-      ...(deps.checksUrl ? enabledUrlServers(deps.cfg(), deps.checksUrl) : {}), ...enabledCommandServers(deps.cfg()),
+      ...Object.fromEntries(Object.entries(ownSpecs()).flatMap(([name, spec]) => ("url" in spec && !deps.checksUrl(name, spec) ? [] : [[name, { ...spec, ownApp: true as const }]]))),
+      ...enabledUrlServers(deps.cfg(), deps.checksUrl), ...enabledCommandServers(deps.cfg()),
     }),
     users: (name) => deps.bots().filter((bot) => started(bot).includes(name)),
     start,

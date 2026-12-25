@@ -146,7 +146,7 @@ it("carries a bot with something in every field of its record, its chats and its
     composio: true, connectorTools: { gmail: { tools: ["GMAIL_FETCH"] } }, connectorScopes: { apps: { gmail: "read" } }, outbound: { policy: "ask", dailyCap: 7 }, emailReview: false, browser: false, recordBrowserSteps: true, readsOtherChats: false,
     mcpServers: ["garden"], mcpServersOff: ["greenhouse"], toolScope: { deny: ["native:shell"] } as BotRecord["toolScope"] & object, playbooks: [{ key: "beds", name: "Beds", summary: "How to dig", triggers: ["dig"], instructions: "Dig." }],
     installedPackage: { id: "garden", name: "Garden", release: "1.0.0", requiredApps: [], source: "file", installId: "install-1", agentKey: "kestrel" }, packageBase: { name: { r: "a", w: "b" } }, skillsOn: [digging.id], skillsOff: ["garden-rules"], threadsUse: "bot",
-    projects: [{ id: "garden", name: "Garden", emoji: "🌱" }], welcomed: true as never, createdAt: AT, mainThreadChoice: bot.threadId,
+    projects: [{ id: "garden", name: "Garden", emoji: "🌱" }], welcomed: true, createdAt: AT, mainThreadChoice: bot.threadId,
   };
   const chats: TaskRecord[] = [
     { threadId: "chat-empty", title: "Future work", createdAt: AT + 3, updatedAt: AT + 3, unread: false, resumeCursors: {} },
@@ -263,7 +263,7 @@ function placesHolding(dataDir: string, bot: string, chats: readonly string[]): 
   return [...found].sort();
 }
 
-const NUMBERED_OR_WORKED_OUT_THERE = new Set(["seq", "embedding", "embed_model"]);
+const NUMBERED_OR_WORKED_OUT_THERE = new Set(["seq"]);
 const OF_THE_DEVICE = /(?:^|\/)(?:managed-links\.json|task-links\/)/u;
 function broughtAlong(server: LinkedServer, bot: string, chats: readonly string[]) {
   const db = new DatabaseSync(join(server.dataDir, "messages.db"), { readOnly: true });
@@ -464,17 +464,14 @@ it("puts everything back after a stop in the middle of setting files aside or of
   expect(["First", "Second"].filter((name) => existsSync(join(laptopC.dataDir, "set-aside-bots", name)))).toEqual([]);
 }, 120_000);
 
-it("keeps the files of a bot an earlier version moved, on both devices", async () => {
-  const { bot } = await ok(laptopC, "POST", "bots", { name: "Fieldfare" });
-  write(laptopC, bot.id, "signin.txt", "left by the earlier version");
+it("keeps the files that stood where a bot was arriving when the stop came first", async () => {
   const arriving = "earlier-arrival-0001";
   await laptopC.stop();
-  writeFileSync(join(laptopC.dataDir, "bots.json"), JSON.stringify(botsOnDisk(laptopC).map((one) => (one.id === bot.id ? { ...one, movedTo: { team: { id: desktopF.id, name: "desktop-f" }, state: "moved", at: AT } } : one))));
   write(laptopC, arriving, "prior.txt", "prior");
   writeFileSync(join(laptopC.dataDir, "device-moves-in.json"), JSON.stringify({ [arriving]: { from: desktopF.id, state: "arriving", at: AT } }));
   await laptopC.start();
   const aside = join(laptopC.dataDir, "set-aside-bots");
-  const kept = () => (existsSync(aside) ? readdirSync(aside, { recursive: true, withFileTypes: true }) : []).filter((entry) => entry.isFile() && [bot.id, arriving].some((id) => entry.parentPath.includes(id)) && entry.name.endsWith(".txt")).map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8")).sort();
-  await expect.poll(kept, POLL).toEqual(["left by the earlier version", "prior"]);
-  expect([bot.id, arriving].filter((id) => existsSync(folderOf(laptopC, id)))).toEqual([]);
+  const kept = () => (existsSync(aside) ? readdirSync(aside, { recursive: true, withFileTypes: true }) : []).filter((entry) => entry.isFile() && entry.parentPath.includes(arriving) && entry.name.endsWith(".txt")).map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8")).sort();
+  await expect.poll(kept, POLL).toEqual(["prior"]);
+  expect(existsSync(folderOf(laptopC, arriving))).toBe(false);
 }, 120_000);

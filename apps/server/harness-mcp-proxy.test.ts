@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { HARNESS_PROXY_TIMEOUT_MS } from "./harness-budget.ts";
-import { harnessMcpRequest } from "./harness-mcp-proxy.ts";
+import { harnessMcpRequest } from "./harness-mcp-request.ts";
 import { TOOL_SCHEMA_PROFILE_ENV, toolSchemaProfile } from "./tool-schema-profile.ts";
 
 let server: Server;

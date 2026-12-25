@@ -132,7 +132,6 @@ export function undeliveredApprovalTool(
   return { name: `The provider rejected this action despite ${grant}.`, ok: false };
 }
 
-/** The client translates by key and falls back to this text, which the server keeps sending for older cards. */
 export const HELD_NOTE = {
   "approval.held.outbound": "This sends something on your behalf, so it asks you first.",
   "approval.held.native": "The provider requires your approval for this action.",

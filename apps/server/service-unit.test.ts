@@ -57,10 +57,8 @@ describe("service units", () => {
     expect(unstableInstallWarning("/home/milo/.npm/_npx/abc123/node_modules/tako/cli.js")).toMatch(/npm install --global --prefix "\$HOME\/\.local" \.\/tako-private\.tgz/);
     expect(unstableInstallWarning("/usr/lib/node_modules/tako/cli.js")).toBeNull();
     const linux = servicePlan("linux", "/home/milo/.tako");
-    expect(linux?.installed).toBe("/etc/systemd/system/tako.service");
     expect(linux?.activate.join("\n")).toContain("systemctl enable --now tako");
     const mac = servicePlan("darwin", "/Users/milo/.tako", "/Users/milo");
-    expect(mac?.installed).toBe("/Users/milo/Library/LaunchAgents/io.github.hoangvu12.tako.serve.plist");
     expect(mac?.activate.join("\n")).toContain("launchctl bootstrap gui/$(id -u)");
     expect(servicePlan("win32", "C:\\x")).toBeNull();
   });
@@ -115,9 +113,8 @@ describe("service units", () => {
     const user = "/Users/milo/Applications/Tako.app/Contents";
     expect(shippedSentinelCli("darwin", "/Users/milo", (path) => path.startsWith(user))?.script).toBe(`${user}/Resources/server/tako.js`);
     expect(shippedSentinelCli("linux", "/home/milo", (path) => path.startsWith("/opt/tako/"))).toEqual({ node: "/opt/tako/tako", script: "/opt/tako/resources/server/tako.js" });
-    // an app with its script missing, or one released before Sentinel, is no CLI for it
+    // an app with its script missing is no CLI for it
     expect(shippedSentinelCli("darwin", "/Users/milo", (path) => path.endsWith("MacOS/Tako"))).toBeNull();
-    expect(shippedSentinelCli("darwin", "/Users/milo", (path) => present.has(path), () => false)).toBeNull();
     expect(shippedSentinelCli("win32", "C:\\Users\\milo", () => true)).toBeNull();
 
     const spec = { node: `${app}/MacOS/Tako`, script: `${app}/Resources/server/tako.js`, dataDir: "/Users/milo/.tako", home: "/Users/milo", out: "/tmp/s", electronRunAsNode: true };

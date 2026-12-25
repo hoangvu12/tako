@@ -16,7 +16,6 @@ import { newSigningSecret, SENDER_MADE_SECRET, signatureProblem, SIGNING_SCHEMES
 export type WebhookTriggerInput = z.input<typeof triggerInputSchema>;
 export type WebhookVerificationSample = z.output<typeof verificationSampleSchema>;
 export type WebhookAttempt = z.output<typeof webhookAttemptSchema>;
-export type WebhookAttemptOutcome = WebhookAttempt["outcome"];
 type StoredWebhookTrigger = z.output<typeof storedWebhookSchema>;
 export type WebhookTrigger = Omit<StoredWebhookTrigger, "secretHash" | "sealedSecret" | "signing"> & { signing?: { scheme: SigningScheme } };
 type DeliveryReceipt = z.output<typeof deliveryReceiptSchema>;
@@ -51,7 +50,6 @@ export interface WebhookEvent {
 
 export interface WebhookReceiveResult {
   runId?: string;
-  threadId?: string;
   deliveryId: string;
   duplicate: boolean;
   captured?: boolean;
@@ -156,7 +154,6 @@ const signingInputSchema = z.object({ scheme: z.enum(SIGNING_SCHEMES), secret: z
 const deliveryReceiptSchema = z.object({
   key: z.string().min(1),
   runId: z.string().min(1),
-  threadId: z.string().min(1).optional(),
   at: z.number().finite().nonnegative(),
 });
 const webhookAttemptSchema = z.object({
@@ -169,7 +166,6 @@ const webhookAttemptSchema = z.object({
   preview: z.string().optional(),
   deliveryId: z.string().optional(),
   runId: z.string().optional(),
-  threadId: z.string().optional(),
   reason: z.string().optional(),
 });
 const deletedWebhookSchema = z.object({ at: z.number().finite().nonnegative(), webhook: storedWebhookSchema });
@@ -327,7 +323,7 @@ function eventPrompt(trigger: StoredWebhookTrigger, event: WebhookEvent, receive
   ].join("\n");
 }
 
-type AttemptDetails = Pick<WebhookAttempt, "outcome" | "statusCode"> & Partial<Pick<WebhookAttempt, "deliveryId" | "runId" | "threadId" | "reason">>;
+type AttemptDetails = Pick<WebhookAttempt, "outcome" | "statusCode"> & Partial<Pick<WebhookAttempt, "deliveryId" | "runId" | "reason">>;
 
 /** Senders write one event's name in different cases (Tally's FORM_RESPONSE, a person's form_response), so the
  * filter a person typed matches it whatever the case. */
@@ -359,10 +355,6 @@ export class WebhookManager {
       this.attempts = (parsed.data.attempts ?? []).slice(-MAX_ATTEMPTS);
       this.deleted = (parsed.data.deleted ?? []).filter((entry) => entry.at >= this.now() - RESTORE_WINDOW_MS);
     } catch (error) {
-      this.webhooks = [];
-      this.deliveries = [];
-      this.attempts = [];
-      this.deleted = [];
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
         this.unreadable = true;
         // JSON.parse errors can echo a fragment of the input, so they never reach the log.
@@ -599,7 +591,6 @@ export class WebhookManager {
   removeForBot(botId: string): void {
     const gone = this.webhooks.filter((trigger) => trigger.botId === botId);
     if (!gone.length && !this.deleted.some((entry) => entry.webhook.botId === botId)) return;
-    this.assertWritable();
     const ids = new Set(gone.map((trigger) => trigger.id));
     const endpoints = gone.map((trigger) => `${trigger.endpointId}:`);
     this.webhooks = this.webhooks.filter((trigger) => !ids.has(trigger.id));
@@ -680,9 +671,10 @@ export class WebhookManager {
     if (!trigger.enabled && !byPerson) fail(409, "This webhook is paused");
     if (this.options.botState(trigger.botId) === "missing") fail(410, "The assigned bot no longer exists");
 
+    const requestedDeliveryId = String(event.deliveryId ?? "").trim().slice(0, 200);
     const allowed = trigger.eventTypes ?? [];
     if (allowed.length > 0 && !eventAllowed(allowed, event.eventName)) {
-      const deliveryId = String(event.deliveryId ?? "").trim().slice(0, 200) || randomUUID();
+      const deliveryId = requestedDeliveryId || randomUUID();
       this.appendAttempt(trigger, event, {
         outcome: "ignored",
         statusCode: 202,
@@ -693,7 +685,6 @@ export class WebhookManager {
       return { receipt: { deliveryId, duplicate: false, ignored: true } };
     }
 
-    const requestedDeliveryId = String(event.deliveryId ?? "").trim().slice(0, 200);
     if (requestedDeliveryId) {
       const key = `${trigger.endpointId}:${requestedDeliveryId}`;
       const committed = this.options.findRun?.(trigger.id, requestedDeliveryId);
@@ -779,11 +770,7 @@ export class WebhookManager {
       deliveryId,
       receivedAt: now,
     });
-    this.deliveries.push({ key: `${trigger.endpointId}:${deliveryId}`, runId: run.id, at: now });
-    if (this.deliveries.length > MAX_DELIVERIES) {
-      this.deliveries.splice(0, this.deliveries.length - MAX_DELIVERIES);
-    }
-    trigger.lastReceivedAt = now;
+    this.countDelivery(trigger, deliveryId, run.id, now);
     trigger.lastRunId = run.id;
     trigger.deliveryCount += 1;
     this.appendAttempt(trigger, event, {
@@ -795,6 +782,14 @@ export class WebhookManager {
     this.save();
     this.emit(trigger);
     return { runId: run.id, deliveryId, duplicate: false };
+  }
+
+  private countDelivery(trigger: StoredWebhookTrigger, deliveryId: string, runId: string, at: number): void {
+    this.deliveries.push({ key: `${trigger.endpointId}:${deliveryId}`, runId, at });
+    if (this.deliveries.length > MAX_DELIVERIES) this.deliveries.splice(0, this.deliveries.length - MAX_DELIVERIES);
+    trigger.lastReceivedAt = at;
+    trigger.deliveryCount += 1;
+    trigger.updatedAt = at;
   }
 
   private captureVerification(trigger: StoredWebhookTrigger, event: WebhookEvent): WebhookReceiveResult {
@@ -861,7 +856,6 @@ export class WebhookManager {
     if (event.payload !== undefined) attempt.preview = previewPayload(event.payload);
     if (details.deliveryId) attempt.deliveryId = details.deliveryId.slice(0, 200);
     if (details.runId) attempt.runId = details.runId;
-    if (details.threadId) attempt.threadId = details.threadId;
     if (details.reason) attempt.reason = details.reason;
     return attempt;
   }

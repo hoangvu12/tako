@@ -22,6 +22,20 @@ type Fixture = {
   receipt: () => { model: string; prompt: unknown };
 };
 
+const requestTo = (url: string): Fixture["request"] => async (method, path, body) => {
+  const response = await fetch(url + path, { method,
+    headers: { "content-type": "application/json", origin: url },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(30_000),
+  });
+  return { status: response.status, body: await response.json() };
+};
+
+const apiVia = (request: Fixture["request"]): Fixture["api"] => async (method, path, body) => {
+  const result = await request(method, path, body);
+  expect(result.status >= 200 && result.status < 300, `${method} ${path}: ${JSON.stringify(result)}`).toBe(true);
+  return result.body;
+};
+
 async function withUnselectedStarter(check: (fixture: Fixture) => Promise<void>) {
   const fixture = await launchVerificationServer();
   const { dataDir, url, logPath } = fixture.info;
@@ -30,18 +44,8 @@ async function withUnselectedStarter(check: (fixture: Fixture) => Promise<void>)
   const lateCli = join(dataDir, "late-claude.mjs");
   const starterId = JSON.parse(readFileSync(botsPath, "utf8"))[0].id;
   let server: ChildProcess | undefined;
-  const request: Fixture["request"] = async (method, path, body) => {
-    const response = await fetch(url + path, { method,
-      headers: { "content-type": "application/json", origin: url },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(30_000),
-    });
-    return { status: response.status, body: await response.json() };
-  };
-  const api = async (method: string, path: string, body?: unknown): Promise<any> => {
-    const result = await request(method, path, body);
-    expect(result.status >= 200 && result.status < 300, `${method} ${path}: ${JSON.stringify(result)}`).toBe(true);
-    return result.body;
-  };
+  const request = requestTo(url);
+  const api = apiVia(request);
   const saved = (): any[] => JSON.parse(readFileSync(botsPath, "utf8"));
   const restart: Fixture["restart"] = async (options = {}) => {
     await waitForExit(server ?? fixture.child, { signal: "SIGTERM" });
@@ -167,14 +171,7 @@ it.each(["signed-out", "disabled"] as const)("does not select a %s provider for 
 it("a genuine first install stays unset until its provider account becomes ready", async () => {
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_AUTH: "out", FAKE_CLAUDE_MODE: "not-logged-in" });
   const { url, dataDir, logPath } = fixture.info;
-  const api = async (method: string, path: string, body?: unknown): Promise<any> => {
-    const response = await fetch(url + path, { method, headers: { "content-type": "application/json", origin: url },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(30_000),
-    });
-    const result = await response.json();
-    expect(response.ok, JSON.stringify(result)).toBe(true);
-    return result;
-  };
+  const api = apiVia(requestTo(url));
   try {
     const starter = (await api("GET", "/api/bots")).bots[0];
     expect(starter.modelSelection).toEqual(EMPTY);

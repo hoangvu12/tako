@@ -20,7 +20,6 @@ it("keeps a question nobody answered on Today after its turn ends, and a late an
   };
   const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: fixture.info.url } }) as Promise<any>;
   let socket: Socket | undefined;
-  console.log(`late-question Today fixture: ${fixture.info.logPath}`);
   try {
     const bot = (await cli("new-bot", "--name", "Asker")).bot;
     expect((await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" })).status).toBe(200);

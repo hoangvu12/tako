@@ -77,10 +77,6 @@ describe("approval modes", () => {
     }
   });
 
-  it("migrates the legacy Auto bit to safe Auto, never Full access", () => {
-    expect(approvalModeFor({ autoApprove: true })).toBe("auto");
-  });
-
   it("starts a bot or conversation nobody has set a level on at Full access", () => {
     expect(DEFAULT_APPROVAL_MODE).toBe("full");
     expect(approvalModeFor({})).toBe("full");

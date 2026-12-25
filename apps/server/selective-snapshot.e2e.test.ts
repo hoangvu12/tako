@@ -1,4 +1,3 @@
-import { writeFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import type { BackupTask, TeamBackup } from "../../packages/shared/team-backup.ts";
@@ -17,7 +16,6 @@ function history(key: string): BackupTask {
 
 it("sends full history only for the selected conversation and preserves on-demand bot and sibling histories", async () => {
   const fixture = await launchVerificationServer({});
-  const evidence: unknown[] = [{ fixture: fixture.info }];
   const request = async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(`${fixture.info.url}${path}`, {
       method, headers: { origin: fixture.info.url, "content-type": "application/json" },
@@ -72,11 +70,7 @@ it("sends full history only for the selected conversation and preserves on-deman
     const inactive = (await request(`/api/bots?messages=200&selected=${other.id}`)).body.bots.find((bot: WireBot) => bot.id === selected.id) as SnapshotBot;
     expect(inactive.messages).toHaveLength(1);
     expect(inactive.previewMessages?.some((message) => message.text === "hello from fake claude")).toBe(true);
-    evidence.push({ fullBytes: full.bytes, selectiveBytes: slim.bytes, reductionPercent: Math.round((1 - slim.bytes / full.bytes) * 100), selected: selected.id,
-      selectedMessages: 200, otherMessagesAtMost: 1, previewMessagesAtMost: 4, sibling: sibling.threadId, settled });
   } finally {
-    writeFileSync(`${fixture.info.logPath}.selective-snapshot.json`, JSON.stringify(evidence, null, 2), { mode: 0o600 });
-    console.info(`Selective snapshot evidence: ${fixture.info.logPath}.selective-snapshot.json`);
     await fixture.close();
   }
 }, 60_000);

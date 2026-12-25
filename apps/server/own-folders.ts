@@ -1,5 +1,6 @@
 import { mkdirSync, realpathSync, statSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
+import { isInside } from "./sentinel/paths.ts";
 
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -26,11 +27,6 @@ function samePath(a: string, b: string): boolean {
   return real(a) === real(b);
 }
 
-function inside(child: string, parent: string): boolean {
-  const rel = relative(parent, child);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-}
-
 function looksLikeDataDir(dir: string): boolean {
   return Boolean(statSync(join(dir, "bots.json"), { throwIfNoEntry: false })?.isFile()
     && ["workspaces", "task-workspaces"].some((name) => statSync(join(dir, name), { throwIfNoEntry: false })?.isDirectory()));
@@ -39,7 +35,7 @@ function looksLikeDataDir(dir: string): boolean {
 /** Security invariant: the Tako data dir that holds `path`, when it is not the running one. */
 export function foreignDataDir(path: string, dataDir: string): string | undefined {
   const full = resolve(path);
-  if (inside(full, resolve(dataDir))) return undefined;
+  if (isInside(full, resolve(dataDir))) return undefined;
   for (let dir = full; ; dir = dirname(dir)) {
     if (looksLikeDataDir(dir)) return samePath(dir, dataDir) ? undefined : dir;
     if (dirname(dir) === dir) return undefined;

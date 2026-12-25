@@ -67,9 +67,6 @@ describe("McpOAuthStore", () => {
 
 describe("sealed on disk", () => {
   it("keeps tokens encrypted, reads a plain file from before and seals it on the next write", async () => {
-    const { mkdtempSync, readFileSync, writeFileSync } = await import("node:fs");
-    const { tmpdir } = await import("node:os");
-    const { join } = await import("node:path");
     const file = join(mkdtempSync(join(tmpdir(), "mcp-oauth-sealed-")), "mcp-oauth.json");
     writeFileSync(file, JSON.stringify({ servers: { linear: { url: "https://mcp.linear.app/mcp", state: "signed-in", tokens: { access: "plain-secret" } } } }));
     const store = new McpOAuthStore(file);

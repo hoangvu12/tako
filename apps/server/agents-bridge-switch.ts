@@ -14,8 +14,6 @@ import { isLoopback } from "./provider-key-check.ts";
 import { claudeCliSupports, parseClaudeCliVersion } from "./drivers/claude.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "./proxy-paths.ts";
 
-export { TOOL_BRIDGE_ENV };
-
 export const agentsProxyLaunch = () => ({ command: process.execPath, args: [SPAWNED_PROXIES.agents] });
 
 /** Every agents proxy's starting environment. The bridge is always set, never inherited: an engine may
@@ -27,16 +25,13 @@ type BridgeConfig = { features?: { agentsToolBridge?: boolean } };
 /** The workspace switch: `{"features": {"agentsToolBridge": true}}` in ~/.tako/config.json, or
  * TAKO_AGENTS_TOOL_BRIDGE set to exactly "1" or "0", which wins over the saved setting. */
 export function agentsToolBridgeEnabled(cfg: BridgeConfig, env: NodeJS.ProcessEnv = process.env): boolean {
-  const override = env[TOOL_BRIDGE_ENV];
-  if (override === "1") return true;
-  if (override === "0") return false;
-  return cfg.features?.agentsToolBridge === true;
+  return bridgeSwitch(cfg, env) === true;
 }
 
-function switchedOff(cfg: BridgeConfig, env: NodeJS.ProcessEnv): boolean {
+function bridgeSwitch(cfg: BridgeConfig, env: NodeJS.ProcessEnv): boolean | undefined {
   const override = env[TOOL_BRIDGE_ENV];
-  if (override === "1") return false;
-  return override === "0" || cfg.features?.agentsToolBridge === false;
+  if (override === "1") return true;
+  return override === "0" ? false : cfg.features?.agentsToolBridge;
 }
 
 export function modelPlace(bot: { modelSelection?: { model?: unknown } } | null | undefined, engine: BridgeEngine | null | undefined): "hosted" | "loopback" | "network" {
@@ -49,7 +44,6 @@ export function modelPlace(bot: { modelSelection?: { model?: unknown } } | null 
 
 export interface BridgeEngine {
   driverKind: string;
-  instanceId?: string;
   config?: unknown;
   environment?: Record<string, string | undefined>;
   /** The engine CLI's version from the instance's last snapshot; absent before the first one. */
@@ -66,7 +60,6 @@ export function turnEngine(
   const { config, environment } = configs[instance.instanceId] ?? {};
   return {
     driverKind: instance.driverKind,
-    instanceId: instance.instanceId,
     ...(config !== undefined ? { config } : {}),
     ...(environment !== undefined ? { environment } : {}),
     ...(snapshot?.version != null ? { version: snapshot.version } : {}),
@@ -269,39 +262,28 @@ export function engineBridgeRefusal(
  * path or file content). */
 export function agentsToolBridgeRefusal(
   cfg: BridgeConfig,
-  bot: { toolScope?: unknown; modelSelection?: { model?: unknown } } | null | undefined,
+  bot: { toolScope?: unknown } | null | undefined,
   engine: BridgeEngine | null | undefined,
   env: NodeJS.ProcessEnv = process.env,
   host?: EngineHost,
 ): string | null {
   try {
-    if (switchedOff(cfg, env)) return "the switch is off";
+    if (bridgeSwitch(cfg, env) === false) return "the switch is off";
     // Security: selection gates match the name in the call, so any selection, even one that permits
     // everything or cannot be read, means no bridge.
     const selection = bot ? parseToolScope(bot.toolScope) : undefined;
     if (selection?.ok !== true || selection.scope !== undefined) return "the bot has a tool selection";
     return engineBridgeRefusal(cfg, engine, env, host);
   } catch (error) {
-    const kind = logWord(() => (error instanceof Error ? error.name : typeof error));
-    const code = logWord(() => (error as { code?: unknown } | null)?.code, true);
-    console.warn(`[agents] the tool bridge decision failed (${kind}${code === null ? "" : ` ${code}`}); the turn is not bridged`);
+    const { name, code } = error as NodeJS.ErrnoException;
+    console.warn(`[agents] the tool bridge decision failed (${name}${code ? ` ${code}` : ""}); the turn is not bridged`);
     return "the decision failed";
-  }
-}
-
-function logWord(read: () => unknown, absent = false): string | null {
-  try {
-    const value = read();
-    if (absent && (value === undefined || value === null)) return null;
-    return typeof value === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(value) ? value : "unknown";
-  } catch {
-    return "unknown";
   }
 }
 
 export function agentsToolBridgeEnv(
   cfg: BridgeConfig,
-  bot: { toolScope?: unknown; modelSelection?: { model?: unknown } } | null | undefined,
+  bot: { toolScope?: unknown } | null | undefined,
   engine: BridgeEngine | null | undefined,
   env: NodeJS.ProcessEnv = process.env,
   host?: EngineHost,
@@ -313,36 +295,24 @@ export const BRIDGED_THREADS_MAX = 5_000;
 
 const BRIDGED_THREADS = new Set<string>();
 
-export function bridgedAgents<Agents extends { env: Record<string, string> }>(
+export function applyAgentsBridge<Agents extends { env: Record<string, string> }>(
   threadId: string,
-  agents: Agents | undefined,
+  integrations: { agents?: Agents },
   cfg: BridgeConfig,
-  bot: { toolScope?: unknown; modelSelection?: { model?: unknown } } | null | undefined,
+  bot: { toolScope?: unknown } | null | undefined,
   engine: BridgeEngine | null | undefined,
   env?: NodeJS.ProcessEnv,
   host?: EngineHost,
-): Agents | undefined {
+): void {
   BRIDGED_THREADS.delete(threadId);
-  if (!agents) return undefined;
+  const { agents } = integrations;
+  if (!agents) return;
   const decided = agentsToolBridgeEnv(cfg, bot, engine, env, host);
   if (decided[TOOL_BRIDGE_ENV] === "1") {
     BRIDGED_THREADS.add(threadId);
     if (BRIDGED_THREADS.size > BRIDGED_THREADS_MAX) BRIDGED_THREADS.delete(BRIDGED_THREADS.values().next().value!);
   }
-  return { ...agents, env: { ...agents.env, ...decided } };
-}
-
-export function applyAgentsBridge<Agents extends { env: Record<string, string> }>(
-  threadId: string,
-  integrations: { agents?: Agents },
-  cfg: BridgeConfig,
-  bot: { toolScope?: unknown; modelSelection?: { model?: unknown } } | null | undefined,
-  engine: BridgeEngine | null | undefined,
-  env?: NodeJS.ProcessEnv,
-  host?: EngineHost,
-): void {
-  const agents = bridgedAgents(threadId, integrations.agents, cfg, bot, engine, env, host);
-  if (agents !== undefined) integrations.agents = agents;
+  integrations.agents = { ...agents, env: { ...agents.env, ...decided } };
 }
 
 /** A tool call's row name: on a bridged turn an agents use_tool naming a catalog tool reads as that tool.

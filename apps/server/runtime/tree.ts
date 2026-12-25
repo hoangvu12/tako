@@ -5,7 +5,6 @@ import { terminal, type Assignment, type Change, type Helper, type HelperResult,
 export const CUT_TWICE = "Interrupted by another Tako restart after resuming once; not resumed again. Some of its steps may already have taken effect.";
 
 export const INTERRUPTED_OUTWARD = "Interrupted by a Tako restart after it already";
-const INTERRUPTED_OUTWARD_UNDER_ANY_NAME = /^Interrupted by a (?:Tako|Takodachi) restart after it already/;
 
 const OUTWARD_SHOWN = 4;
 const OUTWARD_LABEL_MAX = 48;
@@ -35,7 +34,7 @@ export function outwardDetail(labels: readonly string[]): string {
 }
 
 export const outwardInterrupted = (a: Assignment): boolean =>
-  a.outcome === "interrupted" && INTERRUPTED_OUTWARD_UNDER_ANY_NAME.test(a.outcomeDetail ?? "");
+  a.outcome === "interrupted" && (a.outcomeDetail ?? "").startsWith(INTERRUPTED_OUTWARD);
 
 export const clip = (text: string, max: number): string => text.length > max ? text.slice(0, max) : text;
 
@@ -71,10 +70,7 @@ export const runsAway = (a: Pick<Assignment, "assignee">): boolean => a.assignee
 
 export function path(store: RuntimeStore, n: Assignment): Assignment[] {
   const out: Assignment[] = [];
-  const seen = new Set<string>();
   for (let cur: Assignment | undefined = n; cur; cur = cur.parentId ? store.get(cur.parentId) : undefined) {
-    if (seen.has(cur.id)) throw new Error("Invalid assignment ancestry");
-    seen.add(cur.id);
     out.unshift(cur);
   }
   return out;

@@ -17,8 +17,4 @@ describe("manage_tako", () => {
     expect(got.body.text).toContain("language: \"en\"");
     expect(got.body.text).not.toContain("secret-key");
   });
-
-  it("sends a bot's settings to get_bot", async () => {
-    expect(await call({ bot: "quill" })).toEqual({ status: 400, body: { error: "manage_tako takes nothing; read a bot's settings with get_bot." } });
-  });
 });

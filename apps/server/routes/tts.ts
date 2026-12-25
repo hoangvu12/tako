@@ -4,6 +4,7 @@ import { redactSecretsInText } from "../redact.ts";
 import * as listen from "../tts/listen.ts";
 import * as tts from "../tts/index.ts";
 import { toUtterances, VOICE_FIRST_BLOCK_MAX_CHARS } from "../tts/speech-text.ts";
+import { readCapped } from "./local-voice.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 /** About six minutes of 16 kHz mono 16-bit PCM. */
@@ -91,17 +92,7 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
         req.resume();
         return json(res, 413, { error: `audio exceeds ${TRANSCRIBE_MAX_BYTES} bytes` });
       }
-      const audio = await new Promise<Buffer | null>((resolve, reject) => {
-        const chunks: Buffer[] = [];
-        let received = 0;
-        // Answering before the upload is read to its end resets the connection on Windows instead of delivering the 413.
-        req.on("data", (chunk: Buffer) => {
-          received += chunk.byteLength;
-          if (received <= TRANSCRIBE_MAX_BYTES) chunks.push(chunk);
-        });
-        req.on("end", () => resolve(received > TRANSCRIBE_MAX_BYTES ? null : Buffer.concat(chunks)));
-        req.on("error", reject);
-      });
+      const audio = await readCapped(req, TRANSCRIBE_MAX_BYTES);
       if (!audio) return json(res, 413, { error: `audio exceeds ${TRANSCRIBE_MAX_BYTES} bytes` });
       try {
         const language = url.searchParams.get("language")?.trim() ?? "";

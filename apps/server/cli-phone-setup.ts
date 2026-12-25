@@ -23,7 +23,7 @@ export function normalizePhoneOrigin(raw: string): string | null {
   try {
     const url = new URL(value);
     const host = url.hostname.toLowerCase().replace(/\.$/, "");
-    if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/") return null;
+    if (url.pathname !== "/") return null;
     if (!host || host === "localhost" || host.endsWith(".localhost") || host === "0.0.0.0" || host.startsWith("127.")) return null;
     if (host === "[::]" || host === "[::1]" || /^\[::ffff:(?:0:0|7f[0-9a-f]{2}:[0-9a-f]+)\]$/.test(host)) return null;
     return url.origin;

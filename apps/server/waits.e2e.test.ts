@@ -12,14 +12,12 @@ async function scout(name: string) {
   const folder = mkdtempSync(join(tmpdir(), `tako-waits-${name}-`));
   const gate = join(folder, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate });
-  const evidence: unknown[] = [];
   const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string) => {
     const response = await fetch(fixture.info.url + path, {
       method, headers: { "content-type": "application/json", origin: fixture.info.url, ...(token ? { authorization: `Bearer ${token}` } : {}) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const result = await response.json() as any;
-    evidence.push({ method, path, body, status: response.status, result });
     expect(response.status, JSON.stringify(result)).toBe(expected);
     return result;
   };
@@ -39,7 +37,6 @@ async function scout(name: string) {
     return token;
   };
   const close = async () => {
-    writeFileSync(`${fixture.info.logPath}.waits-${name}.json`, JSON.stringify(evidence, null, 2));
     await fixture.close();
     await removeTempDir(folder);
   };

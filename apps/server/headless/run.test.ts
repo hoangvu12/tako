@@ -124,13 +124,7 @@ describe("run", () => {
     expect(h.calls.some((call) => call.name === "interrupt_conversation")).toBe(false);
   });
 
-  it("refuses a server that cannot report a job before sending anything (exit 5)", async () => {
-    const h = harness([], { jobRead: () => { throw Object.assign(new Error("Tako API error (404): not found"), { status: 404 }); } });
-    const { code, result } = await h.run(["run", "--bot", "lead", "Go", "--json"]);
-    expect(code).toBe(5);
-    expect(result).toMatchObject({ ok: false, exitCode: 5, error: "this Tako server cannot report a conversation's job" });
-    expect(h.calls.map((call) => call.name)).toEqual(["create_task"]);
-  });
+
 });
 
 describe("wait", () => {

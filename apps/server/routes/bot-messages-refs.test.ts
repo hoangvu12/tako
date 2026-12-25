@@ -81,7 +81,7 @@ async function fixture() {
     referenceSources: references.forSend,
   } as unknown as BotMessageRouteDeps;
   const threadDeps = {
-    store, viewerFor: () => ({}), visibleTo: () => ({ bot: () => true, group: () => true, thread: () => true }),
+    store, viewerFor: () => ({}), visibleTo: () => ({ bot: () => true, thread: () => true }),
     desktopMutationToken: () => undefined, companionMutationToken: () => undefined, cliOwnerToken: () => undefined,
     referenceFileRoots: references.listRoots,
   } as unknown as ThreadRouteDeps;

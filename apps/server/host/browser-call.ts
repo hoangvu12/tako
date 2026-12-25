@@ -180,7 +180,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     const site = body.method === "tools/call" ? landingSite(name, args) : null;
     // Security: notes are read for the capability's own bot only, and never into a guest's or a chat-app group's turn.
     const notes = site && bot.memoryEnabled !== false && !cloudGuestDriven(internalCapability.threadId) && !lockedThread(internalCapability.threadId)
-      ? siteNotes({ memoryIds: (id) => [id], lines: factLines }, internalCapability.botId, site) : null;
+      ? siteNotes(factLines, internalCapability.botId, site) : null;
     const landed = withSiteNotes(result, notes);
     return maskHeld(body.method === "tools/call" && landed && typeof landed === "object" ? browserLoops.answer(internalCapability.threadId, name, args, landed) : landed);
   };

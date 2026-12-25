@@ -21,9 +21,8 @@ const service: RequestAuth = { kind: "loopback", scopes: ["client"], trust: "ser
 const fakeReq = (body: unknown, headers: Record<string, string> = {}) => ({ headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.9", ...headers }, socket: { remoteAddress: "127.0.0.1" }, body } as unknown as IncomingMessage & { body: unknown });
 
 function fakeRes() {
-  const out = { status: 0, body: undefined as unknown, headers: {} as Record<string, string>, closed: false };
-  const res = { setHeader: (name: string, value: string) => { out.headers[name] = value; }, once: () => res, writableEnded: false, destroyed: false } as unknown as ServerResponse;
-  return { res, out };
+  const res = { setHeader: () => {}, once: () => res, writableEnded: false, destroyed: false } as unknown as ServerResponse;
+  return { res };
 }
 const json = (res: ServerResponse, status: number, body: unknown) => { const own = res as unknown as { _out?: { status: number; body: unknown } }; own._out = { status, body }; };
 const readBody = async (req: IncomingMessage) => (req as IncomingMessage & { body: unknown }).body;
@@ -158,7 +157,7 @@ describe("mobile link", () => {
 
   it("seals each push's preview to the phone's own key, counts the unread for the badge, and has Android draw it", async () => {
     vi.useFakeTimers();
-    let unread = 3;
+    const unread = 3;
     const mobile = link({ unreadCount: () => unread });
     const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
     const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0201", device: { name: "p", platform: "android" } })).body as MobileRedeemResponse;
@@ -175,7 +174,6 @@ describe("mobile link", () => {
     expect(message).toMatchObject({ id: "n7", botName: "Nova", threadId: "t1", environmentId: "env-1", badge: 3 });
     expect(JSON.stringify(message).includes("flights")).toBe(false);
     expect(openPreview(keys.privateKey, message.sealed!)).toBe("The flights are booked for Friday");
-    unread = 0;
   });
 
   it("sends the test notification the way real ones go: drawn by the Android app, its text sealed to that phone, with the count", async () => {

@@ -44,11 +44,12 @@ describe("startup backups", () => {
   });
 });
 
+const ai = (instanceId: string, driverKind: string, snapshot: Partial<SelectableInstance["snapshot"]> = {}, extra: Partial<SelectableInstance> = {}): SelectableInstance => ({
+  instanceId, driverKind, snapshot: { state: "available", authenticated: true, ...snapshot } as SelectableInstance["snapshot"],
+  models: { default: `${instanceId}-default`, options: [{ id: `${instanceId}-other`, label: "other" }] }, ...extra,
+});
+
 describe("automatic backups", () => {
-  const ai = (instanceId: string, driverKind: string, snapshot: Partial<SelectableInstance["snapshot"]> = {}, extra: Partial<SelectableInstance> = {}): SelectableInstance => ({
-    instanceId, driverKind, snapshot: { state: "available", authenticated: true, ...snapshot } as SelectableInstance["snapshot"],
-    models: { default: `${instanceId}-default`, options: [] }, ...extra,
-  });
   const engines = [
     ai("free", "opencodeGo", { freeFallback: true }), ai("grok", "grokAgent"), ai("codex", "codex"), ai("claude", "claudeAgent"),
     ai("claude-work", "claudeAgent"), ai("gemini", "geminiAgent", { authenticated: false }), ai("found", "cursorAgent", {}, { found: true }),
@@ -63,10 +64,6 @@ describe("automatic backups", () => {
 });
 
 describe("a bot whose AI is gone", () => {
-  const ai = (instanceId: string, driverKind: string, snapshot: Partial<SelectableInstance["snapshot"]> = {}, extra: Partial<SelectableInstance> = {}): SelectableInstance => ({
-    instanceId, driverKind, snapshot: { state: "available", authenticated: true, ...snapshot } as SelectableInstance["snapshot"],
-    models: { default: `${instanceId}-default`, options: [{ id: `${instanceId}-other`, label: "other" }] }, ...extra,
-  });
   const engines = [ai("free", "opencodeGo", { freeFallback: true }), ai("codex", "codex"), ai("claude", "claudeAgent"),
     ai("work", "claudeAgent"), ai("found", "cursorAgent", {}, { found: true }), ai("out", "geminiAgent", { authenticated: false })];
   const gone = { instanceId: "gw" };

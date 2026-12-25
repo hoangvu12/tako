@@ -11,7 +11,7 @@ import type { Design, DesignSummary } from "../../packages/shared/design/design.
 import { designAfter, type DesignChangedFrame, type DesignFrame } from "../../packages/shared/design/live.ts";
 import { designExportFilePath, designExportPath, designExportsPath, designFilePath, designPath, designPicturePath, designsPath } from "../../packages/shared/design/routes.ts";
 import { decodePng, encodePng } from "../../scripts/testing/png.ts";
-import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { bytesAt, launchLinkedServers,type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { openSse } from "./testing/sse.ts";
 
 const POLL = { timeout: 60_000, interval: 250 };
@@ -37,11 +37,6 @@ async function api(server: LinkedServer, method: string, path: string, body?: un
   const answer = await ask(server, method, path, body);
   expect(answer.status, `${method} ${path}: ${JSON.stringify(answer.body)}`).toBeLessThan(300);
   return answer.body;
-}
-async function bytesAt(server: LinkedServer, path: string): Promise<Buffer> {
-  const response = await fetch(server.url + path);
-  expect(response.status, path).toBe(200);
-  return Buffer.from(await response.arrayBuffer());
 }
 
 const turnsOf = (server: LinkedServer, botId: string): Turn[] => (existsSync(`${server.planPath}.evidence.jsonl`) ? readFileSync(`${server.planPath}.evidence.jsonl`, "utf8").trim().split("\n") : [])

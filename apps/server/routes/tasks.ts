@@ -8,7 +8,8 @@ import type { Handoffs } from "../delta-context.ts";
 import type { PhoneSecretSubmissionRegistry } from "../phone-secret.ts";
 import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
-import { isProjectEmoji, type BotRecord, type Store, type TaskRecord } from "../store.ts";
+import { type BotRecord, type Store, type TaskRecord } from "../store.ts";
+import { isProjectEmoji } from "../project-emoji.ts";
 import { parseSurface } from "../surface.ts";
 import type { ThreadStarters } from "../thread-starters.ts";
 import { titleConversationExcerpt, type ThreadTitleSource } from "../thread-title.ts";
@@ -284,8 +285,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
       if (body.refreshPermissions === true) {
         const extra = Object.keys(body).filter((key) => key !== "refreshPermissions");
         if (extra.length) return json(res, 400, { error: "refreshPermissions cannot be combined with other thread settings" });
-        const profile = store.bot(m[1]);
-        if (!profile) return json(res, 404, { error: "no such bot" });
+        const profile = store.bot(m[1])!;
         if (profile.approvalGrant) return json(res, 409, { error: "the bot's approval mode is still being confirmed" });
         const nextMode = approvalModeFor({ ...profile, approvalGrant: undefined });
         // Custom never travels over the bot-reachable HTTP surface; only the desktop's private channel copies it.
@@ -305,8 +305,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
         if (nextMode !== "full" && (widensMode || widensAllow) && auth.kind === "loopback" && !DESKTOP_MANAGED && !req.headers.origin && store.bots.some((bot) => bot.busy)) {
           return json(res, 409, { error: "Change approval mode from the app or a paired device while bots are working." });
         }
-        const task = store.refreshTaskPermissions(profile.id, m[2]);
-        if (!task) return json(res, 404, { error: "no such task" });
+        const task = store.refreshTaskPermissions(profile.id, m[2])!;
         return json(res, 200, { task: wireTask(task, store.bot(profile.id)!.modelSelection), bot: publicBot(store.bot(profile.id)!) });
       }
       const patch: Parameters<typeof store.patchTask>[2] = {};

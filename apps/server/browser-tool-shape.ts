@@ -1,5 +1,6 @@
 // agent-browser 0.45.1's core profile advertises 36 tools, some with launch and session parameters a model must not set, and
 // every result arrives twice (text plus a 3-5x larger structuredContent that Codex keeps in history).
+import { isRecord } from "../../packages/shared/json.ts";
 import { withDialogTool } from "./browser-relayed-tools.ts";
 import { clip } from "./host/text-clip.ts";
 import { trimResultText } from "./mcp-trim.ts";
@@ -23,10 +24,6 @@ const BROWSER_NARROWING_HINT =
 
 type Tool = { inputSchema?: { properties?: Record<string, unknown>; required?: unknown } & Record<string, unknown> } & Record<string, unknown>;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
 const PAGE_READS: ReadonlySet<string> = new Set(["agent_browser_snapshot", "agent_browser_read", "agent_browser_get_text", "agent_browser_get_title", "agent_browser_eval", "agent_browser_console"]);
 const pageParts = new WeakSet<object>();
 
@@ -34,12 +31,6 @@ export function markPageRead(params: unknown, result: unknown): unknown {
   if (!isRecord(params) || !PAGE_READS.has(String(params.name)) || !isRecord(result) || !Array.isArray(result.content)) return result;
   for (const part of result.content) if (isRecord(part) && part.type === "text") pageParts.add(part);
   return result;
-}
-
-export function pagePart(text: string): { type: "text"; text: string } {
-  const part = { type: "text" as const, text };
-  pageParts.add(part);
-  return part;
 }
 
 export const pageRecords = (text: string): string => recordsText("the page in your browser", text);
@@ -190,7 +181,7 @@ export function shapeBrowserToolResult(result: unknown, options: { toolName?: st
     textParts++;
     const whole = withDialogTool(withoutLifecycle(part.text));
     if (options.save) return { ...part, text: options.save(asPageRecords(part, whole)) };
-    const outcome = trimResultText({ text: whole, budget, toolName: options.toolName });
+    const outcome = trimResultText({ text: whole, budget });
     const text = asPageRecords(part, outcome.text);
     return { ...part, text: outcome.trimmed ? text + BROWSER_NARROWING_HINT : text };
   });

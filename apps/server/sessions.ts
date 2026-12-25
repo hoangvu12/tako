@@ -5,7 +5,6 @@ import { dirname } from "node:path";
 import { z } from "zod";
 import { listChanged } from "./list-changes.ts";
 import { writeFileAtomic } from "./atomic.ts";
-import { hasTokenPrefix } from "../desktop/app-names.mjs";
 
 export type Scope = "admin" | "client";
 export const SCOPES: readonly Scope[] = ["admin", "client"];
@@ -131,7 +130,7 @@ export function generatePairingCredential(): string {
 }
 
 export function isPairingCredential(value: string): boolean {
-  return hasTokenPrefix(value, "pair");
+  return value.startsWith(PAIRING_CREDENTIAL_PREFIX);
 }
 
 export function normalizePairingCode(input: string): string {
@@ -338,20 +337,8 @@ export class SessionRegistry {
     }
     const [pairing] = this.pairings.splice(index, 1);
     this.failures.delete(input.source);
-    const token = `tako_sess_${randomBytes(32).toString("base64url")}`;
-    const record: SessionRecord = {
-      id: randomUUID(),
-      tokenHash: sha256(token),
-      label: (deviceLabel(input.label) || deviceLabel(pairing.label) || deviceLabel(input.fallbackLabel) || "Unnamed device").slice(0, 80),
-      scopes: [...pairing.scopes],
-      createdAt: now,
-      lastSeenAt: now,
-      expiresAt: now + Math.min(SESSION_TTL_MS, SESSION_MAX_AGE_MS),
-      ...(pairing.browser ? { cookieOnly: true as const, ...(pairing.owner ? { owner: pairing.owner } : {}) } : {}),
-    };
-    this.sessions.push(record);
-    this.lastSeenWrites.set(record.id, now);
-    this.persist();
+    const { token, record } = this.mint(now, deviceLabel(input.label) || deviceLabel(pairing.label) || deviceLabel(input.fallbackLabel), [...pairing.scopes],
+      pairing.browser ? { cookieOnly: true, ...(pairing.owner ? { owner: pairing.owner } : {}) } : {});
     const result: ExchangeResult = { ok: true, token, session: publicSession(record) };
     if (attemptId) this.replays.push({ codeHash: presented, attemptId, browser, result, expiresAt: now + EXCHANGE_REPLAY_MS });
     return result;
@@ -359,34 +346,26 @@ export class SessionRegistry {
 
   issue(input: { label: string; scopes: Scope[] }): { token: string; session: PublicSession } {
     this.prune();
-    const now = this.now();
+    const { token, record } = this.mint(this.now(), deviceLabel(input.label), [...new Set(input.scopes)]);
+    return { token, session: publicSession(record) };
+  }
+
+  private mint(now: number, label: string | undefined, scopes: Scope[], browser: Pick<SessionRecord, "cookieOnly" | "owner"> = {}) {
     const token = `tako_sess_${randomBytes(32).toString("base64url")}`;
     const record: SessionRecord = {
       id: randomUUID(),
       tokenHash: sha256(token),
-      label: (deviceLabel(input.label) || "Unnamed device").slice(0, 80),
-      scopes: [...new Set(input.scopes)],
+      label: (label || "Unnamed device").slice(0, 80),
+      scopes,
       createdAt: now,
       lastSeenAt: now,
       expiresAt: now + Math.min(SESSION_TTL_MS, SESSION_MAX_AGE_MS),
+      ...browser,
     };
     this.sessions.push(record);
     this.lastSeenWrites.set(record.id, now);
     this.persist();
-    return { token, session: publicSession(record) };
-  }
-
-  attemptAllowed(source: string): { ok: true } | { ok: false; retryAfterMs: number } {
-    const lock = this.lockState(source);
-    return lock.locked ? { ok: false, retryAfterMs: lock.retryAfterMs } : { ok: true };
-  }
-
-  noteFailure(source: string): void {
-    this.recordFailure(source);
-  }
-
-  clearFailures(source: string): void {
-    this.failures.delete(source);
+    return { token, record };
   }
 
   authenticate(token: string | undefined): SessionRecord | null {
@@ -449,12 +428,6 @@ export class SessionRegistry {
   list(): PublicSession[] {
     this.prune();
     return this.sessions.map(publicSession);
-  }
-
-  lastUsedBy(person: (session: SessionRecord) => boolean): SessionRecord | null {
-    this.prune();
-    const theirs = this.sessions.filter(person);
-    return theirs.reduce<SessionRecord | null>((last, s) => (!last || s.lastSeenAt > last.lastSeenAt ? s : last), null);
   }
 
   revoke(id: string): boolean {

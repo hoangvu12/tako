@@ -13,7 +13,6 @@ export function summarize(text: string, max = 140, { markdown = false }: { markd
 export interface NotifyBot {
   id: string;
   name: string;
-  threadId: string;
   notifications?: boolean;
   /** Archived: its finished work stays in its chat without a ping, since the app has no row to open it from. */
   hidden?: boolean;
@@ -41,7 +40,7 @@ const TITLE: Partial<Record<NotifyKind, ServerLineKey>> = {
 
 export function buildNotification(
   kind: NotifyKind,
-  bot: Omit<NotifyBot, "threadId"> & { threadId?: string },
+  bot: NotifyBot,
   threadId: string,
   detail: string,
   extra?: { avatarUrl?: string; site?: string; label?: string; app?: string; check?: boolean; requestId?: string },

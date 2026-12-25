@@ -27,7 +27,6 @@ export interface VpsLifecycleDeps {
   perform(stage: VpsLifecycleStage, target: VpsLifecycleTarget, stillAllowed: () => boolean, signal: AbortSignal): Promise<"done" | "busy" | "gone">;
   completed?(stage: VpsLifecycleStage, target: VpsLifecycleTarget): void;
   failed?(target: VpsLifecycleTarget | undefined, error: unknown, retryInMs: number | null): void;
-  now?(): number;
   retryMs?: readonly number[];
   busyRetryMs?: number;
   coalesceMs?: number;
@@ -75,7 +74,6 @@ export function validateVpsLifecycleState(value: unknown): VpsLifecycleState {
 interface Entry extends VpsLifecycleRecord { observed: boolean; pending?: Promise<void>; abort?: AbortController }
 export function createVpsLifecycleManager(deps: VpsLifecycleDeps) {
   const entries = new Map<string, Entry>();
-  const now = deps.now ?? Date.now;
   const retries = deps.retryMs ?? [60_000, 300_000];
   const busyRetryMs = deps.busyRetryMs ?? 30_000;
   const coalesceMs = deps.coalesceMs ?? 1000;
@@ -133,7 +131,7 @@ export function createVpsLifecycleManager(deps: VpsLifecycleDeps) {
     let entry = entries.get(key);
     if (!entry) {
       const parent = entries.get(entryKey(resource));
-      entry = { target, lastActivityAt: parent?.lastActivityAt ?? now(), epoch: 0, completed: [], failures: 0, observed: true };
+      entry = { target, lastActivityAt: parent?.lastActivityAt ?? Date.now(), epoch: 0, completed: [], failures: 0, observed: true };
       entries.set(key, entry); dirty();
     } else {
       if (JSON.stringify(entry.target) !== JSON.stringify(target)) {
@@ -150,7 +148,7 @@ export function createVpsLifecycleManager(deps: VpsLifecycleDeps) {
     const values = policy();
     const eligible = entry.target.botId ? ["screen", "browser"] as const : ["computer"] as const;
     const due = eligible.filter(stage => values[`${stage}IdleMinutes`] > 0 && !entry.completed.includes(stage) && !(entry.exhausted && entry.failedStage === stage));
-    const matured = due.find(stage => entry.lastActivityAt + vpsLifecycleDurationMs(stage, values) <= now());
+    const matured = due.find(stage => entry.lastActivityAt + vpsLifecycleDurationMs(stage, values) <= Date.now());
     const stage = matured ?? due.at(-1);
     if (!stage) return;
     return { stage, at: Math.max(entry.lastActivityAt + vpsLifecycleDurationMs(stage, values), entry.failedStage && entry.failedStage !== stage ? 0 : entry.retryAt ?? 0) };
@@ -159,14 +157,14 @@ export function createVpsLifecycleManager(deps: VpsLifecycleDeps) {
     const epoch = entry.epoch, target = clone(entry.target), abort = new AbortController();
     entry.abort = abort;
     const stillAllowed = () => !closed && !abort.signal.aborted && entries.get(entryKey(target)) === entry && entry.epoch === epoch
-      && deps.current(target) && !deps.busy(stage, target) && dueStage(entry)?.stage === stage && (dueStage(entry)?.at ?? Infinity) <= now();
+      && deps.current(target) && !deps.busy(stage, target) && dueStage(entry)?.stage === stage && (dueStage(entry)?.at ?? Infinity) <= Date.now();
     const operation = Promise.resolve().then(async () => {
       try {
         await flush();
         if (!durable || !stillAllowed()) return;
         const outcome = await deps.perform(stage, target, stillAllowed, abort.signal);
         if (closed || abort.signal.aborted || entry.epoch !== epoch || entries.get(entryKey(target)) !== entry) return;
-        if (outcome === "busy") { entry.retryAt = now() + busyRetryMs; entry.failedStage = stage; entry.failures = 0; entry.exhausted = false; dirty(); return; }
+        if (outcome === "busy") { entry.retryAt = Date.now() + busyRetryMs; entry.failedStage = stage; entry.failures = 0; entry.exhausted = false; dirty(); return; }
         if (outcome === "gone") { entry.observed = false; return; }
         const completed = stages.slice(0, stages.indexOf(stage) + 1);
         entry.completed = [...new Set([...entry.completed, ...completed])]; entry.failures = 0; delete entry.retryAt; delete entry.failedStage; dirty();
@@ -179,7 +177,7 @@ export function createVpsLifecycleManager(deps: VpsLifecycleDeps) {
         entry.failedStage = stage;
         const delay = retries[entry.failures - 1];
         entry.exhausted = delay === undefined;
-        if (delay !== undefined) entry.retryAt = now() + delay; else delete entry.retryAt;
+        if (delay !== undefined) entry.retryAt = Date.now() + delay; else delete entry.retryAt;
         dirty();
         deps.failed?.(target, error, delay ?? null);
       }
@@ -195,23 +193,22 @@ export function createVpsLifecycleManager(deps: VpsLifecycleDeps) {
       .flatMap(entry => { const due = dueStage(entry); return due ? [{ entry, ...due }] : []; })
       .sort((left, right) => stages.indexOf(right.stage) - stages.indexOf(left.stage) || left.at - right.at);
     for (const { entry, stage, at } of candidates) {
-      if (entry.exhausted && entry.failedStage === stage) continue;
       if (!deps.current(entry.target)) { entry.observed = false; continue; }
-      if (at > now()) { next = Math.min(next, at); continue; }
-      if (deps.busy(stage, entry.target)) { entry.retryAt = now() + busyRetryMs; next = Math.min(next, entry.retryAt); continue; }
+      if (at > Date.now()) { next = Math.min(next, at); continue; }
+      if (deps.busy(stage, entry.target)) { entry.retryAt = Date.now() + busyRetryMs; next = Math.min(next, entry.retryAt); continue; }
       if (active.size >= 2) break;
       if ([...entries.values()].some(other => other.pending && sameResource(other.target, entry.target))) continue;
       run(entry, stage);
     }
     if (Number.isFinite(next) && active.size < 2) {
-      timer = setTimeout(schedule, Math.max(1, Math.min(2_147_483_647, next - now()))); timer.unref?.();
+      timer = setTimeout(schedule, Math.max(1, Math.min(2_147_483_647, next - Date.now()))); timer.unref?.();
     }
   }
   const ready = Promise.resolve().then(() => deps.load()).then(state => {
     if (state) for (const record of validateVpsLifecycleState(state).entries) entries.set(entryKey(record.target), { ...record, observed: false });
-    for (const entry of entries.values()) if (entry.lastActivityAt > now()) { entry.lastActivityAt = now(); delete entry.retryAt; dirty(); }
+    for (const entry of entries.values()) if (entry.lastActivityAt > Date.now()) { entry.lastActivityAt = Date.now(); delete entry.retryAt; dirty(); }
     for (const entry of entries.values()) if (!entry.target.botId) for (const child of entries.values()) if (child.target.botId && sameResource(entry.target, child.target) && entry.lastActivityAt < child.lastActivityAt) { entry.lastActivityAt = child.lastActivityAt; dirty(); }
-  }, error => { blocked = true; deps.failed?.(undefined, error, null); }).catch(error => { blocked = true; deps.failed?.(undefined, error, null); }).then(() => {
+  }).catch(error => { blocked = true; deps.failed?.(undefined, error, null); }).then(() => {
     initialized = true;
     if (!blocked) for (const command of commands.splice(0)) command();
     commands.length = 0; schedule();
@@ -225,7 +222,7 @@ export function createVpsLifecycleManager(deps: VpsLifecycleDeps) {
       mutate(() => { adopt(physical); adopt(physical, { botId: pinned.botId!, ...(pinned.screen ? { screen: pinned.screen } : {}) }); });
     },
     activity(resource: VpsLifecycleResource, descriptor?: VpsLifecycleScreen) {
-      const pinned = validateVpsLifecycleTarget({ ...resource, ...descriptor }), timestamp = now();
+      const pinned = validateVpsLifecycleTarget({ ...resource, ...descriptor }), timestamp = Date.now();
       mutate(() => {
         const { botId: _botId, screen: _screen, ...physical } = pinned;
         renew(adopt(physical), timestamp);

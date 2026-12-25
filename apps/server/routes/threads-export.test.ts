@@ -27,7 +27,7 @@ async function serve(store: Store): Promise<string> {
     store,
     userName: () => "Milind",
     viewerFor: () => ({}),
-    visibleTo: () => ({ bot: () => true, group: () => true }),
+    visibleTo: () => ({ bot: () => true}),
     desktopMutationToken: () => undefined,
     companionMutationToken: () => undefined,
     cliOwnerToken: () => undefined,

@@ -3,6 +3,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { text } from "node:stream/consumers";
 
 export interface FakeOAuthOptions {
   /** seconds until an access token expires (default 3600) */
@@ -44,7 +45,6 @@ export interface FakeClientAuth {
 
 export interface FakeOAuth {
   issuer: string;
-  prmUrl: string;
   /** `WWW-Authenticate` value an MCP server behind this issuer would send */
   challenge: string;
   isValid(authorization: string | undefined): boolean;
@@ -56,15 +56,6 @@ export interface FakeOAuth {
   clientAuths: FakeClientAuth[];
   options: FakeOAuthOptions;
   close(): Promise<void>;
-}
-
-function readBody(req: IncomingMessage): Promise<string> {
-  return new Promise((resolve) => {
-    let body = "";
-    req.setEncoding("utf8");
-    req.on("data", (chunk: string) => { body += chunk; });
-    req.on("end", () => resolve(body));
-  });
 }
 
 export async function startFakeOAuth(options: FakeOAuthOptions = {}): Promise<FakeOAuth> {
@@ -134,7 +125,7 @@ export async function startFakeOAuth(options: FakeOAuthOptions = {}): Promise<Fa
       if (req.method === "POST" && url.pathname === "/register") {
         counts.register += 1;
         await options.beforeRegister?.();
-        const body = JSON.parse(await readBody(req)) as { redirect_uris?: string[] };
+        const body = JSON.parse(await text(req)) as { redirect_uris?: string[] };
         if (body.redirect_uris?.some((uri) => options.refuseRedirect?.(uri))) return json(res, 400, { error: "invalid_redirect_uri" });
         const clientId = `client_${counts.register}`;
         clients.add(clientId);
@@ -163,7 +154,7 @@ export async function startFakeOAuth(options: FakeOAuthOptions = {}): Promise<Fa
         return;
       }
       if (req.method === "POST" && url.pathname === "/token") {
-        const form = new URLSearchParams(await readBody(req));
+        const form = new URLSearchParams(await text(req));
         if (options.tokenDelayMs) await new Promise((resolve) => setTimeout(resolve, options.tokenDelayMs));
         const client = authenticate(req, form);
         if (!client) return json(res, 401, { error: "invalid_client" });
@@ -206,7 +197,6 @@ export async function startFakeOAuth(options: FakeOAuthOptions = {}): Promise<Fa
   issuer = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return Object.assign(fake, {
     issuer,
-    prmUrl: `${issuer}/.well-known/oauth-protected-resource`,
     challenge: `Bearer resource_metadata="${issuer}/.well-known/oauth-protected-resource"`,
     mint: () => issue().access_token,
     isValid: (authorization: string | undefined) => Boolean(authorization?.startsWith("Bearer ") && access.has(authorization.slice(7))),

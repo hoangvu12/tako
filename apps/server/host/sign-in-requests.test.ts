@@ -27,7 +27,7 @@ function harness(recover: LadderResult[] = [{ outcome: "check", homeTried: false
         return message;
       }) as SignInRequestDeps["store"]["patchMessage"],
     },
-    connectorThread: () => ({ bot, group: undefined }),
+    connectorThread: () => ({ bot }),
     signInPlace: () => place,
     threadLanguage: () => undefined,
     followCard: () => undefined,

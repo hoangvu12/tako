@@ -4,19 +4,20 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { accessSync, closeSync, constants, createWriteStream, existsSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, join, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-import { parseReleaseKeys } from "./release-signing.ts";
+import { parseReleaseKeys, PINNED_RELEASE_KEYS } from "./release-signing.ts";
 import { dataDirFor } from "../desktop/app-names.mjs";
 import { automaticOff, updateSelfUpdate } from "./self-update-state.ts";
 import { LAUNCHD_LABEL, SYSTEMD_UNIT_NAME } from "./service-unit.ts";
-import { DESKTOP_RELEASE_KEYS, installKind, newerVersion, RELEASES_PAGE, verifiedDesktopRelease, type InstallKind } from "./update-check.ts";
+import { installKind, newerVersion, verifiedDesktopRelease } from "./update-check.ts";
+import { RELEASES_PAGE } from "../../packages/shared/release-notes.ts";
+import type { InstallKind } from "../../packages/shared/server-update.ts";
 
 export const RELEASE_FEED = `${RELEASES_PAGE}/download`;
-export const CHANGELOG_PAGE = "https://github.com/hoangvu12/tako/releases";
 export const SERVER_DOCS = "https://github.com/hoangvu12/tako/blob/main/docs/self-hosting.md";
 /** exit code of `update --check` (and of an `update` that did not install) when a newer release is out */
 export const EXIT_UPDATE_AVAILABLE = 10;
@@ -123,39 +124,29 @@ export class UpdateError extends Error {
 
 function feedOf(env: NodeJS.ProcessEnv): { base: string; overridden: boolean; keys: readonly { kid: string; x: string }[] } {
   const custom = env.TAKO_RELEASE_FEED?.trim();
-  if (!custom) return { base: RELEASE_FEED, overridden: false, keys: DESKTOP_RELEASE_KEYS };
+  if (!custom) return { base: RELEASE_FEED, overridden: false, keys: PINNED_RELEASE_KEYS };
   let url: URL;
   try { url = new URL(custom); } catch (error) { throw new UpdateError("TAKO_RELEASE_FEED is not a web address.", error); }
   if (url.protocol !== "https:" && url.protocol !== "http:") throw new UpdateError("TAKO_RELEASE_FEED must start with https://.");
   let extra: { kid: string; x: string }[];
   try { extra = parseReleaseKeys(env.TAKO_RELEASE_PUBLIC_KEYS); } catch (error) { throw new UpdateError("TAKO_RELEASE_PUBLIC_KEYS is not a list of kid:key pairs.", error); }
-  return { base: url.href.replace(/\/+$/, ""), overridden: true, keys: [...DESKTOP_RELEASE_KEYS, ...extra] };
+  return { base: url.href.replace(/\/+$/, ""), overridden: true, keys: [...PINNED_RELEASE_KEYS, ...extra] };
 }
 
-async function getText(probes: UpdateProbes, url: string, what: string, cap = 2 * 1024 * 1024): Promise<{ status: number; text: string; bytes: Buffer }> {
+async function getText(probes: UpdateProbes, url: string): Promise<{ status: number; text: string; bytes: Buffer }> {
   let response: Response;
   try {
     response = await probes.fetch(url, { redirect: "follow", signal: AbortSignal.timeout(20_000), headers: { accept: "application/json, text/plain" } });
   } catch (error) {
-    throw new UpdateError(`Couldn't reach ${what}. Check this machine's internet connection and try again.`, error);
+    throw new UpdateError(`Couldn't reach GitHub. Check this machine's internet connection and try again.`, error);
   }
   if (!response.ok) {
     if (response.status === 404) return { status: 404, text: "", bytes: Buffer.alloc(0) };
-    throw new UpdateError(`${what} answered with an error (${response.status}). Try again in a few minutes.`);
+    throw new UpdateError(`GitHub answered with an error (${response.status}). Try again in a few minutes.`);
   }
   const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length > cap) throw new UpdateError(`${what} sent more than expected, so it was ignored.`);
+  if (bytes.length > 2 * 1024 * 1024) throw new UpdateError(`GitHub sent more than expected, so it was ignored.`);
   return { status: response.status, text: bytes.toString("utf8"), bytes };
-}
-
-interface CliPackage { version: string; url: string; sha256?: string }
-
-function cliPackageOf(body: unknown, latest: string): CliPackage | null {
-  const cli = body && typeof body === "object" ? (body as { cli?: unknown }).cli : undefined;
-  if (!cli || typeof cli !== "object") return null;
-  const { version, url, sha256 } = cli as Record<string, unknown>;
-  if (version !== latest || typeof url !== "string") return null;
-  return { version, url, ...(typeof sha256 === "string" && /^[a-f0-9]{64}$/.test(sha256) ? { sha256 } : {}) };
 }
 
 export interface UpdateReport {
@@ -252,13 +243,13 @@ export interface SignedRelease { feed: ReturnType<typeof feedOf>; manifest: unkn
 
 export async function fetchSignedRelease(probes: UpdateProbes): Promise<SignedRelease> {
   const feed = feedOf(probes.env);
-  const manifestText = await getText(probes, `${feed.base}/feed/latest.json`, "GitHub");
+  const manifestText = await getText(probes, `${feed.base}/feed/latest.json`);
   if (manifestText.status === 404) throw new UpdateError("GitHub has no release to compare with right now. Try again later.");
   let manifest: unknown;
   try { manifest = JSON.parse(manifestText.text); } catch (error) { throw new UpdateError("The release information from GitHub couldn't be read. Try again later.", error); }
   const signed = verifiedDesktopRelease(manifest, feed.keys);
   if (!signed) throw new UpdateError("The release information from GitHub didn't pass its signature check, so nothing was changed.");
-  return { feed, manifest, latest: signed.version, sumsSha: signed.sha256 };
+  return { feed, latest: signed.version, sumsSha: signed.sha256 };
 }
 
 /** beside the live package in the same node_modules, so the swap is a rename */
@@ -270,7 +261,7 @@ export function npmSlots(where: { modules: string }) {
 export function takeUpdateLock(where: { modules: string }, now = Date.now()): (() => void) | null {
   const { lock } = npmSlots(where);
   try {
-    if (now - statSync(lock).mtimeMs > 30 * 60_000) rmSync(lock, { force: true });
+    if (Date.now() - statSync(lock).mtimeMs > 30 * 60_000) rmSync(lock, { force: true });
   } catch { /* no lock yet */ }
   let fd: number;
   try { fd = openSync(lock, "wx", 0o600); } catch { return null; }
@@ -288,7 +279,7 @@ export interface StagedNpm {
 /** downloads the release's server package, checks it against the signed SHA256SUMS, installs it beside the live one and
  * starts it once (`--version`); the live install is untouched until swapNpm */
 export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say: (line: string) => void, showProgress: boolean): Promise<StagedNpm> {
-  const { feed, manifest, latest, sumsSha } = release;
+  const { feed, latest, sumsSha } = release;
   const where = npmInstallOf(probes.serverRoot, probes.platform);
   if (!where) throw new UpdateError(`This copy of tako does not run from a lasting npm install, so it can't update itself. See ${SERVER_DOCS}`);
   if (!probes.writable(where.modules)) {
@@ -305,26 +296,19 @@ export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say
     const match = /^([a-f0-9]{64}) [ *]?(\S+)$/.exec(line.trim());
     if (match) lines.set(match[2]!, match[1]!);
   }
-  const listed = cliPackageOf(manifest, latest);
-  const url = listed?.url ?? `${feed.base}/v${latest}/tako-${latest}.tgz`;
-  let parsed: URL;
-  try { parsed = new URL(url); } catch (error) { throw new UpdateError("The release names a download that isn't a web address, so nothing was installed.", error); }
-  if (parsed.protocol !== "https:" && !(feed.overridden && parsed.protocol === "http:")) throw new UpdateError("The release names a download that isn't https, so nothing was installed.");
-  const name = basename(parsed.pathname);
-  if (!/^tako(-\d+\.\d+\.\d+)?\.tgz$/.test(name)) throw new UpdateError("The release names a download that isn't a server package, so nothing was installed.");
+  const name = `tako-${latest}.tgz`;
   const expected = lines.get(name);
   if (!expected) throw new UpdateError(`The server package for ${latest} isn't published, so nothing was installed. See ${SERVER_DOCS}`);
-  if (listed?.sha256 && listed.sha256 !== expected) throw new UpdateError("The release names a server package that doesn't match its checksums, so nothing was installed.");
 
   const dir = probes.tmpDir();
   try {
-    const file = join(dir, `tako-${latest}.tgz`);
+    const file = join(dir, name);
     const label = `Downloading Tako ${latest}`;
     let shown = 0;
     let got: string;
     if (showProgress) {
       probes.progress(`${label}...`, false);
-      got = await download(probes, url, file, (bytes, total) => {
+      got = await download(probes, `${feed.base}/v${latest}/${name}`, file, (bytes, total) => {
         const at = Date.now();
         if (at - shown < 100) return;
         shown = at;
@@ -333,7 +317,7 @@ export async function stageNpm(probes: UpdateProbes, release: SignedRelease, say
       probes.progress(`${label}  done`, true);
     } else {
       say(`${label}...`);
-      got = await download(probes, url, file);
+      got = await download(probes, `${feed.base}/v${latest}/${name}`, file);
     }
     if (got !== expected) throw new UpdateError("The downloaded server package doesn't match the signed release, so nothing was installed.", new Error(`sha256 ${got}, expected ${expected}`));
     const npm = npmCommand(probes);

@@ -43,7 +43,6 @@ describe("trimResultText", () => {
 
     expect(out.trimmed).toBe(true);
     expect(out.text.length).toBeLessThan(DEFAULT_RESULT_BUDGET);
-    expect(out.originalChars).toBe(text.length);
 
     const kept = JSON.parse(keptBody(out.text));
     expect(kept.products.length).toBeGreaterThan(0);
@@ -129,7 +128,6 @@ describe("trimResultText", () => {
     expect(out.text.startsWith(`${banner}\n\n`)).toBe(true);
     expect(out.text.endsWith(`\n\n${banner}`)).toBe(true);
     expect(out.text.length).toBeLessThanOrEqual(DEFAULT_RESULT_BUDGET);
-    expect(out.value).toEqual(kept);
   });
 
   it("starts a mid-text cut with the banner too", () => {
@@ -137,7 +135,6 @@ describe("trimResultText", () => {
     expect(out.text.startsWith(`${BANNER} kept the first `)).toBe(true);
     expect(out.text).toContain("of 50,000 chars");
     expect(out.text.endsWith("never assume you saw everything.")).toBe(true);
-    expect(out.value).toBeUndefined();
   });
 
   it("stays within budgets well above the default", () => {

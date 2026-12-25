@@ -187,10 +187,6 @@ describe("peer allow-list", () => {
       await expect.poll(() => botBusy(specialist.id), { timeout: 15_000 }).toBe(false);
       await api("PATCH", `/api/bots/${clive.id}`, { chiefOfStaff: true });
       expect((await setupScope(token)).bots).toContain(specialist.id);
-      // an old saved departments list is ignored, never refused
-      expect((await api("PATCH", `/api/bots/${clive.id}`, { managedSections: ["Engineering"], acknowledgePeerScope: true })).status).toBe(200);
-      const state = (await api("GET", "/api/bots?messages=0")).body.bots.find((bot: any) => bot.id === clive.id);
-      expect(state.managedSections).toBeUndefined();
     } finally {
       for (const bot of [clive, specialist]) {
         await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => undefined);

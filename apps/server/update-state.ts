@@ -1,8 +1,7 @@
 // What this install knows about its own updates, kept in <data>/update-state.json: the versions it booted, the last
 // self-test (apps/server/update-selftest.ts), the one-line digest the app shows ("Updated to 1.4.2" / "Update rolled back,
 // nothing lost") and the runs a bad version failed, which run again once for free. A boot on a newer version self-tests
-// and, once that passes, says "Updated"; a boot on an older version than the last one was a rollback. The managed cloud
-// reads `report()` through its signed route; the VPS installer reads the file itself.
+// and, once that passes, says "Updated"; a boot on an older version than the last one was a rollback.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compareVersions } from "../../packages/shared/update-guard.ts";
@@ -11,10 +10,8 @@ import { runSelfTest, type SelfTestChecks, type SelfTestResult } from "./update-
 
 export const UPDATE_STATE_FILE = "update-state.json";
 export interface UpdateDigest { kind: "updated" | "rolled_back"; version: string; at: number }
-/** `infra`: it failed because its bot computer could not be reached (docker or its gate), not for anything the version did;
- *  `task`: it failed for the task itself (packages/shared/update-guard.ts taskFailure), not for anything the version did */
-export interface FinishedRun { id: string; ok: boolean; at: number; infra?: true; task?: true }
-export interface UpdateReport { v: 1; version: string; bootedAt: number; selfTest: "running" | "passed" | "failed" | null; runs: FinishedRun[] }
+export interface FinishedRun { id: string; ok: boolean; at: number }
+export interface UpdateReport { v: 1; version: string; bootedAt: number; selfTest: "running" | "passed" | "failed" | null }
 interface Stored {
   v: 1;
   boots: Array<{ version: string; at: number }>;
@@ -73,7 +70,7 @@ export function createUpdateState(options: { dataDir: string; version: string; c
     selfTest,
     report(): UpdateReport {
       const tested = state.selfTest?.version === options.version ? state.selfTest : null;
-      return { v: 1, version: options.version, bootedAt, selfTest: testing ? "running" : tested ? (tested.ok ? "passed" : "failed") : null, runs: options.runs(bootedAt).slice(-20) };
+      return { v: 1, version: options.version, bootedAt, selfTest: testing ? "running" : tested ? (tested.ok ? "passed" : "failed") : null };
     },
     digest(): UpdateDigest | null {
       const d = state.digest;

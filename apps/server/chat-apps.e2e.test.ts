@@ -14,14 +14,12 @@ it("shows, replaces and serves a bot's page, and carries its context and its mes
   const gates = mkdtempSync(join(tmpdir(), "tako-chat-apps-"));
   const gate = join(gates, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_VERSION: "2.1.270" });
-  const evidence: unknown[] = [];
   const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string) => {
     const response = await fetch(fixture.info.url + path, {
       method, headers: { "content-type": "application/json", origin: fixture.info.url, ...(token ? { authorization: `Bearer ${token}` } : {}) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const result = await response.json() as any;
-    evidence.push({ method, path, status: response.status, result: path.endsWith("/app") ? { ...result, srcdoc: `${String(result.srcdoc).slice(0, 200)}…` } : result });
     expect(response.status, JSON.stringify(result).slice(0, 400)).toBe(expected);
     return result;
   };
@@ -69,7 +67,6 @@ it("shows, replaces and serves a bot's page, and carries its context and its mes
     expect(sent.message).toMatchObject({ role: "user", text: "I have had 3 cups of coffee today.", replyToId: shown.messageId, fromApp: { messageId: shown.messageId, title: "Coffee" } });
     await expect.poll(turnPrompt, { timeout: 15_000 }).toContain("sent from an app shown in this chat");
     const prompt = turnPrompt();
-    evidence.push({ prompt });
     expect(prompt).toContain([
       "--- app context ---",
       "Coffee (a page you made with show_html), as the person sees it now:",
@@ -93,9 +90,6 @@ it("shows, replaces and serves a bot's page, and carries its context and its mes
     const exported = await (await fetch(`${fixture.info.url}/api/threads/${bot.threadId}/export`, { headers: { origin: fixture.info.url } })).text();
     expect(exported).toContain("[App] Coffee");
   } finally {
-    const evidencePath = `${fixture.info.logPath}.chat-apps.json`;
-    writeFileSync(evidencePath, JSON.stringify(evidence, null, 2));
-    console.info(JSON.stringify({ evidencePath, logPath: fixture.info.logPath }));
     await fixture.close();
     await removeTempDir(gates);
   }

@@ -43,7 +43,7 @@ export const workerThread = linkRoute("worker-thread",
 
 type Request = z.output<typeof workerThread.input>;
 type Done = z.output<typeof workerThread.output>;
-type Sweep = { stopped: string[]; finished: string[]; failed: string[]; told: string[] };
+type Sweep = { stopped: string[]; finished: string[]; failed: string[] };
 
 export interface WorkerThreadsDeps {
   link: DeviceLink;
@@ -282,13 +282,12 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
       ...families.started.filter((record) => record.parent.botId === from.id && (record.parent.threadId === fromThreadId || local.some((task) => task.threadId === record.parent.threadId))),
     ];
     const jobs = deps.stopJobs(from.id, [...(ownJobs ? [fromThreadId] : []), ...local.filter((task) => !outside || task.outside).map((task) => task.threadId)]);
-    const sweep: Sweep = { stopped: jobs.stopped.map((label) => `background job ${label}`), finished: [], failed: jobs.failed.map((label) => `background job ${label}`), told: [] };
+    const sweep: Sweep = { stopped: jobs.stopped.map((label) => `background job ${label}`), finished: [], failed: jobs.failed.map((label) => `background job ${label}`) };
     await Promise.all(threads.map(async ({ threadId, title }) => {
       try {
         const done = await route({ botId: from.id, threadId, action: "stop", from: { botId: from.id, name: from.name, threadId: fromThreadId, label: "", device: link.name }, outside,
           ...(owned(threadId) ? {} : { tree: true }) }, { botId: from.id });
-        if (done.stopped === undefined) sweep.told.push(done.text);
-        else (done.stopped ? sweep.stopped : sweep.finished).push(`${done.label} on ${done.device}`);
+        (done.stopped ? sweep.stopped : sweep.finished).push(`${done.label} on ${done.device}`);
         sweep.stopped.push(...done.nested?.stopped ?? []);
         sweep.failed.push(...done.nested?.failed ?? []);
       } catch (error) {
@@ -301,13 +300,12 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
 
   async function stopAll(from: BotRecord, fromThreadId: string, stopJobs: () => string[]): Promise<string> {
     const jobs = stopJobs().map((name) => `the job for ${name}`);
-    const { stopped: threads, finished, failed, told } = await stopUnder(from, fromThreadId, { outside: deps.outside(fromThreadId) });
+    const { stopped: threads, finished, failed } = await stopUnder(from, fromThreadId, { outside: deps.outside(fromThreadId) });
     const stopped = [...jobs, ...threads];
     const lines = [
       ...(stopped.length ? [`Stopped: ${stopped.join("; ")}.`] : []),
       ...(finished.length ? [`Already finished: ${finished.join("; ")}.`] : []),
       ...(failed.length ? [`Couldn't confirm stopped: ${failed.join("; ")}. Tell the person these may still be running.`] : []),
-      ...told,
     ];
     return lines.length ? lines.join("\n") : "Nothing this chat started was running: no threads and no jobs for other bots.";
   }

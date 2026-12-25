@@ -17,7 +17,7 @@ import { classifyError } from "./drivers/retry.ts";
 import { PROBE_TIMEOUT_MS } from "./engine-install.ts";
 import { lineViaFields } from "./live-call-record.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
-import type { BotRecord, Message, Store, TaskRecord } from "./store.ts";
+import type { BotRecord, Message, Store } from "./store.ts";
 import type { TurnStops } from "./turn-outcome.ts";
 import { signedOutStop, type LimitTakeover, type TakeoverScope } from "./host/limit-takeover.ts";
 import { aiProductName } from "./limit-resets.ts";
@@ -59,7 +59,6 @@ export interface QuotaSwitchDeps {
   language?: (threadId: string) => string | undefined;
   access?: (instanceId: string) => EngineAccess | undefined;
   gate: (thread: BotRecord, selection: ModelSelection) => { ok: true; selection: ModelSelection } | { ok: false; error: string };
-  reset?: (from: ModelSelection, to: ModelSelection) => Partial<TaskRecord> | undefined;
   busy: (botId: string, threadId: string) => boolean;
   request: (threadId: string) => QuotaRequest | undefined;
   /** A line spoken on a Live call is resent as spoken, so its words stay out of the log. */
@@ -200,7 +199,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     const checked = deps.gate(bot, selection);
     if (!checked.ok) return false;
     try {
-      store.switchTaskModel(botId, threadId, checked.selection, false, false, deps.reset?.(bot.modelSelection, checked.selection));
+      store.switchTaskModel(botId, threadId, checked.selection, false, false);
     } catch {
       return false;
     }
@@ -389,12 +388,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     if (!enabled()) return refuse("continuing with another AI is switched off: nothing switched.", closed);
     const engines = deps.registry.instances();
     const engine = engines.find((candidate) => candidate.instanceId === chosen.instanceId);
-    if (!engine) {
-      const rest = (offer()?.quotaSwitch!.engines ?? []).filter((other) => other.instanceId !== chosen.instanceId);
-      if (!rest.length) return refuse(`${chosen.name} is no longer configured, and the card offered no other AI: nothing switched.`, closed);
-      return refuse(`${chosen.name} is no longer configured: nothing switched.`,
-        (card) => ({ options: [...rest.map((other) => other.name), NOT_NOW], quotaSwitch: { ...card.quotaSwitch!, engines: rest } }));
-    }
+    if (!engine) return refuse(`${chosen.name} is no longer configured, and the card offered no other AI: nothing switched.`, closed);
     const before = store.projectBotForTask(botId, threadId);
     if (!before) return false;
     const current = engines.find((candidate) => candidate.instanceId === before.modelSelection.instanceId);
@@ -410,7 +404,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       const checked = deps.gate(bot, selection);
       if (!checked.ok) return refuse(`could not switch to ${chosen.name}: ${checked.error}`);
       try {
-        store.switchTaskModel(botId, threadId, checked.selection, false, false, deps.reset?.(bot.modelSelection, checked.selection));
+        store.switchTaskModel(botId, threadId, checked.selection, false, false);
       } catch {
         return refuse(`could not switch to ${chosen.name}: the model switch could not be saved.`);
       }

@@ -14,7 +14,7 @@ import { dispatchRoutes } from "./table.ts";
 
 const LOOPBACK = { kind: "loopback", scopes: ["admin"] } as unknown as RequestAuth;
 const SESSION = { kind: "session", scopes: ["admin"] } as unknown as RequestAuth;
-const catalog = new ModelCatalogStore({ dataDir: "/nonexistent", fetchDisabled: true, openCodeCachePath: null, log: () => {} });
+const catalog = new ModelCatalogStore({ dataDir: "/nonexistent", env: { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1" }, openCodeCachePath: null, log: () => {} });
 
 const servers: Server[] = [];
 afterEach(async () => {

@@ -11,12 +11,11 @@ const output = (value: unknown) => ({ stdout: JSON.stringify(value), stderr: "" 
 afterEach(() => boxChromes.clear());
 
 describe("independent browser admission", () => {
-  it("pins canonical guest argv and a bounded cancellable readiness command", async () => {
+  it("pins canonical guest argv and a bounded readiness command", async () => {
     const runner = vi.fn<VpsCommandRunner>().mockResolvedValue(output(ready));
-    const abort = new AbortController();
     const requireLive = vi.fn();
-    await ensureVpsScreenBrowser(runner, "workspace-vps", id, target, { signal: abort.signal, requireLive });
-    expect(runner).toHaveBeenCalledExactlyOnceWith(["-H", "ssh://workspace-vps", "exec", "-u", "cua", id, "/usr/local/bin/tako-screen", "browser-ensure", "21", target.botHash, target.generation], { timeoutMs: 15000, signal: abort.signal });
+    await ensureVpsScreenBrowser(runner, "workspace-vps", id, target, { requireLive });
+    expect(runner).toHaveBeenCalledExactlyOnceWith(["-H", "ssh://workspace-vps", "exec", "-u", "cua", id, "/usr/local/bin/tako-screen", "browser-ensure", "21", target.botHash, target.generation], { timeoutMs: 15000 });
     expect(requireLive).toHaveBeenCalledTimes(2);
   });
   it.each([SCREEN_BROWSER_LOW_MEMORY, `tako-screen: ${SCREEN_BROWSER_LOW_MEMORY}`])("returns actionable admission failure for only the exact static low-memory message", async message => {

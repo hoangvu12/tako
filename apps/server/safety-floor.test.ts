@@ -737,7 +737,5 @@ describe("floorVerdict", () => {
     ];
     for (const command of odd) expect(() => floorVerdict(command), command.slice(0, 40)).not.toThrow();
     for (const command of odd) expect(floorVerdict(command), command.slice(0, 40)).toBeNull();
-    expect(floorVerdict(undefined as unknown as string)).toBeNull();
-    expect(floorVerdict(42 as unknown as string)).toBeNull();
   });
 });

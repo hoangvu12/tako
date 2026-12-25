@@ -47,7 +47,7 @@ function appThatShowsBots(told: unknown[], stoppedOnBar: string[]) {
   });
   commands.add("computer-use/small-picture", ({ picture }) => ({ jpeg: `small ${picture}` }));
   commands.add("computer-use/done", ({ chat }) => { told.push({ done: chat }); });
-  const heard: Array<Parameters<ParentPort["on"]>[1]> = [];
+  const heard: Array<Parameters<DesktopPort["on"]>[1]> = [];
   const server = { postMessage: (data: object) => { for (const listener of heard) listener({ data }); } };
   return computerApp(createDesktopApp({ port: { on: (_event, listener) => { heard.push(listener); }, postMessage: (message) => { commands.receive(server, message); } }, deviceName: () => "this computer" }));
 }

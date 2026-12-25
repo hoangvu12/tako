@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -44,7 +44,6 @@ describe("a script check's save_to", () => {
 
   it("never follows a link out of the bot's folder", () => {
     const workspace = tempDir(), outside = tempDir();
-    mkdirSync(workspace, { recursive: true });
     symlinkSync(outside, join(workspace, "out"));
     expect(saveScriptOutput(workspace, "out/x.md", "secret")).toMatch(/outside/);
     expect(saveScriptOutput(workspace, "out/new/x.md", "secret")).toMatch(/outside/);

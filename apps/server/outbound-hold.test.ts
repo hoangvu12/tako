@@ -145,7 +145,7 @@ describe("createOutboundHold", () => {
   it("a line typed while the card waits stops the wait, so the turn reads it; the card shows it is no longer waiting", async () => {
     const typed = setup(bot({ policy: "ask", dailyCap: 10 }));
     const pending = typed.hold.hold({ ...typed.input, active: () => true });
-    const elsewhere = typed.outboundRequests.open({ botId: "b1", threadId: "t2", tool: "GOOGLEDRIVE_SHARE_FILE", timeoutMs: 60_000 });
+    const elsewhere = typed.outboundRequests.open({ threadId: "t2", timeoutMs: 60_000 });
     expect(typed.outboundRequests.replied("t1")).toEqual([typed.appended[0].message.card!.requestId]);
     await expect(pending).resolves.toEqual({ ok: false, text: expect.stringMatching(/wrote in the chat instead of answering the card\. Read their message/) });
     expect(typed.patches).toMatchObject([{ threadId: "t1", messageId: "m1", patch: { card: { answered: "unavailable", dismissed: true } } }]);

@@ -6,7 +6,6 @@ import type {
   Outcome,
   RunInput,
   RunResult,
-  TurnEvidence,
   TurnRunner,
 } from "../types.ts";
 
@@ -27,19 +26,19 @@ export interface TurnContext {
 }
 
 export type Script =
-  | { kind: "complete"; text: string; evidence?: TurnEvidence }
-  | { kind: "fail"; outcome: FailOutcome; text: string; evidence?: TurnEvidence }
+  | { kind: "complete"; text: string }
+  | { kind: "fail"; outcome: FailOutcome; text: string }
   | { kind: "needsInput"; question: string; cards?: string[] }
-  | { kind: "continue"; text: string; note: string; handoffPath?: string; evidence?: TurnEvidence }
+  | { kind: "continue"; text: string; note: string; handoffPath?: string }
   | { kind: "handOut"; children: ChildSpec[]; after: Script }
   | { kind: "hang" }
   | { kind: "custom"; fn: (ctx: TurnContext) => RunResult | Promise<RunResult> };
 
-export const complete = (text: string, evidence?: TurnEvidence): Script => ({ kind: "complete", text, evidence });
-export const fail = (outcome: FailOutcome, text: string, evidence?: TurnEvidence): Script => ({ kind: "fail", outcome, text, evidence });
+export const complete = (text: string): Script => ({ kind: "complete", text });
+export const fail = (outcome: FailOutcome, text: string): Script => ({ kind: "fail", outcome, text });
 export const needsInput = (question: string, cards?: string[]): Script => ({ kind: "needsInput", question, ...(cards ? { cards } : {}) });
-export const continueTurn = (text: string, note: string, handoffPath?: string, evidence?: TurnEvidence): Script =>
-  ({ kind: "continue", text, note, ...(handoffPath !== undefined ? { handoffPath } : {}), ...(evidence ? { evidence } : {}) });
+export const continueTurn = (text: string, note: string, handoffPath?: string): Script =>
+  ({ kind: "continue", text, note, ...(handoffPath !== undefined ? { handoffPath } : {}) });
 export const handOut = (children: ChildSpec[], after: Script): Script => ({ kind: "handOut", children, after });
 export const hang = (): Script => ({ kind: "hang" });
 export const custom = (fn: (ctx: TurnContext) => RunResult | Promise<RunResult>): Script => ({ kind: "custom", fn });
@@ -62,12 +61,6 @@ export interface RunnerCall {
   result?: RunResult;
 }
 
-export interface RecordedEnqueue {
-  from: string;
-  req: EnqueueRequest;
-  result: EnqueueResult;
-}
-
 export interface BotInfo {
   name: string;
   chief?: boolean;
@@ -75,14 +68,12 @@ export interface BotInfo {
 
 interface Hung {
   resolve: (r: RunResult) => void;
-  call: RunnerCall;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
 
 export class FakeRunner implements TurnRunner {
   readonly calls: RunnerCall[] = [];
-  readonly enqueues: RecordedEnqueue[] = [];
   readonly running = new Set<string>();
   readonly parked = new Set<string>();
   readonly canStartAnswers = new Map<string, true | false | string>();
@@ -273,14 +264,13 @@ export class FakeRunner implements TurnRunner {
   #settle(script: Script): RunResult {
     switch (script.kind) {
       case "complete":
-        return { kind: "completed", text: script.text, evidence: script.evidence };
+        return { kind: "completed", text: script.text };
       case "fail":
-        return { kind: "failed", outcome: script.outcome, text: script.text, evidence: script.evidence };
+        return { kind: "failed", outcome: script.outcome, text: script.text };
       case "needsInput":
         return { kind: "needs_input", question: script.question, ...(script.cards ? { cards: script.cards } : {}) };
       case "continue":
-        return { kind: "continue", text: script.text, note: script.note, ...(script.handoffPath !== undefined ? { handoffPath: script.handoffPath } : {}),
-          ...(script.evidence ? { evidence: script.evidence } : {}) };
+        return { kind: "continue", text: script.text, note: script.note, ...(script.handoffPath !== undefined ? { handoffPath: script.handoffPath } : {}) };
       default:
         throw new Error(`fake runner: ${script.kind} cannot settle a released turn`);
     }
@@ -311,9 +301,7 @@ export class FakeRunner implements TurnRunner {
       handOut: (child) => {
         if (!this.#port) throw new Error("fake runner: attach(runtime) before a handOut script runs");
         const req = this.childRequest(a, child);
-        const result = this.#port.enqueue(req);
-        this.enqueues.push({ from: a.id, req, result });
-        return result;
+        return this.#port.enqueue(req);
       },
     };
     switch (script.kind) {
@@ -329,7 +317,7 @@ export class FakeRunner implements TurnRunner {
         return script.fn(ctx);
       case "hang":
         return new Promise<RunResult>((resolve) => {
-          this.#hung.set(a.id, { resolve, call });
+          this.#hung.set(a.id, { resolve });
           signal.addEventListener("abort", () => {
             if (!this.#hung.has(a.id)) return;
             this.#hung.delete(a.id);

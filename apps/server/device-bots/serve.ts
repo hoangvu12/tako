@@ -26,7 +26,6 @@ export const appEvents = linkRoute("app-events",
   z.object({ stream: z.string(), reset: z.boolean(), last: z.number().int(), frames: z.array(frame), heardUntil: z.number().optional(), unheard: z.array(unheardNotification).optional() }));
 
 export const EXPORTS_CHOSEN_BOTS = "exports-chosen-bots";
-export const MOVES_WHOLE_BOTS = "moves-all-places-of-bots";
 export const KEEPS_DESIGNS = "keeps-designs";
 export const ONE_SKILL_LIST = "one-skill-list";
 const appFeatures = linkRoute("app-features", z.object({}), z.object({ features: z.array(z.string()) }));
@@ -186,7 +185,7 @@ function ownFrames(own: Loopback, ownQueues: () => BotQueuedMessages) {
 
 export function serveOwnApp(link: DeviceLink, own: Loopback, ownQueues: () => BotQueuedMessages): void {
   link.handle(appRequest, (input) => ownRequest(own, input));
-  link.handle(appFeatures, async () => ({ features: [EXPORTS_CHOSEN_BOTS, MOVES_WHOLE_BOTS, KEEPS_DESIGNS, ONE_SKILL_LIST] }));
+  link.handle(appFeatures, async () => ({ features: [EXPORTS_CHOSEN_BOTS, KEEPS_DESIGNS, ONE_SKILL_LIST] }));
   link.handle(appEvents, ownFrames(own, ownQueues));
   link.handleRawRequest(APP_STREAM, ownStream(own));
 }

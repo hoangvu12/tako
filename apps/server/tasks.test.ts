@@ -10,7 +10,8 @@ async function freshStore() {
   vi.resetModules();
   vi.stubEnv("HOME", home);
   vi.stubEnv("USERPROFILE", home);
-  const { Store, UNTITLED_TASK, UNTITLED_THREAD, titleFromMessage } = await import("./store.ts");
+  const { Store } = await import("./store.ts");
+  const { UNTITLED_TASK, UNTITLED_THREAD, titleFromMessage } = await import("./thread-title.ts");
   return { store: new Store(() => ({ instanceId: "claude", model: "m" })), UNTITLED_TASK, UNTITLED_THREAD, titleFromMessage };
 }
 
@@ -112,7 +113,7 @@ describe("tasks", () => {
     const bot = store.createBot();
     const task = store.createTask(bot.id)!;
     store.titleTaskFromFirstMessage(bot.id, "Audit the payroll", task.threadId);
-    store.renameTask(bot.id, task.threadId, "New thread");
+    store.patchTask(bot.id, task.threadId, { title: "New thread" });
     expect(store.titleTaskFromFirstMessage(bot.id, "a follow-up message", task.threadId)).toBeNull();
     expect(store.activeTask(bot.id)!.title).toBe("New thread");
   });
@@ -122,7 +123,7 @@ describe("tasks", () => {
     const bot = store.createBot();
     const task = store.createTask(bot.id)!;
     const snippet = store.titleTaskFromFirstMessage(bot.id, "Audit the payroll", task.threadId)!.title;
-    store.renameTask(bot.id, task.threadId, "Payroll audit");
+    store.patchTask(bot.id, task.threadId, { title: "Payroll audit" });
     expect(store.retitleTask(bot.id, task.threadId, snippet, "Payroll checks")).toBeNull();
     expect(store.activeTask(bot.id)!.title).toBe("Payroll audit");
     const other = store.createTask(bot.id)!;
@@ -136,15 +137,15 @@ describe("tasks", () => {
     const { store } = await freshStore();
     const bot = store.createBot();
     const task = store.createTask(bot.id)!;
-    store.renameTask(bot.id, task.threadId, "Payroll audit");
+    store.patchTask(bot.id, task.threadId, { title: "Payroll audit" });
     expect(store.retitleTask(bot.id, task.threadId, "Payroll audit", "Quarterly payroll export")).toMatchObject({ title: "Quarterly payroll export" });
-    store.renameTask(bot.id, task.threadId, "Export checks");
+    store.patchTask(bot.id, task.threadId, { title: "Export checks" });
     expect(store.retitleTask(bot.id, task.threadId, "Quarterly payroll export", "Payroll export review")).toBeNull();
     expect(store.taskByThread(bot.id, task.threadId)!.title).toBe("Export checks");
   });
 
   it("reads a usable title out of a model reply", async () => {
-    const { titleFromLlm } = await import("./store.ts");
+    const { titleFromLlm } = await import("./thread-title.ts");
     expect(titleFromLlm('"Fix login timeout."\n')).toBe("Fix login timeout");
     expect(titleFromLlm("Fix the login\nthat is the whole answer")).toBe("Fix the login");
     expect(titleFromLlm("Fix   the\tlogin")).toBe("Fix the login");

@@ -5,12 +5,10 @@ import type { ChoiceAck, InboundChoice, InboundFile, InboundMessage, InboundReac
 
 export class DiscordError extends Error {
   readonly code: number;
-  readonly retryAfterMs?: number;
-  constructor(code: number, message: string, retryAfterMs?: number) {
+  constructor(code: number, message: string) {
     super(message);
     this.name = "DiscordError";
     this.code = code;
-    this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -48,21 +46,19 @@ export interface DiscordApi {
   download(url: string, maxBytes: number): Promise<{ bytes: Buffer; mime: string }>;
 }
 
-export function createDiscordApi(options: { env?: NodeJS.ProcessEnv; fetch?: typeof fetch } = {}): DiscordApi {
+export function createDiscordApi(options: { env?: NodeJS.ProcessEnv } = {}): DiscordApi {
   const base = discordApiBase(options.env);
-  const fetcher = options.fetch ?? fetch;
   async function send<T>(token: string, method: string, path: string, init: RequestInit): Promise<T> {
     let response: Response;
     try {
-      response = await fetcher(`${base}${path}`, { ...init, method, redirect: "error", signal: AbortSignal.timeout(60_000),
+      response = await fetch(`${base}${path}`, { ...init, method, redirect: "error", signal: AbortSignal.timeout(60_000),
         headers: { ...(init.headers as Record<string, string> | undefined), authorization: `Bot ${token}`, "user-agent": "DiscordBot (https://github.com/hoangvu12/tako, 1)" } });
     } catch { throw new DiscordError(0, "Discord could not be reached."); }
     if (response.status === 204) return undefined as T;
     let body: Record<string, unknown> = {};
     try { body = await response.json() as Record<string, unknown>; } catch {}
     if (response.ok) return body as T;
-    const retry = typeof body.retry_after === "number" ? body.retry_after * 1000 : undefined;
-    throw new DiscordError(response.status, typeof body.message === "string" ? body.message : "Discord refused the request.", retry);
+    throw new DiscordError(response.status, typeof body.message === "string" ? body.message : "Discord refused the request.");
   }
   return {
     base,
@@ -75,7 +71,7 @@ export function createDiscordApi(options: { env?: NodeJS.ProcessEnv; fetch?: typ
     },
     async download(url, maxBytes) {
       if (!allowedCdn(url, base)) throw new DiscordError(400, "Not a Discord file address.");
-      const response = await fetcher(url, { redirect: "error", signal: AbortSignal.timeout(120_000) });
+      const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(120_000) });
       if (!response.ok) throw new DiscordError(response.status, "The file could not be downloaded.");
       const bytes = Buffer.from(await response.arrayBuffer());
       if (bytes.byteLength > maxBytes) throw new DiscordError(413, "The file is too large.");
@@ -194,8 +190,6 @@ export interface DiscordGatewayDeps {
   onInteraction?(data: Record<string, unknown>): void;
   onReaction?(data: Record<string, unknown>): void;
   onState(state: "connecting" | "online" | "error", error?: string): void;
-  WebSocket?: typeof WebSocket;
-  log?: (line: string) => void;
 }
 
 /** Close codes after which a reconnect cannot help (bad token, intents not allowed). */
@@ -206,7 +200,6 @@ const FATAL_CLOSE = new Map<number, string>([
 ]);
 
 export function createDiscordGateway(deps: DiscordGatewayDeps) {
-  const Socket = deps.WebSocket ?? WebSocket;
   let running = false, socket: WebSocket | null = null, heartbeat: ReturnType<typeof setInterval> | null = null;
   let retry: ReturnType<typeof setTimeout> | null = null, failures = 0;
   let seq: number | null = null, sessionId = "", resumeUrl = "", acked = true;
@@ -237,7 +230,7 @@ export function createDiscordGateway(deps: DiscordGatewayDeps) {
     const target = new URL(url);
     target.searchParams.set("v", "10");
     target.searchParams.set("encoding", "json");
-    const ws = new Socket(target.toString());
+    const ws = new WebSocket(target.toString());
     socket = ws;
     const sendOp = (op: number, d: unknown) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ op, d })); };
     ws.addEventListener("message", (event) => {

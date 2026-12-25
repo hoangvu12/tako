@@ -3,10 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
+import { skillMd } from "./testing/app-skills.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
-
-const SKILL = (name: string) => `---\nname: ${name}\ndescription: Writes a blog post in the house style.\n---\n\n# ${name}\n\nWrite it plainly.\n`;
 
 it("a SKILL.md put in a bot's skills folder shows in its Skills list, another bot of the owner's installs and switches skills on for it, and a bot manages its own", async () => {
   const gates = mkdtempSync(join(tmpdir(), "tako-skills-gates-"));
@@ -30,7 +29,7 @@ it("a SKILL.md put in a bot's skills folder shows in its Skills list, another bo
 
     const dropped = join(fixture.info.dataDir, "workspaces", writer.id, "skills", "blog-writer");
     mkdirSync(dropped, { recursive: true });
-    writeFileSync(join(dropped, "SKILL.md"), SKILL("blog-writer"));
+    writeFileSync(join(dropped, "SKILL.md"), skillMd("blog-writer"));
     expect(await skills()).toEqual([{ name: "blog-writer", enabled: false }]);
 
     if (existsSync(gate)) unlinkSync(gate);
@@ -39,7 +38,7 @@ it("a SKILL.md put in a bot's skills folder shows in its Skills list, another bo
     const token = agentsEnv(JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN as string;
 
     await api("POST", "/api/internal/bot-skills", { action: "enable", bots: [writer.id], skills: ["blog-writer"] }, 200, token);
-    await api("POST", "/api/internal/bot-skills", { action: "add", bots: ["Content Writer"], skillMd: SKILL("seo-check") }, 200, token);
+    await api("POST", "/api/internal/bot-skills", { action: "add", bots: ["Content Writer"], skillMd: skillMd("seo-check") }, 200, token);
     expect(await skills()).toEqual([{ name: "blog-writer", enabled: true }, { name: "seo-check", enabled: true }]);
     const listed = await api("POST", "/api/internal/bot-skills", { action: "list" }, 200, token);
     expect(listed.text).toContain("seo-check (on for Content Writer)");

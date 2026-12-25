@@ -135,6 +135,18 @@ export function runsPerWeek(schedule: RoutineSchedule, from: number): number | n
   return count;
 }
 
+function runsOf(entries: readonly Entry[]): Map<string, { usd: number; at: number }> {
+  const runs = new Map<string, { usd: number; at: number }>();
+  for (const entry of entries) {
+    if (!entry.runId) continue;
+    const run = runs.get(entry.runId) ?? { usd: 0, at: entry.at };
+    run.usd += entry.usd;
+    run.at = Math.max(run.at, entry.at);
+    runs.set(entry.runId, run);
+  }
+  return runs;
+}
+
 export function createSpend(deps: SpendDeps) {
   const now = deps.now ?? Date.now;
   const file = join(deps.dataDir, "spend-caps.json");
@@ -251,14 +263,7 @@ export function createSpend(deps: SpendDeps) {
     },
 
     usualRunUsd(routineId: string): number | null {
-      const runs = new Map<string, { usd: number; at: number }>();
-      for (const entry of of("routine", routineId)) {
-        if (!entry.runId) continue;
-        const run = runs.get(entry.runId) ?? { usd: 0, at: entry.at };
-        run.usd += entry.usd;
-        run.at = Math.max(run.at, entry.at);
-        runs.set(entry.runId, run);
-      }
+      const runs = runsOf(of("routine", routineId));
       const priced = [...runs.values()].filter((run) => run.usd > 0).sort((a, b) => b.at - a.at).slice(0, FORECAST_RUNS).map((run) => run.usd).sort((a, b) => a - b);
       return priced.length >= USUAL_RUNS ? priced[Math.floor((priced.length - 1) / 2)]! : null;
     },
@@ -332,14 +337,7 @@ export function createSpend(deps: SpendDeps) {
       const rows = window();
       const ids = new Set([routine.id, ...also]);
       const mine = rows.filter((entry) => entry.routineId !== undefined && ids.has(entry.routineId));
-      const byRun = new Map<string, { usd: number; at: number }>();
-      for (const entry of mine) {
-        if (!entry.runId) continue;
-        const run = byRun.get(entry.runId) ?? { usd: 0, at: entry.at };
-        run.usd += entry.usd;
-        run.at = Math.max(run.at, entry.at);
-        byRun.set(entry.runId, run);
-      }
+      const byRun = runsOf(mine);
       const recent = [...byRun.entries()].sort((a, b) => b[1].at - a[1].at);
       const priced = recent.filter(([, run]) => run.usd > 0).slice(0, FORECAST_RUNS);
       const perRunUsd = priced.length ? priced.reduce((sum, [, run]) => sum + run.usd, 0) / priced.length : null;

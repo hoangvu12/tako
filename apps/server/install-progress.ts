@@ -11,13 +11,12 @@ export interface InstallProgress {
 export type ProgressSink = (progress: InstallProgress) => void;
 
 export class InstallProgressBoard {
-  private byId = new Map<string, InstallProgress & { at: number }>();
+  private byId = new Map<string, InstallProgress>();
   sink(id: string): ProgressSink {
-    return (progress) => { this.byId.set(id, { ...progress, at: Date.now() }); };
+    return (progress) => { this.byId.set(id, progress); };
   }
   get(id: string): InstallProgress | null {
-    const found = this.byId.get(id);
-    return found ? { phase: found.phase, received: found.received, total: found.total } : null;
+    return this.byId.get(id) ?? null;
   }
   clear(id: string): void {
     this.byId.delete(id);
@@ -68,13 +67,13 @@ export function parseDryRun(output: string): Array<{ name: string; version: stri
 
 type Fetch = typeof fetch;
 
-export async function unpackedTotal(packages: ReadonlyArray<{ name: string; version: string }>, options: { registry?: string; fetchImpl?: Fetch; signal?: AbortSignal } = {}): Promise<number | null> {
+export async function unpackedTotal(packages: ReadonlyArray<{ name: string; version: string }>, options: { registry?: string; fetchImpl?: Fetch } = {}): Promise<number | null> {
   if (packages.length === 0 || packages.length > 400) return null;
   const registry = (options.registry ?? "https://registry.npmjs.org/").replace(/\/?$/, "/");
   const doFetch = options.fetchImpl ?? fetch;
   const sizeOf = async (name: string, version: string): Promise<number | "absent" | null> => {
     try {
-      const response = await doFetch(`${registry}${name.replace("/", "%2f")}/${encodeURIComponent(version)}`, { signal: options.signal, headers: { accept: "application/json" } });
+      const response = await doFetch(`${registry}${name.replace("/", "%2f")}/${encodeURIComponent(version)}`, { headers: { accept: "application/json" } });
       if (response.status === 404) return "absent";
       if (!response.ok) return null;
       const body = await response.json() as { dist?: { unpackedSize?: unknown } };
@@ -139,9 +138,9 @@ export function watchFolder(folder: string, baseline: number, total: Promise<num
   };
 }
 
-export async function emptyPrefix(platform: NodeJS.Platform = process.platform): Promise<{ path: string; remove: () => Promise<void> }> {
+export async function emptyPrefix(): Promise<{ path: string; remove: () => Promise<void> }> {
   const path = await mkdtemp(join(tmpdir(), "tako-npm-plan-"));
   // npm 11 refuses a POSIX global prefix with no lib/ folder
-  if (platform !== "win32") await mkdir(join(path, "lib"));
+  if (process.platform !== "win32") await mkdir(join(path, "lib"));
   return { path, remove: () => rm(path, { recursive: true, force: true }).catch(() => {}) };
 }

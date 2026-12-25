@@ -4,12 +4,13 @@ import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlTako, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
+import { jsonl } from "./testing/delta-context-fixture.ts";
+import { readRuntimeDb } from "./testing/handoff-rows.ts";
 import { startFakeApps } from "./testing/fake-apps.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
@@ -25,30 +26,6 @@ const SIGNED_IN = "Tako app sign-in update: the person finished signing in to";
 const INTERRUPTED_OUTWARD = "Interrupted by a Tako restart after it already";
 const SETTLED = ". Read it with assignment_status";
 const REPORT_FROM_MIRA = "[From @Mira (bot) · report on job";
-
-const jsonl = (path: string): any[] => existsSync(path)
-  ? readFileSync(path, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
-
-type Row = Record<string, any>;
-interface RuntimeDb {
-  assignments: Row[];
-  events: Array<{ assignmentId: string; kind: string; detail?: string }>;
-}
-
-function readRuntimeDb(dataDir: string): RuntimeDb {
-  const path = join(dataDir, "runtime.db");
-  if (!existsSync(path)) return { assignments: [], events: [] };
-  const db = new DatabaseSync(path, { readOnly: true });
-  try {
-    const assignments = (db.prepare("SELECT json FROM assignments ORDER BY created_at, id").all() as Array<{ json: string }>)
-      .map((row) => JSON.parse(row.json) as Row);
-    const events = (db.prepare("SELECT assignment_id, kind, detail FROM assignment_events ORDER BY id").all() as Array<{ assignment_id: string; kind: string; detail: string | null }>)
-      .map((row) => ({ assignmentId: row.assignment_id, kind: row.kind, ...(row.detail == null ? {} : { detail: row.detail }) }));
-    return { assignments, events };
-  } finally {
-    db.close();
-  }
-}
 
 const chipText = (message: any): string => [message.tool?.name, message.tool?.output, message.text].filter(Boolean).join("\n");
 

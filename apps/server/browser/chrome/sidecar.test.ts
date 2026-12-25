@@ -137,15 +137,14 @@ describe("one sidecar per browser session", () => {
     await Promise.all([sidecars.ensure("bot-1", spec, IDENTITY), sidecars.ensure("bot-1", spec, IDENTITY)]);
     await sidecars.ensure("bot-1", spec, IDENTITY);
     expect(cdpUrl).toHaveBeenCalledOnce();
-    expect(sidecars.attached("bot-1")).toBe(true);
     browsers[0]!.drop();
     await browsers[0]!.settle();
-    expect(sidecars.attached("bot-1")).toBe(false);
     await sidecars.ensure("bot-1", spec, IDENTITY);
     expect(cdpUrl).toHaveBeenCalledTimes(2);
     expect(browsers[1]!.connect).toHaveBeenCalledOnce();
     sidecars.forget("bot-1");
-    expect(sidecars.attached("bot-1")).toBe(false);
+    await sidecars.ensure("bot-1", spec, IDENTITY);
+    expect(cdpUrl).toHaveBeenCalledTimes(3);
   });
 
   it("turns passkeys down in a headless session's browser only", async () => {
@@ -161,6 +160,5 @@ describe("one sidecar per browser session", () => {
     const sidecars = new IdentitySidecars({ cdpUrl: async () => null, start });
     await sidecars.ensure("bot-1", spec, IDENTITY);
     expect(start).not.toHaveBeenCalled();
-    expect(sidecars.attached("bot-1")).toBe(false);
   });
 });

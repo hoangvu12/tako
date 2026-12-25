@@ -9,6 +9,7 @@ import { join } from "node:path";
 
 import { browserDaemonFile, inRunningBrowser } from "./browser-engine.ts";
 import { BOTS_SCRIPT_RAN_AT } from "./browser-bots-script.ts";
+import { asRecord as record } from "./plan-usage-types.ts";
 import { processAlive } from "./browser-processes.ts";
 import type { BrowserLiveDevTools } from "./browser-live.ts";
 import { browserRuntimeEnv, TransportError, type BrowserSpawnSpec, type RelayCommand } from "./browser-runtime.ts";
@@ -28,8 +29,8 @@ export class RelayTimeout extends Error {}
 const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
 export const PROBE_MS = 250;
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+function readText(path: string): string | null {
+  try { return readFileSync(path, "utf8"); } catch { return null; }
 }
 
 /** Resolves with the daemon's answer, success or not; rejects on a timeout, a closed port or an oversized answer. */
@@ -83,18 +84,16 @@ export class RelayPorts {
   private known = new Map<string, Known>();
   private tripped = new Set<string>();
   private started = new Set<string>();
-  private readFile: (path: string) => string | null;
   private alive: (pid: number) => boolean;
 
-  constructor(options: { readFile?: (path: string) => string | null; alive?: (pid: number) => boolean } = {}) {
-    this.readFile = options.readFile ?? ((path) => { try { return readFileSync(path, "utf8"); } catch { return null; } });
+  constructor(options: { alive?: (pid: number) => boolean } = {}) {
     this.alive = options.alive ?? ((pid) => processAlive(pid));
   }
 
   /** From the `.stream` file the daemon writes and deletes on exit, confirmed by `session_info` once per daemon: a port a
    * dead daemon left behind may already belong to another bot's browser. A daemon too busy to confirm trips the session. */
   async port(target: RelayTarget): Promise<number | null> {
-    const text = this.readFile(browserDaemonFile(target.env, ".stream"))?.trim() ?? "";
+    const text = readText(browserDaemonFile(target.env, ".stream"))?.trim() ?? "";
     const port = /^\d{1,5}$/.test(text) ? Number(text) : 0;
     if (port < 1 || port > 65_535) { this.known.delete(target.session); return null; }
     const known = this.known.get(target.session);
@@ -111,8 +110,6 @@ export class RelayPorts {
       return null;
     }
   }
-
-  daemonPid(session: string): number | null { return this.known.get(session)?.daemonPid ?? null; }
 
   /** After a relay timeout: no more relay work for this session until a probe answers. */
   trip(session: string): void { this.tripped.add(session); }

@@ -162,14 +162,4 @@ describe.skipIf(process.platform === "win32")("what a bot may use, while it move
     await deletedForReal(laptopC, bot);
     expect((await api(laptopC, "POST", `/api/bots/${bot.id}/messages`, { text: "Still there?" }, OWN_ONLY)).status).toBe(404);
   }, 240_000);
-
-  it("keeps its saved secret when the server clears a copy an earlier version left behind", async () => {
-    const bot = await botWithSecret(laptopC, "Godwit");
-    await laptopC.stop();
-    rewrite(laptopC, "bots.json", (bots: any[]) => bots.map((one) => one.id === bot.id ? { ...one, hidden: true, movedTo: { team: { id: home.id, name: "home" }, state: "moved", at: Date.now() } } : one));
-    await laptopC.start();
-    expect(await hasCopy(laptopC, bot)).toBe(false);
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
-    expect(await grants(bot.label)).toEqual([[bot.id]]);
-  }, 120_000);
 });

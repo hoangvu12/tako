@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 
-import { BOT_PROFILE_PATCH_FIELDS } from "./bot-profile.ts";
+import { profilePatchSchema } from "./bot-profile.ts";
 import type { Scope, SessionRecord, SessionRegistry } from "./sessions.ts";
 import { denyReason as companionDenial, isCompanionNotice } from "./device-link/companion-routes.ts";
 import { applyMobileCors, isMobileOrigin, takeSocketAccessToken } from "./mobile/request.ts";
@@ -461,7 +461,7 @@ export function clientBotPatchViolation(body: unknown): string | null {
  * do and reach, where it runs, its department, whether it is the Tako or a package's
  * bot) only an admin on the host sets. */
 const BOT_PROFILE_SETTINGS: ReadonlySet<string> = new Set([
-  ...CLIENT_BOT_PATCH_FIELDS, ...BOT_PROFILE_PATCH_FIELDS, "hidden",
+  ...CLIENT_BOT_PATCH_FIELDS, ...Object.keys(profilePatchSchema.shape), "hidden",
   "modelSelection", "requireAvailableModel", "fallback", "limitMode", "projects", "playbooks",
 ]);
 
@@ -646,8 +646,7 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
       ) return deny(403, "forbidden: invalid companion request");
       return { auth: { kind: "loopback", scopes: LOOPBACK_SCOPES, companionDevice: headerValue(req.headers["x-tako-companion-device"]) }, status: 401, error: "" };
     }
-    const desktopOwner = options.loopbackMutationToken !== undefined &&
-      secureTokenMatch(headerValue(req.headers[DESKTOP_OWNER_HEADER]), options.loopbackMutationToken) && fromOwnPage(req);
+    const desktopOwner = provesDesktopOwner(req, options);
     if (fromBrowser(req) && !desktopOwner && !options.trustLocalBrowser) return deny(401, BROWSER_SIGN_IN);
     if (options.loopbackMutationToken !== undefined && mutatingPublicRoute(method, path) && !desktopOwner) {
       return deny(403, "forbidden: this change must come from the desktop app or a paired device");

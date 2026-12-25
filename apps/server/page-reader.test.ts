@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { addressClass } from "./browser/egress/policy.ts";
+import { addressClass } from "../desktop/egress-addresses.mjs";
 import { readableText, readPage } from "./page-reader.ts";
 
 const base = new URL("https://example.org/docs/");

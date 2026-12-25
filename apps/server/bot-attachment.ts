@@ -1,6 +1,6 @@
 // The source opens through the message-file route's hardened resolver (realpath containment, O_NOFOLLOW, size cap) and is
 // copied into the private store, so the chat never reaches into a bot's workspace or VM home afterwards.
-import { basename, join, posix } from "node:path";
+import { join, posix } from "node:path";
 import {
   extensionForFileMime,
   extensionForMime,
@@ -10,6 +10,7 @@ import {
   saveFile,
   scriptExtensionOf,
   saveImage,
+  statusError,
 } from "./attachments.ts";
 import { decodeGeneratedImage } from "./generated-image.ts";
 import { mimeFor, openFileSavedSince, openMessageFile, type OpenedMessageFile } from "./message-file.ts";
@@ -20,10 +21,6 @@ export type BotAttachment = NonNullable<Message["attachments"]>[number];
 export const ATTACH_SUPPORTED_TYPES =
   "images (png, jpg, gif, webp), video (mp4, webm, mov), audio (mp3, m4a, aac, wav, ogg, opus, flac), " +
   "pdf, Word/Excel/PowerPoint and OpenDocument files, csv, tsv, txt, md, json, rtf, and code files (py, sh, js, ts, sql and the like) as plain-text downloads";
-
-function statusError(status: number, message: string): Error & { status: number } {
-  return Object.assign(new Error(message), { status });
-}
 
 /** Maps a guest workspace path onto its bind-mounted host directory; anything outside it, `..` escapes included, is null. */
 export function guestWorkspaceToHost(input: string, guestRoot: string, hostRoot: string): string | null {
@@ -94,11 +91,11 @@ export async function saveBotAttachment(input: SaveBotAttachmentInput): Promise<
     if (file.bytes > FILE_MAX_BYTES) throw statusError(413, `file exceeds ${FILE_MAX_BYTES} bytes`);
     if (script) {
       if (file.bytes > SCRIPT_MAX_BYTES) throw statusError(413, `a code file can be at most ${SCRIPT_MAX_BYTES} bytes`);
-      const head = Buffer.alloc(Math.min(file.bytes, SCRIPT_MAX_BYTES));
+      const head = Buffer.alloc(file.bytes);
       await file.handle.read(head, 0, head.length, 0);
       if (head.includes(0)) throw statusError(415, `${file.name} is not plain text, so it can't be attached as code.`);
     }
-    const saved = await saveFile(file.handle.createReadStream({ start: 0, autoClose: false }), name || basename(file.name), mime, {
+    const saved = await saveFile(file.handle.createReadStream({ start: 0, autoClose: false }), name, mime, {
       expectedBytes: file.bytes,
     });
     return { attachment: { kind: "file", path: saved.path, mime: saved.mime, name: saved.name, bytes: saved.bytes }, bytes: saved.bytes };
@@ -152,7 +149,7 @@ export async function attachForTurn<S>(
     return { status: "attached", saved };
   } finally {
     if (!published) {
-      turn.attachedFiles = Math.max(0, (turn.attachedFiles ?? 1) - 1);
+      turn.attachedFiles! -= 1;
       if (saved !== undefined) hooks.discard(saved);
     }
   }

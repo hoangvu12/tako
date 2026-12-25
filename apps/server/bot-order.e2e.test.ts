@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
-const SETTLE_MS = 20_000;
+const SETTLE = { timeout: 20_000, interval: 250 };
 const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
 let linked: LinkedServers;
@@ -18,18 +18,8 @@ async function api(server: LinkedServer, method: string, path: string, body?: un
   return { status: response.status, body: text ? JSON.parse(text) : null };
 }
 
-async function within<T>(read: () => Promise<T>, done: (value: T) => boolean, ms = SETTLE_MS): Promise<T> {
-  const deadline = Date.now() + ms;
-  for (;;) {
-    const value = await read();
-    if (done(value) || Date.now() > deadline) return value;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-}
-
 const keepsOwnTako = async (server: LinkedServer) => ((await (await fetch(`${server.url}/api/bots?messages=0`, { headers: { [OWN_ONLY_HEADER]: "1" } })).json() as { bots: Array<{ defaultBot?: object }> }).bots)
   .some((bot) => bot.defaultBot);
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const listed = async (server: LinkedServer) => (await api(server, "GET", "/api/bots?messages=0")).body.bots as Array<{ id: string; name: string; section?: string | null }>;
 const allIds = async (server: LinkedServer) => (await listed(server)).map((bot) => bot.id);
 const ours = async (server: LinkedServer) => (await listed(server)).filter((bot) => bot.id in names).map((bot) => names[bot.id]);
@@ -38,9 +28,8 @@ const reorder = (server: LinkedServer, order: string[]) => api(server, "PUT", "/
 
 async function everyDeviceShows(order: string[]): Promise<void> {
   const devices = [desktopD, serverA, laptopC];
-  for (const server of devices) expect(await within(() => ours(server), (shown) => same(shown, order)), server.host).toEqual(order);
-  const lists = await within(() => Promise.all(devices.map(allIds)), (all) => all.every((ids) => same(ids, all[0])));
-  devices.forEach((server, at) => expect(lists[at], server.host).toEqual(lists[0]));
+  for (const server of devices) await expect.poll(() => ours(server), { ...SETTLE, message: server.host }).toEqual(order);
+  await expect.poll(async () => new Set((await Promise.all(devices.map(allIds))).map((ids) => JSON.stringify(ids))).size, SETTLE).toBe(1);
 }
 
 beforeAll(async () => {
@@ -48,14 +37,14 @@ beforeAll(async () => {
   linked = await launchLinkedServers(["desktop-d", "server-a", "laptop-c"]);
   [desktopD, serverA, laptopC] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   expect((await api(desktopD, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
-  for (const server of [desktopD, laptopC]) expect(await within(() => keepsOwnTako(server), (kept) => !kept), `${server.host} keeps its own Tako`).toBe(false);
+  for (const server of [desktopD, laptopC]) await expect.poll(() => keepsOwnTako(server), { ...SETTLE, message: `${server.host} keeps its own Tako` }).toBe(false);
   for (const [server, name] of [[desktopD, "Alpha"], [desktopD, "Bravo"], [laptopC, "Charlie"], [serverA, "Delta"]] as const) {
     const bot = (await api(server, "POST", "/api/bots", { name })).body.bot as { id: string };
     ids[name] = bot.id;
     names[bot.id] = name;
   }
   expect((await api(desktopD, "PATCH", `/api/bots/${ids.Alpha}`, { section: "Research" })).status).toBe(200);
-  for (const server of [desktopD, serverA, laptopC]) expect(await within(() => ours(server), (shown) => shown.length === 4), server.host).toHaveLength(4);
+  for (const server of [desktopD, serverA, laptopC]) await expect.poll(() => ours(server), { ...SETTLE, message: server.host }).toHaveLength(4);
 }, 120_000);
 
 afterAll(async () => {
@@ -95,11 +84,10 @@ describe("the sidebar bot order", () => {
   it("keeps a bot's place and section on every Device after it moves to another Device", async () => {
     const before = await allIds(desktopD);
     expect((await api(desktopD, "POST", `/api/device-moves/${ids.Alpha}`, { deviceId: laptopC.id })).status).toBe(202);
-    const done = await within(async () => (await api(desktopD, "GET", `/api/device-moves/${ids.Alpha}`)).body.move, (move) => move?.state !== "moving", 60_000);
-    expect(done).toMatchObject({ state: "moved" });
+    await expect.poll(async () => (await api(desktopD, "GET", `/api/device-moves/${ids.Alpha}`)).body.move, { ...SETTLE, timeout: 60_000 }).toMatchObject({ state: "moved" });
 
     for (const server of [desktopD, serverA, laptopC]) {
-      expect(await within(() => allIds(server), (shown) => same(shown, before)), server.host).toEqual(before);
+      await expect.poll(() => allIds(server), { ...SETTLE, message: server.host }).toEqual(before);
       expect((await listed(server)).find((bot) => bot.id === ids.Alpha), server.host).toMatchObject({ name: "Alpha", section: "Research" });
     }
   }, 120_000);

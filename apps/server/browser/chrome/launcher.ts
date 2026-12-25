@@ -15,7 +15,6 @@ import { browserLanguage, browserTimeZone, languageList, launcherFlags, launcher
 type Ready = { kind: "ready"; chrome: FoundChrome; identity: ChromeIdentity; product: string; fingerprint: string; launcher: LauncherSettings };
 type State =
   | { kind: "idle" }
-  | { kind: "preparing" }
   | { kind: "downloading"; pin: ChromeForTestingPin; progress: DownloadProgress }
   | Ready
   | { kind: "failed"; reason: string };
@@ -32,7 +31,6 @@ const SOURCES: Record<FoundChrome["source"], string> = {
 const megabytes = (bytes: number) => Math.round(bytes / 1_048_576);
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-export { chromeFingerprint };
 
 /** A data dir on a volume mounted noexec cannot run the launcher; finding that out before the engine needs it keeps the
  * engine's own browser instead of a browser that never starts. A check that only ran out of time still ran: a noexec
@@ -141,7 +139,6 @@ export class ChromeLauncher implements BrowserLaunch {
     const plan = this.plan();
     if (plan.kind === "legacy") return Promise.resolve();
     const previous = this.state.kind === "ready" ? this.state : null;
-    if (!previous) this.state = { kind: "preparing" };
     this.preparing = this.prepareFor(plan).then((ready) => {
       this.state = ready;
       this.log(`browser: ${this.describe()}`);
@@ -155,20 +152,23 @@ export class ChromeLauncher implements BrowserLaunch {
 
   async ready(spec: LaunchSpec): Promise<void> {
     if (!this.uses(spec)) return;
+    await this.preparedInTime();
+    if (this.state.kind === "failed") throw new Error(`Chrome could not be started (${this.state.reason}). Try again: your next browser call uses the built-in browser.`);
+    this.launchDirect(spec);
+  }
+
+  private async preparedInTime(): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
     const done = await Promise.race([
       this.prepare().then(() => true),
       new Promise<false>((resolve) => { timer = setTimeout(() => resolve(false), this.options.readyWaitMs); timer.unref?.(); }),
     ]);
     clearTimeout(timer);
-    if (!done) {
-      const state = this.state;
-      throw new Error(state.kind === "downloading"
-        ? `Getting the browser ready (${megabytes(state.progress.received)} of ${megabytes(state.progress.total)} MB). Try again in a minute.`
-        : "Getting the browser ready. Try again in a moment.");
-    }
-    if (this.state.kind === "failed") throw new Error(`Chrome could not be started (${this.state.reason}). Try again: your next browser call uses the built-in browser.`);
-    this.launchDirect(spec);
+    if (done) return;
+    const state = this.state;
+    throw new Error(state.kind === "downloading"
+      ? `Getting the browser ready (${megabytes(state.progress.received)} of ${megabytes(state.progress.total)} MB). Try again in a minute.`
+      : "Getting the browser ready. Try again in a moment.");
   }
 
   async started(session: string, spec: LaunchSpec): Promise<void> {
@@ -249,7 +249,7 @@ export class ChromeLauncher implements BrowserLaunch {
     const calibrate = injected
       ? async (options: { executablePath: string }): Promise<CalibratedIdentity> => {
         const read = await injected(options.executablePath, env);
-        return { ...read, product: `Chrome/${read.userAgentMetadata.fullVersion}`, fingerprint: chromeFingerprint(options.executablePath), calibratedAt: new Date().toISOString() };
+        return { ...read, product: `Chrome/${read.userAgentMetadata.fullVersion}` };
       }
       : calibrateIdentity;
     const host = this.options.platform === "linux" && existsSync("/.dockerenv") ? "container" : "desktop";
@@ -257,24 +257,14 @@ export class ChromeLauncher implements BrowserLaunch {
     return (await loadOrCalibrateIdentity(this.options.dataDir, options, calibrate)).identity;
   }
 
-  async binary(): Promise<{ path: string; identity: ChromeIdentity; product: string; source: FoundChrome["source"] }> {
+  async binary(): Promise<{ path: string; identity: ChromeIdentity; product: string }> {
     const plan = this.plan();
     if (plan.kind === "legacy") throw new Error(`no Chrome to run here (${plan.reason})`);
-    let timer: NodeJS.Timeout | undefined;
-    const done = await Promise.race([
-      this.prepare().then(() => true),
-      new Promise<false>((resolve) => { timer = setTimeout(() => resolve(false), this.options.readyWaitMs); timer.unref?.(); }),
-    ]);
-    clearTimeout(timer);
+    await this.preparedInTime();
     const state = this.state;
-    if (!done) {
-      throw new Error(state.kind === "downloading"
-        ? `Getting the browser ready (${megabytes(state.progress.received)} of ${megabytes(state.progress.total)} MB). Try again in a minute.`
-        : "Getting the browser ready. Try again in a moment.");
-    }
     if (state.kind === "failed") throw new Error(`Chrome could not be started (${state.reason}).`);
     if (state.kind !== "ready") throw new Error("Chrome is not ready yet. Try again in a moment.");
-    return { path: state.chrome.path, identity: state.identity, product: state.product, source: state.chrome.source };
+    return { path: state.chrome.path, identity: state.identity, product: state.product };
   }
 
   private managedEngine(): ChromeEngine | null {

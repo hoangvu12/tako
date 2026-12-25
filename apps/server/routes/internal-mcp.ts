@@ -42,7 +42,6 @@ type OwnServer = Pick<OwnMcpServerRow, "name" | "source"> & { on: boolean };
 export interface InternalMcpDeps {
   readBody(): Promise<Record<string, unknown>>;
   sender: { id: string; name: string; mcpServers?: string[] };
-  threadId: string;
   fullAccess(): boolean;
   /** Refuses every action, list included. */
   guestDriven(): boolean;
@@ -182,6 +181,7 @@ const OWN_APP_NOTE = "owner \"person\": from the settings of one of the person's
 const OFF_NOTE = "forThisBot false: not turned on for you, so you can't use it. When a job needs it, call mcp_server with action enable, its name and a reason: the person sees a card, and it turns on for you once they approve.";
 const MAX_REASON = 300;
 
+const switchedOff = (deps: Deps, name: string): Outcome => ({ status: 403, error: `${name} is off. Call mcp_server with action enable ${deps.fullAccess() ? "first" : "to ask the person to turn it on"}.` });
 const onForSender = (deps: Deps, name: string) => !deps.sender.mcpServers || deps.sender.mcpServers.includes(name);
 const notOnForYou = (name: string) => `${name} is not turned on for you. Ask the person: call mcp_server with action enable, name ${name} and a reason.`;
 
@@ -195,7 +195,7 @@ function list(deps: Deps): Outcome {
     return [botListing(name, server, {
       owner,
       authState: isRemoteMcpServer(server) ? deps.authState(name, server.url) : "none",
-      forThisBot: !server.runsOn && (!deps.sender.mcpServers || deps.sender.mcpServers.includes(name)) && deps.canUse(name),
+      forThisBot: !server.runsOn && onForSender(deps, name) && deps.canUse(name),
     })];
   });
   const own = deps.ownServers().map(({ name, source, on }) => ({ name, owner: "person", from: source, forThisBot: on && deps.canUse(name) }));
@@ -302,7 +302,7 @@ function disable(deps: Deps, name: string): Outcome {
 /** Runs what is already on, as the next turn would anyway, so it takes no card at any level. */
 async function restart(deps: Deps, name: string, server: StoredMcpServer, signal: AbortSignal): Promise<Outcome> {
   if (isRemoteMcpServer(server)) return { status: 400, error: `${name} is reached by its address, so it has no process to restart. Call mcp_server with action test to check it.` };
-  if (!server.enabled) return { status: 403, error: `${name} is off. Call mcp_server with action enable ${deps.fullAccess() ? "first" : "to ask the person to turn it on"}.` };
+  if (!server.enabled) return switchedOff(deps, name);
   const restarted = deps.config.restart(name);
   if ("error" in restarted) return refused(restarted);
   const outcome = await probe(deps, name, server, signal);
@@ -316,7 +316,7 @@ function signIn(deps: Deps, name: string, server: StoredMcpServer, owner: Return
   if (server.runsOn) return { status: 409, error: runsElsewhere(server.runsOn) };
   if (!isRemoteMcpServer(server)) return { status: 400, error: "Only servers reached by URL can be signed in to." };
   if (!server.enabled) {
-    return { status: 403, error: `${name} is off. Call mcp_server with action enable ${deps.fullAccess() ? "first" : "to ask the person to turn it on"}.` };
+    return switchedOff(deps, name);
   }
   if (owner === "shared" && deps.authState(name, server.url) === "signed-in") {
     return { status: 200, text: `${name} is already signed in. Call mcp_server with action test to check it.` };

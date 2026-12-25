@@ -347,11 +347,6 @@ describe("harness HTTP API", () => {
     const promptsOnParkBox = () => {
       return claudePrompts(join(isolatedHome, "desktop-prompts.jsonl")).length;
     };
-    let botId = "";
-    let holderThreadId = "";
-    let siblingThreadId = "";
-    let stoppedThreadId = "";
-    let peerId = "";
     try {
       await waitForIsolatedServer(isolatedChild, isolatedPort, () => isolatedStderr);
       expect((await isolatedApi("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", independentScreens: false } })).status).toBe(200);
@@ -359,21 +354,21 @@ describe("harness HTTP API", () => {
         name: "Park holder", section,
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).body.bot;
-      botId = bot.id;
-      holderThreadId = bot.threadId;
+      const botId = bot.id;
+      const holderThreadId = bot.threadId;
       expect((await isolatedApi("POST", "/api/team-computers", { requestId, name: "Park desktop", acknowledgeCost: true })).status).toBe(201);
       expect((await isolatedApi("PATCH", `/api/team-computers/${requestId}`, { section, acknowledgeSharedAccess: true })).status).toBe(200);
       const peer = (await isolatedApi("POST", "/api/bots", {
         name: "Park peer", section,
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).body.bot;
-      peerId = peer.id;
+      const peerId = peer.id;
       const peerState = async () => (await isolatedApi("GET", "/api/bots?messages=0")).body.bots
         .find((entry: any) => entry.id === peerId)?.tasks.find((task: any) => task.threadId === peer.threadId);
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "hold the desktop forever" })).status).toBe(202);
       await expect.poll(promptsOnParkBox, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
       const sibling = (await isolatedApi("POST", `/api/bots/${botId}/tasks`, { title: "Waiting sibling" })).body.task;
-      siblingThreadId = sibling.threadId;
+      const siblingThreadId = sibling.threadId;
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "wait past the ceiling", threadId: sibling.threadId })).status).toBe(202);
       await expect.poll(async () => JSON.stringify((await isolatedApi("GET", `/api/threads/${sibling.threadId}/messages`)).body),
         { timeout: 5_000 }).toMatch(/Waiting for its turn on this computer/);
@@ -444,7 +439,7 @@ describe("harness HTTP API", () => {
       }, { timeout: 5_000 }).toBe(true);
 
       const stoppedTask = (await isolatedApi("POST", `/api/bots/${botId}/tasks`, { title: "Stopped parked wait" })).body.task;
-      stoppedThreadId = stoppedTask.threadId;
+      const stoppedThreadId = stoppedTask.threadId;
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "park then stop this direct task", threadId: stoppedThreadId })).status).toBe(202);
       await expect.poll(async () => (await isolatedApi("GET", "/api/bots?messages=0")).body.bots
         .find((entry: any) => entry.id === botId)?.tasks.find((task: any) => task.threadId === stoppedThreadId)?.activity,
@@ -466,12 +461,6 @@ describe("harness HTTP API", () => {
         .find((entry: any) => entry.id === botId)?.tasks.find((task: any) => task.threadId === stoppedThreadId)?.busy).toBe(false);
 
     } finally {
-      await isolatedApi("POST", `/api/bots/${peerId}/interrupt`, {}).catch(() => undefined);
-      await isolatedApi("POST", `/api/bots/${botId}/interrupt`, { threadId: holderThreadId }).catch(() => undefined);
-      await isolatedApi("POST", `/api/bots/${botId}/interrupt`, { threadId: siblingThreadId }).catch(() => undefined);
-      if (stoppedThreadId) await isolatedApi("POST", `/api/bots/${botId}/interrupt`, { threadId: stoppedThreadId }).catch(() => undefined);
-      await isolatedApi("DELETE", `/api/bots/${botId}`).catch(() => undefined);
-      await isolatedApi("PUT", "/api/config", { vps: { sshAlias: "", independentScreens: true } }).catch(() => undefined);
       await waitForExit(isolatedChild, { signal: "SIGTERM" });
       await removeTempDir(isolatedHome);
     }
@@ -565,24 +554,23 @@ describe("harness HTTP API", () => {
       expect(carriedThread.modelSelection).toEqual(targetSelection);
       expect(carriedThread.approvalMode ?? afterCarry.approvalMode).toBe("full");
 
-      for (const seeded of trustedBots.filter((candidate) => candidate.approvalMode === "custom")) {
-        const rejected = await isolatedApi("PATCH", `/api/bots/${seeded.id}/model`, targetSelection);
-        expect(rejected.status, seeded.approvalMode).toBe(400);
-        expect(rejected.body.error).toMatch(/requires choosing Ask first/i);
-        const scoped = await isolatedApi("PATCH", `/api/bots/${seeded.id}/tasks/${seeded.threadId}`, {
-          modelSelection: targetSelection, updateBotDefault: true, approvalMode: "ask",
-        });
-        expect(scoped.status, seeded.approvalMode).toBe(403);
-        expect(scoped.body.error).toMatch(/Custom approval|resetApprovalToAsk/i);
-        const unchanged = (await isolatedApi("GET", "/api/bots?messages=0")).body.bots.find(
-          (candidate: { id: string }) => candidate.id === seeded.id,
-        );
-        expect(unchanged).toMatchObject({
-          approvalMode: seeded.approvalMode,
-          modelSelection: seeded.modelSelection,
-        });
-        expect(unchanged.tasks.find((task: { threadId: string }) => task.threadId === seeded.threadId).modelSelection).toEqual(seeded.modelSelection);
-      }
+      const custom = trustedBots.find((candidate) => candidate.approvalMode === "custom")!;
+      const rejected = await isolatedApi("PATCH", `/api/bots/${custom.id}/model`, targetSelection);
+      expect(rejected.status, custom.approvalMode).toBe(400);
+      expect(rejected.body.error).toMatch(/requires choosing Ask first/i);
+      const scoped = await isolatedApi("PATCH", `/api/bots/${custom.id}/tasks/${custom.threadId}`, {
+        modelSelection: targetSelection, updateBotDefault: true, approvalMode: "ask",
+      });
+      expect(scoped.status, custom.approvalMode).toBe(403);
+      expect(scoped.body.error).toMatch(/Custom approval|resetApprovalToAsk/i);
+      const unchanged = (await isolatedApi("GET", "/api/bots?messages=0")).body.bots.find(
+        (candidate: { id: string }) => candidate.id === custom.id,
+      );
+      expect(unchanged).toMatchObject({
+        approvalMode: custom.approvalMode,
+        modelSelection: custom.modelSelection,
+      });
+      expect(unchanged.tasks.find((task: { threadId: string }) => task.threadId === custom.threadId).modelSelection).toEqual(custom.modelSelection);
 
       const full = trustedBots.find(candidate => candidate.approvalMode === "full")!;
       const sibling = (await isolatedApi("POST", `/api/bots/${full.id}/tasks`, { title: "Follows the bot" })).body.task;
@@ -610,12 +598,10 @@ describe("harness HTTP API", () => {
         .toMatchObject({ modelSelection: targetSelection, followsBotModel: true, approvalMode: "full" });
       const created = await isolatedApi("POST", `/api/bots/${full.id}/tasks`, { title: "New defaults" });
       expect(created.body.task).toMatchObject({ modelSelection: targetSelection, approvalMode: "ask" });
-      const refusedCustom = trustedBots.find(candidate => candidate.approvalMode === "custom")!;
-      expect((await isolatedApi("PATCH", `/api/bots/${refusedCustom.id}/tasks/${refusedCustom.threadId}`, {
+      expect((await isolatedApi("PATCH", `/api/bots/${custom.id}/tasks/${custom.threadId}`, {
         modelSelection: targetSelection, resetApprovalToAsk: true,
       })).status).toBe(403);
 
-      const custom = trustedBots.find((candidate) => candidate.approvalMode === "custom")!;
       for (const body of [
         { approvalMode: "ask" },
         { approvalMode: "auto" },
@@ -777,7 +763,7 @@ describe("harness HTTP API", () => {
       expect(response.status).toBe(201);
       return response.json() as Promise<{ messageId: string }>;
     };
-    const provideRequests: Array<Promise<Response>> = [];
+    let directProvide: Promise<Response> | undefined;
     const earlyProvisionStatuses: number[] = [];
 
     try {
@@ -820,16 +806,9 @@ describe("harness HTTP API", () => {
       expect(directUser?.id).toEqual(expect.any(String));
 
       const deviceId = "paired-phone";
-      const directEnvelope = await sealPhoneSecretForTest({
-        version: 1,
-        keyId: PHONE_SECRET_TEST_IDENTITY.keyId,
-        deviceId,
-        botId: direct.id,
-        threadId: directOriginalThread,
-        messageId: directRequest.messageId,
-        target: "geminiTtsKey",
-        requestKey: directCard.secret.requestKey,
-      }, "sk-test-direct");
+      const seal = (botId: string, threadId: string, messageId: string, requestKey: string, value: string) => sealPhoneSecretForTest(
+        { version: 1, keyId: PHONE_SECRET_TEST_IDENTITY.keyId, deviceId, botId, threadId, messageId, target: "geminiTtsKey", requestKey }, value);
+      const directEnvelope = await seal(direct.id, directOriginalThread, directRequest.messageId, directCard.secret.requestKey, "sk-test-direct");
       const provide = (botId: string, messageId: string, envelope: PhoneSecretContext) => fetch(
         `http://127.0.0.1:${isolatedPort}/api/bots/${botId}/secret-cards/${messageId}/provide`,
         {
@@ -851,16 +830,7 @@ describe("harness HTTP API", () => {
       const raceCard = async (messageId: string) => (await isolatedApi("GET", "/api/bots?messages=20")).body.bots
         .find((bot: { id: string }) => bot.id === raceBot.id).messages
         .find((message: { id: string }) => message.id === messageId);
-      const supersededEnvelope = await sealPhoneSecretForTest({
-        version: 1,
-        keyId: PHONE_SECRET_TEST_IDENTITY.keyId,
-        deviceId,
-        botId: raceBot.id,
-        threadId: raceThread,
-        messageId: supersededRequest.messageId,
-        target: "geminiTtsKey",
-        requestKey: (await raceCard(supersededRequest.messageId)).secret.requestKey,
-      }, "sk-test-superseded");
+      const supersededEnvelope = await seal(raceBot.id, raceThread, supersededRequest.messageId, (await raceCard(supersededRequest.messageId)).secret.requestKey, "sk-test-superseded");
       const supersededProvide = provide(raceBot.id, supersededRequest.messageId, supersededEnvelope);
       await expect.poll(() => readdirSync(isolatedGate).filter((name) => name.endsWith(".started")).length).toBe(1);
       const freshRequest = await requestCredential(raceBot.id, raceThread);
@@ -870,27 +840,16 @@ describe("harness HTTP API", () => {
       expect(await rejected.json()).toMatchObject({ error: expect.stringMatching(/superseded by a newer one/i) });
       expect((await raceCard(supersededRequest.messageId)).secret).toMatchObject({ superseded: true });
       expect((await raceCard(supersededRequest.messageId)).secret.provided).not.toBe(true);
-      const freshEnvelope = await sealPhoneSecretForTest({
-        version: 1,
-        keyId: PHONE_SECRET_TEST_IDENTITY.keyId,
-        deviceId,
-        botId: raceBot.id,
-        threadId: raceThread,
-        messageId: freshRequest.messageId,
-        target: "geminiTtsKey",
-        requestKey: (await raceCard(freshRequest.messageId)).secret.requestKey,
-      }, "sk-test-fresh-card");
+      const freshEnvelope = await seal(raceBot.id, raceThread, freshRequest.messageId, (await raceCard(freshRequest.messageId)).secret.requestKey, "sk-test-fresh-card");
       const freshProvide = await provide(raceBot.id, freshRequest.messageId, freshEnvelope);
       expect(freshProvide.status).toBe(200);
       expect(await freshProvide.json()).toEqual({ provided: true, resumed: false });
 
       for (const name of readdirSync(isolatedGate)) rmSync(join(isolatedGate, name));
-      provideRequests.push(...[
-        provide(direct.id, directRequest.messageId, directEnvelope),
-      ].map((request) => request.then((response) => {
+      directProvide = provide(direct.id, directRequest.messageId, directEnvelope).then((response) => {
         earlyProvisionStatuses.push(response.status);
         return response;
-      })));
+      });
       await expect.poll(
         () => ({
           started: readdirSync(isolatedGate).filter((name) => name.endsWith(".started")).length,
@@ -919,29 +878,20 @@ describe("harness HTTP API", () => {
       await expectLocked(isolatedApi("DELETE", `/api/bots/${direct.id}`));
 
       writeFileSync(releaseFile, "release");
-      const completed = await Promise.all(provideRequests);
-      for (const response of completed) expect(response.status).toBe(200);
-      expect(await completed[0]!.json()).toEqual({ provided: true, resumed: false });
+      const completed = await directProvide!;
+      expect(completed.status).toBe(200);
+      expect(await completed.json()).toEqual({ provided: true, resumed: false });
 
       const exactRetry = await provide(direct.id, directRequest.messageId, directEnvelope);
       expect(exactRetry.status).toBe(200);
       expect(await exactRetry.json()).toEqual({ provided: true, resumed: false });
-      const replacementEnvelope = await sealPhoneSecretForTest({
-        version: 1,
-        keyId: PHONE_SECRET_TEST_IDENTITY.keyId,
-        deviceId,
-        botId: direct.id,
-        threadId: directOriginalThread,
-        messageId: directRequest.messageId,
-        target: "geminiTtsKey",
-        requestKey: directCard.secret.requestKey,
-      }, "sk-test-replacement");
+      const replacementEnvelope = await seal(direct.id, directOriginalThread, directRequest.messageId, directCard.secret.requestKey, "sk-test-replacement");
       const replacement = await provide(direct.id, directRequest.messageId, replacementEnvelope);
       expect(replacement.status).toBe(409);
       expect(await replacement.json()).toMatchObject({ error: expect.stringMatching(/already completed/i) });
     } finally {
       writeFileSync(releaseFile, "release");
-      await Promise.allSettled(provideRequests);
+      await Promise.allSettled([directProvide]);
       await waitForExit(isolatedChild, { signal: "SIGTERM" });
       await removeTempDir(isolatedHome);
     }

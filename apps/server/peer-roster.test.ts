@@ -50,11 +50,7 @@ describe("peerAllowed", () => {
     expect(peerAllowed({ peers: [] }, "writer")).toBe(false);
   });
 
-  it("degrades a corrupt list to the unset rule rather than failing the turn", () => {
-    // SAFETY: models a hand-edited record TypeScript would never produce, to pin the fallback.
-    const corrupt = { peers: "writer" } as unknown as { peers?: string[] };
-    expect(peerAllowed(corrupt, "coder")).toBe(true);
-  });
+
 });
 
 describe("the Chief of Staff", () => {

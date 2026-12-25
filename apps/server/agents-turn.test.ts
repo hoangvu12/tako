@@ -40,21 +40,21 @@ describe("one conversation's agents tools", () => {
       });
   }
 
+  const names = async (conversation: AgentsConversation) =>
+    (JSON.parse((await everyTurn(conversation))[0]!.wire) as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name);
+
   it("lists select_computer, the wait tools, and both the skill tools while authoring is on", async () => {
-    const names = async (conversation: AgentsConversation) =>
-      (JSON.parse((await everyTurn(conversation))[0]!.wire) as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name);
     const chat = await names(CHAT);
     expect(chat).toEqual(expect.arrayContaining(["select_computer", "wait_until", "list_waits", "cancel_wait", "skills_list", "skill_manage", "usage_limits"]));
     expect(await names({ ...CHAT, host: { ...HOST, skillAuthoring: false } })).not.toContain("skill_manage");
   });
 
   it("lists x_search with a research credential, and the research tools only while research works for it", async () => {
-    const names = async (conversation: AgentsConversation) =>
-      (JSON.parse((await everyTurn(conversation))[0]!.wire) as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name).filter((tool) => /^(web_search_many$|x_|research_)/.test(tool));
-    expect(await names(CHAT)).toEqual(["web_search_many", "x_search", "research_search", "research_endpoint", "research_call"]);
-    expect(await names({ ...CHAT, host: { ...HOST, research: false } })).toEqual(["x_search"]);
-    expect(await names({ ...CHAT, host: { ...HOST, x: false } })).toEqual([]);
-    expect(await names({ ...CHAT, bot: { ...CHAT.bot, xResearch: false } })).toEqual([]);
+    const research = async (conversation: AgentsConversation) => (await names(conversation)).filter((tool) => /^(web_search_many$|x_|research_)/.test(tool));
+    expect(await research(CHAT)).toEqual(["web_search_many", "x_search", "research_search", "research_endpoint", "research_call"]);
+    expect(await research({ ...CHAT, host: { ...HOST, research: false } })).toEqual(["x_search"]);
+    expect(await research({ ...CHAT, host: { ...HOST, x: false } })).toEqual([]);
+    expect(await research({ ...CHAT, bot: { ...CHAT.bot, xResearch: false } })).toEqual([]);
   });
 
   it("leaves select_computer out only where the conversation can never pick a computer", async () => {

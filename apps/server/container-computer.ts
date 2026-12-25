@@ -7,12 +7,13 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import { augmentedPath, resolveCliSpawn } from "./env-path.ts";
-import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, BOT_DESKTOP_VERSION, botDesktopLabelsMatch, dockerSecurityIsHardened, fetchBotDesktopImage, type DockerHardeningConfig } from "./bot-desktop.ts";
+import { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, BOT_DESKTOP_VERSION } from "../../packages/shared/bot-desktop.ts";
+import { botDesktopLabelsMatch, dockerSecurityIsHardened, fetchBotDesktopImage, type DockerHardeningConfig } from "./bot-desktop.ts";
 import { desktopPictureOn, desktopProbeOn, desktopProgramOn, forgetSessionOn, onScreen } from "./computers/virtual/virtual-screen.ts";
 import type { RunOnComputer } from "./computers/virtual/page-uploads.ts";
 import type { AwakeComputer } from "./computers/virtual/virtual-computers.ts";
 import { DATA_DIR } from "./config.ts";
-import { PIDS_LIMIT, raisePidsLimit } from "./container-limits.ts";
+import { PIDS_LIMIT } from "./container-limits.ts";
 import { execStop, type ExecStop } from "./exec-outcome.ts";
 import { runDocker } from "./vps-docker-transport.ts";
 
@@ -88,16 +89,16 @@ export function localVmWorkspaceExists(target: LocalVmTarget): boolean {
   }
 }
 
-export async function sh(cmd: string, args: string[], timeout = 8000): Promise<{ stdout: string }> {
+export async function sh(cmd: string, args: string[], timeout = 8000, maxBuffer = 16 * 1024 * 1024): Promise<{ stdout: string; stderr: string }> {
   const resolved = resolveCliSpawn(cmd, args);
-  const { stdout } = await run(resolved.command, resolved.args, {
+  const { stdout, stderr } = await run(resolved.command, resolved.args, {
     timeout,
     encoding: "utf8",
-    maxBuffer: 16 * 1024 * 1024,
+    maxBuffer,
     env: { ...process.env, PATH: augmentedPath() },
     windowsHide: true,
   });
-  return { stdout };
+  return { stdout, stderr };
 }
 
 async function installed(
@@ -157,9 +158,7 @@ export async function containerRuntimeStatus(
 }
 
 export interface ContainerComputerStatus {
-  platform: NodeJS.Platform;
   runtime: Runtime | null;
-  available: Runtime[];
   daemonUp: boolean;
   image: boolean;
   imageMatches: boolean;
@@ -177,20 +176,16 @@ export interface ContainerComputerStatus {
   create_supported: boolean;
   ready: boolean;
   problem: string | null;
-  image_ref: string;
   container_name: string;
   target_key: string;
   workspace_path: string;
-  workspace_guest_path: string;
   viewer_port: number | null;
   viewer_url: string;
 }
 
-function emptyStatus(platform: NodeJS.Platform, target: LocalVmTarget): ContainerComputerStatus {
+function emptyStatus(target: LocalVmTarget): ContainerComputerStatus {
   return {
-    platform,
     runtime: null,
-    available: [],
     daemonUp: false,
     image: false,
     imageMatches: false,
@@ -206,11 +201,9 @@ function emptyStatus(platform: NodeJS.Platform, target: LocalVmTarget): Containe
     resumable: false,
     ready: false,
     problem: "Install a supported container runtime first",
-    image_ref: BOT_DESKTOP_IMAGE,
     container_name: target.containerName,
     target_key: target.key,
     workspace_path: target.workspaceDir,
-    workspace_guest_path: VM_WORKSPACE_GUEST,
     viewer_port: target.viewerPort,
     viewer_url: target.viewerPort ? `http://127.0.0.1:${target.viewerPort}/vnc.html` : "",
   };
@@ -319,9 +312,8 @@ export async function containerComputerStatus(
   target: LocalVmTarget = SHARED_LOCAL_VM_TARGET,
   options: { probeDesktop?: boolean; waitMs?: number } = {},
 ): Promise<ContainerComputerStatus> {
-  const status = emptyStatus(platform, target);
+  const status = emptyStatus(target);
   const runtimeStatus = await containerRuntimeStatus(runner, platform);
-  status.available = runtimeStatus.available;
   status.runtime = runtimeStatus.runtime;
   status.daemonUp = runtimeStatus.daemonUp;
   status.create_supported = target.key === SHARED_LOCAL_VM_TARGET.key || status.runtime !== "container";
@@ -390,7 +382,6 @@ export async function containerComputerStatus(
       status.imageMatches = botDesktopLabelsMatch(detail?.Config?.Labels);
       status.keepsSignIns = BOT_DESKTOP_LABEL in (detail?.Config?.Labels ?? {});
       status.managed = containerOwnershipLabelsMatch(detail?.Config?.Labels, target);
-      if (status.managed) raisePidsLimit(target.containerName, detail?.HostConfig?.PidsLimit, runner.bind(null, status.runtime));
       status.persistence = dockerWorkspaceMountIsSafe(
         detail?.Mounts,
         platform,
@@ -555,7 +546,7 @@ export function podmanSecurityIsHardened(
 
 export function containerRunArgs(
   runtime: Runtime,
-  password = "CHANGE_ME",
+  password: string,
   target: LocalVmTarget = SHARED_LOCAL_VM_TARGET,
 ): string[] {
   if (runtime === "container" && target.key !== SHARED_LOCAL_VM_TARGET.key) {
@@ -819,16 +810,8 @@ type ContainerExecRunner = (
 const EXEC_DEFAULT_SECONDS = 60;
 const EXEC_MAX_SECONDS = 300;
 const defaultExecRunner: ContainerExecRunner = async (command, args, options) => {
-  const resolved = resolveCliSpawn(command, args);
   try {
-    const { stdout, stderr } = await run(resolved.command, resolved.args, {
-      timeout: options.timeout,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, PATH: augmentedPath() },
-      windowsHide: true,
-    });
-    return { stdout, stderr, code: 0 };
+    return { ...await sh(command, args, options.timeout, 64 * 1024 * 1024), code: 0 };
   } catch (error) {
     const failure = error as { stdout?: string; stderr?: string; code?: unknown; killed?: boolean; message?: string };
     if (typeof failure.code === "number") {

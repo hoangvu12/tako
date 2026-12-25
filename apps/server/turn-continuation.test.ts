@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { classifyContinuable, writeTurnHandoff } from "./turn-continuation.ts";
 
@@ -9,7 +9,6 @@ let temp: string | undefined;
 afterEach(() => {
   if (temp) { rmSync(temp, { recursive: true, force: true }); temp = undefined; }
   delete process.env.TAKO_DATA_DIR;
-  vi.restoreAllMocks();
 });
 
 function withTempDataDir(): string {
@@ -85,7 +84,6 @@ describe("writeTurnHandoff", () => {
 describe("classifyContinuable", () => {
   it.each([
     ["budget cap message", "error", "Stopped after 64 steps without a final answer. The steps so far already ran, so ask only for what's left.", "cap"],
-    ["legacy limit message", "error", "model-call limit reached before a final response", "cap"],
     ["tool-call cap message", "error", "Stopped after 200 tool calls without a final answer. The steps so far already ran, so ask only for what's left.", "cap"],
     ["provider rate limit (429)", "error", "upstream HTTP 429: {\"error\":{\"message\":\"Rate limit reached\"}}", null],
     ["provider quota", "error", "upstream HTTP 429: {\"error\":{\"message\":\"Monthly usage limit reached\"}}", null],

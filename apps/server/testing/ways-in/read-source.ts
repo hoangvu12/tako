@@ -20,10 +20,10 @@ export function sourcesUnder(folder: string): Source[] {
 
 export const sourceOf = (file: string): Source => ({ file, text: readFileSync(join(ROOT, file), "utf8") });
 
-export function eachNode({ file, text }: Source, visit: (node: ts.Node, source: ts.SourceFile) => void): void {
+export function eachNode({ file, text }: Source, visit: (node: ts.Node) => void): void {
   const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : /\.[mc]?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
-  const walk = (node: ts.Node) => { visit(node, source); ts.forEachChild(node, walk); };
+  const walk = (node: ts.Node) => { visit(node); ts.forEachChild(node, walk); };
   walk(source);
 }
 

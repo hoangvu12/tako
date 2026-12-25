@@ -102,7 +102,7 @@ describe("tako service", () => {
     const sentinelOut = join(dir, "sentinel-state");
     const app = "/Applications/Tako.app/Contents";
     const checkout = { action: "install" as const, dataDir: join(dir, "data"), port: 8799, sentinel: true, sentinelOut, script: "/src/Tako/server/tako.ts", node: "/home/milo/.nvm/versions/node/v24.0.0/bin/node", platform: "darwin" as const, home: "/Users/milo" };
-    expect(runServiceCommand({ ...checkout, exists: (path) => path.startsWith(app), hasSentinel: () => true }, io)).toBe(0);
+    expect(runServiceCommand({ ...checkout, exists: (path) => path.startsWith(app) }, io)).toBe(0);
     const plist = readFileSync(join(sentinelOut, "io.github.hoangvu12.tako.sentinel.plist"), "utf8");
     expect(plist).toContain(`<string>${app}/MacOS/Tako</string>`);
     expect(plist).toContain(`<string>${app}/Resources/server/tako.js</string>`);
@@ -110,11 +110,7 @@ describe("tako service", () => {
     expect(plist).not.toContain("tako.ts");
     expect(out.join("\n")).toContain("runs the desktop app's own CLI");
 
-    // an installed app from before Sentinel, or none: the checkout it was run
-    // from, with a warning that it can move
-    out.length = 0;
-    expect(runServiceCommand({ ...checkout, exists: (path) => path.startsWith(app), hasSentinel: () => false }, io)).toBe(0);
-    expect(readFileSync(join(sentinelOut, "io.github.hoangvu12.tako.sentinel.plist"), "utf8")).not.toContain("ELECTRON_RUN_AS_NODE");
+    // no installed app: the checkout it was run from, with a warning that it can move
     out.length = 0;
     expect(runServiceCommand({ ...checkout, exists: () => false }, io)).toBe(0);
     expect(readFileSync(join(sentinelOut, "io.github.hoangvu12.tako.sentinel.plist"), "utf8")).toContain("<string>--experimental-strip-types</string>");

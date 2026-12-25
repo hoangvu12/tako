@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
@@ -29,11 +29,9 @@ async function harness(independent: boolean, initiallyEnabled = true) {
   const wake = async (id: string) => { const result = await api("POST", `/api/bots/${id}/computer/provision`, {}); expect(result.status, JSON.stringify(result.body)).toBe(200); return result.body; };
   return { fixture, vps, api, state, commands, containers, screens, bot, wake,
     async close() {
-      const path = `${fixture.info.logPath}.lifecycle.json`;
       try {
-        writeFileSync(path, JSON.stringify({ commands: commands(), containers: containers(), screens: screens(), lifecycle: existsSync(join(fixture.info.dataDir, "vps-lifecycle.json")) ? state() : null }, null, 2));
         await fixture.close();
-      } finally { await vps.close(); console.info(JSON.stringify({ evidence: path })); }
+      } finally { await vps.close(); }
     },
   };
 }

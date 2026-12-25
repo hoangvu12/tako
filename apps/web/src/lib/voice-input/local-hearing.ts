@@ -80,9 +80,8 @@ export function hearsLanguage(model: Pick<HearModel, "languages">, language: str
 }
 
 /** One piece of dictation (16 kHz mono WAV) heard by the chosen model. */
-export function localTranscriber(model: HearModelId, language: string | undefined, fetchImpl: Fetch = globalThis.fetch) {
+export function localTranscriber(model: HearModelId, fetchImpl: Fetch = globalThis.fetch) {
   const query = new URLSearchParams({ model });
-  if (language) query.set("language", language);
   return async (wav: Uint8Array, signal: AbortSignal): Promise<string> => {
     let res: Response;
     try {

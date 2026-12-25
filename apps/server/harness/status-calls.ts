@@ -5,12 +5,7 @@ import { newId, type RuntimeEvent } from "../contracts.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { derivedLabel, LABEL_HOLD_MS, MODEL_HOLD_MS } from "./derived-status.ts";
 import type { ProgressEvent } from "./progress-gate.ts";
-
-type Args = Record<string, unknown>;
-
-function record(value: unknown): value is Args {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
+import { isRecord } from "../../../packages/shared/json.ts";
 
 function bareName(title: string | undefined): string {
   const name = (title ?? "").trim().replace(/^mcp__.+?__/, "");
@@ -35,7 +30,7 @@ const NAME_FIELD = /"name"\s*:\s*"set_status"/;
 const STATUS_FIELD = /"status"\s*:\s*"((?:[^"\\]|\\.)*)/;
 
 function statusField(args: unknown, input: unknown): string | undefined {
-  if (record(args)) return typeof args.status === "string" ? args.status : undefined;
+  if (isRecord(args)) return typeof args.status === "string" ? args.status : undefined;
   const match = typeof input === "string" ? STATUS_FIELD.exec(input) : null;
   if (!match) return undefined;
   try {
@@ -50,7 +45,7 @@ export function statusCallText(title: string | undefined, input: unknown): strin
   const args = parsed(input);
   if (name === STATUS_TOOL) return statusField(args, input);
   if (name !== USE_TOOL) return null;
-  if (record(args)) return args.name === STATUS_TOOL ? statusField(record(args.arguments) ? args.arguments : {}, undefined) : null;
+  if (isRecord(args)) return args.name === STATUS_TOOL ? statusField(isRecord(args.arguments) ? args.arguments : {}, undefined) : null;
   return typeof input === "string" && NAME_FIELD.test(input) ? statusField(undefined, input) : null;
 }
 
@@ -65,14 +60,14 @@ export function sendCall(title: string | undefined, input: unknown): SendCall {
   const name = bareName(title);
   const args = parsed(input);
   const message = (value: unknown): SendCall => {
-    if (!record(value)) return { kind: "unreadable" };
+    if (!isRecord(value)) return { kind: "unreadable" };
     const text = value.text ?? "", endTurn = value.end_turn === true;
     if (typeof text !== "string") return { kind: "unreadable" };
     if (text.trim()) return { kind: "send", text, endTurn };
     return { kind: endTurn ? "silent-end" : "unreadable" };
   };
   if (name === SEND_MESSAGE_TOOL) return message(args);
-  if (name === USE_TOOL && record(args) && args.name === SEND_MESSAGE_TOOL) return message(args.arguments);
+  if (name === USE_TOOL && isRecord(args) && args.name === SEND_MESSAGE_TOOL) return message(args.arguments);
   return { kind: "other" };
 }
 

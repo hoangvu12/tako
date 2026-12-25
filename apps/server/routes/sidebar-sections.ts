@@ -18,10 +18,9 @@ export interface SidebarSectionRouteDeps {
 
 export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): RouteHandler {
   const { store, teamComputers, onHome, assertTeamComputerChangeIdle, wireBot } = deps;
-  const MAX_WORKSPACE_BOTS = deps.maxBots;
   const createSidebarSectionSchema = z.object({
     name: z.string(),
-    botIds: z.array(z.string().regex(/^[\w-]+$/)).max(MAX_WORKSPACE_BOTS).default([]),
+    botIds: z.array(z.string().regex(/^[\w-]+$/)).max(deps.maxBots).default([]),
     onlyFrom: z.string().optional(),
     checkOnly: z.literal(true).optional(),
   }).strict();
@@ -47,7 +46,7 @@ export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): Route
     if (method === "PUT" && path === "/api/sidebar-sections") {
       const section = url.searchParams.get("section")?.trim();
       if (!section || !(await onHome.sections()).includes(section)) return json(res, 404, { error: "No such section" });
-      const ids = z.array(z.string().regex(/^[\w-]+$/)).max(MAX_WORKSPACE_BOTS);
+      const ids = z.array(z.string().regex(/^[\w-]+$/)).max(deps.maxBots);
       const parsed = z.object({ addBotIds: ids, removeBotIds: ids, checkOnly: z.literal(true).optional() }).strict().safeParse(await readBody(req));
       if (!parsed.success) return json(res, 400, { error: "Provide addBotIds and removeBotIds" });
       const checked = store.updateTeamMembers(section, parsed.data.addBotIds, parsed.data.removeBotIds, true);

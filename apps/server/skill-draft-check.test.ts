@@ -29,16 +29,6 @@ describe("a skill draft", () => {
     expect(check({ action: "update", skills: [{ name: "supplier-price-check-old", description: "Runs the supplier price check." }] })).toEqual({ ok: true });
   });
 
-  it("is refused for general background, tutorial prose and example code", () => {
-    expect(check({ skillMd: md("x-thing", "Does x.", "# X\n\n## Overview\nX is a thing.") })).toEqual({ ok: false, reason: expect.stringContaining("general background") });
-    expect(check({ skillMd: md("x-thing", "Does x.", "# X\n\n## Best practices\n- Be careful.") }).ok).toBe(false);
-    expect(check({ skillMd: md("x-thing", "Does x.", "# X\n\nIn this guide you will set up React.") })).toEqual({ ok: false, reason: expect.stringContaining("tutorial") });
-    expect(check({ skillMd: md("x-thing", "Does x.", "# X\n\nReact is a popular JavaScript library for UIs.") }).ok).toBe(false);
-    const code = "```js\n" + Array.from({ length: 30 }, (_, i) => `line(${i});`).join("\n") + "\n```";
-    expect(check({ skillMd: md("x-thing", "Does x.", `# X\n\n${code}`) })).toEqual({ ok: false, reason: expect.stringContaining("code samples") });
-    expect(check({ skillMd: md("x-thing", "Does x.", "# X\n\n## Steps\n1. Run:\n```\npnpm release --tag beta\n```") })).toEqual({ ok: true });
-  });
-
   it("is refused past the length caps, with more room when the person asked for it and for a skill already that long", () => {
     const long = md("x-thing", "Does x.", `# X\n\n${"- When a, do b.\n".repeat(60)}`);
     expect(check({ skillMd: long })).toEqual({ ok: false, reason: expect.stringContaining("at most") });

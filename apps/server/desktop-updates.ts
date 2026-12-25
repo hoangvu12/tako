@@ -105,8 +105,6 @@ export interface LocalVmUpdaterDeps {
   updated(target: LocalVmTarget, status: ContainerComputerStatus): void;
   workspaceExists?(target: LocalVmTarget): boolean;
   pollMs?: number;
-  /** How long a turn that needs the desktop waits for its update. */
-  waitMs?: number;
   log?(message: string): void;
 }
 
@@ -130,7 +128,7 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
   const entries = new Map<string, Entry>();
   const fine = new Set<string>();
   const pollMs = deps.pollMs ?? 1_000;
-  const waitMs = deps.waitMs ?? Math.max(1_000, Number(process.env.TAKO_LOCAL_VM_UPDATE_WAIT_MS) || 20 * 60_000);
+  const waitMs = 20 * 60_000;
   const workspaceExists = deps.workspaceExists ?? localVmWorkspaceExists;
   let image: Promise<void> | null = null;
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));

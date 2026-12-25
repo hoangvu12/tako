@@ -71,7 +71,6 @@ export function defaultCredentialReader(env: NodeJS.ProcessEnv = process.env, da
       }
     },
     ...(isDarwin && allowHostStores ? {
-      readClaudeKeychain: (service) => readDarwinKeychain(service),
       readClaudeKeychainWithAccount: async (service, account) => {
         if (account) {
           const named = await readDarwinKeychain(service, account);
@@ -107,18 +106,19 @@ function renewable(source: CredentialSource, folder: string): boolean {
   return inside !== "" && !inside.startsWith("..") && !isAbsolute(inside);
 }
 
+function tokenCredential(token: string, refreshToken: string | null, expiresAt: number | null, now: number, extra: Partial<PlanCredential> = {}): PlanCredential {
+  const expired = expiresAt != null && expiresAt <= now;
+  if (expired && !refreshToken) return expiredCredential();
+  return { token, accountId: null, expired, refreshToken, ...extra };
+}
+
 function claudeCredentialFromText(text: string | null, now: number, store?: ClaudeRenewalTarget): PlanCredential {
   const oauth = asRecord(asRecord(parseJson(text))?.claudeAiOauth);
   const token = secretString(oauth?.accessToken);
   if (!token) return missingCredential();
   const refreshToken = secretString(oauth?.refreshToken);
   const planHint = claudePlanName(oauth?.subscriptionType, oauth?.rateLimitTier);
-  const expiry = timeMs(oauth?.expiresAt);
-  if (expiry != null && expiry <= now) {
-    if (refreshToken) return { token, accountId: null, expired: true, refreshToken, planHint, store };
-    return expiredCredential();
-  }
-  return { token, accountId: null, expired: false, refreshToken, planHint, store };
+  return tokenCredential(token, refreshToken, timeMs(oauth?.expiresAt), now, { planHint, store });
 }
 
 function claudeKeychainServices(account: PlanAccount, env: NodeJS.ProcessEnv, resolvedDir: string): string[] {
@@ -166,23 +166,17 @@ async function readClaudeCredential(
     : undefined;
   const file = claudeCredentialFromText(source.readText(filePath), now, fileStore);
   if (file.token && !file.expired) return file;
-  if (!source.readClaudeKeychain && !source.readClaudeKeychainWithAccount) return file;
+  if (!source.readClaudeKeychainWithAccount) return file;
 
   let sawExpired: PlanCredential | null = file.expired ? file : null;
   const user = env.USER?.trim() || undefined;
   for (const service of claudeKeychainServices(account, env, resolvedDir)) {
     let raw: string | null = null;
     let matchedAccount: string | undefined;
-    try {
-      if (source.readClaudeKeychainWithAccount) {
-        const result = await source.readClaudeKeychainWithAccount(service, user);
-        raw = result.raw;
-        matchedAccount = result.account;
-      } else if (source.readClaudeKeychain) {
-        raw = (await source.readClaudeKeychain(service)) ?? null;
-      }
-    } catch {
-      raw = null;
+    if (source.readClaudeKeychainWithAccount) {
+      const result = await source.readClaudeKeychainWithAccount(service, user);
+      raw = result.raw;
+      matchedAccount = result.account;
     }
     const keychainStore: ClaudeRenewalTarget | undefined = owned && matchedAccount
       ? { kind: "claude-keychain", folder: resolvedDir, service, account: matchedAccount }
@@ -204,11 +198,7 @@ function codexCredentialFromRecord(root: Record<string, unknown> | null, now: nu
   const refreshToken = secretString(tokens?.refresh_token) ?? secretString(root.refresh_token);
   const accountId = secretString(tokens?.account_id) ?? secretString(root.account_id) ?? codexJwtAccountId(token);
   const expiry = timeMs(tokens?.expires_at ?? tokens?.expiresAt ?? root.expires_at ?? root.expiresAt) ?? jwtExpiryMs(token);
-  if (expiry != null && expiry <= now) {
-    if (refreshToken) return { token, accountId, expired: true, refreshToken };
-    return expiredCredential();
-  }
-  return { token, accountId, expired: false, refreshToken };
+  return tokenCredential(token, refreshToken, expiry, now, { accountId });
 }
 
 async function readCodexCredential(
@@ -224,12 +214,7 @@ async function readCodexCredential(
   if (!source.readCodexKeychain) return missingCredential();
   if (!codexUsesKeyring(source.readText(join(home, "config.toml")))) return missingCredential();
   const item = codexKeychainItem(home);
-  let raw: string | null = null;
-  try {
-    raw = (await source.readCodexKeychain(item.service, item.account)) ?? null;
-  } catch {
-    raw = null;
-  }
+  const raw = await source.readCodexKeychain(item.service, item.account);
   return codexCredentialFromRecord(asRecord(parseJson(decodeKeychainSecret(raw))), now);
 }
 
@@ -257,13 +242,7 @@ function readGrokCredential(
   const root = asRecord(parseJson(source.readText(filePath)));
   if (!root) return missingCredential();
   const direct = grokCandidate(root);
-  if (direct) {
-    if (direct.expiresAt != null && direct.expiresAt <= now) {
-      if (direct.refreshToken) return { token: direct.token, accountId: null, expired: true, refreshToken: direct.refreshToken };
-      return expiredCredential();
-    }
-    return { token: direct.token, accountId: null, expired: false, refreshToken: direct.refreshToken };
-  }
+  if (direct) return tokenCredential(direct.token, direct.refreshToken, direct.expiresAt, now);
   let best: GrokCandidate | null = null;
   let bestExpired: GrokCandidate | null = null;
   for (const value of Object.values(root)) {
@@ -286,20 +265,8 @@ function readGrokCredential(
     const stamp = candidate.expiresAt ?? Number.NEGATIVE_INFINITY;
     if (!best || stamp >= bestStamp) best = candidate;
   }
-  if (best) {
-    return {
-      token: best.token,
-      accountId: null,
-      expired: false,
-      refreshToken: best.refreshToken,
-    };
-  }
-  if (bestExpired) {
-    if (bestExpired.refreshToken) {
-      return { token: bestExpired.token, accountId: null, expired: true, refreshToken: bestExpired.refreshToken };
-    }
-    return expiredCredential();
-  }
+  const chosen = best ?? bestExpired;
+  if (chosen) return tokenCredential(chosen.token, chosen.refreshToken, chosen.expiresAt, now);
   return missingCredential();
 }
 
@@ -369,23 +336,19 @@ async function readCursorCredential(
   }
 
   if (source.readCursorKeychain) {
-    try {
-      const kc = await source.readCursorKeychain();
-      const parsed = cursorCredentialFromTokens(kc.accessToken, kc.refreshToken, now);
-      if (parsed.token && !parsed.expired) return parsed;
-      if (parsed.expired && !sawExpired) sawExpired = parsed;
-    } catch {}
+    const kc = await source.readCursorKeychain();
+    const parsed = cursorCredentialFromTokens(kc.accessToken, kc.refreshToken, now);
+    if (parsed.token && !parsed.expired) return parsed;
+    if (parsed.expired && !sawExpired) sawExpired = parsed;
   }
 
   if (source.readCursorIdeDb) {
-    try {
-      const ide = source.readCursorIdeDb(cursorStateDbPath(env));
-      if (ide) {
-        const parsed = cursorCredentialFromTokens(ide.accessToken, ide.refreshToken, now, formatCursorMembership(ide.membership));
-        if (parsed.token && !parsed.expired) return parsed;
-        if (parsed.expired && !sawExpired) sawExpired = parsed;
-      }
-    } catch {}
+    const ide = source.readCursorIdeDb(cursorStateDbPath(env));
+    if (ide) {
+      const parsed = cursorCredentialFromTokens(ide.accessToken, ide.refreshToken, now, formatCursorMembership(ide.membership));
+      if (parsed.token && !parsed.expired) return parsed;
+      if (parsed.expired && !sawExpired) sawExpired = parsed;
+    }
   }
 
   return sawExpired ?? missingCredential();
@@ -414,10 +377,8 @@ function readOpenCodeCredential(env: NodeJS.ProcessEnv, source: CredentialSource
   const dirs = openCodeDataDirs(env);
   if (source.readOpenCodeDbKey) {
     for (const dir of dirs) {
-      try {
-        const key = secretString(source.readOpenCodeDbKey(dir));
-        if (key) return { token: key, accountId: null, expired: false };
-      } catch {}
+      const key = secretString(source.readOpenCodeDbKey(dir));
+      if (key) return { token: key, accountId: null, expired: false };
     }
   }
   for (const dir of dirs) {

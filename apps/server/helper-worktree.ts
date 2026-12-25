@@ -11,7 +11,7 @@ const gitEnv = () => ({ ...process.env, PATH: augmentedPath() });
 const git = async (cwd: string, args: string[]) => (await run("git", ["-C", cwd, ...args], { windowsHide: true, timeout: 60_000, env: gitEnv() })).stdout.trim();
 
 export type WorktreeBase = { repo: string; commit: string; subfolder: string };
-export type HelperWorktree = { repo: string; root: string; cwd: string; branch: string; commit: string };
+export type HelperWorktree = { root: string; cwd: string; branch: string };
 
 const SHARED = 'Use isolation "shared" to work in your folder.';
 
@@ -38,7 +38,7 @@ export async function createHelperWorktree(base: WorktreeBase, dataDir: string):
   try { await git(base.repo, ["worktree", "add", "-b", branch, root, base.commit]); } catch (error) {
     throw new Error(`Unable to create the worktree: ${String((error as { stderr?: string }).stderr || (error as Error).message).trim().slice(0, 400)}`);
   }
-  return { repo: base.repo, root, cwd: join(root, base.subfolder), branch, commit: base.commit };
+  return { root, cwd: join(root, base.subfolder), branch };
 }
 
 export function worktreeField(cwd: string | null | undefined, dataDir: string): { worktree?: { path: string; branch?: string } } {

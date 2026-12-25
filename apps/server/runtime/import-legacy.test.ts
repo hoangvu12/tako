@@ -45,7 +45,7 @@ describe("importLegacyHandoffs", () => {
     expect(store.get("c-queued")).toMatchObject({ status: "queued", assignee: { destination: { kind: "work_thread", threadId: "writer-w" } } });
     expect(store.events("c-run").map((e) => e.kind)).toEqual(["enqueued", "started"]);
     expect(importLegacyHandoffs(store, file, T0 + 200)).toBe(0);
-    const runtime = new Runtime(store, idleRunner, { clock: { now: () => T0 + 300, monotonic: () => 0 } });
+    const runtime = new Runtime(store, idleRunner, { clock: { now: () => T0 + 300 } });
     runtime.open();
     expect(store.get("gen-1")).toMatchObject({ status: "waiting", restart: "cut" });
     expect(store.get("c-run")).toMatchObject({ status: "queued", restart: "rerun", restarts: 1 });
@@ -145,7 +145,7 @@ describe("importLegacyDelegations", () => {
     expect(importLegacyDelegations(store, dir, NOW + 1)).toBe(0);
     expect(store.all()).toHaveLength(9);
 
-    const runtime = new Runtime(store, idleRunner, { clock: { now: () => NOW + 2, monotonic: () => 0 } });
+    const runtime = new Runtime(store, idleRunner, { clock: { now: () => NOW + 2 } });
     runtime.open();
     runtime.tick();
     expect(store.get("legacy-chief-chat")).toMatchObject({ status: "waiting", executions: 1, restarts: 0 });
@@ -190,7 +190,7 @@ describe("importLegacyDelegations", () => {
       run: async (a) => { runs.push(a); return { kind: "completed", text: `${a.assignee.botId} done` }; },
       report: (a) => { reports.push(a.id); },
     };
-    const runtime = new Runtime(store, runner, { clock: { now: () => NOW + 10, monotonic: () => 0 } });
+    const runtime = new Runtime(store, runner, { clock: { now: () => NOW + 10 } });
     runtime.open();
     runtime.tick();
     await new Promise<void>((resolve) => setImmediate(resolve));

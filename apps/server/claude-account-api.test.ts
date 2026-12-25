@@ -156,7 +156,7 @@ describe("Claude account HTTP API", () => {
     expect(first.instance).toMatchObject({
       displayName: "Work", cli,
       snapshot: { authenticated: true, account: { email: `${basename(first.dir)}@example.test`, organization: "Fixture team" } },
-      claudeAccount: { isDefault: false, signInCommand: expect.stringContaining(first.dir) },
+      claudeAccount: { signInCommand: expect.stringContaining(first.dir) },
     });
     expect(first.instance.install.signInCommand).toBe(first.instance.claudeAccount.signInCommand);
     expect(first.instance.install.signInCommand).toContain("CLAUDE_CODE_OAUTH_TOKEN");

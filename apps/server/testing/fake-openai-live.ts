@@ -176,8 +176,7 @@ export async function startFakeOpenAiLive(options: FakeOpenAiLiveOptions = {}): 
         res.writeHead(failure.status, { "content-type": "application/json" }).end(JSON.stringify(failure.body ?? { error: { message: "fake failure" } }));
         return;
       }
-      let body: Record<string, unknown> = {};
-      try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>; } catch {}
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
       const session: FakeLiveSession = { id: `sess_fake_${++counter}`, key: bearer(req), body, commands: [], attached: false, closed: false };
       sessions.push(session);
       wake();
@@ -223,7 +222,7 @@ export async function startFakeOpenAiLive(options: FakeOpenAiLiveOptions = {}): 
         session.commands.push(command);
         options.onCommand?.(session, command);
         wake();
-        if (command.type === "session.close" && options.closeOnRequest !== false) {
+        if (command.type === "session.close") {
           session.closed = true;
           send(socket, { type: "session.closed", reason: "close_requested", usage: { seconds: 42 }, session: { id: session.id } });
           socket.end(frame(0x8, Buffer.from([0x03, 0xe8])));

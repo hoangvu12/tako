@@ -15,10 +15,7 @@ export interface ChecklistItem { text: string; state: ItemState; note?: string }
 export interface Checklist { title: string; verb: string; items: ChecklistItem[] }
 export interface ChecklistCounts { done: number; skipped: number; open: number; total: number }
 
-const oneLine = (text: string, max: number) => {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? flat.slice(0, max) : flat;
-};
+const oneLine = (text: string, max: number) => text.replace(/\s+/g, " ").trim().slice(0, max);
 
 export function itemKey(text: string): string {
   return oneLine(text, CHECKLIST_ITEM_MAX).toLowerCase().replace(/^@/, "");

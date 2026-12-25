@@ -6,7 +6,7 @@ export const GROUP_GOAL_CONTROL_OPEN = "<tako-goal>";
 export const GROUP_GOAL_CONTROL_CLOSE = "</tako-goal>";
 
 export type GroupGoalDecision =
-  | { status: "continue"; next: string; instruction: string; detail?: string }
+  | { status: "continue"; instruction: string; detail?: string }
   | { status: "completed" | "needs-input" | "blocked"; detail: string };
 
 export interface GoalRunBot {
@@ -59,12 +59,11 @@ export function parseGroupGoalDecision(text: string): ParsedGroupGoalDecision {
     const status = raw.status;
     const detail = bounded(raw.detail, 500);
     if (status === "continue") {
-      const next = bounded(raw.next, 100);
       const instruction = bounded(raw.instruction, 2_000);
-      if (!next || !instruction) return { visibleText, decision: null };
+      if (!instruction) return { visibleText, decision: null };
       return {
         visibleText,
-        decision: { status, next, instruction, ...(detail ? { detail } : {}) },
+        decision: { status, instruction, ...(detail ? { detail } : {}) },
       };
     }
     if (status === "completed" || status === "needs-input" || status === "blocked") {
@@ -76,29 +75,22 @@ export function parseGroupGoalDecision(text: string): ParsedGroupGoalDecision {
   return { visibleText, decision: null };
 }
 
-function namesBot(reference: string, bot: GoalRunBot): boolean {
-  const wanted = reference.trim().replace(/^@/, "").toLocaleLowerCase();
-  return wanted !== "" && (bot.id.toLocaleLowerCase() === wanted || bot.name.toLocaleLowerCase() === wanted);
-}
-
 export function groupGoalCoordinatorInstructions(args: {
   goal: string;
-  bot: GoalRunBot;
   turn: number;
   maxTurns: number;
-  remainingTurns: number;
   note?: string;
 }): string {
   return [
     "You are working alone toward a bounded goal.",
     `Goal: ${args.goal}`,
-    `This is turn ${args.turn} of ${args.maxTurns}; ${args.remainingTurns} turn(s) remain after this one.`,
+    `This is turn ${args.turn} of ${args.maxTurns}; ${args.maxTurns - args.turn} turn(s) remain after this one.`,
     ...(args.note ? [`Harness note: ${args.note}`] : []),
     "Use the conversation as the progress ledger. Do the next concrete piece of work now, then decide whether the goal is genuinely complete, needs the human, is blocked, or needs another turn.",
     "Do not continue merely to generate discussion. Do not claim completion unless the requested deliverable or answer is present in the conversation.",
     "Write a brief human-facing update or final answer, then end with exactly one private control envelope on its own line.",
-    `${GROUP_GOAL_CONTROL_OPEN}{"status":"continue","next":"${args.bot.id}","instruction":"Your next step","detail":"Short progress note"}${GROUP_GOAL_CONTROL_CLOSE}`,
-    `Or use status "completed", "needs-input", or "blocked" with a non-empty "detail" and omit next/instruction.`,
+    `${GROUP_GOAL_CONTROL_OPEN}{"status":"continue","instruction":"Your next step","detail":"Short progress note"}${GROUP_GOAL_CONTROL_CLOSE}`,
+    `Or use status "completed", "needs-input", or "blocked" with a non-empty "detail" and omit instruction.`,
     "Never mention, quote, or explain the control envelope in your human-facing text.",
   ].join("\n");
 }
@@ -112,10 +104,8 @@ export type GoalStepOutcome =
   | "provider_failed"
   | "dispatch_failed"
   | "stalled"
-  | "timed_out"
   | "cancelled"
   | "busy"
-  | "parked"
   | "unavailable";
 
 export interface GoalStepResult {
@@ -137,7 +127,7 @@ export interface GoalRunDeps {
   progress(detail: string): void;
 }
 
-const TRANSIENT_STEP: ReadonlySet<GoalStepOutcome | undefined> = new Set(["provider_failed", "dispatch_failed", "stalled", "timed_out"]);
+const TRANSIENT_STEP: ReadonlySet<GoalStepOutcome | undefined> = new Set(["provider_failed", "dispatch_failed", "stalled"]);
 
 async function stepOnceRetried(deps: GoalRunDeps, instructions: string): Promise<GoalStepResult> {
   const first = await deps.step(instructions);
@@ -154,10 +144,8 @@ export async function runGoalRun(deps: GoalRunDeps): Promise<void> {
     const turn = run.turnCount + 1;
     const result = await stepOnceRetried(deps, groupGoalCoordinatorInstructions({
       goal: run.goal,
-      bot,
       turn,
       maxTurns: run.maxTurns,
-      remainingTurns: run.maxTurns - turn,
       note,
     }));
     note = undefined;
@@ -168,10 +156,6 @@ export async function runGoalRun(deps: GoalRunDeps): Promise<void> {
     }
     if (result.outcome === "busy") {
       deps.finish("blocked", `${result.stopReason ?? `${bot.name} stayed busy`}: send the goal again when they are free.`);
-      return;
-    }
-    if (result.outcome === "parked") {
-      deps.finish("blocked", `${result.stopReason ?? `${bot.name} parked waiting for the computer`}: send the goal again when the computer is free.`);
       return;
     }
     if (!result.ran || result.outcome !== "settled") {
@@ -190,10 +174,6 @@ export async function runGoalRun(deps: GoalRunDeps): Promise<void> {
       return;
     }
     if (run.turnCount >= run.maxTurns) break;
-    if (!namesBot(decision.next, bot)) {
-      deps.finish("blocked", `${bot.name} named someone else for the next step; a goal is worked by its own bot.`);
-      return;
-    }
     const key = groupGoalAssignmentKey(decision.instruction);
     const repeated = (assignmentCounts.get(key) ?? 0) + 1;
     assignmentCounts.set(key, repeated);

@@ -13,8 +13,6 @@ export interface CloudSendItem {
   id?: string;
   bot?: string;
   parts: Record<string, string>;
-  /** A move's bot the person has talked with (a message of theirs in one of its chats): the move asks before it goes. */
-  talked?: true;
 }
 
 export interface CloudSendSummary { v: 1; appVersion: string; items: CloudSendItem[] }
@@ -27,8 +25,6 @@ export interface CloudSendSources {
   automated?(botId: string): boolean;
   /** The bot's memory holds notes (notes brought in from other AI apps among them), which a move takes only with their bot. */
   remembers?(botId: string): boolean;
-  /** The person has written in one of the bot's chats. */
-  talked?(bot: BotRecord): boolean;
   picture(avatarUrl: string): Uint8Array | null;
   move?: { items(bots: ReadonlySet<string>, only?: BotRecord): CloudSendItem[]; botParts(bot: BotRecord): Record<string, string> };
 }
@@ -89,13 +85,9 @@ export function cloudSendSummary(sources: CloudSendSources, { move = false, bot:
     carried.add(bot.id);
     const parts: Record<string, string> = { ...botParts(bot, sources.picture), ...(move && sources.move ? sources.move.botParts(bot) : {}) };
     if (only !== undefined) for (const part of TEAM_HELD_PARTS) delete parts[part];
-    items.push({ key: itemKey.bot(bot.id), kind: "bot", label: bot.name, id: bot.id, parts, ...(move && sources.talked?.(bot) ? { talked: true as const } : {}) });
+    items.push({ key: itemKey.bot(bot.id), kind: "bot", label: bot.name, id: bot.id, parts });
   }
-  if (only !== undefined) {
-    const bot = sources.bots().find((candidate) => candidate.id === only);
-    if (move && sources.move && bot) items.push(...sources.move.items(carried, bot));
-    return { v: 1, appVersion: sources.appVersion, items };
-  }
-  if (move && sources.move) items.push(...sources.move.items(carried));
+  const picked = sources.bots().find((candidate) => candidate.id === only);
+  if (move && sources.move && (only === undefined || picked)) items.push(...sources.move.items(carried, picked));
   return { v: 1, appVersion: sources.appVersion, items };
 }

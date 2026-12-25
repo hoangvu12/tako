@@ -39,8 +39,6 @@ describe("memory entry grammar", () => {
     expect(isExpired({ until: "2026-09-14", struck: false }, "2026-09-15")).toBe(true);
     expect(isExpired({ until: "2026-09-14", struck: true }, "2026-09-20")).toBe(false);
     expect(isExpired({ until: null, struck: false }, "2099-01-01")).toBe(false);
-    const hidden = withoutExpired("- 2026-09-10 · Exams this weekend · until 2026-09-14\n- 2026-09-10 · Likes tea\n", "2026-09-15");
-    expect(hidden).toEqual({ text: "- 2026-09-10 · Likes tea\n", hidden: 1 });
   });
 });
 

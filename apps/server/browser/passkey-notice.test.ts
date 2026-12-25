@@ -8,16 +8,16 @@ const texts = (result: unknown) => (result as { content: Array<{ text: string }>
 
 describe("the passkey notice a bot gets", () => {
   it("orders what works: connected apps, then another way with a code", () => {
-    const cloud = passkeyNotice("google", "cloud");
-    const works = cloud.slice(cloud.indexOf("What works, best first"));
+    const notice = passkeyNotice("google", "server");
+    const works = notice.slice(notice.indexOf("What works, best first"));
     expect(works.indexOf("connected apps")).toBeLessThan(works.indexOf("Try another way"));
-    expect(cloud).toContain("connect_apps");
-    expect(cloud).toContain("request_sign_in");
-    expect(cloud).toContain("do not retry, wait, or press Continue or Try again");
-    expect(cloud).toContain("this Google account wants a passkey");
-    expect(cloud.indexOf("Choose \"Try another way\" on this page")).toBeLessThan(cloud.indexOf("connected apps"));
-    expect(cloud).toContain("take a snapshot to see them), or use the person's own computer's browser");
-    expect(passkeyNotice("microsoft", "cloud")).toContain("\"Other ways to sign in\"");
+    expect(notice).toContain("connect_apps");
+    expect(notice).toContain("request_sign_in");
+    expect(notice).toContain("do not retry, wait, or press Continue or Try again");
+    expect(notice).toContain("this Google account wants a passkey");
+    expect(notice.indexOf("Choose \"Try another way\" on this page")).toBeLessThan(notice.indexOf("connected apps"));
+    expect(notice).toContain("take a snapshot to see them), or use the person's own computer's browser");
+    expect(passkeyNotice("microsoft", "server")).toContain("\"Other ways to sign in\"");
   });
 
   it("asks for the person in their own browser, where their passkeys work", () => {
@@ -27,20 +27,20 @@ describe("the passkey notice a bot gets", () => {
   });
 
   it("is added to an answer that shows a passkey step, and nowhere else", () => {
-    expect(texts(withPasskeyNotice(page(PASSKEY_PAGE), "cloud"))).toEqual([PASSKEY_PAGE, passkeyNotice("google", "cloud")]);
+    expect(texts(withPasskeyNotice(page(PASSKEY_PAGE), "server"))).toEqual([PASSKEY_PAGE, passkeyNotice("google", "server")]);
     const password = page('heading "Google"\nheading "Welcome"\ntextbox "Enter your password"');
-    expect(withPasskeyNotice(password, "cloud")).toBe(password);
-    expect(withPasskeyNotice({ isError: true }, "cloud")).toEqual({ isError: true });
+    expect(withPasskeyNotice(password, "server")).toBe(password);
+    expect(withPasskeyNotice({ isError: true }, "server")).toEqual({ isError: true });
   });
 });
 
 describe("a browser call's answer gains the notice", () => {
-  const agentRpc = gatedAgentRpc({ agentRpc: vi.fn(async () => page(PASSKEY_PAGE)) }, { annotate: passkeyAnnotation("cloud") });
+  const agentRpc = gatedAgentRpc({ agentRpc: vi.fn(async () => page(PASSKEY_PAGE)) }, { annotate: passkeyAnnotation("server") });
   const spec = { command: "agent-browser", args: [], env: {} };
   const call = { name: "agent_browser_snapshot", arguments: {} };
 
   it("for calls but not the tool list", async () => {
-    expect(texts(await agentRpc("s1", spec, "tools/call", call)).at(-1)).toBe(passkeyNotice("google", "cloud"));
+    expect(texts(await agentRpc("s1", spec, "tools/call", call)).at(-1)).toBe(passkeyNotice("google", "server"));
     expect(texts(await agentRpc("s1", spec, "tools/list", {}))).toEqual([PASSKEY_PAGE]);
   });
 

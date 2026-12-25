@@ -6,8 +6,6 @@ import { harnessMcpTokenEnv } from "./harness-mcp-token.ts";
 import { toolLimitFromEnv } from "./tool-count-limit.ts";
 import { toolSchemaProfileFromEnv } from "./tool-schema-profile.ts";
 
-export { harnessMcpRequest } from "./harness-mcp-request.ts";
-
 const MAX_PENDING = 16;
 
 function run(kind: HarnessMcpKind): void {

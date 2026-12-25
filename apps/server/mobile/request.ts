@@ -51,7 +51,7 @@ export function mobileBearer(req: IncomingMessage, auth: RequestAuth): boolean {
 export function applyMobileCors(req: IncomingMessage, res: ServerResponse, auth: RequestAuth): void {
   if (!mobileBearer(req, auth)) return;
   allowOrigin(res, req.headers.origin!);
-  res.setHeader("access-control-expose-headers", "Content-Disposition, X-tako-Folder, X-Tako-Cloud-Power");
+  res.setHeader("access-control-expose-headers", "Content-Disposition, X-tako-Folder");
 }
 
 /** Security: a page can set no header on a WebSocket, so only the viewer's and the voice sockets take a session from their address. */

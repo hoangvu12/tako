@@ -40,11 +40,10 @@ describe("moveCodexModels", () => {
       ],
     } as unknown as BotRecord;
     const store = { bots: [bot], patchBot: vi.fn(), patchTask: vi.fn() };
-    const moved = moveCodexModels(store, [
+    moveCodexModels(store, [
       { instanceId: "codex", driverKind: "codex", models: proxied },
       { instanceId: "claude", driverKind: "claudeAgent", models: { default: "x", options: [] } },
     ]);
-    expect(moved).toBe(2);
     expect(store.patchBot).toHaveBeenCalledWith("kai", { modelSelection: { instanceId: "codex", model: encodeCodexSelection("cpa", "gpt-5.5"), effort: "high" } });
     expect(store.patchTask).toHaveBeenCalledTimes(1);
     expect(store.patchTask).toHaveBeenCalledWith("kai", "t1", { modelSelection: { instanceId: "codex", model: encodeCodexSelection("cpa", "gpt-5.4") } });

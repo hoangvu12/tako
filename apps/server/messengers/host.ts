@@ -7,14 +7,13 @@ import { z } from "zod";
 import { MESSENGER_LABELS, MESSENGER_PLATFORMS, isMessengerPlatform, type MessengerPlatform, type MessengerStatus, type MessengersStatus } from "../../../packages/shared/messengers.ts";
 import { MESSENGER_TOOL_PATH } from "../drivers/agents-messenger-tool.ts";
 import type { json as sendJson } from "../harness/http.ts";
-import { HELD_SECRET_MASK } from "../redact.ts";
+import { HELD_SECRET_MASK, scrubHeldSecrets } from "../redact.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { SavedSecretsKey } from "../saved-secrets.ts";
 import { createMessengerBridge, lastWroteFrom, type MessengerBridgeDeps, type MessengerTransport } from "./bridge.ts";
-import { createDiscordApi, createDiscordGateway, createDiscordTransport, deferDiscordChoice, readDiscordInteraction, readDiscordReaction, discordInviteUrl, discordMe, DiscordError, DISCORD_TOKEN, readDiscordMessage, type DiscordApi } from "./discord.ts";
+import { createDiscordApi, createDiscordGateway, createDiscordTransport, deferDiscordChoice, readDiscordInteraction, readDiscordReaction, discordInviteUrl, discordMe, DiscordError, DISCORD_TOKEN, readDiscordMessage } from "./discord.ts";
 import { MessengerSecretStore, MessengerSecretsUnavailable, type MessengerLink } from "./secrets.ts";
 import { MessengerState } from "./state.ts";
-import { scrubHeldSecrets } from "../redact.ts";
 import { splitMessage } from "./text.ts";
 import { createTelegramApi, createTelegramPoller, createTelegramTransport, readTelegramUpdate, telegramMe, TelegramError, TELEGRAM_TOKEN, type TelegramApi } from "./telegram.ts";
 
@@ -23,7 +22,6 @@ const MAX_PAIR_MISSES = 20;
 export const TELEGRAM_COMMANDS: ReadonlyArray<{ command: string; description: string }> = [
   { command: "reset", description: "Start this conversation over. Memory carries over" },
 ];
-const OUR_EARLIER_COMMANDS = ["new", "compact"];
 
 type FromServer = "botOf" | "mainThread" | "findGroupThread" | "openGroupThread" | "groupOf" | "busy" | "clear" | "send" | "messages" | "mark" | "answerCard" | "saveAttachment" | "readAttachment" | "retryAfterMs";
 
@@ -40,8 +38,6 @@ export interface MessengerHostDeps extends Pick<MessengerBridgeDeps, FromServer>
   sendRefusal?(botId: string, threadId: string): string | null;
   env?: NodeJS.ProcessEnv;
   telegramApi?: TelegramApi;
-  discordApi?: DiscordApi;
-  WebSocket?: typeof WebSocket;
   log?: (line: string) => void;
 }
 
@@ -87,7 +83,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   const log = deps.log ?? ((line: string) => console.warn(`Chat apps: ${line}`));
   const env = deps.env ?? process.env;
   const telegram = deps.telegramApi ?? createTelegramApi({ env });
-  const discord = deps.discordApi ?? createDiscordApi({ env });
+  const discord = createDiscordApi({ env });
   const secrets = new MessengerSecretStore({ dataDir: deps.dataDir, key: deps.key });
   const state = new MessengerState(deps.dataDir);
   const runners = new Map<string, Runner>();
@@ -173,7 +169,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   async function offerTelegramCommands(token: string): Promise<void> {
     try {
       const current = await telegram.call<Array<{ command?: string }>>(token, "getMyCommands");
-      const ours = new Set([...TELEGRAM_COMMANDS.map((one) => one.command), ...OUR_EARLIER_COMMANDS]);
+      const ours = new Set<string>(TELEGRAM_COMMANDS.map((one) => one.command));
       if (Array.isArray(current) && current.some((one) => !ours.has(String(one.command)))) return;
       if (Array.isArray(current) && current.length === TELEGRAM_COMMANDS.length && current.every((one) => TELEGRAM_COMMANDS.some((ours) => ours.command === one.command))) return;
       await telegram.call(token, "setMyCommands", { commands: TELEGRAM_COMMANDS });
@@ -221,7 +217,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     stopRunner(botId, "discord");
     if (!link(botId, "discord")) return;
     const gateway = createDiscordGateway({
-      api: discord, log, ...(deps.WebSocket ? { WebSocket: deps.WebSocket } : {}),
+      api: discord,
       token: () => link(botId, "discord")?.token ?? null,
       onMessage: (data) => { void discordMessage(botId, data).catch(() => log("A Discord message could not be handled.")); },
       onInteraction: (data) => { void discordInteraction(botId, data).catch(() => log("A Discord button press could not be handled.")); },
@@ -463,7 +459,6 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   }
 
   let stopWatching: (() => void) | null = null;
-  let readyTimer: ReturnType<typeof setTimeout> | null = null;
   let stopReadyWait: (() => void) | null = null;
   function begin(): void {
     if (!ready()) {
@@ -480,7 +475,6 @@ export function createMessengerHost(deps: MessengerHostDeps) {
       readyTimer.unref();
       return;
     }
-    readyTimer = null;
     stopReadyWait?.();
     stopReadyWait = null;
     for (const one of secrets.links()) {
@@ -527,7 +521,6 @@ export function createMessengerHost(deps: MessengerHostDeps) {
       begin();
     },
     async stop(): Promise<void> {
-      if (readyTimer) clearTimeout(readyTimer);
       stopReadyWait?.();
       stopReadyWait = null;
       stopWatching?.();

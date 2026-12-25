@@ -1,5 +1,4 @@
 import { createServer } from "node:http";
-import { writeFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { fixtureApi } from "../../scripts/testing/preview-fixture.ts";
@@ -24,15 +23,10 @@ it("sends history once through the real OpenAI-compatible server route after a r
   const address = upstream.address();
   if (!address || typeof address === "string") throw new Error("Fixture provider has no port");
   let fixture: Awaited<ReturnType<typeof launchVerificationServer>> | undefined;
-  const evidence: unknown[] = [];
   try {
     fixture = await launchVerificationServer();
     const api = fixtureApi(fixture.info.url);
-    const cli = async (...args: string[]) => {
-      const result = await runControlTako([...args, "--url", fixture!.info.url]) as any;
-      evidence.push({ command: args, result });
-      return result;
-    };
+    const cli = async (...args: string[]) => await runControlTako([...args, "--url", fixture!.info.url]) as any;
     await api("PUT", "/api/config", { openaiCompat: {
       url: `http://127.0.0.1:${address.port}/v1`, key: "synthetic-fixture-key", model: "fixture-model",
     } });
@@ -54,14 +48,8 @@ it("sends history once through the real OpenAI-compatible server route after a r
     expect(outgoing.split("NATIVE_REPLAY_SENTINEL").length - 1).toBe(1);
     expect(outgoing).toContain("Revised second request");
     expect(outgoing).not.toContain("Second request");
-    await cli("messages", "--bot", bot.id, "--task", bot.activeTaskId, "--limit", "30");
   } finally {
-    if (fixture) {
-      const evidencePath = `${fixture.info.logPath}.native-replay.json`;
-      writeFileSync(evidencePath, JSON.stringify({ evidence, requests }, null, 2), { mode: 0o600 });
-      console.info(`Native replay evidence: ${evidencePath}`);
-      await fixture.close();
-    }
+    await fixture?.close();
     upstream.closeAllConnections();
     await new Promise<void>(resolve => upstream.close(() => resolve()));
   }

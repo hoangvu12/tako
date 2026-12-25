@@ -62,12 +62,6 @@ function fakeStore(bots: BotRecord[]): SteerStore & { messages: Message[] } {
       messages.push(full);
       return full;
     },
-    patchMessage: (_threadId, messageId, patch) => {
-      const at = messages.findIndex((m) => m.id === messageId);
-      if (at === -1) return null;
-      messages[at] = { ...messages[at], ...patch };
-      return messages[at];
-    },
   };
 }
 
@@ -338,7 +332,6 @@ describe("steer-queue module", () => {
   it.each([
     ["a spoken line, then a typed one", "spoken-typed", { via: "call", callId: "call-1" }, {}],
     ["a typed line, then a spoken one", "typed-spoken", {}, { via: "call", callId: "call-1" }],
-    ["a spoken line with no call id (an older build's row), then a typed one", "legacy-typed", { via: "call" }, {}],
   ] as const)("drains %s as two turns", (_what, slug, first, second) => {
     const bot = fakeBot(`bot-call-split-${slug}`, `thread-call-split-${slug}`, true);
     const store = fakeStore([bot]);
@@ -378,16 +371,11 @@ describe("steer-queue module", () => {
     const store = fakeStore([bot]);
     const run = vi.fn();
     queueSteeredMessage(bot.id, bot.threadId, "typed with a stray id", { callId: "call-stray" });
-    saveChatFollowup({
-      id: "followup-stray-call-id", kind: "bot", ownerId: bot.id, threadId: bot.threadId,
-      payload: { text: "typed by another build", prompt: "typed by another build", callId: "call-stray", queuedAt: Date.now() },
-    });
     restoreSteeredMessages();
     bot.busy = false;
     drainSteeredMessages(store, run);
     expect(store.messages.map((message) => [message.text, message.via, message.callId])).toEqual([
       ["typed with a stray id", undefined, undefined],
-      ["typed by another build", undefined, undefined],
     ]);
   });
 
@@ -411,22 +399,6 @@ describe("steer-queue module", () => {
       restoreSteeredMessages();
       warn.mockRestore();
     }
-  });
-
-  it("still loads and drains a durable row written before senders were kept", () => {
-    const bot = fakeBot("bot-sender-legacy", "thread-sender-legacy", false);
-    const store = fakeStore([bot]);
-    const run = vi.fn();
-    saveChatFollowup({
-      id: "legacy-followup-without-sender", kind: "bot", ownerId: bot.id, threadId: bot.threadId,
-      payload: { text: "queued by an older build", prompt: "queued by an older build" },
-    });
-    expect(() => restoreSteeredMessages()).not.toThrow();
-    drainSteeredMessages(store, run);
-    expect(store.messages).toEqual([expect.objectContaining({
-      text: "queued by an older build", queueId: "legacy-followup-without-sender",
-    })]);
-    expect(store.messages[0].sender).toBeUndefined();
   });
 
   it("keeps queue operations and other listeners working when a listener throws", () => {
@@ -792,8 +764,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
   let earlyGate: string;
   let receiptGate: string;
   let dispatchGate: string;
-  const evidence: unknown[] = [];
-  let evidencePath: string;
 
   type ApiBody = Record<
     string,
@@ -810,7 +780,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
       body: body ? JSON.stringify(body) : undefined,
     });
     const result = { status: res.status, body: await res.json() };
-    if (method !== "GET") evidence.push({ method, path, body, result });
     return result;
   };
 
@@ -960,8 +929,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
     // Windows' SIGTERM ends only the server, so its engines would keep their working folders in the home open:
     // the whole tree goes, and is gone, before the home is deleted.
     if (child) await killCliTree(child, 15_000);
-    writeFileSync(evidencePath, JSON.stringify({ url: base, fixtureHome: home, requests: evidence, stderr }, null, 2));
-    console.info(JSON.stringify({ evidencePath }));
     if (home) await removeTempDir(home);
   });
 
@@ -983,7 +950,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
       .toEqual(["first before acknowledgment", "queued after acknowledgment"]);
     expect(echoes(final)[1].text).toContain("queued after acknowledgment");
     expect(final.messages.some((message: any) => message.tool?.name?.includes("queued message could not start"))).toBe(false);
-    evidence.push({ earlyCompletionQueue: { pending, final } });
   }, 30_000);
 
   it("retains a replacement receipt through stale completion and settles its own completion before ACK", async () => {
@@ -1009,7 +975,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
     expect(retried.body.message).toMatchObject({ queueId: queued.body.queueId, sendId: body.sendId });
     const settled = echoes(await botById(bot.id));
     expect(settled, JSON.stringify(settled.map((message: any) => String(message.text).slice(0, 400)))).toHaveLength(2);
-    evidence.push({ receiptGeneration: { queued, retried, final: await botById(bot.id) } });
   }, 30_000);
 
   it(

@@ -31,8 +31,6 @@ it("drops a legacy desktop token from disk, never shows it, and normalizes old c
     expect(JSON.stringify(status)).not.toContain(legacyToken);
     const legacy = await api("POST", "/api/bots", { name: "Legacy client", settings: { cloudBackend: "box", computer: "off" } }, 201);
     expect(legacy.bot).toMatchObject({ cloudBackend: "vps", computer: "off" });
-    const patched = await api("PATCH", `/api/bots/${legacy.bot.id}`, { cloudBackend: "box" });
-    expect(patched.bot).toMatchObject({ cloudBackend: "vps", computer: "off" });
   } finally {
     await fixture.close();
   }

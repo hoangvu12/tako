@@ -3,7 +3,7 @@ import { isSecretName } from "./redact.ts";
 import type { McpAuthState } from "./mcp-oauth.ts";
 import { isRemoteMcpServer, type StoredMcpServer } from "./mcp-registry.ts";
 
-export type McpOwner = "shared" | "own" | "theirs" | "person" | "elsewhere";
+export type McpOwner = "shared" | "own" | "theirs" | "elsewhere";
 
 /** A bot may never send these: they are the person's switches. */
 export const BOT_STRIPPED_KEYS: readonly string[] = ["bot", "runsOn", "apps", "enabled"];
@@ -171,7 +171,7 @@ export function botListing(
     ...(server.runsOn ? { runsOn: server.runsOn.label } : {}),
   };
   if (isRemoteMcpServer(server)) {
-    return { ...common, transport: server.type ?? "http", url: botAddress(server.url), headerKeys: Object.keys(server.headers ?? {}) };
+    return { ...common, transport: server.type, url: botAddress(server.url), headerKeys: Object.keys(server.headers) };
   }
   return {
     ...common,

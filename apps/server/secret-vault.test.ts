@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { NOT_A_REF_TEXT, SECRET_FILE_TTL_MS, SECRET_FOLDER, SECRET_REF_TTL_MS, SecretVault } from "./secret-vault.ts";
+import { NOT_A_REF_TEXT, SECRET_FILE_TTL_MS, SECRET_REF_TTL_MS, SecretVault } from "./secret-vault.ts";
+import { SECRET_FOLDER } from "./secret-folder.ts";
 
 const ATLAS = { botId: "atlas", threadId: "thread-1" };
 const MCP = (path: readonly string[]) => path.length === 2 && (path[0] === "env" || path[0] === "headers");

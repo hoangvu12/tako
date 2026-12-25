@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { appendFileSync, closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
@@ -37,15 +37,11 @@ it("a first send during the start-up read waits on that read once, never on a se
     const t0 = Date.now();
     const res = await fetch(`${url}/api/bots/${bot.id}/messages`, { method: "POST", headers: { "content-type": "application/json", origin: url },
       body: JSON.stringify({ text: "hi", threadId, sendId: randomUUID() }), signal: AbortSignal.timeout(60_000) });
-    const postMs = Date.now() - t0;
-    let replyMs = -1;
     await expect.poll(async () => {
       const page = await (await fetch(`${url}/api/threads/${threadId}/messages?limit=20`, { headers: { origin: url } })).json() as { messages?: Array<{ role: string; kind: string; at: number }> };
       const reply = page.messages?.findLast((m) => m.role === "bot" && m.kind === "text" && m.at >= t0);
-      if (reply && replyMs < 0) replyMs = Date.now() - t0;
       return Boolean(reply);
     }, { timeout: 60_000, interval: 25 }).toBe(true);
-    if (process.env.MEASURE_OUT) appendFileSync(process.env.MEASURE_OUT, JSON.stringify({ probeMs: PROBE_MS, status: res.status, postMs, firstReplyMs: replyMs }) + "\n");
     expect(res.status).toBe(202);
     const kinds = readFileSync(probes, "utf8").trim().split("\n").map((line) => line.split(" ")[0]);
     for (const kind of new Set(kinds)) expect(kinds.filter((one) => one === kind), `${kind} probes`).toHaveLength(1);

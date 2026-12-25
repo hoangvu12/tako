@@ -40,14 +40,6 @@ describe("credential request allowlist", () => {
     expect(isCredentialTargetId({ toString: () => "xaiApiKey" })).toBe(false);
   });
 
-  it("refuses retired credential requests restored from old history", () => {
-    const retired = "boxToken" as never;
-    expect(desktopCredentialSlot(retired)).toBeNull();
-    expect(credentialIsConfigured({}, retired)).toBe(false);
-    expect(() => credentialSaveRequest(retired, "fixture-only")).toThrow("no longer supported");
-    expect(() => credentialConfigPatch(retired, "fixture-only")).toThrow("no longer supported");
-  });
-
   it("maps each id to a fixed config location", () => {
     expect([...MAPPINGS.map(([id]) => id), "onePasswordToken"].sort()).toEqual(Object.keys(CREDENTIAL_TARGETS).sort());
     for (const [id, patch] of MAPPINGS) {

@@ -186,6 +186,26 @@ describe.skipIf(!posix)("a saved session's kept profile", () => {
   });
 });
 
+function orphanChrome(dir: string, pid: number, path: string, name: string, onKill = () => {}) {
+  const started = "2026-11-03T09:00:00.0000000Z";
+  const commands: string[][] = [];
+  vi.mocked(execFile).mockImplementation(((file: string, args: string[], options: { env?: NodeJS.ProcessEnv }, done: (error: Error | null, stdout: string) => void) => {
+    commands.push([file, ...args]);
+    let stdout = "";
+    if (file === "powershell.exe" && options.env?.TAKO_PROCESS_ID) stdout = `${started}\r\n`;
+    else if (file === "powershell.exe") {
+      stdout = JSON.stringify([{
+        ProcessId: pid, ParentProcessId: 4100, CommandLine: `"${path}" "--user-data-dir=${dir}"`,
+        Name: name, Started: started, ParentName: null, ParentStarted: null,
+      }]);
+    } else if (file === "taskkill") onKill();
+    queueMicrotask(() => done(null, stdout));
+    return {} as ChildProcess;
+  }) as unknown as typeof execFile);
+  Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+  return () => commands.filter(([file]) => file === "taskkill");
+}
+
 // Windows soon gives a freed pid to a new process, and tasklist shows no
 // start time to tell the two apart: the daemon is the image it ran when read.
 describe("a browser on Windows", () => {
@@ -236,23 +256,7 @@ describe("a browser on Windows", () => {
     homes.push(root);
     const dir = join(root, "Profile");
     mkdirSync(join(dir, "lockfile"), { recursive: true });
-    const started = "2026-11-03T09:00:00.0000000Z";
-    const commands: string[][] = [];
-    vi.mocked(execFile).mockImplementation(((file: string, args: string[], options: { env?: NodeJS.ProcessEnv }, done: (error: Error | null, stdout: string) => void) => {
-      commands.push([file, ...args]);
-      let stdout = "";
-      if (file === "powershell.exe" && options.env?.TAKO_PROCESS_ID) stdout = `${started}\r\n`;
-      else if (file === "powershell.exe") {
-        stdout = JSON.stringify([{
-          ProcessId: 4500, ParentProcessId: 4100, CommandLine: `"C:\\Chrome Dev\\chrome-dev.exe" "--user-data-dir=${dir}"`,
-          Name: "chrome-dev.exe", Started: started, ParentName: null, ParentStarted: null,
-        }]);
-      } else if (file === "taskkill") rmSync(join(dir, "lockfile"), { recursive: true, force: true });
-      queueMicrotask(() => done(null, stdout));
-      return {} as ChildProcess;
-    }) as unknown as typeof execFile);
-    Object.defineProperty(process, "platform", { value: "win32", configurable: true });
-    const killed = () => commands.filter(([file]) => file === "taskkill");
+    const killed = orphanChrome(dir, 4500, "C:\\Chrome Dev\\chrome-dev.exe", "chrome-dev.exe", () => rmSync(join(dir, "lockfile"), { recursive: true, force: true }));
     await releaseBrowserProfile(dir, "C:\\Tools\\agent-browser.exe");
     expect(killed()).toEqual([]);
     await releaseBrowserProfile(dir, "C:\\Tools\\agent-browser.exe", "C:\\Chrome Dev\\Chrome-Dev.exe");
@@ -265,26 +269,11 @@ describe("a browser on Windows", () => {
     homes.push(root);
     const dir = join(root, "Profile");
     mkdirSync(join(dir, "lockfile"), { recursive: true });
-    const started = "2026-11-03T09:00:00.0000000Z";
-    const commands: string[][] = [];
-    vi.mocked(execFile).mockImplementation(((file: string, args: string[], options: { env?: NodeJS.ProcessEnv }, done: (error: Error | null, stdout: string) => void) => {
-      commands.push([file, ...args]);
-      let stdout = "";
-      if (file === "powershell.exe" && options.env?.TAKO_PROCESS_ID) stdout = `${started}\r\n`;
-      else if (file === "powershell.exe") {
-        stdout = JSON.stringify([{
-          ProcessId: 4600, ParentProcessId: 4100, CommandLine: `"C:\\Chrome\\chrome.exe" "--user-data-dir=${dir}"`,
-          Name: "chrome.exe", Started: started, ParentName: null, ParentStarted: null,
-        }]);
-      }
-      queueMicrotask(() => done(null, stdout));
-      return {} as ChildProcess;
-    }) as unknown as typeof execFile);
-    Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+    const killed = orphanChrome(dir, 4600, "C:\\Chrome\\chrome.exe", "chrome.exe");
     const begun = Date.now();
     await releaseBrowserProfile(dir);
     expect(Date.now() - begun).toBeGreaterThanOrEqual(1_500);
-    expect(commands.filter(([file]) => file === "taskkill")).toEqual([["taskkill", "/PID", "4600", "/T", "/F"]]);
+    expect(killed()).toEqual([["taskkill", "/PID", "4600", "/T", "/F"]]);
     expect(existsSync(join(dir, "lockfile"))).toBe(true);
   });
 

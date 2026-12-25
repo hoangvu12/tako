@@ -12,7 +12,7 @@ afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: tru
 function notices(now: { at: number }) {
   const dir = mkdtempSync(join(tmpdir(), "tako-limit-notices-"));
   dirs.push(dir);
-  return { file: join(dir, "limit-notices.json"), make: () => new LimitNotices(join(dir, "limit-notices.json"), () => now.at) };
+  return { make: () => new LimitNotices(join(dir, "limit-notices.json"), () => now.at) };
 }
 
 describe("one notice per bot for each stretch of a limit", () => {
@@ -47,7 +47,7 @@ describe("one notice per bot for each stretch of a limit", () => {
 describe("the notice", () => {
   it("says in one line what carries on meanwhile, or that the bot waits", () => {
     const resetsAt = new Date(2026, 9, 27, 14, 0).getTime();
-    expect(limitNoticeText({ engine: "Codex", bot: "Kai", resetsAt, backup: "Claude" }, "UTC").replace(/\d{1,2}:\d{2}\s?[AP]M/, "14:00"))
+    expect(limitNoticeText({ engine: "Codex", bot: "Kai", resetsAt, backup: "Claude" }).replace(/\d{1,2}:\d{2}\s?[AP]M/, "14:00"))
       .toMatch(/^Codex reached its limit until (?:[A-Z][a-z]{2} )?14:00, so Kai is using Claude meanwhile\.$/);
     expect(limitNoticeText({ engine: "Codex", bot: "Kai", backup: "Claude" })).toBe("Codex reached its limit, so Kai is using Claude meanwhile.");
     expect(limitNoticeText({ engine: "Claude claude-opus-5-5", bot: "Iris", credits: true, backup: "Claude claude-sonnet-5" }))

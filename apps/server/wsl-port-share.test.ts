@@ -37,6 +37,6 @@ describe("a Windows program sharing the port through WSL", () => {
   });
 
   it("stays quiet outside WSL", async () => {
-    expect(await wslPortShareWarning(8799, { env: {}, read: () => "6.8.0-45-generic", probe: async () => true })).toBeNull();
+    expect(await wslPortShareWarning(8799, { env: {}, read: () => "6.8.0-45-generic" })).toBeNull();
   });
 });

@@ -13,16 +13,15 @@ const SOON_AFTER_REFUSAL_MS = 5_000;
 
 type Driver = EngineLimit["driver"];
 
-function windowLine(name: LimitWindowName, window: PlanWindow): { window: LimitWindowName; used: number; resetsAt: number | null } | null {
+function windowLine(name: LimitWindowName, window: PlanWindow): LimitWindowUsage | null {
   if (!window.available || window.usedPercent === null) return null;
-  const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : NaN;
-  return { window: name, used: window.usedPercent, resetsAt: Number.isFinite(resetsAt) ? resetsAt : null };
+  return extraWindowLine(name, { ...window, usedPercent: window.usedPercent });
 }
 
 const DRIVERS: ReadonlySet<string> = new Set<PlanDriver>(["claude", "codex", "grok", "antigravity", "cursor", "opencode"]);
 const WINDOW_NAMES: ReadonlySet<string> = new Set<LimitWindowName>(["5-hour", "weekly", "monthly", "other"]);
 
-function extraWindowLine(name: LimitWindowName, extra: PlanProviderRow["extra"][number]): LimitWindowUsage {
+function extraWindowLine(name: LimitWindowName, extra: { usedPercent: number; resetsAt?: PlanWindow["resetsAt"] }): LimitWindowUsage {
   const resetsAt = extra.resetsAt ? Date.parse(extra.resetsAt) : NaN;
   return { window: name, usedPercent: extra.usedPercent, resetsAt: Number.isFinite(resetsAt) ? resetsAt : null };
 }
@@ -37,8 +36,7 @@ function modelLines(row: PlanProviderRow): ModelLimitUsage[] {
  * their resets counts; with none at the limit, the fullest window counts. Null when the row has no usage. */
 export function engineLimitFromUsage(row: PlanProviderRow): EngineLimit | null {
   if (!row.ok || !DRIVERS.has(row.driver)) return null;
-  const windows = [windowLine("5-hour", row.fiveHour), windowLine("weekly", row.weekly)].filter((line) => line !== null)
-    .map(({ window, used, resetsAt }) => ({ window, usedPercent: used, resetsAt }));
+  const windows = [windowLine("5-hour", row.fiveHour), windowLine("weekly", row.weekly)].filter((line) => line !== null);
   const primaryMonthly = row.extra.find((entry) => entry.label === "Monthly" || entry.label === "30-day");
   const budget = windows.length || primaryMonthly ? undefined : row.extra.find((entry) => entry.label === "Monthly spend");
   if (primaryMonthly && (row.driver === "opencode" || windows.length === 0)) {

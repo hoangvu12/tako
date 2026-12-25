@@ -9,9 +9,9 @@ export interface SpendRouteDeps {
   botName(id: string): string | undefined;
   routine(id: string): (ForecastRoutine & { name: string }) | undefined;
   mayChangeCaps(auth: RequestAuth): boolean;
-  allowance?: Allowance;
+  allowance: Allowance;
   /** Other ids a routine's runs are booked under, such as its address's. */
-  bookedAs?(routineId: string): string[];
+  bookedAs(routineId: string): string[];
 }
 
 const FORECAST = /^\/api\/routines\/([\w-]{1,200})\/forecast$/;
@@ -38,13 +38,13 @@ export function createSpendRoutes(deps: SpendRouteDeps): RouteHandler {
       deps.spend.setCap(cap);
       return json(res, 200, deps.spend.caps());
     }
-    if (deps.allowance && path.startsWith("/api/usage/allowance")) return allowanceRoute(deps.allowance, deps.mayChangeCaps(auth), { req, res, path, method, json, readBody });
+    if (path.startsWith("/api/usage/allowance")) return allowanceRoute(deps.allowance, deps.mayChangeCaps(auth), { req, res, path, method, json, readBody });
     const forecast = method === "GET" ? FORECAST.exec(path) : null;
     if (forecast) {
       const routine = deps.routine(forecast[1]!);
       if (!routine) return json(res, 404, { error: "no such routine" });
       res.setHeader("cache-control", "no-store");
-      return json(res, 200, deps.spend.forecast(routine, deps.bookedAs?.(routine.id)));
+      return json(res, 200, deps.spend.forecast(routine, deps.bookedAs(routine.id)));
     }
     return PASS;
   };

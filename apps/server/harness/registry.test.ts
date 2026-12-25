@@ -747,7 +747,7 @@ process.exit(0);
     const [described] = await registry.describe();
     expect(described.install?.server).toEqual({ script: true });
     expect(await registry.installRuntime("a")).toBe(true);
-    expect(ran).toEqual([{ url: process.platform === "win32" ? "https://example.test/install.ps1" : "https://example.test/install.sh", cli: "fakebin" }]);
+    expect(ran).toEqual([{ url: "https://example.test/install.sh", cli: "fakebin" }]);
 
     const npm = { linux: "npm install -g fake-engine", darwin: "npm install -g fake-engine", win32: "npm install -g fake-engine" };
     Object.assign(fake.driver, { install: { command: npm, installer: { linux: curl, darwin: curl, win32: irm } } });

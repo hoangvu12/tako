@@ -47,8 +47,8 @@
 //   FAKE_CODEX_STEER_HANG  accept turn/steer and never answer
 //   FAKE_CODEX_INTERRUPT_SILENT  ignore turn/interrupt
 //   FAKE_CODEX_INTERRUPT_GRACE_MS  driver-side grace before escalating an interrupt
-//   FAKE_CODEX_PLAIN_TEXT  "1": agent messages stay plain text; unset, a turn whose developer instructions say only
-//     send_message reaches the person sends each finished agent message as a send_message dynamic tool call
+//   Agent messages: a turn whose developer instructions say only send_message reaches the person sends each finished
+//     one as a send_message dynamic tool call
 //   FAKE_CODEX_ROOM_PLAN  plan path: each turn runs room-handoff-agent.ts against the agents MCP server
 //   FAKE_CODEX_COMPLETE_BEFORE_ACK  with FAKE_CODEX_ROOM_PLAN: stream the whole turn before acknowledging turn/start
 //   FAKE_CODEX_TEXT_ROUTES  `codex exec`: JSON {"marker": "reply"}; the first marker in the prompt picks the reply
@@ -218,7 +218,7 @@ const out = (obj: any) => {
   const item = obj?.params?.item;
   const message = obj?.params?.threadId === nativeThreadId &&
     (obj.method === "item/agentMessage/delta" || (item?.type === "agentMessage" && item.delivery !== "async" && obj.method.startsWith("item/")));
-  if (!message || process.env.FAKE_CODEX_PLAIN_TEXT === "1" || !developerInstructions.includes(SEND_ONLY_MARK)) return writeLine(obj);
+  if (!message || !developerInstructions.includes(SEND_ONLY_MARK)) return writeLine(obj);
   if (obj.method !== "item/completed" || typeof item.text !== "string" || !item.text.trim()) return;
   const call = { id: `send-${++sendCount}`, type: "dynamicToolCall", tool: "send_message", arguments: { text: item.text, end_turn: false }, status: "completed" };
   writeLine({ ...obj, method: "item/started", params: { ...obj.params, item: { ...call, status: "inProgress" } } });
@@ -227,6 +227,12 @@ const out = (obj: any) => {
 let nativeThreadId = "codex-thread-1";
 let threadModel = "";
 const nativeTurnId = "turn-1";
+const nextLaunch = (): number => {
+  let launched = 0;
+  try { launched = Number(readFileSync(process.env.FAKE_CODEX_STATE!, "utf8")) || 0; } catch {}
+  writeFileSync(process.env.FAKE_CODEX_STATE!, String(launched + 1));
+  return launched;
+};
 const notify = (method: string, params: any) => out({
   jsonrpc: "2.0", method,
   params: {
@@ -750,24 +756,16 @@ process.stdin.on("data", (chunk) => {
           break;
         }
         if (process.env.FAKE_CODEX_LAUNCH_CRASHES && process.env.FAKE_CODEX_STATE) {
-          let launched = 0;
-          try {
-            launched = Number(readFileSync(process.env.FAKE_CODEX_STATE, "utf8")) || 0;
-          } catch {}
           const crashes = Number(process.env.FAKE_CODEX_LAUNCH_CRASHES) || 0;
-          writeFileSync(process.env.FAKE_CODEX_STATE, String(launched + 1));
+          const launched = nextLaunch();
           if (launched < crashes) {
             console.error("Error: connection reset by peer");
             process.exit(1);
           }
         }
         if (process.env.FAKE_CODEX_LAUNCH_KILLS && process.env.FAKE_CODEX_STATE) {
-          let launched = 0;
-          try {
-            launched = Number(readFileSync(process.env.FAKE_CODEX_STATE, "utf8")) || 0;
-          } catch {}
           const kills = Number(process.env.FAKE_CODEX_LAUNCH_KILLS) || 0;
-          writeFileSync(process.env.FAKE_CODEX_STATE, String(launched + 1));
+          const launched = nextLaunch();
           if (launched < kills) {
             // The kill waits a tick so stderr reaches the pipe; turn/start stays unacknowledged.
             console.error("Error: connection reset by peer");
@@ -776,12 +774,8 @@ process.stdin.on("data", (chunk) => {
           }
         }
         if (process.env.FAKE_CODEX_LAUNCH_SILENT && process.env.FAKE_CODEX_STATE) {
-          let launched = 0;
-          try {
-            launched = Number(readFileSync(process.env.FAKE_CODEX_STATE, "utf8")) || 0;
-          } catch {}
           const silent = Number(process.env.FAKE_CODEX_LAUNCH_SILENT) || 0;
-          writeFileSync(process.env.FAKE_CODEX_STATE, String(launched + 1));
+          const launched = nextLaunch();
           if (launched < silent) {
             process.exit(1);
           }
@@ -835,9 +829,7 @@ process.stdin.on("data", (chunk) => {
           break;
         }
         if (mode === "auth-recovery-once" && process.env.FAKE_CODEX_STATE) {
-          let launched = 0;
-          try { launched = Number(readFileSync(process.env.FAKE_CODEX_STATE, "utf8")) || 0; } catch {}
-          writeFileSync(process.env.FAKE_CODEX_STATE, String(launched + 1));
+          const launched = nextLaunch();
           out({ jsonrpc: "2.0", id: msg.id, result: { turn: { id: nativeTurnId } } });
           if (launched === 0) {
             notify("modelProvider/authRecoveryStarted", { provider: "openai", message: "Refreshing sign-in" });
@@ -874,11 +866,7 @@ process.stdin.on("data", (chunk) => {
           break;
         }
         if (process.env.FAKE_CODEX_MISSING_BEARER && process.env.FAKE_CODEX_STATE) {
-          let launched = 0;
-          try {
-            launched = Number(readFileSync(process.env.FAKE_CODEX_STATE, "utf8")) || 0;
-          } catch {}
-          writeFileSync(process.env.FAKE_CODEX_STATE, String(launched + 1));
+          const launched = nextLaunch();
           if (launched < (Number(process.env.FAKE_CODEX_MISSING_BEARER) || 0)) {
             out({ jsonrpc: "2.0", id: msg.id, result: { turn: { id: nativeTurnId } } });
             const prompt = { type: "userMessage", id: "u1", content: msg.params?.input ?? [] };
@@ -930,12 +918,8 @@ process.stdin.on("data", (chunk) => {
         }
         // FAKE_CODEX_TRANSIENTS launches fail transiently (count in FAKE_CODEX_STATE); FAKE_CODEX_PARTIAL_FAILS streams a delta first.
         if (process.env.FAKE_CODEX_TRANSIENTS && process.env.FAKE_CODEX_STATE) {
-          let launched = 0;
-          try {
-            launched = Number(readFileSync(process.env.FAKE_CODEX_STATE, "utf8")) || 0;
-          } catch {}
           const quota = Number(process.env.FAKE_CODEX_TRANSIENTS) || 0;
-          writeFileSync(process.env.FAKE_CODEX_STATE, String(launched + 1));
+          const launched = nextLaunch();
           if (launched < quota) {
             if (process.env.FAKE_CODEX_PARTIAL_FAILS) {
               out({ jsonrpc: "2.0", id: msg.id, result: { turn: { id: nativeTurnId } } });

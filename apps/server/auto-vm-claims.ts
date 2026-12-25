@@ -16,7 +16,6 @@ export interface AutoVmClaimSlot {
   label?: string;
   localVm?: boolean;
   pendingReason?: string;
-  boxId?: string;
   startsComputer?: true;
   onRejected?: (failure: string, error?: unknown) => void;
 }
@@ -26,11 +25,11 @@ export type AutoVmClaimTable = Map<string, AutoVmClaimSlot>;
 export const MAX_CLAIM_ATTEMPTS = 3;
 const NETWORK_CODES = new Set(["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN", "EPIPE", "UND_ERR_SOCKET", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT"]);
 
-/** A claim that never got an answer: marked `transient`, a fetch timeout, or Node's fetch failing on a socket error (its `cause`). */
+/** A claim that never got an answer: a fetch timeout, or Node's fetch failing on a socket error (its `cause`). */
 export function transientClaimFailure(error: unknown): boolean {
   for (let current = error, depth = 0; current && typeof current === "object" && depth < 4; current = (current as { cause?: unknown }).cause, depth++) {
-    const failure = current as { transient?: unknown; name?: unknown; code?: unknown };
-    if (failure.transient === true || failure.name === "TimeoutError" || (typeof failure.code === "string" && NETWORK_CODES.has(failure.code))) return true;
+    const failure = current as { name?: unknown; code?: unknown };
+    if (failure.name === "TimeoutError" || (typeof failure.code === "string" && NETWORK_CODES.has(failure.code))) return true;
   }
   return false;
 }
@@ -42,7 +41,7 @@ export function keepTransient(original: unknown, shown: unknown): unknown {
 
 export function startAutoVmClaim(table: AutoVmClaimTable, threadId: string, generation: string): void {
   const slot = table.get(threadId);
-  if (!slot || slot.owner.threadId !== threadId || slot.owner.generation !== generation || slot.begin || slot.failed) return;
+  if (!slot || slot.owner.generation !== generation || slot.begin || slot.failed) return;
   const attempt = (slot.attempts ?? 0) + 1;
   slot.attempts = attempt;
   slot.retryReason = undefined;

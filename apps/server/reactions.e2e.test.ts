@@ -18,16 +18,7 @@ it("answers a bot's yes-or-no question with a 👍, and the bot goes on by itsel
     FAKE_CLAUDE_PROMPTS: promptLog,
   });
   const evidence: unknown[] = [];
-  const api = async (method: string, path: string, body?: unknown, expected = 200) => {
-    const response = await fetch(fixture.info.url + path, {
-      method, headers: { "content-type": "application/json", origin: fixture.info.url },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    const result = await response.json() as any;
-    evidence.push({ method, path, body, status: response.status, result });
-    expect(response.status, JSON.stringify(result)).toBe(expected);
-    return result;
-  };
+  const api = client(fixture, evidence);
   const prompts = (): string[] => existsSync(promptLog) ? readFileSync(promptLog, "utf8").trim().split("\n").map((line) => {
     const content = JSON.parse(line)?.message?.content;
     return Array.isArray(content) ? content.map((block: { text?: string }) => block.text ?? "").join("\n") : String(content ?? "");

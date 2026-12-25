@@ -24,9 +24,7 @@ export function createJobRoutes(deps: JobRouteDeps): RouteHandler {
   const { store, coordinator } = deps;
   const now = deps.now ?? Date.now;
 
-  const conversationOf = (threadId: string): ConversationState | null => {
-    const bot = store.botByThread(threadId);
-    if (!bot) return null;
+  const conversationOf = (bot: { id: string }, threadId: string): ConversationState => {
     const task = store.taskByThread(bot.id, threadId);
     return {
       busy: task?.busy === true || task?.activity === "working" || task?.activity === "parked.computer",
@@ -35,10 +33,10 @@ export function createJobRoutes(deps: JobRouteDeps): RouteHandler {
   };
 
   const read = (threadId: string, scope: JobScope, since: number, full: boolean): JobView | null => {
-    const conversation = conversationOf(threadId);
-    if (!conversation) return null;
     const owner = store.botByThread(threadId);
-    const { scopes, rows } = coordinator.job(threadId, since, owner?.id);
+    if (!owner) return null;
+    const conversation = conversationOf(owner, threadId);
+    const { scopes, rows } = coordinator.job(threadId, since, owner.id);
     return jobView({
       threadId, scope, since, now: now(), scopes, rows, conversation, full,
       activityOf: (row) => store.taskByThread(row.assignee.botId, row.assignee.destination.threadId)?.activity,

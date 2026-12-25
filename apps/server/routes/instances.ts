@@ -54,8 +54,7 @@ export interface InstanceRouteDeps {
   threadBusy(botId: string, threadId: string): boolean;
   botForThread(botId: string, threadId: string): Pick<{ modelSelection: ModelSelection }, "modelSelection"> | null;
   checkInstance?(instance: ProviderInstance): Promise<EngineCheck>;
-  /** This server is a Tako cloud: an address on the person's own computer or network is out of its reach. */
-  releaseProvider?(instanceId: string): Promise<void>;
+  releaseProvider(instanceId: string): Promise<void>;
   onAuthChanged?(): void;
   chooseProvider?(instanceId: string): void;
 }
@@ -131,8 +130,6 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       const failed = instanceIds.filter((_, index) => refreshed[index].status === "rejected");
       return json(res, 200, { instances: await describeInstances(), failed });
     }
-    const companyMutation = /^\/api\/instances\/(company\.[\w.-]+)(?:\/|$)/.exec(path);
-    if (companyMutation && method !== "GET") return json(res, 403, { error: "Company accounts are read-only here. Manage this connection in desktop Settings." });
 
     const instanceIconPatch = /^\/api\/instances\/([\w.-]+)\/icon$/.exec(path);
     if (method === "PATCH" && instanceIconPatch) {
@@ -270,7 +267,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
           if (!instance) return json(res, 404, { error: "unknown instance" });
           // The official local OAuth callback terminates on this machine, not a phone or a remote browser.
           if (instance.authenticationMethod === "browser-pkce" && (isProxied(req) || !isLoopbackHost(req.socket.remoteAddress))) {
-            return json(res, 403, { error: "Continue with ChatGPT on the computer running Tako. Hosted Pro sign-in requires OpenAI's hosted-app approval." });
+            return json(res, 403, { error: "Continue with ChatGPT on the computer running Tako." });
           }
           const startBody = await readBody(req, 4096).catch(() => null);
           deps.chooseProvider?.(instanceId);
@@ -407,7 +404,6 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
           return json(res, 400, { error: "Account settings are available for Claude and ChatGPT accounts only." });
         }
         if (body.hidden === true && providerInUse(instanceId)) {
-          if (!deps.releaseProvider) return json(res, 409, { error: "Choose another model for the bots and default model using this provider before hiding it." });
           await deps.releaseProvider(instanceId);
         }
         if (body.hidden === true) {
@@ -418,7 +414,6 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
           entry.chosen = true;
         }
         if (body.chosen === true) entry.chosen = true;
-        else if (body.chosen === false) delete entry.chosen;
         if (body.tools !== undefined) {
           if (!["openai-compat", "grok", "minimax", "mistral", "cerebras", "groq", "greenference", "meta"].includes(entry.driver)) {
             return json(res, 400, { error: "The tools setting is available for OpenAI-compatible, Grok API, MiniMax API, Mistral API, Cerebras API, Groq API, Greenference API and Meta API instances only." });

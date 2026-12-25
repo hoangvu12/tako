@@ -22,9 +22,7 @@ async function withQuotaFixture(
   check: (fixture: {
     api: (method: string, path: string, body?: unknown) => Promise<any>;
     control: (...args: string[]) => Promise<any>;
-    respond: (threadId: string, body: unknown) => Promise<{ status: number; body: any }>;
     backupPrompts: () => any[];
-    dataDir: string;
   }) => Promise<void>,
 ) {
   const port = await freePortBlock([0, 1]);
@@ -61,14 +59,6 @@ async function withQuotaFixture(
     evidence.push({ command: args, result });
     return result;
   };
-  const respond = async (threadId: string, body: unknown) => {
-    const response = await fetch(`${url}/api/threads/${threadId}/respond`, {
-      method: "POST", headers: { "content-type": "application/json", origin: url }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
-    });
-    const answer = { status: response.status, body: await response.json() };
-    evidence.push({ respond: body, answer });
-    return answer;
-  };
   try {
     const env = { ...verificationServerEnvironment({}, dataDir, port), ...options.env };
     const log = openSync(logPath, "a", 0o600);
@@ -89,7 +79,7 @@ async function withQuotaFixture(
       if (options.otherSignInOnly) return jsonLines(backupFile);
       try { return (JSON.parse(readFileSync(backupFile, "utf8")).calls as any[]).filter((call) => call.method === "turn/start"); } catch { return []; }
     };
-    await check({ api, control, respond, backupPrompts: sent, dataDir });
+    await check({ api, control, backupPrompts: sent });
   } finally {
     evidence.push({ backupPrompts: existsSync(backupFile) ? readFileSync(backupFile, "utf8").slice(0, 20_000) : null, roots: readHandoffs(dataDir) });
     const evidencePath = `${logPath}.quota-switch.json`;

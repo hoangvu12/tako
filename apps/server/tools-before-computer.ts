@@ -40,7 +40,7 @@ function siteMatchers(text: string): RegExp[] {
   for (const match of text.matchAll(DOMAIN)) {
     const labels = match[1]!.toLowerCase().split(".").filter((label) => label && !IGNORED_LABELS.has(label));
     const site = labels.at(-1);
-    if (site && site.length >= 3) out.push(new RegExp(`(?:^|[^a-z0-9])${site.replace(/[^a-z0-9-]/g, "")}(?:$|[^a-z0-9])`, "i"));
+    if (site && site.length >= 3) out.push(new RegExp(`(?:^|[^a-z0-9])${site}(?:$|[^a-z0-9])`, "i"));
   }
   return out;
 }
@@ -67,7 +67,6 @@ export function createToolFirst() {
       const tool = toolForTask(ask, tools());
       if (!tool) return null;
       asked.set(threadId, generation);
-      if (asked.size > 500) asked.delete(asked.keys().next().value!);
       return { status: TOOL_FIRST_STATUS, tool: { kind: tool.kind, name: tool.name },
         message: `No computer was started. Your ${tool.kind} ${tool.name} covers this site: use it for this request. Call select_computer again only if it cannot do the job.` };
     },

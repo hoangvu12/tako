@@ -37,12 +37,6 @@ function fakeStore(bots: BotRecord[]): SteerStore & { messages: Message[] } {
       messages.push(full);
       return full;
     },
-    patchMessage: (_threadId, messageId, patch) => {
-      const at = messages.findIndex((m) => m.id === messageId);
-      if (at === -1) return null;
-      messages[at] = { ...messages[at], ...patch };
-      return messages[at];
-    },
   };
 }
 

@@ -10,14 +10,12 @@ import { startFakeApps } from "./testing/fake-apps.ts";
 async function fixture(name: string, env: Record<string, string>) {
   const folder = mkdtempSync(join(tmpdir(), `tako-polling-${name}-`));
   const server = await launchVerificationServer({ FAKE_CLAUDE_REPLY_STATE: join(folder, "replies"), ...env });
-  const evidence: unknown[] = [];
   const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string) => {
     const response = await fetch(server.info.url + path, {
       method, headers: { "content-type": "application/json", origin: server.info.url, ...(token ? { authorization: `Bearer ${token}` } : {}) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const result = await response.json() as any;
-    evidence.push({ method, path, body, status: response.status, result });
     expect(response.status, JSON.stringify(result)).toBe(expected);
     return result;
   };
@@ -27,11 +25,10 @@ async function fixture(name: string, env: Record<string, string>) {
   const send = (text: string) => runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", server.info.url]);
   const dump = () => JSON.parse(readFileSync(server.fixtureDumpPath, "utf8"));
   const close = async () => {
-    writeFileSync(`${server.info.logPath}.polling-${name}.json`, JSON.stringify(evidence, null, 2));
     await server.close();
     await removeTempDir(folder);
   };
-  return { folder, api, bot, transcript, idle, send, dump, close, logPath: server.info.logPath };
+  return { folder, api, bot, transcript, idle, send, dump, close };
 }
 
 it("a wait_until kind=time follow-up that finds nothing new leaves no visible line and sends no push", async () => {

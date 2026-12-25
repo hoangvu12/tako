@@ -5,20 +5,16 @@ import { launchVerificationServer, runControlTako } from "../../scripts/control-
 
 it("pins an explicitly chosen new-thread folder without moving existing sessions or the bot default", async () => {
   const fixture = await launchVerificationServer();
-  const evidence: unknown[] = [];
   const api = async (method: string, path: string, body?: unknown, token?: string) => {
     const response = await fetch(`${fixture.info.url}${path}`, {
       method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const result = { status: response.status, body: await response.json() as any };
-    // Pairing credentials stay inside this disposable test, never in evidence.
-    if (!path.startsWith("/api/auth/")) evidence.push({ method, path, body, result });
     return result;
   };
   const control = async (args: string[]) => {
     const result = await runControlTako([...args, "--url", fixture.info.url]) as any;
-    evidence.push({ command: args, result });
     return result;
   };
   try {
@@ -55,7 +51,6 @@ it("pins an explicitly chosen new-thread folder without moving existing sessions
       expect((await control(["wait", "--bot", bot.id, "--task", task, "--timeout", "30"])).status).toBe("settled");
       const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
       expect(realpathSync(dump.cwd)).toBe(realpathSync(expectedCwd));
-      evidence.push({ receipt: { cwd: dump.cwd, prompt: dump.prompt } });
     };
     await run(threadId, "Check the explicitly chosen project", chosen);
     expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${threadId}`, { cwd: original })).status).toBe(400);
@@ -63,7 +58,6 @@ it("pins an explicitly chosen new-thread folder without moving existing sessions
     await run(ordinary.body.task.threadId, "Use the current bot default", later);
     expect(persisted().tasks.find((task: any) => task.threadId === threadId).cwd).toBe(chosen);
     expect(persisted().cwd).toBe(later);
-    await control(["messages", "--bot", bot.id, "--task", threadId, "--limit", "10"]);
 
     const pairing = (await api("POST", "/api/auth/pairing", { scopes: ["client"] })).body;
     const session = (await api("POST", "/api/auth/pair", { code: pairing.code, label: "Chat-only fixture" })).body;
@@ -74,9 +68,6 @@ it("pins an explicitly chosen new-thread folder without moving existing sessions
     expect(persisted().tasks).toHaveLength(beforeClient);
     expect((await api("POST", `/api/bots/${bot.id}/tasks`, {}, session.token)).status).toBe(201);
   } finally {
-    const evidencePath = `${fixture.info.logPath}.task-cwd.json`;
-    writeFileSync(evidencePath, JSON.stringify({ fixture: fixture.info, evidence }, null, 2));
-    console.info(JSON.stringify({ evidencePath, logPath: fixture.info.logPath }));
     await fixture.close();
   }
 }, 90_000);

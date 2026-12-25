@@ -14,7 +14,7 @@ import type { GrokApp, GrokBot, GrokRoutine, GrokSkill } from "../../packages/sh
 import type { PackageRoutineSchedule } from "../../packages/shared/package-format.ts";
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
 import { parseSkillMd, SKILL_FILE_MAX_BYTES } from "../../packages/shared/skill-md.ts";
-import { withoutJsonComments, withoutTrailingCommas, type SetupMachine } from "./setup-import.ts";
+import { isRecord, withoutJsonComments, withoutTrailingCommas, type SetupMachine } from "./setup-import.ts";
 
 const TEXT_MAX = 256 * 1024;
 const CONFIG_MAX = 1024 * 1024;
@@ -24,7 +24,6 @@ const MAX_DAILY_NOTES = 30;
 /** Folders a skill list never descends into: an app's own bundled skills, and installed dependencies. */
 const SKIP_FOLDERS = new Set(["node_modules", "__pycache__", "venv"]);
 
-const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
@@ -691,8 +690,7 @@ export interface ChannelLink { platform: "telegram" | "discord"; token: string; 
 /** Only the chat-app keys of a .env, read raw: the rest of the file is never kept. */
 function envKeys(machine: SetupMachine, file: string): Map<string, string> {
   const out = new Map<string, string>();
-  const info = machine.fs.lstat(file);
-  const body = info?.isFile() && info.size <= TEXT_MAX ? utf8(machine.fs.read(file, TEXT_MAX, false)) : null;
+  const body = utf8(machine.fs.read(file, TEXT_MAX, false));
   for (const line of body?.split(/\r?\n/) ?? []) {
     const match = /^\s*(?:export\s+)?([A-Z_]+)\s*=\s*(.*?)\s*$/.exec(line);
     if (match && ENV_KEYS.includes(match[1]!)) out.set(match[1]!, match[2]!.replace(/^(['"])(.*)\1$/, "$2"));
@@ -701,7 +699,6 @@ function envKeys(machine: SetupMachine, file: string): Map<string, string> {
 }
 const ids = (value: unknown): string[] => (Array.isArray(value) ? value : typeof value === "string" ? value.split(/[\s,]+/) : [])
   .map((one) => String(one).replace(/^(?:tg|telegram|discord|user):/i, "").trim()).filter((one) => /^-?\d{1,24}$/.test(one));
-const tokenOf = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
 /** The Telegram and Discord bots of one place lookForBots marked with a channelRef; [] for any other ref. */
 export function channelLinks(machine: SetupMachine, ref: string): ChannelLink[] {

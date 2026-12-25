@@ -175,7 +175,7 @@ export async function withBotBrowser<T>(options: BotBrowserOptions, work: (call:
   const home = userInfo().homedir;
   const session = `${options.sessionPrefix ?? "tako-identity"}-${randomBytes(3).toString("hex")}`;
   const launcher = new ChromeLauncher({ dataDir: join(scratch, "data"), env: { ...process.env, HOME: home, USERPROFILE: home, TAKO_CHROME_PATH: options.chrome }, log, ...(options.sidecars ? { sidecars: options.sidecars } : {}) });
-  // Where the launcher adds nothing (TAKO_BROWSER_LEGACY_SHELL=1, a headless shell), agent-browser would otherwise look for a
+  // Where the launcher adds nothing (a headless shell), agent-browser would otherwise look for a
   // browser of its own, such as an installed Google Chrome, instead of the one named here.
   const launcherEnv = launcher.env();
   // Like every bot browser, this one browses through an egress gate; desktop rules let it reach loopback pages.

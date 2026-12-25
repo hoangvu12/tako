@@ -11,7 +11,6 @@ import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 it("runs every routine in the bot's main chat as an ordinary turn, with no run conversation, line or card, and its approvals there", async () => {
   const fixture = await launchVerificationServer();
-  const evidence: unknown[] = [{ fixture: fixture.info }];
   let broker: Socket | undefined;
   const api = async (method: string, path: string, body?: unknown, status = 200) => {
     const response = await fetch(`${fixture.info.url}${path}`, {
@@ -20,7 +19,6 @@ it("runs every routine in the bot's main chat as an ordinary turn, with no run c
     });
     const value = await response.json() as any;
     expect(response.status, `${method} ${path}: ${JSON.stringify(value)}`).toBe(status);
-    if (method !== "GET") evidence.push({ method, path, body, status: response.status, result: value });
     return value;
   };
   const control = (args: string[]) => runControlTako([...args, "--url", fixture.info.url]);
@@ -41,7 +39,7 @@ it("runs every routine in the bot's main chat as an ordinary turn, with no run c
       const { run } = await api("POST", `/api/routines/${routine.id}/run`, undefined, 201);
       await expect.poll(async () => (await runState(run.id))?.status, { timeout: 15_000 }).toBe("completed");
       expect(await runState(run.id)).toMatchObject({ resultsThreadId: main, threadId: main });
-      evidence.push(await control(["wait", "--bot", bot.id, "--task", main]));
+      await control(["wait", "--bot", bot.id, "--task", main]);
     }
     const lines = await messages(main);
     expect(lines.filter((message) => message.routineStart?.name === "Persistent report")).toHaveLength(2);
@@ -97,19 +95,14 @@ it("runs every routine in the bot's main chat as an ordinary turn, with no run c
     const forgotten = (await api("GET", "/api/routines")).routines.find((candidate: any) => candidate.id === routine.id);
     expect(forgotten.resultsThreadId).toBeUndefined();
     expect((await runState(pending.id)).resultsThreadId).toBe(chosen);
-    evidence.push({ final: await api("GET", "/api/routines"), bot: after });
   } finally {
     broker?.destroy();
-    const evidencePath = `${fixture.info.logPath}.results.json`;
-    writeFileSync(evidencePath, JSON.stringify(evidence, null, 2));
-    console.info(JSON.stringify({ logPath: fixture.info.logPath, evidencePath }));
     await fixture.close();
   }
 }, 90_000);
 
 it("runs a routine in the starred chat, never a conversation of its own, and follows the star to another chat", async () => {
   const fixture = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
-  const evidence: unknown[] = [{ fixture: fixture.info }];
   const planPath = join(fixture.info.dataDir, "room-plan.json");
   const api = async (method: string, path: string, body?: unknown, status = 200) => {
     const response = await fetch(`${fixture.info.url}${path}`, {
@@ -118,7 +111,6 @@ it("runs a routine in the starred chat, never a conversation of its own, and fol
     });
     const value = await response.json() as any;
     expect(response.status, `${method} ${path}: ${JSON.stringify(value)}`).toBe(status);
-    if (method !== "GET") evidence.push({ method, path, body, status: response.status, result: value });
     return value;
   };
   const cli = (...args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
@@ -187,11 +179,7 @@ it("runs a routine in the starred chat, never a conversation of its own, and fol
     const after = (await api("GET", "/api/bots")).bots.find((candidate: any) => candidate.id === bot.id);
     expect(after.tasks.some((candidate: any) => candidate.routineRunId || candidate.background)).toBe(false);
     expect(after.tasks.map((candidate: any) => candidate.threadId).sort()).toEqual([first, chat].sort());
-    evidence.push({ run: finished, kept, next, bot: saved, main: await messages(chat) });
   } finally {
-    const evidencePath = `${fixture.info.logPath}.chat-results.json`;
-    writeFileSync(evidencePath, JSON.stringify(evidence, null, 2));
-    console.info(JSON.stringify({ logPath: fixture.info.logPath, evidencePath }));
     await fixture.close();
   }
 }, 90_000);

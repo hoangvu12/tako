@@ -123,18 +123,13 @@ export async function fixture(test: (f: any) => Promise<void>, options: { env?: 
     const delegate = (key: string, to: any[], message: string, extra: Record<string, unknown> = {}) =>
       ({ steps: [{ arguments: { title: "Work", bot_ids: to.map((b) => b.id), request_key: key, message } }], reply: "Assigned", resumeReply: "Done", ...extra });
     const gate = (name: string) => join(dataDir, `${name}.gate`);
-    const holdDelegation = (promptIncludes: string, gateFile: string) =>
-      writeFileSync(`${planPath}.gates.json`, JSON.stringify([{ promptIncludes, gateFile }]));
     const useModel = async (instanceId: string) => {
       const model = (await cli("models")).instances.find((item: any) => item.instanceId === instanceId).models.options[0].id;
       await cli("set-model", "--bot", chief.id, "--instance", instanceId, "--model", model, "--task", thread);
     };
     const open = (path: string) => writeFileSync(path, "open");
-    const restart = async (edit: (bots: any[]) => void, signal: NodeJS.Signals = "SIGTERM", extraEnv: NodeJS.ProcessEnv = {}) => {
+    const restart = async (signal: NodeJS.Signals = "SIGTERM", extraEnv: NodeJS.ProcessEnv = {}) => {
       await waitForExit(restarted ?? session.child, { signal });
-      const bots = JSON.parse(readFileSync(join(dataDir, "bots.json"), "utf8"));
-      edit(bots);
-      writeFileSync(join(dataDir, "bots.json"), JSON.stringify(bots, null, 2));
       const env = { ...verificationServerEnvironment(parentEnv, dataDir, Number(new URL(session.info.url).port)), ...extraEnv };
       const log = openSync(session.info.logPath, "a", 0o600);
       restarted = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("../index.ts", import.meta.url))],
@@ -145,7 +140,7 @@ export async function fixture(test: (f: any) => Promise<void>, options: { env?: 
       }, { timeout: 20_000 }).toBe(true);
     };
     await test({ session, dataDir, cli, api, chief, lead, qa, ops, plan, save, send, wait, idle, turns, prompt, messages, jobState, nodes, root, task, handed,
-      launches, nativeSession, consumed, codexLaunches, codexCalls, codexModels, selectModel, setMode, delegate, gate, holdDelegation, open, thread, useModel, restart });
+      launches, nativeSession, consumed, codexLaunches, codexCalls, codexModels, selectModel, setMode, delegate, gate, open, thread, useModel, restart });
   } finally {
     if (restarted) await waitForExit(restarted, { signal: "SIGTERM" });
     await session.close();
@@ -167,3 +162,9 @@ export const sourceWaiting = (f: any) => expect.poll(async () => (await f.api("/
   .find((bot: any) => bot.id === f.chief.id).tasks
   .find((task: any) => task.threadId === f.thread).waitingForTeammates,
 { timeout: 15_000 }).toBe(true);
+
+export const buildAssigned = async (f: any) => {
+  await f.send("Please have Engineering build the export.");
+  await leadRunning(f);
+  await expect.poll(async () => (await f.messages()).some((m: any) => m.role === "bot" && m.text === "Assigned"), { timeout: 15_000 }).toBe(true);
+};

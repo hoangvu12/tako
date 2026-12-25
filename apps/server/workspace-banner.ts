@@ -4,7 +4,9 @@
 // across and BANNER_MAX_BYTES, and with every chunk or segment that can carry metadata (camera, place, editor, colour
 // profile, text) taken out. No decoder runs on the server: the file is read only as far as its own structure.
 
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
+
+import { writeFileAtomic } from "./atomic.ts";
 
 export const BANNER_MAX_BYTES = 400 * 1024;
 export const BANNER_MAX_SIDE = 1600;
@@ -165,9 +167,7 @@ export function bannerRecord(file: string) {
     },
     set(next: StoredBanner | null): void {
       if (next) {
-        const temporary = `${file}.${process.pid}.tmp`;
-        writeFileSync(temporary, JSON.stringify(next), { mode: 0o600 });
-        renameSync(temporary, file);
+        writeFileAtomic(file, JSON.stringify(next), { mode: 0o600 });
       } else rmSync(file, { force: true });
       cached = next;
     },

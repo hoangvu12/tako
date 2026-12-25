@@ -19,8 +19,6 @@ import { PIDS_LIMIT } from "./container-limits.ts";
 import { desktopLimitArgs, desktopLimits, type VpsDesktopLimits } from "./vps-capacity.ts";
 import { isGateSocket } from "./vps-docker-transport.ts";
 
-export { BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, BOT_DESKTOP_NETWORK, BOT_DESKTOP_VERSION };
-
 export type BotDesktopMode = "free" | "strict";
 
 export function botDesktopLabelsMatch(labels: Record<string, string> | undefined): boolean {
@@ -171,12 +169,13 @@ export interface DockerHardeningConfig {
   RestartPolicy?: { Name?: string; MaximumRetryCount?: number };
 }
 
+const caps = (config: DockerHardeningConfig) => (config.CapAdd ?? []).map((cap) => cap.toLowerCase().replace(/^cap_/, "")).sort();
 const unsafeOption = (config: DockerHardeningConfig) => (config.SecurityOpt ?? []).some((option) => /(?:^|=)(?:unconfined|disable)$/i.test(option));
 
 export function dockerSecurityIsHardened(config: DockerHardeningConfig | undefined): boolean {
   if (!config) return false;
   const capDrop = (config.CapDrop ?? []).map((cap) => cap.toLowerCase());
-  const capAdd = (config.CapAdd ?? []).map((cap) => cap.toLowerCase().replace(/^cap_/, "")).sort();
+  const capAdd = caps(config);
   return capDrop.includes("all") && capAdd.join(",") === "setgid,setuid" && config.Privileged === false && !config.PidMode &&
     config.IpcMode === "private" && !config.UTSMode && !config.Devices?.length && !config.DeviceRequests?.length &&
     !unsafeOption(config) && !config.UsernsMode && config.CgroupnsMode === "private" && config.AutoRemove !== true &&
@@ -185,7 +184,6 @@ export function dockerSecurityIsHardened(config: DockerHardeningConfig | undefin
 
 export type DockerHostConfig = DockerHardeningConfig & { ReadonlyRootfs?: boolean; Runtime?: string };
 const RUNTIMES = ["", "runc", "io.containerd.runc.v2", "runsc", undefined];
-const caps = (config: DockerHostConfig) => (config.CapAdd ?? []).map((cap) => cap.toLowerCase().replace(/^cap_/, "")).sort();
 
 export function botDesktopIsHardened(config: DockerHostConfig | undefined, mode: BotDesktopMode | undefined): boolean {
   if (!config || !RUNTIMES.includes(config.Runtime)) return false;
@@ -282,25 +280,6 @@ function lastLine(error: unknown): string {
 /** What a person sees when the image can't be had: never docker's or a build's own output, which goes to the server log. */
 export const BOT_DESKTOP_SETUP_LATER = "This computer couldn't be set up yet. It tries again by itself; try again in a few minutes.";
 
-/** how a home whose own machine builds the image (a managed cloud) waits for it; tests shorten it */
-export const hostBuildTiming = { pollMs: 5_000, limitMs: 45 * 60_000 };
-
-/**
- * A managed cloud home's machine builds the image itself, as root beside the docker gate (which never builds), and
- * says how it goes in the file TAKO_BOT_DESKTOP_HOST_BUILD names: building, ready or failed. Waits for it.
- */
-async function waitForHostBuild(run: DockerRun, statusFile: string): Promise<void> {
-  const until = Date.now() + hostBuildTiming.limitMs;
-  for (;;) {
-    if (await run(["image", "inspect", BOT_DESKTOP_IMAGE], 20_000).then(() => true, () => false)) return;
-    let status = "";
-    try { status = readFileSync(statusFile, "utf8").trim(); } catch { status = ""; }
-    if (status === "failed") throw unavailable("This cloud computer could not build its new version yet. It tries again by itself within a minute.");
-    if (Date.now() > until) throw unavailable("This cloud computer is still building its new version. Try again in a few minutes.");
-    await new Promise((done) => setTimeout(done, hostBuildTiming.pollMs));
-  }
-}
-
 /**
  * Whether builds can run on this docker host. Behind the docker gate (a server set up by the link service) they never
  * can: the gate forwards no build, and must not, since a built image could stand in for the trusted one in the host
@@ -315,11 +294,6 @@ async function obtainBotDesktopImage(run: DockerRun, onProgress?: (step: BotDesk
   const pullError = await run(["pull", BOT_DESKTOP_IMAGE], 15 * 60_000).then(() => null, (error: unknown) => error);
   if (!pullError) return;
   console.warn(`bot computer image: could not pull ${BOT_DESKTOP_IMAGE}: ${lastLine(pullError)}`);
-  const hostBuild = process.env.TAKO_BOT_DESKTOP_HOST_BUILD?.trim();
-  if (hostBuild) {
-    onProgress?.("building");
-    return waitForHostBuild(run, hostBuild);
-  }
   const kit = dockerHostBuilds() ? botDesktopKit() : null;
   if (!kit) throw unavailable(BOT_DESKTOP_SETUP_LATER, pullError);
   onProgress?.("building");

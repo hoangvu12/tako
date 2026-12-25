@@ -1,17 +1,14 @@
 // The tabs a bot's browser had open when it closed (idle close, its bot stopped, or the person closed it), kept in memory for an hour so
 // the Computer tab can say what it worked on: title, address and the last screen of each. Never written to disk.
 
-export interface ClosingTab {
-  title: string;
-  url: string;
+export interface ClosingTab extends ClosedTab {
   active?: boolean;
-  /** The tab's last screen as JPEG, or null when it could not be pictured in time. */
-  image: Buffer | null;
 }
 
 export interface ClosedTab {
   title: string;
   url: string;
+  /** The tab's last screen as JPEG, or null when it could not be pictured in time. */
   image: Buffer | null;
 }
 
@@ -42,7 +39,7 @@ function shown(tabs: readonly ClosingTab[]): ClosedTab[] {
   return [...tabs].sort((a, b) => Number(b.active === true) - Number(a.active === true)).flatMap((tab): ClosedTab[] => {
     const url = shownUrl(tab.url);
     if (!url) return [];
-    const title = typeof tab.title === "string" ? tab.title.slice(0, 512) : "";
+    const title = tab.title.slice(0, 512);
     const image = tab.image && tab.image.length > 0 && tab.image.length <= IMAGE_LIMIT ? tab.image : null;
     return [{ title, url, image }];
   }).slice(0, RECENT_TABS_LIMIT);
@@ -51,11 +48,9 @@ function shown(tabs: readonly ClosingTab[]): ClosedTab[] {
 export class RecentTabs {
   readonly #closed = new Map<string, ClosedBrowser>();
   readonly #now: () => number;
-  readonly #keepMs: number;
 
-  constructor({ now = Date.now, keepMs = RECENT_TABS_MS }: { now?: () => number; keepMs?: number } = {}) {
+  constructor({ now = Date.now }: { now?: () => number } = {}) {
     this.#now = now;
-    this.#keepMs = keepMs;
   }
 
   /** Tabs closed one conversation at a time while the browser stays open, newest first. */
@@ -90,7 +85,7 @@ export class RecentTabs {
   #prune(): void {
     const now = this.#now();
     for (const kept of [this.#closed, this.#byChat]) {
-      for (const [session, closed] of kept) if (now - closed.at >= this.#keepMs) kept.delete(session);
+      for (const [session, closed] of kept) if (now - closed.at >= RECENT_TABS_MS) kept.delete(session);
     }
   }
 }
@@ -101,7 +96,7 @@ export const recentTabs = new RecentTabs();
 export function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), ms);
-    timer.unref?.();
+    timer.unref();
     promise.then((value) => { clearTimeout(timer); resolve(value); }, () => { clearTimeout(timer); resolve(null); });
   });
 }

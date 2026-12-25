@@ -20,12 +20,7 @@ function writePending(): void {
   while (pending.size) {
     const [owner, write] = pending.entries().next().value!;
     pending.delete(owner);
-    try {
-      write();
-    } catch (error) {
-      // The changes stay in memory and the next save of the file writes them; a failed save never ends the pass early.
-      console.error("a batched save failed; the next save of the file retries it", error);
-    }
+    runSave(write);
   }
 }
 

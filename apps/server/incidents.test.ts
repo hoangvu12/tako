@@ -30,8 +30,7 @@ describe("IncidentLedger", () => {
 describe("incident wording", () => {
   const incident: Incident = {
     kind: "failed",
-    bot: { id: "ada", name: "Ada" },
-    threadId: "t-ada",
+    bot: { name: "Ada" },
     title: "Invoice reconciliation",
     detail: "exit_before_result",
   };

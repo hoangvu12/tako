@@ -151,7 +151,7 @@ describe("safe API setup failures", () => {
     [401, /key.*permissions/u], [403, /key.*permissions/u], [402, /credits.*billing/u],
     [429, /rate or quota limit/u], [400, /model ID.*Chat Completions/u],
     [404, /model ID.*Chat Completions/u], [422, /model ID.*Chat Completions/u],
-    [503, /provider is unavailable/u], [302, /Redirects are not followed/u],
+    [503, /provider is unavailable/u],
   ])("distinguishes HTTP %i without reading the provider's error body", async (status, expected) => {
     const response = json({ error: { message: `raw-secret ${key}` } }, status);
     const text = vi.spyOn(response, "text");

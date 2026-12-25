@@ -20,7 +20,6 @@ function storeFor(botId: string, threadId: string): SteerStore & { messages: Mes
       messages.push(saved);
       return saved;
     },
-    patchMessage: () => null,
   };
 }
 

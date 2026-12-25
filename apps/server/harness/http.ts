@@ -76,12 +76,12 @@ function collectBody(req: IncomingMessage, limit: number): Promise<Buffer> {
     };
     req.on("data", (c) => {
       if (done) return;
-      bytes += typeof c === "string" ? Buffer.byteLength(c) : c.length;
+      bytes += c.length;
       if (bytes > limit) {
         // Keep draining but stop retaining attacker-controlled bytes; destroying the request would lose the 413.
         return fail(413, "body too large");
       }
-      chunks.push(typeof c === "string" ? Buffer.from(c) : c);
+      chunks.push(c);
     });
     req.on("end", () => {
       if (done) return;

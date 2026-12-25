@@ -1,3 +1,4 @@
+import { isJson } from "./logins.ts";
 import { DEFAULT_OUTBOUND_POLICY } from "../../../packages/shared/outbound.ts";
 import { browserEngineStatus, ensureChrome, installAgentBrowserBinary, resolveAgentBrowserBinary } from "../browser-engine.ts";
 import { DATA_DIR, EVENTS_DIR, NATIVE_DIR, instanceConfigs, type AppConfig } from "../config.ts";
@@ -28,8 +29,8 @@ export interface StatusRouteDeps {
   browserEngineInstallError: { set(error: string | null): void };
   /** The packaged app's downloaded browser (apps/server/app-parts.ts): while it is on its way, an install request tries it again. */
   browserPart?: { pending(): boolean; retry(): void };
-  /** Opens a key sent to POST /api/keys/test sealed for this server; without it only this computer's own app may send one. */
-  sealer?: CardSealer;
+  /** Opens a key sent to POST /api/keys/test sealed for this server. */
+  sealer: CardSealer;
 }
 
 type InstallDeps = Pick<StatusRouteDeps, "browserEngineInstall" | "browserEngineInstallError" | "broadcast" | "configStatus" | "browserPart">;
@@ -79,8 +80,7 @@ export function createStatusRoutes(deps: StatusRouteDeps): RouteHandler {
     }
     // JSON-only, so a form posted from another local page cannot start the install. One install at a time.
     if (method === "POST" && path === "/api/browser-engine/install") {
-      const mediaType = String(req.headers["content-type"] ?? "").split(";", 1)[0].trim().toLowerCase();
-      if (mediaType !== "application/json") {
+      if (!isJson(req)) {
         return json(res, 415, { error: "content-type must be application/json" });
       }
       if (!browserEngineInstall.get()) {
@@ -100,9 +100,8 @@ export function createStatusRoutes(deps: StatusRouteDeps): RouteHandler {
       if (parsedLimit !== undefined && (!Number.isInteger(parsedLimit) || parsedLimit <= 0)) {
         return json(res, 400, { error: "limit must be a positive whole number" });
       }
-      const limit = parsedLimit;
       flushNativeLog(threadId);
-      return json(res, 200, readThreadEvents({ eventsDir: EVENTS_DIR, nativeDir: NATIVE_DIR, threadId, limit }));
+      return json(res, 200, readThreadEvents({ eventsDir: EVENTS_DIR, nativeDir: NATIVE_DIR, threadId, limit: parsedLimit }));
     }
 
     // Subscription windows (5-hour and weekly). Unlisted, so it stays admin.
@@ -121,14 +120,9 @@ export function createStatusRoutes(deps: StatusRouteDeps): RouteHandler {
       const provider = raw?.provider;
       let body = raw;
       if (raw && typeof raw === "object" && !Array.isArray(raw)) {
-        if (!deps.sealer && (raw.sealed !== undefined || (auth.kind !== "loopback" && typeof raw.key === "string" && raw.key))) {
-          return json(res, 400, { error: "Save the key first, then check it." });
-        }
-        if (deps.sealer) {
-          const opened = await unsealFields(raw, { auth, sealer: deps.sealer, purpose: "key.test", target: [String(provider ?? "")], fields: ["key"] });
-          if (!opened.ok) return json(res, opened.status, opened.body);
-          body = opened.body;
-        }
+        const opened = await unsealFields(raw, { auth, sealer: deps.sealer, purpose: "key.test", target: [String(provider ?? "")], fields: ["key"] });
+        if (!opened.ok) return json(res, opened.status, opened.body);
+        body = opened.body;
       }
       if (provider === "treg") {
         if (body?.key !== undefined && typeof body.key !== "string") return json(res, 400, { error: "key must be a string" });

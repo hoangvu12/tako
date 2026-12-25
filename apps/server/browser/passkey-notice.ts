@@ -1,7 +1,7 @@
 import { passkeyWallIn, type PasskeyWall } from "../../../packages/shared/passkey-wall.ts";
 import { attachesToChrome } from "../browser-runtime.ts";
 
-export type BrowserPlace = "cloud" | "desktop" | "server" | "device";
+export type BrowserPlace = "desktop" | "server" | "device";
 
 const PROVIDER: Record<PasskeyWall, { name: string; apps: string; otherWay: string }> = {
   google: { name: "Google", apps: "Gmail, Calendar or Drive", otherWay: "Try another way" },

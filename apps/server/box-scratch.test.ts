@@ -42,21 +42,21 @@ describe("boxScratchArgs", () => {
 
 describe("clearBoxScratch", () => {
   it("reads the disk line, and treats an unreachable desktop as nothing to clear", async () => {
-    expect(parseBoxScratch("disk 83 full\n")).toEqual({ usedPercent: 83, full: true });
-    expect(parseBoxScratch("noise\ndisk 41 ok\n")).toEqual({ usedPercent: 41, full: false });
+    expect(parseBoxScratch("disk 83 full\n")).toEqual({ full: true });
+    expect(parseBoxScratch("noise\ndisk 41 ok\n")).toEqual({ full: false });
     expect(parseBoxScratch("")).toBeNull();
-    expect(await clearBoxScratch(async () => ({ stdout: "disk 12 ok\n" }), "my-vps", "box", "sweep")).toEqual({ usedPercent: 12, full: false });
+    expect(await clearBoxScratch(async () => ({ stdout: "disk 12 ok\n" }), "my-vps", "box", "sweep")).toEqual({ full: false });
     expect(await clearBoxScratch(async () => { throw new Error("is not running"); }, "my-vps", "box", "turn")).toBeNull();
   });
 
   it("keeps a calm note only while the desktop is still full", () => {
     const notes = new BoxDiskNotes();
-    notes.record("bot-1", { usedPercent: 91, full: true });
+    notes.record("bot-1", { full: true });
     expect(notes.note("bot-1")).toMatch(/nearly out of disk space/);
     expect(notes.note("bot-1")).not.toMatch(/—/);
     notes.record("bot-1", null);
     expect(notes.note("bot-1")).not.toBe("");
-    notes.record("bot-1", { usedPercent: 60, full: false });
+    notes.record("bot-1", { full: false });
     expect(notes.note("bot-1")).toBe("");
   });
 });
@@ -147,7 +147,7 @@ describe("clearDesktops", () => {
     const targets = [{ ownerId: "busy" }, { ownerId: "idle" }];
     const calls: string[] = [];
     const clear = async (target: { ownerId: string }, mode: string) => { calls.push(`${target.ownerId}:${mode}`); };
-    expect(await clearDesktops(targets, "clean", (t) => t.ownerId === "busy", clear)).toEqual(["busy"]);
+    await clearDesktops(targets, "clean", (t) => t.ownerId === "busy", clear);
     await clearDesktops(targets, "sweep", (t) => t.ownerId === "busy", clear);
     expect(calls).toEqual(["idle:clean", "busy:sweep", "idle:idleSweep"]);
   });

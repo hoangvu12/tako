@@ -1,7 +1,7 @@
 import type { PlanDriver, PlanSpend } from "../../packages/shared/limit-reset.ts";
 import type { AntigravityUsageReader } from "./drivers/antigravity-usage.ts";
 import type {
-  CredentialStoreTarget,
+  ClaudeRenewalTarget,
   CursorIdeAuth,
   PlanFetchInit,
   PlanHttpResponse,
@@ -74,22 +74,19 @@ export interface PlanCredential {
   expired: boolean;
   refreshToken?: string | null;
   planHint?: string | null;
-  store?: CredentialStoreTarget;
+  store?: ClaudeRenewalTarget;
 }
 
 export interface CredentialReader {
   read(account: PlanAccount): PlanCredential | Promise<PlanCredential>;
 }
 
-export type PlanResponse = PlanHttpResponse;
-
-export type PlanFetch = (url: string, init: PlanFetchInit) => Promise<PlanResponse>;
+export type PlanFetch = (url: string, init: PlanFetchInit) => Promise<PlanHttpResponse>;
 
 export interface PlanUsageDeps {
   fetch: PlanFetch;
   credentials: CredentialReader;
   now?: () => number;
-  timeoutMs?: number;
   /** Read now, past any reading still held to spare a CLI launch. */
   refresh?: boolean;
   antigravityUsage?: AntigravityUsageReader;
@@ -102,7 +99,6 @@ export interface CredentialSource {
   /** Credential stores in this folder belong to Tako and may be renewed in place. Every other store is read only:
    * a CLI's own login is refreshed by that CLI, and spending its single-use refresh token here signs it out. */
   renewWithin?: string;
-  readClaudeKeychain?: (service: string) => string | null | Promise<string | null>;
   readClaudeKeychainWithAccount?: (service: string, account?: string) => Promise<{ raw: string | null; account?: string }>;
   readCodexKeychain?: (service: string, account: string) => string | null | Promise<string | null>;
   readCursorKeychain?: () => Promise<{ accessToken: string | null; refreshToken: string | null }>;

@@ -1,7 +1,7 @@
 import { redactSecretsInText } from "./redact.ts";
 import { scrubbedSkillRequest } from "./skill-request-card.ts";
 import type { ProfileRequestChanges } from "../../packages/shared/profile-request.ts";
-import type { OptionCardData, WireMessage } from "../../packages/shared/wire.ts";
+import type { WireMessage } from "../../packages/shared/wire.ts";
 
 /** Bot-authored text is scrubbed of secrets before it is stored (the transcript replays into every rebuild); what the user typed stays as typed. */
 export function redactBotAuthored<T extends Omit<WireMessage, "id" | "at"> & { at?: number }>(message: T): T {
@@ -30,10 +30,9 @@ export function redactBotAuthored<T extends Omit<WireMessage, "id" | "at"> & { a
   }
   if (out.call?.title) out.call = { ...out.call, title: redactSecretsInText(out.call.title) };
   if (out.card) {
-    const card = { ...out.card } as OptionCardData & { summary?: string };
+    const card = { ...out.card };
     card.title = redactSecretsInText(card.title);
     if (typeof card.subtitle === "string") card.subtitle = redactSecretsInText(card.subtitle);
-    if (typeof card.summary === "string") card.summary = redactSecretsInText(card.summary);
     if (typeof card.held === "string") card.held = redactSecretsInText(card.held);
     if (typeof card.answeredText === "string") card.answeredText = redactSecretsInText(card.answeredText);
     if (card.commandAllowlist && (

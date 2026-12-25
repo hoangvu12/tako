@@ -127,7 +127,7 @@ describe("settling a page before it is read", () => {
     expect(settleNote(await settle(fakePage([page({ title: "403 Forbidden", text: "Forbidden", textLength: 9, status: 403 })])))).toMatch(/^Bot check: blocked\. /);
   });
 
-  it("gives a checkbox on the page 3 s to tick itself, then offers one click on it or hands it to the person", async () => {
+  it("gives a checkbox on the page 3 s to tick itself, then hands it to the person", async () => {
     const turnstile = ["https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/if/ov2/av0/rcv/abc/0x4AAA/auto/fbE/new/normal"];
     const form = page({ title: "Sign up", textLength: 400, controls: 6 });
     const ticks = fakePage([form, form, { ...form, answered: true }], turnstile);
@@ -139,18 +139,6 @@ describe("settling a page before it is read", () => {
     expect(waiting.checkbox).toEqual({ vendor: "Cloudflare Turnstile", answered: false });
     expect(waits.reads).toBe(7);
     expect(settleNote(waiting)).toMatch(/^Bot check: needs you \(Cloudflare Turnstile\)\. The page has a "verify you are human" checkbox, which matters only to submit its form\. If you must submit it, call request_sign_in/);
-    const offered = settleNote(waiting, { x: 52.4, y: 301.6 });
-    expect(offered).toMatch(/^Bot check: needs one click \(Cloudflare Turnstile\)\. /);
-    expect(offered).toContain("checkbox is at 52,302. You may click that point once with agent_browser_click (x and y)");
-    expect(offered).toContain("Never click it a second time");
-  });
-
-  it("offers the one click on a check page too, and never on a block", async () => {
-    const check = page({ title: "Just a moment...", textLength: 60, controls: 0 });
-    const report = await settle(fakePage([check], ["https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/if/ov2"]));
-    expect(settleNote(report, { x: 40, y: 80 })).toMatch(/^Bot check: needs one click \(Cloudflare\)\. The site still shows a Cloudflare bot check after 15 s\. The checkbox is at 40,80\./);
-    const blocked = await settle(fakePage([page({ title: "Attention Required! | Cloudflare", text: "Sorry, you have been blocked" })]));
-    expect(settleNote(blocked, { x: 40, y: 80 })).not.toContain("checkbox is at");
   });
 
   it("knows a widget's checkbox frame from its other frames", () => {

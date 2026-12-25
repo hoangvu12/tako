@@ -95,7 +95,7 @@ export function backupsWithout(tasks: ReadonlyArray<{ threadId: string; fallback
 /** The AI and backups `routine` chose for its runs, or null when it chose neither. */
 export function ownModelsOf(routine: OwnModels | undefined): OwnModels | null {
   if (!routine || (!routine.modelSelection && !routine.fallback)) return null;
-  return structuredClone({ modelSelection: routine.modelSelection, fallback: routine.fallback });
+  return { modelSelection: routine.modelSelection, fallback: routine.fallback };
 }
 
 /** `bot` as one conversation or routine run sees it: its own model while that engine is here (`available`), and its own

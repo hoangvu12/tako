@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { StandaloneRelease } from "./contracts.ts";
-import { enginesBinDir, enginesPrefix, installNpmEngine, npmPackageOf, registerEnginesBinDir, serverInstallFor, standaloneEnginePath } from "./engine-install.ts";
+import { enginesBinDir, installNpmEngine, npmPackageOf, registerEnginesBinDir, serverInstallFor, standaloneEnginePath } from "./engine-install.ts";
+import { npmEnginesPrefix } from "./engine-roots.ts";
 import { standaloneEngineDir, standalonePlatformKey } from "./engine-standalone.ts";
 import { scriptInstallerOf } from "./engine-script-install.ts";
 import { clientInstall } from "./contracts.ts";
@@ -96,7 +97,7 @@ describe("npm package detection", () => {
 
   it("lays the prefix out per platform", () => {
     expect(enginesBinDir("/data", "linux")).toBe(join("/data", "tools", "npm", "bin"));
-    expect(enginesBinDir("/data", "win32")).toBe(enginesPrefix("/data"));
+    expect(enginesBinDir("/data", "win32")).toBe(npmEnginesPrefix("/data"));
   });
 });
 
@@ -134,9 +135,9 @@ describe.skipIf(process.platform === "win32")("installing with npm", () => {
     registerPathDir(enginesBinDir(ctx.base));
     await installNpmEngine("fake-engine", { baseDir: ctx.base, cli: "fakebin", env: { ...process.env, XAI_API_KEY: "workspace-secret" } });
     expect(calls()).toHaveLength(1);
-    expect(calls()[0]!.args).toEqual(["install", "-g", "--prefix", enginesPrefix(ctx.base), "--loglevel=error", "--include=optional", "--allow-scripts=fake-engine", "fake-engine@latest"]);
+    expect(calls()[0]!.args).toEqual(["install", "-g", "--prefix", npmEnginesPrefix(ctx.base), "--loglevel=error", "--include=optional", "--allow-scripts=fake-engine", "fake-engine@latest"]);
     // The child reports its cwd resolved; macOS puts the temp dir under /private.
-    expect(realpathSync(calls()[0]!.cwd)).toBe(realpathSync(enginesPrefix(ctx.base)));
+    expect(realpathSync(calls()[0]!.cwd)).toBe(realpathSync(npmEnginesPrefix(ctx.base)));
     expect(calls()[0]!.secret).toBeNull();
     expect(realpathSync(findCliCandidates("fakebin")[0]!)).toBe(realpathSync(join(enginesBinDir(ctx.base), "fakebin")));
     expect(augmentedPath().split(delimiter)[0]).toBe(enginesBinDir(ctx.base));

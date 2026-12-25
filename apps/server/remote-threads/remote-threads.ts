@@ -1,4 +1,3 @@
-import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
@@ -26,7 +25,8 @@ import { workOrigin, workOriginSchema, type WorkOrigin } from "../peer-provenanc
 import { ownerOrAdmin, pressedByPerson } from "../request-auth.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import { hasQueuedSteeredMessages, queuedThreadPosition } from "../steer-queue.ts";
-import { savedTask, threadTitleFrom, type BotRecord, type Message, type Store, type TaskRecord } from "../store.ts";
+import { savedTask, type BotRecord, type Message, type Store, type TaskRecord } from "../store.ts";
+import { threadTitleFrom } from "../thread-title.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import { limitRemoteThreads, remoteParent, remoteThreadState, remoteThreadStates, registerRemoteThread, reportRemoteThread, startRemoteThread, type RemoteThreadState } from "./link-routes.ts";
 import { appsOf, botApps, botLimits, createPersonas, hostedBot, remoteScope, UNKNOWN_LIMITS, type BotLimits, type HostedBot, type PersonasDeps } from "./persona.ts";
@@ -163,13 +163,10 @@ export function lastOutcome(path: readonly Message[], deliveredThrough?: string)
   return { messageId: last.id, ...(failure ? { ok: false, result: failure } : endedWithoutReply(after)) };
 }
 
-const isHolder = (bot: BotRecord) => (bot as { hostsThreads?: unknown }).hostsThreads === true;
-
 export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const { link, store } = deps;
   const file = join(deps.dataDir, "remote-threads.json");
   const loaded = load(file);
-  const holder = store.bots.find(isHolder);
   const asBots = new Map<string, BotRecord>();
 
   function hostedBotRecord(bot: HostedBot, name: string, task: TaskRecord): BotRecord {
@@ -186,22 +183,16 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     return made;
   }
 
-  const legacyTask = (threadId: string, task: TaskRecord | undefined): TaskRecord | undefined => {
-    const found = task ?? holder?.tasks?.find((one) => one.threadId === threadId);
-    return found && { ...found, modelSelection: found.modelSelection ?? holder?.modelSelection };
-  };
   const saved: { started: Saved["started"]; hosted: HostedRemoteThread[]; kept: KeptThread[] } = { started: loaded.started, hosted: [], kept: [] };
   for (const { task, ...row } of loaded.hosted) {
     const bot = row.bot ?? { ownerDeviceId: row.parentDeviceId, botId: row.parent.botId };
-    const kept = legacyTask(row.threadId, task);
     const record: HostedRemoteThread = { ...row, bot, ...(row.bot ? {} : { plain: true }), botName: row.botName || row.parent.botName };
     saved.hosted.push(record);
-    if (kept) hostedBotRecord(bot, record.botName, kept);
+    if (task) hostedBotRecord(bot, record.botName, task);
   }
   for (const { task, ...row } of loaded.kept) {
     saved.kept.push(row);
-    const kept = legacyTask(row.threadId, task);
-    if (kept) hostedBotRecord(row.bot, "", kept);
+    if (task) hostedBotRecord(row.bot, "", task);
   }
 
   const taskOf = (botId: string, threadId: string) => asBots.get(botId)?.tasks?.find((task) => task.threadId === threadId);
@@ -231,10 +222,6 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     save,
   });
   save();
-  if (holder) {
-    store.patchBot(holder.id, { tasks: [], threadId: newId() });
-    store.deleteBot(holder.id);
-  }
 
   const deviceName = (id: string) => link.devices().find((device) => device.id === id)?.name ?? id;
   const keptHere = (threadId: string) => saved.kept.find((record) => record.threadId === threadId && !store.ownBot(record.bot.botId));
@@ -243,7 +230,6 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     if (record) return { ...record, learn: (limits) => { Object.assign(record, limits); save(); } };
     return kept && { bot: kept.bot, kept: true, learn: (limits) => { kept.limits = { ...UNKNOWN_LIMITS, ...limits }; save(); } };
   }, (threadId) => saved.started.find((record) => record.threadId === threadId)?.parent.threadId);
-  rmSync(join(deps.dataDir, "remote-personas.json"), { force: true });
   const slotOwner = (threadId?: string) => threadId ? hosted.get(threadId)?.parent.botId : undefined;
   function limitsOf(bot: BotRecord, threadId: string): BotLimits {
     if (store.ownBot(bot.id)) return { apps: appsOf(bot), toolScope: bot.toolScope, computer: bot.computer };
@@ -418,7 +404,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
       hostedBotRecord(bot, input.botName, task);
     }
     store.patchTask(bot.botId, task.threadId, { parent: { botId: input.parent.botId, threadId: input.parent.threadId, ...(input.worksInBotChat ? { worksInBotChat: true as const } : {}) }, approvalMode, autoApprove: approvalMode === "auto", ...(input.projectId ? { projectId: input.projectId } : {}), ...(input.outside ? { outside: true as const } : {}) });
-    if (input.startId) await link.call(caller.id, registerRemoteThread, { startId: input.startId, threadId: task.threadId, title: task.title }, { timeoutMs: EQUIP_TIMEOUT_MS });
+    await link.call(caller.id, registerRemoteThread, { startId: input.startId, threadId: task.threadId, title: task.title }, { timeoutMs: EQUIP_TIMEOUT_MS });
     const opened = await deps.openThread(bot.botId, task.threadId, input.message, input.origin, { botId: input.botId, name: input.botName }, input.passedOn);
     if (opened.state === "failed") {
       record.reported = { messageId: "not-started", ok: false, result: opened.error, delivered: true };
@@ -559,7 +545,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
       try {
         const answer = await link.call(deviceId, remoteThreadStates, { threadIds: records.map((record) => record.threadId) }, { timeoutMs: STATES_TIMEOUT_MS });
         for (const [threadId, state] of Object.entries(answer.states)) {
-          live.set(threadId, { state, lastActivityAt: answer.lastActivityAt?.[threadId] });
+          live.set(threadId, { state, lastActivityAt: answer.lastActivityAt[threadId] });
           heard.set(threadId, { state, at: Date.now() });
         }
       } catch {
