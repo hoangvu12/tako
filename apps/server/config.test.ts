@@ -1164,6 +1164,17 @@ describe("default fleet", () => {
     expect(map.openaiCompat?.driver).toBe("openai-compat");
   });
 
+  it.each([
+    ["my-agent", { driver: "customAcp", config: { cli: "my-agent acp" } }],
+    ["gemini", { driver: "geminiAgent" }],
+    ["local", { driver: "openai-compat", config: { url: "http://127.0.0.1:11434/v1" } }],
+  ])("keeps every built-in AI when %s is the only one written into config.json", (id, entry) => {
+    const builtIn = Object.keys(instanceConfigs({}));
+    const map = instanceConfigs({ instances: { [id]: entry } });
+    expect(Object.keys(map).sort()).toEqual([...builtIn, id].sort());
+    expect(map[id]).toMatchObject(entry);
+  });
+
   it("does not expand a one-off shadow fleet", () => {
     const map = instanceConfigs({ instances: { ghost: { driver: "not-a-real-driver" } } });
     expect(Object.keys(map)).toEqual(["ghost"]);

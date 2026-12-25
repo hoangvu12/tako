@@ -50,6 +50,12 @@ export const DEFAULT_FLEET: InstanceConfigMap = {
   pi: { driver: "piAgent" },
 };
 
+const HAND_ADDED_DRIVERS: ReadonlySet<string> = new Set(["customAcp", "geminiAgent", "openai-compat"]);
+
+export const addsToBuiltIns = (fleet: InstanceConfigMap): boolean =>
+  !Object.keys(fleet).some((id) => Object.hasOwn(DEFAULT_FLEET, id)) &&
+  Object.values(fleet).some((entry) => HAND_ADDED_DRIVERS.has(entry.driver));
+
 const CUSTOM_ONLY = {
   qwen: { driver: "qwenAgent" },
   hermes: { driver: "hermesAgent" },
