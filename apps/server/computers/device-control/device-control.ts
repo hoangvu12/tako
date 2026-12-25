@@ -19,6 +19,7 @@ import { inWords, openDesktopSession, type DesktopAnswer, type DesktopProgram, t
 import { DESKTOP_TOOLS, programCall, programTool, type ProgramCall } from "./desktop-tools.ts";
 import { keptSessions } from "./kept-sessions.ts";
 import { computerPermissions } from "./permissions.ts";
+import { screenshotInWindowXy } from "./window-photo.ts";
 
 const CALL_LIMIT_MS = HARNESS_CALL_BUDGET_MS - 20_000;
 const CANCEL_LIMIT_MS = 5_000;
@@ -136,6 +137,8 @@ function shownAfter(before: Shown | undefined, { name, arguments: { window_id, a
   return { in: "window", window, unchangedPicture: name === programTool("screenshot") ? imageIn(answer) : undefined };
 }
 
+const showsOneWindow = ({ name, arguments: { window_id, app } }: ProgramCall) => name === programTool("screenshot") && Boolean(window_id ?? app);
+
 const inTheLog = (error: unknown) => { console.warn(`[device-control] ${error instanceof Error ? error.message : String(error)}`); };
 
 export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
@@ -246,7 +249,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     ];
   }
 
-  async function onDesktop(call: CallHere): Promise<Answer | DeviceRefusal> {
+  async function onDesktop(call: CallHere, forTheBot = true): Promise<Answer | DeviceRefusal> {
     const tool = DESKTOP_TOOLS.find((one) => one === call.tool);
     if (!tool) return { refused: "older-version" };
     if (!program) return { refused: await unavailable() ?? "unsupported" };
@@ -266,6 +269,10 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
       try {
         const answer = await desktop.call(asked, signal);
         if (!answer.isError) use.shows = shownAfter(use.shows, asked, answer);
+        if (forTheBot && !answer.isError && showsOneWindow(asked)) {
+          const listed = await desktop.call({ name: programTool("list-windows"), arguments: window_id === undefined ? { app: asked.arguments.app } : {}, headed: false }, signal);
+          return await screenshotInWindowXy(answer, listed, window_id);
+        }
         return isOfAnAdministrator(answer) ? inWords("That window belongs to a program with administrator rights, which Windows lets no other program read or control. Nothing happened. Ask the person to do this step.") : answer;
       } catch (error) {
         if (!signal.aborted && use.desktop === desktop) closeDesktop(use);
@@ -305,7 +312,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     const seen = (look: () => Promise<string>) => runHere({ ...call, tool: "agent_browser_screenshot", arguments: {} }, from, looking(look));
     const answer = await (shows?.in === "browser" ? seen(() => browser!.picture(turn.chat))
       : shows?.unchangedPicture ? seen(async () => shows.unchangedPicture!)
-      : runHere({ ...call, tool: "desktop_observe", arguments: { command: "screenshot", ...shows?.window ?? { screen: PRIMARY_SCREEN } } }, from));
+      : runHere({ ...call, tool: "desktop_observe", arguments: { command: "screenshot", ...shows?.window ?? { screen: PRIMARY_SCREEN } } }, from, (still) => onDesktop(still, false)));
     const picture = "refused" in answer || answer.isError ? undefined : imageIn(answer);
     if (use.shows?.in === "window" && use.shows.unchangedPicture === picture) use.shows = { in: "window", window: use.shows.window };
     return picture ? app.smallPicture(picture) : null;
