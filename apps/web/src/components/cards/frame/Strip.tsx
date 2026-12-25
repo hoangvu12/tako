@@ -46,7 +46,7 @@ export function Strip({ label, step, arrowAt, fade = { clear: 12, solid: 52 }, c
   return (
     <div className="group/strip relative flow-root">
       <ul ref={track} role="list" aria-label={label} onScroll={read} style={{ maskImage: mask }}
-        className="-mx-3 -mb-3.5 -mt-2 flex gap-3 overflow-x-auto scroll-smooth px-3 pb-3.5 pt-2 [scrollbar-width:none] motion-reduce:scroll-auto">
+        className="-mx-3 -mb-3 -mt-2 flex gap-3 overflow-x-auto scroll-smooth px-3 pb-3 pt-2 [scrollbar-width:none] motion-reduce:scroll-auto">
         {children}
       </ul>
       {arrow("left")}{arrow("right")}
