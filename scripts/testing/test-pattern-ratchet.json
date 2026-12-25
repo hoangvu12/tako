@@ -181,7 +181,7 @@
   "apps/web/src/components/CommandPalette.retry.dom.test.ts": {"fake": 1},
   "apps/web/src/components/CommandPalette.settings.test.ts": {"fake": 1},
   "apps/web/src/components/Composer.chat-commands.test.ts": {"fake": 5},
-  "apps/web/src/components/Composer.dictation-busy.test.ts": {"fake": 6},
+  "apps/web/src/components/Composer.dictation-desktop.test.ts": {"fake": 3},
   "apps/web/src/components/Composer.dictation.test.ts": {"fake": 6},
   "apps/web/src/components/Composer.ime.test.ts": {"fake": 4},
   "apps/web/src/components/Composer.mentions.test.ts": {"fake": 4},

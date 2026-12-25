@@ -38,11 +38,12 @@ function MentionAt({ bot }: { bot: MentionBot }) {
  * real field and must never change the text's layout), "open" makes each one a link with its site's mark and hover card.
  * `hoverStart` is where the address under the pointer starts, so the composer can show its box.
  */
-export function MentionText({ text, peers, person, links, hoverStart, command, chips = true }: {
+export function MentionText({ text, peers, person, links, hoverStart, command, unsettledWords, chips = true }: {
   text: string; peers: readonly MentionPeer[]; person?: MentionPerson; links?: "highlight" | "open";
   hoverStart?: number | null;
   /** The composer's slash command at the start of the text: painted in `color`, the text itself unchanged. */
   command?: { end: number; color: string };
+  unsettledWords?: { start: number; end: number } | null;
   /** Bot mentions as chips. The composer's mirror draws each one's face over its "@" instead, keeping every glyph under the field's caret. */
   chips?: boolean;
 }) {
@@ -54,9 +55,13 @@ export function MentionText({ text, peers, person, links, hoverStart, command, c
     ...(command ? [{ start: 0, end: command.end, command: command.color }] : []),
     ...addresses.map((link) => ({ ...link, link: true as const })), ...mentions,
   ].sort((a, b) => a.start - b.start);
+  const plain = (from: number, to: number): ReactNode => {
+    const start = Math.max(from, unsettledWords?.start ?? to), stop = Math.min(to, unsettledWords?.end ?? from);
+    return start < stop ? <>{text.slice(from, start)}<span data-dictation-loose="" className="text-ink/[0.54]">{text.slice(start, stop)}</span>{text.slice(stop, to)}</> : text.slice(from, to);
+  };
   let end = 0;
   const parts = ranges.map((range) => {
-    const prefix = text.slice(end, range.start);
+    const prefix = plain(end, range.start);
     end = range.end;
     const value = text.slice(range.start, range.end);
     let node: ReactNode;
@@ -74,5 +79,5 @@ export function MentionText({ text, peers, person, links, hoverStart, command, c
     }
     return <Fragment key={range.start}>{prefix}{node}</Fragment>;
   });
-  return <>{parts}{text.slice(end)}</>;
+  return <>{parts}{plain(end, text.length)}</>;
 }

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { Bot } from "@/state/store";
 import { restoreComposerDraft } from "@/lib/drafts";
 import { t } from "@/lib/i18n";
-import { DEFAULT_VOICE_PREFS, setVoicePrefs, voicePrefs } from "@/lib/voice-input/prefs";
+import { DEFAULT_VOICE_PREFS, setVoicePrefs } from "@/lib/voice-input/prefs";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), settings: { appSettingsOpen: false, appSettingsSection: "general" } }));
 vi.mock("@/state/store", async (importOriginal) => {
@@ -39,7 +39,7 @@ const bot: Bot = {
 const draftId = `bot:${bot.id}:${bot.threadId}`;
 type Transcript = { partial?: boolean; text?: string; error?: string };
 
-describe("voice input in the real composer", () => {
+describe("the phone app's voice input in the real composer", () => {
   let root: Root;
   let container: HTMLDivElement;
   let transcript: (line: Transcript) => void;
@@ -58,13 +58,13 @@ describe("voice input in the real composer", () => {
   const mount = () => flushSync(() => root.render(createElement(Composer, { bot })));
 
   beforeEach(() => {
+    document.documentElement.dataset.mobileApp = "ios";
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
     speechStop = vi.fn().mockResolvedValue(undefined);
     speechStart = vi.fn().mockResolvedValue(undefined);
     speechFinish = vi.fn().mockResolvedValue(undefined);
     level = undefined;
-    setVoicePrefs({ ...DEFAULT_VOICE_PREFS, firstRunSeen: true });
     window.takoDesktop = {
       platform: "darwin",
       speechStart, speechStop, speechFinish,
@@ -91,6 +91,7 @@ describe("voice input in the real composer", () => {
     restoreComposerDraft(`bot:${bot.id}:other-thread`, { text: "", attachments: [] });
     setVoicePrefs(DEFAULT_VOICE_PREFS);
     delete window.takoDesktop;
+    delete document.documentElement.dataset.mobileApp;
     vi.clearAllMocks();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -144,7 +145,7 @@ describe("voice input in the real composer", () => {
   it("sends what was heard on the send key and rejects late speech and end events", () => {
     start();
     hear("送信する文章。");
-    key({ key: "Enter" });
+    key({ key: "Enter", metaKey: true });
     expect(speechStop).toHaveBeenCalled();
     expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "send", text: "送信する文章。" }));
     expect(input().value).toBe("");
@@ -155,20 +156,15 @@ describe("voice input in the real composer", () => {
     expect(container.textContent).not.toContain(t("composer.dictation.failed"));
   });
 
-  it("in the phone app listening shows only discard and keep, and keep leaves the words in the field", () => {
-    document.documentElement.dataset.mobileApp = "ios";
-    try {
-      start();
-      hear("call the dentist");
-      expect(container.querySelector("[data-composer-send]")).toBeNull();
-      expect(container.querySelector('button[data-voice-mic="send"]')).toBeNull();
-      expect(container.querySelector("[data-composer-discard]")).not.toBeNull();
-      click(t("composer.dictation.stop"));
-      expect(input().value).toBe("call the dentist");
-      expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "send" }));
-    } finally {
-      delete document.documentElement.dataset.mobileApp;
-    }
+  it("listening shows only discard and keep, and keep leaves the words in the field", () => {
+    start();
+    hear("call the dentist");
+    expect(container.querySelector("[data-composer-send]")).toBeNull();
+    expect(container.querySelector('button[data-voice-mic="send"]')).toBeNull();
+    expect(container.querySelector("[data-composer-discard]")).not.toBeNull();
+    click(t("composer.dictation.stop"));
+    expect(input().value).toBe("call the dentist");
+    expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "send" }));
   });
 
   it("cancels on Esc: listening stops and nothing lands", () => {
@@ -183,10 +179,10 @@ describe("voice input in the real composer", () => {
   });
 
   it("starts and finishes with the keyboard shortcut", () => {
-    key({ key: "d", code: "KeyD", metaKey: true, shiftKey: true });
+    key({ key: "d", code: "KeyD", metaKey: true });
     expect(speechStart).toHaveBeenCalledOnce();
     hear("by shortcut");
-    key({ key: "d", code: "KeyD", metaKey: true, shiftKey: true });
+    key({ key: "d", code: "KeyD", metaKey: true });
     expect(input().value).toBe("by shortcut");
   });
 
@@ -243,83 +239,15 @@ describe("voice input in the real composer", () => {
   });
 });
 
-describe("the first tap on the mic", () => {
-  let root: Root;
-  let container: HTMLDivElement;
-  let speechStart: ReturnType<typeof vi.fn>;
-  const dialog = () => document.querySelector<HTMLElement>('[data-panel-modal="voice-first-run"]');
-
-  beforeEach(() => {
-    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-    vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
-    setVoicePrefs(DEFAULT_VOICE_PREFS);
-    speechStart = vi.fn().mockResolvedValue(undefined);
-    window.takoDesktop = {
-      platform: "darwin", speechStart, speechStop: vi.fn().mockResolvedValue(undefined), speechFinish: vi.fn().mockResolvedValue(undefined),
-      onSpeechTranscript: () => vi.fn(), onSpeechEnd: () => vi.fn(),
-    } as unknown as typeof window.takoDesktop;
-    restoreComposerDraft(draftId, { text: "", attachments: [] });
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
-    flushSync(() => root.render(createElement(Composer, { bot })));
-  });
-
-  afterEach(() => {
-    flushSync(() => root.unmount());
-    container.remove();
-    setVoicePrefs(DEFAULT_VOICE_PREFS);
-    delete window.takoDesktop;
-    vi.clearAllMocks();
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
-
-  const tapMic = () => flushSync(() => container.querySelector<HTMLButtonElement>(`button[aria-label="${t("composer.dictation.start")}"]`)!.click());
-
-  // the sheet eases out: it takes no more presses the moment it is answered, and is gone once it has faded
-  const leaves = async () => {
-    expect(dialog()?.closest("[data-leaving]")?.hasAttribute("inert")).toBe(true);
-    await vi.waitFor(() => expect(dialog()).toBeNull());
-  };
-
-  it("says the Mac's own transcription listens, then starts on Continue and never shows again", async () => {
-    tapMic();
-    expect(dialog()?.textContent).toContain(t("composer.voice.firstRun.mac"));
-    expect(speechStart).not.toHaveBeenCalled();
-    const go = [...dialog()!.querySelectorAll("button")].find((b) => b.textContent === t("composer.voice.firstRun.continue"))!;
-    flushSync(() => go.click());
-    // listening starts at once, under the leaving sheet; a second press on it does nothing
-    expect(speechStart).toHaveBeenCalledOnce();
-    flushSync(() => go.click());
-    expect(speechStart).toHaveBeenCalledOnce();
-    await leaves();
-    expect(voicePrefs().firstRunSeen).toBe(true);
-    flushSync(() => container.querySelector<HTMLButtonElement>(`button[aria-label="${t("composer.dictation.stop")}"]`)!.click());
-    tapMic();
-    expect(dialog()).toBeNull();
-    expect(speechStart).toHaveBeenCalledTimes(2);
-  });
-
-  it("opens Settings > Voice from its quiet link without listening", async () => {
-    tapMic();
-    flushSync(() => dialog()!.querySelector<HTMLButtonElement>("[data-voice-setup]")!.click());
-    await leaves();
-    expect(speechStart).not.toHaveBeenCalled();
-    expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
-    expect(voicePrefs().firstRunSeen).toBe(true);
-  });
-});
-
-describe("a computer where nothing can listen", () => {
+describe("a phone app where nothing can listen", () => {
   let root: Root;
   let container: HTMLDivElement;
   let speechStart: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    document.documentElement.dataset.mobileApp = "ios";
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
-    setVoicePrefs({ ...DEFAULT_VOICE_PREFS, firstRunSeen: true });
     speechStart = vi.fn().mockResolvedValue(undefined);
     // Linux has no recognizer of its own, and this server has no listening key
     window.takoDesktop = {
@@ -336,8 +264,8 @@ describe("a computer where nothing can listen", () => {
   afterEach(() => {
     flushSync(() => root.unmount());
     container.remove();
-    setVoicePrefs(DEFAULT_VOICE_PREFS);
     delete window.takoDesktop;
+    delete document.documentElement.dataset.mobileApp;
     vi.clearAllMocks();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();

@@ -1,6 +1,3 @@
-// Voice input in the chat bar. While the person talks the composer shows a waveform and one line of what they are
-// saying; nothing touches the draft until they stop, then the words land at once, ready to edit. A late final from
-// the recognizer, and the optional clean-up, replace those words only while the draft is still exactly as left.
 import { createElement, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { withOpenSettings } from "@/components/OpenSystemSettings";
@@ -9,14 +6,13 @@ import { useStore } from "@/state/store";
 import { VOICE_PROVIDER_INFO } from "../../../desktop/voice-catalog.mjs";
 import { appendDictatedText } from "./drafts";
 import { activeLocale, t } from "./i18n";
-import { phoneApp } from "./store-app";
 import { serverListeningReady } from "./speech";
 import type { VoiceBridge, VoiceEnd, VoiceLine } from "./voice-input/bridge";
 import { cleanTranscript, cleanupWanted } from "./voice-input/cleanup";
 import { currentVoiceDevice, onPhoneVoice, phoneVoice } from "./voice-input/device";
 import { systemEngineWhere, type ResolvedEngine } from "./voice-input/engines";
 import { useVoiceKeys } from "./voice-input/keys";
-import { setVoicePrefs, useVoicePrefs } from "./voice-input/prefs";
+import { useVoicePrefs } from "./voice-input/prefs";
 import { dictationLocale } from "./voice-input/locale";
 import { joinDictation } from "./voice-input/preview";
 import { currentEngine, voiceBridgeFor } from "./voice-input/select";
@@ -119,7 +115,6 @@ export function useComposerDictation({ draftId, text, onText }: {
   const [phase, setPhase] = useState<DictationPhase>("idle");
   const [preview, setPreview] = useState("");
   const [speechError, setSpeechError] = useState<ReactNode>(null);
-  const [firstRunOpen, setFirstRunOpen] = useState(false);
   const [tidying, setTidying] = useState(false);
   const [levels] = useState(createLevels);
   const draft = useRef({ id: draftId, text });
@@ -336,29 +331,7 @@ export function useComposerDictation({ draftId, text, onText }: {
       return;
     }
     if (session.current && phase !== "idle") return finish();
-    // the first tap on the device's own recognizer says which one listens and where to choose another; the phone app
-    // just listens
-    if (engine.kind === "system" && !prefs.firstRunSeen && !phoneApp()) {
-      setFirstRunOpen(true);
-      return;
-    }
     begin();
-  };
-
-  const firstRun = {
-    open: firstRunOpen,
-    where,
-    /** Continue: seen for good, and listening starts. */
-    accept: () => {
-      setVoicePrefs({ firstRunSeen: true });
-      setFirstRunOpen(false);
-      begin();
-    },
-    /** The sheet closed some other way: still seen, nothing starts. */
-    dismiss: () => {
-      setVoicePrefs({ firstRunSeen: true });
-      setFirstRunOpen(false);
-    },
   };
 
   return {
@@ -377,6 +350,5 @@ export function useComposerDictation({ draftId, text, onText }: {
     discard,
     stop,
     takeForSend,
-    firstRun,
   };
 }
