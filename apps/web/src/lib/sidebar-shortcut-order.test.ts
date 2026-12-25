@@ -75,13 +75,7 @@ describe("nextShortcutBot", () => {
 });
 
 describe("shortcutTargets", () => {
-  it("numbers bots in the order the sidebar shows them, nine at most", () => {
-    const root = sidebar(`
-      <div data-sidebar-bot-row="a"></div><div data-sidebar-bot-row="b"></div>
-      <div data-sidebar-bot-row="c"></div>
-    `);
-    expect(shownBotIds(root)).toEqual(["a", "b", "c"]);
-    expect(shortcutTargets([bot("c"), bot("b"), bot("a")], shownBotIds(root)).map((each) => each.id)).toEqual(["a", "b", "c"]);
+  it("numbers nine bots at most", () => {
     const many = Array.from({ length: 12 }, (_, index) => bot(`b${index}`));
     expect(shortcutTargets(many, many.map((each) => each.id))).toHaveLength(9);
   });

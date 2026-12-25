@@ -122,7 +122,6 @@ function schedulePoke(): void {
 }
 
 function syncDomObserver(): void {
-  if (typeof MutationObserver === "undefined" || typeof document === "undefined" || !document.body) return;
   if (pokers.size > 0 && !domObserver) {
     domObserver = new MutationObserver(schedulePoke);
     domObserver.observe(document.body, {
@@ -143,12 +142,9 @@ export function wakeSystemControls(): void {
 
 export function flushSystemControls(timeoutMs = 150): Promise<void> {
   if (flushers.size === 0) return Promise.resolve();
-  const pending = [...flushers].map((flush) => flush().catch(() => {}));
+  const pending = [...flushers].map((flush) => flush());
   return new Promise((resolve) => {
-    let settled = false;
     const finish = () => {
-      if (settled) return;
-      settled = true;
       window.clearTimeout(timer);
       resolve();
     };
@@ -184,7 +180,6 @@ function probeHidden(
   lastHidden: boolean,
   cover: ControlCover,
 ): boolean {
-  if (typeof document.elementFromPoint !== "function") return lastHidden;
   const rightBound = maskRight !== undefined ? Math.min(clip.right, maskRight) : clip.right;
   const visLeft = Math.max(clip.left + 2, rect.left + 4);
   const visRight = Math.min(rightBound - 2, rect.right - 4);

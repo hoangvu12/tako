@@ -19,8 +19,7 @@ export function parseTableFile(text: string, delimiter: "," | "\t"): TextTable {
   });
   if (parsed.errors.length) throw new Error("format");
   const [headers = [], ...rows] = parsed.data;
-  const columns = Math.max(headers.length, ...rows.slice(0, 1).map((row) => row.length));
-  if (rows.length > MAX_ROWS || parsed.meta.truncated || columns > MAX_COLUMNS) throw new Error("size");
+  if (rows.length > MAX_ROWS || parsed.meta.truncated || headers.length > MAX_COLUMNS) throw new Error("size");
   let cells = headers.length;
   for (const row of rows) {
     cells += row.length;

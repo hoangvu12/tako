@@ -187,10 +187,6 @@ export function answeringModelName(instances: readonly InstanceInfo[], selection
   return unansweredReason(instances, selection) ?? modelName(instance, selection.model, selection.variant);
 }
 
-export function modelsProblemLine(problem: ModelsProblem, name: string): string {
-  return t(`model.simple.problem.${problem}`, { name });
-}
-
 export function repeatedModelLabels(options: readonly ModelOption[]): Set<string> {
   const seen = new Set<string>();
   const repeated = new Set<string>();
@@ -289,7 +285,7 @@ export function simpleModelMenu(input: SimpleMenuInput): SimpleMenu {
     if (all.length === 0) return query ? null : signedOut ? { kind: "signIn" } : {
       kind: "empty", loading: input.refreshing === instance.instanceId,
       ...(input.refreshFailed === instance.instanceId ? { failed: true } : {}),
-      ...(instance.modelsProblem ? { problem: { kind: instance.modelsProblem, line: modelsProblemLine(instance.modelsProblem, provider) } } : {}),
+      ...(instance.modelsProblem ? { problem: { kind: instance.modelsProblem, line: t(`model.simple.problem.${instance.modelsProblem}`, { name: provider }) } } : {}),
     };
     const currentSelection = instance.instanceId === selection.instanceId ? selection : undefined;
     const botSelection = bot.follows === false && bot.selection.instanceId === instance.instanceId ? bot.selection : undefined;

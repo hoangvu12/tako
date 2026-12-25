@@ -10,7 +10,7 @@ import { Icon } from "../Icon";
 import { OfflineLine, OffWhen, OffWhileOffline } from "../OfflineDevice";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { TabBoundary } from "./TabBoundary";
-import { panelTabs, phoneApp, screenViewAllowed } from "@/lib/store-app";
+import { panelTabs, phoneApp } from "@/lib/store-app";
 import { wakeSystemControls } from "@/lib/system-control";
 import { feel, phoneTabFade, phoneTabSlide } from "@/mobile/motion";
 import { closesOnBack } from "@/mobile/Sheet";
@@ -174,7 +174,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   const tabContent = (
     <OffWhen off={bot.deviceOffline && tab !== "details"}>
       {tab === "details" && <PanelDetailsTab bot={bot} derived={derived} onOpen={openPage} />}
-      {tab === "computer" && screenViewAllowed() && <TabBoundary name={bot.name}><PanelComputerTab bot={bot} /></TabBoundary>}
+      {tab === "computer" && <TabBoundary name={bot.name}><PanelComputerTab bot={bot} /></TabBoundary>}
       {tab === "designs" && <PanelDesignsTab bot={bot} />}
       {tab === "advanced" && <PanelAdvancedTab bot={bot} derived={derived} onOpen={openPage} />}
     </OffWhen>

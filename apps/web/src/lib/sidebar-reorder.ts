@@ -125,11 +125,11 @@ export function targetDrop(lists: BotLists, botId: string, target: ReorderTarget
 
 export function releaseMove(lists: BotLists, botId: string, target: ReorderTarget | null, cancelled: boolean): BotMove | null {
   if (cancelled || !target) return null;
-  const move = planBotDrop(lists, botId, targetDrop(lists, botId, target));
-  return move?.kind === "move" ? move : null;
+  return planBotDrop(lists, botId, targetDrop(lists, botId, target));
 }
 
-export function autoScrollStep(y: number, top: number, bottom: number, edge = 48, max = 14): number {
+export function autoScrollStep(y: number, top: number, bottom: number): number {
+  const edge = 48, max = 14;
   if (y < top + edge) return -Math.ceil(max * Math.min(1, (top + edge - y) / edge));
   if (y > bottom - edge) return Math.ceil(max * Math.min(1, (y - (bottom - edge)) / edge));
   return 0;

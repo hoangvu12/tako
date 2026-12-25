@@ -8,7 +8,6 @@ export interface SystemAlertOptions {
   alternativeLabel?: string;
   tone?: "danger" | "neutral";
   singleAction?: boolean;
-  style?: "alert" | "actionSheet";
 }
 
 export type SystemAlertOutcome = "confirm" | "alternative" | "cancel";

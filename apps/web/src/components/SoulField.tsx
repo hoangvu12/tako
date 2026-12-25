@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { BOT_PROFILE_LIMITS } from "../../../../packages/shared/bot-profile";
 import { cn } from "@/lib/cn";
-import { firstSentence, soulPatchFor, utf8Bytes } from "@/lib/soul";
+import { soulPatchFor, utf8Bytes } from "@/lib/soul";
 import { useStore, type Bot } from "@/state/store";
 import { useBotEditor } from "./bot-settings/BotEditorContext";
 import { inputCls } from "./bot-settings/field";
@@ -63,7 +63,6 @@ export function SoulField({
       setResolving(false);
     }
   };
-  const canMigrate = bot.description.length > 400 && !(bot.soul ?? "").trim();
 
   return (
     <div className="block">
@@ -71,16 +70,6 @@ export function SoulField({
         <label htmlFor={`bot-soul-${bot.id}`} className={simple ? "text-[12px] text-ink-secondary" : "text-[13px] text-ink-secondary"}>
           {simple ? simple.label : t("botIdentity.soul.label")}
         </label>
-        {!simple && canMigrate && (
-          <button
-            type="button"
-            disabled={resolving}
-            onClick={() => onPatch({ soul: bot.description, description: firstSentence(bot.description) })}
-            className="rounded-md px-1.5 py-1 text-[12px] font-medium text-accent-text hover:bg-accent/10"
-          >
-            {t("botIdentity.soul.moveToFile")}
-          </button>
-        )}
       </div>
       {info?.drift && (
         <div className="mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-[12px] text-ink">

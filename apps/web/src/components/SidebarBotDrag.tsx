@@ -112,7 +112,6 @@ export function useSidebarBotDrag({ dispatch, announce, onNamed, onRenamed, onEr
 
   const startNew = (botIds: string[]) => setNaming({ kind: "new", botIds, name: unusedName(t("sidebar.grok.newSection"), latest.current.taken) });
   const apply = (botId: string, move: BotMove, keyboard: boolean) => {
-    if (move.kind === "group") return startNew(move.botIds);
     const { lists, bots, ranks } = latest.current;
     if (botListOf(lists, botId) !== move.section) moveBotsToSection(actions.current.dispatch, [botId], move.section);
     if (!ranks) saveBotOrder(actions.current.dispatch, bots, move.order);

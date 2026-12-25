@@ -89,7 +89,6 @@ export const SAVED_NAMES = {
   "tako.welcomeSettled.v1": { own: "no welcome is due here" },
   "tako.onboarding.welcomeDraft": { own: "the welcome's step, to go on after a reload" },
   "tako.onboarding.welcomeFinished": { own: "the welcome ended in this launch" },
-  "tako-skin-grok": { own: "the one-time move to the newer look was made" },
   "tako-prefs-synced": { own: "what this page and its server last agreed on" },
 
   "tako-webhook-credentials": { own: "webhook addresses the server showed once" },
@@ -117,8 +116,7 @@ export const SAVED_NAMES = {
 
   "tako.pinnedCircles": { own: "an older sidebar's switch, only read since no page offers it" },
   "tako.universalPins": { own: "an older sidebar's switch, only read since no page offers it" },
-  "tako-installed": { own: "an older app's mark, read to tell a new install" },
-  "tako-show-threads": { own: "an older app's switch, read to tell a new install" },
+  "tako-show-threads": { own: "an older app's switch, only carried in backups" },
   "tako.sidebarToolsLayout": { own: "an older app's switch, only carried in backups" },
   "tako-analytics-opt-out": { own: "an older app's switch, only carried in backups" },
 } as const satisfies Record<string, "the person's choice" | { own: string }>;

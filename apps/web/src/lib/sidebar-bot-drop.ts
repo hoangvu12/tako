@@ -1,26 +1,14 @@
-export const BOT_ROW_DRAG_TYPE = "application/x-tako-sidebar-bot";
-
-export type BotDropPlace = "before" | "after" | "group";
-
 export type BotLists = ReadonlyMap<string, readonly string[]>;
 
 export type BotDrop =
-  | { kind: "row"; botId: string; place: BotDropPlace }
+  | { kind: "row"; botId: string; place: "before" | "after" }
   | { kind: "end"; list: string };
 
-export type BotMove =
-  | { kind: "move"; section: string; order: string[] }
-  | { kind: "group"; botIds: [string, string] };
+export type BotMove = { section: string; order: string[] };
 
 export function botListOf(lists: BotLists, botId: string): string | undefined {
   for (const [list, ids] of lists) if (ids.includes(botId)) return list;
   return undefined;
-}
-
-export function sameBotDrop(a: BotDrop | null, b: BotDrop | null): boolean {
-  if (!a || !b) return a === b;
-  if (a.kind === "row") return b.kind === "row" && a.botId === b.botId && a.place === b.place;
-  return b.kind === "end" && a.list === b.list;
 }
 
 function placed(lists: BotLists, botId: string, from: string, to: string, at: (others: string[]) => number): BotMove | null {
@@ -28,7 +16,7 @@ function placed(lists: BotLists, botId: string, from: string, to: string, at: (o
   const order = current.filter((id) => id !== botId);
   order.splice(at(order), 0, botId);
   if (from === to && order.every((id, index) => id === current[index])) return null;
-  return { kind: "move", section: to, order };
+  return { section: to, order };
 }
 
 export function planBotDrop(lists: BotLists, botId: string, drop: BotDrop): BotMove | null {
@@ -37,7 +25,6 @@ export function planBotDrop(lists: BotLists, botId: string, drop: BotDrop): BotM
   if (drop.kind === "end") return lists.has(drop.list) ? placed(lists, botId, from, drop.list, (others) => others.length) : null;
   const to = botListOf(lists, drop.botId);
   if (drop.botId === botId || to === undefined) return null;
-  if (drop.place === "group") return to === "" ? { kind: "group", botIds: [drop.botId, botId] } : null;
   return placed(lists, botId, from, to, (others) => others.indexOf(drop.botId) + (drop.place === "after" ? 1 : 0));
 }
 
