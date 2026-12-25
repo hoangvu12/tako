@@ -85,7 +85,7 @@ export async function launchLinkedServers(hosts: string[], options: { readyMs?: 
   const before = ENV_KEYS.map((key) => process.env[key]);
   process.env.DUSK_TAILSCALE_CLI = cli;
   process.env.DUSK_LINK_PORT = String(linkPort);
-  const started = await Promise.allSettled(roots.map((dataDirRoot) => launchRestartableServer({ dataDirRoot, pathFirst: options.pathFirst, scripted: options.scripted, env: options.env, instances: options.instances })));
+  const started = await Promise.allSettled(roots.map((dataDirRoot) => launchRestartableServer({ dataDirRoot, pathFirst: options.pathFirst, scripted: options.scripted, env: { DUSK_TEST_TAILNET_IN_PROCESS: "1", ...options.env }, instances: options.instances })));
   const close = async () => {
     await Promise.all(started.map((outcome) => (outcome.status === "fulfilled" ? outcome.value.close() : undefined)));
     await Promise.all(wires.map((wire) => wire.close()));
