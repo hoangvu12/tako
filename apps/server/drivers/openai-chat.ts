@@ -104,7 +104,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
   const listeners = new Set<RuntimeEventListener>();
   const active = new Map<string, ActiveChatTurn & {
     approval: ReturnType<typeof createChatToolApproval>;
-    /** Mid-turn input parked by adapter.steer, spliced in at the next round, never mid-tool-batch. */
     asides: Array<{ text: string; aside?: SteerAside }>;
   }>();
   const reasoningReplayRejected = new Set<string>(), routes = createModelRoutes(options.apiUrl);
@@ -120,7 +119,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     return reply;
   };
   const delivered = new Map<string, DeliveredUserMessage[]>(), carried = sharedCarriedWork(carriedWorkFile());
-  /** Not cleared on `sessionReset`: with no cursor the harness sends it on nearly every turn. */
   const sessionGrants = new Map<string, Set<string>>();
 
   const emit = (event: RuntimeEvent) => {
@@ -368,7 +366,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         }), tools, onUsage, effort, session);
         return withoutTools ? { ...completion, withoutTools: true } : completion;
       } catch (error) {
-        // a refused tool list ran nothing, so the same request goes again in a form the provider takes
         const change = tools.length && !replied && !signal?.aborted ? adaptToolWire(error, wireOf(model), messages, drops) : null;
         if (change) {
           console.warn(`${options.driverKind}: ${model} ${change}`);
@@ -382,7 +379,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     }
   };
 
-  // models that refused a picture, per run: the next run asks again (a provider's refusal can be passing, a model can gain sight)
   const imagesRefused = new WeakMap<SendTurnInput, Set<string>>();
   const seesImages = (turn: SendTurnInput) => {
     const model = turn.model || options.models().default;
@@ -501,7 +497,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       let toolFailed = false;
       let correctiveRounds = 0;
       const correctiveMax = options.localModel ? Math.max(turn.toolErrorCorrectiveRounds ?? 0, CORRECTIVE_ROUNDS) : turn.toolErrorCorrectiveRounds ?? CORRECTIVE_ROUNDS;
-      // a text-only answer after a failed tool that does not say what failed, while rounds to fix it remain: it is not shown; the next answer is
       const correcting = (done: Completion) => !done.toolCalls.length && mayCorrect() && !ownsUp(done.text);
       const mayCorrect = () => toolFailed && !denials.length && !turnEntry.ending && correctiveRounds < correctiveMax;
       let workFailed = false;
@@ -538,7 +533,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         }
         for (let round = 0; round < MAX_CHAT_ROUNDS; round++) {
           abort.signal.throwIfAborted();
-            // Between rounds, never inside a tool batch.
           const taken = turnEntry.asides.splice(0);
           for (const { aside } of taken) aside?.cancel();
           unread = taken.map(({ text }) => text);
@@ -576,7 +570,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
               };
               completion = await (carrier ? carrier.complete({ messages, model: carrier.model, signal: abort.signal, tools: tools.definitions, effort: turn.effort, onDelta, session: gatewaySession })
                 : complete(messages, model, true, abort.signal, onDelta, tools.definitions, undefined, turn.effort, gatewaySession));
-              // A reply cut off at the token limit may be a call cut short; running half of one is worse than saying so.
               const written = holdback && !completion.toolCalls.length && completion.finishReason !== "length" ? textToolCalls(completion.text, tools.definitions) : null;
               const leaked = written || completion.toolCalls.length ? false : tools.definitions.length > 0 && leakedToolSyntax(completion.text) ? "call" : leakedReasoning(completion.text) ? "reasoning" : false;
               if (leaked && askedAgain) throw noReplyError(leaked === "call" ? "tool_call_malformed" : "reasoning_leak");
@@ -609,15 +602,12 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                 for (const message of messages) delete message.reasoning_content;
                 continue;
               }
-              // A model that takes no pictures refused the request before running anything: it goes again in words, with a
-              // note in place of each picture, and this model gets none for the rest of this run.
               if (!streamed && !abort.signal.aborted && engineRefusedImage(error.message) && carriesImages(messages)) {
                 imagesRefused.set(turn, (imagesRefused.get(turn) ?? new Set<string>()).add(carrier?.model ?? model));
                 retainImages.release(dropImages(messages, request));
                 console.warn(`${options.driverKind}: ${carrier?.model ?? model} takes no images; resending in words`);
                 continue;
               }
-              // A provider refuses an oversized request before running anything, so one smaller copy may go again.
               if (error instanceof RequestTooLargeError && !abort.signal.aborted) {
                 const resend = resized ? null : smallerResend(messages, request, error.bytes);
                 native("out", { refused: "request_too_large", bytes: error.bytes, ...(resend ? { before: resend.before, after: resend.after } : {}) });
@@ -628,7 +618,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                 emit({ ...base(turn.threadId, turnId), type: "turn.retrying", attempt: 1, delayMs: 0, reason: "request_too_large" });
                 continue;
               }
-              // A refused tool call ran nothing, so the request goes again, but not once answer text streamed.
               if (error instanceof RejectedToolCallError) {
                 native("in", { refused: "tool_use_failed", attempt: attempt + 1, error: error.refusal });
                 if (!answerStreamed && !abort.signal.aborted && attempt < RETRY_MAX_ATTEMPTS - 1) {
@@ -637,7 +626,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                 }
                 if (!abort.signal.aborted) throw new ChatProtocolError(refusedToolCallFailure(error, seenCalls.size > 0), "tool_call_refused");
               }
-              // The failed request ran nothing: the calls this turn already handled ride in `messages` and never run again.
               if (options.resolveModel && !carrier && !modelChecked && !streamed && !abort.signal.aborted && !(error instanceof ChatProtocolError) && namesUnknownModel(error)) {
                 modelChecked = true;
                 const found = await options.resolveModel(model).catch(() => null);
@@ -669,11 +657,9 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             usage.output += completion.usage.output;
             hasUsage = true;
             const contextWindow = options.models().options.find((entry) => entry.id === model)?.contextWindow;
-            // Accounting sums the turn; context occupancy is the latest round only.
             emit({ ...base(turn.threadId, turnId), type: "thread.token-usage.updated", ...usage,
               contextTokens: completion.usage.input + completion.usage.output, ...(contextWindow ? { contextWindow } : {}) });
           }
-          // Reasoning on a tool-call round belongs to the protocol, not a final reply.
           const reply = completion.text.trim() ? completion.text : completion.toolCalls.length || unreadable ? "" : completion.reasoning;
           const fresh = correcting(completion) ? "" : withoutRepeats(reply, said);
           if (fresh.trim()) { said.push(fresh); emit({ ...base(turn.threadId, turnId), type: "item.completed", itemType: "assistant_text", text: safeText(fresh) }); } for (const data of completion.images ?? []) emit({ ...base(turn.threadId, turnId), type: "item.completed", itemType: "assistant_image", data });
@@ -688,7 +674,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             const unfinished = completion.images?.length ? null : unfinishedReply(reply, completion.finishReason);
             if (unfinished) throw unfinished;
             if (toolFailed) {
-              // A person's "no" is never answered with another attempt; a failure may first get the configured corrective rounds.
               if (correcting(completion)) {
                 correctiveRounds += 1;
                 messages.push(assistantReply(carrier?.model ?? model, completion, reply), { role: "user", content: CORRECTIVE_ROUND });
@@ -704,7 +689,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             ok = true;
             break;
           }
-          // Validate IDs for the entire batch before executing any of its calls.
           for (const call of completion.toolCalls) {
             if (seenCalls.has(call.id)) throw new ChatProtocolError("provider reused a tool-call ID; refusing to repeat an operation", "reused_call_id");
             seenCalls.add(call.id);
@@ -736,7 +720,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
               const inputPreview = preview(args);
               if (call.function.name === ASK_USER_TOOL) {
                 if (!questionAllowed || !allowsTool(scope, { kind: "native", name: ASK_USER_TOOL })) throw new Error("Tool selection excludes this tool");
-                // A question goes before the gate: Full would auto-run an unanswered ask, Ask would show Allow/Deny.
                 const questions = parseAskQuestions(args);
                 abort.signal.throwIfAborted();
                 emit({ ...base(turn.threadId, turnId), type: "item.started", itemType: "tool", itemId: call.id,
@@ -762,7 +745,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                 session.validate(call.function.name, args);
                 const shown = session.view(call.function.name, args as Record<string, unknown>); title = shown.title;
                 const shownPreview = preview(shown.input);
-                // This runtime has no provider reviewer, so Full access is honoured here.
                 const full = (turn.approvalModeNow?.() ?? turn.approvalMode) === "full";
                 const floored = approval.floored({ full, threadId: turn.threadId, botId: turn.botId, shown, summary: shownPreview });
                 const allowed = !floored && (full || !shown.ask
@@ -833,7 +815,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           }
         }
         if (!ok) {
-          // out of steps: one more request, tools refused in words, so the turn still ends on an answer
           messages.push({ role: "user", content: STEP_LIMIT_NOTE });
           native("out", options.nativeLog.outgoing(turn, messages, model, tools.definitions));
           let answer = "", why = "";

@@ -139,7 +139,6 @@ export class ClaudeLoginController {
       flow.startupTimer.unref();
       flow.expiryTimer.unref();
       this.flow = flow;
-      // Never replace a working login because the button was clicked twice.
       void this.signedIn(env).then((already) => {
         if (flow.status.phase !== "waiting") return;
         if (already) {
@@ -224,7 +223,6 @@ export class ClaudeLoginController {
     this.flow = null;
   }
 
-  /** A sign-in in progress is never pulled away underneath the browser completing it. */
   async signOut(): Promise<void> {
     const run = this.signOutNow();
     this.signingOut = run;

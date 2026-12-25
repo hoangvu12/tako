@@ -20,8 +20,6 @@ function floorCommandLine(command: unknown): string | undefined {
   return command.map((word: string) => BARE_WORD.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`).join(" ");
 }
 
-/** A shell request's event fields: the exact-command descriptor, which needs a known cwd, and the raw command line
- * the safety floor reads, which does not. */
 export function shellRequest(command: unknown, cwd: unknown): { command: ReturnType<typeof permissionCommand>; commandLine: string | undefined } {
   return { command: permissionCommand(command, cwd), commandLine: floorCommandLine(command) };
 }

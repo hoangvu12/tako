@@ -1,4 +1,3 @@
-// read_pages: web pages as readable text, for a conversation whose engine has no fetch of its own. Free, read-only.
 import { readPage, type PageRead } from "../page-reader.ts";
 import type { ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
@@ -23,7 +22,6 @@ export const READ_PAGES_DEFINITION = {
 
 type Reader = (url: string) => Promise<PageRead>;
 
-/** A refusal is about this reader only: a page on the computer Tako runs on is still reachable from a job there. */
 const LOCAL_PAGE_ROUTE = "This reader opens only public pages, but a page on this computer is still yours to check: a background job (background_job) runs on this computer and can read it on a schedule, and so can your shell or browser when you have them. Only a page on another machine of theirs needs that machine under Works on.";
 
 function onThisComputer(raw: string): boolean {

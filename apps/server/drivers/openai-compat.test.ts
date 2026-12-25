@@ -752,7 +752,6 @@ describe("OpenAICompatDriver", () => {
       { role: "user" as const, text: "u25-sentinel-first-message" },
       { role: "assistant" as const, text: "u25-sentinel-first-reply" },
     ];
-    // Mirrors apps/server/index.ts: buildTurnContext inlines the transcript only for drivers that do not replay natively.
     const { turnText } = buildTurnContext({
       text: "second message",
       transcript,
@@ -842,7 +841,6 @@ describe("OpenAICompatDriver", () => {
 
   describe("replays what each earlier user message actually carried", () => {
     const NOTE = "Context from Tako updated since this conversation started; it replaces any earlier copy:\n\n";
-    // index.ts stamps the turn text (clock, recall) but stores only what the person typed.
     const clock = (minute: string) => `Current time when this message was sent: Friday, 2026-10-09 18:${minute} UTC (UTC+00:00).\n\n`;
 
     const fixture = async () => {
@@ -1058,7 +1056,6 @@ describe("OpenAICompatDriver", () => {
       displayName: "Lookalike host",
       enabled: true,
       config: {
-          // Not openrouter.ai: a lookalike domain or path segment must not match.
         url: "https://notopenrouter.ai/api/v1",
         apiKeyEnv: "TEST_KEY",
         provider: "fireworks",

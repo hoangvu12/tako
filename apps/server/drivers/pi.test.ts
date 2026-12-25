@@ -269,7 +269,6 @@ describe("PiDriver catalog (fake CLI)", () => {
       { id: "ollama-cloud/glm-5.2", label: "glm-5.2", custom: true, provider: "ollama-cloud" },
       { id: "openai/gpt-4o", label: "gpt-4o", custom: true, provider: "openai" },
     ]);
-    // no ~/.pi/agent/settings.json in the throwaway home → first option wins
     expect(catalog.default).toBe("ollama-cloud/glm-5.2");
   });
 
@@ -593,7 +592,6 @@ describe("PiDriver turns (fake CLI)", () => {
     const dir = mkdtempSync(join(tmpdir(), "tako-pi-compaction-"));
     const dump = join(dir, "dump.jsonl");
     await create("compaction", { FAKE_PI_DUMP: dump });
-    // Receipts are keyed by thread and session file, so a unique thread keeps the run hermetic.
     const threadId = "t-pi-compaction-" + randomUUID();
     const prompts = () =>
       readFileSync(dump, "utf8").split("\n").filter(Boolean)
@@ -1065,7 +1063,6 @@ describe("PiDriver turns (fake CLI)", () => {
     const outcome = new Promise<string>((resolve) => {
       unsubscribe = instance.adapter.onEvent((event) => {
         if (event.type !== "request.opened" || !event.requestId) return;
-        // Like the harness's auto-approve listener, which emit() invokes synchronously.
         void instance.adapter
           .respondToRequest(event.threadId, event.requestId, { behavior: "allow" })
           .then(resolve);

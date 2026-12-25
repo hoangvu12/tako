@@ -1,4 +1,3 @@
-// xAI API driver over the OpenAI chat-completions contract, with the shared retry policy.
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
 import { requireHttpsOrThisNetwork } from "./openai-compat.ts";

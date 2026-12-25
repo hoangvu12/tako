@@ -393,7 +393,6 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       }
 
       // The MCP config carries credentials: a 0600 temp file removed at settle, never argv.
-      // Written on every turn: the extension also carries ask_user.
       const mcpServers = buildMcpServers(turn);
       const askUser = toolScope === undefined || allowsTool(toolScope, { kind: "native", name: ASK_USER_TOOL });
       const mcpTempDir = mkdtempSync(join(tmpdir(), "tako-pi-mcp-"));
@@ -411,7 +410,6 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       const onlyBotSkills = ["--no-skills", ...skillFolders.flatMap((folder) => ["--skill", folder])];
       const childArgs = [...(threadId.startsWith(HIDDEN_TURN_PREFIX) ? PI_UNSAVED_ARGS : PI_ARGS), ...(turn.ownEngineSetup ? [] : onlyBotSkills), "-e", SPAWNED_PROXIES.piMcpExtension];
 
-      // spawnCli can throw synchronously, before settle() could remove the credential file.
       const child = (() => {
         try {
           return spawnCli(config.cli, childArgs, {
@@ -436,7 +434,6 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       let nativeCompacted = false;
       let compactionEnded = false;
       const responseWaiters = new Map<string, { resolve: (data: unknown) => void; reject: (err: Error) => void; timer?: NodeJS.Timeout }>();
-      // Steers correlate by a unique id, so concurrent steers never share or overwrite a waiter.
       let steerSeq = 0;
       const rejectWaiters = (err: Error) => {
         for (const waiter of responseWaiters.values()) {
@@ -620,7 +617,6 @@ export const PiDriver: ProviderDriver<PiConfig> = {
                 : undefined;
               const choices = question?.options.length ? question.options.map((option) => option.label) : undefined;
               let timer: ReturnType<typeof setTimeout> | undefined;
-              // Register BEFORE emitting: the harness may auto-approve inside its synchronous request.opened listener.
               pending.set(reqId, (decision) => {
                 if (timer) {
                   clearTimeout(timer);

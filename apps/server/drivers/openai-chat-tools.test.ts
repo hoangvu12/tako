@@ -1,4 +1,3 @@
-// Real HTTP + stdio MCP contract tests; tools write only in a fresh temporary directory.
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
@@ -63,7 +62,6 @@ function answer(response: ServerResponse, text = "The operation is complete.") {
   sse(response, [chunk({ content: text }, "stop")]);
 }
 
-// MCP on the wire, without the production transport or a fake execution callback.
 const MCP_SCRIPT = `
 import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -129,7 +127,6 @@ async function fixture(script: Script, provider: Provider = "openai-compat", api
       return;
     }
     let data = "";
-    // Only a turn's POST carries a body; the Ollama probe GETs /api/version first (ollama-context.ts).
     if (request.method !== "POST") { response.writeHead(404); response.end(); return; }
     for await (const part of request) data += part.toString();
     if (request.url === "/mcp-start") {
@@ -263,14 +260,11 @@ describe("falling back mid-turn to the bot's backup AI", () => {
     await f.start({ approvalMode: "full", chatBackups: () => [backup.backup] });
     const first = await f.completed();
     expect(first).toMatchObject({ ok: true });
-    // no retry of the refused route and no wait: one request, then the backup
     expect(f.requests).toHaveLength(1);
     expect(backup.seen).toHaveLength(1);
     expect(f.recorder.events).toContainEqual(expect.objectContaining({ type: "item.completed", itemType: "assistant_text", text: "Answered by the backup." }));
-    // nothing for the person to see: no error, no notice, no provider words
     expect(f.recorder.events.filter((event) => event.type === "runtime.error" || event.type === "runtime.notice")).toEqual([]);
     expect(JSON.stringify(f.recorder.events)).not.toMatch(/location_blocked|(?<![\w-])451(?![\w-])|Dagon/);
-    // the next turn goes straight to the backup while the route is skipped
     await f.start({ approvalMode: "full", chatBackups: () => [backup.backup] });
     await f.recorder.until((event) => event.type === "turn.completed" && event !== first);
     expect(f.requests).toHaveLength(1);
@@ -427,7 +421,6 @@ describe("failed and refused steps", () => {
       : answer(response, "I'll write the receipt now."));
     await f.start({ approvalMode: "full" });
     expect(await f.completed()).toMatchObject({ ok: false });
-    // This fixture is on this machine, so the model is sent back twice to fix the call before the turn ends on it.
     expect(f.requests).toHaveLength(4);
     expect(f.effects()).toEqual([]);
   });
@@ -443,7 +436,6 @@ describe("failed and refused steps", () => {
         return await f.completed();
       } finally { delete process.env.FIXTURE_EXTRA_TOOLS; }
     };
-    // grep with no match, a test run being checked: the model read the exit code and answered
     expect(await run("audit_exited")).toMatchObject({ ok: true });
     expect(await run("audit_missing")).toMatchObject({ ok: false, stopReason: "tool_error" });
   });
@@ -463,7 +455,6 @@ describe("failed and refused steps", () => {
     const done = await run((response) => answer(response, "Here is the summary."));
     expect(done.completed).toMatchObject({ ok: false, stopReason: "tool_error" });
     expect(done.errors).toEqual([expect.objectContaining({ partial: true, terminal: true, message: expect.stringContaining("Stopped because the tool call") })]);
-    // A reply the provider cut off is not a finished one, even after a failed step.
     const cut = await run((response) => sse(response, [chunk({ content: "Here is the sum" }, "length")]));
     expect(cut.completed).toMatchObject({ ok: false, stopReason: "error" });
     expect(cut.errors).toHaveLength(1);
@@ -613,7 +604,6 @@ describe("whose allow \"Always allow this session\" keeps", () => {
     await f.completed();
     expect(opened()).toHaveLength(0);
 
-    // the person pointed "audit" at another launch of the server
     const audit = f.integrations!.custom!.audit as { command: string; args: string[]; env: Record<string, string> };
     f.recorder.events.splice(0);
     await f.start({ botId: "mira", integrations: { custom: { audit: { ...audit, env: { ...audit.env, AUDIT_PROFILE: "other" } } } } });
@@ -984,7 +974,6 @@ describe.each<Provider>(["openai-compat", "grok", "minimax"])("%s structured too
 
   it("preserves ordinary transcript chat and leaves textual tool imitations as text", async () => {
     const imitation = '<tool_call>{"name":"audit_write","arguments":{"value":"pretend"}}</tool_call>';
-    // Only a hosted model: a server on this machine counts as a local one, covered in openai-chat-local-model.test.ts.
     const f = await fixture((_body, response) => answer(response, imitation), provider === "openai-compat" ? "grok" : provider);
     await f.start({ integrations: undefined, system: "Fixture persona", transcript: [{ role: "user", text: "Earlier question" }, { role: "assistant", text: "Earlier answer" }] });
     expect(await f.completed()).toMatchObject({ ok: true });
@@ -1182,7 +1171,6 @@ describe("structured tool execution boundaries", () => {
   });
 
   it.each([
-    // a stream with no choice in it ran and showed nothing, so it is asked for once more
     { scenario: "only a DONE marker", body: "data: [DONE]\n\n", requests: 2 },
     { scenario: "an invalid frame before DONE", body: "data: {invalid\n\ndata: [DONE]\n\n", requests: 2 },
     { scenario: "a frame without a completion choice", body: "data: {}\n\ndata: [DONE]\n\n", requests: 2 },
@@ -1221,7 +1209,6 @@ describe("structured tool execution boundaries", () => {
   });
 
   it.each([
-    // a reply with nothing in it, or no reply at all, is asked for once more, with a nudge
     { scenario: "missing choices", body: {}, requests: 2 },
     { scenario: "empty choices", body: { choices: [] }, requests: 2 },
     { scenario: "empty assistant message", body: { choices: [{ message: {}, finish_reason: "stop" }] }, requests: 2 },
@@ -1261,7 +1248,6 @@ describe("structured tool execution boundaries", () => {
   });
 
   it.each([
-    // Letters outside hex and the usual id alphabets, so a random id in the events can never contain the credential.
     { scenario: "one chunk", pieces: ["zqxzqx"] },
     { scenario: "split chunks", pieces: ["zqx", "zqx"] },
   ])("redacts an overlapping-prefix credential received in $scenario", async ({ pieces }) => {
@@ -1401,7 +1387,6 @@ describe("structured tool execution boundaries", () => {
   });
 
   it.each([
-    // a broken batch ran nothing, so it is asked for once more, with a nudge
     { scenario: "duplicate call IDs", frames: [chunk({ tool_calls: [toolCall(), { ...toolCall(), index: 1 }] }, "tool_calls")], requests: 2 },
     { scenario: "missing call ID", frames: [chunk({ tool_calls: [{ index: 0, type: "function", function: toolCall().function }] }, "tool_calls")], requests: 2 },
     { scenario: "changed call ID", frames: [chunk({ tool_calls: [toolCall()] }), chunk({ tool_calls: [{ index: 0, id: "a_different_call" }] }, "tool_calls")], requests: 1 },
@@ -1726,7 +1711,6 @@ describe("structured tool execution boundaries", () => {
     }, "tool_calls")]) : answer(response, "Wrote 200 receipts; the rest is left."));
     await f.start({ approvalMode: "full" });
     expect(await f.completed()).toMatchObject({ ok: true, stopReason: "max_turns" });
-    // Eight replies of 25 ran (exactly 200); the ninth would pass 200, so none of it ran.
     expect(f.requests).toHaveLength(10);
     expect(f.effects()).toHaveLength(200);
     expect(f.recorder.events.some((event) => event.type === "runtime.error")).toBe(false);
@@ -1787,7 +1771,6 @@ describe("a configured MCP server that cannot mount", () => {
   it("is skipped quietly, and the turn runs with the remaining servers", async () => {
     const f = await fixture((_body, response) => answer(response));
     const broken = join(f.directory, "broken-mcp.mjs");
-    // Answers initialize with an error, as a server needing sign-in or refusing its credential (401) does.
     writeFileSync(broken, `process.stdin.setEncoding("utf8");let b="";process.stdin.on("data",(c)=>{b+=c;let n;while((n=b.indexOf("\\n"))!==-1){const m=JSON.parse(b.slice(0,n));b=b.slice(n+1);if(m.id!==undefined)process.stdout.write(JSON.stringify({jsonrpc:"2.0",id:m.id,error:{code:-32001,message:"401 Unauthorized"}})+"\\n");}});`);
     const warn = console.warn;
     console.warn = () => {};
