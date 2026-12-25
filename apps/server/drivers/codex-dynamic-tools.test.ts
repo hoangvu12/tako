@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { codexDynamicToolReply, codexStatusThreadParams } from "./codex-status-tool.ts";
+import { codexDynamicToolReply, codexDynamicToolParams } from "./codex-dynamic-tools.ts";
 
-describe("codex set_status dynamic tool", () => {
+describe("codex dynamic tools", () => {
   it("is loaded up front on a Codex that takes dynamic tools, and left out on an older or unknown one", () => {
-    expect(codexStatusThreadParams("0.167.0").dynamicTools).toContainEqual(
+    expect(codexDynamicToolParams("0.167.0").dynamicTools).toContainEqual(
       expect.objectContaining({ type: "function", name: "set_status", deferLoading: false, inputSchema: expect.objectContaining({ required: ["status"] }) }),
     );
-    expect(codexStatusThreadParams("0.167.0").dynamicTools).toContainEqual(expect.objectContaining({ name: "send_message", deferLoading: false, inputSchema: expect.objectContaining({ required: ["end_turn"] }) }));
-    expect(codexStatusThreadParams("0.170.2").dynamicTools).toHaveLength(2);
-    expect(codexStatusThreadParams("0.166.9")).toEqual({});
-    expect(codexStatusThreadParams(null)).toEqual({});
+    expect(codexDynamicToolParams("0.167.0").dynamicTools).toContainEqual(expect.objectContaining({ name: "send_message", deferLoading: false, inputSchema: expect.objectContaining({ required: ["end_turn"] }) }));
+    expect(codexDynamicToolParams("0.170.2").dynamicTools).toContainEqual(expect.objectContaining({ name: "react", deferLoading: false, inputSchema: expect.objectContaining({ required: ["emoji"] }) }));
+    expect(codexDynamicToolParams("0.166.9")).toEqual({});
+    expect(codexDynamicToolParams(null)).toEqual({});
   });
 
-  it("answers set_status, tells send_message what the chat did with its message, and refuses any other dynamic tool", async () => {
+  it("answers set_status, tells send_message and react what the chat did with them, and refuses any other dynamic tool", async () => {
     const posted: unknown[] = [];
     const home = (answer: Record<string, unknown>) => ({
       apiResponse: async (path: string, init?: { body?: unknown }) => { posted.push([path, JSON.parse(String(init?.body))]); return { ok: true, status: 200, body: answer }; },
@@ -25,6 +25,9 @@ describe("codex set_status dynamic tool", () => {
     expect(posted).toEqual([["/api/internal/send-message", { text: "Done.", end_turn: true }]]);
     expect(await codexDynamicToolReply({ tool: "send_message", arguments: { text: "Done.", end_turn: false } }, home({ text: "Not sent: the person stopped this turn.", isError: true })))
       .toEqual({ result: { contentItems: [{ type: "inputText", text: "Not sent: the person stopped this turn." }], success: false } });
+    expect(await codexDynamicToolReply({ tool: "react", arguments: { emoji: "❤️", end_turn: true } }, home({ text: "Reacted ❤️ to the person's message." })))
+      .toEqual({ result: { contentItems: [{ type: "inputText", text: "Reacted ❤️ to the person's message." }], success: true } });
+    expect(posted.at(-1)).toEqual(["/api/internal/react", { emoji: "❤️" }]);
     expect(await codexDynamicToolReply({ tool: "run_anything" }, home({}))).toMatchObject({ error: { code: -32601 } });
     expect(await codexDynamicToolReply({ tool: "set_status", namespace: "other" }, home({}))).toMatchObject({ error: { code: -32601 } });
   });
