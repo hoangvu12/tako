@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { NATIVE_DIR } from "../config.ts";
 import { redactSecrets } from "../redact.ts";
 import { HIDDEN_TURN_PREFIX } from "./hidden-turn-text.ts";
-import { capThreadLog, currentThreadLogCap } from "../thread-log-rotation.ts";
 
 const INLINE_DATA_CHARS = 1024;
 const DATA_URL = /^data:[^,;]{0,100};base64,/;
@@ -90,10 +89,8 @@ export function appendNative(threadId: string, entry: { dir: "in" | "out"; sourc
 export function flushNativeLog(threadId: string): void {
   const lines = take(threadId);
   if (!lines) return;
-  const file = join(NATIVE_DIR, `${threadId}.ndjson`);
   try {
-    appendFileSync(file, lines.join(""), { mode: 0o600 });
-    capThreadLog(file, currentThreadLogCap());
+    appendFileSync(join(NATIVE_DIR, `${threadId}.ndjson`), lines.join(""), { mode: 0o600 });
   } catch {}
 }
 

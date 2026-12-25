@@ -3,6 +3,7 @@
 // answers, not before it listens, and the logs' sweep then runs once a day.
 import { cleanupStaleAttachmentPartials } from "../attachments.ts";
 import type { BotRecord } from "../store.ts";
+import { trimThreadLogs } from "../thread-log-rotation.ts";
 import { sweepThreadEventLogs } from "../thread-retention.ts";
 
 export const THREAD_LOG_RETENTION_SWEEP_MS = 24 * 60 * 60 * 1000;
@@ -10,6 +11,7 @@ export const THREAD_LOG_RETENTION_SWEEP_MS = 24 * 60 * 60 * 1000;
 export interface StartUpkeepDeps {
   bots: () => ReadonlyArray<Pick<BotRecord, "id" | "tasks">>;
   retentionDays: () => number | null;
+  maxLogBytes: () => number | null;
   busy: (botId: string, threadId: string) => boolean;
   openDirectHandoff: (threadId: string) => boolean;
   cleanupPartials?: () => number;
@@ -33,6 +35,13 @@ export function startUpkeep(deps: StartUpkeepDeps): void {
     const swept = (deps.sweepLogs ?? sweepThreadEventLogs)(candidates, retentionDays);
     if (swept > 0) console.log(`[retention] removed event logs for ${swept} idle thread(s) past ${retentionDays} day(s)`);
   };
+  const trimLogsNow = async () => {
+    const maxBytes = deps.maxLogBytes();
+    if (maxBytes === null) return;
+    const threads = deps.bots().flatMap((bot) => (bot.tasks ?? []).map(({ threadId }) => ({ threadId, busy: () => deps.busy(bot.id, threadId) })));
+    const trimmed = await trimThreadLogs(threads, maxBytes);
+    if (trimmed > 0) console.log(`[retention] trimmed ${trimmed} thread log(s) over ${maxBytes} bytes to their newest part`);
+  };
   setImmediate(() => {
     try {
       const reclaimed = (deps.cleanupPartials ?? cleanupStaleAttachmentPartials)();
@@ -45,6 +54,10 @@ export function startUpkeep(deps: StartUpkeepDeps): void {
     } catch (error) {
       console.warn(`thread event log retention sweep failed: ${reason(error)}`);
     }
+    void trimLogsNow();
   });
-  setInterval(sweepLogsNow, THREAD_LOG_RETENTION_SWEEP_MS).unref();
+  setInterval(() => {
+    sweepLogsNow();
+    void trimLogsNow();
+  }, THREAD_LOG_RETENTION_SWEEP_MS).unref();
 }
