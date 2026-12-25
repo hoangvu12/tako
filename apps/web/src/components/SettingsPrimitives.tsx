@@ -62,24 +62,12 @@ export function Switch({
   );
 }
 
-export function Card({
-  title,
-  subtitle,
-  children,
-}: {
-  title?: string;
-  subtitle?: string;
-  children?: React.ReactNode;
-}) {
+export function Card({ subtitle }: { subtitle: string }) {
   return (
-    <div data-card="" className="rounded-xl bg-card p-4 max-md:rounded-2xl in-data-[settings-look=simple]:flex in-data-[settings-look=simple]:flex-col in-data-[settings-look=simple]:gap-2.5 in-data-[settings-look=simple]:rounded-none in-data-[settings-look=simple]:bg-transparent in-data-[settings-look=simple]:p-0">
-      {title && <div className="text-[16px] font-semibold text-ink in-data-[settings-look=simple]:px-3 in-data-[settings-look=simple]:text-[13px] in-data-[settings-look=simple]:leading-[18px] in-data-[settings-look=simple]:font-normal in-data-[settings-look=simple]:tracking-[0.015em] in-data-[settings-look=simple]:text-ink-secondary">{title}</div>}
-      {(subtitle || children) && (
-        <div className={cn(title && (subtitle ? "mt-0.5" : "mt-4"), "in-data-[settings-look=simple]:mt-0", "in-data-[settings-look=simple]:rounded-[12px] in-data-[settings-look=simple]:border-[0.5px] in-data-[settings-look=simple]:border-transparent in-data-[settings-look=simple]:bg-composer in-data-[settings-look=simple]:px-3 in-data-[settings-look=simple]:py-2.5")}>
-          {subtitle && <div className="text-[13px] leading-relaxed text-ink-secondary in-data-[settings-look=simple]:leading-[18px] in-data-[settings-look=simple]:tracking-[-0.08px]">{subtitle}</div>}
-          {children && <div className={subtitle ? "mt-4 in-data-[settings-look=simple]:mt-3" : undefined}>{children}</div>}
-        </div>
-      )}
+    <div data-card="" className="flex flex-col gap-2.5">
+      <div className="rounded-[12px] border-[0.5px] border-transparent bg-composer px-3 py-2.5">
+        <div className="text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary">{subtitle}</div>
+      </div>
     </div>
   );
 }

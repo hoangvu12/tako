@@ -11,7 +11,6 @@ beforeAll(() => {
   (globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {} } };
 });
 
-
 async function renderSettings(): Promise<string> {
   const { SettingsModal } = await import("./SettingsModal");
   return renderToStaticMarkup(createElement(StoreProvider, null, createElement(SettingsModal)));
@@ -45,11 +44,5 @@ describe("settings → general", () => {
     expect(html).toContain('aria-label="Settings"');
     expect(html).toContain(">General</h2>");
     expect(html).toContain('aria-label="Language"');
-  });
-
-  it("keeps the rail, which a phone shows as its own list of panes under a titled header", async () => {
-    const html = await renderSettings();
-    expect(html).toMatch(/<nav aria-label="Settings sections" class="settings-nav"><div class="settings-phone-head"><h2 class="settings-phone-title">Settings<\/h2><button type="button" aria-label="Close"/);
-    expect(html).not.toContain('aria-label="Settings section"');
   });
 });

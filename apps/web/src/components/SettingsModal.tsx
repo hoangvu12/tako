@@ -11,7 +11,6 @@ import { MotionDiv, useMotionReduced } from "./ui/SheetMotion";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { phoneAppEnabled } from "@/lib/feature-flags";
 import { AdminOnly } from "./AdminOnly";
-import { KeysPage } from "./keys/KeysPage";
 import { useKeyFocus } from "./keys/key-focus";
 import { companionBridge } from "@/lib/companion-bridge";
 import { CompanionSection } from "./CompanionSection";
@@ -22,11 +21,11 @@ import { SIMPLE_BUTTONS } from "./SettingsPrimitives";
 import { PaneHeader, PanelSections, SubPageContext, WipeStack, type SubPage } from "./ListRows";
 import {
   AdvancedIndex, AdvancedPageView, ComputerPane, GeneralPane, ModelsPane, TextingPane, UpdatesPane, UsagePane, VaultPane,
-  advancedTitle, type AdvancedPage, type RemoteAccessCards,
+  advancedTitle, type RemoteAccessCards,
 } from "./SettingsPanes";
 import { PAGE_OPENED_BY_SECTION } from "../../../../packages/shared/app-places";
 import { MarkedLabelContext } from "./settings-spot";
-import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, useBotTarget, type SettingsPane } from "@/lib/open-settings";
+import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, useBotTarget, type AdvancedPage, type SettingsPane } from "@/lib/open-settings";
 import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "./LoginsSettings";
 import { VoiceInputSettings } from "./VoiceInputSettings";
@@ -36,9 +35,6 @@ import { BotsPane, targetPage } from "./SettingsBots";
 import { OnSettingsDevice, SettingsDevicePicker } from "./SettingsDevice";
 import { prefetchProviders } from "@/lib/model-providers";
 import "../styles/settings.css";
-
-
-export { openBotSettings, openSettings, settingsLocation, SETTINGS_PANES, type SettingsLocation, type SettingsPane } from "@/lib/open-settings";
 
 const RAIL_GROUPS: ReadonlyArray<{ id: string; labelKey: LocaleKey; panes: readonly SettingsPane[] }> = [
   { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice"] },
@@ -109,17 +105,7 @@ export function SettingsModal() {
   const present = useIsPresent();
   const ownerOrAdmin = useOwnerOrAdmin();
 
-  const offered: Record<AppSettingsSection, boolean> = {
-    general: true, appearance: true, texting: true, companion: true, remote: true, computer: true, logins: true, updates: true,
-    advanced: true, apps: true, looks: true, bots: true, builder: true, about: true, engines: true, companies: true, ownServer: true, connections: true,
-    skills: true, usage: true, storage: true, backups: true, import: true, experimental: true, voice: true,
-    desktopWorkspaces: Boolean(window.takoDesktop?.environments),
-  };
-  const has = (id: AppSettingsSection) => offered[id];
-
-  const paneShown = (pane: SettingsPane) => (pane !== "texting" || phoneAppEnabled());
-  const panes = SETTINGS_PANES.filter((pane) => paneShown(pane.id) && pane.sections.some(has));
-  const advancedPages = ADVANCED_PAGES.filter((page) => page.sections.some(has)).map((page) => page.id);
+  const panes = SETTINGS_PANES.filter((pane) => pane.id !== "texting" || phoneAppEnabled());
 
   const [localNav, setLocalNav] = useState<{ request: number; section: AppSettingsSection } | null>(null);
   const moved = localNav?.request === state.appSettingsRequest ? localNav : null;
@@ -128,14 +114,13 @@ export function SettingsModal() {
   const botTarget = useBotTarget();
   const [botId, setBotId] = useState(botTarget?.id);
   const bot = state.bots.find((entry) => entry.id === (botTarget?.id ?? botId));
-  const shows = (id: AppSettingsSection) => has(id) && (id !== "bots" || bot !== undefined);
-  const at = settingsLocation(shows(requested) ? requested : "general");
+  const at = settingsLocation(requested !== "bots" || bot ? requested : "general");
   const pane = panes.some((entry) => entry.id === at.pane) ? at.pane : "general";
   const railPanes = panes.filter((entry) => entry.rail !== false || entry.id === pane);
-  const page = pane === "advanced" && at.page && advancedPages.includes(at.page) ? at.page : undefined;
+  const page = pane === "advanced" ? at.page : undefined;
   const paneEntry = SETTINGS_PANES.find((entry) => entry.id === pane)!;
   useEffect(() => { trailNavigation("settings", { pane, page, section: requested }); }, [pane, page, requested]);
-  const modelsOffered = has("engines") && ownerOrAdmin !== false;
+  const modelsOffered = ownerOrAdmin !== false;
   useEffect(() => { if (modelsOffered) prefetchProviders(); }, [modelsOffered]);
 
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -150,7 +135,7 @@ export function SettingsModal() {
     const target = sectionPage(section);
     const place = settingsLocation(section);
     const home = place.page ? ADVANCED_PAGES.find((entry) => entry.id === place.page)?.sections : SETTINGS_PANES.find((entry) => entry.id === place.pane)?.sections;
-    if (!target || !has(section) || home?.find(has) === section) return [];
+    if (!target || home?.[0] === section) return [];
     return [{ id: target.id, title: t(target.title) }];
   };
   const [sub, setSub] = useState<{ key: string; stack: SubPage[] }>(() => ({ key: paneKey, stack: linkedPage(requested) }));
@@ -181,9 +166,9 @@ export function SettingsModal() {
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
-    const lead = paneEntry.sections.find(has) === requested || (page !== undefined && ADVANCED_PAGES.find((entry) => entry.id === page)?.sections.find(has) === requested)
+    const lead = paneEntry.sections[0] === requested || (page !== undefined && ADVANCED_PAGES.find((entry) => entry.id === page)?.sections[0] === requested)
       || sectionPage(requested) !== undefined;
-    if (!spot) revealSettingsBlock(scroller, requested === "remote" ? "remote" : requested, lead && !keyFocus);
+    if (!spot) revealSettingsBlock(scroller, requested, lead && !keyFocus);
   }, [requested, pane, page, paneEntry, keyFocus, spot]);
 
   const close = () => dispatch({ type: "toggleAppSettings", open: false });
@@ -233,25 +218,25 @@ export function SettingsModal() {
 
   const renderBody = (at: AdvancedPage | undefined) => {
     switch (pane) {
-      case "general": return <GeneralPane has={has} />;
+      case "general": return <GeneralPane />;
       case "voice": return <VoiceInputSettings />;
-      case "texting": return <TextingPane has={has} remoteAccess={remoteAccess} />;
-      case "computer": return <ComputerPane has={has} remoteAccess={remoteAccess} />;
+      case "texting": return <TextingPane remoteAccess={remoteAccess} />;
+      case "computer": return <ComputerPane remoteAccess={remoteAccess} />;
       case "vault": return <VaultPane />;
-      case "models": return <ModelsPane has={has} connections={<AdminOnly><KeysPage /></AdminOnly>} />;
+      case "models": return <ModelsPane />;
       case "skills": return <AdminOnly><SkillsPane botId={skillsBotId} onPickBot={setSkillsBotId} /></AdminOnly>;
       case "bots": return bot && <BotsPane bot={bot} onDone={close} />;
-      case "usage": return <UsagePane has={has} />;
+      case "usage": return <UsagePane />;
       case "storage": return <StoragePane />;
       case "updates": return <UpdatesPane />;
       case "advanced": return at
         ? <AdvancedPageView page={at} />
-        : <AdvancedIndex pages={advancedPages} onOpen={(next) => go(ADVANCED_PAGES.find((entry) => entry.id === next)!.sections.find(has)!)} />;
+        : <AdvancedIndex onOpen={(next) => go(ADVANCED_PAGES.find((entry) => entry.id === next)!.sections[0]!)} />;
     }
   };
 
   const headingId = `settings-panel-${pane}-heading`;
-  const layer = (key: string, live: boolean) => {
+  const layer = (key: string) => {
     const { at, pages } = JSON.parse(key) as { at: AdvancedPage | null; pages: SubPage[] };
     const top = pages.at(-1);
     const nav = {
@@ -265,7 +250,7 @@ export function SettingsModal() {
       <>
         <PaneHeader
           title={top?.title ?? (at ? advancedTitle(at) : t(paneEntry.labelKey))}
-          headingId={live ? headingId : undefined}
+          headingId={headingId}
           onBack={onBack}
           backLabel={!top && at ? t("settings.advanced.back") : !top && phone ? t("settings.title") : undefined}
         >
@@ -273,12 +258,12 @@ export function SettingsModal() {
           {ofOneDevice(pane, at ?? undefined, top?.id) && <SettingsDevicePicker picked={device.picked} onPick={(picked) => setDevice({ ...device, picked })} />}
         </PaneHeader>
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div ref={live ? scrollRef : undefined} data-wipe-scroll="" data-settings-scroll={live ? "" : undefined} className="settings-scroll">
+          <div ref={scrollRef} data-wipe-scroll="" data-settings-scroll="" className="settings-scroll">
             <div className={cn("settings-pane", SIMPLE_BUTTONS, "[&_.uppercase]:normal-case [&_.uppercase]:tracking-normal")}>
               <SubPageContext.Provider value={nav}><PanelSections className="contents">{ofOneDevice(pane, at ?? undefined, top?.id) ? <OnSettingsDevice picked={device.picked}>{renderBody(at ?? undefined)}</OnSettingsDevice> : renderBody(at ?? undefined)}</PanelSections></SubPageContext.Provider>
             </div>
           </div>
-          {live && <ScrollThumb scroller={scrollRef} watch={`${paneKey}:${pages.length}`} />}
+          <ScrollThumb scroller={scrollRef} watch={`${paneKey}:${pages.length}`} />
         </div>
       </>
     );
@@ -309,7 +294,7 @@ export function SettingsModal() {
                     data-settings-page={entry.id}
                     aria-current={current ? "page" : undefined}
                     aria-controls={current ? `settings-panel-${entry.id}` : undefined}
-                    onClick={() => go(entry.sections.find(has)!)}
+                    onClick={() => go(entry.sections[0]!)}
                     className="settings-nav-item"
                   >
                     <Icon name={entry.icon} size={phone ? 20 : 16} className="text-ink-secondary" />

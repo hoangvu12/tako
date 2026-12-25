@@ -4,15 +4,10 @@ import { cn } from "@/lib/cn";
 
 const VARIANTS = {
   field: "rounded-[10px] border border-transparent bg-ink/[0.08] text-ink",
-  pill: "h-8 rounded-full bg-ink/4 font-medium text-ink hover:bg-ink/[0.07]",
-  ghost: "h-7 rounded-lg border border-transparent bg-transparent text-ink [field-sizing:content]",
   quiet: "rounded-md bg-ink/[0.05] text-ink outline-none hover:bg-ink/[0.08] focus-visible:ring-[1.5px] focus-visible:ring-focus",
 } as const;
 
-const GHOST = { select: "pl-2.5 pr-[18px] text-[13px]", chevron: "right-1" };
-
 const SIZES = {
-  lg: { select: "py-2.5 pl-3 pr-9 text-[15px]", chevron: "right-2" },
   md: { select: "h-8 pl-[9px] pr-8 text-[13px]", chevron: "right-2" },
   sm: { select: "py-1.5 pl-2.5 pr-8 text-[13px]", chevron: "right-1.5" },
 } as const;
@@ -32,15 +27,15 @@ export function Select({
         className={cn(
           "peer w-full min-w-0 cursor-pointer appearance-none truncate [color-scheme:var(--code-color-scheme)] [&_option]:bg-menu [&_option]:text-ink disabled:cursor-default disabled:opacity-50",
           VARIANTS[variant],
-          variant === "ghost" ? GHOST.select : SIZES[size].select,
+          SIZES[size].select,
         )}
       />
       <ChevronDown
-        size={variant === "ghost" ? 12 : 14}
+        size={14}
         aria-hidden
         className={cn(
           "pointer-events-none absolute top-1/2 -translate-y-1/2 text-ink-secondary peer-disabled:opacity-50",
-          variant === "ghost" ? GHOST.chevron : SIZES[size].chevron,
+          SIZES[size].chevron,
         )}
       />
     </div>
